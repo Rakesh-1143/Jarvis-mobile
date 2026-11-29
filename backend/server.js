@@ -10,6 +10,7 @@ const { TOOL_REGISTRY, detectEverydayTool, runLocalTool, explicit: everydayExpli
 const ADVANCED = require('./advanced-intelligence');
 const INTERACTION = require('./interaction-brain');
 const GOOGLE_DATA = require('./google-data');
+const PERSONAL = require('./personal-connectors');
 
 const PORT = Number(process.env.PORT || 8787);
 const API_TOKEN = process.env.JARVIS_API_TOKEN || '';
@@ -25,8 +26,8 @@ async function connectorStatus() {
     webSearch: Boolean(process.env.SEARCH_API_KEY || process.env.TAVILY_API_KEY || process.env.SERPAPI_API_KEY),
     outlook: Boolean(process.env.OUTLOOK_CLIENT_ID && process.env.OUTLOOK_CLIENT_SECRET),
     slack: Boolean(process.env.SLACK_CLIENT_ID && process.env.SLACK_CLIENT_SECRET),
-    telegram: Boolean(process.env.TELEGRAM_BOT_TOKEN),
-    notion: Boolean(process.env.NOTION_CLIENT_ID && process.env.NOTION_CLIENT_SECRET)
+    telegram: PERSONAL.configured.telegram(),
+    notion: PERSONAL.configured.notion()
   };
   for (const name of Object.keys(GOOGLE.PROVIDERS)) {
     try { providers[name] = Boolean(await GOOGLE.secureTokenStore.get(name)); }
@@ -41,7 +42,7 @@ function createActivationKey() {
 }
 
 function json(res, status, body) {
-  res.writeHead(status, {'Content-Type':'application/json; charset=utf-8','Access-Control-Allow-Origin':ALLOWED_ORIGIN,'Access-Control-Allow-Headers':'Content-Type, Authorization','Access-Control-Allow-Methods':'GET, POST, OPTIONS'});
+  res.writeHead(status, {'Content-Type':'application/json; charset=utf-8','Access-Control-Allow-Origin':ALLOWED_ORIGIN,'Access-Control-Allow-Headers':'Content-Type, Authorization, X-Jarvis-Key','Access-Control-Allow-Methods':'GET, POST, OPTIONS'});
   res.end(JSON.stringify(body));
 }
 function authorized(req) { return Boolean(API_TOKEN) && req.headers.authorization === `Bearer ${API_TOKEN}`; }
@@ -96,7 +97,9 @@ async function liveTool(tool, text) {
   } catch (_) { return {executed:false,tool,unavailable:true,message:`${TOOL_REGISTRY[tool].name} is temporarily unavailable. No value was invented.`}; }
   return {executed:false,tool,unavailable:true,message:`${TOOL_REGISTRY[tool].name} is unavailable.`};
 }
-async function routeCommand(body) {
+async function routeCommand(body, personalKey='') {
+  // Telegram and Notion first, so words like "time" inside a note don't trigger other tools.
+  const personal=await PERSONAL.handle(body,personalKey); if(personal) return personal;
   const text=String(body.text||'').trim(); if(!text) throw new Error('Command text is required');
   const everydayTool=detectEverydayTool(text);
   if (everydayTool) {
@@ -179,7 +182,7 @@ async function handleRequest(req,res) {
     if(req.method==='GET'&&url.pathname==='/api/skills') return json(res,200,{ok:true,skills:Object.fromEntries(Object.entries(SKILLS).map(([id,meta])=>[id,{id,...meta,handler:Boolean(SKILL_HANDLERS[id])}]))});
     if(req.method==='GET'&&url.pathname==='/api/intelligence/status') return json(res,200,{ok:true,capabilities:ADVANCED.capabilityStatus(),policy:'explicit consent and approval gates; no autonomous execution'});
     if(req.method==='POST'&&url.pathname==='/api/intelligence/plan') { const body=await readBody(req); return json(res,200,{ok:true,plan:ADVANCED.preparePlan(body.text)}); }
-    if(req.method==='POST'&&url.pathname==='/api/command') return json(res,200,{ok:true,result:await routeCommand(await readBody(req))});
+    if(req.method==='POST'&&url.pathname==='/api/command') return json(res,200,{ok:true,result:await routeCommand(await readBody(req),req.headers['x-jarvis-key'])});
     const directSkillRoutes = {'/api/skills/day-organizer':'dayOrganizer','/api/skills/stay-in-touch':'stayInTouch','/api/skills/whatsapp-audio':'whatsappAudioTranscription','/api/skills/unavailable-time-reply-drafts':'unavailableTimeReplyDrafts'};
     if(req.method==='POST'&&directSkillRoutes[url.pathname]) {
       const skill=directSkillRoutes[url.pathname]; const body=await readBody(req); const text=String(body.text||body.command||'').trim();
