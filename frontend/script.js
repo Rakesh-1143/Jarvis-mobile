@@ -681,6 +681,21 @@ document.addEventListener("DOMContentLoaded", () => {
             finishVoiceTurn();
             return;
         }
+        // Telegram / Notion commands, and "yes" / "no" for a message waiting to be sent (frontend/personal-connectors.js).
+        if (window.KalkiConnectors?.wants(commandText)) {
+            try {
+                const result = await window.KalkiConnectors.handle(commandText);
+                const text = result.message || "Done.";
+                showMessage("KALKI", text, "ai");
+                if (result.speak && !ttsAutoRead?.checked && !voiceConversationActive) speak(text);
+            } catch (error) {
+                console.error("Telegram/Notion error:", error);
+                showMessage("SYSTEM", "Server is not reachable right now (it may be waking up, which can take up to a minute). Please try again. Nothing was sent.", "ai");
+            } finally {
+                finishVoiceTurn();
+            }
+            return;
+        }
         const hasPendingFile = Boolean(window.kalkiPendingFile);
         const desktopAction = hasPendingFile ? null : detectDesktopAction(commandText);
         if (desktopAction) {
