@@ -192,6 +192,9 @@ final class GeminiClient {
             + "READ_NOTIFICATIONS target=app name or \"\". NOTE message=text to save. READ_NOTES. CLEAR_NOTES. "
             + "REMEMBER message=a fact about the user to keep (never passwords, PINs, OTPs or bank details). FORGET target=words of the fact, or everything. READ_MEMORY. "
             + "NAVIGATE target=place. WEATHER target=city or \"\". PHOTO target=photo|selfie. SET_NAME target=what to call the user (message=city to set the weather city instead). "
+            + "SCREEN_TASK message=the whole job in the user's words, for jobs that need several taps, typing or scrolling inside apps "
+            + "(for example 'open Amazon, search shoes and add the first one to cart', 'in Settings turn on dark mode', 'like the first post on Instagram'). "
+            + "Use simpler actions when one or two of them can do it.\n"
             + "SPEECH_SPEED target=faster|slower|normal. CHANGE_VOICE target=next|default (Jarvis's speaking voice). HELP. STOP_LISTENING. CANCEL. REPEAT.\n"
             + "Rules:\n"
             + "- Pick the guess that makes most sense. Fix misheard app names to the closest installed app (cloud=Claude, what's up=WhatsApp, you tube=YouTube, insta=Instagram).\n"
@@ -283,6 +286,39 @@ final class GeminiClient {
                     while (brainHistory.size() > 5) brainHistory.removeFirst();
                 }
                 return r;
+            } catch (Exception ignored) { }
+        }
+        return null;
+    }
+
+    /**
+     * One step of the screen agent: sends the agent's rules and the current (redacted) screen, returns
+     * Gemini's JSON text or null. Only used while the user's own spoken screen job runs; see ScreenAgent.
+     * Blocking; call off the main thread.
+     */
+    static String agentStep(Context c, String system, String prompt) {
+        String key = getKey(c);
+        if (key.isEmpty() || !online(c)) return null;
+        for (String model : modelOrder()) {
+            try {
+                JSONObject body = new JSONObject()
+                        .put("systemInstruction", new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("text", system))))
+                        .put("contents", new JSONArray().put(turn("user", prompt)))
+                        .put("generationConfig", new JSONObject().put("maxOutputTokens", 512).put("temperature", 0.1).put("responseMimeType", "application/json"));
+                HttpURLConnection h = (HttpURLConnection) new URL("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent").openConnection();
+                h.setConnectTimeout(8000); h.setReadTimeout(20000);
+                h.setRequestMethod("POST"); h.setDoOutput(true);
+                h.setRequestProperty("Content-Type", "application/json");
+                h.setRequestProperty("x-goog-api-key", key);
+                try (OutputStream o = h.getOutputStream()) { o.write(body.toString().getBytes(StandardCharsets.UTF_8)); }
+                int code = h.getResponseCode();
+                String resp = read(code >= 400 ? h.getErrorStream() : h.getInputStream());
+                if ((code == 400 || code == 401 || code == 403) && (resp.contains("API_KEY") || resp.contains("API key"))) return null;
+                if (code != 200) continue;
+                String text = replyText(new JSONObject(resp));
+                if (text.indexOf('{') < 0) continue;
+                worked(model);
+                return text;
             } catch (Exception ignored) { }
         }
         return null;

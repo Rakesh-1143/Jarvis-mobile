@@ -549,6 +549,19 @@ public final class WakeWordService extends Service {
         }
 
         @Override public void done() { main.post(() -> { if (!active()) return; finished = true; endInteraction(); }); }
+
+        @Override public void sayThen(String text, Runnable next) {
+            main.post(() -> { if (!active()) return; keepAlive(); WakeWordService.this.say(text, () -> { if (active()) { keepAlive(); next.run(); } }); });
+        }
+
+        @Override public void working() {
+            main.post(() -> {
+                if (!active()) return;
+                main.removeCallbacks(watchdog);
+                main.postDelayed(watchdog, RESPONSE_WATCHDOG_MS + 30000); // a Gemini step can take up to ~45 s on slow internet
+                ensureMic(); // "Hey Jarvis" stops the job
+            });
+        }
     }
 
     /** Used by VoiceBus.interrupt(). */
@@ -898,7 +911,10 @@ public final class WakeWordService extends Service {
                 if (!WhatsAppSender.running()) { remember(heard, "Jarvis control is off"); say(CONTROL_OFF, this::endInteraction); return; }
                 String label = WhatsAppSender.tap(c.target);
                 remember(heard, label == null ? "nothing called '" + c.target + "' on screen; screen: " + WhatsAppSender.describeScreen() : "tapped " + label);
-                if (label == null) say("Boss, I can't find " + c.target + " on the screen.", this::endInteraction); else endInteraction();
+                if (label != null) { endInteraction(); return; }
+                // Not visible: the screen agent can scroll and look for it.
+                if (ScreenAgent.ready(this) && WhatsAppSender.controlRoot() != null) { ScreenAgent.start("find and tap " + c.target, new BusTurn(turn)); ensureMic(); return; }
+                say("Boss, I can't find " + c.target + " on the screen.", this::endInteraction);
                 return;
             }
             case TYPE: {
@@ -912,6 +928,13 @@ public final class WakeWordService extends Service {
                     case "blocked": say("Boss, I don't control this app.", this::endInteraction); break;
                     default: say("Boss, I couldn't type there.", this::endInteraction);
                 }
+                return;
+            }
+            case SCREEN_TASK: {
+                if (!WhatsAppSender.running()) { remember(heard, "screen job: Jarvis control is off"); say(CONTROL_OFF, this::endInteraction); return; }
+                remember(heard, "screen job: " + c.message);
+                ScreenAgent.start(c.message, new BusTurn(turn));
+                ensureMic(); // "Hey Jarvis" can stop the job
                 return;
             }
             case READ_SCREEN: {
