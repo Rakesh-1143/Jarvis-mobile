@@ -108,6 +108,61 @@ final class GeminiClient {
         for (int i = 0; i < MODELS.length; i++) if (MODELS[i].equals(model)) preferred = i;
     }
 
+    /** Marks the pause between the first and the second try of every model. */
+    private static final String PAUSE = "pause";
+    /** How long Google asked this thread to wait (0 = it never said "too many requests" or "busy"). */
+    private static final ThreadLocal<long[]> busyWait = ThreadLocal.withInitial(() -> new long[]{0});
+    /** True when the last failed call failed because the free Gemini limit was reached. */
+    private static volatile boolean lastWasLimit;
+
+    /**
+     * Every model once; then, only if Google answered "too many requests" (429) or "busy" (5xx),
+     * a short pause and every model once more. A free Gemini key allows only a few calls a minute,
+     * so a quick command after another one used to fail at once.
+     */
+    private static String[] attempts() {
+        busyWait.get()[0] = 0;
+        lastWasLimit = false;
+        String[] m = modelOrder();
+        String[] out = new String[m.length * 2 + 1];
+        System.arraycopy(m, 0, out, 0, m.length);
+        out[m.length] = PAUSE;
+        System.arraycopy(m, 0, out, m.length + 1, m.length);
+        return out;
+    }
+
+    /** At the pause: waits as Google asked and returns true, or returns false (no second round needed). */
+    private static boolean pauseForRetry() {
+        long w = busyWait.get()[0];
+        busyWait.get()[0] = 0;
+        if (w <= 0) return false;
+        try { Thread.sleep(w); } catch (InterruptedException e) { Thread.currentThread().interrupt(); return false; }
+        return true;
+    }
+
+    /** Remembers a "too many requests" or "busy" answer so the second round runs. */
+    private static void noteFailure(int code, String resp) {
+        boolean limit = code == 429 || (resp != null && resp.contains("RESOURCE_EXHAUSTED"));
+        if (limit) lastWasLimit = true;
+        if (limit || code >= 500) busyWait.get()[0] = Math.max(busyWait.get()[0], retryDelayMs(resp));
+    }
+
+    /** Google's "retryDelay": "7s" (or "7.5s") as milliseconds, kept between 1 and 6 seconds. */
+    static long retryDelayMs(String resp) {
+        long ms = 2000;
+        if (resp != null) {
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"retryDelay\"[ ]*:[ ]*\"([0-9]+(?:[.][0-9]+)?)s\"").matcher(resp);
+            if (m.find()) { try { ms = (long) (Double.parseDouble(m.group(1)) * 1000); } catch (NumberFormatException ignored) { } }
+        }
+        return Math.max(1000, Math.min(6000, ms));
+    }
+
+    /** What to say when Gemini gave no usable answer. */
+    static String failMessage() {
+        return lastWasLimit ? "Boss, the free Gemini limit is used up for the moment. Please try again in a minute."
+                : "Boss, I couldn't reach Gemini right now.";
+    }
+
     static boolean online(Context c) {
         try {
             ConnectivityManager cm = (ConnectivityManager) c.getSystemService(Context.CONNECTIVITY_SERVICE);
@@ -122,7 +177,8 @@ final class GeminiClient {
         if (key.isEmpty()) return "Boss, I need your Gemini key for that. Open the KALKI app once after saving it in Settings.";
         if (!online(c)) return "Boss, internet is unavailable. I can still perform offline actions.";
         String last = "Boss, I couldn't reach Gemini right now.";
-        for (String model : modelOrder()) {
+        for (String model : attempts()) {
+            if (model == PAUSE) { if (!pauseForRetry()) break; continue; }
             try {
                 JSONArray contents = new JSONArray();
                 synchronized (history) {
@@ -145,11 +201,12 @@ final class GeminiClient {
                 int code = h.getResponseCode();
                 String resp = read(code >= 400 ? h.getErrorStream() : h.getInputStream());
                 if (code == 400 || code == 401 || code == 403) { if (resp.contains("API_KEY") || resp.contains("API key")) return "Boss, your Gemini key was refused. Please check it in KALKI settings."; }
-                if (code != 200) { last = "Boss, Gemini is busy right now. Please try again."; continue; }
+                if (code != 200) { noteFailure(code, resp); last = lastWasLimit ? failMessage() : "Boss, Gemini is busy right now. Please try again."; continue; }
                 JSONObject j = new JSONObject(resp);
                 String text = clean(replyText(j));
                 if (text.isEmpty()) { last = "Boss, Gemini gave no answer. Please try again."; continue; }
                 worked(model);
+                lastWasLimit = false;
                 synchronized (history) { history.addLast(new String[]{question, text}); while (history.size() > 3) history.removeFirst(); }
                 return text;
             } catch (Exception e) { last = "Boss, I couldn't reach Gemini right now."; }
@@ -249,7 +306,8 @@ final class GeminiClient {
         int a = 0;
         for (String name : appNames) { if (a++ > 0) q.append(", "); q.append(name); if (a >= 250) break; }
         String sys = String.format(java.util.Locale.ROOT, BRAIN, userName == null || userName.isEmpty() ? "Boss" : userName);
-        for (String model : modelOrder()) {
+        for (String model : attempts()) {
+            if (model == PAUSE) { if (!pauseForRetry()) break; continue; }
             try {
                 JSONArray contents = new JSONArray();
                 long now = System.currentTimeMillis();
@@ -275,11 +333,12 @@ final class GeminiClient {
                 int code = h.getResponseCode();
                 String resp = read(code >= 400 ? h.getErrorStream() : h.getInputStream());
                 if ((code == 400 || code == 401 || code == 403) && (resp.contains("API_KEY") || resp.contains("API key"))) return null;
-                if (code != 200) continue;
+                if (code != 200) { noteFailure(code, resp); continue; }
                 String text = replyText(new JSONObject(resp));
                 Brain r = parseBrain(text);
                 if (r == null) continue;
                 worked(model);
+                lastWasLimit = false;
                 String first = guesses.isEmpty() || guesses.get(0) == null ? "" : guesses.get(0);
                 synchronized (brainHistory) {
                     brainHistory.addLast(new Object[]{now, first, text.trim(), ""});
@@ -299,7 +358,8 @@ final class GeminiClient {
     static String agentStep(Context c, String system, String prompt) {
         String key = getKey(c);
         if (key.isEmpty() || !online(c)) return null;
-        for (String model : modelOrder()) {
+        for (String model : attempts()) {
+            if (model == PAUSE) { if (!pauseForRetry()) break; continue; }
             try {
                 JSONObject body = new JSONObject()
                         .put("systemInstruction", new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("text", system))))
@@ -314,10 +374,11 @@ final class GeminiClient {
                 int code = h.getResponseCode();
                 String resp = read(code >= 400 ? h.getErrorStream() : h.getInputStream());
                 if ((code == 400 || code == 401 || code == 403) && (resp.contains("API_KEY") || resp.contains("API key"))) return null;
-                if (code != 200) continue;
+                if (code != 200) { noteFailure(code, resp); continue; }
                 String text = replyText(new JSONObject(resp));
                 if (text.indexOf('{') < 0) continue;
                 worked(model);
+                lastWasLimit = false;
                 return text;
             } catch (Exception ignored) { }
         }
@@ -364,7 +425,8 @@ final class GeminiClient {
         String sys = SYSTEM.replace("Boss", userName == null || userName.isEmpty() ? "Boss" : userName)
                 + " Today is " + new java.text.SimpleDateFormat("EEEE d MMMM yyyy", java.util.Locale.ENGLISH).format(new java.util.Date())
                 + (city == null || city.isEmpty() ? "" : "; the user is in " + city) + ". Use Google Search for current facts and give the key fact first.";
-        for (String model : modelOrder()) {
+        for (String model : attempts()) {
+            if (model == PAUSE) { if (!pauseForRetry()) break; continue; }
             try {
                 JSONObject body = new JSONObject()
                         .put("systemInstruction", new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("text", sys))))
@@ -379,7 +441,7 @@ final class GeminiClient {
                 try (OutputStream o = h.getOutputStream()) { o.write(body.toString().getBytes(StandardCharsets.UTF_8)); }
                 int code = h.getResponseCode();
                 String resp = read(code >= 400 ? h.getErrorStream() : h.getInputStream());
-                if (code != 200) continue;
+                if (code != 200) { noteFailure(code, resp); continue; }
                 String text = clean(replyText(new JSONObject(resp)));
                 if (!text.isEmpty()) return text;
             } catch (Exception ignored) { }
