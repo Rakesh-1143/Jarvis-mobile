@@ -1,0 +1,32 @@
+package com.growthos.jarvis;
+
+import static org.junit.Assert.*;
+import org.junit.Test;
+
+public class GeminiErrorsTest {
+    @Test public void readsRetryDelay() {
+        String body = "{\"error\":{\"code\":429,\"details\":[{\"@type\":\"type.googleapis.com/google.rpc.RetryInfo\",\"retryDelay\": \"23s\"}]}}";
+        assertEquals(23000, GeminiClient.retryDelayMs(body));
+        assertEquals(1500, GeminiClient.retryDelayMs("{\"retryDelay\":\"1.5s\"}"));
+        assertEquals(-1, GeminiClient.retryDelayMs("{\"error\":{\"code\":429}}"));
+        assertEquals(-1, GeminiClient.retryDelayMs(null));
+    }
+
+    @Test public void tellsDailyFromMinuteLimit() {
+        assertTrue(GeminiClient.dailyLimit("{\"quotaId\":\"GenerateRequestsPerDayPerProjectPerModel-FreeTier\"}"));
+        assertFalse(GeminiClient.dailyLimit("{\"quotaId\":\"GenerateRequestsPerMinutePerProjectPerModel-FreeTier\"}"));
+    }
+
+    @Test public void keyAndModelErrors() {
+        assertTrue(GeminiClient.keyProblem(400, "{\"reason\":\"API_KEY_INVALID\"}"));
+        assertTrue(GeminiClient.keyProblem(403, "{\"status\":\"PERMISSION_DENIED\"}"));
+        assertFalse(GeminiClient.keyProblem(429, "API key"));
+        assertTrue(GeminiClient.modelMissing(404, ""));
+        assertTrue(GeminiClient.modelMissing(400, "models/gemini-x is not found for API version v1beta"));
+        assertFalse(GeminiClient.modelMissing(500, ""));
+    }
+
+    @Test public void everyProblemHasWords() {
+        for (GeminiClient.Problem p : GeminiClient.Problem.values()) assertFalse(GeminiClient.problemText(p).isEmpty());
+    }
+}
