@@ -15,11 +15,40 @@ A home-screen/locked-screen demonstration is **not claimed until physical OnePlu
 
 No bundled Porcupine/Vosk/wake-word model was added: shipping one would require selecting and complying with its license/model terms, increasing APK size, and validating Telugu-accent accuracy. The platform on-device recognizer is therefore used where available rather than pretending a legal offline keyword model exists.
 
-## Build and test
-```bash
-gradle --no-daemon assembleDebug
-# optional URL override (must be HTTPS)
-gradle --no-daemon :app:assembleDebug -PJARVIS_START_URL=https://your-frontend.example/
+## Real-time voice
+
+- **Wake word:** openWakeWord "Hey Jarvis", on the phone (already in the app).
+- **Fast listening (optional, 44 MB download):** sherpa-onnx streaming Zipformer (Apache-2.0). Words appear while you
+  speak and the command ends after a 0.8 s pause. The microphone stays open for the whole conversation, so there is
+  no hand-over delay. Turn it on in Jarvis setup → Real-time voice. Without it, the Google recognizer is used (now with live words).
+- **Interrupt (barge-in):** say "Hey Jarvis" while Jarvis talks or waits for Gemini; it stops and listens. Echo
+  cancelling is turned on where the phone supports it.
+- **Speaking:** long answers are spoken sentence by sentence, so the first words start sooner.
+
+### Plug-in interface for other features (`VoiceBus`)
+
+Other parts of the app (for example the screen agent) should use `VoiceBus`, not `WakeWordService`:
+
+```java
+VoiceBus.addHandler((heard, guesses, turn) -> {
+    if (!heard.startsWith("tap ")) return false;   // not mine: Jarvis handles it
+    // ... do the work ...
+    turn.say("Done, Boss.");                         // or turn.ask("Which one?", answer -> ...) or turn.done()
+    return true;
+});
+VoiceBus.addListener(new VoiceBus.Listener() { public void onPartial(String t) { /* live words */ } });
+VoiceBus.listenNow(context);  VoiceBus.speak("Message sent");  VoiceBus.interrupt();
 ```
 
-Install only after review with `adb install -r app/build/outputs/apk/debug/app-debug.apk`. On the OnePlus Nord CE3 5G, test cold start, explicit enable, denied mic/notification permission states, Telugu TTS voice data, “Hey KALKI” and “Hey Jarvis”, bare wake + command, inline command, Stop KALKI, notification Stop KALKI, background/home screen, locked screen, force-stop, battery optimization, reconnect after process pressure, and WebView command delivery. Physical device testing and release signing remain required before production claims.
+Handlers are never called while a payment, UPI or bank app is on screen, or while the phone is locked.
+
+## Build and test
+```bash
+gradle --no-daemon assembleRelease
+# optional URL override (must be HTTPS)
+gradle --no-daemon :app:assembleRelease -PJARVIS_START_URL=https://your-frontend.example/
+# also include 32-bit phones (adds ~26 MB)
+gradle --no-daemon :app:assembleRelease -PJARVIS_ABIS=arm64-v8a,armeabi-v7a
+```
+
+CI builds the release APK (not debuggable, unused library code removed, 64-bit only) and signs it with the same fixed key as the old debug builds, so it installs as an update. Install only after review with `adb install -r app/build/outputs/apk/release/app-release.apk`. Use `assembleDebug` only when you need `adb shell run-as` to inspect the app's files. On the OnePlus Nord CE3 5G, test cold start, explicit enable, denied mic/notification permission states, Telugu TTS voice data, “Hey KALKI” and “Hey Jarvis”, bare wake + command, inline command, Stop KALKI, notification Stop KALKI, background/home screen, locked screen, force-stop, battery optimization, reconnect after process pressure, and WebView command delivery. Physical device testing and release signing remain required before production claims.

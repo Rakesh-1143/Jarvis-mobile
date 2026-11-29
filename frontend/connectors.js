@@ -9,8 +9,8 @@
     ['webSearch','Web Search','⌕','Requires a server-side search provider.','A provider credential must be configured and then safely verified.'],
     ['outlook','Outlook','O','Requires Microsoft OAuth configuration.','Microsoft authorization is required; no secret is entered here.'],
     ['slack','Slack','#','Requires Slack OAuth configuration.','Workspace authorization is required; no token is shown here.'],
-    ['telegram','Telegram','➤','Requires a private Telegram bridge.','A bridge pairing and safe health verification are required.'],
-    ['notion','Notion','N','Requires Notion OAuth configuration.','Notion authorization is required; no token is shown here.']
+    ['telegram','Telegram','➤','Say "read my Telegram messages" or "send Telegram to Ravi saying hello".','Uses your own Telegram bot. KALKI reads the message back and sends only after you say yes.'],
+    ['notion','Notion','N','Say "create a Notion note saying buy milk" or "search Notion for groceries".','Uses a Notion integration you share with one page. KALKI only sees pages you share.']
   ];
   const labels={ready_manual:'Ready · you tap Send',connected:'Connected',not_connected:'Not connected',pending:'Pending authorization',expired:'Reconnect required',error:'Verification unavailable'};
   const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
