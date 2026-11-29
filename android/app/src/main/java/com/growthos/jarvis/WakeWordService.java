@@ -1254,7 +1254,7 @@ public final class WakeWordService extends Service {
             final String liveAnswer = live;
             main.post(() -> {
                 if (mode != Mode.RESPONDING || myTurn != turn) return; // interrupted by a new command
-                if (r == null) { remember(heard, "brain unavailable"); say("Boss, I couldn't reach Gemini right now.", this::endInteraction); return; }
+                if (r == null) { remember(heard, "brain unavailable: " + GeminiClient.lastProblem); say(GeminiClient.problemText(), this::endInteraction); return; }
                 List<VoiceCommand> steps = new ArrayList<>();
                 for (String[] x : r.actions) {
                     VoiceCommand bc = VoiceCommand.fromBrain(x[0], x[1], x[2]);
