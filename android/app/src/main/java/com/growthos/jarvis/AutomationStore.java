@@ -1,0 +1,103 @@
+package com.growthos.jarvis;
+
+import android.app.AlarmManager;
+import android.app.PendingIntent;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.net.Uri;
+import android.os.Build;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/**
+ * Saves KALKI reminders/routines on the phone and schedules them with Android's
+ * built-in AlarmManager (free, no extra library, works while the phone sleeps).
+ * Only shows a notification: it never opens or controls other apps by itself.
+ */
+final class AutomationStore {
+    static final String ACTION_FIRE = "com.growthos.jarvis.automation.FIRE";
+    private static final String PREFS = "kalki_automation", KEY = "routines";
+    private static final long DAY = 24L * 60 * 60 * 1000;
+    private AutomationStore() {}
+
+    static synchronized JSONArray all(Context c) {
+        try { return new JSONArray(prefs(c).getString(KEY, "[]")); } catch (Exception e) { return new JSONArray(); }
+    }
+    private static SharedPreferences prefs(Context c) { return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE); }
+    private static synchronized void save(Context c, JSONArray a) { prefs(c).edit().putString(KEY, a.toString()).apply(); }
+
+    static synchronized JSONObject find(Context c, String id) {
+        JSONArray a = all(c);
+        for (int i = 0; i < a.length(); i++) { JSONObject o = a.optJSONObject(i); if (o != null && id.equals(o.optString("id"))) return o; }
+        return null;
+    }
+
+    /** Adds or replaces a routine, then schedules it. Returns true if the alarm is exact. */
+    static synchronized boolean put(Context c, JSONObject r) {
+        JSONArray a = all(c), out = new JSONArray();
+        String id = r.optString("id");
+        for (int i = 0; i < a.length(); i++) { JSONObject o = a.optJSONObject(i); if (o != null && !id.equals(o.optString("id"))) out.put(o); }
+        out.put(r); save(c, out);
+        return schedule(c, r);
+    }
+
+    static synchronized boolean remove(Context c, String id) {
+        JSONArray a = all(c), out = new JSONArray(); boolean found = false;
+        for (int i = 0; i < a.length(); i++) { JSONObject o = a.optJSONObject(i); if (o == null) continue; if (id.equals(o.optString("id"))) found = true; else out.put(o); }
+        save(c, out); alarms(c).cancel(pending(c, id)); return found;
+    }
+
+    static synchronized int removeAll(Context c) {
+        JSONArray a = all(c);
+        for (int i = 0; i < a.length(); i++) { JSONObject o = a.optJSONObject(i); if (o != null) alarms(c).cancel(pending(c, o.optString("id"))); }
+        save(c, new JSONArray()); return a.length();
+    }
+
+    /** Called after a reminder fires: repeat ones move to their next time, one-time ones are deleted. */
+    static synchronized void afterFire(Context c, String id) {
+        JSONObject r = find(c, id); if (r == null) return;
+        long step = stepFor(r.optString("repeat", "none"));
+        if (step <= 0) { remove(c, id); return; }
+        long at = r.optLong("at"), now = System.currentTimeMillis();
+        while (at <= now) at += step;
+        try { r.put("at", at); } catch (Exception ignored) {}
+        put(c, r);
+    }
+
+    /** After a reboot or app update Android forgets alarms, so set them again. */
+    static synchronized void rescheduleAll(Context c) {
+        JSONArray a = all(c), keep = new JSONArray(); long now = System.currentTimeMillis();
+        for (int i = 0; i < a.length(); i++) {
+            JSONObject r = a.optJSONObject(i); if (r == null) continue;
+            long step = stepFor(r.optString("repeat", "none")), at = r.optLong("at");
+            if (at <= now && step <= 0) continue; // A missed one-time reminder: drop it.
+            while (at <= now) at += step;
+            try { r.put("at", at); } catch (Exception ignored) {}
+            keep.put(r);
+        }
+        save(c, keep);
+        for (int i = 0; i < keep.length(); i++) schedule(c, keep.optJSONObject(i));
+    }
+
+    static boolean canExact(Context c) { return Build.VERSION.SDK_INT < 31 || alarms(c).canScheduleExactAlarms(); }
+
+    private static long stepFor(String repeat) {
+        if ("daily".equals(repeat)) return DAY;
+        if ("weekly".equals(repeat)) return 7 * DAY;
+        return 0;
+    }
+    private static AlarmManager alarms(Context c) { return (AlarmManager) c.getSystemService(Context.ALARM_SERVICE); }
+    private static PendingIntent pending(Context c, String id) {
+        Intent i = new Intent(c, ReminderReceiver.class).setAction(ACTION_FIRE).setData(Uri.parse("kalki-reminder://" + Uri.encode(id))).putExtra("id", id);
+        return PendingIntent.getBroadcast(c, id.hashCode(), i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+    private static boolean schedule(Context c, JSONObject r) {
+        long at = r.optLong("at"); PendingIntent p = pending(c, r.optString("id"));
+        try {
+            if (canExact(c)) { alarms(c).setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, p); return true; }
+        } catch (SecurityException ignored) { /* Exact alarms were turned off by the user. */ }
+        alarms(c).setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, p); // May be a few minutes late.
+        return false;
+    }
+}

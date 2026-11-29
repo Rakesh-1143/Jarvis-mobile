@@ -677,6 +677,13 @@ document.addEventListener("DOMContentLoaded", () => {
             if (!ttsAutoRead?.checked) speak("Voice conversation stopped.");
             return;
         }
+        // Reminders, routines, alarms, timers, torch, quick settings (frontend/automation.js).
+        const automationReply = window.kalkiAutomation?.handle(userText);
+        if (automationReply) {
+            showMessage("KALKI", automationReply, "ai");
+            finishVoiceTurn();
+            return;
+        }
         if (/whats?app/i.test(commandText) && handleLocalCommand(userText)) {
             finishVoiceTurn();
             return;
@@ -805,6 +812,9 @@ document.addEventListener("DOMContentLoaded", () => {
             stopVoiceConversation(false, "Could not start the microphone. Check permission, then tap the mic to retry.");
         }
     }
+
+    // A browser reminder (website, not the app) came due while the page was open.
+    window.addEventListener("kalki-automation-fired", (event) => showMessage("KALKI", `⏰ Reminder: ${event.detail}`, "ai"));
 
     function finishVoiceTurn() {
         voiceTurnPending = false;

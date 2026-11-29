@@ -14,6 +14,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Automation: on-time reminders and Clock alarms/timers. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <queries>
         <intent><action android:name="android.speech.RecognitionService" /></intent>
         <!-- Lets Jarvis see apps that have an app-drawer icon, so "open WhatsApp" can find them. -->
@@ -26,6 +28,7 @@
         <package android:name="com.whatsapp.w4b" />
     </queries>
     <application android:allowBackup="false" android:icon="@drawable/kalki_logo" android:roundIcon="@drawable/kalki_logo" android:label="KALKI" android:usesCleartextTraffic="false" android:theme="@style/Theme.Jarvis">
+        <receiver android:name=".ReminderReceiver" android:exported="false" />
         <!-- Optional, user-enabled: taps Send in WhatsApp after a spoken "yes". Limited to WhatsApp in its XML. -->
         <service android:name=".WhatsAppSender" android:exported="true" android:label="@string/whatsapp_sender_label" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter><action android:name="android.accessibilityservice.AccessibilityService" /></intent-filter>
