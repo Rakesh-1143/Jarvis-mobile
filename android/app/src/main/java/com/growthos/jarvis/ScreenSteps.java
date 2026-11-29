@@ -25,7 +25,10 @@ public final class ScreenSteps {
     }
 
     private static final Pattern POLITE = Pattern.compile("^(?:(?:hey\\s+)?(?:jarvis|kalki)\\s*,?\\s+)?(?:(?:please|pls|can you|could you|now|ok|okay|boss|just)\\s+)*");
-    private static final Pattern SPLIT = Pattern.compile("\\s*,?\\s+(?:and then|then|after that|next|and)\\s+|\\s*[,;]\\s*");
+    /** "then" as speech-to-text often writes it: "than", "den", "and than", "after that"... */
+    private static final Pattern SPLIT = Pattern.compile("\\s*,?\\s+(?:and then|and than|and den|then|than|den|thenn|after that|and after that|afterwards|next|and)\\s+|\\s*[,;]\\s*");
+    /** "open youtube scroll down" (no "then" heard): the open part ends where a screen verb starts. */
+    private static final Pattern OPEN_RUN_ON = Pattern.compile("^((?:open|launch|start)\\s+.+?)\\s+((?:scroll|swipe|tap|click|press|go back|go home)\\b.*)$");
     private static final Pattern STEP_VERB = Pattern.compile("^(?:open|launch|start|go|tap|click|press|touch|hit|select|type|enter|write|search|find|look|scroll|swipe|back|home|wait|read|what)\\b.*");
 
     /** Steps whose words can hold "and" ("type salt and pepper", "search tom and jerry"). */
@@ -92,6 +95,11 @@ public final class ScreenSteps {
         while (true) {
             boolean found = m.find();
             String piece = t.substring(start, found ? m.start() : t.length()).trim();
+            Matcher run;
+            while (!piece.isEmpty() && (run = OPEN_RUN_ON.matcher(piece)).matches()) {
+                out.add(run.group(1).trim());
+                piece = run.group(2).trim();
+            }
             if (!piece.isEmpty()) {
                 // Not a new action: part of the previous one ("type salt and pepper").
                 if (!out.isEmpty() && !STEP_VERB.matcher(piece).matches() && FREE_TEXT.matcher(out.get(out.size() - 1)).matches()) out.set(out.size() - 1, out.get(out.size() - 1) + join + piece);

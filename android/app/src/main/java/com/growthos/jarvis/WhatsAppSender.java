@@ -587,6 +587,7 @@ public final class WhatsAppSender extends AccessibilityService {
     }
 
     @Override public void onAccessibilityEvent(AccessibilityEvent e) {
+        if (e != null && e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) ScreenAgent.windowChanged(e.getPackageName(), e.getClassName());
         if (e != null && e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && payApp(e.getPackageName())) {
             payAppOpened(e.getPackageName());
             return;
