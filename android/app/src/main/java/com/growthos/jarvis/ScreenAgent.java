@@ -42,7 +42,7 @@ final class ScreenAgent implements VoiceBus.Handler {
     private static final ScreenAgent INSTANCE = new ScreenAgent();
     private static final Handler main = new Handler(Looper.getMainLooper());
     private static final int MAX_STEPS = 15, MAX_ELEMENTS = 80, MAX_NUMBERS = 60;
-    private static final long MAX_MS = 4 * 60 * 1000L, NUMBERS_MS = 2 * 60 * 1000L;
+    private static final long MAX_MS = 6 * 60 * 1000L, NUMBERS_MS = 2 * 60 * 1000L;
 
     private ScreenAgent() { }
 
@@ -218,6 +218,7 @@ final class ScreenAgent implements VoiceBus.Handler {
         List<ScreenSteps.Step> chain; // offline step chain (no Gemini); null for a Gemini job
         int index;
         String lastScreen = "";
+        boolean waitSaid; // told the user once that Gemini's free limit made us wait
         volatile boolean cancelled;
         Job(String goal, VoiceBus.Turn turn) { this.goal = goal; this.turn = turn; }
     }
@@ -244,6 +245,26 @@ final class ScreenAgent implements VoiceBus.Handler {
         showPill(j);
         tick(j);
         turn.sayThen("On it, Boss.", () -> next(j));
+    }
+
+    /**
+     * Gemini didn't answer even after retries. At the start, the job still runs the simple offline way when its words
+     * can be understood ("open youtube then scroll down"); otherwise Jarvis says why and what still works.
+     */
+    private static void geminiFailed(Job j) {
+        String why = GeminiClient.problemText();
+        if (j.steps == 0 && j.log.isEmpty()) {
+            List<ScreenSteps.Step> steps = ScreenSteps.parse(j.goal);
+            if (steps != null && !steps.isEmpty()) {
+                j.chain = steps;
+                j.index = 0;
+                j.turn.sayThen(why + " I'll do it the simple way.", () -> next(j));
+                return;
+            }
+            finish(j, why + " You can say show numbers, then say a number to tap it.");
+            return;
+        }
+        finish(j, why + " I stopped after " + j.steps + " steps. Please try again in a minute, or say show numbers.");
     }
 
     private static boolean alive(Job j) {
@@ -367,7 +388,11 @@ final class ScreenAgent implements VoiceBus.Handler {
         final String prompt = prompt(j, snap);
         final Context c = WhatsAppSender.service();
         new Thread(() -> {
-            String r = c == null ? null : GeminiClient.agentStep(c, SYSTEM, prompt);
+            String r = c == null ? null : GeminiClient.agentStep(c, SYSTEM, prompt, ms -> main.post(() -> {
+                if (!alive(j)) return;
+                j.turn.working(); // keeps the turn open while we wait
+                if (!j.waitSaid) { j.waitSaid = true; j.turn.sayThen("Gemini's free limit is busy, Boss. Waiting a few seconds.", () -> { }); }
+            }));
             main.post(() -> act(j, snap, r));
         }, "jarvis-agent").start();
     }
@@ -402,7 +427,7 @@ final class ScreenAgent implements VoiceBus.Handler {
 
     private static void act(Job j, Snapshot snap, String reply) {
         if (!alive(j)) return;
-        if (reply == null) { finish(j, "Boss, I couldn't reach Gemini, so I stopped."); return; }
+        if (reply == null) { geminiFailed(j); return; }
         JSONObject o;
         try {
             int a = reply.indexOf('{'), e = reply.lastIndexOf('}');
