@@ -1,0 +1,37 @@
+package com.growthos.jarvis;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import org.json.JSONObject;
+
+/** Shows the reminder notification when its alarm fires. */
+public final class ReminderReceiver extends BroadcastReceiver {
+    static final String CHANNEL = "kalki_reminders";
+
+    @Override public void onReceive(Context c, Intent intent) {
+        String action = intent.getAction();
+        if (!AutomationStore.ACTION_FIRE.equals(action)) return;
+        String id = intent.getStringExtra("id"); if (id == null) return;
+        JSONObject r = AutomationStore.find(c, id); if (r == null) return;
+        notify(c, id, r.optString("text", "Reminder"), r.optString("repeat", "none"));
+        AutomationStore.afterFire(c, id);
+    }
+
+    private static void notify(Context c, String id, String text, String repeat) {
+        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE); if (nm == null) return;
+        nm.createNotificationChannel(new NotificationChannel(CHANNEL, "KALKI reminders", NotificationManager.IMPORTANCE_HIGH));
+        Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        PendingIntent tap = PendingIntent.getActivity(c, 0, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        Notification n = new Notification.Builder(c, CHANNEL)
+            .setSmallIcon(android.R.drawable.ic_popup_reminder)
+            .setContentTitle("none".equals(repeat) ? "KALKI reminder" : "KALKI routine (" + repeat + ")")
+            .setContentText(text).setStyle(new Notification.BigTextStyle().bigText(text))
+            .setCategory(Notification.CATEGORY_REMINDER).setAutoCancel(true).setContentIntent(tap).build();
+        try { nm.notify(id.hashCode(), n); } catch (SecurityException ignored) { /* Notifications are turned off. */ }
+    }
+}
