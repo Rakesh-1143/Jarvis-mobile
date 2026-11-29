@@ -111,6 +111,29 @@ public final class AssistantSetupActivity extends Activity {
         row("Always-on listening", on ? (WakeWordService.running ? WakeWordService.state : "On, but not running") : "Off", on ? (Boolean) WakeWordService.running : null);
         button(on ? "Turn off Hey Jarvis" : "Turn on Hey Jarvis", v -> toggleWake());
         note("When on, the phone checks for \"Hey Jarvis\" on the phone itself. That audio is never saved or sent. After you say it, your command goes to the phone's speech recognizer (Google app).");
+
+        section("Real-time voice");
+        boolean fastReady = FastEars.installed(this);
+        boolean fastUse = FastEars.on(this);
+        String fastErr = FastEars.lastError;
+        row("Fast listening (on the phone, no internet)", FastEars.downloading() ? "Downloading… " + FastEars.progress + "%"
+                : fastReady ? (fastUse ? "On · words appear while you speak; Jarvis acts about half a second after you stop; a short beep means it is listening" : "Downloaded · off (using the Google speech recognizer)")
+                : "Not downloaded · one-time download of " + (FastEars.totalBytes() / 1_000_000) + " MB (use Wi-Fi). Until then Jarvis uses the Google speech recognizer.",
+                fastReady ? (Boolean) fastUse : null);
+        if (fastErr != null && !fastReady && !FastEars.downloading()) row("Last download problem", fastErr, Boolean.FALSE);
+        if (!fastReady && !FastEars.downloading()) button("Download fast listening (" + (FastEars.totalBytes() / 1_000_000) + " MB)", v -> {
+            FastEars.download(this, err -> ui.post(() -> { restartWake(); render(); }));
+            pollDownload();
+            render();
+        });
+        if (fastReady) {
+            button(fastUse ? "Use Google speech recognizer instead" : "Use fast listening", v -> { FastEars.setOn(this, !fastUse); restartWake(); render(); });
+            button("Remove fast listening model", v -> { FastEars.remove(this); restartWake(); render(); });
+        }
+        note("Fast listening is English only and best for short commands. Google's recognizer can be better with names and Indian accents; switch any time.");
+        boolean barge = sp.getBoolean(WakeWordService.KEY_BARGE, true);
+        row("Interrupt Jarvis", barge ? "On · say \"Hey Jarvis\" while it talks or thinks to stop it and give a new command" : "Off · wait until Jarvis finishes", null);
+        button(barge ? "Turn off interrupting" : "Turn on interrupting", v -> { sp.edit().putBoolean(WakeWordService.KEY_BARGE, !barge).apply(); restartWake(); render(); });
         long trainedAt = sp.getLong(WakeWordService.KEY_TRAINED_AT, 0);
         boolean trained = trainedAt > 0 && TemplateMatcher.file(this).exists();
         row("Your voice", trained ? "Trained for \"" + sp.getString(WakeWordService.KEY_PHRASE, "Hey Jarvis") + "\" on " + time(trainedAt) : "Not trained yet (recommended: Jarvis then wakes for your voice and accent)", trained);
@@ -363,6 +386,11 @@ public final class AssistantSetupActivity extends Activity {
                 restartWake();
             });
         }, "jarvis-voice-import").start();
+    }
+
+    /** Refreshes the screen while the fast listening model downloads. */
+    private void pollDownload() {
+        ui.postDelayed(() -> { if (isFinishing() || isDestroyed()) return; render(); if (FastEars.downloading()) pollDownload(); }, 1000);
     }
 
     private void restartWake() { if (WakeWordService.isEnabled(this)) WakeWordService.start(this, null); }
