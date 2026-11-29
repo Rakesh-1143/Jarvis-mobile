@@ -246,6 +246,17 @@ public final class WhatsAppSender extends AccessibilityService {
         return s.dispatchGesture(new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(p, 0, 60)).build(), null, null) ? label : null;
     }
 
+    /** The label "tap" would tap for these words, without tapping. Null if nothing matches. */
+    static String peek(String spoken) {
+        WhatsAppSender s = instance;
+        AccessibilityNodeInfo root = s == null ? null : s.appRoot();
+        if (root == null) return null;
+        AccessibilityNodeInfo[] best = {null};
+        int[] bestScore = {0};
+        findLabel(root, AppMatcher.norm(spoken), best, bestScore, 0);
+        return best[0] == null ? null : label(best[0]);
+    }
+
     private static String label(AccessibilityNodeInfo n) {
         CharSequence t = n.getText() != null && n.getText().length() > 0 ? n.getText() : n.getContentDescription();
         return t == null ? "" : t.toString();

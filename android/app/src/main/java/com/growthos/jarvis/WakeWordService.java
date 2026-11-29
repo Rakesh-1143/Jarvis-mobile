@@ -909,6 +909,20 @@ public final class WakeWordService extends Service {
             }
             case TAP: {
                 if (!WhatsAppSender.running()) { remember(heard, "Jarvis control is off"); say(CONTROL_OFF, this::endInteraction); return; }
+                // Send, delete, pay, buy...: ask first and tap only after a spoken yes.
+                String seen = WhatsAppSender.peek(c.target);
+                if (ScreenSteps.risky(c.target) || AgentRules.sensitive(c.target) || (seen != null && (ScreenSteps.risky(seen) || AgentRules.sensitive(seen)))) {
+                    String name = seen != null && !seen.isEmpty() && seen.length() <= 40 ? seen : c.target;
+                    say("Tap " + name + ", Boss?", () -> listen(r -> {
+                        boolean yes = false;
+                        for (String g : r) if (g != null && VoiceCommand.isYes(g)) { yes = true; break; }
+                        if (!yes) { remember(heard, "not tapped " + name + " (no yes)"); say("Okay Boss, not tapped.", this::endInteraction); return; }
+                        String done = WhatsAppSender.tap(c.target);
+                        remember(heard, done == null ? "could not tap " + name : "tapped " + done + " after yes");
+                        if (done == null) say("Boss, I can't find " + c.target + " on the screen.", this::endInteraction); else endInteraction();
+                    }));
+                    return;
+                }
                 String label = WhatsAppSender.tap(c.target);
                 remember(heard, label == null ? "nothing called '" + c.target + "' on screen; screen: " + WhatsAppSender.describeScreen() : "tapped " + label);
                 if (label != null) { endInteraction(); return; }

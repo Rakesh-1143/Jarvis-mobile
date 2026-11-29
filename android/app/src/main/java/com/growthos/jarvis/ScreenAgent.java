@@ -80,9 +80,26 @@ final class ScreenAgent implements VoiceBus.Handler {
             return true;
         }
         String goal = AgentRules.goal(heard);
-        if (goal == null) return false;
-        start(goal, turn);
-        return true;
+        if (goal == null) goal = ScreenSteps.goal(heard);
+        if (goal != null) { start(goal, turn); return true; }
+        // No Gemini: simple step chains still work on the phone ("open youtube then scroll down and tap the first video").
+        WhatsAppSender svc = WhatsAppSender.service();
+        if (svc != null && !ready(svc) && ScreenSteps.looksMulti(heard)) {
+            List<ScreenSteps.Step> steps = ScreenSteps.parse(heard);
+            if (steps != null && steps.size() >= 2 && !builtIn(steps)) { runChain(heard, steps, turn); return true; }
+        }
+        return false;
+    }
+
+    /** "open YouTube and search X": Jarvis's normal command already does this well. */
+    private static boolean builtIn(List<ScreenSteps.Step> st) {
+        return st.size() == 2 && st.get(0).kind == ScreenSteps.Kind.OPEN && st.get(1).kind == ScreenSteps.Kind.SEARCH;
+    }
+
+    /** Any lock (swipe, PIN, pattern): the agent never works on the lock screen. */
+    static boolean locked(Context c) {
+        android.app.KeyguardManager k = c == null ? null : (android.app.KeyguardManager) c.getSystemService(Context.KEYGUARD_SERVICE);
+        return k != null && k.isKeyguardLocked();
     }
 
     /** True when the agent can run a job now (Jarvis control on, Gemini key saved, online). */
@@ -198,6 +215,8 @@ final class ScreenAgent implements VoiceBus.Handler {
         final List<String> log = new ArrayList<>();
         final long startedAt = SystemClock.elapsedRealtime();
         int steps, same, badReplies;
+        List<ScreenSteps.Step> chain; // offline step chain (no Gemini); null for a Gemini job
+        int index;
         String lastScreen = "";
         volatile boolean cancelled;
         Job(String goal, VoiceBus.Turn turn) { this.goal = goal; this.turn = turn; }
@@ -209,8 +228,14 @@ final class ScreenAgent implements VoiceBus.Handler {
     static void start(String goal, VoiceBus.Turn turn) {
         WhatsAppSender s = WhatsAppSender.service();
         if (s == null) { turn.say("Boss, turn on Jarvis control in Jarvis setup first."); return; }
-        if (!GeminiClient.hasKey(s)) { turn.say("Boss, for jobs with many steps I need your Gemini key. You can still say show numbers."); return; }
-        if (!GeminiClient.online(s)) { turn.say("Boss, internet is unavailable. You can still say show numbers."); return; }
+        if (locked(s)) { turn.say("Boss, please unlock your phone first."); return; }
+        if (!GeminiClient.hasKey(s) || !GeminiClient.online(s)) {
+            List<ScreenSteps.Step> steps = ScreenSteps.parse(goal);
+            if (steps != null) { runChain(goal, steps, turn); return; }
+            turn.say(!GeminiClient.hasKey(s) ? "Boss, for jobs with many steps I need your Gemini key. You can still say show numbers."
+                    : "Boss, internet is unavailable. You can still say show numbers.");
+            return;
+        }
         Job old = job;
         if (old != null) old.cancelled = true;
         hideNumbers();
@@ -237,8 +262,94 @@ final class ScreenAgent implements VoiceBus.Handler {
         if (j.turn.active()) j.turn.say(say);
     }
 
+    /** Runs simple steps one by one on the phone, without Gemini. */
+    private static void runChain(String heard, List<ScreenSteps.Step> steps, VoiceBus.Turn turn) {
+        WhatsAppSender s = WhatsAppSender.service();
+        if (s == null) { turn.say("Boss, turn on Jarvis control in Jarvis setup first."); return; }
+        if (locked(s)) { turn.say("Boss, please unlock your phone first."); return; }
+        Job old = job;
+        if (old != null) old.cancelled = true;
+        hideNumbers();
+        Job j = new Job(heard, turn);
+        j.chain = steps;
+        job = j;
+        showPill(j);
+        tick(j);
+        turn.sayThen("On it, Boss.", () -> next(j));
+    }
+
+    private static void chainNext(Job j) {
+        if (j.index >= j.chain.size()) { finish(j, "Done, Boss."); return; }
+        ScreenSteps.Step st = j.chain.get(j.index++);
+        WhatsAppSender s = WhatsAppSender.service();
+        if (s == null) { finish(j, "Boss, Jarvis control turned off, so I stopped."); return; }
+        j.turn.working();
+        boolean needsScreen = st.kind != ScreenSteps.Kind.OPEN && st.kind != ScreenSteps.Kind.HOME && st.kind != ScreenSteps.Kind.BACK && st.kind != ScreenSteps.Kind.WAIT;
+        if (needsScreen && WhatsAppSender.controlRoot() == null) { finish(j, "Boss, I don't control this app, so I stopped."); return; }
+        switch (st.kind) {
+            case OPEN: {
+                AppMatcher.App app = AppMatcher.match(st.arg, WakeWordService.launcherApps(s));
+                if (app == null) { finish(j, "Boss, I could not find " + st.arg + "."); return; }
+                if (WhatsAppSender.blocked(app.packageName) || WhatsAppSender.payApp(app.packageName)) { finish(j, "Boss, I don't open money or password apps. Please do that part yourself."); return; }
+                Intent launch = s.getPackageManager().getLaunchIntentForPackage(app.packageName);
+                if (launch == null) { finish(j, "Boss, " + app.label + " cannot be opened."); return; }
+                AppOpener.open(s, launch);
+                later(j, 2500);
+                return;
+            }
+            case TAP: {
+                VoiceCommand pc = VoiceCommand.parse("tap " + st.arg);
+                if (pc.type == VoiceCommand.Type.PLAY_ITEM) {
+                    String t = WhatsAppSender.playVideo(Integer.parseInt(pc.target));
+                    if (t != null) { later(j, 1500); return; }
+                }
+                Snapshot snap = snapshot(WhatsAppSender.controlRoot());
+                int i = snap.find(st.arg);
+                if (i < 0) { finish(j, "Boss, I can't find " + st.arg + " on the screen, so I stopped."); return; }
+                AccessibilityNodeInfo node = snap.nodes.get(i);
+                String label = snap.labels.get(i);
+                Runnable go = () -> {
+                    if (!(node.refresh() && WhatsAppSender.clickNode(node))) { finish(j, "Boss, I couldn't tap " + st.arg + "."); return; }
+                    later(j, 1500);
+                };
+                if (ScreenSteps.risky(label) || AgentRules.sensitive(label) || ScreenSteps.risky(st.arg)) confirm(j, "Tap " + (label.isEmpty() ? st.arg : label) + ", Boss?", go);
+                else go.run();
+                return;
+            }
+            case TYPE: {
+                if (AgentRules.looksSecret(st.arg)) { finish(j, "Boss, I don't type codes, PINs or card numbers. Please type that part yourself."); return; }
+                AccessibilityNodeInfo box = snapshot(WhatsAppSender.controlRoot()).firstBox();
+                if (box == null || !WhatsAppSender.typeInto(box, st.arg, false)) { finish(j, "Boss, there is no text box I can type in, so I stopped."); return; }
+                later(j, 900);
+                return;
+            }
+            case SEARCH:
+                WhatsAppSender.searchInApp(st.arg, r -> {
+                    if (!alive(j)) return;
+                    if ("searched".equals(r) || "asked".equals(r)) later(j, 1800);
+                    else finish(j, "Boss, I couldn't search here, so I stopped.");
+                });
+                return;
+            case SCROLL_DOWN: case SCROLL_UP:
+                if (!WhatsAppSender.scroll(st.kind == ScreenSteps.Kind.SCROLL_DOWN)) { finish(j, "Boss, I can't scroll here, so I stopped."); return; }
+                later(j, 1000);
+                return;
+            case BACK: WhatsAppSender.back(); later(j, 1200); return;
+            case HOME: WhatsAppSender.global(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME); later(j, 1200); return;
+            case WAIT: later(j, 1500); return;
+            case READ: {
+                String seen = WhatsAppSender.readScreen();
+                finish(j, seen == null ? "Boss, I don't read this app." : seen.isEmpty() ? "Boss, I see no text on the screen." : seen);
+                return;
+            }
+            default: finish(j, "Boss, I couldn't do that step.");
+        }
+    }
+
     private static void next(Job j) {
         if (!alive(j)) return;
+        if (locked(WhatsAppSender.service())) { finish(j, "Boss, the phone is locked, so I stopped."); return; }
+        if (j.chain != null) { chainNext(j); return; }
         if (j.steps >= MAX_STEPS || SystemClock.elapsedRealtime() - j.startedAt > MAX_MS) {
             finish(j, "Boss, I stopped after " + j.steps + " steps. Please check the screen.");
             return;
