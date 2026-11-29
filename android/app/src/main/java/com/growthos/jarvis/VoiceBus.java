@@ -50,6 +50,10 @@ public final class VoiceBus {
         void done();
         /** False once the turn is over or the user interrupted it. */
         boolean active();
+        /** Speaks and keeps the turn open; then runs next (only if the turn is still active). */
+        default void sayThen(String text, Runnable next) { say(text); }
+        /** "Still working": gives a long job (like the screen agent waiting for Gemini) more time before Jarvis ends the turn. */
+        default void working() { }
     }
 
     /** Live updates, for a screen that shows what Jarvis hears. All methods are optional. */

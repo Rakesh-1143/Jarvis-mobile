@@ -8,7 +8,7 @@ import java.util.regex.Pattern;
 public final class VoiceCommand {
     public enum Type { OPEN_APP, SEND_MESSAGE, SEARCH, SCROLL, PLAY_ITEM, MEDIA, BACK, CALL, CALL_CONTROL, TIME, DATE, BATTERY, VOLUME, TORCH, ALARM, TIMER, SETTINGS, ASK_APP,
         READ_NOTIFICATIONS, WHATSAPP_CALL, REMINDER, NOTE, READ_NOTES, CLEAR_NOTES, NAVIGATE, WEATHER, PHOTO, HELP, SET_NAME, SPEECH_SPEED, TAP, TYPE, HOME, RECENTS, NOTIFICATIONS, READ_SCREEN, REPEAT, SCREENSHOT, LOCK, UNLOCK, CHANGE_VOICE,
-        BRIEFING, NEXT_ALARM, CALENDAR, DND, RINGER, CALCULATE, MISSED_CALLS, CALL_BACK, REMEMBER, FORGET, READ_MEMORY, STOP_LISTENING, CANCEL, UNKNOWN }
+        BRIEFING, NEXT_ALARM, CALENDAR, DND, RINGER, CALCULATE, MISSED_CALLS, CALL_BACK, REMEMBER, FORGET, READ_MEMORY, SCREEN_TASK, STOP_LISTENING, CANCEL, UNKNOWN }
 
     public final Type type;
     /** For OPEN_APP the app name; for SEND_MESSAGE the person's name; for SEARCH the app ("" = web). */
@@ -363,7 +363,7 @@ public final class VoiceCommand {
             case ASK_APP:
                 if (tl.equals("cloud")) tl = "claude";
                 return tl.isEmpty() || m.isEmpty() ? null : new VoiceCommand(type, tl, m);
-            case TYPE: case NOTE:
+            case TYPE: case NOTE: case SCREEN_TASK:
                 return m.isEmpty() ? null : new VoiceCommand(type, "", m);
             case SCROLL:
                 return tl.equals("up") || tl.equals("down") ? new VoiceCommand(type, tl) : tl.isEmpty() ? new VoiceCommand(type, "down") : null;
@@ -431,7 +431,7 @@ public final class VoiceCommand {
     public static boolean isPrivate(Type t) {
         switch (t) {
             case READ_NOTIFICATIONS: case READ_NOTES: case CLEAR_NOTES: case READ_SCREEN: case TAP: case TYPE: case SET_NAME: case SCREENSHOT:
-            case BRIEFING: case CALENDAR: case MISSED_CALLS: case CALL_BACK: case REMEMBER: case FORGET: case READ_MEMORY:
+            case BRIEFING: case CALENDAR: case MISSED_CALLS: case CALL_BACK: case REMEMBER: case FORGET: case READ_MEMORY: case SCREEN_TASK:
                 return true;
             default:
                 return false;

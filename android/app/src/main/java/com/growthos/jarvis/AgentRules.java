@@ -1,0 +1,127 @@
+package com.growthos.jarvis;
+
+import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * Pure-Java rules of the screen agent (unit-tested): which spoken words start it, which taps need a
+ * spoken "yes" first, and what is hidden before screen text leaves the phone.
+ */
+public final class AgentRules {
+    private AgentRules() { }
+
+    // ---------- starting the agent ----------
+
+    /** "agent, open amazon and ...", "do this on screen: ...", "do it for me: ...". */
+    private static final Pattern EXPLICIT = Pattern.compile("^(?:(?:hey\\s+)?(?:jarvis|kalki)\\s+)?(?:please\\s+)?"
+            + "(?:screen agent|agent|automate|do it for me|do this for me|do this on (?:the )?screen|on (?:the )?screen|step by step)\\s*(?:and\\s+|to\\s+)?(.+)$");
+    /** Verbs of things done on a screen. Three or more in one sentence is a job for the agent. */
+    private static final Pattern VERB = Pattern.compile("\\b(?:open|go to|search|find|tap|click|press|select|choose|pick|type|write|enter|scroll|swipe|play|add|like|subscribe|follow|turn on|turn off|switch on|switch off|enable|disable|book|fill|check|show|set|change|save|download)\\b");
+    private static final Pattern THEN = Pattern.compile("\\b(?:then|after that|next)\\b");
+    /** Words that only make sense on a screen (so "check weather, set alarm and turn on torch" stays a normal command). */
+    private static final Pattern SCREEN_WORD = Pattern.compile("\\b(?:tap|click|press|select|choose|pick|type|scroll|swipe|fill|add to cart|add it to|like (?:the|this|it)|subscribe|follow|the (?:first|second|third|top|last) (?:one|result|video|item|link|product|option))\\b");
+
+    /**
+     * The goal to give the agent, or null when Jarvis's normal commands should handle the words.
+     * "open YouTube and search songs" stays a normal command; three or more screen steps go to the agent.
+     */
+    public static String goal(String heard) {
+        if (heard == null) return null;
+        String t = heard.toLowerCase(Locale.ROOT).replaceAll("[.!?]+", " ").replaceAll("\\s+", " ").trim();
+        Matcher m = EXPLICIT.matcher(t);
+        if (m.matches()) { String g = m.group(1).replaceFirst("^[,:]\\s*", "").trim(); return g.isEmpty() ? null : g; }
+        int verbs = 0;
+        Matcher v = VERB.matcher(t);
+        while (v.find()) verbs++;
+        boolean screen = SCREEN_WORD.matcher(t).find();
+        if (screen && (verbs >= 3 || (verbs >= 2 && THEN.matcher(t).find()))) return t;
+        return null;
+    }
+
+    // ---------- numbers on screen ----------
+
+    private static final String WORDS = "one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty";
+    private static final Pattern SHOW_NUMBERS = Pattern.compile("^(?:show|display|put|give)\\s+(?:me\\s+)?(?:the\\s+)?(?:numbers|number|labels|grid)(?:\\s+on\\s+(?:the\\s+)?screen)?$|^(?:number|label)\\s+(?:the\\s+)?(?:screen|buttons)$");
+    private static final Pattern HIDE_NUMBERS = Pattern.compile("^(?:hide|remove|clear|close)\\s+(?:the\\s+)?(?:numbers|number|labels|grid)$");
+    private static final Pattern TAP_NUMBER = Pattern.compile("^(?:tap|click|press|select|open|choose)?\\s*(?:on\\s+)?(?:number\\s+|no\\s+|item\\s+)?(\\d{1,2}|" + WORDS + ")$");
+
+    public static boolean showNumbers(String t) { return SHOW_NUMBERS.matcher(clean(t)).matches(); }
+    public static boolean hideNumbers(String t) { return HIDE_NUMBERS.matcher(clean(t)).matches(); }
+
+    /** "tap 5", "number 12", "click seven", or just "5". 0 if the words are not a number tap. */
+    public static int tapNumber(String t) {
+        Matcher m = TAP_NUMBER.matcher(clean(t));
+        if (!m.matches()) return 0;
+        String n = m.group(1);
+        if (Character.isDigit(n.charAt(0))) return Integer.parseInt(n);
+        String[] w = WORDS.split("\\|");
+        for (int i = 0; i < w.length; i++) if (w[i].equals(n)) return i + 1;
+        return 0;
+    }
+
+    // ---------- gestures ----------
+
+    private static final Pattern SWIPE = Pattern.compile("^(?:swipe|scroll|slide|move)\\s+(?:to\\s+(?:the\\s+)?)?(left|right)(?:\\s+(?:side|please))?$|^(?:next|previous)\\s+(?:photo|picture|image|page|tab|story)$");
+
+    /** "swipe left" -> "left", "next photo" -> "left", "previous photo" -> "right". Null otherwise. */
+    public static String swipe(String t) {
+        String c = clean(t);
+        Matcher m = SWIPE.matcher(c);
+        if (!m.matches()) return null;
+        if (m.group(1) != null) return m.group(1);
+        return c.startsWith("next") ? "left" : "right";
+    }
+
+    private static final Pattern LONG_PRESS = Pattern.compile("^(?:long press|long tap|press and hold|hold)\\s+(?:on\\s+)?(?:the\\s+)?(.+)$");
+
+    /** "long press Ravi" -> "ravi". Null otherwise. */
+    public static String longPress(String t) {
+        Matcher m = LONG_PRESS.matcher(clean(t));
+        return m.matches() ? m.group(1).trim() : null;
+    }
+
+    // ---------- safety ----------
+
+    /** Buttons whose tap sends, pays, buys, deletes, calls or can't be undone. Jarvis asks "Shall I?" first. */
+    private static final Pattern SENSITIVE = Pattern.compile("(?i).*\\b(?:send|sent|post|publish|share|tweet|reply|submit|pay|payment|buy|purchase|order|place order|checkout|check out|proceed|book now|"
+            + "subscribe|donate|transfer|delete|remove|erase|clear all|clear data|uninstall|install|reset|format|factory|block|report|unfriend|unfollow|leave group|exit group|"
+            + "call|video call|confirm|accept|agree|allow|grant|sign out|log out|logout|sign in|log in|login|password|forward|archive|discard|deactivate)\\b.*");
+
+    public static boolean sensitive(String label) { return label != null && SENSITIVE.matcher(label).matches(); }
+
+    /** Codes Jarvis never types for the agent: OTPs, PINs, card or account numbers (4+ digits on their own). */
+    private static final Pattern SECRET = Pattern.compile("^[\\d\\s-]{4,}$");
+
+    public static boolean looksSecret(String text) { return text != null && SECRET.matcher(text.trim()).matches(); }
+
+    private static final Pattern LONG_DIGITS = Pattern.compile("\\d[\\d\\s-]{2,}\\d");
+    private static final Pattern EMAIL = Pattern.compile("[\\w.+-]+@[\\w-]+\\.[\\w.]+");
+
+    /**
+     * Hides what Gemini doesn't need before screen text leaves the phone: numbers with 4 or more
+     * digits (OTPs, phone, card and account numbers) and e-mail addresses.
+     */
+    public static String redact(String s) {
+        if (s == null) return "";
+        String r = EMAIL.matcher(s).replaceAll("[email]");
+        Matcher m = LONG_DIGITS.matcher(r);
+        StringBuffer b = new StringBuffer();
+        while (m.find()) {
+            int digits = m.group().replaceAll("\\D", "").length();
+            m.appendReplacement(b, digits >= 4 ? "[number]" : Matcher.quoteReplacement(m.group()));
+        }
+        m.appendTail(b);
+        return b.toString();
+    }
+
+    /** "stop", "cancel", "enough": ends the agent's job. */
+    public static boolean isStop(String t) {
+        return clean(t).matches("(?:stop|cancel|enough|leave it|stop it|abort|quit|no stop|halt)(?: it| now| jarvis| boss| please)*");
+    }
+
+    static String clean(String t) {
+        String s = t == null ? "" : t.toLowerCase(Locale.ROOT).replaceAll("[.!?,]+", " ").replaceAll("\\s+", " ").trim();
+        return s.replaceFirst("^(?:hey\\s+)?(?:jarvis|kalki)\\s+", "").replaceFirst("^(?:please|can you|ok|okay)\\s+", "");
+    }
+}

@@ -42,11 +42,12 @@ public final class WhatsAppSender extends AccessibilityService {
     @Override protected void onServiceConnected() {
         super.onServiceConnected();
         instance = this;
+        ScreenAgent.attach();
         // Switched back on: remove the "turned off for your payment app" note.
         try { ((android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE)).cancel(PAY_NOTIFICATION_ID); } catch (Exception ignored) { }
     }
-    @Override public boolean onUnbind(android.content.Intent i) { if (instance == this) instance = null; return super.onUnbind(i); }
-    @Override public void onDestroy() { if (instance == this) instance = null; super.onDestroy(); }
+    @Override public boolean onUnbind(android.content.Intent i) { if (instance == this) { ScreenAgent.detach(); instance = null; } return super.onUnbind(i); }
+    @Override public void onDestroy() { if (instance == this) { ScreenAgent.detach(); instance = null; } super.onDestroy(); }
 
     /** Money apps Jarvis never touches (banking, UPI, wallets, trading). */
     private static final Pattern BLOCKED = Pattern.compile("(?i).*(bank|upi|paytm|phonepe|paisa|nbu\\.|wallet|mobikwik|dreamplug|freecharge|bhim|npci|sbi|hdfc|icici|axis|kotak|zerodha|groww|upstox|angelbroking|trading|finance|loan|insurance|authenticator|password|keepass|bitwarden|1password|lastpass|\\.pay\\b|pay$).*");
@@ -243,6 +244,17 @@ public final class WhatsAppSender extends AccessibilityService {
         Rect r = new Rect(); n.getBoundsInScreen(r);
         Path p = new Path(); p.moveTo(r.centerX(), r.centerY());
         return s.dispatchGesture(new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(p, 0, 60)).build(), null, null) ? label : null;
+    }
+
+    /** The label "tap" would tap for these words, without tapping. Null if nothing matches. */
+    static String peek(String spoken) {
+        WhatsAppSender s = instance;
+        AccessibilityNodeInfo root = s == null ? null : s.appRoot();
+        if (root == null) return null;
+        AccessibilityNodeInfo[] best = {null};
+        int[] bestScore = {0};
+        findLabel(root, AppMatcher.norm(spoken), best, bestScore, 0);
+        return best[0] == null ? null : label(best[0]);
     }
 
     private static String label(AccessibilityNodeInfo n) {
@@ -446,6 +458,60 @@ public final class WhatsAppSender extends AccessibilityService {
         if (r.isEmpty()) return false;
         Path p = new Path(); p.moveTo(r.centerX(), r.centerY());
         return s.dispatchGesture(new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(p, 0, 60)).build(), null, null);
+    }
+
+    // ---------- used by ScreenAgent ----------
+
+    /** The running helper, or null when Jarvis control is off. */
+    static WhatsAppSender service() { return instance; }
+
+    /** Root of the app on screen that Jarvis may control (never money or password apps), or null. */
+    static AccessibilityNodeInfo controlRoot() { WhatsAppSender s = instance; return s == null ? null : s.appRoot(); }
+
+    static boolean clickNode(AccessibilityNodeInfo n) { WhatsAppSender s = instance; return s != null && n != null && click(s, n); }
+
+    /** Press and hold (for example to select a chat or a message). */
+    static boolean longPressNode(AccessibilityNodeInfo n) {
+        WhatsAppSender s = instance;
+        if (s == null || n == null) return false;
+        AccessibilityNodeInfo t = n;
+        while (t != null && !t.isLongClickable()) t = t.getParent();
+        if (t != null && t.performAction(AccessibilityNodeInfo.ACTION_LONG_CLICK)) return true;
+        Rect r = new Rect(); n.getBoundsInScreen(r);
+        if (r.isEmpty()) return false;
+        Path p = new Path(); p.moveTo(r.centerX(), r.centerY());
+        return s.dispatchGesture(new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(p, 0, 800)).build(), null, null);
+    }
+
+    /** A finger swipe across the app on screen: "left" shows the next photo/page, "right" the previous one. */
+    static boolean swipe(String dir) {
+        WhatsAppSender s = instance;
+        AccessibilityNodeInfo root = s == null ? null : s.appRoot();
+        if (root == null) return false;
+        Rect r = new Rect(); root.getBoundsInScreen(r);
+        float y = r.top + r.height() * 0.5f, left = r.left + r.width() * 0.15f, right = r.left + r.width() * 0.85f;
+        Path p = new Path();
+        boolean toLeft = "left".equals(dir);
+        p.moveTo(toLeft ? right : left, y);
+        p.lineTo(toLeft ? left : right, y);
+        return s.dispatchGesture(new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(p, 0, 300)).build(), null, null);
+    }
+
+    /** Scrolls one list (or the whole screen) in a direction: down, up, left or right. */
+    static boolean scrollNode(AccessibilityNodeInfo n, String dir) {
+        if (n == null) return "up".equals(dir) ? scroll(false) : "left".equals(dir) || "right".equals(dir) ? swipe("left".equals(dir) ? "right" : "left") : scroll(true);
+        AccessibilityNodeInfo t = n;
+        while (t != null && !t.isScrollable()) t = t.getParent();
+        if (t == null) return scrollNode(null, dir);
+        boolean back = "up".equals(dir) || "left".equals(dir);
+        return t.performAction(back ? AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD : AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) || scrollNode(null, dir);
+    }
+
+    /** Types into one text box (never a password box). Enter = also press the keyboard's Search/Go key. */
+    static boolean typeInto(AccessibilityNodeInfo box, String text, boolean enter) {
+        if (box == null || !box.isEditable() || box.isPassword() || !setText(box, text)) return false;
+        if (enter) main.postDelayed(() -> pressEnter(box), 300);
+        return true;
     }
 
     /** Home, recent apps, notifications. These work on any screen. */
