@@ -39,12 +39,59 @@ public final class WhatsAppSender extends AccessibilityService {
     static final String YOUTUBE = "com.google.android.youtube";
     private static volatile WhatsAppSender instance;
 
-    @Override protected void onServiceConnected() { super.onServiceConnected(); instance = this; }
+    @Override protected void onServiceConnected() {
+        super.onServiceConnected();
+        instance = this;
+        // Switched back on: remove the "turned off for your payment app" note.
+        try { ((android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE)).cancel(PAY_NOTIFICATION_ID); } catch (Exception ignored) { }
+    }
     @Override public boolean onUnbind(android.content.Intent i) { if (instance == this) instance = null; return super.onUnbind(i); }
     @Override public void onDestroy() { if (instance == this) instance = null; super.onDestroy(); }
 
     /** Money apps Jarvis never touches (banking, UPI, wallets, trading). */
     private static final Pattern BLOCKED = Pattern.compile("(?i).*(bank|upi|paytm|phonepe|paisa|nbu\\.|wallet|mobikwik|dreamplug|freecharge|bhim|npci|sbi|hdfc|icici|axis|kotak|zerodha|groww|upstox|angelbroking|trading|finance|loan|insurance|authenticator|password|keepass|bitwarden|1password|lastpass|\\.pay\\b|pay$).*");
+
+    /**
+     * Payment and bank apps (UPI, wallets, banks). PhonePe, Paytm, Google Pay and bank apps refuse
+     * to work, or show "turn off accessibility apps", while any non-Play-Store accessibility helper
+     * is switched on. Ignoring their screens in code is not enough, because they check what is
+     * switched on, not what Jarvis does. So when one of them opens, Jarvis control switches itself
+     * off (see payAppOpened) and the user can switch it back on from a notification.
+     */
+    static final Pattern PAY_APP = Pattern.compile("(?i)("
+            + "com\\.phonepe\\..*|net\\.one97\\.paytm.*|com\\.paytm\\..*|com\\.google\\.android\\.apps\\.nbu\\.paisa\\..*"
+            + "|in\\.org\\.npci\\..*|.*\\bbhim\\b.*|com\\.dreamplug\\..*|com\\.mobikwik.*|com\\.freecharge\\..*|money\\.super\\..*|com\\.naviapp.*"
+            + "|.*\\bupi\\b.*|.*bank.*|com\\.sbi\\..*|.*yono.*|.*hdfc.*|.*icici.*|com\\.axis\\..*|.*kotak.*|com\\.msf\\.kbank.*"
+            + ")");
+
+    static boolean payApp(CharSequence pkg) { return pkg != null && pkg.length() > 0 && PAY_APP.matcher(pkg).matches(); }
+
+    private static final String PAY_CHANNEL = "jarvis_control";
+    private static final int PAY_NOTIFICATION_ID = 4107;
+
+    /** A payment app came to the front: stop all pending actions and switch Jarvis control off. */
+    private void payAppOpened(CharSequence pkg) {
+        disarm();
+        pendingCall = null;
+        try {
+            android.app.NotificationManager nm = (android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            if (nm != null) {
+                nm.createNotificationChannel(new android.app.NotificationChannel(PAY_CHANNEL, "Jarvis control", android.app.NotificationManager.IMPORTANCE_DEFAULT));
+                android.content.Intent open = new android.content.Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+                android.app.PendingIntent pi = android.app.PendingIntent.getActivity(this, 0, open, android.app.PendingIntent.FLAG_IMMUTABLE | android.app.PendingIntent.FLAG_UPDATE_CURRENT);
+                android.app.Notification n = new android.app.Notification.Builder(this, PAY_CHANNEL)
+                        .setSmallIcon(android.R.drawable.ic_lock_idle_lock)
+                        .setContentTitle("Jarvis control turned off for your payment app")
+                        .setContentText("So UPI and bank apps work safely. After paying, tap here to turn it back on.")
+                        .setStyle(new android.app.Notification.BigTextStyle().bigText("Payment apps like PhonePe, Paytm and Google Pay block payments while a screen helper is on, so Jarvis switched its control off. Your other Jarvis features still work. After paying, tap here and switch on \"Jarvis control\" again."))
+                        .setContentIntent(pi)
+                        .setAutoCancel(true)
+                        .build();
+                nm.notify(PAY_NOTIFICATION_ID, n);
+            }
+        } catch (Exception ignored) { } // no notification permission: control still turns off
+        disableSelf();
+    }
 
     static boolean blocked(CharSequence pkg) { return pkg == null || BLOCKED.matcher(pkg).matches(); }
 
@@ -467,6 +514,10 @@ public final class WhatsAppSender extends AccessibilityService {
     }
 
     @Override public void onAccessibilityEvent(AccessibilityEvent e) {
+        if (e != null && e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && payApp(e.getPackageName())) {
+            payAppOpened(e.getPackageName());
+            return;
+        }
         if (pendingCall != null && pendingPkg != null && e != null && pendingPkg.contentEquals(e.getPackageName() == null ? "" : e.getPackageName())) {
             AccessibilityNodeInfo r = getRootInActiveWindow();
             if (r != null && handleCall(r, pendingPkg)) return;
