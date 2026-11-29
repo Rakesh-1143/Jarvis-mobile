@@ -292,10 +292,13 @@ public final class WakeWordService extends Service {
         } catch (SecurityException e) { fail("Microphone permission is missing"); return; }
         if (rec.getState() != AudioRecord.STATE_INITIALIZED) { rec.release(); retryLater("Microphone is busy. Trying again."); return; }
         // Removes Jarvis's own voice from the mic where the phone supports it, so "Hey Jarvis" is heard while it talks.
+        // The filters are only switched on during a conversation: on the Moto G31 they bend the sound enough that the
+        // "Hey Jarvis" model stops firing, so while waiting for the wake word the mic stays unfiltered.
         android.media.audiofx.AcousticEchoCanceler aec = null;
         android.media.audiofx.NoiseSuppressor ns = null;
-        try { if (android.media.audiofx.AcousticEchoCanceler.isAvailable()) { aec = android.media.audiofx.AcousticEchoCanceler.create(rec.getAudioSessionId()); if (aec != null) aec.setEnabled(true); } } catch (Throwable ignored) { }
-        try { if (android.media.audiofx.NoiseSuppressor.isAvailable()) { ns = android.media.audiofx.NoiseSuppressor.create(rec.getAudioSessionId()); if (ns != null) ns.setEnabled(true); } } catch (Throwable ignored) { }
+        try { if (android.media.audiofx.AcousticEchoCanceler.isAvailable()) { aec = android.media.audiofx.AcousticEchoCanceler.create(rec.getAudioSessionId()); if (aec != null) aec.setEnabled(false); } } catch (Throwable ignored) { }
+        try { if (android.media.audiofx.NoiseSuppressor.isAvailable()) { ns = android.media.audiofx.NoiseSuppressor.create(rec.getAudioSessionId()); if (ns != null) ns.setEnabled(false); } } catch (Throwable ignored) { }
+        boolean filtersOn = false;
         FastEars.Session asr = null;
         String lastPartial = "";
         long lastTriggerAt = 0, callChecks = 0;
@@ -316,6 +319,12 @@ public final class WakeWordService extends Service {
                 int n = rec.read(chunk, 0, chunk.length, AudioRecord.READ_BLOCKING);
                 if (n < 0) { retryLater("Microphone stopped (" + n + "). Trying again."); return; }
                 if (n != chunk.length) continue;
+                boolean wantFilters = mode == Mode.RESPONDING;
+                if (wantFilters != filtersOn) {
+                    filtersOn = wantFilters;
+                    if (aec != null) try { aec.setEnabled(wantFilters); } catch (Throwable ignored) { }
+                    if (ns != null) try { ns.setEnabled(wantFilters); } catch (Throwable ignored) { }
+                }
                 // ----- fast listening: words appear while you speak; ends after a short pause -----
                 if (asr == null && asrWanted && !stopping && mode == Mode.RESPONDING) {
                     com.k2fsa.sherpa.onnx.OnlineRecognizer r = FastEars.recognizer(this);
