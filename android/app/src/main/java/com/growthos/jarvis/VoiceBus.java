@@ -48,6 +48,8 @@ public final class VoiceBus {
         void ask(String text, Consumer<String> answer);
         /** Ends the turn without speaking. */
         void done();
+        /** Says "still working" so Jarvis doesn't end a long task after 30 seconds (no sound). */
+        default void working() { }
         /** False once the turn is over or the user interrupted it. */
         boolean active();
     }

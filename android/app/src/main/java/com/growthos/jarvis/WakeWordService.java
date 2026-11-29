@@ -549,6 +549,8 @@ public final class WakeWordService extends Service {
         }
 
         @Override public void done() { main.post(() -> { if (!active()) return; finished = true; endInteraction(); }); }
+
+        @Override public void working() { main.post(() -> { if (active()) keepAlive(); }); }
     }
 
     /** Used by VoiceBus.interrupt(). */

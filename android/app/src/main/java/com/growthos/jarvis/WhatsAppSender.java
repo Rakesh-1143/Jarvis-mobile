@@ -42,11 +42,19 @@ public final class WhatsAppSender extends AccessibilityService {
     @Override protected void onServiceConnected() {
         super.onServiceConnected();
         instance = this;
+        VoiceBus.addHandler(ScreenAgent.get(getApplicationContext()));
         // Switched back on: remove the "turned off for your payment app" note.
         try { ((android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE)).cancel(PAY_NOTIFICATION_ID); } catch (Exception ignored) { }
     }
-    @Override public boolean onUnbind(android.content.Intent i) { if (instance == this) instance = null; return super.onUnbind(i); }
-    @Override public void onDestroy() { if (instance == this) instance = null; super.onDestroy(); }
+    @Override public boolean onUnbind(android.content.Intent i) { stopAgent(); return super.onUnbind(i); }
+    @Override public void onDestroy() { stopAgent(); super.onDestroy(); }
+
+    private void stopAgent() {
+        if (instance != this) return;
+        instance = null;
+        ScreenAgent.get(getApplicationContext()).cancel();
+        VoiceBus.removeHandler(ScreenAgent.get(getApplicationContext()));
+    }
 
     /** Money apps Jarvis never touches (banking, UPI, wallets, trading). */
     private static final Pattern BLOCKED = Pattern.compile("(?i).*(bank|upi|paytm|phonepe|paisa|nbu\\.|wallet|mobikwik|dreamplug|freecharge|bhim|npci|sbi|hdfc|icici|axis|kotak|zerodha|groww|upstox|angelbroking|trading|finance|loan|insurance|authenticator|password|keepass|bitwarden|1password|lastpass|\\.pay\\b|pay$).*");
@@ -73,6 +81,7 @@ public final class WhatsAppSender extends AccessibilityService {
     private void payAppOpened(CharSequence pkg) {
         disarm();
         pendingCall = null;
+        ScreenAgent.get(getApplicationContext()).cancel();
         try {
             android.app.NotificationManager nm = (android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE);
             if (nm != null) {
@@ -227,6 +236,14 @@ public final class WhatsAppSender extends AccessibilityService {
     /** Taps the visible item whose text or label best matches the spoken words. Returns its label or null. */
     static String tap(String spoken) {
         WhatsAppSender s = instance;
+        AccessibilityNodeInfo n = find(spoken);
+        if (s == null || n == null) return null;
+        return click(s, n) ? label(n) : null;
+    }
+
+    /** The visible item whose text or label best matches the spoken words, or null. */
+    static AccessibilityNodeInfo find(String spoken) {
+        WhatsAppSender s = instance;
         if (s == null) return null;
         AccessibilityNodeInfo root = s.appRoot();
         if (root == null) return null;
@@ -234,18 +251,58 @@ public final class WhatsAppSender extends AccessibilityService {
         AccessibilityNodeInfo[] best = {null};
         int[] bestScore = {0};
         findLabel(root, q, best, bestScore, 0);
-        AccessibilityNodeInfo n = best[0];
-        if (n == null) return null;
-        String label = label(n);
-        AccessibilityNodeInfo t = n;
-        while (t != null && !t.isClickable()) t = t.getParent();
-        if (t != null && t.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return label;
-        Rect r = new Rect(); n.getBoundsInScreen(r);
-        Path p = new Path(); p.moveTo(r.centerX(), r.centerY());
-        return s.dispatchGesture(new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(p, 0, 60)).build(), null, null) ? label : null;
+        return best[0];
     }
 
-    private static String label(AccessibilityNodeInfo n) {
+    /** Taps this item (or its clickable parent), else taps its middle with a finger gesture. */
+    static boolean tapNode(AccessibilityNodeInfo n) {
+        WhatsAppSender s = instance;
+        return s != null && n != null && click(s, n);
+    }
+
+    /** Package of the window in front, even a money app or the lock screen (to refuse acting there). */
+    static String frontPackage() {
+        WhatsAppSender s = instance;
+        AccessibilityNodeInfo r = s == null ? null : s.getRootInActiveWindow();
+        return r == null || r.getPackageName() == null ? null : r.getPackageName().toString();
+    }
+
+    /**
+     * Items on screen the agent may use: buttons, text boxes, lists and short text, top to bottom.
+     * Never password boxes, never money apps (appRoot skips them). Nothing is stored.
+     */
+    static List<AccessibilityNodeInfo> elements(int max) {
+        WhatsAppSender s = instance;
+        List<AccessibilityNodeInfo> out = new ArrayList<>();
+        AccessibilityNodeInfo root = s == null ? null : s.appRoot();
+        if (root == null) return out;
+        collectElements(root, out, max, 0);
+        Collections.sort(out, (a, b) -> { Rect ra = new Rect(), rb = new Rect(); a.getBoundsInScreen(ra); b.getBoundsInScreen(rb); return ra.top != rb.top ? ra.top - rb.top : ra.left - rb.left; });
+        return out;
+    }
+
+    private static void collectElements(AccessibilityNodeInfo n, List<AccessibilityNodeInfo> out, int max, int depth) {
+        if (n == null || depth > 40 || out.size() >= max) return;
+        if (n.isVisibleToUser() && !n.isPassword()) {
+            boolean useful = n.isEditable() || n.isScrollable() || (!label(n).trim().isEmpty() && (n.isClickable() || label(n).length() <= 60));
+            if (useful) out.add(n);
+        }
+        for (int i = 0; i < n.getChildCount(); i++) collectElements(n.getChild(i), out, max, depth + 1);
+    }
+
+    /** Scrolls this list, or the main list when n is null. */
+    static boolean scrollNode(AccessibilityNodeInfo n, boolean down) {
+        if (n == null) return scroll(down);
+        return n.performAction(down ? AccessibilityNodeInfo.ACTION_SCROLL_FORWARD : AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD) || scroll(down);
+    }
+
+    /** Types into this text box (replacing its text). Never into password boxes. */
+    static boolean typeInto(AccessibilityNodeInfo box, String text) { return box != null && box.isEditable() && setText(box, text); }
+
+    /** Presses the keyboard's Enter/Search key on this box. */
+    static void enter(AccessibilityNodeInfo box) { if (box != null) pressEnter(box); }
+
+    static String label(AccessibilityNodeInfo n) {
         CharSequence t = n.getText() != null && n.getText().length() > 0 ? n.getText() : n.getContentDescription();
         return t == null ? "" : t.toString();
     }

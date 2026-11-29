@@ -157,6 +157,37 @@ final class GeminiClient {
         return last;
     }
 
+    /**
+     * One plain request with its own instructions and no chat history (used by the screen agent).
+     * Returns the reply text, or null if Gemini can't be reached. Blocking.
+     */
+    static String plan(Context c, String system, String prompt) {
+        String key = getKey(c);
+        if (key.isEmpty() || !online(c)) return null;
+        for (String model : modelOrder()) {
+            try {
+                JSONObject body = new JSONObject()
+                        .put("systemInstruction", new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("text", system))))
+                        .put("contents", new JSONArray().put(turn("user", prompt)))
+                        .put("generationConfig", new JSONObject().put("maxOutputTokens", 512).put("temperature", 0).put("responseMimeType", "application/json"));
+                HttpURLConnection h = (HttpURLConnection) new URL("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent").openConnection();
+                h.setConnectTimeout(8000); h.setReadTimeout(15000);
+                h.setRequestMethod("POST"); h.setDoOutput(true);
+                h.setRequestProperty("Content-Type", "application/json");
+                h.setRequestProperty("x-goog-api-key", key);
+                try (OutputStream o = h.getOutputStream()) { o.write(body.toString().getBytes(StandardCharsets.UTF_8)); }
+                int code = h.getResponseCode();
+                String resp = read(code >= 400 ? h.getErrorStream() : h.getInputStream());
+                if (code != 200) continue;
+                String text = replyText(new JSONObject(resp)).trim();
+                if (text.isEmpty()) continue;
+                worked(model);
+                return text;
+            } catch (Exception ignored) { }
+        }
+        return null;
+    }
+
     /** The reply's text parts joined, skipping "thought" parts that thinking models may add. */
     static String replyText(JSONObject j) throws Exception {
         JSONArray parts = j.getJSONArray("candidates").getJSONObject(0).getJSONObject("content").getJSONArray("parts");
