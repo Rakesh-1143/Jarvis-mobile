@@ -23,7 +23,14 @@ import org.json.JSONObject;
  */
 final class GeminiClient {
     static final String PREFS = "jarvis_ai", KEY = "gemini_key";
-    private static final String[] MODELS = {"gemini-3.6-flash", "gemini-3.5-flash", "gemini-3.1-flash-lite"};
+    /**
+     * Tried in this order (the last one that answered goes first). Each model has its own free-tier limit, so when one
+     * is full (HTTP 429) the next one usually still works. The "-latest" names are Google's aliases that keep working
+     * when a version is retired; models Google says don't exist (404) are skipped and the list is refreshed from Google.
+     */
+    private static final String[] DEFAULT_MODELS = {"gemini-3.6-flash", "gemini-3.5-flash", "gemini-3.1-flash-lite",
+            "gemini-flash-latest", "gemini-flash-lite-latest", "gemini-2.5-flash", "gemini-2.5-flash-lite"};
+    private static volatile String[] MODELS = DEFAULT_MODELS;
     private static final String SYSTEM = "You are KALKI (Jarvis), a voice assistant on the user's Android phone. The user is called Boss. "
             + "Your reply is spoken aloud: answer in 1 to 3 short sentences of plain text, no markdown, lists, emojis or links. "
             + "Use Telugu or Teluglish only if the user does. If you don't know a live fact (news, prices, weather), say so briefly. "
@@ -97,70 +104,213 @@ final class GeminiClient {
     private static volatile int preferred = 0;
 
     private static String[] modelOrder() {
-        String[] out = new String[MODELS.length];
-        int p = preferred;
-        out[0] = MODELS[p];
-        for (int i = 0, j = 1; i < MODELS.length; i++) if (i != p) out[j++] = MODELS[i];
+        String[] ms = MODELS;
+        String[] out = new String[ms.length];
+        int p = Math.min(preferred, ms.length - 1);
+        out[0] = ms[p];
+        for (int i = 0, j = 1; i < ms.length; i++) if (i != p) out[j++] = ms[i];
         return out;
     }
 
     private static void worked(String model) {
-        for (int i = 0; i < MODELS.length; i++) if (MODELS[i].equals(model)) preferred = i;
+        String[] ms = MODELS;
+        for (int i = 0; i < ms.length; i++) if (ms[i].equals(model)) preferred = i;
     }
 
-    /** Marks the pause between the first and the second try of every model. */
-    private static final String PAUSE = "pause";
-    /** How long Google asked this thread to wait (0 = it never said "too many requests" or "busy"). */
-    private static final ThreadLocal<long[]> busyWait = ThreadLocal.withInitial(() -> new long[]{0});
-    /** True when the last failed call failed because the free Gemini limit was reached. */
-    private static volatile boolean lastWasLimit;
+    // ---- Reliable calls: retries, free-tier limits, clear reasons ----
+
+    enum Problem { NONE, NO_KEY, OFFLINE, BAD_KEY, RATE_LIMIT, DAILY_LIMIT, BUSY, TIMEOUT, NO_MODEL, EMPTY }
+
+    /** Why the last Gemini call failed (NONE after a good answer). */
+    static volatile Problem lastProblem = Problem.NONE;
+    /** Models Google said don't exist for this key (404). */
+    private static final java.util.Set<String> missing = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    /** Model -> time (elapsedRealtime) until which its free limit is full. */
+    private static final java.util.Map<String, Long> coolUntil = new java.util.concurrent.ConcurrentHashMap<>();
+    private static volatile long discoveredAt;
+
+    /** A short spoken reason for the last failure. */
+    static String problemText() { return problemText(lastProblem); }
+
+    static String problemText(Problem p) {
+        switch (p) {
+            case NO_KEY: return "Boss, I need your Gemini key. Paste it in KALKI settings, under Gemini API key.";
+            case OFFLINE: return "Boss, internet is unavailable.";
+            case BAD_KEY: return "Boss, your Gemini key was refused. Please paste a new key in KALKI settings.";
+            case RATE_LIMIT: return "Boss, Gemini's free limit is full for a minute.";
+            case DAILY_LIMIT: return "Boss, Gemini's free limit for today is used up. It resets tomorrow, or you can paste another key.";
+            case TIMEOUT: return "Boss, Gemini is too slow right now.";
+            case NO_MODEL: return "Boss, Gemini has no model for this key right now.";
+            case EMPTY: return "Boss, Gemini gave no answer.";
+            default: return "Boss, I couldn't reach Gemini right now.";
+        }
+    }
+
+    /** Told when a call has to wait for the free limit, so the caller can tell the user and keep the turn alive. */
+    interface WaitListener { void waiting(long ms); }
+
+    interface Check { boolean ok(String text); }
+
+    /** How many seconds Google asks us to wait (from "retryDelay": "23s"), or -1. */
+    static long retryDelayMs(String body) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"retryDelay\"\\s*:\\s*\"(\\d+(?:\\.\\d+)?)s\"").matcher(body == null ? "" : body);
+        if (!m.find()) return -1;
+        try { return (long) (Double.parseDouble(m.group(1)) * 1000); } catch (Exception e) { return -1; }
+    }
+
+    /** True when a 429 means the daily (not per-minute) free quota is used up. */
+    static boolean dailyLimit(String body) {
+        return body != null && (body.contains("PerDay") || body.contains("per day"));
+    }
+
+    static boolean keyProblem(int code, String body) {
+        return (code == 400 || code == 401 || code == 403) && body != null
+                && (body.contains("API_KEY") || body.contains("API key") || body.contains("PERMISSION_DENIED"));
+    }
+
+    static boolean modelMissing(int code, String body) {
+        return code == 404 || (code == 400 && body != null && (body.contains("is not found") || body.contains("not supported for generateContent")));
+    }
+
+    private static final class Reply { int code = -1; String body = ""; }
+
+    private static Reply post(String key, String model, JSONObject body, int readMs) {
+        Reply r = new Reply();
+        HttpURLConnection h = null;
+        try {
+            h = (HttpURLConnection) new URL("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent").openConnection();
+            h.setConnectTimeout(8000); h.setReadTimeout(readMs);
+            h.setRequestMethod("POST"); h.setDoOutput(true);
+            h.setRequestProperty("Content-Type", "application/json");
+            h.setRequestProperty("x-goog-api-key", key);
+            try (OutputStream o = h.getOutputStream()) { o.write(body.toString().getBytes(StandardCharsets.UTF_8)); }
+            r.code = h.getResponseCode();
+            r.body = read(r.code >= 400 ? h.getErrorStream() : h.getInputStream());
+        } catch (java.net.SocketTimeoutException e) {
+            r.code = -2;
+        } catch (Exception e) {
+            r.code = -1;
+        } finally { if (h != null) h.disconnect(); }
+        return r;
+    }
 
     /**
-     * Every model once; then, only if Google answered "too many requests" (429) or "busy" (5xx),
-     * a short pause and every model once more. A free Gemini key allows only a few calls a minute,
-     * so a quick command after another one used to fail at once.
+     * Sends one request, trying models in order. Retries on busy (5xx), timeouts and free-limit (429) replies, waiting what
+     * Google asks for, within budgetMs in total. Returns the reply text that passes check, or null; lastProblem says why.
+     * Blocking; never call on the main thread.
      */
-    private static String[] attempts() {
-        busyWait.get()[0] = 0;
-        lastWasLimit = false;
-        String[] m = modelOrder();
-        String[] out = new String[m.length * 2 + 1];
-        System.arraycopy(m, 0, out, 0, m.length);
-        out[m.length] = PAUSE;
-        System.arraycopy(m, 0, out, m.length + 1, m.length);
-        return out;
+    static String generate(Context c, JSONObject body, int readMs, long budgetMs, Check check, WaitListener onWait) {
+        String key = getKey(c);
+        if (key.isEmpty()) { lastProblem = Problem.NO_KEY; return null; }
+        if (!online(c)) { lastProblem = Problem.OFFLINE; return null; }
+        long deadline = android.os.SystemClock.elapsedRealtime() + budgetMs;
+        Problem worst = Problem.BUSY;
+        boolean refreshed = false;
+        for (int round = 0; round < 4; round++) {
+            boolean triedAny = false;
+            for (String model : modelOrder()) {
+                if (missing.contains(model)) continue;
+                long now = android.os.SystemClock.elapsedRealtime();
+                Long cool = coolUntil.get(model);
+                if (cool != null && cool > now) { worst = limitProblem(worst, cool - now > 30 * 60 * 1000L); continue; }
+                if (now > deadline - 1500) break;
+                triedAny = true;
+                Reply r = post(key, model, body, (int) Math.max(4000, Math.min(readMs, deadline - now)));
+                if (r.code == 200) {
+                    try {
+                        String text = replyText(new JSONObject(r.body));
+                        if (check == null || check.ok(text)) { worked(model); coolUntil.remove(model); lastProblem = Problem.NONE; return text; }
+                    } catch (Exception ignored) { }
+                    worst = Problem.EMPTY;
+                    continue;
+                }
+                if (keyProblem(r.code, r.body)) { lastProblem = Problem.BAD_KEY; return null; }
+                if (modelMissing(r.code, r.body)) { missing.add(model); continue; }
+                if (r.code == 429) {
+                    boolean daily = dailyLimit(r.body);
+                    long wait = daily ? 60 * 60 * 1000L : retryDelayMs(r.body);
+                    if (wait < 0) wait = 15000;
+                    coolUntil.put(model, android.os.SystemClock.elapsedRealtime() + wait);
+                    worst = limitProblem(worst, daily);
+                    continue;
+                }
+                if (r.code == -2) { if (worst == Problem.BUSY) worst = Problem.TIMEOUT; continue; }
+                if (r.code == -1 && !online(c)) { lastProblem = Problem.OFFLINE; return null; }
+                // 500/503 overloaded, other errors: try the next model
+            }
+            if (!refreshed && allMissing()) { refreshed = true; refreshModels(key); round--; continue; }
+            if (allMissing()) { lastProblem = Problem.NO_MODEL; return null; }
+            // Wait for the soonest model to come back, or a short pause after busy errors, if the budget allows.
+            long now = android.os.SystemClock.elapsedRealtime();
+            long soonest = Long.MAX_VALUE;
+            for (String m : MODELS) {
+                if (missing.contains(m)) continue;
+                Long cool = coolUntil.get(m);
+                soonest = Math.min(soonest, cool == null || cool <= now ? now : cool);
+            }
+            long wait = soonest > now ? soonest - now : (triedAny ? 1500L * (round + 1) : 0);
+            if (wait <= 0 || now + wait > deadline - 3000) break;
+            if (onWait != null && wait >= 3000) onWait.waiting(wait);
+            try { Thread.sleep(wait); } catch (InterruptedException e) { break; }
+        }
+        lastProblem = worst;
+        return null;
     }
 
-    /** At the pause: waits as Google asked and returns true, or returns false (no second round needed). */
-    private static boolean pauseForRetry() {
-        long w = busyWait.get()[0];
-        busyWait.get()[0] = 0;
-        if (w <= 0) return false;
-        try { Thread.sleep(w); } catch (InterruptedException e) { Thread.currentThread().interrupt(); return false; }
+    /** A per-minute limit is told before a daily one, because it clears soon. */
+    private static Problem limitProblem(Problem worst, boolean daily) {
+        if (worst == Problem.RATE_LIMIT) return worst;
+        return daily ? Problem.DAILY_LIMIT : Problem.RATE_LIMIT;
+    }
+
+    private static boolean allMissing() {
+        for (String m : MODELS) if (!missing.contains(m)) return false;
         return true;
     }
 
-    /** Remembers a "too many requests" or "busy" answer so the second round runs. */
-    private static void noteFailure(int code, String resp) {
-        boolean limit = code == 429 || (resp != null && resp.contains("RESOURCE_EXHAUSTED"));
-        if (limit) lastWasLimit = true;
-        if (limit || code >= 500) busyWait.get()[0] = Math.max(busyWait.get()[0], retryDelayMs(resp));
+    /** Asks Google which Flash models this key may use, and uses those (at most once an hour). */
+    private static void refreshModels(String key) {
+        long now = android.os.SystemClock.elapsedRealtime();
+        if (discoveredAt != 0 && now - discoveredAt < 60 * 60 * 1000L) return;
+        discoveredAt = now;
+        HttpURLConnection h = null;
+        try {
+            h = (HttpURLConnection) new URL("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200").openConnection();
+            h.setConnectTimeout(8000); h.setReadTimeout(10000);
+            h.setRequestProperty("x-goog-api-key", key);
+            if (h.getResponseCode() != 200) return;
+            List<String> found = pickModels(new JSONObject(read(h.getInputStream())));
+            if (!found.isEmpty()) { MODELS = found.toArray(new String[0]); preferred = 0; missing.clear(); }
+        } catch (Exception ignored) {
+        } finally { if (h != null) h.disconnect(); }
     }
 
-    /** Google's "retryDelay": "7s" (or "7.5s") as milliseconds, kept between 1 and 6 seconds. */
-    static long retryDelayMs(String resp) {
-        long ms = 2000;
-        if (resp != null) {
-            java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"retryDelay\"[ ]*:[ ]*\"([0-9]+(?:[.][0-9]+)?)s\"").matcher(resp);
-            if (m.find()) { try { ms = (long) (Double.parseDouble(m.group(1)) * 1000); } catch (NumberFormatException ignored) { } }
+    /** Text Flash models from a models.list reply, best first (newest version, plain Flash before Lite). */
+    static List<String> pickModels(JSONObject list) {
+        List<String> out = new java.util.ArrayList<>();
+        JSONArray ms = list.optJSONArray("models");
+        if (ms == null) return out;
+        for (int i = 0; i < ms.length(); i++) {
+            JSONObject m = ms.optJSONObject(i);
+            if (m == null) continue;
+            String name = m.optString("name", "").replace("models/", "");
+            JSONArray how = m.optJSONArray("supportedGenerationMethods");
+            if (how == null || !how.toString().contains("\"generateContent\"")) continue;
+            if (!name.contains("flash") || name.matches(".*(image|tts|audio|live|embed|vision|thinking|exp|learnlm|8b).*")) continue;
+            out.add(name);
         }
-        return Math.max(1000, Math.min(6000, ms));
+        out.sort((a, b) -> Double.compare(rank(b), rank(a)));
+        if (out.size() > 6) out = new java.util.ArrayList<>(out.subList(0, 6));
+        return out;
     }
 
-    /** What to say when Gemini gave no usable answer. */
-    static String failMessage() {
-        return lastWasLimit ? "Boss, the free Gemini limit is used up for the moment. Please try again in a minute."
-                : "Boss, I couldn't reach Gemini right now.";
+    private static double rank(String name) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("gemini-(\\d+(?:\\.\\d+)?)").matcher(name);
+        double v = m.find() ? Double.parseDouble(m.group(1)) : 0;
+        if (name.contains("latest")) v = 2.6; // alias; keep after the newest numbered models
+        if (name.contains("lite")) v -= 0.05;
+        if (name.contains("preview")) v -= 0.02;
+        return v;
     }
 
     static boolean online(Context c) {
@@ -173,45 +323,28 @@ final class GeminiClient {
 
     /** Returns the spoken answer, or a short spoken error. Blocking. */
     static String ask(Context c, String question) {
-        String key = getKey(c);
-        if (key.isEmpty()) return "Boss, I need your Gemini key for that. Open the KALKI app once after saving it in Settings.";
-        if (!online(c)) return "Boss, internet is unavailable. I can still perform offline actions.";
-        String last = "Boss, I couldn't reach Gemini right now.";
-        for (String model : attempts()) {
-            if (model == PAUSE) { if (!pauseForRetry()) break; continue; }
-            try {
-                JSONArray contents = new JSONArray();
-                synchronized (history) {
-                    for (String[] t : history) {
-                        contents.put(turn("user", t[0]));
-                        contents.put(turn("model", t[1]));
-                    }
+        try {
+            JSONArray contents = new JSONArray();
+            synchronized (history) {
+                for (String[] t : history) {
+                    contents.put(turn("user", t[0]));
+                    contents.put(turn("model", t[1]));
                 }
-                contents.put(turn("user", question));
-                JSONObject body = new JSONObject()
-                        .put("systemInstruction", new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("text", SYSTEM))))
-                        .put("contents", contents)
-                        .put("generationConfig", new JSONObject().put("maxOutputTokens", 1024));
-                HttpURLConnection h = (HttpURLConnection) new URL("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent").openConnection();
-                h.setConnectTimeout(8000); h.setReadTimeout(15000);
-                h.setRequestMethod("POST"); h.setDoOutput(true);
-                h.setRequestProperty("Content-Type", "application/json");
-                h.setRequestProperty("x-goog-api-key", key);
-                try (OutputStream o = h.getOutputStream()) { o.write(body.toString().getBytes(StandardCharsets.UTF_8)); }
-                int code = h.getResponseCode();
-                String resp = read(code >= 400 ? h.getErrorStream() : h.getInputStream());
-                if (code == 400 || code == 401 || code == 403) { if (resp.contains("API_KEY") || resp.contains("API key")) return "Boss, your Gemini key was refused. Please check it in KALKI settings."; }
-                if (code != 200) { noteFailure(code, resp); last = lastWasLimit ? failMessage() : "Boss, Gemini is busy right now. Please try again."; continue; }
-                JSONObject j = new JSONObject(resp);
-                String text = clean(replyText(j));
-                if (text.isEmpty()) { last = "Boss, Gemini gave no answer. Please try again."; continue; }
-                worked(model);
-                lastWasLimit = false;
-                synchronized (history) { history.addLast(new String[]{question, text}); while (history.size() > 3) history.removeFirst(); }
-                return text;
-            } catch (Exception e) { last = "Boss, I couldn't reach Gemini right now."; }
-        }
-        return last;
+            }
+            contents.put(turn("user", question));
+            JSONObject body = new JSONObject()
+                    .put("systemInstruction", new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("text", SYSTEM))))
+                    .put("contents", contents)
+                    .put("generationConfig", new JSONObject().put("maxOutputTokens", 1024));
+            String raw = generate(c, body, 15000, 20000, t -> !clean(t).isEmpty(), null);
+            if (raw == null) {
+                if (lastProblem == Problem.OFFLINE) return "Boss, internet is unavailable. I can still perform offline actions.";
+                return problemText() + (lastProblem == Problem.RATE_LIMIT || lastProblem == Problem.BUSY || lastProblem == Problem.TIMEOUT ? " Please try again." : "");
+            }
+            String text = clean(raw);
+            synchronized (history) { history.addLast(new String[]{question, text}); while (history.size() > 3) history.removeFirst(); }
+            return text;
+        } catch (Exception e) { return "Boss, I couldn't reach Gemini right now."; }
     }
 
     /** The reply's text parts joined, skipping "thought" parts that thinking models may add. */
@@ -306,48 +439,33 @@ final class GeminiClient {
         int a = 0;
         for (String name : appNames) { if (a++ > 0) q.append(", "); q.append(name); if (a >= 250) break; }
         String sys = String.format(java.util.Locale.ROOT, BRAIN, userName == null || userName.isEmpty() ? "Boss" : userName);
-        for (String model : attempts()) {
-            if (model == PAUSE) { if (!pauseForRetry()) break; continue; }
-            try {
-                JSONArray contents = new JSONArray();
-                long now = System.currentTimeMillis();
-                synchronized (brainHistory) {
-                    while (!brainHistory.isEmpty() && now - (Long) brainHistory.peekFirst()[0] > HISTORY_MS) brainHistory.removeFirst();
-                    for (Object[] t : brainHistory) {
-                        contents.put(turn("user", "Heard: " + t[1]));
-                        String said = (String) t[3];
-                        contents.put(turn("model", (String) t[2] + (said == null || said.isEmpty() ? "" : "\n(Jarvis then said: " + said + ")")));
-                    }
+        try {
+            JSONArray contents = new JSONArray();
+            long now = System.currentTimeMillis();
+            synchronized (brainHistory) {
+                while (!brainHistory.isEmpty() && now - (Long) brainHistory.peekFirst()[0] > HISTORY_MS) brainHistory.removeFirst();
+                for (Object[] t : brainHistory) {
+                    contents.put(turn("user", "Heard: " + t[1]));
+                    String said = (String) t[3];
+                    contents.put(turn("model", (String) t[2] + (said == null || said.isEmpty() ? "" : "\n(Jarvis then said: " + said + ")")));
                 }
-                contents.put(turn("user", q.toString()));
-                JSONObject body = new JSONObject()
-                        .put("systemInstruction", new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("text", sys))))
-                        .put("contents", contents)
-                        .put("generationConfig", new JSONObject().put("maxOutputTokens", 1024).put("temperature", 0.2).put("responseMimeType", "application/json"));
-                HttpURLConnection h = (HttpURLConnection) new URL("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent").openConnection();
-                h.setConnectTimeout(8000); h.setReadTimeout(15000);
-                h.setRequestMethod("POST"); h.setDoOutput(true);
-                h.setRequestProperty("Content-Type", "application/json");
-                h.setRequestProperty("x-goog-api-key", key);
-                try (OutputStream o = h.getOutputStream()) { o.write(body.toString().getBytes(StandardCharsets.UTF_8)); }
-                int code = h.getResponseCode();
-                String resp = read(code >= 400 ? h.getErrorStream() : h.getInputStream());
-                if ((code == 400 || code == 401 || code == 403) && (resp.contains("API_KEY") || resp.contains("API key"))) return null;
-                if (code != 200) { noteFailure(code, resp); continue; }
-                String text = replyText(new JSONObject(resp));
-                Brain r = parseBrain(text);
-                if (r == null) continue;
-                worked(model);
-                lastWasLimit = false;
-                String first = guesses.isEmpty() || guesses.get(0) == null ? "" : guesses.get(0);
-                synchronized (brainHistory) {
-                    brainHistory.addLast(new Object[]{now, first, text.trim(), ""});
-                    while (brainHistory.size() > 5) brainHistory.removeFirst();
-                }
-                return r;
-            } catch (Exception ignored) { }
-        }
-        return null;
+            }
+            contents.put(turn("user", q.toString()));
+            JSONObject body = new JSONObject()
+                    .put("systemInstruction", new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("text", sys))))
+                    .put("contents", contents)
+                    .put("generationConfig", new JSONObject().put("maxOutputTokens", 1024).put("temperature", 0.2).put("responseMimeType", "application/json"));
+            // Short budget: the user is waiting, and the offline commands still work if Gemini is slow.
+            String text = generate(c, body, 12000, 14000, t -> parseBrain(t) != null, null);
+            if (text == null) return null;
+            Brain r = parseBrain(text);
+            String first = guesses.isEmpty() || guesses.get(0) == null ? "" : guesses.get(0);
+            synchronized (brainHistory) {
+                brainHistory.addLast(new Object[]{now, first, text.trim(), ""});
+                while (brainHistory.size() > 5) brainHistory.removeFirst();
+            }
+            return r;
+        } catch (Exception e) { return null; }
     }
 
     /**
@@ -355,34 +473,17 @@ final class GeminiClient {
      * Gemini's JSON text or null. Only used while the user's own spoken screen job runs; see ScreenAgent.
      * Blocking; call off the main thread.
      */
-    static String agentStep(Context c, String system, String prompt) {
-        String key = getKey(c);
-        if (key.isEmpty() || !online(c)) return null;
-        for (String model : attempts()) {
-            if (model == PAUSE) { if (!pauseForRetry()) break; continue; }
-            try {
-                JSONObject body = new JSONObject()
-                        .put("systemInstruction", new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("text", system))))
-                        .put("contents", new JSONArray().put(turn("user", prompt)))
-                        .put("generationConfig", new JSONObject().put("maxOutputTokens", 512).put("temperature", 0.1).put("responseMimeType", "application/json"));
-                HttpURLConnection h = (HttpURLConnection) new URL("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent").openConnection();
-                h.setConnectTimeout(8000); h.setReadTimeout(20000);
-                h.setRequestMethod("POST"); h.setDoOutput(true);
-                h.setRequestProperty("Content-Type", "application/json");
-                h.setRequestProperty("x-goog-api-key", key);
-                try (OutputStream o = h.getOutputStream()) { o.write(body.toString().getBytes(StandardCharsets.UTF_8)); }
-                int code = h.getResponseCode();
-                String resp = read(code >= 400 ? h.getErrorStream() : h.getInputStream());
-                if ((code == 400 || code == 401 || code == 403) && (resp.contains("API_KEY") || resp.contains("API key"))) return null;
-                if (code != 200) { noteFailure(code, resp); continue; }
-                String text = replyText(new JSONObject(resp));
-                if (text.indexOf('{') < 0) continue;
-                worked(model);
-                lastWasLimit = false;
-                return text;
-            } catch (Exception ignored) { }
-        }
-        return null;
+    static String agentStep(Context c, String system, String prompt) { return agentStep(c, system, prompt, null); }
+
+    /** Same, and tells onWait when it has to wait for Gemini's free limit (up to about 40 seconds in all). */
+    static String agentStep(Context c, String system, String prompt, WaitListener onWait) {
+        try {
+            JSONObject body = new JSONObject()
+                    .put("systemInstruction", new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("text", system))))
+                    .put("contents", new JSONArray().put(turn("user", prompt)))
+                    .put("generationConfig", new JSONObject().put("maxOutputTokens", 512).put("temperature", 0.1).put("responseMimeType", "application/json"));
+            return generate(c, body, 20000, 40000, t -> t.indexOf('{') >= 0, onWait);
+        } catch (Exception e) { lastProblem = Problem.BUSY; return null; }
     }
 
     /**
@@ -425,28 +526,15 @@ final class GeminiClient {
         String sys = SYSTEM.replace("Boss", userName == null || userName.isEmpty() ? "Boss" : userName)
                 + " Today is " + new java.text.SimpleDateFormat("EEEE d MMMM yyyy", java.util.Locale.ENGLISH).format(new java.util.Date())
                 + (city == null || city.isEmpty() ? "" : "; the user is in " + city) + ". Use Google Search for current facts and give the key fact first.";
-        for (String model : attempts()) {
-            if (model == PAUSE) { if (!pauseForRetry()) break; continue; }
-            try {
-                JSONObject body = new JSONObject()
-                        .put("systemInstruction", new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("text", sys))))
-                        .put("contents", new JSONArray().put(turn("user", question)))
-                        .put("tools", new JSONArray().put(new JSONObject().put("google_search", new JSONObject())))
-                        .put("generationConfig", new JSONObject().put("maxOutputTokens", 1024));
-                HttpURLConnection h = (HttpURLConnection) new URL("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent").openConnection();
-                h.setConnectTimeout(8000); h.setReadTimeout(20000);
-                h.setRequestMethod("POST"); h.setDoOutput(true);
-                h.setRequestProperty("Content-Type", "application/json");
-                h.setRequestProperty("x-goog-api-key", key);
-                try (OutputStream o = h.getOutputStream()) { o.write(body.toString().getBytes(StandardCharsets.UTF_8)); }
-                int code = h.getResponseCode();
-                String resp = read(code >= 400 ? h.getErrorStream() : h.getInputStream());
-                if (code != 200) { noteFailure(code, resp); continue; }
-                String text = clean(replyText(new JSONObject(resp)));
-                if (!text.isEmpty()) return text;
-            } catch (Exception ignored) { }
-        }
-        return null;
+        try {
+            JSONObject body = new JSONObject()
+                    .put("systemInstruction", new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("text", sys))))
+                    .put("contents", new JSONArray().put(turn("user", question)))
+                    .put("tools", new JSONArray().put(new JSONObject().put("google_search", new JSONObject())))
+                    .put("generationConfig", new JSONObject().put("maxOutputTokens", 1024));
+            String text = generate(c, body, 20000, 18000, t -> !clean(t).isEmpty(), null);
+            return text == null ? null : clean(text);
+        } catch (Exception e) { return null; }
     }
 
     private static JSONObject turn(String role, String text) throws Exception {
