@@ -79,15 +79,16 @@ final class ScreenAgent implements VoiceBus.Handler {
             else turn.say("Boss, I couldn't press it.");
             return true;
         }
-        String goal = AgentRules.goal(heard);
-        if (goal == null) goal = ScreenSteps.goal(heard);
-        if (goal != null) { start(goal, turn); return true; }
-        // No Gemini: simple step chains still work on the phone ("open youtube then scroll down and tap the first video").
+        // Simple chains ("open youtube then scroll down") run on the phone even with Gemini: faster, no free-limit
+        // problems, and they wait for each app. Saying "agent ..." still hands the job to Gemini.
         WhatsAppSender svc = WhatsAppSender.service();
-        if (svc != null && !ready(svc) && ScreenSteps.looksMulti(heard)) {
+        if (svc != null && ScreenSteps.goal(heard) == null && ScreenSteps.looksMulti(heard)) {
             List<ScreenSteps.Step> steps = ScreenSteps.parse(heard);
             if (steps != null && steps.size() >= 2 && !builtIn(steps)) { runChain(heard, steps, turn); return true; }
         }
+        String goal = AgentRules.goal(heard);
+        if (goal == null) goal = ScreenSteps.goal(heard);
+        if (goal != null) { start(goal, turn); return true; }
         return false;
     }
 
@@ -110,14 +111,43 @@ final class ScreenAgent implements VoiceBus.Handler {
     private static View numbersView;
     private static List<AccessibilityNodeInfo> numbered;
     private static final Runnable autoHide = ScreenAgent::hideNumbers;
+    private static String numberedPkg;
+    private static long numbersShownAt;
+    /** The voice turn waiting for a number; while it is open, numbers are redrawn for the new screen. */
+    private static VoiceBus.Turn numbersTurn;
+    private static final Runnable redraw = () -> {
+        VoiceBus.Turn t = numbersTurn;
+        if (numbersView == null && t != null && t.active()) showNumbers();
+    };
+
+    /**
+     * Called by Jarvis control when a new window or app comes to the front. Old numbers would sit on the wrong
+     * buttons, so they are removed at once, and drawn again for the new screen if Jarvis is still waiting for a number.
+     */
+    static void windowChanged(CharSequence pkg, CharSequence cls) {
+        main.post(() -> {
+            if (numbersView == null) return;
+            String p = pkg == null ? "" : pkg.toString();
+            String c = cls == null ? "" : cls.toString();
+            WhatsAppSender s = WhatsAppSender.service();
+            if (s != null && p.equals(s.getPackageName())) return; // our own overlay or popup
+            if (p.equals("com.android.systemui") || c.contains("InputMethod") || c.contains("SoftInputWindow")) return; // shade, keyboard
+            if (p.equals(numberedPkg) && SystemClock.elapsedRealtime() - numbersShownAt < 800) return; // the window we just numbered
+            removeNumbersView();
+            main.removeCallbacks(redraw);
+            main.postDelayed(redraw, 900);
+        });
+    }
 
     /** Shows numbers and asks which one to tap; keeps going (up to 10 taps) until the user says done. */
     private static void numbersRound(VoiceBus.Turn turn, int round) {
         if (!turn.active()) { hideNumbers(); return; }
+        numbersTurn = turn;
         int n = showNumbers();
         if (n == 0) { turn.say("Boss, I see nothing to tap here."); return; }
         if (round >= 10) { turn.say("Numbers are on the screen, Boss. Say Hey Jarvis and a number."); return; }
         turn.ask(round == 0 ? "Which number, Boss?" : "Next number?", ans -> {
+            numbersTurn = null;
             int k = AgentRules.tapNumber(ans);
             if (k > 0) { tapNumber(k, turn, round + 1); return; }
             String t = AgentRules.clean(ans);
@@ -151,7 +181,7 @@ final class ScreenAgent implements VoiceBus.Handler {
 
     /** Puts a yellow number on each button, box and switch on screen. Returns how many. */
     private static int showNumbers() {
-        hideNumbers();
+        removeNumbersView();
         WhatsAppSender s = WhatsAppSender.service();
         AccessibilityNodeInfo root = WhatsAppSender.controlRoot();
         if (s == null || root == null) return 0;
@@ -184,6 +214,8 @@ final class ScreenAgent implements VoiceBus.Handler {
         try { wm(s).addView(layer, lp); } catch (Exception e) { return 0; }
         numbersView = layer;
         numbered = targets;
+        numberedPkg = root.getPackageName() == null ? "" : root.getPackageName().toString();
+        numbersShownAt = SystemClock.elapsedRealtime();
         main.removeCallbacks(autoHide);
         main.postDelayed(autoHide, NUMBERS_MS);
         return targets.size();
@@ -191,6 +223,13 @@ final class ScreenAgent implements VoiceBus.Handler {
 
     static void hideNumbers() {
         main.removeCallbacks(autoHide);
+        main.removeCallbacks(redraw);
+        numbersTurn = null;
+        removeNumbersView();
+    }
+
+    /** Takes the numbers off the screen (keeps the round going). */
+    private static void removeNumbersView() {
         View v = numbersView;
         numbersView = null;
         numbered = null;
@@ -315,7 +354,7 @@ final class ScreenAgent implements VoiceBus.Handler {
                 Intent launch = s.getPackageManager().getLaunchIntentForPackage(app.packageName);
                 if (launch == null) { finish(j, "Boss, " + app.label + " cannot be opened."); return; }
                 AppOpener.open(s, launch);
-                later(j, 2500);
+                waitForApp(j, app.packageName, SystemClock.elapsedRealtime() + 8000);
                 return;
             }
             case TAP: {
@@ -351,10 +390,17 @@ final class ScreenAgent implements VoiceBus.Handler {
                     else finish(j, "Boss, I couldn't search here, so I stopped.");
                 });
                 return;
-            case SCROLL_DOWN: case SCROLL_UP:
-                if (!WhatsAppSender.scroll(st.kind == ScreenSteps.Kind.SCROLL_DOWN)) { finish(j, "Boss, I can't scroll here, so I stopped."); return; }
-                later(j, 1000);
+            case SCROLL_DOWN: case SCROLL_UP: {
+                boolean down = st.kind == ScreenSteps.Kind.SCROLL_DOWN;
+                if (WhatsAppSender.scroll(down)) { later(j, 1000); return; }
+                // The page may still be loading: try once more a moment later.
+                main.postDelayed(() -> {
+                    if (!alive(j)) return;
+                    if (WhatsAppSender.scroll(down)) later(j, 1000);
+                    else finish(j, "Boss, I can't scroll here, so I stopped.");
+                }, 1200);
                 return;
+            }
             case BACK: WhatsAppSender.back(); later(j, 1200); return;
             case HOME: WhatsAppSender.global(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME); later(j, 1200); return;
             case WAIT: later(j, 1500); return;
@@ -521,6 +567,21 @@ final class ScreenAgent implements VoiceBus.Handler {
                 later(j, 200);
             }
         }
+    }
+
+    /** Waits until the opened app is in front (up to the deadline), then lets its first screen load before the next step. */
+    private static void waitForApp(Job j, String pkg, long deadline) {
+        if (!alive(j)) return;
+        AccessibilityNodeInfo root = WhatsAppSender.controlRoot();
+        CharSequence now = root == null ? null : root.getPackageName();
+        if (now != null && pkg.contentEquals(now)) { later(j, 1500); return; }
+        if (SystemClock.elapsedRealtime() > deadline) {
+            if (j.index >= j.chain.size()) { later(j, 0); return; }
+            finish(j, "Boss, the app did not open in time, so I stopped.");
+            return;
+        }
+        j.turn.working();
+        main.postDelayed(() -> waitForApp(j, pkg, deadline), 400);
     }
 
     private static void later(Job j, long ms) { main.postDelayed(() -> next(j), ms); }

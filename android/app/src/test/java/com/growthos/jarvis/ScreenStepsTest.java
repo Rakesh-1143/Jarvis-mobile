@@ -17,6 +17,17 @@ public class ScreenStepsTest {
         assertEquals("[OPEN:settings, SCROLL_UP, READ]", steps("open settings app then scroll up then read the screen"));
     }
 
+    @Test public void speechVariantsOfThen() {
+        assertEquals("[OPEN:youtube, SCROLL_DOWN]", steps("open youtube then scroll down"));
+        assertEquals("[OPEN:youtube, SCROLL_DOWN]", steps("Open YouTube than scroll down"));
+        assertEquals("[OPEN:youtube, SCROLL_DOWN]", steps("open youtube den scroll down"));
+        assertEquals("[OPEN:youtube, SCROLL_DOWN]", steps("open youtube, and after that scroll down"));
+        assertEquals("[OPEN:youtube, SCROLL_DOWN]", steps("open youtube scroll down"));
+        assertEquals("[OPEN:you tube, SCROLL_DOWN, TAP:first video]", steps("open you tube scroll down and tap the first video"));
+        assertEquals("[SEARCH:better than iphone]", steps("search better than iphone"));
+        assertTrue(ScreenSteps.looksMulti("open youtube scroll down"));
+    }
+
     @Test public void keepsAndInsideText() {
         assertEquals("[TYPE:salt and pepper]", steps("type salt and pepper"));
         assertEquals("[OPEN:notes, TYPE:milk and eggs, TAP:save]", steps("open notes then type milk and eggs then tap save"));
