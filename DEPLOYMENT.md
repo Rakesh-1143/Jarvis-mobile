@@ -45,3 +45,16 @@ Every morning at about 6:53 AM India time, `.github/workflows/daily-ai-launch.ym
 3. Test it: Actions → **JARVIS morning digest** → Run workflow (tick "dry run" to only see the message).
 
 The routes are `POST /api/automation/morning-digest` and `POST /api/automation/daily-ai-launch` (AI launches only). Both need `Authorization: Bearer <JARVIS_API_TOKEN>`, send only to the owner's own chats (`TELEGRAM_CHAT_ID`, or `WPP_SELF_CHAT_ID` through the WhatsApp bridge), and accept `{"dryRun": true}`. A source that is down is listed as unavailable; nothing is made up. If no chat is set up the route answers 503 and sends nothing.
+
+## Admin dashboard
+
+`frontend/admin.html` unlocks with the server token (`JARVIS_API_TOKEN`) and now works end to end (`backend/admin-routes.js`):
+
+- **Health:** backend, WhatsApp bridge, Gemini, keep-alive, Telegram and daily digest.
+- **Feature flags** that really switch things: `keepAlive` (self-ping on/off without a redeploy) and `dailyDigest` (the morning digest routes refuse while off). `explicitActionOnly` is a safety lock and always stays on. Flags are saved in Redis when `REDIS_URL` is set, otherwise until the next restart.
+- **Users and beta access:** add pending users, approve, suspend or revoke. `POST /api/beta/access` only records a pending request; `POST /api/admin/beta-access` approves. Public checks never create users. Users live in server memory (cap 1,000).
+- **Audit log** of admin actions and digest sends, **export** (downloads a JSON file), and logout. "Logout all" explains that rotating `JARVIS_API_TOKEN` on Render is what locks out every device.
+- **WhatsApp policy** (read-only status) and the bridge control routes listed in `backend/README.md`.
+- **Billing:** `GET /api/billing/status` and `POST /api/billing/checkout` (always `BILLING_DISABLED`, 503).
+
+A known address called with the wrong method answers 405; unknown addresses answer 404.

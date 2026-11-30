@@ -14,6 +14,7 @@ const PERSONAL = require('./personal-connectors');
 const TELEGRAM = require('./telegram');
 const DIGEST = require('./morning-digest');
 const RELIABILITY = require('./reliability');
+const { createAdminRoutes } = require('./admin-routes');
 const { version: VERSION } = require('./package.json');
 
 // Every outbound call gives up after 10 s, so a slow provider can't hang the server.
@@ -50,13 +51,19 @@ function createActivationKey() {
 }
 
 function json(res, status, body) {
-  res.writeHead(status, {'Content-Type':'application/json; charset=utf-8','Access-Control-Allow-Origin':ALLOWED_ORIGIN,'Access-Control-Allow-Headers':'Content-Type, Authorization, X-Jarvis-Key','Access-Control-Allow-Methods':'GET, POST, OPTIONS'});
+  res.writeHead(status, {'Content-Type':'application/json; charset=utf-8','Access-Control-Allow-Origin':ALLOWED_ORIGIN,'Access-Control-Allow-Headers':'Content-Type, Authorization, X-Jarvis-Key, X-Jarvis-Session, X-Kalki-User-Id','Access-Control-Allow-Methods':'GET, POST, PATCH, OPTIONS'});
   res.end(JSON.stringify(body));
 }
 function authorized(req) { return Boolean(API_TOKEN) && req.headers.authorization === `Bearer ${API_TOKEN}`; }
 // Client mistakes carry their HTTP status (400/413) so they are not reported as server errors (500).
 const clientError=(message,status)=>Object.assign(new Error(message),{status});
 function readBody(req) { return new Promise((resolve,reject)=>{ let data=''; req.on('data',c=>{data+=c;if(data.length>262144){reject(clientError('Request body too large',413));req.destroy();}}); req.on('end',()=>{try{resolve(data?JSON.parse(data):{});}catch{reject(clientError('Invalid JSON',400));}}); req.on('error',reject); }); }
+// Admin dashboard, beta access, billing status and WhatsApp policy routes (backend/admin-routes.js).
+const ADMIN = createAdminRoutes({
+  authorized, json, readBody,
+  statusRows: async (flags) => ({Backend:true,'WhatsApp bridge':Boolean(WPP_BRIDGE_URL&&WPP_BRIDGE_TOKEN),'AI automation':Boolean(process.env.GEMINI_API_KEY||process.env.GOOGLE_AI_API_KEY),'Explicit-action guard':true,'Keep-alive (24/7)':Boolean(keepAlive.state.enabled),Telegram:PERSONAL.configured.telegram()&&Boolean(process.env.TELEGRAM_CHAT_ID),'Daily digest':flags.dailyDigest}),
+  onFlagsChanged: (flags) => applyKeepAlive(flags)
+});
 function detectSkill(text='') {
   const patterns = {dailyAiLaunchUpdate:/\b(?:daily|today(?:'s)?|new|latest)\s+AI\s+(?:launch(?:es)?|release(?:s)?|tools?|models?)\b|AI\s+launch\s+updates?/i,whatsappAudioTranscription:/whatsapp.*\b(?:audio|voice|transcri(?:be|ption)|summar(?:ize|y))\b|\b(?:audio|voice)\b.*whatsapp/i,unavailableTimeReplyDrafts:/\b(?:unavailable|busy|out of office|ooo|can't take calls?)\b.*\b(?:reply|response|draft)|\b(?:reply|response|draft)\b.*\b(?:unavailable|busy|out of office|ooo)\b/i,dayOrganizer:/\b(?:organize|plan)\b.*\b(?:day|today|calendar|tasks?|email)|\b(?:day|today)\b.*\b(?:organize|plan)\b/i,stayInTouch:/\b(?:stay in touch|keep in touch|follow[- ]?ups?|check in)\b.*\b(?:contacts?|people|conversation|messages?|email)|\b(?:contacts?|people)\b.*\b(?:follow[- ]?ups?|stay in touch)\b/i,whatsapp:/whatsapp|message|reply|chat/i,search:/google|search|web|news|weather/i,youtube:/youtube|video/i,email:/email|mail|gmail|outlook/i,calendar:/calendar|schedule|meeting|event/i,tasks:/task|reminder|todo/i,contacts:/contact|phone number|address book/i,drive:/drive|file|folder|upload|download/i,documents:/pdf|word|docx|excel|xlsx|spreadsheet|powerpoint|pptx/i,travel:/flight|hotel|travel|trip/i,places:/restaurant|place|shop|near me|directions/i,prices:/price|cost|cheap|compare|buy/i,media:/image|photo|picture|video edit/i,automation:/automate|automation|workflow|multi[- ]step/i,memory:/remember|memory|save this/i};
   return Object.keys(patterns).find(key=>patterns[key].test(text)) || null;
@@ -174,6 +181,8 @@ async function handleRequest(req,res) {
     const digestRoutes={'/api/automation/morning-digest':DIGEST.SECTIONS,'/api/automation/daily-ai-launch':['ai']};
     if(req.method==='POST'&&digestRoutes[url.pathname]) {
       if(!authorized(req)) return json(res,401,{ok:false,message:'Automation requires the server token.'});
+      await ADMIN.ready;
+      if(!ADMIN.flags().dailyDigest) return json(res,409,{ok:false,sent:false,message:'The daily digest is turned off in the Admin dashboard (feature flag dailyDigest).'});
       const body=await readBody(req);
       const city=typeof body.city==='string'&&/^[\p{L} .'-]{2,60}$/u.test(body.city.trim())?body.city.trim():undefined;
       const digest=await DIGEST.buildMorningDigest({sections:digestRoutes[url.pathname],city});
@@ -181,16 +190,14 @@ async function handleRequest(req,res) {
       const delivered=await DIGEST.deliver(digest.text,{telegram:TELEGRAM,whatsappSend:(recipient,message)=>whatsappRequest('/send',{recipient,message,source:'jarvis-morning-digest'})});
       if(!delivered.length) return json(res,503,{ok:false,sent:false,digest,message:'No delivery channel is set up. Set TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID (or the WhatsApp bridge with WPP_SELF_CHAT_ID) on the server.'});
       const sent=delivered.some(d=>d.sent);
+      ADMIN.audit('automation.digest',{route:url.pathname,sent,channels:delivered.map(d=>`${d.channel}:${d.sent?'sent':'failed'}`).join(', ')});
       return json(res,sent?200:502,{ok:sent,sent,delivered,digest,message:sent?'Digest sent to your own chat.':'Every delivery channel failed. Nothing was sent.'});
-    }
-    if(req.method==='GET'&&url.pathname==='/api/admin/status') {
-      if(!authorized(req)) return json(res,401,{ok:false,message:'Admin access requires the server token.'});
-      return json(res,200,{ok:true,status:{Backend:true,'WhatsApp bridge':Boolean(WPP_BRIDGE_URL&&WPP_BRIDGE_TOKEN),'AI automation':Boolean(process.env.GEMINI_API_KEY||process.env.GOOGLE_AI_API_KEY),'Explicit-action guard':true},note:'Protected status only; secrets and token values are never returned.'});
     }
     if(req.method==='POST'&&url.pathname==='/api/admin/activation-keys') {
       if(!authorized(req)) return json(res,401,{ok:false,message:'Admin access requires the server token.'});
       return json(res,201,{ok:true,key:createActivationKey(),storage:'sha256 hash in process memory; configure durable encrypted storage before production use',oneTime:true});
     }
+    if(await ADMIN.handle(req,res,url)) return;
     if((req.method==='GET'&&url.pathname==='/api/google/status')||(req.method==='POST'&&url.pathname==='/api/google/disconnect')) {
       if(!authorized(req)) return json(res,401,{ok:false,message:'Google provider management requires the server token.'});
       if(req.method==='POST') { const body=await readBody(req); if(!GOOGLE.provider(body.provider)) return json(res,400,{ok:false,message:'Unsupported Google provider'}); await GOOGLE.secureTokenStore.delete(body.provider); return json(res,200,{ok:true,provider:body.provider,disconnected:true}); }
@@ -222,10 +229,19 @@ const server=http.createServer(async(req,res)=>{
   catch(error) { if(!res.headersSent) json(res,400,{ok:false,message:error.message||'Bad request'}); else res.end(); }
 });
 RELIABILITY.tuneServer(server);
+let listening=false;
+// The keepAlive feature flag (Admin dashboard) can switch the self-ping off and on without a redeploy.
+function applyKeepAlive(flags) {
+  if(!listening) return;
+  if(flags.keepAlive&&!keepAlive.state.enabled) keepAlive=RELIABILITY.startKeepAlive();
+  else if(!flags.keepAlive&&keepAlive.state.enabled) { keepAlive.stop(); keepAlive={state:{enabled:false}}; }
+}
 function keepAliveStatus() { const s=keepAlive.state; return {enabled:s.enabled,intervalMinutes:s.intervalMinutes,lastPingAt:s.lastPingAt||null,lastOk:s.lastOk??null}; }
 server.listen(PORT,()=>{
   console.log(`JARVIS backend listening on ${PORT}`);
-  keepAlive=RELIABILITY.startKeepAlive();
-  console.log(keepAlive.state.enabled?`Keep-alive on: pinging own health every ${keepAlive.state.intervalMinutes} min so the free server never sleeps.`:'Keep-alive off (no RENDER_EXTERNAL_URL or KEEP_ALIVE_URL).');
+  listening=true;
+  if(ADMIN.flags().keepAlive) keepAlive=RELIABILITY.startKeepAlive();
+  console.log(keepAlive.state.enabled?`Keep-alive on: pinging own health every ${keepAlive.state.intervalMinutes} min so the free server never sleeps.`
+    :ADMIN.flags().keepAlive?'Keep-alive off (no RENDER_EXTERNAL_URL or KEEP_ALIVE_URL).':'Keep-alive off (turned off in the Admin dashboard).');
 });
 RELIABILITY.installProcessGuards(server,{onStop:()=>keepAlive.stop&&keepAlive.stop()});
