@@ -88,6 +88,8 @@ public final class WakeWordService extends Service {
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private volatile Mode mode = Mode.WAITING;
+    /** Android said memory is low: let go of the fast-listening model (~100 MB) while waiting; it loads again on the next "Hey Jarvis". */
+    private volatile boolean lowMemory;
     private volatile boolean stopping;
     private Thread audioThread;
     private WakeWordEngine engine;
@@ -319,6 +321,8 @@ public final class WakeWordService extends Service {
                 int n = rec.read(chunk, 0, chunk.length, AudioRecord.READ_BLOCKING);
                 if (n < 0) { retryLater("Microphone stopped (" + n + "). Trying again."); return; }
                 if (n != chunk.length) continue;
+                // Free the big model on this thread, the only one that uses it, and only while no command is being heard.
+                if (lowMemory && asr == null && !asrWanted && mode == Mode.WAITING && FastEars.loaded()) { FastEars.release(); Log.i(TAG, "low memory: fast listening model released"); }
                 boolean wantFilters = mode == Mode.RESPONDING;
                 if (wantFilters != filtersOn) {
                     filtersOn = wantFilters;
@@ -435,7 +439,7 @@ public final class WakeWordService extends Service {
 
     private void refreshVoiceSettings() {
         fastOn = FastEars.on(this);
-        if (fastOn && !FastEars.loaded()) FastEars.warmUp(this);
+        if (fastOn && !FastEars.loaded() && !lowMemory) FastEars.warmUp(this);
         bargeOn = prefs(this).getBoolean(KEY_BARGE, true);
     }
 
@@ -1740,6 +1744,12 @@ public final class WakeWordService extends Service {
     int batteryPercent() {
         BatteryManager bm = (BatteryManager) getSystemService(BATTERY_SERVICE);
         return bm == null ? -1 : bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY);
+    }
+
+    @Override public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        // RUNNING_LOW / RUNNING_CRITICAL: the phone is short of memory and other apps get slow.
+        if (level == TRIM_MEMORY_RUNNING_LOW || level == TRIM_MEMORY_RUNNING_CRITICAL || level >= TRIM_MEMORY_MODERATE) lowMemory = true;
     }
 
     @Override public void onDestroy() {

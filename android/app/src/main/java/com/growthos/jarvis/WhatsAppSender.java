@@ -42,6 +42,8 @@ public final class WhatsAppSender extends AccessibilityService {
     @Override protected void onServiceConnected() {
         super.onServiceConnected();
         instance = this;
+        contentEvents = false;
+        updateEvents();
         ScreenAgent.attach();
         // Switched back on: remove the "turned off for your payment app" note.
         try { ((android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE)).cancel(PAY_NOTIFICATION_ID); } catch (Exception ignored) { }
@@ -74,6 +76,7 @@ public final class WhatsAppSender extends AccessibilityService {
     private void payAppOpened(CharSequence pkg) {
         disarm();
         pendingCall = null;
+        updateEvents();
         try {
             android.app.NotificationManager nm = (android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE);
             if (nm != null) {
@@ -538,19 +541,46 @@ public final class WhatsAppSender extends AccessibilityService {
     /** After the user said yes to "WhatsApp video call to X, Boss?": tap the call button once in that chat. */
     static void armCall(String pkg, boolean video) {
         pendingPkg = pkg; pendingCall = video ? "Video call" : "Voice call"; callDeadline = SystemClock.elapsedRealtime() + WINDOW_MS;
+        updateEvents();
+        main.removeCallbacks(callExpire);
+        main.postDelayed(callExpire, WINDOW_MS + 6000);
+    }
+
+    private static final Runnable callExpire = () -> { pendingCall = null; updateEvents(); };
+
+    /**
+     * Speed: "screen content changed" events arrive many times a second in every app (scrolling,
+     * typing, videos). Getting all of them slowed the whole phone, so they are only switched on
+     * while a confirmed WhatsApp send or call is waiting. Otherwise only app/window changes come in.
+     */
+    private static volatile boolean contentEvents; // res/xml/whatsapp_sender.xml starts with window changes only
+    static void updateEvents() {
+        main.post(() -> {
+            WhatsAppSender s = instance;
+            if (s == null) return;
+            boolean want = pendingText != null || pendingCall != null;
+            if (want == contentEvents) return;
+            try {
+                android.accessibilityservice.AccessibilityServiceInfo info = s.getServiceInfo();
+                if (info == null) return;
+                info.eventTypes = want ? (AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED | AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) : AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED;
+                s.setServiceInfo(info);
+                contentEvents = want;
+            } catch (Throwable ignored) { }
+        });
     }
 
     /** Taps WhatsApp's call button, then the "Call" button of its confirmation box if one appears. */
     private boolean handleCall(AccessibilityNodeInfo root, String pkg) {
         String want = pendingCall;
         if (want == null) return false;
-        if (SystemClock.elapsedRealtime() > callDeadline) { pendingCall = null; return true; }
+        if (SystemClock.elapsedRealtime() > callDeadline) { pendingCall = null; updateEvents(); return true; }
         if (want.startsWith("tapped")) {
             // WhatsApp may ask "Start voice call?" with a CALL button.
             for (AccessibilityNodeInfo n : root.findAccessibilityNodeInfosByText("call")) {
                 CharSequence t = n.getText();
                 if (t != null && t.toString().trim().matches("(?i)call|start call|voice call|video call") && n.isClickable() && "android.widget.Button".contentEquals(n.getClassName() == null ? "" : n.getClassName())) {
-                    n.performAction(AccessibilityNodeInfo.ACTION_CLICK); pendingCall = null; return true;
+                    n.performAction(AccessibilityNodeInfo.ACTION_CLICK); pendingCall = null; updateEvents(); return true;
                 }
             }
             return true;
@@ -561,7 +591,7 @@ public final class WhatsAppSender extends AccessibilityService {
         while (t != null && !t.isClickable()) t = t.getParent();
         if (t != null && t.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
             pendingCall = "tapped " + want;
-            main.postDelayed(() -> { if (pendingCall != null && pendingCall.startsWith("tapped")) pendingCall = null; }, 5000);
+            main.postDelayed(() -> { if (pendingCall != null && pendingCall.startsWith("tapped")) { pendingCall = null; updateEvents(); } }, 5000);
         }
         return true;
     }
@@ -570,9 +600,10 @@ public final class WhatsAppSender extends AccessibilityService {
         pendingPkg = pkg; pendingText = text.trim(); deadline = SystemClock.elapsedRealtime() + WINDOW_MS;
         main.removeCallbacks(expire);
         main.postDelayed(expire, WINDOW_MS);
+        updateEvents();
     }
 
-    private static void disarm() { pendingText = null; pendingPkg = null; main.removeCallbacks(expire); }
+    private static void disarm() { pendingText = null; pendingPkg = null; main.removeCallbacks(expire); updateEvents(); }
 
     /** Whether the user switched this on in Android accessibility settings. */
     static boolean isOn(Context c) {

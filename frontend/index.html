@@ -17,6 +17,16 @@
   <link rel="stylesheet" href="motion-enhancements.css?v=0.1.0">
   <link rel="stylesheet" href="kalki-effects.css?v=3">
   <link rel="stylesheet" href="kalki-theme.css?v=1">
+  <link rel="stylesheet" href="lite-mode.css?v=1">
+  <script>
+    // Light mode for slow phones. Saved choice wins; otherwise on when the phone has 4 GB RAM or less.
+    (() => {
+      let saved = null;
+      try { saved = localStorage.getItem('kalki-lite'); } catch (e) {}
+      const slow = (navigator.deviceMemory || 8) <= 4 || (navigator.hardwareConcurrency || 8) <= 4;
+      if (saved === '1' || (saved === null && slow)) document.documentElement.classList.add('kalki-lite');
+    })();
+  </script>
   <style>.advanced-intelligence-panel{margin:18px auto 0;max-width:760px;border:1px solid rgba(176,164,255,.28);border-radius:18px;background:linear-gradient(145deg,rgba(25,29,42,.92),rgba(12,15,24,.9));box-shadow:0 14px 40px #0004;overflow:hidden}.ai-panel-head{display:flex;justify-content:space-between;align-items:center;padding:14px 16px}.ai-panel-head strong,.ai-panel-head small{display:block}.ai-panel-head small{color:var(--muted);font-size:10px;margin-top:4px}.ai-collapse{border:1px solid var(--line);border-radius:10px;background:transparent;color:var(--text);font-size:18px}.ai-panel-body{padding:0 16px 16px}.ai-status-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}.ai-status-grid span{padding:8px;border:1px solid var(--line);border-radius:10px;background:#ffffff05}.ai-status-grid b,.ai-status-grid em{display:block;font-size:10px}.ai-status-grid b{text-transform:capitalize;color:var(--muted)}.ai-status-grid em{font-style:normal;color:#f0b48c;margin-top:3px}.ai-status-grid em.on{color:var(--green)}.ai-actions{display:flex;gap:7px;flex-wrap:wrap;margin:12px 0}.ai-actions button,.ai-plan button{border:1px solid var(--line);border-radius:10px;padding:9px;background:#ffffff08;color:var(--text);font-size:11px}.ai-plan label{display:block;color:var(--muted);font-size:11px;margin-bottom:5px}.ai-plan textarea{width:100%;box-sizing:border-box;resize:vertical;border:1px solid var(--line);border-radius:10px;padding:9px;background:#090b11;color:var(--text);font:inherit;font-size:12px}.ai-plan button{margin-top:7px}.ai-unavailable{color:var(--muted);font-size:10px;line-height:1.4;margin:12px 0 0}@media(max-width:560px){.ai-status-grid{grid-template-columns:repeat(2,1fr)}.ai-actions button{flex:1 1 45%}}</style>
 </head>
 <body>
@@ -136,6 +146,10 @@
         <div class="voice-setting-heading"><strong id="phone-assistant-title">Phone assistant</strong><small>Set up Jarvis to work outside this app.</small></div>
         <p class="voice-setting-status">Shows microphone, battery and default-assistant status for this phone, and helps you choose KALKI as your digital assistant.</p>
         <button id="open-assistant-setup" class="voice-setting-button" type="button">Open Jarvis setup</button>
+      </section>
+      <section class="voice-output-settings" aria-labelledby="lite-settings-title">
+        <div class="voice-setting-heading"><strong id="lite-settings-title">Speed</strong><small>For slower phones.</small></div>
+        <label class="kalki-toggle" for="kalki-lite-toggle"><input id="kalki-lite-toggle" type="checkbox"><span>Light mode: turn off blur and moving effects so the app runs faster</span></label>
       </section>
       <section class="voice-output-settings" aria-labelledby="tts-settings-title">
         <div class="voice-setting-heading"><strong id="tts-settings-title">Voice conversation</strong><small>Choose a consistent voice and how KALKI listens.</small></div>
@@ -266,6 +280,23 @@
         }
       }
     });
+    // Leaving the effects panel: unload it so its 3D animation stops using the phone's processor and memory.
+    function stopKalkiEffects() {
+      if (!kalkiEffectsFrame || kalkiEffectsFrame.getAttribute('src') === 'about:blank') return;
+      window.clearTimeout(kalkiEffectsLoadTimer);
+      kalkiEffectsFrame.setAttribute('src', 'about:blank');
+      kalkiEffectsReady = false;
+    }
+    window.addEventListener('kalki:surface-change', event => { if (event.detail?.surface !== 'effects') stopKalkiEffects(); });
+    (() => {
+      const box = document.getElementById('kalki-lite-toggle');
+      if (!box) return;
+      box.checked = document.documentElement.classList.contains('kalki-lite');
+      box.addEventListener('change', () => {
+        document.documentElement.classList.toggle('kalki-lite', box.checked);
+        try { localStorage.setItem('kalki-lite', box.checked ? '1' : '0'); } catch (e) {}
+      });
+    })();
     window.addEventListener('kalki:assistant-state', sendKalkiEffectsState);
     window.addEventListener('kalki:voice-state', sendKalkiEffectsState);
     const menu = document.querySelector('.menu-button'), sheet = document.querySelector('.side-sheet'), backdrop = document.querySelector('.sheet-backdrop');
