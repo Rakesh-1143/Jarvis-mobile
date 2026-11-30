@@ -1,0 +1,13 @@
+/* Light mode: for slow phones (on by default when the phone has 4 GB RAM or less).
+   Blur and endless animations are the heaviest parts of this page for a phone's graphics chip. */
+html.kalki-lite *, html.kalki-lite *::before, html.kalki-lite *::after {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  animation-iteration-count: 1 !important;
+  scroll-behavior: auto !important;
+}
+html.kalki-lite .orb-glow { filter: none !important; animation: none !important; }
+html.kalki-lite .orb-core, html.kalki-lite .welcome-orb, html.kalki-lite .voice-orb-ring { animation: none !important; }
+/* Keep one simple sign that KALKI is listening. */
+html.kalki-lite body[data-voice="listening"] .orb-ring,
+html.kalki-lite body[data-voice="active"] .orb-ring { animation: orb-ripple 1.6s ease-out infinite !important; }

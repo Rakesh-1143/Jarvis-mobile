@@ -236,8 +236,6 @@ body[data-voice="listening"] .orb-hint, body[data-voice="thinking"] .orb-hint, b
 .api-key-link { color: #b9adff; font-size: 12px; }
 
 /* Everyday tools (Tools screen) */
-.everyday-tools .tool-grid button { border: 1px solid var(--line); border-radius: 14px; background: var(--surface-2); color: var(--text); }
-.everyday-tools .tool-grid button:hover { border-color: rgba(143,125,255,.45); background: rgba(143,125,255,.08); }
 
 @media (max-width: 360px) {
   .voice-orb { width: 124px; height: 124px; }
