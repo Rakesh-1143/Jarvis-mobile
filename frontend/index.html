@@ -9,13 +9,11 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
   <title>KALKI — Personal AI Assistant</title>
   <link rel="stylesheet" href="style.css?v=gemini-key-settings-1">
-  <link rel="stylesheet" href="everyday-tools.css?v=kalki-1">
   <link rel="stylesheet" href="layout-fix.css?v=two-mode-1">
   <link rel="stylesheet" href="overrides.css?v=zapia-unified-1">
   <link rel="stylesheet" href="social-agent.css?v=local-preview-1">
   <link rel="stylesheet" href="professional-ui.css?v=scroll-fix-1">
   <link rel="stylesheet" href="motion-enhancements.css?v=0.1.0">
-  <link rel="stylesheet" href="kalki-effects.css?v=3">
   <link rel="stylesheet" href="kalki-theme.css?v=1">
   <link rel="stylesheet" href="lite-mode.css?v=1">
   <script>
@@ -56,12 +54,6 @@
           <button type="button" class="suggestion-card" data-suggest="Tell me a joke"><span class="sc-icon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/></svg></span><span class="sc-text"><strong>Tell me a joke</strong><small>Something to smile about</small></span></button>
           <button type="button" class="suggestion-card" data-suggest="Give me motivation"><span class="sc-icon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></svg></span><span class="sc-text"><strong>Motivate me</strong><small>A quick boost of energy</small></span></button>
         </div>
-        <section id="everyday-tools" class="everyday-tools" aria-label="KALKI Everyday Tools">
-          <div class="tools-heading"><strong>KALKI Everyday Tools</strong><small>Tap to prepare a command — nothing runs automatically.</small></div>
-          <div class="tool-grid">
-            <button data-tool-command="Tell me the time">🕒 Time</button><button data-tool-command="Tell me a joke">😄 Joke</button><button data-tool-command="Give me motivation">✨ Motivation</button><button data-tool-command="Roll a dice">🎲 Dice</button><button data-tool-command="Flip a coin">🪙 Coin</button><button data-tool-command="Generate a strong password">🔐 Password</button><button data-tool-command="Open YouTube">▶ YouTube</button><button data-tool-command="Open Google">🔎 Google</button>
-          </div>
-        </section>
       </section>
 
       <section id="kalki-share-preview" class="share-preview" hidden aria-label="Shared content preview">
@@ -77,12 +69,6 @@
         <small>Preview only. Choose an action to prepare a draft; nothing is sent or executed without your approval.</small>
       </section>
       <section id="chat" class="chat" aria-live="polite" aria-label="Conversation"></section>
-      <section id="kalki-effects-panel" class="kalki-effects-panel" hidden aria-labelledby="kalki-effects-title">
-        <header class="kalki-effects-panel-head"><div><p class="eyebrow">KALKI · ASSISTANT UI</p><h2 id="kalki-effects-title" tabindex="-1">Visual effects</h2></div><button id="kalki-effects-close" class="kalki-effects-back" type="button">← Back to chat</button></header>
-        <p id="kalki-effects-load-error" class="kalki-effects-load-error" role="alert" hidden>The visual effects lab could not be opened. Check your connection, then reopen the panel to try again.</p>
-        <p id="kalki-effects-loading" class="kalki-effects-loading" role="status" aria-live="polite" hidden>Loading visual effects…</p>
-        <iframe id="kalki-effects-frame" class="kalki-effects-frame" title="KALKI visual effects lab" loading="lazy" scrolling="no" src="about:blank" data-src="effects/index.html?v=standalone-3" aria-busy="true"></iframe>
-      </section>
       <section id="creator-agent-panel" class="creator-agent-panel" hidden aria-labelledby="creator-agent-title">
         <div class="creator-agent-head"><div><p class="eyebrow">KALKI CREATOR AGENT</p><h2 id="creator-agent-title">Short-video studio</h2><p>Prepare a Telugu/Teluglish creator brief in stages. Nothing is rendered, uploaded, or published here.</p></div><span class="creator-safe-badge">EXPLICIT ONLY</span></div>
         <div class="creator-stagebar" role="list" aria-label="Creator workflow stages"><span class="is-active" data-creator-stage="brief">1 Brief</span><span data-creator-stage="script">2 Script</span><span data-creator-stage="assets">3 Assets</span><span data-creator-stage="edit">4 Edit plan</span><span data-creator-stage="preview">5 Preview</span><span data-creator-stage="export">6 Export</span></div>
@@ -138,9 +124,7 @@
     <p class="eyebrow">KALKI</p><h2>Assistant</h2>
     <button id="new-chat-link" class="sheet-link" type="button"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>New conversation</span></button>
     <a class="sheet-link" href="connectors.html"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7V3M15 7V3M7 7h10v4a5 5 0 0 1-10 0zM12 16v5"/></svg><span>Connectors</span></a>
-    <a class="sheet-link" href="../" target="_blank" rel="noopener noreferrer" aria-label="Open the KALKI product website in a new tab"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><span>KALKI product site</span></a>
-    <a class="sheet-link" href="#kalki-effects-panel" id="kalki-effects-link"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg><span>KALKI Visual Effects</span></a>
-    <a class="sheet-link" href="#creator-agent-panel" id="creator-agent-link"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/></svg><span>Creator Agent</span></a><a class="sheet-link" href="#social-agent-panel" id="social-agent-link"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/></svg><span>Social Automation Agent</span></a><a class="sheet-link" href="#everyday-tools" id="tools-menu-link"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/></svg><span>Tools</span></a><button id="settings-toggle" class="sheet-link" type="button" aria-expanded="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg><span>Settings</span></button>
+    <a class="sheet-link" href="#creator-agent-panel" id="creator-agent-link"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/></svg><span>Creator Agent</span></a><a class="sheet-link" href="#social-agent-panel" id="social-agent-link"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/></svg><span>Social Automation Agent</span></a><button id="settings-toggle" class="sheet-link" type="button" aria-expanded="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg><span>Settings</span></button>
     <section id="voice-settings" class="voice-settings" hidden aria-label="Settings">
       <section id="phone-assistant-settings" class="voice-output-settings" hidden aria-labelledby="phone-assistant-title">
         <div class="voice-setting-heading"><strong id="phone-assistant-title">Phone assistant</strong><small>Set up Jarvis to work outside this app.</small></div>
@@ -202,92 +186,6 @@
   <script src="advanced-intelligence.js"></script>
   <script src="social-agent.js?v=local-preview-1"></script>
   <script>
-    const kalkiEffectsPanel = document.getElementById('kalki-effects-panel');
-    const kalkiEffectsFrame = document.getElementById('kalki-effects-frame');
-    const kalkiEffectsError = document.getElementById('kalki-effects-load-error');
-    const kalkiEffectsLoading = document.getElementById('kalki-effects-loading');
-    let kalkiEffectsReady = false;
-    let kalkiEffectsFailed = false;
-    let kalkiEffectsLoadTimer = 0;
-    function sendKalkiEffectsState() {
-      const frameWindow = kalkiEffectsFrame?.contentWindow;
-      if (!frameWindow || kalkiEffectsFrame.getAttribute('src') === 'about:blank') return;
-      frameWindow.postMessage({
-        type: 'kalki-state',
-        assistantState: window.kalkiAssistantState || 'idle',
-        voiceState: {
-          active: Boolean(window.kalkiVoiceState?.active),
-          listening: Boolean(window.kalkiVoiceState?.listening),
-          processing: Boolean(window.kalkiVoiceState?.processing)
-        }
-      }, window.location.origin);
-    }
-    function startKalkiEffects(retry = false) {
-      if (!kalkiEffectsFrame || !kalkiEffectsPanel || kalkiEffectsPanel.hidden) return;
-      if (kalkiEffectsFrame.getAttribute('src') === 'about:blank' || retry) {
-        kalkiEffectsReady = false;
-        kalkiEffectsFailed = false;
-        if (kalkiEffectsError) kalkiEffectsError.hidden = true;
-        if (kalkiEffectsLoading) kalkiEffectsLoading.hidden = false;
-        kalkiEffectsFrame.setAttribute('aria-busy', 'true');
-        let source = kalkiEffectsFrame.dataset.src;
-        if (retry) {
-          const retryUrl = new URL(source, window.location.href);
-          retryUrl.searchParams.set('retry', String(Date.now()));
-          source = retryUrl.href;
-        }
-        kalkiEffectsFrame.setAttribute('src', source);
-        window.clearTimeout(kalkiEffectsLoadTimer);
-        kalkiEffectsLoadTimer = window.setTimeout(() => {
-          if (kalkiEffectsReady) return;
-          kalkiEffectsFailed = true;
-          if (kalkiEffectsLoading) kalkiEffectsLoading.hidden = true;
-          if (kalkiEffectsError) kalkiEffectsError.hidden = false;
-          kalkiEffectsFrame.setAttribute('aria-busy', 'false');
-        }, 20000);
-      }
-      sendKalkiEffectsState();
-    }
-    window.ensureKalkiEffects = function ensureKalkiEffects() {
-      if (!kalkiEffectsPanel?.hidden) startKalkiEffects(kalkiEffectsFailed);
-      return Promise.resolve(kalkiEffectsFrame);
-    };
-    kalkiEffectsFrame?.addEventListener('load', () => {
-      if (kalkiEffectsFrame.getAttribute('src') === 'about:blank') return;
-      sendKalkiEffectsState();
-    });
-    kalkiEffectsFrame?.addEventListener('error', () => {
-      kalkiEffectsFailed = true;
-      window.clearTimeout(kalkiEffectsLoadTimer);
-      if (kalkiEffectsLoading) kalkiEffectsLoading.hidden = true;
-      if (kalkiEffectsError) kalkiEffectsError.hidden = false;
-      kalkiEffectsFrame.setAttribute('aria-busy', 'false');
-    });
-    window.addEventListener('message', event => {
-      if (event.source !== kalkiEffectsFrame?.contentWindow || event.origin !== window.location.origin) return;
-      if (event.data?.type === 'kalki-effects-ready') {
-        kalkiEffectsReady = true;
-        kalkiEffectsFailed = false;
-        window.clearTimeout(kalkiEffectsLoadTimer);
-        kalkiEffectsFrame.setAttribute('aria-busy', 'false');
-        if (kalkiEffectsError) kalkiEffectsError.hidden = true;
-        if (kalkiEffectsLoading) kalkiEffectsLoading.hidden = true;
-        sendKalkiEffectsState();
-      } else if (event.data?.type === 'kalki-effects-resize') {
-        const height = Number(event.data.height);
-        if (Number.isFinite(height) && height >= 1 && height <= 15000) {
-          kalkiEffectsFrame.style.height = `${Math.max(720, Math.ceil(height) + 4)}px`;
-        }
-      }
-    });
-    // Leaving the effects panel: unload it so its 3D animation stops using the phone's processor and memory.
-    function stopKalkiEffects() {
-      if (!kalkiEffectsFrame || kalkiEffectsFrame.getAttribute('src') === 'about:blank') return;
-      window.clearTimeout(kalkiEffectsLoadTimer);
-      kalkiEffectsFrame.setAttribute('src', 'about:blank');
-      kalkiEffectsReady = false;
-    }
-    window.addEventListener('kalki:surface-change', event => { if (event.detail?.surface !== 'effects') stopKalkiEffects(); });
     (() => {
       const box = document.getElementById('kalki-lite-toggle');
       if (!box) return;
@@ -297,36 +195,28 @@
         try { localStorage.setItem('kalki-lite', box.checked ? '1' : '0'); } catch (e) {}
       });
     })();
-    window.addEventListener('kalki:assistant-state', sendKalkiEffectsState);
-    window.addEventListener('kalki:voice-state', sendKalkiEffectsState);
     const menu = document.querySelector('.menu-button'), sheet = document.querySelector('.side-sheet'), backdrop = document.querySelector('.sheet-backdrop');
     function toggleMenu(open) { document.body.classList.toggle('menu-open', open); }
     menu?.addEventListener('click', () => toggleMenu(true));
     document.querySelector('.sheet-close')?.addEventListener('click', () => toggleMenu(false));
     backdrop?.addEventListener('click', () => toggleMenu(false));
     const chatSurface = document.getElementById('chat');
-    const effectsPanel = document.getElementById('kalki-effects-panel');
     const composerWrap = document.querySelector('.composer-wrap');
     const welcomeSurface = document.querySelector('.welcome');
     const sharePreview = document.getElementById('kalki-share-preview');
     function setSurface(surface) {
       const assistant = surface === 'assistant';
       const creator = surface === 'creator';
-      const tools = surface === 'tools';
       const social = surface === 'social';
-      const effects = surface === 'effects';
       document.body.classList.remove('kalki-mode-active');
       document.body.classList.toggle('utility-mode-active', !assistant);
-      if (welcomeSurface) welcomeSurface.hidden = !assistant && !tools;
+      if (welcomeSurface) welcomeSurface.hidden = !assistant;
       if (sharePreview) sharePreview.hidden = !assistant || !document.getElementById('share-summary')?.textContent.trim();
       if (chatSurface) chatSurface.hidden = !assistant;
       if (creatorPanel) creatorPanel.hidden = !creator;
-      if (toolsSection) toolsSection.hidden = !tools;
       if (socialAgentPanel) socialAgentPanel.hidden = !social;
-      if (effectsPanel) effectsPanel.hidden = !effects;
       if (composerWrap) composerWrap.hidden = !assistant;
       window.dispatchEvent(new CustomEvent('kalki:surface-change', {detail: {surface}}));
-      if (effects) window.ensureKalkiEffects?.();
       window.scrollTo({top: 0, behavior: 'smooth'});
     }
     const creatorPanel = document.getElementById('creator-agent-panel');
@@ -339,16 +229,11 @@
     function showCreatorAgent() { toggleMenu(false); setSurface('creator'); creatorPanel?.focus?.({preventScroll:true}); }
     creatorLink?.addEventListener('click', (event) => { event.preventDefault(); showCreatorAgent(); });
     document.getElementById('social-agent-link')?.addEventListener('click', (event) => { event.preventDefault(); toggleMenu(false); setSurface('social'); socialAgentPanel?.scrollIntoView({behavior:'smooth',block:'start'}); });
-    document.getElementById('kalki-effects-link')?.addEventListener('click', (event) => { event.preventDefault(); toggleMenu(false); setSurface('effects'); document.getElementById('kalki-effects-title')?.focus({preventScroll:true}); });
-    document.getElementById('kalki-effects-close')?.addEventListener('click', () => { setSurface('assistant'); document.getElementById('msg')?.focus({preventScroll:true}); });
-    document.getElementById('tools-menu-link')?.addEventListener('click', () => toggleMenu(false));
     creatorForm?.addEventListener('submit', (event) => { event.preventDefault(); const topic=document.getElementById('creator-topic').value.trim(); if(!topic)return; const lang=document.getElementById('creator-language').value, length=document.getElementById('creator-length').value, style=document.getElementById('creator-style').value, audience=document.getElementById('creator-audience').value||'Telugu viewers'; const esc=(v)=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"'":'&#39;'}[c])); const cards=[['Hook + script plan',`${lang} hook: “${esc(topic)} గురించి 3 quick points — చివరి tip miss అవ్వకండి.”\n\nBeat 1 (0–3s): Curiosity hook\nBeat 2 (3–${length==='30 seconds'?'20':'35'}s): Explain one useful idea with a clear example\nBeat 3: Recap + soft CTA for ${esc(audience)}`],['Metadata',`Title: ${esc(topic)} — Telugu creator short\nDescription: A concise ${esc(lang)} explainer for ${esc(audience)}. Verify every claim before recording.\nTags: ${esc(topic)}, Telugu AI, creator tips, Shorts, ${esc(style)}`],['Assets + voice',`Footage search keywords: ${esc(topic)}, creator desk, abstract technology, phone screen (use only original/licensed/permissioned media).\nVoiceover: ${esc(lang)}, warm and energetic, ${length}.\nSubtitles: burn-in-safe Telugu/Teluglish captions; Music: royalty-free or original only.`],['Thumbnail prompt',`Vertical thumbnail concept: cinematic ${esc(style)} creator setup, bold Telugu headline about “${esc(topic)}”, high contrast, clean subject, no logos or copyrighted characters, 9:16-safe composition.`]]; document.getElementById('creator-output-title').textContent=`${topic} · ${length}`; document.getElementById('creator-cards').replaceChildren(...cards.map(([t,b])=>{const d=document.createElement('article');d.className='creator-card';d.innerHTML=`<h3>${t}</h3><p>${b.replace(/\n/g,'<br>')}</p>`;return d;})); document.getElementById('creator-workflow').textContent=`Brief → ${lang} script + hook → approved/licensed assets → ${esc(style)} edit plan → review-only preview → explicit export approval. Upload/publish remains unavailable.`; creatorOutput.hidden=false; creatorApproval.checked=false; creatorExport.disabled=true; creatorPanel.querySelectorAll('[data-creator-stage]').forEach((x,i)=>x.classList.toggle('is-active',i===5)); });
     creatorApproval?.addEventListener('change',()=>{creatorExport.disabled=!creatorApproval.checked;});
     creatorExport?.addEventListener('click',()=>{if(!creatorApproval.checked)return; const blob=new Blob([JSON.stringify({type:'KALKI Creator Agent planning package',topic:document.getElementById('creator-topic').value,generatedAt:new Date().toISOString(),status:'planning-only',upload:false,publish:false},null,2)],{type:'application/json'}); const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='kalki-creator-plan.json';a.click();URL.revokeObjectURL(a.href);});
     document.getElementById('creator-reset')?.addEventListener('click',()=>{creatorOutput.hidden=true; creatorForm.reset(); creatorPanel.querySelectorAll('[data-creator-stage]').forEach((x,i)=>x.classList.toggle('is-active',i===0));});
 
-    const toolsSection = document.getElementById('everyday-tools');
-    document.getElementById('tools-menu-link')?.addEventListener('click', (event) => { event.preventDefault(); toggleMenu(false); setSurface('tools'); toolsSection?.scrollIntoView({behavior:'smooth',block:'start'}); });
     const attachButton = document.getElementById('attach-btn'), attachmentMenu = document.getElementById('attachment-menu'), fileInput = document.getElementById('img-input');
     function toggleAttachment(open) { if (!attachmentMenu || !attachButton) return; attachmentMenu.hidden = !open; attachButton.setAttribute('aria-expanded', String(open)); }
     attachButton?.addEventListener('click', (event) => { event.stopPropagation(); toggleAttachment(attachmentMenu?.hidden !== false); });
@@ -372,7 +257,6 @@
     const msgInput = document.getElementById('msg');
     function prepareCommand(text) { if (!msgInput) return; msgInput.value = text; msgInput.focus(); }
     document.querySelectorAll('[data-suggest]').forEach(btn => btn.addEventListener('click', () => prepareCommand(btn.dataset.suggest)));
-    document.querySelectorAll('[data-tool-command]').forEach(btn => btn.addEventListener('click', () => { setSurface('assistant'); prepareCommand(btn.dataset.toolCommand); }));
     document.getElementById('new-chat-link')?.addEventListener('click', () => { document.getElementById('clear-btn')?.click(); toggleMenu(false); setSurface('assistant'); });
     document.getElementById('voice-orb')?.addEventListener('click', () => document.getElementById('mic-btn')?.click());
     function syncVoiceUi() {

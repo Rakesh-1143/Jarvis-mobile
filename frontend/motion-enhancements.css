@@ -67,7 +67,6 @@
 .composer-icon,
 .send-button,
 .suggestions button,
-.tool-grid button,
 .voice-mode-actions button,
 .creator-primary,
 .social-primary {
@@ -78,7 +77,6 @@
 .composer-icon:active,
 .send-button:active,
 .suggestions button:active,
-.tool-grid button:active,
 .voice-mode-actions button:active,
 .creator-primary:active,
 .social-primary:active {
@@ -113,7 +111,6 @@
   .send-button:hover::after { animation: kalki-metal-sheen .72s ease-out; }
   .send-button:hover { box-shadow: 0 5px 18px #8f83e83d; }
   .suggestions button:hover,
-  .tool-grid button:hover,
   .voice-mode-actions button:hover,
   .creator-primary:hover,
   .social-primary:hover { transform: translateY(-2px); }

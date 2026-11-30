@@ -3,7 +3,6 @@ window.kalkiVoiceState = window.kalkiVoiceState || { active: false, listening: f
 function publishKalkiAssistantState(state) {
     window.kalkiAssistantState = state;
     window.dispatchEvent(new CustomEvent("kalki:assistant-state", { detail: { state } }));
-    if (state === "solving") window.ensureKalkiEffects?.();
 }
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -823,7 +822,6 @@ document.addEventListener("DOMContentLoaded", () => {
         };
         window.kalkiVoiceState = voiceState;
         window.dispatchEvent(new CustomEvent("kalki:voice-state", { detail: voiceState }));
-        if (active) window.ensureKalkiEffects?.();
         if (voiceModeStatus) {
             voiceModeStatus.textContent = message;
             voiceModeStatus.classList.toggle("is-active", active);
