@@ -869,8 +869,42 @@ public final class WakeWordService extends Service {
                 if (app == null) { remember(heard, "app not found: " + c.target); say("Boss, I could not find " + c.target + ". That application is not installed.", this::endInteraction); return; }
                 Intent launch = getPackageManager().getLaunchIntentForPackage(app.packageName);
                 if (launch == null) { remember(heard, app.label + " cannot be opened"); say("Boss, " + app.label + " cannot be opened.", this::endInteraction); return; }
-                remember(heard, "opened " + app.label);
-                say("Opening " + app.label + ".", () -> { AppOpener.open(this, launch); endInteraction(); });
+                String said = spokenAppName(heard, c);
+                boolean learned = fromBrain && pending.isEmpty() && said != null && AppMatcher.match(said, apps) == null && Learning.learnApp(this, said, app);
+                noteOpened(said);
+                remember(heard, "opened " + app.label + (learned ? "; learned: " + said + " = " + app.label : ""));
+                say("Opening " + app.label + "." + (learned ? " I'll remember that " + said + " means " + app.label + "." : ""), () -> { AppOpener.open(this, launch); endInteraction(); });
+                return;
+            }
+            case LEARNED: { remember(heard, "read what was learned"); say(Learning.speak(this), this::endInteraction); return; }
+            case RESET_LEARNING: {
+                say("Forget everything you taught me, like app names and screen jobs, Boss?", () -> listen(r -> {
+                    boolean yes = false; for (String g : r) if (g != null && VoiceCommand.isYes(g)) { yes = true; break; }
+                    if (yes) { Learning.clear(this); lastOpenSpoken = ""; remember(heard, "learning cleared"); say("Done, Boss. I've reset what I learned.", this::endInteraction); }
+                    else { remember(heard, "learning kept"); say("Okay Boss, I'll keep it.", this::endInteraction); }
+                }));
+                return;
+            }
+            case TEACH: { learnAppName(heard, c.target, c.message, apps, false); return; }
+            case CORRECT: {
+                boolean recent = !lastOpenSpoken.isEmpty() && SystemClock.elapsedRealtime() - lastOpenAt < CORRECTION_MS;
+                boolean shortName = c.target.isEmpty() || c.target.split(" ").length <= 3;
+                if (!recent || !shortName) {
+                    // Not a correction of an app just opened: "I meant ..." is then just the command.
+                    VoiceCommand again = c.target.isEmpty() ? null : VoiceCommand.parse(c.target);
+                    if (again == null || again.type == VoiceCommand.Type.CORRECT) { remember(heard, "nothing to correct"); say("Boss, I haven't opened an app just now. Say: when I say, a word, open, an app, to teach me.", this::endInteraction); return; }
+                    execute(c.target, again, java.util.Collections.singletonList(c.target), apps, fromBrain);
+                    return;
+                }
+                final String said = lastOpenSpoken;
+                Learning.forgetApp(this, said);
+                if (!c.target.isEmpty()) { learnAppName(heard, said, c.target, apps, true); return; }
+                final List<AppMatcher.App> a0 = apps;
+                say("Sorry Boss. Which app did you mean?", () -> listen(r -> {
+                    String w = r.isEmpty() || r.get(0) == null ? "" : r.get(0).trim();
+                    if (w.isEmpty() || VoiceCommand.parse(w).type == VoiceCommand.Type.CANCEL) { remember(heard, "correction cancelled; forgot " + said); say("Okay Boss. I won't guess that one again.", this::endInteraction); return; }
+                    learnAppName(heard + " -> " + w, said, w.replaceFirst("(?i)^(?:open|i meant|i mean)\\s+", ""), a0, true);
+                }));
                 return;
             }
             case SCROLL: {
@@ -971,7 +1005,7 @@ public final class WakeWordService extends Service {
                 remember(heard, "help");
                 say("Boss, I can open apps, search YouTube or Google, send WhatsApp messages, make phone or WhatsApp calls, set alarms, timers and reminders, "
                         + "take notes, tell the time, battery and weather, navigate, take a photo or screenshot, lock the phone, read notifications and missed calls, give your daily briefing, read your calendar, "
-                        + "switch Do Not Disturb or silent mode, do maths, and tap, type or scroll on the screen. Tell me to remember things about you. "
+                        + "switch Do Not Disturb or silent mode, do maths, and tap, type or scroll on the screen. Tell me to remember things about you. I also learn from my mistakes: if I open the wrong app, say wrong app, or I meant, and the app. "
                         + "Or just ask me anything, and ask follow-up questions without saying Hey Jarvis again.", this::endInteraction);
                 return;
             case SET_NAME: {
@@ -1207,6 +1241,7 @@ public final class WakeWordService extends Service {
                     AppMatcher.App app = AppMatcher.match(g, apps);
                     Intent launch = app == null ? null : getPackageManager().getLaunchIntentForPackage(app.packageName);
                     if (launch != null) {
+                        noteOpened(g);
                         remember(g, "opened " + app.label);
                         say("Opening " + app.label + ".", () -> { AppOpener.open(this, launch); endInteraction(); });
                         return;
@@ -1449,7 +1484,41 @@ public final class WakeWordService extends Service {
     }
 
     /** Keeps the last 5 commands and what Jarvis did, for the setup report. Words only, never audio. */
+    // ---------- learning (see Learning) ----------
+
+    /** How long after opening an app "wrong app" / "I meant X" still corrects it. */
+    private static final long CORRECTION_MS = 2 * 60 * 1000L;
+    private String lastOpenSpoken = "";
+    private long lastOpenAt;
+
+    private void noteOpened(String said) {
+        lastOpenSpoken = said == null ? "" : said;
+        lastOpenAt = SystemClock.elapsedRealtime();
+    }
+
+    /** The app name as the owner said it ("open cloud" -> "cloud", "cloud" -> "cloud"), or null if it was a longer sentence. */
+    private static String spokenAppName(String heard, VoiceCommand c) {
+        VoiceCommand p = VoiceCommand.parse(heard);
+        String said = p.type == VoiceCommand.Type.OPEN_APP ? p.target : p.type == VoiceCommand.Type.UNKNOWN ? p.target : null;
+        if (said == null) said = c.target;
+        said = Learning.spokenKey(said);
+        return said.isEmpty() || said.split(" ").length > 3 ? null : said;
+    }
+
+    /** Teaches "said" -> the app named by "appWords", then opens it. */
+    private void learnAppName(String heard, String said, String appWords, List<AppMatcher.App> apps, boolean open) {
+        String key = Learning.spokenKey(said);
+        AppMatcher.App app = AppMatcher.match(appWords, apps);
+        if (key.isEmpty() || app == null) { remember(heard, "could not learn: no app " + appWords); say("Boss, I couldn't find " + appWords + ". Please say the app's name as it shows on the phone.", this::endInteraction); return; }
+        if (!Learning.learnApp(this, key, app)) { remember(heard, "refused to learn " + app.label); say("Boss, I don't learn shortcuts for money or password apps.", this::endInteraction); return; }
+        noteOpened(key);
+        remember(heard, "learned: " + key + " = " + app.label);
+        Intent launch = open ? getPackageManager().getLaunchIntentForPackage(app.packageName) : null;
+        say("Got it, Boss. When you say " + key + ", I'll open " + app.label + ".", () -> { if (launch != null) AppOpener.open(this, launch); endInteraction(); });
+    }
+
     private void remember(String heard, String result) {
+        if (heard != null && !heard.isEmpty() && Learning.isMiss(result)) Learning.miss(this, heard);
         SharedPreferences p = prefs(this);
         String line = new java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT).format(new java.util.Date())
                 + " \"" + (heard.isEmpty() ? "(nothing)" : heard) + "\" -> " + result;
@@ -1523,6 +1592,7 @@ public final class WakeWordService extends Service {
 
     /** Installed apps with a launcher icon. Cached for 2 minutes: reading every label is slow on a busy phone. */
     static synchronized List<AppMatcher.App> launcherApps(Context c) {
+        Learning.load(c); // learned app names, before anyone matches a name
         long now = SystemClock.elapsedRealtime();
         if (appCache != null && now - appCacheAt < APP_CACHE_MS) return appCache;
         appCache = java.util.Collections.unmodifiableList(loadLauncherApps(c));

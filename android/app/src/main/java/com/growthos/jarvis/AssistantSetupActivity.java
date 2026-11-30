@@ -235,6 +235,13 @@ public final class AssistantSetupActivity extends Activity {
         if (!callLog) button("Allow call history", v -> requestPermissions(new String[]{Manifest.permission.READ_CALL_LOG}, CONTACTS_REQUEST + 3));
         int factCount = Memory.all(this).size();
         row("Things Jarvis remembers about you", factCount == 0 ? "Nothing yet · say \"remember that …\"" : factCount + " · say \"what do you remember\" or \"forget …\"; kept on the phone, shared with Gemini only to understand you", null);
+        int[] learned = Learning.counts(this);
+        row("What Jarvis learned by itself", learned[0] + learned[1] + learned[2] == 0 ? "Nothing yet · it learns app names you correct (\"wrong app\", \"I meant …\") and screen jobs that worked"
+                : learned[0] + " app names · " + learned[1] + " screen jobs · " + learned[2] + " commands it couldn't do · say \"what have you learned\"; kept on the phone", null);
+        if (learned[0] + learned[1] + learned[2] > 0) button("Reset what Jarvis learned", v -> new android.app.AlertDialog.Builder(this)
+                .setMessage("Forget the app names, screen jobs and missed commands Jarvis learned? Things you asked it to remember stay.")
+                .setPositiveButton("Reset", (d, w) -> { Learning.clear(this); Toast.makeText(this, "Reset", Toast.LENGTH_SHORT).show(); recreate(); })
+                .setNegativeButton("Cancel", null).show());
         boolean sender = WhatsAppSender.isOn(this);
         row("Jarvis control (accessibility)", sender ? "On · tap, type, scroll in apps; never money apps or password boxes; turns itself off when you open a UPI or bank app; WhatsApp sends only after you say yes" : "Off · no tapping, typing or scrolling by voice", sender);
         button(sender ? "Turn off Jarvis control" : "Turn on Jarvis control", v -> {

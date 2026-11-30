@@ -254,6 +254,8 @@ final class ScreenAgent implements VoiceBus.Handler {
         final List<String> log = new ArrayList<>();
         final long startedAt = SystemClock.elapsedRealtime();
         int steps, same, badReplies;
+        int retry; // offline chain: tries left to find a button (wait, then scroll) before giving up
+        String hint; // what worked (or failed) for this job before; see Learning
         List<ScreenSteps.Step> chain; // offline step chain (no Gemini); null for a Gemini job
         int index;
         String lastScreen = "";
@@ -280,10 +282,18 @@ final class ScreenAgent implements VoiceBus.Handler {
         if (old != null) old.cancelled = true;
         hideNumbers();
         Job j = new Job(goal, turn);
+        j.hint = Learning.jobHint(s, goal);
         job = j;
         showPill(j);
         tick(j);
         turn.sayThen("On it, Boss.", () -> next(j));
+    }
+
+    /** Remembers how a Gemini job went, so the next similar job starts with a tip. Never for jobs the owner stopped. */
+    private static void learn(Job j, boolean ok) {
+        if (j.chain != null || j.steps == 0) return;
+        Context c = WhatsAppSender.service();
+        if (c != null) Learning.learnJob(c, j.goal, ok, j.log);
     }
 
     /**
@@ -365,7 +375,20 @@ final class ScreenAgent implements VoiceBus.Handler {
                 }
                 Snapshot snap = snapshot(WhatsAppSender.controlRoot());
                 int i = snap.find(st.arg);
-                if (i < 0) { finish(j, "Boss, I can't find " + st.arg + " on the screen, so I stopped."); return; }
+                if (i < 0) {
+                    // Try again by itself before giving up: first let the screen load, then scroll down twice to look for it.
+                    if (j.retry < 3) {
+                        j.retry++;
+                        j.index--;
+                        if (j.retry == 1) later(j, 1200);
+                        else if (WhatsAppSender.scrollNode(null, "down")) later(j, 1000);
+                        else { j.retry = 3; later(j, 0); }
+                        return;
+                    }
+                    finish(j, "Boss, I can't find " + st.arg + " on the screen, so I stopped.");
+                    return;
+                }
+                j.retry = 0;
                 AccessibilityNodeInfo node = snap.nodes.get(i);
                 String label = snap.labels.get(i);
                 Runnable go = () -> {
@@ -418,6 +441,7 @@ final class ScreenAgent implements VoiceBus.Handler {
         if (locked(WhatsAppSender.service())) { finish(j, "Boss, the phone is locked, so I stopped."); return; }
         if (j.chain != null) { chainNext(j); return; }
         if (j.steps >= MAX_STEPS || SystemClock.elapsedRealtime() - j.startedAt > MAX_MS) {
+            learn(j, false);
             finish(j, "Boss, I stopped after " + j.steps + " steps. Please check the screen.");
             return;
         }
@@ -429,7 +453,7 @@ final class ScreenAgent implements VoiceBus.Handler {
         final Snapshot snap = snapshot(root);
         if (snap.text.equals(j.lastScreen)) j.same++; else j.same = 0;
         j.lastScreen = snap.text;
-        if (j.same >= 3) { finish(j, "Boss, the screen is not changing, so I stopped. Please check it."); return; }
+        if (j.same >= 3) { learn(j, false); finish(j, "Boss, the screen is not changing, so I stopped. Please check it."); return; }
         j.turn.working();
         final String prompt = prompt(j, snap);
         final Context c = WhatsAppSender.service();
@@ -462,6 +486,7 @@ final class ScreenAgent implements VoiceBus.Handler {
 
     private static String prompt(Job j, Snapshot s) {
         StringBuilder b = new StringBuilder("Job: ").append(j.goal).append('\n');
+        if (j.hint != null) b.append("Tip from earlier: ").append(j.hint).append('\n');
         b.append("Step ").append(j.steps + 1).append(" of at most ").append(MAX_STEPS).append('\n');
         if (!j.log.isEmpty()) {
             b.append("Done so far:\n");
@@ -495,8 +520,8 @@ final class ScreenAgent implements VoiceBus.Handler {
         AccessibilityNodeInfo node = id >= 1 && id <= snap.nodes.size() ? snap.nodes.get(id - 1) : null;
         String label = node == null ? "" : snap.labels.get(id - 1);
         switch (action) {
-            case "done": finish(j, say.isEmpty() ? "Done, Boss." : say); return;
-            case "fail": finish(j, say.isEmpty() ? "Boss, I couldn't do that." : say); return;
+            case "done": learn(j, true); finish(j, say.isEmpty() ? "Done, Boss." : say); return;
+            case "fail": learn(j, false); finish(j, say.isEmpty() ? "Boss, I couldn't do that." : say); return;
             case "ask": {
                 final String q = say.isEmpty() ? "Boss, what should I do next?" : say;
                 j.turn.ask(q, ans -> {

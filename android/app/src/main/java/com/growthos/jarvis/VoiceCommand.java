@@ -8,7 +8,8 @@ import java.util.regex.Pattern;
 public final class VoiceCommand {
     public enum Type { OPEN_APP, SEND_MESSAGE, SEARCH, SCROLL, PLAY_ITEM, MEDIA, BACK, CALL, CALL_CONTROL, TIME, DATE, BATTERY, VOLUME, TORCH, ALARM, TIMER, SETTINGS, ASK_APP,
         READ_NOTIFICATIONS, WHATSAPP_CALL, REMINDER, NOTE, READ_NOTES, CLEAR_NOTES, NAVIGATE, WEATHER, PHOTO, HELP, SET_NAME, SPEECH_SPEED, TAP, TYPE, HOME, RECENTS, NOTIFICATIONS, READ_SCREEN, REPEAT, SCREENSHOT, LOCK, UNLOCK, CHANGE_VOICE,
-        BRIEFING, NEXT_ALARM, CALENDAR, DND, RINGER, CALCULATE, MISSED_CALLS, CALL_BACK, REMEMBER, FORGET, READ_MEMORY, SCREEN_TASK, STOP_LISTENING, CANCEL, UNKNOWN }
+        BRIEFING, NEXT_ALARM, CALENDAR, DND, RINGER, CALCULATE, MISSED_CALLS, CALL_BACK, REMEMBER, FORGET, READ_MEMORY, SCREEN_TASK,
+        LEARNED, RESET_LEARNING, TEACH, CORRECT, STOP_LISTENING, CANCEL, UNKNOWN }
 
     public final Type type;
     /** For OPEN_APP the app name; for SEND_MESSAGE the person's name; for SEARCH the app ("" = web). */
@@ -186,6 +187,13 @@ public final class VoiceCommand {
     private static final Pattern REMEMBER = Pattern.compile("^(?:remember|keep in mind|don't forget|do not forget)\\s+that\\s+(.+)$|^remember\\s+((?:my|i|i'm|im|i am|our|we|mine)\\b.+)$");
     private static final Pattern FORGET = Pattern.compile("^forget\\s+(?:about\\s+|that\\s+|what i (?:said|told you) about\\s+)?(.+)$");
     private static final Pattern READ_MEMORY = Pattern.compile("^(?:what do you (?:know|remember) about me|what (?:all )?do you remember|what have i told you|what did i tell you to remember|tell me what you remember)$");
+    // Learning: "what have you learned", "forget what you learned", "when I say cloud open Claude", "wrong app" / "I meant Claude".
+    private static final String YOU_HAVE = "you(?:'ve|ve| have)?";
+    private static final Pattern LEARNED = Pattern.compile("^(?:what (?:have|did) you (?:learn|learned|learnt)(?: so far| from me| today)?|what all have you (?:learned|learnt)|(?:show|tell) me what " + YOU_HAVE + " (?:learned|learnt))$");
+    private static final Pattern RESET_LEARNING = Pattern.compile("^(?:forget|reset|clear|delete|erase|wipe)\\s+(?:all\\s+|everything\\s+)?(?:(?:of\\s+)?what\\s+" + YOU_HAVE + "\\s+(?:learned|learnt)|(?:your\\s+|the\\s+)?learning|(?:the\\s+)?learned (?:things|stuff|names))$");
+    private static final Pattern TEACH = Pattern.compile("^(?:when(?:ever)?|if)\\s+i\\s+say\\s+(.+?)\\s+(?:you\\s+)?(?:open|launch|that means|it means|i mean|means|mean)\\s+(.+)$|^learn\\s+(?:that\\s+)?(.+?)\\s+(?:means|is)\\s+(.+)$");
+    private static final Pattern CORRECT = Pattern.compile("^(?:(?:no|nope|not that|not this|wrong)\\s+)*(?:i meant|i mean|i said|i wanted)\\s+(?:to\\s+)?(?:open\\s+)?(.+)$");
+    private static final Pattern WRONG = Pattern.compile("^(?:no\\s+)?(?:wrong app|wrong one|that's wrong|that is wrong|that's the wrong app|that is the wrong app|not this app|not that app|that's not it|not that one)$");
     private static final Pattern VOICE = Pattern.compile("^(?:change|switch|try)\\s+(?:your|the|jarvis|jarvis's)?\\s*voice(?:\\s+again)?$|^(?:use|try)\\s+(?:a\\s+)?(?:different|another|new|next)\\s+voice$|^next voice$|^(?:use\\s+)?(?:your\\s+)?(default|normal|old|original)\\s+voice$");
     private static final Pattern HELP = Pattern.compile("^(?:what can you do|what do you do|help|help me|what are your commands|commands|what can i say)$");
     private static final Pattern SET_CITY = Pattern.compile("^(?:my city is|i live in|set (?:my )?(?:home )?city (?:to|as))\\s+(.+)$");
@@ -208,6 +216,16 @@ public final class VoiceCommand {
 
     private static VoiceCommand device(String t) {
         Matcher m;
+        if (LEARNED.matcher(t).matches()) return new VoiceCommand(Type.LEARNED, "");
+        if (RESET_LEARNING.matcher(t).matches()) return new VoiceCommand(Type.RESET_LEARNING, "");
+        if (WRONG.matcher(t).matches()) return new VoiceCommand(Type.CORRECT, "");
+        m = CORRECT.matcher(t);
+        if (m.matches()) return new VoiceCommand(Type.CORRECT, m.group(1).trim());
+        m = TEACH.matcher(t);
+        if (m.matches()) {
+            String said = (m.group(1) != null ? m.group(1) : m.group(3)).trim(), app = (m.group(2) != null ? m.group(2) : m.group(4)).trim();
+            if (said.split(" ").length <= 4) return new VoiceCommand(Type.TEACH, said, app.replaceFirst("^(?:the\\s+)", "").replaceFirst("\\s+(?:app|application)$", ""));
+        }
         if (HELP.matcher(t).matches()) return new VoiceCommand(Type.HELP, "");
         if (REPEAT.matcher(t).matches()) return new VoiceCommand(Type.REPEAT, "");
         if (SCREENSHOT.matcher(t).matches()) return new VoiceCommand(Type.SCREENSHOT, "");
@@ -432,6 +450,7 @@ public final class VoiceCommand {
         switch (t) {
             case READ_NOTIFICATIONS: case READ_NOTES: case CLEAR_NOTES: case READ_SCREEN: case TAP: case TYPE: case SET_NAME: case SCREENSHOT:
             case BRIEFING: case CALENDAR: case MISSED_CALLS: case CALL_BACK: case REMEMBER: case FORGET: case READ_MEMORY: case SCREEN_TASK:
+            case LEARNED: case RESET_LEARNING: case TEACH: case CORRECT:
                 return true;
             default:
                 return false;

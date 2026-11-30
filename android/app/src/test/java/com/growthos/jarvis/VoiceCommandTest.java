@@ -426,4 +426,30 @@ public class VoiceCommandTest {
         assertEquals("default", VoiceCommand.parse("use your normal voice").target);
         assertEquals(VoiceCommand.Type.SPEECH_SPEED, VoiceCommand.parse("speak faster").type);
     }
+
+    @Test public void learningCommands() {
+        assertEquals(VoiceCommand.Type.LEARNED, VoiceCommand.parse("what have you learned").type);
+        assertEquals(VoiceCommand.Type.LEARNED, VoiceCommand.parse("Jarvis, what did you learn so far?").type);
+        assertEquals(VoiceCommand.Type.RESET_LEARNING, VoiceCommand.parse("forget what you learned").type);
+        assertEquals(VoiceCommand.Type.RESET_LEARNING, VoiceCommand.parse("reset your learning").type);
+        assertEquals(VoiceCommand.Type.FORGET, VoiceCommand.parse("forget my car").type);
+        VoiceCommand t = VoiceCommand.parse("when I say cloud, open Claude app");
+        assertEquals(VoiceCommand.Type.TEACH, t.type);
+        assertEquals("cloud", t.target);
+        assertEquals("claude", t.message);
+        t = VoiceCommand.parse("learn that hot star means jiohotstar");
+        assertEquals(VoiceCommand.Type.TEACH, t.type);
+        assertEquals("hot star", t.target);
+        VoiceCommand c = VoiceCommand.parse("no, I meant Claude");
+        assertEquals(VoiceCommand.Type.CORRECT, c.type);
+        assertEquals("claude", c.target);
+        assertEquals("youtube", VoiceCommand.parse("i meant open youtube").target);
+        c = VoiceCommand.parse("wrong app");
+        assertEquals(VoiceCommand.Type.CORRECT, c.type);
+        assertEquals("", c.target);
+        assertEquals(VoiceCommand.Type.CANCEL, VoiceCommand.parse("no").type);
+        assertEquals(VoiceCommand.Type.REMEMBER, VoiceCommand.parse("remember that my wife is priya").type);
+        assertTrue(VoiceCommand.isPrivate(VoiceCommand.Type.LEARNED));
+        assertTrue(VoiceCommand.isPrivate(VoiceCommand.Type.TEACH));
+    }
 }
