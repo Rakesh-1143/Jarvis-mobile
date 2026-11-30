@@ -811,6 +811,24 @@ public final class WakeWordService extends Service {
                 }, "jarvis-briefing").start();
                 return;
             }
+            case DAILY_BRIEFING: {
+                if ("off".equals(c.target)) {
+                    boolean had = DailyBriefing.cancel(this);
+                    remember(heard, "daily briefing off");
+                    say(had ? "Okay Boss, no more daily briefings." : "Boss, there was no daily briefing set.", this::endInteraction);
+                    return;
+                }
+                String[] hm = c.target.split(":");
+                int h = Integer.parseInt(hm[0]), mi = Integer.parseInt(hm[1]);
+                String when = DailyBriefing.spokenTime(h, mi);
+                boolean exact;
+                try { exact = DailyBriefing.set(this, h, mi); }
+                catch (Exception e) { remember(heard, "daily briefing failed: " + e); say("Boss, I couldn't set the daily briefing.", this::endInteraction); return; }
+                remember(heard, "daily briefing " + when);
+                say("Okay Boss, I'll brief you every day at " + when + "."
+                        + (exact ? "" : " It may be a few minutes late until you allow alarms and reminders in Jarvis setup."), this::endInteraction);
+                return;
+            }
             case NEXT_ALARM: { String r = Extras.nextAlarm(this); remember(heard, "next alarm"); say(r, this::endInteraction); return; }
             case CALENDAR: {
                 String r = Extras.calendar(this, "tomorrow".equals(c.target) ? 1 : 0);
@@ -1030,7 +1048,7 @@ public final class WakeWordService extends Service {
             case HELP:
                 remember(heard, "help");
                 say("Boss, I can open apps, search YouTube or Google, send WhatsApp messages, make phone or WhatsApp calls, set alarms, timers and reminders, "
-                        + "take notes, tell the time, battery and weather, navigate, take a photo or screenshot, lock the phone, read notifications and missed calls, give your daily briefing, read your calendar, "
+                        + "take notes, tell the time, battery and weather, navigate, take a photo or screenshot, lock the phone, read notifications and missed calls, give your daily briefing, or brief you every morning by itself if you say brief me every morning at 7, read your calendar, "
                         + "switch Do Not Disturb or silent mode, do maths, and tap, type or scroll on the screen. Tell me to remember things about you. I also learn from my mistakes: if I open the wrong app, say wrong app, or I meant, and the app. "
                         + "Or just ask me anything, and ask follow-up questions without saying Hey Jarvis again.", this::endInteraction);
                 return;

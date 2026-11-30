@@ -18,6 +18,11 @@ public final class ReminderReceiver extends BroadcastReceiver {
         if (!AutomationStore.ACTION_FIRE.equals(action)) return;
         String id = intent.getStringExtra("id"); if (id == null) return;
         JSONObject r = AutomationStore.find(c, id); if (r == null) return;
+        if (DailyBriefing.KIND.equals(r.optString("kind"))) {
+            AutomationStore.afterFire(c, id); // schedule tomorrow's first, so a slow network can't lose it
+            DailyBriefing.fire(c, goAsync());
+            return;
+        }
         notify(c, id, r.optString("text", "Reminder"), r.optString("repeat", "none"));
         AutomationStore.afterFire(c, id);
     }

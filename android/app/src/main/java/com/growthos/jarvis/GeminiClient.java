@@ -381,6 +381,7 @@ final class GeminiClient {
             + "SCROLL target=down|up. PLAY_ITEM target=1-6 (which video/result on screen). MEDIA target=play|pause|next|previous. "
             + "TAP target=visible button or text. TYPE message=text. BACK, HOME, RECENTS, NOTIFICATIONS (open the shade), READ_SCREEN, SCREENSHOT, LOCK. "
             + "TIME, DATE, BATTERY, BRIEFING (summary of the day), NEXT_ALARM, CALENDAR target=today|tomorrow. "
+            + "DAILY_BRIEFING target=HH:MM 24-hour (brief the user every day at that time) or off. "
             + "VOLUME target=up|down|mute|unmute|max. TORCH target=on|off. DND target=on|off (Do Not Disturb). RINGER target=silent|vibrate|normal. "
             + "SETTINGS target=wifi|bluetooth|mobile data|hotspot|location|display|sound|battery|apps|storage|security|date and time|airplane mode. "
             + "ALARM target=HH:MM 24-hour. TIMER target=seconds. REMINDER target=HH:MM 24-hour or +seconds from now, message=what to remind. "
