@@ -37,6 +37,9 @@ public final class AppMatcher {
         alias("claude", "claude", "cloud", "claud", "clawed", "cloude", "clod", "claude ai", "cloud ai");
         alias("chatgpt", "chatgpt", "chat gpt", "chat gbt", "chat gpd");
     }
+    /** Spoken words -> package, learned from use (see Learning). Checked first: the owner's own words win. */
+    static volatile Map<String, String> learned = java.util.Collections.emptyMap();
+
     private static void alias(String target, String... spoken) { for (String s : spoken) ALIASES.put(norm(s), new String[]{target}); }
 
     /** Lowercase, no accents, no punctuation, single spaces. */
@@ -52,6 +55,8 @@ public final class AppMatcher {
     public static App match(String spoken, List<App> apps) {
         String q = norm(spoken).replaceFirst("^(the|my)\\s+", "").replaceFirst("\\s+(app|application)$", "");
         if (q.isEmpty()) return null;
+        String pkg = learned.get(q);
+        if (pkg != null) for (App a : apps) if (a.packageName.equals(pkg)) return a;
         App best = find(q, apps);
         if (best != null) return best;
         String[] alias = ALIASES.get(q);
