@@ -122,8 +122,9 @@ public final class WakeWordService extends Service {
 
     /** Turns always-on listening on or off and starts or stops the service. */
     public static void setEnabled(Context c, boolean on) {
-        prefs(c).edit().putBoolean(KEY_ENABLED, on).putLong(KEY_PAUSED_UNTIL, 0).apply();
-        if (on) start(c, null); else c.stopService(new Intent(c, WakeWordService.class));
+        prefs(c).edit().putBoolean(KEY_ENABLED, on).putLong(KEY_PAUSED_UNTIL, 0).putInt(KeepAlive.KEY_FAILS, 0).apply();
+        if (on) { start(c, null); KeepAlive.schedule(c, KeepAlive.CHECK_MS, null); }
+        else { KeepAlive.cancel(c); c.stopService(new Intent(c, WakeWordService.class)); }
     }
 
     /** Starts the service if allowed. Returns false when Android refuses. */
@@ -205,8 +206,14 @@ public final class WakeWordService extends Service {
             registerReceiver(powerReceiver, f);
         } catch (Exception ignored) { }
         createChannel();
-        if (!goForeground(notification("Starting…", false))) { stopSelf(); return; }
+        if (!goForeground(notification("Starting…", false))) {
+            // Usually Android refusing the microphone in the background: ask for one tap instead of failing silently.
+            if (isEnabled(this)) { KeepAlive.showResume(this, "Android did not let it start in the background"); KeepAlive.failed(this, null); }
+            stopSelf();
+            return;
+        }
         running = true;
+        KeepAlive.started(this);
         stopping = false;
         prefs(this).edit().putLong(KEY_STARTED_AT, System.currentTimeMillis()).putInt(KEY_START_BATTERY, batteryPercent()).remove(KEY_ERROR).apply();
         tts = new TextToSpeech(this, status -> {
@@ -240,7 +247,7 @@ public final class WakeWordService extends Service {
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         if (!running) return START_NOT_STICKY;
         String action = intent == null ? null : intent.getAction();
-        if (ACTION_STOP.equals(action)) { prefs(this).edit().putBoolean(KEY_ENABLED, false).apply(); stopSelf(); return START_NOT_STICKY; }
+        if (ACTION_STOP.equals(action)) { prefs(this).edit().putBoolean(KEY_ENABLED, false).apply(); KeepAlive.cancel(this); stopSelf(); return START_NOT_STICKY; }
         if (ACTION_PAUSE.equals(action)) { pause(); return START_STICKY; }
         if (ACTION_RESUME.equals(action)) { main.removeCallbacks(resumeAfterPause); prefs(this).edit().putLong(KEY_PAUSED_UNTIL, 0).apply(); mode = Mode.WAITING; }
         if (ACTION_LISTEN_NOW.equals(action)) {
@@ -483,6 +490,7 @@ public final class WakeWordService extends Service {
 
     private void fail(String why) {
         prefs(this).edit().putString(KEY_ERROR, why).apply();
+        KeepAlive.failed(this, "Listening stopped after a problem"); // the watchdog tries again in a few minutes
         main.post(() -> { state = "Stopped: " + why; stopSelf(); });
     }
 
@@ -1247,6 +1255,7 @@ public final class WakeWordService extends Service {
             case STOP_LISTENING:
                 remember(heard, "stopped listening");
                 prefs(this).edit().putBoolean(KEY_ENABLED, false).apply();
+                KeepAlive.cancel(this);
                 say("Okay Boss. I have stopped listening.", this::stopSelf);
                 return;
             case CANCEL:
@@ -1798,6 +1807,12 @@ public final class WakeWordService extends Service {
         if (beeper != null) { try { beeper.release(); } catch (Throwable ignored) { } beeper = null; }
         FastEars.release();
         super.onDestroy();
+    }
+
+    /** Some phones kill the service when KALKI is swiped away from recent apps: check again shortly. */
+    @Override public void onTaskRemoved(Intent rootIntent) {
+        if (isEnabled(this)) KeepAlive.schedule(this, 5000L, "App was closed");
+        super.onTaskRemoved(rootIntent);
     }
 
     @Override public IBinder onBind(Intent intent) { return null; }
