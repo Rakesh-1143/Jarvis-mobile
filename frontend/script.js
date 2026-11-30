@@ -52,8 +52,11 @@ document.addEventListener("DOMContentLoaded", () => {
     const BACKEND_COMMAND_URL = "https://jarvis-backend-s5xl.onrender.com/api/command";
     const INTERACTION_URL = "https://jarvis-backend-s5xl.onrender.com/api/interaction/analyze";
     function conversationPreferences() { try { return Object.assign({}, JSON.parse(localStorage.getItem("kalki.preferences") || "{}"), JSON.parse(localStorage.getItem("kalki.conversation") || "{}")); } catch (_) { return {}; } }
+    // The free server sleeps and can take up to a minute to wake. This extra step is optional,
+    // so give up after a short wait and answer straight away instead of making every reply slow.
+    function quickSignal(ms) { try { return AbortSignal.timeout(ms); } catch (_) { const c = new AbortController(); setTimeout(() => c.abort(), ms); return c.signal; } }
     async function analyzeInteraction(text) {
-        try { const prefs = conversationPreferences(); const r = await fetch(INTERACTION_URL, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({text, messages:readMemory().slice(-12), profile:{displayName:prefs.name||"", language:prefs.language||"auto", responseStyle:prefs.style||"short"}, preferences:{askFollowUps:prefs.followUps !== false}})}); return r.ok ? await r.json() : null; } catch (_) { return null; }
+        try { const prefs = conversationPreferences(); const r = await fetch(INTERACTION_URL, {method:"POST", signal: quickSignal(2500), headers:{"Content-Type":"application/json"}, body:JSON.stringify({text, messages:readMemory().slice(-12), profile:{displayName:prefs.name||"", language:prefs.language||"auto", responseStyle:prefs.style||"short"}, preferences:{askFollowUps:prefs.followUps !== false}})}); return r.ok ? await r.json() : null; } catch (_) { return null; }
     }
 
     async function sendBackendCommand(text) {
