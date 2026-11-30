@@ -242,7 +242,7 @@ public final class WakeWordService extends Service {
         String action = intent == null ? null : intent.getAction();
         if (ACTION_STOP.equals(action)) { prefs(this).edit().putBoolean(KEY_ENABLED, false).apply(); stopSelf(); return START_NOT_STICKY; }
         if (ACTION_PAUSE.equals(action)) { pause(); return START_STICKY; }
-        if (ACTION_RESUME.equals(action)) { prefs(this).edit().putLong(KEY_PAUSED_UNTIL, 0).apply(); mode = Mode.WAITING; }
+        if (ACTION_RESUME.equals(action)) { main.removeCallbacks(resumeAfterPause); prefs(this).edit().putLong(KEY_PAUSED_UNTIL, 0).apply(); mode = Mode.WAITING; }
         if (ACTION_LISTEN_NOW.equals(action)) {
             commandOnly = !isEnabled(this);
             if (mode != Mode.RESPONDING) onWake(-1f);
@@ -266,6 +266,18 @@ public final class WakeWordService extends Service {
         VoiceBus.state("Waiting");
         if (stopping) return;
         if (!isEnabled(this)) { stopSelf(); return; }
+        // Paused from the notification: a command by the assist gesture (or the battery saver ending) must not
+        // switch the microphone back on before the pause ends.
+        long pausedFor = prefs(this).getLong(KEY_PAUSED_UNTIL, 0) - System.currentTimeMillis();
+        if (pausedFor > 0) {
+            mode = Mode.PAUSED;
+            powerHold = false;
+            state = "Paused until " + DateFormat.getTimeInstance(DateFormat.SHORT).format(new Date(System.currentTimeMillis() + pausedFor));
+            updateNotification(state + ". The microphone is off.", true);
+            main.removeCallbacks(resumeAfterPause);
+            main.postDelayed(resumeAfterPause, pausedFor);
+            return;
+        }
         mode = Mode.WAITING;
         String why = powerReason();
         if (why != null) { mode = Mode.WAITING; checkPower(); return; }
@@ -690,7 +702,7 @@ public final class WakeWordService extends Service {
                     long ms = SystemClock.elapsedRealtime() - startedAt;
                     remember("", "speech miss " + e + " after " + ms + " ms" + (began[0] ? " (heard voice)" : "") + ", listening again");
                     if (began[0]) say("Sorry Boss, please say that again.", () -> listen(handler, attempt + 1, quiet));
-                    else main.postDelayed(() -> { if (mode == Mode.RESPONDING) startRecognizer(handler, attempt + 1, quiet); }, 400);
+                    else { final int myTurn = turn; main.postDelayed(() -> { if (mode == Mode.RESPONDING && myTurn == turn && recognizer == null && !stopping) startRecognizer(handler, attempt + 1, quiet); }, 400); }
                     return;
                 }
                 String msg = e == SpeechRecognizer.ERROR_NETWORK || e == SpeechRecognizer.ERROR_NETWORK_TIMEOUT || e == SpeechRecognizer.ERROR_SERVER
@@ -770,6 +782,7 @@ public final class WakeWordService extends Service {
     /** Runs one allowed command. fromBrain = the command came from Gemini's reading of the words. */
     private void execute(final String heard, VoiceCommand c, List<String> guesses, List<AppMatcher.App> apps, boolean fromBrain) {
         if (apps == null) apps = launcherApps();
+        lastStep = c.type;
         if (VoiceCommand.isPrivate(c.type) && phoneLocked()) {
             remember(heard, "refused on lock screen: " + c.type);
             say(VoiceUnlock.MODE_OFF.equals(VoiceUnlock.mode(this)) ? "Boss, please unlock your phone first. I don't do that on the lock screen."
@@ -783,9 +796,10 @@ public final class WakeWordService extends Service {
                 if (!GeminiClient.online(this)) { say(base, this::endInteraction); return; }
                 updateNotification("Preparing your briefing…", false);
                 final String city = prefs(this).getString(KEY_CITY, "Hyderabad");
+                final int myTurn = turn;
                 new Thread(() -> {
                     String w = Weather.now(city);
-                    main.post(() -> { if (mode == Mode.RESPONDING) say(base + " " + w, this::endInteraction); });
+                    main.post(() -> { if (mode == Mode.RESPONDING && myTurn == turn) say(base + " " + w, this::endInteraction); });
                 }, "jarvis-briefing").start();
                 return;
             }
@@ -1097,7 +1111,8 @@ public final class WakeWordService extends Service {
                 String city = c.target.isEmpty() ? prefs(this).getString(KEY_CITY, "Hyderabad") : c.target;
                 remember(heard, "weather " + city);
                 updateNotification("Checking the weather…", false);
-                new Thread(() -> { String w = Weather.now(city); main.post(() -> { if (mode == Mode.RESPONDING) say(w, this::endInteraction); }); }, "jarvis-weather").start();
+                final int myTurn = turn;
+                new Thread(() -> { String w = Weather.now(city); main.post(() -> { if (mode == Mode.RESPONDING && myTurn == turn) say(w, this::endInteraction); }); }, "jarvis-weather").start();
                 return;
             }
             case PHOTO: {
@@ -1332,8 +1347,21 @@ public final class WakeWordService extends Service {
         main.removeCallbacks(watchdog);
         main.postDelayed(watchdog, RESPONSE_WATCHDOG_MS);
         final int myTurn = turn;
-        main.postDelayed(() -> { if (mode == Mode.RESPONDING && myTurn == turn) execute(pendingHeard, next, pendingGuesses, null, true); }, 1200);
+        // "open YouTube then scroll down": a step that works on the screen must wait for the opened app,
+        // or it scrolls (or taps) the home screen while YouTube is still starting.
+        long delay = lastStep == VoiceCommand.Type.OPEN_APP && needsScreen(next.type) ? 3000 : 1200;
+        main.postDelayed(() -> { if (mode == Mode.RESPONDING && myTurn == turn) execute(pendingHeard, next, pendingGuesses, null, true); }, delay);
         return true;
+    }
+
+    /** The command that ran last (for the wait between steps of a multi-step request). */
+    private VoiceCommand.Type lastStep;
+
+    private static boolean needsScreen(VoiceCommand.Type t) {
+        switch (t) {
+            case SCROLL: case TAP: case TYPE: case PLAY_ITEM: case READ_SCREEN: case SEARCH: case SCREEN_TASK: return true;
+            default: return false;
+        }
     }
 
     /**

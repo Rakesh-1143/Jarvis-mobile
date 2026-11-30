@@ -32,11 +32,11 @@ public final class MainActivity extends Activity {
         speech=new SpeechBridge(this,json->dispatch("jarvis-native-speech",json));
         webView.addJavascriptInterface(new NativeBridge(),"JarvisNative");
         webView.addJavascriptInterface(advancedBridge,"JarvisAdvanced");
-        webView.addJavascriptInterface(new AutomationBridge(this),"JarvisAutomation"); webView.setWebViewClient(new WebViewClient(){
+        webView.addJavascriptInterface(new AutomationBridge(this,()->onAppPage),"JarvisAutomation"); webView.setWebViewClient(new WebViewClient(){
             @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){return r.isForMainFrame()&&openExternalIfNeeded(r.getUrl());}
             @Override public boolean shouldOverrideUrlLoading(WebView v,String u){return openExternalIfNeeded(Uri.parse(u));}
-            @Override public void onPageStarted(WebView v,String u,android.graphics.Bitmap f){onAppPage=u!=null&&isAppHost(Uri.parse(u));super.onPageStarted(v,u,f);}
-            @Override public void onPageFinished(WebView v,String u){onAppPage=u!=null&&isAppHost(Uri.parse(u));super.onPageFinished(v,u);dispatchPendingShare();copyAiKey();}
+            @Override public void onPageStarted(WebView v,String u,android.graphics.Bitmap f){pageReady=false;onAppPage=u!=null&&isAppHost(Uri.parse(u));super.onPageStarted(v,u,f);}
+            @Override public void onPageFinished(WebView v,String u){onAppPage=u!=null&&isAppHost(Uri.parse(u));super.onPageFinished(v,u);pageReady=true;dispatchPendingShare();copyAiKey();}
         });
         webView.setWebChromeClient(new WebChromeClient(){
             @Override public void onPermissionRequest(final PermissionRequest r){runOnUiThread(()->{if(hasRecordAudioPermission()&&isTrustedOrigin(r.getOrigin()))r.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});else if(!hasRecordAudioPermission()){pendingPermissionRequest=r;requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},AUDIO_REQUEST);}else r.deny();});}
@@ -60,7 +60,11 @@ public final class MainActivity extends Activity {
     private void copyAiKey(){if(webView==null)return;String u=webView.getUrl();if(u==null||!"rakesh-1143.github.io".equalsIgnoreCase(Uri.parse(u).getHost()))return;
         webView.evaluateJavascript("(function(){try{return localStorage.getItem('jarvis_api_key')||''}catch(e){return ''}})()",v->{try{if(v!=null&&v.length()>2)GeminiClient.saveKey(this,new org.json.JSONArray("["+v+"]").getString(0));}catch(Exception ignored){}});}
     @Override protected void onPause(){copyAiKey();super.onPause();}
-    private void dispatchPendingShare(){if(webView==null||pendingShareJson==null)return;String q=JSONObject.quote(pendingShareJson);webView.post(()->webView.evaluateJavascript("window.dispatchEvent(new CustomEvent('kalki-share',{detail:JSON.parse("+q+")}));",null));}
+    /** True once the page has loaded, so a shared item is shown once (not again on every later page load). */
+    private boolean pageReady;
+    /** The share preview lives on the main page only (not on Connectors or Settings). */
+    private boolean onHomePage(){String u=webView.getUrl();String path=u==null?null:Uri.parse(u).getPath();return path==null||path.endsWith("/")||path.endsWith("/index.html");}
+    private void dispatchPendingShare(){if(webView==null||pendingShareJson==null||!pageReady||!onAppPage||!onHomePage())return;String q=JSONObject.quote(pendingShareJson);pendingShareJson=null;webView.post(()->webView.evaluateJavascript("window.dispatchEvent(new CustomEvent('kalki-share',{detail:JSON.parse("+q+")}));",null));}
     private void dispatch(String event,String value){if(webView==null)return;webView.post(()->webView.evaluateJavascript("window.dispatchEvent(new CustomEvent("+JSONObject.quote(event)+",{detail:"+JSONObject.quote(value)+"}));",null));}
     private String JSONObjectQuote(String s){return org.json.JSONObject.quote(s);}
     @Override protected void onStart(){super.onStart();IntentFilter f=new IntentFilter(WakeWordService.ACTION_COMMAND);// Android 12 has no "not exported" flag, so require our own signature-only permission: other apps cannot send fake commands.
@@ -104,15 +108,16 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public String permissionStatus(){if(!onAppPage)return "{}";return "{\"microphone\":"+hasRecordAudioPermission()+",\"camera\":"+hasCameraPermission()+",\"notifications\":"+hasNotificationPermission()+"}";}
         @JavascriptInterface public void openWhatsApp(){if(!onAppPage)return;runOnUiThread(()->{try{Intent i=getPackageManager().getLaunchIntentForPackage("com.whatsapp");if(i==null)i=getPackageManager().getLaunchIntentForPackage("com.whatsapp.w4b");if(i==null)throw new ActivityNotFoundException();startActivity(i);}catch(Exception e){if(!onAppPage)return;Toast.makeText(MainActivity.this,"WhatsApp is not installed",Toast.LENGTH_SHORT).show();}});}
         @JavascriptInterface public void openCamera(){if(!onAppPage)return;runOnUiThread(()->{try{startActivity(new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE));}catch(Exception e){if(!onAppPage)return;Toast.makeText(MainActivity.this,"No camera app is available",Toast.LENGTH_SHORT).show();}});}
-        @JavascriptInterface public void openNotificationSettings(){if(!onAppPage)return;runOnUiThread(()->startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName())));}
+        @JavascriptInterface public void openNotificationSettings(){if(!onAppPage)return;runOnUiThread(()->safeStart(()->startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName()))));}
         @JavascriptInterface public void openBatterySettings(){if(!onAppPage)return;runOnUiThread(()->{try{startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));}catch(Exception e){if(!onAppPage)return;startActivity(new Intent(Settings.ACTION_SETTINGS));}});}
-        @JavascriptInterface public void openAssistantSetup(){if(!onAppPage)return;runOnUiThread(()->startActivity(new Intent(MainActivity.this,AssistantSetupActivity.class)));}
-        @JavascriptInterface public void openAppSettings(){if(!onAppPage)return;runOnUiThread(()->startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName()))));}
+        @JavascriptInterface public void openAssistantSetup(){if(!onAppPage)return;runOnUiThread(()->safeStart(()->startActivity(new Intent(MainActivity.this,AssistantSetupActivity.class))));}
+        @JavascriptInterface public void openAppSettings(){if(!onAppPage)return;runOnUiThread(()->safeStart(()->startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName())))));}
         /** Opens a WhatsApp chat with the message typed. The user still taps Send. */
         @JavascriptInterface public void whatsappToContact(String json){if(!onAppPage)return;runOnUiThread(()->{if(hasContactsPermission())openWhatsAppForCandidates(json);else{pendingWhatsApp=json;requestPermissions(new String[]{Manifest.permission.READ_CONTACTS},CONTACTS_REQUEST);}});}
         @JavascriptInterface public String nativeVersion(){return "kalki-android-0.8.0-voice";}
     }
     @Override protected void onActivityResult(int req,int result,Intent data){super.onActivityResult(req,result,data);if(req==AdvancedIntelligenceBridge.SCREEN_CAPTURE_REQUEST&&advancedBridge!=null){advancedBridge.screenResult(result==RESULT_OK);return;}if(req==1203&&advancedBridge!=null){advancedBridge.fileResult(result==RESULT_OK);return;}if(req==FILE_REQUEST&&fileCallback!=null){Uri[] r=WebChromeClient.FileChooserParams.parseResult(result,data);fileCallback.onReceiveValue(r);fileCallback=null;}}
+    private void safeStart(Runnable r){try{r.run();}catch(Exception e){Toast.makeText(this,"This phone has no such settings screen",Toast.LENGTH_SHORT).show();}}
     private boolean hasContactsPermission(){return checkSelfPermission(Manifest.permission.READ_CONTACTS)==PackageManager.PERMISSION_GRANTED;}
     /** Tries each {to,message} guess; the first name found in contacts wins. Never sends by itself. */
     private void openWhatsAppForCandidates(String json){

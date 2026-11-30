@@ -51,6 +51,12 @@ final class GeminiClient {
         try { p.edit().putString(KEY_ENC, encrypt(key)).remove(KEY).apply(); }
         catch (Exception e) { p.edit().putString(KEY, key).apply(); }
         cachedKey = key;
+        // A new key has its own free limits and models: forget what the old key was told.
+        coolUntil.clear();
+        missing.clear();
+        MODELS = DEFAULT_MODELS;
+        preferred = 0;
+        discoveredAt = 0;
     }
 
     /** The saved key, or "". Moves an old plain-text key to encrypted storage. */

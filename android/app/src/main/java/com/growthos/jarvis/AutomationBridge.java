@@ -21,10 +21,14 @@ import org.json.JSONObject;
 public final class AutomationBridge {
     private static final int NOTIFY_REQUEST = 1301;
     private final Activity activity;
-    public AutomationBridge(Activity activity) { this.activity = activity; }
+    /** True only while KALKI's own page is shown: other pages may not set alarms or read reminders. */
+    private final java.util.function.BooleanSupplier allowed;
+    public AutomationBridge(Activity activity, java.util.function.BooleanSupplier allowed) { this.activity = activity; this.allowed = allowed; }
+    private boolean ok() { return allowed == null || allowed.getAsBoolean(); }
 
     /** Saves a reminder. repeat = none | daily | weekly. Returns JSON {ok, exact}. */
     @JavascriptInterface public String addReminder(String id, String text, double atMillis, String repeat) {
+        if (!ok()) return "{\"ok\":false,\"error\":\"not allowed\"}";
         try {
             String r = "daily".equals(repeat) || "weekly".equals(repeat) ? repeat : "none";
             String t = text == null ? "" : text.trim(); if (t.isEmpty()) t = "Reminder";
@@ -40,17 +44,31 @@ public final class AutomationBridge {
             return new JSONObject().put("ok", true).put("exact", exact).toString();
         } catch (Exception e) { return "{\"ok\":false,\"error\":\"could not save\"}"; }
     }
-    @JavascriptInterface public String listReminders() { return AutomationStore.all(activity).toString(); }
-    @JavascriptInterface public boolean removeReminder(String id) { return id != null && AutomationStore.remove(activity, id); }
-    @JavascriptInterface public int removeAllReminders() { return AutomationStore.removeAll(activity); }
-    @JavascriptInterface public boolean exactAlarmsAllowed() { return AutomationStore.canExact(activity); }
+    @JavascriptInterface public String listReminders() {
+        if (!ok()) return "[]";
+        return AutomationStore.all(activity).toString();
+    }
+    @JavascriptInterface public boolean removeReminder(String id) {
+        if (!ok()) return false;
+        return id != null && AutomationStore.remove(activity, id);
+    }
+    @JavascriptInterface public int removeAllReminders() {
+        if (!ok()) return 0;
+        return AutomationStore.removeAll(activity);
+    }
+    @JavascriptInterface public boolean exactAlarmsAllowed() {
+        if (!ok()) return false;
+        return AutomationStore.canExact(activity);
+    }
     @JavascriptInterface public void openExactAlarmSettings() {
+        if (!ok()) return;
         if (Build.VERSION.SDK_INT < 31) return;
         start(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + activity.getPackageName())));
     }
 
     /** Sets an alarm in the phone's own Clock app. */
     @JavascriptInterface public boolean setAlarm(int hour, int minute, String label) {
+        if (!ok()) return false;
         if (hour < 0 || hour > 23 || minute < 0 || minute > 59) return false;
         Intent i = new Intent(AlarmClock.ACTION_SET_ALARM).putExtra(AlarmClock.EXTRA_HOUR, hour).putExtra(AlarmClock.EXTRA_MINUTES, minute).putExtra(AlarmClock.EXTRA_SKIP_UI, true);
         if (label != null && !label.trim().isEmpty()) i.putExtra(AlarmClock.EXTRA_MESSAGE, label.trim());
@@ -58,15 +76,20 @@ public final class AutomationBridge {
     }
     /** Starts a countdown timer in the phone's own Clock app. */
     @JavascriptInterface public boolean setTimer(int seconds, String label) {
+        if (!ok()) return false;
         if (seconds < 1 || seconds > 24 * 3600) return false;
         Intent i = new Intent(AlarmClock.ACTION_SET_TIMER).putExtra(AlarmClock.EXTRA_LENGTH, seconds).putExtra(AlarmClock.EXTRA_SKIP_UI, true);
         if (label != null && !label.trim().isEmpty()) i.putExtra(AlarmClock.EXTRA_MESSAGE, label.trim());
         return start(i);
     }
-    @JavascriptInterface public boolean showAlarms() { return start(new Intent(AlarmClock.ACTION_SHOW_ALARMS)); }
+    @JavascriptInterface public boolean showAlarms() {
+        if (!ok()) return false;
+        return start(new Intent(AlarmClock.ACTION_SHOW_ALARMS));
+    }
 
     /** Turns the flashlight on or off. No permission is needed for this. */
     @JavascriptInterface public boolean flashlight(boolean on) {
+        if (!ok()) return false;
         try {
             CameraManager cm = (CameraManager) activity.getSystemService(Activity.CAMERA_SERVICE);
             for (String id : cm.getCameraIdList()) {
@@ -79,6 +102,7 @@ public final class AutomationBridge {
 
     /** Android does not let apps switch Wi-Fi etc. on by themselves, so this opens the quick panel for one tap. */
     @JavascriptInterface public boolean openPanel(String name) {
+        if (!ok()) return false;
         String n = name == null ? "" : name;
         Intent i;
         if ("wifi".equals(n)) i = Build.VERSION.SDK_INT >= 29 ? new Intent(Settings.Panel.ACTION_WIFI) : new Intent(Settings.ACTION_WIFI_SETTINGS);
