@@ -52,6 +52,10 @@ public class EverydayTasksTest {
         assertEquals("CONNECT [wifi] [jio fiber 5g]", said("connect to wifi called jio fiber 5g"));
         assertEquals("CONNECT [bluetooth] [earbuds]", said("connect my earbuds"));
         assertEquals("CONNECT [bluetooth] [car]", said("connect to my car via bluetooth"));
+        assertEquals("TOGGLE [night light] [on]", said("turn on night light"));
+        assertEquals("TOGGLE [night light] [off]", said("turn off eye comfort"));
+        assertEquals("TOGGLE [night light] [on]", said("enable reading mode"));
+        assertEquals(true, Toggles.rowMatches("night light", "Eye Comfort"));
         // Unchanged
         assertEquals("TOGGLE [wifi] [on]", said("turn on wifi"));
         assertEquals("NAVIGATE", VoiceCommand.parse("navigate to the airport").type.name());

@@ -33,9 +33,10 @@ final class Toggles {
             {"location", "use location|location|location services|gps"},
             {"battery saver", "battery saver|use battery saver|power saving mode|power saver|power saving"},
             {"dark mode", "dark theme|dark mode|night mode|use dark theme"},
-            {"nfc", "nfc|use nfc"}};
+            {"nfc", "nfc|use nfc"},
+            {"night light", "night light|eye comfort|eye comfort shield|blue light filter|reading mode|comfort view|night shift|eye protection|eye care|use night light"}};
 
-    private static final String NAMES = "(wi-fi|wifi|wi fi|bluetooth|airplane mode|aeroplane mode|flight mode|mobile data|cellular data|hotspot|wi-fi hotspot|location|gps|battery saver|power saving mode|power saver|dark mode|dark theme|night mode|nfc)";
+    private static final String NAMES = "(wi-fi|wifi|wi fi|bluetooth|airplane mode|aeroplane mode|flight mode|mobile data|cellular data|hotspot|wi-fi hotspot|location|gps|battery saver|power saving mode|power saver|dark mode|dark theme|night mode|nfc|night light|eye comfort|eye comfort shield|blue light filter|reading mode|eye protection)";
     private static final Pattern[] FORMS = {
             Pattern.compile("^(?:turn|switch|put)\\s+(on|off)\\s+(?:the\\s+|my\\s+)?" + NAMES + "(?:\\s+mode)?$"),
             Pattern.compile("^(?:turn|switch|put)\\s+(?:the\\s+|my\\s+)?" + NAMES + "(?:\\s+mode)?\\s+(on|off)$"),
@@ -88,6 +89,7 @@ final class Toggles {
             case "battery saver": a = Settings.ACTION_BATTERY_SAVER_SETTINGS; break;
             case "dark mode": a = Settings.ACTION_DISPLAY_SETTINGS; break;
             case "nfc": a = Settings.ACTION_NFC_SETTINGS; break;
+            case "night light": a = Settings.ACTION_DISPLAY_SETTINGS; break; // the row sits on Display on Pixel, OnePlus, Samsung, Xiaomi
             default: a = Settings.ACTION_SETTINGS;
         }
         return new Intent(a).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
