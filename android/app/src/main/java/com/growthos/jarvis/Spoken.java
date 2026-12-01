@@ -39,7 +39,7 @@ final class Spoken {
             + "chadhuvu|chaduvu|chadavu|pampu|pampandi|cheppu|penchu|pencu|thagginchu|tagginchu|vellu|vetuku|vethuku|entha|enta|ela|undi|vundi|"
             + "nimishalu|nimishala|gantalu|gantala|varsham|vatavaranam|dhanyavadalu|venakki|venaki|vinadam|vinatam|gurtu|chupinchu|choopinchu|"
             + "terichu|teruvu|ippudu|ivvala|ivala|poddunna|udayam|sayantram|saayantram|ratri|raatri|pata|paata|patalu|taruvati|taruvatha|"
-            + "okati|rendu|moodu|naalugu|aidu|aaru|enimidi|tommidi|padi|pannendu|ani|kharchu|karchu|kharchayindi|pettanu|kosam|ekkada|eppudu|yeppudu|rojulu|enni|nundi|nunchi|emaina|unnaya|pampindi|pampadu|ivvu|javabu|kavali|kaavali|inka)\\b");
+            + "okati|rendu|moodu|naalugu|aidu|aaru|enimidi|tommidi|padi|pannendu|ani|kharchu|karchu|kharchayindi|pettanu|kosam|ekkada|eppudu|yeppudu|rojulu|enni|nundi|nunchi|emaina|unnaya|pampindi|pampadu|ivvu|javabu|kavali|kaavali|inka|malli|marokasari|inkosari|adi|daanni|danni|deenni|mundula)\\b");
 
     static boolean hasTelugu(String t) { return t != null && TELUGU.matcher(t).find(); }
 
@@ -51,6 +51,10 @@ final class Spoken {
     private static final Object[][] RULES = {
             // Thanks
             {"^(?:dhanyavadalu|thanks|thank you|thank u)(?:\\s+boss|\\s+jarvis|\\s+kalki)?$", "thank you"},
+            // Context: "malli cheyyi" (again), "adi off cheyyi" (turn that off), "mundu la cheyyi" (like before: undo)
+            {"^(?:malli|marokasari|inkosari|inko sari)(?:\\s+" + DO + ")?$", "do it again"},
+            {"^(?:adi|daanni|danni|idi|deenni)\\s+(on|off)\\s+" + DO + "$", "turn it $1"},
+            {"^(?:mundu la|mundhu la|munupati la|mundula)\\s+" + DO + "$", "undo that"},
             // Calls: "amma ki call cheyyi", "ravi ki video call chey"
             {"^(.+?)\\s+" + TO + "\\s+(?:whatsapp\\s+)?video\\s+call\\s+" + DO + "$", "whatsapp video call $1"},
             {"^(.+?)\\s+" + TO + "\\s+whatsapp\\s+call\\s+" + DO + "$", "whatsapp call $1"},
@@ -93,6 +97,7 @@ final class Spoken {
             // Alarms: "6 ki alarm pettu", "alarm pettu 6 ki", "poddunna 6 ki alarm pettu"
             {"^(\\d{1,2}(?:[:. ]\\d{2})?(?:\\s*(?:am|pm))?)\\s*(?:" + TO + "|gantalaki|gantalaku)?\\s+alarm\\s+" + PUT + "$", "set alarm for $1"},
             {"^alarm\\s+" + PUT + "\\s+(\\d{1,2}(?:[:. ]\\d{2})?(?:\\s*(?:am|pm))?)\\s*(?:" + TO + "|gantalaki|gantalaku)?$", "set alarm for $1"},
+            {"^alarm\\s+(\\d{1,2}(?:[:. ]\\d{2})?(?:\\s*(?:am|pm))?)\\s*(?:" + TO + "|gantalaki|gantalaku)?\\s+" + PUT + "$", "set alarm for $1"},
             // Timers: "5 nimishalu timer pettu", "timer pettu 10 nimishalu"
             {"^(\\d+)\\s*" + MINUTES + "\\s+(?:ki\\s+)?timer(?:\\s+" + PUT + ")?$", "set a timer for $1 minutes"},
             {"^(\\d+)\\s*" + HOURS + "\\s+(?:ki\\s+)?timer(?:\\s+" + PUT + ")?$", "set a timer for $1 hours"},

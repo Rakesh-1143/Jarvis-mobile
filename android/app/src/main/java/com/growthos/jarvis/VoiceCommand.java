@@ -17,7 +17,8 @@ public final class VoiceCommand {
         CONVERT, DAYS_UNTIL, DAY_OF, MESSAGES_FROM, QUIET_FOR, BATTERY_ALERT, REPLY, CHANCE, SPELL, NOTE_FIND,
         BRIGHTNESS, VOLUME_SET, ROTATE, SCREEN_TIMEOUT, TOGGLE,
         AUTOMATION_SAVE, AUTOMATION_LIST, AUTOMATION_DELETE,
-        ALARM_CONTROL, NOTIF_CLEAR, PHONE_ACTION, CLOSE_APP, STREAM_VOLUME, FIND_PHONE, TEXT_EDIT, READINESS, UNKNOWN }
+        ALARM_CONTROL, NOTIF_CLEAR, PHONE_ACTION, CLOSE_APP, STREAM_VOLUME, FIND_PHONE, TEXT_EDIT, READINESS,
+        AGAIN, UNDO, IT_SWITCH, UNKNOWN }
 
     public final Type type;
     /** For OPEN_APP the app name; for SEND_MESSAGE the person's name; for SEARCH the app ("" = web). */
@@ -73,6 +74,9 @@ public final class VoiceCommand {
         String before;
         do { before = t; t = t.replaceFirst("^" + POLITE + "\\s+", ""); } while (!t.equals(before));
         if (t.isEmpty()) return new VoiceCommand(Type.UNKNOWN, "");
+        // "louder please", "what's the time right now", "call nanna for me": the ending adds nothing.
+        String trimmed = t.replaceFirst("(?:\\s+(?:please|pls|plz|boss|jarvis|kalki|right now|now|for me|thanks|thank you))+$", "");
+        if (!trimmed.isEmpty() && !trimmed.equals(t) && !THANKS.matcher(t).matches()) t = trimmed;
         // Routines are read with their commas: "lights out, turn off the torch, mute and lock the phone".
         String withCommas = text.toLowerCase(Locale.ROOT).replaceAll("[.!?]+", " ").replaceAll("\\s+", " ").trim()
                 .replaceFirst("^(?:hey\\s+)?(?:jarvis|kalki)\\s*,?\\s+", "");
@@ -97,6 +101,9 @@ public final class VoiceCommand {
                 if (v.type != Type.UNKNOWN) return v;
             }
         }
+        // Everyday wordings ("give amma a call", "take me to settings"): precise whole-sentence rules, used only when understood.
+        String plain = Phrasings.rewrite(t);
+        if (!plain.equals(t)) { VoiceCommand p = parseText(plain); if (p.type != Type.UNKNOWN) return p; }
         VoiceCommand v = parseText(t);
         // "open/start …" is a catch-all, so "start a timer for two minutes" still deserves the number-word try.
         if (v.type != Type.UNKNOWN && v.type != Type.OPEN_APP) return v;
@@ -479,6 +486,55 @@ public final class VoiceCommand {
     private static final Pattern CORRECT = Pattern.compile("^(?:(?:no|nope|not that|not this|wrong)\\s+)*(?:i meant|i mean|i said|i wanted)\\s+(?:to\\s+)?(?:open\\s+)?(.+)$");
     private static final Pattern WRONG = Pattern.compile("^(?:no\\s+)?(?:wrong app|wrong one|that's wrong|that is wrong|that's the wrong app|that is the wrong app|not this app|not that app|that's not it|not that one)$");
     private static final Pattern VOICE = Pattern.compile("^(?:change|switch|try)\\s+(?:your|the|jarvis|jarvis's)?\\s*voice(?:\\s+again)?$|^(?:use|try)\\s+(?:a\\s+)?(?:different|another|new|next)\\s+voice$|^next voice$|^(?:use\\s+)?(?:your\\s+)?(default|normal|old|original)\\s+voice$");
+    // ---------- context: "do it again", "undo that", "turn it off" (about the last thing Jarvis did) ----------
+    private static final Pattern AGAIN_P = Pattern.compile("^(?:do (?:it|that|this) again|again|one more time|once more|same again|do the same(?: again| thing)?|repeat (?:that action|the last command|what you did))$");
+    private static final Pattern UNDO_P = Pattern.compile("^(?:undo(?: that| it| this| the last (?:one|command|thing))?|turn it back|change it back|put it back|switch it back|reverse (?:that|it)|cancel that action|go back to how it was)$");
+    private static final Pattern IT_SWITCH_P = Pattern.compile("^(?:turn|switch|put)\\s+(?:it|that|this)\\s+(?:back\\s+)?(on|off)$|^(?:turn|switch)\\s+(on|off)\\s+(?:it|that|this)$");
+
+    /** The opposite of a command, for "undo that"; null when there isn't one that is safe to do. */
+    public static VoiceCommand inverse(VoiceCommand c) {
+        if (c == null) return null;
+        String t = c.target;
+        switch (c.type) {
+            case TORCH: case DND: case ROTATE: return t.matches("on|off") ? new VoiceCommand(c.type, t.equals("on") ? "off" : "on") : null;
+            case TOGGLE: return c.message.matches("on|off") ? new VoiceCommand(c.type, t, c.message.equals("on") ? "off" : "on") : null;
+            case RINGER: return t.equals("normal") ? null : new VoiceCommand(Type.RINGER, "normal");
+            case QUIET_FOR: return t.equals("dnd") ? new VoiceCommand(Type.DND, "off") : new VoiceCommand(Type.RINGER, "normal");
+            case VOLUME: return t.equals("up") ? new VoiceCommand(c.type, "down") : t.equals("down") ? new VoiceCommand(c.type, "up")
+                    : t.equals("mute") ? new VoiceCommand(c.type, "unmute") : t.equals("unmute") ? new VoiceCommand(c.type, "mute") : null;
+            case BRIGHTNESS: return t.equals("up") ? new VoiceCommand(c.type, "down") : t.equals("down") ? new VoiceCommand(c.type, "up")
+                    : t.equals("auto:on") ? new VoiceCommand(c.type, "auto:off") : t.equals("auto:off") ? new VoiceCommand(c.type, "auto:on") : null;
+            case MEDIA: return t.equals("play") ? new VoiceCommand(c.type, "pause") : t.equals("pause") ? new VoiceCommand(c.type, "play")
+                    : t.equals("next") ? new VoiceCommand(c.type, "previous") : null;
+            case LIST_ADD: return new VoiceCommand(Type.LIST_REMOVE, t, c.message);
+            case EXPENSE_ADD: return new VoiceCommand(Type.EXPENSE_UNDO, "");
+            default: return null;
+        }
+    }
+
+    /** "turn it off" after "turn on the torch" → torch off. Null when the last command can't be switched. */
+    public static VoiceCommand withState(VoiceCommand last, boolean on) {
+        if (last == null) return null;
+        String s = on ? "on" : "off";
+        switch (last.type) {
+            case TORCH: case DND: case ROTATE: return new VoiceCommand(last.type, s);
+            case TOGGLE: return new VoiceCommand(last.type, last.target, s);
+            case QUIET_FOR: return on ? null : inverse(last);
+            case RINGER: return on ? new VoiceCommand(Type.RINGER, "normal") : null;
+            case BRIGHTNESS: return last.target.startsWith("auto:") ? new VoiceCommand(last.type, "auto:" + s) : null;
+            case MEDIA: return new VoiceCommand(Type.MEDIA, on ? "play" : "pause");
+            default: return null;
+        }
+    }
+
+    /** Commands worth repeating or undoing (not questions about the last one, not stop/cancel). */
+    public static boolean remembered(Type t) {
+        switch (t) {
+            case AGAIN: case UNDO: case IT_SWITCH: case REPEAT: case CANCEL: case STOP_LISTENING: case HELP: case UNKNOWN: case READINESS: return false;
+            default: return true;
+        }
+    }
+
     /** "what do you still need", "set up everything", "make my phone fully automatic". */
     private static final Pattern READINESS_P = Pattern.compile("^what (?:else )?do you (?:still )?need(?: from me)?$|^what(?:'s| is) (?:still )?missing$|^(?:are you|is everything|is jarvis|am i) (?:fully )?(?:set ?up|ready)(?: now)?$"
             + "|^(?:check|finish|complete|do)\\s+(?:the\\s+|my\\s+)?(?:setup|set up)$|^(?:set ?up|setup) everything$|^(?:make|set)\\s+(?:everything|it|the phone|my phone|this phone)\\s+(?:fully\\s+)?(?:automatic|automated)(?: now)?$"
@@ -553,6 +609,10 @@ public final class VoiceCommand {
         }
         if (HELP.matcher(t).matches()) return new VoiceCommand(Type.HELP, "");
         if (READINESS_P.matcher(t).matches()) return new VoiceCommand(Type.READINESS, "");
+        if (AGAIN_P.matcher(t).matches()) return new VoiceCommand(Type.AGAIN, "");
+        if (UNDO_P.matcher(t).matches()) return new VoiceCommand(Type.UNDO, "");
+        m = IT_SWITCH_P.matcher(t);
+        if (m.matches()) return new VoiceCommand(Type.IT_SWITCH, m.group(1) != null ? m.group(1) : m.group(2));
         VoiceCommand spend = expense(t);
         if (spend != null) return spend;
         VoiceCommand lst = list(t);
