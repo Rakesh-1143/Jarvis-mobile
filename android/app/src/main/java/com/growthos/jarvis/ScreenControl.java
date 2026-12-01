@@ -39,6 +39,22 @@ final class ScreenControl {
     private static final Pattern AND_TAP = Pattern.compile("^(.+?)\\s+and\\s+(?:tap|click|open|select|press)(?: on)?\\s+(?:it|that|them)$");
     /** Everyday buttons said like a person: "share this", "send it", "like this post". */
     private static final Pattern BUTTON = Pattern.compile("^(share|send|like|save|download|forward|follow|subscribe|unsubscribe|delete)\\s+(?:it|this|that)(?:\\s+(?:post|photo|picture|video|reel|message|song|page|link|channel|account))?$");
+    private static final String BOX = "(search bar|search box|search field|search|message box|message field|text box|text field|comment box|chat box|address bar|url bar|reply box|[a-z]+ box|[a-z]+ field|[a-z]+ bar)";
+    private static final Pattern CLEAR_BOX = Pattern.compile("^(?:clear|empty|erase|delete everything in)\\s+(?:the\\s+|this\\s+)?(?:text in (?:the\\s+)?)?" + BOX + "$");
+    private static final Pattern PASTE_IN = Pattern.compile("^paste\\s+(?:it\\s+|this\\s+|that\\s+|the text\\s+|the link\\s+|the number\\s+)?(?:in|into|on|inside|in to)\\s+(?:the\\s+|this\\s+)?" + BOX + "$");
+    private static final Pattern BACKSPACE = Pattern.compile("^(?:delete|remove|erase)\\s+(?:the\\s+)?last\\s+(word|letter|character)$|^(backspace)$|^(?:undo|delete|remove) (?:the )?last (?:typed )?(word)$");
+    private static final Pattern DISMISS = Pattern.compile("^(?:close|dismiss|remove|get rid of|cancel|skip)\\s+(?:this\\s+|that\\s+|the\\s+)?(?:popup|pop up|pop-up|ad|ads|advertisement|dialog|dialog box|banner|offer|window|prompt)$|^dismiss(?: it| this| that)?$");
+    private static final Pattern EXIT_FULL = Pattern.compile("^(?:exit|close|leave|quit|come out of|get out of)\\s+(?:the\\s+)?(?:full ?screen|full-screen|full screen mode|the menu|menu)$");
+    /** Buttons people say as a phrase: shopping, permission and cookie prompts, players. */
+    private static final Pattern PHRASE_BUTTON = Pattern.compile("^(add (?:it |this )?to (?:the |my )?(?:cart|basket|bag))$|^(buy(?: it| this)?(?: now)?)$|^(check ?out|proceed to (?:checkout|buy|pay))$|^(go to (?:the |my )?cart|open (?:the |my )?cart)$"
+            + "|^(skip (?:the )?ads?|skip this ad)$|^(allow|allow it|allow access|don't allow|do not allow|deny|not now|not|no thanks|got it|accept all|accept cookies|reject all|maybe later|remind me later)$"
+            + "|^((?:go |make it |switch to )?full ?screen)$|^(open (?:the )?menu|show (?:the )?menu|more options|open more options)$|^(close (?:this |the )?tab)$|^(mute|unmute) (?:this |the )?video$");
+    private static final Pattern OPEN_CHAT = Pattern.compile("^(?:open|go to|show(?: me)?|take me to|bring up)\\s+(?:my\\s+)?(?:chat|conversation|whatsapp chat|messages|chats)\\s+with\\s+(.+)$"
+            + "|^(?:open|go to|show(?: me)?|take me to|bring up)\\s+(?!the |my |a |this |that )(.+?)(?:'s| s)\\s+(?:chat|conversation|whatsapp chat|whatsapp|messages)$");
+    private static final Pattern SUMMARIZE = Pattern.compile("^(?:summari[sz]e|give me a summary of|sum up|tl ?dr(?: of)?)\\s+(?:this|the|my)\\s+(page|screen|article|chat|conversation|email|mail|post|thread|document|pdf|message|messages|news|video|website|site|text)$|^(?:summari[sz]e|sum up)(?: it| this)?$");
+    private static final Pattern TRANSLATE = Pattern.compile("^translate\\s+(?:this|that|it|the (?:page|screen|message|text|post|article)|this (?:page|screen|message|text|post|article))(?:\\s+(?:to|into|in)\\s+([a-z]+))?$");
+    private static final Pattern READ_THIS = Pattern.compile("^(?:read|read out|read aloud)\\s+(?:this|the|my|that)\\s+(?:page|chat|article|message|messages|email|mail|post|screen|text|conversation)(?:\\s+(?:aloud|out loud|to me|for me))?$"
+            + "|^read (?:it|this|that) (?:to me|aloud|out loud|for me)$|^read (?:the |all the )?(?:messages|text) on (?:the |my |this )?screen$|^read (?:what's|what is) on (?:the |my |this )?screen$");
     private static final Pattern COPY = Pattern.compile("^copy\\s+(?:the\\s+|this\\s+|that\\s+)?(.+)$");
     private static final Pattern NOT_COPY = Pattern.compile("(?:that|this|it|text|the text|all|everything|all the text)");
     private static final Pattern LOOK = Pattern.compile("^(?:what am i looking at|what(?:'s|s| is) (?:this|that)(?: on (?:my|the) screen)?|describe (?:my|the|this) screen|explain (?:this|the|my) (?:screen|page|picture|photo|image|chart|graph|error|message)"
@@ -55,6 +71,21 @@ final class ScreenControl {
         }
         if ((m = ENTER.matcher(t)).matches()) return new String[]{"SCREEN_CMD", "enter:" + (m.group(1) == null ? "enter" : m.group(1)), ""};
         if ((m = BUTTON.matcher(t)).matches()) return new String[]{"TAP", m.group(1), ""};
+        if ((m = PHRASE_BUTTON.matcher(t)).matches()) {
+            for (int g = 1; g <= m.groupCount(); g++) if (m.group(g) != null) return new String[]{"TAP", button(g, m.group(g)), ""};
+        }
+        if ((m = CLEAR_BOX.matcher(t)).matches()) return new String[]{"TYPE_IN", m.group(1).replaceFirst("\\s+(?:box|field|bar)$", ""), ""};
+        if ((m = PASTE_IN.matcher(t)).matches()) return new String[]{"SCREEN_CMD", "paste:" + m.group(1).replaceFirst("\\s+(?:box|field|bar)$", ""), ""};
+        if ((m = BACKSPACE.matcher(t)).matches()) return new String[]{"TEXT_EDIT", "backspace".equals(m.group(2)) || "letter".equals(m.group(1)) || "character".equals(m.group(1)) ? "backspace" : "delete_word", ""};
+        if (DISMISS.matcher(t).matches()) return new String[]{"SCREEN_CMD", "dismiss", ""};
+        if (EXIT_FULL.matcher(t).matches()) return new String[]{"BACK", "", ""};
+        if ((m = OPEN_CHAT.matcher(t)).matches()) {
+            String who = (m.group(1) != null ? m.group(1) : m.group(2)).replaceFirst("\\s+on whatsapp$", "").trim();
+            if (!who.isEmpty() && who.split(" ").length <= 4) return new String[]{"OPEN_CHAT", who, ""};
+        }
+        if ((m = SUMMARIZE.matcher(t)).matches()) return new String[]{"SCREEN_LOOK", "Summarize the " + (m.group(1) == null ? "page" : m.group(1)) + " on this screen in 3 short spoken sentences.", ""};
+        if ((m = TRANSLATE.matcher(t)).matches()) return new String[]{"SCREEN_LOOK", "Translate the main text on this screen into " + (m.group(1) == null ? "English" : cap(m.group(1))) + ". Say only the translation.", ""};
+        if (READ_THIS.matcher(t).matches()) return new String[]{"READ_SCREEN", "", ""};
         if ((m = EDGE.matcher(t)).matches()) {
             String w = m.group(1) != null ? m.group(1) : m.group(2);
             return new String[]{"SCREEN_CMD", w.matches("top|start|beginning|up") ? "scroll_top" : "scroll_bottom", ""};
@@ -79,6 +110,53 @@ final class ScreenControl {
         if ((m = COPY.matcher(t)).matches() && !NOT_COPY.matcher(m.group(1)).matches() && m.group(1).split(" ").length <= 5)
             return new String[]{"COPY_TEXT", m.group(1).replaceFirst("\\s+(?:on|from) (?:the |my |this )?screen$", ""), ""};
         return null;
+    }
+
+    /** The words of the button to tap for a phrase like "add to cart" or "skip the ad". */
+    private static String button(int group, String said) {
+        switch (group) {
+            case 1: return "add to cart";
+            case 2: return "buy now";
+            case 3: return "checkout";
+            case 4: return "cart";
+            case 5: return "skip";
+            case 6: return said.matches("allow it|allow access") ? "allow" : said.equals("do not allow") ? "don't allow" : said.equals("accept cookies") ? "accept" : said.equals("not") ? "not now" : said;
+            case 7: return "full screen";
+            case 8: return "more options";
+            case 9: return "close tab";
+            default: return said; // mute / unmute
+        }
+    }
+
+    private static String cap(String w) { return w.isEmpty() ? w : Character.toUpperCase(w.charAt(0)) + w.substring(1); }
+
+    /** The text after "backspace" (one letter, emoji-safe) or "delete the last word". */
+    static String trimLast(String text, boolean word) {
+        if (text == null || text.isEmpty()) return "";
+        if (word) return text.replaceFirst("\\s*\\S+\\s*$", "");
+        return text.substring(0, text.offsetByCodePoints(text.length(), -1));
+    }
+
+    /** Words that are a close/skip button on a popup, ad or dialog (exact, so "Close friends" is not one). */
+    static boolean closeLabel(String label) {
+        return label != null && label.trim().toLowerCase(Locale.ROOT).matches("(?:close|close ad|close dialog|close window|dismiss|not now|no thanks|no, thanks|skip|skip ad|skip ads|maybe later|later|cancel|x|×|✕|got it|ok|okay|no|close button|navigate up)");
+    }
+
+    // ---------- "go back twice", "scroll down three times" ----------
+    private static final Pattern REPEAT = Pattern.compile("^(.+?)\\s+(twice|thrice|two times|three times|four times|five times|[2-5] times|2x|3x)$");
+
+    /** How many times to do it ("twice" = 2), or 1 when the sentence has no repeat. */
+    static int times(String t) {
+        Matcher m = REPEAT.matcher(t);
+        if (!m.matches()) return 1;
+        String w = m.group(2);
+        return w.startsWith("twice") || w.startsWith("two") || w.startsWith("2") ? 2 : w.startsWith("thrice") || w.startsWith("three") || w.startsWith("3") ? 3 : w.startsWith("four") || w.startsWith("4") ? 4 : 5;
+    }
+
+    /** The sentence without its "twice"/"N times" (or itself). */
+    static String once(String t) {
+        Matcher m = REPEAT.matcher(t);
+        return m.matches() ? m.group(1) : t;
     }
 
     /** "find:<words>" or "findtap:<words>" for scroll-until-seen, or null. */

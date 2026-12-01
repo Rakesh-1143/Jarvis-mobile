@@ -18,7 +18,7 @@ public final class VoiceCommand {
         BRIGHTNESS, VOLUME_SET, ROTATE, SCREEN_TIMEOUT, TOGGLE,
         AUTOMATION_SAVE, AUTOMATION_LIST, AUTOMATION_DELETE,
         ALARM_CONTROL, NOTIF_CLEAR, PHONE_ACTION, CLOSE_APP, STREAM_VOLUME, FIND_PHONE, TEXT_EDIT, READINESS,
-        AGAIN, UNDO, IT_SWITCH, TYPE_IN, SCREEN_CMD, COPY_TEXT, SCREEN_LOOK, UNKNOWN }
+        AGAIN, UNDO, IT_SWITCH, TYPE_IN, SCREEN_CMD, COPY_TEXT, SCREEN_LOOK, OPEN_CHAT, UNKNOWN }
 
     public final Type type;
     /** For OPEN_APP the app name; for SEND_MESSAGE the person's name; for SEARCH the app ("" = web). */
@@ -138,6 +138,13 @@ public final class VoiceCommand {
     /** The words of each step (see {@link #steps}), or an empty list. */
     public static List<String> stepTexts(String text) {
         List<String> out = new ArrayList<>();
+        // "go back twice", "scroll down three times", "tap next 2 times": the same step again (at most 5).
+        String low = text == null ? "" : text.toLowerCase(Locale.ROOT).replaceAll("[.!?,]+", " ").replaceAll("\\s+", " ").trim();
+        int n = ScreenControl.times(low);
+        if (n > 1 && repeatable(parse(ScreenControl.once(low)))) {
+            for (int i = 0; i < n; i++) out.add(ScreenControl.once(low));
+            return out;
+        }
         VoiceCommand whole = parse(text);
         // "open gmail and turn on dnd" is not an app called "gmail and turn on dnd".
         boolean openCatchAll = whole.type == Type.OPEN_APP && STEP_SPLIT.matcher(" " + whole.target + " ").find()
@@ -156,6 +163,20 @@ public final class VoiceCommand {
         }
         return out;
     }
+
+    /** Small moves that make sense done a few times in a row. */
+    static boolean repeatable(VoiceCommand c) {
+        switch (c.type) {
+            case BACK: case SCROLL: case TAP: case VOLUME: return true;
+            case MEDIA: return c.target.equals("next") || c.target.equals("previous");
+            case SCREEN_CMD: return c.target.matches("scroll_left|scroll_right|zoom_in|zoom_out|enter:.*");
+            case TEXT_EDIT: return c.target.equals("backspace") || c.target.equals("delete_word");
+            default: return false;
+        }
+    }
+
+    /** True when the sentence repeats a small move ("go back twice"), so it runs as several steps. */
+    public static boolean repeats(String text) { return stepTexts(text).size() > 1 && ScreenControl.times(text == null ? "" : text.toLowerCase(Locale.ROOT).replaceAll("[.!?,]+", " ").replaceAll("\\s+", " ").trim()) > 1; }
 
     /** Actions an automation may run with nobody there to say "yes": settings, media, information, opening apps. */
     static boolean automationSafe(Type t) {
@@ -891,9 +912,11 @@ public final class VoiceCommand {
             case TYPE_IN:
                 return m.isEmpty() || AgentRules.looksSecret(m) ? null : new VoiceCommand(type, tl, m);
             case SCREEN_CMD:
-                return tl.matches("enter:[a-z]+|scroll_top|scroll_bottom|scroll_left|scroll_right|zoom_in|zoom_out|hide_keyboard|refresh|(?:long|double):[^:]{0,40}|(?:find|findtap):[^:]{1,40}") ? new VoiceCommand(type, tl) : null;
+                return tl.matches("enter:[a-z]+|scroll_top|scroll_bottom|scroll_left|scroll_right|zoom_in|zoom_out|hide_keyboard|refresh|(?:long|double):[^:]{0,40}|(?:find|findtap|paste):[^:]{1,40}|dismiss") ? new VoiceCommand(type, tl) : null;
             case COPY_TEXT:
                 return tl.isEmpty() ? null : new VoiceCommand(type, tl);
+            case OPEN_CHAT:
+                return tl.isEmpty() || tl.split(" ").length > 4 ? null : new VoiceCommand(type, tl);
             case SCREEN_LOOK:
                 return new VoiceCommand(type, t);
             case PHONE_ACTION:
@@ -903,7 +926,7 @@ public final class VoiceCommand {
             case STREAM_VOLUME:
                 return tl.matches("(?:ring|alarm|notification|call|media):(?:up|down|unmute|\\d{1,2}|100)") ? new VoiceCommand(type, tl) : null;
             case TEXT_EDIT:
-                return tl.matches("select_all|copy|cut|paste|clear") ? new VoiceCommand(type, tl) : null;
+                return tl.matches("select_all|copy|cut|paste|clear|backspace|delete_word") ? new VoiceCommand(type, tl) : null;
             case BRIGHTNESS:
                 return tl.matches("set:(?:\\d|[1-9]\\d|100)|up|down|max|min|auto:on|auto:off") ? new VoiceCommand(type, tl) : null;
             case VOLUME_SET:
@@ -963,7 +986,7 @@ public final class VoiceCommand {
             case BRIEFING: case CALENDAR: case MISSED_CALLS: case CALL_BACK: case REMEMBER: case FORGET: case READ_MEMORY: case SCREEN_TASK:
             case LEARNED: case RESET_LEARNING: case TEACH: case CORRECT: case ROUTINE_SAVE: case ROUTINE_LIST: case ROUTINE_DELETE:
             case AUTOMATION_SAVE: case AUTOMATION_LIST: case AUTOMATION_DELETE:
-            case EXPENSE_ADD: case EXPENSE_TOTAL: case EXPENSE_UNDO: case RECALL: case LIST_READ: case LIST_REMOVE: case LIST_CLEAR: case REMINDER_LIST: case REMINDER_DELETE: case MESSAGES_FROM: case NOTE_FIND: case SCREEN_LOOK: case COPY_TEXT:
+            case EXPENSE_ADD: case EXPENSE_TOTAL: case EXPENSE_UNDO: case RECALL: case LIST_READ: case LIST_REMOVE: case LIST_CLEAR: case REMINDER_LIST: case REMINDER_DELETE: case MESSAGES_FROM: case NOTE_FIND: case SCREEN_LOOK: case COPY_TEXT: case OPEN_CHAT:
                 return true;
             default:
                 return false;

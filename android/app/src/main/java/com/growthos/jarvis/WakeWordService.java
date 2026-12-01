@@ -815,7 +815,7 @@ public final class WakeWordService extends Service {
         }
         // "turn on the torch and set a timer for 5 minutes", "open gmail and turn on dnd": several known commands,
         // done on the phone (no Gemini wait).
-        if (c.type == VoiceCommand.Type.UNKNOWN || c.type == VoiceCommand.Type.OPEN_APP && AppMatcher.match(c.target, apps) == null) {
+        if (c.type == VoiceCommand.Type.UNKNOWN || c.type == VoiceCommand.Type.OPEN_APP && AppMatcher.match(c.target, apps) == null || VoiceCommand.repeats(text)) {
             List<VoiceCommand> steps = VoiceCommand.steps(text);
             if (steps.size() >= 2) {
                 remember(text, "understood as " + steps.size() + " steps on the phone");
@@ -920,6 +920,17 @@ public final class WakeWordService extends Service {
                     if (ok) endInteraction(); else say("Boss, I couldn't find " + op.substring(6) + " on the screen.", this::endInteraction);
                     return;
                 }
+                if (op.startsWith("paste:")) {
+                    String r = WhatsAppSender.pasteIn(op.substring(6));
+                    if (r.equals("ok")) endInteraction();
+                    else say(r.equals("password") ? "Boss, I don't touch password boxes." : r.equals("none") ? "Boss, I don't see that box on the screen." : "Boss, pasting didn't work here. Is something copied?", this::endInteraction);
+                    return;
+                }
+                if (op.equals("dismiss")) {
+                    String r = WhatsAppSender.dismissPopup();
+                    if (r == null) say("Boss, I couldn't close it.", this::endInteraction); else endInteraction();
+                    return;
+                }
                 if (op.startsWith("find:") || op.startsWith("findtap:")) {
                     updateNotification("Looking for it…", false);
                     findOnScreen(op.substring(op.indexOf(':') + 1), op.startsWith("findtap:"), true, 0, myTurn, tapIt);
@@ -982,7 +993,6 @@ public final class WakeWordService extends Service {
         }
     }
 
-    /** Scrolls until the list stops moving (or 15 times). */
     /** Scrolls down (then back up) until the words are on screen, like a thumb looking through a list. */
     private void findOnScreen(String what, boolean tap, boolean down, int n, int myTurn, java.util.function.Consumer<String> tapIt) {
         if (mode != Mode.RESPONDING || myTurn != turn) return;
@@ -998,6 +1008,7 @@ public final class WakeWordService extends Service {
         main.postDelayed(() -> findOnScreen(what, tap, down, n + 1, myTurn, tapIt), 450);
     }
 
+    /** Scrolls until the list stops moving (or 15 times). */
     private void scrollToEdge(String dir, int n, int myTurn) {
         if (mode != Mode.RESPONDING || myTurn != turn) return;
         boolean moved = dir.equals("up") || dir.equals("down") ? WhatsAppSender.scrollMain(dir.equals("down")) : WhatsAppSender.scrollNode(null, dir);
@@ -1142,6 +1153,11 @@ public final class WakeWordService extends Service {
                 });
                 return;
             }
+            case OPEN_CHAT: {
+                if (phoneLocked()) { say("Boss, please unlock your phone first.", this::endInteraction); return; }
+                openChat(heard, c.target);
+                return;
+            }
             case TYPE_IN: case SCREEN_CMD: case COPY_TEXT: case SCREEN_LOOK: {
                 if (!WhatsAppSender.running()) { remember(heard, c.type + ": Jarvis control is off"); say(CONTROL_OFF, this::endInteraction); return; }
                 if (phoneLocked()) { say("Boss, please unlock your phone first.", this::endInteraction); return; }
@@ -1175,9 +1191,10 @@ public final class WakeWordService extends Service {
                 if (phoneLocked()) { say("Boss, please unlock your phone first.", this::endInteraction); return; }
                 String r = WhatsAppSender.edit(c.target);
                 remember(heard, "text " + c.target + ": " + r);
+                if (r.equals("ok") && (c.target.equals("backspace") || c.target.equals("delete_word"))) { endInteraction(); return; } // you see it go
                 String done = c.target.equals("select_all") ? "Selected all the text" : c.target.equals("copy") ? "Copied" : c.target.equals("cut") ? "Cut"
                         : c.target.equals("paste") ? "Pasted" : "Cleared the text";
-                say(r.equals("ok") ? done + ", Boss." : r.equals("none") ? "Boss, there's no text box on the screen." : r.equals("password") ? "Boss, I don't touch password boxes."
+                say(r.equals("empty") ? "Boss, the box is already empty." : r.equals("ok") ? done + ", Boss." : r.equals("none") ? "Boss, there's no text box on the screen." : r.equals("password") ? "Boss, I don't touch password boxes."
                         : "Boss, that didn't work in this app.", this::endInteraction);
                 return;
             }
@@ -1727,7 +1744,7 @@ public final class WakeWordService extends Service {
                         + "Automate it: every day at 10 PM, turn on do not disturb. Or: when I plug in the charger, set volume to 30 percent. "
                         + "And: stop the alarm, snooze, clear all notifications, close all apps, ring volume 50 percent, select all, copy, paste, or where is my phone. "
                         + "Say do it again, undo that, or turn it off, and I'll know what you mean. "
-                        + "On any screen: type hello in the search bar, press enter, scroll to the top, scroll down to Ravi, open the second chat, swipe left, long press a message, double tap, refresh, share this, copy the link, or ask what am I looking at. "
+                        + "On any screen: type hello in the search bar, press enter, scroll to the top, scroll down to Ravi, open the second chat, swipe left, go back twice, long press a message, double tap, refresh, share this, close this popup, paste it in the search bar, delete the last word, open Ravi's chat, copy the link, summarize this page, or ask what am I looking at. "
                         + "For bigger jobs just say them, like: open Amazon, search shoes and add the first one to cart. "
                         + "To finish setting me up, say: what do you still need. "
                         + "Ask, any messages from Ravi, then say, reply saying I'm coming. Say, silent for 2 hours, and I'll turn the sound back on by myself. "
@@ -2166,6 +2183,48 @@ public final class WakeWordService extends Service {
     }
 
     static final String KEY_CITY = "home_city";
+
+    /**
+     * "open Ravi's chat": a chat app on screen → find Ravi in its list (scrolling) and open it; otherwise the WhatsApp chat
+     * with that contact. Groups and people not in contacts work when WhatsApp's chat list is on screen.
+     */
+    private void openChat(String heard, String who) {
+        String fg = WhatsAppSender.foregroundApp();
+        boolean otherChatApp = fg != null && fg.matches("org\\.telegram\\.messenger|com\\.google\\.android\\.apps\\.messaging|com\\.instagram\\.android|com\\.facebook\\.orca|com\\.samsung\\.android\\.messaging|com\\.discord|com\\.Slack|com\\.microsoft\\.teams");
+        final int myTurn = turn;
+        java.util.function.Consumer<String> open = what -> {
+            String hit = WhatsAppSender.tap(what);
+            remember(heard, hit == null ? "could not open chat " + who : "opened chat " + hit);
+            if (hit == null) say("Boss, I couldn't open " + who + "'s chat.", this::endInteraction); else endInteraction();
+        };
+        boolean canLook = WhatsAppSender.running() && WhatsAppSender.controlRoot() != null;
+        if (otherChatApp && canLook) { // Telegram, Messages, Instagram...: find the name in the list on screen
+            updateNotification("Looking for " + who + "…", false);
+            findOnScreen(who, true, true, 0, myTurn, open);
+            return;
+        }
+        String pkg = Contacts.whatsappPackage(this);
+        AppMatcher.App p = pkg != null && Contacts.allowed(this) ? AppMatcher.matchName(who, Contacts.withNumbers(this)) : null;
+        if (p != null) { // straight into the WhatsApp chat
+            remember(heard, "opened WhatsApp chat with " + p.label);
+            AppOpener.open(this, Contacts.whatsappChat(pkg, p.packageName, ""));
+            endInteraction();
+            return;
+        }
+        if (pkg != null && WhatsAppSender.running()) { // a group, or someone not in contacts: look in WhatsApp's chat list
+            remember(heard, "open WhatsApp and look for " + who);
+            boolean onList = pkg.equals(fg);
+            if (!onList) {
+                Intent launch = getPackageManager().getLaunchIntentForPackage(pkg);
+                if (launch != null) AppOpener.open(this, launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            }
+            updateNotification("Looking for " + who + "…", false);
+            main.postDelayed(() -> findOnScreen(who, true, true, 0, myTurn, open), onList ? 0 : 2500);
+            return;
+        }
+        remember(heard, "chat not found: " + who);
+        say(pkg == null ? "Boss, WhatsApp is not installed." : !Contacts.allowed(this) ? "Boss, please allow contacts in Jarvis setup, then ask me again." : "Boss, I couldn't find " + who + " in your contacts.", this::endInteraction);
+    }
 
     /** "WhatsApp video call Ravi": confirm by voice, open the chat, Jarvis control taps the call button. */
     private void whatsappCall(String heard, VoiceCommand c) {
