@@ -1,0 +1,207 @@
+package com.growthos.jarvis;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * Everyday phone jobs said in one sentence, done on the phone without Gemini: storage left, e-mail, places near me,
+ * how far, the news, calendar events, booking a cab, ordering in an app, recorder/wallpaper/ringtone/QR screens,
+ * connecting to a Wi-Fi network or a Bluetooth device. Parsing and wording are plain Java (unit-tested).
+ */
+final class Everyday {
+    private Everyday() { }
+
+    private static final Pattern STORAGE = Pattern.compile("^(?:how much|what(?:'s|s| is) my|check(?: my)?|show(?: my)?)\\s+(?:free\\s+|phone\\s+|internal\\s+)?(?:storage|space)(?:\\s+(?:is\\s+)?(?:left|free|available|remaining|do i have|have i got))?$"
+            + "|^how much (?:free )?(?:space|storage) do i have(?: left)?$|^is (?:my|the) (?:phone|storage) (?:full|almost full)$");
+    private static final Pattern EMAIL = Pattern.compile("^(?:send|write|compose|draft)\\s+(?:an?\\s+)?(?:e-?mail|mail)(?:\\s+to\\s+(.+?))?(?:\\s+(?:saying|that says|about|with subject|telling (?:him|her|them))\\s+(.+))?$"
+            + "|^e-?mail\\s+(?!me\\b)(.+?)(?:\\s+(?:saying|that|about)\\s+(.+))?$");
+    private static final Pattern READ_MAIL = Pattern.compile("^(?:read|check|show|any|do i have any|open)\\s+(?:me\\s+)?(?:my\\s+)?(?:new\\s+|latest\\s+|last\\s+|unread\\s+|recent\\s+)?(?:e-?mails?|mails?|inbox)$");
+    // "take me to the nearest …" stays navigation and "search for … near me" a web search (as before).
+    private static final Pattern NEAREST = Pattern.compile("^(?:find|show me|where is|where's|locate)?\\s*(?:the\\s+|a\\s+|an\\s+)?(?:nearest|closest|nearby)\\s+(.+)$"
+            + "|^(?:find|show me|any|are there any|is there an?)?\\s*(?:a\\s+|an\\s+|the\\s+|some\\s+)?(?!search\\b)(.+?)\\s+(?:near me|nearby|around me|close to me|near here|around here)$");
+    private static final Pattern HOW_FAR = Pattern.compile("^(?:how far is|how far away is|what(?:'s| is) the distance to|distance to|how long (?:will it take )?to (?:get to|reach|go to|drive to)|how long to)\\s+(.+?)(?:\\s+from here)?$");
+    private static final Pattern NEWS = Pattern.compile("^(?:what(?:'s|s| is) (?:in )?the |tell me the |read (?:me )?the |give me the |any |play the |read |the )?(?:latest |top |today's |todays |breaking |current |morning )?(?:news|headlines|news headlines)(?: today| now| please| for today)?$"
+            + "|^(?:what(?:'s|s| is) the |any |latest |read the |tell me the )?(?:latest )?news (?:about|on|from|in|regarding) (.+)$|^(?:latest |today's )?([a-z]+(?: [a-z]+)?) news(?: today| headlines)?$");
+    private static final String EVENT = "(meeting|event|appointment|calendar event|call|interview|class|session)";
+    private static final Pattern CAL = Pattern.compile("^(?:add|create|schedule|set up|setup|put|make|book)\\s+(?:a\\s+|an\\s+)?(?:new\\s+)?" + EVENT + "(?:\\s+(.+?))?(?:\\s+(?:to|in|on) (?:my )?calendar)?$"
+            + "|^(?:add|put)\\s+(.+?)\\s+(?:to|in|on)\\s+(?:my\\s+)?calendar$");
+    private static final Pattern RIDE = Pattern.compile("^(?:book|get|call|order)\\s+(?:me\\s+)?(?:an?\\s+)?(uber|ola|rapido)(?:\\s+(?:cab|auto|bike|car|taxi|ride|moto))?(?:\\s+(?:to|for|till)\\s+(.+))?$"
+            + "|^(?:book|get|call|order)\\s+(?:me\\s+)?(?:a\\s+|an\\s+)?(?:cab|taxi|auto|ride)\\s+(?:to|for|till)\\s+(.+)$");
+    private static final String SHOPS = "(swiggy|zomato|amazon|flipkart|blinkit|zepto|instamart|swiggy instamart|bigbasket|big basket|myntra|meesho|ajio|nykaa|dominos|domino's|jiomart|dunzo)";
+    private static final Pattern ORDER = Pattern.compile("^(?:order|buy|get|find)\\s+(?:me\\s+)?(?:some\\s+|a\\s+|an\\s+)?(.+?)\\s+(?:from|on|in|using|at)\\s+" + SHOPS + "$");
+    private static final Pattern RECORDER = Pattern.compile("^(?:record|start recording)\\s+(?:audio|my voice|a voice (?:note|recording|memo)|voice|sound|a recording)$|^start (?:a )?(?:voice|audio) (?:recording|memo|note)$|^open (?:the )?(?:voice |sound |audio )?recorder$");
+    private static final Pattern SCREEN_REC = Pattern.compile("^(?:record|start recording)\\s+(?:my |the |this )?screen$|^start (?:a )?screen ?(?:recording|record|recorder)$|^screen ?record(?:ing)?$|^open (?:the )?screen recorder$");
+    private static final Pattern WALLPAPER = Pattern.compile("^(?:set|change)\\s+(?:my\\s+|the\\s+|a\\s+|a new\\s+)?(?:home screen |lock screen )?wallpaper$");
+    private static final Pattern RINGTONE = Pattern.compile("^(?:change|set)\\s+(?:my\\s+|the\\s+)?(?:ringtone|ring tone|notification sound|notification tone|alarm sound|alarm tone)$");
+    private static final Pattern FONT = Pattern.compile("^(?:increase|decrease|change|reduce)\\s+(?:the\\s+)?(?:font|text)\\s+size$|^make (?:the )?(?:font|text) (?:bigger|smaller|larger)$|^(?:bigger|smaller|larger) (?:font|text)$");
+    private static final Pattern QR = Pattern.compile("^(?:scan|read)\\s+(?:a|the|this)\\s+(?:qr|qr code|barcode|bar code)$|^open (?:the )?(?:qr|qr code) scanner$|^qr (?:code )?scan(?:ner)?$");
+    private static final Pattern LAST_PHOTO = Pattern.compile("^(?:show|open)\\s+(?:me\\s+)?(?:my\\s+)?(?:last|latest|recent|newest)\\s+(?:photo|photos|picture|pictures|pics|pic|screenshot)$");
+    private static final Pattern WIFI = Pattern.compile("^connect\\s+(?:to\\s+)?(?:my\\s+|the\\s+)?(.+?)\\s+(?:wi-?fi|wifi|wi fi|network)$|^connect\\s+to\\s+(?:the\\s+)?(?:wi-?fi|wifi|wi fi)\\s+(?:network\\s+)?(?:called\\s+|named\\s+)?(.+)$");
+    private static final Pattern BT = Pattern.compile("^connect\\s+(?:to\\s+)?(?:my\\s+|the\\s+)?(.+?)(?:\\s+(?:on|via|over|with)\\s+bluetooth)?$");
+    private static final Pattern BT_THING = Pattern.compile(".*\\b(?:earbuds|buds|earphones|headphones|headset|airpods|airdopes|speaker|soundbar|watch|band|car|neckband|pods|jbl|boat|bose|sony|noise|realme|oneplus)\\b.*");
+
+    /** {type, target, message} or null. */
+    static String[] parse(String t) {
+        Matcher m;
+        if (STORAGE.matcher(t).matches()) return new String[]{"INFO", "storage", ""};
+        if ((m = EMAIL.matcher(t)).matches()) {
+            String who = m.group(1) != null ? m.group(1) : m.group(3), body = m.group(2) != null ? m.group(2) : m.group(4);
+            return new String[]{"EMAIL", who == null ? "" : who.trim(), body == null ? "" : body.trim()};
+        }
+        if (READ_MAIL.matcher(t).matches()) return new String[]{"READ_NOTIFICATIONS", "gmail", ""};
+        if ((m = HOW_FAR.matcher(t)).matches()) return new String[]{"MAP_SEARCH", "dir:" + m.group(1).trim(), ""};
+        if ((m = NEAREST.matcher(t)).matches()) {
+            String what = (m.group(1) != null ? m.group(1) : m.group(2)).trim();
+            if (!what.isEmpty() && what.split(" ").length <= 5 && !what.matches("(?:me|my .*|it|this|that|you)")) return new String[]{"MAP_SEARCH", what, ""};
+        }
+        if ((m = NEWS.matcher(t)).matches()) {
+            String topic = m.group(1) != null ? m.group(1) : m.group(2) != null ? m.group(2) : "";
+            if (!topic.matches("(?:good|bad|the|fake|any|some|no)")) return new String[]{"NEWS", topic.trim(), ""};
+        }
+        if ((m = CAL.matcher(t)).matches()) {
+            String kind = m.group(1), rest = m.group(1) != null ? m.group(2) : m.group(3);
+            String[] ev = event(kind, rest == null ? "" : rest);
+            if (ev != null) return new String[]{"CAL_ADD", ev[0], ev[1]};
+        }
+        if ((m = RIDE.matcher(t)).matches()) {
+            String app = m.group(1) == null ? "" : m.group(1), to = m.group(2) != null ? m.group(2) : m.group(3);
+            return new String[]{"RIDE", app, to == null ? "" : to.trim()};
+        }
+        if ((m = ORDER.matcher(t)).matches()) return new String[]{"SEARCH", m.group(2).replace("big basket", "bigbasket").replace("domino's", "dominos"), m.group(1).trim()};
+        if (RECORDER.matcher(t).matches()) return new String[]{"OPEN_SCREEN", "recorder", ""};
+        if (SCREEN_REC.matcher(t).matches()) return new String[]{"OPEN_SCREEN", "screen_record", ""};
+        if (WALLPAPER.matcher(t).matches()) return new String[]{"OPEN_SCREEN", "wallpaper", ""};
+        if (RINGTONE.matcher(t).matches()) return new String[]{"OPEN_SCREEN", "sound", ""};
+        if (FONT.matcher(t).matches()) return new String[]{"OPEN_SCREEN", "font", ""};
+        if (QR.matcher(t).matches()) return new String[]{"OPEN_SCREEN", "qr", ""};
+        if (LAST_PHOTO.matcher(t).matches()) return new String[]{"OPEN_SCREEN", "gallery", ""};
+        if ((m = WIFI.matcher(t)).matches()) {
+            String name = (m.group(1) != null ? m.group(1) : m.group(2)).trim();
+            if (!name.isEmpty() && name.split(" ").length <= 5) return new String[]{"CONNECT", "wifi", name};
+        }
+        if ((m = BT.matcher(t)).matches() && (BT_THING.matcher(m.group(1)).matches() || t.contains("bluetooth")) && !m.group(1).matches("(?:to )?(?:the )?(?:internet|wi-?fi|wifi|bluetooth)")) {
+            return new String[]{"CONNECT", "bluetooth", m.group(1).trim()};
+        }
+        return null;
+    }
+
+    /** {spec, title} for a calendar event: spec like Reminders ("tomorrow 10:00", "date:12-25 18:00", "today 15:30", or "" for no time). */
+    static String[] event(String kind, String rest) {
+        String r = rest.trim();
+        String[] dated = Reminders.parse("remind me " + (r.isEmpty() ? "x" : r));
+        String spec = "", left = r;
+        if (dated != null && !r.isEmpty()) { spec = dated[0]; left = dated[1].equals("x") ? "" : dated[1]; }
+        else {
+            String r2 = " " + Spoken.numbers(r) + " ";
+            Matcher tm = TIME_AP.matcher(r2);
+            boolean ap = tm.find();
+            if (!ap) { tm = TIME_AT.matcher(r2); if (!tm.find()) tm = null; }
+            if (tm != null) {
+                int h = Integer.parseInt(tm.group(1)), mi = tm.group(2) == null ? 0 : Integer.parseInt(tm.group(2));
+                if (ap) {
+                    String a = tm.group(3);
+                    if (a.startsWith("p") && h < 12) h += 12;
+                    if (a.startsWith("a") && h == 12) h = 0;
+                } else if (h >= 1 && h <= 7) h += 12; // "a meeting at 3" is in the afternoon
+                if (h > 23 || mi > 59) return null;
+                spec = String.format(Locale.ROOT, "today %02d:%02d", h, mi);
+                left = r2.replace(tm.group(), " ").replaceAll("\\s+", " ").trim().replaceFirst("\\s*\\btoday$", "").replaceFirst("^today\\s*", "");
+            }
+        }
+        left = left.replaceFirst("^(?:called|named|about|for|titled)\\s+", "").trim();
+        String title;
+        if (kind == null) title = left; // "add dentist on friday to my calendar"
+        else if (kind.equals("calendar event") || kind.equals("event")) title = left.isEmpty() ? "" : cap(left);
+        else title = cap(kind) + (left.isEmpty() ? "" : " " + left);
+        if (kind == null && title.isEmpty()) return null;
+        return new String[]{spec, title};
+    }
+
+    private static final Pattern TIME_AP = Pattern.compile("\\s(?:at\\s+)?(\\d{1,2})(?:[:.](\\d{2}))?\\s*(am|pm|a m|p m)(?=\\s)");
+    private static final Pattern TIME_AT = Pattern.compile("\\sat\\s+(\\d{1,2})(?:[:.](\\d{2}))?(?=\\s)");
+
+    private static String cap(String w) { return w.isEmpty() ? w : Character.toUpperCase(w.charAt(0)) + w.substring(1); }
+
+    /** "Boss, 23.4 GB free of 128 GB. That's 18% free." */
+    static String storageWords(long free, long total) {
+        if (total <= 0) return "Boss, I couldn't read the storage.";
+        double gb = 1024.0 * 1024 * 1024;
+        int pct = (int) Math.round(free * 100.0 / total);
+        String f = free >= 10 * gb ? String.valueOf(Math.round(free / gb)) : String.format(Locale.ROOT, "%.1f", free / gb);
+        return "Boss, " + f + " GB free of " + Math.round(total / gb) + " GB. That's " + pct + "% free." + (pct < 10 ? " It's almost full; clearing big videos or app caches helps." : "");
+    }
+
+    /** Headlines from a Google News RSS page, without the "- Source" endings, at most max. */
+    static List<String> headlines(String xml, int max) {
+        List<String> out = new ArrayList<>();
+        if (xml == null) return out;
+        Matcher m = Pattern.compile("(?s)<item>.*?<title>(.*?)</title>").matcher(xml);
+        while (m.find() && out.size() < max) {
+            String h = m.group(1).replaceAll("(?s)<!\\[CDATA\\[(.*?)]]>", "$1").replace("&amp;", "&").replace("&quot;", "\"").replace("&#39;", "'").replace("&apos;", "'")
+                    .replace("&lt;", "<").replace("&gt;", ">").replaceAll("\\s+-\\s+[^-]{2,40}$", "").trim();
+            if (!h.isEmpty() && !out.contains(h)) out.add(h);
+        }
+        return out;
+    }
+
+    /** The visible row to tap for a spoken Wi-Fi or Bluetooth name ("home" → "Home_5G", "my earbuds" → "boAt Airdopes 141"). Null if none. */
+    static String pickRow(List<String> shown, String name, boolean bluetooth) {
+        String want = name.toLowerCase(Locale.ROOT).replaceAll("\\b(?:my|the|wi-?fi|wifi|network|bluetooth)\\b", " ").replaceAll("\\s+", " ").trim();
+        String best = null;
+        for (String s : shown) {
+            String l = s.toLowerCase(Locale.ROOT).replace('_', ' ').replace('-', ' ');
+            if (s.length() > 40 || l.matches("(?:on|off|connected|saved|paired devices|available devices|pair new device|see all|settings|wi-?fi|bluetooth|use wi-?fi|use bluetooth)")) continue;
+            boolean all = !want.isEmpty();
+            for (String w : want.split(" ")) if (w.length() > 1 && !l.contains(w)) { all = false; break; }
+            if (all) return s;
+            if (bluetooth && best == null && want.matches(".*\\b(?:earbuds|buds|earphones|headphones|headset|pods|neckband)\\b.*")
+                    && l.matches(".*\\b(?:buds|airdopes|pods|airpods|earbuds|headphones|headset|wh-|wf-|nord|rockerz|neckband|bassheads|jbl|soundcore)\\b.*")) best = s;
+            if (bluetooth && best == null && want.matches(".*\\bspeaker\\b.*") && l.matches(".*\\b(?:speaker|stone|jbl|flip|charge|soundbar|echo)\\b.*")) best = s;
+            if (bluetooth && best == null && want.matches(".*\\bwatch\\b.*") && l.matches(".*\\b(?:watch|band|fit)\\b.*")) best = s;
+        }
+        return best;
+    }
+
+    /** A short e-mail subject from what to write: its first few words. */
+    static String subject(String body) {
+        String b = body == null ? "" : body.trim().replaceFirst("^(?:that|about)\\s+", "");
+        if (b.isEmpty()) return "";
+        String[] w = b.split("\\s+");
+        StringBuilder s = new StringBuilder();
+        for (int i = 0; i < Math.min(6, w.length); i++) s.append(i == 0 ? "" : " ").append(w[i]);
+        return cap(s.toString().replaceAll("[.,!?]+$", ""));
+    }
+
+    /** The page as text (up to 256 KB), or null. Call off the main thread. */
+    static String fetch(String url) {
+        try {
+            java.net.HttpURLConnection h = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+            h.setConnectTimeout(8000); h.setReadTimeout(10000);
+            h.setRequestProperty("User-Agent", "Mozilla/5.0 (Android) KALKI");
+            try (java.io.InputStream in = h.getInputStream()) {
+                java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream(); byte[] buf = new byte[8192]; int n;
+                while ((n = in.read(buf)) > 0 && b.size() < 256 * 1024) b.write(buf, 0, n);
+                return b.toString("UTF-8");
+            }
+        } catch (Exception e) { return null; }
+    }
+
+    /** Google News address for the top stories (India, English) or one topic. */
+    static String newsUrl(String topic) {
+        try {
+            return topic == null || topic.isEmpty() ? "https://news.google.com/rss?hl=en-IN&gl=IN&ceid=IN:en"
+                    : "https://news.google.com/rss/search?q=" + java.net.URLEncoder.encode(topic, "UTF-8") + "&hl=en-IN&gl=IN&ceid=IN:en";
+        } catch (Exception e) { return "https://news.google.com/rss?hl=en-IN&gl=IN&ceid=IN:en"; }
+    }
+
+    /** What to say for the headlines. */
+    static String newsWords(String topic, List<String> heads) {
+        if (heads.isEmpty()) return "Boss, I couldn't get the news right now.";
+        StringBuilder b = new StringBuilder(topic == null || topic.isEmpty() ? "Top news. " : "News about " + topic + ". ");
+        for (int i = 0; i < heads.size(); i++) b.append(i + 1).append(". ").append(heads.get(i)).append(". ");
+        return b.toString().trim();
+    }
+}
