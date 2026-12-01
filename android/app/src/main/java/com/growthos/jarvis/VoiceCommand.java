@@ -11,7 +11,8 @@ public final class VoiceCommand {
     public enum Type { OPEN_APP, SEND_MESSAGE, SEARCH, SCROLL, PLAY_ITEM, MEDIA, BACK, CALL, CALL_CONTROL, TIME, DATE, BATTERY, VOLUME, TORCH, ALARM, TIMER, SETTINGS, ASK_APP,
         READ_NOTIFICATIONS, WHATSAPP_CALL, REMINDER, NOTE, READ_NOTES, CLEAR_NOTES, NAVIGATE, WEATHER, PHOTO, HELP, SET_NAME, SPEECH_SPEED, TAP, TYPE, HOME, RECENTS, NOTIFICATIONS, READ_SCREEN, REPEAT, SCREENSHOT, LOCK, UNLOCK, CHANGE_VOICE,
         BRIEFING, NEXT_ALARM, CALENDAR, DND, RINGER, CALCULATE, MISSED_CALLS, CALL_BACK, REMEMBER, FORGET, READ_MEMORY, SCREEN_TASK,
-        LEARNED, RESET_LEARNING, TEACH, CORRECT, STOP_LISTENING, CANCEL, DAILY_BRIEFING, UNKNOWN }
+        LEARNED, RESET_LEARNING, TEACH, CORRECT, STOP_LISTENING, CANCEL, DAILY_BRIEFING,
+        ROUTINE_SAVE, ROUTINE_LIST, ROUTINE_DELETE, UNKNOWN }
 
     public final Type type;
     /** For OPEN_APP the app name; for SEND_MESSAGE the person's name; for SEARCH the app ("" = web). */
@@ -66,6 +67,12 @@ public final class VoiceCommand {
         String before;
         do { before = t; t = t.replaceFirst("^" + POLITE + "\\s+", ""); } while (!t.equals(before));
         if (t.isEmpty()) return new VoiceCommand(Type.UNKNOWN, "");
+        // Routines are read with their commas: "lights out, turn off the torch, mute and lock the phone".
+        String withCommas = text.toLowerCase(Locale.ROOT).replaceAll("[.!?]+", " ").replaceAll("\\s+", " ").trim()
+                .replaceFirst("^(?:hey\\s+)?(?:jarvis|kalki)\\s*,?\\s+", "");
+        do { before = withCommas; withCommas = withCommas.replaceFirst("^" + POLITE + "\\s*,?\\s+", ""); } while (!withCommas.equals(before));
+        VoiceCommand routine = routineDefinition(withCommas);
+        if (routine != null) return routine;
         // Telugu-English first, so the English rules can't misread it ("phone lock cheyyi" is not a call).
         if (Spoken.hasTelugu(t)) {
             String en = Spoken.telugu(t);
@@ -97,7 +104,17 @@ public final class VoiceCommand {
      */
     public static List<VoiceCommand> steps(String text) {
         List<VoiceCommand> out = new ArrayList<>();
-        if (parse(text).type != Type.UNKNOWN) return out;
+        for (String part : stepTexts(text)) out.add(parse(part));
+        return out;
+    }
+
+    /** The words of each step (see {@link #steps}), or an empty list. */
+    public static List<String> stepTexts(String text) {
+        List<String> out = new ArrayList<>();
+        VoiceCommand whole = parse(text);
+        // "open gmail and turn on dnd" is not an app called "gmail and turn on dnd".
+        boolean openCatchAll = whole.type == Type.OPEN_APP && STEP_SPLIT.matcher(" " + whole.target + " ").find();
+        if (whole.type != Type.UNKNOWN && !openCatchAll) return out;
         // Keep commas: "set an alarm for 6, turn off the torch and lock the phone" has three parts.
         String t = text == null ? "" : text.toLowerCase(Locale.ROOT).replaceAll("[.!?]+", " ").replaceAll("\\s+", " ").trim()
                 .replaceFirst("^(?:hey\\s+)?(?:jarvis|kalki)\\s*,?\\s+", "");
@@ -105,11 +122,63 @@ public final class VoiceCommand {
         if (parts.length < 2 || parts.length > 3) return out;
         for (String part : parts) {
             VoiceCommand c = parse(part);
-            if (c.type == Type.UNKNOWN || c.type == Type.CANCEL || c.type == Type.STOP_LISTENING || c.type == Type.HELP
-                    || PRONOUN.matcher(c.target).matches()) return new ArrayList<>();
-            out.add(c);
+            if (!usableStep(c)) return new ArrayList<>();
+            out.add(part.trim());
         }
         return out;
+    }
+
+    private static boolean usableStep(VoiceCommand c) {
+        switch (c.type) {
+            case UNKNOWN: case CANCEL: case STOP_LISTENING: case HELP: case ROUTINE_SAVE: case ROUTINE_LIST: case ROUTINE_DELETE: return false;
+            default: return !PRONOUN.matcher(c.target).matches();
+        }
+    }
+
+    // ---------- routines: "when I say good night, turn on do not disturb and set an alarm for 6 am" ----------
+    private static final Pattern ROUTINE_WHEN = Pattern.compile("^(?:when(?:ever)?|if)\\s+i\\s+say\\s+(.+)$");
+    private static final Pattern ROUTINE_NEW = Pattern.compile("^(?:create|make|add|save|set up|setup|new)\\s+(?:a\\s+)?(?:new\\s+)?routine\\s+(?:called\\s+|named\\s+|for\\s+)?(.+)$");
+    private static final Pattern ROUTINE_GLUE = Pattern.compile("^(?:(?:then|you should|please|do|just|that|to|which|it should|and it should|with|should|you)\\s+)+");
+    private static final Pattern ROUTINE_LIST_P = Pattern.compile("^(?:what are|list|show|tell me|read)\\s+(?:all\\s+)?(?:of\\s+)?(?:my\\s+|the\\s+)?routines$|^(?:my|all) routines$|^which routines do i have$");
+    private static final Pattern ROUTINE_DELETE_P = Pattern.compile("^(?:delete|remove|forget|erase|cancel)\\s+(?:the\\s+|my\\s+)?routine\\s+(?:called\\s+|named\\s+)?(.+)$|^(?:delete|remove|forget|erase|cancel)\\s+(?:the\\s+|my\\s+)?(.+?)\\s+routine$");
+    static final int MAX_ROUTINE_STEPS = 5;
+
+    /**
+     * A new routine, or null. Commas are gone by now, so the name is the shortest start (1 to 4 words) whose
+     * remaining words are all known commands. "When I say X open Y" alone still teaches an app name (TEACH).
+     */
+    static VoiceCommand routineDefinition(String t) {
+        Matcher m = ROUTINE_WHEN.matcher(t);
+        boolean when = m.matches();
+        if (!when) { m = ROUTINE_NEW.matcher(t); if (!m.matches()) return null; }
+        String rest = m.group(1).trim();
+        // A comma right after the name is the clearest boundary: "when I say good night, …".
+        int comma = rest.indexOf(',');
+        if (comma > 0) {
+            VoiceCommand c = routineWith(rest.substring(0, comma), rest.substring(comma + 1), when);
+            if (c != null) return c.type == Type.TEACH ? null : c; // "when I say X, open Y" teaches an app name
+        }
+        String[] w = rest.split(" ");
+        for (int k = 1; k <= Math.min(4, w.length - 1); k++) {
+            VoiceCommand c = routineWith(String.join(" ", java.util.Arrays.copyOfRange(w, 0, k)), String.join(" ", java.util.Arrays.copyOfRange(w, k, w.length)), when);
+            if (c != null) return c.type == Type.TEACH ? null : c;
+        }
+        return null;
+    }
+
+    /** The routine for this name and these action words, null when the words aren't all known commands, TEACH for "open Y" alone. */
+    private static VoiceCommand routineWith(String rawName, String rawActions, boolean when) {
+        String name = rawName.replace(",", " ").replaceAll("\\s+", " ").trim();
+        String actions = ROUTINE_GLUE.matcher(rawActions.replaceFirst("^[\\s,]+", "")).replaceFirst("").trim();
+        if (name.isEmpty() || actions.isEmpty() || name.length() > 30 || name.split(" ").length > 4) return null;
+        List<String> parts = new ArrayList<>(stepTexts(actions));
+        if (parts.isEmpty()) {
+            if (!usableStep(parse(actions))) return null;
+            parts.add(actions.replace(",", " ").replaceAll("\\s+", " ").trim());
+        }
+        if (parts.size() > MAX_ROUTINE_STEPS) return null;
+        if (when && parts.size() == 1 && parse(parts.get(0)).type == Type.OPEN_APP) return new VoiceCommand(Type.TEACH, name);
+        return new VoiceCommand(Type.ROUTINE_SAVE, name, String.join(" | ", parts));
     }
 
     /** Parses an already lower-cased, cleaned sentence. */
@@ -305,6 +374,9 @@ public final class VoiceCommand {
             if (said.split(" ").length <= 4) return new VoiceCommand(Type.TEACH, said, app.replaceFirst("^(?:the\\s+)", "").replaceFirst("\\s+(?:app|application)$", ""));
         }
         if (HELP.matcher(t).matches()) return new VoiceCommand(Type.HELP, "");
+        if (ROUTINE_LIST_P.matcher(t).matches()) return new VoiceCommand(Type.ROUTINE_LIST, "");
+        m = ROUTINE_DELETE_P.matcher(t);
+        if (m.matches()) return new VoiceCommand(Type.ROUTINE_DELETE, (m.group(1) != null ? m.group(1) : m.group(2)).trim());
         if (REPEAT.matcher(t).matches()) return new VoiceCommand(Type.REPEAT, "");
         if (SCREENSHOT.matcher(t).matches()) return new VoiceCommand(Type.SCREENSHOT, "");
         if (LOCK.matcher(t).matches()) return new VoiceCommand(Type.LOCK, "");
@@ -499,6 +571,8 @@ public final class VoiceCommand {
                 return new VoiceCommand(type, tl.equals("tomorrow") ? "tomorrow" : "today");
             case CHANGE_VOICE:
                 return new VoiceCommand(type, tl.equals("default") ? "default" : "next");
+            case ROUTINE_LIST:
+                return new VoiceCommand(type, "");
             case DAILY_BRIEFING: {
                 if (tl.equals("off")) return new VoiceCommand(type, "off");
                 String c = hhmm(tl);
@@ -534,7 +608,7 @@ public final class VoiceCommand {
         switch (t) {
             case READ_NOTIFICATIONS: case READ_NOTES: case CLEAR_NOTES: case READ_SCREEN: case TAP: case TYPE: case SET_NAME: case SCREENSHOT:
             case BRIEFING: case CALENDAR: case MISSED_CALLS: case CALL_BACK: case REMEMBER: case FORGET: case READ_MEMORY: case SCREEN_TASK:
-            case LEARNED: case RESET_LEARNING: case TEACH: case CORRECT:
+            case LEARNED: case RESET_LEARNING: case TEACH: case CORRECT: case ROUTINE_SAVE: case ROUTINE_LIST: case ROUTINE_DELETE:
                 return true;
             default:
                 return false;

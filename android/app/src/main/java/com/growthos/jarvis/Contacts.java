@@ -20,10 +20,25 @@ final class Contacts {
         return c.checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED;
     }
 
+    /** Read once and kept briefly: one command can look up contacts several times, and reading
+     *  thousands of contacts from Android each time made calls and messages slower to start. */
+    private static final long CACHE_MS = 2 * 60 * 1000L;
+    private static volatile List<AppMatcher.App> cached;
+    private static volatile long cachedAt;
+
     /** Contacts with a phone number. The App "packageName" field holds the number (digits with country code). */
     static List<AppMatcher.App> withNumbers(Context c) {
+        if (!allowed(c)) { cached = null; return new ArrayList<>(); }
+        List<AppMatcher.App> hit = cached;
+        if (hit != null && android.os.SystemClock.elapsedRealtime() - cachedAt < CACHE_MS) return hit;
+        List<AppMatcher.App> fresh = java.util.Collections.unmodifiableList(read(c));
+        cached = fresh;
+        cachedAt = android.os.SystemClock.elapsedRealtime();
+        return fresh;
+    }
+
+    private static List<AppMatcher.App> read(Context c) {
         List<AppMatcher.App> out = new ArrayList<>();
-        if (!allowed(c)) return out;
         Set<String> seen = new HashSet<>();
         String[] cols = {ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER};
         try (Cursor cur = c.getContentResolver().query(ContactsContract.CommonDataKinds.Phone.CONTENT_URI, cols, null, null, null)) {

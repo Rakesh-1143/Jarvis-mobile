@@ -774,6 +774,11 @@ public final class WakeWordService extends Service {
             ensureMic(); // "Hey Jarvis" can still interrupt
             return;
         }
+        // A routine the owner made ("good night") wins over everything else: they chose that name.
+        for (String g : guesses) {
+            List<String> routine = g == null ? null : Routines.find(this, g);
+            if (routine != null && !routine.isEmpty()) { runRoutine(g, routine, guesses); return; }
+        }
         VoiceCommand c = VoiceCommand.parse(text);
         List<AppMatcher.App> apps = null;
         if (c.type == VoiceCommand.Type.OPEN_APP || c.type == VoiceCommand.Type.SEARCH || c.type == VoiceCommand.Type.UNKNOWN) {
@@ -784,8 +789,9 @@ public final class WakeWordService extends Service {
                 if (c.type == VoiceCommand.Type.UNKNOWN && gc.type != VoiceCommand.Type.UNKNOWN) { c = gc; text = g; }
             }
         }
-        // "turn on the torch and set a timer for 5 minutes": several known commands, done on the phone (no Gemini wait).
-        if (c.type == VoiceCommand.Type.UNKNOWN) {
+        // "turn on the torch and set a timer for 5 minutes", "open gmail and turn on dnd": several known commands,
+        // done on the phone (no Gemini wait).
+        if (c.type == VoiceCommand.Type.UNKNOWN || c.type == VoiceCommand.Type.OPEN_APP && AppMatcher.match(c.target, apps) == null) {
             List<VoiceCommand> steps = VoiceCommand.steps(text);
             if (steps.size() >= 2) {
                 remember(text, "understood as " + steps.size() + " steps on the phone");
@@ -796,6 +802,21 @@ public final class WakeWordService extends Service {
             }
         }
         execute(text, c, guesses, apps, false);
+    }
+
+    /** Runs a saved routine's steps one after another (the same queue as multi-step commands). */
+    private void runRoutine(String heard, List<String> stepTexts, List<String> guesses) {
+        List<VoiceCommand> steps = new ArrayList<>();
+        for (String st : stepTexts) {
+            VoiceCommand v = VoiceCommand.parse(st);
+            if (v.type != VoiceCommand.Type.UNKNOWN && v.type != VoiceCommand.Type.ROUTINE_SAVE && v.type != VoiceCommand.Type.ROUTINE_DELETE) steps.add(v);
+        }
+        if (steps.isEmpty()) { remember(heard, "routine has no usable steps"); say("Boss, I can't do that routine's steps any more. Please make it again.", this::endInteraction); return; }
+        remember(heard, "routine with " + steps.size() + (steps.size() == 1 ? " step" : " steps"));
+        pending.clear();
+        for (int i = 1; i < steps.size(); i++) pending.add(steps.get(i));
+        pendingHeard = heard; pendingGuesses = guesses;
+        execute(stepTexts.get(0), steps.get(0), java.util.Collections.singletonList(stepTexts.get(0)), null, true);
     }
 
     /** Runs one allowed command. fromBrain = the command came from Gemini's reading of the words. */
@@ -931,6 +952,30 @@ public final class WakeWordService extends Service {
                 say("Opening " + app.label + "." + (learned ? " I'll remember that " + said + " means " + app.label + "." : ""), () -> { AppOpener.open(this, launch); endInteraction(); });
                 return;
             }
+            case ROUTINE_SAVE: {
+                List<String> steps = java.util.Arrays.asList(c.message.split(" \\| "));
+                if (!Routines.save(this, c.target, steps)) {
+                    remember(heard, "routine not saved: limit");
+                    say("Boss, you already have " + Routines.MAX_ROUTINES + " routines. Delete one first.", this::endInteraction);
+                    return;
+                }
+                remember(heard, "routine saved: " + c.target);
+                say("Done, Boss. When you say " + c.target + ", I'll " + Routines.describe(steps) + ".", this::endInteraction);
+                return;
+            }
+            case ROUTINE_LIST: {
+                String names = Routines.names(this);
+                remember(heard, "listed routines");
+                say(names.isEmpty() ? "Boss, you have no routines yet. Say: when I say good night, turn on do not disturb and set an alarm for 6 AM."
+                        : "Boss, your routines are: " + names + ".", this::endInteraction);
+                return;
+            }
+            case ROUTINE_DELETE: {
+                boolean gone = Routines.delete(this, c.target);
+                remember(heard, gone ? "routine deleted: " + c.target : "no routine " + c.target);
+                say(gone ? "Deleted the " + c.target + " routine, Boss." : "Boss, there's no routine called " + c.target + ".", this::endInteraction);
+                return;
+            }
             case LEARNED: { remember(heard, "read what was learned"); say(Learning.speak(this), this::endInteraction); return; }
             case RESET_LEARNING: {
                 say("Forget everything you taught me, like app names and screen jobs, Boss?", () -> listen(r -> {
@@ -1062,6 +1107,7 @@ public final class WakeWordService extends Service {
                         + "take notes, tell the time, battery and weather, navigate, take a photo or screenshot, lock the phone, read notifications and missed calls, give your daily briefing, or brief you every morning by itself if you say brief me every morning at 7, read your calendar, "
                         + "switch Do Not Disturb or silent mode, do maths, and tap, type or scroll on the screen. Tell me to remember things about you. I also learn from my mistakes: if I open the wrong app, say wrong app, or I meant, and the app. "
                         + "You can talk in Telugu and English mixed, like amma ki call cheyyi or time entha. "
+                        + "Make your own routines: say, when I say good night, turn on do not disturb and set an alarm for 6 AM. "
                         + "Or just ask me anything, and ask follow-up questions without saying Hey Jarvis again.", this::endInteraction);
                 return;
             case SET_NAME: {
