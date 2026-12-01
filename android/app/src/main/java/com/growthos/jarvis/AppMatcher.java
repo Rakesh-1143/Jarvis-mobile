@@ -36,6 +36,8 @@ public final class AppMatcher {
         alias("files", "files", "file manager", "files by google");
         alias("claude", "claude", "cloud", "claud", "clawed", "cloude", "clod", "claude ai", "cloud ai");
         alias("chatgpt", "chatgpt", "chat gpt", "chat gbt", "chat gpd");
+        alias("yt music", "youtube music", "you tube music", "yt music");
+        alias("prime video", "amazon prime", "prime video", "amazon prime video", "prime");
     }
     /** Spoken words -> package, learned from use (see Learning). Checked first: the owner's own words win. */
     static volatile Map<String, String> learned = java.util.Collections.emptyMap();
@@ -60,7 +62,18 @@ public final class AppMatcher {
         App best = find(q, apps);
         if (best != null) return best;
         String[] alias = ALIASES.get(q);
-        return alias == null ? null : find(alias[0], apps);
+        if (alias != null && (best = find(alias[0], apps)) != null) return best;
+        // Second tries: "my jio" (MyJio: "my" is part of the name), "zee five" (ZEE5),
+        // "google keep" / "microsoft teams" (labels often leave the company out: "Keep Notes", "Teams").
+        String full = norm(spoken).replaceFirst("\\s+(app|application)$", "");
+        String[] tries = {full, Spoken.numbers(q), q.replaceFirst("^(?:google|microsoft|samsung|oneplus|jio|apple)\\s+(?=\\S)", "")};
+        for (String t : tries) {
+            if (t.isEmpty() || t.equals(q)) continue;
+            if ((best = find(t, apps)) != null) return best;
+            alias = ALIASES.get(t);
+            if (alias != null && (best = find(alias[0], apps)) != null) return best;
+        }
+        return null;
     }
 
     /**

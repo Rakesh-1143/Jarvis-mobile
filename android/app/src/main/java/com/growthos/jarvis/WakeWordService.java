@@ -952,6 +952,16 @@ public final class WakeWordService extends Service {
                 say("Opening " + app.label + "." + (learned ? " I'll remember that " + said + " means " + app.label + "." : ""), () -> { AppOpener.open(this, launch); endInteraction(); });
                 return;
             }
+            case RECALL: {
+                if (c.target.matches("(?:name|full name)")) { remember(heard, "said user's name"); say("You're " + prefs(this).getString(KEY_NAME, "Boss") + ", Boss.", this::endInteraction); return; }
+                String fact = Memory.recall(Memory.all(this), c.target);
+                if (fact != null) { remember(heard, "recalled a fact"); say("Boss, you told me: " + Memory.toYou(fact) + ".", this::endInteraction); return; }
+                // Not something I was told: Gemini may still know (it also sees the saved facts).
+                if (!fromBrain && GeminiClient.hasKey(this) && GeminiClient.online(this)) { brain(heard, guesses, apps); return; }
+                remember(heard, "nothing remembered about " + c.target);
+                say("Boss, you haven't told me about your " + c.target + " yet. Say: remember that, and the fact.", this::endInteraction);
+                return;
+            }
             case EXPENSE_ADD: {
                 try {
                     Expenses.Entry e = Expenses.add(this, Double.parseDouble(c.target), c.message);

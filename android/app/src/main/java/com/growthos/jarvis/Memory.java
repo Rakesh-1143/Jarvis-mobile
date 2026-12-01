@@ -83,6 +83,63 @@ final class Memory {
         return b.toString().trim();
     }
 
+    private static final java.util.Set<String> STOP = new java.util.HashSet<>(java.util.Arrays.asList(
+            "my", "the", "a", "an", "is", "are", "was", "were", "what", "whats", "where", "wheres", "when", "whens", "who", "whos", "which",
+            "did", "do", "does", "i", "you", "me", "put", "keep", "kept", "left", "leave", "park", "parked", "tell", "told", "about", "of",
+            "in", "on", "at", "to", "for", "know", "remember", "your", "it", "that", "this", "please", "boss", "jarvis", "have", "has"));
+
+    /** Lowercase words without "'s" and plural "s", so "keys" finds "key" and "wife's" finds "wife". */
+    private static List<String> words(String text) {
+        List<String> out = new ArrayList<>();
+        for (String w : text.toLowerCase(Locale.ROOT).replaceAll("'s\\b", "").replaceAll("[^a-z0-9\\s]", " ").trim().split("\\s+")) {
+            if (w.isEmpty()) continue;
+            if (w.length() > 3 && w.endsWith("s") && !w.endsWith("ss")) w = w.substring(0, w.length() - 1);
+            out.add(w);
+        }
+        return out;
+    }
+
+    /**
+     * The saved fact that answers a question ("where are my keys" → "My keys are in the top drawer"), or null.
+     * Every content word of the question must be in the fact (two out of three for longer questions); the newest
+     * fact wins a tie. Pure Java, unit-tested.
+     */
+    static String recall(List<String> facts, String question) {
+        List<String> want = new ArrayList<>();
+        for (String w : words(question)) if (!STOP.contains(w) && !want.contains(w)) want.add(w);
+        if (want.isEmpty()) return null;
+        int need = want.size() <= 2 ? want.size() : (int) Math.ceil(want.size() * 2 / 3.0);
+        String best = null; int bestScore = 0;
+        for (String f : facts) {
+            List<String> have = words(f);
+            int score = 0;
+            for (String w : want) if (have.contains(w)) score++;
+            if (score >= need && score >= bestScore) { best = f; bestScore = score; }
+        }
+        return best;
+    }
+
+    /** A fact said back to its owner: "My keys are in the drawer" → "your keys are in the drawer". */
+    static String toYou(String fact) {
+        String[] w = fact.split(" ");
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < w.length; i++) {
+            String x = w[i], l = x.toLowerCase(Locale.ROOT), y;
+            switch (l) {
+                case "my": y = "your"; break;
+                case "mine": y = "yours"; break;
+                case "i": y = "you"; break;
+                case "i'm": case "im": y = "you're"; break;
+                case "me": y = "you"; break;
+                case "am": y = i > 0 && w[i - 1].equalsIgnoreCase("i") ? "are" : x; break;
+                case "myself": y = "yourself"; break;
+                default: y = x;
+            }
+            b.append(i > 0 ? " " : "").append(y);
+        }
+        return b.toString();
+    }
+
     /** For the brain prompt. */
     static String forPrompt(Context c) {
         List<String> f = all(c);
