@@ -60,6 +60,7 @@ Everything below is understood on the phone itself: fast, and it works offline. 
 | "close this popup", "close the ad", "dismiss", "exit full screen", "close the keyboard" | Closes the popup (its Close/Skip/Not now button, else Back), not the app |
 | "clear the search bar", "paste it in the message box", "delete the last word", "backspace" | **Editing** a named box |
 | "open Ravi's chat", "open chat with Amma", "go to my chat with the office group" | Opens the WhatsApp chat (contacts), or finds it in the chat list on screen (groups, Telegram, Messages, Instagram) |
+| "type my email", "type my address in the address box", "type my phone number" | **Fills in your details** from what you told Jarvis to remember ("remember my email is …"). Passwords, PINs and bank details are never remembered, so never typed |
 | "press back", "press home", "which app is this", "open app info", "clear the cache", "uninstall this app" | **System keys and the app on screen** (uninstalling always shows Android's own confirm box) |
 | "skip 10 seconds", "rewind", "turn on subtitles", "archive this chat", "pin this chat", "mark as read", "stop reading" | **Video and chat actions**; Block/Report still ask "yes?" first |
 | "what time is it in London", "time in Dubai", "Tokyo time" | **World clock**, offline, with how far ahead or behind you it is |
