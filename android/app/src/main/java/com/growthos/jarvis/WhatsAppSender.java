@@ -269,12 +269,14 @@ public final class WhatsAppSender extends AccessibilityService {
         if (n == null || depth > 40) return;
         if (n.isVisibleToUser() && !n.isPassword()) {
             String l = AppMatcher.norm(label(n));
-            if (!l.isEmpty()) {
-                int sc = l.equals(q) ? 100 : l.startsWith(q + " ") || l.startsWith(q) && q.length() >= 4 ? 80
-                        : (" " + l + " ").contains(" " + q + " ") ? 60 : AppMatcher.similarity(l.replace(" ", ""), q.replace(" ", "")) >= 0.8 ? 50 : 0;
-                if (sc > 0 && l.length() > 120) sc -= 20; // long text blocks rank below buttons
-                if (sc > bestScore[0]) { bestScore[0] = sc; best[0] = n; }
+            boolean fromId = false;
+            if (l.isEmpty() && n.getViewIdResourceName() != null) { // an icon with no words: "send_button" → "send button"
+                l = AppMatcher.norm(n.getViewIdResourceName().replaceAll(".*/", "").replace('_', ' '));
+                fromId = true;
             }
+            boolean tappable = n.isClickable() || n.getParent() != null && n.getParent().isClickable();
+            int sc = ScreenControl.labelScore(l, q, tappable, fromId);
+            if (sc > bestScore[0]) { bestScore[0] = sc; best[0] = n; }
         }
         for (int i = 0; i < n.getChildCount(); i++) findLabel(n.getChild(i), q, best, bestScore, depth + 1);
     }

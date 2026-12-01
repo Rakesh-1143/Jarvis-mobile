@@ -281,6 +281,21 @@ public class ScreenControlTest {
         assertEquals("TYPE [] [bread and butter]", said("type bread and butter")); // "and" inside what to type stays
     }
 
+    @Test public void tapMatching() {
+        assertEquals(105, ScreenControl.labelScore("send", "send", true, false));
+        assertEquals(100, ScreenControl.labelScore("send", "send", false, false));
+        // A Send button beats a message that mentions "send"
+        assertEquals(true, ScreenControl.labelScore("send", "send", true, false) > ScreenControl.labelScore("please send the report", "send", false, false));
+        // Between two equal labels, the tappable one wins
+        assertEquals(true, ScreenControl.labelScore("settings", "settings", true, false) > ScreenControl.labelScore("settings", "settings", false, false));
+        // A view id is a last resort, below any real label
+        assertEquals(45, ScreenControl.labelScore("send button", "send", true, true));
+        assertEquals(true, ScreenControl.labelScore("send button", "send", true, true) < ScreenControl.labelScore("please send it", "send", false, false));
+        assertEquals(0, ScreenControl.labelScore("cancel", "send", true, false));
+        assertEquals(0, ScreenControl.labelScore("", "send", true, false));
+        assertEquals(true, ScreenControl.labelScore("settngs", "settings", true, false) > 0); // near spelling
+    }
+
     @Test public void copyAndLook() {
         assertEquals("COPY_TEXT [link]", said("copy the link"));
         assertEquals("COPY_TEXT [ravi's number]", said("copy ravi's number"));
