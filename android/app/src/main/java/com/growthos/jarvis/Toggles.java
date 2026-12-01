@@ -1,0 +1,163 @@
+package com.growthos.jarvis;
+
+import android.accessibilityservice.AccessibilityService;
+import android.content.Context;
+import android.content.Intent;
+import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.Settings;
+import android.view.accessibility.AccessibilityNodeInfo;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * "Turn on Bluetooth", "turn off Wi-Fi", "airplane mode on": Android doesn't let apps flip these switches,
+ * so with Jarvis control (accessibility) on, Jarvis opens the setting's page and taps its switch, only inside
+ * the Settings app, only when the switch is in the wrong state, then goes back. Without Jarvis control it opens
+ * the page for one tap. Matching is plain Java (unit-tested).
+ */
+final class Toggles {
+    private Toggles() { }
+
+    /** Setting → words its switch row may show (English Android and common OEM wording). */
+    static final String[][] SETTINGS = {
+            {"wifi", "wi-fi|wifi|wi fi|wlan|use wi-fi"},
+            {"bluetooth", "bluetooth|use bluetooth"},
+            {"airplane mode", "airplane mode|aeroplane mode|flight mode|airplane"},
+            {"mobile data", "mobile data|cellular data|mobile network data"},
+            {"hotspot", "hotspot|wi-fi hotspot|portable hotspot|personal hotspot|mobile hotspot|use wi-fi hotspot"},
+            {"location", "use location|location|location services|gps"},
+            {"battery saver", "battery saver|use battery saver|power saving mode|power saver|power saving"},
+            {"dark mode", "dark theme|dark mode|night mode|use dark theme"},
+            {"nfc", "nfc|use nfc"}};
+
+    private static final String NAMES = "(wi-fi|wifi|wi fi|bluetooth|airplane mode|aeroplane mode|flight mode|mobile data|cellular data|hotspot|wi-fi hotspot|location|gps|battery saver|power saving mode|power saver|dark mode|dark theme|night mode|nfc)";
+    private static final Pattern[] FORMS = {
+            Pattern.compile("^(?:turn|switch|put)\\s+(on|off)\\s+(?:the\\s+|my\\s+)?" + NAMES + "(?:\\s+mode)?$"),
+            Pattern.compile("^(?:turn|switch|put)\\s+(?:the\\s+|my\\s+)?" + NAMES + "(?:\\s+mode)?\\s+(on|off)$"),
+            Pattern.compile("^(enable|disable|activate|deactivate|start|stop)\\s+(?:the\\s+|my\\s+)?" + NAMES + "(?:\\s+mode)?$"),
+            Pattern.compile("^" + NAMES + "(?:\\s+mode)?\\s+(on|off)$")};
+
+    /** {setting key, "on"/"off"} or null. */
+    static String[] parse(String t) {
+        for (Pattern p : FORMS) {
+            Matcher m = p.matcher(t);
+            if (!m.matches()) continue;
+            String a = m.group(1), b = m.group(2);
+            boolean nameFirst = !a.matches("on|off|enable|disable|activate|deactivate|start|stop");
+            String name = nameFirst ? a : b, state = nameFirst ? b : a;
+            String key = key(name);
+            return key == null ? null : new String[]{key, state.matches("on|enable|activate|start") ? "on" : "off"};
+        }
+        return null;
+    }
+
+    static String key(String spoken) {
+        String s = spoken.toLowerCase(Locale.ROOT).trim();
+        for (String[] x : SETTINGS) if (s.matches("(?:" + x[1] + ")")) return x[0];
+        if (s.matches("aeroplane mode|flight mode")) return "airplane mode";
+        return null;
+    }
+
+    /** Does a row with this text belong to that setting's switch? */
+    static boolean rowMatches(String setting, String rowText) {
+        String words = null;
+        for (String[] x : SETTINGS) if (x[0].equals(setting)) words = x[1];
+        if (words == null || rowText == null) return false;
+        String r = " " + rowText.toLowerCase(Locale.ROOT).replace('‑', '-').replaceAll("[^a-z0-9 -]", " ").replaceAll("\\s+", " ").trim() + " ";
+        for (String w : words.split("\\|")) if (r.contains(" " + w + " ")) return true;
+        return false;
+    }
+
+    static String spoken(String setting) { return setting.equals("wifi") ? "Wi-Fi" : setting.equals("nfc") ? "NFC" : setting.substring(0, 1).toUpperCase(Locale.ROOT) + setting.substring(1); }
+
+    /** The settings page (or quick panel) that has the switch. */
+    static Intent page(String setting) {
+        String a;
+        switch (setting) {
+            case "wifi": a = Build.VERSION.SDK_INT >= 29 ? Settings.Panel.ACTION_WIFI : Settings.ACTION_WIFI_SETTINGS; break;
+            case "bluetooth": a = Settings.ACTION_BLUETOOTH_SETTINGS; break;
+            case "airplane mode": a = Settings.ACTION_AIRPLANE_MODE_SETTINGS; break;
+            case "mobile data": a = Build.VERSION.SDK_INT >= 29 ? Settings.Panel.ACTION_INTERNET_CONNECTIVITY : Settings.ACTION_WIRELESS_SETTINGS; break;
+            case "hotspot": a = Settings.ACTION_WIRELESS_SETTINGS; break;
+            case "location": a = Settings.ACTION_LOCATION_SOURCE_SETTINGS; break;
+            case "battery saver": a = Settings.ACTION_BATTERY_SAVER_SETTINGS; break;
+            case "dark mode": a = Settings.ACTION_DISPLAY_SETTINGS; break;
+            case "nfc": a = Settings.ACTION_NFC_SETTINGS; break;
+            default: a = Settings.ACTION_SETTINGS;
+        }
+        return new Intent(a).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+    }
+
+    // ---------- tapping the switch (Android, Jarvis control) ----------
+    /** Created on first use, so parsing (which runs everywhere, also in unit tests) never needs Android's main thread. */
+    private static Handler main;
+    private static synchronized Handler main() { if (main == null) main = new Handler(Looper.getMainLooper()); return main; }
+
+    /** Opens the page, then taps the switch. Calls done with what to say. */
+    static void flip(Context c, String setting, boolean on, java.util.function.Consumer<String> done) {
+        AppOpener.open(c, page(setting));
+        tryFlip(setting, on, 0, done);
+    }
+
+    private static void tryFlip(String setting, boolean on, int attempt, java.util.function.Consumer<String> done) {
+        main().postDelayed(() -> {
+            AccessibilityNodeInfo root = WhatsAppSender.controlRoot();
+            String pkg = root == null || root.getPackageName() == null ? "" : root.getPackageName().toString();
+            // Only ever inside a Settings app: if the page didn't open, tap nothing.
+            if (!pkg.contains("settings")) {
+                if (attempt < 3) { tryFlip(setting, on, attempt + 1, done); return; }
+                done.accept("Boss, I opened " + spoken(setting) + " settings. Please tap the switch.");
+                return;
+            }
+            AccessibilityNodeInfo sw = findSwitch(root, setting);
+            if (sw == null) {
+                if (attempt < 3) { tryFlip(setting, on, attempt + 1, done); return; }
+                done.accept("Boss, I opened " + spoken(setting) + " settings but couldn't find the switch. Please tap it.");
+                return;
+            }
+            String state = on ? "on" : "off";
+            if (sw.isChecked() == on) { back(); done.accept(spoken(setting) + " is already " + state + ", Boss."); return; }
+            if (!WhatsAppSender.clickNode(sw)) { done.accept("Boss, I couldn't tap the " + spoken(setting) + " switch. Please tap it."); return; }
+            main().postDelayed(() -> { back(); done.accept(spoken(setting) + " is " + state + ", Boss."); }, 700);
+        }, attempt == 0 ? 1200 : 900);
+    }
+
+    private static void back() {
+        WhatsAppSender s = WhatsAppSender.service();
+        if (s != null) s.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK);
+    }
+
+    /** The checkable switch whose row names the setting; the first one on a single-switch panel. */
+    private static AccessibilityNodeInfo findSwitch(AccessibilityNodeInfo root, String setting) {
+        List<AccessibilityNodeInfo> switches = new ArrayList<>();
+        collectSwitches(root, switches, 0);
+        for (AccessibilityNodeInfo s : switches) {
+            AccessibilityNodeInfo row = s;
+            for (int up = 0; up < 3 && row != null; up++) {
+                if (rowMatches(setting, text(row, 0))) return s;
+                row = row.getParent();
+            }
+        }
+        return null;
+    }
+
+    private static void collectSwitches(AccessibilityNodeInfo n, List<AccessibilityNodeInfo> out, int depth) {
+        if (n == null || depth > 30) return;
+        if (n.isCheckable() && n.isVisibleToUser()) out.add(n);
+        for (int i = 0; i < n.getChildCount(); i++) collectSwitches(n.getChild(i), out, depth + 1);
+    }
+
+    private static String text(AccessibilityNodeInfo n, int depth) {
+        if (n == null || depth > 4) return "";
+        StringBuilder b = new StringBuilder();
+        if (n.getText() != null) b.append(n.getText()).append(' ');
+        if (n.getContentDescription() != null) b.append(n.getContentDescription()).append(' ');
+        for (int i = 0; i < n.getChildCount(); i++) b.append(text(n.getChild(i), depth + 1));
+        return b.toString();
+    }
+}

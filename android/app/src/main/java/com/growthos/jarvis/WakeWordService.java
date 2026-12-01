@@ -883,6 +883,33 @@ public final class WakeWordService extends Service {
                 say(r, this::endInteraction);
                 return;
             }
+            case BRIGHTNESS: case ROTATE: case SCREEN_TIMEOUT: {
+                String r = c.type == VoiceCommand.Type.BRIGHTNESS ? DeviceControl.brightness(this, c.target)
+                        : c.type == VoiceCommand.Type.ROTATE ? DeviceControl.rotate(this, "on".equals(c.target))
+                        : DeviceControl.timeout(this, Integer.parseInt(c.target));
+                remember(heard, c.type + " " + c.target + (r == null ? " (needs permission)" : ""));
+                if (r != null) { say(r, this::endInteraction); return; }
+                say("Boss, allow KALKI to modify system settings once, then ask me again. Opening the page.",
+                        () -> { AppOpener.open(this, DeviceControl.writeSettingsPage(this)); endInteraction(); });
+                return;
+            }
+            case VOLUME_SET: { remember(heard, "volume " + c.target + "%"); say(DeviceControl.volume(this, Integer.parseInt(c.target)), this::endInteraction); return; }
+            case TOGGLE: {
+                final boolean on = "on".equals(c.message);
+                final String name = Toggles.spoken(c.target);
+                remember(heard, "switch " + c.target + " " + c.message);
+                if (phoneLocked()) { say("Boss, please unlock your phone first, then ask me again.", this::endInteraction); return; }
+                if (!WhatsAppSender.running()) {
+                    say("Boss, Android doesn't let apps switch " + name + " by themselves. Opening it now. Turn on Jarvis control in setup and I'll flip it for you next time.",
+                            () -> { AppOpener.open(this, Toggles.page(c.target)); endInteraction(); });
+                    return;
+                }
+                final int myTurn = turn;
+                main.removeCallbacks(watchdog);
+                main.postDelayed(watchdog, RESPONSE_WATCHDOG_MS);
+                Toggles.flip(this, c.target, on, r -> { if (mode == Mode.RESPONDING && myTurn == turn) say(r, this::endInteraction); });
+                return;
+            }
             case CHANCE: remember(heard, "chance " + c.target); say(Quick.play(c.target, new java.util.Random()), this::endInteraction); return;
             case SPELL: remember(heard, "spelled " + c.target); say(Quick.spell(c.target), this::endInteraction); return;
             case NOTE_FIND: {
@@ -1312,6 +1339,7 @@ public final class WakeWordService extends Service {
                         + "Keep lists: say, add milk and eggs to my shopping list. "
                         + "Reminders for any day: say, remind me every day at 8 AM to take medicine. "
                         + "Convert units, like 10 km in miles, and count days, like how many days until Christmas. "
+                        + "Control the phone: brightness 50 percent, volume to 30 percent, turn on Bluetooth, auto rotate off. "
                         + "Ask, any messages from Ravi, then say, reply saying I'm coming. Say, silent for 2 hours, and I'll turn the sound back on by myself. "
                         + "Or just ask me anything, and ask follow-up questions without saying Hey Jarvis again.", this::endInteraction);
                 return;
