@@ -197,6 +197,34 @@ public class ScreenControlTest {
         assertEquals("TORCH [on]", said("torch on cheyyi"));
     }
 
+    @Test public void keysAppsVideoAndChats() {
+        assertEquals("BACK []", said("press back"));
+        assertEquals("BACK []", said("tap the back button"));
+        assertEquals("HOME []", said("press home"));
+        assertEquals("TAP [home]", said("tap home")); // a Home tab in the app
+        assertEquals("SCREEN_CMD [which_app]", said("which app is this"));
+        assertEquals("SCREEN_CMD [app_info]", said("open app info"));
+        assertEquals("SCREEN_CMD [app_info]", said("clear the cache"));
+        assertEquals("SCREEN_CMD [uninstall]", said("uninstall this app"));
+        assertEquals("MEDIA [forward]", said("skip 10 seconds"));
+        assertEquals("MEDIA [rewind]", said("rewind"));
+        assertEquals("MEDIA [next]", said("skip")); // next song, as before
+        assertEquals("TAP [subtitles]", said("turn on captions"));
+        assertEquals("TAP [archive]", said("archive this chat"));
+        assertEquals("TAP [pin]", said("pin this chat"));
+        assertEquals("TAP [mute]", said("mute this chat"));
+        assertEquals("TAP [mark as read]", said("mark as read"));
+        assertEquals("TAP [block]", said("block this number"));
+        assertEquals("CANCEL []", said("stop reading"));
+        assertEquals("CANCEL []", said("be quiet"));
+        assertEquals("SCROLL [down]", said("scroll a little"));
+        assertEquals("SCROLL [down]", said("scroll down slowly"));
+        assertEquals("SCROLL [down]", said("go to the next page"));
+        assertEquals("WORLD_TIME [london]", said("what time is it in london"));
+        assertEquals("TIME []", said("what time is it"));
+        assertEquals(Arrays.asList("skip 10 seconds", "skip 10 seconds"), VoiceCommand.stepTexts("skip 10 seconds twice"));
+    }
+
     @Test public void copyAndLook() {
         assertEquals("COPY_TEXT [link]", said("copy the link"));
         assertEquals("COPY_TEXT [ravi's number]", said("copy ravi's number"));

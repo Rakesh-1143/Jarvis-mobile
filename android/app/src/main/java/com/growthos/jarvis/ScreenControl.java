@@ -63,6 +63,18 @@ final class ScreenControl {
     private static final Pattern OPEN_NOTIF = Pattern.compile("^open (?:the |my |that )?(?:latest |last |newest |new |recent |top |first )notification(?: from (.+))?$|^open (?:the |my )?notification from (.+)$"
             + "|^open (?:the |that |my )?(?:latest |last |newest |new )?(?!latest |last |newest |new )(.+?) notification$"
             + "|^open (?:the |that |my )?(?:latest |last |newest |new )?(?:message|text|mail|email|sms) from (.+)$|^open that notification$");
+    /** System keys said as buttons: "press back", "tap the back button", "press home". ("tap home" still taps a Home tab.) */
+    private static final Pattern KEY = Pattern.compile("^(?:press|hit|tap|click)\\s+(?:the\\s+)?(back|home|recents|recent apps)\\s+(?:button|key)$|^(?:press|hit)\\s+(?:the\\s+)?(back|home|recents)$");
+    /** "which app is this", "open app info", "uninstall this app" (about the app on screen). */
+    private static final Pattern WHICH_APP = Pattern.compile("^(?:which|what)\\s+app\\s+is\\s+(?:this|it|open|on (?:the )?screen)$|^what(?:'s|s| is)\\s+this\\s+app$|^what app am i (?:in|using|on)$");
+    private static final Pattern APP_INFO = Pattern.compile("^(?:open|show)\\s+(?:the\\s+)?(?:app info|app settings|settings of this app|this app'?s settings|app details)(?:\\s+(?:of|for)\\s+this(?:\\s+app)?)?$|^(?:clear|delete)\\s+(?:the\\s+|this app'?s\\s+)?(?:cache|app data|data)(?:\\s+of this app)?$|^force stop this app$");
+    private static final Pattern UNINSTALL = Pattern.compile("^(?:uninstall|delete|remove)\\s+(?:this|the current)\\s+app$");
+    /** Video: "skip 10 seconds", "rewind", "turn on subtitles". */
+    private static final Pattern SEEK = Pattern.compile("^(?:skip|forward|fast forward|go forward|jump)(?:\\s+(?:by\\s+)?\\d+\\s+seconds?)?$|^(rewind|go back \\d+ seconds?|back \\d+ seconds?|rewind \\d+ seconds?)$");
+    private static final Pattern CAPTIONS = Pattern.compile("^(?:turn|switch)\\s+(?:on|off)\\s+(?:the\\s+)?(?:captions|subtitles|cc|closed captions)$|^(?:captions|subtitles)\\s+(?:on|off)$|^(?:show|hide)\\s+(?:the\\s+)?(?:captions|subtitles)$");
+    /** WhatsApp-style chat actions on the selected chat or message. */
+    private static final Pattern CHAT_ACTION = Pattern.compile("^(archive|unarchive|pin|unpin|mute|unmute|star|unstar|block|unblock|report|mark (?:it |this )?as (?:read|unread))\\s*(?:this|the|that|it)?\\s*(?:chat|conversation|message|contact|number|group)?$");
+    private static final Pattern STOP_TALK = Pattern.compile("^(?:stop|stop reading|stop talking|stop speaking|be quiet|quiet|shut up|enough|that's enough|okay stop|ok stop)$");
     private static final Pattern COPY = Pattern.compile("^copy\\s+(?:the\\s+|this\\s+|that\\s+)?(.+)$");
     private static final Pattern NOT_COPY = Pattern.compile("(?:that|this|it|text|the text|all|everything|all the text)");
     private static final Pattern LOOK = Pattern.compile("^(?:what am i looking at|what(?:'s|s| is) (?:this|that)(?: on (?:my|the) screen)?|describe (?:my|the|this) screen|explain (?:this|the|my) (?:screen|page|picture|photo|image|chart|graph|error|message)"
@@ -78,6 +90,22 @@ final class ScreenControl {
             return new String[]{"TYPE_IN", field.equals("box") || field.equals("field") ? "" : field.replaceFirst("\\s+(?:box|field|bar)$", ""), m.group(1)};
         }
         if ((m = ENTER.matcher(t)).matches()) return new String[]{"SCREEN_CMD", "enter:" + (m.group(1) == null ? "enter" : m.group(1)), ""};
+        if ((m = KEY.matcher(t)).matches()) {
+            String k = m.group(1) != null ? m.group(1) : m.group(2);
+            return new String[]{k.equals("back") ? "BACK" : k.equals("home") ? "HOME" : "RECENTS", "", ""};
+        }
+        if (WHICH_APP.matcher(t).matches()) return new String[]{"SCREEN_CMD", "which_app", ""};
+        if (APP_INFO.matcher(t).matches()) return new String[]{"SCREEN_CMD", "app_info", ""};
+        if (UNINSTALL.matcher(t).matches()) return new String[]{"SCREEN_CMD", "uninstall", ""};
+        if ((m = SEEK.matcher(t)).matches()) return new String[]{"MEDIA", m.group(1) != null ? "rewind" : "forward", ""};
+        if (CAPTIONS.matcher(t).matches()) return new String[]{"TAP", "subtitles", ""};
+        if ((m = CHAT_ACTION.matcher(t)).matches() && !t.matches("(?:mute|unmute)(?: (?:this|the|that|it))?")) {
+            String a = m.group(1).replaceAll("\\s+(?:it|this)\\s+", " ");
+            return new String[]{"TAP", a, ""};
+        }
+        if (STOP_TALK.matcher(t).matches() && !t.equals("stop")) return new String[]{"CANCEL", "", ""};
+        String city = WorldClock.place(t);
+        if (city != null) return new String[]{"WORLD_TIME", city, ""};
         if ((m = OPEN_NOTIF.matcher(t)).matches()) {
             String who = null;
             for (int g = 1; g <= m.groupCount() && who == null; g++) who = m.group(g);
