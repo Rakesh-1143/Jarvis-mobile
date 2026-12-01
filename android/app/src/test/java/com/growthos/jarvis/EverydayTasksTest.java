@@ -83,6 +83,37 @@ public class EverydayTasksTest {
         assertEquals("SEND_MESSAGE [ravi]", said("ravi ki message pampu"));
     }
 
+    @Test public void sendingThingsNotWords() {
+        assertEquals("MONEY [ravi] [500]", said("send 500 to ravi"));
+        assertEquals("MONEY [ravi] [500]", said("send ravi 500 rupees"));
+        assertEquals("MONEY [amma]", said("send money to amma"));
+        assertEquals("SHARE_SCREEN [ravi]", said("send this photo to ravi"));
+        assertEquals("SHARE_SCREEN [ravi]", said("send it to ravi"));
+        assertEquals("SHARE_SCREEN [amma]", said("send this to amma on whatsapp"));
+        assertEquals("SHARE_LINK [ravi]", said("send this link to ravi"));
+        assertEquals("SHARE_LINK [ravi]", said("send ravi the link"));
+        assertEquals("OPEN_CHAT [amma] [location]", said("send my location to amma"));
+        assertEquals("OPEN_CHAT [ravi] [voice]", said("send a voice note to ravi"));
+        assertEquals("OPEN_CHAT [ravi] [sticker]", said("send a sticker to ravi"));
+        assertEquals("Tap the clip, then Location, and send your current location, Boss.", Everyday.attachHint("location"));
+        // Real text messages stay messages
+        assertEquals("SEND_MESSAGE [ravi] [hi]", said("send hi to ravi"));
+        assertEquals("SEND_MESSAGE [the family group] [hi]", said("send hi to the family group"));
+        assertEquals("SEND_MESSAGE [ravi] [i'm coming]", said("send a message to ravi saying i'm coming"));
+    }
+
+    @Test public void namesFoundWithContacts() {
+        List<String[]> s = Everyday.messageSplits("message ravi kumar i'm on the way");
+        assertEquals("ravi kumar i'm|on the way", s.get(0)[0] + "|" + s.get(0)[1]);
+        assertEquals("ravi kumar|i'm on the way", s.get(1)[0] + "|" + s.get(1)[1]);
+        assertEquals("ravi|kumar i'm on the way", s.get(2)[0] + "|" + s.get(2)[1]);
+        List<String[]> t = Everyday.messageSplits("tell amma that i'll be late");
+        assertEquals("amma|i'll be late", t.get(2)[0] + "|" + t.get(2)[1]);
+        assertEquals("ravi|", Everyday.messageSplits("text ravi").get(0)[0] + "|" + Everyday.messageSplits("text ravi").get(0)[1]);
+        assertEquals(0, Everyday.messageSplits("tell me a joke").stream().filter(x -> x[0].equals("me")).count());
+        assertEquals(0, Everyday.messageSplits("open whatsapp").size());
+    }
+
     @Test public void wordsAndPicking() {
         long gb = 1024L * 1024 * 1024;
         assertEquals("Boss, 23 GB free of 128 GB. That's 18% free.", Everyday.storageWords(23 * gb, 128 * gb));
