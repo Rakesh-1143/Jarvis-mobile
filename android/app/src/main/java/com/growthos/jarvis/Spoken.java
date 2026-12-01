@@ -39,7 +39,7 @@ final class Spoken {
             + "chadhuvu|chaduvu|chadavu|pampu|pampandi|cheppu|penchu|pencu|thagginchu|tagginchu|vellu|vetuku|vethuku|entha|enta|ela|undi|vundi|"
             + "nimishalu|nimishala|gantalu|gantala|varsham|vatavaranam|dhanyavadalu|venakki|venaki|vinadam|vinatam|gurtu|chupinchu|choopinchu|"
             + "terichu|teruvu|ippudu|ivvala|ivala|poddunna|udayam|sayantram|saayantram|ratri|raatri|pata|paata|patalu|taruvati|taruvatha|"
-            + "okati|rendu|moodu|naalugu|aidu|aaru|enimidi|tommidi|padi|pannendu|ani|kharchu|karchu|kharchayindi|pettanu|kosam)\\b");
+            + "okati|rendu|moodu|naalugu|aidu|aaru|enimidi|tommidi|padi|pannendu|ani|kharchu|karchu|kharchayindi|pettanu|kosam|ekkada|eppudu|yeppudu)\\b");
 
     static boolean hasTelugu(String t) { return t != null && TELUGU.matcher(t).find(); }
 
@@ -105,6 +105,9 @@ final class Spoken {
             {"^(?:venakki|venaki|back)(?:\\s+" + GO + ")?$", "go back"},
             {"^home\\s*(?:" + TO + ")?\\s+" + GO + "$", "go home"},
             {"^(?:vinadam|vinatam|vinadaniki|listening)\\s+" + STOP + "$", "stop listening"},
+            // Recall: "naa keys ekkada", "amma birthday eppudu"
+            {"^(?:naa\\s+|na\\s+)?(.+?)\\s+ekkada(?:\\s+(?:unnayi|unnai|undi|pettanu|petta))?$", "where are my $1"},
+            {"^(?:naa\\s+|na\\s+)?(.+?\\s+(?:birthday|anniversary))\\s+(?:eppudu|yeppudu)$", "when is my $1"},
             // Spending: "lunch ki 200 kharchu", "petrol ki 500 pettanu", "ivvala entha kharchu ayyindi"
             {"^(.+?)\\s+(?:ki|ku|kosam)\\s+(\\d{1,7}(?:\\.\\d{1,2})?)\\s*(?:rupees|rs)?\\s+(?:kharchu|karchu|kharchayindi|kharchu ayyindi|pettanu|ichanu|katti|kattanu)(?:\\s+ayyindi)?$", "spent $2 on $1"},
             {"^(?:ivvala|ee roju|eeroju)\\s+(?:entha|enta)\\s+(?:kharchu|karchu)(?:\\s+(?:ayyindi|pettanu|chesanu))?$", "how much did i spend today"},

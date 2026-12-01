@@ -12,7 +12,7 @@ public final class VoiceCommand {
         READ_NOTIFICATIONS, WHATSAPP_CALL, REMINDER, NOTE, READ_NOTES, CLEAR_NOTES, NAVIGATE, WEATHER, PHOTO, HELP, SET_NAME, SPEECH_SPEED, TAP, TYPE, HOME, RECENTS, NOTIFICATIONS, READ_SCREEN, REPEAT, SCREENSHOT, LOCK, UNLOCK, CHANGE_VOICE,
         BRIEFING, NEXT_ALARM, CALENDAR, DND, RINGER, CALCULATE, MISSED_CALLS, CALL_BACK, REMEMBER, FORGET, READ_MEMORY, SCREEN_TASK,
         LEARNED, RESET_LEARNING, TEACH, CORRECT, STOP_LISTENING, CANCEL, DAILY_BRIEFING,
-        ROUTINE_SAVE, ROUTINE_LIST, ROUTINE_DELETE, EXPENSE_ADD, EXPENSE_TOTAL, EXPENSE_UNDO, UNKNOWN }
+        ROUTINE_SAVE, ROUTINE_LIST, ROUTINE_DELETE, EXPENSE_ADD, EXPENSE_TOTAL, EXPENSE_UNDO, RECALL, UNKNOWN }
 
     public final Type type;
     /** For OPEN_APP the app name; for SEND_MESSAGE the person's name; for SEARCH the app ("" = web). */
@@ -154,6 +154,12 @@ public final class VoiceCommand {
             + "|^(?:what are |show |tell me |read )?(?:my\\s+)?(?:expenses?|spending|kharchu)(?:\\s+(?:for\\s+)?" + PERIOD + ")?$"
             + "|^(?:total|how much)\\s+(?:spent|spending|expenses?)(?:\\s+" + PERIOD + ")?$");
     private static final Pattern EXPENSE_UNDO_P = Pattern.compile("^(?:delete|remove|undo|cancel|erase)\\s+(?:the\\s+|my\\s+)?last\\s+(?:expense|spending|entry)$");
+
+    // ---------- recall: "where are my keys", "what's my wife's name", "when is amma's birthday" ----------
+    private static final Pattern RECALL_P = Pattern.compile("^(?:where(?:'s|s| is| are| was| were)|where did i (?:put|keep|leave|park)|where have i (?:put|kept|left|parked))\\s+(?:my|the)\\s+(.+)$"
+            + "|^(?:what(?:'s|s| is| are| was)|who(?:'s|s| is| are)|which is)\\s+my\\s+(.+)$"
+            + "|^when(?:'s|s| is| was)\\s+(?:my\\s+)?(.+?\\s+(?:birthday|anniversary|wedding day|exam|appointment|due date))$"
+            + "|^(?:what did i tell you about|do you remember|what do you know about)\\s+(?:my\\s+|the\\s+)?(.+)$");
 
     /** "this week" → "week"; unknown or none → default. */
     private static String period(String p, String fallback) {
@@ -527,6 +533,11 @@ public final class VoiceCommand {
         if (m.matches()) return new VoiceCommand(Type.TAP, m.group(1).trim());
         m = CALL.matcher(t);
         if (m.matches() && !m.group(1).matches("(?:me|back|later)")) return new VoiceCommand(Type.CALL, m.group(1).trim());
+        // Last: questions about what the owner told Jarvis (every built-in command above wins).
+        m = RECALL_P.matcher(t);
+        if (m.matches()) {
+            for (int g = 1; g <= m.groupCount(); g++) if (m.group(g) != null) return new VoiceCommand(Type.RECALL, m.group(g).trim());
+        }
         return null;
     }
 
@@ -665,7 +676,7 @@ public final class VoiceCommand {
             case READ_NOTIFICATIONS: case READ_NOTES: case CLEAR_NOTES: case READ_SCREEN: case TAP: case TYPE: case SET_NAME: case SCREENSHOT:
             case BRIEFING: case CALENDAR: case MISSED_CALLS: case CALL_BACK: case REMEMBER: case FORGET: case READ_MEMORY: case SCREEN_TASK:
             case LEARNED: case RESET_LEARNING: case TEACH: case CORRECT: case ROUTINE_SAVE: case ROUTINE_LIST: case ROUTINE_DELETE:
-            case EXPENSE_ADD: case EXPENSE_TOTAL: case EXPENSE_UNDO:
+            case EXPENSE_ADD: case EXPENSE_TOTAL: case EXPENSE_UNDO: case RECALL:
                 return true;
             default:
                 return false;
