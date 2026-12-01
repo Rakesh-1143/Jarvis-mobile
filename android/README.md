@@ -20,6 +20,24 @@ Thin, secure Android WebView wrapper around the deployed `frontend/`. Package ID
 - “Stop KALKI” / “Stop Jarvis” stops the foreground listener. External actions remain explicit; no incoming-message auto-replies or automatic messaging are implemented.
 - Telugu TTS uses `te-IN` when the device has the voice data and safely falls back to `en-IN` only if Telugu TTS data is unavailable. The acknowledgement text is not changed.
 
+## What you can say (highlights)
+Everything below is understood on the phone itself: fast, and it works offline. Anything else goes to Gemini (with your key) as before.
+
+| You say | Jarvis does |
+|---|---|
+| "amma ki call cheyyi", "call mom" (finds "Amma"), "call nanna", "call akka" | Calls the right person; asks before every call |
+| "ravi ki hi ani message pampu", "send message to Ravi saying I'm on the way" | WhatsApp message; you confirm |
+| "time entha", "volume penchu", "torch on cheyyi", "music aapu", "selfie theeyi" | Telugu-English commands |
+| "set a timer for five minutes", "wake me up at half past six", "remind me in half an hour to call Ravi" | Numbers said as words |
+| "turn on the torch and set a timer for 5 minutes" | Several commands in one sentence |
+| "when I say good night, turn on do not disturb and set an alarm for 6 am" | Makes a **routine**; then just say "good night". "What are my routines", "delete the good night routine" |
+| "I spent 200 on lunch", "lunch ki 200 kharchu", "how much did I spend this week", "on food this month", "delete the last expense" | **Spending tracker** (kept on the phone) |
+| "remember that my keys are in the top drawer", then "where are my keys" / "naa keys ekkada" | Answers from what you told it |
+| "brief me every morning at 7" | Daily briefing at that time |
+| "open google keep", "open zee five", "open youtube music" | Opens the app even when the name differs a bit |
+
+Private things (notes, memory, spending, routines, calendar) are refused while the phone is locked.
+
 ## Honest platform limitations
 A home-screen/locked-screen demonstration is **not claimed until physical OnePlus testing**. Android may restrict microphone recognition after force-stop, OEM battery management, denied permissions, missing language data, or user/system microphone privacy controls. Force-stopping KALKI from Android Settings is a deliberate hard stop that a foreground service cannot bypass; the user must reopen the app and enable wake again. Disable battery optimization only if the user chooses to do so in Android settings.
 
