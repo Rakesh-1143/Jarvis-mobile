@@ -217,6 +217,14 @@ final class Everyday {
         return out;
     }
 
+    private static final Pattern QUESTION = Pattern.compile("^(?:who|what|whats|what's|when|where|why|how|which|whose|is|are|was|were|can|could|does|do|did|will|should|define|meaning of|tell me about|explain|translate)\\b.{3,}");
+
+    /** True for a question worth looking up ("who is the prime minister of india", "what does serendipity mean"). */
+    static boolean isQuestion(String t) {
+        String q = t == null ? "" : t.trim().toLowerCase(Locale.ROOT);
+        return QUESTION.matcher(q).matches() && q.split("\\s+").length >= 3;
+    }
+
     /** A short e-mail subject from what to write: its first few words. */
     static String subject(String body) {
         String b = body == null ? "" : body.trim().replaceFirst("^(?:that|about)\\s+", "");

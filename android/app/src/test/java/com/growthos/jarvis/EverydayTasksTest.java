@@ -102,6 +102,24 @@ public class EverydayTasksTest {
         assertEquals("SEND_MESSAGE [ravi] [i'm coming]", said("send a message to ravi saying i'm coming"));
     }
 
+    @Test public void teluguSending() {
+        assertEquals("SHARE_SCREEN [ravi]", said("idi ravi ki pampu"));
+        assertEquals("SHARE_SCREEN [amma]", said("ee photo amma ki pampu"));
+        assertEquals("SHARE_LINK [ravi]", said("ee link ravi ki pampu"));
+        assertEquals("OPEN_CHAT [ravi] [location]", said("ravi ki location pampu"));
+        assertEquals("OPEN_CHAT [amma] [location]", said("naa location amma ki pampu"));
+        assertEquals("OPEN_CHAT [ravi] [voice]", said("ravi ki voice message pampu"));
+        assertEquals("MONEY [ravi] [500]", said("ravi ki 500 pampu"));
+        assertEquals("MONEY [amma]", said("amma ki dabbulu pampu"));
+        assertEquals("SEND_MESSAGE [ravi] [hi]", said("ravi ki hi pampu"));
+        assertEquals("SEND_MESSAGE [ravi] [vastunna]", said("ravi ki vastunna ani cheppu"));
+        // Unchanged
+        assertEquals("SEND_MESSAGE [ravi] [hi]", said("ravi ki hi ani message pampu"));
+        assertEquals("SEND_MESSAGE [ravi]", said("ravi ki message pampu"));
+        assertEquals("ALARM", VoiceCommand.parse("6 ki alarm pettu").type.name());
+        assertEquals("CALL [amma]", said("amma ki call cheyyi"));
+    }
+
     @Test public void namesFoundWithContacts() {
         List<String[]> s = Everyday.messageSplits("message ravi kumar i'm on the way");
         assertEquals("ravi kumar i'm|on the way", s.get(0)[0] + "|" + s.get(0)[1]);
@@ -112,6 +130,15 @@ public class EverydayTasksTest {
         assertEquals("ravi|", Everyday.messageSplits("text ravi").get(0)[0] + "|" + Everyday.messageSplits("text ravi").get(0)[1]);
         assertEquals(0, Everyday.messageSplits("tell me a joke").stream().filter(x -> x[0].equals("me")).count());
         assertEquals(0, Everyday.messageSplits("open whatsapp").size());
+    }
+
+    @Test public void questionsAreLookedUp() {
+        assertEquals(true, Everyday.isQuestion("who is the prime minister of india"));
+        assertEquals(true, Everyday.isQuestion("what does serendipity mean"));
+        assertEquals(true, Everyday.isQuestion("how to make biryani"));
+        assertEquals(false, Everyday.isQuestion("hello there"));
+        assertEquals(false, Everyday.isQuestion("why"));
+        assertEquals(false, Everyday.isQuestion("blue sky"));
     }
 
     @Test public void wordsAndPicking() {

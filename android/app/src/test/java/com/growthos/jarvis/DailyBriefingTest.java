@@ -28,4 +28,10 @@ public class DailyBriefingTest {
         assertEquals("12:30 AM", DailyBriefing.spokenTime(0, 30));
         assertEquals("9:00 PM", DailyBriefing.spokenTime(21, 0));
     }
+
+    @Test public void endsWithTheHeadlines() {
+        org.junit.Assert.assertEquals("Good morning. In the news: Rain in Hyderabad. Markets up.",
+                DailyBriefing.withNews("Good morning.", java.util.Arrays.asList("Rain in Hyderabad", "Markets up")));
+        org.junit.Assert.assertEquals("Good morning.", DailyBriefing.withNews("Good morning.", java.util.Collections.emptyList()));
+    }
 }

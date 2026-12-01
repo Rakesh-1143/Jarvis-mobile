@@ -14,7 +14,7 @@ Thin, secure Android WebView wrapper around the deployed `frontend/`. Package ID
 
 ## Daily briefing
 - Say **"brief me every morning at 7"** (or "daily briefing at 6:30 am"); **"stop my daily briefing"** turns it off. It is a daily KALKI routine, so it survives restarts.
-- At that time KALKI builds the usual briefing (time, battery, calendar, next alarm, notes and the weather when online), shows it as a notification (details hidden on the lock screen), and says it aloud if listening is on and the phone is not in a call, on silent or vibrate. On a locked phone it only says the briefing is ready.
+- At that time KALKI builds the usual briefing (time, battery, calendar, next alarm, notes, and the weather and top 3 news headlines when online), shows it as a notification (details hidden on the lock screen), and says it aloud if listening is on and the phone is not in a call, on silent or vibrate. On a locked phone it only says the briefing is ready.
 - Android 12+ requests the platform on-device `SpeechRecognizer` when the device exposes one and also sets `EXTRA_PREFER_OFFLINE`; otherwise it uses the platform recognizer. This is the strongest no-secret, low-latency implementation available without shipping a third-party model. It is **not** a deterministic always-on hotword engine: recognition availability, Telugu/English language packs, OEM policy, and network fallback remain device-dependent.
 - Both **“Hey KALKI”** and legacy **“Hey Jarvis”** are accepted. On a bare wake phrase the service speaks the exact Telugu acknowledgement **“చెప్పండి Boss”**, then listens for one command. A wake phrase with an inline command is also supported.
 - “Stop KALKI” / “Stop Jarvis” stops the foreground listener. External actions remain explicit; no incoming-message auto-replies or automatic messaging are implemented.
@@ -72,6 +72,8 @@ Everything below is understood on the phone itself: fast, and it works offline. 
 | "message Amma I'm coming", "tell Ravi I'll be late", "whatsapp Ravi hello", "text Ravi" | **Messages said naturally**: your contacts tell Jarvis where the name ends; you still confirm before sending |
 | "send this photo to Ravi", "send it to Amma", "send this link to Ravi", "send my location / a voice note / a sticker to Ravi" | **Sending things, not words**: the screen as a picture, the link on screen as a message, or Ravi's chat opened with which button to tap |
 | "send 500 to Ravi", "send money to Amma" | Jarvis never sends money and says so (it used to text "500") |
+| "ravi ki hi pampu", "ravi ki vastunna ani cheppu", "idi ravi ki pampu", "ee link ravi ki pampu", "ravi ki location pampu", "ravi ki 500 pampu" | The same in **Telugu-English** |
+| "who is the prime minister of India", "what does serendipity mean" (no Gemini key) | **Looked up on Google** instead of "I didn't understand" |
 | "call this number", "save this number as Ravi plumber", "WhatsApp this number", "open this link", "open the second link" | **Uses the number or link shown on screen** (calling asks "yes?" first; saving opens Android's new-contact form for you to tap Save) |
 | "type my email", "type my address in the address box", "type my phone number" | **Fills in your details** from what you told Jarvis to remember ("remember my email is …"). Passwords, PINs and bank details are never remembered, so never typed |
 | "press back", "press home", "which app is this", "open app info", "clear the cache", "uninstall this app" | **System keys and the app on screen** (uninstalling always shows Android's own confirm box) |
