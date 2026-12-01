@@ -23,8 +23,11 @@ public final class ReminderReceiver extends BroadcastReceiver {
             DailyBriefing.fire(c, goAsync());
             return;
         }
-        notify(c, id, r.optString("text", "Reminder"), r.optString("repeat", "none"));
+        String text = r.optString("text", "Reminder");
+        notify(c, id, text, r.optString("repeat", "none"));
         AutomationStore.afterFire(c, id);
+        // Also say it when Jarvis is listening and it won't disturb (not in a call, not on silent or vibrate).
+        if (WakeWordService.running && DailyBriefing.quietToSpeak(c)) WakeWordService.announce("Boss, reminder: " + text + ".");
     }
 
     private static void notify(Context c, String id, String text, String repeat) {

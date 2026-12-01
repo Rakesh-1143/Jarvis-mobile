@@ -804,6 +804,8 @@ public final class WakeWordService extends Service {
         execute(text, c, guesses, apps, false);
     }
 
+    private static String cap(String w) { return w == null || w.isEmpty() ? "" : Character.toUpperCase(w.charAt(0)) + w.substring(1); }
+
     /** Runs a saved routine's steps one after another (the same queue as multi-step commands). */
     private void runRoutine(String heard, List<String> stepTexts, List<String> guesses) {
         List<VoiceCommand> steps = new ArrayList<>();
@@ -950,6 +952,47 @@ public final class WakeWordService extends Service {
                 noteOpened(said);
                 remember(heard, "opened " + app.label + (learned ? "; learned: " + said + " = " + app.label : ""));
                 say("Opening " + app.label + "." + (learned ? " I'll remember that " + said + " means " + app.label + "." : ""), () -> { AppOpener.open(this, launch); endInteraction(); });
+                return;
+            }
+            case REMINDER_PLAN: {
+                try {
+                    long now = System.currentTimeMillis();
+                    long[] next = Reminders.next(c.target, now);
+                    org.json.JSONObject r = new org.json.JSONObject().put("id", "voice-" + now).put("text", c.message).put("at", next[0])
+                            .put("repeat", Reminders.repeatName(next[1])).put("createdAt", now);
+                    boolean exact = AutomationStore.put(this, r);
+                    remember(heard, "reminder " + c.target + ": " + c.message);
+                    say("Okay Boss, I'll remind you to " + c.message + " " + Reminders.describe(c.target) + "."
+                            + (exact ? "" : " It may be a few minutes late until you allow alarms and reminders in Jarvis setup."), this::endInteraction);
+                } catch (Exception e) { remember(heard, "reminder not saved: " + e); say("Boss, I couldn't set that reminder.", this::endInteraction); }
+                return;
+            }
+            case REMINDER_LIST: {
+                org.json.JSONArray a = AutomationStore.all(this);
+                List<org.json.JSONObject> rs = new ArrayList<>();
+                for (int i = 0; i < a.length(); i++) { org.json.JSONObject o = a.optJSONObject(i); if (o != null) rs.add(o); }
+                rs.sort((x, y) -> Long.compare(x.optLong("at"), y.optLong("at")));
+                remember(heard, "listed " + rs.size() + " reminders");
+                if (rs.isEmpty()) { say("Boss, you have no reminders. Say: remind me tomorrow at 9 to call Ravi.", this::endInteraction); return; }
+                long now = System.currentTimeMillis();
+                StringBuilder b = new StringBuilder("Boss, you have ").append(rs.size()).append(rs.size() == 1 ? " reminder. " : " reminders. ");
+                for (int i = 0; i < Math.min(5, rs.size()); i++) {
+                    org.json.JSONObject o = rs.get(i);
+                    String what = DailyBriefing.KIND.equals(o.optString("kind")) ? "Your daily briefing" : cap(o.optString("text"));
+                    b.append(what).append(", ").append(Reminders.when(o.optLong("at"), o.optString("repeat"), now)).append(". ");
+                }
+                if (rs.size() > 5) b.append("And ").append(rs.size() - 5).append(" more.");
+                say(b.toString().trim(), this::endInteraction);
+                return;
+            }
+            case REMINDER_DELETE: {
+                org.json.JSONArray a = AutomationStore.all(this);
+                org.json.JSONObject hit = null;
+                for (int i = 0; i < a.length(); i++) { org.json.JSONObject o = a.optJSONObject(i); if (o != null && Reminders.matches(o.optString("text"), c.target)) { hit = o; break; } }
+                if (hit == null) { remember(heard, "no reminder " + c.target); say("Boss, I didn't find a reminder about " + c.target + ".", this::endInteraction); return; }
+                AutomationStore.remove(this, hit.optString("id"));
+                remember(heard, "reminder deleted");
+                say("Deleted the reminder to " + hit.optString("text") + ", Boss.", this::endInteraction);
                 return;
             }
             case LIST_ADD: {
@@ -1186,6 +1229,7 @@ public final class WakeWordService extends Service {
                         + "Make your own routines: say, when I say good night, turn on do not disturb and set an alarm for 6 AM. "
                         + "Track spending: say, I spent 200 on lunch, or, how much did I spend this week. "
                         + "Keep lists: say, add milk and eggs to my shopping list. "
+                        + "Reminders for any day: say, remind me every day at 8 AM to take medicine. "
                         + "Or just ask me anything, and ask follow-up questions without saying Hey Jarvis again.", this::endInteraction);
                 return;
             case SET_NAME: {
