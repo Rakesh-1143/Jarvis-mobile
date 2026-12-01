@@ -14,7 +14,8 @@ public final class VoiceCommand {
         LEARNED, RESET_LEARNING, TEACH, CORRECT, STOP_LISTENING, CANCEL, DAILY_BRIEFING,
         ROUTINE_SAVE, ROUTINE_LIST, ROUTINE_DELETE, EXPENSE_ADD, EXPENSE_TOTAL, EXPENSE_UNDO, RECALL,
         LIST_ADD, LIST_READ, LIST_REMOVE, LIST_CLEAR, REMINDER_PLAN, REMINDER_LIST, REMINDER_DELETE,
-        CONVERT, DAYS_UNTIL, DAY_OF, MESSAGES_FROM, QUIET_FOR, BATTERY_ALERT, REPLY, CHANCE, SPELL, NOTE_FIND, UNKNOWN }
+        CONVERT, DAYS_UNTIL, DAY_OF, MESSAGES_FROM, QUIET_FOR, BATTERY_ALERT, REPLY, CHANCE, SPELL, NOTE_FIND,
+        BRIGHTNESS, VOLUME_SET, ROTATE, SCREEN_TIMEOUT, TOGGLE, UNKNOWN }
 
     public final Type type;
     /** For OPEN_APP the app name; for SEND_MESSAGE the person's name; for SEARCH the app ("" = web). */
@@ -494,6 +495,11 @@ public final class VoiceCommand {
         if (quiet != null) return new VoiceCommand(Type.QUIET_FOR, quiet[0], quiet[1]);
         VoiceCommand rep = reply(t);
         if (rep != null) return rep;
+        // Phone settings Jarvis changes itself, and switches it flips with Jarvis control.
+        String[] dc = DeviceControl.parse(t);
+        if (dc != null) return new VoiceCommand(Type.valueOf(dc[0]), dc[1]);
+        String[] sw = Toggles.parse(t);
+        if (sw != null) return new VoiceCommand(Type.TOGGLE, sw[0], sw[1]);
         String luck = Quick.chance(t);
         if (luck != null) return new VoiceCommand(Type.CHANCE, luck);
         String word = Quick.spellWord(t);
@@ -776,6 +782,20 @@ public final class VoiceCommand {
                 return t.isEmpty() || t.split(" ").length > 3 ? null : new VoiceCommand(type, t);
             case REPLY:
                 return new VoiceCommand(type, "", m);
+            case BRIGHTNESS:
+                return tl.matches("set:(?:\\d|[1-9]\\d|100)|up|down|max|min|auto:on|auto:off") ? new VoiceCommand(type, tl) : null;
+            case VOLUME_SET:
+                return tl.matches("\\d|[1-9]\\d|100") ? new VoiceCommand(type, tl) : null;
+            case ROTATE:
+                return tl.matches("on|off") ? new VoiceCommand(type, tl) : null;
+            case SCREEN_TIMEOUT: {
+                int sec = number(tl);
+                return sec >= 15 && sec <= 1800 ? new VoiceCommand(type, String.valueOf(sec)) : null;
+            }
+            case TOGGLE: {
+                String k = Toggles.key(tl);
+                return k != null && m.toLowerCase(Locale.ROOT).matches("on|off") ? new VoiceCommand(type, k, m.toLowerCase(Locale.ROOT)) : null;
+            }
             case BATTERY_ALERT:
                 return tl.matches("up:(?:[1-9]\\d?|100)|down:[1-9]\\d?|off") ? new VoiceCommand(type, tl) : null;
             case QUIET_FOR:

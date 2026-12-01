@@ -225,7 +225,7 @@ public class VoiceCommandTest {
         is("set timer for 10 minutes", VoiceCommand.Type.TIMER, "600");
         is("5 minute timer", VoiceCommand.Type.TIMER, "300");
         is("open wifi settings", VoiceCommand.Type.SETTINGS, "wifi");
-        is("turn on bluetooth", VoiceCommand.Type.SETTINGS, "bluetooth");
+        is("turn on bluetooth", VoiceCommand.Type.TOGGLE, "bluetooth"); // Jarvis now flips it (with Jarvis control) instead of only opening the page
         is("open battery settings", VoiceCommand.Type.SETTINGS, "battery");
         is("go home", VoiceCommand.Type.HOME, "");
         is("show recent apps", VoiceCommand.Type.RECENTS, "");

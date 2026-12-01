@@ -65,6 +65,8 @@ final class Spoken {
             // Phone lock, volume
             {"^(?:phone|screen|mobile|phone ni)\\s+lock\\s+" + DO + "$", "lock the phone"},
             {"^(?:volume|sound)\\s+" + UP + "$", "volume up"},
+            {"^(?:brightness|velugu|screen velugu)\\s+" + UP + "$", "brightness up"},
+            {"^(?:brightness|velugu|screen velugu)\\s+" + DOWN + "$", "brightness down"},
             {"^(?:volume|sound)\\s+" + DOWN + "$", "volume down"},
             {"^(?:volume|sound)\\s+(?:full|max|maximum)\\s+" + DO + "$", "volume max"},
             {"^(?:volume|sound)\\s+(?:off|mute)\\s+" + DO + "$", "mute"},

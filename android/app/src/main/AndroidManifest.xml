@@ -23,6 +23,8 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- 24/7 mode: lets the user choose, in Android's own dialog, to keep KALKI out of battery optimization. -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- Brightness, auto-rotate and screen timeout by voice; the user allows "Modify system settings" once. -->
+    <uses-permission android:name="android.permission.WRITE_SETTINGS" />
     <queries>
         <intent><action android:name="android.speech.RecognitionService" /></intent>
         <!-- Lets Jarvis see apps that have an app-drawer icon, so "open WhatsApp" can find them. -->
