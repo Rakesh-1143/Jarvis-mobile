@@ -53,6 +53,8 @@ Everything below is understood on the phone itself: fast, and it works offline. 
 | "every day at 10 pm, turn on do not disturb and set brightness to 20 percent", "when I plug in the charger, set volume to 30 percent", "when I connect headphones, play music", "when I unlock my phone in the morning, give me my briefing", "when battery drops below 15 percent, turn on battery saver", "what are my automations", "delete the charger automation" | **Automations** that run by themselves. Only actions that need no "yes" (no calls, messages or tapping in apps); quiet when speaking would disturb; needs Hey Jarvis on (otherwise a one-tap notification) |
 | "open google keep", "open zee five", "open youtube music" | Opens the app even when the name differs a bit |
 
+**Getting to full automation:** say **"what do you still need?"** (or "set up everything"). Jarvis says how many of the 12 setup items are ready, names the next one and opens its settings page. The same checklist, with a **Fix the next one** button, is at the top of Jarvis setup.
+
 Private things (notes, memory, spending, lists, reminders, routines, messages, calendar) are refused while the phone is locked.
 
 ## Honest platform limitations

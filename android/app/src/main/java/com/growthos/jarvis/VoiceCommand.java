@@ -17,7 +17,7 @@ public final class VoiceCommand {
         CONVERT, DAYS_UNTIL, DAY_OF, MESSAGES_FROM, QUIET_FOR, BATTERY_ALERT, REPLY, CHANCE, SPELL, NOTE_FIND,
         BRIGHTNESS, VOLUME_SET, ROTATE, SCREEN_TIMEOUT, TOGGLE,
         AUTOMATION_SAVE, AUTOMATION_LIST, AUTOMATION_DELETE,
-        ALARM_CONTROL, NOTIF_CLEAR, PHONE_ACTION, CLOSE_APP, STREAM_VOLUME, FIND_PHONE, TEXT_EDIT, UNKNOWN }
+        ALARM_CONTROL, NOTIF_CLEAR, PHONE_ACTION, CLOSE_APP, STREAM_VOLUME, FIND_PHONE, TEXT_EDIT, READINESS, UNKNOWN }
 
     public final Type type;
     /** For OPEN_APP the app name; for SEND_MESSAGE the person's name; for SEARCH the app ("" = web). */
@@ -479,6 +479,10 @@ public final class VoiceCommand {
     private static final Pattern CORRECT = Pattern.compile("^(?:(?:no|nope|not that|not this|wrong)\\s+)*(?:i meant|i mean|i said|i wanted)\\s+(?:to\\s+)?(?:open\\s+)?(.+)$");
     private static final Pattern WRONG = Pattern.compile("^(?:no\\s+)?(?:wrong app|wrong one|that's wrong|that is wrong|that's the wrong app|that is the wrong app|not this app|not that app|that's not it|not that one)$");
     private static final Pattern VOICE = Pattern.compile("^(?:change|switch|try)\\s+(?:your|the|jarvis|jarvis's)?\\s*voice(?:\\s+again)?$|^(?:use|try)\\s+(?:a\\s+)?(?:different|another|new|next)\\s+voice$|^next voice$|^(?:use\\s+)?(?:your\\s+)?(default|normal|old|original)\\s+voice$");
+    /** "what do you still need", "set up everything", "make my phone fully automatic". */
+    private static final Pattern READINESS_P = Pattern.compile("^what (?:else )?do you (?:still )?need(?: from me)?$|^what(?:'s| is) (?:still )?missing$|^(?:are you|is everything|is jarvis|am i) (?:fully )?(?:set ?up|ready)(?: now)?$"
+            + "|^(?:check|finish|complete|do)\\s+(?:the\\s+|my\\s+)?(?:setup|set up)$|^(?:set ?up|setup) everything$|^(?:make|set)\\s+(?:everything|it|the phone|my phone|this phone)\\s+(?:fully\\s+)?(?:automatic|automated)(?: now)?$"
+            + "|^(?:fully )?automate (?:everything|my phone|the phone)(?: now)?$|^(?:is my phone|am i) fully automated(?: now)?(?: or not)?$");
     private static final Pattern HELP = Pattern.compile("^(?:what can you do|what do you do|help|help me|what are your commands|commands|what can i say)$");
     private static final Pattern SET_CITY = Pattern.compile("^(?:my city is|i live in|set (?:my )?(?:home )?city (?:to|as))\\s+(.+)$");
     private static final Pattern SET_NAME = Pattern.compile("^(?:call me|my name is)\\s+(.+)$");
@@ -548,6 +552,7 @@ public final class VoiceCommand {
             if (said.split(" ").length <= 4) return new VoiceCommand(Type.TEACH, said, app.replaceFirst("^(?:the\\s+)", "").replaceFirst("\\s+(?:app|application)$", ""));
         }
         if (HELP.matcher(t).matches()) return new VoiceCommand(Type.HELP, "");
+        if (READINESS_P.matcher(t).matches()) return new VoiceCommand(Type.READINESS, "");
         VoiceCommand spend = expense(t);
         if (spend != null) return spend;
         VoiceCommand lst = list(t);
@@ -812,7 +817,7 @@ public final class VoiceCommand {
                 return new VoiceCommand(type, "", m);
             case ALARM_CONTROL:
                 return tl.matches("dismiss|snooze|snooze:\\d{1,2}|timer|all|cancel:[0-2]\\d:[0-5]\\d") ? new VoiceCommand(type, tl) : null;
-            case NOTIF_CLEAR: case FIND_PHONE:
+            case NOTIF_CLEAR: case FIND_PHONE: case READINESS:
                 return new VoiceCommand(type, "");
             case PHONE_ACTION:
                 return tl.matches("quick_settings|power_menu|split_screen|last_app|close_all") ? new VoiceCommand(type, tl) : null;

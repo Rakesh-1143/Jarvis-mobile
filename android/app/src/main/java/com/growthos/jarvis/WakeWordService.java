@@ -995,6 +995,25 @@ public final class WakeWordService extends Service {
                 Toggles.flip(this, c.target, on, r -> { if (mode == Mode.RESPONDING && myTurn == turn) say(r, this::endInteraction); });
                 return;
             }
+            case READINESS: {
+                List<Readiness.Item> items = Readiness.check(this);
+                Readiness.Item next = Readiness.next(items);
+                if (next != null && next.key.equals("wake")) { // asked by voice: switching listening on is what they want
+                    setEnabled(this, true);
+                    items = Readiness.check(this);
+                    next = Readiness.next(items);
+                }
+                remember(heard, "setup check: " + (next == null ? "all ready" : "next " + next.key));
+                final Readiness.Item fixNext = next;
+                say(Readiness.speak(items) + (fixNext == null ? "" : " Opening it now."), () -> {
+                    if (fixNext != null) {
+                        Intent i = Readiness.fix(this, fixNext.key);
+                        AppOpener.open(this, i != null ? i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) : new Intent(this, AssistantSetupActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                    }
+                    endInteraction();
+                });
+                return;
+            }
             case FIND_PHONE: {
                 remember(heard, "find my phone");
                 say("I'm here, Boss!", () -> { SystemControl.ringPhone(this); endInteraction(); });
@@ -1546,6 +1565,7 @@ public final class WakeWordService extends Service {
                         + "Control the phone: brightness 50 percent, volume to 30 percent, turn on Bluetooth, auto rotate off. "
                         + "Automate it: every day at 10 PM, turn on do not disturb. Or: when I plug in the charger, set volume to 30 percent. "
                         + "And: stop the alarm, snooze, clear all notifications, close all apps, ring volume 50 percent, select all, copy, paste, or where is my phone. "
+                        + "To finish setting me up, say: what do you still need. "
                         + "Ask, any messages from Ravi, then say, reply saying I'm coming. Say, silent for 2 hours, and I'll turn the sound back on by myself. "
                         + "Or just ask me anything, and ask follow-up questions without saying Hey Jarvis again.", this::endInteraction);
                 return;

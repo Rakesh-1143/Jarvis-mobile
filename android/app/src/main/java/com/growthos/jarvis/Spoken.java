@@ -39,7 +39,7 @@ final class Spoken {
             + "chadhuvu|chaduvu|chadavu|pampu|pampandi|cheppu|penchu|pencu|thagginchu|tagginchu|vellu|vetuku|vethuku|entha|enta|ela|undi|vundi|"
             + "nimishalu|nimishala|gantalu|gantala|varsham|vatavaranam|dhanyavadalu|venakki|venaki|vinadam|vinatam|gurtu|chupinchu|choopinchu|"
             + "terichu|teruvu|ippudu|ivvala|ivala|poddunna|udayam|sayantram|saayantram|ratri|raatri|pata|paata|patalu|taruvati|taruvatha|"
-            + "okati|rendu|moodu|naalugu|aidu|aaru|enimidi|tommidi|padi|pannendu|ani|kharchu|karchu|kharchayindi|pettanu|kosam|ekkada|eppudu|yeppudu|rojulu|enni|nundi|nunchi|emaina|unnaya|pampindi|pampadu|ivvu|javabu)\\b");
+            + "okati|rendu|moodu|naalugu|aidu|aaru|enimidi|tommidi|padi|pannendu|ani|kharchu|karchu|kharchayindi|pettanu|kosam|ekkada|eppudu|yeppudu|rojulu|enni|nundi|nunchi|emaina|unnaya|pampindi|pampadu|ivvu|javabu|kavali|kaavali|inka)\\b");
 
     static boolean hasTelugu(String t) { return t != null && TELUGU.matcher(t).find(); }
 
@@ -120,6 +120,8 @@ final class Spoken {
             {"^(.+?)\\s+(?:em|emi|emanna)\\s+(?:message\\s+)?(?:pampindi|pampadu|pampaadu|cheppindi|cheppadu|annadu|andi)$", "what did $1 say"},
             // Days until: "christmas ki inka enni rojulu", "amma birthday ki enni rojulu undi"
             {"^(.+?)\\s+(?:ki|ku)\\s+(?:inka\\s+)?(?:enni|entha|enta)\\s+(?:rojulu|days|rojulu undi|rojulu unnayi)(?:\\s+(?:undi|unnayi))?$", "how many days until $1"},
+            // Setup: "inka emi kavali", "inka em kavali" (what more is needed)
+            {"^(?:inka|inkaa)\\s+(?:emi|em|enti|emaina)\\s+(?:kavali|kaavali)$", "what do you still need"},
             // Find the phone: "naa phone ekkada" (before recall, which would look for a saved fact)
             {"^(?:naa\\s+|na\\s+)?(?:phone|mobile)\\s+ekkada(?:\\s+(?:undi|unnadi|pettanu))?$", "where is my phone"},
             {"^(?:alarm)\\s+" + STOP + "$", "stop the alarm"},
