@@ -904,7 +904,9 @@ public final class WakeWordService extends Service {
         switch (c.type) {
             case TYPE_IN: {
                 final boolean enter = c.target.endsWith("!");
-                final String field = c.target.replace("!", ""), text = c.message;
+                final String field = c.target.replace("!", "");
+                final String text = mine(c.message);
+                if (text == null) { sayNotRemembered(c.message); return; }
                 String r = WhatsAppSender.typeIn(field, text);
                 if (r.equals("tapped")) { // the search icon opened the real box: type now
                     main.postDelayed(() -> { if (mode == Mode.RESPONDING && myTurn == turn) typed(WhatsAppSender.typeIn(field, text), enter); }, 900);
@@ -1008,6 +1010,22 @@ public final class WakeWordService extends Service {
             case "none": case "tapped": say("Boss, I don't see that box on the screen.", this::endInteraction); return;
             default: say("Boss, I couldn't type there.", this::endInteraction);
         }
+    }
+
+    /** "my email", "my address": what you told me to remember (null if not told); any other words as they are. */
+    private String mine(String words) {
+        if (!Memory.isDetail(words)) return words;
+        String v = Memory.valueOf(Memory.all(this), words);
+        if (v == null && words.trim().toLowerCase(Locale.ROOT).matches("my (?:full )?name")) {
+            String n = prefs(this).getString(KEY_NAME, "");
+            if (!n.isEmpty() && !n.equalsIgnoreCase("boss")) v = n;
+        }
+        return v;
+    }
+
+    private void sayNotRemembered(String what) {
+        String thing = what.trim().replaceFirst("(?i)^(?:my|our)\\s+", "");
+        say("Boss, you haven't told me your " + thing + " yet. Say: remember my " + thing + " is, and then it.", this::endInteraction);
     }
 
     /** Scrolls down (then back up) until the words are on screen, like a thumb looking through a list. */
@@ -1740,7 +1758,9 @@ public final class WakeWordService extends Service {
             }
             case TYPE: {
                 if (!WhatsAppSender.running()) { remember(heard, "Jarvis control is off"); say(CONTROL_OFF, this::endInteraction); return; }
-                String r = WhatsAppSender.type(c.message);
+                String words = mine(c.message);
+                if (words == null) { sayNotRemembered(c.message); return; }
+                String r = WhatsAppSender.type(words);
                 remember(heard, "type: " + r);
                 switch (r) {
                     case "ok": endInteraction(); break;

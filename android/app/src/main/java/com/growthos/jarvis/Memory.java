@@ -7,6 +7,7 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -117,6 +118,40 @@ final class Memory {
             if (score >= need && score >= bestScore) { best = f; bestScore = score; }
         }
         return best;
+    }
+
+    /** Details people type into forms. Only these, so "type my name is Ravi" is still typed word for word. */
+    private static final Pattern MY_THING = Pattern.compile("^(?:my|our)\\s+(email|e-mail|email address|email id|mail id|phone number|phone|mobile number|mobile|number|contact number|whatsapp number|"
+            + "address|home address|office address|work address|name|full name|first name|last name|surname|website|company|company name|office|city|zip code|postal code|"
+            + "date of birth|birthday|username|user name|linkedin|github|gst number|vehicle number|car number)$");
+
+    /** True for "my email", "my address" …: words Jarvis replaces with what you told it. */
+    static boolean isDetail(String words) { return words != null && MY_THING.matcher(words.trim().toLowerCase(Locale.ROOT)).matches(); }
+    private static final Pattern EMAIL = Pattern.compile("[\\w.+-]+@[\\w-]+(?:\\.[\\w-]+)+");
+    private static final Pattern PHONE = Pattern.compile("\\+?\\d[\\d\\s-]{6,}\\d");
+
+    /**
+     * "type my email" → the e-mail you told Jarvis to remember ("my email is ravi@x.com" → "ravi@x.com").
+     * Null when the words are not "my …", or nothing was remembered about it. Secrets are never remembered, so never typed.
+     */
+    static String valueOf(List<String> facts, String what) {
+        Matcher m = MY_THING.matcher(what == null ? "" : what.trim().toLowerCase(Locale.ROOT));
+        if (!m.matches()) return null;
+        String thing = m.group(1);
+        boolean email = thing.matches(".*\\b(?:email|e-mail|mail)\\b.*"), phone = !email && thing.matches(".*\\b(?:phone|mobile|number|contact)\\b.*") && !thing.matches("(?:gst|vehicle|car) number");
+        if (email || phone) { // the fact that holds an e-mail / a phone number and names it
+            for (String f : facts) {
+                String l = f.toLowerCase(Locale.ROOT);
+                Matcher v = (email ? EMAIL : PHONE).matcher(f);
+                if (v.find() && (email ? l.matches(".*\\b(?:email|e-mail|mail)\\b.*") : l.matches(".*\\b(?:phone|mobile|number|contact|whatsapp)\\b.*"))) return v.group().trim();
+            }
+            return null;
+        }
+        String fact = recall(facts, thing);
+        if (fact == null) return null;
+        // "my address is 12 MG Road, Hyderabad" → after " is "; "My office is in Hitec City" → after " is in "
+        Matcher v = Pattern.compile("(?i)\\b(?:is|are|=|:)\\s+(?:in\\s+|at\\s+)?(.+)$").matcher(fact);
+        return v.find() ? v.group(1).replaceAll("[.\\s]+$", "").trim() : null;
     }
 
     /** A fact said back to its owner: "My keys are in the drawer" → "your keys are in the drawer". */
