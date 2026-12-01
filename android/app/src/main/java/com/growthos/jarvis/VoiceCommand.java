@@ -14,7 +14,7 @@ public final class VoiceCommand {
         LEARNED, RESET_LEARNING, TEACH, CORRECT, STOP_LISTENING, CANCEL, DAILY_BRIEFING,
         ROUTINE_SAVE, ROUTINE_LIST, ROUTINE_DELETE, EXPENSE_ADD, EXPENSE_TOTAL, EXPENSE_UNDO, RECALL,
         LIST_ADD, LIST_READ, LIST_REMOVE, LIST_CLEAR, REMINDER_PLAN, REMINDER_LIST, REMINDER_DELETE,
-        CONVERT, DAYS_UNTIL, DAY_OF, MESSAGES_FROM, QUIET_FOR, UNKNOWN }
+        CONVERT, DAYS_UNTIL, DAY_OF, MESSAGES_FROM, QUIET_FOR, BATTERY_ALERT, REPLY, UNKNOWN }
 
     public final Type type;
     /** For OPEN_APP the app name; for SEND_MESSAGE the person's name; for SEARCH the app ("" = web). */
@@ -489,6 +489,11 @@ public final class VoiceCommand {
         // "silent for 2 hours", "don't disturb me until 6 pm": before plain DND / ringer, which have no end time.
         String[] quiet = Quiet.parse(t);
         if (quiet != null) return new VoiceCommand(Type.QUIET_FOR, quiet[0], quiet[1]);
+        VoiceCommand rep = reply(t);
+        if (rep != null) return rep;
+        // "tell me when the battery is full": before the battery-level question, which matches any "battery" sentence.
+        String alert = BatteryAlert.parse(t);
+        if (alert != null) return new VoiceCommand(Type.BATTERY_ALERT, alert);
         if (LEARNED.matcher(t).matches()) return new VoiceCommand(Type.LEARNED, "");
         if (RESET_LEARNING.matcher(t).matches()) return new VoiceCommand(Type.RESET_LEARNING, "");
         if (WRONG.matcher(t).matches()) return new VoiceCommand(Type.CORRECT, "");
@@ -653,6 +658,23 @@ public final class VoiceCommand {
         return new VoiceCommand(Type.SEARCH, app.trim(), query.trim());
     }
 
+    /** A WhatsApp message to someone (used for replies). */
+    static VoiceCommand message(String who, String what) { return send(who, what); }
+
+    // ---------- replies: "reply saying I'm coming", "tell him I'll be late" (to whoever Jarvis just read or messaged) ----------
+    private static final Pattern REPLY_P = Pattern.compile("^(?:reply|respond|write back|text back|message back)(?:\\s+(?:to\\s+)?(?:him|her|them|that|it|this))?(?:\\s*(?:saying|that|with|as|:))?(?:\\s+(.+))?$"
+            + "|^(?:tell|message|text|send)\\s+(?:him|her|them)\\s+(?:that\\s+|saying\\s+)?(.+)$");
+    private static final Pattern REPLY_TO_P = Pattern.compile("^reply\\s+to\\s+(.+?)\\s+(?:saying|that|with|as)\\s+(.+)$");
+
+    static VoiceCommand reply(String t) {
+        Matcher m = REPLY_TO_P.matcher(t);
+        if (m.matches() && !PRONOUN.matcher(m.group(1)).matches()) return send(m.group(1), m.group(2));
+        m = REPLY_P.matcher(t);
+        if (!m.matches()) return null;
+        String text = m.group(1) != null ? m.group(1) : m.group(2) != null ? m.group(2) : "";
+        return new VoiceCommand(Type.REPLY, "", text.trim());
+    }
+
     private static VoiceCommand send(String who, String what) {
         who = who.trim().replaceFirst("\\s+(?:on|in)\\s+whatsapp$", "");
         return new VoiceCommand(Type.SEND_MESSAGE, who, what == null ? "" : what.trim());
@@ -743,6 +765,10 @@ public final class VoiceCommand {
                 return new VoiceCommand(type, "");
             case MESSAGES_FROM:
                 return t.isEmpty() || t.split(" ").length > 3 ? null : new VoiceCommand(type, t);
+            case REPLY:
+                return new VoiceCommand(type, "", m);
+            case BATTERY_ALERT:
+                return tl.matches("up:(?:[1-9]\\d?|100)|down:[1-9]\\d?|off") ? new VoiceCommand(type, tl) : null;
             case QUIET_FOR:
                 return tl.matches("dnd|silent|vibrate") && m.matches("\\+\\d{1,4}|[0-2]\\d:[0-5]\\d") ? new VoiceCommand(type, tl, m) : null;
             case REMINDER_DELETE:

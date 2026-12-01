@@ -159,7 +159,13 @@ public final class WakeWordService extends Service {
     }
 
     private final android.content.BroadcastReceiver powerReceiver = new android.content.BroadcastReceiver() {
-        @Override public void onReceive(Context c, Intent i) { main.post(WakeWordService.this::checkPower); }
+        @Override public void onReceive(Context c, Intent i) {
+            if (Intent.ACTION_BATTERY_CHANGED.equals(i.getAction())) {
+                int level = i.getIntExtra(BatteryManager.EXTRA_LEVEL, -1), scale = i.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
+                if (level >= 0 && scale > 0) BatteryAlert.onBattery(c, Math.round(level * 100f / scale), i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0);
+            }
+            main.post(WakeWordService.this::checkPower);
+        }
     };
 
     private void checkPower() {
@@ -804,6 +810,13 @@ public final class WakeWordService extends Service {
         execute(text, c, guesses, apps, false);
     }
 
+    /** Who "reply" and "tell him" mean: the person Jarvis just read messages from or messaged (10 minutes). */
+    private String lastPerson = null;
+    private long lastPersonAt = 0;
+    private static final long LAST_PERSON_MS = 10 * 60 * 1000L;
+    private void notePerson(String name) { lastPerson = name; lastPersonAt = SystemClock.elapsedRealtime(); }
+    private String recentPerson() { return lastPerson != null && SystemClock.elapsedRealtime() - lastPersonAt < LAST_PERSON_MS ? lastPerson : null; }
+
     private static String cap(String w) { return w == null || w.isEmpty() ? "" : Character.toUpperCase(w.charAt(0)) + w.substring(1); }
 
     /** Runs a saved routine's steps one after another (the same queue as multi-step commands). */
@@ -868,6 +881,21 @@ public final class WakeWordService extends Service {
                 String r = Extras.calendar(this, "tomorrow".equals(c.target) ? 1 : 0);
                 remember(heard, "calendar " + c.target);
                 say(r, this::endInteraction);
+                return;
+            }
+            case BATTERY_ALERT: {
+                if ("off".equals(c.target)) {
+                    boolean had = prefs(this).contains(BatteryAlert.KEY);
+                    prefs(this).edit().remove(BatteryAlert.KEY).apply();
+                    remember(heard, "battery alert off");
+                    say(had ? "Okay Boss, battery alert cancelled." : "Boss, there was no battery alert set.", this::endInteraction);
+                    return;
+                }
+                int now = batteryPercent();
+                if (BatteryAlert.reached(c.target, now)) { remember(heard, "battery alert already reached"); say("Boss, the battery is already at " + now + " percent.", this::endInteraction); return; }
+                prefs(this).edit().putString(BatteryAlert.KEY, c.target).apply();
+                remember(heard, "battery alert " + c.target);
+                say(BatteryAlert.confirm(c.target) + (isEnabled(this) ? "" : " Keep Hey Jarvis on so I can watch the battery."), this::endInteraction);
                 return;
             }
             case QUIET_FOR: {
@@ -1273,7 +1301,7 @@ public final class WakeWordService extends Service {
                         + "Keep lists: say, add milk and eggs to my shopping list. "
                         + "Reminders for any day: say, remind me every day at 8 AM to take medicine. "
                         + "Convert units, like 10 km in miles, and count days, like how many days until Christmas. "
-                        + "Ask, any messages from Ravi. Say, silent for 2 hours, and I'll turn the sound back on by myself. "
+                        + "Ask, any messages from Ravi, then say, reply saying I'm coming. Say, silent for 2 hours, and I'll turn the sound back on by myself. "
                         + "Or just ask me anything, and ask follow-up questions without saying Hey Jarvis again.", this::endInteraction);
                 return;
             case SET_NAME: {
@@ -1385,6 +1413,7 @@ public final class WakeWordService extends Service {
                 if (!JarvisNotifications.connected()) { remember(heard, "notification access off"); say("Boss, turn on notification reading in Jarvis setup first.", this::endInteraction); return; }
                 String r = JarvisNotifications.readFrom(this, c.target, 4);
                 remember(heard, "read messages from " + c.target);
+                if (r != null && !r.startsWith("Boss, no new messages")) notePerson(c.target);
                 say(r == null ? "Boss, I couldn't read notifications." : r, this::endInteraction);
                 return;
             }
@@ -1497,8 +1526,17 @@ public final class WakeWordService extends Service {
                 say("Opening " + where + " and searching " + query + ".", () -> { AppOpener.open(this, launch); main.postDelayed(inApp, 2500); });
                 return;
             }
+            case REPLY: {
+                String who = recentPerson();
+                if (who == null) { remember(heard, "reply: nobody recent"); say("Boss, who should I reply to? Say: reply to Ravi saying, and your message.", this::endInteraction); return; }
+                execute(heard, VoiceCommand.message(who, c.message), guesses, apps, true);
+                return;
+            }
             case SEND_MESSAGE:
+                // "tell him I'm coming" right after reading or messaging someone means that person.
+                if (c.target.matches("(?:him|her|them)") && recentPerson() != null) { execute(heard, VoiceCommand.message(recentPerson(), c.message), guesses, apps, true); return; }
                 if (!fromBrain && unknownPerson(c, guesses)) { brain(heard, guesses, apps); return; }
+                notePerson(c.target);
                 sendMessage(heard, c, guesses);
                 return;
             case STOP_LISTENING:
