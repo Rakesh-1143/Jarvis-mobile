@@ -55,6 +55,10 @@ final class ScreenControl {
     private static final Pattern TRANSLATE = Pattern.compile("^translate\\s+(?:this|that|it|the (?:page|screen|message|text|post|article)|this (?:page|screen|message|text|post|article))(?:\\s+(?:to|into|in)\\s+([a-z]+))?$");
     private static final Pattern READ_THIS = Pattern.compile("^(?:read|read out|read aloud)\\s+(?:this|the|my|that)\\s+(?:page|chat|article|message|messages|email|mail|post|screen|text|conversation)(?:\\s+(?:aloud|out loud|to me|for me))?$"
             + "|^read (?:it|this|that) (?:to me|aloud|out loud|for me)$|^read (?:the |all the )?(?:messages|text) on (?:the |my |this )?screen$|^read (?:what's|what is) on (?:the |my |this )?screen$");
+    /** "send this screen to Ravi", "share a screenshot with Amma", "take a screenshot and send it to Ravi", "share my screen". */
+    private static final Pattern SHARE_SCREEN = Pattern.compile("^(?:send|share|forward)\\s+(?:this|my|the|a)\\s+(?:screen|screenshot|page|screen shot)(?:\\s+(?:to|with)\\s+(.+))?$"
+            + "|^(?:send|share)\\s+(?:a\\s+)?screen ?shot\\s+(?:of (?:this|the|my) (?:screen|page)\\s+)?(?:to|with)\\s+(.+)$"
+            + "|^(?:take|capture|grab)\\s+(?:a\\s+)?screen ?shot\\s+and\\s+(?:send|share)\\s+(?:it\\s+)?(?:to|with)\\s+(.+)$|^screen ?shot (?:this )?and (?:send|share) (?:it )?(?:to|with) (.+)$");
     private static final Pattern COPY = Pattern.compile("^copy\\s+(?:the\\s+|this\\s+|that\\s+)?(.+)$");
     private static final Pattern NOT_COPY = Pattern.compile("(?:that|this|it|text|the text|all|everything|all the text)");
     private static final Pattern LOOK = Pattern.compile("^(?:what am i looking at|what(?:'s|s| is) (?:this|that)(?: on (?:my|the) screen)?|describe (?:my|the|this) screen|explain (?:this|the|my) (?:screen|page|picture|photo|image|chart|graph|error|message)"
@@ -70,6 +74,11 @@ final class ScreenControl {
             return new String[]{"TYPE_IN", field.equals("box") || field.equals("field") ? "" : field.replaceFirst("\\s+(?:box|field|bar)$", ""), m.group(1)};
         }
         if ((m = ENTER.matcher(t)).matches()) return new String[]{"SCREEN_CMD", "enter:" + (m.group(1) == null ? "enter" : m.group(1)), ""};
+        if ((m = SHARE_SCREEN.matcher(t)).matches()) {
+            String who = m.group(1) != null ? m.group(1) : m.group(2) != null ? m.group(2) : m.group(3) != null ? m.group(3) : m.group(4);
+            who = who == null ? "" : who.replaceFirst("\\s+on whatsapp$", "").trim();
+            if (who.split(" ").length <= 4) return new String[]{"SHARE_SCREEN", who, ""};
+        }
         if ((m = BUTTON.matcher(t)).matches()) return new String[]{"TAP", m.group(1), ""};
         if ((m = PHRASE_BUTTON.matcher(t)).matches()) {
             for (int g = 1; g <= m.groupCount(); g++) if (m.group(g) != null) return new String[]{"TAP", button(g, m.group(g)), ""};
@@ -139,7 +148,7 @@ final class ScreenControl {
 
     /** Words that are a close/skip button on a popup, ad or dialog (exact, so "Close friends" is not one). */
     static boolean closeLabel(String label) {
-        return label != null && label.trim().toLowerCase(Locale.ROOT).matches("(?:close|close ad|close dialog|close window|dismiss|not now|no thanks|no, thanks|skip|skip ad|skip ads|maybe later|later|cancel|x|×|✕|got it|ok|okay|no|close button|navigate up)");
+        return label != null && label.trim().toLowerCase(Locale.ROOT).matches("(?:close|close ad|close dialog|close window|dismiss|not now|no thanks|no, thanks|skip|skip ad|skip ads|maybe later|later|cancel|x|×|✕|got it|no|close button|navigate up)"); // never "OK": it can confirm a delete
     }
 
     // ---------- "go back twice", "scroll down three times" ----------

@@ -135,6 +135,16 @@ public class ScreenControlTest {
         assertEquals(true, ScreenControl.closeLabel("Close"));
         assertEquals(true, ScreenControl.closeLabel("Not now"));
         assertEquals(false, ScreenControl.closeLabel("Close friends"));
+        assertEquals(false, ScreenControl.closeLabel("OK"));
+    }
+
+    @Test public void sendingTheScreen() {
+        assertEquals("SHARE_SCREEN [ravi]", said("send this screen to ravi"));
+        assertEquals("SHARE_SCREEN [amma]", said("share a screenshot with amma"));
+        assertEquals("SHARE_SCREEN [ravi kumar]", said("take a screenshot and send it to ravi kumar"));
+        assertEquals("SHARE_SCREEN [ravi]", said("screenshot this and send it to ravi on whatsapp"));
+        assertEquals("SHARE_SCREEN []", said("share my screen"));
+        assertEquals("SCREENSHOT []", said("take a screenshot")); // just the picture, as before
     }
 
     @Test public void copyAndLook() {

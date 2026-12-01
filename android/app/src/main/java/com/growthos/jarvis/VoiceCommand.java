@@ -18,7 +18,7 @@ public final class VoiceCommand {
         BRIGHTNESS, VOLUME_SET, ROTATE, SCREEN_TIMEOUT, TOGGLE,
         AUTOMATION_SAVE, AUTOMATION_LIST, AUTOMATION_DELETE,
         ALARM_CONTROL, NOTIF_CLEAR, PHONE_ACTION, CLOSE_APP, STREAM_VOLUME, FIND_PHONE, TEXT_EDIT, READINESS,
-        AGAIN, UNDO, IT_SWITCH, TYPE_IN, SCREEN_CMD, COPY_TEXT, SCREEN_LOOK, OPEN_CHAT, UNKNOWN }
+        AGAIN, UNDO, IT_SWITCH, TYPE_IN, SCREEN_CMD, COPY_TEXT, SCREEN_LOOK, OPEN_CHAT, SHARE_SCREEN, UNKNOWN }
 
     public final Type type;
     /** For OPEN_APP the app name; for SEND_MESSAGE the person's name; for SEARCH the app ("" = web). */
@@ -917,6 +917,8 @@ public final class VoiceCommand {
                 return tl.isEmpty() ? null : new VoiceCommand(type, tl);
             case OPEN_CHAT:
                 return tl.isEmpty() || tl.split(" ").length > 4 ? null : new VoiceCommand(type, tl);
+            case SHARE_SCREEN:
+                return tl.split(" ").length > 4 ? null : new VoiceCommand(type, tl);
             case SCREEN_LOOK:
                 return new VoiceCommand(type, t);
             case PHONE_ACTION:
@@ -986,7 +988,7 @@ public final class VoiceCommand {
             case BRIEFING: case CALENDAR: case MISSED_CALLS: case CALL_BACK: case REMEMBER: case FORGET: case READ_MEMORY: case SCREEN_TASK:
             case LEARNED: case RESET_LEARNING: case TEACH: case CORRECT: case ROUTINE_SAVE: case ROUTINE_LIST: case ROUTINE_DELETE:
             case AUTOMATION_SAVE: case AUTOMATION_LIST: case AUTOMATION_DELETE:
-            case EXPENSE_ADD: case EXPENSE_TOTAL: case EXPENSE_UNDO: case RECALL: case LIST_READ: case LIST_REMOVE: case LIST_CLEAR: case REMINDER_LIST: case REMINDER_DELETE: case MESSAGES_FROM: case NOTE_FIND: case SCREEN_LOOK: case COPY_TEXT: case OPEN_CHAT:
+            case EXPENSE_ADD: case EXPENSE_TOTAL: case EXPENSE_UNDO: case RECALL: case LIST_READ: case LIST_REMOVE: case LIST_CLEAR: case REMINDER_LIST: case REMINDER_DELETE: case MESSAGES_FROM: case NOTE_FIND: case SCREEN_LOOK: case COPY_TEXT: case OPEN_CHAT: case SHARE_SCREEN:
                 return true;
             default:
                 return false;
