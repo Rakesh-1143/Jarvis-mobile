@@ -919,7 +919,7 @@ public final class VoiceCommand {
             case TYPE_IN:
                 return m.isEmpty() || AgentRules.looksSecret(m) ? null : new VoiceCommand(type, tl, m);
             case SCREEN_CMD:
-                return tl.matches("enter:[a-z]+|scroll_top|scroll_bottom|scroll_left|scroll_right|zoom_in|zoom_out|hide_keyboard|refresh|(?:long|double):[^:]{0,40}|(?:find|findtap|paste):[^:]{1,40}|dismiss|which_app|app_info|uninstall") ? new VoiceCommand(type, tl) : null;
+                return tl.matches("enter:[a-z]+|scroll_top|scroll_bottom|scroll_left|scroll_right|zoom_in|zoom_out|hide_keyboard|refresh|(?:long|double):[^:]{0,40}|(?:find|findtap|paste):[^:]{1,40}|dismiss|which_app|app_info|uninstall|wa_number|open_link|save_number(?::[^:]{1,30})?") ? new VoiceCommand(type, tl) : null;
             case COPY_TEXT:
                 return tl.isEmpty() ? null : new VoiceCommand(type, tl);
             case OPEN_CHAT:

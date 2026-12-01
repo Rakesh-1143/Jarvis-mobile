@@ -75,6 +75,40 @@ final class ScreenControl {
     /** WhatsApp-style chat actions on the selected chat or message. */
     private static final Pattern CHAT_ACTION = Pattern.compile("^(archive|unarchive|pin|unpin|mute|unmute|star|unstar|block|unblock|report|mark (?:it |this )?as (?:read|unread))\\s*(?:this|the|that|it)?\\s*(?:chat|conversation|message|contact|number|group)?$");
     private static final Pattern STOP_TALK = Pattern.compile("^(?:stop|stop reading|stop talking|stop speaking|be quiet|quiet|shut up|enough|that's enough|okay stop|ok stop)$");
+    /** The number or link on screen: "save this number", "whatsapp this number", "open this link". ("call this number" is a CALL.) */
+    private static final String SHOWN = "(?:this|that|the)\\s+(?:phone\\s+)?number(?:\\s+on\\s+(?:the\\s+)?screen)?";
+    private static final Pattern SAVE_NUMBER = Pattern.compile("^(?:save|add)\\s+" + SHOWN + "(?:\\s+(?:to|in)\\s+(?:my\\s+)?contacts)?(?:\\s+as\\s+(.+))?$");
+    private static final Pattern WA_NUMBER = Pattern.compile("^(?:whatsapp|message|text)\\s+" + SHOWN + "(?:\\s+on\\s+whatsapp)?$|^(?:send\\s+)?(?:a\\s+)?(?:whatsapp\\s+)?message\\s+to\\s+" + SHOWN + "$");
+    private static final Pattern OPEN_LINK = Pattern.compile("^(?:open|visit|go to)\\s+(?:this|that|the)\\s+(?:link|website|url|site)(?:\\s+on\\s+(?:the\\s+)?screen)?$");
+
+    /** True for "this number", "the number on the screen" … (what "call this number" means). */
+    static boolean shownNumber(String target) { return target != null && target.trim().matches(SHOWN); }
+
+    /** The phone number shown on screen, digits only (with +), or null. */
+    static String numberOn(List<String> shown) {
+        String n = pickText(shown, "number");
+        if (n == null) return null;
+        String d = n.replaceAll("[^0-9+]", "");
+        return d.replace("+", "").length() >= 7 ? d : null;
+    }
+
+    /** The web link shown on screen, ready to open, or null. */
+    static String linkOn(List<String> shown) { return linkOn(shown, 1); }
+
+    /** The n-th web link shown on screen (1 = top), ready to open, or null. */
+    static String linkOn(List<String> shown, int n) {
+        int seen = 0;
+        for (String line : shown) {
+            Matcher m = LINK.matcher(line);
+            while (m.find()) {
+                if (++seen < n) continue;
+                String l = m.group().replaceAll("[).,;!?]+$", "");
+                return l.startsWith("http") ? l : "https://" + l;
+            }
+        }
+        return null;
+    }
+
     private static final Pattern COPY = Pattern.compile("^copy\\s+(?:the\\s+|this\\s+|that\\s+)?(.+)$");
     private static final Pattern NOT_COPY = Pattern.compile("(?:that|this|it|text|the text|all|everything|all the text)");
     private static final Pattern LOOK = Pattern.compile("^(?:what am i looking at|what(?:'s|s| is) (?:this|that)(?: on (?:my|the) screen)?|describe (?:my|the|this) screen|explain (?:this|the|my) (?:screen|page|picture|photo|image|chart|graph|error|message)"
@@ -106,6 +140,9 @@ final class ScreenControl {
         if (STOP_TALK.matcher(t).matches() && !t.equals("stop")) return new String[]{"CANCEL", "", ""};
         String city = WorldClock.place(t);
         if (city != null) return new String[]{"WORLD_TIME", city, ""};
+        if ((m = SAVE_NUMBER.matcher(t)).matches()) return new String[]{"SCREEN_CMD", "save_number" + (m.group(1) == null ? "" : ":" + m.group(1).trim()), ""};
+        if (WA_NUMBER.matcher(t).matches()) return new String[]{"SCREEN_CMD", "wa_number", ""};
+        if (OPEN_LINK.matcher(t).matches()) return new String[]{"SCREEN_CMD", "open_link", ""};
         if ((m = OPEN_NOTIF.matcher(t)).matches()) {
             String who = null;
             for (int g = 1; g <= m.groupCount() && who == null; g++) who = m.group(g);
