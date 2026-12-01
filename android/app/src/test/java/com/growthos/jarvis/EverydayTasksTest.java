@@ -59,6 +59,26 @@ public class EverydayTasksTest {
         assertEquals("OPEN_APP [photos]", said("open photos"));
     }
 
+    @Test public void teluguEnglish() {
+        assertEquals("INFO [storage]", said("storage entha undi"));
+        assertEquals("NEWS []", said("news cheppu"));
+        assertEquals("NEWS [cricket]", said("cricket varthalu cheppu"));
+        assertEquals("MAP_SEARCH [petrol bunk]", said("daggaralo petrol bunk ekkada"));
+        assertEquals("MAP_SEARCH [dir:vizag]", said("vizag ki entha dooram"));
+        assertEquals("EMAIL [ravi]", said("ravi ki email pampu"));
+        assertEquals("READ_NOTIFICATIONS [gmail]", said("emails chadhuvu"));
+        assertEquals("RIDE [uber] [airport]", said("airport ki uber book cheyyi"));
+        assertEquals("RIDE [] [hitec city]", said("hitec city ki auto book cheyyi"));
+        assertEquals("SEARCH [swiggy] [biryani]", said("swiggy lo biryani order cheyyi"));
+        assertEquals("CONNECT [wifi] [home]", said("home wifi connect cheyyi"));
+        assertEquals("CONNECT [bluetooth] [earbuds]", said("naa earbuds connect cheyyi"));
+        assertEquals("OPEN_SCREEN [screen_record]", said("screen record cheyyi"));
+        assertEquals("OPEN_SCREEN [recorder]", said("voice record cheyyi"));
+        // Unchanged Telugu
+        assertEquals("CALL [amma]", said("amma ki call cheyyi"));
+        assertEquals("SEND_MESSAGE [ravi]", said("ravi ki message pampu"));
+    }
+
     @Test public void wordsAndPicking() {
         long gb = 1024L * 1024 * 1024;
         assertEquals("Boss, 23 GB free of 128 GB. That's 18% free.", Everyday.storageWords(23 * gb, 128 * gb));

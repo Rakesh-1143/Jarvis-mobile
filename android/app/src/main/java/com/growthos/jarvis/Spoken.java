@@ -41,7 +41,8 @@ final class Spoken {
             + "terichu|teruvu|ippudu|ivvala|ivala|poddunna|udayam|sayantram|saayantram|ratri|raatri|pata|paata|patalu|taruvati|taruvatha|"
             + "okati|rendu|moodu|naalugu|aidu|aaru|enimidi|tommidi|padi|pannendu|ani|kharchu|karchu|kharchayindi|pettanu|kosam|ekkada|eppudu|yeppudu|rojulu|enni|nundi|nunchi|emaina|unnaya|pampindi|pampadu|ivvu|javabu|kavali|kaavali|inka|malli|marokasari|inkosari|adi|daanni|danni|deenni|mundula|"
             + "nokku|nokkandi|noku|kindaki|kindiki|kindhaki|paiki|jaruppu|jarupu|emundi|sarlu|saarlu|teesi|theesi|tisi|kanipinche|varaku|daaka|padam|teeseyi|teesey|tiseyi|"
-            + "moseyi|mooseyi|dachu|modati|modatidi|okato|rendo|rendava|moodo|mudo|naalugo|aido|anuvadinchu|saramsam|chudu|choodu|unnadi|meeda|mida|rayi|raayi|kottu|ikkada|indulo)\\b");
+            + "moseyi|mooseyi|dachu|modati|modatidi|okato|rendo|rendava|moodo|mudo|naalugo|aido|anuvadinchu|saramsam|chudu|choodu|unnadi|meeda|mida|rayi|raayi|kottu|ikkada|indulo|"
+            + "varthalu|vartalu|daggarlo|daggaralo|dooram|duram|migilindi|konu|konali|pilu|pilavu)\\b");
 
     static boolean hasTelugu(String t) { return t != null && TELUGU.matcher(t).find(); }
 
@@ -69,6 +70,23 @@ final class Spoken {
             {"^(?:malli|marokasari|inkosari|inko sari)(?:\\s+" + DO + ")?$", "do it again"},
             {"^(?:adi|daanni|danni|idi|deenni)\\s+(on|off)\\s+" + DO + "$", "turn it $1"},
             {"^(?:mundu la|mundhu la|munupati la|mundula)\\s+" + DO + "$", "undo that"},
+            // Everyday jobs: "storage entha undi", "news cheppu", "daggaralo petrol bunk ekkada", "ravi ki email pampu", "airport ki uber book cheyyi"
+            {"^(?:phone\\s+)?(?:storage|space)\\s+" + HOW_MUCH + "(?:\\s+(?:undi|migilindi|unnadi|free))?$", "how much storage is left"},
+            {"^(?:news|varthalu|vartalu|headlines)\\s+(?:" + READ + "|chupinchu)$", "what's the news"},
+            {"^(.+?)\\s+(?:news|varthalu|vartalu)\\s+(?:" + READ + "|chupinchu)$", "$1 news"},
+            {"^(?:daggarlo|daggaralo|daggara|ikkada daggara)\\s+(.+?)\\s+(?:ekkada|chupinchu|choopinchu|vetuku|vethuku|undi|unda|unnaya)(?:\\s+undi)?$", "find $1 near me"},
+            {"^(.+?)\\s+(?:ki|ku)\\s+(?:entha|enta)\\s+(?:dooram|duram|distance)(?:\\s+undi)?$", "how far is $1"},
+            {"^(.+?)\\s+" + TO + "\\s+(?:email|e-mail|mail)\\s+" + SEND + "$", "send an email to $1"},
+            {"^(?:emails?|mails?|inbox)\\s+(?:" + READ + "|chudu|choodu)$", "read my emails"},
+            {"^(.+?)\\s+" + TO + "\\s+(uber|ola|rapido)\\s+(?:book\\s+" + DO + "|pilu|pilavu)$", "book an $2 to $1"},
+            {"^(.+?)\\s+" + TO + "\\s+(?:cab|taxi|auto)\\s+(?:book\\s+" + DO + "|pilu|pilavu)$", "book a cab to $1"},
+            {"^(swiggy|zomato|amazon|flipkart|blinkit|zepto|instamart|bigbasket|myntra)\\s+lo\\s+(.+?)\\s+(?:order\\s+" + DO + "|konu|konali|order)$", "order $2 from $1"},
+            {"^(.+?)\\s+wi-?fi\\s+(?:ki\\s+)?connect\\s+" + DO + "$", "connect to $1 wifi"},
+            {"^(?:naa\\s+)?(.+?)\\s+(?:ki\\s+)?connect\\s+" + DO + "$", "connect my $1"},
+            {"^(?:screen|naa screen)\\s+record\\s+" + DO + "$", "record my screen"},
+            {"^(?:voice|audio|sound)\\s+record\\s+" + DO + "$", "record audio"},
+            {"^wallpaper\\s+(?:marchu|change\\s+" + DO + ")$", "change the wallpaper"},
+            {"^(?:qr|qr code)\\s+scan\\s+" + DO + "$", "scan a qr code"},
             // Screen, like a person: "kindaki scroll cheyyi", "search bar lo biryani type cheyyi", "screen lo emundi", "ravi chat open cheyyi"
             {"^(?:kindaki|kindiki|kinda ki|kindhaki|kinda)\\s+" + SCROLL + "$", "scroll down"},
             {"^(?:paiki|pai ki|paiku|paina|meediki)\\s+" + SCROLL + "$", "scroll up"},
