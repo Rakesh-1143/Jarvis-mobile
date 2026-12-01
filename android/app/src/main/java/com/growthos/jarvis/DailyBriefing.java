@@ -103,7 +103,7 @@ final class DailyBriefing {
     }
 
     /** Speaking is fine: not in a call, ringer on normal, nothing else playing. */
-    private static boolean quietToSpeak(Context c) {
+    static boolean quietToSpeak(Context c) {
         AudioManager am = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
         return am != null && am.getMode() == AudioManager.MODE_NORMAL && am.getRingerMode() == AudioManager.RINGER_MODE_NORMAL && !am.isMusicActive();
     }

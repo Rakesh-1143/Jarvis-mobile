@@ -13,7 +13,7 @@ public final class VoiceCommand {
         BRIEFING, NEXT_ALARM, CALENDAR, DND, RINGER, CALCULATE, MISSED_CALLS, CALL_BACK, REMEMBER, FORGET, READ_MEMORY, SCREEN_TASK,
         LEARNED, RESET_LEARNING, TEACH, CORRECT, STOP_LISTENING, CANCEL, DAILY_BRIEFING,
         ROUTINE_SAVE, ROUTINE_LIST, ROUTINE_DELETE, EXPENSE_ADD, EXPENSE_TOTAL, EXPENSE_UNDO, RECALL,
-        LIST_ADD, LIST_READ, LIST_REMOVE, LIST_CLEAR, UNKNOWN }
+        LIST_ADD, LIST_READ, LIST_REMOVE, LIST_CLEAR, REMINDER_PLAN, REMINDER_LIST, REMINDER_DELETE, UNKNOWN }
 
     public final Type type;
     /** For OPEN_APP the app name; for SEND_MESSAGE the person's name; for SEARCH the app ("" = web). */
@@ -382,6 +382,8 @@ public final class VoiceCommand {
 
     private static final Pattern WA_CALL = Pattern.compile("^(?:make\\s+a\\s+)?(?:whatsapp|whats app)\\s+(video\\s+|voice\\s+|audio\\s+)?call\\s+(?:to\\s+|with\\s+)?(.+)$|^(video|voice|audio)\\s+call\\s+(?:to\\s+|with\\s+)?(.+?)(?:\\s+on\\s+(?:whatsapp|whats app))?$|^call\\s+(.+?)\\s+on\\s+(?:whatsapp|whats app)(\\s+video)?$");
     private static final String CLOCK = "(\\d{1,2})(?:[:. ](\\d{2}))?\\s*(am|pm|a m|p m|in the morning|in the evening|at night|tonight)?";
+    private static final Pattern REMINDER_LIST_P = Pattern.compile("^(?:what are|list|show|read|tell me|check)\\s+(?:me\\s+)?(?:all\\s+)?(?:of\\s+)?(?:my\\s+|the\\s+)?(?:upcoming\\s+)?reminders$|^(?:do i have|any)\\s+(?:any\\s+)?reminders(?:\\s+(?:today|tomorrow|set))?$|^my reminders$");
+    private static final Pattern REMINDER_DELETE_P = Pattern.compile("^(?:delete|cancel|remove|stop|turn off)\\s+(?:the\\s+|my\\s+)?reminder\\s+(?:about|to|for)\\s+(.+)$|^(?:delete|cancel|remove|stop|turn off)\\s+(?:the\\s+|my\\s+)?(.+?)\\s+reminder$");
     private static final Pattern REMIND_AT = Pattern.compile("^remind me\\s+(?:to\\s+|about\\s+)?(.+?)\\s+(?:at|by)\\s+" + CLOCK + "$");
     private static final Pattern REMIND_AT2 = Pattern.compile("^remind me\\s+(?:at|by)\\s+" + CLOCK + "\\s+(?:to\\s+|about\\s+)?(.+)$");
     private static final Pattern REMIND_IN = Pattern.compile("^remind me\\s+(?:to\\s+|about\\s+)?(.+?)\\s+in\\s+(\\d+)\\s*(minutes?|mins?|hours?|hrs?|seconds?)$|^remind me\\s+in\\s+(\\d+)\\s*(minutes?|mins?|hours?|hrs?|seconds?)\\s+(?:to\\s+|about\\s+)?(.+)$");
@@ -512,6 +514,13 @@ public final class VoiceCommand {
             if (m.group(4) != null) return new VoiceCommand(Type.WHATSAPP_CALL, m.group(4).trim(), m.group(3).equals("video") ? "video" : "voice");
             return new VoiceCommand(Type.WHATSAPP_CALL, m.group(5).trim(), m.group(6) != null ? "video" : "voice");
         }
+        // Another day or on repeat ("tomorrow at 9", "every day at 8", "on Friday"): before the today-only patterns,
+        // which would otherwise drop the "every day" and set a one-time alarm.
+        String[] plan = Reminders.parse(t);
+        if (plan != null) return new VoiceCommand(Type.REMINDER_PLAN, plan[0], plan[1]);
+        if (REMINDER_LIST_P.matcher(t).matches()) return new VoiceCommand(Type.REMINDER_LIST, "");
+        m = REMINDER_DELETE_P.matcher(t);
+        if (m.matches()) return new VoiceCommand(Type.REMINDER_DELETE, (m.group(1) != null ? m.group(1) : m.group(2)).trim());
         m = REMIND_AT.matcher(t);
         if (m.matches()) { String c = clock(m.group(2), m.group(3), m.group(4)); if (c != null) return new VoiceCommand(Type.REMINDER, c, m.group(1).trim()); }
         m = REMIND_AT2.matcher(t);
@@ -690,6 +699,10 @@ public final class VoiceCommand {
                 return t.isEmpty() || Lists.items(m).isEmpty() ? null : new VoiceCommand(type, Lists.canonical(t), String.join(" | ", Lists.items(m)));
             case LIST_READ: case LIST_CLEAR:
                 return t.isEmpty() ? null : new VoiceCommand(type, Lists.canonical(t));
+            case REMINDER_LIST:
+                return new VoiceCommand(type, "");
+            case REMINDER_DELETE:
+                return t.isEmpty() ? null : new VoiceCommand(type, t);
             case LIST_REMOVE:
                 return Lists.items(m).isEmpty() ? null : new VoiceCommand(type, t.isEmpty() ? "" : Lists.canonical(t), String.join(" | ", Lists.items(m)));
             case DAILY_BRIEFING: {
@@ -728,7 +741,7 @@ public final class VoiceCommand {
             case READ_NOTIFICATIONS: case READ_NOTES: case CLEAR_NOTES: case READ_SCREEN: case TAP: case TYPE: case SET_NAME: case SCREENSHOT:
             case BRIEFING: case CALENDAR: case MISSED_CALLS: case CALL_BACK: case REMEMBER: case FORGET: case READ_MEMORY: case SCREEN_TASK:
             case LEARNED: case RESET_LEARNING: case TEACH: case CORRECT: case ROUTINE_SAVE: case ROUTINE_LIST: case ROUTINE_DELETE:
-            case EXPENSE_ADD: case EXPENSE_TOTAL: case EXPENSE_UNDO: case RECALL: case LIST_READ: case LIST_REMOVE: case LIST_CLEAR:
+            case EXPENSE_ADD: case EXPENSE_TOTAL: case EXPENSE_UNDO: case RECALL: case LIST_READ: case LIST_REMOVE: case LIST_CLEAR: case REMINDER_LIST: case REMINDER_DELETE:
                 return true;
             default:
                 return false;
