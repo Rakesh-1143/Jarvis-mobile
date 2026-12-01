@@ -1050,6 +1050,162 @@ public final class WakeWordService extends Service {
         return filled == null ? c : VoiceCommand.withMessage(c, filled);
     }
 
+    /** Everyday jobs: storage, e-mail, places, how far, news, calendar, cabs, recorder/wallpaper/QR screens, Wi-Fi/Bluetooth. */
+    private void everyday(String heard, VoiceCommand c) {
+        final int myTurn = turn;
+        Runnable done = this::endInteraction;
+        switch (c.type) {
+            case INFO: {
+                android.os.StatFs st = new android.os.StatFs(android.os.Environment.getDataDirectory().getPath());
+                remember(heard, "storage");
+                say(Everyday.storageWords(st.getAvailableBytes(), st.getTotalBytes()), done);
+                return;
+            }
+            case EMAIL: {
+                String to = "", name = "";
+                if (!c.target.isEmpty()) {
+                    if (c.target.contains("@")) to = c.target.replace(" ", "");
+                    else {
+                        if (!Contacts.allowed(this)) { say("Boss, please allow contacts in Jarvis setup so I can find e-mail addresses.", done); return; }
+                        AppMatcher.App p = AppMatcher.matchName(c.target, Contacts.withEmails(this));
+                        if (p == null) { remember(heard, "no e-mail for " + c.target); say("Boss, I couldn't find an e-mail address for " + c.target + " in your contacts.", done); return; }
+                        to = p.packageName; name = p.label;
+                    }
+                }
+                Intent mail = new Intent(Intent.ACTION_SENDTO, android.net.Uri.parse("mailto:" + to)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                if (!to.isEmpty()) mail.putExtra(Intent.EXTRA_EMAIL, new String[]{to});
+                if (!c.message.isEmpty()) mail.putExtra(Intent.EXTRA_SUBJECT, Everyday.subject(c.message)).putExtra(Intent.EXTRA_TEXT, c.message.substring(0, 1).toUpperCase(Locale.ROOT) + c.message.substring(1));
+                remember(heard, "e-mail draft" + (name.isEmpty() ? "" : " to " + name));
+                AppOpener.open(this, mail);
+                say("Here's the e-mail" + (name.isEmpty() ? "" : " to " + name) + ". Check it and tap send, Boss.", done);
+                return;
+            }
+            case MAP_SEARCH: {
+                boolean route = c.target.startsWith("dir:");
+                String place = route ? c.target.substring(4) : c.target;
+                android.net.Uri u = route ? android.net.Uri.parse("https://www.google.com/maps/dir/?api=1&destination=" + android.net.Uri.encode(place))
+                        : android.net.Uri.parse("geo:0,0?q=" + android.net.Uri.encode(place));
+                remember(heard, (route ? "route to " : "nearby ") + place);
+                AppOpener.open(this, new Intent(Intent.ACTION_VIEW, u).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                say(route ? "Here's the way to " + place + " and how long it takes, Boss." : "Here are " + place + " near you, Boss.", done);
+                return;
+            }
+            case NEWS: {
+                if (!GeminiClient.online(this)) { say("Boss, I need internet for the news.", done); return; }
+                updateNotification("Getting the news…", false);
+                main.removeCallbacks(watchdog);
+                main.postDelayed(watchdog, RESPONSE_WATCHDOG_MS + 20000);
+                final String topic = c.target;
+                new Thread(() -> {
+                    List<String> heads = Everyday.headlines(Everyday.fetch(Everyday.newsUrl(topic)), 5);
+                    main.post(() -> {
+                        if (mode != Mode.RESPONDING || myTurn != turn) return;
+                        remember(heard, "news " + topic + ": " + heads.size());
+                        say(Everyday.newsWords(topic, heads), done);
+                    });
+                }, "jarvis-news").start();
+                return;
+            }
+            case CAL_ADD: {
+                Intent ev = new Intent(Intent.ACTION_INSERT).setData(android.provider.CalendarContract.Events.CONTENT_URI).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                if (!c.message.isEmpty()) ev.putExtra(android.provider.CalendarContract.Events.TITLE, c.message);
+                String when = "";
+                if (!c.target.isEmpty()) {
+                    long now = System.currentTimeMillis(), at = Reminders.next(c.target, now)[0];
+                    ev.putExtra(android.provider.CalendarContract.EXTRA_EVENT_BEGIN_TIME, at).putExtra(android.provider.CalendarContract.EXTRA_EVENT_END_TIME, at + 60 * 60 * 1000L);
+                    when = " for " + Reminders.when(at, "none", now);
+                }
+                remember(heard, "calendar event " + c.message + when);
+                AppOpener.open(this, ev);
+                say("Here's the event" + when + ". Tap save, Boss.", done);
+                return;
+            }
+            case RIDE: {
+                String[][] apps = {{"uber", "com.ubercab"}, {"ola", "com.olacabs.customer"}, {"rapido", "com.rapido.passenger"}};
+                String pick = null, pkg = null;
+                for (String[] a : apps) if ((c.target.isEmpty() || c.target.equals(a[0])) && installed(a[1])) { pick = a[0]; pkg = a[1]; break; }
+                String dest = c.message;
+                Intent go;
+                if ("uber".equals(pick)) {
+                    go = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://m.uber.com/ul/?action=setPickup&pickup=my_location"
+                            + (dest.isEmpty() ? "" : "&dropoff[formatted_address]=" + android.net.Uri.encode(dest)))).setPackage(pkg);
+                } else if (pkg != null) {
+                    go = getPackageManager().getLaunchIntentForPackage(pkg);
+                } else if (!dest.isEmpty()) { // no cab app: the route in Maps
+                    go = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=" + android.net.Uri.encode(dest)));
+                } else go = null;
+                if (go == null) { say("Boss, " + (c.target.isEmpty() ? "no cab app" : c.target) + " isn't installed.", done); return; }
+                remember(heard, "ride " + (pick == null ? "maps" : pick) + " to " + dest);
+                AppOpener.open(this, go.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                String app = pick == null ? "Maps" : pick.substring(0, 1).toUpperCase(Locale.ROOT) + pick.substring(1);
+                say(pick == null ? "Boss, " + (c.target.isEmpty() ? "no cab app is" : c.target + " isn't") + " installed. Here's the route in Maps."
+                        : "Opening " + app + (dest.isEmpty() ? "" : " to " + dest) + ". " + ("uber".equals(pick) || dest.isEmpty() ? "" : "Say: type " + dest + " in the search bar. ") + "Check the fare and book it yourself, Boss.", done);
+                return;
+            }
+            case OPEN_SCREEN: {
+                String k = c.target;
+                if (k.equals("screen_record")) { screenRecord(heard, myTurn); return; }
+                Intent i;
+                String words;
+                switch (k) {
+                    case "recorder": i = new Intent(android.provider.MediaStore.Audio.Media.RECORD_SOUND_ACTION); words = "Here's the recorder. Tap record, Boss."; break;
+                    case "wallpaper": i = Intent.createChooser(new Intent(Intent.ACTION_SET_WALLPAPER), "Set wallpaper"); words = "Pick a wallpaper, Boss."; break;
+                    case "sound": i = new Intent(android.provider.Settings.ACTION_SOUND_SETTINGS); words = "Ringtones are here, Boss."; break;
+                    case "font": i = new Intent(android.provider.Settings.ACTION_DISPLAY_SETTINGS); words = "Font size is on this Display page, Boss."; break;
+                    case "qr": {
+                        AppMatcher.App lens = AppMatcher.match("google lens", launcherApps());
+                        i = lens != null ? getPackageManager().getLaunchIntentForPackage(lens.packageName) : new Intent(android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA);
+                        words = "Point the camera at the code, Boss.";
+                        break;
+                    }
+                    default: i = Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_GALLERY); words = "Here are your photos, Boss."; // gallery
+                }
+                if (i == null) { say("Boss, I couldn't open that.", done); return; }
+                remember(heard, "opened " + k);
+                AppOpener.open(this, i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                say(words, done);
+                return;
+            }
+            default: { // CONNECT
+                final boolean bt = c.target.equals("bluetooth");
+                final String name = c.message;
+                AppOpener.open(this, new Intent(bt ? android.provider.Settings.ACTION_BLUETOOTH_SETTINGS : android.provider.Settings.ACTION_WIFI_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                if (!WhatsAppSender.running()) { say("Tap " + name + " in the list, Boss.", done); return; }
+                main.postDelayed(() -> {
+                    if (mode != Mode.RESPONDING || myTurn != turn) return;
+                    String row = Everyday.pickRow(WhatsAppSender.shownText(), name, bt);
+                    if (row == null) { remember(heard, "connect: " + name + " not listed"); say("Boss, I don't see " + name + " in the list. " + (bt ? "Is it switched on and paired?" : "Is Wi-Fi on?"), done); return; }
+                    String hit = WhatsAppSender.tap(row);
+                    remember(heard, hit == null ? "connect: could not tap " + row : "connect: tapped " + row);
+                    say(hit == null ? "Boss, I couldn't tap " + row + "." : bt ? "Connecting to " + row + ", Boss." : "Joining " + row + ". If it asks for the password, type it yourself, Boss.", done);
+                }, 1800);
+            }
+        }
+    }
+
+    private boolean installed(String pkg) {
+        try { getPackageManager().getPackageInfo(pkg, 0); return true; } catch (Exception e) { return false; }
+    }
+
+    /** "record my screen": quick settings, then its Screen record tile (Android then asks you to start). */
+    private void screenRecord(String heard, int myTurn) {
+        if (!WhatsAppSender.running()) { say(CONTROL_OFF, this::endInteraction); return; }
+        WhatsAppSender.global(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS);
+        main.postDelayed(() -> {
+            if (mode != Mode.RESPONDING || myTurn != turn) return;
+            String hit = WhatsAppSender.tap("screen record");
+            if (hit == null) hit = WhatsAppSender.tap("screen recorder");
+            if (hit == null) { WhatsAppSender.scrollNode(null, "right"); }
+            final String first = hit;
+            main.postDelayed(() -> {
+                if (mode != Mode.RESPONDING || myTurn != turn) return;
+                String h = first != null ? first : WhatsAppSender.tap("screen record");
+                remember(heard, h == null ? "screen record tile not found" : "tapped " + h);
+                say(h == null ? "Boss, I opened quick settings. Tap Screen record." : "Tap start when Android asks, Boss.", this::endInteraction);
+            }, first != null ? 100 : 700);
+        }, 900);
+    }
+
     /** "my email", "my address": what you told me to remember (null if not told); any other words as they are. */
     private String mine(String words) {
         if (!Memory.isDetail(words)) return words;
@@ -1849,7 +2005,7 @@ public final class WakeWordService extends Service {
                         + "Automate it: every day at 10 PM, turn on do not disturb. Or: when I plug in the charger, set volume to 30 percent. "
                         + "And: stop the alarm, snooze, clear all notifications, close all apps, ring volume 50 percent, select all, copy, paste, or where is my phone. "
                         + "Say do it again, undo that, or turn it off, and I'll know what you mean. "
-                        + "On any screen: type hello in the search bar, press enter, scroll to the top, scroll down to Ravi, open the second chat, swipe left, go back twice, long press a message, double tap, refresh, share this, close this popup, paste it in the search bar, delete the last word, open Ravi's chat, send this screen to Ravi, open the message from Amma, which app is this, skip 10 seconds, what time is it in London, copy the link, summarize this page, or ask what am I looking at. "
+                        + "On any screen: type hello in the search bar, press enter, scroll to the top, scroll down to Ravi, open the second chat, swipe left, go back twice, long press a message, double tap, refresh, share this, close this popup, paste it in the search bar, delete the last word, open Ravi's chat, send this screen to Ravi, open the message from Amma, which app is this, skip 10 seconds, what time is it in London, what's the news, find a petrol pump near me, book an Uber to the airport, connect my earbuds, copy the link, summarize this page, or ask what am I looking at. "
                         + "For bigger jobs just say them, like: open Amazon, search shoes and add the first one to cart. "
                         + "To finish setting me up, say: what do you still need. "
                         + "Ask, any messages from Ravi, then say, reply saying I'm coming. Say, silent for 2 hours, and I'll turn the sound back on by myself. "
@@ -1976,6 +2132,9 @@ public final class WakeWordService extends Service {
                 return;
             }
             case TIME: remember(heard, "time"); say(PhoneActions.time(), this::endInteraction); return;
+            case INFO: case EMAIL: case MAP_SEARCH: case NEWS: case CAL_ADD: case RIDE: case OPEN_SCREEN: case CONNECT:
+                everyday(heard, c);
+                return;
             case WORLD_TIME: remember(heard, "time in " + c.target); say(WorldClock.say(c.target, java.time.Instant.now(), java.time.ZoneId.systemDefault()), this::endInteraction); return;
             case DATE: remember(heard, "date"); say(PhoneActions.date(), this::endInteraction); return;
             case BATTERY: remember(heard, "battery"); say(PhoneActions.battery(this), this::endInteraction); return;

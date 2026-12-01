@@ -18,7 +18,8 @@ public final class VoiceCommand {
         BRIGHTNESS, VOLUME_SET, ROTATE, SCREEN_TIMEOUT, TOGGLE,
         AUTOMATION_SAVE, AUTOMATION_LIST, AUTOMATION_DELETE,
         ALARM_CONTROL, NOTIF_CLEAR, PHONE_ACTION, CLOSE_APP, STREAM_VOLUME, FIND_PHONE, TEXT_EDIT, READINESS,
-        AGAIN, UNDO, IT_SWITCH, TYPE_IN, SCREEN_CMD, COPY_TEXT, SCREEN_LOOK, OPEN_CHAT, SHARE_SCREEN, OPEN_NOTIF, WORLD_TIME, UNKNOWN }
+        AGAIN, UNDO, IT_SWITCH, TYPE_IN, SCREEN_CMD, COPY_TEXT, SCREEN_LOOK, OPEN_CHAT, SHARE_SCREEN, OPEN_NOTIF, WORLD_TIME,
+        INFO, EMAIL, MAP_SEARCH, NEWS, CAL_ADD, RIDE, OPEN_SCREEN, CONNECT, UNKNOWN }
 
     public final Type type;
     /** For OPEN_APP the app name; for SEND_MESSAGE the person's name; for SEARCH the app ("" = web). */
@@ -190,7 +191,7 @@ public final class VoiceCommand {
     static boolean automationSafe(Type t) {
         switch (t) {
             case DND: case RINGER: case QUIET_FOR: case VOLUME: case VOLUME_SET: case BRIGHTNESS: case ROTATE: case SCREEN_TIMEOUT: case TORCH:
-            case MEDIA: case OPEN_APP: case BRIEFING: case WEATHER: case TIME: case WORLD_TIME: case DATE: case BATTERY: case CALENDAR: case NEXT_ALARM:
+            case MEDIA: case OPEN_APP: case BRIEFING: case WEATHER: case TIME: case WORLD_TIME: case NEWS: case INFO: case DATE: case BATTERY: case CALENDAR: case NEXT_ALARM:
             case READ_NOTIFICATIONS: case LIST_READ: case ALARM: case TIMER: case TOGGLE: case SEARCH: case HOME: case LOCK: case NAVIGATE:
             case STREAM_VOLUME: case NOTIF_CLEAR: case CLOSE_APP: case PHONE_ACTION:
             case EXPENSE_TOTAL: case REMINDER_LIST: case MISSED_CALLS:
@@ -372,6 +373,9 @@ public final class VoiceCommand {
         if (STOP.matcher(t).matches()) return new VoiceCommand(Type.STOP_LISTENING, "");
         if (CANCEL.matcher(t).matches()) return new VoiceCommand(Type.CANCEL, "");
         if (THANKS.matcher(t).matches()) return new VoiceCommand(Type.CANCEL, "thanks");
+        // Everyday jobs: storage, e-mail (before messages: "send an email to Ravi" is not a WhatsApp), places, news, calendar, cabs...
+        String[] ev = Everyday.parse(t);
+        if (ev != null) return new VoiceCommand(Type.valueOf(ev[0]), ev[1], ev[2]);
         Matcher s0 = SCROLL.matcher(t);
         if (s0.matches()) {
             String d = s0.group(1) == null ? "down" : s0.group(1);
@@ -865,6 +869,18 @@ public final class VoiceCommand {
                 return tl.matches("play|pause|next|previous|forward|rewind") ? new VoiceCommand(type, tl) : null;
             case WORLD_TIME:
                 return tl.isEmpty() || WorldClock.zone(tl) == null ? null : new VoiceCommand(type, tl);
+            case INFO:
+                return tl.equals("storage") ? new VoiceCommand(type, tl) : null;
+            case EMAIL: case CAL_ADD: case RIDE:
+                return new VoiceCommand(type, tl, m);
+            case MAP_SEARCH:
+                return tl.isEmpty() ? null : new VoiceCommand(type, tl);
+            case NEWS:
+                return new VoiceCommand(type, tl);
+            case OPEN_SCREEN:
+                return tl.matches("recorder|screen_record|wallpaper|sound|font|qr|gallery") ? new VoiceCommand(type, tl) : null;
+            case CONNECT:
+                return tl.matches("wifi|bluetooth") && !m.isEmpty() ? new VoiceCommand(type, tl, m) : null;
             case CALL_CONTROL:
                 return tl.matches("answer|reject|end") ? new VoiceCommand(type, tl) : null;
             case VOLUME:
@@ -998,7 +1014,7 @@ public final class VoiceCommand {
             case BRIEFING: case CALENDAR: case MISSED_CALLS: case CALL_BACK: case REMEMBER: case FORGET: case READ_MEMORY: case SCREEN_TASK:
             case LEARNED: case RESET_LEARNING: case TEACH: case CORRECT: case ROUTINE_SAVE: case ROUTINE_LIST: case ROUTINE_DELETE:
             case AUTOMATION_SAVE: case AUTOMATION_LIST: case AUTOMATION_DELETE:
-            case EXPENSE_ADD: case EXPENSE_TOTAL: case EXPENSE_UNDO: case RECALL: case LIST_READ: case LIST_REMOVE: case LIST_CLEAR: case REMINDER_LIST: case REMINDER_DELETE: case MESSAGES_FROM: case NOTE_FIND: case SCREEN_LOOK: case COPY_TEXT: case OPEN_CHAT: case SHARE_SCREEN: case OPEN_NOTIF:
+            case EXPENSE_ADD: case EXPENSE_TOTAL: case EXPENSE_UNDO: case RECALL: case LIST_READ: case LIST_REMOVE: case LIST_CLEAR: case REMINDER_LIST: case REMINDER_DELETE: case MESSAGES_FROM: case NOTE_FIND: case SCREEN_LOOK: case COPY_TEXT: case OPEN_CHAT: case SHARE_SCREEN: case OPEN_NOTIF: case EMAIL: case CAL_ADD: case CONNECT:
                 return true;
             default:
                 return false;

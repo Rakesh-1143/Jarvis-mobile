@@ -51,6 +51,22 @@ final class Contacts {
         return out;
     }
 
+    /** Contacts with an e-mail address. The App "packageName" field holds the address. Read on demand (rarely used). */
+    static List<AppMatcher.App> withEmails(Context c) {
+        List<AppMatcher.App> out = new ArrayList<>();
+        if (!allowed(c)) return out;
+        Set<String> seen = new HashSet<>();
+        String[] cols = {ContactsContract.CommonDataKinds.Email.DISPLAY_NAME, ContactsContract.CommonDataKinds.Email.ADDRESS};
+        try (Cursor cur = c.getContentResolver().query(ContactsContract.CommonDataKinds.Email.CONTENT_URI, cols, null, null, null)) {
+            while (cur != null && cur.moveToNext()) {
+                String name = cur.getString(0), mail = cur.getString(1);
+                if (name == null || mail == null || !mail.contains("@") || !seen.add(name.trim().toLowerCase() + "|" + mail)) continue;
+                out.add(new AppMatcher.App(name.trim(), mail.trim()));
+            }
+        } catch (Exception ignored) { }
+        return out;
+    }
+
     /** Digits with country code; 10-digit numbers are treated as Indian (+91). */
     static String normalizePhone(String raw) {
         if (raw == null) return null;
