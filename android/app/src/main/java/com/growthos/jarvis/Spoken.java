@@ -105,6 +105,11 @@ final class Spoken {
             {"^(?:venakki|venaki|back)(?:\\s+" + GO + ")?$", "go back"},
             {"^home\\s*(?:" + TO + ")?\\s+" + GO + "$", "go home"},
             {"^(?:vinadam|vinatam|vinadaniki|listening)\\s+" + STOP + "$", "stop listening"},
+            // Lists: "shopping list lo milk add cheyyi", "milk ni shopping list lo pettu", "shopping list chadhuvu"
+            {"^(?:naa\\s+)?(.+?)\\s+list\\s+(?:lo|ki)\\s+(.+?)\\s+(?:add\\s+" + DO + "|" + PUT + "|rayi|raayi|add)$", "add $2 to my $1 list"},
+            {"^(.+?)\\s+(?:ni\\s+)?(shopping|grocery|to do|todo)\\s+list\\s+(?:lo|ki)\\s+(?:add\\s+" + DO + "|" + PUT + "|rayi|raayi|add)$", "add $1 to my $2 list"},
+            {"^(?:naa\\s+)?(.+?)\\s+list\\s+" + READ + "$", "read my $1 list"},
+            {"^(?:naa\\s+)?(.+?)\\s+list\\s+(?:clear|khali)\\s+" + DO + "$", "clear my $1 list"},
             // Recall: "naa keys ekkada", "amma birthday eppudu"
             {"^(?:naa\\s+|na\\s+)?(.+?)\\s+ekkada(?:\\s+(?:unnayi|unnai|undi|pettanu|petta))?$", "where are my $1"},
             {"^(?:naa\\s+|na\\s+)?(.+?\\s+(?:birthday|anniversary))\\s+(?:eppudu|yeppudu)$", "when is my $1"},
