@@ -2338,7 +2338,16 @@ public final class WakeWordService extends Service {
      * risky actions still ask first (calls, messages). Only words and app names are sent, never audio.
      */
     private void brain(String heard, List<String> guesses, List<AppMatcher.App> apps) {
-        if (!GeminiClient.hasKey(this)) { remember(heard, "not a known command (no Gemini key)"); say("Boss, I didn't understand that. Save your Gemini key in KALKI so I can understand more.", this::endInteraction); return; }
+        if (!GeminiClient.hasKey(this)) {
+            // No Gemini: a question is still looked up, like a person would.
+            if (Everyday.isQuestion(heard) && GeminiClient.online(this) && !phoneLocked()) {
+                remember(heard, "looked up on Google (no Gemini key)");
+                AppOpener.open(this, new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://www.google.com/search?q=" + android.net.Uri.encode(heard))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                say("Here's what Google says, Boss. Save your Gemini key and I'll answer myself.", this::endInteraction);
+                return;
+            }
+            remember(heard, "not a known command (no Gemini key)"); say("Boss, I didn't understand that. Save your Gemini key in KALKI so I can understand more.", this::endInteraction); return;
+        }
         if (!GeminiClient.online(this)) { remember(heard, "not a known command (offline)"); say("Boss, internet is unavailable. I can still perform offline actions.", this::endInteraction); return; }
         updateNotification("Thinking…", false);
         main.removeCallbacks(watchdog);

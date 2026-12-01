@@ -114,6 +114,15 @@ public class EverydayTasksTest {
         assertEquals(0, Everyday.messageSplits("open whatsapp").size());
     }
 
+    @Test public void questionsAreLookedUp() {
+        assertEquals(true, Everyday.isQuestion("who is the prime minister of india"));
+        assertEquals(true, Everyday.isQuestion("what does serendipity mean"));
+        assertEquals(true, Everyday.isQuestion("how to make biryani"));
+        assertEquals(false, Everyday.isQuestion("hello there"));
+        assertEquals(false, Everyday.isQuestion("why"));
+        assertEquals(false, Everyday.isQuestion("blue sky"));
+    }
+
     @Test public void wordsAndPicking() {
         long gb = 1024L * 1024 * 1024;
         assertEquals("Boss, 23 GB free of 128 GB. That's 18% free.", Everyday.storageWords(23 * gb, 128 * gb));
