@@ -34,9 +34,13 @@ Everything below is understood on the phone itself: fast, and it works offline. 
 | "I spent 200 on lunch", "lunch ki 200 kharchu", "how much did I spend this week", "on food this month", "delete the last expense" | **Spending tracker** (kept on the phone) |
 | "remember that my keys are in the top drawer", then "where are my keys" / "naa keys ekkada" | Answers from what you told it |
 | "brief me every morning at 7" | Daily briefing at that time |
+| "add milk, eggs and bread to my shopping list", "what's on my shopping list", "remove milk from my shopping list", "shopping list lo milk add cheyyi" | **Lists** (shopping, to-do, or any name) |
+| "remind me tomorrow at 9 to call Ravi", "remind me every day at 8 am to take medicine", "on Friday at 5 pm", "what are my reminders" | **Reminders** for any day or on repeat; spoken when they fire |
+| "convert 10 km to miles", "100 fahrenheit in celsius", "how many days until Christmas", "how many days until amma's birthday", "what day is 15 August" | **Conversions and dates**, offline |
+| "any messages from Ravi", "what did Amma say", "ravi nundi messages emaina unnaya" | **Messages from one person** (needs notification reading on) |
 | "open google keep", "open zee five", "open youtube music" | Opens the app even when the name differs a bit |
 
-Private things (notes, memory, spending, routines, calendar) are refused while the phone is locked.
+Private things (notes, memory, spending, lists, reminders, routines, messages, calendar) are refused while the phone is locked.
 
 ## Honest platform limitations
 A home-screen/locked-screen demonstration is **not claimed until physical OnePlus testing**. Android may restrict microphone recognition after force-stop, OEM battery management, denied permissions, missing language data, or user/system microphone privacy controls. Force-stopping KALKI from Android Settings is a deliberate hard stop that a foreground service cannot bypass; the user must reopen the app and enable wake again. Disable battery optimization only if the user chooses to do so in Android settings.
