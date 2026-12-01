@@ -27,6 +27,8 @@ public final class VoiceCommand {
     public final String message;
 
     private VoiceCommand(Type type, String target) { this(type, target, ""); }
+    /** A tap on whatever on screen carries these words (used after Jarvis scrolled to it). */
+    static VoiceCommand tap(String target) { return new VoiceCommand(Type.TAP, target); }
     private VoiceCommand(Type type, String target, String message) { this.type = type; this.target = target; this.message = message; }
 
     private static final String SAYING = "(?:\\s*,?\\s*(?:by\\s+)?(?:saying|say|says|that|telling|tell|as|with|message)\\s+)";
@@ -59,7 +61,10 @@ public final class VoiceCommand {
     private static final Pattern STOP = Pattern.compile("^(?:stop|turn off|disable)\\s+(?:listening|jarvis|kalki|wake word)$");
     private static final Pattern SCROLL = Pattern.compile("^(?:scroll|swipe|go|move)\\s*(down|up|more|further|below|above|back up)?(?:\\s+(?:more|again|a bit|little|please|the page|the list))*$|^(?:show more|next page|more videos|more results)$");
     private static final String ORDINAL = "(first|second|third|fourth|fifth|sixth|1st|2nd|3rd|4th|5th|6th|one|two|three|four|five|six|[1-6]|top|this|that|the)";
-    private static final Pattern PLAY_ITEM = Pattern.compile("^(?:play|open|start|click|tap|watch|select)(?:\\s+on)?(?:\\s+the)?(?:\\s+" + ORDINAL + ")?\\s+(?:video|result|one|link)(?:\\s+(?:number\\s+)?" + ORDINAL + ")?(?:\\s+please)?$|^(?:play|open|watch)\\s+(?:the\\s+)?" + ORDINAL + "\\s+one$");
+    private static final String REAL_ORDINAL = "(first|second|third|fourth|fifth|sixth|1st|2nd|3rd|4th|5th|6th|top)";
+    private static final Pattern PLAY_ITEM = Pattern.compile("^(?:play|open|start|click|tap|watch|select)(?:\\s+on)?(?:\\s+the)?(?:\\s+" + ORDINAL + ")?\\s+(video|result|one|link)(?:\\s+(?:number\\s+)?" + ORDINAL + ")?(?:\\s+please)?$|^(?:play|open|watch|tap|select|click)\\s+(?:on\\s+)?(?:the\\s+)?" + ORDINAL + "\\s+one$"
+            // "open the first chat", "tap the third product": any list, and only with a real "first/second..." (so "open settings" stays an app)
+            + "|^(?:open|tap|click|select|press|choose|pick)(?:\\s+on)?\\s+(?:the\\s+)?" + REAL_ORDINAL + "\\s+(chat|message|email|mail|item|product|song|post|contact|option|setting|story|row|entry|article|news|answer|choice|suggestion|link|result|video|app|photo|picture|image|file|folder|address|place|restaurant|hotel|offer)s?(?:\\s+(?:in the list|on the screen|here|please))?$");
     private static final Pattern MEDIA = Pattern.compile("^(pause|resume|continue|play|stop|next|skip|previous|replay)(?:\\s+(?:the\\s+|some\\s+|my\\s+)?(?:video|song|songs|music|it|playing|this))?(?:\\s+(?:video|song))?(?:\\s+please)?$|^(?:play|go to)\\s+(?:the\\s+)?(next|previous)\\s+(?:video|song)$");
     private static final Pattern BACK = Pattern.compile("^(?:go\\s+)?back(?:\\s+please)?$");
     /** "thank you", "thanks jarvis", "ok that's all": ends the conversation with a polite reply. */
@@ -345,8 +350,9 @@ public final class VoiceCommand {
         }
         s0 = PLAY_ITEM.matcher(t);
         if (s0.matches()) {
-            String o = s0.group(1) != null ? s0.group(1) : s0.group(2) != null ? s0.group(2) : s0.group(3);
-            return new VoiceCommand(Type.PLAY_ITEM, String.valueOf(ordinal(o)));
+            String o = s0.group(1) != null ? s0.group(1) : s0.group(3) != null ? s0.group(3) : s0.group(4) != null ? s0.group(4) : s0.group(5);
+            String noun = s0.group(2) != null ? s0.group(2) : s0.group(6) != null ? s0.group(6) : "one";
+            return new VoiceCommand(Type.PLAY_ITEM, String.valueOf(ordinal(o)), noun);
         }
         s0 = MEDIA.matcher(t);
         if (s0.matches()) {
@@ -824,7 +830,7 @@ public final class VoiceCommand {
                 return tl.equals("up") || tl.equals("down") ? new VoiceCommand(type, tl) : tl.isEmpty() ? new VoiceCommand(type, "down") : null;
             case PLAY_ITEM: {
                 int n = number(tl);
-                return n >= 1 && n <= 6 ? new VoiceCommand(type, String.valueOf(n)) : null;
+                return n >= 1 && n <= 6 ? new VoiceCommand(type, String.valueOf(n), m.toLowerCase(Locale.ROOT).matches("[a-z]{2,12}") ? m.toLowerCase(Locale.ROOT) : "") : null;
             }
             case MEDIA:
                 return tl.matches("play|pause|next|previous") ? new VoiceCommand(type, tl) : null;
@@ -885,7 +891,7 @@ public final class VoiceCommand {
             case TYPE_IN:
                 return m.isEmpty() || AgentRules.looksSecret(m) ? null : new VoiceCommand(type, tl, m);
             case SCREEN_CMD:
-                return tl.matches("enter:[a-z]+|scroll_top|scroll_bottom|scroll_left|scroll_right|zoom_in|zoom_out|hide_keyboard|refresh|(?:long|double):[^:]{0,40}") ? new VoiceCommand(type, tl) : null;
+                return tl.matches("enter:[a-z]+|scroll_top|scroll_bottom|scroll_left|scroll_right|zoom_in|zoom_out|hide_keyboard|refresh|(?:long|double):[^:]{0,40}|(?:find|findtap):[^:]{1,40}") ? new VoiceCommand(type, tl) : null;
             case COPY_TEXT:
                 return tl.isEmpty() ? null : new VoiceCommand(type, tl);
             case SCREEN_LOOK:

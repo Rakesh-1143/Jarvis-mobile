@@ -899,7 +899,7 @@ public final class WakeWordService extends Service {
     }
 
     /** Screen commands said in one sentence: type in a named box, press enter, scroll to an edge, zoom, copy, look. */
-    private void screenJob(VoiceCommand c) {
+    private void screenJob(VoiceCommand c, java.util.function.Consumer<String> tapIt) {
         final int myTurn = turn;
         switch (c.type) {
             case TYPE_IN: {
@@ -918,6 +918,11 @@ public final class WakeWordService extends Service {
                 if (op.startsWith("enter:")) {
                     boolean ok = WhatsAppSender.pressEnterKey() || WhatsAppSender.tap(op.substring(6)) != null;
                     if (ok) endInteraction(); else say("Boss, I couldn't find " + op.substring(6) + " on the screen.", this::endInteraction);
+                    return;
+                }
+                if (op.startsWith("find:") || op.startsWith("findtap:")) {
+                    updateNotification("Looking for it…", false);
+                    findOnScreen(op.substring(op.indexOf(':') + 1), op.startsWith("findtap:"), true, 0, myTurn, tapIt);
                     return;
                 }
                 if (op.startsWith("long:") || op.startsWith("double:")) {
@@ -978,9 +983,24 @@ public final class WakeWordService extends Service {
     }
 
     /** Scrolls until the list stops moving (or 15 times). */
+    /** Scrolls down (then back up) until the words are on screen, like a thumb looking through a list. */
+    private void findOnScreen(String what, boolean tap, boolean down, int n, int myTurn, java.util.function.Consumer<String> tapIt) {
+        if (mode != Mode.RESPONDING || myTurn != turn) return;
+        String seen = WhatsAppSender.peek(what);
+        if (seen != null) {
+            if (tap) tapIt.accept(what); // the usual tap, which asks first for Send, Delete, Pay...
+            else say("Here it is, Boss: " + (seen.isEmpty() || seen.length() > 50 ? what : seen) + ".", this::endInteraction);
+            return;
+        }
+        boolean moved = n < 25 && WhatsAppSender.scrollMain(down);
+        if (!moved && down) { main.postDelayed(() -> findOnScreen(what, tap, false, 0, myTurn, tapIt), 300); return; } // not below: look above
+        if (!moved) { say("Boss, I couldn't find " + what + " on this screen.", this::endInteraction); return; }
+        main.postDelayed(() -> findOnScreen(what, tap, down, n + 1, myTurn, tapIt), 450);
+    }
+
     private void scrollToEdge(String dir, int n, int myTurn) {
         if (mode != Mode.RESPONDING || myTurn != turn) return;
-        boolean moved = WhatsAppSender.scrollNode(null, dir);
+        boolean moved = dir.equals("up") || dir.equals("down") ? WhatsAppSender.scrollMain(dir.equals("down")) : WhatsAppSender.scrollNode(null, dir);
         if (!moved || n >= 14) { endInteraction(); return; }
         main.postDelayed(() -> scrollToEdge(dir, n + 1, myTurn), 350);
     }
@@ -1127,7 +1147,8 @@ public final class WakeWordService extends Service {
                 if (phoneLocked()) { say("Boss, please unlock your phone first.", this::endInteraction); return; }
                 if (WhatsAppSender.controlRoot() == null) { remember(heard, c.type + ": app not allowed"); say("Boss, I don't touch this app.", this::endInteraction); return; }
                 remember(heard, c.type + " " + c.target);
-                screenJob(c);
+                final List<AppMatcher.App> appsNow = apps;
+                screenJob(c, what -> execute(heard, VoiceCommand.tap(what), guesses, appsNow, false));
                 return;
             }
             case FIND_PHONE: {
@@ -1584,10 +1605,34 @@ public final class WakeWordService extends Service {
             case PLAY_ITEM: {
                 if (!WhatsAppSender.running()) { remember(heard, "play: Jarvis control is off"); say("Boss, turn on Jarvis control in Jarvis setup so I can play videos.", this::endInteraction); return; }
                 int n = Integer.parseInt(c.target);
-                String title = WhatsAppSender.playVideo(n);
-                remember(heard, title == null ? "no video found; screen: " + WhatsAppSender.describeScreen() : "played video " + n + ": " + title);
-                if (title == null) say("Boss, I couldn't find a video on the screen. Open YouTube first.", this::endInteraction);
-                else say("Playing " + (title.isEmpty() ? "the video" : title) + ".", this::endInteraction);
+                String noun = c.message.isEmpty() ? "one" : c.message;
+                String title = noun.matches("one|video|result") ? WhatsAppSender.playVideo(n) : null; // YouTube only
+                if (title != null) {
+                    remember(heard, "played video " + n + ": " + title);
+                    say("Playing " + (title.isEmpty() ? "the video" : title) + ".", this::endInteraction);
+                    return;
+                }
+                // Any other list: the n-th chat, result, product, song, setting...
+                String row = WhatsAppSender.nthLabel(n);
+                if (row == null) {
+                    remember(heard, "no item " + n + "; screen: " + WhatsAppSender.describeScreen());
+                    say(n == 1 ? "Boss, I can't see a list on the screen." : "Boss, I can't see " + n + " " + (noun.equals("one") ? "items" : noun + "s") + " here.", this::endInteraction);
+                    return;
+                }
+                Runnable tapIt = () -> {
+                    String hit = WhatsAppSender.tapNth(n);
+                    remember(heard, hit == null ? "could not tap item " + n : "tapped item " + n + ": " + hit);
+                    if (hit == null) say("Boss, I couldn't open it.", this::endInteraction); else endInteraction();
+                };
+                if (row.length() <= 30 && (ScreenSteps.risky(row) || AgentRules.sensitive(row))) { // a button like Delete or Pay: ask first
+                    say("Tap " + row + ", Boss?", () -> listen(r -> {
+                        for (String g : r) if (g != null && VoiceCommand.isYes(g)) { tapIt.run(); return; }
+                        remember(heard, "not tapped " + row + " (no yes)");
+                        say("Okay Boss, not tapped.", this::endInteraction);
+                    }));
+                    return;
+                }
+                tapIt.run();
                 return;
             }
             case MEDIA: {
@@ -1682,7 +1727,7 @@ public final class WakeWordService extends Service {
                         + "Automate it: every day at 10 PM, turn on do not disturb. Or: when I plug in the charger, set volume to 30 percent. "
                         + "And: stop the alarm, snooze, clear all notifications, close all apps, ring volume 50 percent, select all, copy, paste, or where is my phone. "
                         + "Say do it again, undo that, or turn it off, and I'll know what you mean. "
-                        + "On any screen: type hello in the search bar, press enter, scroll to the top, swipe left, long press a message, double tap, refresh, zoom in, copy the link, or ask what am I looking at. "
+                        + "On any screen: type hello in the search bar, press enter, scroll to the top, scroll down to Ravi, open the second chat, swipe left, long press a message, double tap, refresh, share this, copy the link, or ask what am I looking at. "
                         + "For bigger jobs just say them, like: open Amazon, search shoes and add the first one to cart. "
                         + "To finish setting me up, say: what do you still need. "
                         + "Ask, any messages from Ravi, then say, reply saying I'm coming. Say, silent for 2 hours, and I'll turn the sound back on by myself. "
