@@ -828,6 +828,12 @@ public final class WakeWordService extends Service {
         execute(text, c, guesses, apps, false);
     }
 
+    /** The last thing Jarvis did, for "do it again", "undo that", "turn it off" (15 minutes). */
+    private VoiceCommand lastAction;
+    private String lastActionHeard = "";
+    private long lastActionAt;
+    private static final long LAST_ACTION_MS = 15 * 60 * 1000L;
+
     /** Who "reply" and "tell him" mean: the person Jarvis just read messages from or messaged (10 minutes). */
     private String lastPerson = null;
     private long lastPersonAt = 0;
@@ -929,7 +935,22 @@ public final class WakeWordService extends Service {
                     : "Boss, please unlock your phone first. Say: unlock my phone.", this::endInteraction);
             return;
         }
+        // Remember what was done, for "do it again", "undo that" and "turn it off" (not during automations).
+        if (VoiceCommand.remembered(c.type) && !quietRun && !"automation".equals(pendingHeard)) { lastAction = c; lastActionHeard = heard; lastActionAt = SystemClock.elapsedRealtime(); }
         switch (c.type) {
+            case AGAIN: case UNDO: case IT_SWITCH: {
+                VoiceCommand last = SystemClock.elapsedRealtime() - lastActionAt < LAST_ACTION_MS ? lastAction : null;
+                VoiceCommand next = last == null ? null : c.type == VoiceCommand.Type.AGAIN ? last
+                        : c.type == VoiceCommand.Type.UNDO ? VoiceCommand.inverse(last) : VoiceCommand.withState(last, "on".equals(c.target));
+                remember(heard, c.type + (next == null ? ": nothing" : " -> " + next.type + " " + next.target));
+                if (next == null) {
+                    say(last == null ? "Boss, I haven't done anything just now." : c.type == VoiceCommand.Type.UNDO ? "Boss, I can't undo that one."
+                            : c.type == VoiceCommand.Type.AGAIN ? "Boss, I can't repeat that." : "Boss, what should I turn " + c.target + "? Say it with the name, like: turn off the torch.", this::endInteraction);
+                    return;
+                }
+                execute(c.type == VoiceCommand.Type.AGAIN ? lastActionHeard : heard, next, guesses, apps, true);
+                return;
+            }
             case BRIEFING: {
                 remember(heard, "briefing");
                 final String base = Extras.briefing(this, prefs(this).getString(KEY_NAME, "Boss"));
@@ -1565,6 +1586,7 @@ public final class WakeWordService extends Service {
                         + "Control the phone: brightness 50 percent, volume to 30 percent, turn on Bluetooth, auto rotate off. "
                         + "Automate it: every day at 10 PM, turn on do not disturb. Or: when I plug in the charger, set volume to 30 percent. "
                         + "And: stop the alarm, snooze, clear all notifications, close all apps, ring volume 50 percent, select all, copy, paste, or where is my phone. "
+                        + "Say do it again, undo that, or turn it off, and I'll know what you mean. "
                         + "To finish setting me up, say: what do you still need. "
                         + "Ask, any messages from Ravi, then say, reply saying I'm coming. Say, silent for 2 hours, and I'll turn the sound back on by myself. "
                         + "Or just ask me anything, and ask follow-up questions without saying Hey Jarvis again.", this::endInteraction);
