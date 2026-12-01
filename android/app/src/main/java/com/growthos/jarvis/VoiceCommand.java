@@ -13,7 +13,8 @@ public final class VoiceCommand {
         BRIEFING, NEXT_ALARM, CALENDAR, DND, RINGER, CALCULATE, MISSED_CALLS, CALL_BACK, REMEMBER, FORGET, READ_MEMORY, SCREEN_TASK,
         LEARNED, RESET_LEARNING, TEACH, CORRECT, STOP_LISTENING, CANCEL, DAILY_BRIEFING,
         ROUTINE_SAVE, ROUTINE_LIST, ROUTINE_DELETE, EXPENSE_ADD, EXPENSE_TOTAL, EXPENSE_UNDO, RECALL,
-        LIST_ADD, LIST_READ, LIST_REMOVE, LIST_CLEAR, REMINDER_PLAN, REMINDER_LIST, REMINDER_DELETE, UNKNOWN }
+        LIST_ADD, LIST_READ, LIST_REMOVE, LIST_CLEAR, REMINDER_PLAN, REMINDER_LIST, REMINDER_DELETE,
+        CONVERT, DAYS_UNTIL, DAY_OF, UNKNOWN }
 
     public final Type type;
     /** For OPEN_APP the app name; for SEND_MESSAGE the person's name; for SEARCH the app ("" = web). */
@@ -202,6 +203,27 @@ public final class VoiceCommand {
             String name = m.group(1) != null ? m.group(1) : m.group(2);
             if (!NOT_A_LIST.matcher(name.trim()).matches()) return new VoiceCommand(Type.LIST_READ, Lists.canonical(name));
         }
+        return null;
+    }
+
+    // ---------- dates: "how many days until christmas", "what day is 26 january" ----------
+    private static final Pattern DAYS_UNTIL_P = Pattern.compile("^(?:how many|how much)\\s+(?:more\\s+)?days\\s+(?:are\\s+)?(?:there\\s+)?(?:left\\s+)?(?:until|till|til|to|for|before|left for|left until)\\s+(.+)$"
+            + "|^(?:days|how long)\\s+(?:left\\s+|is it\\s+)?(?:until|till|to|for)\\s+(.+)$|^when(?:'s|s| is)\\s+(.+)$");
+    private static final Pattern DAY_OF_P = Pattern.compile("^what day (?:is|was|will be|falls on|is it on|of the week is)\\s+(.+?)(?:\\s+this year)?$|^(.+?)\\s+(?:is|falls) on (?:what|which) day$");
+
+    static VoiceCommand dates(String t) {
+        Matcher m = DAY_OF_P.matcher(t);
+        if (m.matches()) {
+            String[] d = Dates.parse(m.group(1) != null ? m.group(1) : m.group(2));
+            if (d != null) return new VoiceCommand(Type.DAY_OF, d[0], d[1]);
+        }
+        m = DAYS_UNTIL_P.matcher(t);
+        if (!m.matches()) return null;
+        String what = (m.group(1) != null ? m.group(1) : m.group(2) != null ? m.group(2) : m.group(3)).trim();
+        String[] d = Dates.parse(what);
+        if (d != null) return new VoiceCommand(Type.DAYS_UNTIL, d[0], d[1]);
+        // "my birthday", "amma's birthday": the date comes from what the owner told Jarvis to remember.
+        if (m.group(3) == null && what.matches(".*\\b(?:birthday|anniversary|wedding day|exam|due date)\\b.*")) return new VoiceCommand(Type.DAYS_UNTIL, "", what.replaceFirst("^(?:the\\s+)", ""));
         return null;
     }
 
@@ -475,6 +497,10 @@ public final class VoiceCommand {
         if (spend != null) return spend;
         VoiceCommand lst = list(t);
         if (lst != null) return lst;
+        String[] conv = Convert.parse(t);
+        if (conv != null) return new VoiceCommand(Type.CONVERT, String.join("|", conv));
+        VoiceCommand when = dates(t);
+        if (when != null) return when;
         if (ROUTINE_LIST_P.matcher(t).matches()) return new VoiceCommand(Type.ROUTINE_LIST, "");
         m = ROUTINE_DELETE_P.matcher(t);
         if (m.matches()) return new VoiceCommand(Type.ROUTINE_DELETE, (m.group(1) != null ? m.group(1) : m.group(2)).trim());

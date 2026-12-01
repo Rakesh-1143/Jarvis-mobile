@@ -995,6 +995,29 @@ public final class WakeWordService extends Service {
                 say("Deleted the reminder to " + hit.optString("text") + ", Boss.", this::endInteraction);
                 return;
             }
+            case CONVERT: {
+                remember(heard, "converted");
+                say(Convert.answer(c.target.split("\\|")), this::endInteraction);
+                return;
+            }
+            case DAY_OF: { remember(heard, "day of " + c.message); say(Dates.dayOf(c.target, c.message, System.currentTimeMillis()), this::endInteraction); return; }
+            case DAYS_UNTIL: {
+                String mmdd = c.target, name = c.message;
+                if (mmdd.isEmpty()) { // "amma's birthday": from what Jarvis was told
+                    if (phoneLocked()) { say("Boss, please unlock your phone first. I don't do that on the lock screen.", this::endInteraction); return; }
+                    String fact = Memory.recall(Memory.all(this), name);
+                    mmdd = fact == null ? null : Dates.find(fact);
+                    if (mmdd == null) {
+                        remember(heard, "no date for " + name);
+                        say("Boss, you haven't told me when " + Memory.toYou(name) + " is. Say: remember that, and the date.", this::endInteraction);
+                        return;
+                    }
+                    name = cap(Memory.toYou(name));
+                }
+                remember(heard, "days until " + name);
+                say(Dates.untilSentence(mmdd, name, System.currentTimeMillis()), this::endInteraction);
+                return;
+            }
             case LIST_ADD: {
                 try {
                     java.util.Map<String, List<String>> all = Lists.load(this);
@@ -1230,6 +1253,7 @@ public final class WakeWordService extends Service {
                         + "Track spending: say, I spent 200 on lunch, or, how much did I spend this week. "
                         + "Keep lists: say, add milk and eggs to my shopping list. "
                         + "Reminders for any day: say, remind me every day at 8 AM to take medicine. "
+                        + "Convert units, like 10 km in miles, and count days, like how many days until Christmas. "
                         + "Or just ask me anything, and ask follow-up questions without saying Hey Jarvis again.", this::endInteraction);
                 return;
             case SET_NAME: {
