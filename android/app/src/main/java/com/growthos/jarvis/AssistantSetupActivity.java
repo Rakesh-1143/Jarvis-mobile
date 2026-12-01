@@ -260,6 +260,10 @@ public final class AssistantSetupActivity extends Activity {
         boolean write = DeviceControl.canWrite(this);
         row("Brightness, rotation, screen timeout", write ? "Allowed · say \"brightness 50 percent\", \"auto rotate off\"" : "Not allowed · Android asks you once", write);
         if (!write) button("Allow modify system settings", v -> { try { startActivity(DeviceControl.writeSettingsPage(this)); } catch (Exception e) { openAppDetails(); } });
+        boolean sees = ScreenAgent.seeing(this);
+        row("Jarvis sees the screen", !sender ? "Needs Jarvis control" : sees ? "On · during screen jobs and \"what am I looking at\", a screenshot goes to Gemini (never in money or password apps, never with a password box on screen)"
+                : "Off · Jarvis reads only the text on the screen", sender ? (Boolean) sees : null);
+        if (sender) button(sees ? "Don't send screenshots" : "Let Jarvis see the screen", v -> { sp.edit().putBoolean(ScreenAgent.KEY_VISION, !sees).apply(); render(); });
         row("Wi-Fi, Bluetooth, hotspot, airplane mode by voice", sender ? "Jarvis taps the switch for you (only inside Settings)" : "Needs Jarvis control (below); until then Jarvis opens the page", sender);
         voiceUnlockSection(sender);
         row("Background listening service", WakeWordService.running ? "Running" : "Not running", null);

@@ -18,7 +18,7 @@ public final class VoiceCommand {
         BRIGHTNESS, VOLUME_SET, ROTATE, SCREEN_TIMEOUT, TOGGLE,
         AUTOMATION_SAVE, AUTOMATION_LIST, AUTOMATION_DELETE,
         ALARM_CONTROL, NOTIF_CLEAR, PHONE_ACTION, CLOSE_APP, STREAM_VOLUME, FIND_PHONE, TEXT_EDIT, READINESS,
-        AGAIN, UNDO, IT_SWITCH, UNKNOWN }
+        AGAIN, UNDO, IT_SWITCH, TYPE_IN, SCREEN_CMD, COPY_TEXT, SCREEN_LOOK, UNKNOWN }
 
     public final Type type;
     /** For OPEN_APP the app name; for SEND_MESSAGE the person's name; for SEARCH the app ("" = web). */
@@ -68,7 +68,7 @@ public final class VoiceCommand {
 
     public static VoiceCommand parse(String text) {
         // Punctuation goes, except a dot inside a number ("99.50 rupees", "6.30").
-        String t = text == null ? "" : text.toLowerCase(Locale.ROOT).replaceAll("(?<!\\d)\\.|\\.(?!\\d)", " ").replaceAll("[!?,]+", " ").replaceAll("\\s+", " ").trim();
+        String t = text == null ? "" : text.toLowerCase(Locale.ROOT).replaceAll("(?<!\\w)\\.|\\.(?!\\w)", " ").replaceAll("[!?,]+", " ").replaceAll("\\s+", " ").trim();
         t = t.replaceFirst("^(?:hey\\s+)?(?:jarvis|kalki)\\s+", "");
         // Polite starts: "can you", "please", "I want to", "boss" ...
         String before;
@@ -583,6 +583,9 @@ public final class VoiceCommand {
         // Alarms, notifications, screens, each volume, "where is my phone", text boxes.
         String[] sys = SystemControl.parse(t);
         if (sys != null) return new VoiceCommand(Type.valueOf(sys[0]), sys[1]);
+        // The screen like a person: type in a named box, press enter, scroll to the top, zoom, copy what's shown, look at it.
+        String[] scr = ScreenControl.parse(t);
+        if (scr != null) return new VoiceCommand(Type.valueOf(scr[0]), scr[1], scr[2]);
         // Phone settings Jarvis changes itself, and switches it flips with Jarvis control.
         String[] dc = DeviceControl.parse(t);
         if (dc != null) return new VoiceCommand(Type.valueOf(dc[0]), dc[1]);
@@ -879,6 +882,14 @@ public final class VoiceCommand {
                 return tl.matches("dismiss|snooze|snooze:\\d{1,2}|timer|all|cancel:[0-2]\\d:[0-5]\\d") ? new VoiceCommand(type, tl) : null;
             case NOTIF_CLEAR: case FIND_PHONE: case READINESS:
                 return new VoiceCommand(type, "");
+            case TYPE_IN:
+                return m.isEmpty() || AgentRules.looksSecret(m) ? null : new VoiceCommand(type, tl, m);
+            case SCREEN_CMD:
+                return tl.matches("enter:[a-z]+|scroll_top|scroll_bottom|scroll_left|scroll_right|zoom_in|zoom_out|hide_keyboard|refresh|(?:long|double):[^:]{0,40}") ? new VoiceCommand(type, tl) : null;
+            case COPY_TEXT:
+                return tl.isEmpty() ? null : new VoiceCommand(type, tl);
+            case SCREEN_LOOK:
+                return new VoiceCommand(type, t);
             case PHONE_ACTION:
                 return tl.matches("quick_settings|power_menu|split_screen|last_app|close_all") ? new VoiceCommand(type, tl) : null;
             case CLOSE_APP:
@@ -946,7 +957,7 @@ public final class VoiceCommand {
             case BRIEFING: case CALENDAR: case MISSED_CALLS: case CALL_BACK: case REMEMBER: case FORGET: case READ_MEMORY: case SCREEN_TASK:
             case LEARNED: case RESET_LEARNING: case TEACH: case CORRECT: case ROUTINE_SAVE: case ROUTINE_LIST: case ROUTINE_DELETE:
             case AUTOMATION_SAVE: case AUTOMATION_LIST: case AUTOMATION_DELETE:
-            case EXPENSE_ADD: case EXPENSE_TOTAL: case EXPENSE_UNDO: case RECALL: case LIST_READ: case LIST_REMOVE: case LIST_CLEAR: case REMINDER_LIST: case REMINDER_DELETE: case MESSAGES_FROM: case NOTE_FIND:
+            case EXPENSE_ADD: case EXPENSE_TOTAL: case EXPENSE_UNDO: case RECALL: case LIST_READ: case LIST_REMOVE: case LIST_CLEAR: case REMINDER_LIST: case REMINDER_DELETE: case MESSAGES_FROM: case NOTE_FIND: case SCREEN_LOOK: case COPY_TEXT:
                 return true;
             default:
                 return false;
