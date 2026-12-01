@@ -450,7 +450,7 @@ document.addEventListener("DOMContentLoaded", () => {
     function isExplicitToolRequest(text, tool) {
         // Short lookups like "weather in Hyderabad" are clear enough on their own.
         if (QUERY_TOOLS.has(tool) && String(text).trim().split(/\s+/).length <= 6) return true;
-        return /\b(show|tell|give|check|search|find|open|start|roll|flip|translate|convert|define|meaning|generate|play|launch|look|what|how)\b|చెప్పు|చూడు|తెరువు|చేయి|వెతుకు|పంపు/i.test(text);
+        return /\b(show|tell|give|check|search|find|open|start|roll|flip|translate|convert|define|meaning|generate|play|launch|look|what|how|motivate|inspire)\b|చెప్పు|చూడు|తెరువు|చేయి|వెతుకు|పంపు/i.test(text);
     }
 
     // In the Android app, window.open() would load the page inside KALKI itself.

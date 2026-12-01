@@ -122,8 +122,9 @@ public final class WakeWordService extends Service {
 
     /** Turns always-on listening on or off and starts or stops the service. */
     public static void setEnabled(Context c, boolean on) {
-        prefs(c).edit().putBoolean(KEY_ENABLED, on).putLong(KEY_PAUSED_UNTIL, 0).apply();
-        if (on) start(c, null); else c.stopService(new Intent(c, WakeWordService.class));
+        prefs(c).edit().putBoolean(KEY_ENABLED, on).putLong(KEY_PAUSED_UNTIL, 0).putInt(KeepAlive.KEY_FAILS, 0).apply();
+        if (on) { start(c, null); KeepAlive.schedule(c, KeepAlive.CHECK_MS, null); }
+        else { KeepAlive.cancel(c); c.stopService(new Intent(c, WakeWordService.class)); }
     }
 
     /** Starts the service if allowed. Returns false when Android refuses. */
@@ -205,8 +206,14 @@ public final class WakeWordService extends Service {
             registerReceiver(powerReceiver, f);
         } catch (Exception ignored) { }
         createChannel();
-        if (!goForeground(notification("Starting…", false))) { stopSelf(); return; }
+        if (!goForeground(notification("Starting…", false))) {
+            // Usually Android refusing the microphone in the background: ask for one tap instead of failing silently.
+            if (isEnabled(this)) { KeepAlive.showResume(this, "Android did not let it start in the background"); KeepAlive.failed(this, null); }
+            stopSelf();
+            return;
+        }
         running = true;
+        KeepAlive.started(this);
         stopping = false;
         prefs(this).edit().putLong(KEY_STARTED_AT, System.currentTimeMillis()).putInt(KEY_START_BATTERY, batteryPercent()).remove(KEY_ERROR).apply();
         tts = new TextToSpeech(this, status -> {
@@ -240,7 +247,7 @@ public final class WakeWordService extends Service {
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         if (!running) return START_NOT_STICKY;
         String action = intent == null ? null : intent.getAction();
-        if (ACTION_STOP.equals(action)) { prefs(this).edit().putBoolean(KEY_ENABLED, false).apply(); stopSelf(); return START_NOT_STICKY; }
+        if (ACTION_STOP.equals(action)) { prefs(this).edit().putBoolean(KEY_ENABLED, false).apply(); KeepAlive.cancel(this); stopSelf(); return START_NOT_STICKY; }
         if (ACTION_PAUSE.equals(action)) { pause(); return START_STICKY; }
         if (ACTION_RESUME.equals(action)) { main.removeCallbacks(resumeAfterPause); prefs(this).edit().putLong(KEY_PAUSED_UNTIL, 0).apply(); mode = Mode.WAITING; }
         if (ACTION_LISTEN_NOW.equals(action)) {
@@ -483,6 +490,7 @@ public final class WakeWordService extends Service {
 
     private void fail(String why) {
         prefs(this).edit().putString(KEY_ERROR, why).apply();
+        KeepAlive.failed(this, "Listening stopped after a problem"); // the watchdog tries again in a few minutes
         main.post(() -> { state = "Stopped: " + why; stopSelf(); });
     }
 
@@ -803,6 +811,24 @@ public final class WakeWordService extends Service {
                 }, "jarvis-briefing").start();
                 return;
             }
+            case DAILY_BRIEFING: {
+                if ("off".equals(c.target)) {
+                    boolean had = DailyBriefing.cancel(this);
+                    remember(heard, "daily briefing off");
+                    say(had ? "Okay Boss, no more daily briefings." : "Boss, there was no daily briefing set.", this::endInteraction);
+                    return;
+                }
+                String[] hm = c.target.split(":");
+                int h = Integer.parseInt(hm[0]), mi = Integer.parseInt(hm[1]);
+                String when = DailyBriefing.spokenTime(h, mi);
+                boolean exact;
+                try { exact = DailyBriefing.set(this, h, mi); }
+                catch (Exception e) { remember(heard, "daily briefing failed: " + e); say("Boss, I couldn't set the daily briefing.", this::endInteraction); return; }
+                remember(heard, "daily briefing " + when);
+                say("Okay Boss, I'll brief you every day at " + when + "."
+                        + (exact ? "" : " It may be a few minutes late until you allow alarms and reminders in Jarvis setup."), this::endInteraction);
+                return;
+            }
             case NEXT_ALARM: { String r = Extras.nextAlarm(this); remember(heard, "next alarm"); say(r, this::endInteraction); return; }
             case CALENDAR: {
                 String r = Extras.calendar(this, "tomorrow".equals(c.target) ? 1 : 0);
@@ -1022,7 +1048,7 @@ public final class WakeWordService extends Service {
             case HELP:
                 remember(heard, "help");
                 say("Boss, I can open apps, search YouTube or Google, send WhatsApp messages, make phone or WhatsApp calls, set alarms, timers and reminders, "
-                        + "take notes, tell the time, battery and weather, navigate, take a photo or screenshot, lock the phone, read notifications and missed calls, give your daily briefing, read your calendar, "
+                        + "take notes, tell the time, battery and weather, navigate, take a photo or screenshot, lock the phone, read notifications and missed calls, give your daily briefing, or brief you every morning by itself if you say brief me every morning at 7, read your calendar, "
                         + "switch Do Not Disturb or silent mode, do maths, and tap, type or scroll on the screen. Tell me to remember things about you. I also learn from my mistakes: if I open the wrong app, say wrong app, or I meant, and the app. "
                         + "Or just ask me anything, and ask follow-up questions without saying Hey Jarvis again.", this::endInteraction);
                 return;
@@ -1247,6 +1273,7 @@ public final class WakeWordService extends Service {
             case STOP_LISTENING:
                 remember(heard, "stopped listening");
                 prefs(this).edit().putBoolean(KEY_ENABLED, false).apply();
+                KeepAlive.cancel(this);
                 say("Okay Boss. I have stopped listening.", this::stopSelf);
                 return;
             case CANCEL:
@@ -1798,6 +1825,12 @@ public final class WakeWordService extends Service {
         if (beeper != null) { try { beeper.release(); } catch (Throwable ignored) { } beeper = null; }
         FastEars.release();
         super.onDestroy();
+    }
+
+    /** Some phones kill the service when KALKI is swiped away from recent apps: check again shortly. */
+    @Override public void onTaskRemoved(Intent rootIntent) {
+        if (isEnabled(this)) KeepAlive.schedule(this, 5000L, "App was closed");
+        super.onTaskRemoved(rootIntent);
     }
 
     @Override public IBinder onBind(Intent intent) { return null; }

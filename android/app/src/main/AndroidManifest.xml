@@ -21,6 +21,8 @@
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <!-- Voice unlock: turns the screen on so the lock screen PIN pad can show. -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- 24/7 mode: lets the user choose, in Android's own dialog, to keep KALKI out of battery optimization. -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <queries>
         <intent><action android:name="android.speech.RecognitionService" /></intent>
         <!-- Lets Jarvis see apps that have an app-drawer icon, so "open WhatsApp" can find them. -->
@@ -34,6 +36,8 @@
     </queries>
     <application android:allowBackup="false" android:icon="@drawable/kalki_logo" android:roundIcon="@drawable/kalki_logo" android:label="KALKI" android:usesCleartextTraffic="false" android:theme="@style/Theme.Jarvis">
         <receiver android:name=".ReminderReceiver" android:exported="false" />
+        <!-- 24/7 watchdog: restarts "Hey Jarvis" if Android stopped it (only while the user has it on). -->
+        <receiver android:name=".KeepAlive" android:exported="false" />
         <!-- Optional, user-enabled: taps Send in WhatsApp after a spoken "yes". Limited to WhatsApp in its XML. -->
         <service android:name=".WhatsAppSender" android:exported="true" android:label="@string/whatsapp_sender_label" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter><action android:name="android.accessibilityservice.AccessibilityService" /></intent-filter>

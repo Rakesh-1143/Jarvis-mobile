@@ -3,8 +3,18 @@
 Thin, secure Android WebView wrapper around the deployed `frontend/`. Package ID remains `com.growthos.jarvis`; no backend credentials, API keys, or bundled secrets are embedded. The build-time URL must be HTTPS and defaults to the GitHub Pages frontend.
 
 ## Final KALKI wake experience
-- Wake is OFF by default and is never started at boot. The user explicitly enables it from the frontend and grants microphone/notification permissions.
-- `WakeWordService.java` is an Android foreground microphone service with a visible ongoing notification and a **Stop KALKI** action. It uses `START_STICKY` only after explicit enablement so Android can reconnect the user-enabled service after process pressure; it does not create a boot receiver and an explicit Stop destroys it.
+- Wake is OFF by default. The user explicitly enables it from the frontend and grants microphone/notification permissions. Once enabled it stays on (also after a restart) until the user turns it off.
+- `WakeWordService.java` is an Android foreground microphone service with a visible ongoing notification and a **Stop KALKI** action. It uses `START_STICKY` only after explicit enablement so Android can reconnect the user-enabled service after process pressure; an explicit Stop destroys it and switches the watchdog off.
+
+## Always on (24/7)
+- `KeepAlive.java` is a watchdog alarm: every 15 minutes, and soon after a reboot, an app update, a swipe-away or a crash, it checks that listening runs while the user has it on. After failures it retries after 2, 4 and 8 minutes, then every 15.
+- Android only lets an app switch the microphone on from the background when it is the **default digital assistant** (Android 11+), and never straight from the boot message (Android 14+). With KALKI as default assistant the watchdog restarts listening by itself; otherwise it shows a **"KALKI stopped listening — tap to turn on"** notification. It never fails silently.
+- Jarvis setup → **Always on (24/7)** shows the watchdog, how often it restarted listening, and buttons for the three things 24/7 needs: default assistant, alarms & reminders permission, and Battery → Unrestricted (asked through Android's own dialog).
+- Low-battery sleep still applies if the user chose it.
+
+## Daily briefing
+- Say **"brief me every morning at 7"** (or "daily briefing at 6:30 am"); **"stop my daily briefing"** turns it off. It is a daily KALKI routine, so it survives restarts.
+- At that time KALKI builds the usual briefing (time, battery, calendar, next alarm, notes and the weather when online), shows it as a notification (details hidden on the lock screen), and says it aloud if listening is on and the phone is not in a call, on silent or vibrate. On a locked phone it only says the briefing is ready.
 - Android 12+ requests the platform on-device `SpeechRecognizer` when the device exposes one and also sets `EXTRA_PREFER_OFFLINE`; otherwise it uses the platform recognizer. This is the strongest no-secret, low-latency implementation available without shipping a third-party model. It is **not** a deterministic always-on hotword engine: recognition availability, Telugu/English language packs, OEM policy, and network fallback remain device-dependent.
 - Both **“Hey KALKI”** and legacy **“Hey Jarvis”** are accepted. On a bare wake phrase the service speaks the exact Telugu acknowledgement **“చెప్పండి Boss”**, then listens for one command. A wake phrase with an inline command is also supported.
 - “Stop KALKI” / “Stop Jarvis” stops the foreground listener. External actions remain explicit; no incoming-message auto-replies or automatic messaging are implemented.

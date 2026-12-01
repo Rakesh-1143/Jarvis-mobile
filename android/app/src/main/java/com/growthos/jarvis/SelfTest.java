@@ -113,7 +113,7 @@ final class SelfTest {
                 {"read my notifications", "READ_NOTIFICATIONS"}, {"whatsapp video call ravi", "WHATSAPP_CALL"}, {"remind me to drink water at 5 pm", "REMINDER"},
                 {"take a note buy milk", "NOTE"}, {"read my notes", "READ_NOTES"}, {"navigate to charminar", "NAVIGATE"}, {"what's the weather", "WEATHER"},
                 {"take a photo", "PHOTO"}, {"what can you do", "HELP"}, {"repeat that", "REPEAT"}, {"take a screenshot", "SCREENSHOT"}, {"lock the phone", "LOCK"},
-                {"good morning", "BRIEFING"}, {"what's on my calendar today", "CALENDAR"}, {"when is my next alarm", "NEXT_ALARM"}, {"turn on do not disturb", "DND"},
+                {"good morning", "BRIEFING"}, {"brief me every morning at 7", "DAILY_BRIEFING"}, {"what's on my calendar today", "CALENDAR"}, {"when is my next alarm", "NEXT_ALARM"}, {"turn on do not disturb", "DND"},
                 {"put the phone on silent", "RINGER"}, {"what is 15 percent of 2000", "CALCULATE"}, {"who called me", "MISSED_CALLS"}, {"call him back", "CALL_BACK"},
                 {"remember that my car is a red swift", "REMEMBER"}, {"what do you remember", "READ_MEMORY"}, {"who is the prime minister of india", "UNKNOWN"}};
         int ok = 0; StringBuilder bad = new StringBuilder();

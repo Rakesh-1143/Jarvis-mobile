@@ -262,6 +262,23 @@ public final class AssistantSetupActivity extends Activity {
         button("Open KALKI battery settings", v -> openAppDetails());
         note("Tap Battery, then choose Unrestricted. Motorola may otherwise stop Jarvis in the background.");
 
+        section("Always on (24/7)");
+        long lastCheck = sp.getLong(KeepAlive.KEY_LAST_CHECK, 0L);
+        int restarts = sp.getInt(KeepAlive.KEY_RESTARTS, 0);
+        row("Watchdog", on ? "On · checks every 15 minutes that Jarvis is listening" + (lastCheck > 0 ? " · last check " + time(lastCheck) : "")
+                + (restarts > 0 ? " · restarted it " + restarts + (restarts == 1 ? " time" : " times") : "") : "Off · turns on with Hey Jarvis", on ? Boolean.TRUE : null);
+        boolean selfStart = KeepAlive.canStartInBackground(this);
+        row("Restarts by itself", selfStart ? "Yes" : "Needs KALKI as default assistant (Android rule). Until then you get a notification: one tap turns listening back on.", selfStart);
+        if (!selfStart) button("Choose KALKI as default assistant", v -> openAssistantSettings());
+        boolean exact = AutomationStore.canExact(this);
+        row("On-time checks and reminders", exact ? "Allowed" : "Not allowed · checks and reminders may be a few minutes late", exact);
+        if (!exact && Build.VERSION.SDK_INT >= 31) button("Allow alarms & reminders", v -> {
+            try { startActivity(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + getPackageName()))); }
+            catch (Exception e) { openAppDetails(); }
+        });
+        if (!unrestricted) button("Let KALKI run in the background", v -> askBatteryExemption());
+        note("For 24/7 listening: KALKI as default assistant, Battery set to Unrestricted, and alarms allowed. Listening still sleeps on low battery if you chose that above.");
+
         section("Voice");
         boolean sr = SpeechRecognizer.isRecognitionAvailable(this);
         String srText = sr ? "Available" : "Not available";
@@ -328,6 +345,12 @@ public final class AssistantSetupActivity extends Activity {
             try { startActivity(new Intent(action)); return; } catch (Exception ignored) { }
         }
         Toast.makeText(this, "Could not open settings", Toast.LENGTH_SHORT).show();
+    }
+
+    /** Android's own yes/no dialog; KALKI never changes this setting by itself. */
+    private void askBatteryExemption() {
+        try { startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName()))); }
+        catch (Exception e) { openAppDetails(); }
     }
 
     private void openAppDetails() {

@@ -9,7 +9,7 @@ public final class VoiceCommand {
     public enum Type { OPEN_APP, SEND_MESSAGE, SEARCH, SCROLL, PLAY_ITEM, MEDIA, BACK, CALL, CALL_CONTROL, TIME, DATE, BATTERY, VOLUME, TORCH, ALARM, TIMER, SETTINGS, ASK_APP,
         READ_NOTIFICATIONS, WHATSAPP_CALL, REMINDER, NOTE, READ_NOTES, CLEAR_NOTES, NAVIGATE, WEATHER, PHOTO, HELP, SET_NAME, SPEECH_SPEED, TAP, TYPE, HOME, RECENTS, NOTIFICATIONS, READ_SCREEN, REPEAT, SCREENSHOT, LOCK, UNLOCK, CHANGE_VOICE,
         BRIEFING, NEXT_ALARM, CALENDAR, DND, RINGER, CALCULATE, MISSED_CALLS, CALL_BACK, REMEMBER, FORGET, READ_MEMORY, SCREEN_TASK,
-        LEARNED, RESET_LEARNING, TEACH, CORRECT, STOP_LISTENING, CANCEL, UNKNOWN }
+        LEARNED, RESET_LEARNING, TEACH, CORRECT, STOP_LISTENING, CANCEL, DAILY_BRIEFING, UNKNOWN }
 
     public final Type type;
     /** For OPEN_APP the app name; for SEND_MESSAGE the person's name; for SEARCH the app ("" = web). */
@@ -62,6 +62,8 @@ public final class VoiceCommand {
         String before;
         do { before = t; t = t.replaceFirst("^" + POLITE + "\\s+", ""); } while (!t.equals(before));
         if (t.isEmpty()) return new VoiceCommand(Type.UNKNOWN, "");
+        VoiceCommand daily = dailyBriefing(t);
+        if (daily != null) return daily;
         if (STOP.matcher(t).matches()) return new VoiceCommand(Type.STOP_LISTENING, "");
         if (CANCEL.matcher(t).matches()) return new VoiceCommand(Type.CANCEL, "");
         Matcher s0 = SCROLL.matcher(t);
@@ -177,6 +179,13 @@ public final class VoiceCommand {
     private static final Pattern LOCK = Pattern.compile("^(?:lock (?:the |my )?(?:phone|screen|mobile|device)|lock it|screen lock|turn off (?:the )?screen)$");
     private static final Pattern UNLOCK = Pattern.compile("^(?:unlock(?: (?:the |my )?(?:phone|screen|mobile|device))?(?: it| me)?|open (?:the |my )(?:phone|mobile|device)|unlock please)$");
     private static final Pattern BRIEFING = Pattern.compile("^(?:good (?:morning|afternoon|evening)(?: jarvis)?|(?:give me )?(?:my |a |the )?(?:daily |morning )?briefing|brief me|what(?:'s| is) my day(?: look(?:ing)? like)?|how(?:'s| is) my day(?: today)?|plan for today|what(?:'s| is) up today)$");
+    // "brief me every morning at 7", "daily briefing at 6 30 am", "stop my daily briefing": target = HH:MM or "off".
+    private static final String EVERY = "(?:every\\s+(?:day|morning)|each\\s+(?:day|morning)|daily|everyday)";
+    private static final String BRIEF_ME = "(?:brief me|give me (?:a |my |the )?(?:morning )?briefing)";
+    private static final Pattern DAILY_BRIEFING_AT = Pattern.compile("^" + BRIEF_ME + "\\s+" + EVERY + "\\s+(?:at\\s+)?" + CLOCK + "$"
+            + "|^" + BRIEF_ME + "\\s+(?:at\\s+)?" + CLOCK + "\\s+" + EVERY + "$"
+            + "|^(?:(?:set|schedule|start|turn on|put)\\s+)?(?:a\\s+|my\\s+|the\\s+)?(?:daily|morning|everyday|every day)\\s+briefing\\s+(?:at|for|to)\\s+" + CLOCK + "(?:\\s+" + EVERY + ")?$");
+    private static final Pattern DAILY_BRIEFING_OFF = Pattern.compile("^(?:stop|cancel|turn off|switch off|disable|remove|delete|no more)\\s+(?:the\\s+|my\\s+)?(?:daily|morning|scheduled|automatic|everyday)\\s+briefings?$");
     private static final Pattern NEXT_ALARM = Pattern.compile("^(?:(?:when|what time) is |what(?:'s| is) )?(?:my )?next alarm$|^(?:what|which) alarms?(?: do i have| are set| is set)$|^do i have (?:an |any )?alarms?(?: set)?(?: for tomorrow)?$");
     private static final Pattern CALENDAR = Pattern.compile("^(?:what(?:'s| is)(?: on)?|read|show|tell me|check|whats on)\\s+my\\s+(?:calendar|schedule|agenda|events|meetings|plans)(?:\\s+(?:for\\s+)?(today|tomorrow))?$|^(?:do i have|any)\\s+(?:any\\s+)?(?:meetings|events|plans)(?:\\s+(today|tomorrow))?$|^(?:my\\s+)?(?:calendar|schedule|agenda)(?:\\s+(?:for\\s+)?(today|tomorrow))?$");
     private static final Pattern DND = Pattern.compile("^(?:(?:turn|switch|put|keep)\\s+)?(?:(on|off|enable|disable|start|stop|activate)\\s+)?(?:the\\s+)?(?:do not disturb|don't disturb|dnd)(?:\\s+mode)?(?:\\s+(on|off))?$");
@@ -199,6 +208,21 @@ public final class VoiceCommand {
     private static final Pattern SET_CITY = Pattern.compile("^(?:my city is|i live in|set (?:my )?(?:home )?city (?:to|as))\\s+(.+)$");
     private static final Pattern SET_NAME = Pattern.compile("^(?:call me|my name is)\\s+(.+)$");
     private static final Pattern SPEED = Pattern.compile("^(?:speak|talk)\\s+(faster|slower|normal|normally|fast|slow)(?:\\s+please)?$");
+
+    /** Daily briefing on/off, or null. "every morning at 7" means 7 AM. */
+    static VoiceCommand dailyBriefing(String t) {
+        if (DAILY_BRIEFING_OFF.matcher(t).matches()) return new VoiceCommand(Type.DAILY_BRIEFING, "off");
+        Matcher m = DAILY_BRIEFING_AT.matcher(t);
+        if (!m.matches()) return null;
+        for (int g = 1; g + 2 <= m.groupCount(); g += 3) {
+            if (m.group(g) == null) continue;
+            String ap = m.group(g + 2);
+            if (ap == null && t.contains("morning")) ap = "am";
+            String c = clock(m.group(g), m.group(g + 1), ap);
+            return c == null ? null : new VoiceCommand(Type.DAILY_BRIEFING, c);
+        }
+        return null;
+    }
 
     /** "6 30 pm" -> "18:30", or null if not a time. */
     static String clock(String h, String m, String ap) {
@@ -420,6 +444,11 @@ public final class VoiceCommand {
                 return new VoiceCommand(type, tl.equals("tomorrow") ? "tomorrow" : "today");
             case CHANGE_VOICE:
                 return new VoiceCommand(type, tl.equals("default") ? "default" : "next");
+            case DAILY_BRIEFING: {
+                if (tl.equals("off")) return new VoiceCommand(type, "off");
+                String c = hhmm(tl);
+                return c == null ? null : new VoiceCommand(type, c);
+            }
             case DND:
                 return tl.matches("on|off") ? new VoiceCommand(type, tl) : null;
             case RINGER:

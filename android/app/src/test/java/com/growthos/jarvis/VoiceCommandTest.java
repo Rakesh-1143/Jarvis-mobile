@@ -452,4 +452,42 @@ public class VoiceCommandTest {
         assertTrue(VoiceCommand.isPrivate(VoiceCommand.Type.LEARNED));
         assertTrue(VoiceCommand.isPrivate(VoiceCommand.Type.TEACH));
     }
+
+    private static void daily(String said, String target) {
+        VoiceCommand c = VoiceCommand.parse(said);
+        assertEquals(said, VoiceCommand.Type.DAILY_BRIEFING, c.type);
+        assertEquals(said, target, c.target);
+    }
+
+    @Test
+    public void parsesDailyBriefing() {
+        daily("brief me every morning at 7", "07:00");
+        daily("hey jarvis brief me every day at 7:30 am", "07:30");
+        daily("brief me daily at 6 45", "06:45");
+        daily("brief me at 8 pm every day", "20:00");
+        daily("give me a briefing every morning at 6.30", "06:30");
+        daily("set my daily briefing for 7 am", "07:00");
+        daily("morning briefing at 7", "07:00");
+        daily("daily briefing at 9 pm", "21:00");
+        daily("please schedule the daily briefing at 12 30 pm", "12:30");
+        daily("stop my daily briefing", "off");
+        daily("turn off morning briefings", "off");
+        daily("cancel the daily briefing", "off");
+        // Still the normal one-time briefing, stop and reminder commands.
+        assertEquals(VoiceCommand.Type.BRIEFING, VoiceCommand.parse("brief me").type);
+        assertEquals(VoiceCommand.Type.BRIEFING, VoiceCommand.parse("give me my morning briefing").type);
+        assertEquals(VoiceCommand.Type.STOP_LISTENING, VoiceCommand.parse("stop listening").type);
+        assertEquals(VoiceCommand.Type.CANCEL, VoiceCommand.parse("stop").type);
+        assertEquals(VoiceCommand.Type.REMINDER, VoiceCommand.parse("remind me to drink water at 5 pm").type);
+        // Not a time: not a daily briefing.
+        assertNotEquals(VoiceCommand.Type.DAILY_BRIEFING, VoiceCommand.parse("daily briefing at 25").type);
+    }
+
+    @Test
+    public void dailyBriefingFromBrainIsChecked() {
+        assertEquals("07:15", VoiceCommand.fromBrain("DAILY_BRIEFING", "07:15", "").target);
+        assertEquals("off", VoiceCommand.fromBrain("daily_briefing", "off", "").target);
+        assertNull(VoiceCommand.fromBrain("DAILY_BRIEFING", "7am", ""));
+        assertNull(VoiceCommand.fromBrain("DAILY_BRIEFING", "", ""));
+    }
 }

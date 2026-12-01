@@ -1,24 +1,54 @@
-name: JARVIS daily AI launch update
+name: JARVIS morning digest
 
-# Manual only: the server has no /api/automation/daily-ai-launch endpoint yet,
-# so a daily schedule would just fail every day.
+# Every morning (about 6:53 AM India time) the backend sends a digest to YOUR OWN Telegram chat:
+# weather, new AI launches from the last 24 hours and top tech news. You can also run it by hand.
+#
+# One-time setup (repository Settings → Secrets and variables → Actions):
+#   JARVIS_API_TOKEN    the server token from Render (Environment → JARVIS_API_TOKEN)
+#   JARVIS_BACKEND_URL  optional; defaults to https://jarvis-backend-s5xl.onrender.com
+# And on Render: TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID (see TELEGRAM_NOTION.md). Optional DIGEST_CITY.
+# Without the token secret this workflow skips with a notice instead of failing every day.
 on:
+  schedule:
+    - cron: "23 1 * * *"
   workflow_dispatch:
+    inputs:
+      digest:
+        description: "What to send"
+        type: choice
+        options: [morning-digest, daily-ai-launch]
+        default: morning-digest
+      dry_run:
+        description: "Only build the message, don't send it"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
 
 jobs:
-  send-self-chat-update:
+  send-digest:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - name: Trigger protected JARVIS automation
+      - name: Ask the backend to send the digest
         env:
           JARVIS_BACKEND_URL: ${{ secrets.JARVIS_BACKEND_URL }}
           JARVIS_API_TOKEN: ${{ secrets.JARVIS_API_TOKEN }}
+          DIGEST: ${{ inputs.digest || 'morning-digest' }}
+          DRY_RUN: ${{ inputs.dry_run && 'true' || 'false' }}
         run: |
           set -euo pipefail
-          test -n "$JARVIS_BACKEND_URL"
-          test -n "$JARVIS_API_TOKEN"
-          curl --fail-with-body --silent --show-error \
-            -X POST "$JARVIS_BACKEND_URL/api/automation/daily-ai-launch" \
-            -H "Authorization: Bearer $JARVIS_API_TOKEN" \
+          if [ -z "${JARVIS_API_TOKEN}" ]; then
+            echo "::notice::JARVIS_API_TOKEN secret is not set, so no digest was sent. Add it to turn on the daily digest."
+            exit 0
+          fi
+          URL="${JARVIS_BACKEND_URL:-https://jarvis-backend-s5xl.onrender.com}"
+          URL="${URL%/}/api/automation/${DIGEST}"
+          # The free server may be asleep: allow ~1 minute to wake, retry on network errors.
+          curl --fail-with-body --silent --show-error --max-time 120 --retry 3 --retry-delay 15 --retry-connrefused \
+            -X POST "$URL" \
+            -H "Authorization: Bearer ${JARVIS_API_TOKEN}" \
             -H 'Content-Type: application/json' \
-            -d '{}'
+            -d "{\"dryRun\": ${DRY_RUN}}" -o result.json || { echo "::error::Digest failed: $(head -c 500 result.json 2>/dev/null)"; exit 1; }
+          node -e 'const r=require("./result.json"); console.log(r.message||""); if(r.delivered) console.log(JSON.stringify(r.delivered)); if(r.digest) console.log("\n"+r.digest.text);'
