@@ -84,9 +84,9 @@ public class ScreenControlTest {
         assertEquals(Arrays.asList("scroll down", "scroll down", "scroll down"), VoiceCommand.stepTexts("scroll down three times"));
         assertEquals(Arrays.asList("tap next", "tap next"), VoiceCommand.stepTexts("tap next 2 times"));
         assertEquals(Arrays.asList("delete the last word", "delete the last word"), VoiceCommand.stepTexts("delete the last word twice"));
-        assertEquals(true, VoiceCommand.repeats("go back twice"));
-        assertEquals(false, VoiceCommand.repeats("call amma twice"));
-        assertEquals(false, VoiceCommand.repeats("go back"));
+        assertEquals(true, VoiceCommand.runsAsSteps("go back twice"));
+        assertEquals(false, VoiceCommand.runsAsSteps("call amma twice"));
+        assertEquals(false, VoiceCommand.runsAsSteps("go back"));
 
         assertEquals("TYPE_IN [search]", said("clear the search bar"));
         assertEquals("TYPE_IN [message]", said("clear the message box"));
@@ -189,7 +189,7 @@ public class ScreenControlTest {
         assertEquals("SCREEN_LOOK [Translate the main text on this screen into Telugu. Say only the translation.]", said("idi telugu lo translate cheyyi"));
         assertEquals("OPEN_NOTIF [amma]", said("amma message open cheyyi"));
         assertEquals(Arrays.asList("go back", "go back"), VoiceCommand.stepTexts("rendu sarlu venakki vellu"));
-        assertEquals(true, VoiceCommand.repeats("rendu sarlu venakki vellu"));
+        assertEquals(true, VoiceCommand.runsAsSteps("rendu sarlu venakki vellu"));
         // Unchanged Telugu
         assertEquals("CALL [amma]", said("amma ki call cheyyi"));
         assertEquals("OPEN_APP [youtube]", said("youtube open cheyyi"));
@@ -260,6 +260,25 @@ public class ScreenControlTest {
         List<String> shop = Arrays.asList("Search Amazon.in", "Boat Airdopes 141 Bluetooth Earbuds", "₹1,099", "Add to Cart");
         assertEquals("Boat Airdopes 141 Bluetooth Earbuds", ScreenControl.aboutThis("LIST_ADD", "this", "Amazon", shop));
         assertNull(ScreenControl.aboutThis("LIST_ADD", "milk", "Amazon", shop));
+    }
+
+    @Test public void readingOnAndTypingThenSending() {
+        assertEquals("SCREEN_CMD [read_all]", said("read the whole page"));
+        assertEquals("SCREEN_CMD [read_all]", said("keep reading"));
+        assertEquals("SCREEN_CMD [read_all]", said("read this article to me"));
+        assertEquals("READ_SCREEN []", said("read the screen")); // one screen, as before
+        java.util.Set<String> done = new java.util.HashSet<>();
+        List<String> first = Arrays.asList("10:42", "Monsoon reaches Kerala", "The India Meteorological Department said on Friday", "Share");
+        assertEquals("Monsoon reaches Kerala. The India Meteorological Department said on Friday", ScreenControl.unread(first, done));
+        List<String> second = Arrays.asList("The India Meteorological Department said on Friday", "that rains will cover Telangana by June 10.");
+        assertEquals("that rains will cover Telangana by June 10.", ScreenControl.unread(second, done));
+        assertEquals("", ScreenControl.unread(second, done));
+
+        assertEquals(Arrays.asList("type hello", "send it"), VoiceCommand.stepTexts("type hello and send it"));
+        assertEquals(Arrays.asList("type biryani in the search bar", "press enter"), VoiceCommand.stepTexts("type biryani in the search bar and press enter"));
+        assertEquals(true, VoiceCommand.runsAsSteps("type hello and send it"));
+        assertEquals("TAP [send]", said("send it"));
+        assertEquals("TYPE [] [bread and butter]", said("type bread and butter")); // "and" inside what to type stays
     }
 
     @Test public void copyAndLook() {

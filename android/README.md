@@ -57,6 +57,8 @@ Everything below is understood on the phone itself: fast, and it works offline. 
 | "scroll down to Ravi", "scroll until you see Settings", "find Wi-Fi on the screen and tap it", "find and tap About phone" | **Looks through the list** (down, then back up) until it's on screen |
 | "share this", "send it", "like this post", "forward this message", "follow this account", "add to cart", "buy now", "skip the ad", "allow", "not now", "open the menu", "mute this video", "go full screen" | **Everyday buttons**; Send, Delete, Buy and the like still ask "yes?" first |
 | "go back twice", "scroll down three times", "next photo 3 times", "delete the last word twice" | **Repeats** a small move (up to 5 times) |
+| "read the whole page", "read this article to me", "keep reading" | **Reads on**: reads the screen, scrolls, reads the new lines, until the end ("Hey Jarvis" stops it) |
+| "type hello and send it", "type biryani in the search bar and press enter" | Types, then sends (Send still asks "yes?") or presses Enter |
 | "close this popup", "close the ad", "dismiss", "exit full screen", "close the keyboard" | Closes the popup (its Close/Skip/Not now button, else Back), not the app |
 | "clear the search bar", "paste it in the message box", "delete the last word", "backspace" | **Editing** a named box |
 | "open Ravi's chat", "open chat with Amma", "go to my chat with the office group" | Opens the WhatsApp chat (contacts), or finds it in the chat list on screen (groups, Telegram, Messages, Instagram) |

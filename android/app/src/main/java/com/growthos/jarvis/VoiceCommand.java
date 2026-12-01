@@ -144,6 +144,9 @@ public final class VoiceCommand {
         List<String> out = new ArrayList<>();
         // "go back twice", "scroll down three times", "tap next 2 times": the same step again (at most 5).
         String low = text == null ? "" : text.toLowerCase(Locale.ROOT).replaceAll("[.!?,]+", " ").replaceAll("\\s+", " ").trim();
+        // "type hello and send it", "type biryani in the search bar and press enter": typing swallows the rest otherwise.
+        String[] then = ScreenControl.typeThen(low);
+        if (then != null) { out.add(then[0]); out.add(then[1]); return out; }
         if (ScreenControl.times(low) == 1 && Spoken.hasTelugu(low)) low = Spoken.repeatTelugu(low);
         int n = ScreenControl.times(low);
         if (n > 1 && repeatable(parse(ScreenControl.once(low)))) {
@@ -180,11 +183,11 @@ public final class VoiceCommand {
         }
     }
 
-    /** True when the sentence repeats a small move ("go back twice"), so it runs as several steps. */
-    public static boolean repeats(String text) {
+    /** True when the sentence repeats a small move ("go back twice") or types then sends ("type hi and send it"), so it runs as several steps. */
+    public static boolean runsAsSteps(String text) {
         String low = text == null ? "" : text.toLowerCase(Locale.ROOT).replaceAll("[.!?,]+", " ").replaceAll("\\s+", " ").trim();
         if (ScreenControl.times(low) == 1 && Spoken.hasTelugu(low)) low = Spoken.repeatTelugu(low);
-        return ScreenControl.times(low) > 1 && stepTexts(text).size() > 1;
+        return (ScreenControl.times(low) > 1 || ScreenControl.typeThen(low) != null) && stepTexts(text).size() > 1;
     }
 
     /** Actions an automation may run with nobody there to say "yes": settings, media, information, opening apps. */
@@ -938,7 +941,7 @@ public final class VoiceCommand {
             case TYPE_IN:
                 return m.isEmpty() || AgentRules.looksSecret(m) ? null : new VoiceCommand(type, tl, m);
             case SCREEN_CMD:
-                return tl.matches("enter:[a-z]+|scroll_top|scroll_bottom|scroll_left|scroll_right|zoom_in|zoom_out|hide_keyboard|refresh|(?:long|double):[^:]{0,40}|(?:find|findtap|paste):[^:]{1,40}|dismiss|which_app|app_info|uninstall|wa_number|open_link|save_number(?::[^:]{1,30})?") ? new VoiceCommand(type, tl) : null;
+                return tl.matches("enter:[a-z]+|scroll_top|scroll_bottom|scroll_left|scroll_right|zoom_in|zoom_out|hide_keyboard|refresh|(?:long|double):[^:]{0,40}|(?:find|findtap|paste):[^:]{1,40}|dismiss|which_app|app_info|uninstall|wa_number|open_link|read_all|save_number(?::[^:]{1,30})?") ? new VoiceCommand(type, tl) : null;
             case COPY_TEXT:
                 return tl.isEmpty() ? null : new VoiceCommand(type, tl);
             case OPEN_CHAT:

@@ -159,6 +159,9 @@ final class ScreenControl {
         }
     }
 
+    /** "read the whole page", "keep reading", "read this article": read, scroll, read on until the end. */
+    private static final Pattern READ_ALL = Pattern.compile("^(?:read|read out|read aloud)\\s+(?:the\\s+|this\\s+)?(?:whole|full|entire|complete)\\s+(?:page|article|chat|screen|thing|story|post|email|mail|conversation)(?:\\s+(?:aloud|out loud|to me))?$"
+            + "|^(?:keep|continue|go on|carry on)\\s+reading$|^read (?:this|the) (?:article|story|blog|post)(?: (?:aloud|out loud|to me))?$|^read (?:everything|all of it|it all)(?: to me)?$");
     private static final Pattern COPY = Pattern.compile("^copy\\s+(?:the\\s+|this\\s+|that\\s+)?(.+)$");
     private static final Pattern NOT_COPY = Pattern.compile("(?:that|this|it|text|the text|all|everything|all the text)");
     private static final Pattern LOOK = Pattern.compile("^(?:what am i looking at|what(?:'s|s| is) (?:this|that)(?: on (?:my|the) screen)?|describe (?:my|the|this) screen|explain (?:this|the|my) (?:screen|page|picture|photo|image|chart|graph|error|message)"
@@ -221,6 +224,7 @@ final class ScreenControl {
         }
         if ((m = SUMMARIZE.matcher(t)).matches()) return new String[]{"SCREEN_LOOK", "Summarize the " + (m.group(1) == null ? "page" : m.group(1)) + " on this screen in 3 short spoken sentences.", ""};
         if ((m = TRANSLATE.matcher(t)).matches()) return new String[]{"SCREEN_LOOK", "Translate the main text on this screen into " + (m.group(1) == null ? "English" : cap(m.group(1))) + ". Say only the translation.", ""};
+        if (READ_ALL.matcher(t).matches()) return new String[]{"SCREEN_CMD", "read_all", ""};
         if (READ_THIS.matcher(t).matches()) return new String[]{"READ_SCREEN", "", ""};
         if ((m = EDGE.matcher(t)).matches()) {
             String w = m.group(1) != null ? m.group(1) : m.group(2);
@@ -273,9 +277,34 @@ final class ScreenControl {
         return text.substring(0, text.offsetByCodePoints(text.length(), -1));
     }
 
+    /** The lines not read yet, joined for speaking (at most ~600 characters, whole lines). Marks them as read. */
+    static String unread(List<String> shown, java.util.Set<String> done) {
+        StringBuilder b = new StringBuilder();
+        for (String s : shown) {
+            String t = s == null ? "" : s.trim().replaceAll("\\s+", " ");
+            if (t.length() < 3 || NOT_GIST.matcher(t).matches() || done.contains(t)) continue;
+            if (b.length() > 0 && b.length() + t.length() > 600) break;
+            done.add(t);
+            if (b.length() > 0) b.append(t.matches(".*[.!?:]$") ? " " : ". ");
+            b.append(t);
+        }
+        return b.toString();
+    }
+
     /** Words that are a close/skip button on a popup, ad or dialog (exact, so "Close friends" is not one). */
     static boolean closeLabel(String label) {
         return label != null && label.trim().toLowerCase(Locale.ROOT).matches("(?:close|close ad|close dialog|close window|dismiss|not now|no thanks|no, thanks|skip|skip ad|skip ads|maybe later|later|cancel|x|×|✕|got it|no|close button|navigate up)"); // never "OK": it can confirm a delete
+    }
+
+    private static final Pattern TYPE_THEN = Pattern.compile("^((?:type|write)\\s+.+?)\\s+and\\s+(?:then\\s+)?(send it|send|send the message|press enter|hit enter|press search|search|submit|press send|hit send|tap send)$");
+
+    /** {typing, then} for "type hello and send it" → {"type hello", "send it"}, or null. */
+    static String[] typeThen(String t) {
+        Matcher m = TYPE_THEN.matcher(t == null ? "" : t);
+        if (!m.matches()) return null;
+        String a = m.group(2);
+        String next = a.matches("send it|send|send the message|press send|hit send|tap send") ? "send it" : a.matches("press search|search") ? "press enter" : a.equals("submit") ? "submit" : "press enter";
+        return new String[]{m.group(1), next};
     }
 
     // ---------- "go back twice", "scroll down three times" ----------
