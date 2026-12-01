@@ -1050,6 +1050,7 @@ public final class WakeWordService extends Service {
                 say("Boss, I can open apps, search YouTube or Google, send WhatsApp messages, make phone or WhatsApp calls, set alarms, timers and reminders, "
                         + "take notes, tell the time, battery and weather, navigate, take a photo or screenshot, lock the phone, read notifications and missed calls, give your daily briefing, or brief you every morning by itself if you say brief me every morning at 7, read your calendar, "
                         + "switch Do Not Disturb or silent mode, do maths, and tap, type or scroll on the screen. Tell me to remember things about you. I also learn from my mistakes: if I open the wrong app, say wrong app, or I meant, and the app. "
+                        + "You can talk in Telugu and English mixed, like amma ki call cheyyi or time entha. "
                         + "Or just ask me anything, and ask follow-up questions without saying Hey Jarvis again.", this::endInteraction);
                 return;
             case SET_NAME: {
@@ -1277,8 +1278,8 @@ public final class WakeWordService extends Service {
                 say("Okay Boss. I have stopped listening.", this::stopSelf);
                 return;
             case CANCEL:
-                remember(heard, "cancelled");
-                say("Okay Boss.", this::endInteraction);
+                remember(heard, "thanks".equals(c.target) ? "thanked" : "cancelled");
+                say("thanks".equals(c.target) ? (turn % 2 == 0 ? "Anytime, Boss." : "You're welcome, Boss.") : "Okay Boss.", this::endInteraction);
                 return;
             default: {
                 // Just an app name, like "Hotstar".
