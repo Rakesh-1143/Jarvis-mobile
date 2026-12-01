@@ -106,6 +106,27 @@ public final class AppMatcher {
         return null;
     }
 
+    /**
+     * Was this notification sent by that person? A chat's title is the sender ("Ravi Kumar", "Amma ❤️ (2 messages)");
+     * in a group the text starts with the sender ("Ravi: on my way"). Family words work too ("mom" → "Amma").
+     */
+    static boolean sentBy(String person, String title, String text) {
+        List<App> who = new java.util.ArrayList<>();
+        if (title != null && !title.trim().isEmpty()) who.add(new App(title.replaceAll("\\(\\d+ (?:new )?messages?\\)", "").trim(), "title"));
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("^([^:]{1,40}):\\s").matcher(text == null ? "" : text);
+        if (m.find()) who.add(new App(m.group(1).trim(), "text"));
+        if (who.isEmpty()) return false;
+        App a = matchName(person, who);
+        // Only whole names: a fuzzy sound-alike is fine for calling (Jarvis asks first) but not for reading someone's messages.
+        return a != null && (" " + norm(a.label) + " ").contains(" " + norm(person).replaceFirst("^(the|my)\\s+", "") + " ") || a != null && isRelation(person);
+    }
+
+    private static boolean isRelation(String person) {
+        String q = norm(person).replaceFirst("^(the|my)\\s+", "");
+        for (String[] g : RELATIONS) for (String w : g) if (w.equals(q)) return true;
+        return false;
+    }
+
     /** Best match for a person's name (no app aliases), or null. */
     public static App matchName(String spoken, List<App> people) {
         String q = norm(spoken).replaceFirst("^(the|my|to|tu|two|too)\\s+", "").replaceFirst("\\s+(garu|gaaru|ji|sir)$", "");
