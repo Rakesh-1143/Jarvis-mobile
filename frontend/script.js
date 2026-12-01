@@ -80,6 +80,14 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
+    // Thinking setting per model (Gemini 3: "low"; Gemini 2.5 Flash: off). Unknown models get none.
+    function thinkingFor(model) {
+        if (/^gemini-3/.test(model)) return { thinkingLevel: "low" };
+        if (/^gemini-2\.5-flash/.test(model)) return { thinkingBudget: 0 };
+        return null;
+    }
+    const noThinkingModels = new Set();
+
     // Fallback models: first one busy ayithe next model try avutundi
     const MODEL_NAMES = [
         "gemini-3.6-flash",
@@ -252,7 +260,8 @@ document.addEventListener("DOMContentLoaded", () => {
             try {
                 const apiUrl = apiBase + modelName + ":generateContent";
 
-                const response = await fetch(apiUrl, {
+                // Speed: Gemini 3 thinks at "high" unless told otherwise; a chat reply needs little thinking.
+                const ask = (thinking) => fetch(apiUrl, {
                     method: "POST",
                     headers: {
                         "Content-Type": "application/json",
@@ -264,11 +273,18 @@ document.addEventListener("DOMContentLoaded", () => {
                                 text: `You are KALKI, a warm personal assistant who speaks naturally like a helpful friend, not a robotic list generator. Acknowledge statements, show empathy for emotions, ask at most one relevant follow-up when useful, clarify incomplete requests, and offer one sensible next step. Use Telugu/Teluglish naturally when the user does. Never invent calendar, task, weather, connector, or memory facts. Never claim durable memory beyond the conversation supplied. External actions remain explicit and confirmation-gated; do not send, schedule, or act in the background. ${interaction?.guidance?.tone || "Match the user’s language naturally."} ${interaction?.guidance?.style === "detailed" ? "Give a helpful explanation." : "Prefer concise, human replies."} Recent-context available: ${Boolean(interaction?.signals?.continuityAvailable)}.`
                             }]
                         },
-                        contents
+                        contents,
+                        ...(thinking ? { generationConfig: { thinkingConfig: thinking } } : {})
                     })
                 });
-
-                const data = await response.json();
+                const thinking = noThinkingModels.has(modelName) ? null : thinkingFor(modelName);
+                let response = await ask(thinking);
+                let data = await response.json();
+                if (!response.ok && response.status === 400 && thinking && /thinking/i.test(data?.error?.message || "")) {
+                    noThinkingModels.add(modelName); // this model doesn't take the setting: ask again plainly
+                    response = await ask(null);
+                    data = await response.json();
+                }
 
                 if (response.ok) {
                     const reply =
