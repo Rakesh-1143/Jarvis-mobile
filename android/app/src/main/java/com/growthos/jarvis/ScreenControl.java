@@ -148,7 +148,7 @@ final class ScreenControl {
 
     /** Words that are a close/skip button on a popup, ad or dialog (exact, so "Close friends" is not one). */
     static boolean closeLabel(String label) {
-        return label != null && label.trim().toLowerCase(Locale.ROOT).matches("(?:close|close ad|close dialog|close window|dismiss|not now|no thanks|no, thanks|skip|skip ad|skip ads|maybe later|later|cancel|x|×|✕|got it|ok|okay|no|close button|navigate up)");
+        return label != null && label.trim().toLowerCase(Locale.ROOT).matches("(?:close|close ad|close dialog|close window|dismiss|not now|no thanks|no, thanks|skip|skip ad|skip ads|maybe later|later|cancel|x|×|✕|got it|no|close button|navigate up)"); // never "OK": it can confirm a delete
     }
 
     // ---------- "go back twice", "scroll down three times" ----------

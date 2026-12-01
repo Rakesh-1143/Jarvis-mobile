@@ -996,6 +996,8 @@ public final class WakeWordService extends Service {
     /** Scrolls down (then back up) until the words are on screen, like a thumb looking through a list. */
     private void findOnScreen(String what, boolean tap, boolean down, int n, int myTurn, java.util.function.Consumer<String> tapIt) {
         if (mode != Mode.RESPONDING || myTurn != turn) return;
+        main.removeCallbacks(watchdog); // still working: a long list can take ~20 s
+        main.postDelayed(watchdog, RESPONSE_WATCHDOG_MS);
         String seen = WhatsAppSender.peek(what);
         if (seen != null) {
             if (tap) tapIt.accept(what); // the usual tap, which asks first for Send, Delete, Pay...

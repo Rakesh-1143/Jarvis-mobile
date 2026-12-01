@@ -135,6 +135,7 @@ public class ScreenControlTest {
         assertEquals(true, ScreenControl.closeLabel("Close"));
         assertEquals(true, ScreenControl.closeLabel("Not now"));
         assertEquals(false, ScreenControl.closeLabel("Close friends"));
+        assertEquals(false, ScreenControl.closeLabel("OK"));
     }
 
     @Test public void sendingTheScreen() {
