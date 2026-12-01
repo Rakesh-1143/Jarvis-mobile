@@ -18,6 +18,12 @@ public final class ReminderReceiver extends BroadcastReceiver {
         if (!AutomationStore.ACTION_FIRE.equals(action)) return;
         String id = intent.getStringExtra("id"); if (id == null) return;
         JSONObject r = AutomationStore.find(c, id); if (r == null) return;
+        if (Automations.KIND.equals(r.optString("kind"))) { // a time-triggered automation
+            AutomationStore.afterFire(c, id);
+            JSONObject a = Automations.find(c, r.optString("ref"));
+            if (a != null) Automations.fire(c, a);
+            return;
+        }
         if (Quiet.KIND.equals(r.optString("kind"))) { // quiet time is over: sound back on
             if ("dnd".equals(r.optString("mode"))) Extras.dnd(c, false); else Extras.ringer(c, "normal");
             AutomationStore.afterFire(c, id);
