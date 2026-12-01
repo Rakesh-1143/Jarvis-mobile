@@ -18,6 +18,12 @@ public final class ReminderReceiver extends BroadcastReceiver {
         if (!AutomationStore.ACTION_FIRE.equals(action)) return;
         String id = intent.getStringExtra("id"); if (id == null) return;
         JSONObject r = AutomationStore.find(c, id); if (r == null) return;
+        if (Quiet.KIND.equals(r.optString("kind"))) { // quiet time is over: sound back on
+            if ("dnd".equals(r.optString("mode"))) Extras.dnd(c, false); else Extras.ringer(c, "normal");
+            AutomationStore.afterFire(c, id);
+            quietOver(c);
+            return;
+        }
         if (DailyBriefing.KIND.equals(r.optString("kind"))) {
             AutomationStore.afterFire(c, id); // schedule tomorrow's first, so a slow network can't lose it
             DailyBriefing.fire(c, goAsync());
@@ -28,6 +34,15 @@ public final class ReminderReceiver extends BroadcastReceiver {
         AutomationStore.afterFire(c, id);
         // Also say it when Jarvis is listening and it won't disturb (not in a call, not on silent or vibrate).
         if (WakeWordService.running && DailyBriefing.quietToSpeak(c)) WakeWordService.announce("Boss, reminder: " + text + ".");
+    }
+
+    /** A silent note that the sound is back on. */
+    private static void quietOver(Context c) {
+        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE); if (nm == null) return;
+        nm.createNotificationChannel(new NotificationChannel("kalki_quiet", "KALKI quiet time", NotificationManager.IMPORTANCE_LOW));
+        Notification n = new Notification.Builder(c, "kalki_quiet").setSmallIcon(android.R.drawable.ic_lock_silent_mode_off)
+            .setContentTitle("Quiet time is over").setContentText("KALKI turned the sound back on.").setAutoCancel(true).build();
+        try { nm.notify(Quiet.ID.hashCode(), n); } catch (SecurityException ignored) { }
     }
 
     private static void notify(Context c, String id, String text, String repeat) {

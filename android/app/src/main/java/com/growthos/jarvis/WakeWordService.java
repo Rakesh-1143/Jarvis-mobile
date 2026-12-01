@@ -870,8 +870,26 @@ public final class WakeWordService extends Service {
                 say(r, this::endInteraction);
                 return;
             }
+            case QUIET_FOR: {
+                String r = "dnd".equals(c.target) ? Extras.dnd(this, true) : Extras.ringer(this, c.target);
+                if (r == null) {
+                    remember(heard, "quiet time needs access");
+                    say("Boss, turn on notification reading in Jarvis setup so I can switch Do Not Disturb. Opening the setting now.",
+                            () -> { AppOpener.open(this, new Intent("android.settings.ZEN_MODE_SETTINGS")); endInteraction(); });
+                    return;
+                }
+                long now = System.currentTimeMillis(), end = Quiet.endAt(c.message, now);
+                try {
+                    AutomationStore.put(this, new org.json.JSONObject().put("id", Quiet.ID).put("text", "Quiet time ends").put("at", end)
+                            .put("repeat", "none").put("kind", Quiet.KIND).put("mode", c.target).put("createdAt", now));
+                } catch (Exception e) { remember(heard, "quiet end not saved: " + e); say(r + " But I couldn't set the end time, so please turn it off yourself.", this::endInteraction); return; }
+                remember(heard, "quiet " + c.target + " " + c.message);
+                say(Quiet.modeWords(c.target) + " " + Quiet.describe(c.message, end) + ", Boss. I'll turn the sound back on then.", this::endInteraction);
+                return;
+            }
             case DND: {
                 boolean on = "on".equals(c.target);
+                if (!on) AutomationStore.remove(this, Quiet.ID); // ended by hand: no restore later
                 String r = Extras.dnd(this, on);
                 remember(heard, "do not disturb " + c.target + (r == null ? " (needs access)" : ""));
                 if (r != null) { say(r, this::endInteraction); return; }
@@ -880,6 +898,7 @@ public final class WakeWordService extends Service {
                 return;
             }
             case RINGER: {
+                if ("normal".equals(c.target)) AutomationStore.remove(this, Quiet.ID);
                 String r = Extras.ringer(this, c.target);
                 remember(heard, "ringer " + c.target + (r == null ? " (needs access)" : ""));
                 say(r != null ? r : "Boss, Android needs Do Not Disturb access for that. Turn on notification reading in Jarvis setup.", this::endInteraction);
@@ -1254,7 +1273,7 @@ public final class WakeWordService extends Service {
                         + "Keep lists: say, add milk and eggs to my shopping list. "
                         + "Reminders for any day: say, remind me every day at 8 AM to take medicine. "
                         + "Convert units, like 10 km in miles, and count days, like how many days until Christmas. "
-                        + "Ask, any messages from Ravi. "
+                        + "Ask, any messages from Ravi. Say, silent for 2 hours, and I'll turn the sound back on by myself. "
                         + "Or just ask me anything, and ask follow-up questions without saying Hey Jarvis again.", this::endInteraction);
                 return;
             case SET_NAME: {

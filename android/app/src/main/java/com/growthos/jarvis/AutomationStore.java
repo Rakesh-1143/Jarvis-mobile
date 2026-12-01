@@ -71,6 +71,8 @@ final class AutomationStore {
         for (int i = 0; i < a.length(); i++) {
             JSONObject r = a.optJSONObject(i); if (r == null) continue;
             long step = stepFor(r.optString("repeat", "none")), at = r.optLong("at");
+            // Quiet time that ended while the phone was off: turn the sound back on now, never leave it silent.
+            if (at <= now && step <= 0 && Quiet.KIND.equals(r.optString("kind"))) { try { r.put("at", now + 5000); } catch (Exception ignored) {} keep.put(r); continue; }
             if (at <= now && step <= 0) continue; // A missed one-time reminder: drop it.
             while (at <= now) at += step;
             try { r.put("at", at); } catch (Exception ignored) {}
