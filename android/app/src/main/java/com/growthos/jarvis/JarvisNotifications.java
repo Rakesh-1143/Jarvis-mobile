@@ -42,6 +42,16 @@ public final class JarvisNotifications extends NotificationListenerService {
     private static final Pattern SECRET = Pattern.compile("(?is).*(\\botp\\b|one[- ]time|verification code|security code|login code|passcode|password|pin\\b|\\bcvv\\b|"
             + "debited|credited|a/c|acct|account no|upi|transaction|txn|balance|bank|card ending|\\bcode\\b.*\\d{4,}|\\d{4,8}\\s+is your).*");
 
+    /** Clears every notification that can be swiped away. Returns how many there were, or -1 when reading is off. */
+    static int clearAll() {
+        JarvisNotifications s = instance;
+        if (s == null) return -1;
+        int n = 0;
+        try { StatusBarNotification[] all = s.getActiveNotifications(); if (all != null) for (StatusBarNotification x : all) if (x.isClearable()) n++; s.cancelAllNotifications(); }
+        catch (Exception e) { return -1; }
+        return n;
+    }
+
     /** "Boss, 2 messages from Ravi. WhatsApp: on my way. …" for the newest notifications sent by one person. */
     static String readFrom(Context c, String person, int max) {
         JarvisNotifications s = instance;

@@ -25,6 +25,8 @@
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <!-- Brightness, auto-rotate and screen timeout by voice; the user allows "Modify system settings" once. -->
     <uses-permission android:name="android.permission.WRITE_SETTINGS" />
+    <!-- "Close YouTube": ends what an app left running in the background (normal permission, no prompt). -->
+    <uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES" />
     <queries>
         <intent><action android:name="android.speech.RecognitionService" /></intent>
         <!-- Lets Jarvis see apps that have an app-drawer icon, so "open WhatsApp" can find them. -->
