@@ -54,6 +54,31 @@ public class ScreenControlTest {
         assertEquals("TAP [copy]", said("click copy"));
     }
 
+    @Test public void findingAndPickingFromLists() {
+        assertEquals("SCREEN_CMD [find:ravi]", said("scroll down to ravi"));
+        assertEquals("SCREEN_CMD [find:settings]", said("scroll until you see settings"));
+        assertEquals("SCREEN_CMD [find:wi-fi]", said("find wi-fi on the screen"));
+        assertEquals("SCREEN_CMD [findtap:ravi]", said("scroll down to ravi and open it"));
+        assertEquals("SCREEN_CMD [findtap:dark mode]", said("find the dark mode option on the screen and tap it"));
+        assertEquals("SCREEN_CMD [findtap:about phone]", said("find and tap about phone"));
+        assertEquals("SCREEN_CMD [scroll_bottom]", said("scroll down to the bottom"));
+        assertEquals("SCREEN_CMD [scroll_top]", said("scroll up to the top"));
+        assertEquals("PLAY_ITEM [1] [chat]", said("open the first chat"));
+        assertEquals("PLAY_ITEM [2] [result]", said("select the second result"));
+        assertEquals("PLAY_ITEM [3] [product]", said("tap the third product"));
+        assertEquals("PLAY_ITEM [2] [one]", said("tap the second one"));
+        assertEquals("PLAY_ITEM [2] [video]", said("play the second video"));
+        assertEquals("PLAY_ITEM [1] [message]", said("open the first message"));
+        assertEquals("TAP [share]", said("share this"));
+        assertEquals("TAP [send]", said("send it"));
+        assertEquals("TAP [like]", said("like this post"));
+        assertEquals("PLAY_ITEM [1] [restaurant]", said("choose the top restaurant"));
+        // Still apps and places, not list items or screen searches
+        assertEquals("OPEN_APP [settings]", said("open settings"));
+        assertEquals("OPEN_APP [messages]", said("open messages"));
+        assertEquals(false, VoiceCommand.parse("go to the airport").type.name().startsWith("SCREEN"));
+    }
+
     @Test public void copyAndLook() {
         assertEquals("COPY_TEXT [link]", said("copy the link"));
         assertEquals("COPY_TEXT [ravi's number]", said("copy ravi's number"));

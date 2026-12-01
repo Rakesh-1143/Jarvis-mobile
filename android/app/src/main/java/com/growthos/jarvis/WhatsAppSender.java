@@ -486,6 +486,56 @@ public final class WhatsAppSender extends AccessibilityService {
         return s.dispatchGesture(new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(p, 0, 800)).build(), null, null);
     }
 
+    /** The n-th row (1 = top) of the main list on screen: a chat, result, product, song or setting. Null if there are fewer. */
+    private static AccessibilityNodeInfo nthRow(WhatsAppSender s, int n) {
+        AccessibilityNodeInfo root = s == null ? null : s.appRoot();
+        if (root == null || n < 1) return null;
+        AccessibilityNodeInfo list = biggestScrollable(root, 0);
+        List<AccessibilityNodeInfo> rows = new ArrayList<>();
+        float minH = 24 * s.getResources().getDisplayMetrics().density;
+        collectRows(list != null ? list : root, rows, minH, 0);
+        if (rows.size() < n) return null;
+        Collections.sort(rows, (a, b) -> { Rect ra = new Rect(), rb = new Rect(); a.getBoundsInScreen(ra); b.getBoundsInScreen(rb); return Math.abs(ra.top - rb.top) > minH / 2 ? ra.top - rb.top : ra.left - rb.left; });
+        return rows.get(n - 1);
+    }
+
+    /** Outermost clickable items with some words in them (one per chat, result, product...). */
+    private static void collectRows(AccessibilityNodeInfo n, List<AccessibilityNodeInfo> out, float minH, int depth) {
+        if (n == null || depth > 30 || out.size() > 60 || !n.isVisibleToUser()) return;
+        if (depth > 0 && n.isClickable()) {
+            Rect r = new Rect(); n.getBoundsInScreen(r);
+            if (r.height() >= minH && r.width() >= minH * 2 && !rowLabel(n).isEmpty()) { out.add(n); return; }
+        }
+        for (int i = 0; i < n.getChildCount(); i++) collectRows(n.getChild(i), out, minH, depth + 1);
+    }
+
+    private static String rowLabel(AccessibilityNodeInfo n) {
+        List<String> t = new ArrayList<>();
+        collectText(n, t, 0);
+        String l = t.isEmpty() ? (n.getContentDescription() == null ? "" : n.getContentDescription().toString().trim()) : t.get(0);
+        return l.length() > 60 ? l.substring(0, 60) : l;
+    }
+
+    /** What the n-th item says, without tapping it. */
+    static String nthLabel(int n) { AccessibilityNodeInfo r = nthRow(instance, n); return r == null ? null : rowLabel(r); }
+
+    /** Taps the n-th item of the list on screen. Its words, or null. */
+    static String tapNth(int n) {
+        WhatsAppSender s = instance;
+        AccessibilityNodeInfo r = nthRow(s, n);
+        return r != null && click(s, r) ? rowLabel(r) : null;
+    }
+
+    /** Scrolls the main list one page; false at its end (so "scroll to the top" and "scroll down to X" know when to stop). */
+    static boolean scrollMain(boolean down) {
+        WhatsAppSender s = instance;
+        AccessibilityNodeInfo root = s == null ? null : s.appRoot();
+        if (root == null) return false;
+        AccessibilityNodeInfo list = biggestScrollable(root, 0);
+        if (list != null) return list.performAction(down ? AccessibilityNodeInfo.ACTION_SCROLL_FORWARD : AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD);
+        return scroll(down);
+    }
+
     /** Press and hold the item matching the words, or the middle of the app when no words. Its label, "" for the middle, or null. */
     static String longPress(String spoken) {
         WhatsAppSender s = instance;
