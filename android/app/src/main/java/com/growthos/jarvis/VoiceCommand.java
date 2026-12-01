@@ -12,7 +12,8 @@ public final class VoiceCommand {
         READ_NOTIFICATIONS, WHATSAPP_CALL, REMINDER, NOTE, READ_NOTES, CLEAR_NOTES, NAVIGATE, WEATHER, PHOTO, HELP, SET_NAME, SPEECH_SPEED, TAP, TYPE, HOME, RECENTS, NOTIFICATIONS, READ_SCREEN, REPEAT, SCREENSHOT, LOCK, UNLOCK, CHANGE_VOICE,
         BRIEFING, NEXT_ALARM, CALENDAR, DND, RINGER, CALCULATE, MISSED_CALLS, CALL_BACK, REMEMBER, FORGET, READ_MEMORY, SCREEN_TASK,
         LEARNED, RESET_LEARNING, TEACH, CORRECT, STOP_LISTENING, CANCEL, DAILY_BRIEFING,
-        ROUTINE_SAVE, ROUTINE_LIST, ROUTINE_DELETE, EXPENSE_ADD, EXPENSE_TOTAL, EXPENSE_UNDO, RECALL, UNKNOWN }
+        ROUTINE_SAVE, ROUTINE_LIST, ROUTINE_DELETE, EXPENSE_ADD, EXPENSE_TOTAL, EXPENSE_UNDO, RECALL,
+        LIST_ADD, LIST_READ, LIST_REMOVE, LIST_CLEAR, UNKNOWN }
 
     public final Type type;
     /** For OPEN_APP the app name; for SEND_MESSAGE the person's name; for SEARCH the app ("" = web). */
@@ -74,6 +75,9 @@ public final class VoiceCommand {
         do { before = withCommas; withCommas = withCommas.replaceFirst("^" + POLITE + "\\s*,?\\s+", ""); } while (!withCommas.equals(before));
         VoiceCommand routine = routineDefinition(withCommas);
         if (routine != null) return routine;
+        // List items too: "add milk, eggs and bread to my shopping list" is three items.
+        VoiceCommand items = list(withCommas);
+        if (items != null && (items.type == Type.LIST_ADD || items.type == Type.LIST_REMOVE)) return items;
         // Telugu-English first, so the English rules can't misread it ("phone lock cheyyi" is not a call).
         if (Spoken.hasTelugu(t)) {
             String en = Spoken.telugu(t);
@@ -160,6 +164,46 @@ public final class VoiceCommand {
             + "|^(?:what(?:'s|s| is| are| was)|who(?:'s|s| is| are)|which is)\\s+my\\s+(.+)$"
             + "|^when(?:'s|s| is| was)\\s+(?:my\\s+)?(.+?\\s+(?:birthday|anniversary|wedding day|exam|appointment|due date))$"
             + "|^(?:what did i tell you about|do you remember|what do you know about)\\s+(?:my\\s+|the\\s+)?(.+)$");
+
+    // ---------- lists: "add milk and eggs to my shopping list" ----------
+    private static final String LIST_NAME = "(?:my\\s+|the\\s+|our\\s+)?([a-z][a-z -]{0,24}?)\\s+list";
+    private static final Pattern LIST_ADD_P = Pattern.compile("^(?:add|put|include|write|note)\\s+(.+?)\\s+(?:to|on|in|into|onto)\\s+" + LIST_NAME + "$"
+            + "|^(?:add|put)\\s+(?:to|on)\\s+" + LIST_NAME + "\\s+(.+)$");
+    private static final Pattern LIST_READ_P = Pattern.compile("^(?:what(?:'s|s| is)\\s+(?:on|in)|read(?: out)?|show(?: me)?|tell me|check|open)\\s+(?:me\\s+)?" + LIST_NAME + "$"
+            + "|^(?:my|the)\\s+([a-z][a-z -]{0,24}?)\\s+list$|^what do i (?:need to|have to) (buy|get|do)(?: today)?$");
+    private static final Pattern LIST_REMOVE_P = Pattern.compile("^(?:remove|delete|take|cross|strike|tick|check|scratch)\\s+(.+?)\\s+(?:off|from|out of)\\s+" + LIST_NAME + "$"
+            + "|^(?:mark|tick|check)\\s+(.+?)\\s+(?:as\\s+)?(?:done|complete|completed|finished)$");
+    private static final Pattern LIST_CLEAR_P = Pattern.compile("^(?:clear|empty|delete|erase|reset|remove)\\s+(?:everything (?:on|from)\\s+)?" + LIST_NAME + "$");
+    /** Words that end in "list" but are something else. */
+    private static final Pattern NOT_A_LIST = Pattern.compile("(?:play|wish|black|call|contact|reading|song|music)");
+
+    static VoiceCommand list(String t) {
+        // Removing items first: "remove milk from my shopping list" is not clearing a list called "milk from my shopping".
+        Matcher m = LIST_REMOVE_P.matcher(t);
+        if (m.matches()) {
+            if (m.group(1) != null && !NOT_A_LIST.matcher(m.group(2).trim()).matches()) {
+                if (m.group(1).trim().matches("(?:everything|all|all items|all the items|it all)")) return new VoiceCommand(Type.LIST_CLEAR, Lists.canonical(m.group(2)));
+                return new VoiceCommand(Type.LIST_REMOVE, Lists.canonical(m.group(2)), String.join(" | ", Lists.items(m.group(1))));
+            }
+            if (m.group(3) != null) return new VoiceCommand(Type.LIST_REMOVE, "", String.join(" | ", Lists.items(m.group(3))));
+        }
+        m = LIST_CLEAR_P.matcher(t);
+        if (m.matches() && !NOT_A_LIST.matcher(m.group(1).trim()).matches() && !m.group(1).matches(".*\\b(?:from|off|of)\\b.*"))
+            return new VoiceCommand(Type.LIST_CLEAR, Lists.canonical(m.group(1)));
+        m = LIST_ADD_P.matcher(t);
+        if (m.matches()) {
+            String items = m.group(1) != null ? m.group(1) : m.group(4), name = m.group(1) != null ? m.group(2) : m.group(3);
+            if (!NOT_A_LIST.matcher(name.trim()).matches() && !Lists.items(items).isEmpty())
+                return new VoiceCommand(Type.LIST_ADD, Lists.canonical(name), String.join(" | ", Lists.items(items)));
+        }
+        m = LIST_READ_P.matcher(t);
+        if (m.matches()) {
+            if (m.group(3) != null) return new VoiceCommand(Type.LIST_READ, m.group(3).equals("do") ? "to-do" : "shopping");
+            String name = m.group(1) != null ? m.group(1) : m.group(2);
+            if (!NOT_A_LIST.matcher(name.trim()).matches()) return new VoiceCommand(Type.LIST_READ, Lists.canonical(name));
+        }
+        return null;
+    }
 
     /** "this week" → "week"; unknown or none → default. */
     private static String period(String p, String fallback) {
@@ -427,6 +471,8 @@ public final class VoiceCommand {
         if (HELP.matcher(t).matches()) return new VoiceCommand(Type.HELP, "");
         VoiceCommand spend = expense(t);
         if (spend != null) return spend;
+        VoiceCommand lst = list(t);
+        if (lst != null) return lst;
         if (ROUTINE_LIST_P.matcher(t).matches()) return new VoiceCommand(Type.ROUTINE_LIST, "");
         m = ROUTINE_DELETE_P.matcher(t);
         if (m.matches()) return new VoiceCommand(Type.ROUTINE_DELETE, (m.group(1) != null ? m.group(1) : m.group(2)).trim());
@@ -640,6 +686,12 @@ public final class VoiceCommand {
                 return tl.matches("today|yesterday|week|last week|month|last month|all") ? new VoiceCommand(type, tl, Expenses.isCategory(m) ? m : "") : null;
             case EXPENSE_UNDO:
                 return new VoiceCommand(type, "");
+            case LIST_ADD:
+                return t.isEmpty() || Lists.items(m).isEmpty() ? null : new VoiceCommand(type, Lists.canonical(t), String.join(" | ", Lists.items(m)));
+            case LIST_READ: case LIST_CLEAR:
+                return t.isEmpty() ? null : new VoiceCommand(type, Lists.canonical(t));
+            case LIST_REMOVE:
+                return Lists.items(m).isEmpty() ? null : new VoiceCommand(type, t.isEmpty() ? "" : Lists.canonical(t), String.join(" | ", Lists.items(m)));
             case DAILY_BRIEFING: {
                 if (tl.equals("off")) return new VoiceCommand(type, "off");
                 String c = hhmm(tl);
@@ -676,7 +728,7 @@ public final class VoiceCommand {
             case READ_NOTIFICATIONS: case READ_NOTES: case CLEAR_NOTES: case READ_SCREEN: case TAP: case TYPE: case SET_NAME: case SCREENSHOT:
             case BRIEFING: case CALENDAR: case MISSED_CALLS: case CALL_BACK: case REMEMBER: case FORGET: case READ_MEMORY: case SCREEN_TASK:
             case LEARNED: case RESET_LEARNING: case TEACH: case CORRECT: case ROUTINE_SAVE: case ROUTINE_LIST: case ROUTINE_DELETE:
-            case EXPENSE_ADD: case EXPENSE_TOTAL: case EXPENSE_UNDO: case RECALL:
+            case EXPENSE_ADD: case EXPENSE_TOTAL: case EXPENSE_UNDO: case RECALL: case LIST_READ: case LIST_REMOVE: case LIST_CLEAR:
                 return true;
             default:
                 return false;

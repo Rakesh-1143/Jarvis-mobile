@@ -952,6 +952,49 @@ public final class WakeWordService extends Service {
                 say("Opening " + app.label + "." + (learned ? " I'll remember that " + said + " means " + app.label + "." : ""), () -> { AppOpener.open(this, launch); endInteraction(); });
                 return;
             }
+            case LIST_ADD: {
+                try {
+                    java.util.Map<String, List<String>> all = Lists.load(this);
+                    List<String> added = Lists.add(all, c.target, Lists.items(c.message));
+                    if (added == null) { say("Boss, you already have " + Lists.MAX_LISTS + " lists. Clear one first.", this::endInteraction); return; }
+                    Lists.save(this, all);
+                    remember(heard, "list " + c.target + " +" + added.size());
+                    String name = Lists.spoken(c.target);
+                    say(added.isEmpty() ? "Boss, that's already on your " + name + " list."
+                            : "Added " + Lists.join(added) + " to your " + name + " list." + (all.get(c.target).size() > added.size() ? " It has " + all.get(c.target).size() + " items now." : ""), this::endInteraction);
+                } catch (Exception e) { remember(heard, "list not saved: " + e); say("Boss, I couldn't save that.", this::endInteraction); }
+                return;
+            }
+            case LIST_READ: {
+                remember(heard, "read list " + c.target);
+                say(Lists.speak(Lists.load(this), c.target), this::endInteraction);
+                return;
+            }
+            case LIST_REMOVE: {
+                try {
+                    java.util.Map<String, List<String>> all = Lists.load(this);
+                    List<String> gone = Lists.remove(all, c.target, Lists.items(c.message));
+                    Lists.save(this, all);
+                    remember(heard, "list removed " + gone.size());
+                    if (gone.isEmpty()) { say("Boss, " + Lists.join(Lists.items(c.message)) + (c.target.isEmpty() ? " isn't on any list." : " isn't on your " + Lists.spoken(c.target) + " list."), this::endInteraction); return; }
+                    List<String> names = new ArrayList<>(); String where = "";
+                    for (String g : gone) { String[] p = g.split("\\|", 2); names.add(p[1]); where = p[0]; }
+                    say("Done, Boss. Removed " + Lists.join(names) + " from your " + Lists.spoken(where) + " list.", this::endInteraction);
+                } catch (Exception e) { say("Boss, I couldn't change the list.", this::endInteraction); }
+                return;
+            }
+            case LIST_CLEAR: {
+                final java.util.Map<String, List<String>> all = Lists.load(this);
+                final String name = Lists.spoken(c.target);
+                if (!all.containsKey(c.target)) { remember(heard, "no list " + c.target); say("Boss, your " + name + " list is already empty.", this::endInteraction); return; }
+                say("Clear all " + all.get(c.target).size() + " items from your " + name + " list, Boss?", () -> listen(r -> {
+                    boolean yes = false; for (String g : r) if (g != null && VoiceCommand.isYes(g)) { yes = true; break; }
+                    if (!yes) { remember(heard, "list kept"); say("Okay Boss, I kept it.", this::endInteraction); return; }
+                    try { all.remove(c.target); Lists.save(this, all); remember(heard, "list cleared"); say("Cleared your " + name + " list.", this::endInteraction); }
+                    catch (Exception e) { say("Boss, I couldn't clear it.", this::endInteraction); }
+                }));
+                return;
+            }
             case RECALL: {
                 if (c.target.matches("(?:name|full name)")) { remember(heard, "said user's name"); say("You're " + prefs(this).getString(KEY_NAME, "Boss") + ", Boss.", this::endInteraction); return; }
                 String fact = Memory.recall(Memory.all(this), c.target);
@@ -1142,6 +1185,7 @@ public final class WakeWordService extends Service {
                         + "You can talk in Telugu and English mixed, like amma ki call cheyyi or time entha. "
                         + "Make your own routines: say, when I say good night, turn on do not disturb and set an alarm for 6 AM. "
                         + "Track spending: say, I spent 200 on lunch, or, how much did I spend this week. "
+                        + "Keep lists: say, add milk and eggs to my shopping list. "
                         + "Or just ask me anything, and ask follow-up questions without saying Hey Jarvis again.", this::endInteraction);
                 return;
             case SET_NAME: {
