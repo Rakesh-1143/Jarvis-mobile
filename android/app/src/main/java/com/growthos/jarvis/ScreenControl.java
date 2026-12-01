@@ -59,6 +59,10 @@ final class ScreenControl {
     private static final Pattern SHARE_SCREEN = Pattern.compile("^(?:send|share|forward)\\s+(?:this|my|the|a)\\s+(?:screen|screenshot|page|screen shot)(?:\\s+(?:to|with)\\s+(.+))?$"
             + "|^(?:send|share)\\s+(?:a\\s+)?screen ?shot\\s+(?:of (?:this|the|my) (?:screen|page)\\s+)?(?:to|with)\\s+(.+)$"
             + "|^(?:take|capture|grab)\\s+(?:a\\s+)?screen ?shot\\s+and\\s+(?:send|share)\\s+(?:it\\s+)?(?:to|with)\\s+(.+)$|^screen ?shot (?:this )?and (?:send|share) (?:it )?(?:to|with) (.+)$");
+    /** "open the latest notification", "open the WhatsApp notification", "open the message from Ravi" (plain "open notifications" pulls the shade). */
+    private static final Pattern OPEN_NOTIF = Pattern.compile("^open (?:the |my |that )?(?:latest |last |newest |new |recent |top |first )notification(?: from (.+))?$|^open (?:the |my )?notification from (.+)$"
+            + "|^open (?:the |that |my )?(?:latest |last |newest |new )?(?!latest |last |newest |new )(.+?) notification$"
+            + "|^open (?:the |that |my )?(?:latest |last |newest |new )?(?:message|text|mail|email|sms) from (.+)$|^open that notification$");
     private static final Pattern COPY = Pattern.compile("^copy\\s+(?:the\\s+|this\\s+|that\\s+)?(.+)$");
     private static final Pattern NOT_COPY = Pattern.compile("(?:that|this|it|text|the text|all|everything|all the text)");
     private static final Pattern LOOK = Pattern.compile("^(?:what am i looking at|what(?:'s|s| is) (?:this|that)(?: on (?:my|the) screen)?|describe (?:my|the|this) screen|explain (?:this|the|my) (?:screen|page|picture|photo|image|chart|graph|error|message)"
@@ -74,6 +78,13 @@ final class ScreenControl {
             return new String[]{"TYPE_IN", field.equals("box") || field.equals("field") ? "" : field.replaceFirst("\\s+(?:box|field|bar)$", ""), m.group(1)};
         }
         if ((m = ENTER.matcher(t)).matches()) return new String[]{"SCREEN_CMD", "enter:" + (m.group(1) == null ? "enter" : m.group(1)), ""};
+        if ((m = OPEN_NOTIF.matcher(t)).matches()) {
+            String who = null;
+            for (int g = 1; g <= m.groupCount() && who == null; g++) who = m.group(g);
+            who = who == null ? "" : who.replaceFirst("'s$", "").trim();
+            if (who.matches("that|this|it|the|a")) who = "";
+            if (who.split(" ").length <= 4) return new String[]{"OPEN_NOTIF", who, ""};
+        }
         if ((m = SHARE_SCREEN.matcher(t)).matches()) {
             String who = m.group(1) != null ? m.group(1) : m.group(2) != null ? m.group(2) : m.group(3) != null ? m.group(3) : m.group(4);
             who = who == null ? "" : who.replaceFirst("\\s+on whatsapp$", "").trim();

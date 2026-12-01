@@ -1155,6 +1155,15 @@ public final class WakeWordService extends Service {
                 });
                 return;
             }
+            case OPEN_NOTIF: {
+                if (phoneLocked()) { say("Boss, please unlock your phone first.", this::endInteraction); return; }
+                String opened = JarvisNotifications.open(this, c.target);
+                remember(heard, opened == null ? "open notification: reading is off" : opened.isEmpty() ? "no notification for " + c.target : "opened notification " + opened);
+                if (opened == null) say("Boss, turn on notification reading in Jarvis setup first.", this::endInteraction);
+                else if (opened.isEmpty()) say(c.target.isEmpty() ? "Boss, there's no notification to open." : "Boss, I don't see a notification from " + c.target + ".", this::endInteraction);
+                else endInteraction();
+                return;
+            }
             case SHARE_SCREEN: {
                 if (!WhatsAppSender.running()) { remember(heard, "share screen: Jarvis control is off"); say(CONTROL_OFF, this::endInteraction); return; }
                 if (phoneLocked()) { say("Boss, please unlock your phone first.", this::endInteraction); return; }
@@ -1753,7 +1762,7 @@ public final class WakeWordService extends Service {
                         + "Automate it: every day at 10 PM, turn on do not disturb. Or: when I plug in the charger, set volume to 30 percent. "
                         + "And: stop the alarm, snooze, clear all notifications, close all apps, ring volume 50 percent, select all, copy, paste, or where is my phone. "
                         + "Say do it again, undo that, or turn it off, and I'll know what you mean. "
-                        + "On any screen: type hello in the search bar, press enter, scroll to the top, scroll down to Ravi, open the second chat, swipe left, go back twice, long press a message, double tap, refresh, share this, close this popup, paste it in the search bar, delete the last word, open Ravi's chat, send this screen to Ravi, copy the link, summarize this page, or ask what am I looking at. "
+                        + "On any screen: type hello in the search bar, press enter, scroll to the top, scroll down to Ravi, open the second chat, swipe left, go back twice, long press a message, double tap, refresh, share this, close this popup, paste it in the search bar, delete the last word, open Ravi's chat, send this screen to Ravi, open the message from Amma, copy the link, summarize this page, or ask what am I looking at. "
                         + "For bigger jobs just say them, like: open Amazon, search shoes and add the first one to cart. "
                         + "To finish setting me up, say: what do you still need. "
                         + "Ask, any messages from Ravi, then say, reply saying I'm coming. Say, silent for 2 hours, and I'll turn the sound back on by myself. "
