@@ -422,6 +422,8 @@ final class GeminiClient {
             + "QUIET_FOR target=dnd|silent|vibrate, message=+minutes or HH:MM 24-hour end time. BATTERY_ALERT target=up:PERCENT|down:PERCENT|off (full = up:100). "
             + "BRIGHTNESS target=set:0-100|up|down|max|min|auto:on|auto:off. VOLUME_SET target=0-100 (percent). ROTATE target=on|off. SCREEN_TIMEOUT target=seconds. "
             + "TOGGLE target=wifi|bluetooth|airplane mode|mobile data|hotspot|location|battery saver|dark mode|nfc, message=on|off. "
+            + "ALARM_CONTROL target=dismiss|snooze|snooze:MINUTES|timer|all|cancel:HH:MM. NOTIF_CLEAR. PHONE_ACTION target=quick_settings|power_menu|split_screen|last_app|close_all. "
+            + "CLOSE_APP target=app name or \"\" (the app on screen). STREAM_VOLUME target=ring|alarm|notification|call|media:up|down|unmute|0-100. FIND_PHONE. TEXT_EDIT target=select_all|copy|cut|paste|clear. "
             + "VOLUME target=up|down|mute|unmute|max. TORCH target=on|off. DND target=on|off (Do Not Disturb). RINGER target=silent|vibrate|normal. "
             + "SETTINGS target=wifi|bluetooth|mobile data|hotspot|location|display|sound|battery|apps|storage|security|date and time|airplane mode. "
             + "ALARM target=HH:MM 24-hour. TIMER target=seconds. REMINDER target=HH:MM 24-hour or +seconds from now, message=what to remind. "

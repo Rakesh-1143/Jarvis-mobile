@@ -120,6 +120,10 @@ final class Spoken {
             {"^(.+?)\\s+(?:em|emi|emanna)\\s+(?:message\\s+)?(?:pampindi|pampadu|pampaadu|cheppindi|cheppadu|annadu|andi)$", "what did $1 say"},
             // Days until: "christmas ki inka enni rojulu", "amma birthday ki enni rojulu undi"
             {"^(.+?)\\s+(?:ki|ku)\\s+(?:inka\\s+)?(?:enni|entha|enta)\\s+(?:rojulu|days|rojulu undi|rojulu unnayi)(?:\\s+(?:undi|unnayi))?$", "how many days until $1"},
+            // Find the phone: "naa phone ekkada" (before recall, which would look for a saved fact)
+            {"^(?:naa\\s+|na\\s+)?(?:phone|mobile)\\s+ekkada(?:\\s+(?:undi|unnadi|pettanu))?$", "where is my phone"},
+            {"^(?:alarm)\\s+" + STOP + "$", "stop the alarm"},
+            {"^notifications?\\s+(?:clear|teesey|teeseyi)\\s*" + DO + "?$", "clear all notifications"},
             // Recall: "naa keys ekkada", "amma birthday eppudu"
             {"^(?:naa\\s+|na\\s+)?(.+?)\\s+ekkada(?:\\s+(?:unnayi|unnai|undi|pettanu|petta))?$", "where are my $1"},
             {"^(?:naa\\s+|na\\s+)?(.+?\\s+(?:birthday|anniversary))\\s+(?:eppudu|yeppudu)$", "when is my $1"},

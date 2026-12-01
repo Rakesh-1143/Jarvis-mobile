@@ -517,6 +517,60 @@ public final class WhatsAppSender extends AccessibilityService {
         return true;
     }
 
+    /**
+     * Text box editing by voice: select_all, copy, cut, paste, clear. Works on the focused box (or the first one),
+     * never on password boxes. Returns "ok", "none" (no text box), "password", "off" or "failed".
+     */
+    static String edit(String op) {
+        WhatsAppSender s = instance;
+        if (s == null) return "off";
+        AccessibilityNodeInfo root = s.appRoot();
+        if (root == null) return "none";
+        AccessibilityNodeInfo box = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
+        if (box == null || !box.isEditable()) box = firstEditable(root, 0);
+        if (box == null) return "none";
+        if (box.isPassword()) return "password";
+        CharSequence text = box.getText();
+        int len = text == null || box.isShowingHintText() ? 0 : text.length();
+        android.os.Bundle all = new android.os.Bundle();
+        all.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, 0);
+        all.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, len);
+        boolean ok;
+        switch (op) {
+            case "select_all": ok = box.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, all); break;
+            case "copy": box.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, all); ok = box.performAction(AccessibilityNodeInfo.ACTION_COPY); break;
+            case "cut": box.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, all); ok = box.performAction(AccessibilityNodeInfo.ACTION_CUT); break;
+            case "paste": box.performAction(AccessibilityNodeInfo.ACTION_FOCUS); ok = box.performAction(AccessibilityNodeInfo.ACTION_PASTE); break;
+            default: {
+                android.os.Bundle b = new android.os.Bundle();
+                b.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "");
+                ok = box.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b);
+            }
+        }
+        return ok ? "ok" : "failed";
+    }
+
+    /**
+     * On the recent apps screen: removes the card of the app with this name, like swiping it away. Uses the card's own
+     * "Dismiss"/"Close"/"Remove" action, which launchers expose for accessibility. False if not found.
+     */
+    static boolean dismissRecent(String appLabel) {
+        WhatsAppSender s = instance;
+        AccessibilityNodeInfo root = s == null ? null : s.appRoot();
+        if (root == null) return false;
+        AccessibilityNodeInfo[] best = {null};
+        int[] bestScore = {0};
+        findLabel(root, AppMatcher.norm(appLabel), best, bestScore, 0);
+        for (AccessibilityNodeInfo n = best[0]; n != null && bestScore[0] >= 60; n = n.getParent()) {
+            for (AccessibilityNodeInfo.AccessibilityAction a : n.getActionList()) {
+                CharSequence l = a.getLabel();
+                if (l != null && l.toString().toLowerCase(java.util.Locale.ROOT).matches(".*\\b(dismiss|close|remove|clear)\\b.*")) return n.performAction(a.getId());
+            }
+            if (n.getParent() == root) break;
+        }
+        return false;
+    }
+
     /** Home, recent apps, notifications. These work on any screen. */
     static boolean global(int action) {
         WhatsAppSender s = instance;

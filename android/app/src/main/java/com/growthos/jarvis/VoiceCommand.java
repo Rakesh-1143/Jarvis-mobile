@@ -16,7 +16,8 @@ public final class VoiceCommand {
         LIST_ADD, LIST_READ, LIST_REMOVE, LIST_CLEAR, REMINDER_PLAN, REMINDER_LIST, REMINDER_DELETE,
         CONVERT, DAYS_UNTIL, DAY_OF, MESSAGES_FROM, QUIET_FOR, BATTERY_ALERT, REPLY, CHANCE, SPELL, NOTE_FIND,
         BRIGHTNESS, VOLUME_SET, ROTATE, SCREEN_TIMEOUT, TOGGLE,
-        AUTOMATION_SAVE, AUTOMATION_LIST, AUTOMATION_DELETE, UNKNOWN }
+        AUTOMATION_SAVE, AUTOMATION_LIST, AUTOMATION_DELETE,
+        ALARM_CONTROL, NOTIF_CLEAR, PHONE_ACTION, CLOSE_APP, STREAM_VOLUME, FIND_PHONE, TEXT_EDIT, UNKNOWN }
 
     public final Type type;
     /** For OPEN_APP the app name; for SEND_MESSAGE the person's name; for SEARCH the app ("" = web). */
@@ -150,6 +151,7 @@ public final class VoiceCommand {
             case DND: case RINGER: case QUIET_FOR: case VOLUME: case VOLUME_SET: case BRIGHTNESS: case ROTATE: case SCREEN_TIMEOUT: case TORCH:
             case MEDIA: case OPEN_APP: case BRIEFING: case WEATHER: case TIME: case DATE: case BATTERY: case CALENDAR: case NEXT_ALARM:
             case READ_NOTIFICATIONS: case LIST_READ: case ALARM: case TIMER: case TOGGLE: case SEARCH: case HOME: case LOCK: case NAVIGATE:
+            case STREAM_VOLUME: case NOTIF_CLEAR: case CLOSE_APP: case PHONE_ACTION:
             case EXPENSE_TOTAL: case REMINDER_LIST: case MISSED_CALLS:
                 return true;
             default:
@@ -518,6 +520,9 @@ public final class VoiceCommand {
         if (quiet != null) return new VoiceCommand(Type.QUIET_FOR, quiet[0], quiet[1]);
         VoiceCommand rep = reply(t);
         if (rep != null) return rep;
+        // Alarms, notifications, screens, each volume, "where is my phone", text boxes.
+        String[] sys = SystemControl.parse(t);
+        if (sys != null) return new VoiceCommand(Type.valueOf(sys[0]), sys[1]);
         // Phone settings Jarvis changes itself, and switches it flips with Jarvis control.
         String[] dc = DeviceControl.parse(t);
         if (dc != null) return new VoiceCommand(Type.valueOf(dc[0]), dc[1]);
@@ -805,6 +810,18 @@ public final class VoiceCommand {
                 return t.isEmpty() || t.split(" ").length > 3 ? null : new VoiceCommand(type, t);
             case REPLY:
                 return new VoiceCommand(type, "", m);
+            case ALARM_CONTROL:
+                return tl.matches("dismiss|snooze|snooze:\\d{1,2}|timer|all|cancel:[0-2]\\d:[0-5]\\d") ? new VoiceCommand(type, tl) : null;
+            case NOTIF_CLEAR: case FIND_PHONE:
+                return new VoiceCommand(type, "");
+            case PHONE_ACTION:
+                return tl.matches("quick_settings|power_menu|split_screen|last_app|close_all") ? new VoiceCommand(type, tl) : null;
+            case CLOSE_APP:
+                return tl.length() > 40 ? null : new VoiceCommand(type, tl);
+            case STREAM_VOLUME:
+                return tl.matches("(?:ring|alarm|notification|call|media):(?:up|down|unmute|\\d{1,2}|100)") ? new VoiceCommand(type, tl) : null;
+            case TEXT_EDIT:
+                return tl.matches("select_all|copy|cut|paste|clear") ? new VoiceCommand(type, tl) : null;
             case BRIGHTNESS:
                 return tl.matches("set:(?:\\d|[1-9]\\d|100)|up|down|max|min|auto:on|auto:off") ? new VoiceCommand(type, tl) : null;
             case VOLUME_SET:

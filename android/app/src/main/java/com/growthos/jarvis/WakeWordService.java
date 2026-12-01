@@ -892,6 +892,18 @@ public final class WakeWordService extends Service {
         execute(said.get(0), steps.get(0), java.util.Collections.singletonList(said.get(0)), null, true);
     }
 
+    /** "Close all apps": tap "Clear all" on the recent apps screen; scroll to find it (Pixel keeps it at the end). */
+    private void clearAllStep(int attempt, int myTurn) {
+        main.postDelayed(() -> {
+            if (mode != Mode.RESPONDING || myTurn != turn) return;
+            String hit = WhatsAppSender.tap("clear all");
+            if (hit == null) hit = WhatsAppSender.tap("close all");
+            if (hit != null && hit.toLowerCase(Locale.ROOT).matches(".*\\b(clear|close)\\s+all\\b.*")) { say("Closed all apps, Boss.", this::endInteraction); return; }
+            if (attempt < 6) { WhatsAppSender.scroll(true); clearAllStep(attempt + 1, myTurn); return; }
+            say("Boss, I opened recent apps. Tap Clear all.", this::endInteraction);
+        }, attempt == 0 ? 1000 : 450);
+    }
+
     /** Runs a saved routine's steps one after another (the same queue as multi-step commands). */
     private void runRoutine(String heard, List<String> stepTexts, List<String> guesses) {
         List<VoiceCommand> steps = new ArrayList<>();
@@ -981,6 +993,83 @@ public final class WakeWordService extends Service {
                 main.removeCallbacks(watchdog);
                 main.postDelayed(watchdog, RESPONSE_WATCHDOG_MS);
                 Toggles.flip(this, c.target, on, r -> { if (mode == Mode.RESPONDING && myTurn == turn) say(r, this::endInteraction); });
+                return;
+            }
+            case FIND_PHONE: {
+                remember(heard, "find my phone");
+                say("I'm here, Boss!", () -> { SystemControl.ringPhone(this); endInteraction(); });
+                return;
+            }
+            case ALARM_CONTROL: {
+                remember(heard, "alarm " + c.target);
+                AppOpener.open(this, SystemControl.alarmIntent(c.target).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); // first: a ringing alarm stops at once
+                say(SystemControl.alarmWords(c.target), this::endInteraction);
+                return;
+            }
+            case NOTIF_CLEAR: {
+                int n = JarvisNotifications.clearAll();
+                remember(heard, "cleared notifications " + n);
+                say(n < 0 ? "Boss, turn on notification reading in Jarvis setup first." : n == 0 ? "Boss, there are no notifications to clear."
+                        : "Cleared " + n + (n == 1 ? " notification" : " notifications") + ", Boss.", this::endInteraction);
+                return;
+            }
+            case STREAM_VOLUME: { remember(heard, "volume " + c.target); say(SystemControl.volume(this, c.target), this::endInteraction); return; }
+            case TEXT_EDIT: {
+                if (!WhatsAppSender.running()) { remember(heard, "text edit: Jarvis control is off"); say(CONTROL_OFF, this::endInteraction); return; }
+                if (phoneLocked()) { say("Boss, please unlock your phone first.", this::endInteraction); return; }
+                String r = WhatsAppSender.edit(c.target);
+                remember(heard, "text " + c.target + ": " + r);
+                String done = c.target.equals("select_all") ? "Selected all the text" : c.target.equals("copy") ? "Copied" : c.target.equals("cut") ? "Cut"
+                        : c.target.equals("paste") ? "Pasted" : "Cleared the text";
+                say(r.equals("ok") ? done + ", Boss." : r.equals("none") ? "Boss, there's no text box on the screen." : r.equals("password") ? "Boss, I don't touch password boxes."
+                        : "Boss, that didn't work in this app.", this::endInteraction);
+                return;
+            }
+            case PHONE_ACTION: {
+                if (!WhatsAppSender.running()) { remember(heard, "phone action: Jarvis control is off"); say(CONTROL_OFF, this::endInteraction); return; }
+                if (phoneLocked() && !c.target.equals("power_menu")) { say("Boss, please unlock your phone first.", this::endInteraction); return; }
+                remember(heard, "phone " + c.target);
+                int A_QUICK = android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS, A_POWER = android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_POWER_DIALOG,
+                        A_SPLIT = android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_TOGGLE_SPLIT_SCREEN, A_RECENTS = android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_RECENTS;
+                switch (c.target) {
+                    case "quick_settings": say(WhatsAppSender.global(A_QUICK) ? "Here are your quick settings, Boss." : "Boss, Android didn't let me open them.", this::endInteraction); return;
+                    case "power_menu": say(WhatsAppSender.global(A_POWER) ? "Power menu, Boss." : "Boss, Android didn't let me open it.", this::endInteraction); return;
+                    case "split_screen": say(WhatsAppSender.global(A_SPLIT) ? "Split screen, Boss. Pick the second app." : "Boss, this app or phone doesn't allow split screen.", this::endInteraction); return;
+                    case "last_app":
+                        WhatsAppSender.global(A_RECENTS);
+                        main.postDelayed(() -> { WhatsAppSender.global(A_RECENTS); say("Switched, Boss.", this::endInteraction); }, 400);
+                        return;
+                    default: { // close_all: recent apps, then its "Clear all" button (scrolling to it if needed)
+                        WhatsAppSender.global(A_RECENTS);
+                        final int myTurn = turn;
+                        clearAllStep(0, myTurn);
+                        return;
+                    }
+                }
+            }
+            case CLOSE_APP: {
+                String pkg; String label;
+                if (c.target.isEmpty()) { pkg = WhatsAppSender.foregroundApp(); label = pkg == null ? null : appLabel(pkg); }
+                else { AppMatcher.App a = AppMatcher.match(c.target, launcherApps()); pkg = a == null ? null : a.packageName; label = a == null ? null : a.label; }
+                remember(heard, "close " + (pkg == null ? c.target : pkg));
+                if (pkg == null) { say(c.target.isEmpty() ? "Boss, turn on Jarvis control so I can see which app is open." : "Boss, I couldn't find an app called " + c.target + ".", this::endInteraction); return; }
+                if (pkg.equals(getPackageName())) { say("Boss, I can't close myself. Say: stop listening.", this::endInteraction); return; }
+                final String p = pkg, l = label;
+                if (WhatsAppSender.running() && Build.VERSION.SDK_INT >= 34) {
+                    // Android 14+ only lets apps end their own processes, so remove the app's card from recent apps instead.
+                    WhatsAppSender.global(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_RECENTS);
+                    final int myTurn = turn;
+                    main.postDelayed(() -> {
+                        if (mode != Mode.RESPONDING || myTurn != turn) return;
+                        boolean ok = WhatsAppSender.dismissRecent(l);
+                        WhatsAppSender.global(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME);
+                        say(ok ? "Closed " + l + ", Boss." : "Boss, I sent " + l + " to the background. Your phone didn't let me close it fully.", this::endInteraction);
+                    }, 1200);
+                    return;
+                }
+                if (WhatsAppSender.running()) WhatsAppSender.global(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME);
+                else AppOpener.open(this, new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                main.postDelayed(() -> say(SystemControl.close(this, p) ? "Closed " + l + ", Boss." : "Boss, I sent " + l + " to the background.", this::endInteraction), 800);
                 return;
             }
             case CHANCE: remember(heard, "chance " + c.target); say(Quick.play(c.target, new java.util.Random()), this::endInteraction); return;
@@ -1456,6 +1545,7 @@ public final class WakeWordService extends Service {
                         + "Convert units, like 10 km in miles, and count days, like how many days until Christmas. "
                         + "Control the phone: brightness 50 percent, volume to 30 percent, turn on Bluetooth, auto rotate off. "
                         + "Automate it: every day at 10 PM, turn on do not disturb. Or: when I plug in the charger, set volume to 30 percent. "
+                        + "And: stop the alarm, snooze, clear all notifications, close all apps, ring volume 50 percent, select all, copy, paste, or where is my phone. "
                         + "Ask, any messages from Ravi, then say, reply saying I'm coming. Say, silent for 2 hours, and I'll turn the sound back on by myself. "
                         + "Or just ask me anything, and ask follow-up questions without saying Hey Jarvis again.", this::endInteraction);
                 return;
