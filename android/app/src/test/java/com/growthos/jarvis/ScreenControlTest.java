@@ -158,6 +158,45 @@ public class ScreenControlTest {
         assertEquals("NOTIFICATIONS []", said("open notifications")); // pulls down the shade, as before
     }
 
+    @Test public void teluguEnglishScreen() {
+        assertEquals("SCROLL [down]", said("kindaki scroll cheyyi"));
+        assertEquals("SCROLL [up]", said("paiki scroll cheyyi"));
+        assertEquals("SCREEN_CMD [scroll_top]", said("pai varaku scroll cheyyi"));
+        assertEquals("SCREEN_CMD [scroll_bottom]", said("kinda varaku vellu"));
+        assertEquals("SCREEN_CMD [find:ravi]", said("ravi kanipinche varaku scroll cheyyi"));
+        assertEquals("TYPE_IN [search] [biryani]", said("search bar lo biryani type cheyyi"));
+        assertEquals("TYPE_IN [search!] [biryani]", said("ikkada biryani vetuku"));
+        assertEquals("TAP [send]", said("send nokku"));
+        assertEquals("TAP [settings]", said("settings meeda click cheyyi"));
+        assertEquals("PHOTO", VoiceCommand.parse("photo click cheyyi").type.name()); // still a photo
+        assertEquals("TEXT_EDIT [copy]", said("copy cheyyi"));
+        assertEquals("TEXT_EDIT [paste]", said("paste cheyyi"));
+        assertEquals("COPY_TEXT [link]", said("link copy cheyyi"));
+        assertEquals("SCREEN_CMD [paste:message]", said("message box lo paste cheyyi"));
+        assertEquals("TEXT_EDIT [delete_word]", said("chivari padam delete cheyyi"));
+        assertEquals("READ_SCREEN []", said("screen chadhuvu"));
+        assertEquals("SCREEN_LOOK []", said("screen lo emundi"));
+        assertEquals("OPEN_CHAT [ravi]", said("ravi chat open cheyyi"));
+        assertEquals("PLAY_ITEM [1] [chat]", said("modati chat open cheyyi"));
+        assertEquals("PLAY_ITEM [2] [video]", said("rendo video play cheyyi"));
+        assertEquals("PLAY_ITEM [1] [video]", said("first video play cheyyi"));
+        assertEquals("SCREEN_CMD [zoom_in]", said("zoom cheyyi"));
+        assertEquals("SCREEN_CMD [hide_keyboard]", said("keyboard teeseyi"));
+        assertEquals("SCREEN_CMD [refresh]", said("refresh cheyyi"));
+        assertEquals("SCREEN_CMD [dismiss]", said("popup close cheyyi"));
+        assertEquals("SHARE_SCREEN [ravi]", said("screenshot teesi ravi ki pampu"));
+        assertEquals("SCREEN_LOOK [Summarize the page on this screen in 3 short spoken sentences.]", said("ee page summary cheppu"));
+        assertEquals("SCREEN_LOOK [Translate the main text on this screen into Telugu. Say only the translation.]", said("idi telugu lo translate cheyyi"));
+        assertEquals("OPEN_NOTIF [amma]", said("amma message open cheyyi"));
+        assertEquals(Arrays.asList("go back", "go back"), VoiceCommand.stepTexts("rendu sarlu venakki vellu"));
+        assertEquals(true, VoiceCommand.repeats("rendu sarlu venakki vellu"));
+        // Unchanged Telugu
+        assertEquals("CALL [amma]", said("amma ki call cheyyi"));
+        assertEquals("OPEN_APP [youtube]", said("youtube open cheyyi"));
+        assertEquals("BACK []", said("venakki vellu"));
+        assertEquals("TORCH [on]", said("torch on cheyyi"));
+    }
+
     @Test public void copyAndLook() {
         assertEquals("COPY_TEXT [link]", said("copy the link"));
         assertEquals("COPY_TEXT [ravi's number]", said("copy ravi's number"));
