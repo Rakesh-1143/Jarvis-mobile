@@ -14,7 +14,7 @@ public final class VoiceCommand {
         LEARNED, RESET_LEARNING, TEACH, CORRECT, STOP_LISTENING, CANCEL, DAILY_BRIEFING,
         ROUTINE_SAVE, ROUTINE_LIST, ROUTINE_DELETE, EXPENSE_ADD, EXPENSE_TOTAL, EXPENSE_UNDO, RECALL,
         LIST_ADD, LIST_READ, LIST_REMOVE, LIST_CLEAR, REMINDER_PLAN, REMINDER_LIST, REMINDER_DELETE,
-        CONVERT, DAYS_UNTIL, DAY_OF, MESSAGES_FROM, QUIET_FOR, BATTERY_ALERT, REPLY, UNKNOWN }
+        CONVERT, DAYS_UNTIL, DAY_OF, MESSAGES_FROM, QUIET_FOR, BATTERY_ALERT, REPLY, CHANCE, SPELL, NOTE_FIND, UNKNOWN }
 
     public final Type type;
     /** For OPEN_APP the app name; for SEND_MESSAGE the person's name; for SEARCH the app ("" = web). */
@@ -414,6 +414,9 @@ public final class VoiceCommand {
     private static final Pattern REMIND_AT2 = Pattern.compile("^remind me\\s+(?:at|by)\\s+" + CLOCK + "\\s+(?:to\\s+|about\\s+)?(.+)$");
     private static final Pattern REMIND_IN = Pattern.compile("^remind me\\s+(?:to\\s+|about\\s+)?(.+?)\\s+in\\s+(\\d+)\\s*(minutes?|mins?|hours?|hrs?|seconds?)$|^remind me\\s+in\\s+(\\d+)\\s*(minutes?|mins?|hours?|hrs?|seconds?)\\s+(?:to\\s+|about\\s+)?(.+)$");
     private static final Pattern NOTE = Pattern.compile("^(?:take|make|add|write|save)\\s+(?:a\\s+)?note(?:\\s+that|\\s+saying|\\s*:)?\\s+(.+)$|^note\\s+(?:down\\s+|that\\s+)?(.+)$");
+    /** "read my note about wifi", "do I have a note about passport", "search my notes for bank" (stays on the phone). */
+    private static final Pattern NOTE_FIND_P = Pattern.compile("^(?:read|find|search|show|check|open)\\s+(?:my\\s+|the\\s+)?notes?\\s+(?:about|for|on|with|that says)\\s+(.+)$"
+            + "|^do i have (?:a|any)\\s+notes?\\s+(?:about|on|for)\\s+(.+)$|^(?:search|look in|check)\\s+(?:my\\s+)?notes\\s+(?:for\\s+)?(.+)$");
     private static final Pattern READ_NOTES = Pattern.compile("^(?:read|show|tell me|what are)\\s+(?:me\\s+)?(?:my\\s+|the\\s+)?notes?$|^my notes$");
     private static final Pattern CLEAR_NOTES = Pattern.compile("^(?:delete|clear|remove|erase)\\s+(?:all\\s+)?(?:my\\s+|the\\s+)?notes?$");
     private static final Pattern NAVIGATE = Pattern.compile("^(?:navigate|navigation|directions|direction|take me|drive|route|show me the way)\\s+(?:me\\s+)?(?:to\\s+|for\\s+)?(.+)$|^how (?:do i|to|can i) (?:go|get|reach) (?:to\\s+)?(.+)$");
@@ -491,6 +494,12 @@ public final class VoiceCommand {
         if (quiet != null) return new VoiceCommand(Type.QUIET_FOR, quiet[0], quiet[1]);
         VoiceCommand rep = reply(t);
         if (rep != null) return rep;
+        String luck = Quick.chance(t);
+        if (luck != null) return new VoiceCommand(Type.CHANCE, luck);
+        String word = Quick.spellWord(t);
+        if (word != null) return new VoiceCommand(Type.SPELL, word);
+        m = NOTE_FIND_P.matcher(t);
+        if (m.matches()) return new VoiceCommand(Type.NOTE_FIND, (m.group(1) != null ? m.group(1) : m.group(2) != null ? m.group(2) : m.group(3)).trim());
         // "tell me when the battery is full": before the battery-level question, which matches any "battery" sentence.
         String alert = BatteryAlert.parse(t);
         if (alert != null) return new VoiceCommand(Type.BATTERY_ALERT, alert);
@@ -811,7 +820,7 @@ public final class VoiceCommand {
             case READ_NOTIFICATIONS: case READ_NOTES: case CLEAR_NOTES: case READ_SCREEN: case TAP: case TYPE: case SET_NAME: case SCREENSHOT:
             case BRIEFING: case CALENDAR: case MISSED_CALLS: case CALL_BACK: case REMEMBER: case FORGET: case READ_MEMORY: case SCREEN_TASK:
             case LEARNED: case RESET_LEARNING: case TEACH: case CORRECT: case ROUTINE_SAVE: case ROUTINE_LIST: case ROUTINE_DELETE:
-            case EXPENSE_ADD: case EXPENSE_TOTAL: case EXPENSE_UNDO: case RECALL: case LIST_READ: case LIST_REMOVE: case LIST_CLEAR: case REMINDER_LIST: case REMINDER_DELETE: case MESSAGES_FROM:
+            case EXPENSE_ADD: case EXPENSE_TOTAL: case EXPENSE_UNDO: case RECALL: case LIST_READ: case LIST_REMOVE: case LIST_CLEAR: case REMINDER_LIST: case REMINDER_DELETE: case MESSAGES_FROM: case NOTE_FIND:
                 return true;
             default:
                 return false;
