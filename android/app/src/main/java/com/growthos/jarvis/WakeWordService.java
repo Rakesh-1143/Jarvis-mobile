@@ -952,6 +952,29 @@ public final class WakeWordService extends Service {
                 say("Opening " + app.label + "." + (learned ? " I'll remember that " + said + " means " + app.label + "." : ""), () -> { AppOpener.open(this, launch); endInteraction(); });
                 return;
             }
+            case EXPENSE_ADD: {
+                try {
+                    Expenses.Entry e = Expenses.add(this, Double.parseDouble(c.target), c.message);
+                    remember(heard, "expense " + c.target + " " + e.category);
+                    double today = Expenses.total(Expenses.all(this), "today", "", System.currentTimeMillis());
+                    say("Noted, Boss: " + Expenses.money(e.amount) + " rupees for " + c.message + "."
+                            + (today > e.amount ? " Today's total: " + Expenses.money(today) + " rupees." : ""), this::endInteraction);
+                } catch (Exception ex) { remember(heard, "expense not saved: " + ex); say("Boss, I couldn't save that expense.", this::endInteraction); }
+                return;
+            }
+            case EXPENSE_TOTAL: {
+                remember(heard, "spending " + c.target + (c.message.isEmpty() ? "" : " " + c.message));
+                say(Expenses.summary(Expenses.all(this), c.target, c.message, System.currentTimeMillis()), this::endInteraction);
+                return;
+            }
+            case EXPENSE_UNDO: {
+                try {
+                    Expenses.Entry gone = Expenses.undo(this);
+                    remember(heard, gone == null ? "no expense to delete" : "expense deleted");
+                    say(gone == null ? "Boss, there are no expenses to delete." : "Deleted " + Expenses.money(gone.amount) + " rupees for " + gone.note + ".", this::endInteraction);
+                } catch (Exception ex) { say("Boss, I couldn't delete it.", this::endInteraction); }
+                return;
+            }
             case ROUTINE_SAVE: {
                 List<String> steps = java.util.Arrays.asList(c.message.split(" \\| "));
                 if (!Routines.save(this, c.target, steps)) {
@@ -1108,6 +1131,7 @@ public final class WakeWordService extends Service {
                         + "switch Do Not Disturb or silent mode, do maths, and tap, type or scroll on the screen. Tell me to remember things about you. I also learn from my mistakes: if I open the wrong app, say wrong app, or I meant, and the app. "
                         + "You can talk in Telugu and English mixed, like amma ki call cheyyi or time entha. "
                         + "Make your own routines: say, when I say good night, turn on do not disturb and set an alarm for 6 AM. "
+                        + "Track spending: say, I spent 200 on lunch, or, how much did I spend this week. "
                         + "Or just ask me anything, and ask follow-up questions without saying Hey Jarvis again.", this::endInteraction);
                 return;
             case SET_NAME: {

@@ -39,7 +39,7 @@ final class Spoken {
             + "chadhuvu|chaduvu|chadavu|pampu|pampandi|cheppu|penchu|pencu|thagginchu|tagginchu|vellu|vetuku|vethuku|entha|enta|ela|undi|vundi|"
             + "nimishalu|nimishala|gantalu|gantala|varsham|vatavaranam|dhanyavadalu|venakki|venaki|vinadam|vinatam|gurtu|chupinchu|choopinchu|"
             + "terichu|teruvu|ippudu|ivvala|ivala|poddunna|udayam|sayantram|saayantram|ratri|raatri|pata|paata|patalu|taruvati|taruvatha|"
-            + "okati|rendu|moodu|naalugu|aidu|aaru|enimidi|tommidi|padi|pannendu|ani)\\b");
+            + "okati|rendu|moodu|naalugu|aidu|aaru|enimidi|tommidi|padi|pannendu|ani|kharchu|karchu|kharchayindi|pettanu|kosam)\\b");
 
     static boolean hasTelugu(String t) { return t != null && TELUGU.matcher(t).find(); }
 
@@ -105,6 +105,11 @@ final class Spoken {
             {"^(?:venakki|venaki|back)(?:\\s+" + GO + ")?$", "go back"},
             {"^home\\s*(?:" + TO + ")?\\s+" + GO + "$", "go home"},
             {"^(?:vinadam|vinatam|vinadaniki|listening)\\s+" + STOP + "$", "stop listening"},
+            // Spending: "lunch ki 200 kharchu", "petrol ki 500 pettanu", "ivvala entha kharchu ayyindi"
+            {"^(.+?)\\s+(?:ki|ku|kosam)\\s+(\\d{1,7}(?:\\.\\d{1,2})?)\\s*(?:rupees|rs)?\\s+(?:kharchu|karchu|kharchayindi|kharchu ayyindi|pettanu|ichanu|katti|kattanu)(?:\\s+ayyindi)?$", "spent $2 on $1"},
+            {"^(?:ivvala|ee roju|eeroju)\\s+(?:entha|enta)\\s+(?:kharchu|karchu)(?:\\s+(?:ayyindi|pettanu|chesanu))?$", "how much did i spend today"},
+            {"^(?:ee vaaram|ee varam|ee week)\\s+(?:entha|enta)\\s+(?:kharchu|karchu)(?:\\s+(?:ayyindi|pettanu|chesanu))?$", "how much did i spend this week"},
+            {"^(?:ee nela|ee month)\\s+(?:entha|enta)\\s+(?:kharchu|karchu)(?:\\s+(?:ayyindi|pettanu|chesanu))?$", "how much did i spend this month"},
             // Maths: "25 into 4 entha"
             {"^(.*\\d.*?)\\s+(?:entha|enta)$", "what is $1"},
     };
@@ -162,6 +167,11 @@ final class Spoken {
         s = b.toString();
         for (int i = TENS.length - 1; i >= 2; i--) s = s.replaceAll("\\b" + TENS[i] + "\\b", String.valueOf(i * 10));
         for (int i = UNITS.length - 1; i >= 0; i--) s = s.replaceAll("\\b" + UNITS[i] + "\\b", String.valueOf(i));
+        // Big amounts: "2 hundred" → 200, "2 thousand 5 hundred" → 2500, "1 lakh 50 thousand" → 150000.
+        s = s.replaceAll("\\ba (hundred|thousand|lakh)\\b", "1 $1");
+        s = multiply(s, "hundred", 100);
+        s = multiply(s, "thousand", 1000);
+        s = multiply(s, "lakhs?", 100000);
         // Clock idioms, now with digits: "6 o'clock", "6 oh 5", "half past 6", "quarter to 7"
         s = s.replaceAll("\\b(\\d{1,2}) o'? ?clock\\b", "$1")
                 .replaceAll("\\b(\\d{1,2}) (?:oh|o) (\\d)\\b", "$1:0$2");
@@ -169,6 +179,20 @@ final class Spoken {
         s = replaceClock(QUARTER_PAST, s, 0, 15);
         s = replaceClock(QUARTER_TO, s, -1, 45);
         return s.replaceAll("\\s+", " ").trim();
+    }
+
+    /** "2 thousand 500" → "2500"; "5 hundred and 50" → "550". */
+    private static String multiply(String s, String word, int factor) {
+        Matcher m = Pattern.compile("\\b(\\d+) " + word + "\\b(?: and)?(?: (\\d+)\\b)?").matcher(s);
+        StringBuffer b = new StringBuffer();
+        while (m.find()) {
+            long rest = m.group(2) == null ? 0 : Long.parseLong(m.group(2));
+            if (rest >= factor) rest = 0; // "2 hundred 300" is not one number: keep only the first part
+            String tail = m.group(2) != null && rest == 0 && !m.group(2).equals("0") ? " " + m.group(2) : "";
+            m.appendReplacement(b, (Long.parseLong(m.group(1)) * factor + rest) + tail);
+        }
+        m.appendTail(b);
+        return b.toString();
     }
 
     private static String replaceClock(Pattern p, String s, int hourShift, int minute) {

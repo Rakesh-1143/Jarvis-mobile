@@ -12,7 +12,7 @@ public final class VoiceCommand {
         READ_NOTIFICATIONS, WHATSAPP_CALL, REMINDER, NOTE, READ_NOTES, CLEAR_NOTES, NAVIGATE, WEATHER, PHOTO, HELP, SET_NAME, SPEECH_SPEED, TAP, TYPE, HOME, RECENTS, NOTIFICATIONS, READ_SCREEN, REPEAT, SCREENSHOT, LOCK, UNLOCK, CHANGE_VOICE,
         BRIEFING, NEXT_ALARM, CALENDAR, DND, RINGER, CALCULATE, MISSED_CALLS, CALL_BACK, REMEMBER, FORGET, READ_MEMORY, SCREEN_TASK,
         LEARNED, RESET_LEARNING, TEACH, CORRECT, STOP_LISTENING, CANCEL, DAILY_BRIEFING,
-        ROUTINE_SAVE, ROUTINE_LIST, ROUTINE_DELETE, UNKNOWN }
+        ROUTINE_SAVE, ROUTINE_LIST, ROUTINE_DELETE, EXPENSE_ADD, EXPENSE_TOTAL, EXPENSE_UNDO, UNKNOWN }
 
     public final Type type;
     /** For OPEN_APP the app name; for SEND_MESSAGE the person's name; for SEARCH the app ("" = web). */
@@ -61,7 +61,8 @@ public final class VoiceCommand {
     private static final Pattern CANCEL = Pattern.compile("^(?:cancel|nothing|never mind|nevermind|no|stop)$");
 
     public static VoiceCommand parse(String text) {
-        String t = text == null ? "" : text.toLowerCase(Locale.ROOT).replaceAll("[.!?,]+", " ").replaceAll("\\s+", " ").trim();
+        // Punctuation goes, except a dot inside a number ("99.50 rupees", "6.30").
+        String t = text == null ? "" : text.toLowerCase(Locale.ROOT).replaceAll("(?<!\\d)\\.|\\.(?!\\d)", " ").replaceAll("[!?,]+", " ").replaceAll("\\s+", " ").trim();
         t = t.replaceFirst("^(?:hey\\s+)?(?:jarvis|kalki)\\s+", "");
         // Polite starts: "can you", "please", "I want to", "boss" ...
         String before;
@@ -142,6 +143,50 @@ public final class VoiceCommand {
     private static final Pattern ROUTINE_LIST_P = Pattern.compile("^(?:what are|list|show|tell me|read)\\s+(?:all\\s+)?(?:of\\s+)?(?:my\\s+|the\\s+)?routines$|^(?:my|all) routines$|^which routines do i have$");
     private static final Pattern ROUTINE_DELETE_P = Pattern.compile("^(?:delete|remove|forget|erase|cancel)\\s+(?:the\\s+|my\\s+)?routine\\s+(?:called\\s+|named\\s+)?(.+)$|^(?:delete|remove|forget|erase|cancel)\\s+(?:the\\s+|my\\s+)?(.+?)\\s+routine$");
     static final int MAX_ROUTINE_STEPS = 5;
+
+    // ---------- spending: "I spent 200 on lunch", "how much did I spend this week" ----------
+    private static final String AMOUNT = "(?:rs\\.?\\s*|rupees\\s+|inr\\s*|₹\\s*)?(\\d{1,7}(?:\\.\\d{1,2})?)\\s*(?:rs|rupees|rupee|bucks|inr)?";
+    private static final Pattern EXPENSE_ADD_P = Pattern.compile("^(?:i\\s+)?(?:just\\s+)?(?:spent|spend|paid|pay)\\s+" + AMOUNT + "\\s+(?:on|for|at|to)\\s+(.+)$"
+            + "|^(?:add|log|note|record|save)\\s+(?:an?\\s+|my\\s+)?(?:expense|spending)\\s+(?:of\\s+)?" + AMOUNT + "\\s+(?:for|on)\\s+(.+)$"
+            + "|^(?:i\\s+)?(?:bought|got)\\s+(.+?)\\s+for\\s+" + AMOUNT + "$");
+    private static final String PERIOD = "(today|yesterday|this week|last week|this month|last month|so far|in total|till now|overall)";
+    private static final Pattern EXPENSE_TOTAL_P = Pattern.compile("^how much (?:did|have) i (?:spent|spend)(?:\\s+(?:on|for)\\s+([a-z ]+?))?(?:\\s+" + PERIOD + ")?$"
+            + "|^(?:what are |show |tell me |read )?(?:my\\s+)?(?:expenses?|spending|kharchu)(?:\\s+(?:for\\s+)?" + PERIOD + ")?$"
+            + "|^(?:total|how much)\\s+(?:spent|spending|expenses?)(?:\\s+" + PERIOD + ")?$");
+    private static final Pattern EXPENSE_UNDO_P = Pattern.compile("^(?:delete|remove|undo|cancel|erase)\\s+(?:the\\s+|my\\s+)?last\\s+(?:expense|spending|entry)$");
+
+    /** "this week" → "week"; unknown or none → default. */
+    private static String period(String p, String fallback) {
+        if (p == null) return fallback;
+        switch (p) {
+            case "today": case "yesterday": case "last week": case "last month": return p;
+            case "this week": return "week";
+            case "this month": return "month";
+            default: return "all";
+        }
+    }
+
+    static VoiceCommand expense(String t) {
+        Matcher m = EXPENSE_ADD_P.matcher(t);
+        if (m.matches()) {
+            String amount = m.group(1) != null ? m.group(1) : m.group(3) != null ? m.group(3) : m.group(6);
+            String note = m.group(2) != null ? m.group(2) : m.group(4) != null ? m.group(4) : m.group(5);
+            double v;
+            try { v = Double.parseDouble(amount); } catch (Exception e) { return null; }
+            if (v <= 0 || v >= Expenses.MAX_AMOUNT || note == null || note.trim().isEmpty()) return null;
+            return new VoiceCommand(Type.EXPENSE_ADD, amount, note.trim().replaceFirst("^(?:the|a|an|my)\\s+", ""));
+        }
+        m = EXPENSE_TOTAL_P.matcher(t);
+        if (m.matches()) {
+            String what = m.group(1) == null ? "" : m.group(1).trim();
+            String cat = what.isEmpty() ? "" : Expenses.isCategory(what) ? what : Expenses.category(what);
+            if (!what.isEmpty() && cat.equals("other") && !what.equals("other")) cat = "";
+            String p = m.group(2) != null ? m.group(2) : m.group(3) != null ? m.group(3) : m.group(4);
+            return new VoiceCommand(Type.EXPENSE_TOTAL, period(p, "month"), cat);
+        }
+        if (EXPENSE_UNDO_P.matcher(t).matches()) return new VoiceCommand(Type.EXPENSE_UNDO, "");
+        return null;
+    }
 
     /**
      * A new routine, or null. Commas are gone by now, so the name is the shortest start (1 to 4 words) whose
@@ -374,6 +419,8 @@ public final class VoiceCommand {
             if (said.split(" ").length <= 4) return new VoiceCommand(Type.TEACH, said, app.replaceFirst("^(?:the\\s+)", "").replaceFirst("\\s+(?:app|application)$", ""));
         }
         if (HELP.matcher(t).matches()) return new VoiceCommand(Type.HELP, "");
+        VoiceCommand spend = expense(t);
+        if (spend != null) return spend;
         if (ROUTINE_LIST_P.matcher(t).matches()) return new VoiceCommand(Type.ROUTINE_LIST, "");
         m = ROUTINE_DELETE_P.matcher(t);
         if (m.matches()) return new VoiceCommand(Type.ROUTINE_DELETE, (m.group(1) != null ? m.group(1) : m.group(2)).trim());
@@ -573,6 +620,15 @@ public final class VoiceCommand {
                 return new VoiceCommand(type, tl.equals("default") ? "default" : "next");
             case ROUTINE_LIST:
                 return new VoiceCommand(type, "");
+            case EXPENSE_ADD: {
+                double v;
+                try { v = Double.parseDouble(t); } catch (Exception e) { return null; }
+                return v > 0 && v < Expenses.MAX_AMOUNT && !m.isEmpty() ? new VoiceCommand(type, t, m) : null;
+            }
+            case EXPENSE_TOTAL:
+                return tl.matches("today|yesterday|week|last week|month|last month|all") ? new VoiceCommand(type, tl, Expenses.isCategory(m) ? m : "") : null;
+            case EXPENSE_UNDO:
+                return new VoiceCommand(type, "");
             case DAILY_BRIEFING: {
                 if (tl.equals("off")) return new VoiceCommand(type, "off");
                 String c = hhmm(tl);
@@ -609,6 +665,7 @@ public final class VoiceCommand {
             case READ_NOTIFICATIONS: case READ_NOTES: case CLEAR_NOTES: case READ_SCREEN: case TAP: case TYPE: case SET_NAME: case SCREENSHOT:
             case BRIEFING: case CALENDAR: case MISSED_CALLS: case CALL_BACK: case REMEMBER: case FORGET: case READ_MEMORY: case SCREEN_TASK:
             case LEARNED: case RESET_LEARNING: case TEACH: case CORRECT: case ROUTINE_SAVE: case ROUTINE_LIST: case ROUTINE_DELETE:
+            case EXPENSE_ADD: case EXPENSE_TOTAL: case EXPENSE_UNDO:
                 return true;
             default:
                 return false;
