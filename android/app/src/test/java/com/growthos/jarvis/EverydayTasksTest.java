@@ -52,11 +52,35 @@ public class EverydayTasksTest {
         assertEquals("CONNECT [wifi] [jio fiber 5g]", said("connect to wifi called jio fiber 5g"));
         assertEquals("CONNECT [bluetooth] [earbuds]", said("connect my earbuds"));
         assertEquals("CONNECT [bluetooth] [car]", said("connect to my car via bluetooth"));
+        assertEquals("TOGGLE [night light] [on]", said("turn on night light"));
+        assertEquals("TOGGLE [night light] [off]", said("turn off eye comfort"));
+        assertEquals("TOGGLE [night light] [on]", said("enable reading mode"));
+        assertEquals(true, Toggles.rowMatches("night light", "Eye Comfort"));
         // Unchanged
         assertEquals("TOGGLE [wifi] [on]", said("turn on wifi"));
         assertEquals("NAVIGATE", VoiceCommand.parse("navigate to the airport").type.name());
         assertEquals("FIND_PHONE", VoiceCommand.parse("where is my phone").type.name());
         assertEquals("OPEN_APP [photos]", said("open photos"));
+    }
+
+    @Test public void teluguEnglish() {
+        assertEquals("INFO [storage]", said("storage entha undi"));
+        assertEquals("NEWS []", said("news cheppu"));
+        assertEquals("NEWS [cricket]", said("cricket varthalu cheppu"));
+        assertEquals("MAP_SEARCH [petrol bunk]", said("daggaralo petrol bunk ekkada"));
+        assertEquals("MAP_SEARCH [dir:vizag]", said("vizag ki entha dooram"));
+        assertEquals("EMAIL [ravi]", said("ravi ki email pampu"));
+        assertEquals("READ_NOTIFICATIONS [gmail]", said("emails chadhuvu"));
+        assertEquals("RIDE [uber] [airport]", said("airport ki uber book cheyyi"));
+        assertEquals("RIDE [] [hitec city]", said("hitec city ki auto book cheyyi"));
+        assertEquals("SEARCH [swiggy] [biryani]", said("swiggy lo biryani order cheyyi"));
+        assertEquals("CONNECT [wifi] [home]", said("home wifi connect cheyyi"));
+        assertEquals("CONNECT [bluetooth] [earbuds]", said("naa earbuds connect cheyyi"));
+        assertEquals("OPEN_SCREEN [screen_record]", said("screen record cheyyi"));
+        assertEquals("OPEN_SCREEN [recorder]", said("voice record cheyyi"));
+        // Unchanged Telugu
+        assertEquals("CALL [amma]", said("amma ki call cheyyi"));
+        assertEquals("SEND_MESSAGE [ravi]", said("ravi ki message pampu"));
     }
 
     @Test public void wordsAndPicking() {

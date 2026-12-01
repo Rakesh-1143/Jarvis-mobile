@@ -815,7 +815,7 @@ public final class WakeWordService extends Service {
         }
         // "turn on the torch and set a timer for 5 minutes", "open gmail and turn on dnd": several known commands,
         // done on the phone (no Gemini wait).
-        if (c.type == VoiceCommand.Type.UNKNOWN || c.type == VoiceCommand.Type.OPEN_APP && AppMatcher.match(c.target, apps) == null || VoiceCommand.repeats(text)) {
+        if (c.type == VoiceCommand.Type.UNKNOWN || c.type == VoiceCommand.Type.OPEN_APP && AppMatcher.match(c.target, apps) == null || VoiceCommand.runsAsSteps(text)) {
             List<VoiceCommand> steps = VoiceCommand.steps(text);
             if (steps.size() >= 2) {
                 remember(text, "understood as " + steps.size() + " steps on the phone");
@@ -928,6 +928,7 @@ public final class WakeWordService extends Service {
                     else say(r.equals("password") ? "Boss, I don't touch password boxes." : r.equals("none") ? "Boss, I don't see that box on the screen." : "Boss, pasting didn't work here. Is something copied?", this::endInteraction);
                     return;
                 }
+                if (op.equals("read_all")) { readOn(new java.util.HashSet<>(), 0, myTurn); return; }
                 if (op.startsWith("save_number") || op.equals("wa_number") || op.equals("open_link")) {
                     List<String> shown = WhatsAppSender.shownText();
                     if (op.equals("open_link")) {
@@ -1220,6 +1221,26 @@ public final class WakeWordService extends Service {
     private void sayNotRemembered(String what) {
         String thing = what.trim().replaceFirst("(?i)^(?:my|our)\\s+", "");
         say("Boss, you haven't told me your " + thing + " yet. Say: remember my " + thing + " is, and then it.", this::endInteraction);
+    }
+
+    /** Reads what's on screen, scrolls, and reads the new lines, until the end (or 25 pages). "Hey Jarvis" stops it. */
+    private void readOn(java.util.Set<String> done, int page, int myTurn) {
+        if (mode != Mode.RESPONDING || myTurn != turn) return;
+        main.removeCallbacks(watchdog); // reading a long page takes a while
+        main.postDelayed(watchdog, RESPONSE_WATCHDOG_MS + 60000);
+        String part = ScreenControl.unread(WhatsAppSender.shownText(), done);
+        if (part.isEmpty()) {
+            boolean moved = page < 25 && WhatsAppSender.scrollMain(true);
+            if (!moved) { say(page == 0 ? "Boss, I see nothing to read here." : "That's the end, Boss.", this::endInteraction); return; }
+            main.postDelayed(() -> readOn(done, page + 1, myTurn), 600);
+            return;
+        }
+        say(part, () -> {
+            if (mode != Mode.RESPONDING || myTurn != turn) return;
+            boolean moved = page < 25 && WhatsAppSender.scrollMain(true);
+            if (!moved) { readOn(done, 25, myTurn); return; } // read what's left on this screen, then stop
+            main.postDelayed(() -> readOn(done, page + 1, myTurn), 600);
+        });
     }
 
     /** Scrolls down (then back up) until the words are on screen, like a thumb looking through a list. */
@@ -2005,7 +2026,7 @@ public final class WakeWordService extends Service {
                         + "Automate it: every day at 10 PM, turn on do not disturb. Or: when I plug in the charger, set volume to 30 percent. "
                         + "And: stop the alarm, snooze, clear all notifications, close all apps, ring volume 50 percent, select all, copy, paste, or where is my phone. "
                         + "Say do it again, undo that, or turn it off, and I'll know what you mean. "
-                        + "On any screen: type hello in the search bar, press enter, scroll to the top, scroll down to Ravi, open the second chat, swipe left, go back twice, long press a message, double tap, refresh, share this, close this popup, paste it in the search bar, delete the last word, open Ravi's chat, send this screen to Ravi, open the message from Amma, which app is this, skip 10 seconds, what time is it in London, what's the news, find a petrol pump near me, book an Uber to the airport, connect my earbuds, copy the link, summarize this page, or ask what am I looking at. "
+                        + "On any screen: type hello in the search bar, press enter, scroll to the top, scroll down to Ravi, open the second chat, swipe left, go back twice, read the whole page, type hello and send it, long press a message, double tap, refresh, share this, close this popup, paste it in the search bar, delete the last word, open Ravi's chat, send this screen to Ravi, open the message from Amma, which app is this, skip 10 seconds, what time is it in London, what's the news, find a petrol pump near me, book an Uber to the airport, connect my earbuds, copy the link, summarize this page, or ask what am I looking at. "
                         + "For bigger jobs just say them, like: open Amazon, search shoes and add the first one to cart. "
                         + "To finish setting me up, say: what do you still need. "
                         + "Ask, any messages from Ravi, then say, reply saying I'm coming. Say, silent for 2 hours, and I'll turn the sound back on by myself. "
