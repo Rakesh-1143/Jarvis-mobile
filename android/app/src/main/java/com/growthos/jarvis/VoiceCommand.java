@@ -1,5 +1,7 @@
 package com.growthos.jarvis;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -83,6 +85,31 @@ public final class VoiceCommand {
             if (w.type != Type.UNKNOWN && (v.type == Type.UNKNOWN || w.type != Type.OPEN_APP)) return w;
         }
         return v;
+    }
+
+    private static final Pattern STEP_SPLIT = Pattern.compile("\\s*,\\s*(?:and then\\s+|and\\s+|then\\s+)?|\\s+(?:and then|and also|and|then|after that|also|tarvata|taruvata)\\s+");
+    private static final Pattern PRONOUN = Pattern.compile("^(?:him|her|them|it|that|this|there)$");
+
+    /**
+     * "turn on the torch and set a timer for 5 minutes" → two commands, run one after the other, on the phone
+     * (no Gemini, works offline). Empty when the sentence is one command, or any part is unclear, so those
+     * still go to the brain. At most 3 steps; parts that only say "him", "it" … are left to the brain too.
+     */
+    public static List<VoiceCommand> steps(String text) {
+        List<VoiceCommand> out = new ArrayList<>();
+        if (parse(text).type != Type.UNKNOWN) return out;
+        // Keep commas: "set an alarm for 6, turn off the torch and lock the phone" has three parts.
+        String t = text == null ? "" : text.toLowerCase(Locale.ROOT).replaceAll("[.!?]+", " ").replaceAll("\\s+", " ").trim()
+                .replaceFirst("^(?:hey\\s+)?(?:jarvis|kalki)\\s*,?\\s+", "");
+        String[] parts = STEP_SPLIT.split(t);
+        if (parts.length < 2 || parts.length > 3) return out;
+        for (String part : parts) {
+            VoiceCommand c = parse(part);
+            if (c.type == Type.UNKNOWN || c.type == Type.CANCEL || c.type == Type.STOP_LISTENING || c.type == Type.HELP
+                    || PRONOUN.matcher(c.target).matches()) return new ArrayList<>();
+            out.add(c);
+        }
+        return out;
     }
 
     /** Parses an already lower-cased, cleaned sentence. */

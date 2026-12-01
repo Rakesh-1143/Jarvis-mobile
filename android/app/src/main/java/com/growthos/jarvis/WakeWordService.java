@@ -784,6 +784,17 @@ public final class WakeWordService extends Service {
                 if (c.type == VoiceCommand.Type.UNKNOWN && gc.type != VoiceCommand.Type.UNKNOWN) { c = gc; text = g; }
             }
         }
+        // "turn on the torch and set a timer for 5 minutes": several known commands, done on the phone (no Gemini wait).
+        if (c.type == VoiceCommand.Type.UNKNOWN) {
+            List<VoiceCommand> steps = VoiceCommand.steps(text);
+            if (steps.size() >= 2) {
+                remember(text, "understood as " + steps.size() + " steps on the phone");
+                pending.clear();
+                for (int i = 1; i < steps.size(); i++) pending.add(steps.get(i));
+                pendingHeard = text; pendingGuesses = guesses;
+                c = steps.get(0);
+            }
+        }
         execute(text, c, guesses, apps, false);
     }
 

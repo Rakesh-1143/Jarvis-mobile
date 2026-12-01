@@ -175,6 +175,26 @@ public class SpokenCommandsTest {
         assertEquals("misunderstood:" + wrong, 0, wrong.length());
     }
 
+    private static String steps(String said) {
+        StringBuilder b = new StringBuilder();
+        for (VoiceCommand c : VoiceCommand.steps(said)) b.append(b.length() > 0 ? " + " : "").append(c.type).append(c.target.isEmpty() ? "" : ":" + c.target);
+        return b.toString();
+    }
+
+    @Test public void severalCommandsInOneSentence() {
+        assertEquals("TORCH:on + TIMER:300", steps("turn on the torch and set a timer for 5 minutes"));
+        assertEquals("VOLUME:mute + DND:on", steps("hey jarvis mute and then turn on do not disturb"));
+        assertEquals("ALARM:06:00 + TORCH:off + LOCK", steps("set an alarm for 6 am, turn off the torch and lock the phone"));
+        assertEquals("TIME + TORCH:on", steps("time entha tarvata torch on cheyyi"));
+        // One command, even with "and" inside: not split.
+        assertEquals("", steps("send message to ravi saying bread and milk"));
+        assertEquals("", steps("open youtube and search leo songs"));
+        // An unclear part, a pronoun, or more than 3 steps: left to Gemini.
+        assertEquals("", steps("turn on the torch and tell me a story"));
+        assertEquals("", steps("call ravi and message him"));
+        assertEquals("", steps("mute and torch on and lock the phone and go home"));
+    }
+
     @Test public void teluguRewrites() {
         assertEquals("call amma", Spoken.telugu("amma ki call cheyyi"));
         assertEquals("send message to ravi saying hi", Spoken.telugu("ravi ki hi ani message pampu"));
