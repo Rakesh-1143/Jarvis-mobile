@@ -84,6 +84,15 @@ public final class AssistantSetupActivity extends Activity {
         title("Jarvis setup");
         note("Status of this phone. Nothing here listens to the microphone or changes settings by itself.");
 
+        // Full automation checklist: what Android needs the owner to allow, most important first.
+        java.util.List<Readiness.Item> ready = Readiness.check(this);
+        int okCount = 0; for (Readiness.Item i : ready) if (i.ok) okCount++;
+        section("Full automation");
+        row("Ready", okCount + " of " + ready.size() + (okCount == ready.size() ? " · Jarvis is fully automatic" : " · say \"what do you still need\""), okCount == ready.size());
+        for (Readiness.Item i : ready) if (!i.ok) row(i.label, "Not yet · " + i.why, Boolean.FALSE);
+        final Readiness.Item nextItem = Readiness.next(ready);
+        if (nextItem != null) button("Fix the next one: " + nextItem.label, v -> fixItem(nextItem.key));
+
         boolean isDefault = JarvisVoiceInteractionService.isDefaultAssistant(this);
         boolean roleHeld = false;
         if (Build.VERSION.SDK_INT >= 29) {
@@ -323,6 +332,29 @@ public final class AssistantSetupActivity extends Activity {
     }
 
     @Override protected void onPause() { ui.removeCallbacks(liveTick); super.onPause(); }
+
+    /** Opens the page (or asks the permission) for one checklist item. */
+    private void fixItem(String key) {
+        switch (key) {
+            case "mic": requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, MIC_REQUEST); return;
+            case "wake": if (!WakeWordService.isEnabled(this)) toggleWake(); return;
+            case "contacts": requestPermissions(new String[]{Manifest.permission.READ_CONTACTS}, CONTACTS_REQUEST); return;
+            case "phone": requestPermissions(new String[]{Manifest.permission.CALL_PHONE, Manifest.permission.ANSWER_PHONE_CALLS}, CONTACTS_REQUEST + 1); return;
+            case "post": if (Build.VERSION.SDK_INT >= 33) requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, CONTACTS_REQUEST + 4); return;
+            case "gemini":
+                Toast.makeText(this, "Open KALKI → Settings and save your Gemini key", Toast.LENGTH_LONG).show();
+                startActivity(new Intent(this, MainActivity.class));
+                return;
+            default: {
+                Intent i = Readiness.fix(this, key);
+                if (key.equals("control")) Toast.makeText(this, "Tap \"Jarvis control\" (it may be under Installed apps or Downloaded apps)", Toast.LENGTH_LONG).show();
+                if (key.equals("notifications")) Toast.makeText(this, "Tap KALKI and allow notification access", Toast.LENGTH_LONG).show();
+                if (key.equals("assistant")) Toast.makeText(this, "Tap \"Digital assistant app\" and pick KALKI", Toast.LENGTH_LONG).show();
+                try { startActivity(i != null ? i : new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))); }
+                catch (Exception e) { openAppDetails(); }
+            }
+        }
+    }
 
     private void toggleWake() {
         boolean on = !WakeWordService.isEnabled(this);
