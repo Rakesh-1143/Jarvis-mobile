@@ -898,6 +898,93 @@ public final class WakeWordService extends Service {
         execute(said.get(0), steps.get(0), java.util.Collections.singletonList(said.get(0)), null, true);
     }
 
+    /** Screen commands said in one sentence: type in a named box, press enter, scroll to an edge, zoom, copy, look. */
+    private void screenJob(VoiceCommand c) {
+        final int myTurn = turn;
+        switch (c.type) {
+            case TYPE_IN: {
+                final boolean enter = c.target.endsWith("!");
+                final String field = c.target.replace("!", ""), text = c.message;
+                String r = WhatsAppSender.typeIn(field, text);
+                if (r.equals("tapped")) { // the search icon opened the real box: type now
+                    main.postDelayed(() -> { if (mode == Mode.RESPONDING && myTurn == turn) typed(WhatsAppSender.typeIn(field, text), enter); }, 900);
+                    return;
+                }
+                typed(r, enter);
+                return;
+            }
+            case SCREEN_CMD: {
+                String op = c.target;
+                if (op.startsWith("enter:")) {
+                    boolean ok = WhatsAppSender.pressEnterKey() || WhatsAppSender.tap(op.substring(6)) != null;
+                    if (ok) endInteraction(); else say("Boss, I couldn't find " + op.substring(6) + " on the screen.", this::endInteraction);
+                    return;
+                }
+                if (op.startsWith("long:") || op.startsWith("double:")) {
+                    boolean hold = op.startsWith("long:");
+                    String what = op.substring(op.indexOf(':') + 1);
+                    String hit = hold ? WhatsAppSender.longPress(what) : WhatsAppSender.doubleTap(what);
+                    if (hit != null) endInteraction();
+                    else say(what.isEmpty() ? "Boss, I can't touch this screen." : "Boss, I couldn't find " + what + " on the screen.", this::endInteraction);
+                    return;
+                }
+                switch (op) {
+                    case "scroll_top": case "scroll_bottom": scrollToEdge(op.equals("scroll_top") ? "up" : "down", 0, myTurn); return;
+                    case "scroll_left": case "scroll_right": { boolean ok = WhatsAppSender.scrollNode(null, op.substring(7)); if (ok) endInteraction(); else say("Boss, I can't scroll that way here.", this::endInteraction); return; }
+                    case "refresh": { boolean ok = WhatsAppSender.pullToRefresh(); if (ok) endInteraction(); else say("Boss, I can't refresh this screen.", this::endInteraction); return; }
+                    case "zoom_in": case "zoom_out": { boolean ok = WhatsAppSender.zoom(op.equals("zoom_in")); if (ok) endInteraction(); else say("Boss, I can't zoom here.", this::endInteraction); return; }
+                    default: say(WhatsAppSender.hideKeyboard() ? "Keyboard closed, Boss." : "Boss, the keyboard isn't open.", this::endInteraction); return;
+                }
+            }
+            case COPY_TEXT: {
+                String hit = WhatsAppSender.copyShown(c.target);
+                if (hit == null) { say("Boss, I couldn't find " + c.target + " on the screen.", this::endInteraction); return; }
+                boolean secretish = hit.matches(".*\\d{4,}.*") || hit.contains("@");
+                say("Copied" + (secretish || hit.length() > 60 ? " the " + c.target : ": " + hit) + ", Boss.", this::endInteraction);
+                return;
+            }
+            default: { // SCREEN_LOOK
+                if (!GeminiClient.hasKey(this) || !GeminiClient.online(this)) { // no Gemini: read the text instead
+                    String seen = WhatsAppSender.readScreen();
+                    say(seen == null || seen.isEmpty() ? "Boss, I need internet and your Gemini key to look at the screen." : seen, this::endInteraction);
+                    return;
+                }
+                updateNotification("Looking at your screen…", false);
+                main.removeCallbacks(watchdog);
+                main.postDelayed(watchdog, RESPONSE_WATCHDOG_MS + 30000);
+                VoiceBus.state("Thinking");
+                ensureMic();
+                final String question = c.target;
+                final String text = ScreenControl.maskForAi(WhatsAppSender.readScreen());
+                java.util.function.Consumer<byte[]> withShot = jpeg -> new Thread(() -> {
+                    String ans = GeminiClient.look(this, question, jpeg, text);
+                    main.post(() -> {
+                        if (mode != Mode.RESPONDING || myTurn != turn) return;
+                        say(ans == null ? GeminiClient.problemText() : ans, () -> followUp(launcherApps()));
+                    });
+                }, "jarvis-look").start();
+                if (ScreenAgent.seeing(this)) WhatsAppSender.screenshot(withShot); else withShot.accept(null);
+            }
+        }
+    }
+
+    private void typed(String r, boolean enter) {
+        switch (r) {
+            case "ok": if (enter) main.postDelayed(WhatsAppSender::pressEnterKey, 300); endInteraction(); return;
+            case "password": say("Boss, I don't type into password boxes.", this::endInteraction); return;
+            case "none": case "tapped": say("Boss, I don't see that box on the screen.", this::endInteraction); return;
+            default: say("Boss, I couldn't type there.", this::endInteraction);
+        }
+    }
+
+    /** Scrolls until the list stops moving (or 15 times). */
+    private void scrollToEdge(String dir, int n, int myTurn) {
+        if (mode != Mode.RESPONDING || myTurn != turn) return;
+        boolean moved = WhatsAppSender.scrollNode(null, dir);
+        if (!moved || n >= 14) { endInteraction(); return; }
+        main.postDelayed(() -> scrollToEdge(dir, n + 1, myTurn), 350);
+    }
+
     /** "Close all apps": tap "Clear all" on the recent apps screen; scroll to find it (Pixel keeps it at the end). */
     private void clearAllStep(int attempt, int myTurn) {
         main.postDelayed(() -> {
@@ -1033,6 +1120,14 @@ public final class WakeWordService extends Service {
                     }
                     endInteraction();
                 });
+                return;
+            }
+            case TYPE_IN: case SCREEN_CMD: case COPY_TEXT: case SCREEN_LOOK: {
+                if (!WhatsAppSender.running()) { remember(heard, c.type + ": Jarvis control is off"); say(CONTROL_OFF, this::endInteraction); return; }
+                if (phoneLocked()) { say("Boss, please unlock your phone first.", this::endInteraction); return; }
+                if (WhatsAppSender.controlRoot() == null) { remember(heard, c.type + ": app not allowed"); say("Boss, I don't touch this app.", this::endInteraction); return; }
+                remember(heard, c.type + " " + c.target);
+                screenJob(c);
                 return;
             }
             case FIND_PHONE: {
@@ -1587,6 +1682,8 @@ public final class WakeWordService extends Service {
                         + "Automate it: every day at 10 PM, turn on do not disturb. Or: when I plug in the charger, set volume to 30 percent. "
                         + "And: stop the alarm, snooze, clear all notifications, close all apps, ring volume 50 percent, select all, copy, paste, or where is my phone. "
                         + "Say do it again, undo that, or turn it off, and I'll know what you mean. "
+                        + "On any screen: type hello in the search bar, press enter, scroll to the top, swipe left, long press a message, double tap, refresh, zoom in, copy the link, or ask what am I looking at. "
+                        + "For bigger jobs just say them, like: open Amazon, search shoes and add the first one to cart. "
                         + "To finish setting me up, say: what do you still need. "
                         + "Ask, any messages from Ravi, then say, reply saying I'm coming. Say, silent for 2 hours, and I'll turn the sound back on by myself. "
                         + "Or just ask me anything, and ask follow-up questions without saying Hey Jarvis again.", this::endInteraction);

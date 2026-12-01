@@ -457,8 +457,19 @@ final class ScreenAgent implements VoiceBus.Handler {
         j.turn.working();
         final String prompt = prompt(j, snap);
         final Context c = WhatsAppSender.service();
+        // Sight: a screenshot goes with the step, so Jarvis also sees icons, pictures and buttons without labels.
+        if (c != null && seeing(c)) { WhatsAppSender.screenshot(jpeg -> ask(j, snap, prompt, c, jpeg)); return; }
+        ask(j, snap, prompt, c, null);
+    }
+
+    /** Owner's choice (setup screen); on by default. Never used in money/password apps or with a password box on screen. */
+    static boolean seeing(Context c) { return WakeWordService.prefs(c).getBoolean(KEY_VISION, true); }
+    static final String KEY_VISION = "agent_vision";
+
+    private static void ask(Job j, Snapshot snap, String prompt, Context c, byte[] jpeg) {
+        if (!alive(j)) return;
         new Thread(() -> {
-            String r = c == null ? null : GeminiClient.agentStep(c, SYSTEM, prompt, ms -> main.post(() -> {
+            String r = c == null ? null : GeminiClient.agentStep(c, SYSTEM, prompt + (jpeg == null ? "" : "\n(A screenshot of this screen is attached.)"), jpeg, ms -> main.post(() -> {
                 if (!alive(j)) return;
                 j.turn.working(); // keeps the turn open while we wait
                 if (!j.waitSaid) { j.waitSaid = true; j.turn.sayThen("Gemini's free limit is busy, Boss. Waiting a few seconds.", () -> { }); }
@@ -470,8 +481,9 @@ final class ScreenAgent implements VoiceBus.Handler {
     private static final String SYSTEM = "You operate an Android phone for its owner, who gives you a job by voice. "
             + "Each turn you get the job, the steps done so far, and the current screen as numbered elements "
             + "like [3] button \"Search\" @(50%,8%) (x and y position on screen). Reply with ONE JSON object only:\n"
-            + "{\"action\":\"tap|long_press|type|scroll|back|home|open_app|wait|ask|done|fail\",\"id\":0,\"text\":\"\",\"direction\":\"\",\"enter\":false,\"sensitive\":false,\"say\":\"\"}\n"
-            + "- tap / long_press: id = the element. type: id = the text box, text = what to type, enter = true to press the keyboard's search/go key. "
+            + "{\"action\":\"tap|long_press|type|scroll|back|home|open_app|wait|ask|done|fail\",\"id\":0,\"x\":0,\"y\":0,\"text\":\"\",\"direction\":\"\",\"enter\":false,\"sensitive\":false,\"say\":\"\"}\n"
+            + "- tap / long_press: id = the element. If a screenshot is attached and what you need has no element in the list "
+            + "(an icon, picture or unlabeled button), use id 0 with x and y = its centre in percent of the screen width and height. type: id = the text box, text = what to type, enter = true to press the keyboard's search/go key. "
             + "scroll: direction = down|up|left|right, id = the list or 0. open_app: text = app name. wait: the screen is still loading.\n"
             + "- ask: you need the owner to choose or tell you something; say = one short question. "
             + "done: the job is finished; say = a short spoken result (if the owner wanted information, say it in one or two sentences). "
@@ -533,6 +545,16 @@ final class ScreenAgent implements VoiceBus.Handler {
                 return;
             }
             case "tap": case "long_press": {
+                double px = o.optDouble("x", 0), py = o.optDouble("y", 0);
+                if (node == null && action.equals("tap") && px > 0 && px < 100 && py > 0 && py < 100) { // seen in the screenshot, no label
+                    Runnable at = () -> {
+                        boolean ok = WhatsAppSender.tapAt((float) px, (float) py);
+                        j.log.add("Tapped the screen at (" + Math.round(px) + "%," + Math.round(py) + "%)" + (ok ? "" : " (failed)"));
+                        later(j, 1500);
+                    };
+                    if (sensitive) confirm(j, "I'm about to tap that. Shall I, Boss?", at); else at.run();
+                    return;
+                }
                 if (node == null) { j.log.add(action + " " + id + ": no such element"); later(j, 200); return; }
                 final boolean hold = action.equals("long_press");
                 Runnable go = () -> {
