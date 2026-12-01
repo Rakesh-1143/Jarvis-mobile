@@ -43,9 +43,29 @@ final class Everyday {
     private static final Pattern BT = Pattern.compile("^connect\\s+(?:to\\s+)?(?:my\\s+|the\\s+)?(.+?)(?:\\s+(?:on|via|over|with)\\s+bluetooth)?$");
     private static final Pattern BT_THING = Pattern.compile(".*\\b(?:earbuds|buds|earphones|headphones|headset|airpods|airdopes|speaker|soundbar|watch|band|car|neckband|pods|jbl|boat|bose|sony|noise|realme|oneplus)\\b.*");
 
+    // "send …" that is not a text message
+    private static final Pattern MONEY = Pattern.compile("^(?:send|transfer|give)\\s+(?:rs\\.?\\s*|rupees\\s+|₹\\s*)?(\\d[\\d,]*)\\s*(?:rupees|rs|bucks|inr)?\\s+(?:to)\\s+(.+)$"
+            + "|^(?:send|transfer)\\s+(.+?)\\s+(?:rs\\.?\\s*|₹\\s*)?(\\d[\\d,]*)\\s*(?:rupees|rs|bucks|inr)$|^(?:send|transfer) money to (.+)$");
+    private static final Pattern SEND_THIS = Pattern.compile("^(?:send|share|forward)\\s+(?:this|that|it|this photo|this picture|this pic|this image|this page|this screen|this post|this video|this screenshot|this message)\\s+(?:to|with)\\s+(.+?)(?:\\s+on whatsapp)?$");
+    private static final Pattern SEND_LINK = Pattern.compile("^(?:send|share|forward)\\s+(?:this|the|that)\\s+(?:link|url|website)\\s+(?:to|with)\\s+(.+?)(?:\\s+on whatsapp)?$|^send\\s+(.+?)\\s+(?:this|the|that)\\s+(?:link|url)$");
+    private static final Pattern SEND_THING = Pattern.compile("^(?:send|share)\\s+(?:my\\s+|the\\s+|a\\s+|an\\s+)?(live location|current location|location|voice note|voice message|audio message|audio|sticker|gif|photo|picture|selfie|document|file|pdf|contact)\\s+(?:to|with)\\s+(.+?)(?:\\s+on whatsapp)?$");
+
     /** {type, target, message} or null. */
     static String[] parse(String t) {
         Matcher m;
+        if ((m = MONEY.matcher(t)).matches()) {
+            String who = m.group(2) != null ? m.group(2) : m.group(3) != null ? m.group(3) : m.group(5);
+            String amount = m.group(1) != null ? m.group(1) : m.group(4) != null ? m.group(4) : "";
+            return new String[]{"MONEY", who.trim(), amount};
+        }
+        if ((m = SEND_LINK.matcher(t)).matches()) return new String[]{"SHARE_LINK", (m.group(1) != null ? m.group(1) : m.group(2)).trim(), ""};
+        if ((m = SEND_THIS.matcher(t)).matches()) return new String[]{"SHARE_SCREEN", m.group(1).trim(), ""};
+        if ((m = SEND_THING.matcher(t)).matches()) {
+            String kind = m.group(1);
+            String hint = kind.contains("location") ? "location" : kind.matches("voice note|voice message|audio message|audio") ? "voice" : kind.matches("sticker|gif") ? "sticker"
+                    : kind.matches("document|file|pdf") ? "document" : kind.equals("contact") ? "contact" : "photo";
+            return new String[]{"OPEN_CHAT", m.group(2).trim(), hint};
+        }
         if (STORAGE.matcher(t).matches()) return new String[]{"INFO", "storage", ""};
         if ((m = EMAIL.matcher(t)).matches()) {
             String who = m.group(1) != null ? m.group(1) : m.group(3), body = m.group(2) != null ? m.group(2) : m.group(4);
@@ -163,6 +183,38 @@ final class Everyday {
             if (bluetooth && best == null && want.matches(".*\\bwatch\\b.*") && l.matches(".*\\b(?:watch|band|fit)\\b.*")) best = s;
         }
         return best;
+    }
+
+    /** What to tap in WhatsApp after opening the chat, for things Jarvis can't attach by itself. */
+    static String attachHint(String kind) {
+        switch (kind == null ? "" : kind) {
+            case "location": return "Tap the clip, then Location, and send your current location, Boss.";
+            case "voice": return "Hold the mic button while you speak, then let go to send, Boss.";
+            case "sticker": return "Tap the emoji button for stickers and GIFs, Boss.";
+            case "document": return "Tap the clip, then Document, Boss.";
+            case "contact": return "Tap the clip, then Contact, Boss.";
+            case "photo": return "Tap the clip, then Gallery or Camera, Boss.";
+            default: return "";
+        }
+    }
+
+    // ---------- "message Amma I'm coming", "tell Ravi I'll be late": where the name ends is found with the contacts ----------
+    private static final Pattern NAME_THEN_TEXT = Pattern.compile("^(?:message|msg|text|tell|whatsapp|whats app|ping|send)\\s+(.+)$");
+
+    /** {name, words} splits to try, longest name first (at most 3 words of name). Empty when it isn't that kind of sentence. */
+    static List<String[]> messageSplits(String t) {
+        List<String[]> out = new ArrayList<>();
+        Matcher m = NAME_THEN_TEXT.matcher(t == null ? "" : t.trim());
+        if (!m.matches()) return out;
+        String[] w = m.group(1).split("\\s+");
+        for (int n = Math.min(3, w.length); n >= 1; n--) {
+            StringBuilder name = new StringBuilder(), text = new StringBuilder();
+            for (int i = 0; i < w.length; i++) (i < n ? name : text).append(i == 0 || i == n ? "" : " ").append(w[i]);
+            String words = text.toString().replaceFirst("^(?:that|saying|to say|ki)\\s+", "").trim();
+            if (name.toString().matches("(?:me|us|him|her|them|my|the|a|an|about|you)")) continue;
+            out.add(new String[]{name.toString(), words});
+        }
+        return out;
     }
 
     /** A short e-mail subject from what to write: its first few words. */

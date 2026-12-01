@@ -813,6 +813,20 @@ public final class WakeWordService extends Service {
                 if (c.type == VoiceCommand.Type.UNKNOWN && gc.type != VoiceCommand.Type.UNKNOWN) { c = gc; text = g; }
             }
         }
+        // "message Amma I'm coming", "tell Ravi I'll be late": the contacts say where the name ends.
+        if (c.type == VoiceCommand.Type.UNKNOWN && Contacts.allowed(this)) {
+            List<String[]> splits = Everyday.messageSplits(text.toLowerCase(Locale.ROOT));
+            String[] pick = null;
+            if (!splits.isEmpty()) {
+                List<AppMatcher.App> people = Contacts.withNumbers(this);
+                // A contact's full name said exactly wins ("ravi kumar"); otherwise the shortest name that matches,
+                // so no word of the message is lost ("ravi" + "i'm coming", not "ravi i'm" + "coming").
+                outer:
+                for (String[] sp : splits) for (AppMatcher.App p : people) if (AppMatcher.norm(p.label).equals(AppMatcher.norm(sp[0]))) { pick = sp; break outer; }
+                for (int i = splits.size() - 1; pick == null && i >= 0; i--) if (AppMatcher.matchName(splits.get(i)[0], people) != null) pick = splits.get(i);
+            }
+            if (pick != null) c = VoiceCommand.message(pick[0], pick[1]);
+        }
         // "turn on the torch and set a timer for 5 minutes", "open gmail and turn on dnd": several known commands,
         // done on the phone (no Gemini wait).
         if (c.type == VoiceCommand.Type.UNKNOWN || c.type == VoiceCommand.Type.OPEN_APP && AppMatcher.match(c.target, apps) == null || VoiceCommand.runsAsSteps(text)) {
@@ -1425,7 +1439,18 @@ public final class WakeWordService extends Service {
             }
             case OPEN_CHAT: {
                 if (phoneLocked()) { say("Boss, please unlock your phone first.", this::endInteraction); return; }
-                openChat(heard, c.target);
+                openChat(heard, c.target, Everyday.attachHint(c.message));
+                return;
+            }
+            case MONEY: {
+                remember(heard, "refused to send money");
+                say("Boss, I never send money. Open Google Pay, PhonePe or Paytm and pay " + (c.target.isEmpty() ? "" : c.target + " ") + "yourself.", this::endInteraction);
+                return;
+            }
+            case SHARE_LINK: {
+                String link = WhatsAppSender.running() && !phoneLocked() ? ScreenControl.linkOn(WhatsAppSender.shownText()) : null;
+                if (link == null) { remember(heard, "share link: none on screen"); say("Boss, I don't see a link on the screen.", this::endInteraction); return; }
+                execute(heard, VoiceCommand.message(c.target, link), guesses, apps, true); // the usual "Send it?" first
                 return;
             }
             case TYPE_IN: case SCREEN_CMD: case COPY_TEXT: case SCREEN_LOOK: {
@@ -2520,14 +2545,16 @@ public final class WakeWordService extends Service {
      * "open Ravi's chat": a chat app on screen → find Ravi in its list (scrolling) and open it; otherwise the WhatsApp chat
      * with that contact. Groups and people not in contacts work when WhatsApp's chat list is on screen.
      */
-    private void openChat(String heard, String who) {
+    /** hint: what to tap next, said after the chat opens ("Tap the clip, then Location"). */
+    private void openChat(String heard, String who, String hint) {
         String fg = WhatsAppSender.foregroundApp();
         boolean otherChatApp = fg != null && fg.matches("org\\.telegram\\.messenger|com\\.google\\.android\\.apps\\.messaging|com\\.instagram\\.android|com\\.facebook\\.orca|com\\.samsung\\.android\\.messaging|com\\.discord|com\\.Slack|com\\.microsoft\\.teams");
         final int myTurn = turn;
         java.util.function.Consumer<String> open = what -> {
             String hit = WhatsAppSender.tap(what);
             remember(heard, hit == null ? "could not open chat " + who : "opened chat " + hit);
-            if (hit == null) say("Boss, I couldn't open " + who + "'s chat.", this::endInteraction); else endInteraction();
+            if (hit == null) say("Boss, I couldn't open " + who + "'s chat.", this::endInteraction);
+            else if (hint.isEmpty()) endInteraction(); else say(hint, this::endInteraction);
         };
         boolean canLook = WhatsAppSender.running() && WhatsAppSender.controlRoot() != null;
         if (otherChatApp && canLook) { // Telegram, Messages, Instagram...: find the name in the list on screen
@@ -2540,7 +2567,7 @@ public final class WakeWordService extends Service {
         if (p != null) { // straight into the WhatsApp chat
             remember(heard, "opened WhatsApp chat with " + p.label);
             AppOpener.open(this, Contacts.whatsappChat(pkg, p.packageName, ""));
-            endInteraction();
+            if (hint.isEmpty()) endInteraction(); else say(hint, this::endInteraction);
             return;
         }
         if (pkg != null && WhatsAppSender.running()) { // a group, or someone not in contacts: look in WhatsApp's chat list

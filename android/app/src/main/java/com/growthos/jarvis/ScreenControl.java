@@ -291,6 +291,21 @@ final class ScreenControl {
         return b.toString();
     }
 
+    /**
+     * How well a thing on screen matches the spoken words (0 = not at all). Exact 100, starts with 80, whole word 60,
+     * near spelling 50; long text blocks rank lower, things you can tap a little higher, a view id (no label) lowest.
+     */
+    static int labelScore(String label, String q, boolean clickable, boolean fromId) {
+        if (label == null || label.isEmpty() || q == null || q.isEmpty()) return 0;
+        int sc = label.equals(q) ? 100 : label.startsWith(q + " ") || label.startsWith(q) && q.length() >= 4 ? 80
+                : (" " + label + " ").contains(" " + q + " ") ? 60 : AppMatcher.similarity(label.replace(" ", ""), q.replace(" ", "")) >= 0.8 ? 50 : 0;
+        if (sc == 0) return 0;
+        if (label.length() > 120) sc -= 20; // a paragraph that happens to contain the word
+        if (fromId) sc = Math.min(sc, 45) - 5;
+        if (clickable) sc += 5;
+        return Math.max(sc, 1);
+    }
+
     /** Words that are a close/skip button on a popup, ad or dialog (exact, so "Close friends" is not one). */
     static boolean closeLabel(String label) {
         return label != null && label.trim().toLowerCase(Locale.ROOT).matches("(?:close|close ad|close dialog|close window|dismiss|not now|no thanks|no, thanks|skip|skip ad|skip ads|maybe later|later|cancel|x|×|✕|got it|no|close button|navigate up)"); // never "OK": it can confirm a delete
