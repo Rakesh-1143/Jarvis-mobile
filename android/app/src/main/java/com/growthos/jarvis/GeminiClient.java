@@ -133,6 +133,34 @@ final class GeminiClient {
     private static final java.util.Set<String> missing = java.util.concurrent.ConcurrentHashMap.newKeySet();
     /** Model -> time (elapsedRealtime) until which its free limit is full. */
     private static final java.util.Map<String, Long> coolUntil = new java.util.concurrent.ConcurrentHashMap<>();
+    /** Models that refused the thinking setting: asked again without it. */
+    private static final java.util.Set<String> noThinking = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /**
+     * Speed: Gemini 3 models think at "high" when not told otherwise, which adds seconds to every spoken reply.
+     * Picking a command or a short answer needs little thinking. Returns {field, value} or null for unknown models.
+     * Plain Java, unit-tested.
+     */
+    static String[] thinkingFor(String model) {
+        if (model == null) return null;
+        if (model.startsWith("gemini-3")) return new String[]{"thinkingLevel", "low"};
+        if (model.startsWith("gemini-2.5-flash")) return new String[]{"thinkingBudget", "0"};
+        return null;
+    }
+
+    /** The request for this model, with its thinking setting when it takes one. */
+    private static JSONObject forModel(JSONObject body, String model) {
+        String[] t = noThinking.contains(model) ? null : thinkingFor(model);
+        if (t == null) return body;
+        try {
+            JSONObject b = new JSONObject(body.toString());
+            JSONObject g = b.optJSONObject("generationConfig");
+            if (g == null) { g = new JSONObject(); b.put("generationConfig", g); }
+            if (g.has("thinkingConfig")) return body; // the caller chose its own
+            g.put("thinkingConfig", new JSONObject().put(t[0], "thinkingBudget".equals(t[0]) ? (Object) Integer.valueOf(t[1]) : t[1]));
+            return b;
+        } catch (Exception e) { return body; }
+    }
     private static volatile long discoveredAt;
 
     /** A short spoken reason for the last failure. */
@@ -221,7 +249,12 @@ final class GeminiClient {
                 if (cool != null && cool > now) { worst = limitProblem(worst, cool - now > 30 * 60 * 1000L); continue; }
                 if (now > deadline - 1500) break;
                 triedAny = true;
-                Reply r = post(key, model, body, (int) Math.max(4000, Math.min(readMs, deadline - now)));
+                JSONObject sent = forModel(body, model);
+                Reply r = post(key, model, sent, (int) Math.max(4000, Math.min(readMs, deadline - now)));
+                if (r.code == 400 && sent != body && r.body != null && r.body.toLowerCase(java.util.Locale.ROOT).contains("thinking")) {
+                    noThinking.add(model); // this model doesn't take the setting: ask again plainly
+                    r = post(key, model, body, (int) Math.max(4000, Math.min(readMs, deadline - android.os.SystemClock.elapsedRealtime())));
+                }
                 if (r.code == 200) {
                     try {
                         String text = replyText(new JSONObject(r.body));
