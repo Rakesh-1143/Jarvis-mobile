@@ -18,7 +18,7 @@ public final class VoiceCommand {
         BRIGHTNESS, VOLUME_SET, ROTATE, SCREEN_TIMEOUT, TOGGLE,
         AUTOMATION_SAVE, AUTOMATION_LIST, AUTOMATION_DELETE,
         ALARM_CONTROL, NOTIF_CLEAR, PHONE_ACTION, CLOSE_APP, STREAM_VOLUME, FIND_PHONE, TEXT_EDIT, READINESS,
-        AGAIN, UNDO, IT_SWITCH, TYPE_IN, SCREEN_CMD, COPY_TEXT, SCREEN_LOOK, OPEN_CHAT, SHARE_SCREEN, OPEN_NOTIF, UNKNOWN }
+        AGAIN, UNDO, IT_SWITCH, TYPE_IN, SCREEN_CMD, COPY_TEXT, SCREEN_LOOK, OPEN_CHAT, SHARE_SCREEN, OPEN_NOTIF, WORLD_TIME, UNKNOWN }
 
     public final Type type;
     /** For OPEN_APP the app name; for SEND_MESSAGE the person's name; for SEARCH the app ("" = web). */
@@ -59,7 +59,7 @@ public final class VoiceCommand {
     private static final Pattern OPEN = Pattern.compile("^(?:please\\s+)?(?:can you\\s+)?(?:open|launch|start|run|show)\\s+(?:up\\s+)?(.+?)(?:\\s+(?:app|application))?(?:\\s+please)?$");
     private static final Pattern OPEN_SUFFIX = Pattern.compile("^(.+?)\\s+(?:open|kholo|open karo|open cheyyi|open chey)$");
     private static final Pattern STOP = Pattern.compile("^(?:stop|turn off|disable)\\s+(?:listening|jarvis|kalki|wake word)$");
-    private static final Pattern SCROLL = Pattern.compile("^(?:scroll|swipe|go|move)\\s*(down|up|more|further|below|above|back up)?(?:\\s+(?:more|again|a bit|little|please|the page|the list))*$|^(?:show more|next page|more videos|more results)$");
+    private static final Pattern SCROLL = Pattern.compile("^(?:scroll|swipe|go|move)\\s*(down|up|more|further|below|above|back up)?(?:\\s+(?:more|again|a bit|a little|a little bit|little|bit|slowly|please|the page|the list))*$|^(?:(?:go to |show )?(?:the )?next page|show more|more videos|more results)$");
     private static final String ORDINAL = "(first|second|third|fourth|fifth|sixth|1st|2nd|3rd|4th|5th|6th|one|two|three|four|five|six|[1-6]|top|this|that|the)";
     private static final String REAL_ORDINAL = "(first|second|third|fourth|fifth|sixth|1st|2nd|3rd|4th|5th|6th|top)";
     private static final Pattern PLAY_ITEM = Pattern.compile("^(?:play|open|start|click|tap|watch|select)(?:\\s+on)?(?:\\s+the)?(?:\\s+" + ORDINAL + ")?\\s+(video|result|one|link)(?:\\s+(?:number\\s+)?" + ORDINAL + ")?(?:\\s+please)?$|^(?:play|open|watch|tap|select|click)\\s+(?:on\\s+)?(?:the\\s+)?" + ORDINAL + "\\s+one$"
@@ -169,7 +169,7 @@ public final class VoiceCommand {
     static boolean repeatable(VoiceCommand c) {
         switch (c.type) {
             case BACK: case SCROLL: case TAP: case VOLUME: return true;
-            case MEDIA: return c.target.equals("next") || c.target.equals("previous");
+            case MEDIA: return c.target.matches("next|previous|forward|rewind");
             case SCREEN_CMD: return c.target.matches("scroll_left|scroll_right|zoom_in|zoom_out|enter:.*");
             case TEXT_EDIT: return c.target.equals("backspace") || c.target.equals("delete_word");
             default: return false;
@@ -187,7 +187,7 @@ public final class VoiceCommand {
     static boolean automationSafe(Type t) {
         switch (t) {
             case DND: case RINGER: case QUIET_FOR: case VOLUME: case VOLUME_SET: case BRIGHTNESS: case ROTATE: case SCREEN_TIMEOUT: case TORCH:
-            case MEDIA: case OPEN_APP: case BRIEFING: case WEATHER: case TIME: case DATE: case BATTERY: case CALENDAR: case NEXT_ALARM:
+            case MEDIA: case OPEN_APP: case BRIEFING: case WEATHER: case TIME: case WORLD_TIME: case DATE: case BATTERY: case CALENDAR: case NEXT_ALARM:
             case READ_NOTIFICATIONS: case LIST_READ: case ALARM: case TIMER: case TOGGLE: case SEARCH: case HOME: case LOCK: case NAVIGATE:
             case STREAM_VOLUME: case NOTIF_CLEAR: case CLOSE_APP: case PHONE_ACTION:
             case EXPENSE_TOTAL: case REMINDER_LIST: case MISSED_CALLS:
@@ -859,7 +859,9 @@ public final class VoiceCommand {
                 return n >= 1 && n <= 6 ? new VoiceCommand(type, String.valueOf(n), m.toLowerCase(Locale.ROOT).matches("[a-z]{2,12}") ? m.toLowerCase(Locale.ROOT) : "") : null;
             }
             case MEDIA:
-                return tl.matches("play|pause|next|previous") ? new VoiceCommand(type, tl) : null;
+                return tl.matches("play|pause|next|previous|forward|rewind") ? new VoiceCommand(type, tl) : null;
+            case WORLD_TIME:
+                return tl.isEmpty() || WorldClock.zone(tl) == null ? null : new VoiceCommand(type, tl);
             case CALL_CONTROL:
                 return tl.matches("answer|reject|end") ? new VoiceCommand(type, tl) : null;
             case VOLUME:
@@ -917,7 +919,7 @@ public final class VoiceCommand {
             case TYPE_IN:
                 return m.isEmpty() || AgentRules.looksSecret(m) ? null : new VoiceCommand(type, tl, m);
             case SCREEN_CMD:
-                return tl.matches("enter:[a-z]+|scroll_top|scroll_bottom|scroll_left|scroll_right|zoom_in|zoom_out|hide_keyboard|refresh|(?:long|double):[^:]{0,40}|(?:find|findtap|paste):[^:]{1,40}|dismiss") ? new VoiceCommand(type, tl) : null;
+                return tl.matches("enter:[a-z]+|scroll_top|scroll_bottom|scroll_left|scroll_right|zoom_in|zoom_out|hide_keyboard|refresh|(?:long|double):[^:]{0,40}|(?:find|findtap|paste):[^:]{1,40}|dismiss|which_app|app_info|uninstall") ? new VoiceCommand(type, tl) : null;
             case COPY_TEXT:
                 return tl.isEmpty() ? null : new VoiceCommand(type, tl);
             case OPEN_CHAT:

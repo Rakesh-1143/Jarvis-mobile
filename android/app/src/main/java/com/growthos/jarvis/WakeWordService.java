@@ -926,6 +926,23 @@ public final class WakeWordService extends Service {
                     else say(r.equals("password") ? "Boss, I don't touch password boxes." : r.equals("none") ? "Boss, I don't see that box on the screen." : "Boss, pasting didn't work here. Is something copied?", this::endInteraction);
                     return;
                 }
+                if (op.equals("which_app") || op.equals("app_info") || op.equals("uninstall")) {
+                    String pkg = WhatsAppSender.foregroundApp();
+                    String name = null;
+                    try { if (pkg != null) name = getPackageManager().getApplicationLabel(getPackageManager().getApplicationInfo(pkg, 0)).toString(); } catch (Exception ignored) { }
+                    boolean home = pkg == null || name == null || pkg.equals(getPackageName()) || pkg.contains("launcher") || pkg.equals("com.android.systemui");
+                    if (op.equals("which_app")) { say(home ? "Boss, you're on the home screen." : "This is " + name + ", Boss.", this::endInteraction); return; }
+                    if (home) { say("Boss, open the app first.", this::endInteraction); return; }
+                    android.net.Uri u = android.net.Uri.parse("package:" + pkg);
+                    if (op.equals("uninstall")) { // Android shows its own "Uninstall?" box: nothing is removed without your tap
+                        AppOpener.open(this, new Intent(Intent.ACTION_DELETE, u).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                        say("Android will ask you to confirm uninstalling " + name + ", Boss.", this::endInteraction);
+                    } else {
+                        AppOpener.open(this, new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, u).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                        say("Here's " + name + "'s app info. Storage has clear cache, Boss.", this::endInteraction);
+                    }
+                    return;
+                }
                 if (op.equals("dismiss")) {
                     String r = WhatsAppSender.dismissPopup();
                     if (r == null) say("Boss, I couldn't close it.", this::endInteraction); else endInteraction();
@@ -1672,7 +1689,8 @@ public final class WakeWordService extends Service {
             }
             case MEDIA: {
                 int key = "pause".equals(c.target) ? android.view.KeyEvent.KEYCODE_MEDIA_PAUSE : "next".equals(c.target) ? android.view.KeyEvent.KEYCODE_MEDIA_NEXT
-                        : "previous".equals(c.target) ? android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS : android.view.KeyEvent.KEYCODE_MEDIA_PLAY;
+                        : "previous".equals(c.target) ? android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS : "forward".equals(c.target) ? android.view.KeyEvent.KEYCODE_MEDIA_FAST_FORWARD
+                        : "rewind".equals(c.target) ? android.view.KeyEvent.KEYCODE_MEDIA_REWIND : android.view.KeyEvent.KEYCODE_MEDIA_PLAY;
                 remember(heard, "media " + c.target);
                 // After Jarvis finishes speaking, so the video's sound focus is back.
                 main.postDelayed(() -> {
@@ -1762,7 +1780,7 @@ public final class WakeWordService extends Service {
                         + "Automate it: every day at 10 PM, turn on do not disturb. Or: when I plug in the charger, set volume to 30 percent. "
                         + "And: stop the alarm, snooze, clear all notifications, close all apps, ring volume 50 percent, select all, copy, paste, or where is my phone. "
                         + "Say do it again, undo that, or turn it off, and I'll know what you mean. "
-                        + "On any screen: type hello in the search bar, press enter, scroll to the top, scroll down to Ravi, open the second chat, swipe left, go back twice, long press a message, double tap, refresh, share this, close this popup, paste it in the search bar, delete the last word, open Ravi's chat, send this screen to Ravi, open the message from Amma, copy the link, summarize this page, or ask what am I looking at. "
+                        + "On any screen: type hello in the search bar, press enter, scroll to the top, scroll down to Ravi, open the second chat, swipe left, go back twice, long press a message, double tap, refresh, share this, close this popup, paste it in the search bar, delete the last word, open Ravi's chat, send this screen to Ravi, open the message from Amma, which app is this, skip 10 seconds, what time is it in London, copy the link, summarize this page, or ask what am I looking at. "
                         + "For bigger jobs just say them, like: open Amazon, search shoes and add the first one to cart. "
                         + "To finish setting me up, say: what do you still need. "
                         + "Ask, any messages from Ravi, then say, reply saying I'm coming. Say, silent for 2 hours, and I'll turn the sound back on by myself. "
@@ -1889,6 +1907,7 @@ public final class WakeWordService extends Service {
                 return;
             }
             case TIME: remember(heard, "time"); say(PhoneActions.time(), this::endInteraction); return;
+            case WORLD_TIME: remember(heard, "time in " + c.target); say(WorldClock.say(c.target, java.time.Instant.now(), java.time.ZoneId.systemDefault()), this::endInteraction); return;
             case DATE: remember(heard, "date"); say(PhoneActions.date(), this::endInteraction); return;
             case BATTERY: remember(heard, "battery"); say(PhoneActions.battery(this), this::endInteraction); return;
             case VOLUME: { String r = PhoneActions.volume(this, c.target); remember(heard, "volume " + c.target); say(r, this::endInteraction); return; }
