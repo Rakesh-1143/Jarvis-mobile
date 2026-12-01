@@ -79,6 +79,64 @@ public class ScreenControlTest {
         assertEquals(false, VoiceCommand.parse("go to the airport").type.name().startsWith("SCREEN"));
     }
 
+    @Test public void everydayPhrases() {
+        assertEquals(Arrays.asList("go back", "go back"), VoiceCommand.stepTexts("go back twice"));
+        assertEquals(Arrays.asList("scroll down", "scroll down", "scroll down"), VoiceCommand.stepTexts("scroll down three times"));
+        assertEquals(Arrays.asList("tap next", "tap next"), VoiceCommand.stepTexts("tap next 2 times"));
+        assertEquals(Arrays.asList("delete the last word", "delete the last word"), VoiceCommand.stepTexts("delete the last word twice"));
+        assertEquals(true, VoiceCommand.repeats("go back twice"));
+        assertEquals(false, VoiceCommand.repeats("call amma twice"));
+        assertEquals(false, VoiceCommand.repeats("go back"));
+
+        assertEquals("TYPE_IN [search]", said("clear the search bar"));
+        assertEquals("TYPE_IN [message]", said("clear the message box"));
+        assertEquals("SCREEN_CMD [paste:search]", said("paste it in the search bar"));
+        assertEquals("SCREEN_CMD [paste:message]", said("paste into the message box"));
+        assertEquals("TEXT_EDIT [delete_word]", said("delete the last word"));
+        assertEquals("TEXT_EDIT [backspace]", said("backspace"));
+        assertEquals("TEXT_EDIT [backspace]", said("delete the last letter"));
+        assertEquals("TEXT_EDIT [clear]", said("clear the text")); // as before
+
+        assertEquals("SCREEN_CMD [dismiss]", said("close this popup"));
+        assertEquals("SCREEN_CMD [dismiss]", said("close the ad"));
+        assertEquals("SCREEN_CMD [dismiss]", said("dismiss"));
+        assertEquals("SCREEN_CMD [hide_keyboard]", said("close the keyboard"));
+        assertEquals("BACK []", said("exit full screen"));
+        assertEquals("CLOSE_APP [whatsapp]", said("close whatsapp"));
+        assertEquals("CLOSE_APP []", said("close this"));
+
+        assertEquals("TAP [add to cart]", said("add this to cart"));
+        assertEquals("TAP [buy now]", said("buy it now"));
+        assertEquals("TAP [buy now]", said("buy now"));
+        assertEquals("TAP [checkout]", said("proceed to checkout"));
+        assertEquals("TAP [skip]", said("skip the ad"));
+        assertEquals("TAP [allow]", said("allow"));
+        assertEquals("TAP [not now]", said("not now"));
+        assertEquals("TAP [more options]", said("open the menu"));
+        assertEquals("TAP [mute]", said("mute this video"));
+        assertEquals("TAP [full screen]", said("go full screen"));
+
+        assertEquals("OPEN_CHAT [ravi]", said("open ravi's chat"));
+        assertEquals("OPEN_CHAT [amma]", said("open chat with amma"));
+        assertEquals("OPEN_CHAT [ravi kumar]", said("go to my chat with ravi kumar"));
+        assertEquals("OPEN_APP [whatsapp]", said("open whatsapp"));
+
+        assertEquals("SCREEN_LOOK [Summarize the page on this screen in 3 short spoken sentences.]", said("summarize this page"));
+        assertEquals("SCREEN_LOOK [Summarize the chat on this screen in 3 short spoken sentences.]", said("summarise this chat"));
+        assertEquals("SCREEN_LOOK [Translate the main text on this screen into Telugu. Say only the translation.]", said("translate this to telugu"));
+        assertEquals("SCREEN_LOOK [Translate the main text on this screen into English. Say only the translation.]", said("translate this page"));
+        assertEquals("READ_SCREEN []", said("read this chat"));
+        assertEquals("READ_SCREEN []", said("read it to me"));
+        assertEquals("READ_SCREEN []", said("read the messages on screen"));
+
+        assertEquals("hello", ScreenControl.trimLast("hello world", true));
+        assertEquals("hello world ", ScreenControl.trimLast("hello world 👋", false));
+        assertEquals("", ScreenControl.trimLast("hi", true));
+        assertEquals(true, ScreenControl.closeLabel("Close"));
+        assertEquals(true, ScreenControl.closeLabel("Not now"));
+        assertEquals(false, ScreenControl.closeLabel("Close friends"));
+    }
+
     @Test public void copyAndLook() {
         assertEquals("COPY_TEXT [link]", said("copy the link"));
         assertEquals("COPY_TEXT [ravi's number]", said("copy ravi's number"));

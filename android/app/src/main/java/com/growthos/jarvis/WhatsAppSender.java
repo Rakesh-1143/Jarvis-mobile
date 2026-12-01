@@ -644,6 +644,15 @@ public final class WhatsAppSender extends AccessibilityService {
             case "copy": box.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, all); ok = box.performAction(AccessibilityNodeInfo.ACTION_COPY); break;
             case "cut": box.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, all); ok = box.performAction(AccessibilityNodeInfo.ACTION_CUT); break;
             case "paste": box.performAction(AccessibilityNodeInfo.ACTION_FOCUS); ok = box.performAction(AccessibilityNodeInfo.ACTION_PASTE); break;
+            case "backspace": case "delete_word": {
+                String now = len == 0 ? "" : text.toString();
+                if (now.isEmpty()) return "empty";
+                String next = ScreenControl.trimLast(now, op.equals("delete_word"));
+                android.os.Bundle b = new android.os.Bundle();
+                b.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, next);
+                ok = box.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b);
+                break;
+            }
             default: {
                 android.os.Bundle b = new android.os.Bundle();
                 b.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "");
@@ -728,19 +737,8 @@ public final class WhatsAppSender extends AccessibilityService {
         if (s == null) return "off";
         AccessibilityNodeInfo root = s.appRoot();
         if (root == null) return "blocked";
-        List<AccessibilityNodeInfo> boxes = new ArrayList<>();
-        collectEditable(root, boxes, 0);
-        AccessibilityNodeInfo pick = null;
         String q = AppMatcher.norm(field);
-        for (AccessibilityNodeInfo b : boxes) {
-            String l = AppMatcher.norm((b.getHintText() == null ? "" : b.getHintText()) + " " + (b.getContentDescription() == null ? "" : b.getContentDescription())
-                    + " " + (b.getViewIdResourceName() == null ? "" : b.getViewIdResourceName().replaceAll(".*/", "").replace('_', ' ')) + " " + (b.getText() == null ? "" : b.getText()));
-            if (!q.isEmpty() && (" " + l + " ").contains(" " + q.split(" ")[0])) { pick = b; break; }
-        }
-        if (pick == null && !boxes.isEmpty()) {
-            AccessibilityNodeInfo f = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
-            pick = f != null && f.isEditable() ? f : boxes.get(0);
-        }
+        AccessibilityNodeInfo pick = pickBox(root, q);
         if (pick == null) {
             // "search bar" often is a button that opens the real box: tap it, then type.
             String hit = q.contains("search") ? tap("search") : null;
@@ -749,6 +747,56 @@ public final class WhatsAppSender extends AccessibilityService {
         if (pick.isPassword()) return "password";
         pick.performAction(AccessibilityNodeInfo.ACTION_FOCUS);
         return setText(pick, text) ? "ok" : "failed";
+    }
+
+    /** The text box named like this (hint, label, id or text), else the focused one, else the first. Null if none. */
+    private static AccessibilityNodeInfo pickBox(AccessibilityNodeInfo root, String q) {
+        List<AccessibilityNodeInfo> boxes = new ArrayList<>();
+        collectEditable(root, boxes, 0);
+        for (AccessibilityNodeInfo b : boxes) {
+            String l = AppMatcher.norm((b.getHintText() == null ? "" : b.getHintText()) + " " + (b.getContentDescription() == null ? "" : b.getContentDescription())
+                    + " " + (b.getViewIdResourceName() == null ? "" : b.getViewIdResourceName().replaceAll(".*/", "").replace('_', ' ')) + " " + (b.getText() == null ? "" : b.getText()));
+            if (!q.isEmpty() && (" " + l + " ").contains(" " + q.split(" ")[0])) return b;
+        }
+        if (boxes.isEmpty()) return null;
+        AccessibilityNodeInfo f = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
+        return f != null && f.isEditable() ? f : boxes.get(0);
+    }
+
+    /** "paste it in the search bar": the app pastes its own clipboard into that box. ok|password|none|failed|off|blocked. */
+    static String pasteIn(String field) {
+        WhatsAppSender s = instance;
+        if (s == null) return "off";
+        AccessibilityNodeInfo root = s.appRoot();
+        if (root == null) return "blocked";
+        AccessibilityNodeInfo box = pickBox(root, AppMatcher.norm(field));
+        if (box == null) return "none";
+        if (box.isPassword()) return "password";
+        box.performAction(AccessibilityNodeInfo.ACTION_FOCUS);
+        CharSequence t = box.getText();
+        int len = t == null || box.isShowingHintText() ? 0 : t.length();
+        android.os.Bundle end = new android.os.Bundle(); // paste after what is already there
+        end.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, len);
+        end.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, len);
+        box.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, end);
+        return box.performAction(AccessibilityNodeInfo.ACTION_PASTE) ? "ok" : "failed";
+    }
+
+    /** Closes a popup, ad or dialog: its Close/Skip/Not now button when there is one, else Back. The button's words, "back", or null. */
+    static String dismissPopup() {
+        WhatsAppSender s = instance;
+        AccessibilityNodeInfo root = s == null ? null : s.appRoot();
+        if (root == null) return null;
+        AccessibilityNodeInfo[] hit = {null};
+        findCloseButton(root, hit, 0);
+        if (hit[0] != null && click(s, hit[0])) return label(hit[0]);
+        return s.performGlobalAction(GLOBAL_ACTION_BACK) ? "back" : null;
+    }
+
+    private static void findCloseButton(AccessibilityNodeInfo n, AccessibilityNodeInfo[] out, int depth) {
+        if (n == null || depth > 40 || out[0] != null || !n.isVisibleToUser()) return;
+        if ((n.isClickable() || n.getParent() != null && n.getParent().isClickable()) && ScreenControl.closeLabel(label(n))) { out[0] = n; return; }
+        for (int i = 0; i < n.getChildCount(); i++) findCloseButton(n.getChild(i), out, depth + 1);
     }
 
     private static void collectEditable(AccessibilityNodeInfo n, List<AccessibilityNodeInfo> out, int depth) {

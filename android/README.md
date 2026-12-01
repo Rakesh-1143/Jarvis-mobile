@@ -55,7 +55,12 @@ Everything below is understood on the phone itself: fast, and it works offline. 
 | "click copy", "long press the hello message", "press and hold on Ravi", "double tap the photo" | **Touching** what's on screen by its words; Jarvis looks at a screenshot for icons with no label |
 | "open the first chat", "select the second result", "tap the third product", "choose the top restaurant" | **Picks from any list** by position (YouTube videos too); asks first if it's a button like Delete or Pay |
 | "scroll down to Ravi", "scroll until you see Settings", "find Wi-Fi on the screen and tap it", "find and tap About phone" | **Looks through the list** (down, then back up) until it's on screen |
-| "share this", "send it", "like this post", "forward this message", "follow this account" | **Everyday buttons**; Send, Delete and the like still ask "yes?" first |
+| "share this", "send it", "like this post", "forward this message", "follow this account", "add to cart", "buy now", "skip the ad", "allow", "not now", "open the menu", "mute this video", "go full screen" | **Everyday buttons**; Send, Delete, Buy and the like still ask "yes?" first |
+| "go back twice", "scroll down three times", "next photo 3 times", "delete the last word twice" | **Repeats** a small move (up to 5 times) |
+| "close this popup", "close the ad", "dismiss", "exit full screen", "close the keyboard" | Closes the popup (its Close/Skip/Not now button, else Back), not the app |
+| "clear the search bar", "paste it in the message box", "delete the last word", "backspace" | **Editing** a named box |
+| "open Ravi's chat", "open chat with Amma", "go to my chat with the office group" | Opens the WhatsApp chat (contacts), or finds it in the chat list on screen (groups, Telegram, Messages, Instagram) |
+| "summarize this page", "summarize this chat", "translate this to Telugu", "read this chat", "read it to me" | **Reads or explains** what's on screen (summaries and translations need the Gemini key) |
 | "copy the link", "copy Ravi's number", "copy the code", "copy the order total" | **Copies the right text** from the screen (links, numbers, e-mails, OTPs) |
 | "what am I looking at", "what's in this picture", "look at my screen and tell me which one is cheapest" | **Sees your screen** (Gemini key + internet). Never in bank/UPI/password apps, never when a password box is showing; long numbers and e-mails are hidden before anything is sent. Turn off with "Jarvis sees the screen" in setup |
 | "turn on Bluetooth", "switch off the wi-fi", "flight mode on", "turn on hotspot", "enable battery saver" | **Switches**: with Jarvis control on, Jarvis taps the switch for you (only inside Settings) |
