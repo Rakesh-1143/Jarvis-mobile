@@ -27,6 +27,9 @@ public final class VoiceCommand {
     public final String message;
 
     private VoiceCommand(Type type, String target) { this(type, target, ""); }
+    /** The same command with other words (e.g. "this" filled in with what's on screen). */
+    static VoiceCommand withMessage(VoiceCommand c, String message) { return new VoiceCommand(c.type, c.target, message); }
+
     /** A tap on whatever on screen carries these words (used after Jarvis scrolled to it). */
     static VoiceCommand tap(String target) { return new VoiceCommand(Type.TAP, target); }
     private VoiceCommand(Type type, String target, String message) { this.type = type; this.target = target; this.message = message; }

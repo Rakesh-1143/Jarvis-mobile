@@ -1039,6 +1039,17 @@ public final class WakeWordService extends Service {
         }
     }
 
+    private VoiceCommand aboutScreen(VoiceCommand c) {
+        if (c.type != VoiceCommand.Type.REMINDER && c.type != VoiceCommand.Type.REMINDER_PLAN && c.type != VoiceCommand.Type.NOTE && c.type != VoiceCommand.Type.LIST_ADD) return c;
+        if (!ScreenControl.meansScreen(c.message, c.type == VoiceCommand.Type.NOTE) || !WhatsAppSender.running() || phoneLocked()) return c;
+        String pkg = WhatsAppSender.foregroundApp();
+        if (pkg == null || pkg.equals(getPackageName()) || pkg.contains("launcher")) return c;
+        String app;
+        try { app = getPackageManager().getApplicationLabel(getPackageManager().getApplicationInfo(pkg, 0)).toString(); } catch (Exception e) { return c; }
+        String filled = ScreenControl.aboutThis(c.type.name(), c.message, app, WhatsAppSender.shownText());
+        return filled == null ? c : VoiceCommand.withMessage(c, filled);
+    }
+
     /** "my email", "my address": what you told me to remember (null if not told); any other words as they are. */
     private String mine(String words) {
         if (!Memory.isDetail(words)) return words;
@@ -1108,7 +1119,9 @@ public final class WakeWordService extends Service {
     }
 
     /** Runs one allowed command. fromBrain = the command came from Gemini's reading of the words. */
-    private void execute(final String heard, VoiceCommand c, List<String> guesses, List<AppMatcher.App> apps, boolean fromBrain) {
+    private void execute(final String heard, VoiceCommand asHeard, List<String> guesses, List<AppMatcher.App> apps, boolean fromBrain) {
+        // "remind me about this", "note this down", "add this to my list": "this" is what's on screen.
+        final VoiceCommand c = aboutScreen(asHeard);
         if (apps == null) apps = launcherApps();
         lastStep = c.type;
         if (VoiceCommand.isPrivate(c.type) && phoneLocked()) {

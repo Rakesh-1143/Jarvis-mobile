@@ -244,6 +244,24 @@ public class ScreenControlTest {
         assertEquals("https://b.example.com/x", ScreenControl.linkOn(Arrays.asList("see https://a.example.com and", "then https://b.example.com/x."), 2));
     }
 
+    @Test public void thisMeansTheScreen() {
+        assertEquals(true, ScreenControl.meansScreen("this", false));
+        assertEquals(true, ScreenControl.meansScreen("reply to this", false));
+        assertEquals(true, ScreenControl.meansScreen("this down", true));
+        assertEquals(true, ScreenControl.meansScreen("of this", true));
+        assertEquals(false, ScreenControl.meansScreen("buy milk", false));
+        assertEquals(false, ScreenControl.meansScreen("this down", false));
+        assertEquals("NOTE [] [this]", said("save this as a note"));
+        assertEquals("NOTE [] [this]", said("note this down"));
+        List<String> chat = Arrays.asList("10:42", "Ravi Kumar", "online", "Can you send the report by 5?", "Sure", "Type a message");
+        assertEquals("WhatsApp: Ravi Kumar", ScreenControl.aboutThis("REMINDER", "this", "WhatsApp", chat));
+        assertEquals("reply to this (WhatsApp: Ravi Kumar)", ScreenControl.aboutThis("REMINDER_PLAN", "reply to this", "WhatsApp", chat));
+        assertEquals("From WhatsApp: Ravi Kumar. Can you send the report by 5?. Sure", ScreenControl.aboutThis("NOTE", "this down", "WhatsApp", chat));
+        List<String> shop = Arrays.asList("Search Amazon.in", "Boat Airdopes 141 Bluetooth Earbuds", "₹1,099", "Add to Cart");
+        assertEquals("Boat Airdopes 141 Bluetooth Earbuds", ScreenControl.aboutThis("LIST_ADD", "this", "Amazon", shop));
+        assertNull(ScreenControl.aboutThis("LIST_ADD", "milk", "Amazon", shop));
+    }
+
     @Test public void copyAndLook() {
         assertEquals("COPY_TEXT [link]", said("copy the link"));
         assertEquals("COPY_TEXT [ravi's number]", said("copy ravi's number"));
