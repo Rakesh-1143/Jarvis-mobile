@@ -72,6 +72,8 @@ Everything below is understood on the phone itself: fast, and it works offline. 
 | "message Amma I'm coming", "tell Ravi I'll be late", "whatsapp Ravi hello", "text Ravi" | **Messages said naturally**: your contacts tell Jarvis where the name ends; you still confirm before sending |
 | "send this photo to Ravi", "send it to Amma", "send this link to Ravi", "send my location / a voice note / a sticker to Ravi" | **Sending things, not words**: the screen as a picture, the link on screen as a message, or Ravi's chat opened with which button to tap |
 | "send 500 to Ravi", "send money to Amma" | Jarvis never sends money and says so (it used to text "500") |
+| "ravi ki hi pampu", "ravi ki vastunna ani cheppu", "idi ravi ki pampu", "ee link ravi ki pampu", "ravi ki location pampu", "ravi ki 500 pampu" | The same in **Telugu-English** |
+| "who is the prime minister of India", "what does serendipity mean" (no Gemini key) | **Looked up on Google** instead of "I didn't understand" |
 | "call this number", "save this number as Ravi plumber", "WhatsApp this number", "open this link", "open the second link" | **Uses the number or link shown on screen** (calling asks "yes?" first; saving opens Android's new-contact form for you to tap Save) |
 | "type my email", "type my address in the address box", "type my phone number" | **Fills in your details** from what you told Jarvis to remember ("remember my email is …"). Passwords, PINs and bank details are never remembered, so never typed |
 | "press back", "press home", "which app is this", "open app info", "clear the cache", "uninstall this app" | **System keys and the app on screen** (uninstalling always shows Android's own confirm box) |

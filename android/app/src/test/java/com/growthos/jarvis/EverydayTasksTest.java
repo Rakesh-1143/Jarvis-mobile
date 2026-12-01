@@ -102,6 +102,24 @@ public class EverydayTasksTest {
         assertEquals("SEND_MESSAGE [ravi] [i'm coming]", said("send a message to ravi saying i'm coming"));
     }
 
+    @Test public void teluguSending() {
+        assertEquals("SHARE_SCREEN [ravi]", said("idi ravi ki pampu"));
+        assertEquals("SHARE_SCREEN [amma]", said("ee photo amma ki pampu"));
+        assertEquals("SHARE_LINK [ravi]", said("ee link ravi ki pampu"));
+        assertEquals("OPEN_CHAT [ravi] [location]", said("ravi ki location pampu"));
+        assertEquals("OPEN_CHAT [amma] [location]", said("naa location amma ki pampu"));
+        assertEquals("OPEN_CHAT [ravi] [voice]", said("ravi ki voice message pampu"));
+        assertEquals("MONEY [ravi] [500]", said("ravi ki 500 pampu"));
+        assertEquals("MONEY [amma]", said("amma ki dabbulu pampu"));
+        assertEquals("SEND_MESSAGE [ravi] [hi]", said("ravi ki hi pampu"));
+        assertEquals("SEND_MESSAGE [ravi] [vastunna]", said("ravi ki vastunna ani cheppu"));
+        // Unchanged
+        assertEquals("SEND_MESSAGE [ravi] [hi]", said("ravi ki hi ani message pampu"));
+        assertEquals("SEND_MESSAGE [ravi]", said("ravi ki message pampu"));
+        assertEquals("ALARM", VoiceCommand.parse("6 ki alarm pettu").type.name());
+        assertEquals("CALL [amma]", said("amma ki call cheyyi"));
+    }
+
     @Test public void namesFoundWithContacts() {
         List<String[]> s = Everyday.messageSplits("message ravi kumar i'm on the way");
         assertEquals("ravi kumar i'm|on the way", s.get(0)[0] + "|" + s.get(0)[1]);
