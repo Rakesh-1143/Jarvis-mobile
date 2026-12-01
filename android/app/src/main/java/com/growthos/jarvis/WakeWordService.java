@@ -159,7 +159,13 @@ public final class WakeWordService extends Service {
     }
 
     private final android.content.BroadcastReceiver powerReceiver = new android.content.BroadcastReceiver() {
-        @Override public void onReceive(Context c, Intent i) { main.post(WakeWordService.this::checkPower); }
+        @Override public void onReceive(Context c, Intent i) {
+            if (Intent.ACTION_BATTERY_CHANGED.equals(i.getAction())) {
+                int level = i.getIntExtra(BatteryManager.EXTRA_LEVEL, -1), scale = i.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
+                if (level >= 0 && scale > 0) BatteryAlert.onBattery(c, Math.round(level * 100f / scale), i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0);
+            }
+            main.post(WakeWordService.this::checkPower);
+        }
     };
 
     private void checkPower() {
@@ -868,6 +874,21 @@ public final class WakeWordService extends Service {
                 String r = Extras.calendar(this, "tomorrow".equals(c.target) ? 1 : 0);
                 remember(heard, "calendar " + c.target);
                 say(r, this::endInteraction);
+                return;
+            }
+            case BATTERY_ALERT: {
+                if ("off".equals(c.target)) {
+                    boolean had = prefs(this).contains(BatteryAlert.KEY);
+                    prefs(this).edit().remove(BatteryAlert.KEY).apply();
+                    remember(heard, "battery alert off");
+                    say(had ? "Okay Boss, battery alert cancelled." : "Boss, there was no battery alert set.", this::endInteraction);
+                    return;
+                }
+                int now = batteryPercent();
+                if (BatteryAlert.reached(c.target, now)) { remember(heard, "battery alert already reached"); say("Boss, the battery is already at " + now + " percent.", this::endInteraction); return; }
+                prefs(this).edit().putString(BatteryAlert.KEY, c.target).apply();
+                remember(heard, "battery alert " + c.target);
+                say(BatteryAlert.confirm(c.target) + (isEnabled(this) ? "" : " Keep Hey Jarvis on so I can watch the battery."), this::endInteraction);
                 return;
             }
             case QUIET_FOR: {

@@ -14,7 +14,7 @@ public final class VoiceCommand {
         LEARNED, RESET_LEARNING, TEACH, CORRECT, STOP_LISTENING, CANCEL, DAILY_BRIEFING,
         ROUTINE_SAVE, ROUTINE_LIST, ROUTINE_DELETE, EXPENSE_ADD, EXPENSE_TOTAL, EXPENSE_UNDO, RECALL,
         LIST_ADD, LIST_READ, LIST_REMOVE, LIST_CLEAR, REMINDER_PLAN, REMINDER_LIST, REMINDER_DELETE,
-        CONVERT, DAYS_UNTIL, DAY_OF, MESSAGES_FROM, QUIET_FOR, UNKNOWN }
+        CONVERT, DAYS_UNTIL, DAY_OF, MESSAGES_FROM, QUIET_FOR, BATTERY_ALERT, UNKNOWN }
 
     public final Type type;
     /** For OPEN_APP the app name; for SEND_MESSAGE the person's name; for SEARCH the app ("" = web). */
@@ -489,6 +489,9 @@ public final class VoiceCommand {
         // "silent for 2 hours", "don't disturb me until 6 pm": before plain DND / ringer, which have no end time.
         String[] quiet = Quiet.parse(t);
         if (quiet != null) return new VoiceCommand(Type.QUIET_FOR, quiet[0], quiet[1]);
+        // "tell me when the battery is full": before the battery-level question, which matches any "battery" sentence.
+        String alert = BatteryAlert.parse(t);
+        if (alert != null) return new VoiceCommand(Type.BATTERY_ALERT, alert);
         if (LEARNED.matcher(t).matches()) return new VoiceCommand(Type.LEARNED, "");
         if (RESET_LEARNING.matcher(t).matches()) return new VoiceCommand(Type.RESET_LEARNING, "");
         if (WRONG.matcher(t).matches()) return new VoiceCommand(Type.CORRECT, "");
@@ -743,6 +746,8 @@ public final class VoiceCommand {
                 return new VoiceCommand(type, "");
             case MESSAGES_FROM:
                 return t.isEmpty() || t.split(" ").length > 3 ? null : new VoiceCommand(type, t);
+            case BATTERY_ALERT:
+                return tl.matches("up:(?:[1-9]\\d?|100)|down:[1-9]\\d?|off") ? new VoiceCommand(type, tl) : null;
             case QUIET_FOR:
                 return tl.matches("dnd|silent|vibrate") && m.matches("\\+\\d{1,4}|[0-2]\\d:[0-5]\\d") ? new VoiceCommand(type, tl, m) : null;
             case REMINDER_DELETE:
