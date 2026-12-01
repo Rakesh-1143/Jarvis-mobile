@@ -39,7 +39,7 @@ final class Spoken {
             + "chadhuvu|chaduvu|chadavu|pampu|pampandi|cheppu|penchu|pencu|thagginchu|tagginchu|vellu|vetuku|vethuku|entha|enta|ela|undi|vundi|"
             + "nimishalu|nimishala|gantalu|gantala|varsham|vatavaranam|dhanyavadalu|venakki|venaki|vinadam|vinatam|gurtu|chupinchu|choopinchu|"
             + "terichu|teruvu|ippudu|ivvala|ivala|poddunna|udayam|sayantram|saayantram|ratri|raatri|pata|paata|patalu|taruvati|taruvatha|"
-            + "okati|rendu|moodu|naalugu|aidu|aaru|enimidi|tommidi|padi|pannendu|ani|kharchu|karchu|kharchayindi|pettanu|kosam|ekkada|eppudu|yeppudu|rojulu|enni)\\b");
+            + "okati|rendu|moodu|naalugu|aidu|aaru|enimidi|tommidi|padi|pannendu|ani|kharchu|karchu|kharchayindi|pettanu|kosam|ekkada|eppudu|yeppudu|rojulu|enni|nundi|nunchi|emaina|unnaya|pampindi|pampadu)\\b");
 
     static boolean hasTelugu(String t) { return t != null && TELUGU.matcher(t).find(); }
 
@@ -110,6 +110,9 @@ final class Spoken {
             {"^(.+?)\\s+(?:ni\\s+)?(shopping|grocery|to do|todo)\\s+list\\s+(?:lo|ki)\\s+(?:add\\s+" + DO + "|" + PUT + "|rayi|raayi|add)$", "add $1 to my $2 list"},
             {"^(?:naa\\s+)?(.+?)\\s+list\\s+" + READ + "$", "read my $1 list"},
             {"^(?:naa\\s+)?(.+?)\\s+list\\s+(?:clear|khali)\\s+" + DO + "$", "clear my $1 list"},
+            // Messages from someone: "ravi nundi messages emaina unnaya", "amma em message pampindi"
+            {"^(.+?)\\s+(?:nundi|nunchi|daggara nundi)\\s+(?:messages?|msg|message)(?:\\s+(?:emaina|edaina|emanna))?(?:\\s+(?:unnaya|unnaa|vachaya|vachinaya|vachayi|" + READ + "))?$", "read messages from $1"},
+            {"^(.+?)\\s+(?:em|emi|emanna)\\s+(?:message\\s+)?(?:pampindi|pampadu|pampaadu|cheppindi|cheppadu|annadu|andi)$", "what did $1 say"},
             // Days until: "christmas ki inka enni rojulu", "amma birthday ki enni rojulu undi"
             {"^(.+?)\\s+(?:ki|ku)\\s+(?:inka\\s+)?(?:enni|entha|enta)\\s+(?:rojulu|days|rojulu undi|rojulu unnayi)(?:\\s+(?:undi|unnayi))?$", "how many days until $1"},
             // Recall: "naa keys ekkada", "amma birthday eppudu"

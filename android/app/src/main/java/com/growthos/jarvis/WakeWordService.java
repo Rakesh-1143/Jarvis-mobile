@@ -1254,6 +1254,7 @@ public final class WakeWordService extends Service {
                         + "Keep lists: say, add milk and eggs to my shopping list. "
                         + "Reminders for any day: say, remind me every day at 8 AM to take medicine. "
                         + "Convert units, like 10 km in miles, and count days, like how many days until Christmas. "
+                        + "Ask, any messages from Ravi. "
                         + "Or just ask me anything, and ask follow-up questions without saying Hey Jarvis again.", this::endInteraction);
                 return;
             case SET_NAME: {
@@ -1359,6 +1360,13 @@ public final class WakeWordService extends Service {
                     }, 3500);
                     endInteraction();
                 });
+                return;
+            }
+            case MESSAGES_FROM: {
+                if (!JarvisNotifications.connected()) { remember(heard, "notification access off"); say("Boss, turn on notification reading in Jarvis setup first.", this::endInteraction); return; }
+                String r = JarvisNotifications.readFrom(this, c.target, 4);
+                remember(heard, "read messages from " + c.target);
+                say(r == null ? "Boss, I couldn't read notifications." : r, this::endInteraction);
                 return;
             }
             case READ_NOTIFICATIONS: {

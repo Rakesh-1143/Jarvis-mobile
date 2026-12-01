@@ -14,7 +14,7 @@ public final class VoiceCommand {
         LEARNED, RESET_LEARNING, TEACH, CORRECT, STOP_LISTENING, CANCEL, DAILY_BRIEFING,
         ROUTINE_SAVE, ROUTINE_LIST, ROUTINE_DELETE, EXPENSE_ADD, EXPENSE_TOTAL, EXPENSE_UNDO, RECALL,
         LIST_ADD, LIST_READ, LIST_REMOVE, LIST_CLEAR, REMINDER_PLAN, REMINDER_LIST, REMINDER_DELETE,
-        CONVERT, DAYS_UNTIL, DAY_OF, UNKNOWN }
+        CONVERT, DAYS_UNTIL, DAY_OF, MESSAGES_FROM, UNKNOWN }
 
     public final Type type;
     /** For OPEN_APP the app name; for SEND_MESSAGE the person's name; for SEARCH the app ("" = web). */
@@ -400,6 +400,10 @@ public final class VoiceCommand {
     private static final Pattern NOTIFS = Pattern.compile("^(?:open|show|pull down)\\s+(?:my\\s+|the\\s+)?notifications?(?:\\s+panel)?$");
     private static final Pattern READ = Pattern.compile("^(?:read|read out)\\s+(?:the\\s+|this\\s+)?screen$|^what(?:'s|s| is)\\s+on\\s+(?:the\\s+|my\\s+)?screen$|^read (?:it|this)$");
 
+    /** "any messages from ravi", "what did amma say", "did kiran message me". App names go to READ_NOTIFS instead. */
+    private static final Pattern MESSAGES_FROM_P = Pattern.compile("^(?:read|check|show|any|are there any|do i have any|did i get any|tell me|read me)?\\s*(?:the\\s+|my\\s+)?(?:new\\s+|latest\\s+|recent\\s+|unread\\s+)?(?:whatsapp\\s+)?(?:messages?|texts?|msgs?|notifications?)\\s+from\\s+(.+)$"
+            + "|^what did\\s+(.+?)\\s+(?:say|send|write|message|text)(?:\\s+me)?$|^did\\s+(.+?)\\s+(?:message|text|reply|write|send(?: me)? (?:anything|a message))(?:\\s+me)?$|^(?:any|anything)\\s+from\\s+(.+)$");
+    private static final Pattern APP_SOURCE = Pattern.compile("(?:whatsapp|whats app|instagram|gmail|telegram|sms|youtube|facebook|email|mail)");
     private static final Pattern READ_NOTIFS = Pattern.compile("^(?:read|check|show|tell me|what are|any)\\s+(?:out\\s+)?(?:my\\s+|the\\s+)?(?:new\\s+|latest\\s+|recent\\s+|unread\\s+)?(?:(whatsapp|whats app|instagram|gmail|telegram|sms|youtube)\\s+)?(?:notifications?|messages?|alerts)(?:\\s+(?:from|on|in)\\s+(whatsapp|instagram|gmail|telegram|sms|youtube))?$|^do i have any\\s+(?:new\\s+)?(?:notifications?|messages?)$");
 
     private static final Pattern WA_CALL = Pattern.compile("^(?:make\\s+a\\s+)?(?:whatsapp|whats app)\\s+(video\\s+|voice\\s+|audio\\s+)?call\\s+(?:to\\s+|with\\s+)?(.+)$|^(video|voice|audio)\\s+call\\s+(?:to\\s+|with\\s+)?(.+?)(?:\\s+on\\s+(?:whatsapp|whats app))?$|^call\\s+(.+?)\\s+on\\s+(?:whatsapp|whats app)(\\s+video)?$");
@@ -567,6 +571,13 @@ public final class VoiceCommand {
         if (FEELS.matcher(t).matches()) return new VoiceCommand(Type.WEATHER, "");
         m = PHOTO.matcher(t);
         if (m.matches()) return new VoiceCommand(Type.PHOTO, m.group(1).equals("selfie") ? "selfie" : "photo");
+        m = MESSAGES_FROM_P.matcher(t);
+        if (m.matches()) {
+            String who = null;
+            for (int g = 1; g <= m.groupCount(); g++) if (m.group(g) != null) { who = m.group(g).trim(); break; }
+            if (who != null && !APP_SOURCE.matcher(who).matches() && who.split(" ").length <= 3 && !PRONOUN.matcher(who).matches())
+                return new VoiceCommand(Type.MESSAGES_FROM, who.replaceFirst("^(?:the|my)\\s+", "").replaceFirst("\\s+(?:today|now)$", ""));
+        }
         m = READ_NOTIFS.matcher(t);
         if (m.matches()) return new VoiceCommand(Type.READ_NOTIFICATIONS, m.group(1) != null ? m.group(1).replace("whats app", "whatsapp") : m.group(2) != null ? m.group(2) : "");
         if (ANSWER.matcher(t).matches()) return new VoiceCommand(Type.CALL_CONTROL, "answer");
@@ -727,6 +738,8 @@ public final class VoiceCommand {
                 return t.isEmpty() ? null : new VoiceCommand(type, Lists.canonical(t));
             case REMINDER_LIST:
                 return new VoiceCommand(type, "");
+            case MESSAGES_FROM:
+                return t.isEmpty() || t.split(" ").length > 3 ? null : new VoiceCommand(type, t);
             case REMINDER_DELETE:
                 return t.isEmpty() ? null : new VoiceCommand(type, t);
             case LIST_REMOVE:
@@ -767,7 +780,7 @@ public final class VoiceCommand {
             case READ_NOTIFICATIONS: case READ_NOTES: case CLEAR_NOTES: case READ_SCREEN: case TAP: case TYPE: case SET_NAME: case SCREENSHOT:
             case BRIEFING: case CALENDAR: case MISSED_CALLS: case CALL_BACK: case REMEMBER: case FORGET: case READ_MEMORY: case SCREEN_TASK:
             case LEARNED: case RESET_LEARNING: case TEACH: case CORRECT: case ROUTINE_SAVE: case ROUTINE_LIST: case ROUTINE_DELETE:
-            case EXPENSE_ADD: case EXPENSE_TOTAL: case EXPENSE_UNDO: case RECALL: case LIST_READ: case LIST_REMOVE: case LIST_CLEAR: case REMINDER_LIST: case REMINDER_DELETE:
+            case EXPENSE_ADD: case EXPENSE_TOTAL: case EXPENSE_UNDO: case RECALL: case LIST_READ: case LIST_REMOVE: case LIST_CLEAR: case REMINDER_LIST: case REMINDER_DELETE: case MESSAGES_FROM:
                 return true;
             default:
                 return false;

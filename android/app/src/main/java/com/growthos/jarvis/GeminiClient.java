@@ -418,7 +418,7 @@ final class GeminiClient {
             + "EXPENSE_ADD target=amount in rupees (digits), message=what it was for (when the user says they spent or paid money). "
             + "EXPENSE_TOTAL target=today|yesterday|week|last week|month|last month|all, message=food|travel|groceries|bills|shopping|health|fun or \"\". EXPENSE_UNDO. ROUTINE_LIST. "
             + "LIST_ADD target=list name (shopping, to-do or the user's name for it), message=items separated by ' | '. LIST_READ target=list name. "
-            + "LIST_REMOVE target=list name or \"\", message=items separated by ' | '. LIST_CLEAR target=list name. REMINDER_LIST. REMINDER_DELETE target=words of the reminder. "
+            + "LIST_REMOVE target=list name or \"\", message=items separated by ' | '. LIST_CLEAR target=list name. REMINDER_LIST. REMINDER_DELETE target=words of the reminder. MESSAGES_FROM target=person's name (their unread messages). "
             + "VOLUME target=up|down|mute|unmute|max. TORCH target=on|off. DND target=on|off (Do Not Disturb). RINGER target=silent|vibrate|normal. "
             + "SETTINGS target=wifi|bluetooth|mobile data|hotspot|location|display|sound|battery|apps|storage|security|date and time|airplane mode. "
             + "ALARM target=HH:MM 24-hour. TIMER target=seconds. REMINDER target=HH:MM 24-hour or +seconds from now, message=what to remind. "

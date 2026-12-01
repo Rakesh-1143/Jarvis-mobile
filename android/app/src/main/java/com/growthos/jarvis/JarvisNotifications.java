@@ -42,6 +42,40 @@ public final class JarvisNotifications extends NotificationListenerService {
     private static final Pattern SECRET = Pattern.compile("(?is).*(\\botp\\b|one[- ]time|verification code|security code|login code|passcode|password|pin\\b|\\bcvv\\b|"
             + "debited|credited|a/c|acct|account no|upi|transaction|txn|balance|bank|card ending|\\bcode\\b.*\\d{4,}|\\d{4,8}\\s+is your).*");
 
+    /** "Boss, 2 messages from Ravi. WhatsApp: on my way. …" for the newest notifications sent by one person. */
+    static String readFrom(Context c, String person, int max) {
+        JarvisNotifications s = instance;
+        if (s == null) return null;
+        StatusBarNotification[] all;
+        try { all = s.getActiveNotifications(); } catch (Exception e) { return null; }
+        if (all == null) all = new StatusBarNotification[0];
+        java.util.Arrays.sort(all, (a, b) -> Long.compare(b.getPostTime(), a.getPostTime()));
+        PackageManager pm = c.getPackageManager();
+        List<String> out = new ArrayList<>();
+        int hidden = 0;
+        for (StatusBarNotification n : all) {
+            if (out.size() >= max) break;
+            String pkg = n.getPackageName();
+            if (pkg.equals(c.getPackageName()) || pkg.equals("android") || pkg.equals("com.android.systemui")) continue;
+            Notification no = n.getNotification();
+            if ((no.flags & Notification.FLAG_ONGOING_EVENT) != 0 || (no.flags & Notification.FLAG_GROUP_SUMMARY) != 0) continue;
+            Bundle x = no.extras;
+            String title = x == null ? "" : String.valueOf(x.getCharSequence(Notification.EXTRA_TITLE, ""));
+            String text = x == null ? "" : String.valueOf(x.getCharSequence(Notification.EXTRA_TEXT, ""));
+            if (text.isEmpty() || !AppMatcher.sentBy(person, title, text)) continue;
+            if (WhatsAppSender.blocked(pkg) || SECRET.matcher(title + " " + text).matches()) { hidden++; continue; }
+            String label;
+            try { label = pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString(); } catch (Exception e) { label = pkg; }
+            if (text.length() > 160) text = text.substring(0, 160);
+            out.add(label + ": " + text);
+        }
+        StringBuilder b = new StringBuilder();
+        if (out.isEmpty()) b.append(hidden > 0 ? "" : "Boss, no new messages from " + person + ".");
+        else { b.append("Boss, ").append(out.size()).append(out.size() == 1 ? " message from " : " messages from ").append(person).append(". "); for (String o : out) b.append(o).append(". "); }
+        if (hidden > 0) b.append(" I skipped ").append(hidden).append(hidden == 1 ? " private one" : " private ones").append(", like codes or bank messages.");
+        return b.toString().trim();
+    }
+
     /** Words to speak for the newest notifications, optionally only from one app (by name). */
     static String readRecent(Context c, String appName, int max) {
         JarvisNotifications s = instance;
