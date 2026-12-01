@@ -14,6 +14,8 @@ const WA = require('./whatsapp-bridge');
 const store = require('./token-storage');
 
 const MAX_USERS = 1000;
+// Public beta requests get their own smaller share, so strangers can never fill the list the admin needs.
+const MAX_PUBLIC_REQUESTS = 500;
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
 // Flags that really switch something. explicitActionOnly is a safety lock and always stays on.
 const FLAG_DEFAULTS = Object.freeze({ explicitActionOnly: true, dailyDigest: true, keepAlive: true });
@@ -57,7 +59,7 @@ function createAdminRoutes({ authorized, json, readBody, statusRows = async () =
       const email = String(body.email || '').trim().toLowerCase();
       if (!EMAIL.test(email)) return json(res, 400, { ok: false, message: 'A valid email is required.' }), true;
       if (!userExists(email)) {
-        if (ACCESS.listUsers().length >= MAX_USERS) return json(res, 503, { ok: false, message: 'Beta requests are full right now. Try again later.' }), true;
+        if (ACCESS.listUsers().filter((u) => u.betaStatus === 'pending').length >= MAX_PUBLIC_REQUESTS) return json(res, 503, { ok: false, message: 'Beta requests are full right now. Try again later.' }), true;
         ACCESS.getUser(email, { email });
         audit('beta.requested', { user: email });
       }

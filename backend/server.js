@@ -54,7 +54,9 @@ function json(res, status, body) {
   res.writeHead(status, {'Content-Type':'application/json; charset=utf-8','Access-Control-Allow-Origin':ALLOWED_ORIGIN,'Access-Control-Allow-Headers':'Content-Type, Authorization, X-Jarvis-Key, X-Jarvis-Session, X-Kalki-User-Id','Access-Control-Allow-Methods':'GET, POST, PATCH, OPTIONS'});
   res.end(JSON.stringify(body));
 }
-function authorized(req) { return Boolean(API_TOKEN) && req.headers.authorization === `Bearer ${API_TOKEN}`; }
+// Constant-time comparison (hashes have equal length), so response timing can't reveal the token.
+const tokenDigest=(v)=>crypto.createHash('sha256').update(String(v)).digest();
+function authorized(req) { return Boolean(API_TOKEN) && crypto.timingSafeEqual(tokenDigest(req.headers.authorization||''),tokenDigest(`Bearer ${API_TOKEN}`)); }
 // Client mistakes carry their HTTP status (400/413) so they are not reported as server errors (500).
 const clientError=(message,status)=>Object.assign(new Error(message),{status});
 function readBody(req) { return new Promise((resolve,reject)=>{ let data=''; req.on('data',c=>{data+=c;if(data.length>262144){reject(clientError('Request body too large',413));req.destroy();}}); req.on('end',()=>{try{resolve(data?JSON.parse(data):{});}catch{reject(clientError('Invalid JSON',400));}}); req.on('error',reject); }); }
