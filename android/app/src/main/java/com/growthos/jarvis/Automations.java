@@ -1,0 +1,263 @@
+package com.growthos.jarvis;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.List;
+import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/**
+ * Automations: a trigger plus steps Jarvis does by itself, with nobody speaking.
+ *   "every day at 10 pm, turn on do not disturb and set brightness to 20 percent"   (time)
+ *   "when I plug in the charger, set volume to 30 percent"                          (charger_on / charger_off)
+ *   "when I connect headphones, play music"                                         (headset_on / headset_off)
+ *   "when I unlock my phone in the morning, give me my briefing"                    (unlock / unlock_morning)
+ *   "when battery drops below 15 percent, turn on battery saver"                    (battery_below:N)
+ * Steps can also be a saved routine ("run my good night routine"). Only actions that need no "yes" are allowed
+ * (see {@link VoiceCommand#automationSafe}). Parsing and wording are plain Java (unit-tested).
+ */
+final class Automations {
+    static final int MAX = 20;
+    static final String KIND = "automation";
+    private static final String PREFS = "kalki_automations", KEY = "list";
+    private Automations() { }
+
+    private static final String TIME = "(\\d{1,2})(?:[:. ](\\d{2}))?\\s*(am|pm|a m|p m|in the morning|in the evening|at night|tonight)?";
+    private static final String DAY = "(monday|tuesday|wednesday|thursday|friday|saturday|sunday)";
+    private static final String GLUE = "\\s*,?\\s*(?:then\\s+|please\\s+|do\\s+|you should\\s+|i want you to\\s+|jarvis\\s+)*(.+)$";
+    private static final Pattern DAILY = Pattern.compile("^(?:every\\s*day|daily|each day|every (morning|evening|night|afternoon))\\s+at\\s+" + TIME + GLUE
+            + "|^at\\s+" + TIME + "\\s+(?:every\\s*day|daily|each day)" + GLUE);
+    private static final Pattern WEEKLY = Pattern.compile("^(?:every|each|on)\\s+" + DAY + "s?\\s+at\\s+" + TIME + GLUE);
+    private static final String WHEN = "^when(?:ever)?\\s+";
+    private static final Pattern CHARGER_ON = Pattern.compile(WHEN + "(?:i\\s+(?:plug in|connect|attach|put on)\\s+(?:the\\s+|my\\s+)?charger|i\\s+put\\s+(?:my\\s+|the\\s+)?phone\\s+(?:on|to)\\s+charg(?:e|ing)|i\\s+start\\s+charging|(?:my\\s+|the\\s+)?phone\\s+(?:is|starts)\\s+charging|charging\\s+starts)" + GLUE);
+    private static final Pattern CHARGER_OFF = Pattern.compile(WHEN + "(?:i\\s+(?:unplug|remove|disconnect|take off)\\s+(?:the\\s+|my\\s+)?(?:charger|phone from (?:the\\s+)?charger)|(?:my\\s+|the\\s+)?phone\\s+stops\\s+charging|charging\\s+stops)" + GLUE);
+    private static final String BUDS = "(?:headphones|earphones|earbuds|headset|airpods|buds|bluetooth headphones|bluetooth earphones|neckband)";
+    private static final Pattern HEADSET_ON = Pattern.compile(WHEN + "(?:i\\s+(?:connect|plug in|put on|wear|attach)\\s+(?:my\\s+|the\\s+)?" + BUDS + "|(?:my\\s+|the\\s+)?" + BUDS + "\\s+(?:are\\s+|get\\s+)?connect(?:ed)?)" + GLUE);
+    private static final Pattern HEADSET_OFF = Pattern.compile(WHEN + "(?:i\\s+(?:disconnect|unplug|remove|take off)\\s+(?:my\\s+|the\\s+)?" + BUDS + "|(?:my\\s+|the\\s+)?" + BUDS + "\\s+(?:are\\s+|get\\s+)?disconnect(?:ed)?)" + GLUE);
+    private static final Pattern UNLOCK = Pattern.compile(WHEN + "i\\s+unlock\\s+(?:my\\s+|the\\s+)?phone(\\s+(?:in the morning|for the first time(?: in the morning| each day| every day| today)?|first thing in the morning))?" + GLUE);
+    private static final Pattern BATTERY = Pattern.compile(WHEN + "(?:the\\s+|my\\s+)?battery\\s+(?:is\\s+low|gets\\s+low|goes\\s+low|(?:goes|drops|falls|is|gets)\\s+(?:below|under|to|less than)\\s+(\\d{1,2})\\s*(?:%|percent|per cent)?)" + GLUE);
+    private static final Pattern ROUTINE_REF = Pattern.compile("^(?:run|start|do|play)\\s+(?:my\\s+|the\\s+)?(.+?)\\s+routine$");
+    private static final Pattern LIST_P = Pattern.compile("^(?:what are|list|show|read|tell me)\\s+(?:all\\s+)?(?:of\\s+)?(?:my\\s+|the\\s+)?automations$|^(?:my|all) automations$");
+    private static final Pattern DELETE_P = Pattern.compile("^(?:delete|remove|cancel|stop|turn off)\\s+all\\s+(?:of\\s+)?(?:my\\s+|the\\s+)?automations$|^(?:delete|remove|cancel|stop|turn off)\\s+(?:the\\s+|my\\s+)?(.+?)\\s+automation$"
+            + "|^(?:delete|remove|cancel|stop)\\s+(?:the\\s+|my\\s+)?automation\\s+(?:for|about|when|at)\\s+(.+)$");
+
+    /** {trigger, "step | step"} for a new automation, or null. t is lower-case with commas kept. */
+    static String[] parse(String t) {
+        if (t == null) return null;
+        String s = Spoken.numbers(t);
+        Matcher m;
+        String trigger = null, actions = null;
+        if ((m = DAILY.matcher(s)).matches()) {
+            String part = m.group(1) != null ? m.group(1) : null;
+            String h = m.group(2) != null ? m.group(2) : m.group(6), mm = m.group(2) != null ? m.group(3) : m.group(7), ap = m.group(2) != null ? m.group(4) : m.group(8);
+            String c = clock(h, mm, ap, part);
+            if (c == null) return null;
+            trigger = "time:daily " + c; actions = m.group(2) != null ? m.group(5) : m.group(9);
+        } else if ((m = WEEKLY.matcher(s)).matches()) {
+            String c = clock(m.group(2), m.group(3), m.group(4), null);
+            if (c == null) return null;
+            int d = java.util.Arrays.asList(Reminders.DAYS).indexOf(m.group(1)) + 1;
+            trigger = "time:weekly:" + d + " " + c; actions = m.group(5);
+        } else if ((m = CHARGER_ON.matcher(s)).matches()) { trigger = "charger_on"; actions = m.group(1); }
+        else if ((m = CHARGER_OFF.matcher(s)).matches()) { trigger = "charger_off"; actions = m.group(1); }
+        else if ((m = HEADSET_OFF.matcher(s)).matches()) { trigger = "headset_off"; actions = m.group(1); }
+        else if ((m = HEADSET_ON.matcher(s)).matches()) { trigger = "headset_on"; actions = m.group(1); }
+        else if ((m = UNLOCK.matcher(s)).matches()) { trigger = m.group(1) != null ? "unlock_morning" : "unlock"; actions = m.group(2); }
+        else if ((m = BATTERY.matcher(s)).matches()) {
+            int n = m.group(1) == null ? 15 : Integer.parseInt(m.group(1));
+            if (n < 1 || n > 95) return null;
+            trigger = "battery_below:" + n; actions = m.group(2);
+        }
+        if (trigger == null) return null;
+        List<String> steps = steps(actions);
+        return steps.isEmpty() ? null : new String[]{trigger, String.join(" | ", steps)};
+    }
+
+    private static String clock(String h, String m, String ap, String part) {
+        if (ap == null && part != null) ap = part.equals("morning") ? "am" : "pm";
+        return VoiceCommand.clock(h, m, ap == null ? "" : ap);
+    }
+
+    /** The steps an automation may run, or an empty list when any part is unclear or needs a "yes". */
+    static List<String> steps(String actions) {
+        List<String> out = new ArrayList<>();
+        if (actions == null || actions.trim().isEmpty()) return out;
+        String a = actions.trim().replaceFirst("[.!]+$", "");
+        List<String> parts = new ArrayList<>(VoiceCommand.stepTexts(a));
+        if (parts.isEmpty()) parts.add(a.replace(",", " ").replaceAll("\\s+", " ").trim());
+        if (parts.size() > VoiceCommand.MAX_ROUTINE_STEPS) return new ArrayList<>();
+        for (String p : parts) {
+            Matcher r = ROUTINE_REF.matcher(p.trim());
+            if (r.matches()) { out.add("routine:" + r.group(1).trim()); continue; }
+            if (!VoiceCommand.automationSafe(VoiceCommand.parse(p).type)) return new ArrayList<>();
+            out.add(p.trim());
+        }
+        return out;
+    }
+
+    static boolean isList(String t) { return LIST_P.matcher(t).matches(); }
+
+    /** "all", the words of the one to delete, or null. */
+    static String deleteTarget(String t) {
+        Matcher m = DELETE_P.matcher(t);
+        if (!m.matches()) return null;
+        if (m.group(1) == null && m.group(2) == null) return "all";
+        return (m.group(1) != null ? m.group(1) : m.group(2)).trim();
+    }
+
+    /** "every day at 10:00 PM", "when you plug in the charger", … */
+    static String describe(String trigger) {
+        if (trigger.startsWith("time:")) {
+            String spec = trigger.substring(5);
+            return Reminders.describe(spec.startsWith("weekly:") ? spec : spec.replaceFirst("^daily", "daily"));
+        }
+        switch (trigger) {
+            case "charger_on": return "when you plug in the charger";
+            case "charger_off": return "when you unplug the charger";
+            case "headset_on": return "when you connect headphones";
+            case "headset_off": return "when you disconnect headphones";
+            case "unlock": return "when you unlock your phone";
+            case "unlock_morning": return "the first time you unlock your phone in the morning";
+            default: return "when the battery drops below " + trigger.substring(trigger.indexOf(':') + 1) + " percent";
+        }
+    }
+
+    /** "turn on do not disturb, then set brightness to 20 percent" */
+    static String describeSteps(List<String> steps) {
+        List<String> words = new ArrayList<>();
+        for (String s : steps) words.add(s.startsWith("routine:") ? "run your " + s.substring(8) + " routine" : s);
+        return String.join(", then ", words);
+    }
+
+    /** True when the words of the request name this automation ("charger", "10 pm", "headphones", "briefing"). */
+    static boolean matches(String trigger, List<String> steps, String request) {
+        String all = (describe(trigger).replace(":00", "") + " " + String.join(" ", steps) + " " + trigger.replace('_', ' ').replace(':', ' ')).toLowerCase(Locale.ROOT);
+        java.util.Set<String> have = new java.util.HashSet<>(java.util.Arrays.asList(all.replaceAll("[^a-z0-9]+", " ").trim().split(" ")));
+        boolean any = false;
+        for (String w : request.toLowerCase(Locale.ROOT).replace(":00", "").replaceAll("[^a-z0-9]+", " ").trim().split(" ")) {
+            if (w.isEmpty() || w.matches("the|my|a|an|at|for|about|when|automation|automations")) continue;
+            any = true;
+            if (!have.contains(w) && !have.contains(w.endsWith("s") ? w.substring(0, w.length() - 1) : w + "s")) return false;
+        }
+        return any;
+    }
+
+    // ---------- storage (Android) ----------
+    private static SharedPreferences prefs(Context c) { return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE); }
+
+    static synchronized List<JSONObject> all(Context c) {
+        List<JSONObject> out = new ArrayList<>();
+        try { JSONArray a = new JSONArray(prefs(c).getString(KEY, "[]")); for (int i = 0; i < a.length(); i++) out.add(a.getJSONObject(i)); }
+        catch (Exception ignored) { }
+        return out;
+    }
+
+    private static synchronized void write(Context c, List<JSONObject> list) {
+        JSONArray a = new JSONArray();
+        for (JSONObject o : list) a.put(o);
+        prefs(c).edit().putString(KEY, a.toString()).apply();
+    }
+
+    static List<String> stepsOf(JSONObject a) {
+        List<String> out = new ArrayList<>();
+        JSONArray s = a.optJSONArray("steps");
+        for (int i = 0; s != null && i < s.length(); i++) out.add(s.optString(i));
+        return out;
+    }
+
+    /** Saves it (and its alarm for time triggers). Null when there are too many. */
+    static synchronized JSONObject add(Context c, String trigger, List<String> steps) throws Exception {
+        List<JSONObject> list = all(c);
+        if (list.size() >= MAX) return null;
+        String id = "a" + System.currentTimeMillis();
+        JSONObject o = new JSONObject().put("id", id).put("trigger", trigger).put("steps", new JSONArray(steps)).put("createdAt", System.currentTimeMillis());
+        list.add(o);
+        write(c, list);
+        if (trigger.startsWith("time:")) {
+            long[] next = Reminders.next(trigger.substring(5).replaceFirst("^daily", "daily"), System.currentTimeMillis());
+            AutomationStore.put(c, new JSONObject().put("id", "auto-" + id).put("text", "Automation " + describe(trigger)).put("at", next[0])
+                    .put("repeat", Reminders.repeatName(next[1])).put("kind", KIND).put("ref", id).put("createdAt", System.currentTimeMillis()));
+        }
+        return o;
+    }
+
+    static synchronized void remove(Context c, String id) {
+        List<JSONObject> list = all(c);
+        list.removeIf(o -> id.equals(o.optString("id")));
+        write(c, list);
+        AutomationStore.remove(c, "auto-" + id);
+    }
+
+    static JSONObject find(Context c, String id) {
+        for (JSONObject o : all(c)) if (id.equals(o.optString("id"))) return o;
+        return null;
+    }
+
+    // ---------- events (called by the listening service and the alarm receiver) ----------
+    private static final java.util.Map<String, Long> lastRun = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Runs every automation for this trigger (once a minute at most each). */
+    static void onEvent(Context c, String trigger) {
+        for (JSONObject a : all(c)) if (trigger.equals(a.optString("trigger"))) fire(c, a);
+    }
+
+    /** First unlock between 5 AM and noon, once a day. */
+    static void onUnlock(Context c) {
+        onEvent(c, "unlock");
+        Calendar now = Calendar.getInstance();
+        int h = now.get(Calendar.HOUR_OF_DAY);
+        String today = now.get(Calendar.YEAR) + "-" + now.get(Calendar.DAY_OF_YEAR);
+        if (h < 5 || h >= 12 || today.equals(prefs(c).getString("morning_done", ""))) return;
+        boolean any = false;
+        for (JSONObject a : all(c)) if ("unlock_morning".equals(a.optString("trigger"))) { fire(c, a); any = true; }
+        if (any) prefs(c).edit().putString("morning_done", today).apply();
+    }
+
+    /** Fires once when the battery drops to the level (not while charging); re-arms 5% higher or on charging. */
+    static void onBattery(Context c, int level, boolean plugged) {
+        for (JSONObject a : all(c)) {
+            String t = a.optString("trigger");
+            if (!t.startsWith("battery_below:")) continue;
+            int n = Integer.parseInt(t.substring(14));
+            String armKey = "armed_" + a.optString("id");
+            boolean armed = prefs(c).getBoolean(armKey, true);
+            if (plugged || level >= n + 5) { if (!armed) prefs(c).edit().putBoolean(armKey, true).apply(); continue; }
+            if (level <= n && armed) { prefs(c).edit().putBoolean(armKey, false).apply(); fire(c, a); }
+        }
+    }
+
+    static void fire(Context c, JSONObject a) {
+        String id = a.optString("id");
+        long now = System.currentTimeMillis();
+        Long last = lastRun.get(id);
+        if (last != null && now - last < 60_000L) return;
+        lastRun.put(id, now);
+        if (!WakeWordService.runAutomation(c, a)) tapToRun(c, a);
+    }
+
+    /** Hey Jarvis is off, so nothing can run by itself: one tap runs it. */
+    private static void tapToRun(Context c, JSONObject a) {
+        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm == null) return;
+        nm.createNotificationChannel(new NotificationChannel("kalki_automations", "KALKI automations", NotificationManager.IMPORTANCE_DEFAULT));
+        Intent run = new Intent(c, WakeWordService.class).setAction(WakeWordService.ACTION_RUN_AUTOMATION).putExtra("id", a.optString("id"));
+        PendingIntent tap = PendingIntent.getForegroundService(c, a.optString("id").hashCode(), run, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        String what = describeSteps(stepsOf(a));
+        Notification n = new Notification.Builder(c, "kalki_automations").setSmallIcon(R.drawable.kalki_logo)
+                .setContentTitle("KALKI automation").setContentText("Tap to " + what).setStyle(new Notification.BigTextStyle().bigText("Tap to " + what + ". Turn on Hey Jarvis and it runs by itself."))
+                .setContentIntent(tap).setAutoCancel(true).build();
+        try { nm.notify(a.optString("id").hashCode(), n); } catch (SecurityException ignored) { }
+    }
+
+    static String toLower(String s) { return s.toLowerCase(Locale.ROOT); }
+}

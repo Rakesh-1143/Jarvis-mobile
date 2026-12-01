@@ -42,6 +42,9 @@ Everything below is understood on the phone itself: fast, and it works offline. 
 | "silent for 2 hours", "don't disturb me until 6 pm", "meeting mode for 1 hour" | **Quiet time** that turns the sound back on by itself |
 | "tell me when the battery is full", "alert me when battery reaches 80%" | **Battery alerts** (while Hey Jarvis is on) |
 | "flip a coin", "roll two dice", "pick a random number between 1 and 10", "how do you spell restaurant", "search my notes for bank" | **Quick helpers**, offline |
+| "brightness 50 percent", "set volume to 40 percent", "auto rotate off", "set screen timeout to 2 minutes" | **Phone settings** (allow "Modify system settings" once) |
+| "turn on Bluetooth", "switch off the wi-fi", "flight mode on", "turn on hotspot", "enable battery saver" | **Switches**: with Jarvis control on, Jarvis taps the switch for you (only inside Settings) |
+| "every day at 10 pm, turn on do not disturb and set brightness to 20 percent", "when I plug in the charger, set volume to 30 percent", "when I connect headphones, play music", "when I unlock my phone in the morning, give me my briefing", "when battery drops below 15 percent, turn on battery saver", "what are my automations", "delete the charger automation" | **Automations** that run by themselves. Only actions that need no "yes" (no calls, messages or tapping in apps); quiet when speaking would disturb; needs Hey Jarvis on (otherwise a one-tap notification) |
 | "open google keep", "open zee five", "open youtube music" | Opens the app even when the name differs a bit |
 
 Private things (notes, memory, spending, lists, reminders, routines, messages, calendar) are refused while the phone is locked.

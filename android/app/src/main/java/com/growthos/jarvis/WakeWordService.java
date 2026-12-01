@@ -57,6 +57,8 @@ public final class WakeWordService extends Service {
     public static final String ACTION_RESUME = "com.growthos.jarvis.RESUME_WAKE";
     /** Skip the wake word and take one command now (assist gesture). */
     public static final String ACTION_LISTEN_NOW = "com.growthos.jarvis.LISTEN_NOW";
+    /** Run one automation now (from its "tap to run" notification when Hey Jarvis was off). */
+    public static final String ACTION_RUN_AUTOMATION = "com.growthos.jarvis.RUN_AUTOMATION";
 
     static final String PREFS = "jarvis_settings";
     static final String KEY_ENABLED = "wake_enabled", KEY_PAUSED_UNTIL = "paused_until", KEY_THRESHOLD = "wake_threshold";
@@ -162,8 +164,14 @@ public final class WakeWordService extends Service {
         @Override public void onReceive(Context c, Intent i) {
             if (Intent.ACTION_BATTERY_CHANGED.equals(i.getAction())) {
                 int level = i.getIntExtra(BatteryManager.EXTRA_LEVEL, -1), scale = i.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
-                if (level >= 0 && scale > 0) BatteryAlert.onBattery(c, Math.round(level * 100f / scale), i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0);
+                boolean plugged = i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0;
+                if (level >= 0 && scale > 0) {
+                    BatteryAlert.onBattery(c, Math.round(level * 100f / scale), plugged);
+                    Automations.onBattery(c, Math.round(level * 100f / scale), plugged);
+                }
             }
+            if (Intent.ACTION_POWER_CONNECTED.equals(i.getAction())) Automations.onEvent(c, "charger_on");
+            if (Intent.ACTION_POWER_DISCONNECTED.equals(i.getAction())) Automations.onEvent(c, "charger_off");
             main.post(WakeWordService.this::checkPower);
         }
     };
@@ -186,7 +194,7 @@ public final class WakeWordService extends Service {
     /** "Hello Boss!" once per unlock, only when it won't disturb: not in a call, not silent/vibrate, no music playing. */
     private final android.content.BroadcastReceiver unlockReceiver = new android.content.BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) {
-            if (Intent.ACTION_USER_PRESENT.equals(i.getAction())) VoiceUnlock.unlocked(c);
+            if (Intent.ACTION_USER_PRESENT.equals(i.getAction())) { VoiceUnlock.unlocked(c); Automations.onUnlock(c); }
             if (!Intent.ACTION_USER_PRESENT.equals(i.getAction()) || !prefs(c).getBoolean(KEY_GREET, true)) return;
             long now = SystemClock.elapsedRealtime();
             if (now - lastGreetAt < 30_000L || mode == Mode.RESPONDING || !ttsReady || tts == null) return;
@@ -210,6 +218,10 @@ public final class WakeWordService extends Service {
             for (String a : new String[]{android.os.PowerManager.ACTION_POWER_SAVE_MODE_CHANGED, Intent.ACTION_BATTERY_CHANGED, Intent.ACTION_POWER_CONNECTED,
                     Intent.ACTION_POWER_DISCONNECTED, Intent.ACTION_SCREEN_ON, Intent.ACTION_SCREEN_OFF}) f.addAction(a);
             registerReceiver(powerReceiver, f);
+        } catch (Exception ignored) { }
+        try {
+            AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
+            if (am != null) { headsetSince = SystemClock.elapsedRealtime(); am.registerAudioDeviceCallback(headsetCallback, main); }
         } catch (Exception ignored) { }
         createChannel();
         if (!goForeground(notification("Starting…", false))) {
@@ -256,6 +268,12 @@ public final class WakeWordService extends Service {
         if (ACTION_STOP.equals(action)) { prefs(this).edit().putBoolean(KEY_ENABLED, false).apply(); KeepAlive.cancel(this); stopSelf(); return START_NOT_STICKY; }
         if (ACTION_PAUSE.equals(action)) { pause(); return START_STICKY; }
         if (ACTION_RESUME.equals(action)) { main.removeCallbacks(resumeAfterPause); prefs(this).edit().putLong(KEY_PAUSED_UNTIL, 0).apply(); mode = Mode.WAITING; }
+        if (ACTION_RUN_AUTOMATION.equals(action)) {
+            commandOnly = !isEnabled(this);
+            org.json.JSONObject a = intent.getStringExtra("id") == null ? null : Automations.find(this, intent.getStringExtra("id"));
+            if (a != null) runAutomationNow(a, 0); else if (commandOnly) stopSelf();
+            return START_NOT_STICKY;
+        }
         if (ACTION_LISTEN_NOW.equals(action)) {
             commandOnly = !isEnabled(this);
             if (mode != Mode.RESPONDING) onWake(-1f);
@@ -819,6 +837,61 @@ public final class WakeWordService extends Service {
 
     private static String cap(String w) { return w == null || w.isEmpty() ? "" : Character.toUpperCase(w.charAt(0)) + w.substring(1); }
 
+    // ---------- automations ----------
+    private boolean quietRun;
+    private long headsetSince;
+    private long lastHeadsetEvent;
+    private final android.media.AudioDeviceCallback headsetCallback = new android.media.AudioDeviceCallback() {
+        @Override public void onAudioDevicesAdded(android.media.AudioDeviceInfo[] added) { headset(added, "headset_on"); }
+        @Override public void onAudioDevicesRemoved(android.media.AudioDeviceInfo[] removed) { headset(removed, "headset_off"); }
+    };
+    private void headset(android.media.AudioDeviceInfo[] devices, String trigger) {
+        long now = SystemClock.elapsedRealtime();
+        if (now - headsetSince < 3000) return; // the first callback lists devices already connected
+        for (android.media.AudioDeviceInfo d : devices) {
+            int t = d.getType();
+            boolean buds = d.isSink() && (t == android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET || t == android.media.AudioDeviceInfo.TYPE_WIRED_HEADPHONES
+                    || t == android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || t == android.media.AudioDeviceInfo.TYPE_USB_HEADSET || t == 26 /* BLE headset */);
+            if (buds && now - lastHeadsetEvent > 5000) { lastHeadsetEvent = now; Automations.onEvent(this, trigger); return; }
+        }
+    }
+
+    /** Runs an automation if Hey Jarvis is running; false means it isn't (the caller shows "tap to run"). */
+    static boolean runAutomation(Context c, org.json.JSONObject a) {
+        WakeWordService w = instance;
+        if (w == null || !running) return false;
+        w.main.post(() -> w.runAutomationNow(a, 0));
+        return true;
+    }
+
+    private void runAutomationNow(org.json.JSONObject a, int attempt) {
+        if (stopping) return;
+        if (mode == Mode.RESPONDING) { // the user is talking to Jarvis: try again shortly
+            if (attempt < 6) main.postDelayed(() -> runAutomationNow(a, attempt + 1), 20_000L);
+            return;
+        }
+        List<String> texts = new ArrayList<>();
+        java.util.Map<String, List<String>> routines = Routines.all(this);
+        for (String st : Automations.stepsOf(a)) {
+            if (st.startsWith("routine:")) { List<String> r = routines.get(AppMatcher.norm(st.substring(8))); if (r != null) texts.addAll(r); }
+            else texts.add(st);
+        }
+        List<VoiceCommand> steps = new ArrayList<>();
+        List<String> said = new ArrayList<>();
+        for (String st : texts) { VoiceCommand v = VoiceCommand.parse(st); if (VoiceCommand.automationSafe(v.type)) { steps.add(v); said.add(st); } }
+        if (steps.isEmpty()) { remember("automation", "nothing to do"); if (commandOnly && !isEnabled(this)) stopSelf(); return; }
+        mode = Mode.RESPONDING;
+        turn++;
+        quietRun = !DailyBriefing.quietToSpeak(this);
+        pending.clear();
+        for (int i = 1; i < steps.size(); i++) pending.add(steps.get(i));
+        pendingHeard = "automation"; pendingGuesses = said;
+        main.removeCallbacks(watchdog);
+        main.postDelayed(watchdog, RESPONSE_WATCHDOG_MS);
+        remember("automation " + Automations.describe(a.optString("trigger")), steps.size() + (steps.size() == 1 ? " step" : " steps") + (quietRun ? " (quietly)" : ""));
+        execute(said.get(0), steps.get(0), java.util.Collections.singletonList(said.get(0)), null, true);
+    }
+
     /** Runs a saved routine's steps one after another (the same queue as multi-step commands). */
     private void runRoutine(String heard, List<String> stepTexts, List<String> guesses) {
         List<VoiceCommand> steps = new ArrayList<>();
@@ -1179,6 +1252,48 @@ public final class WakeWordService extends Service {
                 } catch (Exception ex) { say("Boss, I couldn't delete it.", this::endInteraction); }
                 return;
             }
+            case AUTOMATION_SAVE: {
+                List<String> steps = java.util.Arrays.asList(c.message.split(" \\| "));
+                java.util.Map<String, List<String>> routines = Routines.all(this);
+                for (String st : steps)
+                    if (st.startsWith("routine:") && !routines.containsKey(AppMatcher.norm(st.substring(8)))) {
+                        remember(heard, "automation: no routine " + st.substring(8));
+                        say("Boss, you don't have a routine called " + st.substring(8) + ". Make it first: when I say " + st.substring(8) + ", and the steps.", this::endInteraction);
+                        return;
+                    }
+                try {
+                    org.json.JSONObject a = Automations.add(this, c.target, steps);
+                    if (a == null) { say("Boss, you already have " + Automations.MAX + " automations. Delete one first.", this::endInteraction); return; }
+                    remember(heard, "automation saved: " + c.target);
+                    String when = Automations.describe(c.target);
+                    boolean needsListening = !c.target.startsWith("time:");
+                    say("Done, Boss. " + Character.toUpperCase(when.charAt(0)) + when.substring(1) + ", I'll " + Automations.describeSteps(steps) + "."
+                            + (needsListening && !isEnabled(this) ? " Keep Hey Jarvis on so I can notice that." : ""), this::endInteraction);
+                } catch (Exception e) { remember(heard, "automation not saved: " + e); say("Boss, I couldn't save that automation.", this::endInteraction); }
+                return;
+            }
+            case AUTOMATION_LIST: {
+                List<org.json.JSONObject> all = Automations.all(this);
+                remember(heard, "listed " + all.size() + " automations");
+                if (all.isEmpty()) { say("Boss, you have no automations. Say: every day at 10 PM, turn on do not disturb.", this::endInteraction); return; }
+                StringBuilder b = new StringBuilder("Boss, you have ").append(all.size()).append(all.size() == 1 ? " automation. " : " automations. ");
+                for (int i = 0; i < Math.min(5, all.size()); i++) {
+                    org.json.JSONObject a = all.get(i);
+                    String when = Automations.describe(a.optString("trigger"));
+                    b.append(Character.toUpperCase(when.charAt(0))).append(when.substring(1)).append(", ").append(Automations.describeSteps(Automations.stepsOf(a))).append(". ");
+                }
+                say(b.toString().trim(), this::endInteraction);
+                return;
+            }
+            case AUTOMATION_DELETE: {
+                List<org.json.JSONObject> all = Automations.all(this);
+                int gone = 0;
+                for (org.json.JSONObject a : all)
+                    if ("all".equals(c.target) || Automations.matches(a.optString("trigger"), Automations.stepsOf(a), c.target)) { Automations.remove(this, a.optString("id")); gone++; if (!"all".equals(c.target)) break; }
+                remember(heard, "deleted " + gone + " automations");
+                say(gone == 0 ? "Boss, I didn't find an automation about " + c.target + "." : gone == 1 ? "Deleted that automation, Boss." : "Deleted all " + gone + " automations, Boss.", this::endInteraction);
+                return;
+            }
             case ROUTINE_SAVE: {
                 List<String> steps = java.util.Arrays.asList(c.message.split(" \\| "));
                 if (!Routines.save(this, c.target, steps)) {
@@ -1340,6 +1455,7 @@ public final class WakeWordService extends Service {
                         + "Reminders for any day: say, remind me every day at 8 AM to take medicine. "
                         + "Convert units, like 10 km in miles, and count days, like how many days until Christmas. "
                         + "Control the phone: brightness 50 percent, volume to 30 percent, turn on Bluetooth, auto rotate off. "
+                        + "Automate it: every day at 10 PM, turn on do not disturb. Or: when I plug in the charger, set volume to 30 percent. "
                         + "Ask, any messages from Ravi, then say, reply saying I'm coming. Say, silent for 2 hours, and I'll turn the sound back on by myself. "
                         + "Or just ask me anything, and ask follow-up questions without saying Hey Jarvis again.", this::endInteraction);
                 return;
@@ -1986,6 +2102,7 @@ public final class WakeWordService extends Service {
 
     private void endInteraction() {
         secretListen = false;
+        quietRun = false;
         main.removeCallbacks(watchdog);
         releaseRecognizer();
         afterSpeech = null;
@@ -2024,6 +2141,8 @@ public final class WakeWordService extends Service {
     private String lastSpoken = "";
 
     private void say(String text, Runnable then) {
+        // An automation running while speaking would disturb (silent, in a call, music): do the steps without talking.
+        if (quietRun) { afterSpeech = null; if (then != null) main.post(then); return; }
         afterSpeech = then;
         if (mode == Mode.RESPONDING) { VoiceBus.state("Speaking"); ensureMic(); } // so "Hey Jarvis" can interrupt
         if (text != null && !text.isEmpty() && !text.equals(lastSpoken) && !text.startsWith("Boss, I haven't said")) lastSpoken = text;
@@ -2117,6 +2236,7 @@ public final class WakeWordService extends Service {
 
     @Override public void onDestroy() {
         if (instance == this) instance = null;
+        try { AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE); if (am != null) am.unregisterAudioDeviceCallback(headsetCallback); } catch (Exception ignored) { }
         MyVoice.release();
         try { unregisterReceiver(unlockReceiver); } catch (Exception ignored) { }
         try { unregisterReceiver(powerReceiver); } catch (Exception ignored) { }

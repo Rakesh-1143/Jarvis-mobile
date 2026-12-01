@@ -15,7 +15,8 @@ public final class VoiceCommand {
         ROUTINE_SAVE, ROUTINE_LIST, ROUTINE_DELETE, EXPENSE_ADD, EXPENSE_TOTAL, EXPENSE_UNDO, RECALL,
         LIST_ADD, LIST_READ, LIST_REMOVE, LIST_CLEAR, REMINDER_PLAN, REMINDER_LIST, REMINDER_DELETE,
         CONVERT, DAYS_UNTIL, DAY_OF, MESSAGES_FROM, QUIET_FOR, BATTERY_ALERT, REPLY, CHANCE, SPELL, NOTE_FIND,
-        BRIGHTNESS, VOLUME_SET, ROTATE, SCREEN_TIMEOUT, TOGGLE, UNKNOWN }
+        BRIGHTNESS, VOLUME_SET, ROTATE, SCREEN_TIMEOUT, TOGGLE,
+        AUTOMATION_SAVE, AUTOMATION_LIST, AUTOMATION_DELETE, UNKNOWN }
 
     public final Type type;
     /** For OPEN_APP the app name; for SEND_MESSAGE the person's name; for SEARCH the app ("" = web). */
@@ -80,6 +81,12 @@ public final class VoiceCommand {
         // List items too: "add milk, eggs and bread to my shopping list" is three items.
         VoiceCommand items = list(withCommas);
         if (items != null && (items.type == Type.LIST_ADD || items.type == Type.LIST_REMOVE)) return items;
+        // Automations: "every day at 10 pm, turn on do not disturb", "when I plug in the charger, …"
+        String[] auto = Automations.parse(withCommas);
+        if (auto != null) return new VoiceCommand(Type.AUTOMATION_SAVE, auto[0], auto[1]);
+        if (Automations.isList(t)) return new VoiceCommand(Type.AUTOMATION_LIST, "");
+        String autoDel = Automations.deleteTarget(t);
+        if (autoDel != null) return new VoiceCommand(Type.AUTOMATION_DELETE, autoDel);
         // Telugu-English first, so the English rules can't misread it ("phone lock cheyyi" is not a call).
         if (Spoken.hasTelugu(t)) {
             String en = Spoken.telugu(t);
@@ -120,7 +127,9 @@ public final class VoiceCommand {
         List<String> out = new ArrayList<>();
         VoiceCommand whole = parse(text);
         // "open gmail and turn on dnd" is not an app called "gmail and turn on dnd".
-        boolean openCatchAll = whole.type == Type.OPEN_APP && STEP_SPLIT.matcher(" " + whole.target + " ").find();
+        boolean openCatchAll = whole.type == Type.OPEN_APP && STEP_SPLIT.matcher(" " + whole.target + " ").find()
+                // "battery" anywhere in a sentence reads the battery level: "turn on battery saver and brightness 20" is two steps.
+                || whole.type == Type.BATTERY && STEP_SPLIT.matcher(" " + (text == null ? "" : text.toLowerCase(Locale.ROOT)) + " ").find();
         if (whole.type != Type.UNKNOWN && !openCatchAll) return out;
         // Keep commas: "set an alarm for 6, turn off the torch and lock the phone" has three parts.
         String t = text == null ? "" : text.toLowerCase(Locale.ROOT).replaceAll("[.!?]+", " ").replaceAll("\\s+", " ").trim()
@@ -135,9 +144,23 @@ public final class VoiceCommand {
         return out;
     }
 
+    /** Actions an automation may run with nobody there to say "yes": settings, media, information, opening apps. */
+    static boolean automationSafe(Type t) {
+        switch (t) {
+            case DND: case RINGER: case QUIET_FOR: case VOLUME: case VOLUME_SET: case BRIGHTNESS: case ROTATE: case SCREEN_TIMEOUT: case TORCH:
+            case MEDIA: case OPEN_APP: case BRIEFING: case WEATHER: case TIME: case DATE: case BATTERY: case CALENDAR: case NEXT_ALARM:
+            case READ_NOTIFICATIONS: case LIST_READ: case ALARM: case TIMER: case TOGGLE: case SEARCH: case HOME: case LOCK: case NAVIGATE:
+            case EXPENSE_TOTAL: case REMINDER_LIST: case MISSED_CALLS:
+                return true;
+            default:
+                return false;
+        }
+    }
+
     private static boolean usableStep(VoiceCommand c) {
         switch (c.type) {
-            case UNKNOWN: case CANCEL: case STOP_LISTENING: case HELP: case ROUTINE_SAVE: case ROUTINE_LIST: case ROUTINE_DELETE: return false;
+            case UNKNOWN: case CANCEL: case STOP_LISTENING: case HELP: case ROUTINE_SAVE: case ROUTINE_LIST: case ROUTINE_DELETE:
+            case AUTOMATION_SAVE: case AUTOMATION_LIST: case AUTOMATION_DELETE: return false;
             default: return !PRONOUN.matcher(c.target).matches();
         }
     }
@@ -761,7 +784,7 @@ public final class VoiceCommand {
                 return new VoiceCommand(type, tl.equals("tomorrow") ? "tomorrow" : "today");
             case CHANGE_VOICE:
                 return new VoiceCommand(type, tl.equals("default") ? "default" : "next");
-            case ROUTINE_LIST:
+            case ROUTINE_LIST: case AUTOMATION_LIST:
                 return new VoiceCommand(type, "");
             case EXPENSE_ADD: {
                 double v;
@@ -840,6 +863,7 @@ public final class VoiceCommand {
             case READ_NOTIFICATIONS: case READ_NOTES: case CLEAR_NOTES: case READ_SCREEN: case TAP: case TYPE: case SET_NAME: case SCREENSHOT:
             case BRIEFING: case CALENDAR: case MISSED_CALLS: case CALL_BACK: case REMEMBER: case FORGET: case READ_MEMORY: case SCREEN_TASK:
             case LEARNED: case RESET_LEARNING: case TEACH: case CORRECT: case ROUTINE_SAVE: case ROUTINE_LIST: case ROUTINE_DELETE:
+            case AUTOMATION_SAVE: case AUTOMATION_LIST: case AUTOMATION_DELETE:
             case EXPENSE_ADD: case EXPENSE_TOTAL: case EXPENSE_UNDO: case RECALL: case LIST_READ: case LIST_REMOVE: case LIST_CLEAR: case REMINDER_LIST: case REMINDER_DELETE: case MESSAGES_FROM: case NOTE_FIND:
                 return true;
             default:
