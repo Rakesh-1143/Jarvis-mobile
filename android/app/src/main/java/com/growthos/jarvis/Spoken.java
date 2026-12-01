@@ -39,13 +39,27 @@ final class Spoken {
             + "chadhuvu|chaduvu|chadavu|pampu|pampandi|cheppu|penchu|pencu|thagginchu|tagginchu|vellu|vetuku|vethuku|entha|enta|ela|undi|vundi|"
             + "nimishalu|nimishala|gantalu|gantala|varsham|vatavaranam|dhanyavadalu|venakki|venaki|vinadam|vinatam|gurtu|chupinchu|choopinchu|"
             + "terichu|teruvu|ippudu|ivvala|ivala|poddunna|udayam|sayantram|saayantram|ratri|raatri|pata|paata|patalu|taruvati|taruvatha|"
-            + "okati|rendu|moodu|naalugu|aidu|aaru|enimidi|tommidi|padi|pannendu|ani|kharchu|karchu|kharchayindi|pettanu|kosam|ekkada|eppudu|yeppudu|rojulu|enni|nundi|nunchi|emaina|unnaya|pampindi|pampadu|ivvu|javabu|kavali|kaavali|inka|malli|marokasari|inkosari|adi|daanni|danni|deenni|mundula)\\b");
+            + "okati|rendu|moodu|naalugu|aidu|aaru|enimidi|tommidi|padi|pannendu|ani|kharchu|karchu|kharchayindi|pettanu|kosam|ekkada|eppudu|yeppudu|rojulu|enni|nundi|nunchi|emaina|unnaya|pampindi|pampadu|ivvu|javabu|kavali|kaavali|inka|malli|marokasari|inkosari|adi|daanni|danni|deenni|mundula|"
+            + "nokku|nokkandi|noku|kindaki|kindiki|kindhaki|paiki|jaruppu|jarupu|emundi|sarlu|saarlu|teesi|theesi|tisi|kanipinche|varaku|daaka|padam|teeseyi|teesey|tiseyi|"
+            + "moseyi|mooseyi|dachu|modati|modatidi|okato|rendo|rendava|moodo|mudo|naalugo|aido|anuvadinchu|saramsam|chudu|choodu|unnadi|meeda|mida|rayi|raayi|kottu|ikkada|indulo)\\b");
 
     static boolean hasTelugu(String t) { return t != null && TELUGU.matcher(t).find(); }
 
     private static final String[][] TELUGU_NUMBERS = {
             {"okati", "1"}, {"rendu", "2"}, {"moodu", "3"}, {"mudu", "3"}, {"naalugu", "4"}, {"nalugu", "4"}, {"aidu", "5"}, {"aaru", "6"},
             {"enimidi", "8"}, {"tommidi", "9"}, {"padi", "10"}, {"padakondu", "11"}, {"pannendu", "12"}, {"iravai", "20"}, {"muppai", "30"}};
+
+    private static final String[][] TELUGU_ORDINALS = {
+            {"modati|modatidi|modatidhi|okato|okatava", "first"}, {"rendo|rendava|rendavadi|rendavadhi", "second"}, {"moodo|mudo|moodava|mudava", "third"},
+            {"naalugo|nalugo|naalugava", "fourth"}, {"aido|aidava", "fifth"}};
+
+    // Screen words
+    private static final String TAP = "(?:nokku|nokkandi|noku|press\\s+" + DO + "|click\\s+" + DO + "|tap\\s+" + DO + "|touch\\s+" + DO + ")";
+    private static final String SCROLL = "(?:scroll\\s+" + DO + "|jaruppu|jarupu|swipe\\s+" + DO + "|" + GO + ")";
+    private static final String CLOSE = "(?:close\\s+" + DO + "|teeseyi|teesey|tiseyi|moseyi|mooseyi|dachu|remove\\s+" + DO + ")";
+    private static final String TYPE_W = "(?:type\\s+" + DO + "|rayi|raayi|kottu|type|enter\\s+" + DO + ")";
+    private static final String THING = "(video|chat|result|link|message|item|product|song|post|contact|option|photo|app|restaurant)";
+    private static final String LANG = "(telugu|hindi|english|tamil|kannada|urdu|malayalam|marathi|bengali)";
 
     /** Rules applied in order; the first that matches the whole sentence wins. */
     private static final Object[][] RULES = {
@@ -55,6 +69,46 @@ final class Spoken {
             {"^(?:malli|marokasari|inkosari|inko sari)(?:\\s+" + DO + ")?$", "do it again"},
             {"^(?:adi|daanni|danni|idi|deenni)\\s+(on|off)\\s+" + DO + "$", "turn it $1"},
             {"^(?:mundu la|mundhu la|munupati la|mundula)\\s+" + DO + "$", "undo that"},
+            // Screen, like a person: "kindaki scroll cheyyi", "search bar lo biryani type cheyyi", "screen lo emundi", "ravi chat open cheyyi"
+            {"^(?:kindaki|kindiki|kinda ki|kindhaki|kinda)\\s+" + SCROLL + "$", "scroll down"},
+            {"^(?:paiki|pai ki|paiku|paina|meediki)\\s+" + SCROLL + "$", "scroll up"},
+            {"^scroll\\s+" + DO + "$", "scroll down"},
+            {"^(?:pai|paina|top|modalu|modatiki)\\s+(?:varaku|daaka|daka|ki)\\s+" + SCROLL + "$", "scroll to the top"},
+            {"^(?:kinda|kindi|chivari|chivaraku|chivariki|bottom)\\s+(?:varaku|daaka|daka|ki)\\s+" + SCROLL + "$", "scroll to the bottom"},
+            {"^(.+?)\\s+(?:kanipinche|kanipinchetanta|kanipinchedaka|vachhe|vache|dorike)\\s*(?:varaku|daaka|daka)?\\s+(?:" + SCROLL + "|vetuku|vethuku)$", "scroll down to $1"},
+            {"^(?:right|kudi|kudi vaipu|kudiki)\\s+(?:ki\\s+)?(?:swipe|scroll)\\s+" + DO + "$", "swipe right"},
+            {"^(?:left|edama|edama vaipu|edamaki)\\s+(?:ki\\s+)?(?:swipe|scroll)\\s+" + DO + "$", "swipe left"},
+            {"^(?:next|taruvati|taruvatha|vere)\\s+(photo|pic|picture|image|slide)(?:\\s+(?:chupinchu|choopinchu|" + PUT + "))?$", "next $1"},
+            {"^(first|second|third|fourth|fifth)\\s+" + THING + "\\s+(?:open\\s+" + DO + "|play\\s+" + DO + "|" + PUT + "|" + TAP + "|terichu|teruvu|open)$", "open the $1 $2"},
+            {"^(first|second|third|fourth|fifth)\\s+(?:di|dhi|danni|daanni|one)\\s+(?:open\\s+" + DO + "|play\\s+" + DO + "|" + PUT + "|" + TAP + "|terichu|open)$", "open the $1 one"},
+            {"^(?:naa\\s+)?(.+?)\\s+(?:tho\\s+)?(?:chat|chatting|whatsapp chat)\\s+(?:open\\s+" + DO + "|terichu|teruvu|chupinchu|choopinchu|open)$", "open $1's chat"},
+            {"^(.+?)\\s+(?:nundi|nunchi)?\\s*(?:message|msg|notification)\\s+(?:open\\s+" + DO + "|terichu|teruvu)$", "open the notification from $1"},
+            {"^(?:ikkada|ee app lo|indulo|deentlo)\\s+(.+?)\\s+(?:vetuku|vethuku|search\\s+" + DO + ")$", "search for $1 here"},
+            {"^(.+?)\\s+(?:lo|loki)\\s+(.+?)\\s+" + TYPE_W + "$", "type $2 in the $1"},
+            {"^(.+?)\\s+" + TYPE_W + "$", "type $1"},
+            {"^(?:anta|antha|motham|mottam|all|text|idi|adi)?\\s*copy\\s+" + DO + "$", "copy"},
+            {"^(.+?)\\s+copy\\s+" + DO + "$", "copy the $1"},
+            {"^(.+?)\\s+(?:lo|loki)\\s+paste\\s+" + DO + "$", "paste it in the $1"},
+            {"^(?:idi|adi|ikkada)?\\s*paste\\s+" + DO + "$", "paste"},
+            {"^(?:anta|antha|motham|all)?\\s*select\\s+(?:all\\s+)?" + DO + "$", "select all"},
+            {"^(?:chivari|last)\\s+(?:padam|word|maata|mata)\\s+(?:delete\\s+" + DO + "|teeseyi|teesey|tiseyi)$", "delete the last word"},
+            {"^(?:chivari|last|okka)\\s+(?:letter|aksharam)\\s+(?:delete\\s+" + DO + "|teeseyi|teesey|tiseyi)$", "backspace"},
+            {"^(search bar|search box|search|message box|text box|box)\\s+(?:clear|khali)\\s+" + DO + "$", "clear the $1"},
+            {"^(?:text|rasindi|raasindi)\\s+(?:clear|khali|delete)\\s+" + DO + "$", "clear the text"},
+            {"^(?:ee\\s+)?(?:popup|pop up|ad|add|dialog|banner|offer)\\s+" + CLOSE + "$", "close this popup"},
+            {"^(?:ad|add|ads)\\s+skip\\s+" + DO + "$", "skip the ad"},
+            {"^keyboard\\s+(?:" + CLOSE + "|hide\\s+" + DO + ")$", "hide the keyboard"},
+            {"^(?:zoom|zoom in|pedda|peddaga)\\s+" + DO + "$", "zoom in"},
+            {"^(?:zoom out|chinna|chinnaga)\\s+" + DO + "$", "zoom out"},
+            {"^(?:refresh|reload)\\s+" + DO + "$", "refresh"},
+            {"^(?:screen|naa screen|ee screen|ee page|ee photo|ee pic|ee picture|idi|ikkada)\\s+(?:lo\\s+)?(?:emundi|em undi|enti|emiti|emi undi|em unnadi|emi unnadi)$", "what am i looking at"},
+            {"^(?:naa\\s+)?screen\\s+(?:chudu|choodu|chusi cheppu|choosi cheppu)$", "what am i looking at"},
+            {"^(?:ee\\s+)?(page|chat|article|message|messages|email|mail|post|news|screen)?\\s*(?:summary|summarize|saramsam|saaramsam)\\s+(?:cheppu|ivvu|" + DO + ")$", "summarize this $1"},
+            {"^(?:idi|deenni|danni|ee page|ee message|ee text|ee post)\\s+" + LANG + "\\s+(?:lo|loki|ki)\\s+(?:translate\\s+" + DO + "|anuvadinchu|marchu)$", "translate this to $1"},
+            {"^(?:idi|deenni|danni)?\\s*translate\\s+" + DO + "$", "translate this"},
+            {"^(?:screen|idi|ee page|ee chat|ee message|ee screen)(?:\\s+lo\\s+(?:unnadi|unnavi|unnavanni))?\\s+" + READ + "$", "read the screen"},
+            {"^(?:screenshot|screen shot)\\s+(?:teesi|tisi|theesi|tiyyi)\\s+(.+?)\\s+" + TO + "\\s+" + SEND + "$", "send this screen to $1"},
+            {"^(?:ee\\s+)?screen\\s+(?:ni\\s+)?(.+?)\\s+" + TO + "\\s+" + SEND + "$", "send this screen to $1"},
             // Calls: "amma ki call cheyyi", "ravi ki video call chey"
             {"^(.+?)\\s+" + TO + "\\s+(?:whatsapp\\s+)?video\\s+call\\s+" + DO + "$", "whatsapp video call $1"},
             {"^(.+?)\\s+" + TO + "\\s+whatsapp\\s+call\\s+" + DO + "$", "whatsapp call $1"},
@@ -78,6 +132,8 @@ final class Spoken {
             {"^(.+?)\\s+(?:open\\s+" + DO + "|terichu|teruvu|terawu|open)$", "open $1"},
             // Photos and screenshots: "selfie theeyi"
             {"^(?:oka\\s+)?(photo|selfie|screenshot|pic|picture|foto)\\s+" + TAKE + "$", "take a $1"},
+            // Tapping by name, after photos ("photo click cheyyi" takes a photo): "send nokku", "settings meeda click cheyyi"
+            {"^(.+?)\\s+(?:meeda|mida|pai|paina)?\\s*" + TAP + "$", "tap $1"},
             // Reading: "notes chadhuvu", "messages chadhuvu"
             {"^(?:na\\s+|naa\\s+)?(notes|notifications|messages)\\s+" + READ + "$", "read my $1"},
             // Media: "music aapu", "next song pettu", "pata pettu"
@@ -146,10 +202,22 @@ final class Spoken {
     static { for (int i = 0; i < RULES.length; i++) RULE_PATTERNS[i] = Pattern.compile((String) RULES[i][0]); }
 
     /** English command for a Telugu-English sentence, or the sentence unchanged when no rule fits. */
+    private static final Pattern REPEAT_TE = Pattern.compile("^(?:(\\d|rendu|moodu|mudu|naalugu|aidu)\\s+(?:sarlu|saarlu|sarle|times)\\s+(.+)|(.+?)\\s+(\\d|rendu|moodu|mudu|naalugu|aidu)\\s+(?:sarlu|saarlu|sarle))$");
+
+    /** "rendu sarlu venakki vellu" → "go back 2 times" (then repeated like "go back twice"); otherwise unchanged. */
+    static String repeatTelugu(String t) {
+        Matcher m = REPEAT_TE.matcher(t);
+        if (!m.matches()) return t;
+        String n = m.group(1) != null ? m.group(1) : m.group(4), what = m.group(2) != null ? m.group(2) : m.group(3);
+        for (String[] w : TELUGU_NUMBERS) if (n.equals(w[0])) n = w[1];
+        return telugu(what) + " " + n + " times";
+    }
+
     static String telugu(String t) {
         if (t == null) return "";
         String s = t;
         for (String[] n : TELUGU_NUMBERS) s = s.replaceAll("\\b" + n[0] + "\\b", n[1]);
+        for (String[] n : TELUGU_ORDINALS) s = s.replaceAll("\\b(?:" + n[0] + ")\\b", n[1]);
         s = s.replaceAll("\\b(?:poddunna|udayam|udhayam|morning)\\s+(\\d{1,2}(?:[:. ]\\d{2})?)\\b", "$1 am")
                 .replaceAll("\\b(?:sayantram|saayantram|sayankalam|ratri|raatri|evening|night)\\s+(\\d{1,2}(?:[:. ]\\d{2})?)\\b", "$1 pm")
                 .replaceAll("\\b(\\d{1,2}(?:[:. ]\\d{2})?)\\s+(?:gantalaki|gantalaku|gantaki)\\b", "$1 ki")

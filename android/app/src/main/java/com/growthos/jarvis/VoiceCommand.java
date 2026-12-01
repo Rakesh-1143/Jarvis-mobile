@@ -140,6 +140,7 @@ public final class VoiceCommand {
         List<String> out = new ArrayList<>();
         // "go back twice", "scroll down three times", "tap next 2 times": the same step again (at most 5).
         String low = text == null ? "" : text.toLowerCase(Locale.ROOT).replaceAll("[.!?,]+", " ").replaceAll("\\s+", " ").trim();
+        if (ScreenControl.times(low) == 1 && Spoken.hasTelugu(low)) low = Spoken.repeatTelugu(low);
         int n = ScreenControl.times(low);
         if (n > 1 && repeatable(parse(ScreenControl.once(low)))) {
             for (int i = 0; i < n; i++) out.add(ScreenControl.once(low));
@@ -176,7 +177,11 @@ public final class VoiceCommand {
     }
 
     /** True when the sentence repeats a small move ("go back twice"), so it runs as several steps. */
-    public static boolean repeats(String text) { return stepTexts(text).size() > 1 && ScreenControl.times(text == null ? "" : text.toLowerCase(Locale.ROOT).replaceAll("[.!?,]+", " ").replaceAll("\\s+", " ").trim()) > 1; }
+    public static boolean repeats(String text) {
+        String low = text == null ? "" : text.toLowerCase(Locale.ROOT).replaceAll("[.!?,]+", " ").replaceAll("\\s+", " ").trim();
+        if (ScreenControl.times(low) == 1 && Spoken.hasTelugu(low)) low = Spoken.repeatTelugu(low);
+        return ScreenControl.times(low) > 1 && stepTexts(text).size() > 1;
+    }
 
     /** Actions an automation may run with nobody there to say "yes": settings, media, information, opening apps. */
     static boolean automationSafe(Type t) {
