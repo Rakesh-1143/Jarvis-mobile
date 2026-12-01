@@ -883,6 +883,17 @@ public final class WakeWordService extends Service {
                 say(r, this::endInteraction);
                 return;
             }
+            case CHANCE: remember(heard, "chance " + c.target); say(Quick.play(c.target, new java.util.Random()), this::endInteraction); return;
+            case SPELL: remember(heard, "spelled " + c.target); say(Quick.spell(c.target), this::endInteraction); return;
+            case NOTE_FIND: {
+                List<String[]> found = Quick.findNotes(Notes.all(this), c.target);
+                remember(heard, "found " + found.size() + " notes");
+                if (found.isEmpty()) { say("Boss, I didn't find a note about " + c.target + ".", this::endInteraction); return; }
+                StringBuilder b = new StringBuilder("Boss, ");
+                for (String[] n : found) b.append(n[1]).append(". Saved ").append(n[0]).append(". ");
+                say(b.toString().trim(), this::endInteraction);
+                return;
+            }
             case BATTERY_ALERT: {
                 if ("off".equals(c.target)) {
                     boolean had = prefs(this).contains(BatteryAlert.KEY);

@@ -38,6 +38,10 @@ Everything below is understood on the phone itself: fast, and it works offline. 
 | "remind me tomorrow at 9 to call Ravi", "remind me every day at 8 am to take medicine", "on Friday at 5 pm", "what are my reminders" | **Reminders** for any day or on repeat; spoken when they fire |
 | "convert 10 km to miles", "100 fahrenheit in celsius", "how many days until Christmas", "how many days until amma's birthday", "what day is 15 August" | **Conversions and dates**, offline |
 | "any messages from Ravi", "what did Amma say", "ravi nundi messages emaina unnaya" | **Messages from one person** (needs notification reading on) |
+| then "reply saying I'm coming", "tell him I'll be late", "vastunna ani reply ivvu" | **Reply** to that person (you confirm before sending) |
+| "silent for 2 hours", "don't disturb me until 6 pm", "meeting mode for 1 hour" | **Quiet time** that turns the sound back on by itself |
+| "tell me when the battery is full", "alert me when battery reaches 80%" | **Battery alerts** (while Hey Jarvis is on) |
+| "flip a coin", "roll two dice", "pick a random number between 1 and 10", "how do you spell restaurant", "search my notes for bank" | **Quick helpers**, offline |
 | "open google keep", "open zee five", "open youtube music" | Opens the app even when the name differs a bit |
 
 Private things (notes, memory, spending, lists, reminders, routines, messages, calendar) are refused while the phone is locked.
