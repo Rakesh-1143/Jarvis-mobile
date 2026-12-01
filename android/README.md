@@ -60,6 +60,7 @@ Everything below is understood on the phone itself: fast, and it works offline. 
 | "close this popup", "close the ad", "dismiss", "exit full screen", "close the keyboard" | Closes the popup (its Close/Skip/Not now button, else Back), not the app |
 | "clear the search bar", "paste it in the message box", "delete the last word", "backspace" | **Editing** a named box |
 | "open Ravi's chat", "open chat with Amma", "go to my chat with the office group" | Opens the WhatsApp chat (contacts), or finds it in the chat list on screen (groups, Telegram, Messages, Instagram) |
+| "open the latest notification", "open the WhatsApp notification", "open the message from Ravi" | **Opens a notification** like tapping it (needs notification reading; never bank, payment or code notifications). "open notifications" still pulls down the shade |
 | "send this screen to Ravi", "share a screenshot with Amma", "take a screenshot and send it to Ravi", "share my screen" | **Sends what you see**: a clear screenshot (Android 11+), saved in Pictures/KALKI, into that WhatsApp chat after your "yes" (or the share sheet when no name). Never in bank/UPI/password apps or with a password box showing |
 | "summarize this page", "summarize this chat", "translate this to Telugu", "read this chat", "read it to me" | **Reads or explains** what's on screen (summaries and translations need the Gemini key) |
 | "copy the link", "copy Ravi's number", "copy the code", "copy the order total" | **Copies the right text** from the screen (links, numbers, e-mails, OTPs) |

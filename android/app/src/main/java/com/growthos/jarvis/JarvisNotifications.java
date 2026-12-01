@@ -86,6 +86,47 @@ public final class JarvisNotifications extends NotificationListenerService {
         return b.toString().trim();
     }
 
+    /**
+     * "open the message from Ravi", "open the WhatsApp notification", "open the latest notification": does what tapping it
+     * does. who = a person or an app ("" = newest). Returns its title, "" if none matches, null if reading is off.
+     * Never bank, payment or code notifications.
+     */
+    static String open(Context c, String who) {
+        JarvisNotifications s = instance;
+        if (s == null) return null;
+        StatusBarNotification[] all;
+        try { all = s.getActiveNotifications(); } catch (Exception e) { return null; }
+        if (all == null) return "";
+        java.util.Arrays.sort(all, (a, b) -> Long.compare(b.getPostTime(), a.getPostTime()));
+        PackageManager pm = c.getPackageManager();
+        for (StatusBarNotification n : all) {
+            String pkg = n.getPackageName();
+            if (pkg.equals(c.getPackageName()) || pkg.equals("android") || pkg.equals("com.android.systemui")) continue;
+            Notification no = n.getNotification();
+            if (no.contentIntent == null || (no.flags & Notification.FLAG_GROUP_SUMMARY) != 0) continue;
+            Bundle x = no.extras;
+            String title = x == null ? "" : String.valueOf(x.getCharSequence(Notification.EXTRA_TITLE, ""));
+            String text = x == null ? "" : String.valueOf(x.getCharSequence(Notification.EXTRA_TEXT, ""));
+            if (WhatsAppSender.blocked(pkg) || SECRET.matcher(title + " " + text).matches()) continue;
+            if (who != null && !who.isEmpty()) {
+                String label;
+                try { label = pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString(); } catch (Exception e) { label = pkg; }
+                boolean app = AppMatcher.match(who, java.util.Collections.singletonList(new AppMatcher.App(label, pkg))) != null;
+                if (!app && !AppMatcher.sentBy(who, title, text)) continue;
+            } else if ((no.flags & Notification.FLAG_ONGOING_EVENT) != 0) continue; // "latest": a real message, not music or a download
+            try {
+                if (android.os.Build.VERSION.SDK_INT >= 34) {
+                    android.app.ActivityOptions o = android.app.ActivityOptions.makeBasic()
+                            .setPendingIntentBackgroundActivityStartMode(android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED);
+                    no.contentIntent.send(c, 0, null, null, null, null, o.toBundle());
+                } else no.contentIntent.send();
+            } catch (Exception e) { continue; }
+            if ((no.flags & Notification.FLAG_AUTO_CANCEL) != 0) { try { s.cancelNotification(n.getKey()); } catch (Exception ignored) { } }
+            return title.isEmpty() ? "it" : title;
+        }
+        return "";
+    }
+
     /** Words to speak for the newest notifications, optionally only from one app (by name). */
     static String readRecent(Context c, String appName, int max) {
         JarvisNotifications s = instance;

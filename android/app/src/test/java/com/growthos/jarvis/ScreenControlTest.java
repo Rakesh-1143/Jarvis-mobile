@@ -147,6 +147,17 @@ public class ScreenControlTest {
         assertEquals("SCREENSHOT []", said("take a screenshot")); // just the picture, as before
     }
 
+    @Test public void openingNotifications() {
+        assertEquals("OPEN_NOTIF []", said("open the latest notification"));
+        assertEquals("OPEN_NOTIF [whatsapp]", said("open the whatsapp notification"));
+        assertEquals("OPEN_NOTIF [amazon]", said("open the latest amazon notification"));
+        assertEquals("OPEN_NOTIF [ravi]", said("open the message from ravi"));
+        assertEquals("OPEN_NOTIF [amma]", said("open the notification from amma"));
+        assertEquals("OPEN_NOTIF [ravi]", said("open ravi's notification"));
+        assertEquals("OPEN_NOTIF []", said("open that notification"));
+        assertEquals("NOTIFICATIONS []", said("open notifications")); // pulls down the shade, as before
+    }
+
     @Test public void copyAndLook() {
         assertEquals("COPY_TEXT [link]", said("copy the link"));
         assertEquals("COPY_TEXT [ravi's number]", said("copy ravi's number"));
