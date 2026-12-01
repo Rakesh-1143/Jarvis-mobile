@@ -10,6 +10,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.media.AudioManager;
 import java.util.Calendar;
+import java.util.List;
 import java.util.Locale;
 import org.json.JSONObject;
 
@@ -72,10 +73,21 @@ final class DailyBriefing {
         if (!GeminiClient.online(c)) return base;
         String city = WakeWordService.prefs(c).getString(WakeWordService.KEY_CITY, "Hyderabad");
         final String[] weather = {null};
+        final List<String> heads = new java.util.concurrent.CopyOnWriteArrayList<>();
         Thread t = new Thread(() -> weather[0] = Weather.now(city), "kalki-briefing-weather");
-        t.start();
+        Thread n = new Thread(() -> heads.addAll(Everyday.headlines(Everyday.fetch(Everyday.newsUrl("")), 3)), "kalki-briefing-news");
+        t.start(); n.start();
         t.join(WEATHER_WAIT_MS); // a slow network must not hold up the briefing
-        return weather[0] == null ? base : base + " " + weather[0];
+        n.join(Math.max(1, WEATHER_WAIT_MS / 2));
+        return withNews(weather[0] == null ? base : base + " " + weather[0], new java.util.ArrayList<>(heads));
+    }
+
+    /** The morning briefing ends with the top headlines, when there are any. */
+    static String withNews(String briefing, List<String> heads) {
+        if (heads == null || heads.isEmpty()) return briefing;
+        StringBuilder b = new StringBuilder(briefing).append(" In the news: ");
+        for (int i = 0; i < heads.size(); i++) b.append(heads.get(i)).append(i == heads.size() - 1 ? "." : ". ");
+        return b.toString();
     }
 
     private static void deliver(Context c, String text) {
