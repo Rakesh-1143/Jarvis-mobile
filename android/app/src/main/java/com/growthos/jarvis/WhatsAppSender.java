@@ -805,6 +805,15 @@ public final class WhatsAppSender extends AccessibilityService {
         for (int i = 0; i < n.getChildCount(); i++) collectEditable(n.getChild(i), out, depth + 1);
     }
 
+    /** Every text shown in the app on screen (not in money or password apps; never password boxes). Empty if none. */
+    static List<String> shownText() {
+        WhatsAppSender s = instance;
+        AccessibilityNodeInfo root = s == null ? null : s.appRoot();
+        List<String> texts = new ArrayList<>();
+        if (root != null) collectAllText(root, texts, 0);
+        return texts;
+    }
+
     /**
      * Copies text shown on screen to the clipboard: "link", "number", "email", or words that appear in it.
      * Returns the copied text, or null. Never from password boxes; only in apps Jarvis may control.

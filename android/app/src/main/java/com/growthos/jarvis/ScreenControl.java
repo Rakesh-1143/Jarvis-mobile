@@ -75,6 +75,90 @@ final class ScreenControl {
     /** WhatsApp-style chat actions on the selected chat or message. */
     private static final Pattern CHAT_ACTION = Pattern.compile("^(archive|unarchive|pin|unpin|mute|unmute|star|unstar|block|unblock|report|mark (?:it |this )?as (?:read|unread))\\s*(?:this|the|that|it)?\\s*(?:chat|conversation|message|contact|number|group)?$");
     private static final Pattern STOP_TALK = Pattern.compile("^(?:stop|stop reading|stop talking|stop speaking|be quiet|quiet|shut up|enough|that's enough|okay stop|ok stop)$");
+    /** The number or link on screen: "save this number", "whatsapp this number", "open this link". ("call this number" is a CALL.) */
+    private static final String SHOWN = "(?:this|that|the)\\s+(?:phone\\s+)?number(?:\\s+on\\s+(?:the\\s+)?screen)?";
+    private static final Pattern SAVE_NUMBER = Pattern.compile("^(?:save|add)\\s+" + SHOWN + "(?:\\s+(?:to|in)\\s+(?:my\\s+)?contacts)?(?:\\s+as\\s+(.+))?$");
+    private static final Pattern WA_NUMBER = Pattern.compile("^(?:whatsapp|message|text)\\s+" + SHOWN + "(?:\\s+on\\s+whatsapp)?$|^(?:send\\s+)?(?:a\\s+)?(?:whatsapp\\s+)?message\\s+to\\s+" + SHOWN + "$");
+    private static final Pattern OPEN_LINK = Pattern.compile("^(?:open|visit|go to)\\s+(?:this|that|the)\\s+(?:link|website|url|site)(?:\\s+on\\s+(?:the\\s+)?screen)?$");
+
+    /** True for "this number", "the number on the screen" … (what "call this number" means). */
+    static boolean shownNumber(String target) { return target != null && target.trim().matches(SHOWN); }
+
+    /** The phone number shown on screen, digits only (with +), or null. */
+    static String numberOn(List<String> shown) {
+        String n = pickText(shown, "number");
+        if (n == null) return null;
+        String d = n.replaceAll("[^0-9+]", "");
+        return d.replace("+", "").length() >= 7 ? d : null;
+    }
+
+    /** The web link shown on screen, ready to open, or null. */
+    static String linkOn(List<String> shown) { return linkOn(shown, 1); }
+
+    /** The n-th web link shown on screen (1 = top), ready to open, or null. */
+    static String linkOn(List<String> shown, int n) {
+        int seen = 0;
+        for (String line : shown) {
+            Matcher m = LINK.matcher(line);
+            while (m.find()) {
+                if (++seen < n) continue;
+                String l = m.group().replaceAll("[).,;!?]+$", "");
+                return l.startsWith("http") ? l : "https://" + l;
+            }
+        }
+        return null;
+    }
+
+    private static final Pattern NOTE_THIS = Pattern.compile("^(?:save|keep|put)\\s+(?:this|that|it)\\s+(?:as|in|into)\\s+(?:a\\s+|my\\s+)?notes?$|^(?:make|take)\\s+a\\s+note\\s+of\\s+(?:this|that|it)$|^note (?:this|that)(?: down)?$");
+
+    // ---------- "this" = what's on screen: "remind me about this", "note this down", "add this to my list" ----------
+
+    /** True when the words point at the screen rather than say something ("this", "reply to this", "this down"). */
+    static boolean meansScreen(String m, boolean note) {
+        String t = m == null ? "" : m.trim().toLowerCase(Locale.ROOT);
+        return t.matches("this|that|it|this one|that one") || t.split(" ").length <= 5 && t.matches(".*\\b(?:this|that)$")
+                || note && t.matches("(?:this|that|it) down|of (?:this|that|it)|(?:this|that) (?:page|screen|chat|message|post|article)");
+    }
+
+    private static final Pattern NOT_GIST = Pattern.compile("(?i)\\d{1,2}[:.]\\d{2}(?:\\s*[ap]\\.?m\\.?)?|\\d+%?|search.*|back|navigate up|more options|menu|home|share|like|reply|send|"
+            + "type a message|message|camera|attach|emoji|voice message|today|yesterday|online|typing…|typing\\.\\.\\.|chats|calls|updates|status|communities|\\W+");
+
+    /** The main words on screen: the first heading (short) or the first texts joined (long), skipping clocks and buttons. */
+    static String gist(List<String> shown, int max) {
+        StringBuilder b = new StringBuilder();
+        for (String s : shown) {
+            String t = s == null ? "" : s.trim().replaceAll("\\s+", " ");
+            if (t.length() < 3 || NOT_GIST.matcher(t).matches()) continue;
+            if (max <= 80) return t.length() > max ? t.substring(0, max).trim() : t;
+            if (b.length() > 0) b.append(". ");
+            b.append(t);
+            if (b.length() >= max) break;
+        }
+        return b.length() > max ? b.substring(0, max).trim() + "…" : b.toString();
+    }
+
+    /** The words to save instead of "this": for a reminder "WhatsApp: Ravi Kumar", a note "From Chrome: …", a list item the title. Null when nothing fits. */
+    static String aboutThis(String type, String message, String app, List<String> shown) {
+        String m = message.trim();
+        boolean bare = m.toLowerCase(Locale.ROOT).matches("this|that|it|this one|that one");
+        switch (type) {
+            case "NOTE": {
+                String body = gist(shown, 300);
+                return body.isEmpty() ? null : "From " + app + ": " + body;
+            }
+            case "LIST_ADD": {
+                if (!bare) return null;
+                String title = gist(shown, 60);
+                return title.isEmpty() ? null : title;
+            }
+            default: { // reminders
+                String title = gist(shown, 60);
+                String ctx = app + (title.isEmpty() ? "" : ": " + title);
+                return bare ? ctx : m + " (" + ctx + ")";
+            }
+        }
+    }
+
     private static final Pattern COPY = Pattern.compile("^copy\\s+(?:the\\s+|this\\s+|that\\s+)?(.+)$");
     private static final Pattern NOT_COPY = Pattern.compile("(?:that|this|it|text|the text|all|everything|all the text)");
     private static final Pattern LOOK = Pattern.compile("^(?:what am i looking at|what(?:'s|s| is) (?:this|that)(?: on (?:my|the) screen)?|describe (?:my|the|this) screen|explain (?:this|the|my) (?:screen|page|picture|photo|image|chart|graph|error|message)"
@@ -106,6 +190,10 @@ final class ScreenControl {
         if (STOP_TALK.matcher(t).matches() && !t.equals("stop")) return new String[]{"CANCEL", "", ""};
         String city = WorldClock.place(t);
         if (city != null) return new String[]{"WORLD_TIME", city, ""};
+        if (NOTE_THIS.matcher(t).matches()) return new String[]{"NOTE", "", "this"};
+        if ((m = SAVE_NUMBER.matcher(t)).matches()) return new String[]{"SCREEN_CMD", "save_number" + (m.group(1) == null ? "" : ":" + m.group(1).trim()), ""};
+        if (WA_NUMBER.matcher(t).matches()) return new String[]{"SCREEN_CMD", "wa_number", ""};
+        if (OPEN_LINK.matcher(t).matches()) return new String[]{"SCREEN_CMD", "open_link", ""};
         if ((m = OPEN_NOTIF.matcher(t)).matches()) {
             String who = null;
             for (int g = 1; g <= m.groupCount() && who == null; g++) who = m.group(g);

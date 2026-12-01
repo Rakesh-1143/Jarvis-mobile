@@ -60,6 +60,8 @@ Everything below is understood on the phone itself: fast, and it works offline. 
 | "close this popup", "close the ad", "dismiss", "exit full screen", "close the keyboard" | Closes the popup (its Close/Skip/Not now button, else Back), not the app |
 | "clear the search bar", "paste it in the message box", "delete the last word", "backspace" | **Editing** a named box |
 | "open Ravi's chat", "open chat with Amma", "go to my chat with the office group" | Opens the WhatsApp chat (contacts), or finds it in the chat list on screen (groups, Telegram, Messages, Instagram) |
+| "remind me about this in 1 hour", "remind me to reply to this tomorrow", "note this down", "save this as a note", "add this to my shopping list" | **"This" means what's on screen**: the reminder says "WhatsApp: Ravi Kumar", the note keeps the visible text, the list gets the product's name |
+| "call this number", "save this number as Ravi plumber", "WhatsApp this number", "open this link", "open the second link" | **Uses the number or link shown on screen** (calling asks "yes?" first; saving opens Android's new-contact form for you to tap Save) |
 | "type my email", "type my address in the address box", "type my phone number" | **Fills in your details** from what you told Jarvis to remember ("remember my email is …"). Passwords, PINs and bank details are never remembered, so never typed |
 | "press back", "press home", "which app is this", "open app info", "clear the cache", "uninstall this app" | **System keys and the app on screen** (uninstalling always shows Android's own confirm box) |
 | "skip 10 seconds", "rewind", "turn on subtitles", "archive this chat", "pin this chat", "mark as read", "stop reading" | **Video and chat actions**; Block/Report still ask "yes?" first |

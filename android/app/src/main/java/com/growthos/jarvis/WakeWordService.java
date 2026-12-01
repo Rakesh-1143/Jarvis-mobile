@@ -928,6 +928,33 @@ public final class WakeWordService extends Service {
                     else say(r.equals("password") ? "Boss, I don't touch password boxes." : r.equals("none") ? "Boss, I don't see that box on the screen." : "Boss, pasting didn't work here. Is something copied?", this::endInteraction);
                     return;
                 }
+                if (op.startsWith("save_number") || op.equals("wa_number") || op.equals("open_link")) {
+                    List<String> shown = WhatsAppSender.shownText();
+                    if (op.equals("open_link")) {
+                        String link = ScreenControl.linkOn(shown);
+                        if (link == null) { say("Boss, I don't see a link on the screen.", this::endInteraction); return; }
+                        AppOpener.open(this, new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(link)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                        endInteraction();
+                        return;
+                    }
+                    String n = ScreenControl.numberOn(shown);
+                    if (n == null) { say("Boss, I don't see a phone number on the screen.", this::endInteraction); return; }
+                    if (op.equals("wa_number")) {
+                        String wa = Contacts.whatsappPackage(this);
+                        String num = Contacts.normalizePhone(n);
+                        if (wa == null || num == null) { say(wa == null ? "Boss, WhatsApp is not installed." : "Boss, that number doesn't look right.", this::endInteraction); return; }
+                        AppOpener.open(this, Contacts.whatsappChat(wa, num, ""));
+                        endInteraction();
+                        return;
+                    }
+                    // Save: Android's own "new contact" form, filled in; you tap Save.
+                    Intent add = new Intent(android.provider.ContactsContract.Intents.Insert.ACTION).setType(android.provider.ContactsContract.RawContacts.CONTENT_TYPE)
+                            .putExtra(android.provider.ContactsContract.Intents.Insert.PHONE, n).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    if (op.startsWith("save_number:")) add.putExtra(android.provider.ContactsContract.Intents.Insert.NAME, op.substring(12));
+                    AppOpener.open(this, add);
+                    say("Here's a new contact with " + n + ". Tap save, Boss.", this::endInteraction);
+                    return;
+                }
                 if (op.equals("which_app") || op.equals("app_info") || op.equals("uninstall")) {
                     String pkg = WhatsAppSender.foregroundApp();
                     String name = null;
@@ -1012,6 +1039,17 @@ public final class WakeWordService extends Service {
         }
     }
 
+    private VoiceCommand aboutScreen(VoiceCommand c) {
+        if (c.type != VoiceCommand.Type.REMINDER && c.type != VoiceCommand.Type.REMINDER_PLAN && c.type != VoiceCommand.Type.NOTE && c.type != VoiceCommand.Type.LIST_ADD) return c;
+        if (!ScreenControl.meansScreen(c.message, c.type == VoiceCommand.Type.NOTE) || !WhatsAppSender.running() || phoneLocked()) return c;
+        String pkg = WhatsAppSender.foregroundApp();
+        if (pkg == null || pkg.equals(getPackageName()) || pkg.contains("launcher")) return c;
+        String app;
+        try { app = getPackageManager().getApplicationLabel(getPackageManager().getApplicationInfo(pkg, 0)).toString(); } catch (Exception e) { return c; }
+        String filled = ScreenControl.aboutThis(c.type.name(), c.message, app, WhatsAppSender.shownText());
+        return filled == null ? c : VoiceCommand.withMessage(c, filled);
+    }
+
     /** "my email", "my address": what you told me to remember (null if not told); any other words as they are. */
     private String mine(String words) {
         if (!Memory.isDetail(words)) return words;
@@ -1081,7 +1119,9 @@ public final class WakeWordService extends Service {
     }
 
     /** Runs one allowed command. fromBrain = the command came from Gemini's reading of the words. */
-    private void execute(final String heard, VoiceCommand c, List<String> guesses, List<AppMatcher.App> apps, boolean fromBrain) {
+    private void execute(final String heard, VoiceCommand asHeard, List<String> guesses, List<AppMatcher.App> apps, boolean fromBrain) {
+        // "remind me about this", "note this down", "add this to my list": "this" is what's on screen.
+        final VoiceCommand c = aboutScreen(asHeard);
         if (apps == null) apps = launcherApps();
         lastStep = c.type;
         if (VoiceCommand.isPrivate(c.type) && phoneLocked()) {
@@ -1682,6 +1722,15 @@ public final class WakeWordService extends Service {
                     say("Playing " + (title.isEmpty() ? "the video" : title) + ".", this::endInteraction);
                     return;
                 }
+                if (noun.equals("link")) { // a web link written on screen (in a chat, a page): open it in the browser
+                    String link = ScreenControl.linkOn(WhatsAppSender.shownText(), n);
+                    if (link != null) {
+                        remember(heard, "opened link " + n);
+                        AppOpener.open(this, new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(link)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                        endInteraction();
+                        return;
+                    }
+                }
                 // Any other list: the n-th chat, result, product, song, setting...
                 String row = WhatsAppSender.nthLabel(n);
                 if (row == null) {
@@ -1971,6 +2020,12 @@ public final class WakeWordService extends Service {
                 return;
             }
             case CALL:
+                if (ScreenControl.shownNumber(c.target)) { // "call this number": the one on screen
+                    String n = WhatsAppSender.running() ? ScreenControl.numberOn(WhatsAppSender.shownText()) : null;
+                    if (n == null) { remember(heard, "call: no number on screen"); say("Boss, I don't see a phone number on the screen.", this::endInteraction); return; }
+                    callNumber(heard, n, n);
+                    return;
+                }
                 if (!fromBrain && unknownPerson(c, guesses)) { brain(heard, guesses, apps); return; }
                 callSomeone(heard, c.target);
                 return;
