@@ -63,11 +63,43 @@ public final class AppMatcher {
         return alias == null ? null : find(alias[0], apps);
     }
 
+    /**
+     * Family and other words people save contacts under, English and Telugu. "Call mom" finds "Amma ❤️",
+     * "call nanna" finds "Dad". Groups are tried in order, so the elder sibling comes first for "brother".
+     */
+    private static final String[][] RELATIONS = {
+            {"amma", "mom", "mummy", "mommy", "mother", "mum", "maa", "ammi", "mamma", "mother dear"},
+            {"nanna", "dad", "daddy", "papa", "father", "appa", "abba", "pappa", "nannagaru"},
+            {"wife", "wifey", "bharya", "pellam", "my love"},
+            {"husband", "hubby", "bhartha", "aayana"},
+            {"anna", "annayya", "brother", "bro", "elder brother"},
+            {"thammudu", "tammudu", "brother", "bro", "younger brother"},
+            {"akka", "sister", "sis", "elder sister"},
+            {"chelli", "chellelu", "sister", "sis", "younger sister"},
+            {"ammamma", "nannamma", "grandma", "granny", "grandmother", "avva", "bamma"},
+            {"thatha", "tata", "taata", "grandpa", "grandfather"},
+            {"bava", "brother in law"}, {"vadina", "vodina", "sister in law"},
+            {"mavayya", "babai", "uncle"}, {"atta", "attayya", "pinni", "peddamma", "aunty", "auntie", "aunt"},
+            {"dr", "doctor"}, {"boss", "manager", "sir"}};
+
+    /** Contact saved under a family word that means what was said, or null. Whole words only, never fuzzy. */
+    private static App byRelation(String q, List<App> people) {
+        for (String[] group : RELATIONS) {
+            if (!java.util.Arrays.asList(group).contains(q)) continue;
+            for (String word : group)
+                for (App p : people)
+                    if ((" " + norm(p.label) + " ").contains(" " + word + " ")) return p;
+        }
+        return null;
+    }
+
     /** Best match for a person's name (no app aliases), or null. */
     public static App matchName(String spoken, List<App> people) {
-        String q = norm(spoken).replaceFirst("^(the|my|to|tu|two|too)\\s+", "");
+        String q = norm(spoken).replaceFirst("^(the|my|to|tu|two|too)\\s+", "").replaceFirst("\\s+(garu|gaaru|ji|sir)$", "");
         if (q.isEmpty()) return null;
         App a = find(q, people);
+        if (a != null) return a;
+        a = byRelation(q, people);
         if (a != null) return a;
         // Speech engines add stray words ("tu moulali ence"): try the longest run of words that names someone.
         String[] w = q.split(" ");
@@ -92,7 +124,9 @@ public final class AppMatcher {
             else if ((" " + l + " ").contains(" " + q + " ")) score = 70;
             else if (cq.length() >= 5 && cl.contains(cq)) score = 65; // "hotstar" in "JioHotstar"
             else if (similarity(cq, cl) >= 0.8) score = 60;
-            else score = soundsAlike(q, l) ? 50 : 0;
+            else if (soundsAlike(q, l)) score = 50;
+            // A one-word name heard slightly wrong ("raavi" for "Ravi Kumar"): close to the label's first word.
+            else score = cq.length() >= 4 && !q.contains(" ") && similarity(cq, compact(l.split(" ")[0])) >= 0.8 ? 45 : 0;
             // Prefer shorter labels on ties ("Maps" over "Maps Go").
             if (score > bestScore || score == bestScore && score > 0 && best != null && a.label.length() < best.label.length()) { best = a; bestScore = score; }
         }
