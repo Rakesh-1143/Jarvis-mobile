@@ -1153,6 +1153,13 @@ public final class WakeWordService extends Service {
                 });
                 return;
             }
+            case SHARE_SCREEN: {
+                if (!WhatsAppSender.running()) { remember(heard, "share screen: Jarvis control is off"); say(CONTROL_OFF, this::endInteraction); return; }
+                if (phoneLocked()) { say("Boss, please unlock your phone first.", this::endInteraction); return; }
+                if (Build.VERSION.SDK_INT < 30) { say("Boss, sending the screen needs Android 11 or newer.", this::endInteraction); return; }
+                shareScreen(heard, c.target);
+                return;
+            }
             case OPEN_CHAT: {
                 if (phoneLocked()) { say("Boss, please unlock your phone first.", this::endInteraction); return; }
                 openChat(heard, c.target);
@@ -1744,7 +1751,7 @@ public final class WakeWordService extends Service {
                         + "Automate it: every day at 10 PM, turn on do not disturb. Or: when I plug in the charger, set volume to 30 percent. "
                         + "And: stop the alarm, snooze, clear all notifications, close all apps, ring volume 50 percent, select all, copy, paste, or where is my phone. "
                         + "Say do it again, undo that, or turn it off, and I'll know what you mean. "
-                        + "On any screen: type hello in the search bar, press enter, scroll to the top, scroll down to Ravi, open the second chat, swipe left, go back twice, long press a message, double tap, refresh, share this, close this popup, paste it in the search bar, delete the last word, open Ravi's chat, copy the link, summarize this page, or ask what am I looking at. "
+                        + "On any screen: type hello in the search bar, press enter, scroll to the top, scroll down to Ravi, open the second chat, swipe left, go back twice, long press a message, double tap, refresh, share this, close this popup, paste it in the search bar, delete the last word, open Ravi's chat, send this screen to Ravi, copy the link, summarize this page, or ask what am I looking at. "
                         + "For bigger jobs just say them, like: open Amazon, search shoes and add the first one to cart. "
                         + "To finish setting me up, say: what do you still need. "
                         + "Ask, any messages from Ravi, then say, reply saying I'm coming. Say, silent for 2 hours, and I'll turn the sound back on by myself. "
@@ -2183,6 +2190,46 @@ public final class WakeWordService extends Service {
     }
 
     static final String KEY_CITY = "home_city";
+
+    /** "send this screen to Ravi": picture first (what you see now), then "yes?", then into Ravi's WhatsApp chat and Send. */
+    private void shareScreen(String heard, String who) {
+        final int myTurn = turn;
+        String pkg = Contacts.whatsappPackage(this);
+        AppMatcher.App p = who.isEmpty() || pkg == null || !Contacts.allowed(this) ? null : AppMatcher.matchName(who, Contacts.withNumbers(this));
+        if (!who.isEmpty() && p == null) {
+            remember(heard, "share screen: no contact " + who);
+            say(pkg == null ? "Boss, WhatsApp is not installed." : !Contacts.allowed(this) ? "Boss, please allow contacts in Jarvis setup, then ask me again." : "Boss, I couldn't find " + who + " in your contacts.", this::endInteraction);
+            return;
+        }
+        WhatsAppSender.screenshotFull(jpeg -> {
+            if (jpeg == null) { remember(heard, "share screen: no picture (blocked app or password box)"); say("Boss, I can't take a picture of this screen.", this::endInteraction); return; }
+            new Thread(() -> {
+                android.net.Uri uri = ScreenShare.save(this, jpeg);
+                main.post(() -> {
+                    if (mode != Mode.RESPONDING || myTurn != turn) return;
+                    if (uri == null) { say("Boss, I couldn't save the picture.", this::endInteraction); return; }
+                    if (p == null) {
+                        remember(heard, "share screen: share sheet");
+                        AppOpener.open(this, ScreenShare.chooser(uri));
+                        say("Pick where to send it, Boss.", this::endInteraction);
+                        return;
+                    }
+                    say("Send this screen to " + p.label + " on WhatsApp, Boss?", () -> listen(r -> {
+                        boolean yes = false;
+                        for (String g : r) if (g != null && VoiceCommand.isYes(g)) { yes = true; break; }
+                        if (!yes) { remember(heard, "screen not sent to " + p.label); say("Okay Boss, not sent. The picture is in Pictures, KALKI.", this::endInteraction); return; }
+                        remember(heard, "sending screen to " + p.label);
+                        AppOpener.open(this, ScreenShare.toWhatsApp(pkg, p.packageName, uri));
+                        main.postDelayed(() -> {
+                            String hit = pkg.equals(WhatsAppSender.foregroundApp()) ? WhatsAppSender.tap("send") : null;
+                            remember(heard, hit == null ? "screen: send not tapped" : "screen sent to " + p.label);
+                            if (hit == null) say("Tap send, Boss.", this::endInteraction); else endInteraction();
+                        }, 3000);
+                    }));
+                });
+            }, "jarvis-share").start();
+        });
+    }
 
     /**
      * "open Ravi's chat": a chat app on screen → find Ravi in its list (scrolling) and open it; otherwise the WhatsApp chat

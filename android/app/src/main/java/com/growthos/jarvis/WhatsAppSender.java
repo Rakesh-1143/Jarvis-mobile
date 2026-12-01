@@ -850,7 +850,13 @@ public final class WhatsAppSender extends AccessibilityService {
      * A small JPEG of the screen for Gemini to look at (Android 11+). Calls done with null when not possible:
      * older Android, Jarvis control off, a money/password app, or a password box on screen.
      */
-    static void screenshot(java.util.function.Consumer<byte[]> done) {
+    static void screenshot(java.util.function.Consumer<byte[]> done) { capture(done, 540, 60); }
+
+    /** A full-size, clear screenshot for sending to someone. Same rules: never money or password apps, never a password box. */
+    static void screenshotFull(java.util.function.Consumer<byte[]> done) { capture(done, 0, 88); }
+
+    /** width 0 = keep the screen's size. */
+    private static void capture(java.util.function.Consumer<byte[]> done, int width, int quality) {
         WhatsAppSender s = instance;
         if (s == null || android.os.Build.VERSION.SDK_INT < 30 || s.appRoot() == null || passwordOnScreen()) { done.accept(null); return; }
         try {
@@ -861,12 +867,12 @@ public final class WhatsAppSender extends AccessibilityService {
                         android.graphics.Bitmap hw = android.graphics.Bitmap.wrapHardwareBuffer(r.getHardwareBuffer(), r.getColorSpace());
                         if (hw != null) {
                             android.graphics.Bitmap soft = hw.copy(android.graphics.Bitmap.Config.ARGB_8888, false);
-                            int w = 540, h = Math.round(soft.getHeight() * (540f / soft.getWidth()));
-                            android.graphics.Bitmap small = android.graphics.Bitmap.createScaledBitmap(soft, w, h, true);
+                            android.graphics.Bitmap small = width <= 0 || width >= soft.getWidth() ? soft
+                                    : android.graphics.Bitmap.createScaledBitmap(soft, width, Math.round(soft.getHeight() * ((float) width / soft.getWidth())), true);
                             java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
-                            small.compress(android.graphics.Bitmap.CompressFormat.JPEG, 60, out);
+                            small.compress(android.graphics.Bitmap.CompressFormat.JPEG, quality, out);
                             jpeg = out.toByteArray();
-                            hw.recycle(); soft.recycle(); small.recycle();
+                            hw.recycle(); if (small != soft) small.recycle(); soft.recycle();
                         }
                         r.getHardwareBuffer().close();
                     } catch (Exception ignored) { }
