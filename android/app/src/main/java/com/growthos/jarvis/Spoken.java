@@ -1,0 +1,185 @@
+package com.growthos.jarvis;
+
+import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * Turns how people really speak into the plain English commands {@link VoiceCommand} understands.
+ *
+ * 1. Telugu-English ("Teluglish") as the phone's recognizer writes it in Latin letters:
+ *    "amma ki call cheyyi" → "call amma", "time entha" → "what time is it", "volume penchu" → "volume up".
+ * 2. Numbers said as words: "five minutes" → "5 minutes", "half past six" → "6:30", "half an hour" → "30 minutes".
+ *
+ * Plain Java (unit-tested). VoiceCommand only uses these rewrites when they produce a command it knows,
+ * so a sentence it already understood never changes meaning.
+ */
+final class Spoken {
+    private Spoken() { }
+
+    // Verb endings as the recognizer spells them.
+    private static final String DO = "(?:cheyyi|cheyi|chey|cheyyu|cheyu|cheyandi|cheyyandi|chesey|cheseyi|chesi pettu)";
+    private static final String PUT = "(?:pettu|pettandi|pettey|petti|pettu boss)";
+    private static final String STOP = "(?:aapu|apu|aapandi|aapey|apey|aapeyi|aapesey|aapeyandi|stop " + DO + "|pause " + DO + ")";
+    private static final String TAKE = "(?:theeyi|teeyi|tiyyi|thiyyi|theeyu|teeyu|theeyandi|teeyandi|tiyu|click " + DO + ")";
+    private static final String READ = "(?:chadhuvu|chaduvu|chadavu|chadhavu|chadivi vinipinchu|chadivi cheppu|cheppu|vinipinchu)";
+    private static final String SEND = "(?:pampu|pampandi|pampinchu|pampey|send " + DO + "|" + PUT + ")";
+    private static final String UP = "(?:penchu|pencu|penchandi|ekkuva " + DO + "|peddaga " + DO + "|increase " + DO + ")";
+    private static final String DOWN = "(?:thagginchu|tagginchu|thaggiinchu|tagginchandi|thagginchandi|takkuva " + DO + "|decrease " + DO + ")";
+    private static final String GO = "(?:vellu|vellandi|velli|po|pondi)";
+    private static final String HOW_MUCH = "(?:entha|enta|enti|entha undi|enta undi|entha ayyindi|enta ayyindi|ayyindi|entha aindi|enta aindi)";
+    private static final String HOW_IS = "(?:ela|yela)\\s+(?:undi|vundi|untundi)";
+    private static final String TO = "(?:ki|ku|kii|ke)";
+    private static final String MINUTES = "(?:nimishalu|nimishala|nimushalu|nimishaalu|nimisham|minutes?|mins?)";
+    private static final String HOURS = "(?:gantalu|gantala|ganta|gante|hours?|hrs?)";
+    private static final String SECONDS = "(?:sekanlu|seconds?|secs?)";
+
+    /** Strong Telugu words; "ki" or "lo" alone are not enough (they could be English names). */
+    private static final Pattern TELUGU = Pattern.compile("\\b(?:cheyyi|cheyi|chey|cheyyu|cheyandi|cheyyandi|pettu|pettandi|aapu|apu|aapandi|aapey|theeyi|teeyi|tiyyi|thiyyi|"
+            + "chadhuvu|chaduvu|chadavu|pampu|pampandi|cheppu|penchu|pencu|thagginchu|tagginchu|vellu|vetuku|vethuku|entha|enta|ela|undi|vundi|"
+            + "nimishalu|nimishala|gantalu|gantala|varsham|vatavaranam|dhanyavadalu|venakki|venaki|vinadam|vinatam|gurtu|chupinchu|choopinchu|"
+            + "terichu|teruvu|ippudu|ivvala|ivala|poddunna|udayam|sayantram|saayantram|ratri|raatri|pata|paata|patalu|taruvati|taruvatha|"
+            + "okati|rendu|moodu|naalugu|aidu|aaru|enimidi|tommidi|padi|pannendu|ani)\\b");
+
+    static boolean hasTelugu(String t) { return t != null && TELUGU.matcher(t).find(); }
+
+    private static final String[][] TELUGU_NUMBERS = {
+            {"okati", "1"}, {"rendu", "2"}, {"moodu", "3"}, {"mudu", "3"}, {"naalugu", "4"}, {"nalugu", "4"}, {"aidu", "5"}, {"aaru", "6"},
+            {"enimidi", "8"}, {"tommidi", "9"}, {"padi", "10"}, {"padakondu", "11"}, {"pannendu", "12"}, {"iravai", "20"}, {"muppai", "30"}};
+
+    /** Rules applied in order; the first that matches the whole sentence wins. */
+    private static final Object[][] RULES = {
+            // Thanks
+            {"^(?:dhanyavadalu|thanks|thank you|thank u)(?:\\s+boss|\\s+jarvis|\\s+kalki)?$", "thank you"},
+            // Calls: "amma ki call cheyyi", "ravi ki video call chey"
+            {"^(.+?)\\s+" + TO + "\\s+(?:whatsapp\\s+)?video\\s+call\\s+" + DO + "$", "whatsapp video call $1"},
+            {"^(.+?)\\s+" + TO + "\\s+whatsapp\\s+call\\s+" + DO + "$", "whatsapp call $1"},
+            {"^(.+?)\\s+" + TO + "\\s+(?:call|phone|fone|kall)(?:\\s+" + DO + ")?$", "call $1"},
+            // Messages: "ravi ki hi ani message pampu", "ravi ki message pampu hi", "ravi ki message pampu"
+            {"^(.+?)\\s+" + TO + "\\s+(.+?)\\s+ani\\s+(?:whatsapp\\s+)?(?:message|msg|mesage)\\s+" + SEND + "$", "send message to $1 saying $2"},
+            {"^(.+?)\\s+" + TO + "\\s+(?:whatsapp\\s+)?(?:message|msg|mesage)\\s+" + SEND + "\\s+(.+)$", "send message to $1 saying $2"},
+            {"^(.+?)\\s+" + TO + "\\s+(?:whatsapp\\s+)?(?:message|msg|mesage)\\s+" + SEND + "$", "send message to $1"},
+            // Reminders: "medicine veskovali ani 9 ki gurtu cheyyi" (remind me … at 9)
+            {"^(.+?)\\s+ani\\s+(\\d{1,2}(?:[:. ]\\d{2})?(?:\\s*(?:am|pm))?)\\s*" + TO + "?\\s+gurtu\\s+" + DO + "$", "remind me to $1 at $2"},
+            {"^(\\d+)\\s*" + MINUTES + "\\s+(?:tarvata|taruvata|lo)\\s+(.+?)\\s+(?:ani\\s+)?gurtu\\s+" + DO + "$", "remind me to $2 in $1 minutes"},
+            // Phone lock, volume
+            {"^(?:phone|screen|mobile|phone ni)\\s+lock\\s+" + DO + "$", "lock the phone"},
+            {"^(?:volume|sound)\\s+" + UP + "$", "volume up"},
+            {"^(?:volume|sound)\\s+" + DOWN + "$", "volume down"},
+            {"^(?:volume|sound)\\s+(?:full|max|maximum)\\s+" + DO + "$", "volume max"},
+            {"^(?:volume|sound)\\s+(?:off|mute)\\s+" + DO + "$", "mute"},
+            // Open: "youtube terichu", "camera open cheyyi" (also handled by VoiceCommand)
+            {"^(.+?)\\s+(?:open\\s+" + DO + "|terichu|teruvu|terawu|open)$", "open $1"},
+            // Photos and screenshots: "selfie theeyi"
+            {"^(?:oka\\s+)?(photo|selfie|screenshot|pic|picture|foto)\\s+" + TAKE + "$", "take a $1"},
+            // Reading: "notes chadhuvu", "messages chadhuvu"
+            {"^(?:na\\s+|naa\\s+)?(notes|notifications|messages)\\s+" + READ + "$", "read my $1"},
+            // Media: "music aapu", "next song pettu", "pata pettu"
+            {"^(?:music|song|songs|pata|paata|patalu|video)\\s+" + STOP + "$", "pause"},
+            {"^(?:next|taruvati|taruvatha|vere)\\s+(?:song|pata|paata|video)(?:\\s+(?:" + PUT + "|play\\s+" + DO + "))?$", "next song"},
+            {"^(?:previous|mundu|munupati)\\s+(?:song|pata|paata|video)(?:\\s+(?:" + PUT + "|play\\s+" + DO + "))?$", "previous song"},
+            {"^(?:music|song|songs|pata|paata|patalu)\\s+(?:" + PUT + "|play\\s+" + DO + "|vinipinchu)$", "play music"},
+            // On/off: "torch on cheyyi", "bluetooth off chey", "dnd on cheyyi"
+            {"^(.+?)\\s+(on|off)\\s+" + DO + "$", "turn $2 $1"},
+            // Time, date, weather
+            {"^(?:ippudu\\s+)?(?:time|samayam|tym|taim)\\s+" + HOW_MUCH + "(?:\\s+ayyindi)?$", "what time is it"},
+            {"^(?:ee roju|eeroju|ivvala|ivala)?\\s*(?:date|tedi|tareekhu|tarikhu)\\s+(?:enti|entha|enta)$", "what's the date"},
+            {"^(?:charge|charging)\\s+" + HOW_MUCH + "$", "battery"},
+            {"^(.+?)\\s+lo\\s+(?:weather|vatavaranam|climate)\\s+" + HOW_IS + "$", "weather in $1"},
+            {"^(?:ivvala\\s+|ippudu\\s+)?(?:weather|vatavaranam|climate|bayata)\\s+" + HOW_IS + "(?:\\s+(?:ivvala|ippudu))?$", "what's the weather"},
+            {"^(?:ivvala\\s+)?varsham\\s+(?:padutunda|vastunda|padtunda|padutundaa|vasthunda)(?:\\s+ivvala)?$", "will it rain today"},
+            // Alarms: "6 ki alarm pettu", "alarm pettu 6 ki", "poddunna 6 ki alarm pettu"
+            {"^(\\d{1,2}(?:[:. ]\\d{2})?(?:\\s*(?:am|pm))?)\\s*(?:" + TO + "|gantalaki|gantalaku)?\\s+alarm\\s+" + PUT + "$", "set alarm for $1"},
+            {"^alarm\\s+" + PUT + "\\s+(\\d{1,2}(?:[:. ]\\d{2})?(?:\\s*(?:am|pm))?)\\s*(?:" + TO + "|gantalaki|gantalaku)?$", "set alarm for $1"},
+            // Timers: "5 nimishalu timer pettu", "timer pettu 10 nimishalu"
+            {"^(\\d+)\\s*" + MINUTES + "\\s+(?:ki\\s+)?timer(?:\\s+" + PUT + ")?$", "set a timer for $1 minutes"},
+            {"^(\\d+)\\s*" + HOURS + "\\s+(?:ki\\s+)?timer(?:\\s+" + PUT + ")?$", "set a timer for $1 hours"},
+            {"^(\\d+)\\s*" + SECONDS + "\\s+(?:ki\\s+)?timer(?:\\s+" + PUT + ")?$", "set a timer for $1 seconds"},
+            {"^timer\\s+" + PUT + "\\s+(\\d+)\\s*" + MINUTES + "$", "set a timer for $1 minutes"},
+            {"^timer\\s+" + PUT + "\\s+(\\d+)\\s*" + HOURS + "$", "set a timer for $1 hours"},
+            // Navigation and search
+            {"^(.+?)\\s+" + TO + "\\s+(?:dari\\s+chupinchu|route\\s+chupinchu|dari\\s+choopinchu|navigate\\s+" + DO + "|teesuku\\s+" + GO + "|tisuku\\s+" + GO + ")$", "navigate to $1"},
+            {"^youtube\\s+lo\\s+(.+?)\\s+(?:vetuku|vethuku|search\\s+" + DO + "|" + PUT + "|play\\s+" + DO + ")$", "play $1 on youtube"},
+            {"^(.+?)\\s+(?:gurinchi\\s+)?(?:vetuku|vethuku|search\\s+" + DO + "|google\\s+" + DO + ")$", "search $1"},
+            // Going back, home, stop listening
+            {"^(?:venakki|venaki|back)(?:\\s+" + GO + ")?$", "go back"},
+            {"^home\\s*(?:" + TO + ")?\\s+" + GO + "$", "go home"},
+            {"^(?:vinadam|vinatam|vinadaniki|listening)\\s+" + STOP + "$", "stop listening"},
+            // Maths: "25 into 4 entha"
+            {"^(.*\\d.*?)\\s+(?:entha|enta)$", "what is $1"},
+    };
+    private static final Pattern[] RULE_PATTERNS = new Pattern[RULES.length];
+    static { for (int i = 0; i < RULES.length; i++) RULE_PATTERNS[i] = Pattern.compile((String) RULES[i][0]); }
+
+    /** English command for a Telugu-English sentence, or the sentence unchanged when no rule fits. */
+    static String telugu(String t) {
+        if (t == null) return "";
+        String s = t;
+        for (String[] n : TELUGU_NUMBERS) s = s.replaceAll("\\b" + n[0] + "\\b", n[1]);
+        s = s.replaceAll("\\b(?:poddunna|udayam|udhayam|morning)\\s+(\\d{1,2}(?:[:. ]\\d{2})?)\\b", "$1 am")
+                .replaceAll("\\b(?:sayantram|saayantram|sayankalam|ratri|raatri|evening|night)\\s+(\\d{1,2}(?:[:. ]\\d{2})?)\\b", "$1 pm")
+                .replaceAll("\\b(\\d{1,2}(?:[:. ]\\d{2})?)\\s+(?:gantalaki|gantalaku|gantaki)\\b", "$1 ki")
+                .replaceAll("\\s+", " ").trim();
+        for (int i = 0; i < RULES.length; i++) {
+            Matcher m = RULE_PATTERNS[i].matcher(s);
+            if (m.matches()) return m.replaceFirst((String) RULES[i][1]).replaceAll("\\s+", " ").trim();
+        }
+        return s;
+    }
+
+    // ---------- numbers said as words ----------
+
+    private static final String[] UNITS = {"zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
+            "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"};
+    private static final String[] TENS = {"", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"};
+    private static final Pattern COMPOUND = Pattern.compile("\\b(twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)[\\s-]+(one|two|three|four|five|six|seven|eight|nine)\\b");
+    private static final Pattern HALF_PAST = Pattern.compile("\\bhalf past (\\d{1,2})\\b");
+    private static final Pattern QUARTER_PAST = Pattern.compile("\\bquarter past (\\d{1,2})\\b");
+    private static final Pattern QUARTER_TO = Pattern.compile("\\bquarter to (\\d{1,2})\\b");
+
+    private static int index(String[] words, String w) {
+        for (int i = 0; i < words.length; i++) if (words[i].equals(w)) return i;
+        return -1;
+    }
+
+    /** "set a timer for five minutes" → "set a timer for 5 minutes"; "half past six" → "6:30". */
+    static String numbers(String t) {
+        if (t == null) return "";
+        String s = " " + t.toLowerCase(Locale.ROOT) + " ";
+        // Idioms first, while they are still words.
+        s = s.replaceAll(" (?:an|one) hour and a half ", " 90 minutes ")
+                .replaceAll(" (?:one and a half|1 and a half|1\\.5) hours? ", " 90 minutes ")
+                .replaceAll(" half (?:an|a) hour ", " 30 minutes ")
+                .replaceAll(" (?:a )?quarter (?:of )?an hour ", " 15 minutes ")
+                .replaceAll(" (?:a )?couple (?:of )?(minutes|hours|seconds) ", " 2 $1 ")
+                .replaceAll(" an hour ", " 1 hour ")
+                .replaceAll(" a minute ", " 1 minute ");
+        // twenty five → 25
+        Matcher m = COMPOUND.matcher(s);
+        StringBuffer b = new StringBuffer();
+        while (m.find()) m.appendReplacement(b, String.valueOf(index(TENS, m.group(1)) * 10 + index(UNITS, m.group(2))));
+        m.appendTail(b);
+        s = b.toString();
+        for (int i = TENS.length - 1; i >= 2; i--) s = s.replaceAll("\\b" + TENS[i] + "\\b", String.valueOf(i * 10));
+        for (int i = UNITS.length - 1; i >= 0; i--) s = s.replaceAll("\\b" + UNITS[i] + "\\b", String.valueOf(i));
+        // Clock idioms, now with digits: "6 o'clock", "6 oh 5", "half past 6", "quarter to 7"
+        s = s.replaceAll("\\b(\\d{1,2}) o'? ?clock\\b", "$1")
+                .replaceAll("\\b(\\d{1,2}) (?:oh|o) (\\d)\\b", "$1:0$2");
+        s = replaceClock(HALF_PAST, s, 0, 30);
+        s = replaceClock(QUARTER_PAST, s, 0, 15);
+        s = replaceClock(QUARTER_TO, s, -1, 45);
+        return s.replaceAll("\\s+", " ").trim();
+    }
+
+    private static String replaceClock(Pattern p, String s, int hourShift, int minute) {
+        Matcher m = p.matcher(s);
+        StringBuffer b = new StringBuffer();
+        while (m.find()) {
+            int h = Integer.parseInt(m.group(1)) + hourShift;
+            if (h <= 0) h += 12;
+            m.appendReplacement(b, String.format(Locale.ROOT, "%d:%02d", h, minute));
+        }
+        m.appendTail(b);
+        return b.toString();
+    }
+}
