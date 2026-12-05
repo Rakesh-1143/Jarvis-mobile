@@ -133,6 +133,26 @@ public final class VoiceCommand {
      * (no Gemini, works offline). Empty when the sentence is one command, or any part is unclear, so those
      * still go to the brain. At most 3 steps; parts that only say "him", "it" … are left to the brain too.
      */
+    /**
+     * May a lower recognizer guess stand in for the top one? Only when it is about the same words. On a moto g31,
+     * "convert 10 km to miles" had a lower guess "skip", and Jarvis pressed "next track". A short top guess
+     * (1 or 2 words) can be replaced freely; otherwise at least half of the other guess's words must be in it.
+     */
+    static boolean closeGuess(String top, String other) {
+        java.util.Set<String> a = words(top), b = words(other);
+        if (b.isEmpty()) return false;
+        if (a.size() <= 2) return true;
+        int same = 0;
+        for (String w : b) if (a.contains(w)) same++;
+        return same * 2 >= b.size();
+    }
+
+    private static java.util.Set<String> words(String s) {
+        java.util.Set<String> out = new java.util.HashSet<>();
+        if (s != null) for (String w : s.toLowerCase(Locale.ROOT).split("[^\\p{L}\\p{N}']+")) if (!w.isEmpty()) out.add(w);
+        return out;
+    }
+
     public static List<VoiceCommand> steps(String text) {
         List<VoiceCommand> out = new ArrayList<>();
         for (String part : stepTexts(text)) out.add(parse(part));

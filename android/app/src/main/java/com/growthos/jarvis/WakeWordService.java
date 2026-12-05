@@ -554,8 +554,10 @@ public final class WakeWordService extends Service {
         main.postDelayed(watchdog, RESPONSE_WATCHDOG_MS);
         refreshVoiceSettings();
         if (fastOn) { listenFast(this::handleCommand, 0, false); return; } // a short beep instead of "Yes Boss?"
-        // Give the audio thread time to release the microphone before the recognizer needs it.
-        say("Yes Boss?", this::listenForCommand);
+        // A short beep, then listen at once. Saying "Yes Boss?" first kept the mic closed for ~3.6 s on a moto g31
+        // (cold text-to-speech), so "Hey Jarvis, what time is it" said in one breath was lost.
+        beep();
+        listenForCommand();
     }
 
     /** "Hey Jarvis" while Jarvis is talking or thinking: stop at once and take the new command. */
@@ -847,7 +849,9 @@ public final class WakeWordService extends Service {
         List<AppMatcher.App> apps = null;
         if (c.type == VoiceCommand.Type.OPEN_APP || c.type == VoiceCommand.Type.SEARCH || c.type == VoiceCommand.Type.UNKNOWN) {
             apps = launcherApps();
+            final String top = text;
             for (String g : guesses) {
+                if (g == null || !g.equals(top) && !VoiceCommand.closeGuess(top, g)) continue; // a far-off guess ("skip") must not win
                 VoiceCommand gc = VoiceCommand.parse(g);
                 if (gc.type == VoiceCommand.Type.OPEN_APP && AppMatcher.match(gc.target, apps) != null) { c = gc; text = g; break; }
                 if (c.type == VoiceCommand.Type.UNKNOWN && gc.type != VoiceCommand.Type.UNKNOWN) { c = gc; text = g; }

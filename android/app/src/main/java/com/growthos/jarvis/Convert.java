@@ -57,7 +57,7 @@ final class Convert {
         UNIT = "(" + b + ")";
     }
     private static final String NUM = "(-?\\d+(?:\\.\\d+)?)";
-    private static final Pattern P1 = Pattern.compile("^(?:convert\\s+|what(?:'s|s| is)\\s+|how much is\\s+|how many\\s+\\S+\\s+is\\s+)?" + NUM + "\\s*" + UNIT + "\\s+(?:to|into|in|as|is how many)\\s+(?:the\\s+)?" + UNIT + "$");
+    private static final Pattern P1 = Pattern.compile("^(?:convert\\s+|what(?:'s|s| is)\\s+|how much is\\s+|how many\\s+\\S+\\s+is\\s+)?" + NUM + "\\s*" + UNIT + "\\s+(?:to|into|in|as|is how many|2|too)\\s+(?:the\\s+)?" + UNIT + "$"); // the recognizer often writes "to" as "2"
     private static final Pattern P2 = Pattern.compile("^how many\\s+" + UNIT + "\\s+(?:are\\s+|is\\s+)?(?:there\\s+)?(?:in|make|makes|equal|equals|is)\\s+(?:a\\s+|an\\s+)?" + NUM + "?\\s*" + UNIT + "$");
 
     /** {value, from, to} or null. Both units must measure the same thing. */
