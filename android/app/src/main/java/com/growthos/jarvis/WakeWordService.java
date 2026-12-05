@@ -712,14 +712,34 @@ public final class WakeWordService extends Service {
         whenMicFree(() -> { if (myTurn == turn && mode == Mode.RESPONDING && !stopping) startRecognizer(handler, attempt, quiet); }, 0);
     }
 
-    private void startRecognizer(java.util.function.Consumer<List<String>> handler, int attempt, boolean quiet) {
+    private void startRecognizer(java.util.function.Consumer<List<String>> handler, int attempt, boolean quiet) { startRecognizer(handler, attempt, quiet, 0); }
+
+    /**
+     * pick = which of the phone's recognizers to use (JarvisRecognitionService.delegates; past the end = Android's default).
+     * If the chosen one doesn't start listening within READY_TIMEOUT_MS (seen on a moto g31: the Google app's recognizer
+     * never connected, so the command after "Hey Jarvis" was lost), Jarvis tries the next one.
+     */
+    private void startRecognizer(java.util.function.Consumer<List<String>> handler, int attempt, boolean quiet, int pick) {
         VoiceBus.state("Listening");
+        micForRecognizer = true; // keep the audio thread off the mic, also when trying the next recognizer
+        final List<ComponentName> choices = JarvisRecognitionService.delegates(this);
+        final ComponentName delegate = pick < choices.size() ? choices.get(pick) : null;
         try {
-            ComponentName delegate = JarvisRecognitionService.findDelegate(this);
             recognizer = delegate != null ? SpeechRecognizer.createSpeechRecognizer(this, delegate) : SpeechRecognizer.createSpeechRecognizer(this);
         } catch (Exception e) { say("Sorry Boss, speech recognition is not available.", this::endInteraction); return; }
+        final SpeechRecognizer mine = recognizer;
+        final int myTurn = turn;
         final long startedAt = SystemClock.elapsedRealtime();
         final boolean[] began = {false};
+        final boolean[] ready = {false};
+        final boolean more = delegate != null; // Android's default is the last thing to try
+        final Runnable tryNext = () -> {
+            remember("", "speech recognizer " + (delegate == null ? "default" : delegate.getPackageName()) + " did not start" + (more ? ", trying the next one" : ""));
+            releaseRecognizer();
+            if (more && mode == Mode.RESPONDING && myTurn == turn && !stopping) startRecognizer(handler, attempt, quiet, pick + 1);
+            else say("Sorry Boss, I couldn't listen just now.", this::endInteraction);
+        };
+        notReady = () -> { if (recognizer == mine && !ready[0]) tryNext.run(); };
         recognizer.setRecognitionListener(new RecognitionListener() {
             @Override public void onResults(Bundle b) {
                 ArrayList<String> r = b == null ? null : b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
@@ -728,8 +748,15 @@ public final class WakeWordService extends Service {
                 handler.accept(r == null ? new ArrayList<>() : r);
             }
             @Override public void onError(int e) {
-                releaseRecognizer();
                 boolean miss = e == SpeechRecognizer.ERROR_NO_MATCH || e == SpeechRecognizer.ERROR_SPEECH_TIMEOUT;
+                // Failed before it ever listened (not connected, busy, client error): another recognizer may work.
+                if (!ready[0] && !miss && e != SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS && e != SpeechRecognizer.ERROR_NETWORK
+                        && e != SpeechRecognizer.ERROR_NETWORK_TIMEOUT && e != SpeechRecognizer.ERROR_SERVER && recognizer == mine) {
+                    remember("", "speech error " + e + " (" + speechError(e) + ") before listening");
+                    tryNext.run();
+                    return;
+                }
+                releaseRecognizer();
                 if (miss && attempt < 2) {
                     long ms = SystemClock.elapsedRealtime() - startedAt;
                     remember("", "speech miss " + e + " after " + ms + " ms" + (began[0] ? " (heard voice)" : "") + ", listening again");
@@ -744,8 +771,14 @@ public final class WakeWordService extends Service {
                 remember("", "speech error " + e + " (" + speechError(e) + ")");
                 say(msg, WakeWordService.this::endInteraction);
             }
-            @Override public void onReadyForSpeech(Bundle b) { }
-            @Override public void onBeginningOfSpeech() { began[0] = true; }
+            @Override public void onReadyForSpeech(Bundle b) { started(); }
+            @Override public void onBeginningOfSpeech() { began[0] = true; started(); }
+            private void started() {
+                if (ready[0]) return;
+                ready[0] = true;
+                main.removeCallbacks(notReady);
+                JarvisRecognitionService.worked(delegate);
+            }
             @Override public void onRmsChanged(float v) { }
             @Override public void onBufferReceived(byte[] b) { }
             @Override public void onEndOfSpeech() { }
@@ -764,9 +797,15 @@ public final class WakeWordService extends Service {
         // The spoken password: keep it on the phone when the offline engine can hear it.
         if (secretListen) i.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true);
         try { recognizer.startListening(i); }
-        catch (Exception e) { releaseRecognizer(); say("Sorry Boss, I couldn't listen just now.", this::endInteraction); return; }
+        catch (Exception e) { tryNext.run(); return; }
+        main.postDelayed(notReady, READY_TIMEOUT_MS);
+        main.removeCallbacks(commandTimeout);
         main.postDelayed(commandTimeout, COMMAND_TIMEOUT_MS);
     }
+
+    /** Checks that the recognizer started listening; set for each recognizer started. */
+    private Runnable notReady = () -> { };
+    private static final long READY_TIMEOUT_MS = 4000L;
 
     private final Runnable commandTimeout = () -> { if (recognizer != null) { remember("", "no answer from speech recognizer in 12 s"); releaseRecognizer(); endInteraction(); } };
 
@@ -785,6 +824,7 @@ public final class WakeWordService extends Service {
 
     private void releaseRecognizer() {
         main.removeCallbacks(commandTimeout);
+        main.removeCallbacks(notReady);
         micForRecognizer = false;
         SpeechRecognizer r = recognizer; recognizer = null;
         if (r != null) { try { r.cancel(); } catch (Exception ignored) { } try { r.destroy(); } catch (Exception ignored) { } }

@@ -439,6 +439,7 @@ final class GeminiClient {
             + "SPEECH_SPEED target=faster|slower|normal. CHANGE_VOICE target=next|default (Jarvis's speaking voice). HELP. STOP_LISTENING. CANCEL. REPEAT.\n"
             + "Rules:\n"
             + "- Pick the guess that makes most sense. Fix misheard app names to the closest installed app (cloud=Claude, what's up=WhatsApp, you tube=YouTube, insta=Instagram).\n"
+            + "- To play, watch, find or listen to something in an app ('put on some Arijit Singh songs on YouTube', 'play Leo trailer', 'find shoes on Amazon'), use SEARCH with target=that app and message=what to find. OPEN_APP is only for opening the app with nothing to find.\n"
             + "- Use the conversation so far: 'him', 'her', 'it', 'that', 'again', 'the same to Ravi' refer to earlier turns.\n"
             + "- Use remembered facts (for example 'call my wife' when a fact says the wife is Priya means CALL Priya).\n"
             + "- If an app is open on screen, 'search X', 'scroll', 'play the first one', 'tap X' are about that app.\n"
