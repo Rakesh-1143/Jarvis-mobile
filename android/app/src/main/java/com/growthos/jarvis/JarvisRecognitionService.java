@@ -7,9 +7,11 @@ import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.os.Bundle;
 import android.os.RemoteException;
+import android.provider.Settings;
 import android.speech.RecognitionListener;
 import android.speech.RecognitionService;
 import android.speech.SpeechRecognizer;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -21,17 +23,49 @@ import java.util.List;
 public final class JarvisRecognitionService extends RecognitionService {
     private SpeechRecognizer inner;
 
-    /** The phone's real speech recognizer (never this app). Prefers the Google app. */
-    static ComponentName findDelegate(Context c) {
-        List<ResolveInfo> list = c.getPackageManager().queryIntentServices(new Intent(RecognitionService.SERVICE_INTERFACE), PackageManager.GET_META_DATA);
-        ComponentName fallback = null;
-        for (ResolveInfo r : list) {
+    /** The recognizer that last started listening for Jarvis; tried first next time. */
+    private static volatile ComponentName lastWorked;
+
+    static void worked(ComponentName cn) { if (cn != null) lastWorked = cn; }
+
+    /**
+     * The phone's real speech recognizers (never this app), best first: the one that worked last time, the Google app,
+     * the phone's own default voice input (on some phones, like the moto g31, that is "Speech Services by Google"),
+     * then any other. Jarvis falls back down this list when one doesn't start.
+     */
+    static List<ComponentName> delegates(Context c) {
+        List<String> all = new ArrayList<>();
+        for (ResolveInfo r : c.getPackageManager().queryIntentServices(new Intent(RecognitionService.SERVICE_INTERFACE), PackageManager.GET_META_DATA)) {
             if (r.serviceInfo == null || c.getPackageName().equals(r.serviceInfo.packageName)) continue;
-            ComponentName cn = new ComponentName(r.serviceInfo.packageName, r.serviceInfo.name);
-            if ("com.google.android.googlequicksearchbox".equals(cn.getPackageName())) return cn;
-            if (fallback == null) fallback = cn;
+            all.add(r.serviceInfo.packageName + "/" + r.serviceInfo.name);
         }
-        return fallback;
+        String def = null;
+        try { def = Settings.Secure.getString(c.getContentResolver(), "voice_recognition_service"); } catch (RuntimeException ignored) { }
+        ComponentName last = lastWorked, d = def == null || def.isEmpty() ? null : ComponentName.unflattenFromString(def);
+        List<ComponentName> out = new ArrayList<>();
+        for (String s : order(all, last == null ? null : last.getPackageName() + "/" + last.getClassName(), d == null ? null : d.getPackageName() + "/" + d.getClassName())) {
+            int slash = s.indexOf('/');
+            out.add(new ComponentName(s.substring(0, slash), s.substring(slash + 1)));
+        }
+        return out;
+    }
+
+    /** Plain ordering of "package/class" names (unit-tested): last worked, Google app, phone default, then the rest; only installed ones, no repeats. */
+    static List<String> order(List<String> installed, String last, String phoneDefault) {
+        List<String> out = new ArrayList<>();
+        if (last != null && installed.contains(last)) out.add(last);
+        for (String cn : installed) if (cn.startsWith(GOOGLE_APP + "/") && !out.contains(cn)) out.add(cn);
+        if (phoneDefault != null && installed.contains(phoneDefault) && !out.contains(phoneDefault)) out.add(phoneDefault);
+        for (String cn : installed) if (!out.contains(cn)) out.add(cn);
+        return out;
+    }
+
+    private static final String GOOGLE_APP = "com.google.android.googlequicksearchbox";
+
+    /** The phone's real speech recognizer (never this app), best first. */
+    static ComponentName findDelegate(Context c) {
+        List<ComponentName> d = delegates(c);
+        return d.isEmpty() ? null : d.get(0);
     }
 
     @Override protected void onStartListening(Intent intent, Callback callback) {
