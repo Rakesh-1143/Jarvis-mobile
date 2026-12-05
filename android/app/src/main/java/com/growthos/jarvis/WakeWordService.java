@@ -426,7 +426,10 @@ public final class WakeWordService extends Service {
                 if (now - bestScoreAt > 10000) { bestScore = 0; bestMatch = 0; bestScoreAt = now; }
                 bestScore = Math.max(bestScore, score);
                 bestMatch = Math.max(bestMatch, match);
-                boolean woke = (useBase && score >= threshold) || match >= 1f;
+                // While Jarvis talks (and just after) its own voice can reach the wake model: on a moto g31 it woke itself at
+                // scores 0.39-0.41 after every reply and looped. Then only a clear "Hey Jarvis" or the trained voice counts.
+                boolean echo = now < ownSoundUntil;
+                boolean woke = (useBase && score >= (echo ? Math.max(threshold, ECHO_THRESHOLD) : threshold)) || match >= 1f;
                 if (!woke || now - lastTriggerAt < 2000) continue;
                 lastTriggerAt = now;
                 Log.i(TAG, String.format(Locale.US, "wake: model score %.2f, voice match %.2f, loudness %.0f dBFS", score, match, liveDb));
@@ -578,6 +581,7 @@ public final class WakeWordService extends Service {
         MyVoice.stop();
         if (tts != null) try { tts.stop(); } catch (Exception ignored) { }
         speakingId = null;
+        ownSoundUntil = SystemClock.elapsedRealtime() + ECHO_TAIL_MS;
     }
 
     /** The Turn given to VoiceBus handlers. Everything runs on the main thread and only while this command is current. */
@@ -682,6 +686,7 @@ public final class WakeWordService extends Service {
     }
 
     private void beep() {
+        ownSound(600);
         try {
             if (beeper == null) beeper = new android.media.ToneGenerator(AudioManager.STREAM_MUSIC, 45);
             beeper.startTone(android.media.ToneGenerator.TONE_PROP_BEEP, 90);
@@ -734,6 +739,9 @@ public final class WakeWordService extends Service {
         final long startedAt = SystemClock.elapsedRealtime();
         final boolean[] began = {false};
         final boolean[] ready = {false};
+        // The last partial words. On a moto g31 Google's final result sometimes came back empty (NO_SPEECH) although the
+        // phone had transcribed the command; then the partial words are the best we have.
+        final String[] partial = {null};
         final boolean more = delegate != null; // Android's default is the last thing to try
         final Runnable tryNext = () -> {
             remember("", "speech recognizer " + (delegate == null ? "default" : delegate.getPackageName()) + " did not start" + (more ? ", trying the next one" : ""));
@@ -746,11 +754,24 @@ public final class WakeWordService extends Service {
             @Override public void onResults(Bundle b) {
                 ArrayList<String> r = b == null ? null : b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
                 releaseRecognizer();
+                if ((r == null || r.isEmpty() || r.get(0) == null || r.get(0).trim().isEmpty()) && partial[0] != null) {
+                    remember("", "empty final result, using the partial words");
+                    r = new ArrayList<>(); r.add(partial[0]);
+                }
                 if (r != null && !r.isEmpty() && r.get(0) != null) { VoiceBus.heard(r.get(0)); VoiceBus.state("Thinking"); }
                 handler.accept(r == null ? new ArrayList<>() : r);
             }
             @Override public void onError(int e) {
                 boolean miss = e == SpeechRecognizer.ERROR_NO_MATCH || e == SpeechRecognizer.ERROR_SPEECH_TIMEOUT;
+                if (miss && partial[0] != null && recognizer == mine) { // "no speech" although words came in as partial results
+                    String words = partial[0];
+                    releaseRecognizer();
+                    remember("", "speech miss " + e + " but partial words heard, using them");
+                    ArrayList<String> r = new ArrayList<>(); r.add(words);
+                    VoiceBus.heard(words); VoiceBus.state("Thinking");
+                    handler.accept(r);
+                    return;
+                }
                 // Failed before it ever listened (not connected, busy, client error): another recognizer may work.
                 if (!ready[0] && !miss && e != SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS && e != SpeechRecognizer.ERROR_NETWORK
                         && e != SpeechRecognizer.ERROR_NETWORK_TIMEOUT && e != SpeechRecognizer.ERROR_SERVER && recognizer == mine) {
@@ -786,7 +807,7 @@ public final class WakeWordService extends Service {
             @Override public void onEndOfSpeech() { }
             @Override public void onPartialResults(Bundle b) {
                 ArrayList<String> p = b == null ? null : b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
-                if (p != null && !p.isEmpty() && p.get(0) != null && !p.get(0).isEmpty()) { updateNotification("Heard: " + p.get(0), false); VoiceBus.partial(p.get(0)); }
+                if (p != null && !p.isEmpty() && p.get(0) != null && !p.get(0).trim().isEmpty()) { partial[0] = p.get(0).trim(); updateNotification("Heard: " + p.get(0), false); VoiceBus.partial(p.get(0)); }
             }
             @Override public void onEvent(int t, Bundle b) { }
         });
@@ -2486,6 +2507,17 @@ public final class WakeWordService extends Service {
         updateNotification("Listening for a follow-up…", false);
         listen(r -> {
             String t = r.isEmpty() || r.get(0) == null ? "" : r.get(0).trim().toLowerCase(Locale.ROOT);
+            // "Hey Jarvis" during the follow-up window is a new request, not a question for the brain
+            // (on a moto g31 the next "Hey Jarvis" was answered as if it were the follow-up).
+            String rest = VoiceCommand.afterWake(t);
+            if (rest != null) {
+                followUps = 0;
+                if (rest.isEmpty()) { beep(); listenForCommand(); return; }
+                List<String> again = new ArrayList<>();
+                again.add(rest);
+                handleCommand(again);
+                return;
+            }
             if (t.isEmpty() || t.matches("(?:no|nothing|no thanks|no thank you|thanks|thank you|ok|okay|that's all|thats all|done|bye|stop|cancel)(?: jarvis| boss)?")) {
                 followUps = 0;
                 if (t.startsWith("thank")) say("You're welcome, Boss.", this::endInteraction); else endInteraction();
@@ -2889,6 +2921,7 @@ public final class WakeWordService extends Service {
         // An automation running while speaking would disturb (silent, in a call, music): do the steps without talking.
         if (quietRun) { afterSpeech = null; if (then != null) main.post(then); return; }
         afterSpeech = then;
+        ownSound(60_000); // until speechFinished() (a long answer is cut off by then anyway)
         if (mode == Mode.RESPONDING) { VoiceBus.state("Speaking"); ensureMic(); } // so "Hey Jarvis" can interrupt
         if (text != null && !text.isEmpty() && !text.equals(lastSpoken) && !text.startsWith("Boss, I haven't said")) lastSpoken = text;
         GeminiClient.noteSpoken(text);
@@ -2928,7 +2961,15 @@ public final class WakeWordService extends Service {
         speechFinished();
     }
 
+    /** Until when Jarvis's own sound (speech or beep) may still be in the mic; elapsedRealtime. */
+    private volatile long ownSoundUntil;
+    private static final float ECHO_THRESHOLD = 0.75f;
+    private static final long ECHO_TAIL_MS = 1500;
+
+    private void ownSound(long ms) { long t = SystemClock.elapsedRealtime() + ms; if (ownSoundUntil < t) ownSoundUntil = t; }
+
     private void speechFinished() {
+        ownSoundUntil = SystemClock.elapsedRealtime() + ECHO_TAIL_MS;
         Runnable r = afterSpeech; afterSpeech = null;
         if (r != null) r.run();
     }
