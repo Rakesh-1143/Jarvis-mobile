@@ -542,7 +542,12 @@ document.addEventListener("DOMContentLoaded", () => {
         showMessage("J.A.R.V.I.S", `Opening WhatsApp. Pick ${to} from your chats. "${message}" is typed. Tap Send to send it.`, "ai");
         window.location.href = `whatsapp://send?text=${text}`;
     }
-    function handleLocalCommand(text) {
+    // Older app builds have no offlineAnswer(); they keep the previous behaviour.
+    function nativeOfflineAnswer(text) {
+        if (!window.JarvisNative || typeof window.JarvisNative.offlineAnswer !== "function") return "";
+        try { return String(window.JarvisNative.offlineAnswer(String(text)) || "").trim(); } catch (_) { return ""; }
+    }
+        function handleLocalCommand(text) {
         const command = normalizeCommand(text);
         const draft = parseWhatsAppSend(String(text).trim()) || parseWhatsAppSend(command);
         if (draft) {
@@ -730,6 +735,14 @@ document.addEventListener("DOMContentLoaded", () => {
         const automationReply = window.kalkiAutomation?.handle(userText);
         if (automationReply) {
             showMessage("KALKI", automationReply, "ai");
+            finishVoiceTurn();
+            return;
+        }
+        // World time, unit conversions and dates: the Android app answers these itself, like "Hey Jarvis" does.
+        const offlineReply = nativeOfflineAnswer(userText);
+        if (offlineReply) {
+            showMessage("KALKI", offlineReply, "ai");
+            if (!ttsAutoRead?.checked && !voiceConversationActive) speak(offlineReply);
             finishVoiceTurn();
             return;
         }
