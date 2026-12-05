@@ -817,8 +817,10 @@ public final class WakeWordService extends Service {
         i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3);
         i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
         i.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getPackageName());
-        // The spoken password: keep it on the phone when the offline engine can hear it.
-        if (secretListen) i.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true);
+        // Prefer the phone's own (offline) engine. On a moto g31 Google's online result came back empty ("0 hypothesis")
+        // for most commands while the offline engine had heard them ("1 hyp"), so the command was lost. It is also
+        // faster, and keeps the spoken password on the phone. Without an offline language pack Google still goes online.
+        i.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true);
         try { recognizer.startListening(i); }
         catch (Exception e) { tryNext.run(); return; }
         main.postDelayed(notReady, READY_TIMEOUT_MS);
