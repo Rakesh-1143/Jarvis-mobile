@@ -734,6 +734,9 @@ public final class WakeWordService extends Service {
         final long startedAt = SystemClock.elapsedRealtime();
         final boolean[] began = {false};
         final boolean[] ready = {false};
+        // The last partial words. On a moto g31 Google's final result sometimes came back empty (NO_SPEECH) although the
+        // phone had transcribed the command; then the partial words are the best we have.
+        final String[] partial = {null};
         final boolean more = delegate != null; // Android's default is the last thing to try
         final Runnable tryNext = () -> {
             remember("", "speech recognizer " + (delegate == null ? "default" : delegate.getPackageName()) + " did not start" + (more ? ", trying the next one" : ""));
@@ -746,11 +749,24 @@ public final class WakeWordService extends Service {
             @Override public void onResults(Bundle b) {
                 ArrayList<String> r = b == null ? null : b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
                 releaseRecognizer();
+                if ((r == null || r.isEmpty() || r.get(0) == null || r.get(0).trim().isEmpty()) && partial[0] != null) {
+                    remember("", "empty final result, using the partial words");
+                    r = new ArrayList<>(); r.add(partial[0]);
+                }
                 if (r != null && !r.isEmpty() && r.get(0) != null) { VoiceBus.heard(r.get(0)); VoiceBus.state("Thinking"); }
                 handler.accept(r == null ? new ArrayList<>() : r);
             }
             @Override public void onError(int e) {
                 boolean miss = e == SpeechRecognizer.ERROR_NO_MATCH || e == SpeechRecognizer.ERROR_SPEECH_TIMEOUT;
+                if (miss && partial[0] != null && recognizer == mine) { // "no speech" although words came in as partial results
+                    String words = partial[0];
+                    releaseRecognizer();
+                    remember("", "speech miss " + e + " but partial words heard, using them");
+                    ArrayList<String> r = new ArrayList<>(); r.add(words);
+                    VoiceBus.heard(words); VoiceBus.state("Thinking");
+                    handler.accept(r);
+                    return;
+                }
                 // Failed before it ever listened (not connected, busy, client error): another recognizer may work.
                 if (!ready[0] && !miss && e != SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS && e != SpeechRecognizer.ERROR_NETWORK
                         && e != SpeechRecognizer.ERROR_NETWORK_TIMEOUT && e != SpeechRecognizer.ERROR_SERVER && recognizer == mine) {
@@ -786,7 +802,7 @@ public final class WakeWordService extends Service {
             @Override public void onEndOfSpeech() { }
             @Override public void onPartialResults(Bundle b) {
                 ArrayList<String> p = b == null ? null : b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
-                if (p != null && !p.isEmpty() && p.get(0) != null && !p.get(0).isEmpty()) { updateNotification("Heard: " + p.get(0), false); VoiceBus.partial(p.get(0)); }
+                if (p != null && !p.isEmpty() && p.get(0) != null && !p.get(0).trim().isEmpty()) { partial[0] = p.get(0).trim(); updateNotification("Heard: " + p.get(0), false); VoiceBus.partial(p.get(0)); }
             }
             @Override public void onEvent(int t, Bundle b) { }
         });
