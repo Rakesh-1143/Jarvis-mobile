@@ -114,6 +114,8 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public void openAppSettings(){if(!onAppPage)return;runOnUiThread(()->safeStart(()->startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName())))));}
         /** Opens a WhatsApp chat with the message typed. The user still taps Send. */
         @JavascriptInterface public void whatsappToContact(String json){if(!onAppPage)return;runOnUiThread(()->{if(hasContactsPermission())openWhatsAppForCandidates(json);else{pendingWhatsApp=json;requestPermissions(new String[]{Manifest.permission.READ_CONTACTS},CONTACTS_REQUEST);}});}
+        /** Typed chat: the phone's own answer for world time, unit conversions and dates, or "" to let the chat carry on. */
+        @JavascriptInterface public String offlineAnswer(String text){if(!onAppPage)return "";try{String a=TypedAnswers.answer(text,System.currentTimeMillis(),java.time.ZoneId.systemDefault());return a==null?"":a;}catch(RuntimeException e){return "";}}
         @JavascriptInterface public String nativeVersion(){return "kalki-android-0.8.0-voice";}
     }
     @Override protected void onActivityResult(int req,int result,Intent data){super.onActivityResult(req,result,data);if(req==AdvancedIntelligenceBridge.SCREEN_CAPTURE_REQUEST&&advancedBridge!=null){advancedBridge.screenResult(result==RESULT_OK);return;}if(req==1203&&advancedBridge!=null){advancedBridge.fileResult(result==RESULT_OK);return;}if(req==FILE_REQUEST&&fileCallback!=null){Uri[] r=WebChromeClient.FileChooserParams.parseResult(result,data);fileCallback.onReceiveValue(r);fileCallback=null;}}
