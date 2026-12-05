@@ -138,6 +138,18 @@ public final class VoiceCommand {
      * "convert 10 km to miles" had a lower guess "skip", and Jarvis pressed "next track". A short top guess
      * (1 or 2 words) can be replaced freely; otherwise at least half of the other guess's words must be in it.
      */
+    private static final Pattern WAKE_START = Pattern.compile("^(?:(?:hey|hi|ok|okay|a)\\s+)?(?:jarvis|kalki)\\b[\\s,.!?]*(.*)$");
+
+    /**
+     * Heard while Jarvis listened for a follow-up: "hey jarvis" (or "hey jarvis what time is it") means the user started
+     * a new request. Returns what came after the wake phrase ("" for the bare phrase), or null if it didn't start with it.
+     */
+    static String afterWake(String heard) {
+        if (heard == null) return null;
+        Matcher m = WAKE_START.matcher(heard.trim().toLowerCase(Locale.ROOT));
+        return m.matches() ? m.group(1).trim() : null;
+    }
+
     static boolean closeGuess(String top, String other) {
         java.util.Set<String> a = words(top), b = words(other);
         if (b.isEmpty()) return false;

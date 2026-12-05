@@ -2486,6 +2486,17 @@ public final class WakeWordService extends Service {
         updateNotification("Listening for a follow-up…", false);
         listen(r -> {
             String t = r.isEmpty() || r.get(0) == null ? "" : r.get(0).trim().toLowerCase(Locale.ROOT);
+            // "Hey Jarvis" during the follow-up window is a new request, not a question for the brain
+            // (on a moto g31 the next "Hey Jarvis" was answered as if it were the follow-up).
+            String rest = VoiceCommand.afterWake(t);
+            if (rest != null) {
+                followUps = 0;
+                if (rest.isEmpty()) { beep(); listenForCommand(); return; }
+                List<String> again = new ArrayList<>();
+                again.add(rest);
+                handleCommand(again);
+                return;
+            }
             if (t.isEmpty() || t.matches("(?:no|nothing|no thanks|no thank you|thanks|thank you|ok|okay|that's all|thats all|done|bye|stop|cancel)(?: jarvis| boss)?")) {
                 followUps = 0;
                 if (t.startsWith("thank")) say("You're welcome, Boss.", this::endInteraction); else endInteraction();
