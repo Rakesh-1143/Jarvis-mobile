@@ -426,7 +426,10 @@ public final class WakeWordService extends Service {
                 if (now - bestScoreAt > 10000) { bestScore = 0; bestMatch = 0; bestScoreAt = now; }
                 bestScore = Math.max(bestScore, score);
                 bestMatch = Math.max(bestMatch, match);
-                boolean woke = (useBase && score >= threshold) || match >= 1f;
+                // While Jarvis talks (and just after) its own voice can reach the wake model: on a moto g31 it woke itself at
+                // scores 0.39-0.41 after every reply and looped. Then only a clear "Hey Jarvis" or the trained voice counts.
+                boolean echo = now < ownSoundUntil;
+                boolean woke = (useBase && score >= (echo ? Math.max(threshold, ECHO_THRESHOLD) : threshold)) || match >= 1f;
                 if (!woke || now - lastTriggerAt < 2000) continue;
                 lastTriggerAt = now;
                 Log.i(TAG, String.format(Locale.US, "wake: model score %.2f, voice match %.2f, loudness %.0f dBFS", score, match, liveDb));
@@ -578,6 +581,7 @@ public final class WakeWordService extends Service {
         MyVoice.stop();
         if (tts != null) try { tts.stop(); } catch (Exception ignored) { }
         speakingId = null;
+        ownSoundUntil = SystemClock.elapsedRealtime() + ECHO_TAIL_MS;
     }
 
     /** The Turn given to VoiceBus handlers. Everything runs on the main thread and only while this command is current. */
@@ -682,6 +686,7 @@ public final class WakeWordService extends Service {
     }
 
     private void beep() {
+        ownSound(600);
         try {
             if (beeper == null) beeper = new android.media.ToneGenerator(AudioManager.STREAM_MUSIC, 45);
             beeper.startTone(android.media.ToneGenerator.TONE_PROP_BEEP, 90);
@@ -2916,6 +2921,7 @@ public final class WakeWordService extends Service {
         // An automation running while speaking would disturb (silent, in a call, music): do the steps without talking.
         if (quietRun) { afterSpeech = null; if (then != null) main.post(then); return; }
         afterSpeech = then;
+        ownSound(60_000); // until speechFinished() (a long answer is cut off by then anyway)
         if (mode == Mode.RESPONDING) { VoiceBus.state("Speaking"); ensureMic(); } // so "Hey Jarvis" can interrupt
         if (text != null && !text.isEmpty() && !text.equals(lastSpoken) && !text.startsWith("Boss, I haven't said")) lastSpoken = text;
         GeminiClient.noteSpoken(text);
@@ -2955,7 +2961,15 @@ public final class WakeWordService extends Service {
         speechFinished();
     }
 
+    /** Until when Jarvis's own sound (speech or beep) may still be in the mic; elapsedRealtime. */
+    private volatile long ownSoundUntil;
+    private static final float ECHO_THRESHOLD = 0.75f;
+    private static final long ECHO_TAIL_MS = 1500;
+
+    private void ownSound(long ms) { long t = SystemClock.elapsedRealtime() + ms; if (ownSoundUntil < t) ownSoundUntil = t; }
+
     private void speechFinished() {
+        ownSoundUntil = SystemClock.elapsedRealtime() + ECHO_TAIL_MS;
         Runnable r = afterSpeech; afterSpeech = null;
         if (r != null) r.run();
     }
