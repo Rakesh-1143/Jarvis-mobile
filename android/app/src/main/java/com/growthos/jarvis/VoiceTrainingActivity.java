@@ -127,7 +127,7 @@ public final class VoiceTrainingActivity extends Activity {
                 got += n;
                 if (!prompted && got >= promptAt) { prompted = true; final String pr = prompt; ui.post(() -> { big.setText(pr); big.setTextColor(GOOD); }); }
             }
-        } finally { try { rec.stop(); } catch (Exception ignored) { } rec.release(); }
+        } finally { try { rec.stop(); } catch (Exception ex) { ErrorLog.ignored("VoiceTrainingActivity.record", ex); } rec.release(); }
         ui.post(() -> big.setTextColor(TEXT));
         return out;
     }

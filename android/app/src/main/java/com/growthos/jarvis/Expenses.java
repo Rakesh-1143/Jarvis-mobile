@@ -150,7 +150,7 @@ final class Expenses {
                 JSONObject o = a.getJSONObject(i);
                 out.add(new Entry(o.getLong("at"), o.getDouble("amount"), o.optString("note"), o.optString("category", "other")));
             }
-        } catch (Exception ignored) { /* unreadable: start fresh rather than crash */ }
+        } catch (Exception ex) { ErrorLog.ignored("Expenses.all", ex); /* unreadable: start fresh rather than crash */ }
         return out;
     }
 

@@ -185,22 +185,22 @@ final class SystemControl {
         AudioManager am = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
         if (am == null) return;
         final int before = am.getStreamVolume(AudioManager.STREAM_ALARM);
-        try { am.setStreamVolume(AudioManager.STREAM_ALARM, am.getStreamMaxVolume(AudioManager.STREAM_ALARM), 0); } catch (Exception ignored) { }
+        try { am.setStreamVolume(AudioManager.STREAM_ALARM, am.getStreamMaxVolume(AudioManager.STREAM_ALARM), 0); } catch (Exception ex) { ErrorLog.ignored("SystemControl.ringPhone", ex); }
         try {
             stopRinging();
             ringing = RingtoneManager.getRingtone(c, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM));
             if (ringing == null) ringing = RingtoneManager.getRingtone(c, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE));
             if (ringing != null) { ringing.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build()); ringing.play(); }
-        } catch (Exception ignored) { }
+        } catch (Exception ex) { ErrorLog.ignored("SystemControl.ringPhone", ex); }
         for (int i = 0; i < 10; i++) { final boolean on = i % 2 == 0; main().postDelayed(() -> PhoneActions.torch(c, on), i * 1000L); }
         main().postDelayed(() -> {
             stopRinging();
             PhoneActions.torch(c, false);
-            try { am.setStreamVolume(AudioManager.STREAM_ALARM, before, 0); } catch (Exception ignored) { }
+            try { am.setStreamVolume(AudioManager.STREAM_ALARM, before, 0); } catch (Exception ex) { ErrorLog.ignored("SystemControl.main", ex); }
         }, 10_500L);
     }
 
     static void stopRinging() {
-        if (ringing != null) { try { ringing.stop(); } catch (Exception ignored) { } ringing = null; }
+        if (ringing != null) { try { ringing.stop(); } catch (Exception ex) { ErrorLog.ignored("SystemControl.stopRinging", ex); } ringing = null; }
     }
 }

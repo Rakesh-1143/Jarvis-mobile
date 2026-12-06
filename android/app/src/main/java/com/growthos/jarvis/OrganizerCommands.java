@@ -1,0 +1,293 @@
+package com.growthos.jarvis;
+
+import android.os.SystemClock;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * The "personal organizer" commands for {@link CommandRunner}: reminders, unit conversion and dates, lists, recall,
+ * expenses, automations, routines, and what Jarvis has learned (teach and correct). Main thread only.
+ */
+final class OrganizerCommands {
+    private final WakeWordService s;
+
+    OrganizerCommands(WakeWordService s) { this.s = s; }
+
+    /** Every command type this class carries out. */
+    static boolean handles(VoiceCommand.Type t) {
+        switch (t) {
+            case REMINDER_PLAN:
+            case REMINDER_LIST:
+            case REMINDER_DELETE:
+            case CONVERT:
+            case DAY_OF:
+            case DAYS_UNTIL:
+            case LIST_ADD:
+            case LIST_READ:
+            case LIST_REMOVE:
+            case LIST_CLEAR:
+            case RECALL:
+            case EXPENSE_ADD:
+            case EXPENSE_TOTAL:
+            case EXPENSE_UNDO:
+            case AUTOMATION_SAVE:
+            case AUTOMATION_LIST:
+            case AUTOMATION_DELETE:
+            case ROUTINE_SAVE:
+            case ROUTINE_LIST:
+            case ROUTINE_DELETE:
+            case LEARNED:
+            case RESET_LEARNING:
+            case TEACH:
+            case CORRECT:
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    /** Carries out one of the {@link #handles} commands. */
+    void run(final String heard, final VoiceCommand c, List<String> guesses, List<AppMatcher.App> apps, boolean fromBrain) {
+        switch (c.type) {
+            case REMINDER_PLAN: {
+                try {
+                    long now = System.currentTimeMillis();
+                    long[] next = Reminders.next(c.target, now);
+                    org.json.JSONObject r = new org.json.JSONObject().put("id", "voice-" + now).put("text", c.message).put("at", next[0])
+                            .put("repeat", Reminders.repeatName(next[1])).put("createdAt", now);
+                    boolean exact = AutomationStore.put(s, r);
+                    s.remember(heard, "reminder " + c.target + ": " + c.message);
+                    s.say("Okay Boss, I'll remind you to " + c.message + " " + Reminders.describe(c.target) + "."
+                            + (exact ? "" : " It may be a few minutes late until you allow alarms and reminders in Jarvis setup."), s::endInteraction);
+                } catch (Exception e) { s.remember(heard, "reminder not saved: " + e); s.say("Boss, I couldn't set that reminder.", s::endInteraction); }
+                return;
+            }
+            case REMINDER_LIST: {
+                org.json.JSONArray a = AutomationStore.all(s);
+                List<org.json.JSONObject> rs = new ArrayList<>();
+                for (int i = 0; i < a.length(); i++) { org.json.JSONObject o = a.optJSONObject(i); if (o != null) rs.add(o); }
+                rs.sort((x, y) -> Long.compare(x.optLong("at"), y.optLong("at")));
+                s.remember(heard, "listed " + rs.size() + " reminders");
+                if (rs.isEmpty()) { s.say("Boss, you have no reminders. Say: remind me tomorrow at 9 to call Ravi.", s::endInteraction); return; }
+                long now = System.currentTimeMillis();
+                StringBuilder b = new StringBuilder("Boss, you have ").append(rs.size()).append(rs.size() == 1 ? " reminder. " : " reminders. ");
+                for (int i = 0; i < Math.min(5, rs.size()); i++) {
+                    org.json.JSONObject o = rs.get(i);
+                    String what = DailyBriefing.KIND.equals(o.optString("kind")) ? "Your daily briefing" : WakeWordService.cap(o.optString("text"));
+                    b.append(what).append(", ").append(Reminders.when(o.optLong("at"), o.optString("repeat"), now)).append(". ");
+                }
+                if (rs.size() > 5) b.append("And ").append(rs.size() - 5).append(" more.");
+                s.say(b.toString().trim(), s::endInteraction);
+                return;
+            }
+            case REMINDER_DELETE: {
+                org.json.JSONArray a = AutomationStore.all(s);
+                org.json.JSONObject hit = null;
+                for (int i = 0; i < a.length(); i++) { org.json.JSONObject o = a.optJSONObject(i); if (o != null && Reminders.matches(o.optString("text"), c.target)) { hit = o; break; } }
+                if (hit == null) { s.remember(heard, "no reminder " + c.target); s.say("Boss, I didn't find a reminder about " + c.target + ".", s::endInteraction); return; }
+                AutomationStore.remove(s, hit.optString("id"));
+                s.remember(heard, "reminder deleted");
+                s.say("Deleted the reminder to " + hit.optString("text") + ", Boss.", s::endInteraction);
+                return;
+            }
+            case CONVERT: {
+                s.remember(heard, "converted");
+                s.say(Convert.answer(c.target.split("\\|")), s::endInteraction);
+                return;
+            }
+            case DAY_OF: { s.remember(heard, "day of " + c.message); s.say(Dates.dayOf(c.target, c.message, System.currentTimeMillis()), s::endInteraction); return; }
+            case DAYS_UNTIL: {
+                String mmdd = c.target, name = c.message;
+                if (mmdd.isEmpty()) { // "amma's birthday": from what Jarvis was told
+                    if (s.phoneLocked()) { s.say("Boss, please unlock your phone first. I don't do that on the lock screen.", s::endInteraction); return; }
+                    String fact = Memory.recall(Memory.all(s), name);
+                    mmdd = fact == null ? null : Dates.find(fact);
+                    if (mmdd == null) {
+                        s.remember(heard, "no date for " + name);
+                        s.say("Boss, you haven't told me when " + Memory.toYou(name) + " is. Say: remember that, and the date.", s::endInteraction);
+                        return;
+                    }
+                    name = WakeWordService.cap(Memory.toYou(name));
+                }
+                s.remember(heard, "days until " + name);
+                s.say(Dates.untilSentence(mmdd, name, System.currentTimeMillis()), s::endInteraction);
+                return;
+            }
+            case LIST_ADD: {
+                try {
+                    java.util.Map<String, List<String>> all = Lists.load(s);
+                    List<String> added = Lists.add(all, c.target, Lists.items(c.message));
+                    if (added == null) { s.say("Boss, you already have " + Lists.MAX_LISTS + " lists. Clear one first.", s::endInteraction); return; }
+                    Lists.save(s, all);
+                    s.remember(heard, "list " + c.target + " +" + added.size());
+                    String name = Lists.spoken(c.target);
+                    s.say(added.isEmpty() ? "Boss, that's already on your " + name + " list."
+                            : "Added " + Lists.join(added) + " to your " + name + " list." + (all.get(c.target).size() > added.size() ? " It has " + all.get(c.target).size() + " items now." : ""), s::endInteraction);
+                } catch (Exception e) { s.remember(heard, "list not saved: " + e); s.say("Boss, I couldn't save that.", s::endInteraction); }
+                return;
+            }
+            case LIST_READ: {
+                s.remember(heard, "read list " + c.target);
+                s.say(Lists.speak(Lists.load(s), c.target), s::endInteraction);
+                return;
+            }
+            case LIST_REMOVE: {
+                try {
+                    java.util.Map<String, List<String>> all = Lists.load(s);
+                    List<String> gone = Lists.remove(all, c.target, Lists.items(c.message));
+                    Lists.save(s, all);
+                    s.remember(heard, "list removed " + gone.size());
+                    if (gone.isEmpty()) { s.say("Boss, " + Lists.join(Lists.items(c.message)) + (c.target.isEmpty() ? " isn't on any list." : " isn't on your " + Lists.spoken(c.target) + " list."), s::endInteraction); return; }
+                    List<String> names = new ArrayList<>(); String where = "";
+                    for (String g : gone) { String[] p = g.split("\\|", 2); names.add(p[1]); where = p[0]; }
+                    s.say("Done, Boss. Removed " + Lists.join(names) + " from your " + Lists.spoken(where) + " list.", s::endInteraction);
+                } catch (Exception e) { s.say("Boss, I couldn't change the list.", s::endInteraction); }
+                return;
+            }
+            case LIST_CLEAR: {
+                final java.util.Map<String, List<String>> all = Lists.load(s);
+                final String name = Lists.spoken(c.target);
+                if (!all.containsKey(c.target)) { s.remember(heard, "no list " + c.target); s.say("Boss, your " + name + " list is already empty.", s::endInteraction); return; }
+                s.say("Clear all " + all.get(c.target).size() + " items from your " + name + " list, Boss?", () -> s.listen(r -> {
+                    boolean yes = false; for (String g : r) if (g != null && VoiceCommand.isYes(g)) { yes = true; break; }
+                    if (!yes) { s.remember(heard, "list kept"); s.say("Okay Boss, I kept it.", s::endInteraction); return; }
+                    try { all.remove(c.target); Lists.save(s, all); s.remember(heard, "list cleared"); s.say("Cleared your " + name + " list.", s::endInteraction); }
+                    catch (Exception e) { s.say("Boss, I couldn't clear it.", s::endInteraction); }
+                }));
+                return;
+            }
+            case RECALL: {
+                if (c.target.matches("(?:name|full name)")) { s.remember(heard, "said user's name"); s.say("You're " + WakeWordService.prefs(s).getString(WakeWordService.KEY_NAME, "Boss") + ", Boss.", s::endInteraction); return; }
+                String fact = Memory.recall(Memory.all(s), c.target);
+                if (fact != null) { s.remember(heard, "recalled a fact"); s.say("Boss, you told me: " + Memory.toYou(fact) + ".", s::endInteraction); return; }
+                // Not something I was told: Gemini may still know (it also sees the saved facts).
+                if (!fromBrain && GeminiClient.hasKey(s) && GeminiClient.online(s)) { s.commands.brain(heard, guesses, apps); return; }
+                s.remember(heard, "nothing remembered about " + c.target);
+                s.say("Boss, you haven't told me about your " + c.target + " yet. Say: remember that, and the fact.", s::endInteraction);
+                return;
+            }
+            case EXPENSE_ADD: {
+                try {
+                    Expenses.Entry e = Expenses.add(s, Double.parseDouble(c.target), c.message);
+                    s.remember(heard, "expense " + c.target + " " + e.category);
+                    double today = Expenses.total(Expenses.all(s), "today", "", System.currentTimeMillis());
+                    s.say("Noted, Boss: " + Expenses.money(e.amount) + " rupees for " + c.message + "."
+                            + (today > e.amount ? " Today's total: " + Expenses.money(today) + " rupees." : ""), s::endInteraction);
+                } catch (Exception ex) { s.remember(heard, "expense not saved: " + ex); s.say("Boss, I couldn't save that expense.", s::endInteraction); }
+                return;
+            }
+            case EXPENSE_TOTAL: {
+                s.remember(heard, "spending " + c.target + (c.message.isEmpty() ? "" : " " + c.message));
+                s.say(Expenses.summary(Expenses.all(s), c.target, c.message, System.currentTimeMillis()), s::endInteraction);
+                return;
+            }
+            case EXPENSE_UNDO: {
+                try {
+                    Expenses.Entry gone = Expenses.undo(s);
+                    s.remember(heard, gone == null ? "no expense to delete" : "expense deleted");
+                    s.say(gone == null ? "Boss, there are no expenses to delete." : "Deleted " + Expenses.money(gone.amount) + " rupees for " + gone.note + ".", s::endInteraction);
+                } catch (Exception ex) { s.say("Boss, I couldn't delete it.", s::endInteraction); }
+                return;
+            }
+            case AUTOMATION_SAVE: {
+                List<String> steps = java.util.Arrays.asList(c.message.split(" \\| "));
+                java.util.Map<String, List<String>> routines = Routines.all(s);
+                for (String st : steps)
+                    if (st.startsWith("routine:") && !routines.containsKey(AppMatcher.norm(st.substring(8)))) {
+                        s.remember(heard, "automation: no routine " + st.substring(8));
+                        s.say("Boss, you don't have a routine called " + st.substring(8) + ". Make it first: when I say " + st.substring(8) + ", and the steps.", s::endInteraction);
+                        return;
+                    }
+                try {
+                    org.json.JSONObject a = Automations.add(s, c.target, steps);
+                    if (a == null) { s.say("Boss, you already have " + Automations.MAX + " automations. Delete one first.", s::endInteraction); return; }
+                    s.remember(heard, "automation saved: " + c.target);
+                    String when = Automations.describe(c.target);
+                    boolean needsListening = !c.target.startsWith("time:");
+                    s.say("Done, Boss. " + Character.toUpperCase(when.charAt(0)) + when.substring(1) + ", I'll " + Automations.describeSteps(steps) + "."
+                            + (needsListening && !WakeWordService.isEnabled(s) ? " Keep Hey Jarvis on so I can notice that." : ""), s::endInteraction);
+                } catch (Exception e) { s.remember(heard, "automation not saved: " + e); s.say("Boss, I couldn't save that automation.", s::endInteraction); }
+                return;
+            }
+            case AUTOMATION_LIST: {
+                List<org.json.JSONObject> all = Automations.all(s);
+                s.remember(heard, "listed " + all.size() + " automations");
+                if (all.isEmpty()) { s.say("Boss, you have no automations. Say: every day at 10 PM, turn on do not disturb.", s::endInteraction); return; }
+                StringBuilder b = new StringBuilder("Boss, you have ").append(all.size()).append(all.size() == 1 ? " automation. " : " automations. ");
+                for (int i = 0; i < Math.min(5, all.size()); i++) {
+                    org.json.JSONObject a = all.get(i);
+                    String when = Automations.describe(a.optString("trigger"));
+                    b.append(Character.toUpperCase(when.charAt(0))).append(when.substring(1)).append(", ").append(Automations.describeSteps(Automations.stepsOf(a))).append(". ");
+                }
+                s.say(b.toString().trim(), s::endInteraction);
+                return;
+            }
+            case AUTOMATION_DELETE: {
+                List<org.json.JSONObject> all = Automations.all(s);
+                int gone = 0;
+                for (org.json.JSONObject a : all)
+                    if ("all".equals(c.target) || Automations.matches(a.optString("trigger"), Automations.stepsOf(a), c.target)) { Automations.remove(s, a.optString("id")); gone++; if (!"all".equals(c.target)) break; }
+                s.remember(heard, "deleted " + gone + " automations");
+                s.say(gone == 0 ? "Boss, I didn't find an automation about " + c.target + "." : gone == 1 ? "Deleted that automation, Boss." : "Deleted all " + gone + " automations, Boss.", s::endInteraction);
+                return;
+            }
+            case ROUTINE_SAVE: {
+                List<String> steps = java.util.Arrays.asList(c.message.split(" \\| "));
+                if (!Routines.save(s, c.target, steps)) {
+                    s.remember(heard, "routine not saved: limit");
+                    s.say("Boss, you already have " + Routines.MAX_ROUTINES + " routines. Delete one first.", s::endInteraction);
+                    return;
+                }
+                s.remember(heard, "routine saved: " + c.target);
+                s.say("Done, Boss. When you say " + c.target + ", I'll " + Routines.describe(steps) + ".", s::endInteraction);
+                return;
+            }
+            case ROUTINE_LIST: {
+                String names = Routines.names(s);
+                s.remember(heard, "listed routines");
+                s.say(names.isEmpty() ? "Boss, you have no routines yet. Say: when I say good night, turn on do not disturb and set an alarm for 6 AM."
+                        : "Boss, your routines are: " + names + ".", s::endInteraction);
+                return;
+            }
+            case ROUTINE_DELETE: {
+                boolean gone = Routines.delete(s, c.target);
+                s.remember(heard, gone ? "routine deleted: " + c.target : "no routine " + c.target);
+                s.say(gone ? "Deleted the " + c.target + " routine, Boss." : "Boss, there's no routine called " + c.target + ".", s::endInteraction);
+                return;
+            }
+            case LEARNED: { s.remember(heard, "read what was learned"); s.say(Learning.speak(s), s::endInteraction); return; }
+            case RESET_LEARNING: {
+                s.say("Forget everything you taught me, like app names and screen jobs, Boss?", () -> s.listen(r -> {
+                    boolean yes = false; for (String g : r) if (g != null && VoiceCommand.isYes(g)) { yes = true; break; }
+                    if (yes) { Learning.clear(s); s.lastOpenSpoken = ""; s.remember(heard, "learning cleared"); s.say("Done, Boss. I've reset what I learned.", s::endInteraction); }
+                    else { s.remember(heard, "learning kept"); s.say("Okay Boss, I'll keep it.", s::endInteraction); }
+                }));
+                return;
+            }
+            case TEACH: { s.learnAppName(heard, c.target, c.message, apps, false); return; }
+            case CORRECT: {
+                boolean recent = !s.lastOpenSpoken.isEmpty() && SystemClock.elapsedRealtime() - s.lastOpenAt < WakeWordService.CORRECTION_MS;
+                boolean shortName = c.target.isEmpty() || c.target.split(" ").length <= 3;
+                if (!recent || !shortName) {
+                    // Not a correction of an app just opened: "I meant ..." is then just the command.
+                    VoiceCommand again = c.target.isEmpty() ? null : VoiceCommand.parse(c.target);
+                    if (again == null || again.type == VoiceCommand.Type.CORRECT) { s.remember(heard, "nothing to correct"); s.say("Boss, I haven't opened an app just now. Say: when I say, a word, open, an app, to teach me.", s::endInteraction); return; }
+                    s.commands.execute(c.target, again, java.util.Collections.singletonList(c.target), apps, fromBrain);
+                    return;
+                }
+                final String said = s.lastOpenSpoken;
+                Learning.forgetApp(s, said);
+                if (!c.target.isEmpty()) { s.learnAppName(heard, said, c.target, apps, true); return; }
+                final List<AppMatcher.App> a0 = apps;
+                s.say("Sorry Boss. Which app did you mean?", () -> s.listen(r -> {
+                    String w = r.isEmpty() || r.get(0) == null ? "" : r.get(0).trim();
+                    if (w.isEmpty() || VoiceCommand.parse(w).type == VoiceCommand.Type.CANCEL) { s.remember(heard, "correction cancelled; forgot " + said); s.say("Okay Boss. I won't guess that one again.", s::endInteraction); return; }
+                    s.learnAppName(heard + " -> " + w, said, w.replaceFirst("(?i)^(?:open|i meant|i mean)\\s+", ""), a0, true);
+                }));
+                return;
+            }
+            default:
+                break; // not an organizer command: CommandRunner checks handles() first
+        }
+    }
+}

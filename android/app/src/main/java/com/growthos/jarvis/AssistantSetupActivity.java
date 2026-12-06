@@ -97,7 +97,7 @@ public final class AssistantSetupActivity extends Activity {
         boolean roleHeld = false;
         if (Build.VERSION.SDK_INT >= 29) {
             RoleManager rm = getSystemService(RoleManager.class);
-            try { roleHeld = rm != null && rm.isRoleHeld(RoleManager.ROLE_ASSISTANT); } catch (Exception ignored) { }
+            try { roleHeld = rm != null && rm.isRoleHeld(RoleManager.ROLE_ASSISTANT); } catch (Exception ex) { ErrorLog.ignored("AssistantSetupActivity.renderChecks", ex); }
         }
         SharedPreferences diag = getSharedPreferences(JarvisVoiceInteractionService.PREFS, MODE_PRIVATE);
         long readyAt = diag.getLong(JarvisVoiceInteractionService.KEY_READY_AT, 0L);
@@ -236,7 +236,7 @@ public final class AssistantSetupActivity extends Activity {
         row("Read notifications aloud", notif ? "On · never reads OTPs, codes or bank messages" : "Off", notif);
         button(notif ? "Turn off notification reading" : "Turn on notification reading", v -> {
             Toast.makeText(this, "Tap KALKI and allow notification access", Toast.LENGTH_LONG).show();
-            try { startActivity(new Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)); } catch (Exception ignored) { }
+            try { startActivity(new Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)); } catch (Exception ex) { ErrorLog.ignored("AssistantSetupActivity.button", ex); }
         });
         boolean calls = checkSelfPermission(Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED
                 && checkSelfPermission(Manifest.permission.ANSWER_PHONE_CALLS) == PackageManager.PERMISSION_GRANTED;
@@ -261,7 +261,7 @@ public final class AssistantSetupActivity extends Activity {
         row("Jarvis control (accessibility)", sender ? "On · tap, type, scroll in apps; never money apps or password boxes; turns itself off when you open a UPI or bank app; WhatsApp sends only after you say yes" : "Off · no tapping, typing or scrolling by voice", sender);
         button(sender ? "Turn off Jarvis control" : "Turn on Jarvis control", v -> {
             Toast.makeText(this, "Tap \"Jarvis control\" (it may be under Installed apps or Downloaded apps)", Toast.LENGTH_LONG).show();
-            try { startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)); } catch (Exception ignored) { }
+            try { startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)); } catch (Exception ex) { ErrorLog.ignored("AssistantSetupActivity.button", ex); }
         });
         boolean write = DeviceControl.canWrite(this);
         row("Brightness, rotation, screen timeout", write ? "Allowed · say \"brightness 50 percent\", \"auto rotate off\"" : "Not allowed · Android asks you once", write);
@@ -388,7 +388,7 @@ public final class AssistantSetupActivity extends Activity {
 
     private void openAssistantSettings() {
         for (String action : new String[]{Settings.ACTION_VOICE_INPUT_SETTINGS, Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS, Settings.ACTION_SETTINGS}) {
-            try { startActivity(new Intent(action)); return; } catch (Exception ignored) { }
+            try { startActivity(new Intent(action)); return; } catch (Exception ex) { ErrorLog.ignored("AssistantSetupActivity.openAssistantSettings", ex); }
         }
         Toast.makeText(this, "Could not open settings", Toast.LENGTH_SHORT).show();
     }
@@ -452,7 +452,7 @@ public final class AssistantSetupActivity extends Activity {
         String name = "your voice";
         try (android.database.Cursor cur = getContentResolver().query(uri, new String[]{android.provider.OpenableColumns.DISPLAY_NAME}, null, null, null)) {
             if (cur != null && cur.moveToFirst()) name = cur.getString(0);
-        } catch (Exception ignored) { }
+        } catch (Exception ex) { ErrorLog.ignored("AssistantSetupActivity.try", ex); }
         final String label = name;
         Toast.makeText(this, "Loading your voice… this can take a minute", Toast.LENGTH_LONG).show();
         new Thread(() -> {

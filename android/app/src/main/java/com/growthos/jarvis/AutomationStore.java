@@ -61,7 +61,7 @@ final class AutomationStore {
         if (step <= 0) { remove(c, id); return; }
         long at = r.optLong("at"), now = System.currentTimeMillis();
         while (at <= now) at += step;
-        try { r.put("at", at); } catch (Exception ignored) {}
+        try { r.put("at", at); } catch (Exception ex) { ErrorLog.ignored("AutomationStore.afterFire", ex); }
         put(c, r);
     }
 
@@ -72,10 +72,10 @@ final class AutomationStore {
             JSONObject r = a.optJSONObject(i); if (r == null) continue;
             long step = stepFor(r.optString("repeat", "none")), at = r.optLong("at");
             // Quiet time that ended while the phone was off: turn the sound back on now, never leave it silent.
-            if (at <= now && step <= 0 && Quiet.KIND.equals(r.optString("kind"))) { try { r.put("at", now + 5000); } catch (Exception ignored) {} keep.put(r); continue; }
+            if (at <= now && step <= 0 && Quiet.KIND.equals(r.optString("kind"))) { try { r.put("at", now + 5000); } catch (Exception ex) { ErrorLog.ignored("AutomationStore.rescheduleAll", ex); } keep.put(r); continue; }
             if (at <= now && step <= 0) continue; // A missed one-time reminder: drop it.
             while (at <= now) at += step;
-            try { r.put("at", at); } catch (Exception ignored) {}
+            try { r.put("at", at); } catch (Exception ex) { ErrorLog.ignored("AutomationStore.rescheduleAll", ex); }
             keep.put(r);
         }
         save(c, keep);
@@ -98,7 +98,7 @@ final class AutomationStore {
         long at = r.optLong("at"); PendingIntent p = pending(c, r.optString("id"));
         try {
             if (canExact(c)) { alarms(c).setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, p); return true; }
-        } catch (SecurityException ignored) { /* Exact alarms were turned off by the user. */ }
+        } catch (SecurityException ex) { ErrorLog.ignored("AutomationStore.schedule", ex); /* Exact alarms were turned off by the user. */ }
         alarms(c).setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, p); // May be a few minutes late.
         return false;
     }

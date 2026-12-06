@@ -69,7 +69,7 @@ final class GeminiClient {
             try { k = decrypt(enc); } catch (Exception e) { k = ""; }
         } else {
             k = p.getString(KEY, "");
-            if (!k.isEmpty()) { try { p.edit().putString(KEY_ENC, encrypt(k)).remove(KEY).apply(); } catch (Exception ignored) { } }
+            if (!k.isEmpty()) { try { p.edit().putString(KEY_ENC, encrypt(k)).remove(KEY).apply(); } catch (Exception ex) { ErrorLog.ignored("GeminiClient.getKey", ex); } }
         }
         cachedKey = k;
         return k;
@@ -259,7 +259,7 @@ final class GeminiClient {
                     try {
                         String text = replyText(new JSONObject(r.body));
                         if (check == null || check.ok(text)) { worked(model); coolUntil.remove(model); lastProblem = Problem.NONE; return text; }
-                    } catch (Exception ignored) { }
+                    } catch (Exception ex) { ErrorLog.ignored("GeminiClient.generate", ex); }
                     worst = Problem.EMPTY;
                     continue;
                 }
@@ -320,7 +320,7 @@ final class GeminiClient {
             if (h.getResponseCode() != 200) return;
             List<String> found = pickModels(new JSONObject(read(h.getInputStream())));
             if (!found.isEmpty()) { MODELS = found.toArray(new String[0]); preferred = 0; missing.clear(); }
-        } catch (Exception ignored) {
+        } catch (Exception ex) { ErrorLog.ignored("GeminiClient.refreshModels", ex);
         } finally { if (h != null) h.disconnect(); }
     }
 

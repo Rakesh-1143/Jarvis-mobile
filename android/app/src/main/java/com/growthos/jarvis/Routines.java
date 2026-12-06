@@ -55,13 +55,13 @@ final class Routines {
                 for (int i = 0; i < a.length(); i++) steps.add(a.getString(i));
                 out.put(name, steps);
             }
-        } catch (Exception ignored) { /* nothing saved yet */ }
+        } catch (Exception ex) { ErrorLog.ignored("Routines.all", ex); /* nothing saved yet */ }
         return out;
     }
 
     private static synchronized void write(Context c, Map<String, List<String>> all) {
         JSONObject o = new JSONObject();
-        try { for (Map.Entry<String, List<String>> e : all.entrySet()) o.put(e.getKey(), new JSONArray(e.getValue())); } catch (Exception ignored) { }
+        try { for (Map.Entry<String, List<String>> e : all.entrySet()) o.put(e.getKey(), new JSONArray(e.getValue())); } catch (Exception ex) { ErrorLog.ignored("Routines.write", ex); }
         prefs(c).edit().putString(KEY, o.toString()).apply();
     }
 

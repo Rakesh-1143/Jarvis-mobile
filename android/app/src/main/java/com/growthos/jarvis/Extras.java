@@ -60,7 +60,7 @@ final class Extras {
             }
             order.sort((x, y) -> Long.compare(x[0], y[0]));
             for (long[] o : order) out.add(titles.get((int) o[1]));
-        } catch (Exception ignored) { }
+        } catch (Exception ex) { ErrorLog.ignored("Extras.try", ex); }
         return out;
     }
 
@@ -145,7 +145,7 @@ final class Extras {
                 if (num == null || num.trim().isEmpty()) continue;
                 out.add(new String[]{name == null || name.trim().isEmpty() ? spaced(num) : name.trim(), num, clock(cur.getLong(2))});
             }
-        } catch (Exception ignored) { }
+        } catch (Exception ex) { ErrorLog.ignored("Extras.try", ex); }
         return out;
     }
 

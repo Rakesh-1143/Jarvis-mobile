@@ -39,7 +39,7 @@ final class Memory {
         try {
             File f = file(c);
             if (f.exists()) for (String l : Files.readAllLines(f.toPath(), StandardCharsets.UTF_8)) if (!l.trim().isEmpty()) out.add(l.trim());
-        } catch (Exception ignored) { }
+        } catch (Exception ex) { ErrorLog.ignored("Memory.all", ex); }
         return out;
     }
 

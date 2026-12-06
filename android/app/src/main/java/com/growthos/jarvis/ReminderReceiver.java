@@ -48,7 +48,7 @@ public final class ReminderReceiver extends BroadcastReceiver {
         nm.createNotificationChannel(new NotificationChannel("kalki_quiet", "KALKI quiet time", NotificationManager.IMPORTANCE_LOW));
         Notification n = new Notification.Builder(c, "kalki_quiet").setSmallIcon(android.R.drawable.ic_lock_silent_mode_off)
             .setContentTitle("Quiet time is over").setContentText("KALKI turned the sound back on.").setAutoCancel(true).build();
-        try { nm.notify(Quiet.ID.hashCode(), n); } catch (SecurityException ignored) { }
+        try { nm.notify(Quiet.ID.hashCode(), n); } catch (SecurityException ex) { ErrorLog.ignored("ReminderReceiver.quietOver", ex); }
     }
 
     private static void notify(Context c, String id, String text, String repeat) {
@@ -61,6 +61,6 @@ public final class ReminderReceiver extends BroadcastReceiver {
             .setContentTitle("none".equals(repeat) ? "KALKI reminder" : "KALKI routine (" + repeat + ")")
             .setContentText(text).setStyle(new Notification.BigTextStyle().bigText(text))
             .setCategory(Notification.CATEGORY_REMINDER).setAutoCancel(true).setContentIntent(tap).build();
-        try { nm.notify(id.hashCode(), n); } catch (SecurityException ignored) { /* Notifications are turned off. */ }
+        try { nm.notify(id.hashCode(), n); } catch (SecurityException ex) { ErrorLog.ignored("ReminderReceiver.notify", ex); /* Notifications are turned off. */ }
     }
 }

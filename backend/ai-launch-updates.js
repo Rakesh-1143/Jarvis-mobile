@@ -30,7 +30,7 @@ async function collectPublicLaunches({ since = new Date(Date.now() - 86400000) }
         const timestamp = Date.parse(item.date);
         if (!Number.isNaN(timestamp) && timestamp >= since.getTime()) all.push({ ...item, date: new Date(timestamp).toISOString() });
       }
-    } catch (_) { /* one unavailable public feed must not block the others */ }
+    } catch (e) { console.warn('AI launch feed unavailable (others still used):', e.message); }
   }
   const seen = new Set();
   return all.filter(item => { const key = item.link || item.title; if (seen.has(key)) return false; seen.add(key); return true; }).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 12);

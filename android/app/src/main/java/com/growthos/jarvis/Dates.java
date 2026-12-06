@@ -66,7 +66,7 @@ final class Dates {
             try {
                 c.set(today.get(Calendar.YEAR) + y, month, day, 0, 0, 0);
                 if (c.getTimeInMillis() >= today.getTimeInMillis()) return c.getTimeInMillis();
-            } catch (Exception ignored) { /* no 29 February this year */ }
+            } catch (Exception ex) { ErrorLog.ignored("Dates.next", ex); /* no 29 February this year */ }
         }
         return today.getTimeInMillis();
     }

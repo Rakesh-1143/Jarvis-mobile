@@ -234,7 +234,7 @@ final class ScreenAgent implements VoiceBus.Handler {
         numbersView = null;
         numbered = null;
         WhatsAppSender s = WhatsAppSender.service();
-        if (v != null && s != null) try { wm(s).removeView(v); } catch (Exception ignored) { }
+        if (v != null && s != null) try { wm(s).removeView(v); } catch (Exception ex) { ErrorLog.ignored("ScreenAgent.removeNumbersView", ex); }
     }
 
     private static void collectTargets(AccessibilityNodeInfo n, List<AccessibilityNodeInfo> out, int depth) {
@@ -678,7 +678,7 @@ final class ScreenAgent implements VoiceBus.Handler {
         WhatsAppSender svc = WhatsAppSender.service();
         String pkg = root.getPackageName() == null ? "" : root.getPackageName().toString();
         String app = pkg;
-        try { if (svc != null) app = svc.getPackageManager().getApplicationLabel(svc.getPackageManager().getApplicationInfo(pkg, 0)).toString(); } catch (Exception ignored) { }
+        try { if (svc != null) app = svc.getPackageManager().getApplicationLabel(svc.getPackageManager().getApplicationInfo(pkg, 0)).toString(); } catch (Exception ex) { ErrorLog.ignored("ScreenAgent.snapshot", ex); }
         b.append("App: ").append(app).append('\n');
         walk(root, s, b, screen, false, 0);
         if (s.nodes.isEmpty()) b.append("(nothing readable on screen)\n");
@@ -777,14 +777,14 @@ final class ScreenAgent implements VoiceBus.Handler {
         WindowManager.LayoutParams lp = overlayParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT, 0);
         lp.gravity = Gravity.START | Gravity.CENTER_VERTICAL;
         lp.x = (int) (4 * dp);
-        try { wm(s).addView(t, lp); pill = t; } catch (Exception ignored) { }
+        try { wm(s).addView(t, lp); pill = t; } catch (Exception ex) { ErrorLog.ignored("ScreenAgent.showPill", ex); }
     }
 
     private static void hidePill() {
         View v = pill;
         pill = null;
         WhatsAppSender s = WhatsAppSender.service();
-        if (v != null && s != null) try { wm(s).removeView(v); } catch (Exception ignored) { }
+        if (v != null && s != null) try { wm(s).removeView(v); } catch (Exception ex) { ErrorLog.ignored("ScreenAgent.hidePill", ex); }
     }
 
     private static WindowManager wm(Context c) { return (WindowManager) c.getSystemService(Context.WINDOW_SERVICE); }

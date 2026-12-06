@@ -74,7 +74,7 @@ function installProcessGuards(server, { log = console, exit = (code) => process.
     if (closing) return;
     closing = true;
     log.log(`${why}: finishing open requests, then exiting.`);
-    try { onStop(); } catch (_) { /* best effort */ }
+    try { onStop(); } catch (e) { console.warn('Shutdown hook failed (still stopping):', e.message); }
     const force = setTimeout(() => exit(code), graceMs);
     if (force.unref) force.unref();
     server.close(() => { clearTimeout(force); exit(code); });

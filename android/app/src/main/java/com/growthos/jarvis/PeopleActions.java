@@ -1,0 +1,227 @@
+package com.growthos.jarvis;
+
+import android.content.Intent;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * Messages and calls for {@link WakeWordService}: WhatsApp messages (read back, spoken yes before Send), chats,
+ * WhatsApp and phone calls, screen sharing with a person. Runs on the service's main thread only.
+ */
+final class PeopleActions {
+    private final WakeWordService s;
+
+    PeopleActions(WakeWordService s) { this.s = s; }
+
+    /**
+     * WhatsApp message by voice: finds the contact, asks for the words if missing, reads the
+     * message back and asks "Send it, Boss?". Only a spoken yes lets WhatsAppSender tap Send.
+     * Without the accessibility switch on, the chat opens with the message typed and the user taps Send.
+     */
+    void sendMessage(String heard, VoiceCommand c, List<String> guesses) {
+        String pkg = Contacts.whatsappPackage(s);
+        if (pkg == null) { s.remember(heard, "WhatsApp not installed"); s.say("Boss, WhatsApp is not installed.", s::endInteraction); return; }
+        if (!Contacts.allowed(s)) {
+            s.remember(heard, "contacts permission needed");
+            s.say("Boss, please allow contacts in Jarvis setup, then ask me again.", s::endInteraction);
+            return;
+        }
+        List<AppMatcher.App> people = Contacts.withNumbers(s);
+        AppMatcher.App who = AppMatcher.matchName(c.target, people);
+        VoiceCommand used = c;
+        // Another guess of the recognizer may have the name right.
+        for (int i = 0; who == null && i < guesses.size(); i++) {
+            VoiceCommand gc = VoiceCommand.parse(guesses.get(i));
+            if (gc.type == VoiceCommand.Type.SEND_MESSAGE) { who = AppMatcher.matchName(gc.target, people); if (who != null) used = gc; }
+        }
+        if (who == null) { s.remember(heard, "contact not found: " + c.target); s.say("Boss, I couldn't find " + c.target + " in your contacts.", s::endInteraction); return; }
+        AppMatcher.App person = who;
+        String text = used.message.isEmpty() ? c.message : used.message;
+        if (text.isEmpty()) {
+            s.say("What should I say to " + person.label + "?", () -> s.listen(r -> {
+                String words = r.isEmpty() || r.get(0) == null ? "" : r.get(0).trim();
+                if (words.isEmpty() || VoiceCommand.isNo(words)) { s.remember(heard, "cancelled"); s.say("Okay Boss, not sent.", s::endInteraction); return; }
+                confirmAndSend(heard, pkg, person, words);
+            }));
+            return;
+        }
+        confirmAndSend(heard, pkg, person, text);
+    }
+
+    void confirmAndSend(String heard, String pkg, AppMatcher.App person, String text) {
+        if (!WhatsAppSender.isOn(s)) {
+            s.remember(heard, "WhatsApp chat with " + person.label + ", typed (send switch off)");
+            s.say("Opening WhatsApp chat with " + person.label + ". Please tap send, Boss. To send by voice, turn on Jarvis send in Jarvis setup.",
+                    () -> { AppOpener.open(s, Contacts.whatsappChat(pkg, person.packageName, text)); s.endInteraction(); });
+            return;
+        }
+        s.say("Message to " + person.label + ": " + text + ". Send it, Boss?", () -> s.listen(r -> {
+            boolean yes = false, no = false;
+            for (String g : r) { if (g == null) continue; if (VoiceCommand.isYes(g)) { yes = true; break; } if (VoiceCommand.isNo(g)) no = true; }
+            if (!yes) {
+                s.remember(heard, "not sent to " + person.label + (no ? " (you said no)" : " (no yes heard)"));
+                s.say("Okay Boss, not sent.", s::endInteraction);
+                return;
+            }
+            s.remember(heard, "sending to " + person.label + ": " + text);
+            WhatsAppSender.arm(pkg, text);
+            AppOpener.open(s, Contacts.whatsappChat(pkg, person.packageName, text));
+            s.endInteraction();
+        }));
+    }
+
+    /** "send this screen to Ravi": picture first (what you see now), then "yes?", then into Ravi's WhatsApp chat and Send. */
+    void shareScreen(String heard, String who) {
+        final int myTurn = s.turn;
+        String pkg = Contacts.whatsappPackage(s);
+        AppMatcher.App p = who.isEmpty() || pkg == null || !Contacts.allowed(s) ? null : AppMatcher.matchName(who, Contacts.withNumbers(s));
+        if (!who.isEmpty() && p == null) {
+            s.remember(heard, "share screen: no contact " + who);
+            s.say(pkg == null ? "Boss, WhatsApp is not installed." : !Contacts.allowed(s) ? "Boss, please allow contacts in Jarvis setup, then ask me again." : "Boss, I couldn't find " + who + " in your contacts.", s::endInteraction);
+            return;
+        }
+        WhatsAppSender.screenshotFull(jpeg -> {
+            if (jpeg == null) { s.remember(heard, "share screen: no picture (blocked app or password box)"); s.say("Boss, I can't take a picture of this screen.", s::endInteraction); return; }
+            new Thread(() -> {
+                android.net.Uri uri = ScreenShare.save(s, jpeg);
+                s.main.post(() -> {
+                    if (s.mode != WakeWordService.Mode.RESPONDING || myTurn != s.turn) return;
+                    if (uri == null) { s.say("Boss, I couldn't save the picture.", s::endInteraction); return; }
+                    if (p == null) {
+                        s.remember(heard, "share screen: share sheet");
+                        AppOpener.open(s, ScreenShare.chooser(uri));
+                        s.say("Pick where to send it, Boss.", s::endInteraction);
+                        return;
+                    }
+                    s.say("Send this screen to " + p.label + " on WhatsApp, Boss?", () -> s.listen(r -> {
+                        boolean yes = false;
+                        for (String g : r) if (g != null && VoiceCommand.isYes(g)) { yes = true; break; }
+                        if (!yes) { s.remember(heard, "screen not sent to " + p.label); s.say("Okay Boss, not sent. The picture is in Pictures, KALKI.", s::endInteraction); return; }
+                        s.remember(heard, "sending screen to " + p.label);
+                        AppOpener.open(s, ScreenShare.toWhatsApp(pkg, p.packageName, uri));
+                        s.main.postDelayed(() -> {
+                            String hit = pkg.equals(WhatsAppSender.foregroundApp()) ? WhatsAppSender.tap("send") : null;
+                            s.remember(heard, hit == null ? "screen: send not tapped" : "screen sent to " + p.label);
+                            if (hit == null) s.say("Tap send, Boss.", s::endInteraction); else s.endInteraction();
+                        }, 3000);
+                    }));
+                });
+            }, "jarvis-share").start();
+        });
+    }
+
+    /**
+     * "open Ravi's chat": a chat app on screen → find Ravi in its list (scrolling) and open it; otherwise the WhatsApp chat
+     * with that contact. Groups and people not in contacts work when WhatsApp's chat list is on screen.
+     */
+    /** hint: what to tap next, said after the chat opens ("Tap the clip, then Location"). */
+    void openChat(String heard, String who, String hint) {
+        String fg = WhatsAppSender.foregroundApp();
+        boolean otherChatApp = fg != null && fg.matches("org\\.telegram\\.messenger|com\\.google\\.android\\.apps\\.messaging|com\\.instagram\\.android|com\\.facebook\\.orca|com\\.samsung\\.android\\.messaging|com\\.discord|com\\.Slack|com\\.microsoft\\.teams");
+        final int myTurn = s.turn;
+        java.util.function.Consumer<String> open = what -> {
+            String hit = WhatsAppSender.tap(what);
+            s.remember(heard, hit == null ? "could not open chat " + who : "opened chat " + hit);
+            if (hit == null) s.say("Boss, I couldn't open " + who + "'s chat.", s::endInteraction);
+            else if (hint.isEmpty()) s.endInteraction(); else s.say(hint, s::endInteraction);
+        };
+        boolean canLook = WhatsAppSender.running() && WhatsAppSender.controlRoot() != null;
+        if (otherChatApp && canLook) { // Telegram, Messages, Instagram...: find the name in the list on screen
+            s.updateNotification("Looking for " + who + "…", false);
+            s.screens.findOnScreen(who, true, true, 0, myTurn, open);
+            return;
+        }
+        String pkg = Contacts.whatsappPackage(s);
+        AppMatcher.App p = pkg != null && Contacts.allowed(s) ? AppMatcher.matchName(who, Contacts.withNumbers(s)) : null;
+        if (p != null) { // straight into the WhatsApp chat
+            s.remember(heard, "opened WhatsApp chat with " + p.label);
+            AppOpener.open(s, Contacts.whatsappChat(pkg, p.packageName, ""));
+            if (hint.isEmpty()) s.endInteraction(); else s.say(hint, s::endInteraction);
+            return;
+        }
+        if (pkg != null && WhatsAppSender.running()) { // a group, or someone not in contacts: look in WhatsApp's chat list
+            s.remember(heard, "open WhatsApp and look for " + who);
+            boolean onList = pkg.equals(fg);
+            if (!onList) {
+                Intent launch = s.getPackageManager().getLaunchIntentForPackage(pkg);
+                if (launch != null) AppOpener.open(s, launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            }
+            s.updateNotification("Looking for " + who + "…", false);
+            s.main.postDelayed(() -> s.screens.findOnScreen(who, true, true, 0, myTurn, open), onList ? 0 : 2500);
+            return;
+        }
+        s.remember(heard, "chat not found: " + who);
+        s.say(pkg == null ? "Boss, WhatsApp is not installed." : !Contacts.allowed(s) ? "Boss, please allow contacts in Jarvis setup, then ask me again." : "Boss, I couldn't find " + who + " in your contacts.", s::endInteraction);
+    }
+
+    /** "WhatsApp video call Ravi": confirm by voice, open the chat, Jarvis control taps the call button. */
+    void whatsappCall(String heard, VoiceCommand c) {
+        String pkg = Contacts.whatsappPackage(s);
+        if (pkg == null) { s.remember(heard, "WhatsApp not installed"); s.say("Boss, WhatsApp is not installed.", s::endInteraction); return; }
+        if (!Contacts.allowed(s)) { s.remember(heard, "contacts permission needed"); s.say("Boss, please allow contacts in Jarvis setup.", s::endInteraction); return; }
+        AppMatcher.App p = AppMatcher.matchName(c.target, Contacts.withNumbers(s));
+        if (p == null) { s.remember(heard, "contact not found: " + c.target); s.say("Boss, I couldn't find " + c.target + " in your contacts.", s::endInteraction); return; }
+        boolean video = "video".equals(c.message);
+        String kind = video ? "video call" : "voice call";
+        s.say("WhatsApp " + kind + " to " + p.label + ", Boss?", () -> s.listen(r -> {
+            boolean yes = false;
+            for (String g : r) if (g != null && (VoiceCommand.isYes(g) || g.trim().toLowerCase(java.util.Locale.ROOT).matches("(?:yes\\s+)?call(?:\\s+(?:him|her|them|now))?"))) { yes = true; break; }
+            if (!yes) { s.remember(heard, "WhatsApp call to " + p.label + " cancelled"); s.say("Okay Boss, not calling.", s::endInteraction); return; }
+            if (!WhatsAppSender.running()) {
+                s.remember(heard, "opened chat with " + p.label + " (Jarvis control off)");
+                s.say("Opening " + p.label + "'s chat. Tap the " + kind + " button, Boss.", () -> { AppOpener.open(s, Contacts.whatsappChat(pkg, p.packageName, "")); s.endInteraction(); });
+                return;
+            }
+            s.remember(heard, "WhatsApp " + kind + " to " + p.label);
+            WhatsAppSender.armCall(pkg, video);
+            AppOpener.open(s, Contacts.whatsappChat(pkg, p.packageName, ""));
+            s.endInteraction();
+        }));
+    }
+
+    /** "call Ravi" or "call 98765 43210": confirms by voice, then calls (or opens the dialer without the permission). */
+    void callSomeone(String heard, String who) {
+        String digits = who.replaceAll("[^0-9+]", "");
+        String name;
+        String number;
+        if (digits.replace("+", "").length() >= 3 && who.replaceAll("[0-9+\\s-]", "").isEmpty()) { number = digits; name = who; }
+        else {
+            if (!Contacts.allowed(s)) { s.remember(heard, "contacts permission needed"); s.say("Boss, please allow contacts in Jarvis setup.", s::endInteraction); return; }
+            AppMatcher.App p = AppMatcher.matchName(who, Contacts.withNumbers(s));
+            if (p == null) { s.remember(heard, "contact not found: " + who); s.say("Boss, I couldn't find " + who + " in your contacts.", s::endInteraction); return; }
+            name = p.label; number = p.packageName;
+        }
+        callNumber(heard, name, number);
+    }
+
+    /**
+     * True when the name isn't a contact or number but the brain could work it out ("my wife", "amma's
+     * brother", a misheard name). Only when the brain is available, so offline behaviour is unchanged.
+     */
+    boolean unknownPerson(VoiceCommand c, List<String> guesses) {
+        String who = c.target;
+        if (who == null || who.trim().isEmpty() || !Contacts.allowed(s)) return false;
+        if (who.replaceAll("[0-9+\\s-]", "").isEmpty()) return false;
+        if (!GeminiClient.hasKey(s) || !GeminiClient.online(s)) return false;
+        List<AppMatcher.App> people = Contacts.withNumbers(s);
+        if (AppMatcher.matchName(who, people) != null) return false;
+        if (guesses != null) for (String g : guesses) {
+            VoiceCommand gc = VoiceCommand.parse(g);
+            if (gc.type == c.type && !gc.target.isEmpty() && AppMatcher.matchName(gc.target, people) != null) return false;
+        }
+        return true;
+    }
+
+    /** Asks "Call X, Boss?" and calls only after a spoken yes. */
+    void callNumber(String heard, final String label, final String n) {
+        s.say("Call " + label + ", Boss?", () -> s.listen(r -> {
+            boolean yes = false;
+            for (String g : r) if (g != null && (VoiceCommand.isYes(g) || g.trim().toLowerCase(java.util.Locale.ROOT).matches("(?:yes\\s+)?call(?:\\s+(?:him|her|them|it|now))?"))) { yes = true; break; }
+            if (!yes) { s.remember(heard, "call to " + label + " cancelled"); s.say("Okay Boss, not calling.", s::endInteraction); return; }
+            boolean direct = PhoneActions.canCall(s);
+            s.remember(heard, (direct ? "calling " : "dialer opened for ") + label);
+            AppOpener.open(s, PhoneActions.call(s, n));
+            s.endInteraction();
+        }));
+    }
+}

@@ -62,7 +62,7 @@ final class DailyBriefing {
         Context app = c.getApplicationContext();
         new Thread(() -> {
             try { deliver(app, build(app)); }
-            catch (Exception ignored) { /* never crash the alarm */ }
+            catch (Exception ex) { ErrorLog.ignored("DailyBriefing.Thread", ex); /* never crash the alarm */ }
             finally { if (done != null) done.finish(); }
         }, "kalki-daily-briefing").start();
     }
@@ -103,7 +103,7 @@ final class DailyBriefing {
                     .setContentTitle("Your KALKI briefing").setContentText(text).setStyle(new Notification.BigTextStyle().bigText(text))
                     .setVisibility(Notification.VISIBILITY_PRIVATE).setPublicVersion(hidden)
                     .setCategory(Notification.CATEGORY_REMINDER).setContentIntent(open).setAutoCancel(true).build();
-            try { nm.notify(NOTIFICATION_ID, n); } catch (SecurityException ignored) { /* notifications are off */ }
+            try { nm.notify(NOTIFICATION_ID, n); } catch (SecurityException ex) { ErrorLog.ignored("DailyBriefing.deliver", ex); /* notifications are off */ }
         }
         if (!WakeWordService.running || !quietToSpeak(c)) return;
         KeyguardManager km = (KeyguardManager) c.getSystemService(Context.KEYGUARD_SERVICE);

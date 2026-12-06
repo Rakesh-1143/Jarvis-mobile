@@ -20,9 +20,9 @@ final class AppOpener {
         if (vis != null) {
             Bundle b = new Bundle();
             b.putParcelable(EXTRA_TARGET, target);
-            try { vis.showSession(b, 0); return; } catch (Exception ignored) { }
+            try { vis.showSession(b, 0); return; } catch (Exception ex) { ErrorLog.ignored("AppOpener.open", ex); }
         }
         try { c.startActivity(new Intent(c, LaunchActivity.class).putExtra(EXTRA_TARGET, target).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
-        catch (Exception ignored) { }
+        catch (Exception ex) { ErrorLog.ignored("AppOpener.open", ex); }
     }
 }

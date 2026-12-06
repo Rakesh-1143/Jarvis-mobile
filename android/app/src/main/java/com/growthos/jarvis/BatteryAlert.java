@@ -68,7 +68,7 @@ final class BatteryAlert {
             nm.createNotificationChannel(new NotificationChannel("kalki_battery", "KALKI battery alerts", NotificationManager.IMPORTANCE_HIGH));
             Notification n = new Notification.Builder(c, "kalki_battery").setSmallIcon(android.R.drawable.ic_lock_idle_charging)
                     .setContentTitle("KALKI battery alert").setContentText(text).setAutoCancel(true).build();
-            try { nm.notify(815, n); } catch (SecurityException ignored) { }
+            try { nm.notify(815, n); } catch (SecurityException ex) { ErrorLog.ignored("BatteryAlert.onBattery", ex); }
         }
         if (DailyBriefing.quietToSpeak(c)) WakeWordService.announce(text);
     }

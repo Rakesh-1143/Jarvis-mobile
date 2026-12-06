@@ -222,7 +222,7 @@ final class FastEars {
 
     static void release() {
         synchronized (lock) {
-            if (recognizer != null) { try { recognizer.release(); } catch (Throwable ignored) { } recognizer = null; }
+            if (recognizer != null) { try { recognizer.release(); } catch (Throwable ex) { ErrorLog.ignored("FastEars.synchronized", ex); } recognizer = null; }
         }
     }
 

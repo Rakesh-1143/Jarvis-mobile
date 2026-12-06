@@ -89,7 +89,7 @@ public final class KeepAlive extends BroadcastReceiver {
         // An exact alarm also lets Android start the service from the background (Android 12+ rule).
         try {
             if (AutomationStore.canExact(c)) { am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi); return; }
-        } catch (SecurityException ignored) { /* exact alarms were turned off */ }
+        } catch (SecurityException ex) { ErrorLog.ignored("KeepAlive.schedule", ex); /* exact alarms were turned off */ }
         am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
     }
 
@@ -126,7 +126,7 @@ public final class KeepAlive extends BroadcastReceiver {
                 .addAction(new Notification.Action.Builder(null, "Turn on", tap).build())
                 .addAction(new Notification.Action.Builder(null, "Setup", setup).build())
                 .build();
-        try { nm.notify(NOTIFICATION_ID, n); } catch (SecurityException ignored) { /* notifications are off */ }
+        try { nm.notify(NOTIFICATION_ID, n); } catch (SecurityException ex) { ErrorLog.ignored("KeepAlive.showResume", ex); /* notifications are off */ }
     }
 
     static void hideResume(Context c) {
