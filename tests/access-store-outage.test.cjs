@@ -29,6 +29,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
     // A new beta request during the outage is kept in memory but not written over the saved list.
     ACCESS.updateUser('new@example.com', { email: 'new@example.com' });
+    // Someone sends a beta request with the approved user's email while the list is unknown.
+    ACCESS.getUser('old@example.com', { email: 'old@example.com' });
     await ACCESS.flush();
     assert.deepEqual(writes, [], 'nothing written while the saved list is unknown');
 

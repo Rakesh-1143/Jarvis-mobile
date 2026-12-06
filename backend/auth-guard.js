@@ -2,9 +2,13 @@
 // Slows down guessing of the server token, the personal key and activation keys: after too many wrong tries
 // from one address, that address gets "429 Too many tries" for a while, even with the right key.
 
-/** The caller's address. Render's proxy appends the real address last, so a client cannot fake it by sending its own header. */
-function clientIp(req) {
-  const fwd = String((req.headers && req.headers['x-forwarded-for']) || '').split(',').map((s) => s.trim()).filter(Boolean);
+/**
+ * The caller's address. Behind Render's proxy (RENDER is set there, or TRUST_PROXY=1) the real address is the last
+ * X-Forwarded-For entry, which the proxy appends, so a client cannot fake it. Without a trusted proxy the header is
+ * ignored, because anyone could send it.
+ */
+function clientIp(req, trustProxy = Boolean(process.env.TRUST_PROXY === '1' || (process.env.RENDER && process.env.TRUST_PROXY !== '0'))) {
+  const fwd = trustProxy ? String((req.headers && req.headers['x-forwarded-for']) || '').split(',').map((s) => s.trim()).filter(Boolean) : [];
   return fwd.length ? fwd[fwd.length - 1] : (req.socket && req.socket.remoteAddress) || 'unknown';
 }
 

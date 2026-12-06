@@ -19,7 +19,9 @@ The repository contains a static frontend and a private Node backend. The intend
    Set `JARVIS_PERSONAL_KEY` too: Gmail, Calendar and Drive answers, and connecting or disconnecting a Google account,
    need this key (the app sends it from Connectors → Personal key) or the server token. Without it they are refused.
    Use a random key of at least 24 characters (for example `openssl rand -base64 32`); a shorter key is not accepted.
-   After 10 wrong keys or tokens from one address, that address gets "429 Too many tries" for 15 minutes.
+   After 10 wrong keys or tokens from one address, that address gets "429 Too many tries" for 15 minutes. On Render the
+   address comes from Render's proxy; elsewhere set `TRUST_PROXY=1` only if a proxy you control adds `X-Forwarded-For`.
+   `JARVIS_API_TOKEN` must also be at least 24 characters.
    Set `REDIS_URL` (Render Key Value) so Google tokens, beta users, usage, activation keys and feature flags survive
    restarts and deploys; without it they live in memory only. If Redis can't be reached at start, nothing is written
    until the saved data has been read, so a short outage never wipes saved users or keys.

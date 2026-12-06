@@ -36,6 +36,12 @@ module.exports = {
     const c = await redisClient();
     return c ? c.get(PREFIX + k) : memory.get(k) ?? null;
   },
+  /** Like set, but when Redis is configured and the write fails it throws instead of keeping it in memory only. */
+  setStrict: async (k, v) => {
+    const c = await redisClient();
+    if (c) await c.set(PREFIX + k, v);
+    memory.set(k, v);
+  },
   set: (k, v) => withRedis(async (c) => { await c.set(PREFIX + k, v); memory.set(k, v); }, () => { memory.set(k, v); }),
   delete: (k) => withRedis(async (c) => { await c.del(PREFIX + k); memory.delete(k); }, () => { memory.delete(k); })
 };
