@@ -164,6 +164,41 @@ public final class VoiceCommand {
         return v;
     }
 
+    /**
+     * "play believer", "play arijit singh songs", "play songs of arijit singh": a YouTube search for it, without Gemini.
+     * Only used when no other rule understood the sentence; games and "play it/this/the next one" are not songs.
+     */
+    private static final Pattern PLAY_SONG = Pattern.compile("^(?:play|put on)\\s+(?:me\\s+)?(?:the\\s+|a\\s+|some\\s+)?(?:songs?\\s+(?:of|by|from)\\s+|song\\s+)?(.+?)(?:\\s+(?:songs?|track))?$");
+    private static final Pattern NOT_A_SONG = Pattern.compile("^(?:(?:it|this|that|them|again|next|previous|something|anything|first|second|third|last|\\d+)\\b.*|music|.*\\b(?:game|games|quiz|ludo|chess|cards|cricket|football|puzzle)|.*\\bwith\\s+(?:me|us|him|her|them))$");
+
+    /**
+     * "open youtube and search believer and play the first video": the search, then what to do with the results
+     * (otherwise "believer and play the first video" would be searched). Null when the words after the search
+     * are not steps of their own ("search salt and pepper").
+     */
+    static List<String> searchThen(String text) {
+        VoiceCommand whole = parse(text);
+        if (whole.type != Type.SEARCH || whole.message.isEmpty()) return null;
+        String app = whole.target;
+        String[] parts = STEP_SPLIT.split(whole.message.trim());
+        String[] inApp = STEP_SPLIT.split(app.trim());
+        if (parts.length == 1 && inApp.length >= 2) { // "search believer on youtube and play the second one"
+            app = inApp[0];
+            parts = new String[inApp.length];
+            parts[0] = whole.message;
+            System.arraycopy(inApp, 1, parts, 1, inApp.length - 1);
+        }
+        if (parts.length < 2 || parts.length > 3 || parts[0].isBlank()) return null;
+        List<String> out = new ArrayList<>();
+        out.add("search " + parts[0].trim() + (app.isEmpty() ? "" : " on " + app.trim()));
+        for (int i = 1; i < parts.length; i++) {
+            VoiceCommand c = parse(parts[i]);
+            if (!usableStep(c) || c.type == Type.OPEN_APP || c.type == Type.SEARCH) return null;
+            out.add(parts[i].trim());
+        }
+        return out;
+    }
+
     private static final Pattern STEP_SPLIT = Pattern.compile("\\s*,\\s*(?:and then\\s+|and\\s+|then\\s+)?|\\s+(?:and then|and also|and|then|after that|also|tarvata|taruvata)\\s+");
     static final Pattern PRONOUN = Pattern.compile("^(?:him|her|them|it|that|this|there)$");
 
@@ -218,6 +253,8 @@ public final class VoiceCommand {
         // "type hello and send it", "type biryani in the search bar and press enter": typing swallows the rest otherwise.
         String[] then = ScreenControl.typeThen(low);
         if (then != null) { out.add(then[0]); out.add(then[1]); return out; }
+        List<String> afterSearch = searchThen(text);
+        if (afterSearch != null) return afterSearch;
         if (ScreenControl.times(low) == 1 && Spoken.hasTelugu(low)) low = Spoken.repeatTelugu(low);
         int n = ScreenControl.times(low);
         if (n > 1 && repeatable(parse(ScreenControl.once(low)))) {
@@ -258,7 +295,7 @@ public final class VoiceCommand {
     public static boolean runsAsSteps(String text) {
         String low = text == null ? "" : text.toLowerCase(Locale.ROOT).replaceAll("[.!?,]+", " ").replaceAll("\\s+", " ").trim();
         if (ScreenControl.times(low) == 1 && Spoken.hasTelugu(low)) low = Spoken.repeatTelugu(low);
-        return (ScreenControl.times(low) > 1 || ScreenControl.typeThen(low) != null) && stepTexts(text).size() > 1;
+        return (ScreenControl.times(low) > 1 || ScreenControl.typeThen(low) != null || searchThen(text) != null) && stepTexts(text).size() > 1;
     }
 
     /** Actions an automation may run with nobody there to say "yes": settings, media, information, opening apps. */
@@ -515,6 +552,8 @@ public final class VoiceCommand {
         if (m.matches()) return new VoiceCommand(Type.OPEN_APP, m.group(1).trim());
         m = OPEN_SUFFIX.matcher(t);
         if (m.matches()) return new VoiceCommand(Type.OPEN_APP, m.group(1).trim());
+        m = PLAY_SONG.matcher(t);
+        if (m.matches() && !NOT_A_SONG.matcher(m.group(1)).matches()) return search("youtube", m.group(1));
         return new VoiceCommand(Type.UNKNOWN, t);
     }
 

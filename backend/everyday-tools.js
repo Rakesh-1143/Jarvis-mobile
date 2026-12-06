@@ -44,7 +44,7 @@ function runLocalTool(tool, text) {
   if (tool==='translate') { const phrase=translatePhrase(text); return {executed:false,tool,needsAI:true,message:phrase?`English → Telugu translation requested for: “${phrase}”. Translation provider is unavailable in this backend; no translation invented.`:'Please provide the English sentence to translate.'}; }
   if (tool==='openYouTube') return {executed:true,tool,url:'https://www.youtube.com/',message:'YouTube ready to open. No video was played automatically.'};
   if (tool==='openGoogle') return {executed:true,tool,url:'https://www.google.com/',message:'Google ready to open.'};
-  if (tool==='youtubeSearch') { const q=extractAfter(text,[/(?:youtube|song|search)\s+(?:song\s+)?(?:for\s+)?(.+)/i]); return {executed:true,tool,url:`https://www.youtube.com/results?search_query=${encodeURIComponent(q||'')}`,message:q?`YouTube song search ready for “${q}”. Nothing was auto-played.`:'Tell me the song or artist to search.',openOnly:true}; }
+  if (tool==='youtubeSearch') { const q=extractAfter(text,[/(?:play|search)\s+(?:for\s+)?(?:the\s+)?(?:song\s+)?(.+?)\s+(?:on|in)\s+youtube\b/i,/(?:youtube|song|search)\s+(?:song\s+)?(?:for\s+)?(.+)/i]); return {executed:true,tool,url:`https://www.youtube.com/results?search_query=${encodeURIComponent(q||'')}`,message:q?`YouTube song search ready for “${q}”. Nothing was auto-played.`:'Tell me the song or artist to search.',openOnly:true}; }
 }
 function detectEverydayTool(text='') {
   if (/\b(time|what time|samayam|సమయం)\b/i.test(text)) return 'time';
@@ -61,7 +61,7 @@ function detectEverydayTool(text='') {
   if (/\b(wikipedia|wiki)\b/i.test(text)) return 'wikipedia';
   if (/\b(open|launch)\s+(youtube|yt)\b/i.test(text)) return 'openYouTube';
   if (/\b(open|launch)\s+(google)\b/i.test(text)) return 'openGoogle';
-  if (/\b(youtube)\b.*\b(song|search|play)\b/i.test(text)) return 'youtubeSearch';
+  if (/\byoutube\b.*\b(song|search|play)\b|\b(play|search)\b.*\b(on|in)\s+youtube\b/i.test(text)) return 'youtubeSearch';
   if (/\b(bitcoin|btc)\b/i.test(text)) return 'bitcoin';
   return null;
 }

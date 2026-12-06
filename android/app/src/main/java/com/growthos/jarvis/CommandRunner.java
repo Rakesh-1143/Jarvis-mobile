@@ -409,7 +409,7 @@ final class CommandRunner {
                 if (launch == null) { s.remember(heard, app.label + " cannot be opened"); s.say("Boss, " + app.label + " cannot be opened.", s::endInteraction); return; }
                 String said = WakeWordService.spokenAppName(heard, c);
                 boolean learned = fromBrain && s.pending.isEmpty() && said != null && AppMatcher.match(said, apps) == null && Learning.learnApp(s, said, app);
-                s.noteOpened(said);
+                s.talk.noteOpened(said);
                 s.remember(heard, "opened " + app.label + (learned ? "; learned: " + said + " = " + app.label : ""));
                 s.say("Opening " + app.label + "." + (learned ? " I'll remember that " + said + " means " + app.label + "." : ""), () -> { AppOpener.open(s, launch); s.endInteraction(); });
                 return;
@@ -511,7 +511,7 @@ final class CommandRunner {
                 s.remember(heard, label == null ? "nothing called '" + c.target + "' on screen; screen: " + WhatsAppSender.describeScreen() : "tapped " + label);
                 if (label != null) { s.endInteraction(); return; }
                 // Not visible: the screen agent can scroll and look for it.
-                if (ScreenAgent.ready(s) && WhatsAppSender.controlRoot() != null) { ScreenAgent.start("find and tap " + c.target, s.new BusTurn(s.turn)); s.ensureMic(); return; }
+                if (ScreenAgent.ready(s) && WhatsAppSender.controlRoot() != null) { ScreenAgent.start("find and tap " + c.target, new BusTurn(s, s.turn)); s.ensureMic(); return; }
                 s.say("Boss, I can't find " + c.target + " on the screen.", s::endInteraction);
                 return;
             }
@@ -533,7 +533,7 @@ final class CommandRunner {
             case SCREEN_TASK: {
                 if (!WhatsAppSender.running()) { s.remember(heard, "screen job: Jarvis control is off"); s.say(WakeWordService.CONTROL_OFF, s::endInteraction); return; }
                 s.remember(heard, "screen job: " + c.message);
-                ScreenAgent.start(c.message, s.new BusTurn(s.turn));
+                ScreenAgent.start(c.message, new BusTurn(s, s.turn));
                 s.ensureMic(); // "Hey Jarvis" can stop the job
                 return;
             }
@@ -836,7 +836,7 @@ final class CommandRunner {
                     AppMatcher.App app = AppMatcher.match(g, apps);
                     Intent launch = app == null ? null : s.getPackageManager().getLaunchIntentForPackage(app.packageName);
                     if (launch != null) {
-                        s.noteOpened(g);
+                        s.talk.noteOpened(g);
                         s.remember(g, "opened " + app.label);
                         s.say("Opening " + app.label + ".", () -> { AppOpener.open(s, launch); s.endInteraction(); });
                         return;
