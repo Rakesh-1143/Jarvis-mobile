@@ -83,21 +83,6 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
-    // Thinking setting per model (Gemini 3: "low"; Gemini 2.5 Flash: off). Unknown models get none.
-    function thinkingFor(model) {
-        if (/^gemini-3/.test(model)) return { thinkingLevel: "low" };
-        if (/^gemini-2\.5-flash/.test(model)) return { thinkingBudget: 0 };
-        return null;
-    }
-    const noThinkingModels = new Set();
-
-    // Fallback models: first one busy ayithe next model try avutundi
-    const MODEL_NAMES = [
-        "gemini-3.6-flash",
-        "gemini-3.5-flash",
-        "gemini-3.1-flash-lite"
-    ];
-
     let recognition = null;
     let isListening = false;
 
@@ -233,86 +218,20 @@ document.addEventListener("DOMContentLoaded", () => {
         }, 180);
     }
 
-    async function askGemini(interaction = null) {
-        const apiKey = getApiKey();
-
-        if (!apiKey) {
-            throw new Error("API key enter cheyyaledu.");
-        }
-
+    // Gemini reply for the chat (frontend/gemini-chat.js). onPartial gets the text so far while it streams in.
+    async function askGemini(interaction = null, onPartial = null) {
         const contents = readMemory()
             .filter((item) => (item.type === "user" || item.type === "ai") && item.sender !== "SYSTEM")
             .slice(-20)
-            .map((item) => ({
-                role: item.type === "user" ? "user" : "model",
-                parts: [{ text: item.text }]
-            }));
+            .map((item) => ({ role: item.type === "user" ? "user" : "model", parts: [{ text: item.text }] }));
         // A file picked with the + button is sent with this message so Gemini can read it.
         const file = window.kalkiPendingFile;
         window.kalkiPendingFile = null;
         if (file && contents.length && contents[contents.length - 1].role === "user") {
             contents[contents.length - 1].parts.push({ inlineData: { mimeType: file.mimeType, data: file.data } });
         }
-
-        const apiBase =
-            "https://generativelanguage.googleapis.com/v1beta/models/";
-
-        let lastError = "AI connection failed.";
-
-        for (const modelName of MODEL_NAMES) {
-            try {
-                const apiUrl = apiBase + modelName + ":generateContent";
-
-                // Speed: Gemini 3 thinks at "high" unless told otherwise; a chat reply needs little thinking.
-                const ask = (thinking) => fetch(apiUrl, {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "application/json",
-                        "x-goog-api-key": apiKey
-                    },
-                    body: JSON.stringify({
-                        systemInstruction: {
-                            parts: [{
-                                text: `You are KALKI, a warm personal assistant who speaks naturally like a helpful friend, not a robotic list generator. Acknowledge statements, show empathy for emotions, ask at most one relevant follow-up when useful, clarify incomplete requests, and offer one sensible next step. Use Telugu/Teluglish naturally when the user does. Never invent calendar, task, weather, connector, or memory facts. Never claim durable memory beyond the conversation supplied. External actions remain explicit and confirmation-gated; do not send, schedule, or act in the background. ${interaction?.guidance?.tone || "Match the user’s language naturally."} ${interaction?.guidance?.style === "detailed" ? "Give a helpful explanation." : "Prefer concise, human replies."} Recent-context available: ${Boolean(interaction?.signals?.continuityAvailable)}.`
-                            }]
-                        },
-                        contents,
-                        ...(thinking ? { generationConfig: { thinkingConfig: thinking } } : {})
-                    })
-                });
-                const thinking = noThinkingModels.has(modelName) ? null : thinkingFor(modelName);
-                let response = await ask(thinking);
-                let data = await response.json();
-                if (!response.ok && response.status === 400 && thinking && /thinking/i.test(data?.error?.message || "")) {
-                    noThinkingModels.add(modelName); // this model doesn't take the setting: ask again plainly
-                    response = await ask(null);
-                    data = await response.json();
-                }
-
-                if (response.ok) {
-                    const reply =
-                        data?.candidates?.[0]?.content?.parts?.[0]?.text;
-
-                    if (reply) return reply;
-                    lastError = "AI nundi reply raledu.";
-                    continue;
-                }
-
-                lastError =
-                    data?.error?.message || "AI connection failed.";
-
-                const temporaryProblem =
-                    /high demand|temporar|quota|rate|unavailable|overload|busy|deprecated|not found/i;
-
-                if (!temporaryProblem.test(lastError)) {
-                    break;
-                }
-            } catch (error) {
-                lastError = error.message;
-            }
-        }
-
-        throw new Error(lastError);
+        const system = `You are KALKI, a warm personal assistant who speaks naturally like a helpful friend, not a robotic list generator. Acknowledge statements, show empathy for emotions, ask at most one relevant follow-up when useful, clarify incomplete requests, and offer one sensible next step. Use Telugu/Teluglish naturally when the user does. Never invent calendar, task, weather, connector, or memory facts. Never claim durable memory beyond the conversation supplied. External actions remain explicit and confirmation-gated; do not send, schedule, or act in the background. ${interaction?.guidance?.tone || "Match the user’s language naturally."} ${interaction?.guidance?.style === "detailed" ? "Give a helpful explanation." : "Prefer concise, human replies."} Recent-context available: ${Boolean(interaction?.signals?.continuityAvailable)}.`;
+        return window.KalkiGemini.ask({ apiKey: getApiKey(), contents, system, onPartial });
     }
 
     function resetSpeakButton() {
@@ -822,12 +741,18 @@ document.addEventListener("DOMContentLoaded", () => {
         sendButton.textContent = "...";
         publishKalkiAssistantState("solving");
 
+        let live = null; // The reply bubble while it streams in; replaced by the finished message.
         try {
             const interaction = await analyzeInteraction(userText);
             if (interaction?.clarification?.question) { showMessage("KALKI", interaction.clarification.question, "ai"); return; }
-            const reply = await askGemini(interaction);
+            const reply = await askGemini(interaction, (text) => {
+                if (!live && chatBox) { live = chatBox.appendChild(document.createElement("div")); live.className = "msg"; live.setAttribute("aria-busy", "true"); }
+                if (live) { live.textContent = `KALKI: ${text}`; chatBox.scrollTop = chatBox.scrollHeight; }
+            });
+            live?.remove();
             showMessage("KALKI", reply, "ai");
         } catch (error) {
+            live?.remove();
             console.error("JARVIS AI Error:", error);
             showMessage("SYSTEM", error.message, "ai");
         } finally {
