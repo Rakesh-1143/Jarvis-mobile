@@ -14,7 +14,7 @@ final class ActiveSession {
     static final int MIN_WORDS_FOR_BRAIN = 3;
 
     private final long windowMs;
-    private long until;
+    private volatile long until; // Written on the main thread, read by the audio thread too.
     /** Quiet listens in a row that heard nothing (to back off when the recognizer keeps failing at once). */
     private int misses;
 

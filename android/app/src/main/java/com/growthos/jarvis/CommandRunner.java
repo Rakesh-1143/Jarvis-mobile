@@ -369,7 +369,7 @@ final class CommandRunner {
                 s.remember(heard, "repeat");
                 s.say(s.lastSpoken.isEmpty() ? "Boss, I haven't said anything yet." : s.lastSpoken, s::endInteraction);
                 return;
-            case UNLOCK: { s.remember(heard, "unlock asked"); s.unlockByVoice(); return; }
+            case UNLOCK: { s.remember(heard, "unlock asked"); s.unlock.unlockByVoice(); return; }
             case SCREENSHOT: case LOCK: {
                 if (!WhatsAppSender.running()) { s.remember(heard, "Jarvis control is off"); s.say(WakeWordService.CONTROL_OFF, s::endInteraction); return; }
                 final boolean shot = c.type == VoiceCommand.Type.SCREENSHOT;
@@ -563,7 +563,7 @@ final class CommandRunner {
             }
             case CHANGE_VOICE: {
                 if (!s.ttsReady || s.tts == null) { s.remember(heard, "voice: speech not ready"); s.endInteraction(); return; }
-                List<android.speech.tts.Voice> vs = s.jarvisVoices();
+                List<android.speech.tts.Voice> vs = s.voices.jarvisVoices();
                 if ("default".equals(c.target) || vs.isEmpty()) {
                     WakeWordService.prefs(s).edit().remove(WakeWordService.KEY_VOICE).apply();
                     s.tts.setLanguage(new Locale("en", "IN"));

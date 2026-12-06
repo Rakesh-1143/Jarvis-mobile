@@ -11,6 +11,10 @@ assert.deepStrictEqual(checkText('backend/a.js', 'try { x(); } catch (_) { /* st
 assert.deepStrictEqual(checkText('android/app/src/main/A.java', 'try { x(); } catch (Exception e) { ErrorLog.ignored("A.x", e); }\n'), []);
 assert.strictEqual(checkText('desktop-agent/a.py', 'try:\n    x()\nexcept Exception:\n    pass\n').length, 1);
 
+// Error logs must name the method they came from.
+assert.strictEqual(checkText('android/app/src/main/A.java', 'ErrorLog.ignored("Extras.try", ex);\n').length, 1);
+assert.deepStrictEqual(checkText('android/app/src/main/A.java', 'ErrorLog.ignored("Extras.calls", ex);\n'), []);
+
 // Long files fail; the two older files have a fixed ceiling.
 const long = 'x\n'.repeat(MAX_LINES + 1);
 assert.match(checkText('backend/big.js', long)[0], /1001 lines, the limit is 1000/);
