@@ -530,6 +530,9 @@ public final class VoiceCommand {
     static final Pattern CALL = Pattern.compile("^(?:make\\s+a\\s+)?(?:call|phone|dial|ring)\\s+(?:to\\s+)?(.+?)(?:\\s+(?:(?:on|using)\\s+(?:the\\s+)?(?:phone|mobile|sim|speaker|speaker phone|speakerphone|loudspeaker)|now|right now|please|immediately))*$");
     static final Pattern ANSWER = Pattern.compile("^(?:answer|pick up|pickup|accept|attend|receive|lift)(?:\\s+(?:the|this))?(?:\\s+(?:call|phone))?$");
     static final Pattern REJECT = Pattern.compile("^(?:reject|decline|ignore)(?:\\s+(?:the|this))?(?:\\s+call)?$");
+    /** In a call: "speaker on", "put the call on speaker", "mute my mic", "unmute the call". */
+    static final Pattern SPEAKER = Pattern.compile("^(?:(?:turn|switch|put)\\s+(on|off)\\s+(?:the\\s+)?(?:speaker|speakerphone|speaker phone|loudspeaker|loud speaker)|(?:the\\s+)?(?:speaker|speakerphone|speaker phone|loudspeaker)\\s+(on|off)|(?:put|keep)\\s+(?:it|this|the call|this call|call)\\s+on\\s+(?:the\\s+)?(?:speaker|speakerphone|loudspeaker)|(?:take|turn)\\s+(?:it|this|the call)\\s+off\\s+(?:the\\s+)?(?:speaker|speakerphone|loudspeaker))$");
+    static final Pattern CALL_MUTE = Pattern.compile("^(mute|unmute)\\s+(?:my\\s+|the\\s+)?(?:mic|microphone|myself)$|^(?:turn|switch)\\s+(on|off)\\s+(?:my\\s+|the\\s+)?(?:mic|microphone)$|^(?:my\\s+|the\\s+)?(?:mic|microphone)\\s+(on|off)$");
     static final Pattern END_CALL = Pattern.compile("^(?:end|cut|disconnect|stop)(?:\\s+(?:the|this))?\\s+call$|^hang\\s*up(?:\\s+the call)?$");
     static final Pattern TIME = Pattern.compile("^(?:what(?:'s|s| is)?\\s+(?:the\\s+)?time(?:\\s+(?:is it|now))?|time(?:\\s+now)?|tell me the time|current time|what time is it(?:\\s+now)?)$");
     static final Pattern DATE = Pattern.compile("^(?:what(?:'s|s| is)?\\s+(?:the\\s+|today's\\s+|todays\\s+)?(?:date|day)(?:\\s+today)?|today's date|todays date|what day is (?:it|today)|date)$");

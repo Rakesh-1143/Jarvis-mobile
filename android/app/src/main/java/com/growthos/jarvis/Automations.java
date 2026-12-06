@@ -168,6 +168,18 @@ final class Automations {
         prefs(c).edit().putString(KEY, a.toString()).apply();
     }
 
+    /** The automation's steps as spoken commands (saved routines expanded), keeping only those safe to run unattended. */
+    static java.util.List<String> safeSteps(android.content.Context c, org.json.JSONObject a) {
+        java.util.List<String> texts = new java.util.ArrayList<>(), out = new java.util.ArrayList<>();
+        java.util.Map<String, java.util.List<String>> routines = Routines.all(c);
+        for (String st : stepsOf(a)) {
+            if (st.startsWith("routine:")) { java.util.List<String> r = routines.get(AppMatcher.norm(st.substring(8))); if (r != null) texts.addAll(r); }
+            else texts.add(st);
+        }
+        for (String st : texts) if (VoiceCommand.automationSafe(VoiceCommand.parse(st).type)) out.add(st);
+        return out;
+    }
+
     static List<String> stepsOf(JSONObject a) {
         List<String> out = new ArrayList<>();
         JSONArray s = a.optJSONArray("steps");

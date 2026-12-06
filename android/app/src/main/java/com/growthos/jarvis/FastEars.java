@@ -298,4 +298,32 @@ final class FastEars {
         if (s == null) return "";
         return s.replace('▁', ' ').replaceAll("\\s+", " ").trim().toLowerCase(Locale.ROOT);
     }
+
+    /** Download fast listening on Wi-Fi by itself (it is what makes conversation mode and mid-sentence wakes work well). */
+    static final String KEY_AUTO = "fast_ears_auto";
+    private static final String KEY_AUTO_TRIED = "fast_ears_auto_tried";
+    private static final long AUTO_RETRY_MS = 6 * 60 * 60 * 1000L;
+
+    /**
+     * Fast listening (the on-phone speech engine, 44 MB, checked by SHA-256) is what lets Jarvis hear the words just
+     * before "Hey Jarvis" and listen in conversation mode without beeps. Download it once on Wi-Fi, unless the owner
+     * removed it or switched it off on the setup screen. Tried at most every 6 hours.
+     */
+    static void autoDownload(Context c, Runnable whenReady) {
+        SharedPreferences p = WakeWordService.prefs(c);
+        if (installed(c) || downloading() || !p.getBoolean(KEY_AUTO, true) || !p.getBoolean(KEY_ON, true)) return;
+        long now = System.currentTimeMillis();
+        if (now - p.getLong(KEY_AUTO_TRIED, 0) < AUTO_RETRY_MS) return;
+        android.net.ConnectivityManager cm = (android.net.ConnectivityManager) c.getSystemService(Context.CONNECTIVITY_SERVICE);
+        android.net.NetworkCapabilities nc = cm == null ? null : cm.getNetworkCapabilities(cm.getActiveNetwork());
+        if (nc == null || !nc.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+                || !nc.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)) return;
+        p.edit().putLong(KEY_AUTO_TRIED, now).apply();
+        android.util.Log.i("JarvisWake", "downloading fast listening on Wi-Fi");
+        download(c, err -> {
+            if (err != null) { android.util.Log.w("JarvisWake", "fast listening download failed: " + err); return; }
+            android.util.Log.i("JarvisWake", "fast listening ready");
+            whenReady.run();
+        });
+    }
 }
