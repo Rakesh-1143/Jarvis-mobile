@@ -18,8 +18,13 @@ The repository contains a static frontend and a private Node backend. The intend
    if the frontend moves, for example `https://rakesh-1143.github.io,https://<project>.vercel.app`.
    Set `JARVIS_PERSONAL_KEY` too: Gmail, Calendar and Drive answers, and connecting or disconnecting a Google account,
    need this key (the app sends it from Connectors → Personal key) or the server token. Without it they are refused.
+   Use a random key of at least 24 characters (for example `openssl rand -base64 32`); a shorter key is not accepted.
+   After 10 wrong keys or tokens from one address, that address gets "429 Too many tries" for 15 minutes.
    Set `REDIS_URL` (Render Key Value) so Google tokens, beta users, usage, activation keys and feature flags survive
-   restarts and deploys; without it they live in memory only.
+   restarts and deploys; without it they live in memory only. If Redis can't be reached at start, nothing is written
+   until the saved data has been read, so a short outage never wipes saved users or keys.
+   Activation keys from the Admin dashboard are one-time: a user sends `POST /api/access/activate` with
+   `{ "email", "key" }`, is approved, and the key is deleted.
 4. Leave `WPP_BRIDGE_URL`, `WPP_BRIDGE_TOKEN`, and `WPP_SELF_CHAT_ID` blank until a private bridge is deliberately provisioned.
 5. Verify the public Render URL returns `ok: true` from `/api/health`.
 

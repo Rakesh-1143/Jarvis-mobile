@@ -43,19 +43,37 @@ function scheduleSave() {
   if (saveTimer.unref) saveTimer.unref();
 }
 async function saveNow() {
+  // Never write before the saved data was read: that would replace everyone saved with only this run's changes.
+  if (!loaded) { changedBeforeLoad = true; console.error('Access store not read yet: changes are kept in memory and will be saved once it can be read.'); return; }
   await store.set(USERS_KEY, JSON.stringify([...users.values()]));
   await store.set(USAGE_KEY, JSON.stringify([...usage.entries()]));
 }
-/** Loads saved users and usage once at start. A broken or missing record starts empty, never crashes the server. */
+
+let loaded = false;
+let changedBeforeLoad = false;
+const parseList = (raw, key) => {
+  try { const v = JSON.parse(raw || '[]'); return Array.isArray(v) ? v : []; }
+  catch (e) { console.error(`Access store record ${key} is corrupt and is ignored:`, e.message); return []; }
+};
+/** Reads saved users and usage. Throws if the store can't be reached. Changes made in memory meanwhile win. */
+async function load() {
+  const savedUsers = parseList(await store.getStrict(USERS_KEY), USERS_KEY);
+  const savedUsage = parseList(await store.getStrict(USAGE_KEY), USAGE_KEY);
+  for (const u of savedUsers) if (u && typeof u.id === 'string' && !users.has(u.id)) users.set(u.id, u);
+  for (const row of savedUsage) if (Array.isArray(row) && typeof row[0] === 'string' && row[1] && !usage.has(row[0])) usage.set(row[0], row[1]);
+  loaded = true;
+  if (changedBeforeLoad) { changedBeforeLoad = false; scheduleSave(); }
+}
+const RETRY_MS = Number(process.env.ACCESS_STORE_RETRY_MS) || 30000;
+/** Loads at start, with a few quick retries; if the store stays unreachable, keeps retrying in the background. */
 const ready = (async () => {
-  try {
-    const savedUsers = JSON.parse((await store.get(USERS_KEY)) || '[]');
-    if (Array.isArray(savedUsers)) for (const u of savedUsers) if (u && typeof u.id === 'string') users.set(u.id, u);
-    const savedUsage = JSON.parse((await store.get(USAGE_KEY)) || '[]');
-    if (Array.isArray(savedUsage)) for (const [k, row] of savedUsage) if (typeof k === 'string' && row) usage.set(k, row);
-  } catch (e) {
-    console.error('Access store could not be read, starting empty:', e.message);
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try { await load(); return; }
+    catch (e) { console.error(`Access store could not be read (try ${attempt} of 3):`, e.message); }
+    await new Promise((r) => setTimeout(r, Math.min(RETRY_MS, 500 * attempt)));
   }
+  const timer = setInterval(() => { load().then(() => clearInterval(timer), (e) => console.error('Access store still unreachable:', e.message)); }, RETRY_MS);
+  if (timer.unref) timer.unref();
 })();
 /** Waits until pending changes are written (used by tests and on shutdown). */
 async function flush() {
@@ -170,5 +188,6 @@ function requireBetaAccess(req, res) {
 
 module.exports = {
   PLANS, ACCESS_STATES, SUBSCRIPTION_STATES, userId, hash, entitlement, setBetaStatus, recordUsage, usageFor, canUse,
-  requireBetaAccess, getUser, listUsers, updateUser, markLogin, publicUser, sanitizeUserPatch, storage, ready, flush
+  requireBetaAccess, getUser, listUsers, updateUser, markLogin, publicUser, sanitizeUserPatch, storage, ready, flush,
+  isLoaded: () => loaded
 };

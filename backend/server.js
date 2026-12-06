@@ -15,6 +15,8 @@ const TELEGRAM = require('./telegram');
 const DIGEST = require('./morning-digest');
 const RELIABILITY = require('./reliability');
 const { createAdminRoutes } = require('./admin-routes');
+const { createAuthGuard } = require('./auth-guard');
+const ACCESS = require('./auth-entitlements');
 const { version: VERSION } = require('./package.json');
 
 // Every outbound call gives up after 10 s, so a slow provider can't hang the server.
@@ -34,9 +36,17 @@ const WPP_BRIDGE_TOKEN = process.env.WPP_BRIDGE_TOKEN || '';
 const TOKEN_STORE = require('./token-storage');
 const ACTIVATION_KEY = 'access:activation-keys';
 const activationKeyHashes = new Set();
-const activationKeysReady = TOKEN_STORE.get(ACTIVATION_KEY)
-  .then((saved) => { for (const h of JSON.parse(saved || '[]')) if (/^[a-f0-9]{64}$/.test(h)) activationKeyHashes.add(h); })
-  .catch((e) => console.error('Activation keys could not be read:', e.message));
+let activationKeysLoaded = false;
+/** Reads the saved key hashes. Throws if Redis is configured but unreachable, so a hiccup never wipes the list. */
+async function loadActivationKeys() {
+  const saved = await TOKEN_STORE.getStrict(ACTIVATION_KEY);
+  let list = [];
+  try { list = JSON.parse(saved || '[]'); } catch (e) { console.error('Saved activation keys are corrupt and are ignored:', e.message); }
+  for (const h of Array.isArray(list) ? list : []) if (/^[a-f0-9]{64}$/.test(h)) activationKeyHashes.add(h);
+  activationKeysLoaded = true;
+}
+loadActivationKeys().catch((e) => console.error('Activation keys could not be read yet:', e.message));
+const sha256 = (s) => crypto.createHash('sha256').update(String(s)).digest('hex');
 async function connectorStatus() {
   const providers = {
     whatsapp: Boolean(WPP_BRIDGE_URL && WPP_BRIDGE_TOKEN),
@@ -54,11 +64,19 @@ async function connectorStatus() {
   return providers;
 }
 async function createActivationKey() {
-  await activationKeysReady;
+  if (!activationKeysLoaded) await loadActivationKeys(); // Refuse (500) rather than overwrite keys we could not read.
   const key = `JARVIS-${crypto.randomBytes(18).toString('base64url').toUpperCase()}`;
-  activationKeyHashes.add(crypto.createHash('sha256').update(key).digest('hex'));
+  activationKeyHashes.add(sha256(key));
   await TOKEN_STORE.set(ACTIVATION_KEY, JSON.stringify([...activationKeyHashes]));
   return key;
+}
+/** Uses up a one-time activation key. True if it was valid; it can never be used again. */
+async function redeemActivationKey(key) {
+  if (!activationKeysLoaded) await loadActivationKeys();
+  const h = sha256(String(key || '').trim().toUpperCase());
+  if (!activationKeyHashes.delete(h)) return false;
+  await TOKEN_STORE.set(ACTIVATION_KEY, JSON.stringify([...activationKeyHashes]));
+  return true;
 }
 
 /** The CORS origin to send back for this request, or null (not an allowed site, or not a browser call). */
@@ -86,9 +104,21 @@ function json(res, status, body) {
 }
 // Constant-time comparison (hashes have equal length), so response timing can't reveal the token.
 const tokenDigest=(v)=>crypto.createHash('sha256').update(String(v)).digest();
-function authorized(req) { return Boolean(API_TOKEN) && crypto.timingSafeEqual(tokenDigest(req.headers.authorization||''),tokenDigest(`Bearer ${API_TOKEN}`)); }
+// Wrong server tokens, personal keys and activation keys are counted per address (backend/auth-guard.js).
+const AUTH_GUARD = createAuthGuard();
+function authorized(req) {
+  const ok = Boolean(API_TOKEN) && crypto.timingSafeEqual(tokenDigest(req.headers.authorization||''),tokenDigest(`Bearer ${API_TOKEN}`));
+  if (!ok && req.headers.authorization) AUTH_GUARD.fail(req);
+  return ok;
+}
 /** The owner: the server token, or the personal key the web app keeps on the owner's phone (X-Jarvis-Key). */
-function isOwner(req) { return authorized(req) || PERSONAL.keyOk(req.headers['x-jarvis-key']); }
+function isOwner(req) {
+  if (authorized(req)) return true;
+  const key = req.headers['x-jarvis-key'];
+  if (PERSONAL.keyOk(key)) return true;
+  if (key) AUTH_GUARD.fail(req);
+  return false;
+}
 const OWNER_ONLY_MESSAGE = 'Your Gmail, Calendar and Drive are private. Add your personal key: open the menu → Connectors → Personal key. Nothing was shown.';
 // Client mistakes carry their HTTP status (400/413) so they are not reported as server errors (500).
 const clientError=(message,status)=>Object.assign(new Error(message),{status});
@@ -185,6 +215,8 @@ async function routeCommand(body, { personalKey = '', owner = false } = {}) {
 async function handleRequest(req,res) {
   if(req.method==='OPTIONS') return json(res,204,{});
   const url=new URL(req.url,`http://${req.headers.host}`);
+  const presentsSecret=Boolean(req.headers.authorization||req.headers['x-jarvis-key'])||url.pathname==='/api/access/activate';
+  if(presentsSecret&&AUTH_GUARD.blocked(req)) return json(res,429,{ok:false,message:'Too many wrong keys from this address. Try again in 15 minutes.'});
   if(req.method==='GET'&&url.pathname==='/api/health') return json(res,200,{ok:true,service:'jarvis-backend',version:VERSION,...RELIABILITY.uptime(),keepAlive:keepAliveStatus(),explicitActionsOnly:true,backgroundReplies:false,whatsappBridge:Boolean(WPP_BRIDGE_URL&&WPP_BRIDGE_TOKEN),googleOAuth:true,skills:Object.keys(SKILLS),everydayTools:Object.keys(TOOL_REGISTRY)});
   if(req.method==='GET'&&url.pathname==='/api/interaction/brain') return json(res,200,{ok:true,capabilities:['acknowledgement','follow_up','clarification','emotion_tone','recent_context','opt_in_greeting_preview'],policy:INTERACTION.DEFAULT_POLICY,note:'No background messages or actions are performed.'});
   if(req.method==='POST'&&url.pathname==='/api/interaction/analyze') { const body=await readBody(req); return json(res,200,INTERACTION.analyze(body)); }
@@ -240,6 +272,16 @@ async function handleRequest(req,res) {
     if(req.method==='POST'&&url.pathname==='/api/admin/activation-keys') {
       if(!authorized(req)) return json(res,401,{ok:false,message:'Admin access requires the server token.'});
       return json(res,201,{ok:true,key:await createActivationKey(),storage:process.env.REDIS_URL?'sha256 hash in Redis':'sha256 hash in process memory (set REDIS_URL to keep keys across restarts)',oneTime:true});
+    }
+    if(req.method==='POST'&&url.pathname==='/api/access/activate') {
+      // A one-time key from the Admin dashboard approves this beta user and is then deleted.
+      const body=await readBody(req); const email=String(body.email||'').trim().toLowerCase();
+      if(!/^[^@\s]{1,64}@[^@\s]{1,190}$/.test(email)||typeof body.key!=='string') return json(res,400,{ok:false,message:'Send your email and the activation key.'});
+      if(!(await redeemActivationKey(body.key))) { AUTH_GUARD.fail(req); return json(res,403,{ok:false,message:'That activation key is not valid or was already used.'}); }
+      await ACCESS.ready;
+      const entitlement=ACCESS.setBetaStatus(email,'approved');
+      ADMIN.audit('beta.activated_with_key',{user:email});
+      return json(res,200,{ok:true,entitlement,message:'Activated. The key has been used up.'});
     }
     if(await ADMIN.handle(req,res,url)) return;
     if((req.method==='GET'&&url.pathname==='/api/google/status')||(req.method==='POST'&&url.pathname==='/api/google/disconnect')) {
