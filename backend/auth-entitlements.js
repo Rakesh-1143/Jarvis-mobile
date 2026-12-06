@@ -45,8 +45,15 @@ function scheduleSave() {
 async function saveNow() {
   // Never write before the saved data was read: that would replace everyone saved with only this run's changes.
   if (!loaded) { changedBeforeLoad = true; console.error('Access store not read yet: changes are kept in memory and will be saved once it can be read.'); return; }
-  await store.set(USERS_KEY, JSON.stringify([...users.values()]));
-  await store.set(USAGE_KEY, JSON.stringify([...usage.entries()]));
+  try {
+    // Strict: if Redis is configured but the write fails, keep the changes marked unsaved and try again shortly.
+    await store.setStrict(USERS_KEY, JSON.stringify([...users.values()]));
+    await store.setStrict(USAGE_KEY, JSON.stringify([...usage.entries()]));
+  } catch (e) {
+    console.error('Access store save failed, retrying in 30 s:', e.message);
+    const retry = setTimeout(scheduleSave, RETRY_MS);
+    if (retry.unref) retry.unref();
+  }
 }
 
 let loaded = false;
@@ -62,7 +69,12 @@ async function load() {
   // Saved records win: a record made while the store was unreachable (for example a public beta request with an
   // approved user's email) must never replace what was saved. Only ids that are new are kept from memory.
   for (const u of savedUsers) if (u && typeof u.id === 'string') users.set(u.id, u);
-  for (const row of savedUsage) if (Array.isArray(row) && typeof row[0] === 'string' && row[1]) usage.set(row[0], row[1]);
+  // Usage counted while the store was unreachable is added to, not replaced by, the saved count (quotas stay honest).
+  for (const row of savedUsage) {
+    if (!Array.isArray(row) || typeof row[0] !== 'string' || !row[1]) continue;
+    const mine = usage.get(row[0]);
+    usage.set(row[0], mine ? { ...row[1], count: Math.max(Number(row[1].count) || 0, 0) + (Number(mine.count) || 0) } : row[1]);
+  }
   loaded = true;
   if (changedBeforeLoad) { changedBeforeLoad = false; scheduleSave(); }
 }
@@ -165,6 +177,14 @@ function setBetaStatus(id, status) {
   updateUser(id, { betaStatus: status });
   return entitlement(id);
 }
+/** Deletes a user and all their usage rows (privacy request). True if there was anything to delete. */
+function deleteUser(id) {
+  id = String(id || '').trim().toLowerCase();
+  let found = users.delete(id);
+  for (const k of [...usage.keys()]) if (k.startsWith(`${id}:`)) { usage.delete(k); found = true; }
+  if (found) scheduleSave();
+  return found;
+}
 function recordUsage(id, feature, amount = 1) {
   const period = now().slice(0, 7);
   const key = `${id}:${feature}:${period}`;
@@ -191,5 +211,5 @@ function requireBetaAccess(req, res) {
 module.exports = {
   PLANS, ACCESS_STATES, SUBSCRIPTION_STATES, userId, hash, entitlement, setBetaStatus, recordUsage, usageFor, canUse,
   requireBetaAccess, getUser, listUsers, updateUser, markLogin, publicUser, sanitizeUserPatch, storage, ready, flush,
-  isLoaded: () => loaded
+  isLoaded: () => loaded, deleteUser
 };

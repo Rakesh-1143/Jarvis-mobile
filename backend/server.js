@@ -64,8 +64,10 @@ async function connectorStatus() {
   }
   return providers;
 }
+const keysUnavailable = (e) => { console.error('Activation keys unavailable:', e.message); return Object.assign(new Error('Activation keys are unavailable for a moment. Try again shortly.'), { status: 503 }); };
 async function createActivationKey() {
-  if (!activationKeysLoaded) await loadActivationKeys(); // Refuse (500) rather than overwrite keys we could not read.
+  // Refuse rather than overwrite keys we could not read; the Redis error itself is logged, never sent to the caller.
+  if (!activationKeysLoaded) await loadActivationKeys().catch((e) => { throw keysUnavailable(e); });
   const key = `JARVIS-${crypto.randomBytes(18).toString('base64url').toUpperCase()}`;
   const h = sha256(key);
   activationKeyHashes.add(h);
@@ -76,7 +78,7 @@ async function createActivationKey() {
 }
 /** Uses up a one-time activation key. True if it was valid; it can never be used again. */
 async function redeemActivationKey(key) {
-  if (!activationKeysLoaded) await loadActivationKeys();
+  if (!activationKeysLoaded) await loadActivationKeys().catch((e) => { throw keysUnavailable(e); });
   const h = sha256(String(key || '').trim().toUpperCase());
   if (!activationKeyHashes.has(h)) return false;
   activationKeyHashes.delete(h);

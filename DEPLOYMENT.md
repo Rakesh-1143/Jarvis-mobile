@@ -36,7 +36,7 @@ Update the frontend's backend base/health and command URLs to the final Render H
 
 ## Launch contract and billing safety
 
-`GET /api/beta/access` and `GET /api/entitlements/status` are safe aliases for the process-memory entitlement scaffolding. `POST /api/beta/access` only records a pending request; it cannot approve access. Approval remains on the protected admin route `POST /api/admin/beta-access`, which requires the server token. No secrets or tokens are returned by these endpoints.
+`GET /api/beta/access` and `GET /api/entitlements/status` are safe read-only checks of a user's beta entitlement (saved in Redis when `REDIS_URL` is set). `POST /api/beta/access` only records a pending request; it cannot approve access. Approval remains on the protected admin route `POST /api/admin/beta-access`, which requires the server token. No secrets or tokens are returned by these endpoints.
 
 Billing remains disabled: checkout returns `BILLING_DISABLED`, webhook verification is a placeholder, and no provider SDK, charge, entitlement upgrade, or payment state change is enabled. Do not add billing credentials or enable checkout as part of this deployment.
 
@@ -65,7 +65,7 @@ The routes are `POST /api/automation/morning-digest` and `POST /api/automation/d
 
 - **Health:** backend, WhatsApp bridge, Gemini, keep-alive, Telegram and daily digest.
 - **Feature flags** that really switch things: `keepAlive` (self-ping on/off without a redeploy) and `dailyDigest` (the morning digest routes refuse while off). `explicitActionOnly` is a safety lock and always stays on. Flags are saved in Redis when `REDIS_URL` is set, otherwise until the next restart.
-- **Users and beta access:** add pending users, approve, suspend or revoke. `POST /api/beta/access` only records a pending request; `POST /api/admin/beta-access` approves. Public checks never create users. Users live in server memory (cap 1,000).
+- **Users and beta access:** add pending users, approve, suspend or revoke. `POST /api/beta/access` only records a pending request; `POST /api/admin/beta-access` approves. Public checks never create users. Users are saved in Redis when `REDIS_URL` is set, otherwise in server memory (cap 1,000). **Privacy delete** removes one user's record and usage for good, including the saved copy.
 - **Audit log** of admin actions and digest sends, **export** (downloads a JSON file), and logout. "Logout all" explains that rotating `JARVIS_API_TOKEN` on Render is what locks out every device.
 - **WhatsApp policy** (read-only status) and the bridge control routes listed in `backend/README.md`.
 - **Billing:** `GET /api/billing/status` and `POST /api/billing/checkout` (always `BILLING_DISABLED`, 503).
