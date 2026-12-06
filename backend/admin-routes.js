@@ -60,6 +60,8 @@ function createAdminRoutes({ authorized, json, readBody, statusRows = async () =
       const body = await readBody(req);
       const email = String(body.email || '').trim().toLowerCase();
       if (!EMAIL.test(email)) return json(res, 400, { ok: false, message: 'A valid email is required.' }), true;
+      // Until the saved list has been read we can't tell who already exists, so nothing is recorded.
+      if (ACCESS.isLoaded && !ACCESS.isLoaded()) return json(res, 503, { ok: false, message: 'Beta requests are paused for a moment. Please try again shortly.' }), true;
       if (!userExists(email)) {
         if (ACCESS.listUsers().filter((u) => u.betaStatus === 'pending').length >= MAX_PUBLIC_REQUESTS) return json(res, 503, { ok: false, message: 'Beta requests are full right now. Try again later.' }), true;
         ACCESS.getUser(email, { email });

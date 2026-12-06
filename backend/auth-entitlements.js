@@ -55,12 +55,14 @@ const parseList = (raw, key) => {
   try { const v = JSON.parse(raw || '[]'); return Array.isArray(v) ? v : []; }
   catch (e) { console.error(`Access store record ${key} is corrupt and is ignored:`, e.message); return []; }
 };
-/** Reads saved users and usage. Throws if the store can't be reached. Changes made in memory meanwhile win. */
+/** Reads saved users and usage. Throws if the store can't be reached. Saved records win over ones made meanwhile. */
 async function load() {
   const savedUsers = parseList(await store.getStrict(USERS_KEY), USERS_KEY);
   const savedUsage = parseList(await store.getStrict(USAGE_KEY), USAGE_KEY);
-  for (const u of savedUsers) if (u && typeof u.id === 'string' && !users.has(u.id)) users.set(u.id, u);
-  for (const row of savedUsage) if (Array.isArray(row) && typeof row[0] === 'string' && row[1] && !usage.has(row[0])) usage.set(row[0], row[1]);
+  // Saved records win: a record made while the store was unreachable (for example a public beta request with an
+  // approved user's email) must never replace what was saved. Only ids that are new are kept from memory.
+  for (const u of savedUsers) if (u && typeof u.id === 'string') users.set(u.id, u);
+  for (const row of savedUsage) if (Array.isArray(row) && typeof row[0] === 'string' && row[1]) usage.set(row[0], row[1]);
   loaded = true;
   if (changedBeforeLoad) { changedBeforeLoad = false; scheduleSave(); }
 }

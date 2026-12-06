@@ -66,16 +66,22 @@ async function connectorStatus() {
 async function createActivationKey() {
   if (!activationKeysLoaded) await loadActivationKeys(); // Refuse (500) rather than overwrite keys we could not read.
   const key = `JARVIS-${crypto.randomBytes(18).toString('base64url').toUpperCase()}`;
-  activationKeyHashes.add(sha256(key));
-  await TOKEN_STORE.set(ACTIVATION_KEY, JSON.stringify([...activationKeyHashes]));
+  const h = sha256(key);
+  activationKeyHashes.add(h);
+  // Strict write: a key that was not really saved must not be handed out (it would vanish on restart).
+  try { await TOKEN_STORE.setStrict(ACTIVATION_KEY, JSON.stringify([...activationKeyHashes])); }
+  catch (e) { activationKeyHashes.delete(h); throw Object.assign(new Error('Activation keys could not be saved. Try again shortly.'), { status: 503 }); }
   return key;
 }
 /** Uses up a one-time activation key. True if it was valid; it can never be used again. */
 async function redeemActivationKey(key) {
   if (!activationKeysLoaded) await loadActivationKeys();
   const h = sha256(String(key || '').trim().toUpperCase());
-  if (!activationKeyHashes.delete(h)) return false;
-  await TOKEN_STORE.set(ACTIVATION_KEY, JSON.stringify([...activationKeyHashes]));
+  if (!activationKeyHashes.has(h)) return false;
+  activationKeyHashes.delete(h);
+  // Strict write: if the deletion can't be saved, the key would work again after a restart, so refuse instead.
+  try { await TOKEN_STORE.setStrict(ACTIVATION_KEY, JSON.stringify([...activationKeyHashes])); }
+  catch (e) { activationKeyHashes.add(h); throw Object.assign(new Error('Activation is unavailable for a moment. Try again shortly.'), { status: 503 }); }
   return true;
 }
 
@@ -106,8 +112,11 @@ function json(res, status, body) {
 const tokenDigest=(v)=>crypto.createHash('sha256').update(String(v)).digest();
 // Wrong server tokens, personal keys and activation keys are counted per address (backend/auth-guard.js).
 const AUTH_GUARD = createAuthGuard();
+// A short server token could be guessed; it is refused (logged at start) until a longer one is set.
+const MIN_TOKEN_LENGTH = 24;
+if (API_TOKEN && API_TOKEN.length < MIN_TOKEN_LENGTH) console.error(`JARVIS_API_TOKEN is shorter than ${MIN_TOKEN_LENGTH} characters, so it is not accepted. Set a longer random token.`);
 function authorized(req) {
-  const ok = Boolean(API_TOKEN) && crypto.timingSafeEqual(tokenDigest(req.headers.authorization||''),tokenDigest(`Bearer ${API_TOKEN}`));
+  const ok = API_TOKEN.length >= MIN_TOKEN_LENGTH && crypto.timingSafeEqual(tokenDigest(req.headers.authorization||''),tokenDigest(`Bearer ${API_TOKEN}`));
   if (!ok && req.headers.authorization) AUTH_GUARD.fail(req);
   return ok;
 }
@@ -271,14 +280,20 @@ async function handleRequest(req,res) {
     }
     if(req.method==='POST'&&url.pathname==='/api/admin/activation-keys') {
       if(!authorized(req)) return json(res,401,{ok:false,message:'Admin access requires the server token.'});
-      return json(res,201,{ok:true,key:await createActivationKey(),storage:process.env.REDIS_URL?'sha256 hash in Redis':'sha256 hash in process memory (set REDIS_URL to keep keys across restarts)',oneTime:true});
+      let key; try { key=await createActivationKey(); } catch(e) { return json(res,e.status||503,{ok:false,message:e.message}); }
+      return json(res,201,{ok:true,key,storage:process.env.REDIS_URL?'sha256 hash in Redis':'sha256 hash in process memory (set REDIS_URL to keep keys across restarts)',oneTime:true});
     }
     if(req.method==='POST'&&url.pathname==='/api/access/activate') {
       // A one-time key from the Admin dashboard approves this beta user and is then deleted.
       const body=await readBody(req); const email=String(body.email||'').trim().toLowerCase();
       if(!/^[^@\s]{1,64}@[^@\s]{1,190}$/.test(email)||typeof body.key!=='string') return json(res,400,{ok:false,message:'Send your email and the activation key.'});
-      if(!(await redeemActivationKey(body.key))) { AUTH_GUARD.fail(req); return json(res,403,{ok:false,message:'That activation key is not valid or was already used.'}); }
       await ACCESS.ready;
+      if(!ACCESS.isLoaded()) return json(res,503,{ok:false,message:'Activation is unavailable for a moment. Try again shortly.'});
+      const current=ACCESS.listUsers().find(u=>u.id===email);
+      if(current&&['revoked','suspended'].includes(current.betaStatus)) return json(res,403,{ok:false,message:'This account was suspended by the admin. An activation key cannot turn it back on.'});
+      let valid;
+      try { valid=await redeemActivationKey(body.key); } catch(e) { return json(res,e.status||503,{ok:false,message:e.message}); }
+      if(!valid) { AUTH_GUARD.fail(req); return json(res,403,{ok:false,message:'That activation key is not valid or was already used.'}); }
       const entitlement=ACCESS.setBetaStatus(email,'approved');
       ADMIN.audit('beta.activated_with_key',{user:email});
       return json(res,200,{ok:true,entitlement,message:'Activated. The key has been used up.'});
@@ -330,4 +345,4 @@ server.listen(PORT,()=>{
   console.log(keepAlive.state.enabled?`Keep-alive on: pinging own health every ${keepAlive.state.intervalMinutes} min so the free server never sleeps.`
     :ADMIN.flags().keepAlive?'Keep-alive off (no RENDER_EXTERNAL_URL or KEEP_ALIVE_URL).':'Keep-alive off (turned off in the Admin dashboard).');
 });
-RELIABILITY.installProcessGuards(server,{onStop:()=>keepAlive.stop&&keepAlive.stop()});
+RELIABILITY.installProcessGuards(server,{onStop:()=>{ if(keepAlive.stop) keepAlive.stop(); return ACCESS.flush(); }});

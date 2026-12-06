@@ -19,8 +19,9 @@ const KEY = 'k'.repeat(32);
   assert.equal(guard.blocked(req('2.2.2.2')), false, 'other addresses are not affected');
   clock += 1001;
   assert.equal(guard.blocked(req('1.1.1.1')), false, 'the block ends after the window');
-  assert.equal(clientIp(req('10.0.0.1', '6.6.6.6, 9.9.9.9')), '9.9.9.9', 'a faked first entry is ignored');
-  assert.equal(clientIp(req('10.0.0.1')), '10.0.0.1');
+  assert.equal(clientIp(req('10.0.0.1', '6.6.6.6, 9.9.9.9'), true), '9.9.9.9', 'behind the proxy a faked first entry is ignored');
+  assert.equal(clientIp(req('10.0.0.1', '9.9.9.9'), false), '10.0.0.1', 'without a trusted proxy the header is ignored');
+  assert.equal(clientIp(req('10.0.0.1'), true), '10.0.0.1');
 
   // Short personal keys are not accepted.
   process.env.JARVIS_PERSONAL_KEY = 'short-key';
@@ -43,6 +44,13 @@ const KEY = 'k'.repeat(32);
     assert.equal((await first.json()).entitlement.betaStatus, 'approved');
     assert.equal((await post('/api/access/activate', { email: 'other@example.com', key: made.key })).status, 403);
     assert.equal((await post('/api/access/activate', { email: 'bad', key: made.key })).status, 400);
+    // A user the admin suspended cannot turn themselves back on with a key, and the key is not used up.
+    const admin = { Authorization: `Bearer ${token}` };
+    assert.equal((await post('/api/beta/access', { email: 'mallory@example.com' })).status, 200);
+    assert.equal((await post('/api/admin/beta-access', { userId: 'mallory@example.com', status: 'revoked' }, admin)).status, 200);
+    const second = await (await post('/api/admin/activation-keys', {}, admin)).json();
+    assert.equal((await post('/api/access/activate', { email: 'mallory@example.com', key: second.key })).status, 403);
+    assert.equal((await post('/api/access/activate', { email: 'sita@example.com', key: second.key })).status, 200);
 
     // Ten wrong keys from one address: then even the right key gets 429 for a while.
     for (let i = 0; i < 9; i++) await post('/api/command', { text: 'show my emails' }, { 'X-Jarvis-Key': `wrong-${i}` });
