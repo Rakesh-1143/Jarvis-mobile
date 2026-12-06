@@ -222,7 +222,7 @@ public final class VoiceRecordActivity extends Activity {
             java.nio.ByteBuffer d = java.nio.ByteBuffer.allocate(dataLen).order(java.nio.ByteOrder.LITTLE_ENDIAN);
             for (short s : pcm) d.putShort(s);
             o.write(d.array());
-        } catch (Exception ex) { ErrorLog.ignored("VoiceRecordActivity.try", ex); }
+        } catch (Exception ex) { ErrorLog.ignored("VoiceRecordActivity.writeWav", ex); }
     }
 
     private void play() {

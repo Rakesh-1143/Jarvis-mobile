@@ -10,6 +10,8 @@
     // Errors worth trying the next model for. Anything else (bad key, blocked prompt) stops at once.
     const TEMPORARY = /high demand|temporar|quota|rate|unavailable|overload|busy|deprecated|not found/i;
     const noThinkingModels = new Set();
+    // No answer, or no new words for this long, counts as a failed request (then the next model is tried).
+    const STALL_MS = 20000;
 
     // Thinking setting per model (Gemini 3: "low"; Gemini 2.5 Flash: off). Unknown models get none.
     function thinkingFor(model) {
@@ -46,8 +48,11 @@
         };
     }
 
-    /** Reads a streaming response to the end, calling onPartial with the text so far. Returns the full text. */
-    async function readStream(response, onPartial) {
+    /**
+     * Reads a streaming response to the end, calling onPartial with the text so far. Returns the full text.
+     * idle() is called after every chunk so the caller's stall timer starts again.
+     */
+    async function readStream(response, onPartial, idle = () => {}) {
         const reader = response.body.getReader();
         const decoder = new TextDecoder();
         const feed = sseParser();
@@ -58,10 +63,17 @@
             text += added;
             onPartial(text);
         };
-        for (;;) {
-            const { value, done } = await reader.read();
-            if (done) { take(feed(decoder.decode(), true)); break; }
-            take(feed(decoder.decode(value, { stream: true })));
+        try {
+            for (;;) {
+                const { value, done } = await reader.read();
+                idle();
+                if (done) { take(feed(decoder.decode(), true)); break; }
+                take(feed(decoder.decode(value, { stream: true })));
+            }
+        } catch (e) {
+            // The user has already seen part of the answer: keep it rather than asking another model from scratch.
+            if (text) return `${text} … (the reply was cut off)`;
+            throw e;
         }
         return text;
     }
@@ -71,18 +83,22 @@
     }
 
     /**
-     * Asks Gemini for a chat reply. options: { apiKey, contents, system, onPartial, fetchImpl, models }.
+     * Asks Gemini for a chat reply. options: { apiKey, contents, system, onPartial, fetchImpl, models, stallMs }.
      * Streams when onPartial is given and the browser supports it. Resolves with the full reply text.
      */
-    async function ask({ apiKey, contents, system, onPartial = null, fetchImpl = root.fetch, models = MODEL_NAMES, stream = null }) {
+    async function ask({ apiKey, contents, system, onPartial = null, fetchImpl = root.fetch, models = MODEL_NAMES, stream = null, stallMs = STALL_MS }) {
         if (!apiKey) throw new Error("API key enter cheyyaledu.");
         const streaming = typeof onPartial === "function" && (stream ?? canStream(fetchImpl));
         let lastError = "AI connection failed.";
         for (const model of models) {
+            const abort = typeof AbortController === "function" ? new AbortController() : null;
+            let timer = null;
+            const idle = () => { clearTimeout(timer); if (abort) timer = setTimeout(() => abort.abort(), stallMs); };
             try {
                 const url = API_BASE + model + (streaming ? ":streamGenerateContent?alt=sse" : ":generateContent");
                 const send = (thinking) => fetchImpl(url, {
                     method: "POST",
+                    signal: abort?.signal,
                     headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
                     body: JSON.stringify({
                         systemInstruction: { parts: [{ text: system }] },
@@ -91,6 +107,7 @@
                     })
                 });
                 const thinking = noThinkingModels.has(model) ? null : thinkingFor(model);
+                idle();
                 let response = await send(thinking);
                 let error = response.ok ? null : await response.json().catch(() => ({}));
                 if (error && response.status === 400 && thinking && /thinking/i.test(error?.error?.message || "")) {
@@ -99,7 +116,7 @@
                     error = response.ok ? null : await response.json().catch(() => ({}));
                 }
                 if (response.ok) {
-                    const reply = streaming ? await readStream(response, onPartial) : textOf(await response.json());
+                    const reply = streaming ? await readStream(response, onPartial, idle) : textOf(await response.json());
                     if (reply) return reply;
                     lastError = "AI nundi reply raledu.";
                     continue;
@@ -107,7 +124,9 @@
                 lastError = error?.error?.message || `AI connection failed (${response.status}).`;
                 if (!TEMPORARY.test(lastError)) break;
             } catch (e) {
-                lastError = e.message;
+                lastError = abort?.signal.aborted ? "AI reply timed out." : e.message;
+            } finally {
+                clearTimeout(timer);
             }
         }
         throw new Error(lastError);

@@ -68,6 +68,28 @@ const jsonResponse = (data, status = 200) => ({ ok: status >= 200 && status < 30
   assert.equal(retried, 'plain');
   assert.ok(bodies[0].generationConfig && !bodies[1].generationConfig);
 
+  // A request that never answers times out and the next model is tried.
+  const hung = [];
+  const afterStall = await ask({ apiKey: KEY, contents: [], system: 's', models: ['slow', 'fast'], stallMs: 50, fetchImpl: (url, init) => {
+    hung.push(url);
+    if (url.includes('fast')) return Promise.resolve(jsonResponse({ candidates: [{ content: { parts: [{ text: 'quick' }] } }] }));
+    return new Promise((_, reject) => init.signal.addEventListener('abort', () => reject(new Error('aborted'))));
+  } });
+  assert.equal(afterStall, 'quick');
+  assert.equal(hung.length, 2);
+  await assert.rejects(ask({ apiKey: KEY, contents: [], system: 's', models: ['slow'], stallMs: 30,
+    fetchImpl: (url, init) => new Promise((_, reject) => init.signal.addEventListener('abort', () => reject(new Error('aborted')))) }), /timed out/);
+
+  // A stream that breaks after some words keeps them instead of starting over on another model.
+  let streamCalls = 0;
+  const enc = new TextEncoder();
+  const cut = await ask({ apiKey: KEY, contents: [], system: 's', stream: true, models: ['m1', 'm2'], onPartial: () => {}, fetchImpl: async () => {
+    streamCalls++;
+    return { ok: true, status: 200, body: (() => { let n = 0; return new ReadableStream({ pull(c) { if (n++ === 0) c.enqueue(enc.encode(event('Once upon'))); else c.error(new Error('connection reset')); } }); })() };
+  } });
+  assert.equal(streamCalls, 1);
+  assert.match(cut, /^Once upon … \(the reply was cut off\)$/);
+
   await assert.rejects(ask({ apiKey: '', contents: [], system: 's' }), /API key/);
   console.log('gemini-chat streaming tests passed');
 })().catch((e) => { console.error(e); process.exit(1); });
