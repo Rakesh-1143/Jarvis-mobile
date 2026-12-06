@@ -14,7 +14,7 @@ const MAX_LINES = 1000;
 // Older files still over the limit. The number is the most lines each may have; lower it when a file shrinks.
 const CEILINGS = {
   'android/app/src/main/java/com/growthos/jarvis/WakeWordService.java': 1420,
-  'frontend/script.js': 1230
+  'frontend/script.js': 1150
 };
 const SOURCE_DIRS = ['android/app/src', 'backend', 'frontend', 'desktop-agent', 'tests', 'scripts'];
 const SOURCE_EXT = new Set(['.java', '.kt', '.js', '.cjs', '.mjs', '.py']);

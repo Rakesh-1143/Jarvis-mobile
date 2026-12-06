@@ -22,7 +22,8 @@ for (const bad of [
   'AQ.' + 'a'.repeat(97), 'AIza' + 'a'.repeat(97),
 ]) assert.equal(validateShape.test(bad), false, `expected invalid shape: ${bad.slice(0, 8)}…`);
 
-assert.match(source, /"x-goog-api-key": apiKey/);
+const chat = fs.readFileSync(path.join(__dirname, "..", "frontend", "gemini-chat.js"), "utf8");
+assert.match(chat, /"x-goog-api-key": apiKey/);
 assert.match(source, /does not verify the key with Google/);
 assert.match(source, /Google has not verified it/);
 console.log('Gemini key format tests passed (shape-only; no credentials or API requests used).');

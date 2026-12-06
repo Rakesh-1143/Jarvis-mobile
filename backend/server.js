@@ -15,6 +15,7 @@ const TELEGRAM = require('./telegram');
 const DIGEST = require('./morning-digest');
 const RELIABILITY = require('./reliability');
 const { createAdminRoutes } = require('./admin-routes');
+const { createSafeCache } = require('./safe-cache');
 const { version: VERSION } = require('./package.json');
 
 // Every outbound call gives up after 10 s, so a slow provider can't hang the server.
@@ -77,7 +78,10 @@ async function whatsappRequest(path,payload) {
   const body=await r.json().catch(()=>({})); if(!r.ok) throw new Error(body.message||'WhatsApp bridge request failed'); return {...body,executed:true};
 }
 const { weatherWord } = DIGEST;
-async function liveTool(tool, text) {
+// Dictionary, Wikipedia and currency answers are reused for a short time (backend/safe-cache.js); weather, Bitcoin and news never are.
+const LIVE_CACHE = createSafeCache();
+function liveTool(tool, text) { return LIVE_CACHE.wrap(tool, text, () => fetchLiveTool(tool, text)); }
+async function fetchLiveTool(tool, text) {
   try {
     if (tool === 'bitcoin') { const r=await fetch('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=inr'); if(!r.ok) throw new Error('provider unavailable'); const d=await r.json(); const v=d?.bitcoin?.inr; if(typeof v!=='number') throw new Error('value unavailable'); return {executed:true,tool,message:`Bitcoin price: ₹${v.toLocaleString('en-IN')} (live provider result).`,source:'CoinGecko'}; }
     if (tool === 'currency') { const pair=text.match(/(\d+(?:\.\d+)?)\s*(USD|EUR|GBP|AED|INR)\s*(?:to|in)\s*(INR|USD|EUR|GBP|AED)/i); if(!pair) return {executed:false,tool,message:'Please say an amount and currencies, for example: convert 100 USD to INR.'}; const amount=Number(pair[1]), from=pair[2].toUpperCase(), to=pair[3].toUpperCase(); const r=await fetch(`https://api.frankfurter.app/latest?amount=${amount}&from=${from}&to=${to}`); if(!r.ok) throw new Error('provider unavailable'); const d=await r.json(); const value=d?.rates?.[to]; if(typeof value!=='number') throw new Error('value unavailable'); return {executed:true,tool,message:`${amount} ${from} = ${value.toLocaleString('en-IN')} ${to} (live provider result).`,source:'Frankfurter'}; }
