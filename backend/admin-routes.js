@@ -6,8 +6,8 @@
 // - Every /api/admin/* and WhatsApp control route needs the server token (Authorization: Bearer JARVIS_API_TOKEN).
 // - Public routes only read safe status or record a *pending* beta request; nothing here approves access,
 //   charges money, or sends a WhatsApp message.
-// - Users and the audit log live in server memory (reset on restart). Feature flags are kept in Redis when
-//   REDIS_URL is set (the same store as Google tokens), otherwise in memory.
+// - Users, usage and feature flags are kept in Redis when REDIS_URL is set (the same store as Google tokens),
+//   otherwise in memory. The audit log lives in server memory only (reset on restart).
 const ACCESS = require('./auth-entitlements');
 const BILLING = require('./billing');
 const WA = require('./whatsapp-bridge');
@@ -139,11 +139,17 @@ function createAdminRoutes({ authorized, json, readBody, statusRows = async () =
     if (m === 'GET' && p === '/api/admin/privacy/export') {
       audit('privacy.export');
       const users = ACCESS.listUsers();
-      return json(res, 200, { ok: true, message: `Export ready: ${users.length} user record(s) and ${auditLog.length} audit entries. Nothing else is stored on this server.`, data: { users, audit: auditLog.slice(0, 200) } }), true;
+      return json(res, 200, { ok: true, message: `Export ready: ${users.length} user record(s) and ${auditLog.length} audit entries. Google tokens and feature flags are also stored; no messages or emails are.`, data: { users, audit: auditLog.slice(0, 200) } }), true;
     }
     if (m === 'POST' && p === '/api/admin/privacy/delete') {
-      audit('privacy.delete_requested');
-      return json(res, 200, { ok: true, deleted: false, message: 'Request logged. User records live only in server memory and are cleared on the next restart; nothing was deleted now.' }), true;
+      const body = await readBody(req);
+      const id = String(body.userId || body.email || '').trim().toLowerCase();
+      if (!id) return json(res, 400, { ok: false, deleted: false, message: 'Send the userId (email) to delete.' }), true;
+      if (!ACCESS.isLoaded()) return json(res, 503, { ok: false, deleted: false, message: 'Saved users are not readable right now, so nothing was deleted. Try again shortly.' }), true;
+      const deleted = ACCESS.deleteUser(id);
+      await ACCESS.flush();
+      audit('privacy.deleted', { user: id, deleted });
+      return json(res, 200, { ok: true, deleted, message: deleted ? 'The user record and their usage were deleted, including the saved copy.' : 'No record was found for that user.' }), true;
     }
     if (m === 'GET' && p === '/api/whatsapp/policy') return json(res, 200, { ok: true, policy: WA.status() }), true;
     if (m === 'GET' && p === '/api/whatsapp/bridge/audit') return json(res, 200, { ok: true, entries: WA.auditEntries() }), true;
