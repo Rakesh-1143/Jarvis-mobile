@@ -112,4 +112,4 @@ async function handle(body, personalKey) {
   }
 }
 
-module.exports = { detect, handle, parseSend, parseNote, parseQuery, configured: { telegram: TELEGRAM.configured, notion: NOTION.configured } };
+module.exports = { detect, handle, keyOk, parseSend, parseNote, parseQuery, configured: { telegram: TELEGRAM.configured, notion: NOTION.configured } };

@@ -32,7 +32,8 @@ function createAdminRoutes({ authorized, json, readBody, statusRows = async () =
 
   const ready = (async () => {
     try { const saved = JSON.parse((await store.get(FLAGS_KEY)) || '{}'); flags = cleanFlags({ ...flags, ...saved }); }
-    catch (_) { /* keep defaults */ }
+    catch (e) { console.error('Feature flags could not be read, using defaults:', e.message); }
+    await ACCESS.ready; // saved beta users
     onFlagsChanged(flags);
   })();
 
@@ -45,12 +46,13 @@ function createAdminRoutes({ authorized, json, readBody, statusRows = async () =
   // Public reads must not create users (a stranger could fill memory), so unknown ids get a default answer.
   function safeEntitlement(id) {
     if (userExists(id)) return ACCESS.entitlement(id);
-    return { userId: id, email: '', betaStatus: 'pending', entitlement: 'assistant.core', plan: { ...ACCESS.PLANS.beta }, active: false, source: 'process-memory-scaffolding' };
+    return { userId: id, email: '', betaStatus: 'pending', entitlement: 'assistant.core', plan: { ...ACCESS.PLANS.beta }, active: false, source: ACCESS.storage };
   }
 
   async function handle(req, res, url) {
     const p = url.pathname, m = req.method;
     const deny = () => json(res, 401, { ok: false, message: 'Admin access requires the server token.' });
+    if (p.startsWith('/api/beta/') || p === '/api/entitlements/status') await ACCESS.ready;
 
     // ---------- public, read-only or pending-only ----------
     if (m === 'GET' && (p === '/api/beta/access' || p === '/api/entitlements/status')) return json(res, 200, { ok: true, entitlement: safeEntitlement(ACCESS.userId(req)) }), true;
@@ -90,7 +92,7 @@ function createAdminRoutes({ authorized, json, readBody, statusRows = async () =
       const body = await readBody(req);
       const before = flags;
       flags = cleanFlags({ ...flags, ...body });
-      try { await store.set(FLAGS_KEY, JSON.stringify(flags)); } catch (_) { /* memory still has them */ }
+      try { await store.set(FLAGS_KEY, JSON.stringify(flags)); } catch (e) { console.error('Feature flags not saved (memory still has them):', e.message); }
       const changed = Object.keys(flags).filter((k) => flags[k] !== before[k]);
       audit('flags.updated', { changed: changed.join(', ') || 'none' });
       onFlagsChanged(flags);

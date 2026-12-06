@@ -13,7 +13,13 @@ The repository contains a static frontend and a private Node backend. The intend
    - start command: `npm start`
    - health check: `/api/health`
 2. Keep `JARVIS_API_TOKEN` secret. The Blueprint generates one; do not copy it into the frontend or GitHub.
-3. Set `ALLOWED_ORIGIN` to the final HTTPS frontend origin (for example `https://<project>.vercel.app`).
+3. `ALLOWED_ORIGIN` is the list of websites (comma-separated) whose pages may call the API from a browser. If unset it
+   is `https://rakesh-1143.github.io` (the app's own GitHub Pages site), never every website. Add another origin only
+   if the frontend moves, for example `https://rakesh-1143.github.io,https://<project>.vercel.app`.
+   Set `JARVIS_PERSONAL_KEY` too: Gmail, Calendar and Drive answers, and connecting or disconnecting a Google account,
+   need this key (the app sends it from Connectors → Personal key) or the server token. Without it they are refused.
+   Set `REDIS_URL` (Render Key Value) so Google tokens, beta users, usage, activation keys and feature flags survive
+   restarts and deploys; without it they live in memory only.
 4. Leave `WPP_BRIDGE_URL`, `WPP_BRIDGE_TOKEN`, and `WPP_SELF_CHAT_ID` blank until a private bridge is deliberately provisioned.
 5. Verify the public Render URL returns `ok: true` from `/api/health`.
 
