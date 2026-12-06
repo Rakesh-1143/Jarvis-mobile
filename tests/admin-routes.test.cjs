@@ -76,7 +76,10 @@ const { startServer } = require('./helpers/start-server.cjs');
     assert.equal((await call('POST', '/api/admin/logout')).status, 200);
     const exp = await call('GET', '/api/admin/privacy/export');
     assert.equal(exp.body.data.users.length, 2);
-    assert.equal((await call('POST', '/api/admin/privacy/delete')).body.deleted, false);
+    assert.equal((await call('POST', '/api/admin/privacy/delete', {})).status, 400);
+    assert.equal((await call('POST', '/api/admin/privacy/delete', { userId: 'nobody@example.com' })).body.deleted, false);
+    assert.equal((await call('POST', '/api/admin/privacy/delete', { userId: 'asha@example.com' })).body.deleted, true);
+    assert.equal((await call('GET', '/api/admin/privacy/export')).body.data.users.length, 1);
     const pol = await call('GET', '/api/whatsapp/policy');
     assert.deepEqual([pol.body.policy.mode, pol.body.policy.paused], ['manual_draft_only', true]);
     assert.equal((await call('GET', '/api/whatsapp/bridge/status', undefined, {})).body.bridge.status, 'not_connected');
@@ -87,8 +90,9 @@ const { startServer } = require('./helpers/start-server.cjs');
     assert.deepEqual([checkout.status, checkout.body.code], [503, 'BILLING_DISABLED']);
 
     // The browser may send PATCH (CORS preflight allows it).
-    const pre = await fetch(`${base}/api/admin/users/x`, { method: 'OPTIONS' });
+    const pre = await fetch(`${base}/api/admin/users/x`, { method: 'OPTIONS', headers: { Origin: 'https://rakesh-1143.github.io' } });
     assert.match(pre.headers.get('access-control-allow-methods'), /PATCH/);
+    assert.equal(pre.headers.get('access-control-allow-origin'), 'https://rakesh-1143.github.io');
     // Activation keys (handled before the admin routes) still work.
     assert.match((await call('POST', '/api/admin/activation-keys', {})).body.key, /^JARVIS-/);
     assert.equal((await call('GET', '/api/admin/nothing-here')).status, 404);

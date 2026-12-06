@@ -487,12 +487,21 @@ public final class AssistantSetupActivity extends Activity {
                 : "Off";
         row("Unlock by voice (\"Hey Jarvis, unlock my phone\")", state + (control || VoiceUnlock.MODE_OFF.equals(m) ? "" : " · needs Jarvis control"),
                 VoiceUnlock.MODE_OFF.equals(m) ? null : control);
+        note("Security warning: voice unlock is weaker than your lock screen. Anyone nearby can hear what you say, and a "
+                + "recording of your voice can be played back to unlock the phone. Keep it off unless you need it hands-free, "
+                + "and never use it in public.");
         note("Works only with a number PIN lock. After a restart Android always asks for the PIN once. After "
                 + VoiceUnlock.MAX_WRONG + " wrong tries, voice unlock waits until you unlock the phone yourself.");
         button("Use: say my PIN out loud", v -> confirm("Say your PIN out loud?",
-                "Jarvis will ask for your PIN and type what it hears. Nothing is saved. Anyone near you will hear your real PIN.",
+                "Jarvis will ask for your PIN and type what it hears. Nothing is saved.\n\nRisk: anyone near you will hear your real PIN, "
+                        + "and can then unlock your phone by hand. Use this only when you are alone.",
                 () -> { VoiceUnlock.useSayPin(this); render(); }));
-        button(VoiceUnlock.MODE_SECRET.equals(m) ? "Change secret password or PIN" : "Use: a secret password", v -> secretDialog());
+        button(VoiceUnlock.MODE_SECRET.equals(m) ? "Change secret password or PIN" : "Use: a secret password", v -> {
+            if (VoiceUnlock.MODE_SECRET.equals(m)) { secretDialog(); return; }
+            confirm("Unlock with a secret password?", "Your PIN is saved encrypted in the phone's secure hardware, and Jarvis types it "
+                    + "when it hears your password.\n\nRisk: someone who hears or records you saying the password can unlock your phone. "
+                    + "Pick words you never say in other sentences.", this::secretDialog);
+        });
         if (!VoiceUnlock.MODE_OFF.equals(m)) button("Turn off voice unlock", v -> { VoiceUnlock.turnOff(this); Toast.makeText(this, "Voice unlock is off. The saved PIN was deleted.", Toast.LENGTH_LONG).show(); render(); });
     }
 

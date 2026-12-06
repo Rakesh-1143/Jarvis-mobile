@@ -74,10 +74,11 @@ function installProcessGuards(server, { log = console, exit = (code) => process.
     if (closing) return;
     closing = true;
     log.log(`${why}: finishing open requests, then exiting.`);
-    try { onStop(); } catch (_) { /* best effort */ }
+    // onStop may return a promise (for example saving pending changes); exit waits for it, up to graceMs.
+    const stopped = Promise.resolve().then(onStop).catch((e) => log.error('Shutdown step failed:', e && e.message));
     const force = setTimeout(() => exit(code), graceMs);
     if (force.unref) force.unref();
-    server.close(() => { clearTimeout(force); exit(code); });
+    server.close(() => { stopped.then(() => { clearTimeout(force); exit(code); }); });
     if (typeof server.closeIdleConnections === 'function') server.closeIdleConnections();
   };
   proc.on('SIGTERM', () => shutdown('SIGTERM received', 0));
