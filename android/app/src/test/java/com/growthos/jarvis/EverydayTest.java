@@ -111,7 +111,7 @@ public class EverydayTest {
             {"thanks a lot", "CANCEL"},
             {"that's all for now", "CANCEL"},
             {"never mind", "CANCEL"},
-            {"stop listening", "STOP_LISTENING"},
+            {"stop listening", "END_SESSION"},
             {"repeat that", "REPEAT"},
             {"say that again", "REPEAT"},
             // telugu-english

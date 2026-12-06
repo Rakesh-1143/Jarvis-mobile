@@ -226,12 +226,20 @@ final class FastEars {
         }
     }
 
-    /** One spoken command. Used only by the audio thread. */
+    /**
+     * One spoken command. Used only by the audio thread.
+     *
+     * It can be primed with the seconds of sound before "Hey Jarvis" ({@link #prime}), so a sentence like
+     * "open YouTube hey Jarvis" is heard whole. Hearing only the wake phrase and then a pause does not end
+     * the command: Jarvis keeps listening for the words that follow.
+     */
     static final class Session {
         private final OnlineRecognizer r;
         private final OnlineStream s;
         private final float[] buf = new float[WakeWordEngine.CHUNK];
         private String text = "";
+        /** Words of earlier parts that ended while priming (older talk, kept only for the wake check). */
+        private String earlier = "";
         private long fed;
 
         Session(OnlineRecognizer r) {
@@ -241,8 +249,7 @@ final class FastEars {
             s.acceptWaveform(new float[SAMPLE_RATE / 2], SAMPLE_RATE);
         }
 
-        /** Feeds 80 ms of audio. Returns true when the command has ended (pause after words, or nothing said). */
-        boolean feed(short[] pcm) {
+        private boolean decode(short[] pcm) {
             for (int i = 0; i < pcm.length; i++) buf[i] = pcm[i] / 32768f;
             s.acceptWaveform(buf, SAMPLE_RATE);
             fed += pcm.length;
@@ -251,12 +258,39 @@ final class FastEars {
             return r.isEndpoint(s);
         }
 
+        private void restart() {
+            r.reset(s);
+            text = "";
+        }
+
+        /**
+         * Feeds 80 ms of sound from before the wake word. A pause inside it starts a new part, so talk from
+         * several seconds earlier ("...and then. Hey Jarvis") is not glued to the command.
+         */
+        void prime(short[] pcm) {
+            if (decode(pcm)) { earlier = (earlier + " " + text).trim(); restart(); }
+        }
+
+        /** Feeds 80 ms of audio. Returns true when the command has ended (pause after words, or nothing said). */
+        boolean feed(short[] pcm) {
+            boolean end = decode(pcm);
+            // "Hey Jarvis" ... (pause, waiting for the beep) ... "open camera": the pause after the wake phrase
+            // alone is not the end of the command.
+            if (end && "".equals(WakePhrase.command(text))) { restart(); return false; }
+            return end;
+        }
+
         /** Words heard so far, lower case. */
         String text() { return text; }
 
+        /** Everything heard, including parts that ended while priming (for confirming a soft wake). */
+        String everything() { return (earlier + " " + text).trim(); }
+
         long millis() { return fed * 1000L / SAMPLE_RATE; }
 
-        void close() { try { s.release(); } catch (Throwable ignored) { } }
+        void close() {
+            try { s.release(); } catch (Throwable t) { android.util.Log.w("JarvisFastEars", "stream release failed", t); }
+        }
     }
 
     /** "OPEN  WHATSAPP" -> "open whatsapp". */

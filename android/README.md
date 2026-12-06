@@ -107,6 +107,21 @@ No bundled Porcupine/Vosk/wake-word model was added: shipping one would require 
 - **Interrupt (barge-in):** say "Hey Jarvis" while Jarvis talks or waits for Gemini; it stops and listens. Echo
   cancelling is turned on where the phone supports it.
 - **Speaking:** long answers are spoken sentence by sentence, so the first words start sooner.
+- **"Hey Jarvis" anywhere in a sentence:** the microphone keeps the last ~3 s of sound in memory (never saved or
+  sent). On a wake, that sound goes into fast listening first, so "open YouTube hey Jarvis" and "hey Jarvis open
+  YouTube" both work. The wake phrase is removed from wherever it was said (`WakePhrase`). Words after it win; if
+  nothing follows, the words just before it are used.
+- **Two-stage wake:** inside a fast sentence the wake model scores only 0.3-0.45. A score from 0.25 is checked by
+  fast listening on the last 3 s, and wakes Jarvis only if it really heard "Jarvis".
+- **Conversation mode (10 minutes):** after "Hey Jarvis", Jarvis keeps taking commands without the wake word for 10
+  minutes; each command restarts the clock (`ActiveSession`). Short background talk that is no command ("yeah okay")
+  is ignored. The notification shows how many minutes are left.
+- **Stop Jarvis:** "Stop Jarvis", "Jarvis stop", "stop listening", "go to sleep", "that's all Jarvis", "bye Jarvis"
+  end conversation mode; Jarvis goes back to waiting for "Hey Jarvis". Only "turn off Jarvis" / "disable wake word"
+  switches always-on listening off.
+- **Fast listening downloads itself on Wi-Fi** (once, retried every 6 h) unless it was removed or switched off on
+  the setup screen. Without it, conversation mode and Stop Jarvis still work with the Google recognizer, but words
+  said *before* "Hey Jarvis" can't be recovered and soft wakes are not double-checked.
 
 ### Plug-in interface for other features (`VoiceBus`)
 

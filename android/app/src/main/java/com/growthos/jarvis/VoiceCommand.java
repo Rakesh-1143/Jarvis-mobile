@@ -11,7 +11,7 @@ public final class VoiceCommand {
     public enum Type { OPEN_APP, SEND_MESSAGE, SEARCH, SCROLL, PLAY_ITEM, MEDIA, BACK, CALL, CALL_CONTROL, TIME, DATE, BATTERY, VOLUME, TORCH, ALARM, TIMER, SETTINGS, ASK_APP,
         READ_NOTIFICATIONS, WHATSAPP_CALL, REMINDER, NOTE, READ_NOTES, CLEAR_NOTES, NAVIGATE, WEATHER, PHOTO, HELP, SET_NAME, SPEECH_SPEED, TAP, TYPE, HOME, RECENTS, NOTIFICATIONS, READ_SCREEN, REPEAT, SCREENSHOT, LOCK, UNLOCK, CHANGE_VOICE,
         BRIEFING, NEXT_ALARM, CALENDAR, DND, RINGER, CALCULATE, MISSED_CALLS, CALL_BACK, REMEMBER, FORGET, READ_MEMORY, SCREEN_TASK,
-        LEARNED, RESET_LEARNING, TEACH, CORRECT, STOP_LISTENING, CANCEL, DAILY_BRIEFING,
+        LEARNED, RESET_LEARNING, TEACH, CORRECT, STOP_LISTENING, END_SESSION, CANCEL, DAILY_BRIEFING,
         ROUTINE_SAVE, ROUTINE_LIST, ROUTINE_DELETE, EXPENSE_ADD, EXPENSE_TOTAL, EXPENSE_UNDO, RECALL,
         LIST_ADD, LIST_READ, LIST_REMOVE, LIST_CLEAR, REMINDER_PLAN, REMINDER_LIST, REMINDER_DELETE,
         CONVERT, DAYS_UNTIL, DAY_OF, MESSAGES_FROM, QUIET_FOR, BATTERY_ALERT, REPLY, CHANCE, SPELL, NOTE_FIND,
@@ -62,7 +62,43 @@ public final class VoiceCommand {
 
     private static final Pattern OPEN = Pattern.compile("^(?:please\\s+)?(?:can you\\s+)?(?:open|launch|start|run|show)\\s+(?:up\\s+)?(.+?)(?:\\s+(?:app|application))?(?:\\s+please)?$");
     private static final Pattern OPEN_SUFFIX = Pattern.compile("^(.+?)\\s+(?:open|kholo|open karo|open cheyyi|open chey)$");
-    private static final Pattern STOP = Pattern.compile("^(?:stop|turn off|disable)\\s+(?:listening|jarvis|kalki|wake word)$");
+    /** Switches the always-on listening off completely ("turn off Jarvis", "disable wake word"). */
+    private static final Pattern STOP = Pattern.compile("^(?:turn off|switch off|disable|shut down)\\s+(?:the\\s+)?(?:listening|jarvis|kalki|wake word|hey jarvis|always on listening)$");
+    /**
+     * Ends conversation mode; Jarvis goes back to waiting for "Hey Jarvis" ("stop jarvis", "jarvis stop",
+     * "stop listening", "go to sleep", "that's all jarvis", "bye jarvis").
+     */
+    private static final String WAKE_NAME = "(?:jarvis|kalki)";
+    private static final Pattern END_SESSION = Pattern.compile("^(?:(?:ok|okay|thanks|thank you|no|hey|alright|all right)\\s+)*(?:"
+            + "(?:stop|stop listening|stop it|go to sleep|sleep|that's all|thats all|that's it|thats it|bye|bye bye|goodbye|good bye|dismiss|you can stop|you can stop listening|be quiet|shut up|enough)\\s+" + WAKE_NAME
+            + "|" + WAKE_NAME + "\\s+(?:stop|stop listening|go to sleep|sleep|that's all|thats all|that's it|thats it|bye|bye bye|goodbye|good bye|dismiss|be quiet|shut up|enough)"
+            + "|stop listening|go to sleep|you can stop listening|stop listening to me|nothing else|goodbye|good bye|bye bye|vinadam aapu|vinatam aapu)"
+            + "(?:\\s+(?:now|please|for now|jarvis|kalki|boss))*$");
+
+    /** "...stop jarvis" at the end of a longer stretch (Jarvis's own voice or other talk may come before it). */
+    private static final Pattern ENDS_WITH_STOP = Pattern.compile("(?:^|\\s)(?:(?:stop|stop listening|go to sleep|that's all|thats all|bye|goodbye|be quiet|shut up|enough)\\s+" + WAKE_NAME
+            + "|" + WAKE_NAME + "\\s+(?:stop|stop listening|go to sleep|be quiet|shut up|enough))$");
+
+    /** "Turn off Jarvis": switch the always-on listening off completely. */
+    public static boolean isTurnOff(String heard) {
+        if (heard == null) return false;
+        String t = heard.toLowerCase(Locale.ROOT).replaceAll("[.!?,]+", " ").replaceAll("\\s+", " ").trim().replaceFirst("^(?:hey\\s+)?(?:jarvis|kalki)\\s+", "");
+        return STOP.matcher(t).matches();
+    }
+
+    /** Like {@link #isEndSession} but also true when the stop phrase only ends the sentence ("... stop jarvis"). */
+    public static boolean endsWithStop(String heard) {
+        if (heard == null) return false;
+        String t = heard.toLowerCase(Locale.ROOT).replaceAll("[.!?,]+", " ").replaceAll("\\s+", " ").trim();
+        return isEndSession(t) || ENDS_WITH_STOP.matcher(t).find();
+    }
+
+    /** "Stop Jarvis" and friends: end conversation mode (not the whole service). */
+    public static boolean isEndSession(String heard) {
+        if (heard == null) return false;
+        String t = heard.toLowerCase(Locale.ROOT).replaceAll("[.!?,]+", " ").replaceAll("\\s+", " ").trim();
+        return END_SESSION.matcher(t).matches();
+    }
     private static final Pattern SCROLL = Pattern.compile("^(?:scroll|swipe|go|move)\\s*(down|up|more|further|below|above|back up)?(?:\\s+(?:more|again|a bit|a little|a little bit|little|bit|slowly|please|the page|the list))*$|^(?:(?:go to |show )?(?:the )?next page|show more|more videos|more results)$");
     private static final String ORDINAL = "(first|second|third|fourth|fifth|sixth|1st|2nd|3rd|4th|5th|6th|one|two|three|four|five|six|[1-6]|top|this|that|the)";
     private static final String REAL_ORDINAL = "(first|second|third|fourth|fifth|sixth|1st|2nd|3rd|4th|5th|6th|top)";
@@ -78,6 +114,8 @@ public final class VoiceCommand {
     public static VoiceCommand parse(String text) {
         // Punctuation goes, except a dot inside a number ("99.50 rupees", "6.30").
         String t = text == null ? "" : text.toLowerCase(Locale.ROOT).replaceAll("(?<!\\w)\\.|\\.(?!\\w)", " ").replaceAll("[!?,]+", " ").replaceAll("\\s+", " ").trim();
+        if (isEndSession(t)) return new VoiceCommand(Type.END_SESSION, "");
+        if (isTurnOff(t)) return new VoiceCommand(Type.STOP_LISTENING, "");
         t = t.replaceFirst("^(?:hey\\s+)?(?:jarvis|kalki)\\s+", "");
         // Polite starts: "can you", "please", "I want to", "boss" ...
         String before;
@@ -238,7 +276,7 @@ public final class VoiceCommand {
 
     private static boolean usableStep(VoiceCommand c) {
         switch (c.type) {
-            case UNKNOWN: case CANCEL: case STOP_LISTENING: case HELP: case ROUTINE_SAVE: case ROUTINE_LIST: case ROUTINE_DELETE:
+            case UNKNOWN: case CANCEL: case STOP_LISTENING: case END_SESSION: case HELP: case ROUTINE_SAVE: case ROUTINE_LIST: case ROUTINE_DELETE:
             case AUTOMATION_SAVE: case AUTOMATION_LIST: case AUTOMATION_DELETE: return false;
             default: return !PRONOUN.matcher(c.target).matches();
         }
@@ -405,6 +443,7 @@ public final class VoiceCommand {
     private static VoiceCommand parseText(String t) {
         VoiceCommand daily = dailyBriefing(t);
         if (daily != null) return daily;
+        if (isEndSession(t)) return new VoiceCommand(Type.END_SESSION, "");
         if (STOP.matcher(t).matches()) return new VoiceCommand(Type.STOP_LISTENING, "");
         if (CANCEL.matcher(t).matches()) return new VoiceCommand(Type.CANCEL, "");
         if (THANKS.matcher(t).matches()) return new VoiceCommand(Type.CANCEL, "thanks");
@@ -604,7 +643,7 @@ public final class VoiceCommand {
     /** Commands worth repeating or undoing (not questions about the last one, not stop/cancel). */
     public static boolean remembered(Type t) {
         switch (t) {
-            case AGAIN: case UNDO: case IT_SWITCH: case REPEAT: case CANCEL: case STOP_LISTENING: case HELP: case UNKNOWN: case READINESS: return false;
+            case AGAIN: case UNDO: case IT_SWITCH: case REPEAT: case CANCEL: case STOP_LISTENING: case END_SESSION: case HELP: case UNKNOWN: case READINESS: return false;
             default: return true;
         }
     }
@@ -1038,7 +1077,7 @@ public final class VoiceCommand {
             case READ_NOTIFICATIONS: case WEATHER:
                 return new VoiceCommand(type, t);
             case BACK: case HOME: case RECENTS: case NOTIFICATIONS: case READ_SCREEN: case TIME: case DATE: case BATTERY:
-            case READ_NOTES: case CLEAR_NOTES: case HELP: case STOP_LISTENING: case CANCEL: case REPEAT: case SCREENSHOT: case LOCK:
+            case READ_NOTES: case CLEAR_NOTES: case HELP: case STOP_LISTENING: case END_SESSION: case CANCEL: case REPEAT: case SCREENSHOT: case LOCK:
             case BRIEFING: case NEXT_ALARM: case MISSED_CALLS: case CALL_BACK: case READ_MEMORY:
                 return new VoiceCommand(type, "");
             default:
