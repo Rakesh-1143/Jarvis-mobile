@@ -264,7 +264,7 @@ final class OrganizerCommands {
                 }));
                 return;
             }
-            case TEACH: { s.learnAppName(heard, c.target, c.message, apps, false); return; }
+            case TEACH: { s.talk.learnAppName(heard, c.target, c.message, apps, false); return; }
             case CORRECT: {
                 boolean recent = !s.lastOpenSpoken.isEmpty() && SystemClock.elapsedRealtime() - s.lastOpenAt < WakeWordService.CORRECTION_MS;
                 boolean shortName = c.target.isEmpty() || c.target.split(" ").length <= 3;
@@ -277,12 +277,12 @@ final class OrganizerCommands {
                 }
                 final String said = s.lastOpenSpoken;
                 Learning.forgetApp(s, said);
-                if (!c.target.isEmpty()) { s.learnAppName(heard, said, c.target, apps, true); return; }
+                if (!c.target.isEmpty()) { s.talk.learnAppName(heard, said, c.target, apps, true); return; }
                 final List<AppMatcher.App> a0 = apps;
                 s.say("Sorry Boss. Which app did you mean?", () -> s.listen(r -> {
                     String w = r.isEmpty() || r.get(0) == null ? "" : r.get(0).trim();
                     if (w.isEmpty() || VoiceCommand.parse(w).type == VoiceCommand.Type.CANCEL) { s.remember(heard, "correction cancelled; forgot " + said); s.say("Okay Boss. I won't guess that one again.", s::endInteraction); return; }
-                    s.learnAppName(heard + " -> " + w, said, w.replaceFirst("(?i)^(?:open|i meant|i mean)\\s+", ""), a0, true);
+                    s.talk.learnAppName(heard + " -> " + w, said, w.replaceFirst("(?i)^(?:open|i meant|i mean)\\s+", ""), a0, true);
                 }));
                 return;
             }

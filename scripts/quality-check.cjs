@@ -2,7 +2,7 @@
 'use strict';
 // Repository quality gate, run by CI on every push and pull request (and locally: node scripts/quality-check.cjs).
 // It fails when:
-//  - a source file grows past MAX_LINES (two older files have a fixed ceiling until they are split; they may shrink, never grow),
+//  - a source file grows past MAX_LINES,
 //  - a catch block is completely empty (log the error, or write a comment that says why it is safe to ignore),
 //  - something that looks like a real API key or token is committed,
 //  - a backend response allows every origin (CORS "*"),
@@ -12,11 +12,8 @@ const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
 const MAX_LINES = 1000;
-// Older files still over the limit. The number is the most lines each may have; lower it when a file shrinks.
-const CEILINGS = {
-  'android/app/src/main/java/com/growthos/jarvis/WakeWordService.java': 1400,
-  'frontend/script.js': 1160
-};
+// Files allowed over the limit while they are split (none today). The number is the most lines each may have.
+const CEILINGS = {};
 const SOURCE_DIRS = ['android/app/src', 'backend', 'frontend', 'desktop-agent', 'tests', 'scripts'];
 const ROOT_FILES = ['site.js', 'launch-config.js'];
 const SOURCE_EXT = new Set(['.java', '.kt', '.js', '.cjs', '.mjs', '.py']);

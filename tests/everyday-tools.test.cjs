@@ -23,4 +23,8 @@ assert.equal(T.detectEverydayTool('motivate me'), 'motivation');
 assert.equal(T.explicit('motivate me', 'motivation'), true);
 assert.equal(T.explicit('inspire me today', 'motivation'), true);
 assert.equal(T.explicit('quotes are nice', 'motivation'), false);
+// "play X on youtube" searches for X (it was missed before); nothing auto-plays.
+assert.equal(T.detectEverydayTool('play believer on youtube'), 'youtubeSearch');
+assert.match(T.runLocalTool('youtubeSearch', 'play believer on youtube').url, /search_query=believer$/);
+assert.match(T.runLocalTool('youtubeSearch', 'youtube song kesariya').url, /search_query=kesariya$/);
 console.log('everyday tools explicit-request tests passed');

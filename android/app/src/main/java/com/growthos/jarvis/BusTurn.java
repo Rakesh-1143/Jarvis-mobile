@@ -1,0 +1,47 @@
+package com.growthos.jarvis;
+
+import java.util.Locale;
+
+/** The Turn given to VoiceBus handlers. Everything runs on the main thread and only while this command is current. */
+final class BusTurn implements VoiceBus.Turn {
+    private final WakeWordService s;
+    private final int id;
+    private boolean finished;
+
+    BusTurn(WakeWordService s, int id) { this.s = s; this.id = id; }
+
+    @Override public boolean active() { return !finished && id == s.turn && s.mode == WakeWordService.Mode.RESPONDING && !s.stopping; }
+
+    private void keepAlive() { s.main.removeCallbacks(s.watchdog); s.main.postDelayed(s.watchdog, WakeWordService.RESPONSE_WATCHDOG_MS); }
+
+    @Override public void say(String text) {
+        s.main.post(() -> { if (!active()) return; finished = true; keepAlive(); s.say(text, s::endInteraction); });
+    }
+
+    @Override public void ask(String text, java.util.function.Consumer<String> answer) {
+        s.main.post(() -> {
+            if (!active()) return;
+            keepAlive();
+            s.say(text, () -> s.listen(r -> {
+                if (!active()) return;
+                keepAlive();
+                answer.accept(r.isEmpty() || r.get(0) == null ? "" : r.get(0).toLowerCase(Locale.ROOT));
+            }));
+        });
+    }
+
+    @Override public void done() { s.main.post(() -> { if (!active()) return; finished = true; s.endInteraction(); }); }
+
+    @Override public void sayThen(String text, Runnable next) {
+        s.main.post(() -> { if (!active()) return; keepAlive(); s.say(text, () -> { if (active()) { keepAlive(); next.run(); } }); });
+    }
+
+    @Override public void working() {
+        s.main.post(() -> {
+            if (!active()) return;
+            s.main.removeCallbacks(s.watchdog);
+            s.main.postDelayed(s.watchdog, WakeWordService.RESPONSE_WATCHDOG_MS + 30000); // a Gemini step can take up to ~45 s on slow internet
+            s.ensureMic(); // "Hey Jarvis" stops the job
+        });
+    }
+}

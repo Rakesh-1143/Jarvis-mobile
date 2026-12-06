@@ -40,7 +40,6 @@ document.addEventListener("DOMContentLoaded", () => {
         "ఆపు", "ఆపేయి", "ఆపండి", "చాలు", "వాయిస్ ఆపు", "వాయిస్ ఆపేయి", "వాయిస్ ఆపండి", "మాట్లాడటం ఆపు", "మాట్లాడడం ఆపండి", "వినడం ఆపు", "వినడం ఆపండి"
     ]);
     const DESKTOP_AGENT_URL = "http://127.0.0.1:43187";
-    let desktopSessionToken = null;
     let activeUtterance = null;
     let activeSpeakButton = null;
     let voiceConversationActive = false;
@@ -317,79 +316,8 @@ document.addEventListener("DOMContentLoaded", () => {
         window.speechSynthesis.speak(utterance);
     }
 
-    // Skill router: no background actions. A skill runs only after an explicit command.
-    const SKILL_REGISTRY = {
-        whatsapp: { name: "WhatsApp", keywords: /\bwhatsapp|message|reply|chat\b/i },
-        youtube: { name: "YouTube", keywords: /\b(youtube|video)\b/i },
-        search: { name: "Web Search", keywords: /\b(search|google|web|news|weather)\b/i },
-        email: { name: "Email", keywords: /\b(email|mail|gmail|outlook)\b/i },
-        calendar: { name: "Calendar", keywords: /\b(calendar|schedule|meeting|event)\b/i },
-        tasks: { name: "Tasks and Reminders", keywords: /\b(task|reminder|todo)\b/i },
-        drive: { name: "Cloud Files", keywords: /\b(drive|file|folder|upload|download)\b/i },
-        documents: { name: "Documents", keywords: /\b(pdf|word|docx|excel|xlsx|spreadsheet|powerpoint|pptx)\b/i },
-        travel: { name: "Travel", keywords: /\b(flight|hotel|travel|trip)\b/i },
-        places: { name: "Places and Restaurants", keywords: /\b(restaurant|place|shop|directions)\b/i },
-        prices: { name: "Price Comparison", keywords: /\b(price|cost|cheap|compare|buy)\b/i },
-        media: { name: "Image and Media", keywords: /\b(image|photo|picture|edit)\b/i },
-        automation: { name: "Multi-step Automation", keywords: /\b(automate|automation|workflow)\b/i },
-        memory: { name: "Personal Memory", keywords: /\b(remember|memory|save this)\b/i }
-    };
-
-    function detectSkill(text) {
-        return Object.entries(SKILL_REGISTRY)
-            .find(([, skill]) => skill.keywords.test(text))?.[0] || null;
-    }
-    function normalizeVoiceStopPhrase(text) {
-        return String(text || "").normalize("NFC").toLowerCase()
-            .replace(/^\s*(?:kalki|కల్కి)[,\s]*/i, "")
-            .replace(/[.,!?;:…]+/g, " ")
-            .replace(/\s+/g, " ").trim()
-            .replace(/\s+(?:please|now)$/i, "").trim();
-    }
-    function detectEverydayTool(text) {
-        if (/\b(time|what time|samayam)\b/i.test(text)) return "time";
-        if (/\b(weather|temperature|varsham)\b/i.test(text)) return "weather";
-        if (/\b(timer|countdown|alarm)\b/i.test(text)) return "timer";
-        if (/\b(dice|roll|coin|flip|heads?|tails?)\b/i.test(text)) return "dice";
-        if (/\b(joke|funny)\b/i.test(text)) return "joke";
-        if (/\b(motivat\w*|inspir\w*|quotes?)\b/i.test(text)) return "motivation";
-        if (/\b(tech news|ai news)\b/i.test(text)) return "techNews";
-        if (/\b(translate|telugu lo)\b/i.test(text)) return "translate";
-        if (/\b(currency|convert|exchange rate|rupees?|inr|dollar)\b/i.test(text)) return "currency";
-        if (/\b(meaning|define|dictionary)\b/i.test(text)) return "meaning";
-        if (/\b(password)\b/i.test(text)) return "password";
-        if (/\b(wikipedia|wiki)\b/i.test(text)) return "wikipedia";
-        if (/\b(open|launch)\s+(youtube|yt)\b/i.test(text)) return "openYouTube";
-        if (/\b(open|launch)\s+google\b/i.test(text)) return "openGoogle";
-        if (/\b(youtube)\b.*\b(song|search|play)\b/i.test(text)) return "youtubeSearch";
-        if (/\b(bitcoin|btc)\b/i.test(text)) return "bitcoin";
-        return null;
-    }
-
-    // Normalize common English–Telugu (and Telugu transliteration) phrases before routing.
-    function normalizeCommand(text) {
-        return text.trim()
-            .replace(/\b(chey|cheyyi|cheyyandi|kavali)\b/gi, "do")
-            .replace(/\b(teruvu|open\s+chey|open\s+cheyyi)\b/gi, "open")
-            .replace(/\b(pampu|pampinch(u|andi)?|send\s+chey)\b/gi, "send")
-            .replace(/\b(cheppu|chepp(u|andi)?|teliyajey)\b/gi, "tell me")
-            .replace(/\b(latest)\s+AI\s+(news|vishayalu)\b/gi, "search latest AI news")
-            .replace(/\s+/g, " ").trim();
-    }
-
-    function isExplicitAction(text) {
-        return /\b(open|launch|start|send|reply|message|tell|search|find|create|add|schedule|show|read|do)\b/i.test(text)
-            || /చెప్పు|పంపు|చూడు|వెతుకు|తెరువు|చేయి|చెయ్/i.test(text);
-    }
-
-    // Same verb list as the backend (backend/everyday-tools.js explicit()), so tool
-    // buttons like "Give me motivation" or "Roll a dice" reach the backend.
-    const QUERY_TOOLS = new Set(["weather", "currency", "meaning", "wikipedia", "bitcoin", "techNews", "translate"]);
-    function isExplicitToolRequest(text, tool) {
-        // Short lookups like "weather in Hyderabad" are clear enough on their own.
-        if (QUERY_TOOLS.has(tool) && String(text).trim().split(/\s+/).length <= 6) return true;
-        return /\b(show|tell|give|check|search|find|open|start|roll|flip|translate|convert|define|meaning|generate|play|launch|look|what|how|motivate|inspire)\b|చెప్పు|చూడు|తెరువు|చేయి|వెతుకు|పంపు/i.test(text);
-    }
+    // Command words and WhatsApp phrasing live in command-router.js (plain functions, unit-tested).
+    const { detectSkill, normalizeVoiceStopPhrase, detectEverydayTool, normalizeCommand, isExplicitAction, isExplicitToolRequest, parseWhatsAppSend } = window.KalkiRouter;
 
     // In the Android app, window.open() would load the page inside KALKI itself.
     // Navigating instead lets the app hand the link to YouTube/the browser.
@@ -403,45 +331,6 @@ document.addEventListener("DOMContentLoaded", () => {
         const whatsappUrl = "whatsapp://send";
         showMessage("J.A.R.V.I.S", "Opening WhatsApp. No message was sent.", "ai");
         window.location.href = whatsappUrl;
-    }
-    // "send WhatsApp to Ravi saying hello", "open whatsapp sending hello ravi", ...
-    // -> opens the chat with the message already typed. The user taps Send in
-    // WhatsApp; Jarvis never sends by itself. Returns candidate {to, message}
-    // pairs, best guess first (the Android app checks which name is a contact).
-    function parseWhatsAppSend(command) {
-        let c = String(command).replace(/^(?:hey\s+)?(?:kalki|jarvis)[,\s]+/i, "").replace(/[.!]+$/, "").replace(/\s+/g, " ").trim();
-        if (!/\bwhats?\s?app\b/i.test(c)) return null;
-        const sep = "(?:saying|that|says|with message|message|:)";
-        let m = c.match(new RegExp(`^(?:please\\s+)?(?:send\\s+(?:a\\s+)?)?whats?app(?:\\s+(?:message|msg))?\\s+to\\s+(.+?)\\s+${sep}\\s*(.+)$`, "i"))
-            || c.match(new RegExp(`^(?:please\\s+)?(?:send\\s+(?:a\\s+)?)?(?:message|msg|text)\\s+(?:to\\s+)?(.+?)\\s+on\\s+whats?app\\s*${sep}?\\s*(.+)$`, "i"));
-        if (m) return [{ to: m[1].trim(), message: m[2].trim() }];
-        m = c.match(/^(?:please\s+)?send\s+(.+?)\s+to\s+(.+?)\s+on\s+whats?app$/i);
-        if (m) return [{ to: m[2].trim(), message: m[1].trim() }];
-        // Looser phrasing: drop "open whatsapp (and)" / "on whatsapp", then a send verb.
-        c = c.replace(/^(?:please\s+)?(?:open|launch|start)\s+(?:the\s+)?whats?\s?app\s*(?:and\s+|then\s+|,\s*)?/i, "")
-            .replace(/\s+(?:on|in|via|through|using)\s+whats?\s?app$/i, "")
-            .replace(/^whats?\s?app\s+/i, "").trim();
-        const verb = c.match(/^(send(?:ing)?|message|msg|text|tell|say)\s+(?:(?:a\s+)?(?:whats?\s?app\s+)?(?:message|msg)\s+)?(.+)$/i);
-        if (!verb) return null;
-        const tellFirst = /^(tell|message|msg|text)/i.test(verb[1]);
-        let body = verb[2].replace(/^(?:a\s+)?(?:whats?\s?app\b\s*)?(?:(?:message|msg)\b\s*)?/i, "").trim();
-        if (!body) return null;
-        m = body.match(new RegExp(`^(?:to\\s+)?(.+?)\\s+${sep}\\s+(.+)$`, "i"));
-        if (m) return [{ to: m[1].trim(), message: m[2].trim() }];
-        m = body.match(/^(.+?)\s+to\s+(\S+(?:\s+\S+)?)$/i);
-        if (m) return [{ to: m[2].trim(), message: m[1].trim() }, { to: m[2].split(" ")[0], message: m[1].trim() }];
-        m = body.match(/^to\s+(\S+)\s+(.+)$/i);
-        if (m) return [{ to: m[1], message: m[2].trim() }];
-        const phone = body.match(/\+?\d[\d\s-]{8,}\d/);
-        if (phone) {
-            const message = body.replace(phone[0], " ").replace(/\s+/g, " ").replace(/^to\s+/i, "").trim();
-            return message ? [{ to: phone[0], message }] : null;
-        }
-        const words = body.split(" ");
-        if (words.length < 2) return null;
-        const last = { to: words[words.length - 1], message: words.slice(0, -1).join(" ") };
-        const first = { to: words[0], message: words.slice(1).join(" ") };
-        return tellFirst ? [first, last] : [last, first];
     }
     function sendWhatsAppDraft(candidates) {
         const { to, message } = candidates[0];
@@ -489,146 +378,17 @@ document.addEventListener("DOMContentLoaded", () => {
         return false;
     }
 
-    function setDesktopAgentStatus(message, state = "") {
-        if (!desktopAgentStatus) return;
-        desktopAgentStatus.textContent = message;
-        desktopAgentStatus.classList.toggle("is-saved", state === "connected");
-        desktopAgentStatus.classList.toggle("is-error", state === "error");
-    }
-
     function openVoiceSettingsPanel() {
         if (voiceSettings) voiceSettings.hidden = false;
         if (settingsToggle) settingsToggle.setAttribute("aria-expanded", "true");
         document.body.classList.add("menu-open");
     }
 
-    async function pairDesktopAgent() {
-        const code = desktopPairCodeInput?.value.trim() || "";
-        if (code.length !== 8 || Array.from(code).some((character) => character < "0" || character > "9")) {
-            setDesktopAgentStatus("Enter the 8-digit one-time code shown in the desktop agent terminal.", "error");
-            desktopPairCodeInput?.focus();
-            return;
-        }
-        if (!window.isSecureContext) {
-            setDesktopAgentStatus("Open KALKI over HTTPS on the same computer as the agent.", "error");
-            return;
-        }
-        setDesktopAgentStatus("Connecting to the local desktop agent…");
-        try {
-            const response = await fetch(`${DESKTOP_AGENT_URL}/v1/pair`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ code })
-            });
-            const data = await response.json().catch(() => ({}));
-            if (!response.ok || !data.ok || !data.token) throw new Error(data.message || "Pairing failed.");
-            desktopSessionToken = data.token;
-            if (desktopPairCodeInput) desktopPairCodeInput.value = "";
-            setDesktopAgentStatus("Paired for this browser session. Each desktop action still needs approval.", "connected");
-            refreshPendingDesktopApprovals(true);
-        } catch (error) {
-            const message = error?.message && error.message !== "Failed to fetch"
-                ? error.message
-                : "Could not reach the agent. Start it on this computer, allow local-network access, and try again.";
-            setDesktopAgentStatus(message, "error");
-        }
-    }
-
-    function refreshPendingDesktopApprovals(connected) {
-        chatBox?.querySelectorAll('.desktop-action-card[data-desktop-state="pending"]').forEach((card) => {
-            const approve = card.querySelector(".desktop-approve-button");
-            const status = card.querySelector(".desktop-action-status");
-            if (approve) approve.disabled = !connected;
-            if (status) status.textContent = connected
-                ? "Nothing happens until you approve."
-                : "Pair the desktop in Settings before approving.";
-        });
-    }
-
-    function detectDesktopAction(text) {
-        const normalized = normalizeCommand(text).replace(/[.!?]+$/g, "").trim();
-        const names = "calculator|calc|notes|notepad|text editor|browser|web browser";
-        const forward = normalized.match(new RegExp(`^(?:please\\s+)?(?:open|launch|start)\\s+(?:the\\s+)?(${names})(?:\\s+please)?$`, "i"));
-        const reverse = normalized.match(new RegExp(`^(${names})\\s+(?:open|launch|start)$`, "i"));
-        const requested = (forward?.[1] || reverse?.[1] || "").toLowerCase();
-        if (!requested) return null;
-        if (requested === "calculator" || requested === "calc") return { id: "calculator", label: "Calculator" };
-        if (requested === "notes" || requested === "notepad" || requested === "text editor") return { id: "notes", label: "the text editor" };
-        return { id: "browser", label: "a blank tab in your default browser" };
-    }
-
-    async function executeDesktopAction(action) {
-        if (!desktopSessionToken) throw new Error("Pair this desktop in Settings first.");
-        const response = await fetch(`${DESKTOP_AGENT_URL}/v1/command`, {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json",
-                "Authorization": `Bearer ${desktopSessionToken}`
-            },
-            body: JSON.stringify({ action })
-        });
-        const data = await response.json().catch(() => ({}));
-        if (!response.ok || !data.ok) {
-            if (response.status === 401) {
-                desktopSessionToken = null;
-                setDesktopAgentStatus("This browser lost its pairing. Restart the agent to create a fresh code.", "error");
-                refreshPendingDesktopApprovals(false);
-            }
-            throw new Error(data.message || "Desktop action was not completed.");
-        }
-        return data.message || "Desktop action completed.";
-    }
-
-    function showDesktopApprovalCard(action) {
-        if (!chatBox) return;
-        const card = document.createElement("div");
-        card.className = "msg desktop-action-card";
-        card.dataset.desktopState = "pending";
-        const title = document.createElement("strong");
-        title.textContent = "KALKI desktop action";
-        const copy = document.createElement("p");
-        copy.textContent = `Open ${action.label} on the paired computer?`;
-        const status = document.createElement("p");
-        status.className = "desktop-action-status";
-        status.textContent = desktopSessionToken ? "Nothing happens until you approve." : "Pair the desktop in Settings before approving.";
-        const actions = document.createElement("div");
-        actions.className = "desktop-action-buttons";
-        const approve = document.createElement("button");
-        approve.type = "button";
-        approve.className = "desktop-approve-button";
-        approve.textContent = "Approve & open";
-        approve.disabled = !desktopSessionToken;
-        const cancel = document.createElement("button");
-        cancel.type = "button";
-        cancel.className = "desktop-cancel-button";
-        cancel.textContent = "Cancel";
-        actions.append(approve, cancel);
-        card.append(title, copy, status, actions);
-        if (!desktopSessionToken) {
-            const settingsButton = document.createElement("button");
-            settingsButton.type = "button";
-            settingsButton.className = "desktop-settings-button";
-            settingsButton.textContent = "Open Settings to pair";
-            settingsButton.addEventListener("click", openVoiceSettingsPanel);
-            card.appendChild(settingsButton);
-        }
-        cancel.addEventListener("click", () => { card.dataset.desktopState = "cancelled"; status.textContent = "Cancelled. Nothing was opened."; actions.remove(); });
-        approve.addEventListener("click", async () => {
-            approve.disabled = true;
-            cancel.disabled = true;
-            status.textContent = "Waiting for the local agent…";
-            try {
-                const result = await executeDesktopAction(action.id);
-                card.dataset.desktopState = "completed";
-                status.textContent = result;
-            } catch (error) {
-                status.textContent = error.message || "Desktop action failed. Nothing else was attempted.";
-            }
-        });
-        chatBox.appendChild(card);
-        document.body.classList.add("has-conversation");
-        chatBox.scrollTop = chatBox.scrollHeight;
-    }
+    // Pairing with the optional desktop agent and its approve-first action cards live in desktop-link.js.
+    const desktop = window.KalkiDesktop.create({
+        chatBox, status: desktopAgentStatus, codeInput: desktopPairCodeInput, pairButton: desktopPairButton,
+        unpairButton: desktopUnpairButton, openSettings: openVoiceSettingsPanel, normalizeCommand, agentUrl: DESKTOP_AGENT_URL
+    });
 
     async function sendMessage() {
         if (!messageInput || !sendButton) return;
@@ -688,9 +448,9 @@ document.addEventListener("DOMContentLoaded", () => {
             return;
         }
         const hasPendingFile = Boolean(window.kalkiPendingFile);
-        const desktopAction = hasPendingFile ? null : detectDesktopAction(commandText);
+        const desktopAction = hasPendingFile ? null : desktop.detectAction(commandText);
         if (desktopAction) {
-            showDesktopApprovalCard(desktopAction);
+            desktop.showApprovalCard(desktopAction);
             if (voiceConversationActive) {
                 showMessage("KALKI", "I paused voice listening. Please approve this desktop action on screen before it opens.", "ai");
                 stopVoiceConversation(true, "Waiting for your on-screen approval.");
@@ -1093,33 +853,6 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!("speechSynthesis" in window) && ttsStatus) {
         ttsStatus.textContent = "This browser does not provide text-to-speech.";
     }
-    desktopPairButton?.addEventListener("click", pairDesktopAgent);
-    desktopPairCodeInput?.addEventListener("keydown", (event) => {
-        if (event.key === "Enter") { event.preventDefault(); pairDesktopAgent(); }
-    });
-    desktopUnpairButton?.addEventListener("click", async () => {
-        if (!desktopSessionToken) {
-            setDesktopAgentStatus("No active pairing in this page. Restart the agent if it is still paired elsewhere.");
-            return;
-        }
-        try {
-            const response = await fetch(`${DESKTOP_AGENT_URL}/v1/disconnect`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json", "Authorization": `Bearer ${desktopSessionToken}` },
-                body: JSON.stringify({})
-            });
-            const data = await response.json().catch(() => ({}));
-            if (!response.ok || !data.ok) throw new Error(data.message || "Could not disconnect.");
-            desktopSessionToken = null;
-            setDesktopAgentStatus(data.message || "Disconnected. The agent created a new one-time code.");
-            refreshPendingDesktopApprovals(false);
-        } catch (_) {
-            desktopSessionToken = null;
-            setDesktopAgentStatus("Could not reach the agent. This page cleared its token; restart the agent to reset pairing.", "error");
-            refreshPendingDesktopApprovals(false);
-        }
-    });
-
     settingsToggle?.addEventListener("click", () => {
         const open = voiceSettings?.hasAttribute("hidden");
         if (voiceSettings) voiceSettings.hidden = !open;

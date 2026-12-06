@@ -1,0 +1,199 @@
+package com.growthos.jarvis;
+
+import android.content.Intent;
+import android.os.SystemClock;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * What happens with the words Jarvis heard, for {@link WakeWordService}: running the command, multi-step requests,
+ * conversation mode (10 minutes without the wake word after "Hey Jarvis") and learning app names. Main thread only.
+ */
+final class Conversation {
+    private final WakeWordService s;
+
+    Conversation(WakeWordService s) { this.s = s; }
+
+    /** The recognizer gives up to 3 guesses of what was said; use the first one that makes sense. */
+    void handleCommand(List<String> heard) {
+        // "open YouTube hey Jarvis", "so hey Jarvis turn on the torch": the wake phrase can be anywhere.
+        List<String> guesses = new ArrayList<>();
+        boolean onlyWake = false;
+        for (int k = 0; k < heard.size(); k++) {
+            String g = heard.get(k);
+            // "Stop Jarvis" and "turn off Jarvis" need the name; "... stop jarvis" after other talk still means stop.
+            if (VoiceCommand.isTurnOff(g)) { guesses.add(g); continue; }
+            if (VoiceCommand.endsWithStop(g)) { guesses.add("stop jarvis"); continue; }
+            String cmd = s.softWake && !s.sessionListen ? WakePhrase.afterSoftWake(g) : WakePhrase.command(g);
+            if (k == 0) s.softWakeHadName = cmd != null;
+            if (cmd == null) { if (g != null) guesses.add(g); }
+            else if (!cmd.isEmpty()) guesses.add(cmd);
+            else if (k == 0) onlyWake = true;
+        }
+        if (onlyWake) {
+            // Only "Hey Jarvis" was heard: listen for the command instead of saying "sorry".
+            s.remember("", "heard only the wake phrase, listening for the command");
+            if (!s.softWake) s.session.start(SystemClock.elapsedRealtime());
+            s.sessionListen = false;
+            s.listen(this::handleCommand, 0, false);
+            return;
+        }
+        String text = guesses.isEmpty() || guesses.get(0) == null ? "" : guesses.get(0);
+        // A command restarts the 10 minutes; in conversation mode only once it is known not to be background talk.
+        if (!text.isEmpty() && !s.sessionListen) s.session.touch(SystemClock.elapsedRealtime());
+        if (!text.isEmpty() && !s.phoneLocked() && VoiceBus.dispatch(text.toLowerCase(Locale.ROOT), guesses, new BusTurn(s, s.turn))) {
+            s.remember(text, "handled by a plug-in (screen agent)");
+            s.session.touch(SystemClock.elapsedRealtime());
+            s.ensureMic(); // "Hey Jarvis" can still interrupt
+            return;
+        }
+        // A routine the owner made ("good night") wins over everything else: they chose that name.
+        for (String g : guesses) {
+            List<String> routine = g == null ? null : Routines.find(s, g);
+            if (routine != null && !routine.isEmpty()) { s.session.touch(SystemClock.elapsedRealtime()); s.commands.runRoutine(g, routine, guesses); return; }
+        }
+        VoiceCommand c = VoiceCommand.parse(text);
+        List<AppMatcher.App> apps = null;
+        if (c.type == VoiceCommand.Type.OPEN_APP || c.type == VoiceCommand.Type.SEARCH || c.type == VoiceCommand.Type.UNKNOWN) {
+            apps = s.launcherApps();
+            final String top = text;
+            for (String g : guesses) {
+                if (g == null || !g.equals(top) && !VoiceCommand.closeGuess(top, g)) continue; // a far-off guess ("skip") must not win
+                VoiceCommand gc = VoiceCommand.parse(g);
+                if (gc.type == VoiceCommand.Type.OPEN_APP && AppMatcher.match(gc.target, apps) != null) { c = gc; text = g; break; }
+                if (c.type == VoiceCommand.Type.UNKNOWN && gc.type != VoiceCommand.Type.UNKNOWN) { c = gc; text = g; }
+            }
+        }
+        // "message Amma I'm coming", "tell Ravi I'll be late": the contacts say where the name ends.
+        if (c.type == VoiceCommand.Type.UNKNOWN && Contacts.allowed(s)) {
+            List<String[]> splits = Everyday.messageSplits(text.toLowerCase(Locale.ROOT));
+            String[] pick = null;
+            if (!splits.isEmpty()) {
+                List<AppMatcher.App> contacts = Contacts.withNumbers(s);
+                // A contact's full name said exactly wins ("ravi kumar"); otherwise the shortest name that matches,
+                // so no word of the message is lost ("ravi" + "i'm coming", not "ravi i'm" + "coming").
+                outer:
+                for (String[] sp : splits) for (AppMatcher.App p : contacts) if (AppMatcher.norm(p.label).equals(AppMatcher.norm(sp[0]))) { pick = sp; break outer; }
+                for (int i = splits.size() - 1; pick == null && i >= 0; i--) if (AppMatcher.matchName(splits.get(i)[0], contacts) != null) pick = splits.get(i);
+            }
+            if (pick != null) c = VoiceCommand.message(pick[0], pick[1]);
+        }
+        // "turn on the torch and set a timer for 5 minutes", "open gmail and turn on dnd": several known commands,
+        // done on the phone (no Gemini wait).
+        if (c.type == VoiceCommand.Type.UNKNOWN || c.type == VoiceCommand.Type.OPEN_APP && AppMatcher.match(c.target, apps) == null || VoiceCommand.runsAsSteps(text)) {
+            List<VoiceCommand> steps = VoiceCommand.steps(text);
+            if (steps.size() >= 2) {
+                s.remember(text, "understood as " + steps.size() + " steps on the phone");
+                s.pending.clear();
+                for (int i = 1; i < steps.size(); i++) s.pending.add(steps.get(i));
+                s.pendingHeard = text; s.pendingGuesses = guesses;
+                c = steps.get(0);
+            }
+        }
+        // A loose guess ("play outside" read as a song) only counts after a clear "Hey Jarvis".
+        if (c.loose && (s.sessionListen || s.softWake && !s.softWakeHadName)) { c = new VoiceCommand(VoiceCommand.Type.UNKNOWN, text); s.pending.clear(); }
+        // A half-confirmed wake whose sentence has no name at the start and no known command is most likely the TV
+        // ("they told Travis to call mom"): nothing is sent to Gemini and nothing is said.
+        if (s.softWake && !s.sessionListen && c.type == VoiceCommand.Type.UNKNOWN && !s.softWakeHadName) {
+            s.remember(text, "ignored after an unsure wake (no name and no command)");
+            s.softWake = false;
+            s.pending.clear();
+            s.endInteraction();
+            return;
+        }
+        // Conversation mode also hears the TV and other people: a short sentence that is no command is ignored.
+        if (s.sessionListen && c.type == VoiceCommand.Type.UNKNOWN && !ActiveSession.worthAnswering(text, false)) {
+            s.remember(text, "ignored in conversation mode (not a command)");
+            s.pending.clear();
+            s.endInteraction();
+            return;
+        }
+        // After a half-confirmed wake, a known command is what proves the owner was talking: only then start conversation mode.
+        if (s.softWake && !s.sessionListen && c.type != VoiceCommand.Type.UNKNOWN) s.session.start(SystemClock.elapsedRealtime());
+        s.softWake = false;
+        s.session.touch(SystemClock.elapsedRealtime());
+        s.commands.execute(text, c, guesses, apps, false);
+    }
+
+    /** A quiet listen heard nothing: end silently (conversation mode then listens again, slower after many misses). */
+    void quietMiss() {
+        s.followUps = 0;
+        if (s.sessionListen) s.nextSessionDelay = s.session.missed();
+        s.endInteraction();
+    }
+
+    /**
+     * Conversation mode: instead of going back to waiting for "Hey Jarvis", listen for the next command.
+     * Returns false when the 10 minutes are over, Jarvis was stopped, or a call needs the microphone.
+     */
+    boolean continueConversation() {
+        long now = SystemClock.elapsedRealtime();
+        if (s.stopping || s.mode != WakeWordService.Mode.RESPONDING || !s.session.active(now)) return false;
+        if (!ListenPolicy.micHears(s.audioMode(), WhatsAppSender.running()) || s.phoneLocked()) { s.session.end(); return false; }
+        long pausedFor = WakeWordService.prefs(s).getLong(WakeWordService.KEY_PAUSED_UNTIL, 0) - System.currentTimeMillis();
+        if (pausedFor > 0) { s.session.end(); return false; }
+        s.sessionListen = true;
+        s.primeWithPreroll = false;
+        s.followUps = 0;
+        s.pending.clear();
+        s.turn++;
+        final int myTurn = s.turn;
+        WakeWordService.state = "Active: say \"Stop Jarvis\" to end";
+        s.updateNotification("Active for " + s.session.minutesLeft(now) + " more min. Just talk, or say \"Stop Jarvis\".", false);
+        VoiceBus.state("Listening");
+        long delay = s.nextSessionDelay;
+        s.nextSessionDelay = 150;
+        s.main.removeCallbacks(s.watchdog);
+        s.main.postDelayed(s.watchdog, WakeWordService.RESPONSE_WATCHDOG_MS + delay);
+        s.main.postDelayed(() -> {
+            if (myTurn != s.turn || s.mode != WakeWordService.Mode.RESPONDING || s.stopping) return;
+            if (!s.session.active(SystemClock.elapsedRealtime())) { s.endInteraction(); return; }
+            s.listen(r -> {
+                if (r.isEmpty() || r.get(0) == null || r.get(0).trim().isEmpty()) { quietMiss(); return; }
+                handleCommand(r);
+            }, 0, true);
+        }, delay);
+        return true;
+    }
+
+    /** Runs the next queued step, if any. Returns true if one was started. */
+    boolean runPending() {
+        if (s.pending.isEmpty() || s.mode != WakeWordService.Mode.RESPONDING || s.stopping) { s.pending.clear(); return false; }
+        final VoiceCommand next = s.pending.poll();
+        s.main.removeCallbacks(s.watchdog);
+        s.main.postDelayed(s.watchdog, WakeWordService.RESPONSE_WATCHDOG_MS);
+        final int myTurn = s.turn;
+        // "open YouTube then scroll down": a step that works on the screen must wait for the opened app,
+        // or it scrolls (or taps) the home screen while YouTube is still starting.
+        // An app (or its search results) needs a moment to open before Jarvis can use its screen.
+        boolean opening = s.lastStep == VoiceCommand.Type.OPEN_APP || s.lastStep == VoiceCommand.Type.SEARCH;
+        long delay = opening && needsScreen(next.type) ? 3000 : 1200;
+        s.main.postDelayed(() -> { if (s.mode == WakeWordService.Mode.RESPONDING && myTurn == s.turn) s.commands.execute(s.pendingHeard, next, s.pendingGuesses, null, true); }, delay);
+        return true;
+    }
+
+    static boolean needsScreen(VoiceCommand.Type t) {
+        switch (t) {
+            case SCROLL: case TAP: case TYPE: case PLAY_ITEM: case READ_SCREEN: case SEARCH: case SCREEN_TASK: return true;
+            default: return false;
+        }
+    }
+
+    void noteOpened(String said) {
+        s.lastOpenSpoken = said == null ? "" : said;
+        s.lastOpenAt = SystemClock.elapsedRealtime();
+    }
+
+    /** Teaches "said" -> the app named by "appWords", then opens it. */
+    void learnAppName(String heard, String said, String appWords, List<AppMatcher.App> apps, boolean open) {
+        String key = Learning.spokenKey(said);
+        AppMatcher.App app = AppMatcher.match(appWords, apps);
+        if (key.isEmpty() || app == null) { s.remember(heard, "could not learn: no app " + appWords); s.say("Boss, I couldn't find " + appWords + ". Please say the app's name as it shows on the phone.", s::endInteraction); return; }
+        if (!Learning.learnApp(s, key, app)) { s.remember(heard, "refused to learn " + app.label); s.say("Boss, I don't learn shortcuts for money or password apps.", s::endInteraction); return; }
+        noteOpened(key);
+        s.remember(heard, "learned: " + key + " = " + app.label);
+        Intent launch = open ? s.getPackageManager().getLaunchIntentForPackage(app.packageName) : null;
+        s.say("Got it, Boss. When you say " + key + ", I'll open " + app.label + ".", () -> { if (launch != null) AppOpener.open(s, launch); s.endInteraction(); });
+    }
+}
