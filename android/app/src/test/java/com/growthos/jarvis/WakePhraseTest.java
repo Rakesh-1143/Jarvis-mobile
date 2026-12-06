@@ -10,7 +10,7 @@ import org.junit.Test;
 /** "Hey Jarvis" said anywhere in a sentence, "Stop Jarvis", and the 10-minute conversation window. */
 public class WakePhraseTest {
     @Test public void wakePhraseAtTheStart() {
-        assertEquals("open youtube", WakePhrase.command("Hey Jarvis, open YouTube"));
+        assertEquals("open YouTube", WakePhrase.command("Hey Jarvis, open YouTube"));
         assertEquals("what time is it", WakePhrase.command("ok jarvis what time is it"));
         assertEquals("set a timer for 5 minutes", WakePhrase.command("jarvis set a timer for 5 minutes"));
     }
@@ -38,6 +38,27 @@ public class WakePhraseTest {
         assertEquals("flip a coin", WakePhrase.command("a jarvas flip a coin"));
         assertTrue(WakePhrase.soundsLike("hey travis open camera"));
         assertFalse(WakePhrase.contains("hey travis open camera")); // too risky to strip, but confirms a soft wake
+    }
+
+    @Test public void keepsWhatWasSaidExactly() {
+        // Commas split routines and capitals matter in dictated messages, so the rest is returned as heard.
+        assertEquals("open YouTube, then set a timer for 5 minutes", WakePhrase.command("Hey Jarvis, open YouTube, then set a timer for 5 minutes"));
+        assertEquals("message Ravi saying I'll be late, sorry!", WakePhrase.command("hey Jarvis message Ravi saying I'll be late, sorry!"));
+        assertEquals("set a timer", WakePhrase.command("can you, Jarvis, set a timer"));
+        // The kept punctuation does not confuse the command parser.
+        assertEquals(VoiceCommand.parse("open youtube").type, VoiceCommand.parse(WakePhrase.command("Hey Jarvis, open YouTube.")).type);
+        assertEquals(VoiceCommand.parse("set a timer for 5 minutes").type, VoiceCommand.parse(WakePhrase.command("Jarvis, set a timer for 5 minutes!")).type);
+    }
+
+    @Test public void theNameInsideASentenceIsNotAWakePhrase() {
+        assertNull(WakePhrase.command("message Ravi Jarvis is ready"));
+        assertNull(WakePhrase.command("play Kalki trailer"));
+        assertNull(WakePhrase.command("play Kalki"));
+        assertNull(WakePhrase.command("play a jarvis song"));
+        assertFalse(WakePhrase.contains("tell mom that Jarvis works now"));
+        // With a greeting it counts anywhere.
+        assertEquals("play Kalki trailer", WakePhrase.command("hey kalki play Kalki trailer"));
+        assertEquals("open maps", WakePhrase.command("Kalki open maps"));
     }
 
     @Test public void noWakePhrase() {

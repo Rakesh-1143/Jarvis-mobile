@@ -5,8 +5,15 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Finds "Hey Jarvis" anywhere in what the speech engine heard and removes it, so the wake phrase can be said
- * inside a sentence: "open YouTube hey Jarvis", "hey Jarvis open YouTube", "can you, Jarvis, set a timer".
+ * Finds "Hey Jarvis" in what the speech engine heard and removes it, so the wake phrase can be said inside a
+ * sentence: "open YouTube hey Jarvis", "hey Jarvis open YouTube", "can you, Jarvis, set a timer".
+ *
+ * A greeting plus the name ("hey Jarvis", "ok Kalki") counts anywhere. The name alone counts only where people
+ * use it to address Jarvis: at the start, at the end (Jarvis only, since "play Kalki" is a film), or set off by
+ * commas. So "message Ravi Jarvis is ready" and "play Kalki trailer" are left as they are.
+ *
+ * The rest of the sentence is returned exactly as heard (case, commas and punctuation kept), because routines are
+ * split on commas and dictated messages should keep their capitals.
  *
  * The on-phone speech engine often writes the name a little differently ("jervis", "jarvas"), so a few close
  * spellings count too. Pure Java, so it is covered by unit tests.
@@ -15,28 +22,32 @@ final class WakePhrase {
     private WakePhrase() { }
 
     /** The name as the speech engines write it. */
-    private static final String NAME = "(?:jarvis|jarviss|jarvas|jervis|jarves|jarvi|javis|jarvish|kalki)";
+    private static final String NAME = "(jarvis|jarviss|jarvas|jervis|jarves|jarvi|javis|jarvish|kalki)";
     /** Optional greeting before the name. */
-    private static final String GREETING = "(?:(?:hey|hi|hay|hai|he|ok|okay|a|hello|yo)\\s+)?";
-    private static final Pattern WAKE = Pattern.compile("(?<![\\p{L}])" + GREETING + NAME + "(?![\\p{L}])");
+    private static final String GREETING = "(?:(hey|hi|hay|hai|he|ok|okay|a|hello|yo)[\\s,]+)?";
+    private static final Pattern WAKE = Pattern.compile("(?<![\\p{L}'])" + GREETING + NAME + "(?![\\p{L}])",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     /**
      * Looser match used only to confirm a soft wake-model score (the model has already heard something like
      * "Jarvis"): also the mishearings that would be too risky to strip from a real command.
      */
-    private static final Pattern SOUNDS_LIKE = Pattern.compile("(?<![\\p{L}])(?:" + NAME.substring(3, NAME.length() - 1) + "|travis|charvis|garvis|jar vis|jarvis's)(?![\\p{L}])");
+    private static final Pattern SOUNDS_LIKE = Pattern.compile("(?<![\\p{L}])(?:" + NAME.substring(1, NAME.length() - 1) + "|travis|charvis|garvis|jar vis|jarvis's)(?![\\p{L}])");
+    /** Punctuation, spaces and filler words that may sit between the wake phrase and the start or end. */
+    private static final Pattern EDGE_FILLER = Pattern.compile("(?:[\\s\\p{Punct}]|\\b(?:and|so|um|uh|then|please)\\b)*",
+            Pattern.CASE_INSENSITIVE);
     /** Words before the wake phrase are only kept up to this many (older words were likely meant for someone else). */
     static final int MAX_WORDS_BEFORE = 8;
 
     /** True when the text contains the wake phrase. */
     static boolean contains(String heard) {
-        return heard != null && WAKE.matcher(norm(heard)).find();
+        return heard != null && lastWake(heard, heard.length()) != null;
     }
 
     /** True when the text has something that sounds like the name (to confirm a soft wake score). */
     static boolean soundsLike(String heard) {
         if (heard == null) return false;
         String t = norm(heard);
-        return WAKE.matcher(t).find() || SOUNDS_LIKE.matcher(t).find();
+        return contains(heard) || SOUNDS_LIKE.matcher(t).find();
     }
 
     /**
@@ -46,23 +57,39 @@ final class WakePhrase {
      */
     static String command(String heard) {
         if (heard == null) return null;
-        String t = norm(heard);
-        Matcher m = WAKE.matcher(t);
-        int start = -1, end = -1;
-        while (m.find()) { start = m.start(); end = m.end(); }
-        if (start < 0) return null;
-        String after = tidy(t.substring(end));
+        int[] wake = lastWake(heard, heard.length());
+        if (wake == null) return null;
+        String after = tidy(heard.substring(wake[1]));
         if (!after.isEmpty()) return after;
         // Text before the wake phrase may hold an earlier wake phrase too: drop everything up to it.
-        String before = t.substring(0, start);
-        Matcher again = WAKE.matcher(before);
-        int cut = 0;
-        while (again.find()) cut = again.end();
-        before = tidy(before.substring(cut));
+        int[] earlier = lastWake(heard, wake[0]);
+        String before = tidy(heard.substring(earlier == null ? 0 : earlier[1], wake[0]));
         if (before.isEmpty()) return "";
-        String[] words = before.split(" ");
+        String[] words = before.split("\\s+");
         if (words.length <= MAX_WORDS_BEFORE) return before;
         return String.join(" ", java.util.Arrays.copyOfRange(words, words.length - MAX_WORDS_BEFORE, words.length));
+    }
+
+    /** {start, end} of the last wake phrase that ends at or before limit, or null. */
+    private static int[] lastWake(String s, int limit) {
+        Matcher m = WAKE.matcher(s).region(0, limit);
+        m.useTransparentBounds(true);
+        int[] found = null;
+        while (m.find()) {
+            // "a" and "he" are only a greeting at the start ("a jarvas flip a coin", not "play a jarvis song").
+            boolean weak = m.group(1) != null && m.group(1).matches("(?i)a|he");
+            boolean greeted = m.group(1) != null && !weak;
+            boolean atStart = onlyFiller(s.substring(0, m.start()));
+            boolean atEnd = onlyFiller(s.substring(m.end()));
+            boolean kalki = "kalki".equalsIgnoreCase(m.group(2));
+            boolean setOff = s.substring(0, m.start()).trim().endsWith(",") && s.substring(m.end()).matches("\\s*[,.!?].*");
+            if (greeted || atStart || atEnd && !kalki || setOff) found = new int[]{m.start(), m.end()};
+        }
+        return found;
+    }
+
+    private static boolean onlyFiller(String s) {
+        return EDGE_FILLER.matcher(s).matches();
     }
 
     /** Lower case, punctuation as spaces (keeps apostrophes and dots inside numbers), single spaces. */
@@ -70,11 +97,13 @@ final class WakePhrase {
         return s.toLowerCase(Locale.ROOT).replaceAll("(?<!\\d)\\.|\\.(?!\\d)", " ").replaceAll("[,!?;:\"]+", " ").replaceAll("\\s+", " ").trim();
     }
 
-    /** Trims spaces and filler left around the removed wake phrase ("please", "and", "so"). */
+    /** Trims spaces, punctuation and filler left around the removed wake phrase ("please", "and", "so"). */
     private static String tidy(String s) {
         String t = s.replaceAll("\\s+", " ").trim();
-        t = t.replaceFirst("^(?:and|so|um|uh|then)\\s+", "");
-        t = t.replaceFirst("\\s+(?:and|so|um|uh)$", "");
-        return t.matches("(?:and|so|um|uh|then|please)") ? "" : t;
+        t = t.replaceFirst("^[\\s,.;:!?-]+", "").replaceFirst("[\\s,;:-]+$", "");
+        t = t.replaceFirst("(?i)^(?:and|so|um|uh|then)\\b[\\s,]*", "");
+        t = t.replaceFirst("(?i)[\\s,]+(?:and|so|um|uh)$", "");
+        t = t.replaceFirst("[\\s,;:-]+$", "").trim();
+        return t.matches("(?i)(?:and|so|um|uh|then|please)?[.!?]*") ? "" : t;
     }
 }

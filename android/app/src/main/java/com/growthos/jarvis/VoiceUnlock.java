@@ -19,17 +19,15 @@ import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.PBEKeySpec;
 
 /**
- * Voice unlock, switched on by the user in Jarvis setup. Two ways:
- *  - MODE_SAY_PIN: the user says the phone's PIN out loud and Jarvis types what it heard. Nothing is stored;
- *    Android itself checks the PIN.
- *  - MODE_SECRET: the user says a secret password. Only a salted PBKDF2 hash of it is kept. If it matches,
+ * Voice unlock, switched on by the user in Jarvis setup. The user says a secret password (never the PIN itself:
+ * the old "say my PIN out loud" mode was removed because anyone nearby could hear the real PIN). Only a salted PBKDF2 hash of it is kept. If it matches,
  *    Jarvis types the PIN, which is kept encrypted with an AES key in the Android Keystore (the key never
  *    leaves the phone's secure hardware). Never plain text, never logged, never sent anywhere.
  *
  * After MAX_WRONG wrong tries in a row voice unlock stops until the phone is unlocked by hand.
  */
 final class VoiceUnlock {
-    static final String MODE_OFF = "off", MODE_SAY_PIN = "say_pin", MODE_SECRET = "secret";
+    static final String MODE_OFF = "off", MODE_SECRET = "secret";
     static final int MAX_WRONG = 3;
     private static final String PREFS = "jarvis_unlock", KEY_MODE = "mode", KEY_SALT = "salt", KEY_HASH = "hash",
             KEY_PIN = "pin", KEY_WRONG = "wrong";
@@ -42,13 +40,8 @@ final class VoiceUnlock {
 
     static String mode(Context c) {
         String m = prefs(c).getString(KEY_MODE, MODE_OFF);
-        if (MODE_SECRET.equals(m) && !prefs(c).contains(KEY_PIN)) return MODE_OFF;
-        return m;
-    }
-
-    static void useSayPin(Context c) {
-        clearSecret(c);
-        prefs(c).edit().putString(KEY_MODE, MODE_SAY_PIN).putInt(KEY_WRONG, 0).apply();
+        // Only the secret-password mode exists; an old "say_pin" setting counts as off.
+        return MODE_SECRET.equals(m) && prefs(c).contains(KEY_PIN) ? MODE_SECRET : MODE_OFF;
     }
 
     /** Saves the secret password (hashed) and the PIN (encrypted). Returns an error to show, or null. */
@@ -133,49 +126,6 @@ final class VoiceUnlock {
     /** "my password is blue mango" -> "blue mango". */
     static String stripPreamble(String n) {
         return n.replaceFirst("^(?:(?:my|the) )?(?:password|pass word|secret word|secret)(?: is)? ", "");
-    }
-
-    /**
-     * What the user said as a PIN, as digits: "4 7 1 9", "four seven one nine", "4719", "double five one two".
-     * Null if it contains anything that is not a digit, or is not 4 to 16 digits long.
-     */
-    static String digitsFromSpeech(String s) {
-        String t = normalize(s);
-        t = t.replaceFirst("^(?:(?:my|the) )?(?:pin|pin number|password|passcode|code|pin code)(?: is)? ", "");
-        if (t.isEmpty()) return null;
-        StringBuilder out = new StringBuilder();
-        int repeat = 1;
-        for (String w : t.split(" ")) {
-            if (w.equals("double")) { if (repeat != 1) return null; repeat = 2; continue; }
-            if (w.equals("triple")) { if (repeat != 1) return null; repeat = 3; continue; }
-            String d = w.matches("\\d+") ? w : digit(w);
-            if (d == null) return null;
-            if (repeat > 1) {
-                if (d.length() != 1) return null;
-                String one = d;
-                for (int i = 1; i < repeat; i++) d += one;
-            }
-            out.append(d);
-            repeat = 1;
-        }
-        if (repeat != 1) return null;
-        return out.length() >= 4 && out.length() <= 16 ? out.toString() : null;
-    }
-
-    private static String digit(String w) {
-        switch (w) {
-            case "zero": case "oh": case "o": return "0";
-            case "one": case "won": return "1";
-            case "two": case "to": case "too": return "2";
-            case "three": case "tree": return "3";
-            case "four": case "for": return "4";
-            case "five": return "5";
-            case "six": return "6";
-            case "seven": return "7";
-            case "eight": case "ate": return "8";
-            case "nine": return "9";
-            default: return null;
-        }
     }
 
     static byte[] hash(String normalized, byte[] salt) throws Exception {

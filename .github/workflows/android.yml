@@ -21,8 +21,59 @@ permissions:
   contents: read
 
 jobs:
+  # Unit tests need no secrets, so they also run for pull requests from forks.
+  unit-tests:
+    name: Android unit tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: "8.10.2"
+
+      - name: Use preinstalled Android SDK
+        shell: bash
+        run: |
+          set -euxo pipefail
+          export ANDROID_SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          SDKMANAGER="${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then SDKMANAGER="$(command -v sdkmanager)"; fi
+          yes | "$SDKMANAGER" --sdk_root="$ANDROID_SDK_ROOT" --licenses >/dev/null || true
+          "$SDKMANAGER" --sdk_root="$ANDROID_SDK_ROOT" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Get sherpa-onnx (offline "my voice" engine)
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 4 --retry-delay 5 -o "$RUNNER_TEMP/sherpa.aar" https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.12.33/sherpa-onnx-1.12.33.aar
+          echo "9b07a0a2faec52cd6e5ee2cf4759d4ad49f5a7d1e750f24e26e9e8074c5ae2c6  $RUNNER_TEMP/sherpa.aar" | sha256sum -c -
+          rm -rf "$RUNNER_TEMP/sherpa" && mkdir "$RUNNER_TEMP/sherpa" && cd "$RUNNER_TEMP/sherpa" && unzip -q "$RUNNER_TEMP/sherpa.aar"
+          # Keep only the JNI library for arm ABIs (the app ships arm64 only unless JARVIS_ABIS says otherwise); it uses the app's own libonnxruntime.so.
+          rm -rf jni/x86 jni/x86_64 jni/*/libonnxruntime.so jni/*/libsherpa-onnx-c-api.so jni/*/libsherpa-onnx-cxx-api.so
+          mkdir -p "$GITHUB_WORKSPACE/android/app/libs"
+          rm -f "$GITHUB_WORKSPACE/android/app/libs/sherpa-onnx.aar"
+          zip -qr "$GITHUB_WORKSPACE/android/app/libs/sherpa-onnx.aar" .
+          unzip -l "$GITHUB_WORKSPACE/android/app/libs/sherpa-onnx.aar" | grep jni/
+
+      - name: Run unit tests
+        run: gradle --no-daemon testDebugUnitTest
+
   debug-apk:
     name: Build debug APK
+    needs: unit-tests
     runs-on: ubuntu-24.04
     defaults:
       run:
@@ -77,9 +128,6 @@ jobs:
           rm -f "$GITHUB_WORKSPACE/android/app/libs/sherpa-onnx.aar"
           zip -qr "$GITHUB_WORKSPACE/android/app/libs/sherpa-onnx.aar" .
           unzip -l "$GITHUB_WORKSPACE/android/app/libs/sherpa-onnx.aar" | grep jni/
-
-      - name: Run unit tests
-        run: gradle --no-daemon testDebugUnitTest
 
       # Release build: smaller (unused library code removed), faster, and not debuggable.
       # Same fixed signing key as before, so phones still show "Update".

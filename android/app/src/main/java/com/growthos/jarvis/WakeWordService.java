@@ -87,6 +87,8 @@ public final class WakeWordService extends Service {
 
     final Handler main = new Handler(Looper.getMainLooper());
     volatile Mode mode = Mode.WAITING;
+    private static final java.util.concurrent.atomic.AtomicReferenceFieldUpdater<WakeWordService, Mode> MODE =
+            java.util.concurrent.atomic.AtomicReferenceFieldUpdater.newUpdater(WakeWordService.class, Mode.class, "mode");
     /** Android said memory is low: let go of the fast-listening model (~100 MB) while waiting; it loads again on the next "Hey Jarvis". */
     private volatile boolean lowMemory;
     volatile boolean stopping;
@@ -198,6 +200,8 @@ public final class WakeWordService extends Service {
             }
             if (Intent.ACTION_POWER_CONNECTED.equals(i.getAction())) Automations.onEvent(c, "charger_on");
             if (Intent.ACTION_POWER_DISCONNECTED.equals(i.getAction())) Automations.onEvent(c, "charger_off");
+            // Screen off: conversation mode ends, so a locked phone needs "Hey Jarvis" again for every command.
+            if (Intent.ACTION_SCREEN_OFF.equals(i.getAction())) main.post(session::end);
             main.post(WakeWordService.this::checkPower);
         }
     };
@@ -487,11 +491,11 @@ public final class WakeWordService extends Service {
                 score = Math.max(score, Math.min(1f, match));
                 if (!inCall(am)) {
                     final float s = score;
-                    if (mode == Mode.WAITING) {
-                        mode = Mode.RESPONDING;
+                    // Compare-and-set: the main thread may pause or stop Jarvis at this same moment, and that must win.
+                    if (MODE.compareAndSet(this, Mode.WAITING, Mode.RESPONDING)) {
                         if (confirmed != null) { asr = confirmed; lastPartial = ""; prerollCount = 0; asrWanted = true; } // already holds the sentence
                         else if (fastOn) { asrWanted = true; primeWithPreroll = true; } // hear the command at once, with the words just before
-                        main.post(() -> onWake(s));
+                        main.post(() -> { if (mode == Mode.RESPONDING && !stopping) onWake(s); });
                     } else if (mode == Mode.RESPONDING && bargeOn) {
                         asrWanted = false;
                         primeWithPreroll = fastOn; // "stop Jarvis" / "Hey Jarvis, stop" said over Jarvis's voice
@@ -940,7 +944,7 @@ public final class WakeWordService extends Service {
     private boolean continueConversation() {
         long now = SystemClock.elapsedRealtime();
         if (stopping || mode != Mode.RESPONDING || !session.active(now)) return false;
-        if (inCall((AudioManager) getSystemService(AUDIO_SERVICE))) { session.end(); return false; }
+        if (inCall((AudioManager) getSystemService(AUDIO_SERVICE)) || phoneLocked()) { session.end(); return false; }
         long pausedFor = prefs(this).getLong(KEY_PAUSED_UNTIL, 0) - System.currentTimeMillis();
         if (pausedFor > 0) { session.end(); return false; }
         sessionListen = true;
@@ -1165,19 +1169,17 @@ public final class WakeWordService extends Service {
             say("Boss, there were too many wrong passwords. Please unlock with your fingerprint or PIN.", this::endInteraction);
             return;
         }
-        final boolean sayPin = VoiceUnlock.MODE_SAY_PIN.equals(m);
-        say(sayPin ? "Tell me your PIN, Boss." : "What's the password, Boss?", () -> { secretListen = true; listen(r -> onUnlockAnswer(r, sayPin)); });
+        say("What's the password, Boss?", () -> { secretListen = true; listen(this::onUnlockAnswer); });
     }
 
-    private void onUnlockAnswer(List<String> guesses, boolean sayPin) {
+    private void onUnlockAnswer(List<String> guesses) {
         secretListen = false;
         String pin = null;
-        if (sayPin) { for (String g : guesses) { pin = VoiceUnlock.digitsFromSpeech(g); if (pin != null) break; } }
-        else if (VoiceUnlock.checkSecret(this, guesses)) {
+        if (VoiceUnlock.checkSecret(this, guesses)) {
             pin = VoiceUnlock.storedPin(this);
             if (pin == null) { remember("", "voice unlock: saved PIN could not be read"); say("Boss, I couldn't read the saved PIN. Please set voice unlock again in Jarvis setup.", this::endInteraction); return; }
         }
-        if (pin == null) { wrongUnlock(sayPin ? "Sorry Boss, I didn't hear a PIN." : "Sorry Boss, that's not the password."); return; }
+        if (pin == null) { wrongUnlock("Sorry Boss, that's not the password."); return; }
         remember("", "voice unlock: typing PIN (hidden)");
         main.removeCallbacks(watchdog);
         main.postDelayed(watchdog, RESPONSE_WATCHDOG_MS);
@@ -1185,7 +1187,7 @@ public final class WakeWordService extends Service {
             remember("", "voice unlock: " + r);
             switch (r) {
                 case PinTyper.OK: say("Unlocked, Boss.", this::endInteraction); break;
-                case PinTyper.WRONG: wrongUnlock(sayPin ? "Boss, that PIN didn't work." : "Boss, the saved PIN didn't work. Please set it again in Jarvis setup."); break;
+                case PinTyper.WRONG: wrongUnlock("Boss, the saved PIN didn't work. Please set it again in Jarvis setup."); break;
                 case PinTyper.NO_PAD: say("Boss, I couldn't find the PIN pad. Voice unlock works only with a number PIN lock.", this::endInteraction); break;
                 default: say("Boss, I couldn't type the PIN.", this::endInteraction);
             }
@@ -1395,11 +1397,15 @@ public final class WakeWordService extends Service {
         main.removeCallbacksAndMessages(null);
         releaseRecognizer();
         Thread t = audioThread; audioThread = null;
-        if (t != null) { try { t.join(1500); } catch (InterruptedException ex) { ErrorLog.ignored("WakeWordService.onDestroy", ex); } }
-        if (engine != null) { engine.close(); engine = null; }
+        if (t != null) { try { t.join(1500); } catch (InterruptedException ex) { Thread.currentThread().interrupt(); } }
+        // Free the native wake and speech engines only once the audio thread has left them; if it is still
+        // inside a decode, leave them for the process to reclaim rather than freeing memory in use.
+        boolean audioStopped = t == null || !t.isAlive();
+        if (!audioStopped) Log.w(TAG, "audio thread still running at shutdown; native engines left for the process to free");
+        if (engine != null && audioStopped) { engine.close(); engine = null; }
         if (tts != null) { tts.stop(); tts.shutdown(); tts = null; }
         if (beeper != null) { try { beeper.release(); } catch (Throwable ex) { ErrorLog.ignored("WakeWordService.onDestroy", ex); } beeper = null; }
-        FastEars.release();
+        if (audioStopped) FastEars.release();
         super.onDestroy();
     }
 

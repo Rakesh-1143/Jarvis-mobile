@@ -37,13 +37,13 @@ function createSafeCache({ maxEntries = 500, now = Date.now, ttl = SAFE_TTL_MS }
     if (!cacheable(tool)) return load();
     const key = keyFor(tool, text);
     const hit = get(key);
-    if (hit) return { ...hit };
-    if (inFlight.has(key)) return { ...(await inFlight.get(key)) };
+    if (hit) return structuredClone(hit);
+    if (inFlight.has(key)) return structuredClone(await inFlight.get(key));
     const pending = Promise.resolve().then(load);
     inFlight.set(key, pending);
     try {
       const value = await pending;
-      if (value && value.executed === true) set(key, value, ttl[tool]);
+      if (value && value.executed === true) set(key, structuredClone(value), ttl[tool]);
       return value;
     } finally {
       inFlight.delete(key);

@@ -452,7 +452,7 @@ public final class AssistantSetupActivity extends Activity {
         String name = "your voice";
         try (android.database.Cursor cur = getContentResolver().query(uri, new String[]{android.provider.OpenableColumns.DISPLAY_NAME}, null, null, null)) {
             if (cur != null && cur.moveToFirst()) name = cur.getString(0);
-        } catch (Exception ex) { ErrorLog.ignored("AssistantSetupActivity.try", ex); }
+        } catch (Exception ex) { ErrorLog.ignored("AssistantSetupActivity.onActivityResult", ex); }
         final String label = name;
         Toast.makeText(this, "Loading your voice… this can take a minute", Toast.LENGTH_LONG).show();
         new Thread(() -> {
@@ -482,23 +482,14 @@ public final class AssistantSetupActivity extends Activity {
     private void voiceUnlockSection(boolean control) {
         section("Voice unlock");
         String m = VoiceUnlock.mode(this);
-        String state = VoiceUnlock.MODE_SAY_PIN.equals(m) ? "On · you say your PIN out loud; nothing is saved"
-                : VoiceUnlock.MODE_SECRET.equals(m) ? "On · you say your secret password; the PIN is saved encrypted"
+        String state = VoiceUnlock.MODE_SECRET.equals(m) ? "On · you say your secret password; the PIN is saved encrypted"
                 : "Off";
         row("Unlock by voice (\"Hey Jarvis, unlock my phone\")", state + (control || VoiceUnlock.MODE_OFF.equals(m) ? "" : " · needs Jarvis control"),
                 VoiceUnlock.MODE_OFF.equals(m) ? null : control);
         note("Works only with a number PIN lock. After a restart Android always asks for the PIN once. After "
                 + VoiceUnlock.MAX_WRONG + " wrong tries, voice unlock waits until you unlock the phone yourself.");
-        button("Use: say my PIN out loud", v -> confirm("Say your PIN out loud?",
-                "Jarvis will ask for your PIN and type what it hears. Nothing is saved. Anyone near you will hear your real PIN.",
-                () -> { VoiceUnlock.useSayPin(this); render(); }));
         button(VoiceUnlock.MODE_SECRET.equals(m) ? "Change secret password or PIN" : "Use: a secret password", v -> secretDialog());
         if (!VoiceUnlock.MODE_OFF.equals(m)) button("Turn off voice unlock", v -> { VoiceUnlock.turnOff(this); Toast.makeText(this, "Voice unlock is off. The saved PIN was deleted.", Toast.LENGTH_LONG).show(); render(); });
-    }
-
-    private void confirm(String title, String message, Runnable yes) {
-        new android.app.AlertDialog.Builder(this).setTitle(title).setMessage(message)
-                .setPositiveButton("Turn on", (d, w) -> yes.run()).setNegativeButton("Cancel", null).show();
     }
 
     private void secretDialog() {
