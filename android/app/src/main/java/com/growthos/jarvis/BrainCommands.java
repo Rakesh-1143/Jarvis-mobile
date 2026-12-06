@@ -49,6 +49,12 @@ final class BrainCommands {
                 return tl.equals("storage") ? new VoiceCommand(type, tl) : null;
             case EMAIL: case CAL_ADD: case RIDE:
                 return new VoiceCommand(type, tl, m);
+            case SMS:
+                return t.isEmpty() ? null : new VoiceCommand(type, t, m);
+            case CONTACT_ADD:
+                return new VoiceCommand(type, t, PhoneJobs.digits(m));
+            case VIDEO:
+                return tl.matches("back|selfie|stop") ? new VoiceCommand(type, tl) : null;
             case MAP_SEARCH:
                 return tl.isEmpty() ? null : new VoiceCommand(type, tl);
             case NEWS:
