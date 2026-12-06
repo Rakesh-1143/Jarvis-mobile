@@ -1,0 +1,191 @@
+package com.growthos.jarvis;
+
+import java.util.Locale;
+import java.util.regex.Matcher;
+
+/**
+ * Phone and device commands for {@link VoiceCommand#parse}: quiet hours, toggles, brightness, volume, alarms,
+ * timers, torch, calls, notifications, screen and system actions. Pure Java, covered by the unit tests.
+ */
+final class DeviceCommands {
+    private DeviceCommands() { }
+
+    static VoiceCommand device(String t) {
+        Matcher m;
+        // "silent for 2 hours", "don't disturb me until 6 pm": before plain DND / ringer, which have no end time.
+        String[] quiet = Quiet.parse(t);
+        if (quiet != null) return new VoiceCommand(VoiceCommand.Type.QUIET_FOR, quiet[0], quiet[1]);
+        VoiceCommand rep = VoiceCommand.reply(t);
+        if (rep != null) return rep;
+        // Alarms, notifications, screens, each volume, "where is my phone", text boxes.
+        String[] sys = SystemControl.parse(t);
+        if (sys != null) return new VoiceCommand(VoiceCommand.Type.valueOf(sys[0]), sys[1]);
+        // The screen like a person: type in a named box, press enter, scroll to the top, zoom, copy what's shown, look at it.
+        String[] scr = ScreenControl.parse(t);
+        if (scr != null) return new VoiceCommand(VoiceCommand.Type.valueOf(scr[0]), scr[1], scr[2]);
+        // Phone settings Jarvis changes itself, and switches it flips with Jarvis control.
+        String[] dc = DeviceControl.parse(t);
+        if (dc != null) return new VoiceCommand(VoiceCommand.Type.valueOf(dc[0]), dc[1]);
+        String[] sw = Toggles.parse(t);
+        if (sw != null) return new VoiceCommand(VoiceCommand.Type.TOGGLE, sw[0], sw[1]);
+        String luck = Quick.chance(t);
+        if (luck != null) return new VoiceCommand(VoiceCommand.Type.CHANCE, luck);
+        String word = Quick.spellWord(t);
+        if (word != null) return new VoiceCommand(VoiceCommand.Type.SPELL, word);
+        m = VoiceCommand.NOTE_FIND_P.matcher(t);
+        if (m.matches()) return new VoiceCommand(VoiceCommand.Type.NOTE_FIND, (m.group(1) != null ? m.group(1) : m.group(2) != null ? m.group(2) : m.group(3)).trim());
+        // "tell me when the battery is full": before the battery-level question, which matches any "battery" sentence.
+        String alert = BatteryAlert.parse(t);
+        if (alert != null) return new VoiceCommand(VoiceCommand.Type.BATTERY_ALERT, alert);
+        if (VoiceCommand.LEARNED.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.LEARNED, "");
+        if (VoiceCommand.RESET_LEARNING.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.RESET_LEARNING, "");
+        if (VoiceCommand.WRONG.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.CORRECT, "");
+        m = VoiceCommand.CORRECT.matcher(t);
+        if (m.matches()) return new VoiceCommand(VoiceCommand.Type.CORRECT, m.group(1).trim());
+        m = VoiceCommand.TEACH.matcher(t);
+        if (m.matches()) {
+            String said = (m.group(1) != null ? m.group(1) : m.group(3)).trim(), app = (m.group(2) != null ? m.group(2) : m.group(4)).trim();
+            if (said.split(" ").length <= 4) return new VoiceCommand(VoiceCommand.Type.TEACH, said, app.replaceFirst("^(?:the\\s+)", "").replaceFirst("\\s+(?:app|application)$", ""));
+        }
+        if (VoiceCommand.HELP.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.HELP, "");
+        if (VoiceCommand.READINESS_P.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.READINESS, "");
+        if (VoiceCommand.AGAIN_P.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.AGAIN, "");
+        if (VoiceCommand.UNDO_P.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.UNDO, "");
+        m = VoiceCommand.IT_SWITCH_P.matcher(t);
+        if (m.matches()) return new VoiceCommand(VoiceCommand.Type.IT_SWITCH, m.group(1) != null ? m.group(1) : m.group(2));
+        VoiceCommand spend = VoiceCommand.expense(t);
+        if (spend != null) return spend;
+        VoiceCommand lst = VoiceCommand.list(t);
+        if (lst != null) return lst;
+        String[] conv = Convert.parse(t);
+        if (conv != null) return new VoiceCommand(VoiceCommand.Type.CONVERT, String.join("|", conv));
+        VoiceCommand when = VoiceCommand.dates(t);
+        if (when != null) return when;
+        if (VoiceCommand.ROUTINE_LIST_P.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.ROUTINE_LIST, "");
+        m = VoiceCommand.ROUTINE_DELETE_P.matcher(t);
+        if (m.matches()) return new VoiceCommand(VoiceCommand.Type.ROUTINE_DELETE, (m.group(1) != null ? m.group(1) : m.group(2)).trim());
+        if (VoiceCommand.REPEAT.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.REPEAT, "");
+        if (VoiceCommand.SCREENSHOT.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.SCREENSHOT, "");
+        if (VoiceCommand.LOCK.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.LOCK, "");
+        if (VoiceCommand.UNLOCK.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.UNLOCK, "");
+        m = VoiceCommand.VOICE.matcher(t);
+        if (m.matches()) return new VoiceCommand(VoiceCommand.Type.CHANGE_VOICE, m.group(1) != null ? "default" : "next");
+        if (VoiceCommand.BRIEFING.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.BRIEFING, "");
+        if (VoiceCommand.NEXT_ALARM.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.NEXT_ALARM, "");
+        m = VoiceCommand.CALENDAR.matcher(t);
+        if (m.matches()) { String d = m.group(1) != null ? m.group(1) : m.group(2) != null ? m.group(2) : m.group(3); return new VoiceCommand(VoiceCommand.Type.CALENDAR, "tomorrow".equals(d) ? "tomorrow" : "today"); }
+        m = VoiceCommand.DND.matcher(t);
+        if (m.matches()) { String a = m.group(2) != null ? m.group(2) : m.group(1) != null ? m.group(1) : "on"; return new VoiceCommand(VoiceCommand.Type.DND, a.matches("off|disable|stop") ? "off" : "on"); }
+        m = VoiceCommand.RINGER.matcher(t);
+        if (m.matches()) { String r = m.group(1) != null ? m.group(1) : m.group(2) != null ? m.group(2) : m.group(3); return new VoiceCommand(VoiceCommand.Type.RINGER, r.equals("silent") ? "silent" : r.startsWith("vibrat") ? "vibrate" : "normal"); }
+        if (VoiceCommand.MISSED.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.MISSED_CALLS, "");
+        if (VoiceCommand.CALL_BACK.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.CALL_BACK, "");
+        if (VoiceCommand.READ_MEMORY.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.READ_MEMORY, "");
+        m = VoiceCommand.REMEMBER.matcher(t);
+        if (m.matches()) return new VoiceCommand(VoiceCommand.Type.REMEMBER, "", (m.group(1) != null ? m.group(1) : m.group(2)).trim());
+        m = VoiceCommand.FORGET.matcher(t);
+        if (m.matches()) { String w = m.group(1).trim(); return new VoiceCommand(VoiceCommand.Type.FORGET, w.matches("(?:everything|all|all of it|it all)") ? "everything" : w); }
+        m = VoiceCommand.CALC.matcher(t);
+        if (m.matches() && Calc.eval(m.group(1)) != null) return new VoiceCommand(VoiceCommand.Type.CALCULATE, "", m.group(1).trim());
+        if (Calc.eval(t) != null) return new VoiceCommand(VoiceCommand.Type.CALCULATE, "", t);
+        m = VoiceCommand.SET_CITY.matcher(t);
+        if (m.matches()) return new VoiceCommand(VoiceCommand.Type.SET_NAME, m.group(1).trim(), "city");
+        m = VoiceCommand.SET_NAME.matcher(t);
+        if (m.matches()) return new VoiceCommand(VoiceCommand.Type.SET_NAME, m.group(1).trim());
+        m = VoiceCommand.SPEED.matcher(t);
+        if (m.matches()) return new VoiceCommand(VoiceCommand.Type.SPEECH_SPEED, m.group(1).startsWith("fast") ? "faster" : m.group(1).startsWith("slow") ? "slower" : "normal");
+        m = VoiceCommand.WA_CALL.matcher(t);
+        if (m.matches()) {
+            if (m.group(2) != null) return new VoiceCommand(VoiceCommand.Type.WHATSAPP_CALL, m.group(2).trim(), m.group(1) != null && m.group(1).startsWith("video") ? "video" : "voice");
+            if (m.group(4) != null) return new VoiceCommand(VoiceCommand.Type.WHATSAPP_CALL, m.group(4).trim(), m.group(3).equals("video") ? "video" : "voice");
+            return new VoiceCommand(VoiceCommand.Type.WHATSAPP_CALL, m.group(5).trim(), m.group(6) != null ? "video" : "voice");
+        }
+        // Another day or on repeat ("tomorrow at 9", "every day at 8", "on Friday"): before the today-only patterns,
+        // which would otherwise drop the "every day" and set a one-time alarm.
+        String[] plan = Reminders.parse(t);
+        if (plan != null) return new VoiceCommand(VoiceCommand.Type.REMINDER_PLAN, plan[0], plan[1]);
+        if (VoiceCommand.REMINDER_LIST_P.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.REMINDER_LIST, "");
+        m = VoiceCommand.REMINDER_DELETE_P.matcher(t);
+        if (m.matches()) return new VoiceCommand(VoiceCommand.Type.REMINDER_DELETE, (m.group(1) != null ? m.group(1) : m.group(2)).trim());
+        m = VoiceCommand.REMIND_AT.matcher(t);
+        if (m.matches()) { String c = VoiceCommand.clock(m.group(2), m.group(3), m.group(4)); if (c != null) return new VoiceCommand(VoiceCommand.Type.REMINDER, c, m.group(1).trim()); }
+        m = VoiceCommand.REMIND_AT2.matcher(t);
+        if (m.matches()) { String c = VoiceCommand.clock(m.group(1), m.group(2), m.group(3)); if (c != null) return new VoiceCommand(VoiceCommand.Type.REMINDER, c, m.group(4).trim()); }
+        m = VoiceCommand.REMIND_IN.matcher(t);
+        if (m.matches()) {
+            if (m.group(1) != null) return new VoiceCommand(VoiceCommand.Type.REMINDER, "+" + VoiceCommand.seconds(m.group(2), m.group(3)), m.group(1).trim());
+            return new VoiceCommand(VoiceCommand.Type.REMINDER, "+" + VoiceCommand.seconds(m.group(4), m.group(5)), m.group(6).trim());
+        }
+        if (VoiceCommand.READ_NOTES.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.READ_NOTES, "");
+        if (VoiceCommand.CLEAR_NOTES.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.CLEAR_NOTES, "");
+        m = VoiceCommand.NOTE.matcher(t);
+        if (m.matches()) return new VoiceCommand(VoiceCommand.Type.NOTE, "", (m.group(1) != null ? m.group(1) : m.group(2)).trim());
+        m = VoiceCommand.NAVIGATE.matcher(t);
+        if (m.matches()) return new VoiceCommand(VoiceCommand.Type.NAVIGATE, (m.group(1) != null ? m.group(1) : m.group(2)).trim());
+        m = VoiceCommand.WEATHER.matcher(t);
+        if (m.matches()) { String city = m.group(1) != null ? m.group(1) : m.group(2); return new VoiceCommand(VoiceCommand.Type.WEATHER, city == null ? "" : city.trim()); }
+        if (VoiceCommand.FEELS.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.WEATHER, "");
+        m = VoiceCommand.PHOTO.matcher(t);
+        if (m.matches()) return new VoiceCommand(VoiceCommand.Type.PHOTO, m.group(1).equals("selfie") ? "selfie" : "photo");
+        m = VoiceCommand.MESSAGES_FROM_P.matcher(t);
+        if (m.matches()) {
+            String who = null;
+            for (int g = 1; g <= m.groupCount(); g++) if (m.group(g) != null) { who = m.group(g).trim(); break; }
+            if (who != null && !VoiceCommand.APP_SOURCE.matcher(who).matches() && who.split(" ").length <= 3 && !VoiceCommand.PRONOUN.matcher(who).matches())
+                return new VoiceCommand(VoiceCommand.Type.MESSAGES_FROM, who.replaceFirst("^(?:the|my)\\s+", "").replaceFirst("\\s+(?:today|now)$", ""));
+        }
+        m = VoiceCommand.READ_NOTIFS.matcher(t);
+        if (m.matches()) return new VoiceCommand(VoiceCommand.Type.READ_NOTIFICATIONS, m.group(1) != null ? m.group(1).replace("whats app", "whatsapp") : m.group(2) != null ? m.group(2) : "");
+        if (VoiceCommand.ANSWER.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.CALL_CONTROL, "answer");
+        if (VoiceCommand.REJECT.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.CALL_CONTROL, "reject");
+        if (VoiceCommand.END_CALL.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.CALL_CONTROL, "end");
+        if (VoiceCommand.TIME.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.TIME, "");
+        if (VoiceCommand.DATE.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.DATE, "");
+        m = VoiceCommand.VOLUME.matcher(t);
+        if (m.matches()) {
+            String v = m.group(1) != null ? m.group(1) : m.group(2) != null ? m.group(2) : m.group(3);
+            String a = v.matches("up|louder|higher|increase|raise|on") ? "up" : v.matches("down|lower|decrease|reduce|quieter") ? "down"
+                    : v.matches("max|full|maximum") ? "max" : v.equals("unmute") ? "unmute" : "mute";
+            return new VoiceCommand(VoiceCommand.Type.VOLUME, a);
+        }
+        m = VoiceCommand.TORCH.matcher(t);
+        if (m.matches()) return new VoiceCommand(VoiceCommand.Type.TORCH, m.group(1) != null ? m.group(1) : m.group(2));
+        m = VoiceCommand.ALARM.matcher(t);
+        if (m.matches()) {
+            int h = Integer.parseInt(m.group(1)), min = m.group(2) == null ? 0 : Integer.parseInt(m.group(2));
+            String ap = m.group(3) == null ? "" : m.group(3);
+            if (ap.startsWith("p") || ap.contains("evening") || ap.contains("night")) { if (h < 12) h += 12; }
+            else if (ap.startsWith("a") || ap.contains("morning")) { if (h == 12) h = 0; }
+            if (h > 23 || min > 59) return null;
+            return new VoiceCommand(VoiceCommand.Type.ALARM, String.format(Locale.ROOT, "%02d:%02d", h, min));
+        }
+        m = VoiceCommand.TIMER.matcher(t);
+        if (m.matches()) {
+            int n = Integer.parseInt(m.group(1) != null ? m.group(1) : m.group(3));
+            String u = m.group(2) != null ? m.group(2) : m.group(4);
+            int secs = u.startsWith("h") ? n * 3600 : u.startsWith("m") ? n * 60 : n;
+            return new VoiceCommand(VoiceCommand.Type.TIMER, String.valueOf(secs));
+        }
+        m = VoiceCommand.SETTINGS.matcher(t);
+        if (m.matches()) return new VoiceCommand(VoiceCommand.Type.SETTINGS, (m.group(1) != null ? m.group(1) : m.group(2)).replace("wi-fi", "wifi").replace("wi fi", "wifi"));
+        if (VoiceCommand.BATTERY.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.BATTERY, "");
+        m = VoiceCommand.ASK_APP.matcher(t);
+        if (m.matches()) return new VoiceCommand(VoiceCommand.Type.ASK_APP, m.group(1).equals("cloud") ? "claude" : m.group(1), m.group(2).trim());
+        if (VoiceCommand.HOME.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.HOME, "");
+        if (VoiceCommand.RECENTS.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.RECENTS, "");
+        if (VoiceCommand.NOTIFS.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.NOTIFICATIONS, "");
+        if (VoiceCommand.READ.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.READ_SCREEN, "");
+        m = VoiceCommand.TYPE.matcher(t);
+        if (m.matches()) return new VoiceCommand(VoiceCommand.Type.TYPE, "", m.group(1).trim());
+        m = VoiceCommand.TAP.matcher(t);
+        if (m.matches()) return new VoiceCommand(VoiceCommand.Type.TAP, m.group(1).trim());
+        m = VoiceCommand.CALL.matcher(t);
+        if (m.matches() && !m.group(1).matches("(?:me|back|later)")) return new VoiceCommand(VoiceCommand.Type.CALL, m.group(1).trim());
+        // Last: questions about what the owner told Jarvis (every built-in command above wins).
+        m = VoiceCommand.RECALL_P.matcher(t);
+        if (m.matches()) {
+            for (int g = 1; g <= m.groupCount(); g++) if (m.group(g) != null) return new VoiceCommand(VoiceCommand.Type.RECALL, m.group(g).trim());
+        }
+        return null;
+    }
+}

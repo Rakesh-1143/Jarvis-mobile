@@ -35,8 +35,6 @@ final class GeminiClient {
             + "Your reply is spoken aloud: answer in 1 to 3 short sentences of plain text, no markdown, lists, emojis or links. "
             + "Use Telugu or Teluglish only if the user does. If you don't know a live fact (news, prices, weather), say so briefly. "
             + "Never claim you did an action on the phone.";
-    /** Last few turns, so follow-up questions work. Kept in memory only. */
-    private static final Deque<String[]> history = new ArrayDeque<>();
 
     static final String KEY_ENC = "gemini_key_enc";
     private static final String KS_ALIAS = "kalki_gemini_key";
@@ -358,32 +356,6 @@ final class GeminiClient {
             NetworkCapabilities nc = cm == null ? null : cm.getNetworkCapabilities(cm.getActiveNetwork());
             return nc != null && nc.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);
         } catch (Exception e) { return false; }
-    }
-
-    /** Returns the spoken answer, or a short spoken error. Blocking. */
-    static String ask(Context c, String question) {
-        try {
-            JSONArray contents = new JSONArray();
-            synchronized (history) {
-                for (String[] t : history) {
-                    contents.put(turn("user", t[0]));
-                    contents.put(turn("model", t[1]));
-                }
-            }
-            contents.put(turn("user", question));
-            JSONObject body = new JSONObject()
-                    .put("systemInstruction", new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("text", SYSTEM))))
-                    .put("contents", contents)
-                    .put("generationConfig", new JSONObject().put("maxOutputTokens", 1024));
-            String raw = generate(c, body, 15000, 20000, t -> !clean(t).isEmpty(), null);
-            if (raw == null) {
-                if (lastProblem == Problem.OFFLINE) return "Boss, internet is unavailable. I can still perform offline actions.";
-                return problemText() + (lastProblem == Problem.RATE_LIMIT || lastProblem == Problem.BUSY || lastProblem == Problem.TIMEOUT ? " Please try again." : "");
-            }
-            String text = clean(raw);
-            synchronized (history) { history.addLast(new String[]{question, text}); while (history.size() > 3) history.removeFirst(); }
-            return text;
-        } catch (Exception e) { return "Boss, I couldn't reach Gemini right now."; }
     }
 
     /** The reply's text parts joined, skipping "thought" parts that thinking models may add. */

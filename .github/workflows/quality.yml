@@ -1,0 +1,28 @@
+name: Quality gate
+
+# Runs on every push and pull request, whatever changed: file size limits, no empty catch blocks,
+# no committed keys, no wildcard CORS, and every JavaScript file parses.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    name: Quality gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - name: Check every script parses
+        run: for f in backend/*.js frontend/*.js scripts/*.cjs site.js launch-config.js; do node --check "$f"; done
+      - name: Size, error handling, secrets and CORS rules
+        run: node scripts/quality-check.cjs
+      - name: Quality gate's own tests
+        run: node tests/quality-check.test.cjs

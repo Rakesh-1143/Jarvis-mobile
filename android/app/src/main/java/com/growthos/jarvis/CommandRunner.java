@@ -175,7 +175,7 @@ final class CommandRunner {
                 return;
             }
             case SHARE_LINK: {
-                String link = WhatsAppSender.running() && !s.phoneLocked() ? ScreenControl.linkOn(WhatsAppSender.shownText()) : null;
+                String link = WhatsAppSender.running() && !s.phoneLocked() ? ScreenControl.linkOn(ScreenGestures.shownText()) : null;
                 if (link == null) { s.remember(heard, "share link: none on screen"); s.say("Boss, I don't see a link on the screen.", s::endInteraction); return; }
                 execute(heard, VoiceCommand.message(c.target, link), guesses, apps, true); // the usual "Send it?" first
                 return;
@@ -211,7 +211,7 @@ final class CommandRunner {
             case TEXT_EDIT: {
                 if (!WhatsAppSender.running()) { s.remember(heard, "text edit: Jarvis control is off"); s.say(WakeWordService.CONTROL_OFF, s::endInteraction); return; }
                 if (s.phoneLocked()) { s.say("Boss, please unlock your phone first.", s::endInteraction); return; }
-                String r = WhatsAppSender.edit(c.target);
+                String r = ScreenGestures.edit(c.target);
                 s.remember(heard, "text " + c.target + ": " + r);
                 if (r.equals("ok") && (c.target.equals("backspace") || c.target.equals("delete_word"))) { s.endInteraction(); return; } // you see it go
                 String done = c.target.equals("select_all") ? "Selected all the text" : c.target.equals("copy") ? "Copied" : c.target.equals("cut") ? "Cut"
@@ -256,7 +256,7 @@ final class CommandRunner {
                     final int myTurn = s.turn;
                     s.main.postDelayed(() -> {
                         if (s.mode != WakeWordService.Mode.RESPONDING || myTurn != s.turn) return;
-                        boolean ok = WhatsAppSender.dismissRecent(l);
+                        boolean ok = ScreenGestures.dismissRecent(l);
                         WhatsAppSender.global(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME);
                         s.say(ok ? "Closed " + l + ", Boss." : "Boss, I sent " + l + " to the background. Your phone didn't let me close it fully.", s::endInteraction);
                     }, 1200);
@@ -415,7 +415,7 @@ final class CommandRunner {
                     return;
                 }
                 if (noun.equals("link")) { // a web link written on screen (in a chat, a page): open it in the browser
-                    String link = ScreenControl.linkOn(WhatsAppSender.shownText(), n);
+                    String link = ScreenControl.linkOn(ScreenGestures.shownText(), n);
                     if (link != null) {
                         s.remember(heard, "opened link " + n);
                         AppOpener.open(s, new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(link)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
@@ -716,7 +716,7 @@ final class CommandRunner {
             }
             case CALL:
                 if (ScreenControl.shownNumber(c.target)) { // "call this number": the one on screen
-                    String n = WhatsAppSender.running() ? ScreenControl.numberOn(WhatsAppSender.shownText()) : null;
+                    String n = WhatsAppSender.running() ? ScreenControl.numberOn(ScreenGestures.shownText()) : null;
                     if (n == null) { s.remember(heard, "call: no number on screen"); s.say("Boss, I don't see a phone number on the screen.", s::endInteraction); return; }
                     s.people.callNumber(heard, n, n);
                     return;

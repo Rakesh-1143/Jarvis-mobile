@@ -28,16 +28,17 @@ import java.util.List;
  * The user turns it on or off in Android Settings > Accessibility.
  */
 public final class WhatsAppSender extends AccessibilityService {
+
     private static final long WINDOW_MS = 60_000L;
     private static volatile String pendingPkg, pendingText;
     private static volatile long deadline;
-    private static final Handler main = new Handler(Looper.getMainLooper());
+    static final Handler main = new Handler(Looper.getMainLooper());
     private static final Runnable expire = () -> {
         if (pendingText != null) { disarm(); WakeWordService.announce("Boss, I couldn't press send. Please tap it."); }
     };
 
     static final String YOUTUBE = "com.google.android.youtube";
-    private static volatile WhatsAppSender instance;
+    static volatile WhatsAppSender instance;
 
     @Override protected void onServiceConnected() {
         super.onServiceConnected();
@@ -107,7 +108,7 @@ public final class WhatsAppSender extends AccessibilityService {
      * Root of the WhatsApp/YouTube window on screen. Looks at the active window first, then at all
      * app windows (the active one can be the keyboard or a system bar). Null if neither app is on screen.
      */
-    private AccessibilityNodeInfo appRoot() {
+    AccessibilityNodeInfo appRoot() {
         // Jarvis's own windows (assistant overlay, setup screen) come last, so "scroll" and
         // "search" act on the app the user is looking at, not on Jarvis.
         String self = getPackageName();
@@ -215,7 +216,7 @@ public final class WhatsAppSender extends AccessibilityService {
         for (int i = 0; i < n.getChildCount(); i++) collectVideos(n.getChild(i), out, depth + 1);
     }
 
-    private static AccessibilityNodeInfo biggestScrollable(AccessibilityNodeInfo n, int depth) {
+    static AccessibilityNodeInfo biggestScrollable(AccessibilityNodeInfo n, int depth) {
         if (n == null || depth > 40) return null;
         AccessibilityNodeInfo best = null; int bestArea = 0;
         if (n.isScrollable() && n.isVisibleToUser()) { Rect r = new Rect(); n.getBoundsInScreen(r); best = n; bestArea = r.width() * r.height(); }
@@ -260,12 +261,12 @@ public final class WhatsAppSender extends AccessibilityService {
         return best[0] == null ? null : label(best[0]);
     }
 
-    private static String label(AccessibilityNodeInfo n) {
+    static String label(AccessibilityNodeInfo n) {
         CharSequence t = n.getText() != null && n.getText().length() > 0 ? n.getText() : n.getContentDescription();
         return t == null ? "" : t.toString();
     }
 
-    private static void findLabel(AccessibilityNodeInfo n, String q, AccessibilityNodeInfo[] best, int[] bestScore, int depth) {
+    static void findLabel(AccessibilityNodeInfo n, String q, AccessibilityNodeInfo[] best, int[] bestScore, int depth) {
         if (n == null || depth > 40) return;
         if (n.isVisibleToUser() && !n.isPassword()) {
             String l = AppMatcher.norm(label(n));
@@ -299,7 +300,7 @@ public final class WhatsAppSender extends AccessibilityService {
         return box.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b) ? "ok" : "failed";
     }
 
-    private static AccessibilityNodeInfo firstEditable(AccessibilityNodeInfo n, int depth) {
+    static AccessibilityNodeInfo firstEditable(AccessibilityNodeInfo n, int depth) {
         if (n == null || depth > 40) return null;
         if (n.isEditable() && n.isVisibleToUser()) return n;
         for (int i = 0; i < n.getChildCount(); i++) { AccessibilityNodeInfo r = firstEditable(n.getChild(i), depth + 1); if (r != null) return r; }
@@ -439,7 +440,7 @@ public final class WhatsAppSender extends AccessibilityService {
         return null;
     }
 
-    private static boolean setText(AccessibilityNodeInfo box, String text) {
+    static boolean setText(AccessibilityNodeInfo box, String text) {
         if (box.isPassword()) return false;
         box.performAction(AccessibilityNodeInfo.ACTION_CLICK);
         box.performAction(AccessibilityNodeInfo.ACTION_FOCUS);
@@ -449,13 +450,13 @@ public final class WhatsAppSender extends AccessibilityService {
     }
 
     /** Presses the keyboard's Search/Enter key on the box (Android 11+). Many apps already show results while typing. */
-    private static void pressEnter(AccessibilityNodeInfo box) {
+    static void pressEnter(AccessibilityNodeInfo box) {
         if (android.os.Build.VERSION.SDK_INT >= 30) {
             try { box.refresh(); box.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.getId()); } catch (Exception ex) { ErrorLog.ignored("WhatsAppSender.pressEnter", ex); }
         }
     }
 
-    private static boolean click(WhatsAppSender s, AccessibilityNodeInfo n) {
+    static boolean click(WhatsAppSender s, AccessibilityNodeInfo n) {
         AccessibilityNodeInfo t = n;
         while (t != null && !t.isClickable()) t = t.getParent();
         if (t != null && t.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true;
@@ -538,361 +539,33 @@ public final class WhatsAppSender extends AccessibilityService {
         return scroll(down);
     }
 
-    /** Press and hold the item matching the words, or the middle of the app when no words. Its label, "" for the middle, or null. */
-    static String longPress(String spoken) {
-        WhatsAppSender s = instance;
-        AccessibilityNodeInfo root = s == null ? null : s.appRoot();
-        if (root == null) return null;
-        if (spoken == null || spoken.isEmpty()) {
-            Rect r = new Rect(); root.getBoundsInScreen(r);
-            Path p = new Path(); p.moveTo(r.centerX(), r.centerY());
-            return s.dispatchGesture(new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(p, 0, 800)).build(), null, null) ? "" : null;
-        }
-        AccessibilityNodeInfo[] best = {null};
-        int[] bestScore = {0};
-        findLabel(root, AppMatcher.norm(spoken), best, bestScore, 0);
-        return best[0] != null && longPressNode(best[0]) ? label(best[0]) : null;
-    }
 
-    /** Two quick taps on the matching item (or the middle: likes a post, zooms a photo or map). Its label, "" for the middle, or null. */
-    static String doubleTap(String spoken) {
-        WhatsAppSender s = instance;
-        AccessibilityNodeInfo root = s == null ? null : s.appRoot();
-        if (root == null) return null;
-        AccessibilityNodeInfo target = root;
-        if (spoken != null && !spoken.isEmpty()) {
-            AccessibilityNodeInfo[] best = {null};
-            int[] bestScore = {0};
-            findLabel(root, AppMatcher.norm(spoken), best, bestScore, 0);
-            if (best[0] == null) return null;
-            target = best[0];
-        }
-        Rect r = new Rect(); target.getBoundsInScreen(r);
-        if (r.isEmpty()) return null;
-        Path p1 = new Path(); p1.moveTo(r.centerX(), r.centerY());
-        Path p2 = new Path(); p2.moveTo(r.centerX(), r.centerY());
-        boolean ok = s.dispatchGesture(new GestureDescription.Builder()
-                .addStroke(new GestureDescription.StrokeDescription(p1, 0, 40)).addStroke(new GestureDescription.StrokeDescription(p2, 140, 40)).build(), null, null);
-        return ok ? (target == root ? "" : label(target)) : null;
-    }
 
-    /** Pull to refresh: back to the top of the list first, then a slow drag down from the upper part of the app. */
-    static boolean pullToRefresh() {
-        WhatsAppSender s = instance;
-        AccessibilityNodeInfo root = s == null ? null : s.appRoot();
-        if (root == null) return false;
-        AccessibilityNodeInfo list = biggestScrollable(root, 0);
-        if (list != null) for (int i = 0; i < 8 && list.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD); i++) { /* to the top */ }
-        Rect r = new Rect(); (list != null ? list : root).getBoundsInScreen(r);
-        if (r.isEmpty()) root.getBoundsInScreen(r);
-        Path p = new Path();
-        p.moveTo(r.centerX(), r.top + r.height() * 0.15f);
-        p.lineTo(r.centerX(), r.top + r.height() * 0.75f);
-        return s.dispatchGesture(new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(p, 300, 600)).build(), null, null);
-    }
 
-    /** A finger swipe across the app on screen: "left" shows the next photo/page, "right" the previous one. */
-    static boolean swipe(String dir) {
-        WhatsAppSender s = instance;
-        AccessibilityNodeInfo root = s == null ? null : s.appRoot();
-        if (root == null) return false;
-        Rect r = new Rect(); root.getBoundsInScreen(r);
-        float y = r.top + r.height() * 0.5f, left = r.left + r.width() * 0.15f, right = r.left + r.width() * 0.85f;
-        Path p = new Path();
-        boolean toLeft = "left".equals(dir);
-        p.moveTo(toLeft ? right : left, y);
-        p.lineTo(toLeft ? left : right, y);
-        return s.dispatchGesture(new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(p, 0, 300)).build(), null, null);
-    }
 
-    /** Scrolls one list (or the whole screen) in a direction: down, up, left or right. */
-    static boolean scrollNode(AccessibilityNodeInfo n, String dir) {
-        if (n == null) return "up".equals(dir) ? scroll(false) : "left".equals(dir) || "right".equals(dir) ? swipe("left".equals(dir) ? "right" : "left") : scroll(true);
-        AccessibilityNodeInfo t = n;
-        while (t != null && !t.isScrollable()) t = t.getParent();
-        if (t == null) return scrollNode(null, dir);
-        boolean back = "up".equals(dir) || "left".equals(dir);
-        return t.performAction(back ? AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD : AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) || scrollNode(null, dir);
-    }
 
-    /** Types into one text box (never a password box). Enter = also press the keyboard's Search/Go key. */
-    static boolean typeInto(AccessibilityNodeInfo box, String text, boolean enter) {
-        if (box == null || !box.isEditable() || box.isPassword() || !setText(box, text)) return false;
-        if (enter) main.postDelayed(() -> pressEnter(box), 300);
-        return true;
-    }
 
-    /**
-     * Text box editing by voice: select_all, copy, cut, paste, clear. Works on the focused box (or the first one),
-     * never on password boxes. Returns "ok", "none" (no text box), "password", "off" or "failed".
-     */
-    static String edit(String op) {
-        WhatsAppSender s = instance;
-        if (s == null) return "off";
-        AccessibilityNodeInfo root = s.appRoot();
-        if (root == null) return "none";
-        AccessibilityNodeInfo box = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
-        if (box == null || !box.isEditable()) box = firstEditable(root, 0);
-        if (box == null) return "none";
-        if (box.isPassword()) return "password";
-        CharSequence text = box.getText();
-        int len = text == null || box.isShowingHintText() ? 0 : text.length();
-        android.os.Bundle all = new android.os.Bundle();
-        all.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, 0);
-        all.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, len);
-        boolean ok;
-        switch (op) {
-            case "select_all": ok = box.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, all); break;
-            case "copy": box.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, all); ok = box.performAction(AccessibilityNodeInfo.ACTION_COPY); break;
-            case "cut": box.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, all); ok = box.performAction(AccessibilityNodeInfo.ACTION_CUT); break;
-            case "paste": box.performAction(AccessibilityNodeInfo.ACTION_FOCUS); ok = box.performAction(AccessibilityNodeInfo.ACTION_PASTE); break;
-            case "backspace": case "delete_word": {
-                String now = len == 0 ? "" : text.toString();
-                if (now.isEmpty()) return "empty";
-                String next = ScreenControl.trimLast(now, op.equals("delete_word"));
-                android.os.Bundle b = new android.os.Bundle();
-                b.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, next);
-                ok = box.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b);
-                break;
-            }
-            default: {
-                android.os.Bundle b = new android.os.Bundle();
-                b.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "");
-                ok = box.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b);
-            }
-        }
-        return ok ? "ok" : "failed";
-    }
 
-    /**
-     * On the recent apps screen: removes the card of the app with this name, like swiping it away. Uses the card's own
-     * "Dismiss"/"Close"/"Remove" action, which launchers expose for accessibility. False if not found.
-     */
-    static boolean dismissRecent(String appLabel) {
-        WhatsAppSender s = instance;
-        AccessibilityNodeInfo root = s == null ? null : s.appRoot();
-        if (root == null) return false;
-        AccessibilityNodeInfo[] best = {null};
-        int[] bestScore = {0};
-        findLabel(root, AppMatcher.norm(appLabel), best, bestScore, 0);
-        for (AccessibilityNodeInfo n = best[0]; n != null && bestScore[0] >= 60; n = n.getParent()) {
-            for (AccessibilityNodeInfo.AccessibilityAction a : n.getActionList()) {
-                CharSequence l = a.getLabel();
-                if (l != null && l.toString().toLowerCase(java.util.Locale.ROOT).matches(".*\\b(dismiss|close|remove|clear)\\b.*")) return n.performAction(a.getId());
-            }
-            if (n.getParent() == root) break;
-        }
-        return false;
-    }
 
     // ---------- the screen like a person: tap anywhere, zoom, copy what is shown, enter, keyboard, screenshots ----------
 
-    /** Taps a point given in percent of the screen (for things with no label, seen in a screenshot). */
-    static boolean tapAt(float xPct, float yPct) {
-        WhatsAppSender s = instance;
-        if (s == null || s.appRoot() == null) return false; // never in money or password apps
-        android.util.DisplayMetrics dm = s.getResources().getDisplayMetrics();
-        float x = Math.max(1, Math.min(dm.widthPixels - 1, dm.widthPixels * xPct / 100f)), y = Math.max(1, Math.min(dm.heightPixels - 1, dm.heightPixels * yPct / 100f));
-        Path p = new Path(); p.moveTo(x, y);
-        return s.dispatchGesture(new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(p, 0, 60)).build(), null, null);
-    }
 
-    /** Two-finger pinch in the middle of the app: zoom in (fingers apart) or out (together). */
-    static boolean zoom(boolean in) {
-        WhatsAppSender s = instance;
-        AccessibilityNodeInfo root = s == null ? null : s.appRoot();
-        if (root == null) return false;
-        Rect r = new Rect(); root.getBoundsInScreen(r);
-        float cx = r.centerX(), cy = r.centerY(), near = Math.min(r.width(), r.height()) * 0.08f, far = Math.min(r.width(), r.height()) * 0.35f;
-        float a = in ? near : far, b = in ? far : near;
-        Path p1 = new Path(); p1.moveTo(cx - a, cy - a); p1.lineTo(cx - b, cy - b);
-        Path p2 = new Path(); p2.moveTo(cx + a, cy + a); p2.lineTo(cx + b, cy + b);
-        return s.dispatchGesture(new GestureDescription.Builder()
-                .addStroke(new GestureDescription.StrokeDescription(p1, 0, 400)).addStroke(new GestureDescription.StrokeDescription(p2, 0, 400)).build(), null, null);
-    }
 
-    /** Presses the keyboard's Enter/Search/Go key in the focused text box. */
-    static boolean pressEnterKey() {
-        WhatsAppSender s = instance;
-        AccessibilityNodeInfo root = s == null ? null : s.appRoot();
-        if (root == null) return false;
-        AccessibilityNodeInfo box = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
-        if (box == null || !box.isEditable()) box = firstEditable(root, 0);
-        if (box == null || android.os.Build.VERSION.SDK_INT < 30) return false;
-        return box.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.getId());
-    }
 
-    /** Closes the on-screen keyboard if it is showing (Back closes only the keyboard then). */
-    static boolean hideKeyboard() {
-        WhatsAppSender s = instance;
-        if (s == null) return false;
-        try {
-            for (android.view.accessibility.AccessibilityWindowInfo w : s.getWindows())
-                if (w.getType() == android.view.accessibility.AccessibilityWindowInfo.TYPE_INPUT_METHOD) return s.performGlobalAction(GLOBAL_ACTION_BACK);
-        } catch (Exception ex) { ErrorLog.ignored("WhatsAppSender.hideKeyboard", ex); }
-        return false;
-    }
 
-    /** Types into the text box whose label/hint matches ("search", "message", "comment"); the focused/first box if none matches. */
-    static String typeIn(String field, String text) {
-        WhatsAppSender s = instance;
-        if (s == null) return "off";
-        AccessibilityNodeInfo root = s.appRoot();
-        if (root == null) return "blocked";
-        String q = AppMatcher.norm(field);
-        AccessibilityNodeInfo pick = pickBox(root, q);
-        if (pick == null) {
-            // "search bar" often is a button that opens the real box: tap it, then type.
-            String hit = q.contains("search") ? tap("search") : null;
-            return hit == null ? "none" : "tapped";
-        }
-        if (pick.isPassword()) return "password";
-        pick.performAction(AccessibilityNodeInfo.ACTION_FOCUS);
-        return setText(pick, text) ? "ok" : "failed";
-    }
 
-    /** The text box named like this (hint, label, id or text), else the focused one, else the first. Null if none. */
-    private static AccessibilityNodeInfo pickBox(AccessibilityNodeInfo root, String q) {
-        List<AccessibilityNodeInfo> boxes = new ArrayList<>();
-        collectEditable(root, boxes, 0);
-        for (AccessibilityNodeInfo b : boxes) {
-            String l = AppMatcher.norm((b.getHintText() == null ? "" : b.getHintText()) + " " + (b.getContentDescription() == null ? "" : b.getContentDescription())
-                    + " " + (b.getViewIdResourceName() == null ? "" : b.getViewIdResourceName().replaceAll(".*/", "").replace('_', ' ')) + " " + (b.getText() == null ? "" : b.getText()));
-            if (!q.isEmpty() && (" " + l + " ").contains(" " + q.split(" ")[0])) return b;
-        }
-        if (boxes.isEmpty()) return null;
-        AccessibilityNodeInfo f = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
-        return f != null && f.isEditable() ? f : boxes.get(0);
-    }
 
-    /** "paste it in the search bar": the app pastes its own clipboard into that box. ok|password|none|failed|off|blocked. */
-    static String pasteIn(String field) {
-        WhatsAppSender s = instance;
-        if (s == null) return "off";
-        AccessibilityNodeInfo root = s.appRoot();
-        if (root == null) return "blocked";
-        AccessibilityNodeInfo box = pickBox(root, AppMatcher.norm(field));
-        if (box == null) return "none";
-        if (box.isPassword()) return "password";
-        box.performAction(AccessibilityNodeInfo.ACTION_FOCUS);
-        CharSequence t = box.getText();
-        int len = t == null || box.isShowingHintText() ? 0 : t.length();
-        android.os.Bundle end = new android.os.Bundle(); // paste after what is already there
-        end.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, len);
-        end.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, len);
-        box.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, end);
-        return box.performAction(AccessibilityNodeInfo.ACTION_PASTE) ? "ok" : "failed";
-    }
 
-    /** Closes a popup, ad or dialog: its Close/Skip/Not now button when there is one, else Back. The button's words, "back", or null. */
-    static String dismissPopup() {
-        WhatsAppSender s = instance;
-        AccessibilityNodeInfo root = s == null ? null : s.appRoot();
-        if (root == null) return null;
-        AccessibilityNodeInfo[] hit = {null};
-        findCloseButton(root, hit, 0);
-        if (hit[0] != null && click(s, hit[0])) return label(hit[0]);
-        return s.performGlobalAction(GLOBAL_ACTION_BACK) ? "back" : null;
-    }
 
-    private static void findCloseButton(AccessibilityNodeInfo n, AccessibilityNodeInfo[] out, int depth) {
-        if (n == null || depth > 40 || out[0] != null || !n.isVisibleToUser()) return;
-        if ((n.isClickable() || n.getParent() != null && n.getParent().isClickable()) && ScreenControl.closeLabel(label(n))) { out[0] = n; return; }
-        for (int i = 0; i < n.getChildCount(); i++) findCloseButton(n.getChild(i), out, depth + 1);
-    }
 
-    private static void collectEditable(AccessibilityNodeInfo n, List<AccessibilityNodeInfo> out, int depth) {
-        if (n == null || depth > 40) return;
-        if (n.isEditable() && n.isVisibleToUser()) out.add(n);
-        for (int i = 0; i < n.getChildCount(); i++) collectEditable(n.getChild(i), out, depth + 1);
-    }
 
-    /** Every text shown in the app on screen (not in money or password apps; never password boxes). Empty if none. */
-    static List<String> shownText() {
-        WhatsAppSender s = instance;
-        AccessibilityNodeInfo root = s == null ? null : s.appRoot();
-        List<String> texts = new ArrayList<>();
-        if (root != null) collectAllText(root, texts, 0);
-        return texts;
-    }
 
-    /**
-     * Copies text shown on screen to the clipboard: "link", "number", "email", or words that appear in it.
-     * Returns the copied text, or null. Never from password boxes; only in apps Jarvis may control.
-     */
-    static String copyShown(String what) {
-        WhatsAppSender s = instance;
-        AccessibilityNodeInfo root = s == null ? null : s.appRoot();
-        if (root == null) return null;
-        List<String> texts = new ArrayList<>();
-        collectAllText(root, texts, 0);
-        String hit = ScreenControl.pickText(texts, what);
-        if (hit == null) return null;
-        android.content.ClipboardManager cb = (android.content.ClipboardManager) s.getSystemService(Context.CLIPBOARD_SERVICE);
-        if (cb == null) return null;
-        cb.setPrimaryClip(android.content.ClipData.newPlainText("KALKI", hit));
-        return hit;
-    }
 
-    private static void collectAllText(AccessibilityNodeInfo n, List<String> out, int depth) {
-        if (n == null || depth > 40) return;
-        if (n.isVisibleToUser() && !n.isPassword()) {
-            if (n.getText() != null && n.getText().length() > 0) out.add(n.getText().toString());
-            else if (n.getContentDescription() != null && n.getContentDescription().length() > 0) out.add(n.getContentDescription().toString());
-        }
-        for (int i = 0; i < n.getChildCount(); i++) collectAllText(n.getChild(i), out, depth + 1);
-    }
 
-    /** True when a password box is on screen (then no screenshot leaves the phone). */
-    static boolean passwordOnScreen() {
-        WhatsAppSender s = instance;
-        AccessibilityNodeInfo root = s == null ? null : s.appRoot();
-        return root != null && hasPassword(root, 0);
-    }
 
-    private static boolean hasPassword(AccessibilityNodeInfo n, int depth) {
-        if (n == null || depth > 40) return false;
-        if (n.isPassword()) return true;
-        for (int i = 0; i < n.getChildCount(); i++) if (hasPassword(n.getChild(i), depth + 1)) return true;
-        return false;
-    }
 
-    /**
-     * A small JPEG of the screen for Gemini to look at (Android 11+). Calls done with null when not possible:
-     * older Android, Jarvis control off, a money/password app, or a password box on screen.
-     */
-    static void screenshot(java.util.function.Consumer<byte[]> done) { capture(done, 540, 60); }
 
-    /** A full-size, clear screenshot for sending to someone. Same rules: never money or password apps, never a password box. */
-    static void screenshotFull(java.util.function.Consumer<byte[]> done) { capture(done, 0, 88); }
 
-    /** width 0 = keep the screen's size. */
-    private static void capture(java.util.function.Consumer<byte[]> done, int width, int quality) {
-        WhatsAppSender s = instance;
-        if (s == null || android.os.Build.VERSION.SDK_INT < 30 || s.appRoot() == null || passwordOnScreen()) { done.accept(null); return; }
-        try {
-            s.takeScreenshot(android.view.Display.DEFAULT_DISPLAY, s.getMainExecutor(), new TakeScreenshotCallback() {
-                @Override public void onSuccess(ScreenshotResult r) {
-                    byte[] jpeg = null;
-                    try {
-                        android.graphics.Bitmap hw = android.graphics.Bitmap.wrapHardwareBuffer(r.getHardwareBuffer(), r.getColorSpace());
-                        if (hw != null) {
-                            android.graphics.Bitmap soft = hw.copy(android.graphics.Bitmap.Config.ARGB_8888, false);
-                            android.graphics.Bitmap small = width <= 0 || width >= soft.getWidth() ? soft
-                                    : android.graphics.Bitmap.createScaledBitmap(soft, width, Math.round(soft.getHeight() * ((float) width / soft.getWidth())), true);
-                            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
-                            small.compress(android.graphics.Bitmap.CompressFormat.JPEG, quality, out);
-                            jpeg = out.toByteArray();
-                            hw.recycle(); if (small != soft) small.recycle(); soft.recycle();
-                        }
-                        r.getHardwareBuffer().close();
-                    } catch (Exception ex) { ErrorLog.ignored("WhatsAppSender.capture", ex); }
-                    done.accept(jpeg);
-                }
-                @Override public void onFailure(int errorCode) { done.accept(null); }
-            });
-        } catch (Exception e) { done.accept(null); }
-    }
 
     /** Home, recent apps, notifications. These work on any screen. */
     static boolean global(int action) {

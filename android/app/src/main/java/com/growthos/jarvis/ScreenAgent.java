@@ -67,7 +67,7 @@ final class ScreenAgent implements VoiceBus.Handler {
         }
         String dir = AgentRules.swipe(heard);
         if (dir != null) {
-            if (WhatsAppSender.swipe(dir)) turn.done(); else turn.say("Boss, I can't swipe here.");
+            if (ScreenGestures.swipe(dir)) turn.done(); else turn.say("Boss, I can't swipe here.");
             return true;
         }
         String hold = AgentRules.longPress(heard);
@@ -381,7 +381,7 @@ final class ScreenAgent implements VoiceBus.Handler {
                         j.retry++;
                         j.index--;
                         if (j.retry == 1) later(j, 1200);
-                        else if (WhatsAppSender.scrollNode(null, "down")) later(j, 1000);
+                        else if (ScreenGestures.scrollNode(null, "down")) later(j, 1000);
                         else { j.retry = 3; later(j, 0); }
                         return;
                     }
@@ -402,7 +402,7 @@ final class ScreenAgent implements VoiceBus.Handler {
             case TYPE: {
                 if (AgentRules.looksSecret(st.arg)) { finish(j, "Boss, I don't type codes, PINs or card numbers. Please type that part yourself."); return; }
                 AccessibilityNodeInfo box = snapshot(WhatsAppSender.controlRoot()).firstBox();
-                if (box == null || !WhatsAppSender.typeInto(box, st.arg, false)) { finish(j, "Boss, there is no text box I can type in, so I stopped."); return; }
+                if (box == null || !ScreenGestures.typeInto(box, st.arg, false)) { finish(j, "Boss, there is no text box I can type in, so I stopped."); return; }
                 later(j, 900);
                 return;
             }
@@ -458,7 +458,7 @@ final class ScreenAgent implements VoiceBus.Handler {
         final String prompt = prompt(j, snap);
         final Context c = WhatsAppSender.service();
         // Sight: a screenshot goes with the step, so Jarvis also sees icons, pictures and buttons without labels.
-        if (c != null && seeing(c)) { WhatsAppSender.screenshot(jpeg -> ask(j, snap, prompt, c, jpeg)); return; }
+        if (c != null && seeing(c)) { ScreenGestures.screenshot(jpeg -> ask(j, snap, prompt, c, jpeg)); return; }
         ask(j, snap, prompt, c, null);
     }
 
@@ -548,7 +548,7 @@ final class ScreenAgent implements VoiceBus.Handler {
                 double px = o.optDouble("x", 0), py = o.optDouble("y", 0);
                 if (node == null && action.equals("tap") && px > 0 && px < 100 && py > 0 && py < 100) { // seen in the screenshot, no label
                     Runnable at = () -> {
-                        boolean ok = WhatsAppSender.tapAt((float) px, (float) py);
+                        boolean ok = ScreenGestures.tapAt((float) px, (float) py);
                         j.log.add("Tapped the screen at (" + Math.round(px) + "%," + Math.round(py) + "%)" + (ok ? "" : " (failed)"));
                         later(j, 1500);
                     };
@@ -575,7 +575,7 @@ final class ScreenAgent implements VoiceBus.Handler {
                 final AccessibilityNodeInfo target = box;
                 final String words = text.length() > 200 ? text.substring(0, 200) : text;
                 Runnable go = () -> {
-                    boolean ok = target.refresh() && WhatsAppSender.typeInto(target, words, enter);
+                    boolean ok = target.refresh() && ScreenGestures.typeInto(target, words, enter);
                     j.log.add("Typed \"" + words + "\"" + (enter ? " and pressed enter" : "") + (ok ? "" : " (failed)"));
                     later(j, enter ? 1800 : 900);
                 };
@@ -584,7 +584,7 @@ final class ScreenAgent implements VoiceBus.Handler {
             }
             case "scroll": {
                 String d = dir.matches("down|up|left|right") ? dir : "down";
-                boolean ok = WhatsAppSender.scrollNode(node, d);
+                boolean ok = ScreenGestures.scrollNode(node, d);
                 j.log.add("Scrolled " + d + (ok ? "" : " (failed)"));
                 later(j, 1000);
                 return;
