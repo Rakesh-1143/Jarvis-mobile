@@ -20,7 +20,7 @@ final class PeopleActions {
      */
     void sendMessage(String heard, VoiceCommand c, List<String> guesses) {
         String pkg = Contacts.whatsappPackage(s);
-        if (pkg == null) { s.remember(heard, "WhatsApp not installed"); s.say("Boss, WhatsApp is not installed.", s::endInteraction); return; }
+        if (pkg == null) { s.remember(heard, "WhatsApp not installed: SMS instead"); s.phoneJobs.sms(heard, c.target, c.message); return; }
         if (!Contacts.allowed(s)) {
             s.remember(heard, "contacts permission needed");
             s.say("Boss, please allow contacts in Jarvis setup, then ask me again.", s::endInteraction);
@@ -157,7 +157,7 @@ final class PeopleActions {
     /** "WhatsApp video call Ravi": confirm by voice, open the chat, Jarvis control taps the call button. */
     void whatsappCall(String heard, VoiceCommand c) {
         String pkg = Contacts.whatsappPackage(s);
-        if (pkg == null) { s.remember(heard, "WhatsApp not installed"); s.say("Boss, WhatsApp is not installed.", s::endInteraction); return; }
+        if (pkg == null) { s.remember(heard, "WhatsApp not installed: SMS instead"); s.phoneJobs.sms(heard, c.target, c.message); return; }
         if (!Contacts.allowed(s)) { s.remember(heard, "contacts permission needed"); s.say("Boss, please allow contacts in Jarvis setup.", s::endInteraction); return; }
         AppMatcher.App p = AppMatcher.matchName(c.target, Contacts.withNumbers(s));
         if (p == null) { s.remember(heard, "contact not found: " + c.target); s.say("Boss, I couldn't find " + c.target + " in your contacts.", s::endInteraction); return; }

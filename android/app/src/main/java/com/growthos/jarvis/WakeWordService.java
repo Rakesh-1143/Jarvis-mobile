@@ -139,6 +139,7 @@ public final class WakeWordService extends Service {
 
     final ScreenJobs screens = new ScreenJobs(this);
     final EverydayJobs everydayJobs = new EverydayJobs(this);
+    final PhoneJobActions phoneJobs = new PhoneJobActions(this);
     final PeopleActions people = new PeopleActions(this);
 
     public static SharedPreferences prefs(Context c) { return c.getSharedPreferences(PREFS, MODE_PRIVATE); }

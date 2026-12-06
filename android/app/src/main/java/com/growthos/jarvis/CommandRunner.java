@@ -686,6 +686,7 @@ final class CommandRunner {
                 return;
             }
             case TIME: s.remember(heard, "time"); s.say(PhoneActions.time(), s::endInteraction); return;
+            case SMS: case CONTACT_ADD: case VIDEO: s.phoneJobs.run(heard, c); return;
             case INFO: case EMAIL: case MAP_SEARCH: case NEWS: case CAL_ADD: case RIDE: case OPEN_SCREEN: case CONNECT:
                 s.everydayJobs.everyday(heard, c);
                 return;

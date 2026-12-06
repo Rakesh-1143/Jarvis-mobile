@@ -40,7 +40,11 @@ final class EverydayJobs {
                 if (!c.message.isEmpty()) mail.putExtra(Intent.EXTRA_SUBJECT, Everyday.subject(c.message)).putExtra(Intent.EXTRA_TEXT, c.message.substring(0, 1).toUpperCase(Locale.ROOT) + c.message.substring(1));
                 s.remember(heard, "e-mail draft" + (name.isEmpty() ? "" : " to " + name));
                 AppOpener.open(s, mail);
-                s.say("Here's the e-mail" + (name.isEmpty() ? "" : " to " + name) + ". Check it and tap send, Boss.", done);
+                String manual = "Here's the e-mail" + (name.isEmpty() ? "" : " to " + name) + ". Check it and tap send, Boss.";
+                if (to.isEmpty() || c.message.isEmpty()) { s.say(manual, done); return; } // something to fill in by hand
+                final String who = name.isEmpty() ? to : name;
+                s.main.postDelayed(() -> InApp.confirmSend(s, heard, "E-mail to " + who + ": " + c.message + ". Send it, Boss?",
+                        "E-mail sent to " + who + ", Boss.", manual, "send"), InApp.OPEN_DELAY_MS);
                 return;
             }
             case MAP_SEARCH: {
@@ -80,7 +84,9 @@ final class EverydayJobs {
                 }
                 s.remember(heard, "calendar event " + c.message + when);
                 AppOpener.open(s, ev);
-                s.say("Here's the event" + when + ". Tap save, Boss.", done);
+                if (c.message.isEmpty() || when.isEmpty()) { s.say("Here's the event" + when + ". Fill it in and tap save, Boss.", done); return; }
+                InApp.tapSoon(s, heard, InApp.OPEN_DELAY_MS, "Added " + c.message + " to your calendar" + when + ", Boss.",
+                        "Here's the event" + when + ". Tap save, Boss.", "save", "done");
                 return;
             }
             case RIDE: {
