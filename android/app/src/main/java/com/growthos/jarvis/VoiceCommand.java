@@ -174,7 +174,7 @@ public final class VoiceCommand {
      * Only used when no other rule understood the sentence; games and "play it/this/the next one" are not songs.
      */
     private static final Pattern PLAY_SONG = Pattern.compile("^play\\s+(?:me\\s+)?(?:the\\s+|a\\s+|some\\s+)?(?:songs?\\s+(?:of|by|from)\\s+|song\\s+)?(.+?)(?:\\s+(?:songs?|track))?$|^put on\\s+(?:the\\s+)?(?:songs?\\s+(?:of|by|from)\\s+|song\\s+)(.+)$");
-    private static final Pattern NOT_A_SONG = Pattern.compile("^(?:(?:it|this|that|them|again|next|previous|something|anything|first|second|third|last|my|your|our|his|her|their|outside|inside|fair|with|store|pause|stop|timer|alarm|reminder|fan|lights?|ac|tv|\\d+)\\b.*|music|.*\\b(?:game|games|quiz|ludo|chess|cards|cricket|football|puzzle|outside|together)|.*\\bwith\\s+.+)$");
+    private static final Pattern NOT_A_SONG = Pattern.compile("^(?:(?:it|this|that|them|me|him|her|us|again|next|previous|something|anything|first|second|third|last|my|your|our|his|their|outside|inside|fair|with|store|pause|stop|timer|alarm|reminder|fan|lights?|ac|tv|along|dumb|nice|safe|back|hard|hide|the victim|voice|recording|the recording|audio|the audio|netflix|spotify|youtube|prime|hotstar|\\d+)\\b.*|music|.*\\b(?:game|games|quiz|ludo|chess|cards|cricket|football|tennis|badminton|guitar|piano|drums|pubg|free fire|minecraft|puzzle|outside|together|note|recording)|.*\\b(?:with|on|in)\\s+.+)$");
 
     /**
      * "open youtube and search believer and play the first video": the search, then what to do with the results
@@ -190,25 +190,28 @@ public final class VoiceCommand {
             String tail = whole.target.substring(inApp.end()).trim();
             return stepAfter(whole.message, whole.target.substring(0, inApp.start()).trim(), tail);
         }
-        // Try the last "and"/"then" first, so "search tom and jerry and play the first video" keeps "tom and jerry".
+        // The first "and"/"then" after which everything is steps: "search tom and jerry and play the first video" keeps
+        // "tom and jerry" (because "jerry" is no step), "search lofi and scroll down and play the second video" is three steps.
         java.util.regex.Matcher m = STEP_SPLIT.matcher(whole.message);
-        List<int[]> cuts = new ArrayList<>();
-        while (m.find()) cuts.add(new int[] {m.start(), m.end()});
-        for (int i = cuts.size() - 1; i >= 0; i--) {
-            List<String> out = stepAfter(whole.message.substring(0, cuts.get(i)[0]), whole.target, whole.message.substring(cuts.get(i)[1]));
+        while (m.find()) {
+            List<String> out = stepAfter(whole.message.substring(0, m.start()), whole.target, whole.message.substring(m.end()));
             if (out != null) return out;
         }
         return null;
     }
 
-    /** The search for {@code query} in {@code app}, then {@code next} if that is a step of its own. */
+    /** The search for {@code query} in {@code app}, then the one or two steps in {@code next} if they are steps of their own. */
     private static List<String> stepAfter(String query, String app, String next) {
         if (query.isBlank() || next.isBlank()) return null;
-        VoiceCommand c = parse(next);
-        if (!usableStep(c) || c.type == Type.OPEN_APP || c.type == Type.SEARCH) return null;
+        String[] rest = STEP_SPLIT.split(next.trim());
+        if (rest.length > 2) return null;
         List<String> out = new ArrayList<>();
         out.add("search " + query.trim() + (app.isEmpty() ? "" : " on " + app));
-        out.add(next.trim());
+        for (String r : rest) {
+            VoiceCommand c = parse(r);
+            if (r.isBlank() || !usableStep(c) || c.type == Type.OPEN_APP || c.type == Type.SEARCH) return null;
+            out.add(r.trim());
+        }
         return out;
     }
 

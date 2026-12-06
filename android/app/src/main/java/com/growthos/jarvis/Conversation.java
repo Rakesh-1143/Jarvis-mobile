@@ -92,7 +92,7 @@ final class Conversation {
             }
         }
         // A loose guess ("play outside" read as a song) only counts after a clear "Hey Jarvis".
-        if (c.loose && (s.sessionListen || s.softWake && !s.softWakeHadName)) c = new VoiceCommand(VoiceCommand.Type.UNKNOWN, text);
+        if (c.loose && (s.sessionListen || s.softWake && !s.softWakeHadName)) { c = new VoiceCommand(VoiceCommand.Type.UNKNOWN, text); s.pending.clear(); }
         // A half-confirmed wake whose sentence has no name at the start and no known command is most likely the TV
         // ("they told Travis to call mom"): nothing is sent to Gemini and nothing is said.
         if (s.softWake && !s.sessionListen && c.type == VoiceCommand.Type.UNKNOWN && !s.softWakeHadName) {
