@@ -60,9 +60,12 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     async function sendBackendCommand(text) {
+        // The personal key (Connectors → Personal key) unlocks owner-only answers such as Gmail and Calendar.
+        let personalKey = "";
+        try { personalKey = localStorage.getItem("kalki.personalKey") || ""; } catch (_) { /* storage blocked: public tools still work */ }
         const response = await fetch(BACKEND_COMMAND_URL, {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: { "Content-Type": "application/json", "X-Jarvis-Key": personalKey },
             body: JSON.stringify({ text })
         });
         const data = await response.json().catch(() => ({}));
