@@ -8,6 +8,7 @@ import java.util.regex.Pattern;
 
 /** Turns recognized words into one allowed action. Pure Java, unit-tested. */
 public final class VoiceCommand {
+
     public enum Type { OPEN_APP, SEND_MESSAGE, SEARCH, SCROLL, PLAY_ITEM, MEDIA, BACK, CALL, CALL_CONTROL, TIME, DATE, BATTERY, VOLUME, TORCH, ALARM, TIMER, SETTINGS, ASK_APP,
         READ_NOTIFICATIONS, WHATSAPP_CALL, REMINDER, NOTE, READ_NOTES, CLEAR_NOTES, NAVIGATE, WEATHER, PHOTO, HELP, SET_NAME, SPEECH_SPEED, TAP, TYPE, HOME, RECENTS, NOTIFICATIONS, READ_SCREEN, REPEAT, SCREENSHOT, LOCK, UNLOCK, CHANGE_VOICE,
         BRIEFING, NEXT_ALARM, CALENDAR, DND, RINGER, CALCULATE, MISSED_CALLS, CALL_BACK, REMEMBER, FORGET, READ_MEMORY, SCREEN_TASK,
@@ -27,13 +28,13 @@ public final class VoiceCommand {
     /** For SEND_MESSAGE the words to send (may be empty); for SEARCH what to search for. */
     public final String message;
 
-    private VoiceCommand(Type type, String target) { this(type, target, ""); }
+    VoiceCommand(Type type, String target) { this(type, target, ""); }
     /** The same command with other words (e.g. "this" filled in with what's on screen). */
     static VoiceCommand withMessage(VoiceCommand c, String message) { return new VoiceCommand(c.type, c.target, message); }
 
     /** A tap on whatever on screen carries these words (used after Jarvis scrolled to it). */
     static VoiceCommand tap(String target) { return new VoiceCommand(Type.TAP, target); }
-    private VoiceCommand(Type type, String target, String message) { this.type = type; this.target = target; this.message = message; }
+    VoiceCommand(Type type, String target, String message) { this.type = type; this.target = target; this.message = message; }
 
     private static final String SAYING = "(?:\\s*,?\\s*(?:by\\s+)?(?:saying|say|says|that|telling|tell|as|with|message)\\s+)";
     // "send (a) (whatsapp) message to Ravi (by) saying hi", "message Ravi saying hi", "tell Ravi that hi"
@@ -164,7 +165,7 @@ public final class VoiceCommand {
     }
 
     private static final Pattern STEP_SPLIT = Pattern.compile("\\s*,\\s*(?:and then\\s+|and\\s+|then\\s+)?|\\s+(?:and then|and also|and|then|after that|also|tarvata|taruvata)\\s+");
-    private static final Pattern PRONOUN = Pattern.compile("^(?:him|her|them|it|that|this|there)$");
+    static final Pattern PRONOUN = Pattern.compile("^(?:him|her|them|it|that|this|there)$");
 
     /**
      * "turn on the torch and set a timer for 5 minutes" → two commands, run one after the other, on the phone
@@ -286,8 +287,8 @@ public final class VoiceCommand {
     private static final Pattern ROUTINE_WHEN = Pattern.compile("^(?:when(?:ever)?|if)\\s+i\\s+say\\s+(.+)$");
     private static final Pattern ROUTINE_NEW = Pattern.compile("^(?:create|make|add|save|set up|setup|new)\\s+(?:a\\s+)?(?:new\\s+)?routine\\s+(?:called\\s+|named\\s+|for\\s+)?(.+)$");
     private static final Pattern ROUTINE_GLUE = Pattern.compile("^(?:(?:then|you should|please|do|just|that|to|which|it should|and it should|with|should|you)\\s+)+");
-    private static final Pattern ROUTINE_LIST_P = Pattern.compile("^(?:what are|list|show|tell me|read)\\s+(?:all\\s+)?(?:of\\s+)?(?:my\\s+|the\\s+)?routines$|^(?:my|all) routines$|^which routines do i have$");
-    private static final Pattern ROUTINE_DELETE_P = Pattern.compile("^(?:delete|remove|forget|erase|cancel)\\s+(?:the\\s+|my\\s+)?routine\\s+(?:called\\s+|named\\s+)?(.+)$|^(?:delete|remove|forget|erase|cancel)\\s+(?:the\\s+|my\\s+)?(.+?)\\s+routine$");
+    static final Pattern ROUTINE_LIST_P = Pattern.compile("^(?:what are|list|show|tell me|read)\\s+(?:all\\s+)?(?:of\\s+)?(?:my\\s+|the\\s+)?routines$|^(?:my|all) routines$|^which routines do i have$");
+    static final Pattern ROUTINE_DELETE_P = Pattern.compile("^(?:delete|remove|forget|erase|cancel)\\s+(?:the\\s+|my\\s+)?routine\\s+(?:called\\s+|named\\s+)?(.+)$|^(?:delete|remove|forget|erase|cancel)\\s+(?:the\\s+|my\\s+)?(.+?)\\s+routine$");
     static final int MAX_ROUTINE_STEPS = 5;
 
     // ---------- spending: "I spent 200 on lunch", "how much did I spend this week" ----------
@@ -302,7 +303,7 @@ public final class VoiceCommand {
     private static final Pattern EXPENSE_UNDO_P = Pattern.compile("^(?:delete|remove|undo|cancel|erase)\\s+(?:the\\s+|my\\s+)?last\\s+(?:expense|spending|entry)$");
 
     // ---------- recall: "where are my keys", "what's my wife's name", "when is amma's birthday" ----------
-    private static final Pattern RECALL_P = Pattern.compile("^(?:where(?:'s|s| is| are| was| were)|where did i (?:put|keep|leave|park)|where have i (?:put|kept|left|parked))\\s+(?:my|the)\\s+(.+)$"
+    static final Pattern RECALL_P = Pattern.compile("^(?:where(?:'s|s| is| are| was| were)|where did i (?:put|keep|leave|park)|where have i (?:put|kept|left|parked))\\s+(?:my|the)\\s+(.+)$"
             + "|^(?:what(?:'s|s| is| are| was)|who(?:'s|s| is| are)|which is)\\s+my\\s+(.+)$"
             + "|^when(?:'s|s| is| was)\\s+(?:my\\s+)?(.+?\\s+(?:birthday|anniversary|wedding day|exam|appointment|due date))$"
             + "|^(?:what did i tell you about|do you remember|what do you know about)\\s+(?:my\\s+|the\\s+)?(.+)$");
@@ -469,7 +470,7 @@ public final class VoiceCommand {
             return new VoiceCommand(Type.MEDIA, key);
         }
         if (BACK.matcher(t).matches()) return new VoiceCommand(Type.BACK, "");
-        VoiceCommand d = device(t);
+        VoiceCommand d = DeviceCommands.device(t);
         if (d != null) return d;
         // "search ravi in WhatsApp" searches inside WhatsApp (checked before "... in WhatsApp" is cut off below).
         if (t.startsWith("search")) {
@@ -526,54 +527,54 @@ public final class VoiceCommand {
     }
 
     // ---------- phone and screen commands ----------
-    private static final Pattern CALL = Pattern.compile("^(?:make\\s+a\\s+)?(?:call|phone|dial|ring)\\s+(?:to\\s+)?(.+?)(?:\\s+(?:(?:on|using)\\s+(?:the\\s+)?(?:phone|mobile|sim|speaker|speaker phone|speakerphone|loudspeaker)|now|right now|please|immediately))*$");
-    private static final Pattern ANSWER = Pattern.compile("^(?:answer|pick up|pickup|accept|attend|receive|lift)(?:\\s+(?:the|this))?(?:\\s+(?:call|phone))?$");
-    private static final Pattern REJECT = Pattern.compile("^(?:reject|decline|ignore)(?:\\s+(?:the|this))?(?:\\s+call)?$");
-    private static final Pattern END_CALL = Pattern.compile("^(?:end|cut|disconnect|stop)(?:\\s+(?:the|this))?\\s+call$|^hang\\s*up(?:\\s+the call)?$");
-    private static final Pattern TIME = Pattern.compile("^(?:what(?:'s|s| is)?\\s+(?:the\\s+)?time(?:\\s+(?:is it|now))?|time(?:\\s+now)?|tell me the time|current time|what time is it(?:\\s+now)?)$");
-    private static final Pattern DATE = Pattern.compile("^(?:what(?:'s|s| is)?\\s+(?:the\\s+|today's\\s+|todays\\s+)?(?:date|day)(?:\\s+today)?|today's date|todays date|what day is (?:it|today)|date)$");
-    private static final Pattern BATTERY = Pattern.compile("^(?:.*\\bbattery\\b.*|how much charge.*|charge level)$");
-    private static final Pattern VOLUME = Pattern.compile("^(?:(?:turn|make)\\s+(?:the\\s+)?)?(?:volume|sound)\\s+(up|down|louder|lower|higher|max|full|maximum|mute|off|on|unmute)$|^(increase|decrease|raise|lower|reduce|mute|unmute)\\s+(?:the\\s+)?(?:volume|sound)$|^(mute|unmute|louder|quieter)$");
-    private static final Pattern TORCH = Pattern.compile("^(?:turn|switch|put)\\s+(on|off)\\s+(?:the\\s+)?(?:torch|flashlight|flash light|flash|light)$|^(?:turn|switch)?\\s*(?:the\\s+)?(?:torch|flashlight|flash light|flash)\\s+(on|off)$");
-    private static final Pattern ALARM = Pattern.compile("^(?:set\\s+(?:an?\\s+|the\\s+)?alarm|wake me up|alarm)\\s+(?:for\\s+|at\\s+)?(?:tomorrow\\s+)?(?:at\\s+)?(\\d{1,2})(?:[:. ](\\d{2}))?\\s*(am|pm|a m|p m|in the morning|in the evening|at night)?(?:\\s+tomorrow)?$");
-    private static final Pattern TIMER = Pattern.compile("^(?:(?:set|start|put|keep)\\s+(?:an?\\s+|the\\s+)?)?timer\\s+(?:for\\s+)?(\\d+)\\s*(seconds?|secs?|minutes?|mins?|hours?|hrs?)$|^(?:(?:set|start|put|keep)\\s+(?:an?\\s+)?)?(\\d+)[\\s-]*(seconds?|secs?|minutes?|mins?|hours?|hrs?)\\s+timer$");
-    private static final Pattern SETTINGS = Pattern.compile("^(?:open|show|go to)\\s+(?:the\\s+)?(wifi|wi-fi|wi fi|bluetooth|mobile data|data|hotspot|location|gps|display|brightness|sound|battery|apps|app|notification|notifications|storage|security|date and time|airplane mode|flight mode)\\s+settings?$|^(?:turn|switch)\\s+(?:on|off)\\s+(wifi|wi-fi|wi fi|bluetooth|mobile data|hotspot|location|gps|airplane mode|flight mode)$");
-    private static final Pattern ASK_APP = Pattern.compile("^(?:ask|tell|message)\\s+(claude|cloud|chatgpt|chat gpt|gemini|meta ai|perplexity|copilot)\\s+(?:to\\s+|that\\s+|about\\s+)?(.+)$");
-    private static final Pattern TAP = Pattern.compile("^(?:tap|click|press|touch|hit)\\s+(?:on\\s+)?(?:the\\s+)?(.+?)(?:\\s+(?:button|icon|option|tab|link))?$");
-    private static final Pattern TYPE = Pattern.compile("^(?:type|enter)\\s+(.+)$");
-    private static final Pattern HOME = Pattern.compile("^(?:go\\s+(?:to\\s+)?)?home(?:\\s+screen)?$|^(?:go to|show)\\s+(?:the\\s+)?home\\s+screen$|^minimi[sz]e(?:\\s+(?:this|the app|app))?$");
-    private static final Pattern RECENTS = Pattern.compile("^(?:show\\s+|open\\s+)?(?:the\\s+)?recent(?:s| apps)?$");
-    private static final Pattern NOTIFS = Pattern.compile("^(?:open|show|pull down)\\s+(?:my\\s+|the\\s+)?notifications?(?:\\s+panel)?$");
-    private static final Pattern READ = Pattern.compile("^(?:read|read out)\\s+(?:the\\s+|this\\s+)?screen$|^what(?:'s|s| is)\\s+on\\s+(?:the\\s+|my\\s+)?screen$|^read (?:it|this)$");
+    static final Pattern CALL = Pattern.compile("^(?:make\\s+a\\s+)?(?:call|phone|dial|ring)\\s+(?:to\\s+)?(.+?)(?:\\s+(?:(?:on|using)\\s+(?:the\\s+)?(?:phone|mobile|sim|speaker|speaker phone|speakerphone|loudspeaker)|now|right now|please|immediately))*$");
+    static final Pattern ANSWER = Pattern.compile("^(?:answer|pick up|pickup|accept|attend|receive|lift)(?:\\s+(?:the|this))?(?:\\s+(?:call|phone))?$");
+    static final Pattern REJECT = Pattern.compile("^(?:reject|decline|ignore)(?:\\s+(?:the|this))?(?:\\s+call)?$");
+    static final Pattern END_CALL = Pattern.compile("^(?:end|cut|disconnect|stop)(?:\\s+(?:the|this))?\\s+call$|^hang\\s*up(?:\\s+the call)?$");
+    static final Pattern TIME = Pattern.compile("^(?:what(?:'s|s| is)?\\s+(?:the\\s+)?time(?:\\s+(?:is it|now))?|time(?:\\s+now)?|tell me the time|current time|what time is it(?:\\s+now)?)$");
+    static final Pattern DATE = Pattern.compile("^(?:what(?:'s|s| is)?\\s+(?:the\\s+|today's\\s+|todays\\s+)?(?:date|day)(?:\\s+today)?|today's date|todays date|what day is (?:it|today)|date)$");
+    static final Pattern BATTERY = Pattern.compile("^(?:.*\\bbattery\\b.*|how much charge.*|charge level)$");
+    static final Pattern VOLUME = Pattern.compile("^(?:(?:turn|make)\\s+(?:the\\s+)?)?(?:volume|sound)\\s+(up|down|louder|lower|higher|max|full|maximum|mute|off|on|unmute)$|^(increase|decrease|raise|lower|reduce|mute|unmute)\\s+(?:the\\s+)?(?:volume|sound)$|^(mute|unmute|louder|quieter)$");
+    static final Pattern TORCH = Pattern.compile("^(?:turn|switch|put)\\s+(on|off)\\s+(?:the\\s+)?(?:torch|flashlight|flash light|flash|light)$|^(?:turn|switch)?\\s*(?:the\\s+)?(?:torch|flashlight|flash light|flash)\\s+(on|off)$");
+    static final Pattern ALARM = Pattern.compile("^(?:set\\s+(?:an?\\s+|the\\s+)?alarm|wake me up|alarm)\\s+(?:for\\s+|at\\s+)?(?:tomorrow\\s+)?(?:at\\s+)?(\\d{1,2})(?:[:. ](\\d{2}))?\\s*(am|pm|a m|p m|in the morning|in the evening|at night)?(?:\\s+tomorrow)?$");
+    static final Pattern TIMER = Pattern.compile("^(?:(?:set|start|put|keep)\\s+(?:an?\\s+|the\\s+)?)?timer\\s+(?:for\\s+)?(\\d+)\\s*(seconds?|secs?|minutes?|mins?|hours?|hrs?)$|^(?:(?:set|start|put|keep)\\s+(?:an?\\s+)?)?(\\d+)[\\s-]*(seconds?|secs?|minutes?|mins?|hours?|hrs?)\\s+timer$");
+    static final Pattern SETTINGS = Pattern.compile("^(?:open|show|go to)\\s+(?:the\\s+)?(wifi|wi-fi|wi fi|bluetooth|mobile data|data|hotspot|location|gps|display|brightness|sound|battery|apps|app|notification|notifications|storage|security|date and time|airplane mode|flight mode)\\s+settings?$|^(?:turn|switch)\\s+(?:on|off)\\s+(wifi|wi-fi|wi fi|bluetooth|mobile data|hotspot|location|gps|airplane mode|flight mode)$");
+    static final Pattern ASK_APP = Pattern.compile("^(?:ask|tell|message)\\s+(claude|cloud|chatgpt|chat gpt|gemini|meta ai|perplexity|copilot)\\s+(?:to\\s+|that\\s+|about\\s+)?(.+)$");
+    static final Pattern TAP = Pattern.compile("^(?:tap|click|press|touch|hit)\\s+(?:on\\s+)?(?:the\\s+)?(.+?)(?:\\s+(?:button|icon|option|tab|link))?$");
+    static final Pattern TYPE = Pattern.compile("^(?:type|enter)\\s+(.+)$");
+    static final Pattern HOME = Pattern.compile("^(?:go\\s+(?:to\\s+)?)?home(?:\\s+screen)?$|^(?:go to|show)\\s+(?:the\\s+)?home\\s+screen$|^minimi[sz]e(?:\\s+(?:this|the app|app))?$");
+    static final Pattern RECENTS = Pattern.compile("^(?:show\\s+|open\\s+)?(?:the\\s+)?recent(?:s| apps)?$");
+    static final Pattern NOTIFS = Pattern.compile("^(?:open|show|pull down)\\s+(?:my\\s+|the\\s+)?notifications?(?:\\s+panel)?$");
+    static final Pattern READ = Pattern.compile("^(?:read|read out)\\s+(?:the\\s+|this\\s+)?screen$|^what(?:'s|s| is)\\s+on\\s+(?:the\\s+|my\\s+)?screen$|^read (?:it|this)$");
 
     /** "any messages from ravi", "what did amma say", "did kiran message me". App names go to READ_NOTIFS instead. */
-    private static final Pattern MESSAGES_FROM_P = Pattern.compile("^(?:read|check|show|any|are there any|do i have any|did i get any|tell me|read me)?\\s*(?:the\\s+|my\\s+)?(?:new\\s+|latest\\s+|recent\\s+|unread\\s+)?(?:whatsapp\\s+)?(?:messages?|texts?|msgs?|notifications?)\\s+from\\s+(.+)$"
+    static final Pattern MESSAGES_FROM_P = Pattern.compile("^(?:read|check|show|any|are there any|do i have any|did i get any|tell me|read me)?\\s*(?:the\\s+|my\\s+)?(?:new\\s+|latest\\s+|recent\\s+|unread\\s+)?(?:whatsapp\\s+)?(?:messages?|texts?|msgs?|notifications?)\\s+from\\s+(.+)$"
             + "|^what did\\s+(.+?)\\s+(?:say|send|write|message|text)(?:\\s+me)?$|^did\\s+(.+?)\\s+(?:message|text|reply|write|send(?: me)? (?:anything|a message))(?:\\s+me)?$|^(?:any|anything)\\s+from\\s+(.+)$");
-    private static final Pattern APP_SOURCE = Pattern.compile("(?:whatsapp|whats app|instagram|gmail|telegram|sms|youtube|facebook|email|mail)");
-    private static final Pattern READ_NOTIFS = Pattern.compile("^(?:read|check|show|tell me|what are|any)\\s+(?:out\\s+)?(?:my\\s+|the\\s+)?(?:new\\s+|latest\\s+|recent\\s+|unread\\s+)?(?:(whatsapp|whats app|instagram|gmail|telegram|sms|youtube)\\s+)?(?:notifications?|messages?|alerts)(?:\\s+(?:from|on|in)\\s+(whatsapp|instagram|gmail|telegram|sms|youtube))?$|^do i have any\\s+(?:new\\s+)?(?:notifications?|messages?)$");
+    static final Pattern APP_SOURCE = Pattern.compile("(?:whatsapp|whats app|instagram|gmail|telegram|sms|youtube|facebook|email|mail)");
+    static final Pattern READ_NOTIFS = Pattern.compile("^(?:read|check|show|tell me|what are|any)\\s+(?:out\\s+)?(?:my\\s+|the\\s+)?(?:new\\s+|latest\\s+|recent\\s+|unread\\s+)?(?:(whatsapp|whats app|instagram|gmail|telegram|sms|youtube)\\s+)?(?:notifications?|messages?|alerts)(?:\\s+(?:from|on|in)\\s+(whatsapp|instagram|gmail|telegram|sms|youtube))?$|^do i have any\\s+(?:new\\s+)?(?:notifications?|messages?)$");
 
-    private static final Pattern WA_CALL = Pattern.compile("^(?:make\\s+a\\s+)?(?:whatsapp|whats app)\\s+(video\\s+|voice\\s+|audio\\s+)?call\\s+(?:to\\s+|with\\s+)?(.+)$|^(video|voice|audio)\\s+call\\s+(?:to\\s+|with\\s+)?(.+?)(?:\\s+on\\s+(?:whatsapp|whats app))?$|^call\\s+(.+?)\\s+on\\s+(?:whatsapp|whats app)(\\s+video)?$");
+    static final Pattern WA_CALL = Pattern.compile("^(?:make\\s+a\\s+)?(?:whatsapp|whats app)\\s+(video\\s+|voice\\s+|audio\\s+)?call\\s+(?:to\\s+|with\\s+)?(.+)$|^(video|voice|audio)\\s+call\\s+(?:to\\s+|with\\s+)?(.+?)(?:\\s+on\\s+(?:whatsapp|whats app))?$|^call\\s+(.+?)\\s+on\\s+(?:whatsapp|whats app)(\\s+video)?$");
     private static final String CLOCK = "(\\d{1,2})(?:[:. ](\\d{2}))?\\s*(am|pm|a m|p m|in the morning|in the evening|at night|tonight)?";
-    private static final Pattern REMINDER_LIST_P = Pattern.compile("^(?:what are|list|show|read|tell me|check)\\s+(?:me\\s+)?(?:all\\s+)?(?:of\\s+)?(?:my\\s+|the\\s+)?(?:upcoming\\s+)?reminders$|^(?:do i have|any)\\s+(?:any\\s+)?reminders(?:\\s+(?:today|tomorrow|set))?$|^my reminders$");
-    private static final Pattern REMINDER_DELETE_P = Pattern.compile("^(?:delete|cancel|remove|stop|turn off)\\s+(?:the\\s+|my\\s+)?reminder\\s+(?:about|to|for)\\s+(.+)$|^(?:delete|cancel|remove|stop|turn off)\\s+(?:the\\s+|my\\s+)?(.+?)\\s+reminder$");
-    private static final Pattern REMIND_AT = Pattern.compile("^remind me\\s+(?:to\\s+|about\\s+)?(.+?)\\s+(?:at|by)\\s+" + CLOCK + "$");
-    private static final Pattern REMIND_AT2 = Pattern.compile("^remind me\\s+(?:at|by)\\s+" + CLOCK + "\\s+(?:to\\s+|about\\s+)?(.+)$");
-    private static final Pattern REMIND_IN = Pattern.compile("^remind me\\s+(?:to\\s+|about\\s+)?(.+?)\\s+in\\s+(\\d+)\\s*(minutes?|mins?|hours?|hrs?|seconds?)$|^remind me\\s+in\\s+(\\d+)\\s*(minutes?|mins?|hours?|hrs?|seconds?)\\s+(?:to\\s+|about\\s+)?(.+)$");
-    private static final Pattern NOTE = Pattern.compile("^(?:take|make|add|write|save)\\s+(?:a\\s+)?note(?:\\s+that|\\s+saying|\\s*:)?\\s+(.+)$|^note\\s+(?:down\\s+|that\\s+)?(.+)$");
+    static final Pattern REMINDER_LIST_P = Pattern.compile("^(?:what are|list|show|read|tell me|check)\\s+(?:me\\s+)?(?:all\\s+)?(?:of\\s+)?(?:my\\s+|the\\s+)?(?:upcoming\\s+)?reminders$|^(?:do i have|any)\\s+(?:any\\s+)?reminders(?:\\s+(?:today|tomorrow|set))?$|^my reminders$");
+    static final Pattern REMINDER_DELETE_P = Pattern.compile("^(?:delete|cancel|remove|stop|turn off)\\s+(?:the\\s+|my\\s+)?reminder\\s+(?:about|to|for)\\s+(.+)$|^(?:delete|cancel|remove|stop|turn off)\\s+(?:the\\s+|my\\s+)?(.+?)\\s+reminder$");
+    static final Pattern REMIND_AT = Pattern.compile("^remind me\\s+(?:to\\s+|about\\s+)?(.+?)\\s+(?:at|by)\\s+" + CLOCK + "$");
+    static final Pattern REMIND_AT2 = Pattern.compile("^remind me\\s+(?:at|by)\\s+" + CLOCK + "\\s+(?:to\\s+|about\\s+)?(.+)$");
+    static final Pattern REMIND_IN = Pattern.compile("^remind me\\s+(?:to\\s+|about\\s+)?(.+?)\\s+in\\s+(\\d+)\\s*(minutes?|mins?|hours?|hrs?|seconds?)$|^remind me\\s+in\\s+(\\d+)\\s*(minutes?|mins?|hours?|hrs?|seconds?)\\s+(?:to\\s+|about\\s+)?(.+)$");
+    static final Pattern NOTE = Pattern.compile("^(?:take|make|add|write|save)\\s+(?:a\\s+)?note(?:\\s+that|\\s+saying|\\s*:)?\\s+(.+)$|^note\\s+(?:down\\s+|that\\s+)?(.+)$");
     /** "read my note about wifi", "do I have a note about passport", "search my notes for bank" (stays on the phone). */
-    private static final Pattern NOTE_FIND_P = Pattern.compile("^(?:read|find|search|show|check|open)\\s+(?:my\\s+|the\\s+)?notes?\\s+(?:about|for|on|with|that says)\\s+(.+)$"
+    static final Pattern NOTE_FIND_P = Pattern.compile("^(?:read|find|search|show|check|open)\\s+(?:my\\s+|the\\s+)?notes?\\s+(?:about|for|on|with|that says)\\s+(.+)$"
             + "|^do i have (?:a|any)\\s+notes?\\s+(?:about|on|for)\\s+(.+)$|^(?:search|look in|check)\\s+(?:my\\s+)?notes\\s+(?:for\\s+)?(.+)$");
-    private static final Pattern READ_NOTES = Pattern.compile("^(?:read|show|tell me|what are)\\s+(?:me\\s+)?(?:my\\s+|the\\s+)?notes?$|^my notes$");
-    private static final Pattern CLEAR_NOTES = Pattern.compile("^(?:delete|clear|remove|erase)\\s+(?:all\\s+)?(?:my\\s+|the\\s+)?notes?$");
-    private static final Pattern NAVIGATE = Pattern.compile("^(?:navigate|navigation|directions|direction|take me|drive|route|show me the way)\\s+(?:me\\s+)?(?:to\\s+|for\\s+)?(.+)$|^how (?:do i|to|can i) (?:go|get|reach) (?:to\\s+)?(.+)$");
-    private static final Pattern WEATHER = Pattern.compile("^(?:what(?:'s|s| is)?\\s+|how(?:'s|s| is)?\\s+)?(?:the\\s+|today's\\s+)?weather(?:\\s+(?:like|today|now|outside|report|forecast))*(?:\\s+(?:in|at|for)\\s+(.+?))?(?:\\s+today)?$|^(?:will it|is it going to)\\s+rain(?:\\s+today)?(?:\\s+in\\s+(.+))?$");
-    private static final Pattern FEELS = Pattern.compile("^(?:is it|will it be|how)\\s+(?:very\\s+|too\\s+|really\\s+)?(?:hot|cold|warm|humid|sunny|cloudy|windy|raining|rainy)(?:\\s+is it)?(?:\\s+(?:outside|out|today|now|right now|tomorrow|there))*$|^(?:what(?:'s|s| is)\\s+)?(?:the\\s+)?(?:temperature|temp)(?:\\s+(?:outside|today|now|right now))*$");
-    private static final Pattern PHOTO = Pattern.compile("^(?:take|click|capture|shoot)\\s+(?:a\\s+|my\\s+)?(photo|picture|pic|selfie|snap|snapshot)$");
-    private static final Pattern REPEAT = Pattern.compile("^(?:repeat(?: that| it| again)?|say (?:that|it) again|what did you (?:just )?say|come again|pardon|sorry what)$");
-    private static final Pattern SCREENSHOT = Pattern.compile("^(?:take |capture |grab )?(?:a )?screen ?shot(?: of (?:this|the screen))?$");
-    private static final Pattern LOCK = Pattern.compile("^(?:lock (?:the |my )?(?:phone|screen|mobile|device)|lock it|screen lock|turn off (?:the )?screen)$");
-    private static final Pattern UNLOCK = Pattern.compile("^(?:unlock(?: (?:the |my )?(?:phone|screen|mobile|device))?(?: it| me)?|open (?:the |my )(?:phone|mobile|device)|unlock please)$");
-    private static final Pattern BRIEFING = Pattern.compile("^(?:good (?:morning|afternoon|evening)(?: jarvis)?|(?:give me )?(?:my |a |the )?(?:daily |morning )?briefing|brief me|what(?:'s| is) my day(?: look(?:ing)? like)?|how(?:'s| is) my day(?: today)?|plan for today|what(?:'s| is) up today)$");
+    static final Pattern READ_NOTES = Pattern.compile("^(?:read|show|tell me|what are)\\s+(?:me\\s+)?(?:my\\s+|the\\s+)?notes?$|^my notes$");
+    static final Pattern CLEAR_NOTES = Pattern.compile("^(?:delete|clear|remove|erase)\\s+(?:all\\s+)?(?:my\\s+|the\\s+)?notes?$");
+    static final Pattern NAVIGATE = Pattern.compile("^(?:navigate|navigation|directions|direction|take me|drive|route|show me the way)\\s+(?:me\\s+)?(?:to\\s+|for\\s+)?(.+)$|^how (?:do i|to|can i) (?:go|get|reach) (?:to\\s+)?(.+)$");
+    static final Pattern WEATHER = Pattern.compile("^(?:what(?:'s|s| is)?\\s+|how(?:'s|s| is)?\\s+)?(?:the\\s+|today's\\s+)?weather(?:\\s+(?:like|today|now|outside|report|forecast))*(?:\\s+(?:in|at|for)\\s+(.+?))?(?:\\s+today)?$|^(?:will it|is it going to)\\s+rain(?:\\s+today)?(?:\\s+in\\s+(.+))?$");
+    static final Pattern FEELS = Pattern.compile("^(?:is it|will it be|how)\\s+(?:very\\s+|too\\s+|really\\s+)?(?:hot|cold|warm|humid|sunny|cloudy|windy|raining|rainy)(?:\\s+is it)?(?:\\s+(?:outside|out|today|now|right now|tomorrow|there))*$|^(?:what(?:'s|s| is)\\s+)?(?:the\\s+)?(?:temperature|temp)(?:\\s+(?:outside|today|now|right now))*$");
+    static final Pattern PHOTO = Pattern.compile("^(?:take|click|capture|shoot)\\s+(?:a\\s+|my\\s+)?(photo|picture|pic|selfie|snap|snapshot)$");
+    static final Pattern REPEAT = Pattern.compile("^(?:repeat(?: that| it| again)?|say (?:that|it) again|what did you (?:just )?say|come again|pardon|sorry what)$");
+    static final Pattern SCREENSHOT = Pattern.compile("^(?:take |capture |grab )?(?:a )?screen ?shot(?: of (?:this|the screen))?$");
+    static final Pattern LOCK = Pattern.compile("^(?:lock (?:the |my )?(?:phone|screen|mobile|device)|lock it|screen lock|turn off (?:the )?screen)$");
+    static final Pattern UNLOCK = Pattern.compile("^(?:unlock(?: (?:the |my )?(?:phone|screen|mobile|device))?(?: it| me)?|open (?:the |my )(?:phone|mobile|device)|unlock please)$");
+    static final Pattern BRIEFING = Pattern.compile("^(?:good (?:morning|afternoon|evening)(?: jarvis)?|(?:give me )?(?:my |a |the )?(?:daily |morning )?briefing|brief me|what(?:'s| is) my day(?: look(?:ing)? like)?|how(?:'s| is) my day(?: today)?|plan for today|what(?:'s| is) up today)$");
     // "brief me every morning at 7", "daily briefing at 6 30 am", "stop my daily briefing": target = HH:MM or "off".
     private static final String EVERY = "(?:every\\s+(?:day|morning)|each\\s+(?:day|morning)|daily|everyday)";
     private static final String BRIEF_ME = "(?:brief me|give me (?:a |my |the )?(?:morning )?briefing)";
@@ -581,28 +582,28 @@ public final class VoiceCommand {
             + "|^" + BRIEF_ME + "\\s+(?:at\\s+)?" + CLOCK + "\\s+" + EVERY + "$"
             + "|^(?:(?:set|schedule|start|turn on|put)\\s+)?(?:a\\s+|my\\s+|the\\s+)?(?:daily|morning|everyday|every day)\\s+briefing\\s+(?:at|for|to)\\s+" + CLOCK + "(?:\\s+" + EVERY + ")?$");
     private static final Pattern DAILY_BRIEFING_OFF = Pattern.compile("^(?:stop|cancel|turn off|switch off|disable|remove|delete|no more)\\s+(?:the\\s+|my\\s+)?(?:daily|morning|scheduled|automatic|everyday)\\s+briefings?$");
-    private static final Pattern NEXT_ALARM = Pattern.compile("^(?:(?:when|what time) is |what(?:'s| is) )?(?:my )?next alarm$|^(?:what|which) alarms?(?: do i have| are set| is set)$|^do i have (?:an |any )?alarms?(?: set)?(?: for tomorrow)?$");
-    private static final Pattern CALENDAR = Pattern.compile("^(?:what(?:'s| is)(?: on)?|read|show|tell me|check|whats on)\\s+my\\s+(?:calendar|schedule|agenda|events|meetings|plans)(?:\\s+(?:for\\s+)?(today|tomorrow))?$|^(?:do i have|any)\\s+(?:any\\s+)?(?:meetings|events|plans)(?:\\s+(today|tomorrow))?$|^(?:my\\s+)?(?:calendar|schedule|agenda)(?:\\s+(?:for\\s+)?(today|tomorrow))?$");
-    private static final Pattern DND = Pattern.compile("^(?:(?:turn|switch|put|keep)\\s+)?(?:(on|off|enable|disable|start|stop|activate)\\s+)?(?:the\\s+)?(?:do not disturb|don't disturb|dnd)(?:\\s+mode)?(?:\\s+(on|off))?$");
-    private static final Pattern RINGER = Pattern.compile("^(?:(?:put|set|switch|make|turn|keep)\\s+)?(?:the\\s+|my\\s+)?(?:phone|ringer|mobile|sound)\\s+(?:on\\s+|to\\s+|in\\s+|into\\s+)?(silent|vibrate|vibration|normal|ring|ringing|general|loud)(?:\\s+mode)?$|^(silent|vibrate|vibration|normal|general|ring)\\s+mode(?:\\s+on)?$|^(?:put|set|switch|make|turn)\\s+(?:on\\s+)?(silent|vibrate|vibration)(?:\\s+mode)?$");
-    private static final Pattern CALC = Pattern.compile("^(?:what(?:'s| is)|whats|calculate|compute|how much is|tell me|solve|find)\\s+(.+?)\\??$");
-    private static final Pattern MISSED = Pattern.compile("^(?:who (?:called|rang|was calling)(?: me)?(?: today)?|(?:read |show |any |check |tell me )?(?:my |the )?missed calls?(?: today)?|did (?:anyone|anybody|someone) call(?: me)?(?: today)?|recent calls|(?:read |show )?(?:my )?call (?:log|history))$");
-    private static final Pattern CALL_BACK = Pattern.compile("^(?:call (?:them|him|her|that number|that person|the last (?:number|caller|person)) back|call back|call (?:him|her|them) back|return (?:the|that|my last) call|call the last (?:number|caller|person)|redial)$");
-    private static final Pattern REMEMBER = Pattern.compile("^(?:remember|keep in mind|don't forget|do not forget)\\s+that\\s+(.+)$|^remember\\s+((?:my|i|i'm|im|i am|our|we|mine)\\b.+)$");
-    private static final Pattern FORGET = Pattern.compile("^forget\\s+(?:about\\s+|that\\s+|what i (?:said|told you) about\\s+)?(.+)$");
-    private static final Pattern READ_MEMORY = Pattern.compile("^(?:what do you (?:know|remember) about me|what (?:all )?do you remember|what have i told you|what did i tell you to remember|tell me what you remember)$");
+    static final Pattern NEXT_ALARM = Pattern.compile("^(?:(?:when|what time) is |what(?:'s| is) )?(?:my )?next alarm$|^(?:what|which) alarms?(?: do i have| are set| is set)$|^do i have (?:an |any )?alarms?(?: set)?(?: for tomorrow)?$");
+    static final Pattern CALENDAR = Pattern.compile("^(?:what(?:'s| is)(?: on)?|read|show|tell me|check|whats on)\\s+my\\s+(?:calendar|schedule|agenda|events|meetings|plans)(?:\\s+(?:for\\s+)?(today|tomorrow))?$|^(?:do i have|any)\\s+(?:any\\s+)?(?:meetings|events|plans)(?:\\s+(today|tomorrow))?$|^(?:my\\s+)?(?:calendar|schedule|agenda)(?:\\s+(?:for\\s+)?(today|tomorrow))?$");
+    static final Pattern DND = Pattern.compile("^(?:(?:turn|switch|put|keep)\\s+)?(?:(on|off|enable|disable|start|stop|activate)\\s+)?(?:the\\s+)?(?:do not disturb|don't disturb|dnd)(?:\\s+mode)?(?:\\s+(on|off))?$");
+    static final Pattern RINGER = Pattern.compile("^(?:(?:put|set|switch|make|turn|keep)\\s+)?(?:the\\s+|my\\s+)?(?:phone|ringer|mobile|sound)\\s+(?:on\\s+|to\\s+|in\\s+|into\\s+)?(silent|vibrate|vibration|normal|ring|ringing|general|loud)(?:\\s+mode)?$|^(silent|vibrate|vibration|normal|general|ring)\\s+mode(?:\\s+on)?$|^(?:put|set|switch|make|turn)\\s+(?:on\\s+)?(silent|vibrate|vibration)(?:\\s+mode)?$");
+    static final Pattern CALC = Pattern.compile("^(?:what(?:'s| is)|whats|calculate|compute|how much is|tell me|solve|find)\\s+(.+?)\\??$");
+    static final Pattern MISSED = Pattern.compile("^(?:who (?:called|rang|was calling)(?: me)?(?: today)?|(?:read |show |any |check |tell me )?(?:my |the )?missed calls?(?: today)?|did (?:anyone|anybody|someone) call(?: me)?(?: today)?|recent calls|(?:read |show )?(?:my )?call (?:log|history))$");
+    static final Pattern CALL_BACK = Pattern.compile("^(?:call (?:them|him|her|that number|that person|the last (?:number|caller|person)) back|call back|call (?:him|her|them) back|return (?:the|that|my last) call|call the last (?:number|caller|person)|redial)$");
+    static final Pattern REMEMBER = Pattern.compile("^(?:remember|keep in mind|don't forget|do not forget)\\s+that\\s+(.+)$|^remember\\s+((?:my|i|i'm|im|i am|our|we|mine)\\b.+)$");
+    static final Pattern FORGET = Pattern.compile("^forget\\s+(?:about\\s+|that\\s+|what i (?:said|told you) about\\s+)?(.+)$");
+    static final Pattern READ_MEMORY = Pattern.compile("^(?:what do you (?:know|remember) about me|what (?:all )?do you remember|what have i told you|what did i tell you to remember|tell me what you remember)$");
     // Learning: "what have you learned", "forget what you learned", "when I say cloud open Claude", "wrong app" / "I meant Claude".
     private static final String YOU_HAVE = "you(?:'ve|ve| have)?";
-    private static final Pattern LEARNED = Pattern.compile("^(?:what (?:have|did) you (?:learn|learned|learnt)(?: so far| from me| today)?|what all have you (?:learned|learnt)|(?:show|tell) me what " + YOU_HAVE + " (?:learned|learnt))$");
-    private static final Pattern RESET_LEARNING = Pattern.compile("^(?:forget|reset|clear|delete|erase|wipe)\\s+(?:all\\s+|everything\\s+)?(?:(?:of\\s+)?what\\s+" + YOU_HAVE + "\\s+(?:learned|learnt)|(?:your\\s+|the\\s+)?learning|(?:the\\s+)?learned (?:things|stuff|names))$");
-    private static final Pattern TEACH = Pattern.compile("^(?:when(?:ever)?|if)\\s+i\\s+say\\s+(.+?)\\s+(?:you\\s+)?(?:open|launch|that means|it means|i mean|means|mean)\\s+(.+)$|^learn\\s+(?:that\\s+)?(.+?)\\s+(?:means|is)\\s+(.+)$");
-    private static final Pattern CORRECT = Pattern.compile("^(?:(?:no|nope|not that|not this|wrong)\\s+)*(?:i meant|i mean|i said|i wanted)\\s+(?:to\\s+)?(?:open\\s+)?(.+)$");
-    private static final Pattern WRONG = Pattern.compile("^(?:no\\s+)?(?:wrong app|wrong one|that's wrong|that is wrong|that's the wrong app|that is the wrong app|not this app|not that app|that's not it|not that one)$");
-    private static final Pattern VOICE = Pattern.compile("^(?:change|switch|try)\\s+(?:your|the|jarvis|jarvis's)?\\s*voice(?:\\s+again)?$|^(?:use|try)\\s+(?:a\\s+)?(?:different|another|new|next)\\s+voice$|^next voice$|^(?:use\\s+)?(?:your\\s+)?(default|normal|old|original)\\s+voice$");
+    static final Pattern LEARNED = Pattern.compile("^(?:what (?:have|did) you (?:learn|learned|learnt)(?: so far| from me| today)?|what all have you (?:learned|learnt)|(?:show|tell) me what " + YOU_HAVE + " (?:learned|learnt))$");
+    static final Pattern RESET_LEARNING = Pattern.compile("^(?:forget|reset|clear|delete|erase|wipe)\\s+(?:all\\s+|everything\\s+)?(?:(?:of\\s+)?what\\s+" + YOU_HAVE + "\\s+(?:learned|learnt)|(?:your\\s+|the\\s+)?learning|(?:the\\s+)?learned (?:things|stuff|names))$");
+    static final Pattern TEACH = Pattern.compile("^(?:when(?:ever)?|if)\\s+i\\s+say\\s+(.+?)\\s+(?:you\\s+)?(?:open|launch|that means|it means|i mean|means|mean)\\s+(.+)$|^learn\\s+(?:that\\s+)?(.+?)\\s+(?:means|is)\\s+(.+)$");
+    static final Pattern CORRECT = Pattern.compile("^(?:(?:no|nope|not that|not this|wrong)\\s+)*(?:i meant|i mean|i said|i wanted)\\s+(?:to\\s+)?(?:open\\s+)?(.+)$");
+    static final Pattern WRONG = Pattern.compile("^(?:no\\s+)?(?:wrong app|wrong one|that's wrong|that is wrong|that's the wrong app|that is the wrong app|not this app|not that app|that's not it|not that one)$");
+    static final Pattern VOICE = Pattern.compile("^(?:change|switch|try)\\s+(?:your|the|jarvis|jarvis's)?\\s*voice(?:\\s+again)?$|^(?:use|try)\\s+(?:a\\s+)?(?:different|another|new|next)\\s+voice$|^next voice$|^(?:use\\s+)?(?:your\\s+)?(default|normal|old|original)\\s+voice$");
     // ---------- context: "do it again", "undo that", "turn it off" (about the last thing Jarvis did) ----------
-    private static final Pattern AGAIN_P = Pattern.compile("^(?:do (?:it|that|this) again|again|one more time|once more|same again|do the same(?: again| thing)?|repeat (?:that action|the last command|what you did))$");
-    private static final Pattern UNDO_P = Pattern.compile("^(?:undo(?: that| it| this| the last (?:one|command|thing))?|turn it back|change it back|put it back|switch it back|reverse (?:that|it)|cancel that action|go back to how it was)$");
-    private static final Pattern IT_SWITCH_P = Pattern.compile("^(?:turn|switch|put)\\s+(?:it|that|this)\\s+(?:back\\s+)?(on|off)$|^(?:turn|switch)\\s+(on|off)\\s+(?:it|that|this)$");
+    static final Pattern AGAIN_P = Pattern.compile("^(?:do (?:it|that|this) again|again|one more time|once more|same again|do the same(?: again| thing)?|repeat (?:that action|the last command|what you did))$");
+    static final Pattern UNDO_P = Pattern.compile("^(?:undo(?: that| it| this| the last (?:one|command|thing))?|turn it back|change it back|put it back|switch it back|reverse (?:that|it)|cancel that action|go back to how it was)$");
+    static final Pattern IT_SWITCH_P = Pattern.compile("^(?:turn|switch|put)\\s+(?:it|that|this)\\s+(?:back\\s+)?(on|off)$|^(?:turn|switch)\\s+(on|off)\\s+(?:it|that|this)$");
 
     /** The opposite of a command, for "undo that"; null when there isn't one that is safe to do. */
     public static VoiceCommand inverse(VoiceCommand c) {
@@ -649,13 +650,13 @@ public final class VoiceCommand {
     }
 
     /** "what do you still need", "set up everything", "make my phone fully automatic". */
-    private static final Pattern READINESS_P = Pattern.compile("^what (?:else )?do you (?:still )?need(?: from me)?$|^what(?:'s| is) (?:still )?missing$|^(?:are you|is everything|is jarvis|am i) (?:fully )?(?:set ?up|ready)(?: now)?$"
+    static final Pattern READINESS_P = Pattern.compile("^what (?:else )?do you (?:still )?need(?: from me)?$|^what(?:'s| is) (?:still )?missing$|^(?:are you|is everything|is jarvis|am i) (?:fully )?(?:set ?up|ready)(?: now)?$"
             + "|^(?:check|finish|complete|do)\\s+(?:the\\s+|my\\s+)?(?:setup|set up)$|^(?:set ?up|setup) everything$|^(?:make|set)\\s+(?:everything|it|the phone|my phone|this phone)\\s+(?:fully\\s+)?(?:automatic|automated)(?: now)?$"
             + "|^(?:fully )?automate (?:everything|my phone|the phone)(?: now)?$|^(?:is my phone|am i) fully automated(?: now)?(?: or not)?$");
-    private static final Pattern HELP = Pattern.compile("^(?:what can you do|what do you do|help|help me|what are your commands|commands|what can i say)$");
-    private static final Pattern SET_CITY = Pattern.compile("^(?:my city is|i live in|set (?:my )?(?:home )?city (?:to|as))\\s+(.+)$");
-    private static final Pattern SET_NAME = Pattern.compile("^(?:call me|my name is)\\s+(.+)$");
-    private static final Pattern SPEED = Pattern.compile("^(?:speak|talk)\\s+(faster|slower|normal|normally|fast|slow)(?:\\s+please)?$");
+    static final Pattern HELP = Pattern.compile("^(?:what can you do|what do you do|help|help me|what are your commands|commands|what can i say)$");
+    static final Pattern SET_CITY = Pattern.compile("^(?:my city is|i live in|set (?:my )?(?:home )?city (?:to|as))\\s+(.+)$");
+    static final Pattern SET_NAME = Pattern.compile("^(?:call me|my name is)\\s+(.+)$");
+    static final Pattern SPEED = Pattern.compile("^(?:speak|talk)\\s+(faster|slower|normal|normally|fast|slow)(?:\\s+please)?$");
 
     /** Daily briefing on/off, or null. "every morning at 7" means 7 AM. */
     static VoiceCommand dailyBriefing(String t) {
@@ -681,189 +682,11 @@ public final class VoiceCommand {
         return hh > 23 || mm > 59 ? null : String.format(Locale.ROOT, "%02d:%02d", hh, mm);
     }
 
-    private static int seconds(String n, String unit) {
+    static int seconds(String n, String unit) {
         int v = Integer.parseInt(n);
         return unit.startsWith("h") ? v * 3600 : unit.startsWith("m") ? v * 60 : v;
     }
 
-    private static VoiceCommand device(String t) {
-        Matcher m;
-        // "silent for 2 hours", "don't disturb me until 6 pm": before plain DND / ringer, which have no end time.
-        String[] quiet = Quiet.parse(t);
-        if (quiet != null) return new VoiceCommand(Type.QUIET_FOR, quiet[0], quiet[1]);
-        VoiceCommand rep = reply(t);
-        if (rep != null) return rep;
-        // Alarms, notifications, screens, each volume, "where is my phone", text boxes.
-        String[] sys = SystemControl.parse(t);
-        if (sys != null) return new VoiceCommand(Type.valueOf(sys[0]), sys[1]);
-        // The screen like a person: type in a named box, press enter, scroll to the top, zoom, copy what's shown, look at it.
-        String[] scr = ScreenControl.parse(t);
-        if (scr != null) return new VoiceCommand(Type.valueOf(scr[0]), scr[1], scr[2]);
-        // Phone settings Jarvis changes itself, and switches it flips with Jarvis control.
-        String[] dc = DeviceControl.parse(t);
-        if (dc != null) return new VoiceCommand(Type.valueOf(dc[0]), dc[1]);
-        String[] sw = Toggles.parse(t);
-        if (sw != null) return new VoiceCommand(Type.TOGGLE, sw[0], sw[1]);
-        String luck = Quick.chance(t);
-        if (luck != null) return new VoiceCommand(Type.CHANCE, luck);
-        String word = Quick.spellWord(t);
-        if (word != null) return new VoiceCommand(Type.SPELL, word);
-        m = NOTE_FIND_P.matcher(t);
-        if (m.matches()) return new VoiceCommand(Type.NOTE_FIND, (m.group(1) != null ? m.group(1) : m.group(2) != null ? m.group(2) : m.group(3)).trim());
-        // "tell me when the battery is full": before the battery-level question, which matches any "battery" sentence.
-        String alert = BatteryAlert.parse(t);
-        if (alert != null) return new VoiceCommand(Type.BATTERY_ALERT, alert);
-        if (LEARNED.matcher(t).matches()) return new VoiceCommand(Type.LEARNED, "");
-        if (RESET_LEARNING.matcher(t).matches()) return new VoiceCommand(Type.RESET_LEARNING, "");
-        if (WRONG.matcher(t).matches()) return new VoiceCommand(Type.CORRECT, "");
-        m = CORRECT.matcher(t);
-        if (m.matches()) return new VoiceCommand(Type.CORRECT, m.group(1).trim());
-        m = TEACH.matcher(t);
-        if (m.matches()) {
-            String said = (m.group(1) != null ? m.group(1) : m.group(3)).trim(), app = (m.group(2) != null ? m.group(2) : m.group(4)).trim();
-            if (said.split(" ").length <= 4) return new VoiceCommand(Type.TEACH, said, app.replaceFirst("^(?:the\\s+)", "").replaceFirst("\\s+(?:app|application)$", ""));
-        }
-        if (HELP.matcher(t).matches()) return new VoiceCommand(Type.HELP, "");
-        if (READINESS_P.matcher(t).matches()) return new VoiceCommand(Type.READINESS, "");
-        if (AGAIN_P.matcher(t).matches()) return new VoiceCommand(Type.AGAIN, "");
-        if (UNDO_P.matcher(t).matches()) return new VoiceCommand(Type.UNDO, "");
-        m = IT_SWITCH_P.matcher(t);
-        if (m.matches()) return new VoiceCommand(Type.IT_SWITCH, m.group(1) != null ? m.group(1) : m.group(2));
-        VoiceCommand spend = expense(t);
-        if (spend != null) return spend;
-        VoiceCommand lst = list(t);
-        if (lst != null) return lst;
-        String[] conv = Convert.parse(t);
-        if (conv != null) return new VoiceCommand(Type.CONVERT, String.join("|", conv));
-        VoiceCommand when = dates(t);
-        if (when != null) return when;
-        if (ROUTINE_LIST_P.matcher(t).matches()) return new VoiceCommand(Type.ROUTINE_LIST, "");
-        m = ROUTINE_DELETE_P.matcher(t);
-        if (m.matches()) return new VoiceCommand(Type.ROUTINE_DELETE, (m.group(1) != null ? m.group(1) : m.group(2)).trim());
-        if (REPEAT.matcher(t).matches()) return new VoiceCommand(Type.REPEAT, "");
-        if (SCREENSHOT.matcher(t).matches()) return new VoiceCommand(Type.SCREENSHOT, "");
-        if (LOCK.matcher(t).matches()) return new VoiceCommand(Type.LOCK, "");
-        if (UNLOCK.matcher(t).matches()) return new VoiceCommand(Type.UNLOCK, "");
-        m = VOICE.matcher(t);
-        if (m.matches()) return new VoiceCommand(Type.CHANGE_VOICE, m.group(1) != null ? "default" : "next");
-        if (BRIEFING.matcher(t).matches()) return new VoiceCommand(Type.BRIEFING, "");
-        if (NEXT_ALARM.matcher(t).matches()) return new VoiceCommand(Type.NEXT_ALARM, "");
-        m = CALENDAR.matcher(t);
-        if (m.matches()) { String d = m.group(1) != null ? m.group(1) : m.group(2) != null ? m.group(2) : m.group(3); return new VoiceCommand(Type.CALENDAR, "tomorrow".equals(d) ? "tomorrow" : "today"); }
-        m = DND.matcher(t);
-        if (m.matches()) { String a = m.group(2) != null ? m.group(2) : m.group(1) != null ? m.group(1) : "on"; return new VoiceCommand(Type.DND, a.matches("off|disable|stop") ? "off" : "on"); }
-        m = RINGER.matcher(t);
-        if (m.matches()) { String r = m.group(1) != null ? m.group(1) : m.group(2) != null ? m.group(2) : m.group(3); return new VoiceCommand(Type.RINGER, r.equals("silent") ? "silent" : r.startsWith("vibrat") ? "vibrate" : "normal"); }
-        if (MISSED.matcher(t).matches()) return new VoiceCommand(Type.MISSED_CALLS, "");
-        if (CALL_BACK.matcher(t).matches()) return new VoiceCommand(Type.CALL_BACK, "");
-        if (READ_MEMORY.matcher(t).matches()) return new VoiceCommand(Type.READ_MEMORY, "");
-        m = REMEMBER.matcher(t);
-        if (m.matches()) return new VoiceCommand(Type.REMEMBER, "", (m.group(1) != null ? m.group(1) : m.group(2)).trim());
-        m = FORGET.matcher(t);
-        if (m.matches()) { String w = m.group(1).trim(); return new VoiceCommand(Type.FORGET, w.matches("(?:everything|all|all of it|it all)") ? "everything" : w); }
-        m = CALC.matcher(t);
-        if (m.matches() && Calc.eval(m.group(1)) != null) return new VoiceCommand(Type.CALCULATE, "", m.group(1).trim());
-        if (Calc.eval(t) != null) return new VoiceCommand(Type.CALCULATE, "", t);
-        m = SET_CITY.matcher(t);
-        if (m.matches()) return new VoiceCommand(Type.SET_NAME, m.group(1).trim(), "city");
-        m = SET_NAME.matcher(t);
-        if (m.matches()) return new VoiceCommand(Type.SET_NAME, m.group(1).trim());
-        m = SPEED.matcher(t);
-        if (m.matches()) return new VoiceCommand(Type.SPEECH_SPEED, m.group(1).startsWith("fast") ? "faster" : m.group(1).startsWith("slow") ? "slower" : "normal");
-        m = WA_CALL.matcher(t);
-        if (m.matches()) {
-            if (m.group(2) != null) return new VoiceCommand(Type.WHATSAPP_CALL, m.group(2).trim(), m.group(1) != null && m.group(1).startsWith("video") ? "video" : "voice");
-            if (m.group(4) != null) return new VoiceCommand(Type.WHATSAPP_CALL, m.group(4).trim(), m.group(3).equals("video") ? "video" : "voice");
-            return new VoiceCommand(Type.WHATSAPP_CALL, m.group(5).trim(), m.group(6) != null ? "video" : "voice");
-        }
-        // Another day or on repeat ("tomorrow at 9", "every day at 8", "on Friday"): before the today-only patterns,
-        // which would otherwise drop the "every day" and set a one-time alarm.
-        String[] plan = Reminders.parse(t);
-        if (plan != null) return new VoiceCommand(Type.REMINDER_PLAN, plan[0], plan[1]);
-        if (REMINDER_LIST_P.matcher(t).matches()) return new VoiceCommand(Type.REMINDER_LIST, "");
-        m = REMINDER_DELETE_P.matcher(t);
-        if (m.matches()) return new VoiceCommand(Type.REMINDER_DELETE, (m.group(1) != null ? m.group(1) : m.group(2)).trim());
-        m = REMIND_AT.matcher(t);
-        if (m.matches()) { String c = clock(m.group(2), m.group(3), m.group(4)); if (c != null) return new VoiceCommand(Type.REMINDER, c, m.group(1).trim()); }
-        m = REMIND_AT2.matcher(t);
-        if (m.matches()) { String c = clock(m.group(1), m.group(2), m.group(3)); if (c != null) return new VoiceCommand(Type.REMINDER, c, m.group(4).trim()); }
-        m = REMIND_IN.matcher(t);
-        if (m.matches()) {
-            if (m.group(1) != null) return new VoiceCommand(Type.REMINDER, "+" + seconds(m.group(2), m.group(3)), m.group(1).trim());
-            return new VoiceCommand(Type.REMINDER, "+" + seconds(m.group(4), m.group(5)), m.group(6).trim());
-        }
-        if (READ_NOTES.matcher(t).matches()) return new VoiceCommand(Type.READ_NOTES, "");
-        if (CLEAR_NOTES.matcher(t).matches()) return new VoiceCommand(Type.CLEAR_NOTES, "");
-        m = NOTE.matcher(t);
-        if (m.matches()) return new VoiceCommand(Type.NOTE, "", (m.group(1) != null ? m.group(1) : m.group(2)).trim());
-        m = NAVIGATE.matcher(t);
-        if (m.matches()) return new VoiceCommand(Type.NAVIGATE, (m.group(1) != null ? m.group(1) : m.group(2)).trim());
-        m = WEATHER.matcher(t);
-        if (m.matches()) { String city = m.group(1) != null ? m.group(1) : m.group(2); return new VoiceCommand(Type.WEATHER, city == null ? "" : city.trim()); }
-        if (FEELS.matcher(t).matches()) return new VoiceCommand(Type.WEATHER, "");
-        m = PHOTO.matcher(t);
-        if (m.matches()) return new VoiceCommand(Type.PHOTO, m.group(1).equals("selfie") ? "selfie" : "photo");
-        m = MESSAGES_FROM_P.matcher(t);
-        if (m.matches()) {
-            String who = null;
-            for (int g = 1; g <= m.groupCount(); g++) if (m.group(g) != null) { who = m.group(g).trim(); break; }
-            if (who != null && !APP_SOURCE.matcher(who).matches() && who.split(" ").length <= 3 && !PRONOUN.matcher(who).matches())
-                return new VoiceCommand(Type.MESSAGES_FROM, who.replaceFirst("^(?:the|my)\\s+", "").replaceFirst("\\s+(?:today|now)$", ""));
-        }
-        m = READ_NOTIFS.matcher(t);
-        if (m.matches()) return new VoiceCommand(Type.READ_NOTIFICATIONS, m.group(1) != null ? m.group(1).replace("whats app", "whatsapp") : m.group(2) != null ? m.group(2) : "");
-        if (ANSWER.matcher(t).matches()) return new VoiceCommand(Type.CALL_CONTROL, "answer");
-        if (REJECT.matcher(t).matches()) return new VoiceCommand(Type.CALL_CONTROL, "reject");
-        if (END_CALL.matcher(t).matches()) return new VoiceCommand(Type.CALL_CONTROL, "end");
-        if (TIME.matcher(t).matches()) return new VoiceCommand(Type.TIME, "");
-        if (DATE.matcher(t).matches()) return new VoiceCommand(Type.DATE, "");
-        m = VOLUME.matcher(t);
-        if (m.matches()) {
-            String v = m.group(1) != null ? m.group(1) : m.group(2) != null ? m.group(2) : m.group(3);
-            String a = v.matches("up|louder|higher|increase|raise|on") ? "up" : v.matches("down|lower|decrease|reduce|quieter") ? "down"
-                    : v.matches("max|full|maximum") ? "max" : v.equals("unmute") ? "unmute" : "mute";
-            return new VoiceCommand(Type.VOLUME, a);
-        }
-        m = TORCH.matcher(t);
-        if (m.matches()) return new VoiceCommand(Type.TORCH, m.group(1) != null ? m.group(1) : m.group(2));
-        m = ALARM.matcher(t);
-        if (m.matches()) {
-            int h = Integer.parseInt(m.group(1)), min = m.group(2) == null ? 0 : Integer.parseInt(m.group(2));
-            String ap = m.group(3) == null ? "" : m.group(3);
-            if (ap.startsWith("p") || ap.contains("evening") || ap.contains("night")) { if (h < 12) h += 12; }
-            else if (ap.startsWith("a") || ap.contains("morning")) { if (h == 12) h = 0; }
-            if (h > 23 || min > 59) return null;
-            return new VoiceCommand(Type.ALARM, String.format(Locale.ROOT, "%02d:%02d", h, min));
-        }
-        m = TIMER.matcher(t);
-        if (m.matches()) {
-            int n = Integer.parseInt(m.group(1) != null ? m.group(1) : m.group(3));
-            String u = m.group(2) != null ? m.group(2) : m.group(4);
-            int secs = u.startsWith("h") ? n * 3600 : u.startsWith("m") ? n * 60 : n;
-            return new VoiceCommand(Type.TIMER, String.valueOf(secs));
-        }
-        m = SETTINGS.matcher(t);
-        if (m.matches()) return new VoiceCommand(Type.SETTINGS, (m.group(1) != null ? m.group(1) : m.group(2)).replace("wi-fi", "wifi").replace("wi fi", "wifi"));
-        if (BATTERY.matcher(t).matches()) return new VoiceCommand(Type.BATTERY, "");
-        m = ASK_APP.matcher(t);
-        if (m.matches()) return new VoiceCommand(Type.ASK_APP, m.group(1).equals("cloud") ? "claude" : m.group(1), m.group(2).trim());
-        if (HOME.matcher(t).matches()) return new VoiceCommand(Type.HOME, "");
-        if (RECENTS.matcher(t).matches()) return new VoiceCommand(Type.RECENTS, "");
-        if (NOTIFS.matcher(t).matches()) return new VoiceCommand(Type.NOTIFICATIONS, "");
-        if (READ.matcher(t).matches()) return new VoiceCommand(Type.READ_SCREEN, "");
-        m = TYPE.matcher(t);
-        if (m.matches()) return new VoiceCommand(Type.TYPE, "", m.group(1).trim());
-        m = TAP.matcher(t);
-        if (m.matches()) return new VoiceCommand(Type.TAP, m.group(1).trim());
-        m = CALL.matcher(t);
-        if (m.matches() && !m.group(1).matches("(?:me|back|later)")) return new VoiceCommand(Type.CALL, m.group(1).trim());
-        // Last: questions about what the owner told Jarvis (every built-in command above wins).
-        m = RECALL_P.matcher(t);
-        if (m.matches()) {
-            for (int g = 1; g <= m.groupCount(); g++) if (m.group(g) != null) return new VoiceCommand(Type.RECALL, m.group(g).trim());
-        }
-        return null;
-    }
 
     /** "second" -> 2; missing or "this/top" -> 1. */
     static int ordinal(String o) {
@@ -905,187 +728,13 @@ public final class VoiceCommand {
     }
 
     private static final Pattern HHMM = Pattern.compile("([01]?\\d|2[0-3]):([0-5]\\d)");
-    private static final Pattern SETTING_PAGES = Pattern.compile("wifi|bluetooth|mobile data|data|hotspot|location|gps|display|brightness|sound|battery|apps|storage|security|date and time|airplane mode|flight mode");
+    static final Pattern SETTING_PAGES = Pattern.compile("wifi|bluetooth|mobile data|data|hotspot|location|gps|display|brightness|sound|battery|apps|storage|security|date and time|airplane mode|flight mode");
 
-    /**
-     * Turns the brain's (Gemini's) choice into a command, checking every field. Returns null for
-     * an unknown action or a bad value, so the brain can only pick actions Jarvis already allows.
-     * UNKNOWN from the brain is also refused (null): the caller speaks the brain's answer instead.
-     */
-    public static VoiceCommand fromBrain(String action, String target, String message) {
-        if (action == null) return null;
-        Type type;
-        try { type = Type.valueOf(action.trim().toUpperCase(Locale.ROOT)); } catch (IllegalArgumentException e) { return null; }
-        String t = target == null ? "" : target.trim(), m = message == null ? "" : message.trim();
-        String tl = t.toLowerCase(Locale.ROOT);
-        if (t.length() > 80 || m.length() > 500) return null;
-        switch (type) {
-            case OPEN_APP: case CALL: case TAP: case NAVIGATE:
-                return t.isEmpty() ? null : new VoiceCommand(type, t);
-            case SEND_MESSAGE:
-                return t.isEmpty() ? null : new VoiceCommand(type, t, m);
-            case SEARCH:
-                return m.isEmpty() ? null : new VoiceCommand(type, t, m);
-            case WHATSAPP_CALL:
-                return t.isEmpty() ? null : new VoiceCommand(type, t, m.equalsIgnoreCase("video") ? "video" : "voice");
-            case ASK_APP:
-                if (tl.equals("cloud")) tl = "claude";
-                return tl.isEmpty() || m.isEmpty() ? null : new VoiceCommand(type, tl, m);
-            case TYPE: case NOTE: case SCREEN_TASK:
-                return m.isEmpty() ? null : new VoiceCommand(type, "", m);
-            case SCROLL:
-                return tl.equals("up") || tl.equals("down") ? new VoiceCommand(type, tl) : tl.isEmpty() ? new VoiceCommand(type, "down") : null;
-            case PLAY_ITEM: {
-                int n = number(tl);
-                return n >= 1 && n <= 6 ? new VoiceCommand(type, String.valueOf(n), m.toLowerCase(Locale.ROOT).matches("[a-z]{2,12}") ? m.toLowerCase(Locale.ROOT) : "") : null;
-            }
-            case MEDIA:
-                return tl.matches("play|pause|next|previous|forward|rewind") ? new VoiceCommand(type, tl) : null;
-            case WORLD_TIME:
-                return tl.isEmpty() || WorldClock.zone(tl) == null ? null : new VoiceCommand(type, tl);
-            case INFO:
-                return tl.equals("storage") ? new VoiceCommand(type, tl) : null;
-            case EMAIL: case CAL_ADD: case RIDE:
-                return new VoiceCommand(type, tl, m);
-            case MAP_SEARCH:
-                return tl.isEmpty() ? null : new VoiceCommand(type, tl);
-            case NEWS:
-                return new VoiceCommand(type, tl);
-            case OPEN_SCREEN:
-                return tl.matches("recorder|screen_record|wallpaper|sound|font|qr|gallery") ? new VoiceCommand(type, tl) : null;
-            case CONNECT:
-                return tl.matches("wifi|bluetooth") && !m.isEmpty() ? new VoiceCommand(type, tl, m) : null;
-            case CALL_CONTROL:
-                return tl.matches("answer|reject|end") ? new VoiceCommand(type, tl) : null;
-            case VOLUME:
-                return tl.matches("up|down|mute|unmute|max") ? new VoiceCommand(type, tl) : null;
-            case TORCH:
-                return tl.matches("on|off") ? new VoiceCommand(type, tl) : null;
-            case SETTINGS:
-                tl = tl.replace("wi-fi", "wifi").replace("wi fi", "wifi");
-                return SETTING_PAGES.matcher(tl).matches() ? new VoiceCommand(type, tl) : null;
-            case ALARM: {
-                String c = hhmm(tl);
-                return c == null ? null : new VoiceCommand(type, c);
-            }
-            case TIMER: {
-                int s = number(tl);
-                return s >= 1 && s <= 86400 ? new VoiceCommand(type, String.valueOf(s)) : null;
-            }
-            case REMINDER: {
-                if (m.isEmpty()) return null;
-                if (tl.startsWith("+")) { int s = number(tl.substring(1)); return s >= 1 && s <= 86400 ? new VoiceCommand(type, "+" + s, m) : null; }
-                String c = hhmm(tl);
-                return c == null ? null : new VoiceCommand(type, c, m);
-            }
-            case PHOTO:
-                return new VoiceCommand(type, tl.equals("selfie") ? "selfie" : "photo");
-            case CALENDAR:
-                return new VoiceCommand(type, tl.equals("tomorrow") ? "tomorrow" : "today");
-            case CHANGE_VOICE:
-                return new VoiceCommand(type, tl.equals("default") ? "default" : "next");
-            case ROUTINE_LIST: case AUTOMATION_LIST:
-                return new VoiceCommand(type, "");
-            case EXPENSE_ADD: {
-                double v;
-                try { v = Double.parseDouble(t); } catch (Exception e) { return null; }
-                return v > 0 && v < Expenses.MAX_AMOUNT && !m.isEmpty() ? new VoiceCommand(type, t, m) : null;
-            }
-            case EXPENSE_TOTAL:
-                return tl.matches("today|yesterday|week|last week|month|last month|all") ? new VoiceCommand(type, tl, Expenses.isCategory(m) ? m : "") : null;
-            case EXPENSE_UNDO:
-                return new VoiceCommand(type, "");
-            case LIST_ADD:
-                return t.isEmpty() || Lists.items(m).isEmpty() ? null : new VoiceCommand(type, Lists.canonical(t), String.join(" | ", Lists.items(m)));
-            case LIST_READ: case LIST_CLEAR:
-                return t.isEmpty() ? null : new VoiceCommand(type, Lists.canonical(t));
-            case REMINDER_LIST:
-                return new VoiceCommand(type, "");
-            case MESSAGES_FROM:
-                return t.isEmpty() || t.split(" ").length > 3 ? null : new VoiceCommand(type, t);
-            case REPLY:
-                return new VoiceCommand(type, "", m);
-            case ALARM_CONTROL:
-                return tl.matches("dismiss|snooze|snooze:\\d{1,2}|timer|all|cancel:[0-2]\\d:[0-5]\\d") ? new VoiceCommand(type, tl) : null;
-            case NOTIF_CLEAR: case FIND_PHONE: case READINESS:
-                return new VoiceCommand(type, "");
-            case TYPE_IN:
-                return m.isEmpty() || AgentRules.looksSecret(m) ? null : new VoiceCommand(type, tl, m);
-            case SCREEN_CMD:
-                return tl.matches("enter:[a-z]+|scroll_top|scroll_bottom|scroll_left|scroll_right|zoom_in|zoom_out|hide_keyboard|refresh|(?:long|double):[^:]{0,40}|(?:find|findtap|paste):[^:]{1,40}|dismiss|which_app|app_info|uninstall|wa_number|open_link|read_all|save_number(?::[^:]{1,30})?") ? new VoiceCommand(type, tl) : null;
-            case COPY_TEXT:
-                return tl.isEmpty() ? null : new VoiceCommand(type, tl);
-            case OPEN_CHAT:
-                return tl.isEmpty() || tl.split(" ").length > 4 ? null : new VoiceCommand(type, tl, m.matches("location|voice|sticker|document|contact|photo") ? m : "");
-            case SHARE_LINK:
-                return tl.isEmpty() || tl.split(" ").length > 4 ? null : new VoiceCommand(type, tl);
-            case MONEY:
-                return new VoiceCommand(type, tl, m);
-            case SHARE_SCREEN: case OPEN_NOTIF:
-                return tl.split(" ").length > 4 ? null : new VoiceCommand(type, tl);
-            case SCREEN_LOOK:
-                return new VoiceCommand(type, t);
-            case PHONE_ACTION:
-                return tl.matches("quick_settings|power_menu|split_screen|last_app|close_all") ? new VoiceCommand(type, tl) : null;
-            case CLOSE_APP:
-                return tl.length() > 40 ? null : new VoiceCommand(type, tl);
-            case STREAM_VOLUME:
-                return tl.matches("(?:ring|alarm|notification|call|media):(?:up|down|unmute|\\d{1,2}|100)") ? new VoiceCommand(type, tl) : null;
-            case TEXT_EDIT:
-                return tl.matches("select_all|copy|cut|paste|clear|backspace|delete_word") ? new VoiceCommand(type, tl) : null;
-            case BRIGHTNESS:
-                return tl.matches("set:(?:\\d|[1-9]\\d|100)|up|down|max|min|auto:on|auto:off") ? new VoiceCommand(type, tl) : null;
-            case VOLUME_SET:
-                return tl.matches("\\d|[1-9]\\d|100") ? new VoiceCommand(type, tl) : null;
-            case ROTATE:
-                return tl.matches("on|off") ? new VoiceCommand(type, tl) : null;
-            case SCREEN_TIMEOUT: {
-                int sec = number(tl);
-                return sec >= 15 && sec <= 1800 ? new VoiceCommand(type, String.valueOf(sec)) : null;
-            }
-            case TOGGLE: {
-                String k = Toggles.key(tl);
-                return k != null && m.toLowerCase(Locale.ROOT).matches("on|off") ? new VoiceCommand(type, k, m.toLowerCase(Locale.ROOT)) : null;
-            }
-            case BATTERY_ALERT:
-                return tl.matches("up:(?:[1-9]\\d?|100)|down:[1-9]\\d?|off") ? new VoiceCommand(type, tl) : null;
-            case QUIET_FOR:
-                return tl.matches("dnd|silent|vibrate") && m.matches("\\+\\d{1,4}|[0-2]\\d:[0-5]\\d") ? new VoiceCommand(type, tl, m) : null;
-            case REMINDER_DELETE:
-                return t.isEmpty() ? null : new VoiceCommand(type, t);
-            case LIST_REMOVE:
-                return Lists.items(m).isEmpty() ? null : new VoiceCommand(type, t.isEmpty() ? "" : Lists.canonical(t), String.join(" | ", Lists.items(m)));
-            case DAILY_BRIEFING: {
-                if (tl.equals("off")) return new VoiceCommand(type, "off");
-                String c = hhmm(tl);
-                return c == null ? null : new VoiceCommand(type, c);
-            }
-            case DND:
-                return tl.matches("on|off") ? new VoiceCommand(type, tl) : null;
-            case RINGER:
-                return tl.matches("silent|vibrate|normal") ? new VoiceCommand(type, tl) : null;
-            case CALCULATE:
-                return Calc.eval(m) == null ? null : new VoiceCommand(type, "", m);
-            case REMEMBER:
-                return m.isEmpty() ? null : new VoiceCommand(type, "", m);
-            case FORGET:
-                return t.isEmpty() ? null : new VoiceCommand(type, tl.matches("everything|all") ? "everything" : t);
-            case SET_NAME:
-                return t.isEmpty() || t.length() > 40 ? null : new VoiceCommand(type, t, m.equalsIgnoreCase("city") ? "city" : "");
-            case SPEECH_SPEED:
-                return tl.matches("faster|slower|normal") ? new VoiceCommand(type, tl) : null;
-            case READ_NOTIFICATIONS: case WEATHER:
-                return new VoiceCommand(type, t);
-            case BACK: case HOME: case RECENTS: case NOTIFICATIONS: case READ_SCREEN: case TIME: case DATE: case BATTERY:
-            case READ_NOTES: case CLEAR_NOTES: case HELP: case STOP_LISTENING: case END_SESSION: case CANCEL: case REPEAT: case SCREENSHOT: case LOCK:
-            case BRIEFING: case NEXT_ALARM: case MISSED_CALLS: case CALL_BACK: case READ_MEMORY:
-                return new VoiceCommand(type, "");
-            default:
-                return null;
-        }
-    }
 
     /** Actions that read out or change private things: refused while a secure lock screen is showing. */
+    /** The brain's chosen action as a checked command, or null (see {@link BrainCommands#fromBrain}). */
+    public static VoiceCommand fromBrain(String action, String target, String message) { return BrainCommands.fromBrain(action, target, message); }
+
     public static boolean isPrivate(Type t) {
         switch (t) {
             case READ_NOTIFICATIONS: case READ_NOTES: case CLEAR_NOTES: case READ_SCREEN: case TAP: case TYPE: case SET_NAME: case SCREENSHOT:
@@ -1099,11 +748,11 @@ public final class VoiceCommand {
         }
     }
 
-    private static int number(String s) {
+    static int number(String s) {
         try { return Integer.parseInt(s.trim()); } catch (Exception e) { return -1; }
     }
 
-    private static String hhmm(String s) {
+    static String hhmm(String s) {
         Matcher m = HHMM.matcher(s.trim());
         return m.matches() ? String.format(Locale.ROOT, "%02d:%02d", Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2))) : null;
     }

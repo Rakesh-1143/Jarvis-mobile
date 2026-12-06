@@ -80,7 +80,7 @@ final class PeopleActions {
             s.say(pkg == null ? "Boss, WhatsApp is not installed." : !Contacts.allowed(s) ? "Boss, please allow contacts in Jarvis setup, then ask me again." : "Boss, I couldn't find " + who + " in your contacts.", s::endInteraction);
             return;
         }
-        WhatsAppSender.screenshotFull(jpeg -> {
+        ScreenGestures.screenshotFull(jpeg -> {
             if (jpeg == null) { s.remember(heard, "share screen: no picture (blocked app or password box)"); s.say("Boss, I can't take a picture of this screen.", s::endInteraction); return; }
             new Thread(() -> {
                 android.net.Uri uri = ScreenShare.save(s, jpeg);

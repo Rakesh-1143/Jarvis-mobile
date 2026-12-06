@@ -1,0 +1,189 @@
+package com.growthos.jarvis;
+
+import java.util.Locale;
+
+/**
+ * Turns the Gemini brain's chosen action ("OPEN_APP", "TIMER" ...) and its values into a checked
+ * {@link VoiceCommand}. Refuses unknown actions and bad values, so the brain can only pick actions Jarvis allows.
+ */
+final class BrainCommands {
+    private BrainCommands() { }
+
+    /**
+     * Turns the brain's (Gemini's) choice into a command, checking every field. Returns null for
+     * an unknown action or a bad value, so the brain can only pick actions Jarvis already allows.
+     * UNKNOWN from the brain is also refused (null): the caller speaks the brain's answer instead.
+     */
+    public static VoiceCommand fromBrain(String action, String target, String message) {
+        if (action == null) return null;
+        VoiceCommand.Type type;
+        try { type = VoiceCommand.Type.valueOf(action.trim().toUpperCase(Locale.ROOT)); } catch (IllegalArgumentException e) { return null; }
+        String t = target == null ? "" : target.trim(), m = message == null ? "" : message.trim();
+        String tl = t.toLowerCase(Locale.ROOT);
+        if (t.length() > 80 || m.length() > 500) return null;
+        switch (type) {
+            case OPEN_APP: case CALL: case TAP: case NAVIGATE:
+                return t.isEmpty() ? null : new VoiceCommand(type, t);
+            case SEND_MESSAGE:
+                return t.isEmpty() ? null : new VoiceCommand(type, t, m);
+            case SEARCH:
+                return m.isEmpty() ? null : new VoiceCommand(type, t, m);
+            case WHATSAPP_CALL:
+                return t.isEmpty() ? null : new VoiceCommand(type, t, m.equalsIgnoreCase("video") ? "video" : "voice");
+            case ASK_APP:
+                if (tl.equals("cloud")) tl = "claude";
+                return tl.isEmpty() || m.isEmpty() ? null : new VoiceCommand(type, tl, m);
+            case TYPE: case NOTE: case SCREEN_TASK:
+                return m.isEmpty() ? null : new VoiceCommand(type, "", m);
+            case SCROLL:
+                return tl.equals("up") || tl.equals("down") ? new VoiceCommand(type, tl) : tl.isEmpty() ? new VoiceCommand(type, "down") : null;
+            case PLAY_ITEM: {
+                int n = VoiceCommand.number(tl);
+                return n >= 1 && n <= 6 ? new VoiceCommand(type, String.valueOf(n), m.toLowerCase(Locale.ROOT).matches("[a-z]{2,12}") ? m.toLowerCase(Locale.ROOT) : "") : null;
+            }
+            case MEDIA:
+                return tl.matches("play|pause|next|previous|forward|rewind") ? new VoiceCommand(type, tl) : null;
+            case WORLD_TIME:
+                return tl.isEmpty() || WorldClock.zone(tl) == null ? null : new VoiceCommand(type, tl);
+            case INFO:
+                return tl.equals("storage") ? new VoiceCommand(type, tl) : null;
+            case EMAIL: case CAL_ADD: case RIDE:
+                return new VoiceCommand(type, tl, m);
+            case MAP_SEARCH:
+                return tl.isEmpty() ? null : new VoiceCommand(type, tl);
+            case NEWS:
+                return new VoiceCommand(type, tl);
+            case OPEN_SCREEN:
+                return tl.matches("recorder|screen_record|wallpaper|sound|font|qr|gallery") ? new VoiceCommand(type, tl) : null;
+            case CONNECT:
+                return tl.matches("wifi|bluetooth") && !m.isEmpty() ? new VoiceCommand(type, tl, m) : null;
+            case CALL_CONTROL:
+                return tl.matches("answer|reject|end") ? new VoiceCommand(type, tl) : null;
+            case VOLUME:
+                return tl.matches("up|down|mute|unmute|max") ? new VoiceCommand(type, tl) : null;
+            case TORCH:
+                return tl.matches("on|off") ? new VoiceCommand(type, tl) : null;
+            case SETTINGS:
+                tl = tl.replace("wi-fi", "wifi").replace("wi fi", "wifi");
+                return VoiceCommand.SETTING_PAGES.matcher(tl).matches() ? new VoiceCommand(type, tl) : null;
+            case ALARM: {
+                String c = VoiceCommand.hhmm(tl);
+                return c == null ? null : new VoiceCommand(type, c);
+            }
+            case TIMER: {
+                int s = VoiceCommand.number(tl);
+                return s >= 1 && s <= 86400 ? new VoiceCommand(type, String.valueOf(s)) : null;
+            }
+            case REMINDER: {
+                if (m.isEmpty()) return null;
+                if (tl.startsWith("+")) { int s = VoiceCommand.number(tl.substring(1)); return s >= 1 && s <= 86400 ? new VoiceCommand(type, "+" + s, m) : null; }
+                String c = VoiceCommand.hhmm(tl);
+                return c == null ? null : new VoiceCommand(type, c, m);
+            }
+            case PHOTO:
+                return new VoiceCommand(type, tl.equals("selfie") ? "selfie" : "photo");
+            case CALENDAR:
+                return new VoiceCommand(type, tl.equals("tomorrow") ? "tomorrow" : "today");
+            case CHANGE_VOICE:
+                return new VoiceCommand(type, tl.equals("default") ? "default" : "next");
+            case ROUTINE_LIST: case AUTOMATION_LIST:
+                return new VoiceCommand(type, "");
+            case EXPENSE_ADD: {
+                double v;
+                try { v = Double.parseDouble(t); } catch (Exception e) { return null; }
+                return v > 0 && v < Expenses.MAX_AMOUNT && !m.isEmpty() ? new VoiceCommand(type, t, m) : null;
+            }
+            case EXPENSE_TOTAL:
+                return tl.matches("today|yesterday|week|last week|month|last month|all") ? new VoiceCommand(type, tl, Expenses.isCategory(m) ? m : "") : null;
+            case EXPENSE_UNDO:
+                return new VoiceCommand(type, "");
+            case LIST_ADD:
+                return t.isEmpty() || Lists.items(m).isEmpty() ? null : new VoiceCommand(type, Lists.canonical(t), String.join(" | ", Lists.items(m)));
+            case LIST_READ: case LIST_CLEAR:
+                return t.isEmpty() ? null : new VoiceCommand(type, Lists.canonical(t));
+            case REMINDER_LIST:
+                return new VoiceCommand(type, "");
+            case MESSAGES_FROM:
+                return t.isEmpty() || t.split(" ").length > 3 ? null : new VoiceCommand(type, t);
+            case REPLY:
+                return new VoiceCommand(type, "", m);
+            case ALARM_CONTROL:
+                return tl.matches("dismiss|snooze|snooze:\\d{1,2}|timer|all|cancel:[0-2]\\d:[0-5]\\d") ? new VoiceCommand(type, tl) : null;
+            case NOTIF_CLEAR: case FIND_PHONE: case READINESS:
+                return new VoiceCommand(type, "");
+            case TYPE_IN:
+                return m.isEmpty() || AgentRules.looksSecret(m) ? null : new VoiceCommand(type, tl, m);
+            case SCREEN_CMD:
+                return tl.matches("enter:[a-z]+|scroll_top|scroll_bottom|scroll_left|scroll_right|zoom_in|zoom_out|hide_keyboard|refresh|(?:long|double):[^:]{0,40}|(?:find|findtap|paste):[^:]{1,40}|dismiss|which_app|app_info|uninstall|wa_number|open_link|read_all|save_number(?::[^:]{1,30})?") ? new VoiceCommand(type, tl) : null;
+            case COPY_TEXT:
+                return tl.isEmpty() ? null : new VoiceCommand(type, tl);
+            case OPEN_CHAT:
+                return tl.isEmpty() || tl.split(" ").length > 4 ? null : new VoiceCommand(type, tl, m.matches("location|voice|sticker|document|contact|photo") ? m : "");
+            case SHARE_LINK:
+                return tl.isEmpty() || tl.split(" ").length > 4 ? null : new VoiceCommand(type, tl);
+            case MONEY:
+                return new VoiceCommand(type, tl, m);
+            case SHARE_SCREEN: case OPEN_NOTIF:
+                return tl.split(" ").length > 4 ? null : new VoiceCommand(type, tl);
+            case SCREEN_LOOK:
+                return new VoiceCommand(type, t);
+            case PHONE_ACTION:
+                return tl.matches("quick_settings|power_menu|split_screen|last_app|close_all") ? new VoiceCommand(type, tl) : null;
+            case CLOSE_APP:
+                return tl.length() > 40 ? null : new VoiceCommand(type, tl);
+            case STREAM_VOLUME:
+                return tl.matches("(?:ring|alarm|notification|call|media):(?:up|down|unmute|\\d{1,2}|100)") ? new VoiceCommand(type, tl) : null;
+            case TEXT_EDIT:
+                return tl.matches("select_all|copy|cut|paste|clear|backspace|delete_word") ? new VoiceCommand(type, tl) : null;
+            case BRIGHTNESS:
+                return tl.matches("set:(?:\\d|[1-9]\\d|100)|up|down|max|min|auto:on|auto:off") ? new VoiceCommand(type, tl) : null;
+            case VOLUME_SET:
+                return tl.matches("\\d|[1-9]\\d|100") ? new VoiceCommand(type, tl) : null;
+            case ROTATE:
+                return tl.matches("on|off") ? new VoiceCommand(type, tl) : null;
+            case SCREEN_TIMEOUT: {
+                int sec = VoiceCommand.number(tl);
+                return sec >= 15 && sec <= 1800 ? new VoiceCommand(type, String.valueOf(sec)) : null;
+            }
+            case TOGGLE: {
+                String k = Toggles.key(tl);
+                return k != null && m.toLowerCase(Locale.ROOT).matches("on|off") ? new VoiceCommand(type, k, m.toLowerCase(Locale.ROOT)) : null;
+            }
+            case BATTERY_ALERT:
+                return tl.matches("up:(?:[1-9]\\d?|100)|down:[1-9]\\d?|off") ? new VoiceCommand(type, tl) : null;
+            case QUIET_FOR:
+                return tl.matches("dnd|silent|vibrate") && m.matches("\\+\\d{1,4}|[0-2]\\d:[0-5]\\d") ? new VoiceCommand(type, tl, m) : null;
+            case REMINDER_DELETE:
+                return t.isEmpty() ? null : new VoiceCommand(type, t);
+            case LIST_REMOVE:
+                return Lists.items(m).isEmpty() ? null : new VoiceCommand(type, t.isEmpty() ? "" : Lists.canonical(t), String.join(" | ", Lists.items(m)));
+            case DAILY_BRIEFING: {
+                if (tl.equals("off")) return new VoiceCommand(type, "off");
+                String c = VoiceCommand.hhmm(tl);
+                return c == null ? null : new VoiceCommand(type, c);
+            }
+            case DND:
+                return tl.matches("on|off") ? new VoiceCommand(type, tl) : null;
+            case RINGER:
+                return tl.matches("silent|vibrate|normal") ? new VoiceCommand(type, tl) : null;
+            case CALCULATE:
+                return Calc.eval(m) == null ? null : new VoiceCommand(type, "", m);
+            case REMEMBER:
+                return m.isEmpty() ? null : new VoiceCommand(type, "", m);
+            case FORGET:
+                return t.isEmpty() ? null : new VoiceCommand(type, tl.matches("everything|all") ? "everything" : t);
+            case SET_NAME:
+                return t.isEmpty() || t.length() > 40 ? null : new VoiceCommand(type, t, m.equalsIgnoreCase("city") ? "city" : "");
+            case SPEECH_SPEED:
+                return tl.matches("faster|slower|normal") ? new VoiceCommand(type, tl) : null;
+            case READ_NOTIFICATIONS: case WEATHER:
+                return new VoiceCommand(type, t);
+            case BACK: case HOME: case RECENTS: case NOTIFICATIONS: case READ_SCREEN: case TIME: case DATE: case BATTERY:
+            case READ_NOTES: case CLEAR_NOTES: case HELP: case STOP_LISTENING: case END_SESSION: case CANCEL: case REPEAT: case SCREENSHOT: case LOCK:
+            case BRIEFING: case NEXT_ALARM: case MISSED_CALLS: case CALL_BACK: case READ_MEMORY:
+                return new VoiceCommand(type, "");
+            default:
+                return null;
+        }
+    }
+}

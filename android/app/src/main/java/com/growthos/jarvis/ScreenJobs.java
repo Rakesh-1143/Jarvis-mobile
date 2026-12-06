@@ -23,9 +23,9 @@ final class ScreenJobs {
                 final String field = c.target.replace("!", "");
                 final String text = s.everydayJobs.mine(c.message);
                 if (text == null) { s.everydayJobs.sayNotRemembered(c.message); return; }
-                String r = WhatsAppSender.typeIn(field, text);
+                String r = ScreenGestures.typeIn(field, text);
                 if (r.equals("tapped")) { // the search icon opened the real box: type now
-                    s.main.postDelayed(() -> { if (s.mode == WakeWordService.Mode.RESPONDING && myTurn == s.turn) typed(WhatsAppSender.typeIn(field, text), enter); }, 900);
+                    s.main.postDelayed(() -> { if (s.mode == WakeWordService.Mode.RESPONDING && myTurn == s.turn) typed(ScreenGestures.typeIn(field, text), enter); }, 900);
                     return;
                 }
                 typed(r, enter);
@@ -34,19 +34,19 @@ final class ScreenJobs {
             case SCREEN_CMD: {
                 String op = c.target;
                 if (op.startsWith("enter:")) {
-                    boolean ok = WhatsAppSender.pressEnterKey() || WhatsAppSender.tap(op.substring(6)) != null;
+                    boolean ok = ScreenGestures.pressEnterKey() || WhatsAppSender.tap(op.substring(6)) != null;
                     if (ok) s.endInteraction(); else s.say("Boss, I couldn't find " + op.substring(6) + " on the screen.", s::endInteraction);
                     return;
                 }
                 if (op.startsWith("paste:")) {
-                    String r = WhatsAppSender.pasteIn(op.substring(6));
+                    String r = ScreenGestures.pasteIn(op.substring(6));
                     if (r.equals("ok")) s.endInteraction();
                     else s.say(r.equals("password") ? "Boss, I don't touch password boxes." : r.equals("none") ? "Boss, I don't see that box on the screen." : "Boss, pasting didn't work here. Is something copied?", s::endInteraction);
                     return;
                 }
                 if (op.equals("read_all")) { readOn(new java.util.HashSet<>(), 0, myTurn); return; }
                 if (op.startsWith("save_number") || op.equals("wa_number") || op.equals("open_link")) {
-                    List<String> shown = WhatsAppSender.shownText();
+                    List<String> shown = ScreenGestures.shownText();
                     if (op.equals("open_link")) {
                         String link = ScreenControl.linkOn(shown);
                         if (link == null) { s.say("Boss, I don't see a link on the screen.", s::endInteraction); return; }
@@ -90,7 +90,7 @@ final class ScreenJobs {
                     return;
                 }
                 if (op.equals("dismiss")) {
-                    String r = WhatsAppSender.dismissPopup();
+                    String r = ScreenGestures.dismissPopup();
                     if (r == null) s.say("Boss, I couldn't close it.", s::endInteraction); else s.endInteraction();
                     return;
                 }
@@ -102,21 +102,21 @@ final class ScreenJobs {
                 if (op.startsWith("long:") || op.startsWith("double:")) {
                     boolean hold = op.startsWith("long:");
                     String what = op.substring(op.indexOf(':') + 1);
-                    String hit = hold ? WhatsAppSender.longPress(what) : WhatsAppSender.doubleTap(what);
+                    String hit = hold ? ScreenGestures.longPress(what) : ScreenGestures.doubleTap(what);
                     if (hit != null) s.endInteraction();
                     else s.say(what.isEmpty() ? "Boss, I can't touch this screen." : "Boss, I couldn't find " + what + " on the screen.", s::endInteraction);
                     return;
                 }
                 switch (op) {
                     case "scroll_top": case "scroll_bottom": scrollToEdge(op.equals("scroll_top") ? "up" : "down", 0, myTurn); return;
-                    case "scroll_left": case "scroll_right": { boolean ok = WhatsAppSender.scrollNode(null, op.substring(7)); if (ok) s.endInteraction(); else s.say("Boss, I can't scroll that way here.", s::endInteraction); return; }
-                    case "refresh": { boolean ok = WhatsAppSender.pullToRefresh(); if (ok) s.endInteraction(); else s.say("Boss, I can't refresh this screen.", s::endInteraction); return; }
-                    case "zoom_in": case "zoom_out": { boolean ok = WhatsAppSender.zoom(op.equals("zoom_in")); if (ok) s.endInteraction(); else s.say("Boss, I can't zoom here.", s::endInteraction); return; }
-                    default: s.say(WhatsAppSender.hideKeyboard() ? "Keyboard closed, Boss." : "Boss, the keyboard isn't open.", s::endInteraction); return;
+                    case "scroll_left": case "scroll_right": { boolean ok = ScreenGestures.scrollNode(null, op.substring(7)); if (ok) s.endInteraction(); else s.say("Boss, I can't scroll that way here.", s::endInteraction); return; }
+                    case "refresh": { boolean ok = ScreenGestures.pullToRefresh(); if (ok) s.endInteraction(); else s.say("Boss, I can't refresh this screen.", s::endInteraction); return; }
+                    case "zoom_in": case "zoom_out": { boolean ok = ScreenGestures.zoom(op.equals("zoom_in")); if (ok) s.endInteraction(); else s.say("Boss, I can't zoom here.", s::endInteraction); return; }
+                    default: s.say(ScreenGestures.hideKeyboard() ? "Keyboard closed, Boss." : "Boss, the keyboard isn't open.", s::endInteraction); return;
                 }
             }
             case COPY_TEXT: {
-                String hit = WhatsAppSender.copyShown(c.target);
+                String hit = ScreenGestures.copyShown(c.target);
                 if (hit == null) { s.say("Boss, I couldn't find " + c.target + " on the screen.", s::endInteraction); return; }
                 boolean secretish = hit.matches(".*\\d{4,}.*") || hit.contains("@");
                 s.say("Copied" + (secretish || hit.length() > 60 ? " the " + c.target : ": " + hit) + ", Boss.", s::endInteraction);
@@ -142,14 +142,14 @@ final class ScreenJobs {
                         s.say(ans == null ? GeminiClient.problemText() : ans, () -> s.followUp(s.launcherApps()));
                     });
                 }, "jarvis-look").start();
-                if (ScreenAgent.seeing(s)) WhatsAppSender.screenshot(withShot); else withShot.accept(null);
+                if (ScreenAgent.seeing(s)) ScreenGestures.screenshot(withShot); else withShot.accept(null);
             }
         }
     }
 
     void typed(String r, boolean enter) {
         switch (r) {
-            case "ok": if (enter) s.main.postDelayed(WhatsAppSender::pressEnterKey, 300); s.endInteraction(); return;
+            case "ok": if (enter) s.main.postDelayed(ScreenGestures::pressEnterKey, 300); s.endInteraction(); return;
             case "password": s.say("Boss, I don't type into password boxes.", s::endInteraction); return;
             case "none": case "tapped": s.say("Boss, I don't see that box on the screen.", s::endInteraction); return;
             default: s.say("Boss, I couldn't type there.", s::endInteraction);
@@ -163,7 +163,7 @@ final class ScreenJobs {
         if (pkg == null || pkg.equals(s.getPackageName()) || pkg.contains("launcher")) return c;
         String app;
         try { app = s.getPackageManager().getApplicationLabel(s.getPackageManager().getApplicationInfo(pkg, 0)).toString(); } catch (Exception e) { return c; }
-        String filled = ScreenControl.aboutThis(c.type.name(), c.message, app, WhatsAppSender.shownText());
+        String filled = ScreenControl.aboutThis(c.type.name(), c.message, app, ScreenGestures.shownText());
         return filled == null ? c : VoiceCommand.withMessage(c, filled);
     }
 
@@ -175,7 +175,7 @@ final class ScreenJobs {
             if (s.mode != WakeWordService.Mode.RESPONDING || myTurn != s.turn) return;
             String hit = WhatsAppSender.tap("screen record");
             if (hit == null) hit = WhatsAppSender.tap("screen recorder");
-            if (hit == null) { WhatsAppSender.scrollNode(null, "right"); }
+            if (hit == null) { ScreenGestures.scrollNode(null, "right"); }
             final String first = hit;
             s.main.postDelayed(() -> {
                 if (s.mode != WakeWordService.Mode.RESPONDING || myTurn != s.turn) return;
@@ -191,7 +191,7 @@ final class ScreenJobs {
         if (s.mode != WakeWordService.Mode.RESPONDING || myTurn != s.turn) return;
         s.main.removeCallbacks(s.watchdog); // reading a long page takes a while
         s.main.postDelayed(s.watchdog, WakeWordService.RESPONSE_WATCHDOG_MS + 60000);
-        String part = ScreenControl.unread(WhatsAppSender.shownText(), done);
+        String part = ScreenControl.unread(ScreenGestures.shownText(), done);
         if (part.isEmpty()) {
             boolean moved = page < 25 && WhatsAppSender.scrollMain(true);
             if (!moved) { s.say(page == 0 ? "Boss, I see nothing to read here." : "That's the end, Boss.", s::endInteraction); return; }
@@ -226,7 +226,7 @@ final class ScreenJobs {
     /** Scrolls until the list stops moving (or 15 times). */
     void scrollToEdge(String dir, int n, int myTurn) {
         if (s.mode != WakeWordService.Mode.RESPONDING || myTurn != s.turn) return;
-        boolean moved = dir.equals("up") || dir.equals("down") ? WhatsAppSender.scrollMain(dir.equals("down")) : WhatsAppSender.scrollNode(null, dir);
+        boolean moved = dir.equals("up") || dir.equals("down") ? WhatsAppSender.scrollMain(dir.equals("down")) : ScreenGestures.scrollNode(null, dir);
         if (!moved || n >= 14) { s.endInteraction(); return; }
         s.main.postDelayed(() -> scrollToEdge(dir, n + 1, myTurn), 350);
     }

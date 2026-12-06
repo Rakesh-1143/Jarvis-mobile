@@ -136,7 +136,7 @@ final class EverydayJobs {
                 if (!WhatsAppSender.running()) { s.say("Tap " + name + " in the list, Boss.", done); return; }
                 s.main.postDelayed(() -> {
                     if (s.mode != WakeWordService.Mode.RESPONDING || myTurn != s.turn) return;
-                    String row = Everyday.pickRow(WhatsAppSender.shownText(), name, bt);
+                    String row = Everyday.pickRow(ScreenGestures.shownText(), name, bt);
                     if (row == null) { s.remember(heard, "connect: " + name + " not listed"); s.say("Boss, I don't see " + name + " in the list. " + (bt ? "Is it switched on and paired?" : "Is Wi-Fi on?"), done); return; }
                     String hit = WhatsAppSender.tap(row);
                     s.remember(heard, hit == null ? "connect: could not tap " + row : "connect: tapped " + row);
