@@ -99,7 +99,7 @@ public class VoiceCommandTest {
     }
 
     @Test public void otherCommands() {
-        assertEquals(VoiceCommand.Type.STOP_LISTENING, VoiceCommand.parse("stop listening").type);
+        assertEquals(VoiceCommand.Type.END_SESSION, VoiceCommand.parse("stop listening").type);
         assertEquals(VoiceCommand.Type.CANCEL, VoiceCommand.parse("never mind").type);
         assertEquals(VoiceCommand.Type.WEATHER, VoiceCommand.parse("what is the weather").type);
         assertEquals(VoiceCommand.Type.UNKNOWN, VoiceCommand.parse("").type);
@@ -359,7 +359,7 @@ public class VoiceCommandTest {
         assertEquals(VoiceCommand.Type.LOCK, VoiceCommand.parse("lock the phone").type);
         assertEquals(VoiceCommand.Type.LOCK, VoiceCommand.parse("please lock my phone").type);
         assertEquals(VoiceCommand.Type.PHOTO, VoiceCommand.parse("take a photo").type);
-        assertEquals(VoiceCommand.Type.STOP_LISTENING, VoiceCommand.parse("stop listening").type);
+        assertEquals(VoiceCommand.Type.END_SESSION, VoiceCommand.parse("stop listening").type);
         assertEquals(VoiceCommand.Type.LOCK, VoiceCommand.fromBrain("lock", "", "").type);
     }
 
@@ -476,7 +476,7 @@ public class VoiceCommandTest {
         // Still the normal one-time briefing, stop and reminder commands.
         assertEquals(VoiceCommand.Type.BRIEFING, VoiceCommand.parse("brief me").type);
         assertEquals(VoiceCommand.Type.BRIEFING, VoiceCommand.parse("give me my morning briefing").type);
-        assertEquals(VoiceCommand.Type.STOP_LISTENING, VoiceCommand.parse("stop listening").type);
+        assertEquals(VoiceCommand.Type.END_SESSION, VoiceCommand.parse("stop listening").type);
         assertEquals(VoiceCommand.Type.CANCEL, VoiceCommand.parse("stop").type);
         assertEquals(VoiceCommand.Type.REMINDER, VoiceCommand.parse("remind me to drink water at 5 pm").type);
         // Not a time: not a daily briefing.

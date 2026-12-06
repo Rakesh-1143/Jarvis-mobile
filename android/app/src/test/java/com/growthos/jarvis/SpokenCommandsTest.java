@@ -67,7 +67,7 @@ public class SpokenCommandsTest {
             {"go home", "HOME", "*", "*"},
             {"scroll down", "SCROLL", "*", "*"},
             {"what can you do", "HELP", "*", "*"},
-            {"stop listening", "STOP_LISTENING", "*", "*"},
+            {"stop listening", "END_SESSION", "*", "*"},
             {"thank you", "CANCEL", "*", "*"},
             {"thanks jarvis", "CANCEL", "*", "*"},
             {"never mind", "CANCEL", "*", "*"},
@@ -98,7 +98,7 @@ public class SpokenCommandsTest {
             {"notes chadhuvu", "READ_NOTES", "*", "*"},
             {"phone lock cheyyi", "LOCK", "*", "*"},
             {"venakki vellu", "BACK", "*", "*"},
-            {"vinadam aapu", "STOP_LISTENING", "*", "*"},
+            {"vinadam aapu", "END_SESSION", "*", "*"},
             // Telugu-English, new wordings
             {"nanna ki call cheyyi", "CALL", "nanna", "*"},
             {"sita ki phone chey", "CALL", "sita", "*"},

@@ -436,7 +436,7 @@ final class GeminiClient {
             + "SCREEN_TASK message=the whole job in the user's words, for jobs that need several taps, typing or scrolling inside apps "
             + "(for example 'open Amazon, search shoes and add the first one to cart', 'in Settings turn on dark mode', 'like the first post on Instagram'). "
             + "Use simpler actions when one or two of them can do it.\n"
-            + "SPEECH_SPEED target=faster|slower|normal. CHANGE_VOICE target=next|default (Jarvis's speaking voice). HELP. STOP_LISTENING. CANCEL. REPEAT.\n"
+            + "SPEECH_SPEED target=faster|slower|normal. CHANGE_VOICE target=next|default (Jarvis's speaking voice). HELP. STOP_LISTENING (turn Jarvis off completely). END_SESSION (stop jarvis / that's all: end the conversation). CANCEL. REPEAT.\n"
             + "Rules:\n"
             + "- Pick the guess that makes most sense. Fix misheard app names to the closest installed app (cloud=Claude, what's up=WhatsApp, you tube=YouTube, insta=Instagram).\n"
             + "- To play, watch, find or listen to something in an app ('put on some Arijit Singh songs on YouTube', 'play Leo trailer', 'find shoes on Amazon'), use SEARCH with target=that app and message=what to find. OPEN_APP is only for opening the app with nothing to find.\n"

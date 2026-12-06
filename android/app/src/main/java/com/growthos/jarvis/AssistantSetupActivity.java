@@ -131,13 +131,19 @@ public final class AssistantSetupActivity extends Activity {
                 fastReady ? (Boolean) fastUse : null);
         if (fastErr != null && !fastReady && !FastEars.downloading()) row("Last download problem", fastErr, Boolean.FALSE);
         if (!fastReady && !FastEars.downloading()) button("Download fast listening (" + (FastEars.totalBytes() / 1_000_000) + " MB)", v -> {
+            WakeWordService.prefs(this).edit().putBoolean(WakeWordService.KEY_AUTO_FAST, true).apply();
             FastEars.download(this, err -> ui.post(() -> { restartWake(); render(); }));
             pollDownload();
             render();
         });
         if (fastReady) {
             button(fastUse ? "Use Google speech recognizer instead" : "Use fast listening", v -> { FastEars.setOn(this, !fastUse); restartWake(); render(); });
-            button("Remove fast listening model", v -> { FastEars.remove(this); restartWake(); render(); });
+            button("Remove fast listening model", v -> {
+                FastEars.remove(this);
+                WakeWordService.prefs(this).edit().putBoolean(WakeWordService.KEY_AUTO_FAST, false).apply(); // don't download it again by itself
+                restartWake();
+                render();
+            });
         }
         note("Fast listening is English only and best for short commands. Google's recognizer can be better with names and Indian accents; switch any time.");
         boolean barge = sp.getBoolean(WakeWordService.KEY_BARGE, true);
