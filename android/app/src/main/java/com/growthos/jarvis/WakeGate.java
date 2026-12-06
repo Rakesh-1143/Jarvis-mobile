@@ -8,7 +8,7 @@ package com.growthos.jarvis;
  *   <li>While Jarvis's own voice may still be in the mic ("echo"), only a clear score of {@link #ECHO_THRESHOLD} counts,
  *       so Jarvis doesn't wake itself after every reply.</li>
  *   <li>Two-stage wake: a softer score from {@link #CANDIDATE_THRESHOLD} up is only a candidate; the caller checks it
- *       with the speech engine and reports back through {@link #confirmed(long)}.</li>
+ *       with the speech engine and reports a match through {@link #confirmed(long)}.</li>
  *   <li>After a wake, nothing fires again for {@link #COOLDOWN_MS}.</li>
  * </ul>
  * Used by the audio thread only (not thread-safe).
@@ -58,12 +58,8 @@ final class WakeGate {
         return Verdict.NONE;
     }
 
-    /** The speech engine heard the name after a {@link Verdict#CHECK}: true when that counts as a wake. */
-    boolean confirmed(long now) {
-        if (coolingDown(now)) return false;
-        lastTriggerAt = now;
-        return true;
-    }
+    /** The speech engine heard the name after a {@link Verdict#CHECK} made at {@code checkedAt}: that is the wake. */
+    void confirmed(long checkedAt) { lastTriggerAt = checkedAt; }
 
     /** A command just ended: its own "Hey Jarvis" must not fire again straight away. */
     void quietFrom(long now) { lastTriggerAt = now; }

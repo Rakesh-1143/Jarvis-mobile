@@ -30,6 +30,15 @@ public class SearchStepsTest {
         assertEquals(VoiceCommand.Type.UNKNOWN, VoiceCommand.parse("play chess with me").type);
         assertEquals(VoiceCommand.Type.UNKNOWN, VoiceCommand.parse("play it again").type);
         assertEquals(VoiceCommand.Type.UNKNOWN, VoiceCommand.parse("play ludo").type);
+        // Everyday speech in the room is not a song request.
+        for (String t : new String[] {"put on your shoes", "put on a jacket", "play outside", "play with the dog", "play fair",
+                "put on a timer for 5 minutes", "put on the fan", "play my voicemail", "play store", "play together"}) {
+            VoiceCommand c = VoiceCommand.parse(t);
+            assertTrue(t + " -> " + c.type + " " + c.target, c.type != VoiceCommand.Type.SEARCH || !c.target.equals("youtube"));
+        }
+        assertEquals("SEARCH [youtube] [kesariya]", said("put on the song kesariya"));
+        assertTrue("a song guess is marked loose", VoiceCommand.parse("play believer").loose);
+        assertFalse("an app named is not a guess", VoiceCommand.parse("play believer on youtube").loose);
     }
 
     @Test public void searchThenActOnTheResults() {
@@ -39,6 +48,8 @@ public class SearchStepsTest {
                 VoiceCommand.stepTexts("open youtube search lofi and play the first one"));
         assertEquals(Arrays.asList("search believer on youtube", "play the second one"),
                 VoiceCommand.stepTexts("search believer on youtube and play the second one"));
+        assertEquals(Arrays.asList("search tom and jerry", "play the first video"),
+                VoiceCommand.stepTexts("search tom and jerry and play the first video"));
         assertEquals(Arrays.asList("search shoes on amazon", "scroll down"),
                 VoiceCommand.stepTexts("search shoes on amazon and scroll down"));
         assertTrue(VoiceCommand.runsAsSteps("open youtube and search believer and play the first video"));

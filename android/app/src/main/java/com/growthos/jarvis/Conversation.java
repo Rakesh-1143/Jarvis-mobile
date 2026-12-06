@@ -1,41 +1,8 @@
 package com.growthos.jarvis;
 
-import android.Manifest;
-import android.app.Notification;
-import android.app.NotificationChannel;
-import android.app.NotificationManager;
-import android.app.PendingIntent;
-import android.app.Service;
-import android.content.ComponentName;
-import android.content.Context;
 import android.content.Intent;
-import android.content.SharedPreferences;
-import android.content.pm.PackageManager;
-import android.content.pm.ResolveInfo;
-import android.content.pm.ServiceInfo;
-import android.media.AudioAttributes;
-import android.media.AudioFormat;
-import android.media.AudioManager;
-import android.media.AudioRecord;
-import android.media.MediaRecorder;
-import android.os.BatteryManager;
-import android.os.Build;
-import android.os.Bundle;
-import android.os.Handler;
-import android.os.IBinder;
-import android.os.Looper;
 import android.os.SystemClock;
-import android.speech.RecognitionListener;
-import android.speech.RecognizerIntent;
-import android.speech.SpeechRecognizer;
-import android.speech.tts.TextToSpeech;
-import android.speech.tts.UtteranceProgressListener;
-import android.util.Log;
-import java.io.ByteArrayOutputStream;
-import java.io.InputStream;
-import java.text.DateFormat;
 import java.util.ArrayList;
-import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 
@@ -124,6 +91,8 @@ final class Conversation {
                 c = steps.get(0);
             }
         }
+        // A loose guess ("play outside" read as a song) only counts after a clear "Hey Jarvis".
+        if (c.loose && (s.sessionListen || s.softWake && !s.softWakeHadName)) c = new VoiceCommand(VoiceCommand.Type.UNKNOWN, text);
         // A half-confirmed wake whose sentence has no name at the start and no known command is most likely the TV
         // ("they told Travis to call mom"): nothing is sent to Gemini and nothing is said.
         if (s.softWake && !s.sessionListen && c.type == VoiceCommand.Type.UNKNOWN && !s.softWakeHadName) {
@@ -197,7 +166,9 @@ final class Conversation {
         final int myTurn = s.turn;
         // "open YouTube then scroll down": a step that works on the screen must wait for the opened app,
         // or it scrolls (or taps) the home screen while YouTube is still starting.
-        long delay = s.lastStep == VoiceCommand.Type.OPEN_APP && needsScreen(next.type) ? 3000 : 1200;
+        // An app (or its search results) needs a moment to open before Jarvis can use its screen.
+        boolean opening = s.lastStep == VoiceCommand.Type.OPEN_APP || s.lastStep == VoiceCommand.Type.SEARCH;
+        long delay = opening && needsScreen(next.type) ? 3000 : 1200;
         s.main.postDelayed(() -> { if (s.mode == WakeWordService.Mode.RESPONDING && myTurn == s.turn) s.commands.execute(s.pendingHeard, next, s.pendingGuesses, null, true); }, delay);
         return true;
     }

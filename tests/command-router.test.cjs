@@ -40,3 +40,13 @@ assert.equal(R.normalizeVoiceStopPhrase('Kalki, stop please!'), 'stop');
 assert.equal(R.normalizeVoiceStopPhrase('  STOP   now '), 'stop');
 assert.equal(R.normalizeVoiceStopPhrase(null), '');
 console.log('Command router tests passed.');
+
+// The web app and the backend pick the same everyday tool (two copies of the same rules must not drift apart).
+const backendTools = require('../backend/everyday-tools.js');
+for (const said of ['what time is it', 'weather in hyderabad', 'set a timer', 'roll a dice', 'flip a coin', 'tell me a joke',
+  'motivate me', 'ai news', 'translate thank you to telugu', 'convert 10 dollars to rupees', 'meaning of serendipity',
+  'generate a password', 'wikipedia charminar', 'open youtube', 'open google', 'play believer on youtube',
+  'youtube song kesariya', 'bitcoin price', 'hello there', 'samayam enta']) {
+  assert.equal(R.detectEverydayTool(said), backendTools.detectEverydayTool(said), `web and backend disagree on "${said}"`);
+}
+console.log('Web and backend tool detection match.');

@@ -35,6 +35,11 @@ public final class VoiceCommand {
     /** A tap on whatever on screen carries these words (used after Jarvis scrolled to it). */
     static VoiceCommand tap(String target) { return new VoiceCommand(Type.TAP, target); }
     VoiceCommand(Type type, String target, String message) { this.type = type; this.target = target; this.message = message; }
+    /**
+     * Only a guess from loose wording ("play believer" taken as a song). Conversation mode and unsure wakes treat it
+     * like an unknown sentence, because "play outside" said in the room is not meant for Jarvis.
+     */
+    boolean loose;
 
     private static final String SAYING = "(?:\\s*,?\\s*(?:by\\s+)?(?:saying|say|says|that|telling|tell|as|with|message)\\s+)";
     // "send (a) (whatsapp) message to Ravi (by) saying hi", "message Ravi saying hi", "tell Ravi that hi"
@@ -168,8 +173,8 @@ public final class VoiceCommand {
      * "play believer", "play arijit singh songs", "play songs of arijit singh": a YouTube search for it, without Gemini.
      * Only used when no other rule understood the sentence; games and "play it/this/the next one" are not songs.
      */
-    private static final Pattern PLAY_SONG = Pattern.compile("^(?:play|put on)\\s+(?:me\\s+)?(?:the\\s+|a\\s+|some\\s+)?(?:songs?\\s+(?:of|by|from)\\s+|song\\s+)?(.+?)(?:\\s+(?:songs?|track))?$");
-    private static final Pattern NOT_A_SONG = Pattern.compile("^(?:(?:it|this|that|them|again|next|previous|something|anything|first|second|third|last|\\d+)\\b.*|music|.*\\b(?:game|games|quiz|ludo|chess|cards|cricket|football|puzzle)|.*\\bwith\\s+(?:me|us|him|her|them))$");
+    private static final Pattern PLAY_SONG = Pattern.compile("^play\\s+(?:me\\s+)?(?:the\\s+|a\\s+|some\\s+)?(?:songs?\\s+(?:of|by|from)\\s+|song\\s+)?(.+?)(?:\\s+(?:songs?|track))?$|^put on\\s+(?:the\\s+)?(?:songs?\\s+(?:of|by|from)\\s+|song\\s+)(.+)$");
+    private static final Pattern NOT_A_SONG = Pattern.compile("^(?:(?:it|this|that|them|again|next|previous|something|anything|first|second|third|last|my|your|our|his|her|their|outside|inside|fair|with|store|pause|stop|timer|alarm|reminder|fan|lights?|ac|tv|\\d+)\\b.*|music|.*\\b(?:game|games|quiz|ludo|chess|cards|cricket|football|puzzle|outside|together)|.*\\bwith\\s+.+)$");
 
     /**
      * "open youtube and search believer and play the first video": the search, then what to do with the results
@@ -179,23 +184,31 @@ public final class VoiceCommand {
     static List<String> searchThen(String text) {
         VoiceCommand whole = parse(text);
         if (whole.type != Type.SEARCH || whole.message.isEmpty()) return null;
-        String app = whole.target;
-        String[] parts = STEP_SPLIT.split(whole.message.trim());
-        String[] inApp = STEP_SPLIT.split(app.trim());
-        if (parts.length == 1 && inApp.length >= 2) { // "search believer on youtube and play the second one"
-            app = inApp[0];
-            parts = new String[inApp.length];
-            parts[0] = whole.message;
-            System.arraycopy(inApp, 1, parts, 1, inApp.length - 1);
+        // "search believer on youtube and play the second one": the step was read as part of the app's name.
+        java.util.regex.Matcher inApp = STEP_SPLIT.matcher(whole.target);
+        if (inApp.find()) {
+            String tail = whole.target.substring(inApp.end()).trim();
+            return stepAfter(whole.message, whole.target.substring(0, inApp.start()).trim(), tail);
         }
-        if (parts.length < 2 || parts.length > 3 || parts[0].isBlank()) return null;
+        // Try the last "and"/"then" first, so "search tom and jerry and play the first video" keeps "tom and jerry".
+        java.util.regex.Matcher m = STEP_SPLIT.matcher(whole.message);
+        List<int[]> cuts = new ArrayList<>();
+        while (m.find()) cuts.add(new int[] {m.start(), m.end()});
+        for (int i = cuts.size() - 1; i >= 0; i--) {
+            List<String> out = stepAfter(whole.message.substring(0, cuts.get(i)[0]), whole.target, whole.message.substring(cuts.get(i)[1]));
+            if (out != null) return out;
+        }
+        return null;
+    }
+
+    /** The search for {@code query} in {@code app}, then {@code next} if that is a step of its own. */
+    private static List<String> stepAfter(String query, String app, String next) {
+        if (query.isBlank() || next.isBlank()) return null;
+        VoiceCommand c = parse(next);
+        if (!usableStep(c) || c.type == Type.OPEN_APP || c.type == Type.SEARCH) return null;
         List<String> out = new ArrayList<>();
-        out.add("search " + parts[0].trim() + (app.isEmpty() ? "" : " on " + app.trim()));
-        for (int i = 1; i < parts.length; i++) {
-            VoiceCommand c = parse(parts[i]);
-            if (!usableStep(c) || c.type == Type.OPEN_APP || c.type == Type.SEARCH) return null;
-            out.add(parts[i].trim());
-        }
+        out.add("search " + query.trim() + (app.isEmpty() ? "" : " on " + app));
+        out.add(next.trim());
         return out;
     }
 
@@ -553,7 +566,10 @@ public final class VoiceCommand {
         m = OPEN_SUFFIX.matcher(t);
         if (m.matches()) return new VoiceCommand(Type.OPEN_APP, m.group(1).trim());
         m = PLAY_SONG.matcher(t);
-        if (m.matches() && !NOT_A_SONG.matcher(m.group(1)).matches()) return search("youtube", m.group(1));
+        if (m.matches()) {
+            String song = m.group(1) != null ? m.group(1) : m.group(2);
+            if (!NOT_A_SONG.matcher(song).matches()) { VoiceCommand v = search("youtube", song); v.loose = true; return v; }
+        }
         return new VoiceCommand(Type.UNKNOWN, t);
     }
 

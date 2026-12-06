@@ -2,9 +2,7 @@ package com.growthos.jarvis;
 
 import android.Manifest;
 import android.app.Notification;
-import android.app.NotificationChannel;
 import android.app.NotificationManager;
-import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
@@ -154,7 +152,6 @@ public final class WakeWordService extends Service {
     final ServiceNotice notices = new ServiceNotice(this);
     final Speech speech = new Speech(this);
 
-
     public static SharedPreferences prefs(Context c) { return c.getSharedPreferences(PREFS, MODE_PRIVATE); }
 
     public static boolean isEnabled(Context c) { return prefs(c).getBoolean(KEY_ENABLED, false); }
@@ -184,7 +181,6 @@ public final class WakeWordService extends Service {
     static final String KEY_GREET = "greet_unlock", KEY_SAVE_BATTERY = "save_battery", KEY_SCREEN_OFF = "listen_screen_off";
     static final int LOW_BATTERY = 20;
     boolean powerHold;
-
 
     private final android.content.BroadcastReceiver powerReceiver = new android.content.BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) {
@@ -447,8 +443,8 @@ public final class WakeWordService extends Service {
                 if (verdict == WakeGate.Verdict.CHECK) {
                     // Two-stage wake: a soft score is checked by the speech engine on the last ~3 s of sound.
                     confirmed = confirmWake(preroll, score);
-                    if (confirmed != null && !gate.confirmed(SystemClock.elapsedRealtime())) { confirmed.close(); confirmed = null; }
                     if (confirmed == null) continue;
+                    gate.confirmed(now);
                 } else if (verdict != WakeGate.Verdict.WAKE) continue;
                 Log.i(TAG, String.format(Locale.US, "wake: model score %.2f, voice match %.2f, loudness %.0f dBFS", score, match, liveDb));
                 score = Math.max(score, Math.min(1f, match));
@@ -642,7 +638,6 @@ public final class WakeWordService extends Service {
         onWake(score);
     }
 
-
     /** Used by VoiceBus.interrupt(). */
     static void interruptNow() {
         WakeWordService w = instance;
@@ -651,11 +646,6 @@ public final class WakeWordService extends Service {
     }
 
     // ---------- fast listening (on-phone, real-time) ----------
-
-
-
-
-
 
     private void listenForCommand() { listen(talk::handleCommand); }
 
@@ -680,19 +670,11 @@ public final class WakeWordService extends Service {
         ears.listenGoogle(handler, attempt, quiet);
     }
 
-
-
-
     /** Checks that the recognizer started listening; set for each recognizer started. */
     Runnable notReady = () -> { };
     static final long READY_TIMEOUT_MS = 4000L;
 
     final Runnable commandTimeout = () -> { if (recognizer != null) { remember("", "no answer from speech recognizer in 12 s"); ears.releaseRecognizer(); endInteraction(); } };
-
-
-
-
-
 
     /** The last thing Jarvis did, for "do it again", "undo that", "turn it off" (15 minutes). */
     VoiceCommand lastAction;
@@ -736,17 +718,14 @@ public final class WakeWordService extends Service {
         return true;
     }
 
-
     /** Steps still to run from a multi-step request ("set an alarm at 6 and turn on the torch"). */
     final java.util.ArrayDeque<VoiceCommand> pending = new java.util.ArrayDeque<>();
     String pendingHeard = "";
     List<String> pendingGuesses = new ArrayList<>();
     int followUps = 0;
 
-
     /** The command that ran last (for the wait between steps of a multi-step request). */
     VoiceCommand.Type lastStep;
-
 
     /**
      * After the brain answers, listen a few seconds more without "Hey Jarvis", so a follow-up question or
@@ -792,7 +771,6 @@ public final class WakeWordService extends Service {
     String lastOpenSpoken = "";
     long lastOpenAt;
 
-
     /** The app name as the owner said it ("open cloud" -> "cloud", "cloud" -> "cloud"), or null if it was a longer sentence. */
     static String spokenAppName(String heard, VoiceCommand c) {
         VoiceCommand p = VoiceCommand.parse(heard);
@@ -801,7 +779,6 @@ public final class WakeWordService extends Service {
         said = Learning.spokenKey(said);
         return said.isEmpty() || said.split(" ").length > 3 ? null : said;
     }
-
 
     void remember(String heard, String result) {
         if (heard != null && !heard.isEmpty() && Learning.isMiss(result)) Learning.miss(this, heard);
@@ -819,9 +796,6 @@ public final class WakeWordService extends Service {
 
     /** True while listening for the spoken password: the recognizer prefers offline, and the words are never logged. */
     boolean secretListen;
-
-
-
 
     /** Apps with an icon in the app drawer. */
     boolean phoneLocked() {
@@ -881,8 +855,6 @@ public final class WakeWordService extends Service {
 
     static final String KEY_NAME = "user_name", KEY_RATE = "speech_rate", KEY_VOICE = "tts_voice";
 
-
-
     /** Last thing Jarvis said, for "repeat that". */
     String lastSpoken = "";
 
@@ -910,25 +882,19 @@ public final class WakeWordService extends Service {
         speech.phoneVoice(text);
     }
 
-
     /** Id of the last part of what Jarvis is saying now; only its end continues the conversation. */
     volatile String speakingId;
-
 
     /** Until when Jarvis's own sound (speech or beep) may still be in the mic; elapsedRealtime. */
     volatile long ownSoundUntil;
     static final long ECHO_TAIL_MS = 1500;
 
-
-
     // ---------- notification ----------
-
 
     void updateNotification(String text, boolean paused) {
         NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
         if (nm != null && running) nm.notify(NOTIFICATION_ID, notices.notification(text, paused));
     }
-
 
     // ---------- helpers ----------
 
