@@ -23,8 +23,15 @@ function detect(text = '') {
 const PENDING = new Map(); // confirmId -> { chatId, label, text, expires }
 const CONFIRM_MS = 2 * 60 * 1000;
 
+// A short personal key could be guessed; such a key is refused (with one log line) until it is replaced.
+const MIN_KEY_LENGTH = 24;
+let warnedShortKey = false;
 function keyOk(given) {
   const real = process.env.JARVIS_PERSONAL_KEY || '';
+  if (real && real.length < MIN_KEY_LENGTH) {
+    if (!warnedShortKey) { warnedShortKey = true; console.error(`JARVIS_PERSONAL_KEY is shorter than ${MIN_KEY_LENGTH} characters, so it is not accepted. Set a longer random key.`); }
+    return false;
+  }
   if (!real || !given) return false;
   const a = crypto.createHash('sha256').update(String(given)).digest();
   const b = crypto.createHash('sha256').update(real).digest();
@@ -112,4 +119,4 @@ async function handle(body, personalKey) {
   }
 }
 
-module.exports = { detect, handle, parseSend, parseNote, parseQuery, configured: { telegram: TELEGRAM.configured, notion: NOTION.configured } };
+module.exports = { detect, handle, keyOk, MIN_KEY_LENGTH, parseSend, parseNote, parseQuery, configured: { telegram: TELEGRAM.configured, notion: NOTION.configured } };

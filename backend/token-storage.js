@@ -28,6 +28,14 @@ async function withRedis(fn, fallback) {
 const PREFIX = 'jarvis:token:';
 module.exports = {
   get: (k) => withRedis((c) => c.get(PREFIX + k), () => memory.get(k) ?? null),
+  /**
+   * Like get, but when Redis is configured and can't be reached it throws instead of answering from memory.
+   * Use it to load data that is later written back whole, so a Redis hiccup is never mistaken for "empty".
+   */
+  getStrict: async (k) => {
+    const c = await redisClient();
+    return c ? c.get(PREFIX + k) : memory.get(k) ?? null;
+  },
   set: (k, v) => withRedis(async (c) => { await c.set(PREFIX + k, v); memory.set(k, v); }, () => { memory.set(k, v); }),
   delete: (k) => withRedis(async (c) => { await c.del(PREFIX + k); memory.delete(k); }, () => { memory.delete(k); })
 };
