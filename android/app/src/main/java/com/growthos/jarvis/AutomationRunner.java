@@ -18,15 +18,9 @@ final class AutomationRunner {
             if (attempt < 6) s.main.postDelayed(() -> runAutomationNow(a, attempt + 1), 20_000L);
             return;
         }
-        List<String> texts = new ArrayList<>();
-        java.util.Map<String, List<String>> routines = Routines.all(s);
-        for (String st : Automations.stepsOf(a)) {
-            if (st.startsWith("routine:")) { List<String> r = routines.get(AppMatcher.norm(st.substring(8))); if (r != null) texts.addAll(r); }
-            else texts.add(st);
-        }
+        List<String> said = Automations.safeSteps(s, a);
         List<VoiceCommand> steps = new ArrayList<>();
-        List<String> said = new ArrayList<>();
-        for (String st : texts) { VoiceCommand v = VoiceCommand.parse(st); if (VoiceCommand.automationSafe(v.type)) { steps.add(v); said.add(st); } }
+        for (String st : said) steps.add(VoiceCommand.parse(st));
         if (steps.isEmpty()) { s.remember("automation", "nothing to do"); if (s.commandOnly && !WakeWordService.isEnabled(s)) s.stopSelf(); return; }
         s.mode = WakeWordService.Mode.RESPONDING;
         s.turn++;

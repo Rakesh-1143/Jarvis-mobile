@@ -20,6 +20,24 @@ final class CommandRunner {
 
     CommandRunner(WakeWordService s) { this.s = s; }
 
+    /**
+     * In a call: speaker or mute. Android doesn't let other apps switch these for a phone call, so with Jarvis control
+     * on Jarvis presses the call screen's own Speaker or Mute button, only when it is in the wrong state.
+     */
+    private void callButton(String heard, String what) {
+        AudioManager am = (AudioManager) s.getSystemService(Context.AUDIO_SERVICE);
+        if (am == null || !ListenPolicy.inCall(am.getMode())) { s.remember(heard, what + ": no call"); s.say("Boss, there is no call going on.", s::endInteraction); return; }
+        if (!WhatsAppSender.running()) { s.remember(heard, what + ": Jarvis control is off"); s.say(WakeWordService.CONTROL_OFF, s::endInteraction); return; }
+        boolean speaker = what.startsWith("speaker");
+        boolean want = what.equals("speaker_on") || what.equals("mute");
+        @SuppressWarnings("deprecation") boolean now = speaker ? am.isSpeakerphoneOn() : am.isMicrophoneMute();
+        if (now == want) { s.remember(heard, what + ": already"); s.endInteraction(); return; }
+        String hit = WhatsAppSender.tap(speaker ? "speaker" : "mute");
+        s.remember(heard, hit == null ? what + ": button not found: " + WhatsAppSender.describeScreen() : what + " (" + hit + ")");
+        if (hit == null) s.say("Boss, I can't see the " + (speaker ? "speaker" : "mute") + " button. Open the call screen and ask again.", s::endInteraction);
+        else s.endInteraction();
+    }
+
     /** Runs a saved routine's steps one after another (the same queue as multi-step commands). */
     void runRoutine(String heard, List<String> stepTexts, List<String> guesses) {
         List<VoiceCommand> steps = new ArrayList<>();
@@ -709,6 +727,7 @@ final class CommandRunner {
                 return;
             }
             case CALL_CONTROL: {
+                if (c.target.startsWith("speaker") || c.target.endsWith("mute")) { callButton(heard, c.target); return; }
                 String r = PhoneActions.callControl(s, c.target);
                 s.remember(heard, "call " + c.target + (r == null ? "" : ": " + r));
                 if (r == null) s.endInteraction(); else s.say(r, s::endInteraction);

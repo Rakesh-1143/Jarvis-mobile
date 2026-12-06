@@ -139,6 +139,18 @@ final class DeviceCommands {
         if (VoiceCommand.ANSWER.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.CALL_CONTROL, "answer");
         if (VoiceCommand.REJECT.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.CALL_CONTROL, "reject");
         if (VoiceCommand.END_CALL.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.CALL_CONTROL, "end");
+        m = VoiceCommand.SPEAKER.matcher(t);
+        if (m.matches()) {
+            String st = m.group(1) != null ? m.group(1) : m.group(2);
+            boolean on = st != null ? st.equals("on") : !t.matches(".*\\boff\\b.*");
+            return new VoiceCommand(VoiceCommand.Type.CALL_CONTROL, on ? "speaker_on" : "speaker_off");
+        }
+        m = VoiceCommand.CALL_MUTE.matcher(t);
+        if (m.matches()) {
+            // "mute my mic" / "mic off" mute; "unmute" / "mic on" unmute
+            boolean mute = m.group(1) != null ? m.group(1).equals("mute") : m.group(2) != null ? m.group(2).equals("off") : m.group(3).equals("off");
+            return new VoiceCommand(VoiceCommand.Type.CALL_CONTROL, mute ? "mute" : "unmute");
+        }
         if (VoiceCommand.TIME.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.TIME, "");
         if (VoiceCommand.DATE.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.DATE, "");
         m = VoiceCommand.VOLUME.matcher(t);

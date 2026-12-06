@@ -31,6 +31,63 @@ public final class JarvisNotifications extends NotificationListenerService {
 
     static boolean connected() { return instance != null; }
 
+    // ---------- incoming calls ----------
+
+    /** Key of the ringing call's notification and when it was announced (one announcement per call). */
+    private static volatile String ringingKey;
+    private static volatile long ringingAt;
+
+    @Override public void onNotificationPosted(StatusBarNotification n) {
+        try {
+            if (!incoming(n)) return;
+            if (n.getKey().equals(ringingKey) && System.currentTimeMillis() - ringingAt < 60000) return; // updated, same call
+            ringingKey = n.getKey();
+            ringingAt = System.currentTimeMillis();
+            Bundle x = n.getNotification().extras;
+            String title = x == null ? "" : String.valueOf(x.getCharSequence(Notification.EXTRA_TITLE, ""));
+            String text = x == null ? "" : String.valueOf(x.getCharSequence(Notification.EXTRA_TEXT, ""));
+            IncomingCalls.incoming(ListenPolicy.caller(title, text));
+        } catch (Exception e) { ErrorLog.ignored("JarvisNotifications.onNotificationPosted", e); }
+    }
+
+    @Override public void onNotificationRemoved(StatusBarNotification n) {
+        if (n != null && n.getKey().equals(ringingKey)) ringingKey = null;
+    }
+
+    /** A call that is ringing now (phone, WhatsApp, Telegram...), not one already going on. */
+    private boolean incoming(StatusBarNotification n) {
+        if (n == null || n.getPackageName().equals(getPackageName())) return false;
+        Notification no = n.getNotification();
+        if (!Notification.CATEGORY_CALL.equals(no.category)) return false;
+        Bundle x = no.extras;
+        if (android.os.Build.VERSION.SDK_INT >= 31 && x != null && x.containsKey(Notification.EXTRA_CALL_TYPE))
+            return x.getInt(Notification.EXTRA_CALL_TYPE) == Notification.CallStyle.CALL_TYPE_INCOMING;
+        if (no.actions != null) for (Notification.Action a : no.actions) if (a != null && ListenPolicy.callButton("answer", String.valueOf(a.title))) return true;
+        return no.fullScreenIntent != null;
+    }
+
+    /** True when the ringing call's notification has answer/reject buttons Jarvis can press. */
+    static boolean ringingCallActions() { return button("answer") != null; }
+
+    /** Presses the ringing call's "Answer" or "Decline" button (which = "answer" or "reject"). False when there is none. */
+    static boolean ringingCall(String which) {
+        Notification.Action a = button(which);
+        if (a == null || a.actionIntent == null) return false;
+        try { a.actionIntent.send(); return true; } catch (Exception e) { ErrorLog.ignored("JarvisNotifications.ringingCall", e); return false; }
+    }
+
+    private static Notification.Action button(String which) {
+        JarvisNotifications s = instance;
+        String key = ringingKey;
+        if (s == null || key == null) return null;
+        try {
+            StatusBarNotification[] all = s.getActiveNotifications(new String[]{key});
+            if (all == null || all.length == 0 || all[0].getNotification().actions == null) return null;
+            for (Notification.Action a : all[0].getNotification().actions) if (a != null && ListenPolicy.callButton(which, String.valueOf(a.title))) return a;
+        } catch (Exception e) { ErrorLog.ignored("JarvisNotifications.button", e); }
+        return null;
+    }
+
     /** Do Not Disturb (priority only) on/off. Allowed for an enabled notification listener; no extra permission. */
     static boolean setDnd(boolean on) {
         JarvisNotifications s = instance;

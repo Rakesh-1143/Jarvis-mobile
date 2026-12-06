@@ -142,10 +142,7 @@ public final class WakeWordService extends Service {
      */
     private static final float CANDIDATE_THRESHOLD = 0.25f;
     private static final long CANDIDATE_GAP_MS = 1500;
-    /** Download fast listening on Wi-Fi by itself (it is what makes conversation mode and mid-sentence wakes work well). */
-    static final String KEY_AUTO_FAST = "fast_ears_auto";
-    private static final String KEY_AUTO_FAST_TRIED = "fast_ears_auto_tried";
-    private static final long AUTO_FAST_RETRY_MS = 6 * 60 * 60 * 1000L;
+    static final String KEY_AUTO_FAST = FastEars.KEY_AUTO;
     private android.media.ToneGenerator beeper;
     final TtsVoices voices = new TtsVoices(this);
 
@@ -333,13 +330,14 @@ public final class WakeWordService extends Service {
     // ---------- waiting for "Hey Jarvis" ----------
 
     private void startWaiting() {
+        sound.duck(false);
         pending.clear();
         asrWanted = false;
         primeWithPreroll = false;
         fastHandler = null;
         micForRecognizer = false;
         refreshVoiceSettings();
-        maybeDownloadFastEars();
+        FastEars.autoDownload(this, () -> main.post(() -> { if (!stopping) refreshVoiceSettings(); }));
         VoiceBus.state("Waiting");
         if (stopping) return;
         if (!isEnabled(this)) { stopSelf(); return; }
@@ -393,7 +391,10 @@ public final class WakeWordService extends Service {
         boolean filtersOn = false;
         FastEars.Session asr = null;
         String lastPartial = "";
-        long lastTriggerAt = 0, callChecks = 0, lastCandidateAt = 0;
+        long lastTriggerAt = 0, callChecks = 0, lastCandidateAt = 0, soundChecks = 0;
+        boolean musicOn = false;
+        int audioMode = ListenPolicy.MODE_NORMAL;
+        sound.resetSilenced();
         short[][] preroll = new short[PREROLL_CHUNKS][WakeWordEngine.CHUNK];
         int prerollNext = 0, prerollCount = 0;
         float threshold = prefs(this).getFloat(KEY_THRESHOLD, DEFAULT_THRESHOLD);
@@ -420,7 +421,12 @@ public final class WakeWordService extends Service {
                 }
                 // Free the big model on this thread, the only one that uses it, and only while no command is being heard.
                 if (lowMemory && asr == null && !asrWanted && mode == Mode.WAITING && FastEars.loaded()) { FastEars.release(); Log.i(TAG, "low memory: fast listening model released"); }
-                boolean wantFilters = mode == Mode.RESPONDING;
+                if (++soundChecks % 12 == 0) { // about once a second: what else is making sound or using the mic
+                    audioMode = am == null ? ListenPolicy.MODE_NORMAL : am.getMode();
+                    musicOn = am != null && am.isMusicActive();
+                    sound.noteSilenced(rec);
+                }
+                boolean wantFilters = ListenPolicy.filters(mode == Mode.RESPONDING, musicOn, audioMode);
                 if (wantFilters != filtersOn) {
                     filtersOn = wantFilters;
                     if (aec != null) try { aec.setEnabled(wantFilters); } catch (Throwable ex) { ErrorLog.ignored("WakeWordService.audioLoop", ex); }
@@ -456,7 +462,8 @@ public final class WakeWordService extends Service {
                     }
                     continue;
                 }
-                if (mode == Mode.RESPONDING && ++callChecks % 12 == 0 && inCall(am)) break; // a call needs the mic
+                // In a call only Jarvis control (accessibility) still gets sound from the mic; without it, let go.
+                if (mode == Mode.RESPONDING && ++callChecks % 12 == 0 && !ListenPolicy.micHears(audioMode, WhatsAppSender.running())) break;
                 long t0 = SystemClock.elapsedRealtimeNanos();
                 float score = engine.process(chunk);
                 liveDb = engine.lastRms <= 1f ? -90f : (float) (20 * Math.log10(engine.lastRms / 32768.0));
@@ -504,7 +511,7 @@ public final class WakeWordService extends Service {
                 lastTriggerAt = now;
                 Log.i(TAG, String.format(Locale.US, "wake: model score %.2f, voice match %.2f, loudness %.0f dBFS", score, match, liveDb));
                 score = Math.max(score, Math.min(1f, match));
-                if (!inCall(am)) {
+                if (ListenPolicy.mayWake(audioMode, WhatsAppSender.running())) {
                     final float s = score;
                     // Compare-and-set: the main thread may pause or stop Jarvis at this same moment, and that must win.
                     if (MODE.compareAndSet(this, Mode.WAITING, Mode.RESPONDING)) {
@@ -541,7 +548,7 @@ public final class WakeWordService extends Service {
     /** Once the old audio thread has really ended, starts a new one if Jarvis should still be listening. */
     private void restartAudioIfNeeded(Thread old, int tries) {
         if (stopping || audioThread != old || audioRetryPending) return; // stopped, a newer thread runs, or a timed retry is set
-        if (inCall((AudioManager) getSystemService(AUDIO_SERVICE))) return; // the thread left the mic for a call on purpose
+        if (!ListenPolicy.micHears(audioMode(), WhatsAppSender.running())) return; // the thread left the mic for a call on purpose
         if (old.isAlive() && tries < 40) { main.postDelayed(() -> restartAudioIfNeeded(old, tries + 1), 25); return; }
         if (mode == Mode.WAITING && powerReason() == null) {
             audioThread = new Thread(this::audioLoop, "jarvis-wake");
@@ -599,29 +606,6 @@ public final class WakeWordService extends Service {
         main.postDelayed(() -> whenMicFree(r, tries + 1), 25);
     }
 
-    /**
-     * Fast listening (the on-phone speech engine, 44 MB, checked by SHA-256) is what lets Jarvis hear the words just
-     * before "Hey Jarvis" and listen in conversation mode without beeps. Download it once on Wi-Fi, unless the owner
-     * removed it or switched it off on the setup screen. Tried at most every 6 hours.
-     */
-    private void maybeDownloadFastEars() {
-        SharedPreferences p = prefs(this);
-        if (FastEars.installed(this) || FastEars.downloading() || !p.getBoolean(KEY_AUTO_FAST, true) || !p.getBoolean(FastEars.KEY_ON, true)) return;
-        long now = System.currentTimeMillis();
-        if (now - p.getLong(KEY_AUTO_FAST_TRIED, 0) < AUTO_FAST_RETRY_MS) return;
-        android.net.ConnectivityManager cm = (android.net.ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
-        android.net.NetworkCapabilities nc = cm == null ? null : cm.getNetworkCapabilities(cm.getActiveNetwork());
-        if (nc == null || !nc.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
-                || !nc.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)) return;
-        p.edit().putLong(KEY_AUTO_FAST_TRIED, now).apply();
-        Log.i(TAG, "downloading fast listening on Wi-Fi");
-        FastEars.download(this, err -> main.post(() -> {
-            if (err != null) { Log.w(TAG, "fast listening download failed: " + err); return; }
-            Log.i(TAG, "fast listening ready");
-            if (!stopping) refreshVoiceSettings();
-        }));
-    }
-
     private void refreshVoiceSettings() {
         fastOn = FastEars.on(this);
         if (fastOn && !FastEars.loaded() && !lowMemory) FastEars.warmUp(this);
@@ -661,10 +645,18 @@ public final class WakeWordService extends Service {
         main.post(() -> { state = "Stopped: " + why; stopSelf(); });
     }
 
-    private static boolean inCall(AudioManager am) {
-        if (am == null) return false;
-        int m = am.getMode();
-        return m == AudioManager.MODE_IN_CALL || m == AudioManager.MODE_IN_COMMUNICATION || m == AudioManager.MODE_RINGTONE;
+    int audioMode() { return PhoneSound.mode(this); }
+    final PhoneSound sound = new PhoneSound(this);
+
+    static WakeWordService running() { return instance; }
+    /** Starts a turn that Jarvis begins itself (an incoming call), like "Hey Jarvis" does. False when busy. */
+    boolean startOwnTurn(String what) {
+        if (stopping || mode != Mode.WAITING) return false;
+        mode = Mode.RESPONDING; state = what; retries = 0; followUps = 0; sessionListen = false;
+        pending.clear(); turn++;
+        main.removeCallbacks(watchdog); main.postDelayed(watchdog, RESPONSE_WATCHDOG_MS);
+        refreshVoiceSettings();
+        return true;
     }
 
     private void pause() {
@@ -704,6 +696,7 @@ public final class WakeWordService extends Service {
         pending.clear();
         if (score >= 0) prefs(this).edit().putLong(KEY_LAST_WAKE, System.currentTimeMillis()).putFloat(KEY_LAST_SCORE, score).apply();
         updateNotification("Listening to your command…", false);
+        sound.duck(true);
         turn++;
         main.removeCallbacks(watchdog);
         main.postDelayed(watchdog, RESPONSE_WATCHDOG_MS);
@@ -859,6 +852,12 @@ public final class WakeWordService extends Service {
     /** quiet = a miss ends the conversation silently (used for follow-ups). */
     void listen(java.util.function.Consumer<List<String>> handler, int attempt, boolean quiet) {
         if (fastOn) { listenFast(handler, attempt, quiet); return; }
+        if (!ListenPolicy.phoneRecognizerHears(audioMode())) {
+            // Android gives the phone's recognizer (another app) only silence during a call.
+            remember("", "in a call without fast listening");
+            say("Boss, during a call I can only hear you with fast listening. Turn it on in Jarvis setup.", this::endInteraction);
+            return;
+        }
         listenGoogle(handler, attempt, quiet);
     }
 
@@ -1001,7 +1000,7 @@ public final class WakeWordService extends Service {
     private boolean continueConversation() {
         long now = SystemClock.elapsedRealtime();
         if (stopping || mode != Mode.RESPONDING || !session.active(now)) return false;
-        if (inCall((AudioManager) getSystemService(AUDIO_SERVICE)) || phoneLocked()) { session.end(); return false; }
+        if (!ListenPolicy.micHears(audioMode(), WhatsAppSender.running()) || phoneLocked()) { session.end(); return false; }
         long pausedFor = prefs(this).getLong(KEY_PAUSED_UNTIL, 0) - System.currentTimeMillis();
         if (pausedFor > 0) { session.end(); return false; }
         sessionListen = true;

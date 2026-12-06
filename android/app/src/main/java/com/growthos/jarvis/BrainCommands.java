@@ -58,7 +58,7 @@ final class BrainCommands {
             case CONNECT:
                 return tl.matches("wifi|bluetooth") && !m.isEmpty() ? new VoiceCommand(type, tl, m) : null;
             case CALL_CONTROL:
-                return tl.matches("answer|reject|end") ? new VoiceCommand(type, tl) : null;
+                return tl.matches("answer|reject|end|speaker_on|speaker_off|mute|unmute") ? new VoiceCommand(type, tl) : null;
             case VOLUME:
                 return tl.matches("up|down|mute|unmute|max") ? new VoiceCommand(type, tl) : null;
             case TORCH:
