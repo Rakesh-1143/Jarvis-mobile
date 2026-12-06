@@ -369,7 +369,7 @@ final class CommandRunner {
                 s.remember(heard, "repeat");
                 s.say(s.lastSpoken.isEmpty() ? "Boss, I haven't said anything yet." : s.lastSpoken, s::endInteraction);
                 return;
-            case UNLOCK: { s.remember(heard, "unlock asked"); s.unlockByVoice(); return; }
+            case UNLOCK: { s.remember(heard, "unlock asked"); s.unlock.unlockByVoice(); return; }
             case SCREENSHOT: case LOCK: {
                 if (!WhatsAppSender.running()) { s.remember(heard, "Jarvis control is off"); s.say(WakeWordService.CONTROL_OFF, s::endInteraction); return; }
                 final boolean shot = c.type == VoiceCommand.Type.SCREENSHOT;

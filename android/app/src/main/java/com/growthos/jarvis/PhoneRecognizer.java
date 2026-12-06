@@ -81,6 +81,15 @@ final class PhoneRecognizer {
                     return;
                 }
                 s.releaseRecognizer();
+                // A quiet (conversation-mode) listen never speaks: background noise or a dropped network must not make
+                // Jarvis talk over the room again and again. No internet ends conversation mode instead of retrying.
+                if (quiet) {
+                    boolean offline = e == SpeechRecognizer.ERROR_NETWORK || e == SpeechRecognizer.ERROR_NETWORK_TIMEOUT || e == SpeechRecognizer.ERROR_SERVER;
+                    s.remember("", "quiet listen: speech " + (miss ? "miss " : "error ") + e + (offline ? ", conversation mode ended" : ""));
+                    if (offline) s.session.end();
+                    s.quietMiss();
+                    return;
+                }
                 if (miss && attempt < 2) {
                     long ms = SystemClock.elapsedRealtime() - startedAt;
                     s.remember("", "speech miss " + e + " after " + ms + " ms" + (began[0] ? " (heard voice)" : "") + ", listening again");
@@ -91,7 +100,6 @@ final class PhoneRecognizer {
                 String msg = e == SpeechRecognizer.ERROR_NETWORK || e == SpeechRecognizer.ERROR_NETWORK_TIMEOUT || e == SpeechRecognizer.ERROR_SERVER
                         ? "Boss, internet is unavailable. I can still perform offline actions once speech works offline."
                         : e == SpeechRecognizer.ERROR_NO_MATCH || e == SpeechRecognizer.ERROR_SPEECH_TIMEOUT ? "Sorry Boss, I didn't catch that." : "Sorry Boss, I couldn't listen just now.";
-                if (quiet && miss) { s.quietMiss(); return; }
                 s.remember("", "speech error " + e + " (" + speechError(e) + ")");
                 s.say(msg, s::endInteraction);
             }

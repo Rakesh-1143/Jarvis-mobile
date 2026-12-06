@@ -14,7 +14,7 @@ const ROOT = path.resolve(__dirname, '..');
 const MAX_LINES = 1000;
 // Older files still over the limit. The number is the most lines each may have; lower it when a file shrinks.
 const CEILINGS = {
-  'android/app/src/main/java/com/growthos/jarvis/WakeWordService.java': 1420,
+  'android/app/src/main/java/com/growthos/jarvis/WakeWordService.java': 1400,
   'frontend/script.js': 1160
 };
 const SOURCE_DIRS = ['android/app/src', 'backend', 'frontend', 'desktop-agent', 'tests', 'scripts'];

@@ -59,6 +59,11 @@ final class WakePhrase {
         if (heard == null) return null;
         int[] wake = lastWake(heard, heard.length());
         if (wake == null) return null;
+        // A message or note being dictated may itself contain the name ("send a message to mom saying hi Jarvis says
+        // hi"): when the words after the first wake phrase start one, they win over any later wake phrase.
+        int[] first = firstWake(heard);
+        String afterFirst = tidy(heard.substring(first[1]));
+        if (first[0] != wake[0] && DICTATION.matcher(afterFirst).lookingAt()) return afterFirst;
         String after = tidy(heard.substring(wake[1]));
         if (!after.isEmpty()) return after;
         // Text before the wake phrase may hold an earlier wake phrase too: drop everything up to it.
@@ -70,8 +75,33 @@ final class WakePhrase {
         return String.join(" ", java.util.Arrays.copyOfRange(words, words.length - MAX_WORDS_BEFORE, words.length));
     }
 
+    /** A misheard name ("hey travis") at the very start, accepted only right after a soft wake-model score. */
+    private static final Pattern LOOSE_START = Pattern.compile("^[\\s,.]*" + GREETING + "(?:travis|charvis|garvis|jar vis|jarvis's)(?![\\p{L}])",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+
+    /**
+     * Like {@link #command}, for the first sentence after a wake that the speech engine only half-confirmed: a misheard
+     * name at the start ("hey travis open camera") is removed too, so the command still runs.
+     */
+    static String afterSoftWake(String heard) {
+        String cmd = command(heard);
+        if (cmd != null || heard == null) return cmd;
+        Matcher m = LOOSE_START.matcher(heard);
+        return m.find() ? tidy(heard.substring(m.end())) : null;
+    }
+
+    /** Commands whose words after the verb are free text the user dictates. */
+    private static final Pattern DICTATION = Pattern.compile(
+            "(?:send|message|text|tell|reply|write|note|remind me|take a note|whatsapp|email|mail|post|type|search(?: for)?)\\b",
+            Pattern.CASE_INSENSITIVE);
+
     /** {start, end} of the last wake phrase that ends at or before limit, or null. */
-    private static int[] lastWake(String s, int limit) {
+    private static int[] lastWake(String s, int limit) { return findWake(s, limit, false); }
+
+    /** {start, end} of the first wake phrase, or null. */
+    private static int[] firstWake(String s) { return findWake(s, s.length(), true); }
+
+    private static int[] findWake(String s, int limit, boolean first) {
         Matcher m = WAKE.matcher(s).region(0, limit);
         m.useTransparentBounds(true);
         int[] found = null;
@@ -83,7 +113,10 @@ final class WakePhrase {
             boolean atEnd = onlyFiller(s.substring(m.end()));
             boolean kalki = "kalki".equalsIgnoreCase(m.group(2));
             boolean setOff = s.substring(0, m.start()).trim().endsWith(",") && s.substring(m.end()).matches("\\s*[,.!?].*");
-            if (greeted || atStart || atEnd && !kalki || setOff) found = new int[]{m.start(), m.end()};
+            if (greeted || atStart || atEnd && !kalki || setOff) {
+                found = new int[]{m.start(), m.end()};
+                if (first) return found;
+            }
         }
         return found;
     }
