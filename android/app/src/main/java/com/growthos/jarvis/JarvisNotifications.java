@@ -121,7 +121,7 @@ public final class JarvisNotifications extends NotificationListenerService {
                     no.contentIntent.send(c, 0, null, null, null, null, o.toBundle());
                 } else no.contentIntent.send();
             } catch (Exception e) { continue; }
-            if ((no.flags & Notification.FLAG_AUTO_CANCEL) != 0) { try { s.cancelNotification(n.getKey()); } catch (Exception ignored) { } }
+            if ((no.flags & Notification.FLAG_AUTO_CANCEL) != 0) { try { s.cancelNotification(n.getKey()); } catch (Exception ex) { ErrorLog.ignored("JarvisNotifications.open", ex); } }
             return title.isEmpty() ? "it" : title;
         }
         return "";

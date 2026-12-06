@@ -38,7 +38,7 @@ final class SpeechBridge {
             recognizer = SpeechRecognizer.createSpeechRecognizer(activity);
             recognizer.setRecognitionListener(new Listener());
         }
-        if (active) { try { recognizer.cancel(); } catch (Exception ignored) { } }
+        if (active) { try { recognizer.cancel(); } catch (Exception ex) { ErrorLog.ignored("SpeechBridge.start", ex); } }
         Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
         i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
         String l = (lang == null || lang.trim().isEmpty()) ? "en-IN" : lang.trim();
@@ -51,7 +51,7 @@ final class SpeechBridge {
     }
 
     /** Must run on the UI thread. */
-    void stop() { if (recognizer != null && active) { try { recognizer.stopListening(); } catch (Exception ignored) { } } }
+    void stop() { if (recognizer != null && active) { try { recognizer.stopListening(); } catch (Exception ex) { ErrorLog.ignored("SpeechBridge.start", ex); } } }
 
     /** Speaks text with Android TextToSpeech; sends {type:"tts-end"} when done. */
     void speak(String text, String lang) {
@@ -84,7 +84,7 @@ final class SpeechBridge {
         tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "kalki-reply");
     }
 
-    void destroy() { if (tts != null) { tts.stop(); tts.shutdown(); tts = null; } active = false; if (recognizer != null) { try { recognizer.destroy(); } catch (Exception ignored) { } recognizer = null; } }
+    void destroy() { if (tts != null) { tts.stop(); tts.shutdown(); tts = null; } active = false; if (recognizer != null) { try { recognizer.destroy(); } catch (Exception ex) { ErrorLog.ignored("SpeechBridge.say", ex); } recognizer = null; } }
 
     private void emit(String type, String text, String error) {
         try {
@@ -92,7 +92,7 @@ final class SpeechBridge {
             if (text != null) o.put("text", text);
             if (error != null) o.put("error", error);
             sink.send(o.toString());
-        } catch (Exception ignored) { }
+        } catch (Exception ex) { ErrorLog.ignored("SpeechBridge.emit", ex); }
     }
 
     private static String errorCode(int e) {

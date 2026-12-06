@@ -36,7 +36,7 @@ final class PinTyper {
         wakeScreen(s);
         // Asks Android to show the PIN pad. Allowed from the background because the accessibility service is bound.
         try { s.startActivity(new Intent(s, UnlockActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION)); }
-        catch (Exception ignored) { }
+        catch (Exception ex) { ErrorLog.ignored("PinTyper.type", ex); }
         waitForPad(s, pin, done, 0);
     }
 
@@ -70,7 +70,7 @@ final class PinTyper {
                 AccessibilityNodeInfo n = inRoot(w.getRoot(), id);
                 if (n != null) return n;
             }
-        } catch (Exception ignored) { }
+        } catch (Exception ex) { ErrorLog.ignored("PinTyper.find", ex); }
         return inRoot(s.getRootInActiveWindow(), id);
     }
 
@@ -99,7 +99,7 @@ final class PinTyper {
         p.moveTo(m.widthPixels / 2f, m.heightPixels * 0.85f);
         p.lineTo(m.widthPixels / 2f, m.heightPixels * 0.3f);
         try { s.dispatchGesture(new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(p, 0, 250)).build(), null, null); }
-        catch (Exception ignored) { }
+        catch (Exception ex) { ErrorLog.ignored("PinTyper.swipeUp", ex); }
     }
 
     @SuppressWarnings("deprecation")
@@ -109,7 +109,7 @@ final class PinTyper {
         try {
             PowerManager.WakeLock wl = pm.newWakeLock(PowerManager.SCREEN_BRIGHT_WAKE_LOCK | PowerManager.ACQUIRE_CAUSES_WAKEUP, "kalki:voiceunlock");
             wl.acquire(5000);
-        } catch (Exception ignored) { }
+        } catch (Exception ex) { ErrorLog.ignored("PinTyper.wakeScreen", ex); }
     }
 
     static boolean locked(Context c) {

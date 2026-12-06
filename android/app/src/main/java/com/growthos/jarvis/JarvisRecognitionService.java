@@ -40,7 +40,7 @@ public final class JarvisRecognitionService extends RecognitionService {
             all.add(r.serviceInfo.packageName + "/" + r.serviceInfo.name);
         }
         String def = null;
-        try { def = Settings.Secure.getString(c.getContentResolver(), "voice_recognition_service"); } catch (RuntimeException ignored) { }
+        try { def = Settings.Secure.getString(c.getContentResolver(), "voice_recognition_service"); } catch (RuntimeException ex) { ErrorLog.ignored("JarvisRecognitionService.delegates", ex); }
         ComponentName last = lastWorked, d = def == null || def.isEmpty() ? null : ComponentName.unflattenFromString(def);
         List<ComponentName> out = new ArrayList<>();
         for (String s : order(all, last == null ? null : last.getPackageName() + "/" + last.getClassName(), d == null ? null : d.getPackageName() + "/" + d.getClassName())) {
@@ -88,12 +88,12 @@ public final class JarvisRecognitionService extends RecognitionService {
         catch (Exception e) { send(() -> callback.error(SpeechRecognizer.ERROR_CLIENT)); release(); }
     }
 
-    @Override protected void onStopListening(Callback callback) { if (inner != null) { try { inner.stopListening(); } catch (Exception ignored) { } } }
+    @Override protected void onStopListening(Callback callback) { if (inner != null) { try { inner.stopListening(); } catch (Exception ex) { ErrorLog.ignored("JarvisRecognitionService.onStartListening", ex); } } }
     @Override protected void onCancel(Callback callback) { release(); }
     @Override public void onDestroy() { release(); super.onDestroy(); }
 
-    private void release() { SpeechRecognizer r = inner; inner = null; if (r != null) { try { r.destroy(); } catch (Exception ignored) { } } }
+    private void release() { SpeechRecognizer r = inner; inner = null; if (r != null) { try { r.destroy(); } catch (Exception ex) { ErrorLog.ignored("JarvisRecognitionService.onStartListening", ex); } } }
 
     private interface Call { void run() throws RemoteException; }
-    private static void send(Call c) { try { c.run(); } catch (RemoteException | RuntimeException ignored) { } }
+    private static void send(Call c) { try { c.run(); } catch (RemoteException | RuntimeException ex) { ErrorLog.ignored("JarvisRecognitionService.onStartListening", ex); } }
 }

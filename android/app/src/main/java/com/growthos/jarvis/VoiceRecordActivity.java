@@ -149,7 +149,7 @@ public final class VoiceRecordActivity extends Activity {
     private void stopRecording() {
         recording = false;
         Thread t = recorder;
-        if (t != null) { try { t.join(2000); } catch (InterruptedException ignored) { } }
+        if (t != null) { try { t.join(2000); } catch (InterruptedException ex) { ErrorLog.ignored("VoiceRecordActivity.stopRecording", ex); } }
         recorder = null;
         if (recordButton != null) recordButton.setText("Record");
     }
@@ -169,8 +169,8 @@ public final class VoiceRecordActivity extends Activity {
                 if (n < 0) break;
                 all.add(buf, n);
             }
-        } catch (Exception ignored) {
-        } finally { try { rec.stop(); } catch (Exception ignored) { } rec.release(); }
+        } catch (Exception ex) { ErrorLog.ignored("VoiceRecordActivity.record", ex);
+        } finally { try { rec.stop(); } catch (Exception ex) { ErrorLog.ignored("VoiceRecordActivity.record", ex); } rec.release(); }
         short[] pcm = trim(all.toArray(), RATE);
         final String result;
         if (pcm.length < RATE / 2) result = "Too short or too quiet. Please record again a little closer to the phone.";
@@ -222,7 +222,7 @@ public final class VoiceRecordActivity extends Activity {
             java.nio.ByteBuffer d = java.nio.ByteBuffer.allocate(dataLen).order(java.nio.ByteOrder.LITTLE_ENDIAN);
             for (short s : pcm) d.putShort(s);
             o.write(d.array());
-        } catch (Exception ignored) { }
+        } catch (Exception ex) { ErrorLog.ignored("VoiceRecordActivity.try", ex); }
     }
 
     private void play() {

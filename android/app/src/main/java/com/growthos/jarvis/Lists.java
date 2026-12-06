@@ -114,7 +114,7 @@ final class Lists {
                 for (int i = 0; i < a.length(); i++) l.add(a.getString(i));
                 out.put(k, l);
             }
-        } catch (Exception ignored) { /* unreadable: start fresh */ }
+        } catch (Exception ex) { ErrorLog.ignored("Lists.load", ex); /* unreadable: start fresh */ }
         return out;
     }
 

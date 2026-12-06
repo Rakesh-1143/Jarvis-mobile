@@ -46,7 +46,7 @@ public final class WhatsAppSender extends AccessibilityService {
         updateEvents();
         ScreenAgent.attach();
         // Switched back on: remove the "turned off for your payment app" note.
-        try { ((android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE)).cancel(PAY_NOTIFICATION_ID); } catch (Exception ignored) { }
+        try { ((android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE)).cancel(PAY_NOTIFICATION_ID); } catch (Exception ex) { ErrorLog.ignored("WhatsAppSender.onServiceConnected", ex); }
     }
     @Override public boolean onUnbind(android.content.Intent i) { if (instance == this) { ScreenAgent.detach(); instance = null; } return super.onUnbind(i); }
     @Override public void onDestroy() { if (instance == this) { ScreenAgent.detach(); instance = null; } super.onDestroy(); }
@@ -93,7 +93,7 @@ public final class WhatsAppSender extends AccessibilityService {
                         .build();
                 nm.notify(PAY_NOTIFICATION_ID, n);
             }
-        } catch (Exception ignored) { } // no notification permission: control still turns off
+        } catch (Exception ex) { ErrorLog.ignored("WhatsAppSender.payAppOpened", ex); } // no notification permission: control still turns off
         disableSelf();
     }
 
@@ -121,7 +121,7 @@ public final class WhatsAppSender extends AccessibilityService {
                 if (!self.contentEquals(wr.getPackageName())) return wr;
                 if (own == null) own = wr;
             }
-        } catch (Exception ignored) { }
+        } catch (Exception ex) { ErrorLog.ignored("WhatsAppSender.appRoot", ex); }
         return own;
     }
 
@@ -451,7 +451,7 @@ public final class WhatsAppSender extends AccessibilityService {
     /** Presses the keyboard's Search/Enter key on the box (Android 11+). Many apps already show results while typing. */
     private static void pressEnter(AccessibilityNodeInfo box) {
         if (android.os.Build.VERSION.SDK_INT >= 30) {
-            try { box.refresh(); box.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.getId()); } catch (Exception ignored) { }
+            try { box.refresh(); box.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.getId()); } catch (Exception ex) { ErrorLog.ignored("WhatsAppSender.pressEnter", ex); }
         }
     }
 
@@ -729,7 +729,7 @@ public final class WhatsAppSender extends AccessibilityService {
         try {
             for (android.view.accessibility.AccessibilityWindowInfo w : s.getWindows())
                 if (w.getType() == android.view.accessibility.AccessibilityWindowInfo.TYPE_INPUT_METHOD) return s.performGlobalAction(GLOBAL_ACTION_BACK);
-        } catch (Exception ignored) { }
+        } catch (Exception ex) { ErrorLog.ignored("WhatsAppSender.hideKeyboard", ex); }
         return false;
     }
 
@@ -886,7 +886,7 @@ public final class WhatsAppSender extends AccessibilityService {
                             hw.recycle(); if (small != soft) small.recycle(); soft.recycle();
                         }
                         r.getHardwareBuffer().close();
-                    } catch (Exception ignored) { }
+                    } catch (Exception ex) { ErrorLog.ignored("WhatsAppSender.capture", ex); }
                     done.accept(jpeg);
                 }
                 @Override public void onFailure(int errorCode) { done.accept(null); }
@@ -943,7 +943,7 @@ public final class WhatsAppSender extends AccessibilityService {
                 info.eventTypes = want ? (AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED | AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) : AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED;
                 s.setServiceInfo(info);
                 contentEvents = want;
-            } catch (Throwable ignored) { }
+            } catch (Throwable ex) { ErrorLog.ignored("WhatsAppSender.updateEvents", ex); }
         });
     }
 

@@ -158,7 +158,7 @@ final class Automations {
     static synchronized List<JSONObject> all(Context c) {
         List<JSONObject> out = new ArrayList<>();
         try { JSONArray a = new JSONArray(prefs(c).getString(KEY, "[]")); for (int i = 0; i < a.length(); i++) out.add(a.getJSONObject(i)); }
-        catch (Exception ignored) { }
+        catch (Exception ex) { ErrorLog.ignored("Automations.all", ex); }
         return out;
     }
 
@@ -256,7 +256,7 @@ final class Automations {
         Notification n = new Notification.Builder(c, "kalki_automations").setSmallIcon(R.drawable.kalki_logo)
                 .setContentTitle("KALKI automation").setContentText("Tap to " + what).setStyle(new Notification.BigTextStyle().bigText("Tap to " + what + ". Turn on Hey Jarvis and it runs by itself."))
                 .setContentIntent(tap).setAutoCancel(true).build();
-        try { nm.notify(a.optString("id").hashCode(), n); } catch (SecurityException ignored) { }
+        try { nm.notify(a.optString("id").hashCode(), n); } catch (SecurityException ex) { ErrorLog.ignored("Automations.tapToRun", ex); }
     }
 
     static String toLower(String s) { return s.toLowerCase(Locale.ROOT); }

@@ -119,14 +119,14 @@ final class MyVoice {
 
     static void release() {
         stop();
-        synchronized (lock) { if (engine != null) { try { engine.release(); } catch (Throwable ignored) { } engine = null; } }
+        synchronized (lock) { if (engine != null) { try { engine.release(); } catch (Throwable ex) { ErrorLog.ignored("MyVoice.release", ex); } engine = null; } }
     }
 
     /** Stops what is being spoken now. */
     static void stop() {
         generation++;
         AudioTrack t = track;
-        if (t != null) { try { t.pause(); t.flush(); } catch (Exception ignored) { } }
+        if (t != null) { try { t.pause(); t.flush(); } catch (Exception ex) { ErrorLog.ignored("MyVoice.stop", ex); } }
     }
 
     /**
@@ -164,7 +164,7 @@ final class MyVoice {
                     }
                     ok = started[0] || text.trim().isEmpty();
                 }
-            } catch (Throwable ignored) { }
+            } catch (Throwable ex) { ErrorLog.ignored("MyVoice.Thread", ex); }
             final boolean result = ok;
             if (generation == my) main.post(() -> done.accept(result));
         }, "jarvis-myvoice").start();
@@ -172,10 +172,10 @@ final class MyVoice {
 
     private static synchronized AudioTrack trackFor(int sr) {
         if (track != null && track.getSampleRate() == sr) {
-            try { track.pause(); track.flush(); } catch (Exception ignored) { }
+            try { track.pause(); track.flush(); } catch (Exception ex) { ErrorLog.ignored("MyVoice.trackFor", ex); }
             return track;
         }
-        if (track != null) { try { track.release(); } catch (Exception ignored) { } }
+        if (track != null) { try { track.release(); } catch (Exception ex) { ErrorLog.ignored("MyVoice.trackFor", ex); } }
         int min = AudioTrack.getMinBufferSize(sr, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT);
         track = new AudioTrack.Builder()
                 .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())

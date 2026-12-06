@@ -96,7 +96,7 @@ public final class AutomationBridge {
                 Boolean flash = cm.getCameraCharacteristics(id).get(CameraCharacteristics.FLASH_INFO_AVAILABLE);
                 if (Boolean.TRUE.equals(flash)) { cm.setTorchMode(id, on); return true; }
             }
-        } catch (Exception ignored) {}
+        } catch (Exception ex) { ErrorLog.ignored("AutomationBridge.flashlight", ex); }
         return false;
     }
 

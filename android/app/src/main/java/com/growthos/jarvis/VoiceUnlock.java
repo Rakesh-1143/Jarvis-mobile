@@ -82,7 +82,7 @@ final class VoiceUnlock {
 
     private static void clearSecret(Context c) {
         prefs(c).edit().remove(KEY_SALT).remove(KEY_HASH).remove(KEY_PIN).apply();
-        try { KeyStore ks = KeyStore.getInstance("AndroidKeyStore"); ks.load(null); ks.deleteEntry(ALIAS); } catch (Exception ignored) { }
+        try { KeyStore ks = KeyStore.getInstance("AndroidKeyStore"); ks.load(null); ks.deleteEntry(ALIAS); } catch (Exception ex) { ErrorLog.ignored("VoiceUnlock.clearSecret", ex); }
     }
 
     /** True if any of the recognizer's guesses is the secret password. */
@@ -97,7 +97,7 @@ final class VoiceUnlock {
                 String n = stripPreamble(normalize(g));
                 if (!n.isEmpty() && MessageDigest.isEqual(hash(n, s), w)) return true;
             }
-        } catch (Exception ignored) { }
+        } catch (Exception ex) { ErrorLog.ignored("VoiceUnlock.checkSecret", ex); }
         return false;
     }
 

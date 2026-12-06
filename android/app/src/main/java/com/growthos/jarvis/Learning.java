@@ -151,7 +151,7 @@ final class Learning {
                         for (int i = 3; i < f.length; i++) if (!f[i].isEmpty()) steps.add(f[i]);
                         b.jobs.add(new Job(f[2], f[1].equals("1"), steps));
                     } else if (f[0].equals("M") && f.length >= 3) b.misses.add(new Miss(f[2], Math.max(1, Integer.parseInt(f[1]))));
-                } catch (Exception ignored) { } // skip a broken line, keep the rest
+                } catch (Exception ex) { ErrorLog.ignored("Learning.parse", ex); } // skip a broken line, keep the rest
             }
             return b;
         }
@@ -240,7 +240,7 @@ final class Learning {
     static synchronized Book load(Context c) {
         if (book == null) {
             List<String> lines = new ArrayList<>();
-            try { File f = file(c); if (f.exists()) lines = Files.readAllLines(f.toPath(), StandardCharsets.UTF_8); } catch (Exception ignored) { }
+            try { File f = file(c); if (f.exists()) lines = Files.readAllLines(f.toPath(), StandardCharsets.UTF_8); } catch (Exception ex) { ErrorLog.ignored("Learning.load", ex); }
             book = Book.parse(lines);
             AppMatcher.learned = book.nameMap();
         }
@@ -249,7 +249,7 @@ final class Learning {
 
     private static void save(Context c) {
         AppMatcher.learned = book.nameMap();
-        try { Files.write(file(c).toPath(), String.join("\n", book.lines()).getBytes(StandardCharsets.UTF_8)); } catch (Exception ignored) { }
+        try { Files.write(file(c).toPath(), String.join("\n", book.lines()).getBytes(StandardCharsets.UTF_8)); } catch (Exception ex) { ErrorLog.ignored("Learning.save", ex); }
     }
 
     /** Learns spoken words -> app. Refuses money and password apps. Returns true if learned. */

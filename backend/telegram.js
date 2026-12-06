@@ -74,7 +74,7 @@ async function findRecipient(name) {
   if (!n || /^(me|myself|my self|my phone|nannu|naaku)$/.test(n)) return ownerChatId() ? { id: ownerChatId(), label: 'you' } : null;
   const trusted = envContacts();
   if (trusted[n]) return { id: trusted[n].id, label: trusted[n].name };
-  try { await fetchNew(); } catch { /* use saved contacts */ }
+  try { await fetchNew(); } catch (e) { console.warn('Telegram contacts refresh failed, using saved contacts:', e.message); }
   const learned = await learnedContacts();
   const hit = learned[n] || Object.values(learned).find((c) => clean(c.name).split(' ').includes(n));
   return hit ? { id: hit.id, label: hit.username ? `${hit.name} (@${hit.username})` : hit.name } : null;

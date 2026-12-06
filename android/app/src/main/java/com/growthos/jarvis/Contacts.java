@@ -47,7 +47,7 @@ final class Contacts {
                 if (name == null || num == null || !seen.add(name.trim().toLowerCase() + "|" + num)) continue;
                 out.add(new AppMatcher.App(name.trim(), num));
             }
-        } catch (Exception ignored) { }
+        } catch (Exception ex) { ErrorLog.ignored("Contacts.try", ex); }
         return out;
     }
 
@@ -63,7 +63,7 @@ final class Contacts {
                 if (name == null || mail == null || !mail.contains("@") || !seen.add(name.trim().toLowerCase() + "|" + mail)) continue;
                 out.add(new AppMatcher.App(name.trim(), mail.trim()));
             }
-        } catch (Exception ignored) { }
+        } catch (Exception ex) { ErrorLog.ignored("Contacts.try", ex); }
         return out;
     }
 
@@ -81,7 +81,7 @@ final class Contacts {
     /** Installed WhatsApp package, or null. */
     static String whatsappPackage(Context c) {
         for (String p : WHATSAPP) {
-            try { c.getPackageManager().getPackageInfo(p, 0); return p; } catch (Exception ignored) { }
+            try { c.getPackageManager().getPackageInfo(p, 0); return p; } catch (Exception ex) { ErrorLog.ignored("Contacts.whatsappPackage", ex); }
         }
         return null;
     }

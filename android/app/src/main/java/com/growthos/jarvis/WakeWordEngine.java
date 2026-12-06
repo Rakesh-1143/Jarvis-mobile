@@ -216,7 +216,7 @@ public final class WakeWordEngine implements AutoCloseable {
             if (i++ >= skip && s.f == null) {
                 try {
                     if (melKept(s.melEnd)) { long t = System.nanoTime(); s.f = embeddingAt(s.melEnd); embNanos += System.nanoTime() - t; backfills++; }
-                } catch (OrtException e) { /* falls back below */ }
+                } catch (OrtException ex) { ErrorLog.ignored("WakeWordEngine.ensureReal", ex); /* falls back below */ }
                 // Should not happen (frames are kept far longer than any window); old behaviour as a fallback.
                 if (s.f == null) s.f = before != null ? before : new float[FEATURES];
             }
@@ -275,6 +275,6 @@ public final class WakeWordEngine implements AutoCloseable {
     private static void trim(ArrayDeque<float[]> q, int max) { while (q.size() > max) q.removeFirst(); }
 
     @Override public void close() {
-        for (OrtSession s : new OrtSession[]{mel, emb, wake}) { try { s.close(); } catch (Exception ignored) { } }
+        for (OrtSession s : new OrtSession[]{mel, emb, wake}) { try { s.close(); } catch (Exception ex) { ErrorLog.ignored("WakeWordEngine.close", ex); } }
     }
 }

@@ -1,0 +1,144 @@
+package com.growthos.jarvis;
+
+import android.content.ComponentName;
+import android.content.Intent;
+import android.os.Bundle;
+import android.os.SystemClock;
+import android.speech.RecognitionListener;
+import android.speech.RecognizerIntent;
+import android.speech.SpeechRecognizer;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * The phone's own speech recognizer (Google app or another installed one) for {@link WakeWordService}, used when
+ * fast listening is off. Tries the next recognizer when one never starts, uses partial words when the final result
+ * comes back empty, and retries short misses. Main thread only.
+ */
+final class PhoneRecognizer {
+    private final WakeWordService s;
+
+    PhoneRecognizer(WakeWordService s) { this.s = s; }
+
+    void startRecognizer(java.util.function.Consumer<List<String>> handler, int attempt, boolean quiet) { startRecognizer(handler, attempt, quiet, 0); }
+
+    /**
+     * pick = which of the phone's recognizers to use (JarvisRecognitionService.delegates; past the end = Android's default).
+     * If the chosen one doesn't start listening within READY_TIMEOUT_MS (seen on a moto g31: the Google app's recognizer
+     * never connected, so the command after "Hey Jarvis" was lost), Jarvis tries the next one.
+     */
+    void startRecognizer(java.util.function.Consumer<List<String>> handler, int attempt, boolean quiet, int pick) {
+        VoiceBus.state("Listening");
+        s.micForRecognizer = true; // keep the audio thread off the mic, also when trying the next recognizer
+        final List<ComponentName> choices = JarvisRecognitionService.delegates(s);
+        final ComponentName delegate = pick < choices.size() ? choices.get(pick) : null;
+        try {
+            s.recognizer = delegate != null ? SpeechRecognizer.createSpeechRecognizer(s, delegate) : SpeechRecognizer.createSpeechRecognizer(s);
+        } catch (Exception e) { s.say("Sorry Boss, speech recognition is not available.", s::endInteraction); return; }
+        final SpeechRecognizer mine = s.recognizer;
+        final int myTurn = s.turn;
+        final long startedAt = SystemClock.elapsedRealtime();
+        final boolean[] began = {false};
+        final boolean[] ready = {false};
+        // The last partial words. On a moto g31 Google's final result sometimes came back empty (NO_SPEECH) although the
+        // phone had transcribed the command; then the partial words are the best we have.
+        final String[] partial = {null};
+        final boolean more = delegate != null; // Android's default is the last thing to try
+        final Runnable tryNext = () -> {
+            s.remember("", "speech recognizer " + (delegate == null ? "default" : delegate.getPackageName()) + " did not start" + (more ? ", trying the next one" : ""));
+            s.releaseRecognizer();
+            if (more && s.mode == WakeWordService.Mode.RESPONDING && myTurn == s.turn && !s.stopping) startRecognizer(handler, attempt, quiet, pick + 1);
+            else s.say("Sorry Boss, I couldn't listen just now.", s::endInteraction);
+        };
+        s.notReady = () -> { if (s.recognizer == mine && !ready[0]) tryNext.run(); };
+        s.recognizer.setRecognitionListener(new RecognitionListener() {
+            @Override public void onResults(Bundle b) {
+                ArrayList<String> r = b == null ? null : b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                s.releaseRecognizer();
+                if ((r == null || r.isEmpty() || r.get(0) == null || r.get(0).trim().isEmpty()) && partial[0] != null) {
+                    s.remember("", "empty final result, using the partial words");
+                    r = new ArrayList<>(); r.add(partial[0]);
+                }
+                if (r != null && !r.isEmpty() && r.get(0) != null) { VoiceBus.heard(r.get(0)); VoiceBus.state("Thinking"); }
+                handler.accept(r == null ? new ArrayList<>() : r);
+            }
+            @Override public void onError(int e) {
+                boolean miss = e == SpeechRecognizer.ERROR_NO_MATCH || e == SpeechRecognizer.ERROR_SPEECH_TIMEOUT;
+                if (miss && partial[0] != null && s.recognizer == mine) { // "no speech" although words came in as partial results
+                    String words = partial[0];
+                    s.releaseRecognizer();
+                    s.remember("", "speech miss " + e + " but partial words heard, using them");
+                    ArrayList<String> r = new ArrayList<>(); r.add(words);
+                    VoiceBus.heard(words); VoiceBus.state("Thinking");
+                    handler.accept(r);
+                    return;
+                }
+                // Failed before it ever listened (not connected, busy, client error): another recognizer may work.
+                if (!ready[0] && !miss && e != SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS && e != SpeechRecognizer.ERROR_NETWORK
+                        && e != SpeechRecognizer.ERROR_NETWORK_TIMEOUT && e != SpeechRecognizer.ERROR_SERVER && s.recognizer == mine) {
+                    s.remember("", "speech error " + e + " (" + speechError(e) + ") before listening");
+                    tryNext.run();
+                    return;
+                }
+                s.releaseRecognizer();
+                if (miss && attempt < 2) {
+                    long ms = SystemClock.elapsedRealtime() - startedAt;
+                    s.remember("", "speech miss " + e + " after " + ms + " ms" + (began[0] ? " (heard voice)" : "") + ", listening again");
+                    if (began[0]) s.say("Sorry Boss, please say that again.", () -> s.listen(handler, attempt + 1, quiet));
+                    else { final int myTurn = s.turn; s.main.postDelayed(() -> { if (s.mode == WakeWordService.Mode.RESPONDING && myTurn == s.turn && s.recognizer == null && !s.stopping) startRecognizer(handler, attempt + 1, quiet); }, 400); }
+                    return;
+                }
+                String msg = e == SpeechRecognizer.ERROR_NETWORK || e == SpeechRecognizer.ERROR_NETWORK_TIMEOUT || e == SpeechRecognizer.ERROR_SERVER
+                        ? "Boss, internet is unavailable. I can still perform offline actions once speech works offline."
+                        : e == SpeechRecognizer.ERROR_NO_MATCH || e == SpeechRecognizer.ERROR_SPEECH_TIMEOUT ? "Sorry Boss, I didn't catch that." : "Sorry Boss, I couldn't listen just now.";
+                if (quiet && miss) { s.quietMiss(); return; }
+                s.remember("", "speech error " + e + " (" + speechError(e) + ")");
+                s.say(msg, s::endInteraction);
+            }
+            @Override public void onReadyForSpeech(Bundle b) { started(); }
+            @Override public void onBeginningOfSpeech() { began[0] = true; started(); }
+            private void started() {
+                if (ready[0]) return;
+                ready[0] = true;
+                s.main.removeCallbacks(s.notReady);
+                JarvisRecognitionService.worked(delegate);
+            }
+            @Override public void onRmsChanged(float v) { }
+            @Override public void onBufferReceived(byte[] b) { }
+            @Override public void onEndOfSpeech() { }
+            @Override public void onPartialResults(Bundle b) {
+                ArrayList<String> p = b == null ? null : b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                if (p != null && !p.isEmpty() && p.get(0) != null && !p.get(0).trim().isEmpty()) { partial[0] = p.get(0).trim(); s.updateNotification("Heard: " + p.get(0), false); VoiceBus.partial(p.get(0)); }
+            }
+            @Override public void onEvent(int t, Bundle b) { }
+        });
+        Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-IN");
+        i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3);
+        i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
+        i.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, s.getPackageName());
+        // Prefer the phone's own (offline) engine. On a moto g31 Google's online result came back empty ("0 hypothesis")
+        // for most commands while the offline engine had heard them ("1 hyp"), so the command was lost. It is also
+        // faster, and keeps the spoken password on the phone. Without an offline language pack Google still goes online.
+        i.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true);
+        try { s.recognizer.startListening(i); }
+        catch (Exception e) { tryNext.run(); return; }
+        s.main.postDelayed(s.notReady, WakeWordService.READY_TIMEOUT_MS);
+        s.main.removeCallbacks(s.commandTimeout);
+        s.main.postDelayed(s.commandTimeout, WakeWordService.COMMAND_TIMEOUT_MS);
+    }
+
+    static String speechError(int e) {
+        switch (e) {
+            case SpeechRecognizer.ERROR_NO_MATCH: return "no words recognized";
+            case SpeechRecognizer.ERROR_SPEECH_TIMEOUT: return "no speech heard";
+            case SpeechRecognizer.ERROR_NETWORK: case SpeechRecognizer.ERROR_NETWORK_TIMEOUT: case SpeechRecognizer.ERROR_SERVER: return "network";
+            case SpeechRecognizer.ERROR_AUDIO: return "microphone busy or audio error";
+            case SpeechRecognizer.ERROR_RECOGNIZER_BUSY: return "recognizer busy";
+            case SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS: return "permission";
+            case SpeechRecognizer.ERROR_CLIENT: return "client";
+            default: return "other";
+        }
+    }
+}

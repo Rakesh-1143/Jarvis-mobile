@@ -142,7 +142,7 @@ final class SelfTest {
         boolean flash = false;
         try { CameraManager cm = (CameraManager) a.getSystemService(Context.CAMERA_SERVICE);
             for (String id : cm.getCameraIdList()) if (Boolean.TRUE.equals(cm.getCameraCharacteristics(id).get(CameraCharacteristics.FLASH_INFO_AVAILABLE))) flash = true;
-        } catch (Exception ignored) { }
+        } catch (Exception ex) { ErrorLog.ignored("SelfTest.quick", ex); }
         check("Torch available", flash, null);
         check("Navigation can open", resolves(PhoneActions.navigate("Charminar")), null);
         check("Camera can open", resolves(PhoneActions.camera(false)), null);

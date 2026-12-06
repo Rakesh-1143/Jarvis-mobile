@@ -32,7 +32,7 @@ final class Notes {
                 int i = l.indexOf('|');
                 if (i > 0) out.add(new String[]{l.substring(0, i), l.substring(i + 1)});
             }
-        } catch (Exception ignored) { }
+        } catch (Exception ex) { ErrorLog.ignored("Notes.all", ex); }
         Collections.reverse(out);
         return out;
     }
