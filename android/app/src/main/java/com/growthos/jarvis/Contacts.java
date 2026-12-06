@@ -47,7 +47,7 @@ final class Contacts {
                 if (name == null || num == null || !seen.add(name.trim().toLowerCase() + "|" + num)) continue;
                 out.add(new AppMatcher.App(name.trim(), num));
             }
-        } catch (Exception ex) { ErrorLog.ignored("Contacts.try", ex); }
+        } catch (Exception ex) { ErrorLog.ignored("Contacts.read", ex); }
         return out;
     }
 
@@ -63,7 +63,7 @@ final class Contacts {
                 if (name == null || mail == null || !mail.contains("@") || !seen.add(name.trim().toLowerCase() + "|" + mail)) continue;
                 out.add(new AppMatcher.App(name.trim(), mail.trim()));
             }
-        } catch (Exception ex) { ErrorLog.ignored("Contacts.try", ex); }
+        } catch (Exception ex) { ErrorLog.ignored("Contacts.withEmails", ex); }
         return out;
     }
 

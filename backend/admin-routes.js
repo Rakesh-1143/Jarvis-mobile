@@ -6,8 +6,8 @@
 // - Every /api/admin/* and WhatsApp control route needs the server token (Authorization: Bearer JARVIS_API_TOKEN).
 // - Public routes only read safe status or record a *pending* beta request; nothing here approves access,
 //   charges money, or sends a WhatsApp message.
-// - Users and the audit log live in server memory (reset on restart). Feature flags are kept in Redis when
-//   REDIS_URL is set (the same store as Google tokens), otherwise in memory.
+// - Users, usage and feature flags are kept in Redis when REDIS_URL is set (the same store as Google tokens),
+//   otherwise in memory. The audit log lives in server memory only (reset on restart).
 const ACCESS = require('./auth-entitlements');
 const BILLING = require('./billing');
 const WA = require('./whatsapp-bridge');
@@ -32,7 +32,8 @@ function createAdminRoutes({ authorized, json, readBody, statusRows = async () =
 
   const ready = (async () => {
     try { const saved = JSON.parse((await store.get(FLAGS_KEY)) || '{}'); flags = cleanFlags({ ...flags, ...saved }); }
-    catch (_) { /* keep defaults */ }
+    catch (e) { console.error('Feature flags could not be read, using defaults:', e.message); }
+    await ACCESS.ready; // saved beta users
     onFlagsChanged(flags);
   })();
 
@@ -45,12 +46,13 @@ function createAdminRoutes({ authorized, json, readBody, statusRows = async () =
   // Public reads must not create users (a stranger could fill memory), so unknown ids get a default answer.
   function safeEntitlement(id) {
     if (userExists(id)) return ACCESS.entitlement(id);
-    return { userId: id, email: '', betaStatus: 'pending', entitlement: 'assistant.core', plan: { ...ACCESS.PLANS.beta }, active: false, source: 'process-memory-scaffolding' };
+    return { userId: id, email: '', betaStatus: 'pending', entitlement: 'assistant.core', plan: { ...ACCESS.PLANS.beta }, active: false, source: ACCESS.storage };
   }
 
   async function handle(req, res, url) {
     const p = url.pathname, m = req.method;
     const deny = () => json(res, 401, { ok: false, message: 'Admin access requires the server token.' });
+    if (p.startsWith('/api/beta/') || p === '/api/entitlements/status') await ACCESS.ready;
 
     // ---------- public, read-only or pending-only ----------
     if (m === 'GET' && (p === '/api/beta/access' || p === '/api/entitlements/status')) return json(res, 200, { ok: true, entitlement: safeEntitlement(ACCESS.userId(req)) }), true;
@@ -58,6 +60,8 @@ function createAdminRoutes({ authorized, json, readBody, statusRows = async () =
       const body = await readBody(req);
       const email = String(body.email || '').trim().toLowerCase();
       if (!EMAIL.test(email)) return json(res, 400, { ok: false, message: 'A valid email is required.' }), true;
+      // Until the saved list has been read we can't tell who already exists, so nothing is recorded.
+      if (ACCESS.isLoaded && !ACCESS.isLoaded()) return json(res, 503, { ok: false, message: 'Beta requests are paused for a moment. Please try again shortly.' }), true;
       if (!userExists(email)) {
         if (ACCESS.listUsers().filter((u) => u.betaStatus === 'pending').length >= MAX_PUBLIC_REQUESTS) return json(res, 503, { ok: false, message: 'Beta requests are full right now. Try again later.' }), true;
         ACCESS.getUser(email, { email });
@@ -90,7 +94,7 @@ function createAdminRoutes({ authorized, json, readBody, statusRows = async () =
       const body = await readBody(req);
       const before = flags;
       flags = cleanFlags({ ...flags, ...body });
-      try { await store.set(FLAGS_KEY, JSON.stringify(flags)); } catch (_) { /* memory still has them */ }
+      try { await store.set(FLAGS_KEY, JSON.stringify(flags)); } catch (e) { console.error('Feature flags not saved (memory still has them):', e.message); }
       const changed = Object.keys(flags).filter((k) => flags[k] !== before[k]);
       audit('flags.updated', { changed: changed.join(', ') || 'none' });
       onFlagsChanged(flags);
@@ -135,11 +139,17 @@ function createAdminRoutes({ authorized, json, readBody, statusRows = async () =
     if (m === 'GET' && p === '/api/admin/privacy/export') {
       audit('privacy.export');
       const users = ACCESS.listUsers();
-      return json(res, 200, { ok: true, message: `Export ready: ${users.length} user record(s) and ${auditLog.length} audit entries. Nothing else is stored on this server.`, data: { users, audit: auditLog.slice(0, 200) } }), true;
+      return json(res, 200, { ok: true, message: `Export ready: ${users.length} user record(s) and ${auditLog.length} audit entries. Google tokens and feature flags are also stored; no messages or emails are.`, data: { users, audit: auditLog.slice(0, 200) } }), true;
     }
     if (m === 'POST' && p === '/api/admin/privacy/delete') {
-      audit('privacy.delete_requested');
-      return json(res, 200, { ok: true, deleted: false, message: 'Request logged. User records live only in server memory and are cleared on the next restart; nothing was deleted now.' }), true;
+      const body = await readBody(req);
+      const id = String(body.userId || body.email || '').trim().toLowerCase();
+      if (!id) return json(res, 400, { ok: false, deleted: false, message: 'Send the userId (email) to delete.' }), true;
+      if (!ACCESS.isLoaded()) return json(res, 503, { ok: false, deleted: false, message: 'Saved users are not readable right now, so nothing was deleted. Try again shortly.' }), true;
+      const deleted = ACCESS.deleteUser(id);
+      await ACCESS.flush();
+      audit('privacy.deleted', { user: id, deleted });
+      return json(res, 200, { ok: true, deleted, message: deleted ? 'The user record and their usage were deleted, including the saved copy.' : 'No record was found for that user.' }), true;
     }
     if (m === 'GET' && p === '/api/whatsapp/policy') return json(res, 200, { ok: true, policy: WA.status() }), true;
     if (m === 'GET' && p === '/api/whatsapp/bridge/audit') return json(res, 200, { ok: true, entries: WA.auditEntries() }), true;
