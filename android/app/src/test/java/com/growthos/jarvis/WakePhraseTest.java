@@ -64,7 +64,12 @@ public class WakePhraseTest {
     @Test public void aDictatedMessageMayContainTheName() {
         assertEquals("send a message to mom saying hi Jarvis says hi",
                 WakePhrase.command("hey Jarvis send a message to mom saying hi Jarvis says hi"));
-        assertEquals("take a note hey Jarvis is working", WakePhrase.command("ok jarvis take a note hey Jarvis is working"));
+        assertEquals("take a note that hey Jarvis is working", WakePhrase.command("ok jarvis take a note that hey Jarvis is working"));
+        // Starting over is not dictation: the last command wins.
+        assertEquals("open camera", WakePhrase.command("hey jarvis tell me the time hey jarvis open camera"));
+        assertEquals("open youtube", WakePhrase.command("hey jarvis search hey jarvis open youtube"));
+        assertEquals("stop", WakePhrase.command("hey jarvis type hey jarvis stop"));
+        assertEquals("open camera", WakePhrase.command("jarvis jarvis open camera"));
         // Not dictation: the last wake phrase still wins.
         assertEquals("call amma", WakePhrase.command("hey jarvis hey jarvis call amma"));
     }
@@ -74,6 +79,8 @@ public class WakePhraseTest {
         assertEquals("open camera", WakePhrase.afterSoftWake("hey travis open camera"));
         assertEquals("open camera", WakePhrase.afterSoftWake("hey jarvis open camera"));
         assertNull(WakePhrase.afterSoftWake("I love Travis Scott"));
+        assertNull(WakePhrase.afterSoftWake("Travis Scott new song"));
+        assertNull(WakePhrase.afterSoftWake("they told travis to call mom"));
     }
 
     @Test public void noWakePhrase() {

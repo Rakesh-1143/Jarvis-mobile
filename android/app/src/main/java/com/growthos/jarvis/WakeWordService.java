@@ -128,6 +128,8 @@ public final class WakeWordService extends Service {
     private boolean sessionListen;
     /** The current command follows a half-confirmed wake (see onWake). */
     private boolean softWake;
+    /** After a soft wake: whether the first guess had the (possibly misheard) name to remove. */
+    private boolean softWakeHadName;
     /** Wait before the next conversation-mode listen (longer after many misses in a row). */
     private long nextSessionDelay = 150;
     /** The audio thread feeds its last seconds of sound into the next fast-listening session ("open YouTube hey Jarvis"). */
@@ -145,6 +147,8 @@ public final class WakeWordService extends Service {
     private static final String KEY_AUTO_FAST_TRIED = "fast_ears_auto_tried";
     private static final long AUTO_FAST_RETRY_MS = 6 * 60 * 60 * 1000L;
     private android.media.ToneGenerator beeper;
+    final TtsVoices voices = new TtsVoices(this);
+
     final VoiceUnlockFlow unlock = new VoiceUnlockFlow(this);
     final AutomationRunner automations = new AutomationRunner(this);
 
@@ -279,7 +283,7 @@ public final class WakeWordService extends Service {
             if (!ttsReady) return;
             int r = tts.setLanguage(new Locale("en", "IN"));
             if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) tts.setLanguage(Locale.US);
-            applySavedVoice();
+            voices.applySavedVoice();
             tts.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
             tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
                 @Override public void onStart(String id) { }
@@ -537,6 +541,7 @@ public final class WakeWordService extends Service {
     /** Once the old audio thread has really ended, starts a new one if Jarvis should still be listening. */
     private void restartAudioIfNeeded(Thread old, int tries) {
         if (stopping || audioThread != old || audioRetryPending) return; // stopped, a newer thread runs, or a timed retry is set
+        if (inCall((AudioManager) getSystemService(AUDIO_SERVICE))) return; // the thread left the mic for a call on purpose
         if (old.isAlive() && tries < 40) { main.postDelayed(() -> restartAudioIfNeeded(old, tries + 1), 25); return; }
         if (mode == Mode.WAITING && powerReason() == null) {
             audioThread = new Thread(this::audioLoop, "jarvis-wake");
@@ -693,6 +698,7 @@ public final class WakeWordService extends Service {
         followUps = 0;
         sessionListen = false;
         softWake = soft;
+        softWakeHadName = false;
         if (soft) session.end();
         else session.start(SystemClock.elapsedRealtime()); // conversation mode: 10 minutes without the wake word
         pending.clear();
@@ -893,6 +899,7 @@ public final class WakeWordService extends Service {
             if (VoiceCommand.isTurnOff(g)) { guesses.add(g); continue; }
             if (VoiceCommand.endsWithStop(g)) { guesses.add("stop jarvis"); continue; }
             String cmd = softWake && !sessionListen ? WakePhrase.afterSoftWake(g) : WakePhrase.command(g);
+            if (k == 0) softWakeHadName = cmd != null;
             if (cmd == null) { if (g != null) guesses.add(g); }
             else if (!cmd.isEmpty()) guesses.add(cmd);
             else if (k == 0) onlyWake = true;
@@ -956,6 +963,15 @@ public final class WakeWordService extends Service {
                 pendingHeard = text; pendingGuesses = guesses;
                 c = steps.get(0);
             }
+        }
+        // A half-confirmed wake whose sentence has no name at the start and no known command is most likely the TV
+        // ("they told Travis to call mom"): nothing is sent to Gemini and nothing is said.
+        if (softWake && !sessionListen && c.type == VoiceCommand.Type.UNKNOWN && !softWakeHadName) {
+            remember(text, "ignored after an unsure wake (no name and no command)");
+            softWake = false;
+            pending.clear();
+            endInteraction();
+            return;
         }
         // Conversation mode also hears the TV and other people: a short sentence that is no command is ignored.
         if (sessionListen && c.type == VoiceCommand.Type.UNKNOWN && !ActiveSession.worthAnswering(text, false)) {
@@ -1216,6 +1232,7 @@ public final class WakeWordService extends Service {
 
     void endInteraction() {
         secretListen = false;
+        softWake = false;
         quietRun = false;
         main.removeCallbacks(watchdog);
         releaseRecognizer();
@@ -1232,26 +1249,7 @@ public final class WakeWordService extends Service {
 
     static final String KEY_NAME = "user_name", KEY_RATE = "speech_rate", KEY_VOICE = "tts_voice";
 
-    /** Offline voices installed for Indian English (Google's voices on most phones), in a stable order. */
-    List<android.speech.tts.Voice> jarvisVoices() {
-        List<android.speech.tts.Voice> out = new ArrayList<>();
-        try {
-            for (android.speech.tts.Voice v : tts.getVoices()) {
-                Locale l = v.getLocale();
-                if (l == null || !"en".equals(l.getLanguage()) || !"IN".equals(l.getCountry())) continue;
-                if (v.isNetworkConnectionRequired() || v.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)) continue;
-                out.add(v);
-            }
-        } catch (Exception ex) { ErrorLog.ignored("WakeWordService.jarvisVoices", ex); }
-        out.sort((a, b) -> a.getName().compareTo(b.getName()));
-        return out;
-    }
 
-    private void applySavedVoice() {
-        String name = prefs(this).getString(KEY_VOICE, "");
-        if (name.isEmpty()) return;
-        for (android.speech.tts.Voice v : jarvisVoices()) if (v.getName().equals(name)) { try { tts.setVoice(v); } catch (Exception ex) { ErrorLog.ignored("WakeWordService.applySavedVoice", ex); } return; }
-    }
 
     /** Last thing Jarvis said, for "repeat that". */
     String lastSpoken = "";

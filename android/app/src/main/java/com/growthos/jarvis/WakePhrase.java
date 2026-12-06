@@ -63,8 +63,11 @@ final class WakePhrase {
         // hi"): when the words after the first wake phrase start one, they win over any later wake phrase.
         int[] first = firstWake(heard);
         String afterFirst = tidy(heard.substring(first[1]));
-        if (first[0] != wake[0] && DICTATION.matcher(afterFirst).lookingAt()) return afterFirst;
+        if (first[0] != wake[0] && dictatedBefore(heard, first[1], wake[0])) return afterFirst;
         String after = tidy(heard.substring(wake[1]));
+        // "jarvis jarvis open camera": a repeated name right after the wake phrase is part of it.
+        Matcher again = WAKE.matcher(after);
+        while (again.lookingAt()) { after = tidy(after.substring(again.end())); again = WAKE.matcher(after); }
         if (!after.isEmpty()) return after;
         // Text before the wake phrase may hold an earlier wake phrase too: drop everything up to it.
         int[] earlier = lastWake(heard, wake[0]);
@@ -75,8 +78,11 @@ final class WakePhrase {
         return String.join(" ", java.util.Arrays.copyOfRange(words, words.length - MAX_WORDS_BEFORE, words.length));
     }
 
-    /** A misheard name ("hey travis") at the very start, accepted only right after a soft wake-model score. */
-    private static final Pattern LOOSE_START = Pattern.compile("^[\\s,.]*" + GREETING + "(?:travis|charvis|garvis|jar vis|jarvis's)(?![\\p{L}])",
+    /**
+     * A misheard name with a greeting ("hey travis") at the very start, accepted only right after a soft wake-model
+     * score. Without the greeting ("Travis Scott new song") it is left alone: that is how people talk about others.
+     */
+    private static final Pattern LOOSE_START = Pattern.compile("^[\\s,.]*(?:hey|hi|hay|hai|ok|okay|hello|yo)[\\s,]+(?:travis|charvis|garvis|jar vis|jarvis's)(?![\\p{L}])",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 
     /**
@@ -90,10 +96,15 @@ final class WakePhrase {
         return m.find() ? tidy(heard.substring(m.end())) : null;
     }
 
-    /** Commands whose words after the verb are free text the user dictates. */
+    /** A message or note command that has reached its body ("send a message to mom saying ..."). */
     private static final Pattern DICTATION = Pattern.compile(
-            "(?:send|message|text|tell|reply|write|note|remind me|take a note|whatsapp|email|mail|post|type|search(?: for)?)\\b",
+            "(?:send|message|text|reply to|whatsapp|email|mail|take a note|note|remind me)\\b.*\\b(?:saying|that says|that|to say|:)\\s",
             Pattern.CASE_INSENSITIVE);
+
+    /** True when the words from the first wake phrase up to a later one already start a message body ("... saying"). */
+    private static boolean dictatedBefore(String heard, int from, int laterWake) {
+        return DICTATION.matcher(tidy(heard.substring(from, laterWake)) + " ").lookingAt();
+    }
 
     /** {start, end} of the last wake phrase that ends at or before limit, or null. */
     private static int[] lastWake(String s, int limit) { return findWake(s, limit, false); }

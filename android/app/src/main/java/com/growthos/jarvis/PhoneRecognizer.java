@@ -34,7 +34,12 @@ final class PhoneRecognizer {
         final ComponentName delegate = pick < choices.size() ? choices.get(pick) : null;
         try {
             s.recognizer = delegate != null ? SpeechRecognizer.createSpeechRecognizer(s, delegate) : SpeechRecognizer.createSpeechRecognizer(s);
-        } catch (Exception e) { s.say("Sorry Boss, speech recognition is not available.", s::endInteraction); return; }
+        } catch (Exception e) {
+            ErrorLog.ignored("PhoneRecognizer.startRecognizer", e);
+            if (quiet) { s.quietMiss(); return; } // conversation mode never speaks about listening problems
+            s.say("Sorry Boss, speech recognition is not available.", s::endInteraction);
+            return;
+        }
         final SpeechRecognizer mine = s.recognizer;
         final int myTurn = s.turn;
         final long startedAt = SystemClock.elapsedRealtime();
@@ -48,6 +53,7 @@ final class PhoneRecognizer {
             s.remember("", "speech recognizer " + (delegate == null ? "default" : delegate.getPackageName()) + " did not start" + (more ? ", trying the next one" : ""));
             s.releaseRecognizer();
             if (more && s.mode == WakeWordService.Mode.RESPONDING && myTurn == s.turn && !s.stopping) startRecognizer(handler, attempt, quiet, pick + 1);
+            else if (quiet) s.quietMiss();
             else s.say("Sorry Boss, I couldn't listen just now.", s::endInteraction);
         };
         s.notReady = () -> { if (s.recognizer == mine && !ready[0]) tryNext.run(); };

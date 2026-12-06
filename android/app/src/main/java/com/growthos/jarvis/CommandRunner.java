@@ -563,7 +563,7 @@ final class CommandRunner {
             }
             case CHANGE_VOICE: {
                 if (!s.ttsReady || s.tts == null) { s.remember(heard, "voice: speech not ready"); s.endInteraction(); return; }
-                List<android.speech.tts.Voice> vs = s.jarvisVoices();
+                List<android.speech.tts.Voice> vs = s.voices.jarvisVoices();
                 if ("default".equals(c.target) || vs.isEmpty()) {
                     WakeWordService.prefs(s).edit().remove(WakeWordService.KEY_VOICE).apply();
                     s.tts.setLanguage(new Locale("en", "IN"));
