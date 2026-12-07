@@ -39,6 +39,44 @@ final class CommandRunner {
     }
 
     /** Runs a saved routine's steps one after another (the same queue as multi-step commands). */
+    /**
+     * "play believer": starts it instead of only showing results. YouTube Music or Spotify take Android's "play from
+     * search" request and start the song themselves; on YouTube, Jarvis control taps the first video once the results
+     * for this search are on screen. False when nothing here can start it (the caller then just searches).
+     */
+    private boolean play(String heard, VoiceCommand c, String pkg, String query) {
+        String player = Searches.isPlayer(pkg) ? pkg : null;
+        boolean youtube = Searches.YOUTUBE.equals(pkg);
+        // "play believer" named no app (YouTube was a guess): without Jarvis control a music app can still start it.
+        if (player == null && youtube && c.loose && !WhatsAppSender.running()) player = Searches.player(s);
+        if (player != null) {
+            Intent pi = Searches.playFromSearch(s, player, query);
+            if (pi != null) {
+                String label = s.appLabel(player);
+                s.remember(heard, "play from search on " + label + ": " + query);
+                s.say("Playing " + query + " on " + label + ".", () -> { AppOpener.open(s, pi); s.endInteraction(); });
+                return true;
+            }
+        }
+        if (!youtube || !WhatsAppSender.running()) return false;
+        Intent search = Searches.intent(s, pkg, query);
+        if (search == null) return false;
+        s.remember(heard, "play on YouTube: " + query);
+        s.say("Playing " + query + ".", () -> { AppOpener.open(s, search); s.endInteraction(); tapFirstVideo(heard, query, 0); });
+        return true;
+    }
+
+    /** Taps the first YouTube video once the results for query are on screen; tries for about 10 seconds. */
+    private void tapFirstVideo(String heard, String query, int tries) {
+        s.main.postDelayed(() -> {
+            boolean ready = Searches.YOUTUBE.equals(WhatsAppSender.foregroundApp()) && Searches.showsResultsFor(ScreenGestures.shownText(), query);
+            String title = ready ? WhatsAppSender.playVideo(1) : null;
+            if (title != null) { s.remember(heard, "played first video: " + title); return; }
+            if (tries < 12) tapFirstVideo(heard, query, tries + 1);
+            else s.remember(heard, "results shown, could not start a video; screen: " + WhatsAppSender.describeScreen());
+        }, tries == 0 ? 1500 : 700);
+    }
+
     void runRoutine(String heard, List<String> stepTexts, List<String> guesses) {
         List<VoiceCommand> steps = new ArrayList<>();
         for (String st : stepTexts) {
@@ -776,6 +814,7 @@ final class CommandRunner {
                 // Which app: the one named ("... on WhatsApp"), else the one on screen, else the web.
                 String pkg = app != null ? app.packageName : c.target.isEmpty() ? fg : null;
                 String where = app != null ? app.label : pkg != null ? s.appLabel(pkg) : "Google";
+                if (VoiceCommand.wantsPlay(heard) && play(heard, c, pkg, query)) return;
                 Intent search = Searches.knownApp(pkg) || pkg == null ? Searches.intent(s, pkg, query) : null;
                 if (search != null) {
                     s.remember(heard, "searched " + where + " for: " + query);

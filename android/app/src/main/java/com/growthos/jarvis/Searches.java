@@ -9,7 +9,43 @@ import android.net.Uri;
 final class Searches {
     static final String YOUTUBE = "com.google.android.youtube", PLAY = "com.android.vending",
             MAPS = "com.google.android.apps.maps", SPOTIFY = "com.spotify.music", CHROME = "com.android.chrome",
-            GOOGLE = "com.google.android.googlequicksearchbox", INSTAGRAM = "com.instagram.android", INSTAGRAM_LITE = "com.instagram.lite";
+            GOOGLE = "com.google.android.googlequicksearchbox", INSTAGRAM = "com.instagram.android", INSTAGRAM_LITE = "com.instagram.lite",
+            MUSIC = "com.google.android.apps.youtube.music";
+
+    /** Music apps that start a song by themselves from Android's "play from search" request, best first. */
+    static final String[] PLAYERS = {MUSIC, SPOTIFY};
+
+    static boolean isPlayer(String pkg) { return MUSIC.equals(pkg) || SPOTIFY.equals(pkg); }
+
+    /**
+     * Android's standard "play this" request (what Google Assistant sends): YouTube Music and Spotify search and start
+     * playing the best match. Null when the app is missing or doesn't take it.
+     */
+    static Intent playFromSearch(Context c, String pkg, String q) {
+        if (pkg == null) return null;
+        Intent i = new Intent(android.provider.MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH)
+                .setPackage(pkg)
+                .putExtra(android.provider.MediaStore.EXTRA_MEDIA_FOCUS, "vnd.android.cursor.item/*")
+                .putExtra(SearchManager.QUERY, q);
+        return resolves(c, i) ? i : null;
+    }
+
+    /** The first installed music app that can start a song by itself, or null. */
+    static String player(Context c) {
+        for (String p : PLAYERS) if (playFromSearch(c, p, "test") != null) return p;
+        return null;
+    }
+
+    /**
+     * True when the YouTube screen shows results for this search (the search box or a result names it), so tapping
+     * the first video plays what was asked and not something left on the home feed. Plain Java, unit-tested.
+     */
+    static boolean showsResultsFor(java.util.List<String> shown, String query) {
+        if (shown == null || query == null || query.trim().isEmpty()) return false;
+        String q = query.trim().toLowerCase(java.util.Locale.ROOT);
+        for (String t : shown) if (t != null && t.toLowerCase(java.util.Locale.ROOT).contains(q)) return true;
+        return false;
+    }
 
     /** Apps whose search Jarvis opens with a link or intent (no screen tapping needed). */
     static boolean knownApp(String pkg) {

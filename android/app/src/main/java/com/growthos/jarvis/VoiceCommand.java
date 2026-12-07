@@ -771,6 +771,19 @@ public final class VoiceCommand {
         }
     }
 
+    private static final Pattern WANTS_PLAY = Pattern.compile("^(?:(?:hey|hi|ok|okay)\\s+)?(?:(?:jarvis|kalki)\\s*,?\\s+)?(?:please\\s+|can you\\s+|could you\\s+|just\\s+)*"
+            + "(?:play|put on|listen to|start playing|watch)\\b.*"
+            + "|.*\\b(?:song|songs|paata|paatalu|patalu|video)\\s+(?:pettu|play cheyyi|vinipinchu|chupinchu)$");
+
+    /**
+     * Did the user ask to play (not just find) it? "play believer", "put on some Arijit Singh songs", "watch Leo trailer
+     * on YouTube", "believer song pettu". Then Jarvis starts the first result instead of only showing the results.
+     */
+    static boolean wantsPlay(String heard) {
+        String t = heard == null ? "" : heard.toLowerCase(Locale.ROOT).replaceAll("[.!?,]+", " ").replaceAll("\\s+", " ").trim();
+        return WANTS_PLAY.matcher(t).matches();
+    }
+
     static VoiceCommand search(String app, String query) {
         return new VoiceCommand(Type.SEARCH, app.trim(), query.trim());
     }

@@ -29,6 +29,7 @@ Everything below is understood on the phone itself: fast, and it works offline. 
 | "ravi ki hi ani message pampu", "send message to Ravi saying I'm on the way" | WhatsApp message; you confirm |
 | "time entha", "volume penchu", "torch on cheyyi", "music aapu", "selfie theeyi" | Telugu-English commands |
 | "set a timer for five minutes", "wake me up at half past six", "remind me in half an hour to call Ravi" | Numbers said as words |
+| "play believer", "play kesariya on spotify", "believer song pettu" | **Starts the song**: YouTube Music or Spotify play it straight away; on YouTube, Jarvis control taps the first video once the results are on screen |
 | "turn on the torch and set a timer for 5 minutes" | Several commands in one sentence |
 | "when I say good night, turn on do not disturb and set an alarm for 6 am" | Makes a **routine**; then just say "good night". "What are my routines", "delete the good night routine" |
 | "I spent 200 on lunch", "lunch ki 200 kharchu", "how much did I spend this week", "on food this month", "delete the last expense" | **Spending tracker** (kept on the phone) |
