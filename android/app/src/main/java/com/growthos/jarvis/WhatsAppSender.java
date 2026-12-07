@@ -34,8 +34,16 @@ public final class WhatsAppSender extends AccessibilityService {
     private static volatile long deadline;
     static final Handler main = new Handler(Looper.getMainLooper());
     private static final Runnable expire = () -> {
-        if (pendingText != null) { disarm(); WakeWordService.announce("Boss, I couldn't press send. Please tap it."); }
+        if (pendingText != null) { giveUp(); WakeWordService.announce("Boss, I couldn't press send. Please tap it."); }
     };
+    /** Told once whether Send was pressed (true) or not (false), for a scheduled message. */
+    private static volatile java.util.function.Consumer<Boolean> pendingDone;
+
+    private static void done(boolean sent) {
+        java.util.function.Consumer<Boolean> d = pendingDone;
+        pendingDone = null;
+        if (d != null) main.post(() -> d.accept(sent));
+    }
 
     static final String YOUTUBE = "com.google.android.youtube";
     static volatile WhatsAppSender instance;
@@ -75,7 +83,7 @@ public final class WhatsAppSender extends AccessibilityService {
 
     /** A payment app came to the front: stop all pending actions and switch Jarvis control off. */
     private void payAppOpened(CharSequence pkg) {
-        disarm();
+        giveUp();
         pendingCall = null;
         updateEvents();
         try {
@@ -832,7 +840,12 @@ public final class WhatsAppSender extends AccessibilityService {
         return true;
     }
 
-    static void arm(String pkg, String text) {
+    static void arm(String pkg, String text) { arm(pkg, text, null); }
+
+    /** Like {@link #arm(String, String)}, and tells {@code result} whether Send was pressed (on the main thread). */
+    static void arm(String pkg, String text, java.util.function.Consumer<Boolean> result) {
+        done(false); // an older wait that never finished
+        pendingDone = result;
         pendingPkg = pkg; pendingText = text.trim(); deadline = SystemClock.elapsedRealtime() + WINDOW_MS;
         main.removeCallbacks(expire);
         main.postDelayed(expire, WINDOW_MS);
@@ -840,6 +853,9 @@ public final class WhatsAppSender extends AccessibilityService {
     }
 
     private static void disarm() { pendingText = null; pendingPkg = null; main.removeCallbacks(expire); updateEvents(); }
+
+    /** Stops waiting to press Send, and says so to whoever waits for the result. */
+    private static void giveUp() { disarm(); done(false); }
 
     /** Whether the user switched this on in Android accessibility settings. */
     static boolean isOn(Context c) {
@@ -865,7 +881,7 @@ public final class WhatsAppSender extends AccessibilityService {
         }
         String text = pendingText, pkg = pendingPkg;
         if (text == null || pkg == null || e == null || !pkg.contentEquals(e.getPackageName() == null ? "" : e.getPackageName())) return;
-        if (SystemClock.elapsedRealtime() > deadline) { disarm(); return; }
+        if (SystemClock.elapsedRealtime() > deadline) { giveUp(); return; }
         AccessibilityNodeInfo root = getRootInActiveWindow();
         if (root == null) return;
         if (!typed(root, pkg, text)) return;
@@ -876,8 +892,10 @@ public final class WhatsAppSender extends AccessibilityService {
         while (target != null && !target.isClickable()) target = target.getParent();
         if (target == null) return;
         disarm();
-        if (target.performAction(AccessibilityNodeInfo.ACTION_CLICK)) WakeWordService.announce("Message sent, Boss.");
+        boolean sent = target.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+        if (sent) WakeWordService.announce("Message sent, Boss.");
         else WakeWordService.announce("Boss, I couldn't press send. Please tap it.");
+        done(sent);
     }
 
     /** True when WhatsApp's message box holds exactly the confirmed message. */

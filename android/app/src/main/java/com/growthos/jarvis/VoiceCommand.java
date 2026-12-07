@@ -20,7 +20,8 @@ public final class VoiceCommand {
         AUTOMATION_SAVE, AUTOMATION_LIST, AUTOMATION_DELETE,
         ALARM_CONTROL, NOTIF_CLEAR, PHONE_ACTION, CLOSE_APP, STREAM_VOLUME, FIND_PHONE, TEXT_EDIT, READINESS, WHY_STOPPED,
         AGAIN, UNDO, IT_SWITCH, TYPE_IN, SCREEN_CMD, COPY_TEXT, SCREEN_LOOK, OPEN_CHAT, SHARE_SCREEN, OPEN_NOTIF, WORLD_TIME,
-        INFO, EMAIL, MAP_SEARCH, NEWS, CAL_ADD, RIDE, OPEN_SCREEN, CONNECT, MONEY, SHARE_LINK, SMS, CONTACT_ADD, VIDEO, MAIL, UNKNOWN }
+        INFO, EMAIL, MAP_SEARCH, NEWS, CAL_ADD, RIDE, OPEN_SCREEN, CONNECT, MONEY, SHARE_LINK, SMS, CONTACT_ADD, VIDEO, MAIL,
+        SEND_LATER, SCHEDULED_LIST, SCHEDULED_CANCEL, UNKNOWN }
 
     public final Type type;
     /** For OPEN_APP the app name; for SEND_MESSAGE the person's name; for SEARCH the app ("" = web). */
@@ -42,6 +43,8 @@ public final class VoiceCommand {
     boolean loose;
     /** One job of several ("…, and <this> and …") that Jarvis couldn't read: the AI works out this part alone. */
     boolean askBrain;
+    /** For SEND_LATER: when to send (a {@link ScheduledMessages} spec such as "in 600" or "today 17:00"). */
+    String when = "";
 
     private static final String SAYING = "(?:\\s*,?\\s*(?:by\\s+)?(?:saying|say|says|that|telling|tell|as|with|message)\\s+)";
     // "send (a) (whatsapp) message to Ravi (by) saying hi", "message Ravi saying hi", "tell Ravi that hi"
@@ -119,7 +122,12 @@ public final class VoiceCommand {
     private static final Pattern THANKS = Pattern.compile("^(?:ok(?:ay)?\\s+|no\\s+)?(?:thank you|thanks|thank u|thanks a lot|thank you so much|that's all|thats all|that's it|thats it|dhanyavadalu|nothing else)(?:\\s+(?:jarvis|kalki|boss|buddy|so much|very much|a lot|for now))*$");
     private static final Pattern CANCEL = Pattern.compile("^(?:cancel|nothing|never mind|nevermind|no|stop)$");
 
-    public static VoiceCommand parse(String text) {
+    public static VoiceCommand parse(String text) { return parse(text, true); }
+
+    /** The sentence as a command for right now: "after 10 minutes" is not looked for (used inside {@link ScheduledMessages}). */
+    static VoiceCommand parseNow(String text) { return parse(text, false); }
+
+    private static VoiceCommand parse(String text, boolean later) {
         // Punctuation goes, except a dot inside a number ("99.50 rupees", "6.30").
         String t = text == null ? "" : text.toLowerCase(Locale.ROOT).replaceAll("(?<!\\w)\\.|\\.(?!\\w)", " ").replaceAll("[!?,]+", " ").replaceAll("\\s+", " ").trim();
         if (isEndSession(t)) return new VoiceCommand(Type.END_SESSION, "");
@@ -147,6 +155,14 @@ public final class VoiceCommand {
         if (Automations.isList(t)) return new VoiceCommand(Type.AUTOMATION_LIST, "");
         String autoDel = Automations.deleteTarget(t);
         if (autoDel != null) return new VoiceCommand(Type.AUTOMATION_DELETE, autoDel);
+        // WhatsApp later: "after 10 minutes send a message to Ravi saying hi", "list my scheduled messages", "cancel the message to Ravi"
+        if (later) {
+            if (ScheduledMessages.isList(t)) return new VoiceCommand(Type.SCHEDULED_LIST, "");
+            String cancel = ScheduledMessages.cancelTarget(t);
+            if (cancel != null) return new VoiceCommand(Type.SCHEDULED_CANCEL, cancel);
+            String[] sl = ScheduledMessages.parse(t);
+            if (sl != null) { VoiceCommand v = new VoiceCommand(Type.SEND_LATER, sl[1], sl[2]); v.when = sl[0]; return v; }
+        }
         // Telugu-English first, so the English rules can't misread it ("phone lock cheyyi" is not a call).
         if (Spoken.hasTelugu(t)) {
             String en = Spoken.telugu(t);
@@ -832,6 +848,7 @@ public final class VoiceCommand {
             case LEARNED: case RESET_LEARNING: case TEACH: case CORRECT: case ROUTINE_SAVE: case ROUTINE_LIST: case ROUTINE_DELETE:
             case AUTOMATION_SAVE: case AUTOMATION_LIST: case AUTOMATION_DELETE:
             case EXPENSE_ADD: case EXPENSE_TOTAL: case EXPENSE_UNDO: case RECALL: case LIST_READ: case LIST_REMOVE: case LIST_CLEAR: case REMINDER_LIST: case REMINDER_DELETE: case MESSAGES_FROM: case NOTE_FIND: case SCREEN_LOOK: case COPY_TEXT: case OPEN_CHAT: case SHARE_SCREEN: case OPEN_NOTIF: case EMAIL: case CAL_ADD: case CONNECT: case SHARE_LINK: case SMS: case CONTACT_ADD: case MAIL:
+            case SEND_LATER: case SCHEDULED_LIST: case SCHEDULED_CANCEL:
                 return true;
             default:
                 return false;

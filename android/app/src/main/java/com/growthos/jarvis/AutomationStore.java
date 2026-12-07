@@ -73,6 +73,12 @@ final class AutomationStore {
             long step = stepFor(r.optString("repeat", "none")), at = r.optLong("at");
             // Quiet time that ended while the phone was off: turn the sound back on now, never leave it silent.
             if (at <= now && step <= 0 && Quiet.KIND.equals(r.optString("kind"))) { try { r.put("at", now + 5000); } catch (Exception ex) { ErrorLog.ignored("AutomationStore.rescheduleAll", ex); } keep.put(r); continue; }
+            // A WhatsApp message due while the phone was off: send it if it is only a little late, else say it wasn't sent.
+            if (at <= now && ScheduledMessages.KIND.equals(r.optString("kind"))) {
+                if (ScheduledMessages.stillSend(at, now)) { try { r.put("at", now + 5000); } catch (Exception ex) { ErrorLog.ignored("AutomationStore.rescheduleAll", ex); } keep.put(r); }
+                else ScheduledSender.missed(c, r);
+                continue;
+            }
             if (at <= now && step <= 0) continue; // A missed one-time reminder: drop it.
             while (at <= now) at += step;
             try { r.put("at", at); } catch (Exception ex) { ErrorLog.ignored("AutomationStore.rescheduleAll", ex); }
