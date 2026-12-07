@@ -11,6 +11,7 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Voice ID: Jarvis answers only its owner. The owner says a few phrases once ({@link OwnerVoiceActivity}); each is
@@ -171,6 +172,24 @@ final class OwnerVoice {
         lastAccepted = Float.isNaN(s) || SpeakerCheck.isOwner(s, p.threshold);
         lastCheckAt = System.currentTimeMillis();
         return s;
+    }
+
+    /**
+     * Null when this "Hey Jarvis" (clip = the last 1.6 s) may wake Jarvis, else why not (for the log). With voice ID on
+     * (p not null) it must sound like the owner; in noisy place mode it must also be clearly louder than the room
+     * (roomDb). A check that can't run lets it through, so a problem with the voice model never makes Jarvis deaf.
+     */
+    static String wakeGate(Context c, SpeakerCheck.Profile p, boolean noisy, short[] clip, float roomDb) {
+        if (noisy) {
+            float voice = SpeakerCheck.voiceDb(SpeakerCheck.voiced(clip, clip.length, WakeWordEngine.CHUNK));
+            if (!SpeakerCheck.nearVoice(voice, roomDb, SpeakerCheck.NEAR_MARGIN_DB))
+                return String.format(Locale.US, "voice %.0f dBFS is not clearly louder than the room (%.0f dBFS)", voice, roomDb);
+        }
+        if (p == null) return null;
+        float score = score(c, p, clip, clip.length);
+        android.util.Log.i("JarvisWake", String.format(Locale.US, "voice ID: match %.2f, needs %.2f", score, p.threshold));
+        return Float.isNaN(score) || SpeakerCheck.isOwner(score, p.threshold) ? null
+                : String.format(Locale.US, "not the owner's voice (match %.2f, needs %.2f)", score, p.threshold);
     }
 
     // ---------- the owner's voiceprints ----------
