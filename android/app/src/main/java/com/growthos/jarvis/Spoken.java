@@ -38,7 +38,7 @@ final class Spoken {
 
     /** Strong Telugu words; "ki" or "lo" alone are not enough (they could be English names). */
     private static final Pattern TELUGU = Pattern.compile("\\b(?:cheyyi|cheyi|chey|cheyyu|cheyandi|cheyyandi|pettu|pettandi|aapu|apu|aapandi|aapey|theeyi|teeyi|tiyyi|thiyyi|"
-            + "chadhuvu|chaduvu|chadavu|pampu|pampandi|cheppu|penchu|pencu|thagginchu|tagginchu|vellu|vetuku|vethuku|entha|enta|ela|undi|vundi|"
+            + "chadhuvu|chaduvu|chadavu|chadivi|vinipinchu|pampu|pampandi|cheppu|penchu|pencu|thagginchu|tagginchu|vellu|vetuku|vethuku|entha|enta|ela|undi|vundi|"
             + "nimishalu|nimishala|gantalu|gantala|varsham|vatavaranam|dhanyavadalu|venakki|venaki|vinadam|vinatam|gurtu|chupinchu|choopinchu|"
             + "terichu|teruvu|ippudu|ivvala|ivala|poddunna|udayam|sayantram|saayantram|ratri|raatri|pata|paata|patalu|taruvati|taruvatha|"
             + "okati|rendu|moodu|naalugu|aidu|aaru|enimidi|tommidi|padi|pannendu|ani|kharchu|karchu|kharchayindi|pettanu|kosam|ekkada|eppudu|yeppudu|rojulu|enni|nundi|nunchi|emaina|unnaya|pampindi|pampadu|ivvu|javabu|kavali|kaavali|inka|endhuku|enduku|yenduku|aagipoyav|agipoyav|malli|marokasari|inkosari|adi|daanni|danni|deenni|mundula|"
@@ -79,7 +79,10 @@ final class Spoken {
             {"^(?:daggarlo|daggaralo|daggara|ikkada daggara)\\s+(.+?)\\s+(?:ekkada|chupinchu|choopinchu|vetuku|vethuku|undi|unda|unnaya)(?:\\s+undi)?$", "find $1 near me"},
             {"^(.+?)\\s+(?:ki|ku)\\s+(?:entha|enta)\\s+(?:dooram|duram|distance)(?:\\s+undi)?$", "how far is $1"},
             {"^(.+?)\\s+" + TO + "\\s+(?:email|e-mail|mail)\\s+" + SEND + "$", "send an email to $1"},
-            {"^(?:emails?|mails?|inbox)\\s+(?:" + READ + "|chudu|choodu)$", "read my emails"},
+            {"^(?:na\\s+|naa\\s+)?(?:emails?|mails?|inbox|gmail)\\s+(?:" + READ + "|chudu|choodu|check\\s+" + DO + ")$", "read my emails"},
+            {"^(?:ee|aa)\\s+(?:e-?mail|mail)\\s+(?:motham\\s+|full\\s+|anthaa\\s+)?" + READ + "$", "read this mail"},
+            {"^(first|second|third|fourth|fifth|okati|modati|rendo|rendu|moodo|mudo|nalugo|aido)\\s+(?:e-?mail|mail)\\s+(?:open\\s+" + DO + "|terichu|teruvu|open|" + READ + ")$", "open the $1 mail"},
+            {"^(.+?)\\s+(?:nundi|nunchi|di|dhi)\\s+(?:vachina\\s+)?(?:e-?mail|mail)\\s+(?:open\\s+" + DO + "|terichu|teruvu|open|" + READ + ")$", "open the mail from $1"},
             {"^(.+?)\\s+" + TO + "\\s+(uber|ola|rapido)\\s+(?:book\\s+" + DO + "|pilu|pilavu)$", "book an $2 to $1"},
             {"^(.+?)\\s+" + TO + "\\s+(?:cab|taxi|auto)\\s+(?:book\\s+" + DO + "|pilu|pilavu)$", "book a cab to $1"},
             {"^(swiggy|zomato|amazon|flipkart|blinkit|zepto|instamart|bigbasket|myntra)\\s+lo\\s+(.+?)\\s+(?:order\\s+" + DO + "|konu|konali|order)$", "order $2 from $1"},

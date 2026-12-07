@@ -188,10 +188,34 @@ final class PeopleActions {
         else {
             if (!Contacts.allowed(s)) { s.remember(heard, "contacts permission needed"); s.say("Boss, please allow contacts in Jarvis setup.", s::endInteraction); return; }
             AppMatcher.App p = AppMatcher.matchName(who, Contacts.withNumbers(s));
-            if (p == null) { s.remember(heard, "contact not found: " + who); s.say("Boss, I couldn't find " + who + " in your contacts.", s::endInteraction); return; }
+            if (p == null) { suggest(heard, who); return; }
             name = p.label; number = p.packageName;
         }
         callNumber(heard, name, number);
+    }
+
+    /** "Call Ravee": no such contact, so offer the names spelled or sounding like it, and call the one picked. */
+    void suggest(String heard, String who) {
+        List<AppMatcher.App> people = Contacts.withNumbers(s);
+        List<String> labels = new java.util.ArrayList<>();
+        for (AppMatcher.App a : people) labels.add(a.label);
+        final List<String> options = NameSuggest.similar(who, labels, 3);
+        if (options.isEmpty()) { s.remember(heard, "contact not found: " + who); s.say("Boss, I couldn't find " + who + " in your contacts.", s::endInteraction); return; }
+        s.remember(heard, "contact not found: " + who + "; offered " + options);
+        s.say(NameSuggest.ask(who, options), () -> s.listen(r -> {
+            int pick = -1;
+            for (String g : r) { pick = NameSuggest.pick(g, options); if (pick >= 0) break; }
+            if (pick < 0) { s.remember(heard, "no contact picked"); s.say("Okay Boss, not calling.", s::endInteraction); return; }
+            for (AppMatcher.App a : people) if (a.label.equals(options.get(pick))) { callNumber(heard, a.label, a.packageName); return; }
+            s.say("Okay Boss, not calling.", s::endInteraction);
+        }));
+    }
+
+    /** True when the heard name looks like some contacts (then Jarvis offers those instead of guessing with the AI). */
+    boolean hasLookalikes(String who) {
+        List<String> labels = new java.util.ArrayList<>();
+        for (AppMatcher.App a : Contacts.withNumbers(s)) labels.add(a.label);
+        return !NameSuggest.similar(who, labels, 1).isEmpty();
     }
 
     /**
@@ -205,6 +229,8 @@ final class PeopleActions {
         if (!GeminiClient.hasKey(s) || !GeminiClient.online(s)) return false;
         List<AppMatcher.App> people = Contacts.withNumbers(s);
         if (AppMatcher.matchName(who, people) != null) return false;
+        // A misspelt contact ("ravee"): offer the close names rather than guess. "My wife", "amma's brother" still go to the AI.
+        if (!who.matches("(?i).*(?:\\bmy\\b|'s\\b|\\b(?:wife|husband|brother|sister|father|mother|son|daughter|uncle|aunt|boss|friend|manager)\\b).*") && hasLookalikes(who)) return false;
         if (guesses != null) for (String g : guesses) {
             VoiceCommand gc = VoiceCommand.parse(g);
             if (gc.type == c.type && !gc.target.isEmpty() && AppMatcher.matchName(gc.target, people) != null) return false;

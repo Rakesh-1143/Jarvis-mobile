@@ -20,7 +20,7 @@ public final class VoiceCommand {
         AUTOMATION_SAVE, AUTOMATION_LIST, AUTOMATION_DELETE,
         ALARM_CONTROL, NOTIF_CLEAR, PHONE_ACTION, CLOSE_APP, STREAM_VOLUME, FIND_PHONE, TEXT_EDIT, READINESS, WHY_STOPPED,
         AGAIN, UNDO, IT_SWITCH, TYPE_IN, SCREEN_CMD, COPY_TEXT, SCREEN_LOOK, OPEN_CHAT, SHARE_SCREEN, OPEN_NOTIF, WORLD_TIME,
-        INFO, EMAIL, MAP_SEARCH, NEWS, CAL_ADD, RIDE, OPEN_SCREEN, CONNECT, MONEY, SHARE_LINK, SMS, CONTACT_ADD, VIDEO, UNKNOWN }
+        INFO, EMAIL, MAP_SEARCH, NEWS, CAL_ADD, RIDE, OPEN_SCREEN, CONNECT, MONEY, SHARE_LINK, SMS, CONTACT_ADD, VIDEO, MAIL, UNKNOWN }
 
     public final Type type;
     /** For OPEN_APP the app name; for SEND_MESSAGE the person's name; for SEARCH the app ("" = web). */
@@ -40,6 +40,8 @@ public final class VoiceCommand {
      * like an unknown sentence, because "play outside" said in the room is not meant for Jarvis.
      */
     boolean loose;
+    /** One job of several ("…, and <this> and …") that Jarvis couldn't read: the AI works out this part alone. */
+    boolean askBrain;
 
     private static final String SAYING = "(?:\\s*,?\\s*(?:by\\s+)?(?:saying|say|says|that|telling|tell|as|with|message)\\s+)";
     // "send (a) (whatsapp) message to Ravi (by) saying hi", "message Ravi saying hi", "tell Ravi that hi"
@@ -215,7 +217,7 @@ public final class VoiceCommand {
         return out;
     }
 
-    private static final Pattern STEP_SPLIT = Pattern.compile("\\s*,\\s*(?:and then\\s+|and\\s+|then\\s+)?|\\s+(?:and then|and also|and|then|after that|also|tarvata|taruvata)\\s+");
+    static final Pattern STEP_SPLIT = Pattern.compile("\\s*,\\s*(?:and then\\s+|and\\s+|then\\s+)?|\\s+(?:and then|and also|and|then|after that|also|tarvata|taruvata)\\s+");
     static final Pattern PRONOUN = Pattern.compile("^(?:him|her|them|it|that|this|there)$");
 
     /**
@@ -501,6 +503,8 @@ public final class VoiceCommand {
         if (STOP.matcher(t).matches()) return new VoiceCommand(Type.STOP_LISTENING, "");
         if (CANCEL.matcher(t).matches()) return new VoiceCommand(Type.CANCEL, "");
         if (THANKS.matcher(t).matches()) return new VoiceCommand(Type.CANCEL, "thanks");
+        VoiceCommand mail = Mail.parse(t); // the inbox: "read my emails", "open the second mail", "open the mail from amazon"
+        if (mail != null) return mail;
         // Everyday jobs: storage, e-mail (before messages: "send an email to Ravi" is not a WhatsApp), places, news, calendar, cabs...
         String[] job = PhoneJobs.parse(t); // SMS, new contact, video (before e-mail and WhatsApp: "send an sms to Ravi")
         if (job != null) return new VoiceCommand(Type.valueOf(job[0]), job[1], job[2]);
@@ -827,7 +831,7 @@ public final class VoiceCommand {
             case BRIEFING: case CALENDAR: case MISSED_CALLS: case CALL_BACK: case REMEMBER: case FORGET: case READ_MEMORY: case SCREEN_TASK:
             case LEARNED: case RESET_LEARNING: case TEACH: case CORRECT: case ROUTINE_SAVE: case ROUTINE_LIST: case ROUTINE_DELETE:
             case AUTOMATION_SAVE: case AUTOMATION_LIST: case AUTOMATION_DELETE:
-            case EXPENSE_ADD: case EXPENSE_TOTAL: case EXPENSE_UNDO: case RECALL: case LIST_READ: case LIST_REMOVE: case LIST_CLEAR: case REMINDER_LIST: case REMINDER_DELETE: case MESSAGES_FROM: case NOTE_FIND: case SCREEN_LOOK: case COPY_TEXT: case OPEN_CHAT: case SHARE_SCREEN: case OPEN_NOTIF: case EMAIL: case CAL_ADD: case CONNECT: case SHARE_LINK: case SMS: case CONTACT_ADD:
+            case EXPENSE_ADD: case EXPENSE_TOTAL: case EXPENSE_UNDO: case RECALL: case LIST_READ: case LIST_REMOVE: case LIST_CLEAR: case REMINDER_LIST: case REMINDER_DELETE: case MESSAGES_FROM: case NOTE_FIND: case SCREEN_LOOK: case COPY_TEXT: case OPEN_CHAT: case SHARE_SCREEN: case OPEN_NOTIF: case EMAIL: case CAL_ADD: case CONNECT: case SHARE_LINK: case SMS: case CONTACT_ADD: case MAIL:
                 return true;
             default:
                 return false;

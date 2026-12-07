@@ -20,8 +20,8 @@ public class EverydayTasksTest {
         assertEquals("EMAIL [ravi] [the report is ready]", said("email ravi saying the report is ready"));
         assertEquals("EMAIL []", said("compose an email"));
         assertEquals("SEND_MESSAGE [ravi] [hi]", said("send a message to ravi saying hi")); // WhatsApp, as before
-        assertEquals("READ_NOTIFICATIONS [gmail]", said("read my emails"));
-        assertEquals("READ_NOTIFICATIONS [gmail]", said("any new emails"));
+        assertEquals("MAIL [list]", said("read my emails"));
+        assertEquals("MAIL [list]", said("any new emails"));
         assertEquals("MAP_SEARCH [petrol pump]", said("find a petrol pump near me"));
         assertEquals("MAP_SEARCH [hospital]", said("nearest hospital"));
         assertEquals("MAP_SEARCH [restaurants]", said("restaurants nearby"));
@@ -70,7 +70,7 @@ public class EverydayTasksTest {
         assertEquals("MAP_SEARCH [petrol bunk]", said("daggaralo petrol bunk ekkada"));
         assertEquals("MAP_SEARCH [dir:vizag]", said("vizag ki entha dooram"));
         assertEquals("EMAIL [ravi]", said("ravi ki email pampu"));
-        assertEquals("READ_NOTIFICATIONS [gmail]", said("emails chadhuvu"));
+        assertEquals("MAIL [list]", said("emails chadhuvu"));
         assertEquals("RIDE [uber] [airport]", said("airport ki uber book cheyyi"));
         assertEquals("RIDE [] [hitec city]", said("hitec city ki auto book cheyyi"));
         assertEquals("SEARCH [swiggy] [biryani]", said("swiggy lo biryani order cheyyi"));

@@ -146,6 +146,7 @@ public final class WakeWordService extends Service {
     final EverydayJobs everydayJobs = new EverydayJobs(this);
     final PhoneJobActions phoneJobs = new PhoneJobActions(this);
     final PeopleActions people = new PeopleActions(this);
+    final MailJobs mail = new MailJobs(this);
     final ListenTurns ears = new ListenTurns(this);
     final Conversation talk = new Conversation(this);
     final PowerWatch power = new PowerWatch(this);

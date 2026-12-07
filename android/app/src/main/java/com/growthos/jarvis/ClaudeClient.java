@@ -63,8 +63,8 @@ final class ClaudeClient {
         // Thinking is always on for this model and counts toward max_tokens: leave room above the visible reply.
         int visible = cfg == null ? 1024 : cfg.optInt("maxOutputTokens", 1024);
         out.put("max_tokens", Math.max(2048, visible * 3));
-        // A voice reply must be quick: low effort keeps thinking short.
-        out.put("output_config", new JSONObject().put("effort", "low"));
+        // A voice reply must be quick: low effort keeps thinking short. Reading what a request means thinks a bit more.
+        out.put("output_config", new JSONObject().put("effort", GeminiClient.deep(g) ? "medium" : "low"));
 
         JSONArray tools = g.optJSONArray("tools");
         for (int i = 0; tools != null && i < tools.length(); i++) {

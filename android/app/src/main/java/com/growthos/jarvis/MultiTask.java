@@ -1,0 +1,96 @@
+package com.growthos.jarvis;
+
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * Several jobs in one sentence, every one of them done: "set an alarm for 6, turn off wifi, lower the brightness and
+ * play believer", "open whatsapp and send hi to ravi and then turn on dnd", "turn on wifi and bluetooth". Up to 6 jobs.
+ * Words that belong to the job before ("send hi to ravi saying let's meet and have lunch") stay with it. A part Jarvis
+ * can't read by itself is kept so the AI can work out that part alone, while the others run at once. Plain Java, unit-tested.
+ */
+final class MultiTask {
+    private MultiTask() { }
+
+    static final int MAX = 6;
+
+    /** Jobs that carry the user's own words: "and ..." after them is usually still those words. */
+    private static final Set<VoiceCommand.Type> FREE_TEXT = EnumSet.of(VoiceCommand.Type.SEND_MESSAGE, VoiceCommand.Type.SMS, VoiceCommand.Type.EMAIL,
+            VoiceCommand.Type.NOTE, VoiceCommand.Type.REMINDER, VoiceCommand.Type.SEARCH, VoiceCommand.Type.LIST_ADD, VoiceCommand.Type.LIST_REMOVE,
+            VoiceCommand.Type.TYPE_IN, VoiceCommand.Type.TYPE, VoiceCommand.Type.CAL_ADD, VoiceCommand.Type.REMEMBER, VoiceCommand.Type.SCREEN_TASK);
+
+    /** Whole sentences that are one job even with "and" in them (a routine, a list, a note...). */
+    private static final Set<VoiceCommand.Type> WHOLE = EnumSet.of(VoiceCommand.Type.ROUTINE_SAVE, VoiceCommand.Type.AUTOMATION_SAVE,
+            VoiceCommand.Type.LIST_ADD, VoiceCommand.Type.LIST_REMOVE, VoiceCommand.Type.NOTE, VoiceCommand.Type.REMINDER, VoiceCommand.Type.CAL_ADD,
+            VoiceCommand.Type.EMAIL, VoiceCommand.Type.SMS, VoiceCommand.Type.EXPENSE_ADD, VoiceCommand.Type.REMEMBER, VoiceCommand.Type.TYPE_IN,
+            VoiceCommand.Type.SCREEN_TASK);
+
+    /** "turn on wifi and bluetooth": the second job borrows the first one's verb. */
+    private static final Pattern VERB = Pattern.compile("^(turn on|turn off|switch on|switch off|open|close|call|increase|decrease|play|search|set)\\b");
+    private static final Pattern TO_ME = Pattern.compile("^(?:me|us|myself)\\b.*");
+    /** How a new job starts. After a job with the user's own words, anything else is still those words. */
+    private static final String VERBS = "turn|switch|open|launch|close|call|dial|ring|set|play|search|find|send|message|text|whatsapp|"
+            + "start|stop|pause|resume|increase|decrease|lower|raise|reduce|lock|take|read|show|go|remind|add|delete|remove|mute|unmute|put|make|"
+            + "scroll|tap|click|navigate|book|check|wake|enable|disable|clear|what|how|tell";
+    private static final Pattern STARTS_VERB = Pattern.compile("^(?:" + VERBS + ")\\b");
+    private static final Pattern STARTS_JOB = Pattern.compile("^(?:" + VERBS + "|brightness|volume|torch|flashlight|wifi|bluetooth|dnd|silent)\\b");
+
+    /** The words of each job (2 to 6), or an empty list when the sentence is one job. */
+    static List<String> parts(String text) {
+        List<String> none = new ArrayList<>();
+        if (text == null) return none;
+        String t = text.toLowerCase(Locale.ROOT).replaceAll("[.!?]+", " ").replaceAll("\\s+", " ").trim()
+                .replaceFirst("^(?:hey\\s+|ok\\s+|okay\\s+)?(?:jarvis|kalki)\\s*,?\\s+", "");
+        VoiceCommand whole = VoiceCommand.parse(t);
+        if (WHOLE.contains(whole.type)) return none;
+        String[] raw = VoiceCommand.STEP_SPLIT.split(t);
+        if (raw.length < 2) return none;
+        List<String> out = new ArrayList<>();
+        List<VoiceCommand> kinds = new ArrayList<>();
+        String verb = null;
+        for (String r : raw) {
+            String part = r.trim();
+            if (part.isEmpty()) continue;
+            // "send hi to ravi saying let's meet and have lunch", "search tom and jerry on youtube": still the same job.
+            if (!kinds.isEmpty() && FREE_TEXT.contains(kinds.get(kinds.size() - 1).type) && !STARTS_JOB.matcher(part).find()) {
+                int last = out.size() - 1;
+                out.set(last, out.get(last) + " and " + part);
+                kinds.set(kinds.size() - 1, read(out.get(last)));
+                continue;
+            }
+            VoiceCommand c = read(part);
+            if (c.type == VoiceCommand.Type.UNKNOWN && verb != null && part.split(" ").length <= 3 && !STARTS_VERB.matcher(part).find()) {
+                VoiceCommand borrowed = read(verb + " " + part);
+                if (borrowed.type != VoiceCommand.Type.UNKNOWN) { part = verb + " " + part; c = borrowed; }
+            }
+            // Still unknown right after a job with the user's own words: it is part of those words.
+            if (c.type == VoiceCommand.Type.UNKNOWN && !kinds.isEmpty() && FREE_TEXT.contains(kinds.get(kinds.size() - 1).type)) {
+                int last = out.size() - 1;
+                out.set(last, out.get(last) + " and " + part);
+                continue;
+            }
+            Matcher v = VERB.matcher(part);
+            if (v.find()) verb = v.group(1);
+            out.add(part);
+            kinds.add(c);
+        }
+        int known = 0;
+        for (VoiceCommand k : kinds) if (k.type != VoiceCommand.Type.UNKNOWN) known++;
+        if (out.size() < 2 || out.size() > MAX || known < 2) return none;
+        return out;
+    }
+
+    /** One part, with "call me later" / "message us" read as not a job of its own. */
+    private static VoiceCommand read(String part) {
+        VoiceCommand c = VoiceCommand.parse(part);
+        if ((c.type == VoiceCommand.Type.CALL || c.type == VoiceCommand.Type.SEND_MESSAGE) && TO_ME.matcher(c.target).matches()
+                || c.type == VoiceCommand.Type.SET_NAME)
+            return new VoiceCommand(VoiceCommand.Type.UNKNOWN, part);
+        return c;
+    }
+}
