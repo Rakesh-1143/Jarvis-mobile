@@ -375,6 +375,19 @@ final class ScreenAgent implements VoiceBus.Handler {
                 }
                 Snapshot snap = snapshot(WhatsAppSender.controlRoot());
                 int i = snap.find(st.arg);
+                if (i < 0 && !ScreenSteps.risky(st.arg) && !AgentRules.sensitive(st.arg)) {
+                    // "the two lines at the top", "Projects at the bottom", "three dots": icons and places.
+                    WhatsAppSender ws = WhatsAppSender.service();
+                    AccessibilityNodeInfo root = WhatsAppSender.controlRoot();
+                    AccessibilityNodeInfo hit = ws == null || root == null ? null : WhatsAppSender.target(ws, root, st.arg);
+                    String hl = hit == null ? "" : WhatsAppSender.label(hit);
+                    if (hit != null && !ScreenSteps.risky(hl) && !AgentRules.sensitive(hl)) {
+                        j.retry = 0;
+                        if (!WhatsAppSender.clickNode(hit)) { finish(j, "Boss, I couldn't tap " + st.arg + "."); return; }
+                        later(j, 1500);
+                        return;
+                    }
+                }
                 if (i < 0) {
                     // Try again by itself before giving up: first let the screen load, then scroll down twice to look for it.
                     if (j.retry < 3) {
