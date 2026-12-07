@@ -147,6 +147,15 @@ final class CommandRunner {
                 Toggles.flip(s, c.target, on, r -> { if (s.mode == WakeWordService.Mode.RESPONDING && myTurn == s.turn) s.say(r, s::endInteraction); });
                 return;
             }
+            case WHY_STOPPED: {
+                android.os.PowerManager pm = (android.os.PowerManager) s.getSystemService(android.content.Context.POWER_SERVICE);
+                boolean unrestricted = pm != null && pm.isIgnoringBatteryOptimizations(s.getPackageName());
+                String why = PhoneTips.stopReason(Readiness.powerSave(s), unrestricted, Readiness.dataSaverBlocks(s), JarvisVoiceInteractionService.isDefaultAssistant(s));
+                s.remember(heard, "why stopped: " + (why == null ? "nothing wrong found" : why));
+                s.say(why != null ? why : "Everything looks right, Boss: battery unrestricted, Battery Saver off, and I can restart by myself. "
+                        + "If I still stop, open Jarvis setup and check Always on.", s::endInteraction);
+                return;
+            }
             case READINESS: {
                 List<Readiness.Item> items = Readiness.check(s);
                 Readiness.Item next = Readiness.next(items);

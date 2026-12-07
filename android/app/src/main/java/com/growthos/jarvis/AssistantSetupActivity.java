@@ -300,7 +300,23 @@ public final class AssistantSetupActivity extends Activity {
             catch (Exception e) { openAppDetails(); }
         });
         if (!unrestricted) button("Let KALKI run in the background", v -> askBatteryExemption());
-        note("For 24/7 listening: KALKI as default assistant, Battery set to Unrestricted, and alarms allowed. Listening still sleeps on low battery if you chose that above.");
+        boolean saver = Readiness.powerSave(this);
+        row("Battery Saver", saver ? "On · Android pauses background apps, so Hey Jarvis may stop until you turn it off" : "Off", !saver);
+        if (saver) button("Open Battery Saver", v -> fixItem("saver"));
+        boolean pause = Readiness.mayPauseUnused(this);
+        if (Build.VERSION.SDK_INT >= 30) row("Keep permissions if unused", pause ? "Not yet · Android may remove the microphone permission if KALKI looks unused. Turn off \"Pause app activity if unused\"." : "Kept", !pause);
+        if (pause) button("Keep KALKI's permissions", v -> {
+            Toast.makeText(this, "Turn off \"Pause app activity if unused\" (or \"Remove permissions if app isn't used\")", Toast.LENGTH_LONG).show();
+            fixItem("unused");
+        });
+        boolean dataBlocked = Readiness.dataSaverBlocks(this);
+        row("Background data", dataBlocked ? "Blocked by Data Saver · AI answers fail while the screen is off" : "Allowed", !dataBlocked);
+        if (dataBlocked) button("Allow background data", v -> {
+            Toast.makeText(this, "Turn on \"Unrestricted data\" for KALKI", Toast.LENGTH_LONG).show();
+            fixItem("data");
+        });
+        note("For 24/7 listening: KALKI as default assistant, Battery set to Unrestricted, Battery Saver off, and alarms allowed. Listening still sleeps on low battery if you chose that above.");
+        if (PhoneTips.isMoto(Build.MANUFACTURER)) note(PhoneTips.MOTO);
 
         section("Voice");
         boolean sr = SpeechRecognizer.isRecognitionAvailable(this);

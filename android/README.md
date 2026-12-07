@@ -34,6 +34,7 @@ Everything below is understood on the phone itself: fast, and it works offline. 
 | "I spent 200 on lunch", "lunch ki 200 kharchu", "how much did I spend this week", "on food this month", "delete the last expense" | **Spending tracker** (kept on the phone) |
 | "remember that my keys are in the top drawer", then "where are my keys" / "naa keys ekkada" | Answers from what you told it |
 | "brief me every morning at 7" | Daily briefing at that time |
+| "why did you stop listening", "endhuku aagipoyav" | Checks Battery Saver, battery limits, default assistant and Data Saver, and says what to fix |
 | "do it again" / "malli cheyyi", "undo that", "turn it off" / "adi off cheyyi" | **Context**: about the last thing Jarvis did (15 minutes) |
 | "add milk, eggs and bread to my shopping list", "what's on my shopping list", "remove milk from my shopping list", "shopping list lo milk add cheyyi" | **Lists** (shopping, to-do, or any name) |
 | "remind me tomorrow at 9 to call Ravi", "remind me every day at 8 am to take medicine", "on Friday at 5 pm", "what are my reminders" | **Reminders** for any day or on repeat; spoken when they fire |
