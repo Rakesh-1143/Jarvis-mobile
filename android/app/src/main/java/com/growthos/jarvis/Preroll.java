@@ -24,6 +24,15 @@ final class Preroll {
     /** That sound was used (or is stale): never feed it to a later command. */
     void clear() { count = 0; }
 
+    /** The newest {@code chunks} chunks (or fewer, if fewer are kept) as one piece of sound, oldest first. */
+    short[] tail(int chunks) {
+        int k = Math.min(chunks, count), size = ring[0].length;
+        short[] out = new short[k * size];
+        int first = (next - k + CHUNKS) % CHUNKS;
+        for (int i = 0; i < k; i++) System.arraycopy(ring[(first + i) % CHUNKS], 0, out, i * size, size);
+        return out;
+    }
+
     /** Hands the kept chunks to {@code sink}, oldest first. */
     void replay(java.util.function.Consumer<short[]> sink) {
         int first = (next - count + CHUNKS) % CHUNKS;

@@ -121,6 +121,31 @@ public final class AssistantSetupActivity extends Activity {
         button(on ? "Turn off Hey Jarvis" : "Turn on Hey Jarvis", v -> toggleWake());
         note("When on, the phone checks for \"Hey Jarvis\" on the phone itself. That audio is never saved or sent. After you say it, your command goes to the phone's speech recognizer (Google app).");
 
+        section("Only my voice");
+        boolean idModel = OwnerVoice.installed(this), idSet = OwnerVoice.enrolled(this), idOn = OwnerVoice.on(this);
+        SpeakerCheck.Level idLevel = OwnerVoice.level(this);
+        row("Voice ID", !idSet ? (OwnerVoice.downloading() ? "Downloading model… " + OwnerVoice.progress + "%" : "Not set up · Jarvis answers anyone who says \"Hey Jarvis\"")
+                : !idModel ? "Model missing · set up again to download it"
+                : idOn ? "On · set up " + time(sp.getLong(OwnerVoice.KEY_AT, 0)) + " · Jarvis ignores other people's voices" : "Off · Jarvis answers anyone",
+                idSet && idModel ? (Boolean) idOn : null);
+        button(idSet ? "Set up voice ID again" : "Set up voice ID (say 6 phrases)", v -> startActivity(new Intent(this, OwnerVoiceActivity.class)));
+        if (idSet && idModel) {
+            button(idOn ? "Turn off voice ID (answer anyone)" : "Turn on voice ID", v -> { OwnerVoice.setOn(this, !idOn); restartWake(); render(); });
+            row("How strict", SpeakerCheck.label(idLevel), null);
+            button("Change how strict", v -> { OwnerVoice.setLevel(this, SpeakerCheck.next(OwnerVoice.level(this))); restartWake(); render(); });
+            button("Delete my voice ID", v -> { OwnerVoice.forget(this); OwnerVoice.removeModel(this); restartWake(); render(); });
+        }
+        if (OwnerVoice.lastError != null && !idModel && !OwnerVoice.downloading()) row("Last voice ID problem", OwnerVoice.lastError, Boolean.FALSE);
+        note("Voice ID checks every \"Hey Jarvis\" on the phone (a 30 MB model, no internet needed after the download). With fast listening on, "
+                + "it also checks each command, so in conversation mode other people talking are ignored. With the Google recognizer the command "
+                + "itself can't be checked (Android doesn't give its sound to apps), only the \"Hey Jarvis\" before it. "
+                + "It is good, not perfect: a close family member, a recording of your voice, or a very noisy room can fool it or make it miss you.");
+        boolean noisy = OwnerVoice.noisy(this);
+        row("Noisy place mode", noisy ? "On · noise filter always on; Jarvis wakes only for a voice clearly louder than the room (speak close to the phone)"
+                : "Off · noise filter only while Jarvis talks, listens, or music plays", noisy ? Boolean.TRUE : null);
+        button(noisy ? "Turn off noisy place mode" : "Turn on noisy place mode", v -> { OwnerVoice.setNoisy(this, !noisy); restartWake(); render(); });
+        note("Use it in a loud room, a bus or a shop. On some phones the noise filter makes \"Hey Jarvis\" harder to catch in a quiet room, so turn it off at home if Jarvis starts missing you.");
+
         section("Real-time voice");
         boolean fastReady = FastEars.installed(this);
         boolean fastUse = FastEars.on(this);
@@ -356,6 +381,8 @@ public final class AssistantSetupActivity extends Activity {
         String s = String.format(Locale.US, "Mic level: %.0f dB%s\nBuilt-in model: now %.2f · best in 10 s %.2f\nYour voice match: now %.2f · best in 10 s %.2f (1.00 wakes)",
                 WakeWordService.liveDb, WakeWordService.liveDb < -85 ? " (silent?)" : "", WakeWordService.liveScore, WakeWordService.bestScore, WakeWordService.liveMatch, WakeWordService.bestMatch);
         if (!WakeWordService.engineInfo.isEmpty()) s += "\nEngine: " + WakeWordService.engineInfo;
+        float id = OwnerVoice.lastScore;
+        if (!Float.isNaN(id)) s += String.format(Locale.US, "\nVoice ID, last check: %.2f · %s", id, OwnerVoice.lastAccepted ? "you" : "not you, ignored");
         liveView.setText(s);
         liveText = s.replace("\n", " · ");
         ui.postDelayed(liveTick, 500);

@@ -151,6 +151,27 @@ No bundled Porcupine/Vosk/wake-word model was added: shipping one would require 
   the setup screen. Without it, conversation mode and Stop Jarvis still work with the Google recognizer, but words
   said *before* "Hey Jarvis" can't be recovered and soft wakes are not double-checked.
 
+### Only my voice (voice ID and noisy place mode)
+
+Jarvis setup → **Only my voice**.
+
+- **Voice ID (optional, 30 MB download):** the owner says 6 short phrases once (`OwnerVoiceActivity`). Each is turned
+  into a voiceprint by the 3D-Speaker CAM++ speaker model (Apache-2.0) running in sherpa-onnx, which is already in
+  the app; the sound is dropped and only the numbers are kept. After that every "Hey Jarvis" (the last 1.6 s of
+  sound) is compared with them and ignored when it isn't the owner. With fast listening on, each command is checked
+  too: in conversation mode other people talking are ignored silently; after the owner's own "Hey Jarvis" only a
+  clearly different voice is turned away. Sensitivity: Relaxed / Normal / Strict; it can be switched off or deleted.
+  Rules and numbers: `SpeakerCheck` (unit-tested).
+- **Noisy place mode:** the phone's noise suppressor and echo canceller stay on while waiting too (normally only while
+  Jarvis talks or listens or music plays, because on a Moto G31 they lowered wake scores), and "Hey Jarvis" must be at
+  least 12 dB louder than the room's background level, so voices from across the room or a TV don't wake Jarvis.
+- **Limits, honestly:** a phone can't do what a studio microphone array does. Speaker ID on 1-2 s of speech is good,
+  not perfect: on test recordings the owner scored 0.62 on average and other people 0.19, but the closest stranger
+  reached 0.37 and loud noise pulls the owner down to about 0.43. A sibling, a recording of the owner, or a very
+  loud room can fool it or make it miss the owner. With the Google recognizer, Android doesn't give the command's
+  sound to apps, so only the "Hey Jarvis" before it can be checked. A check that can't run (model missing, too little
+  speech) lets the sound through, so a problem never makes Jarvis deaf.
+
 ### Plug-in interface for other features (`VoiceBus`)
 
 Other parts of the app (for example the screen agent) should use `VoiceBus`, not `WakeWordService`:

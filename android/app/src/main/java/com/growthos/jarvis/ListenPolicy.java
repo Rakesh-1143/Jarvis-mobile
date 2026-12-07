@@ -41,10 +41,11 @@ final class ListenPolicy {
     /**
      * Echo canceller and noise filter. Off while quietly waiting (on some phones they bend the sound enough that the
      * wake model stops firing), but on whenever the phone itself makes sound that would drown the voice: Jarvis
-     * talking, music or a video playing, a ringtone, or a call.
+     * talking, music or a video playing, a ringtone, or a call. In noisy place mode the owner chose to keep the noise
+     * filter on all the time: the room's noise is the bigger problem there.
      */
-    static boolean filters(boolean jarvisTalkingOrListening, boolean musicActive, int audioMode) {
-        return jarvisTalkingOrListening || musicActive || audioMode != MODE_NORMAL;
+    static boolean filters(boolean jarvisTalkingOrListening, boolean musicActive, int audioMode, boolean noisyPlace) {
+        return noisyPlace || jarvisTalkingOrListening || musicActive || audioMode != MODE_NORMAL;
     }
 
     /** Lower music and videos while Jarvis listens or talks, so the command is heard and the reply is clear. */
