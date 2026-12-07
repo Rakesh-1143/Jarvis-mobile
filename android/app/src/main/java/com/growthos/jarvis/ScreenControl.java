@@ -306,6 +306,55 @@ final class ScreenControl {
         return Math.max(sc, 1);
     }
 
+    // ---------- "tap the two lines at the top", "click on Projects at the bottom" ----------
+    private static final Pattern PLACE = Pattern.compile("^(.*?)\\s*\\b(?:at|in|on|from|near)?\\s*(?:the\\s+)?(?:very\\s+)?"
+            + "(top|bottom|upper|lower|left|right)(?:\\s*(?:-|side|and)?\\s*(left|right|top|bottom))?(?:\\s+(?:side|corner|of the screen|of screen|bar))*$");
+
+    /**
+     * {words, place} for a tap target: "two lines at top" → {"two lines", "top"}, "code at the bottom" → {"code", "bottom"},
+     * "menu on the top left corner" → {"menu", "top-left"}. Place is "" when none is said.
+     */
+    static String[] place(String q) {
+        String t = AppMatcher.norm(q);
+        Matcher m = PLACE.matcher(t);
+        if (!m.matches()) return new String[]{t, ""};
+        String a = m.group(2).replace("upper", "top").replace("lower", "bottom"), b = m.group(3) == null ? "" : m.group(3);
+        String words = m.group(1).replaceFirst("\\s+(?:at|in|on|from|near)(?:\\s+the)?$", "").replaceFirst("^the\\s+", "").trim();
+        if (words.isEmpty() && b.isEmpty() && (a.equals("top") || a.equals("bottom"))) return new String[]{t, ""}; // "tap top" is a label
+        String v = a.matches("top|bottom") ? a : b.matches("top|bottom") ? b : "";
+        String h = a.matches("left|right") ? a : b.matches("left|right") ? b : "";
+        return new String[]{words, v.isEmpty() ? h : h.isEmpty() ? v : v + "-" + h};
+    }
+
+    private static final Pattern MENU = Pattern.compile("(?:the\\s+)?(?:(?:two|three|2|3)\\s+(?:lines?|line icon|bars?|stripes?)|hamburger(?: menu)?|(?:side\\s*|main\\s+|navigation\\s+|nav\\s+)?menu(?: button| icon)?|side\\s*bar|drawer|navigation)");
+    private static final Pattern MORE = Pattern.compile("(?:the\\s+)?(?:(?:three|3)\\s+dots?|dots|more|more options|options|kebab(?: menu)?|overflow(?: menu)?)");
+    private static final Pattern BACK_ICON = Pattern.compile("(?:the\\s+)?(?:back|back arrow|back button|arrow|left arrow|go back arrow)");
+
+    /**
+     * Icons with no words on them, said the way people see them: {labels apps give them..., corner}.
+     * "two lines"/"menu" → menu labels, top-left; "three dots" → more options, top-right; "back arrow" → navigate up, top-left. Null otherwise.
+     */
+    static String[] icon(String words) {
+        String w = AppMatcher.norm(words);
+        if (MENU.matcher(w).matches()) return new String[]{"menu", "open menu", "main menu", "navigation menu", "open navigation drawer", "open drawer", "drawer", "navigation drawer",
+                "open sidebar", "sidebar", "side menu", "toggle sidebar", "show sidebar", "hamburger", "top-left"};
+        if (MORE.matcher(w).matches()) return new String[]{"more options", "more", "options", "menu", "more actions", "overflow", "top-right"};
+        if (BACK_ICON.matcher(w).matches()) return new String[]{"navigate up", "back", "go back", "up", "close", "top-left"};
+        return null;
+    }
+
+    /** True when a point (x, y) on a w×h screen is in the place: "top" = top fifth, "bottom" = bottom fifth, "left"/"right" = outer third. */
+    static boolean inPlace(String place, float x, float y, float w, float h) {
+        if (place == null || place.isEmpty() || w <= 0 || h <= 0) return true;
+        for (String p : place.split("-")) {
+            if (p.equals("top") && y > h * 0.2f) return false;
+            if (p.equals("bottom") && y < h * 0.8f) return false;
+            if (p.equals("left") && x > w / 3f) return false;
+            if (p.equals("right") && x < w * 2f / 3f) return false;
+        }
+        return true;
+    }
+
     /** Words that are a close/skip button on a popup, ad or dialog (exact, so "Close friends" is not one). */
     static boolean closeLabel(String label) {
         return label != null && label.trim().toLowerCase(Locale.ROOT).matches("(?:close|close ad|close dialog|close window|dismiss|not now|no thanks|no, thanks|skip|skip ad|skip ads|maybe later|later|cancel|x|×|✕|got it|no|close button|navigate up)"); // never "OK": it can confirm a delete

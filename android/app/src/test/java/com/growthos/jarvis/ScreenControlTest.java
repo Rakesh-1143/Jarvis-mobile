@@ -318,4 +318,44 @@ public class ScreenControlTest {
         assertNull(ScreenControl.pickText(shown, "tracking id"));
         assertEquals("Call [number] or mail [email]", ScreenControl.maskForAi("Call 98765 43210 or mail ravi@x.com"));
     }
+
+    @Test public void tapWithAPlace() {
+        assertEquals("two lines|top", String.join("|", ScreenControl.place("two lines at top")));
+        assertEquals("two line|top", String.join("|", ScreenControl.place("two line in top")));
+        assertEquals("projects|bottom", String.join("|", ScreenControl.place("projects at the bottom")));
+        assertEquals("code|bottom", String.join("|", ScreenControl.place("code at bottom")));
+        assertEquals("menu|top-left", String.join("|", ScreenControl.place("menu on the top left corner")));
+        assertEquals("three dots|top-right", String.join("|", ScreenControl.place("three dots in the top right")));
+        assertEquals("projects|", String.join("|", ScreenControl.place("projects")));
+        assertEquals("top|", String.join("|", ScreenControl.place("top")));
+        // The whole sentence still reaches the tap
+        assertEquals("TAP [two lines at top]", said("click on the two lines at top"));
+        assertEquals("TAP [projects]", said("click on projects"));
+        assertEquals("TAP [code]", said("click on code"));
+    }
+
+    @Test public void iconsWithoutWords() {
+        assertEquals("top-left", last(ScreenControl.icon("two lines")));
+        assertEquals("top-left", last(ScreenControl.icon("two line")));
+        assertEquals("top-left", last(ScreenControl.icon("three lines")));
+        assertEquals("top-left", last(ScreenControl.icon("hamburger")));
+        assertEquals("top-left", last(ScreenControl.icon("menu")));
+        assertEquals("top-left", last(ScreenControl.icon("side menu")));
+        assertEquals("top-right", last(ScreenControl.icon("three dots")));
+        assertEquals("top-right", last(ScreenControl.icon("more options")));
+        assertEquals("top-left", last(ScreenControl.icon("back arrow")));
+        assertEquals("open drawer", ScreenControl.icon("two lines")[5]);
+        assertNull(ScreenControl.icon("projects"));
+        assertNull(ScreenControl.icon("code"));
+    }
+
+    @Test public void placesOnTheScreen() {
+        assertEquals(true, ScreenControl.inPlace("top-left", 60, 180, 1080, 2400));
+        assertEquals(false, ScreenControl.inPlace("top-left", 1000, 180, 1080, 2400));
+        assertEquals(true, ScreenControl.inPlace("bottom", 420, 2260, 1080, 2400));
+        assertEquals(false, ScreenControl.inPlace("bottom", 420, 1200, 1080, 2400));
+        assertEquals(true, ScreenControl.inPlace("", 0, 0, 1080, 2400));
+    }
+
+    private static String last(String[] a) { return a == null ? null : a[a.length - 1]; }
 }

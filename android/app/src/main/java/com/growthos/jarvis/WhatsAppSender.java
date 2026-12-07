@@ -258,19 +258,11 @@ public final class WhatsAppSender extends AccessibilityService {
         if (s == null) return null;
         AccessibilityNodeInfo root = s.appRoot();
         if (root == null) return null;
-        String q = AppMatcher.norm(spoken);
-        AccessibilityNodeInfo[] best = {null};
-        int[] bestScore = {0};
-        findLabel(root, q, best, bestScore, 0);
-        AccessibilityNodeInfo n = best[0];
+        AccessibilityNodeInfo n = target(s, root, spoken);
         if (n == null) return null;
         String label = label(n);
-        AccessibilityNodeInfo t = n;
-        while (t != null && !t.isClickable()) t = t.getParent();
-        if (t != null && t.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return label;
-        Rect r = new Rect(); n.getBoundsInScreen(r);
-        Path p = new Path(); p.moveTo(r.centerX(), r.centerY());
-        return s.dispatchGesture(new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(p, 0, 60)).build(), null, null) ? label : null;
+        if (label.isEmpty()) label = AppMatcher.norm(spoken);
+        return click(s, n) ? label : null;
     }
 
     /** The label "tap" would tap for these words, without tapping. Null if nothing matches. */
@@ -278,10 +270,45 @@ public final class WhatsAppSender extends AccessibilityService {
         WhatsAppSender s = instance;
         AccessibilityNodeInfo root = s == null ? null : s.appRoot();
         if (root == null) return null;
+        AccessibilityNodeInfo n = target(s, root, spoken);
+        if (n == null) return null;
+        String l = label(n);
+        return l.isEmpty() ? AppMatcher.norm(spoken) : l;
+    }
+
+    /**
+     * What "tap X" means on this screen. Matches words or the icon's description ("Projects", "Code"), also when said
+     * with a place ("Projects at the bottom"). Icons without words: "two lines"/"menu" (top-left), "three dots" (top-right),
+     * "back arrow"; if the app gives the icon no usable name, the small button in that corner is used.
+     */
+    static AccessibilityNodeInfo target(WhatsAppSender s, AccessibilityNodeInfo root, String spoken) {
+        String q = AppMatcher.norm(spoken);
+        if (q.isEmpty()) return null;
+        android.util.DisplayMetrics dm = s.getResources().getDisplayMetrics();
+        float w = dm.widthPixels, h = dm.heightPixels;
         AccessibilityNodeInfo[] best = {null};
         int[] bestScore = {0};
-        findLabel(root, AppMatcher.norm(spoken), best, bestScore, 0);
-        return best[0] == null ? null : label(best[0]);
+        findLabel(root, new String[]{q}, "", w, h, best, bestScore, 0);
+        if (bestScore[0] >= 100) return best[0];
+        String[] wp = ScreenControl.place(q);
+        String words = wp[0], place = wp[1];
+        String[] icon = ScreenControl.icon(words);
+        if (!place.isEmpty() || icon != null) {
+            String[] qs;
+            if (icon == null) qs = new String[]{words};
+            else { qs = java.util.Arrays.copyOf(icon, icon.length); qs[qs.length - 1] = words; }
+            AccessibilityNodeInfo[] b2 = {null};
+            int[] s2 = {0};
+            findLabel(root, qs, place, w, h, b2, s2, 0);
+            if (b2[0] != null && s2[0] >= bestScore[0]) return b2[0];
+            if (best[0] != null) return best[0];
+            if (b2[0] != null) return b2[0];
+            if (icon != null) {
+                String corner = place.isEmpty() ? icon[icon.length - 1] : place.contains("-") ? place : place + "-" + icon[icon.length - 1].replaceAll(".*-", "");
+                return cornerButton(root, corner, w, h);
+            }
+        }
+        return best[0];
     }
 
     static String label(AccessibilityNodeInfo n) {
@@ -290,19 +317,55 @@ public final class WhatsAppSender extends AccessibilityService {
     }
 
     static void findLabel(AccessibilityNodeInfo n, String q, AccessibilityNodeInfo[] best, int[] bestScore, int depth) {
+        findLabel(n, new String[]{q}, "", 0, 0, best, bestScore, depth);
+    }
+
+    /** Best match for any of the words qs, only inside the place ("" = anywhere). Text and description are both tried. */
+    static void findLabel(AccessibilityNodeInfo n, String[] qs, String place, float w, float h, AccessibilityNodeInfo[] best, int[] bestScore, int depth) {
         if (n == null || depth > 40) return;
         if (n.isVisibleToUser() && !n.isPassword()) {
-            String l = AppMatcher.norm(label(n));
-            boolean fromId = false;
-            if (l.isEmpty() && n.getViewIdResourceName() != null) { // an icon with no words: "send_button" → "send button"
-                l = AppMatcher.norm(n.getViewIdResourceName().replaceAll(".*/", "").replace('_', ' '));
-                fromId = true;
-            }
+            String text = AppMatcher.norm(n.getText() == null ? "" : n.getText().toString());
+            String desc = AppMatcher.norm(n.getContentDescription() == null ? "" : n.getContentDescription().toString());
+            String id = n.getViewIdResourceName() == null ? "" : AppMatcher.norm(n.getViewIdResourceName().replaceAll(".*/", "").replace('_', ' '));
             boolean tappable = n.isClickable() || n.getParent() != null && n.getParent().isClickable();
-            int sc = ScreenControl.labelScore(l, q, tappable, fromId);
+            int sc = 0;
+            for (String q : qs) {
+                if (q == null || q.isEmpty()) continue;
+                sc = Math.max(sc, ScreenControl.labelScore(text, q, tappable, false));
+                sc = Math.max(sc, ScreenControl.labelScore(desc, q, tappable, false));
+                if (text.isEmpty() && desc.isEmpty()) sc = Math.max(sc, ScreenControl.labelScore(id, q, tappable, true)); // an icon with no words: "send_button"
+            }
+            if (sc > bestScore[0] && !place.isEmpty()) {
+                Rect r = new Rect(); n.getBoundsInScreen(r);
+                if (!ScreenControl.inPlace(place, r.centerX(), r.centerY(), w, h)) sc = 0;
+            }
             if (sc > bestScore[0]) { bestScore[0] = sc; best[0] = n; }
         }
-        for (int i = 0; i < n.getChildCount(); i++) findLabel(n.getChild(i), q, best, bestScore, depth + 1);
+        for (int i = 0; i < n.getChildCount(); i++) findLabel(n.getChild(i), qs, place, w, h, best, bestScore, depth + 1);
+    }
+
+    /** The small tappable button nearest that corner of the screen ("top-left" = the menu, "top-right" = three dots). Null if none. */
+    static AccessibilityNodeInfo cornerButton(AccessibilityNodeInfo root, String corner, float w, float h) {
+        List<AccessibilityNodeInfo> all = new ArrayList<>();
+        collectButtons(root, all, w, h, 0);
+        float cx = corner.contains("right") ? w : corner.contains("left") ? 0 : w / 2f, cy = corner.contains("bottom") ? h : 0;
+        AccessibilityNodeInfo best = null; double bestD = Double.MAX_VALUE;
+        for (AccessibilityNodeInfo b : all) {
+            Rect r = new Rect(); b.getBoundsInScreen(r);
+            if (!ScreenControl.inPlace(corner, r.centerX(), r.centerY(), w, h)) continue;
+            double d = Math.hypot(r.centerX() - cx, r.centerY() - cy);
+            if (d < bestD) { bestD = d; best = b; }
+        }
+        return best;
+    }
+
+    private static void collectButtons(AccessibilityNodeInfo n, List<AccessibilityNodeInfo> out, float w, float h, int depth) {
+        if (n == null || depth > 40 || !n.isVisibleToUser()) return;
+        if (n.isClickable() && !n.isEditable()) {
+            Rect r = new Rect(); n.getBoundsInScreen(r);
+            if (!r.isEmpty() && r.width() < w * 0.3f && r.height() < h * 0.12f) out.add(n); // icon-sized, not a whole bar or row
+        }
+        for (int i = 0; i < n.getChildCount(); i++) collectButtons(n.getChild(i), out, w, h, depth + 1);
     }
 
     /** Types into the focused text box (or the first one on screen). Never into password boxes. */
