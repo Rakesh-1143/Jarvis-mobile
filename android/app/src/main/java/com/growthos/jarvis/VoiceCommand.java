@@ -616,7 +616,14 @@ public final class VoiceCommand {
     static final Pattern APP_SOURCE = Pattern.compile("(?:whatsapp|whats app|instagram|gmail|telegram|sms|youtube|facebook|email|mail)");
     static final Pattern READ_NOTIFS = Pattern.compile("^(?:read|check|show|tell me|what are|any)\\s+(?:out\\s+)?(?:my\\s+|the\\s+)?(?:new\\s+|latest\\s+|recent\\s+|unread\\s+)?(?:(whatsapp|whats app|instagram|gmail|telegram|sms|youtube)\\s+)?(?:notifications?|messages?|alerts)(?:\\s+(?:from|on|in)\\s+(whatsapp|instagram|gmail|telegram|sms|youtube))?$|^do i have any\\s+(?:new\\s+)?(?:notifications?|messages?)$");
 
-    static final Pattern WA_CALL = Pattern.compile("^(?:make\\s+a\\s+)?(?:whatsapp|whats app)\\s+(video\\s+|voice\\s+|audio\\s+)?call\\s+(?:to\\s+|with\\s+)?(.+)$|^(video|voice|audio)\\s+call\\s+(?:to\\s+|with\\s+)?(.+?)(?:\\s+on\\s+(?:whatsapp|whats app))?$|^call\\s+(.+?)\\s+on\\s+(?:whatsapp|whats app)(\\s+video)?$");
+    /** "WhatsApp" as speech recognition writes it: "whatsapp", "whats app", "what's app", "what sapp". */
+    static final String WA = "(?:whatsapp|whats\\s?app|what's\\s?app|what\\s+sapp|watsapp|wattsapp)";
+    private static final String WA_IN = "\\s+(?:on|in|through|thru|using|via|over|from|with)?\\s*(?:the\\s+)?" + WA;
+    static final Pattern WA_CALL = Pattern.compile("^(?:make\\s+a\\s+)?(?:(?:on|in|using|from)\\s+)?" + WA + "\\s+(video\\s+|voice\\s+|audio\\s+)?call\\s+(?:to\\s+|with\\s+)?(.+)$"
+            + "|^(?:make\\s+a\\s+)?(video|voice|audio)\\s+call\\s+(?:to\\s+|with\\s+)?(.+?)(?:" + WA_IN + ")?$"
+            + "|^(?:make\\s+a\\s+)?call\\s+(?:to\\s+)?(.+?)" + WA_IN + "(\\s+video)?(?:\\s+(?:voice\\s+|video\\s+)?call)?$");
+    /** A call target that still names WhatsApp ("ravi in whatsapp"): it is a WhatsApp call, never a phone call. */
+    static final Pattern WA_WORD = Pattern.compile("(?:^|\\s)(?:(?:on|in|through|thru|using|via|over|from|with)\\s+)?(?:the\\s+)?" + WA + "(?:\\s+(?:video|voice))?(?:\\s+call)?(?=\\s|$)");
     private static final String CLOCK = "(\\d{1,2})(?:[:. ](\\d{2}))?\\s*(am|pm|a m|p m|in the morning|in the evening|at night|tonight)?";
     static final Pattern REMINDER_LIST_P = Pattern.compile("^(?:what are|list|show|read|tell me|check)\\s+(?:me\\s+)?(?:all\\s+)?(?:of\\s+)?(?:my\\s+|the\\s+)?(?:upcoming\\s+)?reminders$|^(?:do i have|any)\\s+(?:any\\s+)?reminders(?:\\s+(?:today|tomorrow|set))?$|^my reminders$");
     static final Pattern REMINDER_DELETE_P = Pattern.compile("^(?:delete|cancel|remove|stop|turn off)\\s+(?:the\\s+|my\\s+)?reminder\\s+(?:about|to|for)\\s+(.+)$|^(?:delete|cancel|remove|stop|turn off)\\s+(?:the\\s+|my\\s+)?(.+?)\\s+reminder$");

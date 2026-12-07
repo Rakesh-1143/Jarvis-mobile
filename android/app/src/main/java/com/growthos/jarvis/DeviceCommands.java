@@ -192,7 +192,16 @@ final class DeviceCommands {
         m = VoiceCommand.TAP.matcher(t);
         if (m.matches()) return new VoiceCommand(VoiceCommand.Type.TAP, m.group(1).trim());
         m = VoiceCommand.CALL.matcher(t);
-        if (m.matches() && !m.group(1).matches("(?:me|back|later)")) return new VoiceCommand(VoiceCommand.Type.CALL, m.group(1).trim());
+        if (m.matches() && !m.group(1).matches("(?:me|back|later)")) {
+            String who = m.group(1).trim();
+            // "call ravi in whatsapp" said some other way: a WhatsApp call only, never also a phone call.
+            java.util.regex.Matcher wa = VoiceCommand.WA_WORD.matcher(who);
+            if (wa.find()) {
+                String name = (who.substring(0, wa.start()) + " " + who.substring(wa.end())).replaceAll("\\s+", " ").trim();
+                if (!name.isEmpty()) return new VoiceCommand(VoiceCommand.Type.WHATSAPP_CALL, name, who.contains("video") ? "video" : "voice");
+            }
+            return new VoiceCommand(VoiceCommand.Type.CALL, who);
+        }
         // Last: questions about what the owner told Jarvis (every built-in command above wins).
         m = VoiceCommand.RECALL_P.matcher(t);
         if (m.matches()) {

@@ -284,6 +284,14 @@ public class VoiceCommandTest {
         both("whatsapp call amma", VoiceCommand.Type.WHATSAPP_CALL, "amma", "voice");
         both("video call kiran on whatsapp", VoiceCommand.Type.WHATSAPP_CALL, "kiran", "video");
         both("call ravi on whatsapp", VoiceCommand.Type.WHATSAPP_CALL, "ravi", "voice");
+        // Only a WhatsApp call, never also a phone call.
+        both("call ravi in whatsapp", VoiceCommand.Type.WHATSAPP_CALL, "ravi", "voice");
+        both("call ravi in what's app", VoiceCommand.Type.WHATSAPP_CALL, "ravi", "voice");
+        both("call ravi through whatsapp", VoiceCommand.Type.WHATSAPP_CALL, "ravi", "voice");
+        both("call ravi whatsapp", VoiceCommand.Type.WHATSAPP_CALL, "ravi", "voice");
+        both("video call kiran in whatsapp", VoiceCommand.Type.WHATSAPP_CALL, "kiran", "video");
+        both("in whatsapp call amma", VoiceCommand.Type.WHATSAPP_CALL, "amma", "voice");
+        both("call amma", VoiceCommand.Type.CALL, "amma", "");
         both("remind me to drink water at 5 pm", VoiceCommand.Type.REMINDER, "17:00", "drink water");
         both("remind me at 6 30 am to go for a walk", VoiceCommand.Type.REMINDER, "06:30", "go for a walk");
         both("remind me to call amma in 10 minutes", VoiceCommand.Type.REMINDER, "+600", "call amma");

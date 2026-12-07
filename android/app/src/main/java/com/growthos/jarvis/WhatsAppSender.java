@@ -216,10 +216,33 @@ public final class WhatsAppSender extends AccessibilityService {
         for (int i = 0; i < n.getChildCount(); i++) collectVideos(n.getChild(i), out, depth + 1);
     }
 
+    /** True for a list that only moves left/right: a ViewPager (app tabs, photo pager) or a horizontal row. */
+    static boolean sideways(AccessibilityNodeInfo n) {
+        CharSequence cls = n.getClassName();
+        if (cls != null && cls.toString().contains("ViewPager")) return true;
+        AccessibilityNodeInfo.CollectionInfo ci = n.getCollectionInfo();
+        if (ci != null && ci.getRowCount() == 1 && ci.getColumnCount() > 1) return true;
+        boolean side = false, upDown = false;
+        try {
+            for (AccessibilityNodeInfo.AccessibilityAction a : n.getActionList()) {
+                int id = a.getId();
+                if (id == android.R.id.accessibilityActionScrollLeft || id == android.R.id.accessibilityActionScrollRight) side = true;
+                if (id == android.R.id.accessibilityActionScrollUp || id == android.R.id.accessibilityActionScrollDown) upDown = true;
+                if (android.os.Build.VERSION.SDK_INT >= 29) {
+                    if (id == android.R.id.accessibilityActionPageLeft || id == android.R.id.accessibilityActionPageRight) side = true;
+                    if (id == android.R.id.accessibilityActionPageUp || id == android.R.id.accessibilityActionPageDown) upDown = true;
+                }
+            }
+        } catch (Exception ex) { ErrorLog.ignored("WhatsAppSender.sideways", ex); }
+        return side && !upDown;
+    }
+
     static AccessibilityNodeInfo biggestScrollable(AccessibilityNodeInfo n, int depth) {
         if (n == null || depth > 40) return null;
         AccessibilityNodeInfo best = null; int bestArea = 0;
-        if (n.isScrollable() && n.isVisibleToUser()) { Rect r = new Rect(); n.getBoundsInScreen(r); best = n; bestArea = r.width() * r.height(); }
+        // Side-to-side pagers (WhatsApp's Chats/Updates/Communities/Calls tabs) are skipped: "scroll" must move
+        // the list up/down, not switch tabs. Their children are still searched, so the chat list inside is found.
+        if (n.isScrollable() && n.isVisibleToUser() && !sideways(n)) { Rect r = new Rect(); n.getBoundsInScreen(r); best = n; bestArea = r.width() * r.height(); }
         for (int i = 0; i < n.getChildCount(); i++) {
             AccessibilityNodeInfo c = biggestScrollable(n.getChild(i), depth + 1);
             if (c != null) { Rect r = new Rect(); c.getBoundsInScreen(r); int a = r.width() * r.height(); if (a > bestArea) { best = c; bestArea = a; } }
@@ -566,6 +589,89 @@ public final class WhatsAppSender extends AccessibilityService {
 
 
 
+
+    // ---------- "clear all apps": the recent apps screen ----------
+
+    private static final Pattern CLEAR_ALL = Pattern.compile("(?i)\\s*(?:clear|close|remove|dismiss)\\s+all(?:\\s+apps)?\\s*");
+
+    /** Roots of every window on screen that may hold the recent apps (launcher or System UI), never a money app. */
+    private List<AccessibilityNodeInfo> recentsRoots() {
+        List<AccessibilityNodeInfo> out = new ArrayList<>();
+        try {
+            for (android.view.accessibility.AccessibilityWindowInfo w : getWindows()) {
+                if (w.getType() != android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION
+                        && w.getType() != android.view.accessibility.AccessibilityWindowInfo.TYPE_SYSTEM) continue;
+                AccessibilityNodeInfo r = w.getRoot();
+                if (r != null && !blocked(r.getPackageName()) && !getPackageName().contentEquals(r.getPackageName())) out.add(r);
+            }
+        } catch (Exception ex) { ErrorLog.ignored("WhatsAppSender.recentsRoots", ex); }
+        AccessibilityNodeInfo a = getRootInActiveWindow();
+        if (out.isEmpty() && a != null && !blocked(a.getPackageName())) out.add(a);
+        return out;
+    }
+
+    /** Taps the "Clear all" button of the recent apps screen if it is on screen. True when tapped. */
+    static boolean tapClearAll() {
+        WhatsAppSender s = instance;
+        if (s == null) return false;
+        for (AccessibilityNodeInfo root : s.recentsRoots()) {
+            AccessibilityNodeInfo b = findClearAll(root, 0);
+            if (b == null) continue;
+            AccessibilityNodeInfo t = b;
+            while (t != null && !t.isClickable()) t = t.getParent();
+            if (t != null && t.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true;
+            Rect r = new Rect(); b.getBoundsInScreen(r);
+            if (r.isEmpty()) continue;
+            Path p = new Path(); p.moveTo(r.centerX(), r.centerY());
+            if (s.dispatchGesture(new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(p, 0, 60)).build(), null, null)) return true;
+        }
+        return false;
+    }
+
+    private static AccessibilityNodeInfo findClearAll(AccessibilityNodeInfo n, int depth) {
+        if (n == null || depth > 40) return null;
+        CharSequence t = n.getText(), d = n.getContentDescription();
+        String id = n.getViewIdResourceName();
+        if (n.isVisibleToUser() && ((t != null && CLEAR_ALL.matcher(t).matches()) || (d != null && CLEAR_ALL.matcher(d).matches())
+                || (id != null && id.matches("(?i).*[:/](?:clear_all|clear_all_button|clearall|clear_all_recents|btn_clear_all|close_all)")))) return n;
+        for (int i = 0; i < n.getChildCount(); i++) {
+            AccessibilityNodeInfo c = findClearAll(n.getChild(i), depth + 1);
+            if (c != null) return c;
+        }
+        return null;
+    }
+
+    /** The biggest list of any kind (the recent apps row is a side-to-side one). */
+    private static AccessibilityNodeInfo biggestAnyScrollable(AccessibilityNodeInfo n, int depth) {
+        if (n == null || depth > 40) return null;
+        AccessibilityNodeInfo best = null; int bestArea = 0;
+        if (n.isScrollable() && n.isVisibleToUser()) { Rect r = new Rect(); n.getBoundsInScreen(r); best = n; bestArea = r.width() * r.height(); }
+        for (int i = 0; i < n.getChildCount(); i++) {
+            AccessibilityNodeInfo c = biggestAnyScrollable(n.getChild(i), depth + 1);
+            if (c != null) { Rect r = new Rect(); c.getBoundsInScreen(r); int a = r.width() * r.height(); if (a > bestArea) { best = c; bestArea = a; } }
+        }
+        return best;
+    }
+
+    /**
+     * Moves the recent apps row one step toward its end, where "Clear all" sits. forward = the list's own
+     * "next" direction. False when it can't move that way any more. Never swipes up (that would close one app).
+     */
+    static boolean scrollRecents(boolean forward) {
+        WhatsAppSender s = instance;
+        if (s == null) return false;
+        for (AccessibilityNodeInfo root : s.recentsRoots()) {
+            AccessibilityNodeInfo list = biggestAnyScrollable(root, 0);
+            if (list != null) return list.performAction(forward ? AccessibilityNodeInfo.ACTION_SCROLL_FORWARD : AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD);
+        }
+        // No list the helper can move: a side swipe across the middle of the screen.
+        android.util.DisplayMetrics dm = s.getResources().getDisplayMetrics();
+        float y = dm.heightPixels * 0.5f, a = dm.widthPixels * 0.2f, b = dm.widthPixels * 0.8f;
+        Path p = new Path();
+        p.moveTo(forward ? a : b, y);
+        p.lineTo(forward ? b : a, y);
+        return s.dispatchGesture(new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(p, 0, 250)).build(), null, null);
+    }
 
     /** Home, recent apps, notifications. These work on any screen. */
     static boolean global(int action) {
