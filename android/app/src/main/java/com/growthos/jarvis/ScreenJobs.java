@@ -231,15 +231,23 @@ final class ScreenJobs {
         s.main.postDelayed(() -> scrollToEdge(dir, n + 1, myTurn), 350);
     }
 
-    /** "Close all apps": tap "Clear all" on the recent apps screen; scroll to find it (Pixel keeps it at the end). */
-    void clearAllStep(int attempt, int myTurn) {
+    /**
+     * "Close all apps": tap "Clear all" on the recent apps screen. It is often at the far end of the row
+     * (Moto, Pixel), so the row is moved one app at a time toward it; if that end has no button, the other way.
+     */
+    void clearAllStep(int attempt, int myTurn) { clearAllStep(attempt, myTurn, true); }
+
+    private void clearAllStep(int attempt, int myTurn, boolean forward) {
         s.main.postDelayed(() -> {
             if (s.mode != WakeWordService.Mode.RESPONDING || myTurn != s.turn) return;
-            String hit = WhatsAppSender.tap("clear all");
-            if (hit == null) hit = WhatsAppSender.tap("close all");
-            if (hit != null && hit.toLowerCase(Locale.ROOT).matches(".*\\b(clear|close)\\s+all\\b.*")) { s.say("Closed all apps, Boss.", s::endInteraction); return; }
-            if (attempt < 6) { WhatsAppSender.scroll(true); clearAllStep(attempt + 1, myTurn); return; }
-            s.say("Boss, I opened recent apps. Tap Clear all.", s::endInteraction);
-        }, attempt == 0 ? 1000 : 450);
+            if (WhatsAppSender.tapClearAll()) { s.say("Closed all apps, Boss.", s::endInteraction); return; }
+            if (attempt < 30) {
+                boolean moved = WhatsAppSender.scrollRecents(forward);
+                // The row didn't move: we are at this end and there is no button here, so try the other end.
+                clearAllStep(attempt + 1, myTurn, moved ? forward : !forward);
+                return;
+            }
+            s.say("Boss, I opened recent apps but couldn't find Clear all. Please tap it.", s::endInteraction);
+        }, attempt == 0 ? 1200 : 350);
     }
 }

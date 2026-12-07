@@ -741,6 +741,13 @@ final class CommandRunner {
                     s.people.callNumber(heard, n, n);
                     return;
                 }
+                // The user said WhatsApp (the brain may still answer CALL): only the WhatsApp call, never a phone call too.
+                if (fromBrain && heard != null && VoiceCommand.WA_WORD.matcher(heard.toLowerCase(java.util.Locale.ROOT)).find()) {
+                    s.people.whatsappCall(heard, new VoiceCommand(VoiceCommand.Type.WHATSAPP_CALL,
+                            VoiceCommand.WA_WORD.matcher(c.target.toLowerCase(java.util.Locale.ROOT)).replaceAll(" ").replaceAll("\\s+", " ").trim(),
+                            heard.toLowerCase(java.util.Locale.ROOT).contains("video") ? "video" : "voice"));
+                    return;
+                }
                 if (!fromBrain && s.people.unknownPerson(c, guesses)) { brain(heard, guesses, apps); return; }
                 s.people.callSomeone(heard, c.target);
                 return;

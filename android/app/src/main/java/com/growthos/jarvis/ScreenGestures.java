@@ -88,7 +88,8 @@ final class ScreenGestures {
     static boolean scrollNode(AccessibilityNodeInfo n, String dir) {
         if (n == null) return "up".equals(dir) ? WhatsAppSender.scroll(false) : "left".equals(dir) || "right".equals(dir) ? swipe("left".equals(dir) ? "right" : "left") : WhatsAppSender.scroll(true);
         AccessibilityNodeInfo t = n;
-        while (t != null && !t.isScrollable()) t = t.getParent();
+        boolean vertical = "up".equals(dir) || "down".equals(dir);
+        while (t != null && (!t.isScrollable() || (vertical && WhatsAppSender.sideways(t)))) t = t.getParent();
         if (t == null) return scrollNode(null, dir);
         boolean back = "up".equals(dir) || "left".equals(dir);
         return t.performAction(back ? AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD : AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) || scrollNode(null, dir);
