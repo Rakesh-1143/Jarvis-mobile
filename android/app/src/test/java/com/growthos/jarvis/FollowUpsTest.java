@@ -39,6 +39,14 @@ public class FollowUpsTest {
         assertNull("timers can't be changed once started", FollowUps.adjust(new VoiceCommand(VoiceCommand.Type.TIMER, "300"), "make it 10 minutes"));
     }
 
+    @Test public void aTimerCanOnlyBeAddedNotMoved() {
+        VoiceCommand five = new VoiceCommand(VoiceCommand.Type.TIMER, "300");
+        assertEquals(600, FollowUps.newTimer(five, "make it 10 minutes"));
+        assertEquals(-1, FollowUps.newTimer(five, "make it 5 minutes"));
+        assertEquals(-1, FollowUps.newTimer(five, "turn on the torch"));
+        assertEquals(-1, FollowUps.newTimer(ALARM_6AM, "make it 10 minutes"));
+    }
+
     @Test public void movesAReminder() {
         VoiceCommand at6 = new VoiceCommand(VoiceCommand.Type.REMINDER, "18:00", "call amma");
         assertEquals("REMINDER_DELETE call amma, REMINDER 19:00 call amma", plan(FollowUps.adjust(at6, "make it 7")));

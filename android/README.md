@@ -106,10 +106,13 @@ Private things (notes, memory, spending, lists, reminders, routines, messages, c
   sure: should I set an alarm for 7 AM, then turn the torch on?") and only acts on a yes (yes, haan, theek hai, avunu, sare).
 - **Deleting needs words that ask for it.** Clearing notes, forgetting everything, deleting alarms or lists, closing all apps
   or turning Jarvis off are skipped (and Jarvis says so) unless you said clear, delete, cancel, hatao, teeseyi and so on.
+- **Sound-alike numbers:** when the recognizer's guesses disagree on fifteen/fifty, thirteen/thirty and so on, Jarvis asks
+  "did you say 15 or 50?" before setting a timer, alarm, volume or amount.
 - **Same name, two people:** "call Ravi" with Ravi Kumar and Ravi Teja saved asks which one, never picks one by itself.
 - **Follow-ups on the phone:** "make it 7" right after an alarm at 6 turns off the 6 o'clock alarm and sets 7 (an evening alarm
   stays in the evening), "actually 50" after the volume, "make it 20 minutes" after a reminder, "7 baje kar do", "7 ki marchu".
-  "Call him" right after messaging or calling someone means that person. Commands understood on the phone are also told to
+  Android gives apps no way to stop a running timer, so "make it 10 minutes" after a timer says so and starts a second
+  timer only after a yes. "Call him" right after messaging or calling someone means that person. Commands understood on the phone are also told to
   the AI's 10-minute conversation (only plain ones: no message text, notes or reminders), so its follow-ups have context.
 - **Hindi-English on the phone:** "ravi ko call karo", "amma ko message bhejo ki main aa raha hoon", "kal subah 7 baje alarm
   laga do", "torch band karo", "5 minute ka timer lagao", "10 minute baad mujhe paani peene ki yaad dilana". Times of day in

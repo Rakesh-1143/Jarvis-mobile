@@ -114,6 +114,12 @@ final class PlanCheck {
                 case CONFIRM: v.run.add(c); if (v.confirm == null) v.confirm = p.words; break;
             }
         }
+        // "fifteen" and "fifty" sound alike: when the recognizer's guesses disagree on such a number, ask which.
+        if (ask == null) {
+            int[] pair = soundAlike(guesses);
+            if (pair != null) for (VoiceCommand c : v.run) if (usesNumber(c.type)) { ask = doubtQuestion(pair); v.asked.add(c); break; }
+            if (ask != null) v.run.removeAll(v.asked);
+        }
         if (ask != null) { v.ask = ask; v.confirm = null; return v; }
         boolean allHarmless = true, anyDestructive = false;
         for (VoiceCommand c : v.run) { if (!HARMLESS.contains(c.type)) allHarmless = false; if (DESTRUCTIVE.contains(c.type)) anyDestructive = true; }
@@ -203,6 +209,59 @@ final class PlanCheck {
     }
 
     private static final Pattern SECRET_WORDS = Pattern.compile("\\b(?:password|passcode|pin|otp|cvv|upi pin|atm pin|card number|account number|ifsc|net banking)\\b");
+
+    // ---------- numbers that sound alike ----------
+
+    /** Numbers speech recognizers mix up: thirteen/thirty, fourteen/forty ... nineteen/ninety. */
+    private static final int[][] ALIKE = {{13, 30}, {14, 40}, {15, 50}, {16, 60}, {17, 70}, {18, 80}, {19, 90}};
+
+    private static final Set<VoiceCommand.Type> NUMBERED = EnumSet.of(VoiceCommand.Type.TIMER, VoiceCommand.Type.ALARM, VoiceCommand.Type.REMINDER,
+            VoiceCommand.Type.VOLUME_SET, VoiceCommand.Type.BRIGHTNESS, VoiceCommand.Type.EXPENSE_ADD, VoiceCommand.Type.QUIET_FOR, VoiceCommand.Type.BATTERY_ALERT,
+            VoiceCommand.Type.SCREEN_TIMEOUT, VoiceCommand.Type.STREAM_VOLUME, VoiceCommand.Type.DAILY_BRIEFING, VoiceCommand.Type.SEND_LATER);
+
+    /** True when a wrong number in this command would do the wrong thing (a timer, an alarm, a volume, an amount ...). */
+    static boolean usesNumber(VoiceCommand.Type t) { return t != null && NUMBERED.contains(t); }
+
+    /**
+     * {15, 50} when one recognizer guess says 15 (or "fifteen") and another says 50 for the same request; null when the
+     * guesses agree or have no such numbers. With only one guess there is nothing to compare, so null.
+     */
+    static int[] soundAlike(List<String> guesses) {
+        if (guesses == null || guesses.size() < 2) return null;
+        List<Set<Integer>> per = new ArrayList<>();
+        for (String g : guesses) {
+            Set<Integer> nums = new java.util.HashSet<>();
+            if (g != null) {
+                Matcher m = Pattern.compile("(?<![\\d.:])(\\d{2})(?![\\d])").matcher(Spoken.numbers(g.toLowerCase(Locale.ROOT)));
+                while (m.find()) nums.add(Integer.parseInt(m.group(1)));
+            }
+            per.add(nums);
+        }
+        for (int[] p : ALIKE)
+            for (int i = 0; i < per.size(); i++)
+                for (int j = 0; j < per.size(); j++)
+                    if (i != j && per.get(i).contains(p[0]) && !per.get(i).contains(p[1]) && per.get(j).contains(p[1]) && !per.get(j).contains(p[0])) return p;
+        return null;
+    }
+
+    /** "Boss, did you say 15 or 50?" */
+    static String doubtQuestion(int[] pair) { return "Boss, did you say " + pair[0] + " or " + pair[1] + "?"; }
+
+    /** The guess that has the number the answer picked ("fifteen", "1 5", "the first one"), or null. */
+    static String pickGuess(List<String> guesses, int[] pair, List<String> answers) {
+        if (guesses == null || pair == null || answers == null) return null;
+        int want = -1;
+        for (String a : answers) {
+            if (a == null) continue;
+            String t = Spoken.numbers(a.toLowerCase(Locale.ROOT)).replaceAll("\\b1\\s+([3-9])\\b", "1$1");
+            boolean small = t.matches(".*\\b" + pair[0] + "\\b.*") || t.matches(".*\\b(?:first|teen|smaller|less|chinna|kam)\\b.*");
+            boolean big = t.matches(".*\\b" + pair[1] + "\\b.*") || t.matches(".*\\b(?:second|ty|bigger|more|pedda|zyada)\\b.*");
+            if (small != big) { want = small ? pair[0] : pair[1]; break; }
+        }
+        if (want < 0) return null;
+        for (String g : guesses) if (g != null && Spoken.numbers(g.toLowerCase(Locale.ROOT)).matches(".*(?<![\\d.:])" + want + "(?![\\d]).*")) return g;
+        return null;
+    }
 
     // ---------- what was heard ----------
 

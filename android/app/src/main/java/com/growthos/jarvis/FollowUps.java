@@ -144,6 +144,17 @@ final class FollowUps {
         return String.format(Locale.ROOT, "%02d:%02d", h, mi);
     }
 
+    /**
+     * "make it 10 minutes" right after starting a timer: the new length in seconds, or -1. Android gives apps no way
+     * to stop a running timer, so Jarvis says so and only starts a second one after a yes.
+     */
+    static int newTimer(VoiceCommand last, String text) {
+        if (last == null || last.type != VoiceCommand.Type.TIMER || text == null) return -1;
+        String v = value(text);
+        int secs = v == null ? -1 : seconds(v);
+        return secs >= 1 && secs <= 86400 && !String.valueOf(secs).equals(last.target) ? secs : -1;
+    }
+
     static int seconds(String value) {
         Matcher m = LENGTH.matcher(value);
         if (!m.matches()) return -1;

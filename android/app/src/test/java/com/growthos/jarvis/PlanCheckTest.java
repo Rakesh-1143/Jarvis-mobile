@@ -216,6 +216,29 @@ public class PlanCheckTest {
         for (String n : new String[]{"no", "nahi", "wait", "hmm", "maybe"}) assertFalse(n, VoiceCommand.isYes(n));
     }
 
+    @Test public void fifteenOrFiftyIsAskedWhenTheGuessesDisagree() {
+        List<String> g = Arrays.asList("set a timer for fifteen minutes", "set a timer for fifty minutes");
+        assertArrayEquals(new int[]{15, 50}, PlanCheck.soundAlike(g));
+        assertEquals("Boss, did you say 15 or 50?", PlanCheck.doubtQuestion(PlanCheck.soundAlike(g)));
+        assertEquals("set a timer for fifteen minutes", PlanCheck.pickGuess(g, new int[]{15, 50}, Arrays.asList("fifteen")));
+        assertEquals("set a timer for fifty minutes", PlanCheck.pickGuess(g, new int[]{15, 50}, Arrays.asList("50")));
+        assertEquals("set a timer for fifteen minutes", PlanCheck.pickGuess(g, new int[]{15, 50}, Arrays.asList("1 5")));
+        assertEquals("set a timer for fifty minutes", PlanCheck.pickGuess(g, new int[]{15, 50}, Arrays.asList("the second one")));
+        assertNull(PlanCheck.pickGuess(g, new int[]{15, 50}, Arrays.asList("hmm")));
+        // The AI's plan is asked about too, even when its number matches one of the guesses.
+        PlanCheck.Verdict v = PlanCheck.check(g, Collections.singletonList(step("TIMER", "900", "")), 0.95, "", null, "");
+        assertEquals("Boss, did you say 15 or 50?", v.ask);
+        assertArrayEquals(new int[]{13, 30}, PlanCheck.soundAlike(Arrays.asList("volume 30", "volume 13")));
+        // Agreeing guesses, one guess, or numbers that don't sound alike: no question.
+        assertNull(PlanCheck.soundAlike(Arrays.asList("timer for 15 minutes", "timer for fifteen minutes")));
+        assertNull(PlanCheck.soundAlike(Collections.singletonList("timer for 15 minutes")));
+        assertNull(PlanCheck.soundAlike(Arrays.asList("timer for 20 minutes", "timer for 25 minutes")));
+        assertNull(PlanCheck.soundAlike(null));
+        assertTrue(PlanCheck.check(Arrays.asList("call 15 people", "call 50 people"), Collections.singletonList(step("TORCH", "on", "")), 0.95, "", null, "").actNow());
+        assertTrue(PlanCheck.usesNumber(VoiceCommand.Type.TIMER));
+        assertFalse(PlanCheck.usesNumber(VoiceCommand.Type.TORCH));
+    }
+
     // ---------- speaking ----------
 
     @Test public void describes() {
