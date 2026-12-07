@@ -152,6 +152,7 @@ public final class WakeWordService extends Service {
     final MailJobs mail = new MailJobs(this);
     final ListenTurns ears = new ListenTurns(this);
     final Conversation talk = new Conversation(this);
+    final LessonCommands lessons = new LessonCommands(this);
     final PowerWatch power = new PowerWatch(this);
     final ServiceNotice notices = new ServiceNotice(this);
     final Speech speech = new Speech(this);
@@ -784,7 +785,18 @@ public final class WakeWordService extends Service {
         return said.isEmpty() || said.split(" ").length > 3 ? null : said;
     }
 
+    // ---------- lessons (see Lessons) ----------
+
+    /** The owner's last request (not a lesson command) and when, for "that was wrong, do it like this …". */
+    String lastRequest = "";
+    long lastRequestAt;
+    /** What Jarvis last did, as written to its log ("opened Spotify", "understood as …"). */
+    String lastResult = "";
+    /** A request the owner said "no" to using a half-matching lesson for: handled once without lessons. */
+    String lessonSkip;
+
     void remember(String heard, String result) {
+        if (result != null && !secretListen) lastResult = result;
         if (heard != null && !heard.isEmpty() && Learning.isMiss(result)) Learning.miss(this, heard);
         SharedPreferences p = prefs(this);
         String line = new java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT).format(new java.util.Date())
