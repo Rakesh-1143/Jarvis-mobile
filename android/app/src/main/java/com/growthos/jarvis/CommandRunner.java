@@ -952,8 +952,7 @@ final class CommandRunner {
         final String screenApp = onScreen;
         final List<AppMatcher.App> appList = apps;
         final String name = WakeWordService.prefs(s).getString(WakeWordService.KEY_NAME, "Boss"), city = WakeWordService.prefs(s).getString(WakeWordService.KEY_CITY, "Hyderabad");
-        final String facts = s.phoneLocked() ? "" : Memory.forPrompt(s); // personal facts stay out while locked
-        final String lessons = s.phoneLocked() ? "" : Lessons.forPrompt(s, heard); // the owner's corrections, most relevant first
+        final String facts = s.phoneLocked() ? "" : Memory.forPrompt(s), lessons = s.phoneLocked() ? "" : Lessons.forPrompt(s, heard); // facts and lessons stay out while locked
         final int myTurn = s.turn;
         VoiceBus.state("Thinking");
         s.ensureMic(); // "Hey Jarvis" can interrupt while waiting for Gemini
