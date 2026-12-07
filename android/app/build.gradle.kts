@@ -81,4 +81,6 @@ dependencies {
     implementation(files("libs/sherpa-onnx.aar"))
     implementation("org.jetbrains.kotlin:kotlin-stdlib:1.9.24")
     testImplementation("junit:junit:4.13.2")
+    // Real org.json for plain-Java tests (Android's copy is only stubs off the phone).
+    testImplementation("org.json:json:20240303")
 }

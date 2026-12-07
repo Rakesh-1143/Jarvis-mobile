@@ -865,12 +865,12 @@ final class CommandRunner {
         if (!GeminiClient.hasKey(s)) {
             // No Gemini: a question is still looked up, like a person would.
             if (Everyday.isQuestion(heard) && GeminiClient.online(s) && !s.phoneLocked()) {
-                s.remember(heard, "looked up on Google (no Gemini key)");
+                s.remember(heard, "looked up on Google (no AI key)");
                 AppOpener.open(s, new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://www.google.com/search?q=" + android.net.Uri.encode(heard))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-                s.say("Here's what Google says, Boss. Save your Gemini key and I'll answer myself.", s::endInteraction);
+                s.say("Here's what Google says, Boss. Save your Gemini or Claude key and I'll answer myself.", s::endInteraction);
                 return;
             }
-            s.remember(heard, "not a known command (no Gemini key)"); s.say("Boss, I didn't understand that. Save your Gemini key in KALKI so I can understand more.", s::endInteraction); return;
+            s.remember(heard, "not a known command (no AI key)"); s.say("Boss, I didn't understand that. Save your Gemini or Claude key in KALKI so I can understand more.", s::endInteraction); return;
         }
         if (!GeminiClient.online(s)) { s.remember(heard, "not a known command (offline)"); s.say("Boss, internet is unavailable. I can still perform offline actions.", s::endInteraction); return; }
         s.updateNotification("Thinking…", false);

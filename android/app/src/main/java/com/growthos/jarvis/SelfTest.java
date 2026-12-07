@@ -54,7 +54,7 @@ final class SelfTest {
 
     /** Live check that the Gemini brain turns a free sentence into an allowed action. Sends one test sentence only. */
     private void brain(Runnable next) {
-        if (!GeminiClient.hasKey(a) || !GeminiClient.online(a)) { info("brain (Gemini) test", "skipped: no key or no internet"); next.run(); return; }
+        if (!GeminiClient.hasKey(a) || !GeminiClient.online(a)) { info("brain (AI) test", "skipped: no key or no internet"); next.run(); return; }
         final List<AppMatcher.App> apps = WakeWordService.launcherApps(a);
         new Thread(() -> {
             List<String> names = new java.util.ArrayList<>();
@@ -131,8 +131,8 @@ final class SelfTest {
         check("WhatsApp chat link can open", wa != null && resolves(Contacts.whatsappChat(wa, "919999999999", "hi")), wa);
         AppMatcher.App claude = AppMatcher.match("claude", apps);
         check("Claude accepts a question", claude != null && resolves(PhoneActions.shareText(claude.packageName, "hi")), null);
-        check("Gemini key available for questions", GeminiClient.hasKey(a), "save it in KALKI Settings, then open KALKI once");
-        if (GeminiClient.hasKey(a)) check("Gemini key stored encrypted", GeminiClient.keyEncrypted(a), "Android Keystore");
+        check(GeminiClient.provider(a).isEmpty() ? "AI key available for questions" : GeminiClient.provider(a) + " key available for questions", GeminiClient.hasKey(a), "save it in KALKI Settings, then open KALKI once");
+        if (GeminiClient.hasKey(a)) check("AI key stored encrypted", GeminiClient.keyEncrypted(a), "Android Keystore");
         check("Calendar permission", perm(Manifest.permission.READ_CALENDAR), "for calendar and briefing");
         check("Call history permission", perm(Manifest.permission.READ_CALL_LOG), "for missed calls and call back");
         check("Calculator works offline", "100".equals(Calc.format(Calc.eval("25 times 4"))), null);

@@ -21,7 +21,7 @@ Thin, secure Android WebView wrapper around the deployed `frontend/`. Package ID
 - Telugu TTS uses `te-IN` when the device has the voice data and safely falls back to `en-IN` only if Telugu TTS data is unavailable. The acknowledgement text is not changed.
 
 ## What you can say (highlights)
-Everything below is understood on the phone itself: fast, and it works offline. Anything else goes to Gemini (with your key) as before.
+Everything below is understood on the phone itself: fast, and it works offline. Anything else goes to the AI with your own key: a free Gemini key (AIza…) or a Claude key (sk-ant-…). Paste it in KALKI Settings or in Jarvis setup → AI key; it is stored encrypted on the phone and you pay your AI provider directly.
 
 | You say | Jarvis does |
 |---|---|
