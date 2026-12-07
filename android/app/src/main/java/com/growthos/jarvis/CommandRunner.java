@@ -473,6 +473,7 @@ final class CommandRunner {
                 if (!WhatsAppSender.running()) { s.remember(heard, "play: Jarvis control is off"); s.say("Boss, turn on Jarvis control in Jarvis setup so I can play videos.", s::endInteraction); return; }
                 int n = Integer.parseInt(c.target);
                 String noun = c.message.isEmpty() ? "one" : c.message;
+                if (noun.matches("one|item|message|result|email|mail") && MailJobs.inboxShown()) { s.mail.run(heard, new VoiceCommand(VoiceCommand.Type.MAIL, "open:" + n)); return; } // after the mail titles
                 String title = noun.matches("one|video|result") ? WhatsAppSender.playVideo(n) : null; // YouTube only
                 if (title != null) {
                     s.remember(heard, "played video " + n + ": " + title);
@@ -738,6 +739,7 @@ final class CommandRunner {
             }
             case TIME: s.remember(heard, "time"); s.say(PhoneActions.time(), s::endInteraction); return;
             case SMS: case CONTACT_ADD: case VIDEO: s.phoneJobs.run(heard, c); return;
+            case MAIL: s.mail.run(heard, c); return;
             case INFO: case EMAIL: case MAP_SEARCH: case NEWS: case CAL_ADD: case RIDE: case OPEN_SCREEN: case CONNECT:
                 s.everydayJobs.everyday(heard, c);
                 return;
@@ -902,6 +904,7 @@ final class CommandRunner {
                     }
                 }
                 if (heard.isEmpty()) { s.remember(heard, "nothing understood"); s.say("Sorry Boss, I didn't catch that.", s::endInteraction); return; }
+                if (asHeard.askBrain) { brain(asHeard.target, java.util.Collections.singletonList(c.target), apps); return; }
                 if (fromBrain) { s.remember(heard, "not understood"); s.say("Sorry Boss, I didn't understand that.", s::endInteraction); return; }
                 brain(heard, guesses, apps);
             }
@@ -970,9 +973,12 @@ final class CommandRunner {
                 StringBuilder what = new StringBuilder();
                 for (VoiceCommand bc : steps) what.append(what.length() > 0 ? ", then " : "").append(bc.type).append(bc.target.isEmpty() ? "" : " " + bc.target);
                 s.remember(heard, "understood as " + what);
+                // Keep jobs still waiting from the same sentence ("…, then this part, then turn on dnd").
+                List<VoiceCommand> later = new ArrayList<>(s.pending);
                 s.pending.clear();
                 for (int i = 1; i < steps.size(); i++) s.pending.add(steps.get(i));
-                s.pendingHeard = heard; s.pendingGuesses = guesses;
+                s.pending.addAll(later);
+                if (later.isEmpty()) { s.pendingHeard = heard; s.pendingGuesses = guesses; }
                 execute(heard, steps.get(0), guesses, appList, true);
             });
         }, "jarvis-brain").start();

@@ -42,6 +42,9 @@ public class ClaudeClientTest {
         assertFalse("current models refuse temperature", c.has("temperature"));
         assertTrue(c.getInt("max_tokens") >= 2048);
         assertEquals("low", c.getJSONObject("output_config").getString("effort"));
+        g.getJSONObject("generationConfig").put(GeminiClient.DEEP, true); // the brain: reading the request thinks more
+        assertEquals("medium", ClaudeClient.fromGemini(g, true).getJSONObject("output_config").getString("effort"));
+        g.getJSONObject("generationConfig").remove(GeminiClient.DEEP);
         assertEquals("default", c.getString("fallbacks"));
         assertFalse(ClaudeClient.fromGemini(g, false).has("fallbacks"));
     }

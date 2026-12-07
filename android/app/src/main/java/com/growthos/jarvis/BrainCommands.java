@@ -55,6 +55,9 @@ final class BrainCommands {
                 return new VoiceCommand(type, t, PhoneJobs.digits(m));
             case VIDEO:
                 return tl.matches("back|selfie|stop") ? new VoiceCommand(type, tl) : null;
+            case MAIL:
+                if (tl.equals("list") || tl.equals("read") || tl.matches("open:[1-6]")) return new VoiceCommand(type, tl);
+                return tl.startsWith("from:") && tl.length() > 5 ? new VoiceCommand(type, tl) : null;
             case MAP_SEARCH:
                 return tl.isEmpty() ? null : new VoiceCommand(type, tl);
             case NEWS:

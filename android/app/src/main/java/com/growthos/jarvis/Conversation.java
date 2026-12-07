@@ -79,6 +79,24 @@ final class Conversation {
             }
             if (pick != null) c = VoiceCommand.message(pick[0], pick[1]);
         }
+        // Several jobs in one sentence (up to 6), every one done: "set an alarm for 6, turn off wifi and play believer".
+        // Parts Jarvis can't read alone go to the AI one by one while the rest run at once.
+        if (!VoiceCommand.runsAsSteps(text) && VoiceCommand.steps(text).size() < 2) {
+            List<String> jobs = MultiTask.parts(text);
+            if (jobs.size() >= 2) {
+                List<VoiceCommand> steps = new java.util.ArrayList<>();
+                for (String j : jobs) {
+                    VoiceCommand v = VoiceCommand.parse(j);
+                    if (v.type == VoiceCommand.Type.UNKNOWN) v.askBrain = true;
+                    steps.add(v);
+                }
+                s.remember(text, "understood as " + steps.size() + " jobs");
+                s.pending.clear();
+                for (int i = 1; i < steps.size(); i++) s.pending.add(steps.get(i));
+                s.pendingHeard = text; s.pendingGuesses = guesses;
+                c = steps.get(0);
+            }
+        }
         // "turn on the torch and set a timer for 5 minutes", "open gmail and turn on dnd": several known commands,
         // done on the phone (no Gemini wait).
         if (c.type == VoiceCommand.Type.UNKNOWN || c.type == VoiceCommand.Type.OPEN_APP && AppMatcher.match(c.target, apps) == null || VoiceCommand.runsAsSteps(text)) {

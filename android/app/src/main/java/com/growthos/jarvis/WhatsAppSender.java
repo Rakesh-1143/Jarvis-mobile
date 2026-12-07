@@ -577,15 +577,32 @@ public final class WhatsAppSender extends AccessibilityService {
 
     /** The n-th row (1 = top) of the main list on screen: a chat, result, product, song or setting. Null if there are fewer. */
     private static AccessibilityNodeInfo nthRow(WhatsAppSender s, int n) {
+        List<AccessibilityNodeInfo> rows = rows(s);
+        return n < 1 || rows.size() < n ? null : rows.get(n - 1);
+    }
+
+    /** The rows of the main list on screen, top to bottom. */
+    private static List<AccessibilityNodeInfo> rows(WhatsAppSender s) {
         AccessibilityNodeInfo root = s == null ? null : s.appRoot();
-        if (root == null || n < 1) return null;
-        AccessibilityNodeInfo list = biggestScrollable(root, 0);
         List<AccessibilityNodeInfo> rows = new ArrayList<>();
+        if (root == null) return rows;
+        AccessibilityNodeInfo list = biggestScrollable(root, 0);
         float minH = 24 * s.getResources().getDisplayMetrics().density;
         collectRows(list != null ? list : root, rows, minH, 0);
-        if (rows.size() < n) return null;
         Collections.sort(rows, (a, b) -> { Rect ra = new Rect(), rb = new Rect(); a.getBoundsInScreen(ra); b.getBoundsInScreen(rb); return Math.abs(ra.top - rb.top) > minH / 2 ? ra.top - rb.top : ra.left - rb.left; });
-        return rows.get(n - 1);
+        return rows;
+    }
+
+    /** All the words of each row on screen (top first, same numbering as {@link #tapNth}), like sender, time, subject of a mail. */
+    static List<List<String>> rowTexts() {
+        List<List<String>> out = new ArrayList<>();
+        for (AccessibilityNodeInfo r : rows(instance)) {
+            List<String> t = new ArrayList<>();
+            collectText(r, t, 0);
+            if (t.isEmpty() && r.getContentDescription() != null) t.add(r.getContentDescription().toString());
+            out.add(t);
+        }
+        return out;
     }
 
     /** Outermost clickable items with some words in them (one per chat, result, product...). */

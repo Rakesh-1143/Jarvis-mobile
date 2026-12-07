@@ -1,0 +1,52 @@
+package com.growthos.jarvis;
+
+import static org.junit.Assert.assertEquals;
+
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import org.junit.Test;
+
+/** One sentence that asks for several jobs is cut into each job, and sentences that are one job stay whole. */
+public class MultiTaskTest {
+    private static void parts(String text, String... expected) {
+        assertEquals(text, Arrays.asList(expected), MultiTask.parts(text));
+    }
+
+    private static void whole(String text) {
+        assertEquals(text, Collections.emptyList(), MultiTask.parts(text));
+    }
+
+    @Test public void fourJobsInOneSentence() {
+        parts("turn on the torch and set a timer for 5 minutes and open youtube and call amma",
+                "turn on the torch", "set a timer for 5 minutes", "open youtube", "call amma");
+    }
+
+    @Test public void commasAndThen() {
+        parts("set an alarm for 6 am, turn off wifi, lower the brightness and play believer",
+                "set an alarm for 6 am", "turn off wifi", "lower the brightness", "play believer");
+        parts("open whatsapp and send hi to ravi and then turn on dnd", "open whatsapp", "send hi to ravi", "turn on dnd");
+    }
+
+    @Test public void sharedVerbIsBorrowed() {
+        parts("turn on wifi and bluetooth", "turn on wifi", "turn on bluetooth");
+    }
+
+    @Test public void shortJobsWithoutVerbs() {
+        parts("volume up and brightness down", "volume up", "brightness down");
+    }
+
+    @Test public void unknownMiddleJobIsKeptForTheAi() {
+        List<String> p = MultiTask.parts("turn off wifi and tell me a joke and set a timer for 2 minutes");
+        assertEquals(Arrays.asList("turn off wifi", "tell me a joke", "set a timer for 2 minutes"), p);
+    }
+
+    @Test public void oneJobSentencesStayWhole() {
+        whole("send message to ravi saying lets meet and have lunch");
+        whole("add milk, eggs and bread to my shopping list");
+        whole("when i say good night turn on dnd and set an alarm for 6 am");
+        whole("search tom and jerry on youtube");
+        whole("send hi to ravi and call me later");
+        whole("remind me at 7 to call amma and buy milk");
+    }
+}

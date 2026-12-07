@@ -145,22 +145,49 @@ final class GeminiClient {
      * Picking a command or a short answer needs little thinking. Returns {field, value} or null for unknown models.
      * Plain Java, unit-tested.
      */
-    static String[] thinkingFor(String model) {
+    static String[] thinkingFor(String model) { return thinkingFor(model, false); }
+
+    /**
+     * deep = working out what a spoken request means (the brain): it pays to think a little longer there, so several
+     * jobs in one sentence, misheard words and follow-ups are read right. Everything else stays quick.
+     */
+    static String[] thinkingFor(String model, boolean deep) {
         if (model == null) return null;
-        if (model.startsWith("gemini-3")) return new String[]{"thinkingLevel", "low"};
-        if (model.startsWith("gemini-2.5-flash")) return new String[]{"thinkingBudget", "0"};
+        if (model.startsWith("gemini-3")) return new String[]{"thinkingLevel", deep ? "medium" : "low"};
+        if (model.startsWith("gemini-2.5-flash")) return new String[]{"thinkingBudget", deep ? (model.contains("lite") ? "512" : "1024") : "0"};
         return null;
     }
 
+    /** Marks a request (in generationConfig) as one that should think harder; never sent to Google. */
+    static final String DEEP = "jarvisDeepThinking";
+
+    /** True when the request asks to think harder (see {@link #DEEP}). */
+    static boolean deep(JSONObject body) {
+        JSONObject g = body == null ? null : body.optJSONObject("generationConfig");
+        return g != null && g.optBoolean(DEEP, false);
+    }
+
+    /** The same request with no thinking setting (for a model that refused it). */
+    private static JSONObject withoutThinking(JSONObject sent) {
+        try {
+            JSONObject b = new JSONObject(sent.toString());
+            JSONObject g = b.optJSONObject("generationConfig");
+            if (g != null) g.remove("thinkingConfig");
+            return b;
+        } catch (Exception e) { return sent; }
+    }
+
     /** The request for this model, with its thinking setting when it takes one. */
-    private static JSONObject forModel(JSONObject body, String model) {
-        String[] t = noThinking.contains(model) ? null : thinkingFor(model);
-        if (t == null) return body;
+    static JSONObject forModel(JSONObject body, String model) {
+        boolean deep = deep(body);
+        String[] t = noThinking.contains(model) ? null : thinkingFor(model, deep);
+        if (t == null && !deep) return body;
         try {
             JSONObject b = new JSONObject(body.toString());
             JSONObject g = b.optJSONObject("generationConfig");
             if (g == null) { g = new JSONObject(); b.put("generationConfig", g); }
-            if (g.has("thinkingConfig")) return body; // the caller chose its own
+            g.remove(DEEP);
+            if (t == null || g.has("thinkingConfig")) return b; // the caller chose its own
             g.put("thinkingConfig", new JSONObject().put(t[0], "thinkingBudget".equals(t[0]) ? (Object) Integer.valueOf(t[1]) : t[1]));
             return b;
         } catch (Exception e) { return body; }
@@ -272,7 +299,7 @@ final class GeminiClient {
                 Reply r = post(key, model, sent, (int) Math.max(4000, Math.min(readMs, deadline - now)));
                 if (r.code == 400 && sent != body && r.body != null && r.body.toLowerCase(java.util.Locale.ROOT).contains("thinking")) {
                     noThinking.add(model); // this model doesn't take the setting: ask again plainly
-                    r = post(key, model, body, (int) Math.max(4000, Math.min(readMs, deadline - android.os.SystemClock.elapsedRealtime())));
+                    r = post(key, model, withoutThinking(sent), (int) Math.max(4000, Math.min(readMs, deadline - android.os.SystemClock.elapsedRealtime())));
                 }
                 if (r.code == 200) {
                     try {
@@ -396,7 +423,8 @@ final class GeminiClient {
             + "the time, the app on screen, installed app names, and facts the user asked you to remember. "
             + "Work out what the user really wants and reply with ONE JSON object only:\n"
             + "{\"actions\":[{\"action\":\"...\",\"target\":\"...\",\"message\":\"...\"}],\"answer\":\"...\",\"live\":false}\n"
-            + "actions: 0 to 3 steps, run in order (for example 'set alarm at 6 and turn on torch' = 2 steps). Use \"\" for unused fields. "
+            + "actions: 0 to 6 steps, run in order (for example 'set alarm at 6 and turn on torch' = 2 steps). Every job the user asked for "
+            + "becomes its own action: never drop or merge one. Use \"\" for unused fields. "
             + "answer: what to say. With no actions it is the full spoken reply. With actions leave it \"\" (each action speaks for itself).\n"
             + "live: true only when the answer needs fresh facts from the internet (news, scores, prices, today's events, opening hours).\n"
             + "Allowed actions and fields:\n"
@@ -423,13 +451,19 @@ final class GeminiClient {
             + "SETTINGS target=wifi|bluetooth|mobile data|hotspot|location|display|sound|battery|apps|storage|security|date and time|airplane mode. "
             + "ALARM target=HH:MM 24-hour. TIMER target=seconds. REMINDER target=HH:MM 24-hour or +seconds from now, message=what to remind. "
             + "CALCULATE message=maths using digits and + - * / ^ ( ) (for sums only). "
-            + "READ_NOTIFICATIONS target=app name or \"\". NOTE message=text to save. READ_NOTES. CLEAR_NOTES. "
+            + "READ_NOTIFICATIONS target=app name or \"\". MAIL target=list (read only the sender and subject of the newest emails)|open:1-6 (open that email from the top and read all of it)|from:<sender> (open the newest email from them and read all of it)|read (read the email open on screen in full). Use MAIL, not READ_NOTIFICATIONS, for emails, inbox or Gmail. NOTE message=text to save. READ_NOTES. CLEAR_NOTES. "
             + "REMEMBER message=a fact about the user to keep (never passwords, PINs, OTPs or bank details). FORGET target=words of the fact, or everything. READ_MEMORY. "
             + "NAVIGATE target=place. WEATHER target=city or \"\". PHOTO target=photo|selfie. SET_NAME target=what to call the user (message=city to set the weather city instead). "
             + "SCREEN_TASK message=the whole job in the user's words, for jobs that need several taps, typing or scrolling inside apps "
             + "(for example 'open Amazon, search shoes and add the first one to cart', 'in Settings turn on dark mode', 'like the first post on Instagram'). "
             + "Use simpler actions when one or two of them can do it.\n"
             + "SPEECH_SPEED target=faster|slower|normal. CHANGE_VOICE target=next|default (Jarvis's speaking voice). HELP. STOP_LISTENING (turn Jarvis off completely). END_SESSION (stop jarvis / that's all: end the conversation). CANCEL. REPEAT.\n"
+            + "How to think before you reply (silently; the reply is only the JSON):\n"
+            + "1. Read all the guesses. Repair recognizer mistakes using sound-alike words, the app on screen, the time and the conversation so far.\n"
+            + "2. Split the request into every separate job (joined by and, then, also, commas, or Telugu/Hindi words like tarvata, aur). Count them, and make sure every one becomes an action in the order said.\n"
+            + "3. For each job pick the single best allowed action and fill its fields exactly as described; check times, numbers and names against what was said.\n"
+            + "4. If one job is impossible or unclear, still do the others, and leave that one out rather than guessing wildly.\n"
+            + "5. For questions, give the correct, specific answer first; work maths, dates and unit conversions out step by step; if you are not sure of a fact, say so instead of guessing.\n"
             + "Rules:\n"
             + "- Pick the guess that makes most sense. Fix misheard app names to the closest installed app (cloud=Claude, what's up=WhatsApp, you tube=YouTube, insta=Instagram).\n"
             + "- To play, watch, find or listen to something in an app ('put on some Arijit Singh songs on YouTube', 'play Leo trailer', 'find shoes on Amazon'), use SEARCH with target=that app and message=what to find. OPEN_APP is only for opening the app with nothing to find.\n"
@@ -499,9 +533,9 @@ final class GeminiClient {
             JSONObject body = new JSONObject()
                     .put("systemInstruction", new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("text", sys))))
                     .put("contents", contents)
-                    .put("generationConfig", new JSONObject().put("maxOutputTokens", 1024).put("temperature", 0.2).put("responseMimeType", "application/json"));
-            // Short budget: the user is waiting, and the offline commands still work if Gemini is slow.
-            String text = generate(c, body, 12000, 14000, t -> parseBrain(t) != null, null);
+                    .put("generationConfig", new JSONObject().put("maxOutputTokens", 4096).put("temperature", 0.2).put("responseMimeType", "application/json").put(DEEP, true));
+            // Thinks a little (reading the request right matters most), within a budget the user will wait for.
+            String text = generate(c, body, 20000, 24000, t -> parseBrain(t) != null, null);
             if (text == null) return null;
             Brain r = parseBrain(text);
             String first = guesses.isEmpty() || guesses.get(0) == null ? "" : guesses.get(0);
@@ -582,7 +616,7 @@ final class GeminiClient {
             JSONArray acts = o.optJSONArray("actions");
             if (acts == null && o.has("action")) acts = new JSONArray().put(o);
             if (acts != null) {
-                for (int i = 0; i < acts.length() && b.actions.size() < 3; i++) {
+                for (int i = 0; i < acts.length() && b.actions.size() < MultiTask.MAX; i++) {
                     JSONObject x = acts.optJSONObject(i);
                     if (x == null) continue;
                     String act = x.optString("action", "").trim().toUpperCase(java.util.Locale.ROOT);
