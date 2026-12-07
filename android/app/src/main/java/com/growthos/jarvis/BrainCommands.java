@@ -34,7 +34,7 @@ final class BrainCommands {
                 if (tl.equals("cloud")) tl = "claude";
                 return tl.isEmpty() || m.isEmpty() ? null : new VoiceCommand(type, tl, m);
             case TYPE: case NOTE: case SCREEN_TASK:
-                return m.isEmpty() ? null : new VoiceCommand(type, "", m);
+                return m.isEmpty() || type == VoiceCommand.Type.TYPE && AgentRules.saysSecret(m) ? null : new VoiceCommand(type, "", m);
             case SCROLL:
                 return tl.equals("up") || tl.equals("down") ? new VoiceCommand(type, tl) : tl.isEmpty() ? new VoiceCommand(type, "down") : null;
             case PLAY_ITEM: {
@@ -121,7 +121,7 @@ final class BrainCommands {
             case NOTIF_CLEAR: case FIND_PHONE: case READINESS:
                 return new VoiceCommand(type, "");
             case TYPE_IN:
-                return m.isEmpty() || AgentRules.looksSecret(m) ? null : new VoiceCommand(type, tl, m);
+                return m.isEmpty() || AgentRules.saysSecret(m) ? null : new VoiceCommand(type, tl, m);
             case SCREEN_CMD:
                 return tl.matches("enter:[a-z]+|scroll_top|scroll_bottom|scroll_left|scroll_right|zoom_in|zoom_out|hide_keyboard|refresh|(?:long|double):[^:]{0,40}|(?:find|findtap|paste):[^:]{1,40}|dismiss|which_app|app_info|uninstall|wa_number|open_link|read_all|save_number(?::[^:]{1,30})?") ? new VoiceCommand(type, tl) : null;
             case COPY_TEXT:

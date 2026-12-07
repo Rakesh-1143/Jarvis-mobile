@@ -121,6 +121,9 @@ public final class AppMatcher {
         return a != null && (" " + norm(a.label) + " ").contains(" " + norm(person).replaceFirst("^(the|my)\\s+", "") + " ") || a != null && isRelation(person);
     }
 
+    /** "amma", "my wife", "dad": a family or relation word rather than a name. */
+    static boolean isRelationWord(String person) { return person != null && isRelation(person); }
+
     private static boolean isRelation(String person) {
         String q = norm(person).replaceFirst("^(the|my)\\s+", "");
         for (String[] g : RELATIONS) for (String w : g) if (w.equals(q)) return true;
@@ -148,23 +151,57 @@ public final class AppMatcher {
     }
 
     private static App find(String q, List<App> apps) {
-        String cq = compact(q);
         App best = null; int bestScore = 0;
         for (App a : apps) {
-            String l = norm(a.label), cl = compact(a.label);
-            int score;
-            if (cl.equals(cq)) score = 100;
-            else if (l.startsWith(q + " ") || cl.startsWith(cq) && cq.length() >= 4) score = 80;
-            else if ((" " + l + " ").contains(" " + q + " ")) score = 70;
-            else if (cq.length() >= 5 && cl.contains(cq)) score = 65; // "hotstar" in "JioHotstar"
-            else if (similarity(cq, cl) >= 0.8) score = 60;
-            else if (soundsAlike(q, l)) score = 50;
-            // A one-word name heard slightly wrong ("raavi" for "Ravi Kumar"): close to the label's first word.
-            else score = cq.length() >= 4 && !q.contains(" ") && similarity(cq, compact(l.split(" ")[0])) >= 0.8 ? 45 : 0;
+            int score = score(q, a.label);
             // Prefer shorter labels on ties ("Maps" over "Maps Go").
             if (score > bestScore || score == bestScore && score > 0 && best != null && a.label.length() < best.label.length()) { best = a; bestScore = score; }
         }
         return bestScore > 0 ? best : null;
+    }
+
+    /** How well the spoken words q (already normalised) name this label: 100 exact, 0 not at all. */
+    private static int score(String q, String label) {
+        String cq = compact(q), l = norm(label), cl = compact(label);
+        if (cl.equals(cq)) return 100;
+        if (l.startsWith(q + " ") || cl.startsWith(cq) && cq.length() >= 4) return 80;
+        if ((" " + l + " ").contains(" " + q + " ")) return 70;
+        if (cq.length() >= 5 && cl.contains(cq)) return 65; // "hotstar" in "JioHotstar"
+        if (similarity(cq, cl) >= 0.8) return 60;
+        if (soundsAlike(q, l)) return 50;
+        // A one-word name heard slightly wrong ("raavi" for "Ravi Kumar"): close to the label's first word.
+        return cq.length() >= 4 && !q.contains(" ") && similarity(cq, compact(l.split(" ")[0])) >= 0.8 ? 45 : 0;
+    }
+
+    /**
+     * Every contact that fits the spoken name equally well, when more than one does and none is an exact match:
+     * "Ravi" with "Ravi Kumar" and "Ravi Teja" saved gives both, so Jarvis asks which one instead of picking the
+     * shorter name. An empty list means the name is clear (or matches nobody): use {@link #matchName}.
+     * At most 3, best first.
+     */
+    public static List<App> sameNameChoices(String spoken, List<App> people) {
+        List<App> out = new java.util.ArrayList<>();
+        if (spoken == null || people == null) return out;
+        String q = norm(spoken).replaceFirst("^(the|my|to|tu|two|too)\\s+", "").replaceFirst("\\s+(garu|gaaru|ji|sir)$", "");
+        if (q.isEmpty() || isRelation(q)) return out;
+        int best = 0;
+        for (App a : people) best = Math.max(best, score(q, a.label));
+        if (best == 0 || best == 100) return out;
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (App a : people) {
+            // The same person saved twice (two numbers, one name) is no real choice.
+            if (score(q, a.label) == best && seen.add(norm(a.label))) out.add(a);
+        }
+        if (out.size() < 2) { out.clear(); return out; }
+        out.sort((x, y) -> Integer.compare(x.label.length(), y.label.length()));
+        return out.size() > 3 ? new java.util.ArrayList<>(out.subList(0, 3)) : out;
+    }
+
+    /** "Boss, I have 2 contacts called Ravi: Ravi Kumar or Ravi Teja? Say the name, or first or second." */
+    static String whichOne(String spoken, List<App> choices) {
+        StringBuilder b = new StringBuilder("Boss, I have ").append(choices.size()).append(" contacts called ").append(spoken.trim()).append(": ");
+        for (int i = 0; i < choices.size(); i++) b.append(i == 0 ? "" : i == choices.size() - 1 ? " or " : ", ").append(choices.get(i).label);
+        return b.append("? Say the name, or say ").append(choices.size() == 2 ? "first or second." : "first, second or third.").toString();
     }
 
     /**

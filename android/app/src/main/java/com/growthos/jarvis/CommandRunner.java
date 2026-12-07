@@ -18,7 +18,9 @@ import java.util.Locale;
 final class CommandRunner {
     private final WakeWordService s;
 
-    CommandRunner(WakeWordService s) { this.s = s; }
+    private final PlanRunner plans;
+
+    CommandRunner(WakeWordService s) { this.s = s; this.plans = new PlanRunner(s, this); }
 
     /**
      * In a call: speaker or mute. Android doesn't let other apps switch these for a phone call, so with Jarvis control
@@ -105,6 +107,9 @@ final class CommandRunner {
         }
         // Remember what was done, for "do it again", "undo that" and "turn it off" (not during automations).
         if (VoiceCommand.remembered(c.type) && !s.quietRun && !"automation".equals(s.pendingHeard)) { s.lastAction = c; s.lastActionHeard = heard; s.lastActionAt = SystemClock.elapsedRealtime(); }
+        // A command understood on the phone is told to the AI's conversation too, so "make it 7" or "call him" right
+        // after is read with it. Only plain, non-private commands (no message text, notes or reminders).
+        if (!fromBrain && FollowUps.shareWithAi(c.type) && heard != null && !AgentRules.looksSecret(heard)) GeminiClient.noteLocal(heard, c.type.name(), c.target, "");
         if (OrganizerCommands.handles(c.type)) { s.organizer.run(heard, c, guesses, apps, fromBrain); return; }
         if (ScheduledMessageCommands.handles(c.type)) { s.later.run(heard, c, guesses); return; }
         switch (c.type) {
@@ -802,6 +807,8 @@ final class CommandRunner {
                             heard.toLowerCase(java.util.Locale.ROOT).contains("video") ? "video" : "voice"));
                     return;
                 }
+                // "call him" / "usko call karo" right after messaging or reading someone: that person (Jarvis still asks first).
+                if (c.target.matches("(?:him|her|them)") && s.recentPerson() != null) { s.people.callSomeone(heard, s.recentPerson()); return; }
                 if (!fromBrain && s.people.unknownPerson(c, guesses)) { brain(heard, guesses, apps); return; }
                 s.people.callSomeone(heard, c.target);
                 return;
@@ -917,7 +924,10 @@ final class CommandRunner {
      * allowed actions, or answers the question. Its choice is checked by VoiceCommand.fromBrain, and
      * risky actions still ask first (calls, messages). Only words and app names are sent, never audio.
      */
-    void brain(String heard, List<String> guesses, List<AppMatcher.App> apps) {
+    void brain(String heard, List<String> guesses, List<AppMatcher.App> apps) { brain(heard, guesses, apps, false); }
+
+    /** secondTry = the AI already asked its one question for this request, so it doesn't ask again. */
+    void brain(String heard, List<String> guesses, List<AppMatcher.App> apps, final boolean secondTry) {
         if (!GeminiClient.hasKey(s)) {
             // No Gemini: a question is still looked up, like a person would.
             if (Everyday.isQuestion(heard) && GeminiClient.online(s) && !s.phoneLocked()) {
@@ -958,29 +968,32 @@ final class CommandRunner {
                 if (s.mode != WakeWordService.Mode.RESPONDING || myTurn != s.turn) return; // interrupted by a new command
                 if (r == null) { s.remember(heard, "brain unavailable: " + GeminiClient.lastProblem); s.say(GeminiClient.problemText(), s::endInteraction); return; }
                 List<VoiceCommand> steps = new ArrayList<>();
+                int invalid = 0;
                 for (String[] x : r.actions) {
                     VoiceCommand bc = VoiceCommand.fromBrain(x[0], x[1], x[2]);
-                    if (bc == null) { s.remember(heard, "brain gave invalid step " + x[0] + " " + x[1]); continue; }
+                    if (bc == null) { s.remember(heard, "brain gave invalid step " + x[0] + " " + x[1]); invalid++; continue; }
                     steps.add(bc);
+                }
+                // The AI asked its own question (it needs a name, a time, an amount ...): ask it, then think again with the answer.
+                if (steps.isEmpty() && invalid == 0 && !r.question.isEmpty() && liveAnswer == null) {
+                    if (secondTry) { s.remember(heard, "still unclear after asking"); s.say("Sorry Boss, I'm still not sure. Please say the whole request again.", s::endInteraction); return; }
+                    plans.clarify(heard, guesses, appList, r.question);
+                    return;
                 }
                 if (steps.isEmpty()) {
                     String ans = liveAnswer != null ? liveAnswer : r.answer;
                     s.remember(heard, liveAnswer != null ? "answered (live)" : "answered");
                     GeminiClient.noteSpoken(ans);
-                    if (ans.isEmpty()) { s.say("Sorry Boss, I didn't understand that.", s::endInteraction); return; }
+                    if (ans.isEmpty()) { s.say(invalid > 0 ? "Sorry Boss, I couldn't do that. Please say it another way." : "Sorry Boss, I didn't understand that.", s::endInteraction); return; }
                     s.say(ans, () -> s.followUp(appList));
                     return;
                 }
-                StringBuilder what = new StringBuilder();
-                for (VoiceCommand bc : steps) what.append(what.length() > 0 ? ", then " : "").append(bc.type).append(bc.target.isEmpty() ? "" : " " + bc.target);
-                s.remember(heard, "understood as " + what);
-                // Keep jobs still waiting from the same sentence ("…, then this part, then turn on dnd").
-                List<VoiceCommand> later = new ArrayList<>(s.pending);
-                s.pending.clear();
-                for (int i = 1; i < steps.size(); i++) s.pending.add(steps.get(i));
-                s.pending.addAll(later);
-                if (later.isEmpty()) { s.pendingHeard = heard; s.pendingGuesses = guesses; }
-                execute(heard, steps.get(0), guesses, appList, true);
+                // Self-check before acting: times, numbers and names must match the words heard; unsure plans are read back.
+                PlanCheck.Verdict v = PlanCheck.check(guesses, steps, r.confidence, r.question, s.recentPerson(), facts);
+                if (invalid > 0) v.skipped.add(invalid == 1 ? "I couldn't do one part of that." : "I couldn't do " + invalid + " parts of that.");
+                s.remember(heard, "understood as " + PlanRunner.plan(steps) + " (confidence " + Math.round(r.confidence * 100) + "%)"
+                        + (v.ask != null ? "; asking: " + v.ask : v.confirm != null ? "; confirming" : "") + (v.skipped.isEmpty() ? "" : "; skipped: " + v.skippedNote()));
+                plans.act(heard, v, steps, guesses, appList, secondTry);
             });
         }, "jarvis-brain").start();
     }

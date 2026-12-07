@@ -27,6 +27,8 @@ final class PeopleActions {
             return;
         }
         List<AppMatcher.App> people = Contacts.withNumbers(s);
+        // "message Ravi" with Ravi Kumar and Ravi Teja saved: ask which one, never pick one by itself.
+        if (askWhich(heard, c.target, people, "Okay Boss, not sent.", p -> sendMessage(heard, new VoiceCommand(c.type, p.label, c.message), java.util.Collections.emptyList()))) return;
         AppMatcher.App who = AppMatcher.matchName(c.target, people);
         VoiceCommand used = c;
         // Another guess of the recognizer may have the name right.
@@ -64,6 +66,7 @@ final class PeopleActions {
                 return;
             }
             s.remember(heard, "sending to " + person.label + ": " + text);
+            s.notePerson(person.label); // "call him" right after means this person
             WhatsAppSender.arm(pkg, text);
             AppOpener.open(s, Contacts.whatsappChat(pkg, person.packageName, text));
             s.endInteraction();
@@ -159,7 +162,9 @@ final class PeopleActions {
         String pkg = Contacts.whatsappPackage(s);
         if (pkg == null) { s.remember(heard, "WhatsApp not installed: SMS instead"); s.phoneJobs.sms(heard, c.target, c.message); return; }
         if (!Contacts.allowed(s)) { s.remember(heard, "contacts permission needed"); s.say("Boss, please allow contacts in Jarvis setup.", s::endInteraction); return; }
-        AppMatcher.App p = AppMatcher.matchName(c.target, Contacts.withNumbers(s));
+        List<AppMatcher.App> people = Contacts.withNumbers(s);
+        if (askWhich(heard, c.target, people, "Okay Boss, not calling.", x -> whatsappCall(heard, new VoiceCommand(c.type, x.label, c.message)))) return;
+        AppMatcher.App p = AppMatcher.matchName(c.target, people);
         if (p == null) { s.remember(heard, "contact not found: " + c.target); s.say("Boss, I couldn't find " + c.target + " in your contacts.", s::endInteraction); return; }
         boolean video = "video".equals(c.message);
         String kind = video ? "video call" : "voice call";
@@ -187,11 +192,32 @@ final class PeopleActions {
         if (digits.replace("+", "").length() >= 3 && who.replaceAll("[0-9+\\s-]", "").isEmpty()) { number = digits; name = who; }
         else {
             if (!Contacts.allowed(s)) { s.remember(heard, "contacts permission needed"); s.say("Boss, please allow contacts in Jarvis setup.", s::endInteraction); return; }
-            AppMatcher.App p = AppMatcher.matchName(who, Contacts.withNumbers(s));
+            List<AppMatcher.App> people = Contacts.withNumbers(s);
+            if (askWhich(heard, who, people, "Okay Boss, not calling.", x -> callNumber(heard, x.label, x.packageName))) return;
+            AppMatcher.App p = AppMatcher.matchName(who, people);
             if (p == null) { suggest(heard, who); return; }
             name = p.label; number = p.packageName;
         }
         callNumber(heard, name, number);
+    }
+
+    /**
+     * When the spoken name fits several contacts equally well ("Ravi": Ravi Kumar and Ravi Teja), asks which one and
+     * runs {@code then} with the one picked. True when it asked (the caller stops); false when the name is clear.
+     */
+    private boolean askWhich(String heard, String who, List<AppMatcher.App> people, String noWords, java.util.function.Consumer<AppMatcher.App> then) {
+        final List<AppMatcher.App> choices = AppMatcher.sameNameChoices(who, people);
+        if (choices.isEmpty()) return false;
+        final List<String> labels = new java.util.ArrayList<>();
+        for (AppMatcher.App a : choices) labels.add(a.label);
+        s.remember(heard, "several contacts fit " + who + ": " + labels);
+        s.say(AppMatcher.whichOne(who, choices), () -> s.listen(r -> {
+            int pick = -1;
+            for (String g : r) { pick = NameSuggest.pick(g, labels); if (pick >= 0) break; }
+            if (pick < 0) { s.remember(heard, "no contact picked"); s.say(noWords, s::endInteraction); return; }
+            then.accept(choices.get(pick));
+        }));
+        return true;
     }
 
     /** "Call Ravee": no such contact, so offer the names spelled or sounding like it, and call the one picked. */
@@ -244,6 +270,7 @@ final class PeopleActions {
             boolean yes = false;
             for (String g : r) if (g != null && (VoiceCommand.isYes(g) || g.trim().toLowerCase(java.util.Locale.ROOT).matches("(?:yes\\s+)?call(?:\\s+(?:him|her|them|it|now))?"))) { yes = true; break; }
             if (!yes) { s.remember(heard, "call to " + label + " cancelled"); s.say("Okay Boss, not calling.", s::endInteraction); return; }
+            s.notePerson(label); // "message him" right after means this person
             boolean direct = PhoneActions.canCall(s);
             s.remember(heard, (direct ? "calling " : "dialer opened for ") + label);
             AppOpener.open(s, PhoneActions.call(s, n));

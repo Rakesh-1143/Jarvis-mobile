@@ -95,6 +95,11 @@ public final class AgentRules {
 
     public static boolean looksSecret(String text) { return text != null && SECRET.matcher(text.trim()).matches(); }
 
+    /** "my password is hunter2", "the otp is 4567", "pin: 1234": a secret said in words, never typed or kept. */
+    private static final Pattern SECRET_PHRASE = Pattern.compile("(?i)\\b(?:password|passcode|passwd|pin|mpin|upi pin|atm pin|otp|cvv)\\s*(?:is|=|:|hai|ga)\\s*\\S+");
+
+    public static boolean saysSecret(String text) { return text != null && (looksSecret(text) || SECRET_PHRASE.matcher(text).find()); }
+
     private static final Pattern LONG_DIGITS = Pattern.compile("\\d[\\d\\s-]{2,}\\d");
     private static final Pattern EMAIL = Pattern.compile("[\\w.+-]+@[\\w-]+\\.[\\w.]+");
 

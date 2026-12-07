@@ -65,6 +65,35 @@ final class Conversation {
                 if (c.type == VoiceCommand.Type.UNKNOWN && gc.type != VoiceCommand.Type.UNKNOWN) { c = gc; text = g; }
             }
         }
+        // "make it 7" right after "set an alarm for 6", "actually 50" after the volume: change what was just done.
+        // Not after an unsure wake without the name: that may be the TV.
+        if (c.type == VoiceCommand.Type.UNKNOWN && (!s.softWake || s.sessionListen || s.softWakeHadName)) {
+            VoiceCommand last = SystemClock.elapsedRealtime() - s.lastActionAt < WakeWordService.LAST_ACTION_MS ? s.lastAction : null;
+            int timer = FollowUps.newTimer(last, text);
+            if (timer > 0) {
+                final VoiceCommand next = new VoiceCommand(VoiceCommand.Type.TIMER, String.valueOf(timer));
+                final String said = text;
+                s.remember(text, "asked before a second timer of " + timer + " s");
+                s.say("Boss, Android doesn't let me stop the timer that's running. Should I start a new " + PlanCheck.spokenLength(timer)
+                        + " timer as well? Stop the old one in the Clock app.", () -> s.listen(r -> {
+                    boolean yes = false;
+                    for (String g : r) if (g != null && VoiceCommand.isYes(g)) { yes = true; break; }
+                    if (!yes) { s.say("Okay Boss.", s::endInteraction); return; }
+                    s.commands.execute(said, next, guesses, null, true);
+                }));
+                return;
+            }
+            List<VoiceCommand> changed = FollowUps.adjust(last, text);
+            if (changed != null && !changed.isEmpty()) {
+                s.remember(text, "changes the last " + last.type + " " + last.target);
+                s.pending.clear();
+                for (int i = 1; i < changed.size(); i++) s.pending.add(changed.get(i));
+                s.pendingHeard = text; s.pendingGuesses = guesses;
+                s.session.touch(SystemClock.elapsedRealtime());
+                s.commands.execute(text, changed.get(0), guesses, apps, true);
+                return;
+            }
+        }
         // "message Amma I'm coming", "tell Ravi I'll be late": the contacts say where the name ends.
         if (c.type == VoiceCommand.Type.UNKNOWN && Contacts.allowed(s)) {
             List<String[]> splits = Everyday.messageSplits(text.toLowerCase(Locale.ROOT));
@@ -131,7 +160,23 @@ final class Conversation {
         if (s.softWake && !s.sessionListen && c.type != VoiceCommand.Type.UNKNOWN) s.session.start(SystemClock.elapsedRealtime());
         s.softWake = false;
         s.session.touch(SystemClock.elapsedRealtime());
+        // "set a timer for fifteen minutes" heard as 15 by one guess and 50 by another: ask, never pick one.
+        final int[] doubt = PlanCheck.usesNumber(c.type) ? PlanCheck.soundAlike(guesses) : null;
+        if (doubt != null) { askNumber(text, guesses, doubt); return; }
         s.commands.execute(text, c, guesses, apps, false);
+    }
+
+    /** Asks "did you say 15 or 50?" and runs the guess with the number picked; anything unclear does nothing. */
+    private void askNumber(String text, List<String> guesses, int[] pair) {
+        s.remember(text, "unsure of the number: " + pair[0] + " or " + pair[1]);
+        s.pending.clear();
+        s.say(PlanCheck.doubtQuestion(pair), () -> s.listen(r -> {
+            String pick = PlanCheck.pickGuess(guesses, pair, r);
+            if (pick == null) { s.remember(text, "number not picked"); s.say("Okay Boss, please say it again.", s::endInteraction); return; }
+            List<String> one = new ArrayList<>();
+            one.add(pick);
+            handleCommand(one);
+        }));
     }
 
     /** A quiet listen heard nothing: end silently (conversation mode then listens again, slower after many misses). */
