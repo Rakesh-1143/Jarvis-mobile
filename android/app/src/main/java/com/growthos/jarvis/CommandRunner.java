@@ -641,6 +641,10 @@ final class CommandRunner {
                 return;
             case NAVIGATE: {
                 final String place = c.target;
+                // "take me to instagram": an installed app by that exact name is meant, not a place on the map.
+                if (apps != null) for (AppMatcher.App a : apps) {
+                    if (a.label.equalsIgnoreCase(place.trim())) { execute(heard, new VoiceCommand(VoiceCommand.Type.OPEN_APP, a.label), guesses, apps, fromBrain); return; }
+                }
                 s.remember(heard, "navigate to " + place);
                 s.say("Starting directions to " + place + ".", () -> { AppOpener.open(s, PhoneActions.navigate(place)); s.endInteraction(); });
                 return;
