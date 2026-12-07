@@ -27,6 +27,7 @@ Everything below is understood on the phone itself: fast, and it works offline. 
 |---|---|
 | "amma ki call cheyyi", "call mom" (finds "Amma"), "call nanna", "call akka" | Calls the right person; asks before every call |
 | "ravi ki hi ani message pampu", "send message to Ravi saying I'm on the way" | WhatsApp message; you confirm |
+| "after 10 minutes send a WhatsApp message to Ravi saying hi", "at 5 pm message Amma saying happy birthday", "10 nimishala tarvata ravi ki hi ani message pampu", "list my scheduled messages", "cancel the message to Ravi" | **Scheduled WhatsApp message, sent by itself**: you say yes once when you set it; at the time Jarvis announces it (with a Cancel button), opens the chat and presses Send. Needs Jarvis control on. If the phone is locked with a PIN then, it sends right after you unlock. See [WHATSAPP_SCHEDULE.md](../WHATSAPP_SCHEDULE.md) |
 | "time entha", "volume penchu", "torch on cheyyi", "music aapu", "selfie theeyi" | Telugu-English commands |
 | "set a timer for five minutes", "wake me up at half past six", "remind me in half an hour to call Ravi" | Numbers said as words |
 | "play believer", "play kesariya on spotify", "believer song pettu" | **Starts the song**: YouTube Music or Spotify play it straight away; on YouTube, Jarvis control taps the first video once the results are on screen |

@@ -74,6 +74,8 @@ public final class WakeWordService extends Service {
         if (w == null) return;
         w.main.post(() -> { if (w.ttsReady && w.tts != null && w.mode != Mode.RESPONDING) w.tts.speak(text, TextToSpeech.QUEUE_ADD, new Bundle(), "jarvis-note"); });
     }
+    /** True while the user is talking with Jarvis (a scheduled message waits for that to finish). */
+    static boolean talking() { WakeWordService w = instance; return w != null && running && w.mode == Mode.RESPONDING; }
     static volatile String state = "Off";
     /** Live values for the setup screen (same process; nothing is stored). */
     static volatile float liveDb = -120f, liveScore, bestScore, liveMatch, bestMatch;
@@ -146,6 +148,7 @@ public final class WakeWordService extends Service {
     final EverydayJobs everydayJobs = new EverydayJobs(this);
     final PhoneJobActions phoneJobs = new PhoneJobActions(this);
     final PeopleActions people = new PeopleActions(this);
+    final ScheduledMessageCommands later = new ScheduledMessageCommands(this);
     final MailJobs mail = new MailJobs(this);
     final ListenTurns ears = new ListenTurns(this);
     final Conversation talk = new Conversation(this);

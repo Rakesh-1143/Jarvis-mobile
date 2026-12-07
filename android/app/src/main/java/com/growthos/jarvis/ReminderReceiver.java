@@ -15,6 +15,7 @@ public final class ReminderReceiver extends BroadcastReceiver {
 
     @Override public void onReceive(Context c, Intent intent) {
         String action = intent.getAction();
+        if (ScheduledSender.ACTION_CANCEL.equals(action)) { ScheduledSender.onAction(c, intent); return; }
         if (!AutomationStore.ACTION_FIRE.equals(action)) return;
         String id = intent.getStringExtra("id"); if (id == null) return;
         JSONObject r = AutomationStore.find(c, id); if (r == null) return;
@@ -24,6 +25,7 @@ public final class ReminderReceiver extends BroadcastReceiver {
             if (a != null) Automations.fire(c, a);
             return;
         }
+        if (ScheduledMessages.KIND.equals(r.optString("kind"))) { ScheduledSender.fire(c, r); return; } // a WhatsApp message for now
         if (Quiet.KIND.equals(r.optString("kind"))) { // quiet time is over: sound back on
             if ("dnd".equals(r.optString("mode"))) Extras.dnd(c, false); else Extras.ringer(c, "normal");
             AutomationStore.afterFire(c, id);

@@ -106,6 +106,7 @@ final class CommandRunner {
         // Remember what was done, for "do it again", "undo that" and "turn it off" (not during automations).
         if (VoiceCommand.remembered(c.type) && !s.quietRun && !"automation".equals(s.pendingHeard)) { s.lastAction = c; s.lastActionHeard = heard; s.lastActionAt = SystemClock.elapsedRealtime(); }
         if (OrganizerCommands.handles(c.type)) { s.organizer.run(heard, c, guesses, apps, fromBrain); return; }
+        if (ScheduledMessageCommands.handles(c.type)) { s.later.run(heard, c, guesses); return; }
         switch (c.type) {
             case AGAIN: case UNDO: case IT_SWITCH: {
                 VoiceCommand last = SystemClock.elapsedRealtime() - s.lastActionAt < WakeWordService.LAST_ACTION_MS ? s.lastAction : null;

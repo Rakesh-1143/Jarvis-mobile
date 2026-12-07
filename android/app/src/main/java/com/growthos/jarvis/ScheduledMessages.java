@@ -1,0 +1,345 @@
+package com.growthos.jarvis;
+
+import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * WhatsApp messages sent later, by themselves: "after 10 minutes send a WhatsApp message to Ravi saying hi",
+ * "at 5 pm message Ravi saying happy birthday", "10 nimishala tarvata ravi ki hi ani message pampu",
+ * "list my scheduled messages", "cancel the message to Ravi". This class only reads the words and works out times
+ * and choices (plain Java, unit-tested); {@link ScheduledSender} does the sending on the phone.
+ *
+ * The "when" is kept as a small spec until the user says yes, so "in 10 minutes" counts from the yes:
+ *   "in 600"          600 seconds from now
+ *   "today 17:00"     5 PM (tomorrow if 5 PM has passed)
+ *   "today~ 05:00"    "at 5": 5 AM or 5 PM, whichever comes first
+ *   "tomorrow 09:00"  "tomorrow~ 05:00" (tomorrow at 5: 5 PM; 7 to 11 are mornings)
+ */
+final class ScheduledMessages {
+    private ScheduledMessages() { }
+
+    /** Kind of a scheduled message in {@link AutomationStore}. */
+    static final String KIND = "whatsapp_later";
+    /** Shorter waits are just "send it now"; longer ones are surely a mistake. */
+    static final long MIN_MS = 60_000L, MAX_MS = 7L * 24 * 60 * 60 * 1000;
+    /** A message whose time passed while the phone was off is still sent if it is at most this late. */
+    static final long LATE_OK_MS = 15 * 60_000L;
+    static final int MAX_PENDING = 20;
+
+    // ---------- times ----------
+    private static final String UNIT = "(seconds?|secs?|minutes?|mins?|min|hours?|hrs?|hr)";
+    private static final String MORE_MIN = "(?:\\s+(?:and\\s+)?(\\d{1,2})\\s*(?:minutes?|mins?|min))?";
+    /** "after 10 minutes", "in 2 hours and 15 minutes", "after 10 min from now". */
+    private static final String REL = "(?:after|in)\\s+(\\d{1,4})\\s*" + UNIT + MORE_MIN + "(?:\\s+(?:from now|later|time))?";
+    /** "10 minutes later", "2 hours from now". */
+    private static final String REL2 = "(\\d{1,4})\\s*" + UNIT + MORE_MIN + "\\s+(?:later|from now)";
+    /** Telugu: "10 nimishala tarvata", "2 gantala taruvata", "ganta lo", "ara ganta tarvata". */
+    private static final String TE_MIN = "(?:nimishala|nimishalu|nimushalu|nimushala|nimishaalu|nimisham|nimishaala|minutes?|mins?|min)";
+    private static final String TE_HOUR = "(?:gantala|gantalu|ganta|gantalaku|gantal|hours?|hrs?)";
+    private static final String TE_AFTER = "(?:tarvata|taruvata|tharvatha|taravata|taruvatha|tarvatha|ayyaka|lo)";
+    private static final String TE_REL = "(\\d{1,4}|half)?\\s*(" + TE_MIN + "|" + TE_HOUR + ")\\s+" + TE_AFTER;
+
+    private static final String DAY = "(today|tonight|tomorrow|tmrw|tommorow|repu|ivala|ivvala|eeroju|ee roju)";
+    private static final String PART = "(morning|afternoon|evening|night|udayam|udhayam|poddunna|madhyanam|sayantram|saayantram|sayankalam|ratri|raatri)";
+    private static final String AMPM = "(am|pm|a m|p m|o'?clock|in the morning|in the afternoon|in the evening|at night)";
+    /** "at 5 pm", "tomorrow at 9", "tonight at 9:30", "today evening at 6", "at 7 am tomorrow". */
+    private static final String ABS = "(?:" + DAY + "\\s+)?(?:" + PART + "\\s+)?(?:at|by|around)\\s+(\\d{1,2})(?:[:. ](\\d{2}))?\\s*" + AMPM + "?(?:\\s+" + DAY + ")?";
+    /** Telugu: "sayantram 5 gantalaki", "repu udayam 9 ki", "5:30 ki". */
+    private static final String TE_ABS = "(?:" + DAY + "\\s+)?(?:" + PART + "\\s+)?(\\d{1,2})(?:[:. ](\\d{2}))?\\s*(am|pm)?\\s*(?:gantalaki|gantalaku|gantaki|ki|ku)";
+    /** "tomorrow morning", "tonight": a day part with no clock time. */
+    private static final String DAY_PART = DAY + "(?:\\s+" + PART + ")?";
+
+    private static final Pattern[] LEAD = {
+        Pattern.compile("^" + REL + "\\b"), Pattern.compile("^" + REL2 + "\\b"), Pattern.compile("^" + TE_REL + "\\b"),
+        Pattern.compile("^" + ABS + "\\b"), Pattern.compile("^" + TE_ABS + "\\s"), Pattern.compile("^" + DAY_PART + "\\b"),
+    };
+    private static final Pattern[] TRAIL = {
+        Pattern.compile("\\s" + REL + "$"), Pattern.compile("\\s" + REL2 + "$"), Pattern.compile("\\s" + TE_REL + "$"),
+        Pattern.compile("\\s" + ABS + "$"),
+    };
+    /** "message Ravi after 10 minutes saying hi": the time right before the words. */
+    private static final Pattern[] MIDDLE = {
+        Pattern.compile("\\s" + REL + "(?=\\s+(?:by\\s+)?(?:saying|telling|that)\\s)"), Pattern.compile("\\s" + ABS + "(?=\\s+(?:by\\s+)?(?:saying|telling|that)\\s)"),
+    };
+    private static final Pattern SCHEDULE = Pattern.compile("^(?:schedule|plan|set|queue)\\s+(?:a\\s+|an\\s+)?(?:whatsapp\\s+|whats app\\s+)?(message|msg|text)\\b(.*)$");
+    private static final Pattern GLUE = Pattern.compile("^(?:,|and|then|and then|please|jarvis|kalki)\\s+");
+
+    /** Words of numbers in Telugu (and "an hour"), so the time patterns only see digits. */
+    private static final String[][] NUMS = {
+        {"okati", "1"}, {"oka", "1"}, {"rendu", "2"}, {"moodu", "3"}, {"mudu", "3"}, {"naalugu", "4"}, {"nalugu", "4"}, {"aidu", "5"},
+        {"aaru", "6"}, {"edu", "7"}, {"enimidi", "8"}, {"tommidi", "9"}, {"padi", "10"}, {"padihenu", "15"}, {"iravai", "20"}, {"muppai", "30"},
+        {"ara", "half"},
+    };
+
+    /** A time found in a sentence: the spec, what is left, and where it was. */
+    static final class Found {
+        final String spec, rest, phrase;
+        final boolean leading;
+        Found(String spec, String rest, String phrase, boolean leading) { this.spec = spec; this.rest = rest; this.phrase = phrase; this.leading = leading; }
+    }
+
+    /** Numbers as digits: "after ten minutes" → "after 10 minutes", "padi nimishala tarvata" → "10 nimishala tarvata". */
+    static String digits(String t) {
+        String s = Spoken.numbers(t == null ? "" : t).trim();
+        // Only before a time word, so the message itself keeps its words ("oka sari" stays).
+        for (String[] n : NUMS) s = s.replaceAll("\\b" + n[0] + "(?=\\s+(?:nimish|nimush|ganta|minute|min\\b|mins\\b|hour))", n[1]);
+        s = s.replaceAll("\\b(after|in)\\s+(?:an|a)\\s+(hour|minute)\\b", "$1 1 $2")
+             .replaceAll("\\bhalf\\s+(?:gantala|ganta|gantalu)\\b", "30 nimishala");
+        return s.replaceAll("\\s+", " ").trim();
+    }
+
+    /** The first time in the sentence (start, end, or right before "saying"), or null. t is lower-case. */
+    static Found find(String t) {
+        String s = digits(t);
+        for (Pattern p : LEAD) {
+            Matcher m = p.matcher(s);
+            if (!m.find()) continue;
+            String spec = spec(m.group().trim());
+            if (spec == null) continue;
+            String rest = s.substring(m.end()).trim();
+            String before;
+            do { before = rest; rest = GLUE.matcher(rest).replaceFirst(""); } while (!rest.equals(before));
+            if (!rest.isEmpty()) return new Found(spec, rest, m.group().trim(), true);
+        }
+        for (Pattern[] group : new Pattern[][]{MIDDLE, TRAIL})
+            for (Pattern p : group) {
+                Matcher m = p.matcher(s);
+                if (!m.find()) continue;
+                String spec = spec(m.group().trim());
+                if (spec == null) continue;
+                String rest = (s.substring(0, m.start()) + " " + s.substring(m.end())).replaceAll("\\s+", " ").trim();
+                if (!rest.isEmpty()) return new Found(spec, rest, m.group().trim(), false);
+            }
+        return null;
+    }
+
+    private static final Pattern REL_P = Pattern.compile("^(?:after\\s+|in\\s+)?(\\d{1,4})\\s*" + UNIT + MORE_MIN + ".*$");
+    private static final Pattern TE_REL_P = Pattern.compile("^" + TE_REL + "$");
+    private static final Pattern ABS_P = Pattern.compile("^" + ABS + "$");
+    private static final Pattern TE_ABS_P = Pattern.compile("^" + TE_ABS + "$");
+    private static final Pattern DAY_PART_P = Pattern.compile("^" + DAY_PART + "$");
+
+    /** The spec for a time phrase ("after 10 minutes" → "in 600"), or null when it isn't a usable time. */
+    static String spec(String phrase) {
+        Matcher m;
+        if ((m = TE_REL_P.matcher(phrase)).matches()) {
+            boolean hours = m.group(2).matches(TE_HOUR);
+            String n = m.group(1);
+            long sec = n == null ? (hours ? 3600 : 60) : n.equals("half") ? (hours ? 1800 : 30) : Long.parseLong(n) * (hours ? 3600 : 60);
+            return "in " + sec;
+        }
+        if ((m = REL_P.matcher(phrase)).matches()) {
+            long n = Long.parseLong(m.group(1));
+            String u = m.group(2);
+            long sec = u.startsWith("h") ? n * 3600 : u.startsWith("s") ? n : n * 60;
+            if (m.group(3) != null) sec += Long.parseLong(m.group(3)) * 60;
+            return "in " + sec;
+        }
+        String day = null, part = null, h = null, mi = null, ap = null;
+        if ((m = ABS_P.matcher(phrase)).matches()) { day = m.group(1) != null ? m.group(1) : m.group(6); part = m.group(2); h = m.group(3); mi = m.group(4); ap = m.group(5); }
+        else if ((m = TE_ABS_P.matcher(phrase)).matches()) { day = m.group(1); part = m.group(2); h = m.group(3); mi = m.group(4); ap = m.group(5); }
+        else if ((m = DAY_PART_P.matcher(phrase)).matches()) {
+            day = m.group(1); part = m.group(2);
+            if (part == null && !day.equals("tonight")) return null; // "tomorrow" alone: what time?
+            String p = part == null ? "night" : english(part);
+            return (day.equals("tonight") || today(day) ? "today " : "tomorrow ") + (p.equals("morning") ? "08:00" : p.equals("afternoon") ? "14:00" : p.equals("evening") ? "18:00" : "21:00");
+        }
+        else return null;
+        int hh = Integer.parseInt(h), mm = mi == null ? 0 : Integer.parseInt(mi);
+        if (hh > 23 || mm > 59) return null;
+        boolean tomorrow = day != null && !today(day) && !day.equals("tonight");
+        if (day != null && day.equals("tonight") && part == null) part = "night";
+        String a = ap == null ? "" : ap.replace(" ", "");
+        if (a.isEmpty() || a.startsWith("o")) a = part == null ? "" : english(part).equals("morning") ? "am" : "pm";
+        else if (a.contains("morning")) a = "am";
+        else if (a.contains("afternoon") || a.contains("evening") || a.contains("night")) a = "pm";
+        if (hh > 12 || hh == 0) a = ""; // 24-hour clock: "at 17:30"
+        else if (a.isEmpty()) return (tomorrow ? "tomorrow~ " : "today~ ") + String.format(Locale.ROOT, "%02d:%02d", hh, mm);
+        if (a.equals("pm") && hh < 12) hh += 12;
+        if (a.equals("am") && hh == 12) hh = 0;
+        return (tomorrow ? "tomorrow " : "today ") + String.format(Locale.ROOT, "%02d:%02d", hh, mm);
+    }
+
+    private static boolean today(String day) { return day.matches("today|ivala|ivvala|eeroju|ee roju"); }
+
+    private static String english(String part) {
+        if (part.matches("udayam|udhayam|poddunna|morning")) return "morning";
+        if (part.matches("madhyanam|afternoon")) return "afternoon";
+        if (part.matches("sayantram|saayantram|sayankalam|evening")) return "evening";
+        return "night";
+    }
+
+    /** When a spec happens, in millis, counted from now. */
+    static long at(String spec, long now) {
+        String[] p = spec.split(" ");
+        if (p[0].equals("in")) return now + Long.parseLong(p[1]) * 1000L;
+        String[] hm = p[1].split(":");
+        int h = Integer.parseInt(hm[0]), mi = Integer.parseInt(hm[1]);
+        boolean unsure = p[0].endsWith("~"), tomorrow = p[0].startsWith("tomorrow");
+        if (tomorrow) {
+            if (unsure) h = h == 12 ? 12 : h <= 6 ? h + 12 : h; // "tomorrow at 5" is 5 PM, "tomorrow at 9" is 9 AM
+            return clock(now, 1, h, mi);
+        }
+        if (unsure) { // "at 5": the next 5 o'clock, morning or evening
+            long best = Long.MAX_VALUE;
+            for (int hh : new int[]{h % 12, h % 12 + 12}) {
+                long t = clock(now, 0, hh, mi);
+                if (t <= now) t = clock(now, 1, hh, mi);
+                best = Math.min(best, t);
+            }
+            return best;
+        }
+        long t = clock(now, 0, h, mi);
+        return t <= now ? clock(now, 1, h, mi) : t;
+    }
+
+    private static long clock(long now, int addDays, int h, int mi) {
+        Calendar c = Calendar.getInstance();
+        c.setTimeInMillis(now);
+        c.add(Calendar.DAY_OF_YEAR, addDays);
+        c.set(Calendar.HOUR_OF_DAY, h); c.set(Calendar.MINUTE, mi); c.set(Calendar.SECOND, 0); c.set(Calendar.MILLISECOND, 0);
+        return c.getTimeInMillis();
+    }
+
+    /** "in 10 minutes", "in 2 hours and 5 minutes", "today at 5:00 PM", "tomorrow at 9:00 AM". */
+    static String describe(long at, long now) {
+        long min = Math.round((at - now) / 60_000.0);
+        if (min < 60) return "in " + min + (min == 1 ? " minute" : " minutes");
+        if (min < 180) {
+            String hours = "in " + (min / 60) + (min / 60 == 1 ? " hour" : " hours");
+            return min % 60 == 0 ? hours : hours + " and " + (min % 60) + (min % 60 == 1 ? " minute" : " minutes");
+        }
+        return Reminders.when(at, "none", now);
+    }
+
+    /** Null when the time is fine, else why it can't be scheduled. */
+    static String problem(long at, long now) {
+        if (at - now < MIN_MS) return "soon";
+        if (at - now > MAX_MS) return "far";
+        return null;
+    }
+
+    // ---------- the sentence ----------
+
+    /**
+     * A WhatsApp message for later: {spec, who, words}, or null. The time must not be part of the words:
+     * "send a message to Ravi saying I'll come in 10 minutes" is sent now. A time after the words counts only with
+     * "after" and short words ("…saying hi after 10 minutes"), or when the sentence starts with "schedule".
+     */
+    static String[] parse(String t) {
+        if (t == null || t.isEmpty()) return null;
+        boolean explicit = false;
+        Matcher sm = SCHEDULE.matcher(t);
+        if (sm.matches()) { t = ("send " + sm.group(1) + " " + sm.group(2)).replaceAll("\\s+", " ").trim(); explicit = true; }
+        Found f = find(t);
+        if (f == null) return null;
+        VoiceCommand inner = VoiceCommand.parseNow(f.rest);
+        if (inner.type != VoiceCommand.Type.SEND_MESSAGE || inner.target.isEmpty()) return null;
+        if (!f.leading && !explicit) {
+            VoiceCommand whole = VoiceCommand.parseNow(digits(t));
+            String words = whole.type == VoiceCommand.Type.SEND_MESSAGE ? whole.message : "";
+            if (!words.isEmpty() && words.contains(f.phrase)) {
+                String left = words.replace(f.phrase, "").trim();
+                boolean shortHi = f.phrase.startsWith("after") && words.endsWith(f.phrase) && !left.isEmpty() && left.split(" ").length <= 3;
+                if (!shortHi) return null;
+            }
+        }
+        if (inner.target.matches(".*\\d+\\s*(?:minutes?|mins?|hours?|pm|am)\\b.*")) return null; // a time left in the name
+        return new String[]{f.spec, inner.target, inner.message};
+    }
+
+    private static final Pattern LIST_P = Pattern.compile("^(?:what are|list|show|read|tell me|check)\\s+(?:me\\s+)?(?:all\\s+)?(?:of\\s+)?(?:my\\s+|the\\s+)?(?:scheduled|pending|upcoming|planned|later)\\s+(?:whatsapp\\s+|whats app\\s+)?(?:messages|msgs|texts)$"
+            + "|^(?:my\\s+|any\\s+|do i have\\s+(?:any\\s+)?)?(?:scheduled|pending|upcoming)\\s+(?:whatsapp\\s+|whats app\\s+)?messages$"
+            + "|^(?:which|what)\\s+messages\\s+(?:are|will you)\\s+(?:scheduled|pending|send later|sending later)$"
+            + "|^(?:scheduled|pending)\\s+(?:whatsapp\\s+)?messages\\s+(?:chupinchu|choopinchu|cheppu|chadhuvu|chaduvu|enti|emiti)$");
+    private static final Pattern CANCEL_ALL = Pattern.compile("^(?:cancel|delete|remove|clear|stop)\\s+all\\s+(?:of\\s+)?(?:my\\s+|the\\s+)?(?:scheduled\\s+|pending\\s+|later\\s+)?(?:whatsapp\\s+)?messages$"
+            + "|^(?:scheduled|pending)\\s+messages\\s+(?:anni\\s+)?cancel\\s+(?:cheyyi|cheyi|chey|cheyandi)$");
+    private static final Pattern CANCEL_TO = Pattern.compile("^(?:cancel|delete|remove|stop|don't send|do not send|dont send)\\s+(?:the\\s+|my\\s+)?(?:scheduled\\s+|pending\\s+|later\\s+)?(?:whatsapp\\s+)?(?:message|msg|text)\\s+(?:to|for)\\s+(.+?)$"
+            + "|^(.+?)\\s+(?:ki|ku)\\s+(?:scheduled\\s+)?(?:message|msg)\\s+(?:cancel\\s+(?:cheyyi|cheyi|chey|cheyandi)|pampoddu|pampakandi|pampaku)$");
+    private static final Pattern CANCEL_ONE = Pattern.compile("^(?:cancel|delete|remove|stop)\\s+(?:the\\s+|my\\s+|that\\s+)?(?:scheduled|pending|later)\\s+(?:whatsapp\\s+)?(?:message|msg|text)$|^don't send (?:the|that) (?:whatsapp )?message$");
+
+    static boolean isList(String t) { return LIST_P.matcher(t).matches(); }
+
+    /** "all", "" (the only one), the person's name, or null when it isn't about scheduled messages. */
+    static String cancelTarget(String t) {
+        if (CANCEL_ALL.matcher(t).matches()) return "all";
+        if (CANCEL_ONE.matcher(t).matches()) return "";
+        Matcher m = CANCEL_TO.matcher(t);
+        if (!m.matches()) return null;
+        String who = (m.group(1) != null ? m.group(1) : m.group(2)).replaceFirst("\\s+(?:on|in)\\s+whatsapp$", "").trim();
+        return who.isEmpty() ? null : who;
+    }
+
+    // ---------- people ----------
+
+    /**
+     * Two or more contacts the heard name fits equally well: "Ravi" with "Ravi Kumar" and "Ravi Teja" (but no plain
+     * "Ravi") → ask which. Empty when one contact is meant (an exact name, or only one fits).
+     */
+    static List<String> sameName(String spoken, List<String> labels) {
+        String q = AppMatcher.norm(spoken).replaceFirst("^(?:the|my|to)\\s+", "").replaceFirst("\\s+(?:garu|gaaru|ji|sir)$", "");
+        List<String> out = new ArrayList<>();
+        if (q.isEmpty() || labels == null) return out;
+        Set<String> exact = new LinkedHashSet<>(), word = new LinkedHashSet<>();
+        for (String l : labels) {
+            String n = AppMatcher.norm(l);
+            if (n.equals(q)) exact.add(n);
+            else if ((" " + n + " ").contains(" " + q + " ")) word.add(l);
+        }
+        if (exact.size() == 1) return out;
+        Set<String> seen = new LinkedHashSet<>();
+        for (String l : word) if (seen.add(AppMatcher.norm(l))) out.add(l);
+        return out.size() >= 2 ? out.subList(0, Math.min(3, out.size())) : new ArrayList<>();
+    }
+
+    /** "Boss, which Ravi: Ravi Kumar or Ravi Teja?" */
+    static String askWhich(String heard, List<String> options) {
+        StringBuilder b = new StringBuilder("Boss, which ").append(heard).append(": ");
+        for (int i = 0; i < options.size(); i++) b.append(i == 0 ? "" : i == options.size() - 1 ? " or " : ", ").append(options.get(i));
+        return b.append("?").toString();
+    }
+
+    /** Which of the pending messages' names the words mean: "Ravi" finds "Ravi Kumar", "Ravee" finds "Ravi". */
+    static List<Integer> matching(List<String> names, String request) {
+        List<Integer> out = new ArrayList<>();
+        String q = AppMatcher.norm(request);
+        for (int i = 0; i < names.size(); i++) {
+            String n = AppMatcher.norm(names.get(i));
+            if (n.equals(q) || (" " + n + " ").contains(" " + q + " ") || NameSuggest.sound(n).equals(NameSuggest.sound(q))) out.add(i);
+        }
+        if (out.isEmpty()) {
+            List<String> close = NameSuggest.similar(request, names, 1);
+            if (!close.isEmpty()) for (int i = 0; i < names.size(); i++) if (names.get(i).equals(close.get(0))) out.add(i);
+        }
+        return out;
+    }
+
+    // ---------- when the time comes ----------
+
+    /** What to do when the time comes. */
+    enum Step { SEND, UNLOCK_THEN_SEND, WAIT_FOR_UNLOCK, TAP_TO_SEND, NO_WHATSAPP, WAIT_BUSY }
+
+    /**
+     * whatsapp: installed; control: Jarvis control (accessibility) is on; keyguard: the lock screen is showing;
+     * secure: it needs a PIN, pattern or fingerprint (no Smart Lock); busy: in a call or talking to Jarvis.
+     */
+    static Step step(boolean whatsapp, boolean control, boolean keyguard, boolean secure, boolean busy) {
+        if (!whatsapp) return Step.NO_WHATSAPP;
+        if (!control) return Step.TAP_TO_SEND;
+        if (busy) return Step.WAIT_BUSY;
+        if (keyguard && secure) return Step.WAIT_FOR_UNLOCK;
+        return keyguard ? Step.UNLOCK_THEN_SEND : Step.SEND;
+    }
+
+    /** After a restart: a message at most 15 minutes late is still sent, older ones are reported as not sent. */
+    static boolean stillSend(long at, long now) { return now - at <= LATE_OK_MS; }
+
+    /** The notification / spoken line before sending: "Sending your WhatsApp message to Ravi in 10 seconds." (no words, others may hear) */
+    static String heads(String to, int seconds) { return "Sending your WhatsApp message to " + to + " in " + seconds + " seconds."; }
+}
