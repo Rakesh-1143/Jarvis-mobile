@@ -172,6 +172,17 @@ public final class VoiceCommand {
                 if (v.type != Type.UNKNOWN) return v;
             }
         }
+        // Hindi-English ("ravi ko call karo", "kal subah 7 baje alarm laga do") and Hindi/Telugu times of day
+        // ("repu udayam 7 ki alarm pettu"): only used when the English it gives is a command Jarvis knows.
+        if (Hinglish.has(t) || Spoken.hasTelugu(t)) {
+            String en = Hinglish.english(t);
+            if (!en.equals(t)) {
+                VoiceCommand v = parseText(en);
+                if (v.type == Type.UNKNOWN) v = parseText(Spoken.numbers(en));
+                if (v.type == Type.UNKNOWN && Spoken.hasTelugu(en)) v = parseText(Spoken.telugu(en));
+                if (v.type != Type.UNKNOWN) return v;
+            }
+        }
         // Everyday wordings ("give amma a call", "take me to settings"): precise whole-sentence rules, used only when understood.
         String plain = Phrasings.rewrite(t);
         if (!plain.equals(t)) { VoiceCommand p = parseText(plain); if (p.type != Type.UNKNOWN) return p; }
@@ -596,7 +607,7 @@ public final class VoiceCommand {
         return new VoiceCommand(Type.UNKNOWN, t);
     }
 
-    private static final Pattern YES = Pattern.compile("^(?:yes|yeah|yep|yup|ya|haan|ha|han|ok|okay|sure|send|send it|yes send|yes send it|go ahead|do it|correct|right)(?:\\s+(?:please|boss|send it|send))*$");
+    private static final Pattern YES = Pattern.compile("^(?:yes|yeah|yep|yup|ya|haan|ha|han|haan ji|ji haan|theek hai|thik hai|avunu|avnu|sare|ok|okay|sure|send|send it|yes send|yes send it|go ahead|do it|correct|right)(?:\\s+(?:please|boss|send it|send))*$");
     private static final Pattern NO = Pattern.compile("^(?:no|nope|nah|don't|do not|cancel|stop|wait|don't send|do not send|leave it|nahi)(?:\\s+.*)?$");
 
     /** A clear spoken yes. Anything unclear counts as no, so nothing is sent by mistake. */

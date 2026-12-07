@@ -96,6 +96,28 @@ Everything below is understood on the phone itself: fast, and it works offline. 
 
 Private things (notes, memory, spending, lists, reminders, routines, messages, calendar) are refused while the phone is locked.
 
+## How Jarvis avoids mistakes
+
+- **The AI's plan is checked before anything happens** (`PlanCheck`). Every time, length of time, percent, amount and
+  name the AI chose must match the words that were heard: "alarm at 6 am" can never become 7:00 or 6 PM, "5 minute timer"
+  never 50 minutes, "spent 250" never 2500. If something doesn't match, or wasn't said at all ("set a timer"), Jarvis asks
+  one short question instead of guessing, then thinks again with your answer.
+- **Unsure means ask.** The AI also says how sure it is. When it is guessing, Jarvis reads the plan back ("Boss, just to be
+  sure: should I set an alarm for 7 AM, then turn the torch on?") and only acts on a yes (yes, haan, theek hai, avunu, sare).
+- **Deleting needs words that ask for it.** Clearing notes, forgetting everything, deleting alarms or lists, closing all apps
+  or turning Jarvis off are skipped (and Jarvis says so) unless you said clear, delete, cancel, hatao, teeseyi and so on.
+- **Same name, two people:** "call Ravi" with Ravi Kumar and Ravi Teja saved asks which one, never picks one by itself.
+- **Follow-ups on the phone:** "make it 7" right after an alarm at 6 turns off the 6 o'clock alarm and sets 7 (an evening alarm
+  stays in the evening), "actually 50" after the volume, "make it 20 minutes" after a reminder, "7 baje kar do", "7 ki marchu".
+  "Call him" right after messaging or calling someone means that person. Commands understood on the phone are also told to
+  the AI's 10-minute conversation (only plain ones: no message text, notes or reminders), so its follow-ups have context.
+- **Hindi-English on the phone:** "ravi ko call karo", "amma ko message bhejo ki main aa raha hoon", "kal subah 7 baje alarm
+  laga do", "torch band karo", "5 minute ka timer lagao", "10 minute baad mujhe paani peene ki yaad dilana". Times of day in
+  Hindi and Telugu (subah, shaam, raat, dopahar, saade, sava, paune, kal; udayam, sayantram, ratri, repu) always get the
+  right half of the day.
+- **Regression set:** `TrickyUtterancesTest` holds about 100 real sentences and exactly what each must do; `PlanCheckTest`
+  holds wrong AI plans that must be caught. Add a row whenever Jarvis gets something wrong.
+
 ## Honest platform limitations
 A home-screen/locked-screen demonstration is **not claimed until physical OnePlus testing**. Android may restrict microphone recognition after force-stop, OEM battery management, denied permissions, missing language data, or user/system microphone privacy controls. Force-stopping KALKI from Android Settings is a deliberate hard stop that a foreground service cannot bypass; the user must reopen the app and enable wake again. Disable battery optimization only if the user chooses to do so in Android settings.
 

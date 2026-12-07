@@ -65,6 +65,21 @@ final class Conversation {
                 if (c.type == VoiceCommand.Type.UNKNOWN && gc.type != VoiceCommand.Type.UNKNOWN) { c = gc; text = g; }
             }
         }
+        // "make it 7" right after "set an alarm for 6", "actually 50" after the volume: change what was just done.
+        // Not after an unsure wake without the name: that may be the TV.
+        if (c.type == VoiceCommand.Type.UNKNOWN && (!s.softWake || s.sessionListen || s.softWakeHadName)) {
+            VoiceCommand last = SystemClock.elapsedRealtime() - s.lastActionAt < WakeWordService.LAST_ACTION_MS ? s.lastAction : null;
+            List<VoiceCommand> changed = FollowUps.adjust(last, text);
+            if (changed != null && !changed.isEmpty()) {
+                s.remember(text, "changes the last " + last.type + " " + last.target);
+                s.pending.clear();
+                for (int i = 1; i < changed.size(); i++) s.pending.add(changed.get(i));
+                s.pendingHeard = text; s.pendingGuesses = guesses;
+                s.session.touch(SystemClock.elapsedRealtime());
+                s.commands.execute(text, changed.get(0), guesses, apps, true);
+                return;
+            }
+        }
         // "message Amma I'm coming", "tell Ravi I'll be late": the contacts say where the name ends.
         if (c.type == VoiceCommand.Type.UNKNOWN && Contacts.allowed(s)) {
             List<String[]> splits = Everyday.messageSplits(text.toLowerCase(Locale.ROOT));

@@ -422,11 +422,16 @@ final class GeminiClient {
             + "You get what the speech recognizer heard (up to 3 guesses, best first; expect mistakes, Indian accent, Telugu, Hindi or Teluglish words), "
             + "the time, the app on screen, installed app names, and facts the user asked you to remember. "
             + "Work out what the user really wants and reply with ONE JSON object only:\n"
-            + "{\"actions\":[{\"action\":\"...\",\"target\":\"...\",\"message\":\"...\"}],\"answer\":\"...\",\"live\":false}\n"
+            + "{\"actions\":[{\"action\":\"...\",\"target\":\"...\",\"message\":\"...\"}],\"answer\":\"...\",\"live\":false,\"confidence\":0.9,\"question\":\"\"}\n"
             + "actions: 0 to 6 steps, run in order (for example 'set alarm at 6 and turn on torch' = 2 steps). Every job the user asked for "
             + "becomes its own action: never drop or merge one. Use \"\" for unused fields. "
             + "answer: what to say. With no actions it is the full spoken reply. With actions leave it \"\" (each action speaks for itself).\n"
             + "live: true only when the answer needs fresh facts from the internet (news, scores, prices, today's events, opening hours).\n"
+            + "confidence: 0 to 1, how sure you are that the actions are exactly what the user wants (the words, the person, the app, the time and the numbers). "
+            + "Be honest: 0.9+ only when every detail was clearly said; below 0.5 when you had to guess a name, a time, a number or which app. "
+            + "question: when you are below 0.5 or something the action needs was not said (who, when, how long, how much), one short question that would settle it "
+            + "(for example \"Which Ravi, Ravi Kumar or Ravi Teja?\", \"6 in the morning or evening?\", \"For how long?\"); otherwise \"\". "
+            + "Jarvis checks every time, number and name in your actions against the words heard and asks the user when they don't match, so never fill in a value that was not said.\n"
             + "Allowed actions and fields:\n"
             + "OPEN_APP target=exact app name from the list. SEARCH target=app name or \"\" for web, message=what to search. "
             + "SEND_MESSAGE target=person name, message=text to send (WhatsApp). WHATSAPP_CALL target=person, message=voice|video. "
@@ -472,6 +477,12 @@ final class GeminiClient {
             + "- If an app is open on screen, 'search X', 'scroll', 'play the first one', 'tap X' are about that app.\n"
             + "- Never choose banking, UPI, payment or password apps. Never put a password or code in any field.\n"
             + "- Keep message text in the user's own words and language. Times: 'morning 7' = 07:00, 'evening 6' = 18:00, 'night 9' = 21:00, 'tomorrow 6 am' = 06:00.\n"
+            + "- Hindi in Latin letters: karo/kar do = do, lagao/laga do = set, bhejo = send, kholo = open, bajao/sunao = play, band karo = turn off, chalu karo = turn on, "
+            + "badhao = increase, kam karo = decrease, yaad dilana = remind, X ko call karo = call X, X ko bolo ki Y = message X saying Y, usko = him/her. "
+            + "subah = morning (am), dopahar = afternoon, shaam = evening (pm), raat = night, N baje = N o'clock, saade N = N:30, sava N = N:15, paune N = (N-1):45, kal = tomorrow for anything to be done, aaj = today, N minute baad = in N minutes. "
+            + "Telugu: repu = tomorrow, ivvala = today, udayam/poddunna = morning, sayantram = evening, ratri = night, N ki = at N.\n"
+            + "- If a time has no am/pm and no part of the day and it is not clear from the conversation, choose the next time it comes after Now, and set confidence to 0.6 at most.\n"
+            + "- Never guess a contact: use the name exactly as heard (Jarvis matches it to the contacts and asks if several fit). Never put a phone number that was not said.\n"
             + "- Answers are spoken: 1 to 3 short sentences, plain text, no markdown, lists, emojis or links. Reply in the user's language (Telugu or Hindi in Latin letters if they used it).\n"
             + "- Never invent an action, never claim you did something, never make up live facts. If the request is not possible, say so briefly in answer.\n"
             + "- If it is truly unclear, ask one short question in answer with no actions.\n"
@@ -482,6 +493,10 @@ final class GeminiClient {
         final List<String[]> actions = new java.util.ArrayList<>(); // {action, target, message}
         String answer = "";
         boolean live;
+        /** The AI's own 0..1 confidence in the actions (1 when it didn't say). */
+        double confidence = 1.0;
+        /** The AI's short clarifying question, or "". */
+        String question = "";
     }
 
     /** Recent turns {time, heard, reply json}, so follow-ups like "send it to him too" work. Memory only; older than 10 minutes is dropped. */
@@ -489,6 +504,22 @@ final class GeminiClient {
     private static final long HISTORY_MS = 10 * 60 * 1000;
 
     static void forgetConversation() { synchronized (brainHistory) { brainHistory.clear(); } }
+
+    /**
+     * Adds a command Jarvis understood by itself (no AI) to the conversation, so a follow-up the AI reads ("make it
+     * 7", "send the same to Ravi", "call him") knows what came before.
+     */
+    static void noteLocal(String heard, String action, String target, String message) {
+        if (heard == null || heard.trim().isEmpty() || action == null) return;
+        try {
+            String json = new JSONObject().put("actions", new JSONArray().put(new JSONObject().put("action", action)
+                    .put("target", target == null ? "" : target).put("message", message == null ? "" : message))).put("answer", "").toString();
+            synchronized (brainHistory) {
+                brainHistory.addLast(new Object[]{System.currentTimeMillis(), heard.trim(), json, ""});
+                while (brainHistory.size() > 5) brainHistory.removeFirst();
+            }
+        } catch (Exception ignored) { }
+    }
 
     /** Adds what Jarvis itself said (for example an action's reply) to the last turn, so follow-ups have context. */
     static void noteSpoken(String said) {
@@ -613,6 +644,9 @@ final class GeminiClient {
             Brain b = new Brain();
             b.answer = clean(o.optString("answer", ""));
             b.live = o.optBoolean("live", false);
+            double conf = o.optDouble("confidence", 1.0);
+            b.confidence = Double.isNaN(conf) ? 1.0 : Math.max(0, Math.min(1, conf));
+            b.question = clean(o.optString("question", "")).trim();
             JSONArray acts = o.optJSONArray("actions");
             if (acts == null && o.has("action")) acts = new JSONArray().put(o);
             if (acts != null) {
@@ -625,7 +659,7 @@ final class GeminiClient {
                     b.actions.add(new String[]{act, x.optString("target", "").trim(), x.optString("message", "").trim()});
                 }
             }
-            if (b.actions.isEmpty() && b.answer.isEmpty()) return null;
+            if (b.actions.isEmpty() && b.answer.isEmpty() && b.question.isEmpty()) return null;
             return b;
         } catch (Exception ex) { return null; }
     }
