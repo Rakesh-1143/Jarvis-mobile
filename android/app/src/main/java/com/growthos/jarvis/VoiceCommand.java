@@ -18,7 +18,7 @@ public final class VoiceCommand {
         CONVERT, DAYS_UNTIL, DAY_OF, MESSAGES_FROM, QUIET_FOR, BATTERY_ALERT, REPLY, CHANCE, SPELL, NOTE_FIND,
         BRIGHTNESS, VOLUME_SET, ROTATE, SCREEN_TIMEOUT, TOGGLE,
         AUTOMATION_SAVE, AUTOMATION_LIST, AUTOMATION_DELETE,
-        ALARM_CONTROL, NOTIF_CLEAR, PHONE_ACTION, CLOSE_APP, STREAM_VOLUME, FIND_PHONE, TEXT_EDIT, READINESS,
+        ALARM_CONTROL, NOTIF_CLEAR, PHONE_ACTION, CLOSE_APP, STREAM_VOLUME, FIND_PHONE, TEXT_EDIT, READINESS, WHY_STOPPED,
         AGAIN, UNDO, IT_SWITCH, TYPE_IN, SCREEN_CMD, COPY_TEXT, SCREEN_LOOK, OPEN_CHAT, SHARE_SCREEN, OPEN_NOTIF, WORLD_TIME,
         INFO, EMAIL, MAP_SEARCH, NEWS, CAL_ADD, RIDE, OPEN_SCREEN, CONNECT, MONEY, SHARE_LINK, SMS, CONTACT_ADD, VIDEO, UNKNOWN }
 
@@ -714,7 +714,7 @@ public final class VoiceCommand {
     /** Commands worth repeating or undoing (not questions about the last one, not stop/cancel). */
     public static boolean remembered(Type t) {
         switch (t) {
-            case AGAIN: case UNDO: case IT_SWITCH: case REPEAT: case CANCEL: case STOP_LISTENING: case END_SESSION: case HELP: case UNKNOWN: case READINESS: return false;
+            case AGAIN: case UNDO: case IT_SWITCH: case REPEAT: case CANCEL: case STOP_LISTENING: case END_SESSION: case HELP: case UNKNOWN: case READINESS: case WHY_STOPPED: return false;
             default: return true;
         }
     }
@@ -723,6 +723,9 @@ public final class VoiceCommand {
     static final Pattern READINESS_P = Pattern.compile("^what (?:else )?do you (?:still )?need(?: from me)?$|^what(?:'s| is) (?:still )?missing$|^(?:are you|is everything|is jarvis|am i) (?:fully )?(?:set ?up|ready)(?: now)?$"
             + "|^(?:check|finish|complete|do)\\s+(?:the\\s+|my\\s+)?(?:setup|set up)$|^(?:set ?up|setup) everything$|^(?:make|set)\\s+(?:everything|it|the phone|my phone|this phone)\\s+(?:fully\\s+)?(?:automatic|automated)(?: now)?$"
             + "|^(?:fully )?automate (?:everything|my phone|the phone)(?: now)?$|^(?:is my phone|am i) fully automated(?: now)?(?: or not)?$");
+    /** "why did you stop listening", "why are you not listening": what on the phone may be stopping Hey Jarvis. */
+    static final Pattern WHY_STOPPED_P = Pattern.compile("^why (?:did|do|does) (?:you|jarvis|kalki|hey jarvis) (?:keep )?(?:stop|stops|stopped) (?:listening|working)(?: in the background)?$"
+            + "|^why (?:are you|is jarvis|is kalki) not (?:listening|working)(?: in the background)?$|^why (?:did|does) (?:listening|hey jarvis) (?:stop|turn off)$");
     static final Pattern HELP = Pattern.compile("^(?:what can you do|what do you do|help|help me|what are your commands|commands|what can i say)$");
     static final Pattern SET_CITY = Pattern.compile("^(?:my city is|i live in|set (?:my )?(?:home )?city (?:to|as))\\s+(.+)$");
     static final Pattern SET_NAME = Pattern.compile("^(?:call me|my name is)\\s+(.+)$");

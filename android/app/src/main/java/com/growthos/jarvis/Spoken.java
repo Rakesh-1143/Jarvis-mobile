@@ -41,7 +41,7 @@ final class Spoken {
             + "chadhuvu|chaduvu|chadavu|pampu|pampandi|cheppu|penchu|pencu|thagginchu|tagginchu|vellu|vetuku|vethuku|entha|enta|ela|undi|vundi|"
             + "nimishalu|nimishala|gantalu|gantala|varsham|vatavaranam|dhanyavadalu|venakki|venaki|vinadam|vinatam|gurtu|chupinchu|choopinchu|"
             + "terichu|teruvu|ippudu|ivvala|ivala|poddunna|udayam|sayantram|saayantram|ratri|raatri|pata|paata|patalu|taruvati|taruvatha|"
-            + "okati|rendu|moodu|naalugu|aidu|aaru|enimidi|tommidi|padi|pannendu|ani|kharchu|karchu|kharchayindi|pettanu|kosam|ekkada|eppudu|yeppudu|rojulu|enni|nundi|nunchi|emaina|unnaya|pampindi|pampadu|ivvu|javabu|kavali|kaavali|inka|malli|marokasari|inkosari|adi|daanni|danni|deenni|mundula|"
+            + "okati|rendu|moodu|naalugu|aidu|aaru|enimidi|tommidi|padi|pannendu|ani|kharchu|karchu|kharchayindi|pettanu|kosam|ekkada|eppudu|yeppudu|rojulu|enni|nundi|nunchi|emaina|unnaya|pampindi|pampadu|ivvu|javabu|kavali|kaavali|inka|endhuku|enduku|yenduku|aagipoyav|agipoyav|malli|marokasari|inkosari|adi|daanni|danni|deenni|mundula|"
             + "nokku|nokkandi|noku|kindaki|kindiki|kindhaki|paiki|jaruppu|jarupu|emundi|sarlu|saarlu|teesi|theesi|tisi|kanipinche|varaku|daaka|padam|teeseyi|teesey|tiseyi|"
             + "moseyi|mooseyi|dachu|modati|modatidi|okato|rendo|rendava|moodo|mudo|naalugo|aido|anuvadinchu|saramsam|chudu|choodu|unnadi|meeda|mida|rayi|raayi|kottu|ikkada|indulo|"
             + "varthalu|vartalu|daggarlo|daggaralo|dooram|duram|migilindi|konu|konali|pilu|pilavu)\\b");
@@ -212,6 +212,8 @@ final class Spoken {
             {"^(.+?)\\s+(?:ki|ku)\\s+(?:inka\\s+)?(?:enni|entha|enta)\\s+(?:rojulu|days|rojulu undi|rojulu unnayi)(?:\\s+(?:undi|unnayi))?$", "how many days until $1"},
             // Setup: "inka emi kavali", "inka em kavali" (what more is needed)
             {"^(?:inka|inkaa)\\s+(?:emi|em|enti|emaina)\\s+(?:kavali|kaavali)$", "what do you still need"},
+            // "endhuku aagipoyav" (why did you stop)
+            {"^(?:endhuku|enduku|yenduku)\\s+(?:aagipoyav|aagipoyavu|agipoyav|aagipothunnav|vinadam aapesav)$", "why did you stop listening"},
             // Find the phone: "naa phone ekkada" (before recall, which would look for a saved fact)
             {"^(?:naa\\s+|na\\s+)?(?:phone|mobile)\\s+ekkada(?:\\s+(?:undi|unnadi|pettanu))?$", "where is my phone"},
             {"^(?:alarm)\\s+" + STOP + "$", "stop the alarm"},

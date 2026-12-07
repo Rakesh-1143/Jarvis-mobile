@@ -49,6 +49,7 @@ final class DeviceCommands {
         }
         if (VoiceCommand.HELP.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.HELP, "");
         if (VoiceCommand.READINESS_P.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.READINESS, "");
+        if (VoiceCommand.WHY_STOPPED_P.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.WHY_STOPPED, "");
         if (VoiceCommand.AGAIN_P.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.AGAIN, "");
         if (VoiceCommand.UNDO_P.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.UNDO, "");
         m = VoiceCommand.IT_SWITCH_P.matcher(t);

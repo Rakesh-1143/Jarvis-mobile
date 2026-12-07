@@ -38,6 +38,11 @@ final class Readiness {
         out.add(new Item("wake", "Hey Jarvis on", "so I listen and run automations by myself", WakeWordService.isEnabled(c)));
         out.add(new Item("assistant", "KALKI as default assistant", "so I restart by myself after a reboot or crash", JarvisVoiceInteractionService.isDefaultAssistant(c)));
         out.add(new Item("battery", "Battery unrestricted", "so Android doesn't stop me in the background", unrestricted));
+        // Moto G31 and other phones: Battery Saver, "pause app activity if unused" and Data Saver each quietly stop
+        // listening or the AI replies in the background, with no message.
+        out.add(new Item("saver", "Battery Saver off", "Battery Saver pauses apps in the background, so Hey Jarvis can stop until you turn it off", !powerSave(c)));
+        out.add(new Item("unused", "Keep KALKI's permissions", "Android takes away the microphone and other permissions from apps it thinks are unused", !mayPauseUnused(c)));
+        out.add(new Item("data", "Background data allowed", "Data Saver blocks the internet in the background, so AI answers fail when the screen is off", !dataSaverBlocks(c)));
         out.add(new Item("alarms", "Alarms and reminders", "so timed automations and reminders run on time", AutomationStore.canExact(c)));
         out.add(new Item("notifications", "Notification reading", "for Do Not Disturb, silent mode and reading messages", JarvisNotifications.isOn(c)));
         out.add(new Item("control", "Jarvis control", "so I can flip switches and tap, type and scroll in apps", WhatsAppSender.isOn(c)));
@@ -47,6 +52,25 @@ final class Readiness {
         out.add(new Item("post", "Show notifications", "for reminders and alerts", Build.VERSION.SDK_INT < 33 || perm(c, Manifest.permission.POST_NOTIFICATIONS)));
         out.add(new Item("gemini", "AI key (Gemini or Claude)", "so I understand anything you say and can do jobs inside apps", GeminiClient.hasKey(c)));
         return out;
+    }
+
+    static boolean powerSave(Context c) {
+        PowerManager pm = (PowerManager) c.getSystemService(Context.POWER_SERVICE);
+        return pm != null && pm.isPowerSaveMode();
+    }
+
+    /** True when Android may take KALKI's permissions away after a few months unused (Android 11+). */
+    static boolean mayPauseUnused(Context c) {
+        if (Build.VERSION.SDK_INT < 30) return false;
+        try { return !c.getPackageManager().isAutoRevokeWhitelisted(); } catch (Exception e) { return false; }
+    }
+
+    /** True when Data Saver is on and KALKI is not on its allowed list. */
+    static boolean dataSaverBlocks(Context c) {
+        try {
+            android.net.ConnectivityManager cm = (android.net.ConnectivityManager) c.getSystemService(Context.CONNECTIVITY_SERVICE);
+            return cm != null && cm.getRestrictBackgroundStatus() == android.net.ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED;
+        } catch (Exception e) { return false; }
     }
 
     private static boolean perm(Context c, String p) { return c.checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED; }
@@ -61,6 +85,9 @@ final class Readiness {
             case "notifications": return new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS);
             case "control": return new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS);
             case "write": return new Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, pkg);
+            case "saver": return new Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS);
+            case "unused": return Build.VERSION.SDK_INT >= 30 ? new Intent(Intent.ACTION_AUTO_REVOKE_PERMISSIONS, pkg) : null;
+            case "data": return new Intent(Settings.ACTION_IGNORE_BACKGROUND_DATA_RESTRICTIONS_SETTINGS, pkg);
             default: return null;
         }
     }
