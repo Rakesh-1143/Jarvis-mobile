@@ -25,5 +25,15 @@ for (const bad of [
 const chat = fs.readFileSync(path.join(__dirname, "..", "frontend", "gemini-chat.js"), "utf8");
 assert.match(chat, /"x-goog-api-key": apiKey/);
 assert.match(source, /does not verify the key with Google/);
-assert.match(source, /Google has not verified it/);
+assert.match(source, /has not verified it/);
+
+// Claude keys (bring your own key) are accepted too; admin keys are not.
+const claudeMatch = source.match(/const plausibleClaudeKey = (\/.*\/)\.test\(value\);/);
+assert.ok(claudeMatch, 'Settings must accept Claude keys');
+const claudeShape = new Function(`return ${claudeMatch[1]}`)();
+assert.equal(claudeShape.test('sk-ant-api03-' + 'Ab9_-'.repeat(18)), true);
+assert.equal(claudeShape.test('sk-ant-admin01-' + 'a'.repeat(40)), false);
+assert.equal(claudeShape.test('sk-ant-short'), false);
+assert.match(chat, /"x-api-key": apiKey/);
+assert.match(chat, /"anthropic-version": "2023-06-01"/);
 console.log('Gemini key format tests passed (shape-only; no credentials or API requests used).');

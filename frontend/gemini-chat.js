@@ -1,4 +1,4 @@
-// Gemini chat for the web app, with streaming: the reply appears word by word as Google sends it, instead of
+// AI chat for the web app (the user's own Gemini or Claude key), with streaming: the reply appears word by word as Google sends it, instead of
 // after the whole answer is ready. Falls back to the normal one-shot request when the browser can't stream.
 // Works in the browser (window.KalkiGemini) and in Node for the tests (module.exports).
 (function (root) {
@@ -52,13 +52,13 @@
      * Reads a streaming response to the end, calling onPartial with the text so far. Returns the full text.
      * idle() is called after every chunk so the caller's stall timer starts again.
      */
-    async function readStream(response, onPartial, idle = () => {}) {
+    async function readStream(response, onPartial, idle = () => {}, extract = textOf) {
         const reader = response.body.getReader();
         const decoder = new TextDecoder();
         const feed = sseParser();
         let text = "";
         const take = (events) => {
-            const added = events.map(textOf).join("");
+            const added = events.map(extract).join("");
             if (!added) return;
             text += added;
             onPartial(text);
@@ -82,13 +82,100 @@
         return fetchImpl === root.fetch && typeof root.ReadableStream === "function" && typeof root.TextDecoder === "function";
     }
 
+    // ---- Claude (the key starts with "sk-ant-") ----
+    const CLAUDE_URL = "https://api.anthropic.com/v1/messages";
+    const CLAUDE_MODEL = "claude-opus-5-5";
+
+    function isClaudeKey(key) { return typeof key === "string" && key.trim().startsWith("sk-ant-"); }
+
+    /** Gemini-style turns to Claude messages: "model" is "assistant", files become image/PDF blocks, turns alternate. */
+    function claudeMessages(contents) {
+        const out = [];
+        for (const turn of contents || []) {
+            const role = turn.role === "model" ? "assistant" : "user";
+            const blocks = [];
+            for (const p of turn.parts || []) {
+                if (typeof p.text === "string" && p.text) blocks.push({ type: "text", text: p.text });
+                const d = p.inlineData;
+                if (!d) continue;
+                const source = { type: "base64", media_type: d.mimeType, data: d.data };
+                if (/^image\//.test(d.mimeType)) blocks.push({ type: "image", source });
+                else if (d.mimeType === "application/pdf") blocks.push({ type: "document", source });
+                else if (/^text\//.test(d.mimeType)) {
+                    try { blocks.push({ type: "text", text: decodeURIComponent(escape(atob(d.data))) }); } catch (_) { /* unreadable text file */ }
+                }
+            }
+            if (!blocks.length) continue;
+            if (!out.length && role === "assistant") continue; // Claude's first turn must be the user's
+            const last = out[out.length - 1];
+            if (last && last.role === role) last.content.push(...blocks);
+            else out.push({ role, content: blocks });
+        }
+        while (out.length && out[out.length - 1].role === "assistant") out.pop(); // no prefill
+        return out;
+    }
+
+    function claudeText(data) {
+        return (data?.content || []).filter((b) => b.type === "text").map((b) => b.text).join("");
+    }
+
+    /** One streamed event's new words. */
+    function claudeDelta(event) {
+        return event?.type === "content_block_delta" && event.delta?.type === "text_delta" ? event.delta.text : "";
+    }
+
+    async function askClaude({ apiKey, contents, system, onPartial, fetchImpl, streaming, stallMs }) {
+        const abort = typeof AbortController === "function" ? new AbortController() : null;
+        let timer = null;
+        const idle = () => { clearTimeout(timer); if (abort) timer = setTimeout(() => abort.abort(), stallMs); };
+        try {
+            idle();
+            const response = await fetchImpl(CLAUDE_URL, {
+                method: "POST",
+                signal: abort?.signal,
+                headers: {
+                    "Content-Type": "application/json",
+                    "x-api-key": apiKey.trim(),
+                    "anthropic-version": "2023-06-01",
+                    // The key is the user's own and stays in their browser: this page calls Anthropic directly.
+                    "anthropic-dangerous-direct-browser-access": "true"
+                },
+                body: JSON.stringify({
+                    model: CLAUDE_MODEL,
+                    max_tokens: 4096,
+                    system,
+                    messages: claudeMessages(contents),
+                    output_config: { effort: "low" },
+                    ...(streaming ? { stream: true } : {})
+                })
+            });
+            if (!response.ok) {
+                const error = await response.json().catch(() => ({}));
+                const message = error?.error?.message || "";
+                if (response.status === 401 || response.status === 403) throw new Error("Claude key was refused. Paste a new key in Settings.");
+                if (/credit balance/i.test(message)) throw new Error("Your Claude account is out of credit. Add credit at console.anthropic.com.");
+                if (response.status === 429) throw new Error("Claude is getting too many requests from your key. Try again in a minute.");
+                throw new Error(message || `Claude connection failed (${response.status}).`);
+            }
+            const reply = streaming ? await readStream(response, onPartial, idle, claudeDelta) : claudeText(await response.json());
+            if (!reply) throw new Error("Claude nundi reply raledu.");
+            return reply;
+        } catch (e) {
+            if (abort?.signal.aborted) throw new Error("AI reply timed out.");
+            throw e;
+        } finally {
+            clearTimeout(timer);
+        }
+    }
+
     /**
-     * Asks Gemini for a chat reply. options: { apiKey, contents, system, onPartial, fetchImpl, models, stallMs }.
+     * Asks Gemini (or Claude, for an "sk-ant-" key) for a chat reply. options: { apiKey, contents, system, onPartial, fetchImpl, models, stallMs }.
      * Streams when onPartial is given and the browser supports it. Resolves with the full reply text.
      */
     async function ask({ apiKey, contents, system, onPartial = null, fetchImpl = root.fetch, models = MODEL_NAMES, stream = null, stallMs = STALL_MS }) {
         if (!apiKey) throw new Error("API key enter cheyyaledu.");
         const streaming = typeof onPartial === "function" && (stream ?? canStream(fetchImpl));
+        if (isClaudeKey(apiKey)) return askClaude({ apiKey, contents, system, onPartial, fetchImpl, streaming, stallMs });
         let lastError = "AI connection failed.";
         for (const model of models) {
             const abort = typeof AbortController === "function" ? new AbortController() : null;
@@ -132,7 +219,7 @@
         throw new Error(lastError);
     }
 
-    const api = { ask, sseParser, textOf, thinkingFor, MODEL_NAMES };
+    const api = { ask, sseParser, textOf, thinkingFor, MODEL_NAMES, isClaudeKey, claudeMessages, claudeDelta, CLAUDE_MODEL };
     if (typeof module === "object" && module.exports) module.exports = api;
     else root.KalkiGemini = api;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -125,7 +125,7 @@ final class ScreenJobs {
             default: { // SCREEN_LOOK
                 if (!GeminiClient.hasKey(s) || !GeminiClient.online(s)) { // no Gemini: read the text instead
                     String seen = WhatsAppSender.readScreen();
-                    s.say(seen == null || seen.isEmpty() ? "Boss, I need internet and your Gemini key to look at the screen." : seen, s::endInteraction);
+                    s.say(seen == null || seen.isEmpty() ? "Boss, I need internet and your AI key to look at the screen." : seen, s::endInteraction);
                     return;
                 }
                 s.updateNotification("Looking at your screen…", false);

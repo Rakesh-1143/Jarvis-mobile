@@ -17,7 +17,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
- * Answers general questions with Google Gemini, using the user's own key that they saved in the
+ * Answers general questions with Google Gemini or Anthropic Claude (see ClaudeClient), using the user's own key that they saved in the
  * KALKI app (copied from the app page on this phone; never hardcoded, never sent anywhere else).
  * Only the recognized words are sent, never audio. Call ask() off the main thread.
  */
@@ -55,6 +55,12 @@ final class GeminiClient {
         MODELS = DEFAULT_MODELS;
         preferred = 0;
         discoveredAt = 0;
+    }
+
+    /** Forgets the saved key (Jarvis setup → Remove AI key). */
+    static void clearKey(Context c) {
+        c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(KEY).remove(KEY_ENC).apply();
+        cachedKey = "";
     }
 
     /** The saved key, or "". Moves an old plain-text key to encrypted storage. */
@@ -123,7 +129,7 @@ final class GeminiClient {
 
     // ---- Reliable calls: retries, free-tier limits, clear reasons ----
 
-    enum Problem { NONE, NO_KEY, OFFLINE, BAD_KEY, RATE_LIMIT, DAILY_LIMIT, BUSY, TIMEOUT, NO_MODEL, EMPTY }
+    enum Problem { NONE, NO_KEY, OFFLINE, BAD_KEY, RATE_LIMIT, DAILY_LIMIT, BUSY, TIMEOUT, NO_MODEL, EMPTY, NO_CREDIT }
 
     /** Why the last Gemini call failed (NONE after a good answer). */
     static volatile Problem lastProblem = Problem.NONE;
@@ -162,20 +168,33 @@ final class GeminiClient {
     private static volatile long discoveredAt;
 
     /** A short spoken reason for the last failure. */
-    static String problemText() { return problemText(lastProblem); }
+    static String problemText() { return problemText(lastProblem, lastWasClaude); }
 
-    static String problemText(Problem p) {
+    static String problemText(Problem p) { return problemText(p, false); }
+
+    /** True when the last call went to Claude (the saved key is an Anthropic key), so problems name Claude. */
+    static volatile boolean lastWasClaude;
+
+    static String problemText(Problem p, boolean claude) {
+        String ai = claude ? "Claude" : "Gemini";
         switch (p) {
-            case NO_KEY: return "Boss, I need your Gemini key. Paste it in KALKI settings, under Gemini API key.";
+            case NO_KEY: return "Boss, I need your AI key. Paste a Gemini or Claude key in KALKI settings, under AI key.";
             case OFFLINE: return "Boss, internet is unavailable.";
-            case BAD_KEY: return "Boss, your Gemini key was refused. Please paste a new key in KALKI settings.";
-            case RATE_LIMIT: return "Boss, Gemini's free limit is full for a minute.";
+            case BAD_KEY: return "Boss, your " + ai + " key was refused. Please paste a new key in KALKI settings.";
+            case RATE_LIMIT: return claude ? "Boss, Claude is getting too many requests from your key. Try again in a minute." : "Boss, Gemini's free limit is full for a minute.";
             case DAILY_LIMIT: return "Boss, Gemini's free limit for today is used up. It resets tomorrow, or you can paste another key.";
-            case TIMEOUT: return "Boss, Gemini is too slow right now.";
-            case NO_MODEL: return "Boss, Gemini has no model for this key right now.";
-            case EMPTY: return "Boss, Gemini gave no answer.";
-            default: return "Boss, I couldn't reach Gemini right now.";
+            case TIMEOUT: return "Boss, " + ai + " is too slow right now.";
+            case NO_MODEL: return "Boss, " + ai + " has no model for this key right now.";
+            case EMPTY: return "Boss, " + ai + " gave no answer.";
+            case NO_CREDIT: return "Boss, your Claude account is out of credit. Add credit in the Anthropic console, or paste a Gemini key.";
+            default: return "Boss, I couldn't reach " + ai + " right now.";
         }
+    }
+
+    /** "Claude", "Gemini" or "" (no key): which AI the saved key belongs to. */
+    static String provider(Context c) {
+        String k = getKey(c);
+        return k.isEmpty() ? "" : ClaudeClient.isClaudeKey(k) ? "Claude" : "Gemini";
     }
 
     /** Told when a call has to wait for the free limit, so the caller can tell the user and keep the turn alive. */
@@ -235,6 +254,8 @@ final class GeminiClient {
         String key = getKey(c);
         if (key.isEmpty()) { lastProblem = Problem.NO_KEY; return null; }
         if (!online(c)) { lastProblem = Problem.OFFLINE; return null; }
+        lastWasClaude = ClaudeClient.isClaudeKey(key);
+        if (lastWasClaude) return ClaudeClient.generate(key, body, readMs, budgetMs, check, onWait);
         long deadline = android.os.SystemClock.elapsedRealtime() + budgetMs;
         Problem worst = Problem.BUSY;
         boolean refreshed = false;

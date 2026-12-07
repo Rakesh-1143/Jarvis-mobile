@@ -231,7 +231,11 @@ public final class AssistantSetupActivity extends Activity {
         row("\"Hello Boss!\" when you unlock", greet ? "On · skipped during calls, silent mode and music" : "Off", null);
         button(greet ? "Turn off unlock greeting" : "Turn on unlock greeting", v -> { sp.edit().putBoolean(WakeWordService.KEY_GREET, !greet).apply(); render(); });
         boolean ai = GeminiClient.hasKey(this);
-        row("Answers to questions (Gemini)", ai ? "Ready · uses the Gemini key you saved in KALKI; only your words are sent" : "No key yet · save your Gemini key in KALKI Settings, then open KALKI once", ai);
+        String who = GeminiClient.provider(this);
+        row("AI key (your own Gemini or Claude key)", ai ? who + " · saved encrypted on this phone; only your words (and a screenshot for screen jobs) go to " + who
+                : "No key yet · paste your own Gemini or Claude key so Jarvis understands anything you say. You pay your AI provider directly; KALKI never sees the key.", ai);
+        button(ai ? "Change AI key" : "Paste AI key", v -> askForKey());
+        if (ai) button("Remove AI key", v -> { GeminiClient.clearKey(this); Toast.makeText(this, "AI key removed from this phone", Toast.LENGTH_SHORT).show(); render(); });
         boolean notif = JarvisNotifications.isOn(this);
         row("Read notifications aloud", notif ? "On · never reads OTPs, codes or bank messages" : "Off", notif);
         button(notif ? "Turn off notification reading" : "Turn on notification reading", v -> {
@@ -352,8 +356,7 @@ public final class AssistantSetupActivity extends Activity {
             case "phone": requestPermissions(new String[]{Manifest.permission.CALL_PHONE, Manifest.permission.ANSWER_PHONE_CALLS}, CONTACTS_REQUEST + 1); return;
             case "post": if (Build.VERSION.SDK_INT >= 33) requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, CONTACTS_REQUEST + 4); return;
             case "gemini":
-                Toast.makeText(this, "Open KALKI → Settings and save your Gemini key", Toast.LENGTH_LONG).show();
-                startActivity(new Intent(this, MainActivity.class));
+                askForKey();
                 return;
             default: {
                 Intent i = Readiness.fix(this, key);
@@ -528,6 +531,28 @@ public final class AssistantSetupActivity extends Activity {
                     String err = !p1.equals(p2) ? "The two PINs are different." : VoiceUnlock.useSecret(this, word.getText().toString(), p1);
                     word.setText(""); pin.setText(""); pin2.setText("");
                     Toast.makeText(this, err == null ? "Voice unlock is on. Say \"Hey Jarvis, unlock my phone\"." : err, Toast.LENGTH_LONG).show();
+                    render();
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    /** A box to paste a Gemini (AIza…) or Claude (sk-ant-…) key; saved encrypted with the Android Keystore. */
+    private void askForKey() {
+        android.widget.EditText box = new android.widget.EditText(this);
+        box.setHint("AIza… (Gemini) or sk-ant-… (Claude)");
+        box.setSingleLine(true);
+        box.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        box.setPadding(dp(16), dp(12), dp(16), dp(12));
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("Your AI key")
+                .setMessage("Free Gemini key: aistudio.google.com/app/apikey\nClaude key: console.anthropic.com → API keys\n\nThe key stays on this phone and is sent only to Google or Anthropic.")
+                .setView(box)
+                .setPositiveButton("Save", (d, w) -> {
+                    String why = AiKeys.problem(box.getText().toString());
+                    if (why != null) { Toast.makeText(this, why, Toast.LENGTH_LONG).show(); return; }
+                    GeminiClient.saveKey(this, box.getText().toString().trim());
+                    Toast.makeText(this, GeminiClient.provider(this) + " key saved on this phone", Toast.LENGTH_SHORT).show();
                     render();
                 })
                 .setNegativeButton("Cancel", null)

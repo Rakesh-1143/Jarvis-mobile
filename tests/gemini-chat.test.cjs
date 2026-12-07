@@ -1,7 +1,7 @@
 'use strict';
 // Streaming Gemini chat (frontend/gemini-chat.js) with a fake fetch: no network, no real key.
 const assert = require('node:assert/strict');
-const { ask, sseParser, textOf } = require('../frontend/gemini-chat.js');
+const { ask, sseParser, textOf, claudeMessages, isClaudeKey, CLAUDE_MODEL } = require('../frontend/gemini-chat.js');
 
 const KEY = 'test-key-not-real';
 const event = (text, extra = {}) => `data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text, ...extra }] } }] })}\n\n`;
@@ -91,5 +91,46 @@ const jsonResponse = (data, status = 200) => ({ ok: status >= 200 && status < 30
   assert.match(cut, /^Once upon … \(the reply was cut off\)$/);
 
   await assert.rejects(ask({ apiKey: '', contents: [], system: 's' }), /API key/);
+
+  // Bring your own Claude key: an "sk-ant-" key goes to Anthropic with Claude-shaped turns.
+  const CLAUDE_KEY = 'sk-ant-test-not-real';
+  assert.equal(isClaudeKey(CLAUDE_KEY), true);
+  assert.equal(isClaudeKey(KEY), false);
+  const turns = [
+    { role: 'model', parts: [{ text: 'stray greeting' }] },
+    { role: 'user', parts: [{ text: 'what is this' }, { inlineData: { mimeType: 'image/png', data: 'AAAA' } }] },
+    { role: 'model', parts: [{ text: 'A cat.' }] },
+    { role: 'user', parts: [{ text: 'thanks' }] }
+  ];
+  const msgs = claudeMessages(turns);
+  assert.deepEqual(msgs.map((m) => m.role), ['user', 'assistant', 'user']);
+  assert.equal(msgs[0].content[1].type, 'image');
+  assert.equal(msgs[0].content[1].source.media_type, 'image/png');
+
+  let claudeReq = null;
+  const once = await ask({ apiKey: CLAUDE_KEY, contents: turns, system: 'be brief', fetchImpl: async (url, init) => {
+    claudeReq = { url, init, body: JSON.parse(init.body) };
+    return jsonResponse({ content: [{ type: 'thinking', thinking: '' }, { type: 'text', text: 'You are welcome, Boss.' }], stop_reason: 'end_turn' });
+  } });
+  assert.equal(once, 'You are welcome, Boss.');
+  assert.equal(claudeReq.url, 'https://api.anthropic.com/v1/messages');
+  assert.equal(claudeReq.init.headers['x-api-key'], CLAUDE_KEY);
+  assert.equal(claudeReq.init.headers['anthropic-dangerous-direct-browser-access'], 'true');
+  assert.equal(claudeReq.body.model, CLAUDE_MODEL);
+  assert.equal(claudeReq.body.system, 'be brief');
+  assert.equal('temperature' in claudeReq.body, false);
+  assert.ok(!claudeReq.url.includes(CLAUDE_KEY), 'key never in the URL');
+
+  const claudeEvent = (text) => `event: content_block_delta\ndata: ${JSON.stringify({ type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text } })}\n\n`;
+  const claudeSeen = [];
+  const streamed = await ask({ apiKey: CLAUDE_KEY, contents: turns, system: 's', stream: true, onPartial: (t) => claudeSeen.push(t), fetchImpl: async (url, init) => {
+    assert.equal(JSON.parse(init.body).stream, true);
+    return streamResponse(['event: message_start\ndata: {"type":"message_start","message":{}}\n\n', claudeEvent('Hi '), claudeEvent('Boss'), 'event: message_stop\ndata: {"type":"message_stop"}\n\n']);
+  } });
+  assert.equal(streamed, 'Hi Boss');
+  assert.deepEqual(claudeSeen, ['Hi ', 'Hi Boss']);
+
+  await assert.rejects(ask({ apiKey: CLAUDE_KEY, contents: turns, system: 's', fetchImpl: async () => jsonResponse({ error: { type: 'authentication_error', message: 'invalid x-api-key' } }, 401) }), /Claude key was refused/);
+  await assert.rejects(ask({ apiKey: CLAUDE_KEY, contents: turns, system: 's', fetchImpl: async () => jsonResponse({ error: { message: 'Your credit balance is too low' } }, 400) }), /out of credit/);
   console.log('gemini-chat streaming tests passed');
 })().catch((e) => { console.error(e); process.exit(1); });

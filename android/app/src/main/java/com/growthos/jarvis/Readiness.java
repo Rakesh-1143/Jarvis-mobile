@@ -45,7 +45,7 @@ final class Readiness {
         out.add(new Item("contacts", "Contacts", "so I can call and message people by name", Contacts.allowed(c)));
         out.add(new Item("phone", "Phone calls", "so I can call and answer for you", perm(c, Manifest.permission.CALL_PHONE) && perm(c, Manifest.permission.ANSWER_PHONE_CALLS)));
         out.add(new Item("post", "Show notifications", "for reminders and alerts", Build.VERSION.SDK_INT < 33 || perm(c, Manifest.permission.POST_NOTIFICATIONS)));
-        out.add(new Item("gemini", "Gemini key", "so I understand anything you say and can do jobs inside apps", GeminiClient.hasKey(c)));
+        out.add(new Item("gemini", "AI key (Gemini or Claude)", "so I understand anything you say and can do jobs inside apps", GeminiClient.hasKey(c)));
         return out;
     }
 

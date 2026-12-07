@@ -274,7 +274,7 @@ final class ScreenAgent implements VoiceBus.Handler {
         if (!GeminiClient.hasKey(s) || !GeminiClient.online(s)) {
             List<ScreenSteps.Step> steps = ScreenSteps.parse(goal);
             if (steps != null) { runChain(goal, steps, turn); return; }
-            turn.say(!GeminiClient.hasKey(s) ? "Boss, for jobs with many steps I need your Gemini key. You can still say show numbers."
+            turn.say(!GeminiClient.hasKey(s) ? "Boss, for jobs with many steps I need your Gemini or Claude key. You can still say show numbers."
                     : "Boss, internet is unavailable. You can still say show numbers.");
             return;
         }
@@ -485,7 +485,7 @@ final class ScreenAgent implements VoiceBus.Handler {
             String r = c == null ? null : GeminiClient.agentStep(c, SYSTEM, prompt + (jpeg == null ? "" : "\n(A screenshot of this screen is attached.)"), jpeg, ms -> main.post(() -> {
                 if (!alive(j)) return;
                 j.turn.working(); // keeps the turn open while we wait
-                if (!j.waitSaid) { j.waitSaid = true; j.turn.sayThen("Gemini's free limit is busy, Boss. Waiting a few seconds.", () -> { }); }
+                if (!j.waitSaid) { j.waitSaid = true; j.turn.sayThen("The AI is busy, Boss. Waiting a few seconds.", () -> { }); }
             }));
             main.post(() -> act(j, snap, r));
         }, "jarvis-agent").start();

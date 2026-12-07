@@ -172,28 +172,29 @@ document.addEventListener("DOMContentLoaded", () => {
     function refreshApiKeyStatus() {
         if (apiKeyInput) apiKeyInput.value = ""; // Never place a saved secret back into the visible field.
         setApiKeyStatus(getApiKey()
-            ? "Key saved locally · not verified with Google."
+            ? `${/^sk-ant-/.test(getApiKey()) ? "Claude" : "Gemini"} key saved locally · not verified yet.`
             : "No key saved on this device.", getApiKey() ? "saved" : "");
     }
 
     function saveApiKey() {
         const value = apiKeyInput?.value.trim() || "";
         if (!value) {
-            setApiKeyStatus("Enter your Gemini API key first. Nothing was saved.", "error");
+            setApiKeyStatus("Paste your Gemini or Claude API key first. Nothing was saved.", "error");
             apiKeyInput?.focus();
             return;
         }
-        // Shape check only. This neither contacts Google nor authenticates the key.
+        // Shape check only. This neither contacts Google or Anthropic nor authenticates the key.
         const plausibleGeminiKey = /^(?:AIza[A-Za-z0-9_-]{20,96}|AQ\.[A-Za-z0-9_-]{20,96})$/.test(value);
-        if (!plausibleGeminiKey) {
-            setApiKeyStatus("Use a standard AIza… key or an AI Studio authorization key starting AQ. This local format check does not verify the key with Google. Nothing was saved.", "error");
+        const plausibleClaudeKey = /^sk-ant-(?!admin)[A-Za-z0-9_-]{20,200}$/.test(value);
+        if (!plausibleGeminiKey && !plausibleClaudeKey) {
+            setApiKeyStatus("Use a Gemini key (AIza… or AQ.…) or a Claude API key (sk-ant-…). This local format check does not verify the key with Google or Anthropic. Nothing was saved.", "error");
             apiKeyInput?.focus();
             return;
         }
         try {
             localStorage.setItem(API_KEY_STORAGE, value);
             if (apiKeyInput) apiKeyInput.value = "";
-            setApiKeyStatus("Key saved locally · format looks plausible only; Google has not verified it.", "saved");
+            setApiKeyStatus(`${plausibleClaudeKey ? "Claude" : "Gemini"} key saved locally · format looks plausible only; ${plausibleClaudeKey ? "Anthropic" : "Google"} has not verified it.`, "saved");
         } catch (_) {
             setApiKeyStatus("Could not save in this browser. Check device storage settings and try again.", "error");
         }
@@ -210,7 +211,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (voiceSettings) voiceSettings.hidden = false;
         if (settingsToggle) settingsToggle.setAttribute("aria-expanded", "true");
         document.body.classList.add("menu-open");
-        setApiKeyStatus("A Gemini API key is required for AI chat replies. Add it here to continue.", "error");
+        setApiKeyStatus("Your own Gemini or Claude API key is required for AI chat replies. Add it here to continue.", "error");
         window.setTimeout(() => {
             apiKeySettings?.scrollIntoView({ behavior: "smooth", block: "center" });
             apiKeyInput?.focus({ preventScroll: true });

@@ -153,13 +153,14 @@
         <a class="api-key-link" href="../desktop-agent/README.md" target="_blank" rel="noopener noreferrer">Desktop agent setup and safety details ↗</a>
       </section>
       <section id="gemini-api-settings" class="api-key-settings" aria-labelledby="gemini-key-title">
-        <div class="api-key-heading"><strong id="gemini-key-title">Gemini API key</strong><small>Required for AI chat replies</small></div>
-        <label class="api-key-label" for="gemini-api-key">Google AI Studio key</label>
-        <input id="gemini-api-key" class="api-key-input" type="password" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="100" aria-describedby="gemini-key-privacy gemini-key-status" placeholder="Paste your Gemini API key">
-        <p id="gemini-key-privacy" class="api-key-help">Saved only in this browser or device. When you ask KALKI for an AI reply, the key is sent directly from this page to Google’s Gemini API over HTTPS. It is not stored on KALKI’s server. Anyone with access to this browser profile may be able to access browser-local data.</p>
+        <div class="api-key-heading"><strong id="gemini-key-title">AI key (bring your own)</strong><small>Gemini or Claude · required for AI replies</small></div>
+        <label class="api-key-label" for="gemini-api-key">Gemini (AIza…) or Claude (sk-ant-…) API key</label>
+        <input id="gemini-api-key" class="api-key-input" type="password" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="220" aria-describedby="gemini-key-privacy gemini-key-status" placeholder="Paste your Gemini or Claude API key">
+        <p id="gemini-key-privacy" class="api-key-help">Saved only in this browser or device. When you ask KALKI for an AI reply, the key is sent directly from this page to Google’s Gemini API or Anthropic’s Claude API over HTTPS. You pay your AI provider directly (Gemini has a free tier). It is not stored on KALKI’s server. Anyone with access to this browser profile may be able to access browser-local data.</p>
         <p id="gemini-key-status" class="api-key-status" role="status" aria-live="polite">No key saved on this device.</p>
         <div class="api-key-actions"><button id="save-api-key" type="button" class="api-key-save">Save key on this device</button><button id="clear-api-key" type="button" class="api-key-clear">Clear saved key</button></div>
-        <a class="api-key-link" href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer">Get a Gemini API key from Google AI Studio ↗</a>
+        <a class="api-key-link" href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer">Get a free Gemini API key from Google AI Studio ↗</a>
+        <a class="api-key-link" href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener noreferrer">Get a Claude API key from the Anthropic console ↗</a>
       </section>
     </section>
     <a class="sheet-link" href="admin.html"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg><span>Admin dashboard</span></a>
@@ -169,10 +170,10 @@
   <script src="vendor/chrono.min.js"></script>
   <script src="automation.js?v=automation-1"></script>
   <script src="personal-connectors.js?v=tg-notion-1"></script>
-  <script src="gemini-chat.js?v=stream-1"></script>
+  <script src="gemini-chat.js?v=byok-claude-1"></script>
   <script src="command-router.js?v=router-1"></script>
   <script src="desktop-link.js?v=router-1"></script>
-  <script src="script.js?v=router-1"></script>
+  <script src="script.js?v=byok-claude-1"></script>
   <script>
     // Only the Android app has the native setup screen.
     (() => {
