@@ -303,7 +303,7 @@ final class PlanCheck {
     static boolean percentFits(String heard, int percent) {
         if (percent < 0) return false;
         Matcher m = NUMBER.matcher(heard);
-        while (m.find()) { try { if (Math.round(Double.parseDouble(m.group(1))) == percent) return true; } catch (Exception ignored) { } }
+        while (m.find()) { try { if (Math.round(Double.parseDouble(m.group(1))) == percent) return true; } catch (Exception ignored) { /* not a number: try the next one */ } }
         if (percent == 100 && heard.matches(".*\\b(?:full|max|maximum|highest|poora|pura|full ga)\\b.*")) return true;
         if (percent == 50 && heard.matches(".*\\b(?:half|aadha|adha|sagam|medium)\\b.*")) return true;
         if (percent == 0 && heard.matches(".*\\b(?:zero|mute|lowest|minimum|min|silent)\\b.*")) return true;

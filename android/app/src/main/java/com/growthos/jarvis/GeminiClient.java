@@ -518,7 +518,7 @@ final class GeminiClient {
                 brainHistory.addLast(new Object[]{System.currentTimeMillis(), heard.trim(), json, ""});
                 while (brainHistory.size() > 5) brainHistory.removeFirst();
             }
-        } catch (Exception ignored) { }
+        } catch (Exception ignored) { /* only context for the next question: losing it changes nothing */ }
     }
 
     /** Adds what Jarvis itself said (for example an action's reply) to the last turn, so follow-ups have context. */

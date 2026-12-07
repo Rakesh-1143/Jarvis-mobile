@@ -18,7 +18,9 @@ import java.util.Locale;
 final class CommandRunner {
     private final WakeWordService s;
 
-    CommandRunner(WakeWordService s) { this.s = s; }
+    private final PlanRunner plans;
+
+    CommandRunner(WakeWordService s) { this.s = s; this.plans = new PlanRunner(s, this); }
 
     /**
      * In a call: speaker or mute. Android doesn't let other apps switch these for a phone call, so with Jarvis control
@@ -925,7 +927,7 @@ final class CommandRunner {
     void brain(String heard, List<String> guesses, List<AppMatcher.App> apps) { brain(heard, guesses, apps, false); }
 
     /** secondTry = the AI already asked its one question for this request, so it doesn't ask again. */
-    private void brain(String heard, List<String> guesses, List<AppMatcher.App> apps, final boolean secondTry) {
+    void brain(String heard, List<String> guesses, List<AppMatcher.App> apps, final boolean secondTry) {
         if (!GeminiClient.hasKey(s)) {
             // No Gemini: a question is still looked up, like a person would.
             if (Everyday.isQuestion(heard) && GeminiClient.online(s) && !s.phoneLocked()) {
@@ -975,7 +977,7 @@ final class CommandRunner {
                 // The AI asked its own question (it needs a name, a time, an amount ...): ask it, then think again with the answer.
                 if (steps.isEmpty() && invalid == 0 && !r.question.isEmpty() && liveAnswer == null) {
                     if (secondTry) { s.remember(heard, "still unclear after asking"); s.say("Sorry Boss, I'm still not sure. Please say the whole request again.", s::endInteraction); return; }
-                    clarify(heard, guesses, appList, r.question);
+                    plans.clarify(heard, guesses, appList, r.question);
                     return;
                 }
                 if (steps.isEmpty()) {
@@ -989,64 +991,10 @@ final class CommandRunner {
                 // Self-check before acting: times, numbers and names must match the words heard; unsure plans are read back.
                 PlanCheck.Verdict v = PlanCheck.check(guesses, steps, r.confidence, r.question, s.recentPerson(), facts);
                 if (invalid > 0) v.skipped.add(invalid == 1 ? "I couldn't do one part of that." : "I couldn't do " + invalid + " parts of that.");
-                s.remember(heard, "understood as " + plan(steps) + " (confidence " + Math.round(r.confidence * 100) + "%)"
+                s.remember(heard, "understood as " + PlanRunner.plan(steps) + " (confidence " + Math.round(r.confidence * 100) + "%)"
                         + (v.ask != null ? "; asking: " + v.ask : v.confirm != null ? "; confirming" : "") + (v.skipped.isEmpty() ? "" : "; skipped: " + v.skippedNote()));
-                // Asked once already: read the plan back and act only on a yes (never a second question).
-                if (v.ask != null && secondTry) v.readBackInsteadOfAsking(steps);
-                if (v.ask != null) { clarify(heard, guesses, appList, v.ask); return; }
-                if (v.run.isEmpty()) { s.say("Boss, " + v.skippedNote(), s::endInteraction); return; }
-                if (v.confirm != null) {
-                    final PlanCheck.Verdict plan = v;
-                    s.say(v.confirm, () -> s.listen(ans -> {
-                        boolean yes = false;
-                        for (String g : ans) if (g != null && VoiceCommand.isYes(g)) { yes = true; break; }
-                        if (!yes) { s.remember(heard, "plan not confirmed"); s.say("Okay Boss, I won't. Tell me again what you need.", s::endInteraction); return; }
-                        s.remember(heard, "plan confirmed");
-                        runPlan(heard, plan, guesses, appList);
-                    }));
-                    return;
-                }
-                runPlan(heard, v, guesses, appList);
+                plans.act(heard, v, steps, guesses, appList, secondTry);
             });
         }, "jarvis-brain").start();
-    }
-
-    /**
-     * Asks one short question ("Which Ravi?", "6 in the morning or evening?") instead of guessing, then gives the AI the
-     * request again together with the answer. Silence, "no" or "cancel" ends it without doing anything.
-     */
-    void clarify(String heard, List<String> guesses, List<AppMatcher.App> apps, String question) {
-        s.remember(heard, "asked: " + question);
-        GeminiClient.noteSpoken(question);
-        s.say(question, () -> s.listen(r -> {
-            String a = r.isEmpty() || r.get(0) == null ? "" : r.get(0).trim();
-            VoiceCommand.Type t = a.isEmpty() ? VoiceCommand.Type.CANCEL : VoiceCommand.parse(a).type;
-            if (t == VoiceCommand.Type.CANCEL || t == VoiceCommand.Type.END_SESSION || t == VoiceCommand.Type.STOP_LISTENING) {
-                s.remember(heard, "clarification cancelled"); s.say("Okay Boss.", s::endInteraction); return;
-            }
-            List<String> again = new ArrayList<>();
-            again.add(heard + " (" + question + " " + a + ")");
-            for (String g : r) if (g != null && !g.trim().isEmpty() && !g.trim().equals(a) && again.size() < 3) again.add(heard + " (" + question + " " + g.trim() + ")");
-            brain(again.get(0), again, apps, true);
-        }));
-    }
-
-    /** Runs the checked plan: says what was left out first, then the steps one after another. */
-    private void runPlan(String heard, PlanCheck.Verdict v, List<String> guesses, List<AppMatcher.App> apps) {
-        // Keep jobs still waiting from the same sentence ("…, then this part, then turn on dnd").
-        List<VoiceCommand> later = new ArrayList<>(s.pending);
-        s.pending.clear();
-        for (int i = 1; i < v.run.size(); i++) s.pending.add(v.run.get(i));
-        s.pending.addAll(later);
-        if (later.isEmpty()) { s.pendingHeard = heard; s.pendingGuesses = guesses; }
-        final VoiceCommand first = v.run.get(0);
-        if (v.skipped.isEmpty()) { execute(heard, first, guesses, apps, true); return; }
-        s.say("Boss, " + v.skippedNote(), () -> execute(heard, first, guesses, apps, true));
-    }
-
-    private static String plan(List<VoiceCommand> steps) {
-        StringBuilder what = new StringBuilder();
-        for (VoiceCommand bc : steps) what.append(what.length() > 0 ? ", then " : "").append(bc.type).append(bc.target.isEmpty() ? "" : " " + bc.target);
-        return what.toString();
     }
 }
