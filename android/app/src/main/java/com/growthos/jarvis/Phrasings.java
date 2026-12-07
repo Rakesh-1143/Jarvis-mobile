@@ -30,7 +30,35 @@ final class Phrasings {
             {"^(?:turn|switch)\\s+off\\s+(?:the\\s+)?(?:silent|vibrate|vibration)(?:\\s+mode)?$|^(?:turn|switch)\\s+(?:the\\s+)?(?:sound|ringer)\\s+(?:back\\s+)?on$", "ringer normal"},
             {"^what did i miss$|^anything new$|^any (?:updates|news for me)$|^what's new$", "read my notifications"},
             {"^(?:take me to|go to|show me)\\s+(?:the\\s+)?settings$", "open settings"},
-            {"^(?:what's|whats|what is)\\s+the\\s+time\\s+(?:in india|here)$", "what's the time"}};
+            {"^(?:what's|whats|what is)\\s+the\\s+time\\s+(?:in india|here)$", "what's the time"},
+            {"^(?:got|have you got|do you have)\\s+the\\s+time$", "what time is it"},
+            // Torch: "kill the flashlight" (not "close the flashlight app")
+            {"^(?:kill|cut|shut off|shut)\\s+(?:the\\s+)?(?:torch|flashlight|flash light|flash)(?:\\s+off)?$", "turn off the torch"},
+            // Volume said as a feeling or slang
+            {"^(?:turn|crank|put|set|pump)\\s+(?:the\\s+)?(?:volume|sound|music)\\s+all\\s+the\\s+way\\s+up$", "volume max"},
+            {"^(?:crank|pump|bump|turn)\\s+up\\s+(?:the\\s+)?(?:volume|sound|music)(?:\\s+(?:a\\s+bit|a\\s+little|more))?$"
+                    + "|^(?:crank|pump|bump|turn)\\s+(?:it|the\\s+(?:volume|sound|music))\\s+up(?:\\s+(?:a\\s+bit|a\\s+little|more))?$", "volume up"},
+            {"^(?:i\\s+can'?t\\s+hear(?:\\s+(?:anything|you|it|the\\s+(?:music|video|song)))?|it'?s\\s+too\\s+(?:quiet|low|soft))(?:\\s+turn\\s+it\\s+up)?$", "volume up"},
+            {"^(?:it'?s|its|this\\s+is|that'?s)\\s+too\\s+loud$", "volume down"},
+            // Brightness said as a feeling
+            {"^(?:it'?s|its|the\\s+screen\\s+is|screen\\s+is|the\\s+screen'?s|screen'?s)\\s+too\\s+(?:dark|dim)$", "increase brightness"},
+            {"^(?:it'?s|its|the\\s+screen\\s+is|screen\\s+is|the\\s+screen'?s|screen'?s)\\s+too\\s+bright$", "decrease brightness"},
+            {"^(?:mute|silence)\\s+(?:my|the|this)\\s+phone$", "put my phone on silent"},
+            // Alarms, timers and reminders said another way
+            {"^get\\s+me\\s+up\\s+(.+)$", "wake me up $1"},
+            {"^i\\s+(?:need|have|want|got)\\s+to\\s+(?:wake|get)\\s+up\\s+(.+)$", "wake me up $1"},
+            {"^(?:wake|get)\\s+up\\s+((?:at|by|tomorrow)\\b.*)$", "wake me up $1"},
+            {"^(?:find|get|show)\\s+me\\s+(?!a\\s+coffee)(.+?\\s+(?:near me|nearby|near by|around me|close by))$", "find $1"},
+            {"^(?:countdown|count\\s+down)\\s+(?:from\\s+)?(\\d.*)$", "set a timer for $1"},
+            {"^(?:don'?t|do\\s+not)\\s+let\\s+me\\s+forget\\s+to\\s+(.+?)\\s+((?:at|in|on|by|tomorrow|tonight|today|this)\\b.*)$", "remind me $2 to $1"},
+            // Calls and messages said another way
+            {"^get\\s+(?!me\\b)(.+?)\\s+on\\s+the\\s+(?:phone|line)$", "call $1"},
+            {"^drop\\s+(?:a\\s+)?(?:message|msg|text|line)\\s+to\\s+(.+)$", "send message to $1"},
+            {"^text\\s+(?!me\\b|him\\b|her\\b|them\\b|back\\b|message\\b|messages\\b)(\\S+)\\s+((?:i|i'm|im|i'll|ill|we|we're|we'll|my|our|reached|coming|running|late|ok|okay|yes|no)\\b.*)$", "send message to $1 saying $2"},
+            {"^tell\\s+(?!me\\b|him\\b|her\\b|them\\b|us\\b|jarvis\\b|kalki\\b)(\\S+)\\s+(?:that\\s+)?((?:i|i'm|im|i'll|ill|we|we're|we'll|my|our)\\b.*)$", "send message to $1 saying $2"},
+            // Opening apps: "fire up youtube", "pull up the camera", "take me to the instagram app"
+            {"^(?:fire\\s+up|pull\\s+up|bring\\s+up|load\\s+up|boot\\s+up)\\s+(?:the\\s+|my\\s+)?(.+?)(?:\\s+app)?$", "open $1"},
+            {"^take\\s+me\\s+to\\s+(?:the\\s+|my\\s+)?(.+?)\\s+app$", "open $1"}};
     private static final Pattern[] PATTERNS = new Pattern[RULES.length];
     static { for (int i = 0; i < RULES.length; i++) PATTERNS[i] = Pattern.compile(RULES[i][0]); }
 
