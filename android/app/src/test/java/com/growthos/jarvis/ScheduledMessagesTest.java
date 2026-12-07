@@ -155,4 +155,30 @@ public class ScheduledMessagesTest {
         assertEquals(ScheduledMessages.Step.WAIT_BUSY, ScheduledMessages.step(true, true, false, false, true)); // in a call
         assertEquals("Sending your WhatsApp message to Ravi in 10 seconds.", ScheduledMessages.heads("Ravi", 10));
     }
+
+    @Test public void replyOnlyToTheExactChat() {
+        assertTrue(ScheduledMessages.sameChat("Ravi Kumar", "Ravi Kumar"));
+        assertTrue(ScheduledMessages.sameChat("ravi kumar (3 messages)", "Ravi Kumar"));
+        assertTrue(ScheduledMessages.sameChat("Ravi Kumar (2 new messages)", "Ravi Kumar"));
+        assertFalse(ScheduledMessages.sameChat("Ravi", "Ravi Kumar"));
+        assertFalse(ScheduledMessages.sameChat("Ravi Kumar Teja", "Ravi Kumar"));
+        assertFalse(ScheduledMessages.sameChat("Family group", "Ravi Kumar"));
+        assertFalse(ScheduledMessages.sameChat("", ""));
+        assertFalse(ScheduledMessages.sameChat(null, "Ravi"));
+    }
+
+    @Test public void notSentBysurpriseAfterHalfAnHour() {
+        long t = at(7, 15, 0);
+        assertFalse(ScheduledMessages.tooLate(t, t + 29 * 60_000L));
+        assertTrue(ScheduledMessages.tooLate(t, t + 31 * 60_000L));
+        assertFalse(ScheduledMessages.tooLate(0, t)); // never fired
+    }
+
+    @Test public void saysWhyJarvisControlCouldNotPressSend() {
+        assertNull(ScheduledMessages.controlProblem(true, true, -1));
+        assertTrue(ScheduledMessages.controlProblem(true, false, -1).contains("Android stopped it"));
+        assertTrue(ScheduledMessages.controlProblem(false, false, 60_000L).contains("payment app"));
+        assertTrue(ScheduledMessages.controlProblem(false, false, 30L * 24 * 60 * 60_000L).contains("Jarvis control is off"));
+        assertTrue(ScheduledMessages.controlProblem(false, false, -1).contains("Jarvis control is off"));
+    }
 }

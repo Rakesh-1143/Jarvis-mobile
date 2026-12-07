@@ -322,6 +322,8 @@ public final class AssistantSetupActivity extends Activity {
         note("For 24/7 listening: KALKI as default assistant, Battery set to Unrestricted, Battery Saver off, and alarms allowed. Listening still sleeps on low battery if you chose that above.");
         if (PhoneTips.isMoto(Build.MANUFACTURER)) note(PhoneTips.MOTO);
 
+        scheduledWhatsAppSection();
+
         section("Voice");
         boolean sr = SpeechRecognizer.isRecognitionAvailable(this);
         String srText = sr ? "Available" : "Not available";
@@ -495,6 +497,70 @@ public final class AssistantSetupActivity extends Activity {
 
     // ---- simple views ----
     private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
+
+    // ---------- scheduled WhatsApp ----------
+
+    /** Everything a scheduled WhatsApp message needs to go out by itself, and what happened to the last ones. */
+    private void scheduledWhatsAppSection() {
+        section("Scheduled WhatsApp messages");
+        boolean wa = Contacts.whatsappPackage(this) != null;
+        row("WhatsApp", wa ? "Installed" : "Not found", wa);
+        boolean on = WhatsAppSender.isOn(this), running = WhatsAppSender.running();
+        row("Jarvis control (presses Send)", on ? (running ? "On and running" : "On, but Android stopped it · turn it off and on again") : "Off · you'll get a \"tap to send\" notification instead", on && running);
+        if (!on || !running) button(on ? "Restart Jarvis control" : "Turn on Jarvis control", v -> fixItem("control"));
+        boolean exact = AutomationStore.canExact(this);
+        row("Alarms & reminders", exact ? "Allowed · sent on the minute" : "Not allowed · may be a few minutes late", exact);
+        if (!exact && Build.VERSION.SDK_INT >= 31) button("Allow alarms & reminders", v -> {
+            try { startActivity(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + getPackageName()))); }
+            catch (Exception e) { openAppDetails(); }
+        });
+        android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
+        boolean battery = pm != null && pm.isIgnoringBatteryOptimizations(getPackageName());
+        row("Battery unrestricted", battery ? "Yes" : "No · Motorola may stop Jarvis before the message goes", battery);
+        if (!battery) button("Let KALKI run in the background", v -> askBatteryExemption());
+        boolean notes = JarvisNotifications.isOn(this);
+        row("Notification access", notes ? "On · I can send from the lock screen as a reply when that person has a WhatsApp notification" : "Off · needed to send while locked (as a reply to their notification)", notes);
+        if (!notes) button("Allow notification access", v -> fixItem("notifications"));
+        android.app.NotificationManager nm = (android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        boolean full = nm == null || Build.VERSION.SDK_INT < 34 || nm.canUseFullScreenIntent();
+        row("Show over the lock screen", full ? "Allowed · the screen turns on with \"Unlock to send\"" : "Not allowed · you'll only get a notification", full);
+        if (!full) button("Allow full-screen notifications", v -> {
+            try { startActivity(new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:" + getPackageName()))); }
+            catch (Exception e) { openAppDetails(); }
+        });
+        android.app.KeyguardManager km = (android.app.KeyguardManager) getSystemService(KEYGUARD_SERVICE);
+        boolean secure = km != null && km.isDeviceSecure();
+        row("Screen lock", secure ? "PIN, pattern or fingerprint" : "None or swipe · I can send while locked", null);
+        if (secure) {
+            note("While your phone is locked with a PIN or fingerprint, Android lets no app open WhatsApp, and Jarvis never stores "
+                    + "or types your PIN for this. So when a message is due on a locked phone: (1) if that person has a WhatsApp "
+                    + "notification, I send it as a reply from the lock screen; (2) otherwise the screen turns on with \"Unlock to "
+                    + "send\", and one fingerprint touch sends it; (3) or it goes the moment you next unlock (up to 30 minutes).");
+            note("To send with no touch at all, let Smart Lock keep the phone unlocked when it's safe: Settings → Security → "
+                    + "Smart Lock (or \"Extend Unlock\"), then Trusted devices (your watch or earbuds), Trusted places (home) or "
+                    + "On-body detection where your phone has it. While Smart Lock keeps it unlocked, I send by myself.");
+            button("Open Smart Lock settings", v -> {
+                Toast.makeText(this, "Tap Smart Lock (or Extend Unlock). It may ask for your PIN.", Toast.LENGTH_LONG).show();
+                try { startActivity(new Intent(Settings.ACTION_SECURITY_SETTINGS)); } catch (Exception e) { openAppDetails(); }
+            });
+        }
+        int waiting = ScheduledSender.pending(this).size();
+        row("Waiting to be sent", waiting == 0 ? "None" : String.valueOf(waiting), null);
+        java.util.List<String> log = ScheduledLog.lines(this, 15);
+        if (log.isEmpty()) note("No scheduled messages yet. What happens to each one shows here, step by step.");
+        else {
+            note("What happened (newest first):");
+            StringBuilder all = new StringBuilder();
+            for (String l : log) { note(l); all.append(l).append('\n'); }
+            report.append("\nScheduled WhatsApp log:\n").append(all);
+            button("Copy this log", v -> {
+                android.content.ClipboardManager cb = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                java.util.List<String> lines = ScheduledLog.lines(this, ScheduledLog.MAX);
+                if (cb != null) cb.setPrimaryClip(android.content.ClipData.newPlainText("Scheduled WhatsApp log", String.join("\n", lines)));
+                Toast.makeText(this, "Copied", Toast.LENGTH_SHORT).show();
+            });
+        }
+    }
 
     // ---------- voice unlock ----------
 

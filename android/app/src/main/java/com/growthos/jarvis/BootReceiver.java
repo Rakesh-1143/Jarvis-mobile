@@ -10,6 +10,8 @@ public final class BootReceiver extends BroadcastReceiver {
         String a = i == null ? null : i.getAction();
         if (!Intent.ACTION_BOOT_COMPLETED.equals(a) && !Intent.ACTION_MY_PACKAGE_REPLACED.equals(a)) return;
         try { AutomationStore.rescheduleAll(c); } catch (Exception ex) { ErrorLog.ignored("BootReceiver.onReceive", ex); }
+        // A scheduled WhatsApp message that was being sent when the phone restarted or the app updated.
+        try { ScheduledSender.resume(c); } catch (Exception ex) { ErrorLog.ignored("BootReceiver.resume", ex); }
         // Android 14+ never lets the boot message itself switch the microphone on, so the watchdog checks a
         // moment later: it restarts listening when Android allows it, or shows a one-tap "turn on" notification.
         if (WakeWordService.isEnabled(c) && !WakeWordService.running)
