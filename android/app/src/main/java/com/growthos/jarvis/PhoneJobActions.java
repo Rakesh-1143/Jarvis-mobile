@@ -28,7 +28,9 @@ final class PhoneJobActions {
     /** Also used when someone says "message Ravi" and WhatsApp isn't installed. */
     void sms(String heard, String who, String words) {
         String number, name;
+        String spoken = SpokenNumbers.phone(who, 5);
         if (PhoneJobs.isNumber(who)) { number = PhoneJobs.digits(who); name = who; }
+        else if (spoken != null) { number = spoken; name = SpokenNumbers.spaced(spoken); }
         else {
             if (!Contacts.allowed(s)) { s.remember(heard, "contacts permission needed"); s.say("Boss, please allow contacts in Jarvis setup, then ask me again.", s::endInteraction); return; }
             AppMatcher.App p = AppMatcher.matchName(who, Contacts.withNumbers(s));

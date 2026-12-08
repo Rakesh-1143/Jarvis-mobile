@@ -229,7 +229,8 @@ final class PlanCheck {
     static int[] soundAlike(List<String> guesses) {
         if (guesses == null || guesses.size() < 2) return null;
         List<Set<Integer>> per = new ArrayList<>();
-        for (String g : guesses) {
+        // Only the top 3 guesses: the recognizer's lower alternatives are often noise and would make Jarvis ask too often.
+        for (String g : guesses.subList(0, Math.min(3, guesses.size()))) {
             Set<Integer> nums = new java.util.HashSet<>();
             if (g != null) {
                 Matcher m = Pattern.compile("(?<![\\d.:])(\\d{2})(?![\\d])").matcher(Spoken.numbers(g.toLowerCase(Locale.ROOT)));
