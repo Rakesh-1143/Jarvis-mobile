@@ -79,13 +79,28 @@ final class AutomationStore {
                 else ScheduledSender.missed(c, r);
                 continue;
             }
-            if (at <= now && step <= 0) continue; // A missed one-time reminder: drop it.
+            // A one-time reminder that came due while the phone was off: show it now, marked late, instead of losing it.
+            if (deliverLate(r, now)) { try { r.put("dueAt", at).put("at", now + 5000 + 1000L * keep.length()); } catch (Exception ex) { ErrorLog.ignored("AutomationStore.rescheduleAll", ex); } keep.put(r); continue; }
+            if (at <= now && step <= 0) continue; // Missed long ago (or not a plain reminder): drop it.
             while (at <= now) at += step;
             try { r.put("at", at); } catch (Exception ex) { ErrorLog.ignored("AutomationStore.rescheduleAll", ex); }
             keep.put(r);
         }
         save(c, keep);
         for (int i = 0; i < keep.length(); i++) schedule(c, keep.optJSONObject(i));
+    }
+
+    /** How late a missed one-time reminder may still be shown after the phone comes back on. */
+    static final long LATE_LIMIT_MS = DAY;
+
+    /**
+     * True for a plain one-time reminder ("remind me tomorrow at 9 to call Ravi") that came due while the phone was off
+     * or restarting, at most a day ago. Automations, quiet time, briefings and WhatsApp messages have their own rules.
+     */
+    static boolean deliverLate(JSONObject r, long now) {
+        if (r == null || !r.optString("kind", "").isEmpty() || stepFor(r.optString("repeat", "none")) > 0) return false;
+        long at = r.optLong("at", 0);
+        return at > 0 && at <= now && now - at <= LATE_LIMIT_MS;
     }
 
     static boolean canExact(Context c) { return Build.VERSION.SDK_INT < 31 || alarms(c).canScheduleExactAlarms(); }
