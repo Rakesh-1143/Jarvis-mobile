@@ -165,13 +165,19 @@ final class OwnerVoice {
      * How much this sound is like the owner, or NaN when it couldn't be judged (too short, or the model can't run).
      * NaN lets the sound through: a broken check must not make Jarvis deaf. Also kept for the setup screen.
      */
-    static float score(Context c, SpeakerCheck.Profile p, short[] pcm, int len) {
+    static float score(Context c, SpeakerCheck.Profile p, short[] pcm, int len, float need) {
         float[] e = voiceprint(c, pcm, len);
         float s = e == null ? Float.NaN : p.score(e);
         lastScore = s;
-        lastAccepted = Float.isNaN(s) || SpeakerCheck.isOwner(s, p.threshold);
+        lastAccepted = Float.isNaN(s) || SpeakerCheck.isOwner(s, need);
         lastCheckAt = System.currentTimeMillis();
         return s;
+    }
+
+    /** The score needed for this sound: lower in a loud room (see {@link SpeakerCheck#needed}). */
+    static float needed(SpeakerCheck.Profile p, short[] pcm, int len, float roomDb) {
+        short[] v = SpeakerCheck.voiced(pcm, len, WakeWordEngine.CHUNK);
+        return SpeakerCheck.needed(p.threshold, SpeakerCheck.voiceDb(v), roomDb, v.length);
     }
 
     /**
@@ -186,10 +192,11 @@ final class OwnerVoice {
                 return String.format(Locale.US, "voice %.0f dBFS is not clearly louder than the room (%.0f dBFS)", voice, roomDb);
         }
         if (p == null) return null;
-        float score = score(c, p, clip, clip.length);
-        android.util.Log.i("JarvisWake", String.format(Locale.US, "voice ID: match %.2f, needs %.2f", score, p.threshold));
-        return Float.isNaN(score) || SpeakerCheck.isOwner(score, p.threshold) ? null
-                : String.format(Locale.US, "not the owner's voice (match %.2f, needs %.2f)", score, p.threshold);
+        float need = needed(p, clip, clip.length, roomDb);
+        float score = score(c, p, clip, clip.length, need);
+        android.util.Log.i("JarvisWake", String.format(Locale.US, "voice ID: match %.2f, needs %.2f", score, need));
+        return Float.isNaN(score) || SpeakerCheck.isOwner(score, need) ? null
+                : String.format(Locale.US, "not the owner's voice (match %.2f, needs %.2f)", score, need);
     }
 
     // ---------- the owner's voiceprints ----------

@@ -109,6 +109,33 @@ final class SpeakerCheck {
         return Math.max(FLOOR, Math.min(want, low - SELF_MARGIN));
     }
 
+    /** Below this voice-to-room ratio the room counts as loud (people raise their voice to about 15-25 dB above it). */
+    static final float LOUD_ROOM_SNR_DB = 15f;
+    /**
+     * How much lower the bar is in a loud room. Noise pulls everyone's score down: on the test recordings at 10 dB SNR
+     * the owner's median fell from 0.62 to 0.43 while the highest stranger fell from 0.37 to 0.31. Lowering Normal
+     * (0.35) by 0.04 keeps it above that stranger and lets far more of the owner's noisy wakes through.
+     */
+    static final float LOUD_ROOM_SLACK = 0.04f;
+
+    /** From this much voiced sound (2.5 s) the voiceprint is steadier, so the bar is higher. */
+    static final int LONG_CLIP_SAMPLES = 40000;
+    /**
+     * Longer clips: on the test recordings 3 s clips of other people passed Normal 8% of the time (1.6 s: 0%), while the
+     * owner still passed 0.40 every time, even in loud noise. So long commands need 0.05 more.
+     */
+    static final float LONG_CLIP_EXTRA = 0.05f;
+
+    /**
+     * The score needed now: the profile's threshold, 0.05 higher for a long clip, and 0.04 lower when the voice is not far
+     * above the room's noise.
+     */
+    static float needed(float threshold, float voiceDb, float roomDb, int voicedSamples) {
+        float t = voicedSamples >= LONG_CLIP_SAMPLES ? threshold + LONG_CLIP_EXTRA : threshold;
+        boolean known = voiceDb > -89f && roomDb > -89f;
+        return known && voiceDb - roomDb < LOUD_ROOM_SNR_DB ? Math.max(FLOOR, t - LOUD_ROOM_SLACK) : t;
+    }
+
     /** May this sound wake Jarvis (or start a conversation-mode command)? */
     static boolean isOwner(float score, float threshold) { return score >= threshold; }
 
@@ -202,14 +229,9 @@ final class SpeakerCheck {
         }
 
         /**
-         * How much a voiceprint sounds like the owner: the better of "like the owner's average voice" and "like the
-         * closest single sample" (the wake phrase is closest to the wake-phrase samples, a long command to the
-         * sentences).
+         * How much a voiceprint sounds like the owner's average voice. (Also taking the closest single sample let more
+         * strangers through on the test recordings without helping the owner.)
          */
-        float score(float[] e) {
-            float best = cosine(centroid, e);
-            for (float[] s : samples) best = Math.max(best, cosine(s, e) - 0.05f);
-            return best;
-        }
+        float score(float[] e) { return cosine(centroid, e); }
     }
 }

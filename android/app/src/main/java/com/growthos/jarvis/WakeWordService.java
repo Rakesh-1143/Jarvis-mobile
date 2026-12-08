@@ -429,8 +429,8 @@ public final class WakeWordService extends Service {
                         if (!cancelled) {
                             // Voice ID: was this command the owner's? (NaN = not checked: voice ID off, or too little sound.)
                             SpeakerCheck.Profile p = owner;
-                            final float voice = p != null && !words.isEmpty() ? OwnerVoice.score(this, p, cmd, cmdLen) : Float.NaN;
-                            final float need = p == null ? 0f : p.threshold;
+                            final float need = p == null ? 0f : OwnerVoice.needed(p, cmd, cmdLen, engine.backgroundDb());
+                            final float voice = p != null && !words.isEmpty() ? OwnerVoice.score(this, p, cmd, cmdLen, need) : Float.NaN;
                             final String w = words;
                             main.post(() -> ears.fastResult(w, voice, need));
                         }

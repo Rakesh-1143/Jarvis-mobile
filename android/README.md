@@ -169,8 +169,12 @@ Jarvis setup → **Only my voice**.
   not perfect: on test recordings the owner scored 0.62 on average and other people 0.19, but the closest stranger
   reached 0.37 and loud noise pulls the owner down to about 0.43. A sibling, a recording of the owner, or a very
   loud room can fool it or make it miss the owner. With the Google recognizer, Android doesn't give the command's
-  sound to apps, so only the "Hey Jarvis" before it can be checked. A check that can't run (model missing, too little
+  sound to apps, so only the "Hey Jarvis" before it can be checked; that is why conversation mode (commands without
+  "Hey Jarvis") is off while voice ID is on without fast listening. A check that can't run (model missing, too little
   speech) lets the sound through, so a problem never makes Jarvis deaf.
+- **Tuning from the test recordings:** in a loud room (voice less than 15 dB above the room) the bar drops by 0.04: the
+  owner's noisy 1.6 s wakes then pass 86% instead of 71%, strangers 2% instead of 0%. Commands with 2.5 s or more of
+  voice need 0.05 more: strangers then pass 2% instead of 8%, the owner still 100%.
 
 ### Plug-in interface for other features (`VoiceBus`)
 

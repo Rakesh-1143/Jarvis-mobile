@@ -135,6 +135,9 @@ public final class AssistantSetupActivity extends Activity {
             button("Change how strict", v -> { OwnerVoice.setLevel(this, SpeakerCheck.next(OwnerVoice.level(this))); restartWake(); render(); });
             button("Delete my voice ID", v -> { OwnerVoice.forget(this); OwnerVoice.removeModel(this); restartWake(); render(); });
         }
+        if (idOn && !FastEars.on(this)) {
+            row("Voice ID with the Google recognizer", "Only \"Hey Jarvis\" is checked, and conversation mode is off (say \"Hey Jarvis\" before each command). Turn on fast listening below so every command is checked too.", Boolean.FALSE);
+        }
         if (OwnerVoice.lastError != null && !idModel && !OwnerVoice.downloading()) row("Last voice ID problem", OwnerVoice.lastError, Boolean.FALSE);
         note("Voice ID checks every \"Hey Jarvis\" on the phone (a 30 MB model, no internet needed after the download). With fast listening on, "
                 + "it also checks each command, so in conversation mode other people talking are ignored. With the Google recognizer the command "

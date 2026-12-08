@@ -31,6 +31,12 @@ public class ListenPolicyTest {
         assertFalse(ListenPolicy.phoneRecognizerHears(VOIP));
     }
 
+    @Test public void withVoiceIdConversationModeNeedsFastListening() {
+        assertTrue(ListenPolicy.conversationWithoutWake(false, false)); // no voice ID: as before
+        assertTrue(ListenPolicy.conversationWithoutWake(true, true));   // each command's voice is checked
+        assertFalse(ListenPolicy.conversationWithoutWake(true, false)); // Google recognizer: can't check, so "Hey Jarvis" each time
+    }
+
     @Test public void echoFilterOnWheneverThePhoneMakesSound() {
         assertFalse(ListenPolicy.filters(false, false, NORMAL, false)); // quiet waiting: raw mic (better wake scores)
         assertTrue(ListenPolicy.filters(false, true, NORMAL, false));   // music or a video playing

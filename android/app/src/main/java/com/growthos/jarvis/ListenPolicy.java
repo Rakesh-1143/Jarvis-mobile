@@ -48,6 +48,13 @@ final class ListenPolicy {
         return noisyPlace || jarvisTalkingOrListening || musicActive || audioMode != MODE_NORMAL;
     }
 
+    /**
+     * May conversation mode take commands without "Hey Jarvis"? Not when voice ID is on but fast listening is off: the
+     * Google recognizer doesn't give its sound to apps, so the command's voice can't be checked, and anyone talking
+     * would be obeyed. Then every command needs its own (checked) "Hey Jarvis".
+     */
+    static boolean conversationWithoutWake(boolean voiceIdOn, boolean fastListening) { return !voiceIdOn || fastListening; }
+
     /** Lower music and videos while Jarvis listens or talks, so the command is heard and the reply is clear. */
     static boolean duckMedia(boolean musicActive, int audioMode) { return musicActive && !inCall(audioMode); }
 

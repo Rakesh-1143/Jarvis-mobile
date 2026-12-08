@@ -93,6 +93,20 @@ public class SpeakerCheckTest {
         assertTrue(SpeakerCheck.commandOk(0.40f, 0.40f, false));
     }
 
+    @Test public void aLoudRoomLowersTheBarALittle() {
+        int wake = 16000; // about 1 s of voice, like "Hey Jarvis"
+        assertEquals(0.35f, SpeakerCheck.needed(0.35f, -20f, -50f, wake), 1e-6); // 30 dB above the room: full bar
+        assertEquals(0.31f, SpeakerCheck.needed(0.35f, -30f, -40f, wake), 1e-6); // 10 dB: loud room
+        assertEquals(SpeakerCheck.FLOOR, SpeakerCheck.needed(0.22f, -30f, -40f, wake), 1e-6); // never under the floor
+        assertEquals(0.35f, SpeakerCheck.needed(0.35f, -30f, -90f, wake), 1e-6); // room level unknown: full bar
+        assertEquals(0.35f, SpeakerCheck.needed(0.35f, -90f, -40f, wake), 1e-6); // no voice measured: full bar
+    }
+
+    @Test public void aLongCommandNeedsAHigherScore() {
+        assertEquals(0.40f, SpeakerCheck.needed(0.35f, -20f, -50f, 48000), 1e-6); // 3 s of voice
+        assertEquals(0.36f, SpeakerCheck.needed(0.35f, -30f, -40f, 48000), 1e-6); // 3 s in a loud room
+    }
+
     @Test public void levelsParseAndCycle() {
         assertEquals(SpeakerCheck.Level.NORMAL, SpeakerCheck.level(null));
         assertEquals(SpeakerCheck.Level.NORMAL, SpeakerCheck.level("nonsense"));
