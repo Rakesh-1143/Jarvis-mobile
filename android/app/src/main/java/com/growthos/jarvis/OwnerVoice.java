@@ -25,6 +25,8 @@ import java.util.Locale;
 final class OwnerVoice {
     static final String KEY_ON = "owner_voice_on", KEY_LEVEL = "owner_voice_level", KEY_AT = "owner_voice_at", KEY_NOISY = "noisy_place";
     private static final String DIR = "owner_voice", PROFILE = "owner_voice.bin";
+    /** Sound checked for "is it the owner?" when Jarvis wakes: the last 1.6 s, which holds "Hey Jarvis". */
+    static final int WAKE_CHECK_CHUNKS = 20;
     static final String MODEL = "3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx";
     static final long MODEL_BYTES = 29596979L;
     static final String MODEL_SHA256 = "98daf9bcf1c8abf3db374fec4c27a5eda7c58705bb3f180d057b085a72a88bb5";

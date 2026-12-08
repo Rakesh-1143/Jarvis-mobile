@@ -114,8 +114,6 @@ public final class WakeWordService extends Service {
     volatile SpeakerCheck.Profile owner;
     /** Noisy place mode: noise filter always on, and only a voice clearly louder than the room wakes Jarvis. */
     volatile boolean noisyOn;
-    /** Sound checked for "is it the owner?" when Jarvis wakes: the last 1.6 s, which holds "Hey Jarvis". */
-    static final int WAKE_CHECK_CHUNKS = 20;
     /** The audio thread should start a fast listening session now. */
     volatile boolean asrWanted;
     /** The phone's (Google) recognizer needs the microphone: the audio thread lets go of it. */
@@ -470,7 +468,7 @@ public final class WakeWordService extends Service {
                     gate.confirmed(now);
                 } else if (verdict != WakeGate.Verdict.WAKE) continue;
                 // Voice ID and noisy place mode: "Hey Jarvis" from someone else, or from across a loud room, is ignored.
-                String turnedAway = owner == null && !noisyOn ? null : OwnerVoice.wakeGate(this, owner, noisyOn, preroll.tail(WAKE_CHECK_CHUNKS), engine.backgroundDb());
+                String turnedAway = owner == null && !noisyOn ? null : OwnerVoice.wakeGate(this, owner, noisyOn, preroll.tail(OwnerVoice.WAKE_CHECK_CHUNKS), engine.backgroundDb());
                 if (turnedAway != null) {
                     Log.i(TAG, "wake ignored: " + turnedAway);
                     gate.quietFrom(now);
