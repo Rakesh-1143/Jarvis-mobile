@@ -240,13 +240,17 @@ final class Everyday {
         try {
             java.net.HttpURLConnection h = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
             h.setConnectTimeout(8000); h.setReadTimeout(10000);
-            h.setRequestProperty("User-Agent", "Mozilla/5.0 (Android) KALKI");
-            try (java.io.InputStream in = h.getInputStream()) {
-                java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream(); byte[] buf = new byte[8192]; int n;
-                while ((n = in.read(buf)) > 0 && b.size() < 256 * 1024) b.write(buf, 0, n);
-                return b.toString("UTF-8");
-            }
-        } catch (Exception e) { return null; }
+            try {
+                h.setRequestProperty("User-Agent", "Mozilla/5.0 (Android) KALKI");
+                int code = h.getResponseCode();
+                if (code < 200 || code >= 300) { ErrorLog.ignored("Everyday.fetch", new java.io.IOException("HTTP " + code)); return null; } // an error page is not news
+                try (java.io.InputStream in = h.getInputStream()) {
+                    java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream(); byte[] buf = new byte[8192]; int n;
+                    while ((n = in.read(buf)) > 0 && b.size() < 256 * 1024) b.write(buf, 0, n);
+                    return b.toString("UTF-8");
+                }
+            } finally { h.disconnect(); }
+        } catch (Exception e) { ErrorLog.ignored("Everyday.fetch", e); return null; }
     }
 
     /** Google News address for the top stories (India, English) or one topic. */
