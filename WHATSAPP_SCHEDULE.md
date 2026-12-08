@@ -22,10 +22,26 @@ A time **inside the words** stays part of the message and is sent now as usual: 
 4. **Sending** (`ScheduledSender`).
    - A heads-up notification *"Sending your WhatsApp message to Ravi in 10 seconds"* with **Cancel**, and Jarvis says it (never the words, others may hear).
    - In a call or talking to Jarvis: waits and retries every 30 seconds.
-   - Screen off: turns it on. Lock screen without a PIN, or kept open by Smart Lock: dismissed. **Locked with a PIN or fingerprint**: Android does not let any app open WhatsApp there, so Jarvis shows *"Unlock to send to Ravi"* and sends right after you unlock (up to 30 minutes, then "tap to send").
+   - Screen off: turns it on. Lock screen without a PIN, or kept open by Smart Lock: dismissed. **Locked with a PIN or fingerprint**: see "Sending while the phone is locked" below.
    - Opens the WhatsApp chat with the words typed; Jarvis control (accessibility) presses Send only when the message box holds exactly those words (the same safety as voice messages).
    - Result: a "Sent to Ravi" notification, or "Not sent to Ravi: tap to send" which opens the chat with the words ready. A phone that was locked goes back to the home screen and locks again.
 5. **Failures handled**: WhatsApp not installed; Jarvis control off (a tap-to-send notification instead); contact not found or ambiguous (asked at setup time); a payment app opened (Jarvis control turns itself off as before, the message falls back to tap-to-send); phone locked; phone off at that time.
+
+## Sending while the phone is locked
+
+Android lets no app open WhatsApp behind a PIN, pattern or fingerprint lock, and Jarvis never stores or types your PIN for this. So when a message is due on a locked phone, Jarvis tries, in order:
+
+1. **Reply from the lock screen**: if that person has a WhatsApp notification on the phone (a one-to-one chat whose title is exactly the contact's name, never a group), the message is sent through its Reply box, with nothing unlocked. Needs notification access.
+2. **Unlock to send**: the screen turns on with "Send WhatsApp message to Ravi?" over the lock screen (full-screen notification). One fingerprint touch, or "Unlock and send", and it goes at once. The words are not shown on the lock screen.
+3. **On your next unlock**, up to 30 minutes later; after that it becomes "Not sent: tap to send", never a surprise late message.
+
+For no touch at all, let Smart Lock (or Extend Unlock) keep the phone unlocked when safe: trusted devices (watch, earbuds), trusted places, or on-body detection where the phone has it. Then Jarvis sends by itself.
+
+## When it doesn't send
+
+Jarvis setup → **Scheduled WhatsApp messages** shows every requirement (WhatsApp, Jarvis control on *and running*, alarms & reminders, battery unrestricted, notification access, full-screen notifications, screen lock) and a step-by-step log of the last messages (time came, the lock and control state, which step was taken, sent or the exact reason it wasn't). "Copy this log" puts it on the clipboard; it is also in `adb logcat -s KalkiWaLater`. The words of messages are never logged.
+
+A message whose time came is kept on disk until it is sent or reported, so if Android stops Jarvis in the middle (common on Motorola), it carries on when Jarvis control reconnects or the phone restarts.
 
 ## For it to work fully by itself
 

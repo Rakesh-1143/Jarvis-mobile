@@ -342,4 +342,33 @@ final class ScheduledMessages {
 
     /** The notification / spoken line before sending: "Sending your WhatsApp message to Ravi in 10 seconds." (no words, others may hear) */
     static String heads(String to, int seconds) { return "Sending your WhatsApp message to " + to + " in " + seconds + " seconds."; }
+
+    /** How long a message whose time came may still be sent after the phone is unlocked or Jarvis restarts. */
+    static final long UNLOCK_WAIT_MS = 30 * 60_000L;
+
+    /** Its time came more than 30 minutes ago: don't send it by surprise now, offer "tap to send" instead. */
+    static boolean tooLate(long firedAt, long now) { return firedAt > 0 && now - firedAt > UNLOCK_WAIT_MS; }
+
+    /**
+     * Whether a WhatsApp notification title is the one-to-one chat with this contact: "Ravi Kumar" or
+     * "Ravi Kumar (3 messages)" for "Ravi Kumar", ignoring case. Never a near match: a reply must go to the exact person.
+     */
+    static boolean sameChat(String title, String name) {
+        if (title == null || name == null) return false;
+        String t = title.replaceFirst("\\s*\\(\\d+\\s+(?:new\\s+)?messages?\\)\\s*$", "").trim();
+        String n = name.trim();
+        return !n.isEmpty() && t.equalsIgnoreCase(n);
+    }
+
+    /**
+     * Why Jarvis control can't press Send, in words for the "Not sent" notification. on: switched on in Android's
+     * accessibility settings; running: Android has it connected now; payOffAgoMs: how long ago it switched itself off
+     * for a payment app (negative: never).
+     */
+    static String controlProblem(boolean on, boolean running, long payOffAgoMs) {
+        if (on && running) return null;
+        if (on) return "Jarvis control is switched on, but Android stopped it, so I couldn't press Send. In Settings → Accessibility turn Jarvis control off and on again, and set KALKI's battery to Unrestricted.";
+        if (payOffAgoMs >= 0 && payOffAgoMs < 7L * 24 * 60 * 60_000L) return "Jarvis control switched itself off when you opened a payment app, so I couldn't press Send. Turn it on again in Jarvis setup.";
+        return "Jarvis control is off, so I couldn't press Send. Turn it on in Jarvis setup so scheduled messages go out by themselves.";
+    }
 }
