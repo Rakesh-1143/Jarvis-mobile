@@ -64,6 +64,7 @@
         </service>
         <activity android:name=".VoiceRecordActivity" android:exported="false" android:label="Record my voice" android:screenOrientation="portrait" />
         <activity android:name=".VoiceTrainingActivity" android:exported="false" android:label="Train my voice" android:screenOrientation="portrait" />
+        <activity android:name=".OwnerVoiceActivity" android:exported="false" android:label="Voice ID" android:screenOrientation="portrait" />
         <!-- Voice unlock: invisible; asks Android to show its own PIN pad. -->
         <activity android:name=".UnlockActivity" android:exported="false" android:excludeFromRecents="true" android:showWhenLocked="true" android:turnScreenOn="true" android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <activity android:name=".LaunchActivity" android:exported="false" android:excludeFromRecents="true" android:noHistory="true" android:theme="@android:style/Theme.Translucent.NoTitleBar" />

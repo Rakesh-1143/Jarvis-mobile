@@ -196,6 +196,7 @@ final class Conversation {
         if (!ListenPolicy.micHears(s.audioMode(), WhatsAppSender.running()) || s.phoneLocked()) { s.session.end(); return false; }
         long pausedFor = WakeWordService.prefs(s).getLong(WakeWordService.KEY_PAUSED_UNTIL, 0) - System.currentTimeMillis();
         if (pausedFor > 0) { s.session.end(); return false; }
+        if (!ListenPolicy.conversationWithoutWake(s.owner != null, s.fastOn)) { s.remember("", "voice ID on without fast listening: say \"Hey Jarvis\" for each command"); s.session.end(); return false; }
         s.sessionListen = true;
         s.primeWithPreroll = false;
         s.followUps = 0;
