@@ -5,6 +5,7 @@ import android.os.SystemClock;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -120,6 +121,34 @@ final class Speed {
         if (q.split("\\s+").length < 3 || ACTION.matcher(q).find()) return false;
         if (!LIVE.matcher(q).find()) return false;
         return Everyday.isQuestion(q) || q.startsWith("tell me") || q.endsWith("?");
+    }
+
+    /** What the brain made of the words, and a web answer when the question needed one. */
+    static final class Thought {
+        GeminiClient.Brain brain;
+        String live;
+    }
+
+    /**
+     * Asks the brain. A question that clearly needs the internet ("who won the match today") starts its web search now,
+     * on a second thread, instead of after the brain has said so. The search answer is used only if the brain agrees
+     * the question is live, or if the brain couldn't answer at all. Blocking; call off the main thread.
+     * searching runs when a web search starts only after the brain (so the user can be told).
+     */
+    static Thought think(Context c, String heard, List<String> guesses, List<String> names, String screenApp, String name,
+                         String city, String facts, Runnable searching) {
+        Future<String> early = likelyLive(heard) ? AI.submit(() -> GeminiClient.askLive(c, heard, name, city)) : null;
+        Thought t = new Thought();
+        t.brain = GeminiClient.understand(c, guesses, names, screenApp, name, city, facts);
+        if (t.brain != null && t.brain.actions.isEmpty() && t.brain.live) {
+            if (early != null) t.live = result(early, 25000);
+            else { if (searching != null) searching.run(); t.live = GeminiClient.askLive(c, heard, name, city); }
+        } else if (t.brain == null && early != null) {
+            t.live = result(early, 25000); // the brain couldn't answer, the web search still can
+        } else if (early != null) {
+            early.cancel(true); // the brain found a job to do, or knew the answer: the search isn't needed
+        }
+        return t;
     }
 
     // ---- Think only as long as needed ----
