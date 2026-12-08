@@ -9,18 +9,16 @@ on:
       - "frontend/**"
       - "scripts/**"
       - ".github/workflows/tests.yml"
+  # Every pull request runs these tests, whatever it changes (they take about a minute).
   pull_request:
-    paths:
-      - "backend/**"
-      - "tests/**"
-      - "desktop-agent/**"
-      - "frontend/**"
-      - "scripts/**"
-      - ".github/workflows/tests.yml"
   workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   backend:
