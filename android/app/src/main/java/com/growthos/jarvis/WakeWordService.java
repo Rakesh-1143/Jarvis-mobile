@@ -627,6 +627,7 @@ public final class WakeWordService extends Service {
         main.removeCallbacks(watchdog);
         main.postDelayed(watchdog, RESPONSE_WATCHDOG_MS);
         refreshVoiceSettings();
+        Speed.warmUp(this); // while the user speaks: app list, AI key and the AI's connection get ready on a background thread
         if (fastOn) { ears.listenFast(talk::handleCommand, 0, false); return; } // a short beep instead of "Yes Boss?"
         // A short beep, then listen at once. Saying "Yes Boss?" first kept the mic closed for ~3.6 s on a moto g31
         // (cold text-to-speech), so "Hey Jarvis, what time is it" said in one breath was lost.

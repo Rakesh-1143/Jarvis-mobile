@@ -956,16 +956,29 @@ final class CommandRunner {
         final int myTurn = s.turn;
         VoiceBus.state("Thinking");
         s.ensureMic(); // "Hey Jarvis" can interrupt while waiting for Gemini
-        new Thread(() -> {
+        // Speed: a question that clearly needs the internet ("who won the match today") starts its web search now, on a
+        // second thread, instead of after the brain has said so. Its answer is used only if the brain agrees (or fails).
+        final java.util.concurrent.Future<String> early = Speed.likelyLive(heard) ? Speed.AI.submit(() -> GeminiClient.askLive(s, heard, name, city)) : null;
+        Speed.AI.execute(() -> {
             GeminiClient.Brain r = GeminiClient.understand(s, guesses, names, screenApp, name, city, facts);
             String live = null;
             if (r != null && r.actions.isEmpty() && r.live) {
-                s.main.post(() -> s.updateNotification("Searching the web…", false));
-                live = GeminiClient.askLive(s, heard, name, city);
+                if (early == null) s.main.post(() -> s.updateNotification("Searching the web…", false));
+                live = early != null ? Speed.result(early, 25000) : GeminiClient.askLive(s, heard, name, city);
+            } else if (r == null && early != null) {
+                live = Speed.result(early, 25000); // the brain couldn't answer, the web search still can
+            } else if (early != null) {
+                early.cancel(true); // the brain found a job to do, or knew the answer: the search isn't needed
             }
             final String liveAnswer = live;
             s.main.post(() -> {
                 if (s.mode != WakeWordService.Mode.RESPONDING || myTurn != s.turn) return; // interrupted by a new command
+                if (r == null && liveAnswer != null) {
+                    s.remember(heard, "answered (live, brain unavailable)");
+                    GeminiClient.noteSpoken(liveAnswer);
+                    s.say(liveAnswer, () -> s.followUp(appList));
+                    return;
+                }
                 if (r == null) { s.remember(heard, "brain unavailable: " + GeminiClient.lastProblem); s.say(GeminiClient.problemText(), s::endInteraction); return; }
                 List<VoiceCommand> steps = new ArrayList<>();
                 int invalid = 0;
@@ -995,6 +1008,6 @@ final class CommandRunner {
                         + (v.ask != null ? "; asking: " + v.ask : v.confirm != null ? "; confirming" : "") + (v.skipped.isEmpty() ? "" : "; skipped: " + v.skippedNote()));
                 plans.act(heard, v, steps, guesses, appList, secondTry);
             });
-        }, "jarvis-brain").start();
+        });
     }
 }
