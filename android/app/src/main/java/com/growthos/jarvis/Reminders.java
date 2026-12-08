@@ -75,9 +75,12 @@ final class Reminders {
     /** "12-25" from month word and day, or null. */
     private static String date(String month, String day) {
         int mo = index(MONTHS, month.equals("sept") ? "sep" : month) + 1, d = Integer.parseInt(day);
-        if (mo <= 0 || d < 1 || d > 31) return null;
+        if (mo <= 0 || d < 1 || d > daysIn(mo)) return null; // "31 April" or "30 February" is a mistake: don't guess
         return String.format(Locale.ROOT, "%02d-%02d", mo, d);
     }
+
+    /** The most days a month can have (29 for February: a 29 February reminder waits for a leap year). */
+    private static int daysIn(int month) { return month == 2 ? 29 : (month == 4 || month == 6 || month == 9 || month == 11) ? 30 : 31; }
 
     /** {time in millis, repeat ("none", "daily", "weekly")} for a spec, the first time after now. */
     static long[] next(String spec, long now) {
@@ -100,9 +103,16 @@ final class Reminders {
             if (w.startsWith("weekly:")) repeat = 2;
         } else if (w.startsWith("date:")) {
             String[] md = w.substring(5).split("-");
-            c.set(Calendar.MONTH, Integer.parseInt(md[0]) - 1);
-            c.set(Calendar.DAY_OF_MONTH, Integer.parseInt(md[1]));
-            if (c.getTimeInMillis() <= now) c.add(Calendar.YEAR, 1);
+            int month = Integer.parseInt(md[0]) - 1, day = Integer.parseInt(md[1]);
+            // The first year (from this one) where the date exists and is still ahead. Without this, 29 February in a
+            // non-leap year silently became 1 March.
+            int year = c.get(Calendar.YEAR);
+            for (int y = 0; y < 8; y++) {
+                c.set(Calendar.YEAR, year + y); c.set(Calendar.DAY_OF_MONTH, 1); c.set(Calendar.MONTH, month);
+                if (day > c.getActualMaximum(Calendar.DAY_OF_MONTH)) continue;
+                c.set(Calendar.DAY_OF_MONTH, day);
+                if (c.getTimeInMillis() > now) break;
+            }
         }
         return new long[]{c.getTimeInMillis(), repeat};
     }
