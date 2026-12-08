@@ -26,6 +26,8 @@ final class SpeechBridge {
     private TextToSpeech tts;
     private boolean ttsReady;
     private String pendingText, pendingLang;
+    /** The last partial words of the current listen. */
+    private String partial;
 
     SpeechBridge(Activity activity, Sink sink) { this.activity = activity; this.sink = sink; }
 
@@ -46,6 +48,12 @@ final class SpeechBridge {
         i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, l);
         i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
         i.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, activity.getPackageName());
+        // Partial words are kept: on a moto g31 the final result sometimes came back empty although words were heard.
+        i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
+        // The phone's own engine heard commands that Google's online one returned empty (see PhoneRecognizer).
+        i.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true);
+        PhoneRecognizer.silence(i);
+        partial = null;
         try { active = true; recognizer.startListening(i); }
         catch (Exception e) { active = false; emit("error", null, "audio-capture"); emit("end", null, null); }
     }
@@ -115,17 +123,25 @@ final class SpeechBridge {
             active = false;
             ArrayList<String> list = b == null ? null : b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
             String text = list == null || list.isEmpty() || list.get(0) == null ? "" : list.get(0).trim();
+            if (text.isEmpty() && partial != null) text = partial;
+            partial = null;
             if (!text.isEmpty()) emit("result", text, null);
             emit("end", null, null);
         }
         @Override public void onError(int e) {
             boolean wasActive = active; active = false;
             if (e == SpeechRecognizer.ERROR_CLIENT && !wasActive) return; // our own cancel/stop
+            String heard = partial; partial = null;
+            // "No speech" although words came in as partial results: use them.
+            if (heard != null && (e == SpeechRecognizer.ERROR_NO_MATCH || e == SpeechRecognizer.ERROR_SPEECH_TIMEOUT)) { emit("result", heard, null); emit("end", null, null); return; }
             emit("error", null, errorCode(e)); emit("end", null, null);
         }
         @Override public void onBeginningOfSpeech() { }
         @Override public void onEndOfSpeech() { }
-        @Override public void onPartialResults(Bundle b) { }
+        @Override public void onPartialResults(Bundle b) {
+            ArrayList<String> p = b == null ? null : b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+            if (p != null && !p.isEmpty() && p.get(0) != null && !p.get(0).trim().isEmpty()) partial = p.get(0).trim();
+        }
         @Override public void onBufferReceived(byte[] b) { }
         @Override public void onEvent(int t, Bundle b) { }
         @Override public void onRmsChanged(float r) { }

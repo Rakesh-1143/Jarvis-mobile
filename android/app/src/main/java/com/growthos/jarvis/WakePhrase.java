@@ -22,7 +22,7 @@ final class WakePhrase {
     private WakePhrase() { }
 
     /** The name as the speech engines write it. */
-    private static final String NAME = "(jarvis|jarviss|jarvas|jervis|jarves|jarvi|javis|jarvish|kalki)";
+    private static final String NAME = "(jarvis|jarviss|jarvas|jervis|jarves|jarvi|javis|jarvish|jarwis|jaarvis|jarvees|jarvice|kalki)";
     /** Optional greeting before the name. */
     private static final String GREETING = "(?:(hey|hi|hay|hai|he|ok|okay|a|hello|yo)[\\s,]+)?";
     private static final Pattern WAKE = Pattern.compile("(?<![\\p{L}'])" + GREETING + NAME + "(?![\\p{L}])",

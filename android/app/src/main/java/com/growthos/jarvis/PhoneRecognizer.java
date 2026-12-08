@@ -129,9 +129,11 @@ final class PhoneRecognizer {
         Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
         i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
         i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-IN");
-        i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3);
+        // More alternatives give the command, app and contact matching more chances when the top guess is a mishearing.
+        i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, MAX_GUESSES);
         i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
         i.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, s.getPackageName());
+        silence(i);
         // Prefer the phone's own (offline) engine. On a moto g31 Google's online result came back empty ("0 hypothesis")
         // for most commands while the offline engine had heard them ("1 hyp"), so the command was lost. It is also
         // faster, and keeps the spoken password on the phone. Without an offline language pack Google still goes online.
@@ -141,6 +143,19 @@ final class PhoneRecognizer {
         s.main.postDelayed(s.notReady, WakeWordService.READY_TIMEOUT_MS);
         s.main.removeCallbacks(s.commandTimeout);
         s.main.postDelayed(s.commandTimeout, WakeWordService.COMMAND_TIMEOUT_MS);
+    }
+
+    /** Alternatives asked from the recognizer. */
+    static final int MAX_GUESSES = 5;
+    /** Silence that ends a command. People pause before a name or number ("call ... Ravi"), so not much shorter. */
+    static final int END_SILENCE_MS = 1500;
+    /** Silence after which the command may be complete. */
+    static final int MAYBE_END_SILENCE_MS = 1000;
+
+    /** End-of-speech timing hints. Recognizers that don't support them ignore them. */
+    static void silence(Intent i) {
+        i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, (long) END_SILENCE_MS);
+        i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, (long) MAYBE_END_SILENCE_MS);
     }
 
     static String speechError(int e) {
