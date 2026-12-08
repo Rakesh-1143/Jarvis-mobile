@@ -22,7 +22,8 @@ public class WeatherErrorsTest {
     }
 
     @Test public void onlyHiccupsAreRetried() {
-        assertTrue(Weather.retryable(new SocketTimeoutException("timeout")));
+        assertFalse("a timeout already made the user wait", Weather.retryable(new SocketTimeoutException("timeout")));
+        assertTrue("dropped connection", Weather.retryable(new java.net.SocketException("Connection reset")));
         assertTrue(Weather.retryable(new Weather.HttpError(503)));
         assertTrue(Weather.retryable(new Weather.HttpError(429)));
         assertFalse("offline: a second try would just wait longer", Weather.retryable(new UnknownHostException("x")));

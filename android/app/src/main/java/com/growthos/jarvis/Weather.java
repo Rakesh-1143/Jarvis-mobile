@@ -17,7 +17,7 @@ import org.json.JSONObject;
  * Current weather from Open-Meteo (free, no key, no account). Call off the main thread.
  *
  * A city's place is looked up once and remembered while the app runs, so later questions need one request, not two.
- * A network hiccup (timeout, server error) is tried once more; when the phone has no internet Jarvis says so instead
+ * A network hiccup (server error, dropped connection) is tried once more; when the phone has no internet Jarvis says so instead
  * of a vague "couldn't get the weather".
  */
 final class Weather {
@@ -100,9 +100,12 @@ final class Weather {
         return new String[]{place.getString("name"), String.valueOf(place.getDouble("latitude")), String.valueOf(place.getDouble("longitude"))};
     }
 
-    /** One more try after a timeout or server error; not when offline or the request itself is wrong. */
+    /**
+     * One more try after a server error or a dropped connection; not when offline, when the request itself is wrong, or
+     * after a timeout (the user has already waited 8-10 seconds, and a second try could double that).
+     */
     static boolean retryable(Exception e) {
-        if (offline(e)) return false;
+        if (offline(e) || e instanceof java.net.SocketTimeoutException) return false;
         if (e instanceof HttpError) { int code = ((HttpError) e).code; return code == 429 || code >= 500; }
         return e instanceof IOException;
     }
