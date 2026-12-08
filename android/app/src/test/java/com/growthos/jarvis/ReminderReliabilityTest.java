@@ -63,4 +63,14 @@ public class ReminderReliabilityTest {
         assertEquals(" (This was due at 9:00 AM, while your phone was off.)", ReminderReceiver.lateNote(at(2026, Calendar.DECEMBER, 8, 9, 0), now));
         assertEquals(" (This was due yesterday at 9:30 PM, while your phone was off.)", ReminderReceiver.lateNote(at(2026, Calendar.DECEMBER, 7, 21, 30), now));
     }
+
+    @Test public void aSecondRestartKeepsTheFirstDueTimeAndItsDayLimit() throws Exception {
+        long now = at(2026, Calendar.DECEMBER, 8, 10, 0);
+        // Shown late once (at moved to just after the first boot), then the phone restarted again before it fired.
+        JSONObject r = new JSONObject().put("text", "call Ravi").put("repeat", "none")
+                .put("dueAt", now - 2 * 3600_000L).put("at", now - 60_000L);
+        assertTrue(AutomationStore.deliverLate(r, now));
+        r.put("dueAt", now - AutomationStore.LATE_LIMIT_MS - 60_000L);
+        assertFalse(AutomationStore.deliverLate(r, now)); // over a day after it was really due
+    }
 }

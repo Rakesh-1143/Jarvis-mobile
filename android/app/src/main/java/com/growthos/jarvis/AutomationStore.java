@@ -80,7 +80,7 @@ final class AutomationStore {
                 continue;
             }
             // A one-time reminder that came due while the phone was off: show it now, marked late, instead of losing it.
-            if (deliverLate(r, now)) { try { r.put("dueAt", at).put("at", now + 5000 + 1000L * keep.length()); } catch (Exception ex) { ErrorLog.ignored("AutomationStore.rescheduleAll", ex); } keep.put(r); continue; }
+            if (deliverLate(r, now)) { try { if (!r.has("dueAt")) r.put("dueAt", at); r.put("at", now + 5000 + 1000L * keep.length()); } catch (Exception ex) { ErrorLog.ignored("AutomationStore.rescheduleAll", ex); } keep.put(r); continue; }
             if (at <= now && step <= 0) continue; // Missed long ago (or not a plain reminder): drop it.
             while (at <= now) at += step;
             try { r.put("at", at); } catch (Exception ex) { ErrorLog.ignored("AutomationStore.rescheduleAll", ex); }
@@ -99,8 +99,8 @@ final class AutomationStore {
      */
     static boolean deliverLate(JSONObject r, long now) {
         if (r == null || !r.optString("kind", "").isEmpty() || stepFor(r.optString("repeat", "none")) > 0) return false;
-        long at = r.optLong("at", 0);
-        return at > 0 && at <= now && now - at <= LATE_LIMIT_MS;
+        long at = r.optLong("at", 0), due = r.optLong("dueAt", at); // restarted again before it showed: still the first due time
+        return at > 0 && at <= now && due > 0 && now - due <= LATE_LIMIT_MS;
     }
 
     static boolean canExact(Context c) { return Build.VERSION.SDK_INT < 31 || alarms(c).canScheduleExactAlarms(); }
