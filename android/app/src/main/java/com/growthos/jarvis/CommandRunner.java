@@ -952,12 +952,12 @@ final class CommandRunner {
         final String screenApp = onScreen;
         final List<AppMatcher.App> appList = apps;
         final String name = WakeWordService.prefs(s).getString(WakeWordService.KEY_NAME, "Boss"), city = WakeWordService.prefs(s).getString(WakeWordService.KEY_CITY, "Hyderabad");
-        final String facts = s.phoneLocked() ? "" : Memory.forPrompt(s); // personal facts stay out while locked
+        final String facts = s.phoneLocked() ? "" : Memory.forPrompt(s), lessons = s.phoneLocked() ? "" : Lessons.forPrompt(s, heard); // facts and lessons stay out while locked
         final int myTurn = s.turn;
         VoiceBus.state("Thinking");
         s.ensureMic(); // "Hey Jarvis" can interrupt while waiting for Gemini
         new Thread(() -> {
-            GeminiClient.Brain r = GeminiClient.understand(s, guesses, names, screenApp, name, city, facts);
+            GeminiClient.Brain r = GeminiClient.understand(s, guesses, names, screenApp, name, city, facts, lessons);
             String live = null;
             if (r != null && r.actions.isEmpty() && r.live) {
                 s.main.post(() -> s.updateNotification("Searching the web…", false));
@@ -989,7 +989,7 @@ final class CommandRunner {
                     return;
                 }
                 // Self-check before acting: times, numbers and names must match the words heard; unsure plans are read back.
-                PlanCheck.Verdict v = PlanCheck.check(guesses, steps, r.confidence, r.question, s.recentPerson(), facts);
+                PlanCheck.Verdict v = PlanCheck.check(guesses, steps, r.confidence, r.question, s.recentPerson(), lessons.isEmpty() ? facts : facts + "\n" + lessons);
                 if (invalid > 0) v.skipped.add(invalid == 1 ? "I couldn't do one part of that." : "I couldn't do " + invalid + " parts of that.");
                 s.remember(heard, "understood as " + PlanRunner.plan(steps) + " (confidence " + Math.round(r.confidence * 100) + "%)"
                         + (v.ask != null ? "; asking: " + v.ask : v.confirm != null ? "; confirming" : "") + (v.skipped.isEmpty() ? "" : "; skipped: " + v.skippedNote()));
