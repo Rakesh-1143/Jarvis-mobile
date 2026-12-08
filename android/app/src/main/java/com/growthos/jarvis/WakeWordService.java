@@ -785,15 +785,8 @@ public final class WakeWordService extends Service {
         return said.isEmpty() || said.split(" ").length > 3 ? null : said;
     }
 
-    // ---------- lessons (see Lessons) ----------
-
-    /** The owner's last request (not a lesson command) and when, for "that was wrong, do it like this …". */
-    String lastRequest = "";
-    long lastRequestAt;
-    /** What Jarvis last did, as written to its log ("opened Spotify", "understood as …"). */
+    /** What Jarvis last did, as written to its log ("opened Spotify", "understood as …"), for lessons. */
     String lastResult = "";
-    /** A request the owner said "no" to using a half-matching lesson for: handled once without lessons. */
-    String lessonSkip;
 
     void remember(String heard, String result) {
         if (result != null && !secretListen) lastResult = result;

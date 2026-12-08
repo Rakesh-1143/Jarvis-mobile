@@ -11,6 +11,11 @@ import java.util.List;
  */
 final class LessonCommands {
     private final WakeWordService s;
+    /** The owner's last request (not a lesson command) and when, for "that was wrong, do it like this …". */
+    private String lastRequest = "";
+    private long lastRequestAt;
+    /** A request the owner said "no" to using a half-matching lesson for: handled once without lessons. */
+    private String lessonSkip;
 
     LessonCommands(WakeWordService s) { this.s = s; }
 
@@ -21,7 +26,7 @@ final class LessonCommands {
     boolean command(String text, List<String> guesses) {
         Lessons.Talk t = Lessons.talk(text);
         if (t == null) {
-            if (text != null && !text.trim().isEmpty() && !AgentRules.saysSecret(text)) { s.lastRequest = text.trim(); s.lastRequestAt = SystemClock.elapsedRealtime(); }
+            if (text != null && !text.trim().isEmpty() && !AgentRules.saysSecret(text)) { lastRequest = text.trim(); lastRequestAt = SystemClock.elapsedRealtime(); }
             return false;
         }
         // "that's wrong" alone just after opening an app: the app-name correction asks which app was meant.
@@ -49,7 +54,7 @@ final class LessonCommands {
      */
     boolean apply(String text, List<String> guesses) {
         if (text == null || text.isEmpty()) return false;
-        if (text.equals(s.lessonSkip)) { s.lessonSkip = null; return false; } // the owner said no to the lesson just now
+        if (text.equals(lessonSkip)) { lessonSkip = null; return false; } // the owner said no to the lesson just now
         Lessons.Match m = Lessons.match(s, guesses.isEmpty() ? Collections.singletonList(text) : guesses);
         if (m == null) return false;
         if (m.fit == Lessons.Fit.EXACT) { use(text, guesses, m.lesson); return true; }
@@ -60,7 +65,7 @@ final class LessonCommands {
         s.say(Lessons.askPartial(l), () -> s.listen(r -> {
             if (yes(r)) { use(text, guesses, l); return; }
             s.remember(text, "lesson " + l.id + " not used");
-            s.lessonSkip = text;
+            lessonSkip = text;
             s.talk.handleCommand(guesses.isEmpty() ? Collections.singletonList(text) : guesses);
         }));
         return true;
@@ -86,13 +91,13 @@ final class LessonCommands {
 
     /** "That was wrong, do it like this: …" for the last request. Learns it, says so in one sentence, then does it right. */
     private void correct(String heard, String right) {
-        boolean recent = !s.lastRequest.isEmpty() && SystemClock.elapsedRealtime() - s.lastRequestAt < Lessons.CORRECTION_MS;
+        boolean recent = !lastRequest.isEmpty() && SystemClock.elapsedRealtime() - lastRequestAt < Lessons.CORRECTION_MS;
         if (!recent) {
             s.remember(heard, "lesson: nothing recent to correct");
             s.say("Boss, I'm not sure which request to fix. Say: remember, when I say, the words, do, the right steps.", s::endInteraction);
             return;
         }
-        final String when = s.lastRequest, wrong = s.lastResult;
+        final String when = lastRequest, wrong = s.lastResult;
         if (right.isEmpty()) {
             s.say("Sorry Boss. What should I have done?", () -> s.listen(r -> {
                 String w = first(r);
