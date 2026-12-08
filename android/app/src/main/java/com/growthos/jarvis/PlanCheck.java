@@ -81,6 +81,9 @@ final class PlanCheck {
             VoiceCommand.Type.STOP_LISTENING, VoiceCommand.Type.LOCK, VoiceCommand.Type.CLOSE_APP, VoiceCommand.Type.ROUTINE_DELETE,
             VoiceCommand.Type.AUTOMATION_DELETE, VoiceCommand.Type.SCHEDULED_CANCEL, VoiceCommand.Type.RESET_LEARNING);
 
+    /** True for steps that delete something or switch Jarvis or the phone off (see {@link Lessons#needsYes}). */
+    static boolean destructive(VoiceCommand.Type t) { return DESTRUCTIVE.contains(t); }
+
     /** Words that ask to delete, cancel, close or switch off, in English, Hindi and Telugu. */
     private static final Pattern REMOVE_WORDS = Pattern.compile("\\b(?:clear|delete|erase|remove|forget|wipe|empty|cancel|undo|close|exit|quit|kill|uninstall|stop|"
             + "turn off|switch off|shut|lock|dismiss|reset|scratch|cross|drop|take off|get rid|discard|"

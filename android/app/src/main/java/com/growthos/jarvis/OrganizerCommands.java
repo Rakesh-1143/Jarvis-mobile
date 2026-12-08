@@ -255,7 +255,14 @@ final class OrganizerCommands {
                 s.say(gone ? "Deleted the " + c.target + " routine, Boss." : "Boss, there's no routine called " + c.target + ".", s::endInteraction);
                 return;
             }
-            case LEARNED: { s.remember(heard, "read what was learned"); s.say(Learning.speak(s), s::endInteraction); return; }
+            case LEARNED: {
+                s.remember(heard, "read what was learned");
+                // The owner's lessons first (they asked for those), then what Jarvis picked up by itself.
+                String lessons = Lessons.speak(Lessons.load(s)), learned = Learning.speak(s);
+                boolean learnedNothing = Learning.load(s).isEmpty();
+                s.say(lessons.isEmpty() ? learned : "Boss, " + lessons + (learnedNothing ? "" : " " + learned.replaceFirst("^Boss, ", "Also, ")), s::endInteraction);
+                return;
+            }
             case RESET_LEARNING: {
                 s.say("Forget everything you taught me, like app names and screen jobs, Boss?", () -> s.listen(r -> {
                     boolean yes = false; for (String g : r) if (g != null && VoiceCommand.isYes(g)) { yes = true; break; }

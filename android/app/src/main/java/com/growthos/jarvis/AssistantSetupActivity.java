@@ -261,6 +261,10 @@ public final class AssistantSetupActivity extends Activity {
                 .setMessage("Forget the app names, screen jobs and missed commands Jarvis learned? Things you asked it to remember stay.")
                 .setPositiveButton("Reset", (d, w) -> { Learning.clear(this); Toast.makeText(this, "Reset", Toast.LENGTH_SHORT).show(); recreate(); })
                 .setNegativeButton("Cancel", null).show());
+        int lessonCount = Lessons.all(this).size();
+        row("Lessons you taught Jarvis", lessonCount == 0 ? "None yet · when Jarvis gets something wrong, say \"that was wrong, do it like this …\" or \"remember, when I say …, do …\""
+                : lessonCount + " · say \"list my lessons\" or \"forget lesson 2\"; kept on the phone; never used for payments, and risky steps still ask first", null);
+        if (lessonCount > 0) button("See and edit lessons", v -> showLessons());
         boolean sender = WhatsAppSender.isOn(this);
         row("Jarvis control (accessibility)", sender ? "On · tap, type, scroll in apps; never money apps or password boxes; turns itself off when you open a UPI or bank app; WhatsApp sends only after you say yes" : "Off · no tapping, typing or scrolling by voice", sender);
         button(sender ? "Turn off Jarvis control" : "Turn on Jarvis control", v -> {
@@ -578,6 +582,36 @@ public final class AssistantSetupActivity extends Activity {
     private void title(String s) {
         TextView t = text(s, 24, TEXT); t.setTypeface(Typeface.DEFAULT_BOLD); list.addView(t);
         report.append(s).append(" report\n");
+    }
+
+    /** The lessons, newest first: tap one to change its right steps or delete it. */
+    private void showLessons() {
+        final java.util.List<Lessons.Lesson> all = Lessons.all(this);
+        java.util.Collections.reverse(all);
+        if (all.isEmpty()) { recreate(); return; }
+        String[] items = new String[all.size()];
+        for (int i = 0; i < all.size(); i++) items[i] = all.get(i).id + ". \"" + all.get(i).when + "\" → " + all.get(i).describe();
+        new android.app.AlertDialog.Builder(this).setTitle("Lessons")
+                .setItems(items, (d, which) -> editLesson(all.get(which)))
+                .setNegativeButton("Close", null)
+                .setNeutralButton("Delete all", (d, w) -> new android.app.AlertDialog.Builder(this).setMessage("Delete all " + all.size() + " lessons?")
+                        .setPositiveButton("Delete", (d2, w2) -> { Lessons.clear(this); recreate(); }).setNegativeButton("Cancel", null).show())
+                .show();
+    }
+
+    private void editLesson(Lessons.Lesson l) {
+        final android.widget.EditText box = new android.widget.EditText(this);
+        box.setText(l.replays() ? String.join(", then ", l.steps) : l.meaning);
+        new android.app.AlertDialog.Builder(this).setTitle("When I say \"" + l.when + "\"")
+                .setMessage(l.wrong.isEmpty() ? "What Jarvis should do:" : "Wrong before: " + l.wrong + "\nWhat Jarvis should do:")
+                .setView(box)
+                .setPositiveButton("Save", (d, w) -> {
+                    Lessons.Taught t = Lessons.edit(this, l, box.getText().toString().replace(", then ", " and then "));
+                    Toast.makeText(this, t.refused != null ? t.refused : "Saved", Toast.LENGTH_LONG).show();
+                    showLessons();
+                })
+                .setNeutralButton("Delete", (d, w) -> { Lessons.forget(this, l); Toast.makeText(this, "Deleted", Toast.LENGTH_SHORT).show(); showLessons(); })
+                .setNegativeButton("Cancel", null).show();
     }
 
     private void section(String s) {
