@@ -5,7 +5,6 @@ import android.os.SystemClock;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
-import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -123,32 +122,30 @@ final class Speed {
         return Everyday.isQuestion(q) || q.startsWith("tell me") || q.endsWith("?");
     }
 
-    /** What the brain made of the words, and a web answer when the question needed one. */
-    static final class Thought {
-        GeminiClient.Brain brain;
-        String live;
+    /**
+     * Starts the web search now, on a second thread, when the words are a question that clearly needs the internet
+     * ("who won the match today"), so it runs beside the brain instead of after it. Null when it isn't one.
+     */
+    static Future<String> searchEarly(Context c, String heard, String name, String city) {
+        if (!likelyLive(heard)) return null;
+        try { return AI.submit(() -> GeminiClient.askLive(c, heard, name, city)); }
+        catch (Exception e) { ErrorLog.ignored("Speed.searchEarly", e); return null; }
     }
 
     /**
-     * Asks the brain. A question that clearly needs the internet ("who won the match today") starts its web search now,
-     * on a second thread, instead of after the brain has said so. The search answer is used only if the brain agrees
-     * the question is live, or if the brain couldn't answer at all. Blocking; call off the main thread.
-     * searching runs when a web search starts only after the brain (so the user can be told).
+     * The web answer to speak, or null. The early search (if any) is used only when the brain agrees the question is
+     * live, or when the brain couldn't answer at all; otherwise it is cancelled. When the brain says live but no search
+     * was started, it is done now (searching runs first, so the user can be told). Blocking; call off the main thread.
      */
-    static Thought think(Context c, String heard, List<String> guesses, List<String> names, String screenApp, String name,
-                         String city, String facts, Runnable searching) {
-        Future<String> early = likelyLive(heard) ? AI.submit(() -> GeminiClient.askLive(c, heard, name, city)) : null;
-        Thought t = new Thought();
-        t.brain = GeminiClient.understand(c, guesses, names, screenApp, name, city, facts);
-        if (t.brain != null && t.brain.actions.isEmpty() && t.brain.live) {
-            if (early != null) t.live = result(early, 25000);
-            else { if (searching != null) searching.run(); t.live = GeminiClient.askLive(c, heard, name, city); }
-        } else if (t.brain == null && early != null) {
-            t.live = result(early, 25000); // the brain couldn't answer, the web search still can
-        } else if (early != null) {
-            early.cancel(true); // the brain found a job to do, or knew the answer: the search isn't needed
+    static String liveAnswer(Context c, GeminiClient.Brain brain, Future<String> early, String heard, String name, String city, Runnable searching) {
+        if (brain != null && brain.actions.isEmpty() && brain.live) {
+            if (early != null) return result(early, 25000);
+            if (searching != null) searching.run();
+            return GeminiClient.askLive(c, heard, name, city);
         }
-        return t;
+        if (brain == null) return result(early, 25000); // the brain couldn't answer, the web search still can
+        if (early != null) early.cancel(true); // the brain found a job to do, or knew the answer: the search isn't needed
+        return null;
     }
 
     // ---- Think only as long as needed ----

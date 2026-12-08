@@ -955,12 +955,13 @@ final class CommandRunner {
         final String facts = s.phoneLocked() ? "" : Memory.forPrompt(s); // personal facts stay out while locked
         final int myTurn = s.turn;
         VoiceBus.state("Thinking");
+        final java.util.concurrent.Future<String> early = Speed.searchEarly(s, heard, name, city); // a clear live question: search beside the brain
         s.ensureMic(); // "Hey Jarvis" can interrupt while waiting for Gemini
-        Speed.AI.execute(() -> {
-            // The brain, and for a clear live question a web search started at the same time (see Speed.think).
-            Speed.Thought t = Speed.think(s, heard, guesses, names, screenApp, name, city, facts, () -> s.main.post(() -> s.updateNotification("Searching the web…", false)));
-            final GeminiClient.Brain r = t.brain;
-            final String liveAnswer = t.live;
+        new Thread(() -> {
+            GeminiClient.Brain r = GeminiClient.understand(s, guesses, names, screenApp, name, city, facts);
+            String live = null;
+            live = Speed.liveAnswer(s, r, early, heard, name, city, () -> s.main.post(() -> s.updateNotification("Searching the web…", false)));
+            final String liveAnswer = live;
             s.main.post(() -> {
                 if (s.mode != WakeWordService.Mode.RESPONDING || myTurn != s.turn) return; // interrupted by a new command
                 if (r == null && liveAnswer != null) { s.remember(heard, "answered (live, brain unavailable)"); s.say(liveAnswer, () -> s.followUp(appList)); return; }
@@ -993,6 +994,6 @@ final class CommandRunner {
                         + (v.ask != null ? "; asking: " + v.ask : v.confirm != null ? "; confirming" : "") + (v.skipped.isEmpty() ? "" : "; skipped: " + v.skippedNote()));
                 plans.act(heard, v, steps, guesses, appList, secondTry);
             });
-        });
+        }, "jarvis-brain").start();
     }
 }
