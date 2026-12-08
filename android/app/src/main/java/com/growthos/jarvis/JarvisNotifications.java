@@ -99,6 +99,9 @@ public final class JarvisNotifications extends NotificationListenerService {
     private static final Pattern SECRET = Pattern.compile("(?is).*(\\botp\\b|one[- ]time|verification code|security code|login code|passcode|password|pin\\b|\\bcvv\\b|"
             + "debited|credited|a/c|acct|account no|upi|transaction|txn|balance|bank|card ending|\\bcode\\b.*\\d{4,}|\\d{4,8}\\s+is your).*");
 
+    /** True for codes, passwords and bank messages: Jarvis never reads these aloud or opens them. */
+    static boolean secret(CharSequence titleAndText) { return titleAndText != null && SECRET.matcher(titleAndText).matches(); }
+
     /** Clears every notification that can be swiped away. Returns how many there were, or -1 when reading is off. */
     static int clearAll() {
         JarvisNotifications s = instance;

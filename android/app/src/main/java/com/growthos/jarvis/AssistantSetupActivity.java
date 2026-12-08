@@ -39,6 +39,7 @@ import java.util.Locale;
  */
 public final class AssistantSetupActivity extends Activity {
     private static final int MIC_REQUEST = 71, CONTACTS_REQUEST = 72;
+    private static final String SETUP_PREFS = "jarvis_setup";
     private static final int TEXT = 0xffe6f7ff, MUTED = 0xff8aa4b4, GOOD = 0xff4ade80, BAD = 0xfffbbf24, BG = 0xff02070d, CARD = 0xff0b1722;
 
     private LinearLayout list;
@@ -78,20 +79,53 @@ public final class AssistantSetupActivity extends Activity {
         }
     }
 
+    /**
+     * One place to see what is missing: AI key, permissions, battery, accessibility and listening,
+     * then numbered steps, each with what to tap on the Android page and a button that opens it.
+     */
+    private void healthCheck() {
+        java.util.List<Readiness.Item> ready = Readiness.check(this);
+        java.util.List<Readiness.Item> steps = SetupHealth.steps(ready);
+        section("Health check");
+        row("Setup", SetupHealth.headline(ready), steps.isEmpty());
+        for (SetupHealth.Group g : SetupHealth.groups(ready)) row(g.name, g.line(), g.ready());
+        if (!steps.isEmpty()) {
+            section("What to do next");
+            note("Do these in order. Each button opens the right Android page. Come back here afterwards and this list updates by itself. You can also say \"what do you still need\".");
+            for (int i = 0; i < steps.size(); i++) {
+                final Readiness.Item s = steps.get(i);
+                row(SetupHealth.stepTitle(i, steps.size(), s), Character.toUpperCase(s.why.charAt(0)) + s.why.substring(1), Boolean.FALSE);
+                note(SetupHealth.howTo(s.key));
+                button(SetupHealth.buttonLabel(s.key), v -> fixStep(s.key));
+            }
+        }
+        note("Everything below is detail, for changing settings or when something doesn't work.");
+    }
+
+    /** Like fixItem, but when Android has stopped showing a permission dialog, opens the app's settings page instead of doing nothing. */
+    private void fixStep(String key) {
+        String p = "mic".equals(key) ? Manifest.permission.RECORD_AUDIO : "contacts".equals(key) ? Manifest.permission.READ_CONTACTS
+                : "phone".equals(key) ? Manifest.permission.CALL_PHONE : "post".equals(key) && Build.VERSION.SDK_INT >= 33 ? Manifest.permission.POST_NOTIFICATIONS : null;
+        if (p != null && SetupHealth.isDialogPermission(key)) {
+            SharedPreferences asked = getSharedPreferences(SETUP_PREFS, MODE_PRIVATE);
+            boolean granted = checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED;
+            if (SetupHealth.needsAppSettings(granted, asked.getBoolean("asked_" + key, false), shouldShowRequestPermissionRationale(p))) {
+                Toast.makeText(this, SetupHealth.blockedHowTo(key), Toast.LENGTH_LONG).show();
+                openAppDetails();
+                return;
+            }
+            asked.edit().putBoolean("asked_" + key, true).apply();
+        }
+        fixItem(key);
+    }
+
     private void renderChecks() {
         list.removeAllViews();
         report.setLength(0);
         title("Jarvis setup");
         note("Status of this phone. Nothing here listens to the microphone or changes settings by itself.");
 
-        // Full automation checklist: what Android needs the owner to allow, most important first.
-        java.util.List<Readiness.Item> ready = Readiness.check(this);
-        int okCount = 0; for (Readiness.Item i : ready) if (i.ok) okCount++;
-        section("Full automation");
-        row("Ready", okCount + " of " + ready.size() + (okCount == ready.size() ? " · Jarvis is fully automatic" : " · say \"what do you still need\""), okCount == ready.size());
-        for (Readiness.Item i : ready) if (!i.ok) row(i.label, "Not yet · " + i.why, Boolean.FALSE);
-        final Readiness.Item nextItem = Readiness.next(ready);
-        if (nextItem != null) button("Fix the next one: " + nextItem.label, v -> fixItem(nextItem.key));
+        healthCheck();
 
         boolean isDefault = JarvisVoiceInteractionService.isDefaultAssistant(this);
         boolean roleHeld = false;
@@ -412,9 +446,7 @@ public final class AssistantSetupActivity extends Activity {
                 return;
             default: {
                 Intent i = Readiness.fix(this, key);
-                if (key.equals("control")) Toast.makeText(this, "Tap \"Jarvis control\" (it may be under Installed apps or Downloaded apps)", Toast.LENGTH_LONG).show();
-                if (key.equals("notifications")) Toast.makeText(this, "Tap KALKI and allow notification access", Toast.LENGTH_LONG).show();
-                if (key.equals("assistant")) Toast.makeText(this, "Tap \"Digital assistant app\" and pick KALKI", Toast.LENGTH_LONG).show();
+                Toast.makeText(this, SetupHealth.howTo(key), Toast.LENGTH_LONG).show();
                 try { startActivity(i != null ? i : new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))); }
                 catch (Exception e) { openAppDetails(); }
             }
