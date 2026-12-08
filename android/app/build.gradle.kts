@@ -67,6 +67,10 @@ android {
         // sherpa-onnx uses the onnxruntime from onnxruntime-android (CI removes its own copy).
         jniLibs { pickFirsts += listOf("**/libonnxruntime.so") }
     }
+    // Plain-Java tests may load a class that keeps an Android object in a static field (WhatsAppSender's
+    // Handler). Off the phone Android's classes are empty stubs; this makes them return 0/null instead of
+    // throwing, so the safety rules in those classes can be tested.
+    testOptions { unitTests.isReturnDefaultValues = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
