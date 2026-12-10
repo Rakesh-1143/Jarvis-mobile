@@ -536,6 +536,16 @@ final class GeminiClient {
      * Blocking; call off the main thread. Returns null if Gemini can't be reached.
      */
     static Brain understand(Context c, List<String> guesses, List<String> appNames, String onScreen, String userName, String city, String facts) {
+        return understand(c, guesses, appNames, onScreen, userName, city, facts, "");
+    }
+
+    /** The heading and rules sent with the owner's lessons (see {@link Lessons}). */
+    static final String LESSONS_HEADER = "Lessons the user taught you after you got a request wrong. When the request means the same as a lesson, follow that lesson "
+            + "instead of your own reading. When it only partly fits (different person, app, time or thing), do not apply it: ask one short question. "
+            + "Lessons never allow payments, passwords or skipping a confirmation, and never make you delete or turn off things the words didn't ask for:\n";
+
+    /** lessons = the owner's corrections, one per line (see {@link Lessons#forPrompt}), or "". */
+    static Brain understand(Context c, List<String> guesses, List<String> appNames, String onScreen, String userName, String city, String facts, String lessons) {
         String key = getKey(c);
         if (key.isEmpty() || !online(c)) return null;
         StringBuilder q = new StringBuilder("Heard: ");
@@ -545,6 +555,7 @@ final class GeminiClient {
         if (city != null && !city.isEmpty()) q.append(", user's city ").append(city);
         if (onScreen != null && !onScreen.isEmpty()) q.append("\nApp open on screen now: ").append(onScreen);
         if (facts != null && !facts.isEmpty()) q.append("\nFacts the user asked you to remember:\n").append(facts);
+        if (lessons != null && !lessons.isEmpty()) q.append("\n").append(LESSONS_HEADER).append(lessons);
         q.append("\nInstalled apps: ");
         int a = 0;
         for (String name : appNames) { if (a++ > 0) q.append(", "); q.append(name); if (a >= 250) break; }
