@@ -38,10 +38,21 @@ public final class ReminderReceiver extends BroadcastReceiver {
             return;
         }
         String text = r.optString("text", "Reminder");
-        notify(c, id, text, r.optString("repeat", "none"));
+        long dueAt = r.optLong("dueAt", 0);
+        String late = dueAt > 0 ? lateNote(dueAt, System.currentTimeMillis()) : "";
+        notify(c, id, text + late, r.optString("repeat", "none"));
         AutomationStore.afterFire(c, id);
         // Also say it when Jarvis is listening and it won't disturb (not in a call, not on silent or vibrate).
-        if (WakeWordService.running && DailyBriefing.quietToSpeak(c)) WakeWordService.announce("Boss, reminder: " + text + ".");
+        if (WakeWordService.running && DailyBriefing.quietToSpeak(c)) WakeWordService.announce("Boss, reminder: " + text + "." + late);
+    }
+
+    /** " (This was due at 9:00 AM, while your phone was off.)" for a reminder shown late, so it is not mistaken for a new one. */
+    static String lateNote(long dueAt, long now) {
+        java.util.Calendar c = java.util.Calendar.getInstance(); c.setTimeInMillis(dueAt);
+        String time = DailyBriefing.spokenTime(c.get(java.util.Calendar.HOUR_OF_DAY), c.get(java.util.Calendar.MINUTE));
+        java.util.Calendar n = java.util.Calendar.getInstance(); n.setTimeInMillis(now);
+        boolean today = c.get(java.util.Calendar.YEAR) == n.get(java.util.Calendar.YEAR) && c.get(java.util.Calendar.DAY_OF_YEAR) == n.get(java.util.Calendar.DAY_OF_YEAR);
+        return " (This was due " + (today ? "at " : "yesterday at ") + time + ", while your phone was off.)";
     }
 
     /** A silent note that the sound is back on. */
