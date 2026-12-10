@@ -108,7 +108,8 @@ final class FastEars {
             String why = "no internet";
             boolean ok = false;
             for (String base : BASES) {
-                why = fetch(base + f[0], out, before, total);
+                final long done = before;
+                why = fetch(base + f[0], out, got -> progress = (int) ((done + got) * 100 / total));
                 if (why == null && out.length() == size && f[2].equals(sha256(out))) { ok = true; break; }
                 if (why == null) why = "file check failed";
                 out.delete();
@@ -123,7 +124,8 @@ final class FastEars {
         return null;
     }
 
-    private static String fetch(String url, File out, long before, long total) {
+    /** Downloads url into out (https only, also after redirects); got hears the bytes so far. Null when done, else why not. */
+    static String fetch(String url, File out, java.util.function.LongConsumer got) {
         HttpURLConnection h = null;
         try {
             for (int hop = 0; hop < 5; hop++) {
@@ -143,12 +145,12 @@ final class FastEars {
                 if (code != 200) return "HTTP " + code;
                 try (InputStream in = h.getInputStream(); FileOutputStream o = new FileOutputStream(out)) {
                     byte[] b = new byte[65536];
-                    long got = 0;
+                    long sofar = 0;
                     int n;
                     while ((n = in.read(b)) > 0) {
                         o.write(b, 0, n);
-                        got += n;
-                        progress = (int) ((before + got) * 100 / total);
+                        sofar += n;
+                        got.accept(sofar);
                     }
                 }
                 return null;

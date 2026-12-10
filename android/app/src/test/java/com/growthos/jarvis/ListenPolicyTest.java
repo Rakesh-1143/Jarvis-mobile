@@ -31,12 +31,19 @@ public class ListenPolicyTest {
         assertFalse(ListenPolicy.phoneRecognizerHears(VOIP));
     }
 
+    @Test public void withVoiceIdConversationModeNeedsFastListening() {
+        assertTrue(ListenPolicy.conversationWithoutWake(false, false)); // no voice ID: as before
+        assertTrue(ListenPolicy.conversationWithoutWake(true, true));   // each command's voice is checked
+        assertFalse(ListenPolicy.conversationWithoutWake(true, false)); // Google recognizer: can't check, so "Hey Jarvis" each time
+    }
+
     @Test public void echoFilterOnWheneverThePhoneMakesSound() {
-        assertFalse(ListenPolicy.filters(false, false, NORMAL)); // quiet waiting: raw mic (better wake scores)
-        assertTrue(ListenPolicy.filters(false, true, NORMAL));   // music or a video playing
-        assertTrue(ListenPolicy.filters(true, false, NORMAL));   // Jarvis talking or listening
-        assertTrue(ListenPolicy.filters(false, false, RING));
-        assertTrue(ListenPolicy.filters(false, false, CALL));
+        assertFalse(ListenPolicy.filters(false, false, NORMAL, false)); // quiet waiting: raw mic (better wake scores)
+        assertTrue(ListenPolicy.filters(false, true, NORMAL, false));   // music or a video playing
+        assertTrue(ListenPolicy.filters(true, false, NORMAL, false));   // Jarvis talking or listening
+        assertTrue(ListenPolicy.filters(false, false, RING, false));
+        assertTrue(ListenPolicy.filters(false, false, CALL, false));
+        assertTrue(ListenPolicy.filters(false, false, NORMAL, true));    // noisy place mode: filter on while waiting too
     }
 
     @Test public void lowersMusicButNeverACall() {
