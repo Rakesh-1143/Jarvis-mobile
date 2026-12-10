@@ -1,33 +1,122 @@
 package com.growthos.jarvis;
 
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLEncoder;
+import java.net.UnknownHostException;
+import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-/** Current weather from Open-Meteo (free, no key, no account). Call off the main thread. */
+/**
+ * Current weather from Open-Meteo (free, no key, no account). Call off the main thread.
+ *
+ * A city's place is looked up once and remembered while the app runs, so later questions need one request, not two.
+ * A network hiccup (server error, dropped connection) is tried once more; when the phone has no internet Jarvis says so instead
+ * of a vague "couldn't get the weather".
+ */
 final class Weather {
     private Weather() { }
 
+    /** A city that the geocoder does not know. */
+    static final class UnknownCity extends Exception { UnknownCity() { super("unknown city"); } }
+
+    /** A reply from the server that trying again won't fix soon (bad request, gone). */
+    static final class HttpError extends IOException {
+        final int code;
+        HttpError(int code) { super("HTTP " + code); this.code = code; }
+    }
+
+    /** {name, latitude, longitude} by lowercase city, for this app run. */
+    private static final Map<String, String[]> PLACES = new ConcurrentHashMap<>();
+
+    /** What to say about the weather now; never null. */
     static String now(String city) {
-        try {
-            JSONObject g = get("https://geocoding-api.open-meteo.com/v1/search?count=1&language=en&name=" + URLEncoder.encode(city, "UTF-8"));
-            JSONArray r = g.optJSONArray("results");
-            if (r == null || r.length() == 0) return "Boss, I couldn't find " + city + ".";
-            JSONObject place = r.getJSONObject(0);
-            double lat = place.getDouble("latitude"), lon = place.getDouble("longitude");
-            JSONObject w = get("https://api.open-meteo.com/v1/forecast?latitude=" + lat + "&longitude=" + lon
-                    + "&current=temperature_2m,apparent_temperature,weather_code,relative_humidity_2m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=1");
-            JSONObject c = w.getJSONObject("current");
-            JSONObject d = w.getJSONObject("daily");
-            int rain = d.getJSONArray("precipitation_probability_max").optInt(0, -1);
-            return "Boss, in " + place.getString("name") + " it's " + Math.round(c.getDouble("temperature_2m")) + " degrees and " + describe(c.getInt("weather_code"))
-                    + ". Today's high is " + Math.round(d.getJSONArray("temperature_2m_max").getDouble(0)) + " and low " + Math.round(d.getJSONArray("temperature_2m_min").getDouble(0))
-                    + (rain >= 0 ? ", with a " + rain + " percent chance of rain." : ".");
-        } catch (Exception e) { return "Boss, I couldn't get the weather right now."; }
+        try { return report(city); }
+        catch (UnknownCity e) { return "Boss, I couldn't find " + city + "."; }
+        catch (Exception e) { ErrorLog.ignored("Weather.now", e); return failureWords(e); }
+    }
+
+    /** The weather sentence, or null when it couldn't be fetched (the daily briefing leaves it out instead of an apology). */
+    static String nowOrNull(String city) {
+        try { return report(city); } catch (Exception e) { ErrorLog.ignored("Weather.nowOrNull", e); return null; }
+    }
+
+    /** Words for a failed request: "no internet" when the phone can't reach any server, else a short apology. */
+    static String failureWords(Exception e) {
+        if (offline(e)) return "Boss, I can't reach the internet right now, so I couldn't get the weather.";
+        return "Boss, I couldn't get the weather right now.";
+    }
+
+    /** True when the error means the phone is offline (no DNS, no route), not that the weather service is slow. */
+    static boolean offline(Throwable e) {
+        for (Throwable t = e; t != null; t = t.getCause()) {
+            if (t instanceof UnknownHostException || t instanceof java.net.NoRouteToHostException) return true;
+            if (t instanceof java.net.ConnectException && String.valueOf(t.getMessage()).toLowerCase(Locale.ROOT).contains("network is unreachable")) return true;
+        }
+        return false;
+    }
+
+    private static String report(String city) throws Exception {
+        String[] place = place(city);
+        JSONObject w = getWithRetry("https://api.open-meteo.com/v1/forecast?latitude=" + place[1] + "&longitude=" + place[2]
+                + "&current=temperature_2m,apparent_temperature,weather_code,relative_humidity_2m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=1");
+        return sentence(place[0], w);
+    }
+
+    /** "Boss, in Hyderabad it's 27 degrees and clear. Today's high is 31 and low 19, with a 10 percent chance of rain." */
+    static String sentence(String name, JSONObject w) throws Exception {
+        JSONObject c = w.getJSONObject("current");
+        JSONObject d = w.getJSONObject("daily");
+        JSONArray rainDays = d.optJSONArray("precipitation_probability_max");
+        int rain = rainDays == null || rainDays.isNull(0) ? -1 : rainDays.optInt(0, -1);
+        return "Boss, in " + name + " it's " + Math.round(c.getDouble("temperature_2m")) + " degrees and " + describe(c.getInt("weather_code"))
+                + ". Today's high is " + Math.round(d.getJSONArray("temperature_2m_max").getDouble(0)) + " and low " + Math.round(d.getJSONArray("temperature_2m_min").getDouble(0))
+                + (rain >= 0 ? ", with a " + rain + " percent chance of rain." : ".");
+    }
+
+    /** {name, latitude, longitude} for a city, from memory or the geocoder. */
+    private static String[] place(String city) throws Exception {
+        String key = city == null ? "" : city.trim().toLowerCase(Locale.ROOT);
+        String[] known = PLACES.get(key);
+        if (known != null) return known;
+        JSONObject g = getWithRetry("https://geocoding-api.open-meteo.com/v1/search?count=1&language=en&name=" + URLEncoder.encode(city == null ? "" : city.trim(), "UTF-8"));
+        String[] p = placeFrom(g);
+        if (p == null) throw new UnknownCity();
+        PLACES.put(key, p);
+        return p;
+    }
+
+    /** {name, latitude, longitude} from a geocoder reply, or null when it found nothing. */
+    static String[] placeFrom(JSONObject g) throws Exception {
+        JSONArray r = g == null ? null : g.optJSONArray("results");
+        if (r == null || r.length() == 0) return null;
+        JSONObject place = r.getJSONObject(0);
+        return new String[]{place.getString("name"), String.valueOf(place.getDouble("latitude")), String.valueOf(place.getDouble("longitude"))};
+    }
+
+    /**
+     * One more try after a server error or a dropped connection; not when offline, when the request itself is wrong, or
+     * after a timeout (the user has already waited 8-10 seconds, and a second try could double that).
+     */
+    static boolean retryable(Exception e) {
+        if (offline(e) || e instanceof java.net.SocketTimeoutException) return false;
+        if (e instanceof HttpError) { int code = ((HttpError) e).code; return code == 429 || code >= 500; }
+        return e instanceof IOException;
+    }
+
+    private static JSONObject getWithRetry(String url) throws Exception {
+        try { return get(url); }
+        catch (Exception e) {
+            if (!retryable(e)) throw e;
+            Thread.sleep(700);
+            return get(url);
+        }
     }
 
     /** WMO weather codes in plain words. */
@@ -45,11 +134,15 @@ final class Weather {
 
     private static JSONObject get(String url) throws Exception {
         HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
-        h.setConnectTimeout(8000); h.setReadTimeout(10000);
-        try (InputStream in = h.getInputStream()) {
-            ByteArrayOutputStream b = new ByteArrayOutputStream(); byte[] buf = new byte[4096]; int n;
-            while ((n = in.read(buf)) > 0) b.write(buf, 0, n);
-            return new JSONObject(b.toString("UTF-8"));
-        }
+        try {
+            h.setConnectTimeout(8000); h.setReadTimeout(10000);
+            int code = h.getResponseCode();
+            if (code < 200 || code >= 300) throw new HttpError(code);
+            try (InputStream in = h.getInputStream()) {
+                ByteArrayOutputStream b = new ByteArrayOutputStream(); byte[] buf = new byte[4096]; int n;
+                while ((n = in.read(buf)) > 0) b.write(buf, 0, n);
+                return new JSONObject(b.toString("UTF-8"));
+            }
+        } finally { h.disconnect(); }
     }
 }
