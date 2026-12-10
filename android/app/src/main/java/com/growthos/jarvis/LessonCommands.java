@@ -55,6 +55,7 @@ final class LessonCommands {
     boolean apply(String text, List<String> guesses) {
         if (text == null || text.isEmpty()) return false;
         if (text.equals(lessonSkip)) { lessonSkip = null; return false; } // the owner said no to the lesson just now
+        if (s.phoneLocked()) return false; // lessons are private: never read back or replayed on a locked phone
         Lessons.Match m = Lessons.match(s, guesses.isEmpty() ? Collections.singletonList(text) : guesses);
         if (m == null) return false;
         if (m.fit == Lessons.Fit.EXACT) { use(text, guesses, m.lesson); return true; }

@@ -105,7 +105,7 @@ public final class AssistantSetupActivity extends Activity {
     /** Like fixItem, but when Android has stopped showing a permission dialog, opens the app's settings page instead of doing nothing. */
     private void fixStep(String key) {
         String p = "mic".equals(key) ? Manifest.permission.RECORD_AUDIO : "contacts".equals(key) ? Manifest.permission.READ_CONTACTS
-                : "phone".equals(key) ? Manifest.permission.CALL_PHONE : "post".equals(key) && Build.VERSION.SDK_INT >= 33 ? Manifest.permission.POST_NOTIFICATIONS : null;
+                : "phone".equals(key) ? (checkSelfPermission(Manifest.permission.CALL_PHONE) != PackageManager.PERMISSION_GRANTED ? Manifest.permission.CALL_PHONE : Manifest.permission.ANSWER_PHONE_CALLS) : "post".equals(key) && Build.VERSION.SDK_INT >= 33 ? Manifest.permission.POST_NOTIFICATIONS : null;
         if (p != null && SetupHealth.isDialogPermission(key)) {
             SharedPreferences asked = getSharedPreferences(SETUP_PREFS, MODE_PRIVATE);
             boolean granted = checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED;

@@ -12,8 +12,8 @@ const { execFileSync } = require('child_process');
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 const LARGE_PR_LINES = 1500;
-const MARKER = '<'.repeat(7) + ' |^' + '='.repeat(7) + '$|^' + '>'.repeat(7) + ' ';
-const CONFLICT = new RegExp('^(?:' + MARKER + ')', 'm');
+// A real conflict has both a start (<<<<<<< ) and an end (>>>>>>> ) line; a bare ======= alone is often a Markdown heading underline.
+const CONFLICT = { test: (t) => new RegExp('^' + '<'.repeat(7) + ' ', 'm').test(t) && new RegExp('^' + '>'.repeat(7) + ' ', 'm').test(t) };
 const NEVER_COMMIT = /(^|\/)(\.env(\.[\w-]+)?|[^/]*\.(jks|keystore|p12|pem)|service-account[^/]*\.json|google-services\.json)$/i;
 const ENV_EXAMPLE = /(^|\/)\.env\.(example|sample|template)$/i;
 

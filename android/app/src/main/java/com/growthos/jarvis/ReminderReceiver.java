@@ -46,13 +46,20 @@ public final class ReminderReceiver extends BroadcastReceiver {
         if (WakeWordService.running && DailyBriefing.quietToSpeak(c)) WakeWordService.announce("Boss, reminder: " + text + "." + late);
     }
 
-    /** " (This was due at 9:00 AM, while your phone was off.)" for a reminder shown late, so it is not mistaken for a new one. */
+    /** " (This was due at 9:00 AM but couldn't be shown on time.)" for a reminder shown late, so it is not mistaken for a new one. */
     static String lateNote(long dueAt, long now) {
         java.util.Calendar c = java.util.Calendar.getInstance(); c.setTimeInMillis(dueAt);
         String time = DailyBriefing.spokenTime(c.get(java.util.Calendar.HOUR_OF_DAY), c.get(java.util.Calendar.MINUTE));
         java.util.Calendar n = java.util.Calendar.getInstance(); n.setTimeInMillis(now);
-        boolean today = c.get(java.util.Calendar.YEAR) == n.get(java.util.Calendar.YEAR) && c.get(java.util.Calendar.DAY_OF_YEAR) == n.get(java.util.Calendar.DAY_OF_YEAR);
-        return " (This was due " + (today ? "at " : "yesterday at ") + time + ", while your phone was off.)";
+        java.util.Calendar y = (java.util.Calendar) n.clone(); y.add(java.util.Calendar.DAY_OF_YEAR, -1);
+        String day = sameDay(c, n) ? "at " : sameDay(c, y) ? "yesterday at "
+                : "on " + new java.text.SimpleDateFormat("EEE d MMM", java.util.Locale.ENGLISH).format(c.getTime()) + " at ";
+        // Neutral reason: this also runs after an app update or restart, not only when the phone was off.
+        return " (This was due " + day + time + " but couldn't be shown on time.)";
+    }
+
+    private static boolean sameDay(java.util.Calendar a, java.util.Calendar b) {
+        return a.get(java.util.Calendar.YEAR) == b.get(java.util.Calendar.YEAR) && a.get(java.util.Calendar.DAY_OF_YEAR) == b.get(java.util.Calendar.DAY_OF_YEAR);
     }
 
     /** A silent note that the sound is back on. */

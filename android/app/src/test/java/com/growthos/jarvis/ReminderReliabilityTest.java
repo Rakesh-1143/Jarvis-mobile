@@ -60,8 +60,9 @@ public class ReminderReliabilityTest {
 
     @Test public void lateNoteSaysWhenItWasDue() {
         long now = at(2026, Calendar.DECEMBER, 8, 10, 0);
-        assertEquals(" (This was due at 9:00 AM, while your phone was off.)", ReminderReceiver.lateNote(at(2026, Calendar.DECEMBER, 8, 9, 0), now));
-        assertEquals(" (This was due yesterday at 9:30 PM, while your phone was off.)", ReminderReceiver.lateNote(at(2026, Calendar.DECEMBER, 7, 21, 30), now));
+        assertEquals(" (This was due at 9:00 AM but couldn't be shown on time.)", ReminderReceiver.lateNote(at(2026, Calendar.DECEMBER, 8, 9, 0), now));
+        assertEquals(" (This was due yesterday at 9:30 PM but couldn't be shown on time.)", ReminderReceiver.lateNote(at(2026, Calendar.DECEMBER, 7, 21, 30), now));
+        assertEquals(" (This was due on Fri 4 Dec at 9:30 PM but couldn't be shown on time.)", ReminderReceiver.lateNote(at(2026, Calendar.DECEMBER, 4, 21, 30), now));
     }
 
     @Test public void aSecondRestartKeepsTheFirstDueTimeAndItsDayLimit() throws Exception {

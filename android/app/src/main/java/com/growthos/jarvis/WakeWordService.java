@@ -469,7 +469,10 @@ public final class WakeWordService extends Service {
                     gate.confirmed(now);
                 } else if (verdict != WakeGate.Verdict.WAKE) continue;
                 // Voice ID and noisy place mode: "Hey Jarvis" from someone else, or from across a loud room, is ignored.
-                String turnedAway = owner == null && !noisyOn ? null : OwnerVoice.wakeGate(this, owner, noisyOn, preroll.tail(OwnerVoice.WAKE_CHECK_CHUNKS), engine.backgroundDb());
+                // Not while Jarvis is talking: the clip then holds Jarvis's own voice, and the owner could never interrupt it
+                // ("Hey Jarvis, stop"). In fast listening the command after it is still checked against the owner's voice.
+                boolean selfHeard = mode == Mode.RESPONDING || echo;
+                String turnedAway = (owner == null && !noisyOn) || selfHeard ? null : OwnerVoice.wakeGate(this, owner, noisyOn, preroll.tail(OwnerVoice.WAKE_CHECK_CHUNKS), engine.backgroundDb());
                 if (turnedAway != null) {
                     Log.i(TAG, "wake ignored: " + turnedAway);
                     gate.quietFrom(now);

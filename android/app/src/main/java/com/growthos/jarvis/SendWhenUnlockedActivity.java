@@ -23,7 +23,19 @@ public final class SendWhenUnlockedActivity extends Activity {
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true); }
-        id = getIntent().getStringExtra("id");
+        show(getIntent());
+    }
+
+    /** A second message came due while this screen is open (singleTop): show that one, so Cancel stops the right message. */
+    @Override protected void onNewIntent(android.content.Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        String next = intent.getStringExtra("id");
+        if (next != null && ScheduledSender.activeMessage(next) != null) show(intent);
+    }
+
+    private void show(android.content.Intent intent) {
+        id = intent.getStringExtra("id");
         JSONObject r = ScheduledSender.activeMessage(id);
         if (r == null) { finish(); return; } // already sent, cancelled, or Jarvis was restarted
 

@@ -27,6 +27,8 @@ public class LessonsTest {
         assertEquals("set an alarm for 6 am", talk("no, do it like this set an alarm for 6 am").right);
         assertEquals("open spotify", talk("next time do it like this open spotify").right);
         assertEquals("open spotify", talk("galat hai, open spotify").right);
+        assertEquals("open spotify", talk("wrong, do it like this open spotify").right);
+        assertEquals("", talk("wrong").right);
         // The mistake said, the right steps not yet: Jarvis asks for them.
         assertEquals("", talk("that was wrong").right);
         assertEquals(Lessons.Ask.CORRECT, talk("you made a mistake").ask);
@@ -36,6 +38,10 @@ public class LessonsTest {
         assertNull(talk("wrong app"));
         assertNull(talk("no I meant Claude"));
         assertNull(talk("wrong one"));
+        // A bare "wrong" before a noun is a complaint, not the right steps.
+        assertNull(talk("wrong song"));
+        assertNull(talk("wrong contact"));
+        assertNull(talk("wrong number"));
         assertNull(talk("no"));
         assertNull(talk("open youtube"));
         assertNull(talk("remember that my wife is Priya"));
@@ -89,6 +95,15 @@ public class LessonsTest {
         assertEquals(Arrays.asList("open youtube", "play believer"), t.lesson.steps);
         assertEquals("opened Spotify", t.lesson.wrong);
         assertEquals("Got it, Boss. When you say play some music, I'll open youtube, then play believer.", Lessons.confirm(t));
+    }
+
+    @Test public void aFullBookDropsAnOldLessonNotTheNewOne() {
+        Lessons.Book b = new Lessons.Book();
+        for (int i = 0; i < Lessons.MAX_LESSONS; i++) b.teach("say number " + i, "", "turn on the torch", i).lesson.used = 1;
+        Lessons.Taught t = b.teach("lights please", "", "turn on the torch", 100);
+        assertNull(t.refused);
+        assertEquals(Lessons.MAX_LESSONS, b.lessons.size());
+        assertTrue(b.lessons.contains(t.lesson));
     }
 
     @Test public void keepsWordsItCantReplayAsAMeaningForTheAi() {

@@ -16,6 +16,8 @@ const conflict = 'a\n' + '<'.repeat(7) + ' HEAD\nb\n' + '='.repeat(7) + '\nc\n' 
 r = review([file('frontend/app.js', { text: conflict })], 'x');
 assert.ok(!r.ok);
 assert.match(r.failures[0], /conflict markers/);
+// A Markdown heading underlined with exactly seven = signs is not a conflict.
+assert.ok(review([file('docs/notes.md', { text: 'Lessons\n' + '='.repeat(7) + '\n\nText.\n' })], 'x').ok);
 // A line of "=" signs inside a Markdown file alone is fine only when it is not exactly seven.
 assert.ok(review([file('README.md', { text: 'Title\n=====\n' })], 'x').ok);
 

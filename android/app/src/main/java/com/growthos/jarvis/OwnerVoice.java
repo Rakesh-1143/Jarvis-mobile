@@ -142,24 +142,25 @@ final class OwnerVoice {
     static float[] voiceprint(Context c, short[] pcm, int len) {
         short[] v = SpeakerCheck.voiced(pcm, len, WakeWordEngine.CHUNK);
         if (v.length < SpeakerCheck.MIN_VOICED_SAMPLES) return null;
-        SpeakerEmbeddingExtractor ex = extractor(c);
-        if (ex == null) return null;
-        OnlineStream s = null;
-        try {
-            synchronized (lock) {
+        float[] f = new float[v.length];
+        for (int i = 0; i < v.length; i++) f[i] = v[i] / 32768f;
+        // Fetch and use the model under one lock, so "Delete my voice ID" (release) can't free it mid-check.
+        synchronized (lock) {
+            SpeakerEmbeddingExtractor ex = extractor(c);
+            if (ex == null) return null;
+            OnlineStream s = null;
+            try {
                 s = ex.createStream();
-                float[] f = new float[v.length];
-                for (int i = 0; i < v.length; i++) f[i] = v[i] / 32768f;
                 s.acceptWaveform(f, FastEars.SAMPLE_RATE);
                 s.inputFinished();
                 if (!ex.isReady(s)) return null;
                 return SpeakerCheck.unit(ex.compute(s));
+            } catch (Throwable t) {
+                ErrorLog.ignored("OwnerVoice.voiceprint", t);
+                return null;
+            } finally {
+                if (s != null) try { s.release(); } catch (Throwable t) { ErrorLog.ignored("OwnerVoice.voiceprint", t); }
             }
-        } catch (Throwable t) {
-            ErrorLog.ignored("OwnerVoice.voiceprint", t);
-            return null;
-        } finally {
-            if (s != null) try { s.release(); } catch (Throwable t) { ErrorLog.ignored("OwnerVoice.voiceprint", t); }
         }
     }
 

@@ -98,8 +98,9 @@ final class Lessons {
                 if (key(lessons.get(i).when).equals(key(w))) { l.id = lessons.get(i).id; lessons.remove(i); replaced = true; }
             }
             if (!replaced) l.id = nextId++;
+            // Make room first, so the lesson just taught is never the one dropped.
+            while (lessons.size() >= MAX_LESSONS) lessons.remove(leastUsed());
             lessons.add(l);
-            while (lessons.size() > MAX_LESSONS) lessons.remove(leastUsed());
             return new Taught(l, null, replaced);
         }
 
@@ -371,11 +372,14 @@ final class Lessons {
 
     private static final String LEAD = "^(?:(?:hey\\s+)?(?:jarvis|kalki)\\s+)?(?:(?:no|nope|nahi|oh|ugh|boss|listen|hmm)\\s+)*";
     private static final String WRONG = "(?:that(?:s| was| is|'s)? (?:wrong|not right|not correct|incorrect|a mistake|not what i (?:wanted|asked|meant))|this is wrong|"
-            + "you (?:did it|did that|got it|got that|did|have done it|made it|understood it|understood) (?:wrong|wrongly|incorrectly)|you made a mistake|wrong(?: way| thing| steps)?|galat(?: hai| kiya| ho gaya)?|tappu)";
+            + "you (?:did it|did that|got it|got that|did|have done it|made it|understood it|understood) (?:wrong|wrongly|incorrectly)|you made a mistake|galat (?:hai|kiya|ho gaya)|tappu)";
+    /** A bare "wrong" / "galat": the right steps count only after a "do it like this"-style phrase, so "wrong song" is not a lesson. */
+    private static final String WRONG_BARE = "(?:wrong(?: way| thing| steps)?|galat)";
     private static final String HOW = "(?:(?:next time|from now on|in future)\\s+)?(?:(?:please\\s+)?(?:do it like this|do it this way|do it like|do it as|do it by|do this|"
             + "instead you should|instead|the right way is|the correct way is|the right steps are|the correct steps are|the steps are|the right thing is|it should be|"
             + "you should have|you should|you have to|i wanted you to|i want you to|what i wanted was|what i meant was|i meant|correct is|right is|it is|its)\\s+)?";
-    private static final Pattern CORRECT_P = Pattern.compile(LEAD + WRONG + "(?:\\s+(?:and\\s+)?" + HOW + "(.+))?$");
+    private static final Pattern CORRECT_P = Pattern.compile(LEAD + "(?:" + WRONG + "(?:\\s+(?:and\\s+)?" + HOW + "(.+))?"
+            + "|" + WRONG_BARE + "(?:\\s+(?:and\\s+)?" + HOW.substring(0, HOW.length() - 1) + "(.+))?)$");
     /** "no, do it like this: …", "next time do it like this: …": a correction without the word "wrong". */
     private static final Pattern CORRECT_SOFT = Pattern.compile(LEAD + "(?:(?:next time|from now on)\\s+(?:when i say (?:that|this)\\s+)?)?"
             + "(?:do it like this|do it this way|the right way is|the correct way is|the right steps are|the correct steps are|next time do|next time you should|next time please)\\s+(.+)$");
@@ -423,7 +427,10 @@ final class Lessons {
             if (weak.matches()) return new Talk(Ask.TEACH, weak.group(1).trim(), weak.group(2).trim());
             return new Talk(Ask.TEACH, rest, "");
         }
-        if ((m = CORRECT_P.matcher(t)).matches()) return new Talk(Ask.CORRECT, "", m.group(1) == null ? "" : m.group(1).trim());
+        if ((m = CORRECT_P.matcher(t)).matches()) {
+            String right = m.group(1) != null ? m.group(1) : m.group(2);
+            return new Talk(Ask.CORRECT, "", right == null ? "" : right.trim());
+        }
         if ((m = CORRECT_SOFT.matcher(t)).matches()) return new Talk(Ask.CORRECT, "", m.group(1).trim());
         return null;
     }
@@ -508,6 +515,17 @@ final class Lessons {
     static synchronized Match match(Context c, List<String> guesses) { return load(c).match(guesses); }
 
     static synchronized String forPrompt(Context c, String heard) { return load(c).forPrompt(heard); }
+
+    /**
+     * For the plan self-check: only the lesson that matches these very words (its steps or meaning), or "".
+     * Names and numbers from unrelated lessons must not make a misheard plan look right.
+     */
+    static synchronized String forCheck(Context c, List<String> guesses) {
+        Match m = load(c).match(guesses);
+        if (m == null) return "";
+        Lesson l = m.lesson;
+        return l.when + " " + (l.replays() ? String.join(" ", l.steps) : l.meaning);
+    }
 
     static synchronized List<Lesson> all(Context c) { return new ArrayList<>(load(c).lessons); }
 

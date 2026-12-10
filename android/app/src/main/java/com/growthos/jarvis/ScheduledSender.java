@@ -125,7 +125,8 @@ final class ScheduledSender {
         keep(app, r);
         log(app, r, "time came · " + conditions(app));
         holdCpu(app);
-        if (!WhatsAppSender.isOn(app)) { attempt(app, id, 0); return; } // no countdown: the user taps Send anyway
+        // Always count down with Cancel: even with Jarvis control off, a reply through that person's notification
+        // sends it by itself, so the owner must get the chance to stop it.
         notify(app, id, ScheduledMessages.heads(r.optString("to"), HEADS_SECONDS), "Tap Cancel to stop it.", true, null, true);
         if (DailyBriefing.quietToSpeak(app)) WakeWordService.announce("Boss, " + ScheduledMessages.heads(r.optString("to"), HEADS_SECONDS));
         main.postDelayed(() -> attempt(app, id, 0), HEADS_SECONDS * 1000L);
@@ -134,7 +135,7 @@ final class ScheduledSender {
     /** A message whose time passed long ago while the phone was off (from {@link AutomationStore#rescheduleAll}). */
     static void missed(Context c, JSONObject r) {
         String when = DailyBriefing.spokenTime(hourOf(r.optLong("at")), minuteOf(r.optLong("at")));
-        tapToSend(c.getApplicationContext(), r, "Not sent at " + when + " because the phone was off. Tap to send it now.");
+        tapToSend(c.getApplicationContext(), r, "Not sent at " + when + " because the phone was off or Jarvis was restarted. Tap to send it now.");
     }
 
     /**
@@ -153,6 +154,11 @@ final class ScheduledSender {
             if (active.containsKey(id)) continue;
             if (ScheduledMessages.tooLate(r.optLong("firedAt"), now)) {
                 tapToSend(app, r, "Android stopped Jarvis while it was sending this, so it wasn't sent. Tap to send it now.");
+                continue;
+            }
+            if (r.optBoolean("opened")) {
+                // The chat was already open and Send may have been pressed before Jarvis restarted: never risk sending twice.
+                tapToSend(app, r, "Jarvis was restarted while sending this, so I'm not sure it went. Check the chat, and tap to send it only if it isn't there.");
                 continue;
             }
             active.put(id, r);
@@ -214,9 +220,9 @@ final class ScheduledSender {
     private static void open(Context c, String id, boolean lockAfter) {
         JSONObject r = active.get(id);
         if (r == null) return;
-        String pkg = r.optString("pkg"), text = r.optString("message");
-        if (Contacts.whatsappPackage(c) == null) { notFinal(c, r, "WhatsApp is not installed."); return; }
-        if (!pkg.equals(Contacts.whatsappPackage(c)) && !isInstalled(c, pkg)) pkg = Contacts.whatsappPackage(c);
+        String pkg = pkgFor(c, r), text = r.optString("message");
+        if (pkg == null) { notFinal(c, r, "WhatsApp is not installed."); return; }
+        try { r.put("opened", true); keep(c, r); } catch (Exception ex) { ErrorLog.ignored("ScheduledSender.open", ex); }
         WhatsAppSender.arm(pkg, text, sent -> result(c, id, sent, lockAfter));
         log(c, r, "opening the WhatsApp chat" + (lockAfter ? " (will lock again after)" : ""));
         AppOpener.open(c, Contacts.whatsappChat(pkg, r.optString("number"), text));
@@ -231,7 +237,7 @@ final class ScheduledSender {
 
     /** Sent through that person's WhatsApp notification (Reply), if there is one. */
     private static boolean viaNotification(Context c, JSONObject r) {
-        String pkg = Contacts.whatsappPackage(c);
+        String pkg = pkgFor(c, r);
         if (pkg == null) return false;
         if (!JarvisNotifications.connected()) { log(c, r, "no notification access, so I can't reply from the lock screen"); return false; }
         if (!JarvisNotifications.replyTo(c, pkg, r.optString("to"), r.optString("message"))) {
@@ -369,7 +375,7 @@ final class ScheduledSender {
         waitingUnlock.remove(id);
         waitingForUnlock = !waitingUnlock.isEmpty();
         log(c, r, "NOT SENT: " + why);
-        String pkg = Contacts.whatsappPackage(c);
+        String pkg = pkgFor(c, r);
         PendingIntent chat = null;
         if (pkg != null) {
             Intent open = Contacts.whatsappChat(pkg, r.optString("number"), r.optString("message")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -493,6 +499,13 @@ final class ScheduledSender {
         if (pm == null || pm.isInteractive()) return;
         try { pm.newWakeLock(PowerManager.SCREEN_BRIGHT_WAKE_LOCK | PowerManager.ACQUIRE_CAUSES_WAKEUP, "kalki:whatsapp_later_screen").acquire(30_000L); }
         catch (Exception ex) { ErrorLog.ignored("ScheduledSender.wakeScreen", ex); }
+    }
+
+    /** The WhatsApp the message was scheduled on (personal or Business) when it is still installed, else the default one; null if none. */
+    private static String pkgFor(Context c, JSONObject r) {
+        String def = Contacts.whatsappPackage(c), want = r.optString("pkg");
+        if (def == null) return null;
+        return !want.isEmpty() && (want.equals(def) || isInstalled(c, want)) ? want : def;
     }
 
     private static boolean isInstalled(Context c, String pkg) {
