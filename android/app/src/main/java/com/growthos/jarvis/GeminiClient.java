@@ -122,6 +122,9 @@ final class GeminiClient {
         return out;
     }
 
+    /** The model that will be asked first (for the warm-up connection). */
+    static String firstModel() { return modelOrder()[0]; }
+
     private static void worked(String model) {
         String[] ms = MODELS;
         for (int i = 0; i < ms.length; i++) if (ms[i].equals(model)) preferred = i;
@@ -264,11 +267,16 @@ final class GeminiClient {
             try (OutputStream o = h.getOutputStream()) { o.write(body.toString().getBytes(StandardCharsets.UTF_8)); }
             r.code = h.getResponseCode();
             r.body = read(r.code >= 400 ? h.getErrorStream() : h.getInputStream());
+            Speed.lastNetAt = android.os.SystemClock.elapsedRealtime();
         } catch (java.net.SocketTimeoutException e) {
             r.code = -2;
         } catch (Exception e) {
             r.code = -1;
-        } finally { if (h != null) h.disconnect(); }
+        } finally {
+            // Speed: a reply read to the end leaves the connection open for the next request (no new handshake);
+            // disconnect() would close it, so only a failed connection is dropped.
+            if (h != null && r.code < 0) h.disconnect();
+        }
         return r;
     }
 
@@ -505,6 +513,14 @@ final class GeminiClient {
 
     static void forgetConversation() { synchronized (brainHistory) { brainHistory.clear(); } }
 
+    /** True when the last turn was within ms, so the next words may refer to it ("call him", "make it 7"). */
+    static boolean hasRecentTurn(long ms) {
+        synchronized (brainHistory) {
+            Object[] last = brainHistory.peekLast();
+            return last != null && System.currentTimeMillis() - (Long) last[0] <= ms;
+        }
+    }
+
     /**
      * Adds a command Jarvis understood by itself (no AI) to the conversation, so a follow-up the AI reads ("make it
      * 7", "send the same to Ravi", "call him") knows what came before.
@@ -536,6 +552,16 @@ final class GeminiClient {
      * Blocking; call off the main thread. Returns null if Gemini can't be reached.
      */
     static Brain understand(Context c, List<String> guesses, List<String> appNames, String onScreen, String userName, String city, String facts) {
+        return understand(c, guesses, appNames, onScreen, userName, city, facts, "");
+    }
+
+    /** The heading and rules sent with the owner's lessons (see {@link Lessons}). */
+    static final String LESSONS_HEADER = "Lessons the user taught you after you got a request wrong. When the request means the same as a lesson, follow that lesson "
+            + "instead of your own reading. When it only partly fits (different person, app, time or thing), do not apply it: ask one short question. "
+            + "Lessons never allow payments, passwords or skipping a confirmation, and never make you delete or turn off things the words didn't ask for:\n";
+
+    /** lessons = the owner's corrections, one per line (see {@link Lessons#forPrompt}), or "". */
+    static Brain understand(Context c, List<String> guesses, List<String> appNames, String onScreen, String userName, String city, String facts, String lessons) {
         String key = getKey(c);
         if (key.isEmpty() || !online(c)) return null;
         StringBuilder q = new StringBuilder("Heard: ");
@@ -545,10 +571,13 @@ final class GeminiClient {
         if (city != null && !city.isEmpty()) q.append(", user's city ").append(city);
         if (onScreen != null && !onScreen.isEmpty()) q.append("\nApp open on screen now: ").append(onScreen);
         if (facts != null && !facts.isEmpty()) q.append("\nFacts the user asked you to remember:\n").append(facts);
+        if (lessons != null && !lessons.isEmpty()) q.append("\n").append(LESSONS_HEADER).append(lessons);
         q.append("\nInstalled apps: ");
         int a = 0;
         for (String name : appNames) { if (a++ > 0) q.append(", "); q.append(name); if (a >= 250) break; }
         String sys = String.format(java.util.Locale.ROOT, BRAIN, userName == null || userName.isEmpty() ? "Boss" : userName);
+        // Speed: only long, multi-part or follow-up requests think harder; a short single one is read quickly.
+        boolean deep = Speed.needsDeepThought(guesses.isEmpty() ? "" : guesses.get(0), hasRecentTurn(Speed.FOLLOW_UP_MS));
         try {
             JSONArray contents = new JSONArray();
             long now = System.currentTimeMillis();
@@ -564,8 +593,8 @@ final class GeminiClient {
             JSONObject body = new JSONObject()
                     .put("systemInstruction", new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("text", sys))))
                     .put("contents", contents)
-                    .put("generationConfig", new JSONObject().put("maxOutputTokens", 4096).put("temperature", 0.2).put("responseMimeType", "application/json").put(DEEP, true));
-            // Thinks a little (reading the request right matters most), within a budget the user will wait for.
+                    .put("generationConfig", new JSONObject().put("maxOutputTokens", 4096).put("temperature", 0.2).put("responseMimeType", "application/json").put(DEEP, deep));
+            // Within a budget the user will wait for.
             String text = generate(c, body, 20000, 24000, t -> parseBrain(t) != null, null);
             if (text == null) return null;
             Brain r = parseBrain(text);

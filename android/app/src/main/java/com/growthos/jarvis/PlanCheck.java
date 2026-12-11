@@ -81,6 +81,9 @@ final class PlanCheck {
             VoiceCommand.Type.STOP_LISTENING, VoiceCommand.Type.LOCK, VoiceCommand.Type.CLOSE_APP, VoiceCommand.Type.ROUTINE_DELETE,
             VoiceCommand.Type.AUTOMATION_DELETE, VoiceCommand.Type.SCHEDULED_CANCEL, VoiceCommand.Type.RESET_LEARNING);
 
+    /** True for steps that delete something or switch Jarvis or the phone off (see {@link Lessons#needsYes}). */
+    static boolean destructive(VoiceCommand.Type t) { return DESTRUCTIVE.contains(t); }
+
     /** Words that ask to delete, cancel, close or switch off, in English, Hindi and Telugu. */
     private static final Pattern REMOVE_WORDS = Pattern.compile("\\b(?:clear|delete|erase|remove|forget|wipe|empty|cancel|undo|close|exit|quit|kill|uninstall|stop|"
             + "turn off|switch off|shut|lock|dismiss|reset|scratch|cross|drop|take off|get rid|discard|"
@@ -229,7 +232,8 @@ final class PlanCheck {
     static int[] soundAlike(List<String> guesses) {
         if (guesses == null || guesses.size() < 2) return null;
         List<Set<Integer>> per = new ArrayList<>();
-        for (String g : guesses) {
+        // Only the top 3 guesses: the recognizer's lower alternatives are often noise and would make Jarvis ask too often.
+        for (String g : guesses.subList(0, Math.min(3, guesses.size()))) {
             Set<Integer> nums = new java.util.HashSet<>();
             if (g != null) {
                 Matcher m = Pattern.compile("(?<![\\d.:])(\\d{2})(?![\\d])").matcher(Spoken.numbers(g.toLowerCase(Locale.ROOT)));

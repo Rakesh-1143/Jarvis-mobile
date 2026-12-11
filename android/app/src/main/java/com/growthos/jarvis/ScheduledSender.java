@@ -28,13 +28,19 @@ import org.json.JSONObject;
  * Saved in {@link AutomationStore}, so Android's AlarmManager wakes the phone exactly on time even in Doze and battery
  * saver, and the alarm is set again after a restart. When it fires:
  *  1. a "Sending to Ravi in 10 seconds" notification with Cancel, and Jarvis says it (never the words: others may hear);
- *  2. the screen wakes; a lock screen without a PIN (or with Smart Lock) is dismissed; with a PIN, Jarvis waits for the
- *     user to unlock (up to 30 minutes) and then sends;
+ *  2. the screen wakes; a lock screen without a PIN (or with Smart Lock) is dismissed;
  *  3. the WhatsApp chat opens with the words typed, and Jarvis control (accessibility) presses Send only when the box
  *     holds exactly those words;
  *  4. a notification says "Sent", or "Not sent: tap to send" with the chat one tap away. A phone that was locked is
  *     locked again.
- * Main thread only.
+ * Locked with a PIN or fingerprint (Android lets no app open WhatsApp behind that lock):
+ *  - if that person has a WhatsApp notification on the phone, the message is sent as a reply to it, with nothing
+ *    unlocked (needs notification access);
+ *  - otherwise the screen turns on with "Unlock to send to Ravi" over the lock screen; one fingerprint touch or the PIN
+ *    and it is sent at once (up to 30 minutes, then "tap to send"). Jarvis never stores or types the PIN for this.
+ * Every step is written to {@link ScheduledLog}, so a message that didn't go out always says why (Jarvis setup).
+ * A message whose time came is kept on disk until it is sent or reported, so if Android stops Jarvis in the middle it
+ * carries on when Jarvis is back ({@link #resume}). Main thread only.
  */
 final class ScheduledSender {
     private ScheduledSender() { }
@@ -42,14 +48,17 @@ final class ScheduledSender {
     static final String CHANNEL = "kalki_whatsapp_later";
     static final String ACTION_CANCEL = "com.growthos.jarvis.whatsapp_later.CANCEL";
     private static final int HEADS_SECONDS = 10;
-    private static final long BUSY_RETRY_MS = 30_000L, UNLOCK_WAIT_MS = 30 * 60_000L, CONTROL_RETRY_MS = 2_000L;
+    private static final long BUSY_RETRY_MS = 30_000L, UNLOCK_WAIT_MS = ScheduledMessages.UNLOCK_WAIT_MS, CONTROL_RETRY_MS = 2_000L;
     private static final int BUSY_TRIES = 20, CONTROL_TRIES = 5;
     private static final Handler main = new Handler(Looper.getMainLooper());
+    private static final String INFLIGHT = "kalki_wa_later_inflight", KEY_ITEMS = "items";
 
     /** Messages whose time has come, by id: already out of AutomationStore, so they can't fire twice. */
     private static final Map<String, JSONObject> active = new ConcurrentHashMap<>();
     /** Waiting for the user to unlock the phone. */
     private static final Set<String> waitingUnlock = ConcurrentHashMap.newKeySet();
+    /** Read by Jarvis control on every new screen, so it can tell the moment the phone is unlocked. */
+    static volatile boolean waitingForUnlock;
     private static BroadcastReceiver unlockReceiver;
     private static PowerManager.WakeLock cpu;
 
@@ -62,6 +71,7 @@ final class ScheduledSender {
                 .put("text", "WhatsApp to " + to + ": " + text).put("to", to).put("number", number).put("pkg", pkg)
                 .put("message", text).put("at", at).put("repeat", "none").put("createdAt", now);
         boolean exact = AutomationStore.put(c, r);
+        ScheduledLog.add(c, r.optString("id"), to, "scheduled for " + clock(at) + (exact ? " (exact alarm)" : " (alarms & reminders not allowed: may be a few minutes late)") + " · " + conditions(c));
         return new JSONObject(r.toString()).put("exact", exact);
     }
 
@@ -80,9 +90,14 @@ final class ScheduledSender {
     /** Cancels one, whether it is still waiting for its time or about to be sent. */
     static boolean cancel(Context c, String id) {
         boolean found = AutomationStore.remove(c, id);
-        if (active.remove(id) != null) found = true;
+        JSONObject r = active.remove(id);
+        if (r != null) found = true;
+        if (forget(c, id)) found = true;
         waitingUnlock.remove(id);
+        waitingForUnlock = !waitingUnlock.isEmpty();
         cancelNotification(c, id);
+        SendWhenUnlockedActivity.closeIfShowing(id);
+        if (found) ScheduledLog.add(c, id, r == null ? "" : r.optString("to"), "cancelled");
         if (active.isEmpty()) { stopUnlockWait(c); release(); }
         return found;
     }
@@ -96,6 +111,9 @@ final class ScheduledSender {
         if (r != null) WakeWordService.announce("Okay Boss, the message to " + r.optString("to") + " is cancelled.");
     }
 
+    /** For the "Unlock to send" screen. */
+    static JSONObject activeMessage(String id) { return id == null ? null : active.get(id); }
+
     // ---------- the time has come ----------
 
     /** The alarm went off (from {@link ReminderReceiver}). */
@@ -103,9 +121,13 @@ final class ScheduledSender {
         Context app = c.getApplicationContext();
         String id = r.optString("id");
         AutomationStore.remove(app, id);
+        try { r.put("firedAt", System.currentTimeMillis()); } catch (Exception ex) { ErrorLog.ignored("ScheduledSender.fire", ex); }
         active.put(id, r);
+        keep(app, r);
+        log(app, r, "time came · " + conditions(app));
         holdCpu(app);
-        if (!WhatsAppSender.isOn(app)) { attempt(app, id, 0); return; } // no countdown: the user taps Send anyway
+        // Always count down with Cancel: even with Jarvis control off, a reply through that person's notification
+        // sends it by itself, so the owner must get the chance to stop it.
         notify(app, id, ScheduledMessages.heads(r.optString("to"), HEADS_SECONDS), "Tap Cancel to stop it.", true, null, true);
         if (DailyBriefing.quietToSpeak(app)) WakeWordService.announce("Boss, " + ScheduledMessages.heads(r.optString("to"), HEADS_SECONDS));
         main.postDelayed(() -> attempt(app, id, 0), HEADS_SECONDS * 1000L);
@@ -114,7 +136,39 @@ final class ScheduledSender {
     /** A message whose time passed long ago while the phone was off (from {@link AutomationStore#rescheduleAll}). */
     static void missed(Context c, JSONObject r) {
         String when = DailyBriefing.spokenTime(hourOf(r.optLong("at")), minuteOf(r.optLong("at")));
-        tapToSend(c.getApplicationContext(), r, "Not sent at " + when + " because the phone was off. Tap to send it now.");
+        tapToSend(c.getApplicationContext(), r, "Not sent at " + when + " because the phone was off or Jarvis was restarted. Tap to send it now.");
+    }
+
+    /**
+     * Jarvis was started again (Jarvis control reconnected, or the phone restarted) while a message whose time had
+     * come was still being sent: go on with it, or, if that was over 30 minutes ago, offer "tap to send" instead of
+     * sending it by surprise.
+     */
+    static void resume(Context c) {
+        Context app = c.getApplicationContext();
+        JSONArray a = inflight(app);
+        long now = System.currentTimeMillis();
+        for (int i = 0; i < a.length(); i++) {
+            JSONObject r = a.optJSONObject(i);
+            if (r == null) continue;
+            String id = r.optString("id");
+            if (active.containsKey(id)) continue;
+            if (ScheduledMessages.tooLate(r.optLong("firedAt"), now)) {
+                tapToSend(app, r, "Android stopped Jarvis while it was sending this, so it wasn't sent. Tap to send it now.");
+                continue;
+            }
+            if (r.optBoolean("opened")) {
+                // The chat was already open and Send may have been pressed before Jarvis restarted: never risk sending twice.
+                tapToSend(app, r, "Jarvis was restarted while sending this, so I'm not sure it went. Check the chat, and tap to send it only if it isn't there.");
+                continue;
+            }
+            active.put(id, r);
+            log(app, r, "Jarvis was restarted while sending: carrying on");
+            // Check the lock and Jarvis control again: the phone may have been unlocked meanwhile (no unlock event will come).
+            r.remove("waitUnlock");
+            holdCpu(app);
+            main.postDelayed(() -> attempt(app, id, 0), 3000);
+        }
     }
 
     private static void attempt(Context c, String id, int tries) {
@@ -129,12 +183,15 @@ final class ScheduledSender {
         boolean secure = keyguard && km.isDeviceLocked(); // a PIN is needed (Smart Lock or no PIN: not)
         AudioManager am = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
         boolean busy = am != null && ListenPolicy.inCall(am.getMode()) || WakeWordService.talking();
-        switch (ScheduledMessages.step(pkg != null, control, keyguard, secure, busy)) {
+        ScheduledMessages.Step step = ScheduledMessages.step(pkg != null, control, keyguard, secure, busy);
+        log(c, r, "step " + step + (tries > 0 ? " (try " + (tries + 1) + ")" : ""));
+        switch (step) {
             case NO_WHATSAPP:
                 notFinal(c, r, "WhatsApp is not installed.");
                 return;
             case TAP_TO_SEND:
-                tapToSend(c, r, "Jarvis control is off, so I couldn't press Send. Tap to open the chat and send it.");
+                if (viaNotification(c, r)) return; // that person's notification has a Reply box: no control needed
+                tapToSend(c, r, ScheduledMessages.controlProblem(WhatsAppSender.isOn(c), control, WhatsAppSender.payOffAgo(c)) + " Tap to open the chat and send it.");
                 return;
             case WAIT_BUSY:
                 if (tries < BUSY_TRIES) {
@@ -143,12 +200,13 @@ final class ScheduledSender {
                 } else tapToSend(c, r, "You were busy for a long time, so I didn't send it. Tap to send it now.");
                 return;
             case WAIT_FOR_UNLOCK:
+                if (viaNotification(c, r)) return; // sent from the lock screen without unlocking
                 waitForUnlock(c, r);
                 return;
             case UNLOCK_THEN_SEND:
                 wakeScreen(c);
                 try { c.startActivity(new Intent(c, UnlockActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION)); }
-                catch (Exception ex) { ErrorLog.ignored("ScheduledSender.unlock", ex); }
+                catch (Exception ex) { ErrorLog.ignored("ScheduledSender.unlock", ex); log(c, r, "couldn't show the unlock screen: " + ex); }
                 main.postDelayed(() -> open(c, id, true), 1500);
                 return;
             case SEND:
@@ -165,27 +223,59 @@ final class ScheduledSender {
     private static void open(Context c, String id, boolean lockAfter) {
         JSONObject r = active.get(id);
         if (r == null) return;
-        String pkg = r.optString("pkg"), text = r.optString("message");
-        if (Contacts.whatsappPackage(c) == null) { notFinal(c, r, "WhatsApp is not installed."); return; }
-        if (!pkg.equals(Contacts.whatsappPackage(c)) && !isInstalled(c, pkg)) pkg = Contacts.whatsappPackage(c);
+        String pkg = pkgFor(c, r), text = r.optString("message");
+        if (pkg == null) { notFinal(c, r, "WhatsApp is not installed."); return; }
+        try { r.put("opened", true); keep(c, r); } catch (Exception ex) { ErrorLog.ignored("ScheduledSender.open", ex); }
         WhatsAppSender.arm(pkg, text, sent -> result(c, id, sent, lockAfter));
+        log(c, r, "opening the WhatsApp chat" + (lockAfter ? " (will lock again after)" : ""));
         AppOpener.open(c, Contacts.whatsappChat(pkg, r.optString("number"), text));
+        // WhatsApp should be on screen within a few seconds; if not, say so in the log (Send is still awaited 60 s).
+        final String want = pkg;
+        main.postDelayed(() -> {
+            if (!active.containsKey(id)) return;
+            String front = WhatsAppSender.foregroundApp();
+            if (front != null && !want.contentEquals(front)) log(c, r, "WhatsApp did not come to the front (on screen: " + front + ")");
+        }, 6000);
+    }
+
+    /** Sent through that person's WhatsApp notification (Reply), if there is one. */
+    private static boolean viaNotification(Context c, JSONObject r) {
+        String pkg = pkgFor(c, r);
+        if (pkg == null) return false;
+        if (!JarvisNotifications.connected()) { log(c, r, "no notification access, so I can't reply from the lock screen"); return false; }
+        if (!JarvisNotifications.replyTo(c, pkg, r.optString("to"), r.optString("number"), r.optString("message"))) {
+            log(c, r, "no WhatsApp notification from " + r.optString("to") + " to reply to");
+            return false;
+        }
+        log(c, r, "sent as a reply to " + r.optString("to") + "'s WhatsApp notification");
+        sent(c, r, " (from the lock screen)");
+        return true;
     }
 
     private static void result(Context c, String id, boolean sent, boolean lockAfter) {
-        JSONObject r = active.remove(id);
+        JSONObject r = active.get(id);
         if (r == null) { release(); return; }
         if (sent) {
-            long now = System.currentTimeMillis();
-            notify(c, id, "Sent to " + r.optString("to"), "\"" + r.optString("message") + "\" at " + DailyBriefing.spokenTime(hourOf(now), minuteOf(now)) + ".", false, null, false);
+            log(c, r, "Send pressed");
+            sent(c, r, "");
             // Leave the phone as it was: locked again, without the chat on screen.
             if (lockAfter) main.postDelayed(() -> {
                 WhatsAppSender.global(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME);
                 if (Build.VERSION.SDK_INT >= 28) main.postDelayed(() -> WhatsAppSender.global(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN), 600);
             }, 2000);
         } else {
-            tapToSend(c, r, "I couldn't press Send. Tap to open the chat and send it.");
+            String front = WhatsAppSender.foregroundApp();
+            tapToSend(c, r, "I couldn't press Send" + (front != null && !front.startsWith("com.whatsapp") ? " because WhatsApp didn't open (" + front + " was on screen)" : " (the message box or Send button wasn't found)") + ". Tap to open the chat and send it.");
         }
+        if (active.isEmpty()) release();
+    }
+
+    private static void sent(Context c, JSONObject r, String how) {
+        String id = r.optString("id");
+        active.remove(id);
+        forget(c, id);
+        long now = System.currentTimeMillis();
+        notify(c, id, "Sent to " + r.optString("to") + how, "\"" + r.optString("message") + "\" at " + DailyBriefing.spokenTime(hourOf(now), minuteOf(now)) + ".", false, null, false);
         if (active.isEmpty()) release();
     }
 
@@ -194,17 +284,15 @@ final class ScheduledSender {
     private static void waitForUnlock(Context c, JSONObject r) {
         String id = r.optString("id");
         if (!waitingUnlock.add(id)) return;
-        notify(c, id, "Unlock to send to " + r.optString("to"), "Your phone is locked. I'll send the WhatsApp message as soon as you unlock it.", true, null, true);
+        waitingForUnlock = true;
+        try { r.put("waitUnlock", true); keep(c, r); } catch (Exception ex) { ErrorLog.ignored("ScheduledSender.waitForUnlock", ex); }
+        log(c, r, "phone locked with a PIN: waiting for you to unlock");
+        wakeScreen(c);
+        notifyUnlock(c, r);
         if (DailyBriefing.quietToSpeak(c)) WakeWordService.announce("Boss, unlock your phone and I'll send your WhatsApp message to " + r.optString("to") + ".");
         if (unlockReceiver == null) {
             unlockReceiver = new BroadcastReceiver() {
-                @Override public void onReceive(Context x, Intent i) {
-                    List<String> ids = new ArrayList<>(waitingUnlock);
-                    waitingUnlock.clear();
-                    stopUnlockWait(c);
-                    holdCpu(c);
-                    for (String w : ids) main.postDelayed(() -> attempt(c, w, 0), 1200);
-                }
+                @Override public void onReceive(Context x, Intent i) { unlocked(c); }
             };
             IntentFilter f = new IntentFilter(Intent.ACTION_USER_PRESENT);
             try {
@@ -215,10 +303,40 @@ final class ScheduledSender {
         release(); // don't keep the phone awake while it waits in a pocket
         main.postDelayed(() -> {
             if (!waitingUnlock.remove(id)) return;
+            waitingForUnlock = !waitingUnlock.isEmpty();
             JSONObject still = active.get(id);
             if (still != null) tapToSend(c, still, "Not sent: the phone stayed locked for 30 minutes. Tap to send it now.");
             if (waitingUnlock.isEmpty()) stopUnlockWait(c);
         }, UNLOCK_WAIT_MS);
+    }
+
+    /** From Jarvis control: a new screen appeared; if the lock screen is gone, the user has unlocked. */
+    static void checkUnlocked(Context c) {
+        KeyguardManager km = (KeyguardManager) c.getSystemService(Context.KEYGUARD_SERVICE);
+        if (km != null && !km.isKeyguardLocked()) unlocked(c);
+    }
+
+    /** The phone was unlocked: send what was waiting (or, if it waited too long, offer "tap to send"). */
+    static void unlocked(Context c) {
+        Context app = c.getApplicationContext();
+        SendWhenUnlockedActivity.closeShown(); // its job is done: the phone is open
+        if (waitingUnlock.isEmpty()) return;
+        List<String> ids = new ArrayList<>(waitingUnlock);
+        waitingUnlock.clear();
+        waitingForUnlock = false;
+        stopUnlockWait(app);
+        holdCpu(app);
+        long now = System.currentTimeMillis();
+        for (String w : ids) {
+            JSONObject r = active.get(w);
+            if (r == null) continue;
+            r.remove("waitUnlock");
+            keep(app, r);
+            if (ScheduledMessages.tooLate(r.optLong("firedAt"), now)) { tapToSend(app, r, "Not sent: the phone stayed locked for over 30 minutes. Tap to send it now."); continue; }
+            log(app, r, "phone unlocked: sending");
+            notify(app, w, "Sending to " + r.optString("to"), "Opening WhatsApp…", true, null, true);
+            main.postDelayed(() -> attempt(app, w, 0), 1200);
+        }
     }
 
     private static void stopUnlockWait(Context c) {
@@ -227,14 +345,41 @@ final class ScheduledSender {
         unlockReceiver = null;
     }
 
+    /**
+     * "Unlock to send to Ravi" over the lock screen: a full-screen notification turns the screen on and shows
+     * {@link SendWhenUnlockedActivity}, where one fingerprint touch (or the PIN, typed by the user) sends it.
+     * The words are not shown on the lock screen.
+     */
+    private static void notifyUnlock(Context c, JSONObject r) {
+        String id = r.optString("id");
+        Intent screen = new Intent(c, SendWhenUnlockedActivity.class).putExtra("id", id)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_USER_ACTION);
+        PendingIntent full = PendingIntent.getActivity(c, ("unlock-" + id).hashCode(), screen, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        boolean fullScreen = nm != null && (Build.VERSION.SDK_INT < 34 || nm.canUseFullScreenIntent());
+        Notification.Builder b = builder(c, "Unlock to send to " + r.optString("to"),
+                "Your phone is locked. Touch the fingerprint sensor or unlock, and I'll send the WhatsApp message right away.", true, full);
+        addCancel(c, b, id);
+        b.setVisibility(Notification.VISIBILITY_PUBLIC);
+        if (fullScreen) b.setFullScreenIntent(full, true);
+        post(c, id, b);
+        if (!fullScreen) { // Android 14+ without "full screen notifications": try to show it directly
+            log(c, r, "full-screen notifications not allowed: showing the unlock screen directly");
+            try { c.startActivity(screen); } catch (Exception ex) { ErrorLog.ignored("ScheduledSender.notifyUnlock", ex); }
+        }
+    }
+
     // ---------- results ----------
 
     /** Not sent: a notification that opens the chat with the words typed, so one tap on Send finishes it. */
     private static void tapToSend(Context c, JSONObject r, String why) {
         String id = r.optString("id");
         active.remove(id);
+        forget(c, id);
         waitingUnlock.remove(id);
-        String pkg = Contacts.whatsappPackage(c);
+        waitingForUnlock = !waitingUnlock.isEmpty();
+        log(c, r, "NOT SENT: " + why);
+        String pkg = pkgFor(c, r);
         PendingIntent chat = null;
         if (pkg != null) {
             Intent open = Contacts.whatsappChat(pkg, r.optString("number"), r.optString("message")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -247,32 +392,95 @@ final class ScheduledSender {
 
     private static void notFinal(Context c, JSONObject r, String why) {
         active.remove(r.optString("id"));
+        forget(c, r.optString("id"));
+        log(c, r, "NOT SENT: " + why);
         notify(c, r.optString("id"), "Not sent to " + r.optString("to"), why, false, null, false);
         if (active.isEmpty()) release();
     }
 
     private static void notify(Context c, String id, String title, String text, boolean ongoing, PendingIntent tap, boolean cancelButton) {
-        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
-        if (nm == null) return;
-        nm.createNotificationChannel(new NotificationChannel(CHANNEL, "KALKI scheduled WhatsApp", NotificationManager.IMPORTANCE_HIGH));
         if (tap == null) tap = PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP),
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        Notification.Builder b = new Notification.Builder(c, CHANNEL).setSmallIcon(R.drawable.kalki_logo)
+        Notification.Builder b = builder(c, title, text, ongoing, tap);
+        if (cancelButton) addCancel(c, b, id);
+        post(c, id, b);
+    }
+
+    private static Notification.Builder builder(Context c, String title, String text, boolean ongoing, PendingIntent tap) {
+        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm != null) nm.createNotificationChannel(new NotificationChannel(CHANNEL, "KALKI scheduled WhatsApp", NotificationManager.IMPORTANCE_HIGH));
+        return new Notification.Builder(c, CHANNEL).setSmallIcon(R.drawable.kalki_logo)
                 .setContentTitle(title).setContentText(text).setStyle(new Notification.BigTextStyle().bigText(text))
                 .setCategory(Notification.CATEGORY_MESSAGE).setOngoing(ongoing).setAutoCancel(!ongoing).setContentIntent(tap);
-        if (cancelButton) {
-            Intent cancel = new Intent(c, ReminderReceiver.class).setAction(ACTION_CANCEL).putExtra("id", id)
-                    .setData(android.net.Uri.parse("kalki-whatsapp-later://" + android.net.Uri.encode(id)));
-            PendingIntent pi = PendingIntent.getBroadcast(c, ("cancel-" + id).hashCode(), cancel, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-            b.addAction(new Notification.Action.Builder(null, "Cancel", pi).build());
-        }
-        try { nm.notify(id.hashCode(), b.build()); } catch (SecurityException ex) { ErrorLog.ignored("ScheduledSender.notify", ex); }
+    }
+
+    private static void addCancel(Context c, Notification.Builder b, String id) {
+        Intent cancel = new Intent(c, ReminderReceiver.class).setAction(ACTION_CANCEL).putExtra("id", id)
+                .setData(android.net.Uri.parse("kalki-whatsapp-later://" + android.net.Uri.encode(id)));
+        PendingIntent pi = PendingIntent.getBroadcast(c, ("cancel-" + id).hashCode(), cancel, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        b.addAction(new Notification.Action.Builder(null, "Cancel", pi).build());
+    }
+
+    private static void post(Context c, String id, Notification.Builder b) {
+        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm == null) return;
+        try { nm.notify(id.hashCode(), b.build()); }
+        catch (SecurityException ex) { ErrorLog.ignored("ScheduledSender.notify", ex); ScheduledLog.add(c, id, "", "notifications are turned off for KALKI, so this step couldn't be shown"); }
     }
 
     private static void cancelNotification(Context c, String id) {
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm != null) nm.cancel(id.hashCode());
     }
+
+    // ---------- kept on disk while sending ----------
+
+    private static synchronized JSONArray inflight(Context c) {
+        try { return new JSONArray(c.getSharedPreferences(INFLIGHT, Context.MODE_PRIVATE).getString(KEY_ITEMS, "[]")); }
+        catch (Exception e) { return new JSONArray(); }
+    }
+
+    private static synchronized void keep(Context c, JSONObject r) {
+        JSONArray a = inflight(c), out = new JSONArray();
+        String id = r.optString("id");
+        for (int i = 0; i < a.length(); i++) { JSONObject o = a.optJSONObject(i); if (o != null && !id.equals(o.optString("id"))) out.put(o); }
+        out.put(r);
+        c.getSharedPreferences(INFLIGHT, Context.MODE_PRIVATE).edit().putString(KEY_ITEMS, out.toString()).commit();
+    }
+
+    private static synchronized boolean forget(Context c, String id) {
+        JSONArray a = inflight(c), out = new JSONArray();
+        boolean found = false;
+        for (int i = 0; i < a.length(); i++) { JSONObject o = a.optJSONObject(i); if (o == null) continue; if (id.equals(o.optString("id"))) found = true; else out.put(o); }
+        if (found) c.getSharedPreferences(INFLIGHT, Context.MODE_PRIVATE).edit().putString(KEY_ITEMS, out.toString()).commit();
+        return found;
+    }
+
+    // ---------- diagnostics ----------
+
+    private static void log(Context c, JSONObject r, String what) { ScheduledLog.add(c, r.optString("id"), r.optString("to"), what); }
+
+    /** One line about everything that decides whether it can send by itself, for the log. */
+    static String conditions(Context c) {
+        StringBuilder b = new StringBuilder();
+        boolean on = WhatsAppSender.isOn(c), running = WhatsAppSender.running();
+        b.append("control ").append(on ? (running ? "on" : "on but not running") : "off");
+        KeyguardManager km = (KeyguardManager) c.getSystemService(Context.KEYGUARD_SERVICE);
+        if (km != null) b.append(", lock ").append(!km.isKeyguardLocked() ? "open" : km.isDeviceLocked() ? "PIN needed" : "no PIN needed");
+        PowerManager pm = (PowerManager) c.getSystemService(Context.POWER_SERVICE);
+        if (pm != null) {
+            b.append(", screen ").append(pm.isInteractive() ? "on" : "off");
+            b.append(", battery ").append(pm.isIgnoringBatteryOptimizations(c.getPackageName()) ? "unrestricted" : "optimized");
+            if (pm.isPowerSaveMode()) b.append(", Battery Saver on");
+            if (pm.isDeviceIdleMode()) b.append(", Doze");
+        }
+        b.append(", exact alarms ").append(AutomationStore.canExact(c) ? "yes" : "no");
+        b.append(", notification access ").append(JarvisNotifications.isOn(c) ? "yes" : "no");
+        b.append(", WhatsApp ").append(Contacts.whatsappPackage(c) == null ? "not found" : "ok");
+        return b.toString();
+    }
+
+    private static String clock(long t) { return new java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.getDefault()).format(new java.util.Date(t)); }
 
     // ---------- power ----------
 
@@ -295,6 +503,13 @@ final class ScheduledSender {
         if (pm == null || pm.isInteractive()) return;
         try { pm.newWakeLock(PowerManager.SCREEN_BRIGHT_WAKE_LOCK | PowerManager.ACQUIRE_CAUSES_WAKEUP, "kalki:whatsapp_later_screen").acquire(30_000L); }
         catch (Exception ex) { ErrorLog.ignored("ScheduledSender.wakeScreen", ex); }
+    }
+
+    /** The WhatsApp the message was scheduled on (personal or Business) when it is still installed, else the default one; null if none. */
+    private static String pkgFor(Context c, JSONObject r) {
+        String def = Contacts.whatsappPackage(c), want = r.optString("pkg");
+        if (def == null) return null;
+        return !want.isEmpty() && (want.equals(def) || isInstalled(c, want)) ? want : def;
     }
 
     private static boolean isInstalled(Context c, String pkg) {

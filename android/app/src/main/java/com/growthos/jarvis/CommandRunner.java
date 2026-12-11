@@ -952,20 +952,20 @@ final class CommandRunner {
         final String screenApp = onScreen;
         final List<AppMatcher.App> appList = apps;
         final String name = WakeWordService.prefs(s).getString(WakeWordService.KEY_NAME, "Boss"), city = WakeWordService.prefs(s).getString(WakeWordService.KEY_CITY, "Hyderabad");
-        final String facts = s.phoneLocked() ? "" : Memory.forPrompt(s); // personal facts stay out while locked
+        final String facts = s.phoneLocked() ? "" : Memory.forPrompt(s), lessons = s.phoneLocked() ? "" : Lessons.forPrompt(s, heard), // facts and lessons stay out while locked
+                lessonFacts = s.phoneLocked() ? "" : Lessons.forCheck(s, guesses); // only the lesson for these words vouches for names and numbers
         final int myTurn = s.turn;
         VoiceBus.state("Thinking");
+        final java.util.concurrent.Future<String> early = Speed.searchEarly(s, heard, name, city); // a clear live question: search beside the brain
         s.ensureMic(); // "Hey Jarvis" can interrupt while waiting for Gemini
         new Thread(() -> {
-            GeminiClient.Brain r = GeminiClient.understand(s, guesses, names, screenApp, name, city, facts);
+            GeminiClient.Brain r = GeminiClient.understand(s, guesses, names, screenApp, name, city, facts, lessons);
             String live = null;
-            if (r != null && r.actions.isEmpty() && r.live) {
-                s.main.post(() -> s.updateNotification("Searching the web…", false));
-                live = GeminiClient.askLive(s, heard, name, city);
-            }
+            live = Speed.liveAnswer(s, r, early, heard, name, city, () -> s.main.post(() -> s.updateNotification("Searching the web…", false)));
             final String liveAnswer = live;
             s.main.post(() -> {
                 if (s.mode != WakeWordService.Mode.RESPONDING || myTurn != s.turn) return; // interrupted by a new command
+                if (r == null && liveAnswer != null) { s.remember(heard, "answered (live, brain unavailable)"); s.say(liveAnswer, () -> s.followUp(appList)); return; }
                 if (r == null) { s.remember(heard, "brain unavailable: " + GeminiClient.lastProblem); s.say(GeminiClient.problemText(), s::endInteraction); return; }
                 List<VoiceCommand> steps = new ArrayList<>();
                 int invalid = 0;
@@ -989,7 +989,7 @@ final class CommandRunner {
                     return;
                 }
                 // Self-check before acting: times, numbers and names must match the words heard; unsure plans are read back.
-                PlanCheck.Verdict v = PlanCheck.check(guesses, steps, r.confidence, r.question, s.recentPerson(), facts);
+                PlanCheck.Verdict v = PlanCheck.check(guesses, steps, r.confidence, r.question, s.recentPerson(), lessonFacts.isEmpty() ? facts : facts + "\n" + lessonFacts);
                 if (invalid > 0) v.skipped.add(invalid == 1 ? "I couldn't do one part of that." : "I couldn't do " + invalid + " parts of that.");
                 s.remember(heard, "understood as " + PlanRunner.plan(steps) + " (confidence " + Math.round(r.confidence * 100) + "%)"
                         + (v.ask != null ? "; asking: " + v.ask : v.confirm != null ? "; confirming" : "") + (v.skipped.isEmpty() ? "" : "; skipped: " + v.skippedNote()));

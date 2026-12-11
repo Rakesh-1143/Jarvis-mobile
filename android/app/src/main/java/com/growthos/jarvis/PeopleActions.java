@@ -186,10 +186,11 @@ final class PeopleActions {
 
     /** "call Ravi" or "call 98765 43210": confirms by voice, then calls (or opens the dialer without the permission). */
     void callSomeone(String heard, String who) {
-        String digits = who.replaceAll("[^0-9+]", "");
+        // "98765 43210", or said in words: "nine eight seven six five, double four three two one".
+        String spoken = SpokenNumbers.phone(who);
         String name;
         String number;
-        if (digits.replace("+", "").length() >= 3 && who.replaceAll("[0-9+\\s-]", "").isEmpty()) { number = digits; name = who; }
+        if (spoken != null) { number = spoken; name = SpokenNumbers.spaced(spoken); }
         else {
             if (!Contacts.allowed(s)) { s.remember(heard, "contacts permission needed"); s.say("Boss, please allow contacts in Jarvis setup.", s::endInteraction); return; }
             List<AppMatcher.App> people = Contacts.withNumbers(s);

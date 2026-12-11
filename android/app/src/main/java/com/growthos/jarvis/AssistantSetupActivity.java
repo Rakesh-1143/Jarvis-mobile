@@ -39,6 +39,7 @@ import java.util.Locale;
  */
 public final class AssistantSetupActivity extends Activity {
     private static final int MIC_REQUEST = 71, CONTACTS_REQUEST = 72;
+    private static final String SETUP_PREFS = "jarvis_setup";
     private static final int TEXT = 0xffe6f7ff, MUTED = 0xff8aa4b4, GOOD = 0xff4ade80, BAD = 0xfffbbf24, BG = 0xff02070d, CARD = 0xff0b1722;
 
     private LinearLayout list;
@@ -78,20 +79,53 @@ public final class AssistantSetupActivity extends Activity {
         }
     }
 
+    /**
+     * One place to see what is missing: AI key, permissions, battery, accessibility and listening,
+     * then numbered steps, each with what to tap on the Android page and a button that opens it.
+     */
+    private void healthCheck() {
+        java.util.List<Readiness.Item> ready = Readiness.check(this);
+        java.util.List<Readiness.Item> steps = SetupHealth.steps(ready);
+        section("Health check");
+        row("Setup", SetupHealth.headline(ready), steps.isEmpty());
+        for (SetupHealth.Group g : SetupHealth.groups(ready)) row(g.name, g.line(), g.ready());
+        if (!steps.isEmpty()) {
+            section("What to do next");
+            note("Do these in order. Each button opens the right Android page. Come back here afterwards and this list updates by itself. You can also say \"what do you still need\".");
+            for (int i = 0; i < steps.size(); i++) {
+                final Readiness.Item s = steps.get(i);
+                row(SetupHealth.stepTitle(i, steps.size(), s), Character.toUpperCase(s.why.charAt(0)) + s.why.substring(1), Boolean.FALSE);
+                note(SetupHealth.howTo(s.key));
+                button(SetupHealth.buttonLabel(s.key), v -> fixStep(s.key));
+            }
+        }
+        note("Everything below is detail, for changing settings or when something doesn't work.");
+    }
+
+    /** Like fixItem, but when Android has stopped showing a permission dialog, opens the app's settings page instead of doing nothing. */
+    private void fixStep(String key) {
+        String p = "mic".equals(key) ? Manifest.permission.RECORD_AUDIO : "contacts".equals(key) ? Manifest.permission.READ_CONTACTS
+                : "phone".equals(key) ? (checkSelfPermission(Manifest.permission.CALL_PHONE) != PackageManager.PERMISSION_GRANTED ? Manifest.permission.CALL_PHONE : Manifest.permission.ANSWER_PHONE_CALLS) : "post".equals(key) && Build.VERSION.SDK_INT >= 33 ? Manifest.permission.POST_NOTIFICATIONS : null;
+        if (p != null && SetupHealth.isDialogPermission(key)) {
+            SharedPreferences asked = getSharedPreferences(SETUP_PREFS, MODE_PRIVATE);
+            boolean granted = checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED;
+            if (SetupHealth.needsAppSettings(granted, asked.getBoolean("asked_" + key, false), shouldShowRequestPermissionRationale(p))) {
+                Toast.makeText(this, SetupHealth.blockedHowTo(key), Toast.LENGTH_LONG).show();
+                openAppDetails();
+                return;
+            }
+            asked.edit().putBoolean("asked_" + key, true).apply();
+        }
+        fixItem(key);
+    }
+
     private void renderChecks() {
         list.removeAllViews();
         report.setLength(0);
         title("Jarvis setup");
         note("Status of this phone. Nothing here listens to the microphone or changes settings by itself.");
 
-        // Full automation checklist: what Android needs the owner to allow, most important first.
-        java.util.List<Readiness.Item> ready = Readiness.check(this);
-        int okCount = 0; for (Readiness.Item i : ready) if (i.ok) okCount++;
-        section("Full automation");
-        row("Ready", okCount + " of " + ready.size() + (okCount == ready.size() ? " · Jarvis is fully automatic" : " · say \"what do you still need\""), okCount == ready.size());
-        for (Readiness.Item i : ready) if (!i.ok) row(i.label, "Not yet · " + i.why, Boolean.FALSE);
-        final Readiness.Item nextItem = Readiness.next(ready);
-        if (nextItem != null) button("Fix the next one: " + nextItem.label, v -> fixItem(nextItem.key));
+        healthCheck();
 
         boolean isDefault = JarvisVoiceInteractionService.isDefaultAssistant(this);
         boolean roleHeld = false;
@@ -120,6 +154,34 @@ public final class AssistantSetupActivity extends Activity {
         row("Always-on listening", on ? (WakeWordService.running ? WakeWordService.state : "On, but not running") : "Off", on ? (Boolean) WakeWordService.running : null);
         button(on ? "Turn off Hey Jarvis" : "Turn on Hey Jarvis", v -> toggleWake());
         note("When on, the phone checks for \"Hey Jarvis\" on the phone itself. That audio is never saved or sent. After you say it, your command goes to the phone's speech recognizer (Google app).");
+
+        section("Only my voice");
+        boolean idModel = OwnerVoice.installed(this), idSet = OwnerVoice.enrolled(this), idOn = OwnerVoice.on(this);
+        SpeakerCheck.Level idLevel = OwnerVoice.level(this);
+        row("Voice ID", !idSet ? (OwnerVoice.downloading() ? "Downloading model… " + OwnerVoice.progress + "%" : "Not set up · Jarvis answers anyone who says \"Hey Jarvis\"")
+                : !idModel ? "Model missing · set up again to download it"
+                : idOn ? "On · set up " + time(sp.getLong(OwnerVoice.KEY_AT, 0)) + " · Jarvis ignores other people's voices" : "Off · Jarvis answers anyone",
+                idSet && idModel ? (Boolean) idOn : null);
+        button(idSet ? "Set up voice ID again" : "Set up voice ID (say 6 phrases)", v -> startActivity(new Intent(this, OwnerVoiceActivity.class)));
+        if (idSet && idModel) {
+            button(idOn ? "Turn off voice ID (answer anyone)" : "Turn on voice ID", v -> { OwnerVoice.setOn(this, !idOn); restartWake(); render(); });
+            row("How strict", SpeakerCheck.label(idLevel), null);
+            button("Change how strict", v -> { OwnerVoice.setLevel(this, SpeakerCheck.next(OwnerVoice.level(this))); restartWake(); render(); });
+            button("Delete my voice ID", v -> { OwnerVoice.forget(this); OwnerVoice.removeModel(this); restartWake(); render(); });
+        }
+        if (idOn && !FastEars.on(this)) {
+            row("Voice ID with the Google recognizer", "Only \"Hey Jarvis\" is checked, and conversation mode is off (say \"Hey Jarvis\" before each command). Turn on fast listening below so every command is checked too.", Boolean.FALSE);
+        }
+        if (OwnerVoice.lastError != null && !idModel && !OwnerVoice.downloading()) row("Last voice ID problem", OwnerVoice.lastError, Boolean.FALSE);
+        note("Voice ID checks every \"Hey Jarvis\" on the phone (a 30 MB model, no internet needed after the download). With fast listening on, "
+                + "it also checks each command, so in conversation mode other people talking are ignored. With the Google recognizer the command "
+                + "itself can't be checked (Android doesn't give its sound to apps), only the \"Hey Jarvis\" before it. "
+                + "It is good, not perfect: a close family member, a recording of your voice, or a very noisy room can fool it or make it miss you.");
+        boolean noisy = OwnerVoice.noisy(this);
+        row("Noisy place mode", noisy ? "On · noise filter always on; Jarvis wakes only for a voice clearly louder than the room (speak close to the phone)"
+                : "Off · noise filter only while Jarvis talks, listens, or music plays", noisy ? Boolean.TRUE : null);
+        button(noisy ? "Turn off noisy place mode" : "Turn on noisy place mode", v -> { OwnerVoice.setNoisy(this, !noisy); restartWake(); render(); });
+        note("Use it in a loud room, a bus or a shop. On some phones the noise filter makes \"Hey Jarvis\" harder to catch in a quiet room, so turn it off at home if Jarvis starts missing you.");
 
         section("Real-time voice");
         boolean fastReady = FastEars.installed(this);
@@ -261,6 +323,10 @@ public final class AssistantSetupActivity extends Activity {
                 .setMessage("Forget the app names, screen jobs and missed commands Jarvis learned? Things you asked it to remember stay.")
                 .setPositiveButton("Reset", (d, w) -> { Learning.clear(this); Toast.makeText(this, "Reset", Toast.LENGTH_SHORT).show(); recreate(); })
                 .setNegativeButton("Cancel", null).show());
+        int lessonCount = Lessons.all(this).size();
+        row("Lessons you taught Jarvis", lessonCount == 0 ? "None yet · when Jarvis gets something wrong, say \"that was wrong, do it like this …\" or \"remember, when I say …, do …\""
+                : lessonCount + " · say \"list my lessons\" or \"forget lesson 2\"; kept on the phone; never used for payments, and risky steps still ask first", null);
+        if (lessonCount > 0) button("See and edit lessons", v -> showLessons());
         boolean sender = WhatsAppSender.isOn(this);
         row("Jarvis control (accessibility)", sender ? "On · tap, type, scroll in apps; never money apps or password boxes; turns itself off when you open a UPI or bank app; WhatsApp sends only after you say yes" : "Off · no tapping, typing or scrolling by voice", sender);
         button(sender ? "Turn off Jarvis control" : "Turn on Jarvis control", v -> {
@@ -322,6 +388,8 @@ public final class AssistantSetupActivity extends Activity {
         note("For 24/7 listening: KALKI as default assistant, Battery set to Unrestricted, Battery Saver off, and alarms allowed. Listening still sleeps on low battery if you chose that above.");
         if (PhoneTips.isMoto(Build.MANUFACTURER)) note(PhoneTips.MOTO);
 
+        scheduledWhatsAppSection();
+
         section("Voice");
         boolean sr = SpeechRecognizer.isRecognitionAvailable(this);
         String srText = sr ? "Available" : "Not available";
@@ -356,6 +424,9 @@ public final class AssistantSetupActivity extends Activity {
         String s = String.format(Locale.US, "Mic level: %.0f dB%s\nBuilt-in model: now %.2f · best in 10 s %.2f\nYour voice match: now %.2f · best in 10 s %.2f (1.00 wakes)",
                 WakeWordService.liveDb, WakeWordService.liveDb < -85 ? " (silent?)" : "", WakeWordService.liveScore, WakeWordService.bestScore, WakeWordService.liveMatch, WakeWordService.bestMatch);
         if (!WakeWordService.engineInfo.isEmpty()) s += "\nEngine: " + WakeWordService.engineInfo;
+        float id = OwnerVoice.lastScore;
+        if (id == SpeakerCheck.TOO_SHORT) s += "\nVoice ID, last check: too short to tell, ignored (say \"Hey Jarvis\" a little slower)";
+        else if (!Float.isNaN(id)) s += String.format(Locale.US, "\nVoice ID, last check: %.2f · %s", id, OwnerVoice.lastAccepted ? "you" : "not you, ignored");
         liveView.setText(s);
         liveText = s.replace("\n", " · ");
         ui.postDelayed(liveTick, 500);
@@ -376,9 +447,7 @@ public final class AssistantSetupActivity extends Activity {
                 return;
             default: {
                 Intent i = Readiness.fix(this, key);
-                if (key.equals("control")) Toast.makeText(this, "Tap \"Jarvis control\" (it may be under Installed apps or Downloaded apps)", Toast.LENGTH_LONG).show();
-                if (key.equals("notifications")) Toast.makeText(this, "Tap KALKI and allow notification access", Toast.LENGTH_LONG).show();
-                if (key.equals("assistant")) Toast.makeText(this, "Tap \"Digital assistant app\" and pick KALKI", Toast.LENGTH_LONG).show();
+                Toast.makeText(this, SetupHealth.howTo(key), Toast.LENGTH_LONG).show();
                 try { startActivity(i != null ? i : new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))); }
                 catch (Exception e) { openAppDetails(); }
             }
@@ -496,6 +565,70 @@ public final class AssistantSetupActivity extends Activity {
     // ---- simple views ----
     private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
 
+    // ---------- scheduled WhatsApp ----------
+
+    /** Everything a scheduled WhatsApp message needs to go out by itself, and what happened to the last ones. */
+    private void scheduledWhatsAppSection() {
+        section("Scheduled WhatsApp messages");
+        boolean wa = Contacts.whatsappPackage(this) != null;
+        row("WhatsApp", wa ? "Installed" : "Not found", wa);
+        boolean on = WhatsAppSender.isOn(this), running = WhatsAppSender.running();
+        row("Jarvis control (presses Send)", on ? (running ? "On and running" : "On, but Android stopped it · turn it off and on again") : "Off · you'll get a \"tap to send\" notification instead", on && running);
+        if (!on || !running) button(on ? "Restart Jarvis control" : "Turn on Jarvis control", v -> fixItem("control"));
+        boolean exact = AutomationStore.canExact(this);
+        row("Alarms & reminders", exact ? "Allowed · sent on the minute" : "Not allowed · may be a few minutes late", exact);
+        if (!exact && Build.VERSION.SDK_INT >= 31) button("Allow alarms & reminders", v -> {
+            try { startActivity(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + getPackageName()))); }
+            catch (Exception e) { openAppDetails(); }
+        });
+        android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
+        boolean battery = pm != null && pm.isIgnoringBatteryOptimizations(getPackageName());
+        row("Battery unrestricted", battery ? "Yes" : "No · Motorola may stop Jarvis before the message goes", battery);
+        if (!battery) button("Let KALKI run in the background", v -> askBatteryExemption());
+        boolean notes = JarvisNotifications.isOn(this);
+        row("Notification access", notes ? "On · I can send from the lock screen as a reply when that person has a WhatsApp notification" : "Off · needed to send while locked (as a reply to their notification)", notes);
+        if (!notes) button("Allow notification access", v -> fixItem("notifications"));
+        android.app.NotificationManager nm = (android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        boolean full = nm == null || Build.VERSION.SDK_INT < 34 || nm.canUseFullScreenIntent();
+        row("Show over the lock screen", full ? "Allowed · the screen turns on with \"Unlock to send\"" : "Not allowed · you'll only get a notification", full);
+        if (!full) button("Allow full-screen notifications", v -> {
+            try { startActivity(new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:" + getPackageName()))); }
+            catch (Exception e) { openAppDetails(); }
+        });
+        android.app.KeyguardManager km = (android.app.KeyguardManager) getSystemService(KEYGUARD_SERVICE);
+        boolean secure = km != null && km.isDeviceSecure();
+        row("Screen lock", secure ? "PIN, pattern or fingerprint" : "None or swipe · I can send while locked", null);
+        if (secure) {
+            note("While your phone is locked with a PIN or fingerprint, Android lets no app open WhatsApp, and Jarvis never stores "
+                    + "or types your PIN for this. So when a message is due on a locked phone: (1) if that person has a WhatsApp "
+                    + "notification, I send it as a reply from the lock screen; (2) otherwise the screen turns on with \"Unlock to "
+                    + "send\", and one fingerprint touch sends it; (3) or it goes the moment you next unlock (up to 30 minutes).");
+            note("To send with no touch at all, let Smart Lock keep the phone unlocked when it's safe: Settings → Security → "
+                    + "Smart Lock (or \"Extend Unlock\"), then Trusted devices (your watch or earbuds), Trusted places (home) or "
+                    + "On-body detection where your phone has it. While Smart Lock keeps it unlocked, I send by myself.");
+            button("Open Smart Lock settings", v -> {
+                Toast.makeText(this, "Tap Smart Lock (or Extend Unlock). It may ask for your PIN.", Toast.LENGTH_LONG).show();
+                try { startActivity(new Intent(Settings.ACTION_SECURITY_SETTINGS)); } catch (Exception e) { openAppDetails(); }
+            });
+        }
+        int waiting = ScheduledSender.pending(this).size();
+        row("Waiting to be sent", waiting == 0 ? "None" : String.valueOf(waiting), null);
+        java.util.List<String> log = ScheduledLog.lines(this, 15);
+        if (log.isEmpty()) note("No scheduled messages yet. What happens to each one shows here, step by step.");
+        else {
+            note("What happened (newest first):");
+            StringBuilder all = new StringBuilder();
+            for (String l : log) { note(l); all.append(l).append('\n'); }
+            report.append("\nScheduled WhatsApp log:\n").append(all);
+            button("Copy this log", v -> {
+                android.content.ClipboardManager cb = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                java.util.List<String> lines = ScheduledLog.lines(this, ScheduledLog.MAX);
+                if (cb != null) cb.setPrimaryClip(android.content.ClipData.newPlainText("Scheduled WhatsApp log", String.join("\n", lines)));
+                Toast.makeText(this, "Copied", Toast.LENGTH_SHORT).show();
+            });
+        }
+    }
+
     // ---------- voice unlock ----------
 
     private void voiceUnlockSection(boolean control) {
@@ -578,6 +711,36 @@ public final class AssistantSetupActivity extends Activity {
     private void title(String s) {
         TextView t = text(s, 24, TEXT); t.setTypeface(Typeface.DEFAULT_BOLD); list.addView(t);
         report.append(s).append(" report\n");
+    }
+
+    /** The lessons, newest first: tap one to change its right steps or delete it. */
+    private void showLessons() {
+        final java.util.List<Lessons.Lesson> all = Lessons.all(this);
+        java.util.Collections.reverse(all);
+        if (all.isEmpty()) { recreate(); return; }
+        String[] items = new String[all.size()];
+        for (int i = 0; i < all.size(); i++) items[i] = all.get(i).id + ". \"" + all.get(i).when + "\" → " + all.get(i).describe();
+        new android.app.AlertDialog.Builder(this).setTitle("Lessons")
+                .setItems(items, (d, which) -> editLesson(all.get(which)))
+                .setNegativeButton("Close", null)
+                .setNeutralButton("Delete all", (d, w) -> new android.app.AlertDialog.Builder(this).setMessage("Delete all " + all.size() + " lessons?")
+                        .setPositiveButton("Delete", (d2, w2) -> { Lessons.clear(this); recreate(); }).setNegativeButton("Cancel", null).show())
+                .show();
+    }
+
+    private void editLesson(Lessons.Lesson l) {
+        final android.widget.EditText box = new android.widget.EditText(this);
+        box.setText(l.replays() ? String.join(", then ", l.steps) : l.meaning);
+        new android.app.AlertDialog.Builder(this).setTitle("When I say \"" + l.when + "\"")
+                .setMessage(l.wrong.isEmpty() ? "What Jarvis should do:" : "Wrong before: " + l.wrong + "\nWhat Jarvis should do:")
+                .setView(box)
+                .setPositiveButton("Save", (d, w) -> {
+                    Lessons.Taught t = Lessons.edit(this, l, box.getText().toString().replace(", then ", " and then "));
+                    Toast.makeText(this, t.refused != null ? t.refused : "Saved", Toast.LENGTH_LONG).show();
+                    showLessons();
+                })
+                .setNeutralButton("Delete", (d, w) -> { Lessons.forget(this, l); Toast.makeText(this, "Deleted", Toast.LENGTH_SHORT).show(); showLessons(); })
+                .setNegativeButton("Cancel", null).show();
     }
 
     private void section(String s) {

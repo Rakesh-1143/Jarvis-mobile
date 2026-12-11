@@ -33,12 +33,26 @@ final class ListenTurns {
         VoiceBus.partial(words);
     }
 
-    void fastResult(String words) {
+    /**
+     * The command fast listening heard. voice = how much it sounded like the owner (voice ID), NaN when not checked;
+     * need = the score voice ID asks for.
+     */
+    void fastResult(String words, float voice, float need) {
         java.util.function.Consumer<List<String>> h = s.fastHandler;
         s.fastHandler = null;
         if (h == null || s.mode != WakeWordService.Mode.RESPONDING || s.stopping || s.fastTurn != s.turn) return;
         final int attempt = s.fastAttempt;
         final boolean quiet = s.fastQuiet;
+        // Voice ID: someone else talking. In conversation mode (no "Hey Jarvis" this turn) Jarvis just keeps waiting
+        // for the owner; after the owner's own "Hey Jarvis" only a clearly different voice is turned away.
+        // Too short to judge: fine right after the owner's checked "Hey Jarvis", never in conversation mode (no wake word).
+        boolean shortAfterWake = voice == SpeakerCheck.TOO_SHORT && !quiet;
+        if (!words.isEmpty() && !Float.isNaN(voice) && !shortAfterWake && !SpeakerCheck.commandOk(voice, need, !quiet)) {
+            s.remember(words, String.format(java.util.Locale.US, "ignored: not the owner's voice (match %.2f, needs %.2f)", voice, quiet ? need : need - SpeakerCheck.AFTER_WAKE_SLACK));
+            if (quiet) { s.talk.quietMiss(); return; }
+            s.say("Sorry Boss, that didn't sound like you, so I ignored it.", s::endInteraction);
+            return;
+        }
         if (words.isEmpty()) {
             if (quiet) { s.talk.quietMiss(); return; }
             s.remember("", "fast listening heard nothing" + (attempt < 1 ? ", listening again" : ""));

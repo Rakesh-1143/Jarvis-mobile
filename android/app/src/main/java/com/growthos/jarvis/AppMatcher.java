@@ -219,7 +219,7 @@ public final class AppMatcher {
     /** Rough sound key: first letter, then consonants, with similar sounds merged. */
     static String sound(String w) {
         if (w.isEmpty()) return "";
-        w = w.replace("ph", "f").replace("ck", "k").replace("sh", "s").replace("th", "t").replace("gh", "g");
+        w = w.replace("x", "ks").replace("ph", "f").replace("ck", "k").replace("sh", "s").replace("th", "t").replace("gh", "g");
         StringBuilder b = new StringBuilder();
         char prev = 0;
         for (int i = 0; i < w.length(); i++) {

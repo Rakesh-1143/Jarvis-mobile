@@ -99,6 +99,9 @@ public final class JarvisNotifications extends NotificationListenerService {
     private static final Pattern SECRET = Pattern.compile("(?is).*(\\botp\\b|one[- ]time|verification code|security code|login code|passcode|password|pin\\b|\\bcvv\\b|"
             + "debited|credited|a/c|acct|account no|upi|transaction|txn|balance|bank|card ending|\\bcode\\b.*\\d{4,}|\\d{4,8}\\s+is your).*");
 
+    /** True for codes, passwords and bank messages: Jarvis never reads these aloud or opens them. */
+    static boolean secret(CharSequence titleAndText) { return titleAndText != null && SECRET.matcher(titleAndText).matches(); }
+
     /** Clears every notification that can be swiped away. Returns how many there were, or -1 when reading is off. */
     static int clearAll() {
         JarvisNotifications s = instance;
@@ -182,6 +185,59 @@ public final class JarvisNotifications extends NotificationListenerService {
             return title.isEmpty() ? "it" : title;
         }
         return "";
+    }
+
+    /**
+     * Sends a scheduled WhatsApp message as a reply to that person's own WhatsApp notification, the same as typing in
+     * the notification's Reply box. This is the one way a message can go out while the phone is locked with a PIN:
+     * nothing is unlocked and WhatsApp is not opened. Only a one-to-one chat whose title is exactly the contact's
+     * name, never a group, and only when exactly one chat matches. Returns false when there is no such notification.
+     */
+    static boolean replyTo(Context c, String pkg, String name, String number, String text) {
+        JarvisNotifications s = instance;
+        if (s == null || pkg == null || name == null || text == null || text.trim().isEmpty()) return false;
+        StatusBarNotification[] all;
+        try { all = s.getActiveNotifications(); } catch (Exception e) { return false; }
+        if (all == null) return false;
+        java.util.Arrays.sort(all, (a, b) -> Long.compare(b.getPostTime(), a.getPostTime()));
+        Notification.Action reply = null;
+        String chat = null;
+        for (StatusBarNotification n : all) {
+            if (!pkg.equals(n.getPackageName())) continue;
+            Notification no = n.getNotification();
+            if ((no.flags & Notification.FLAG_GROUP_SUMMARY) != 0) continue;
+            Bundle x = no.extras;
+            if (x == null || x.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION, false)) continue;
+            CharSequence conv = x.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE);
+            if (conv != null && conv.length() > 0 && !ScheduledMessages.sameChat(conv.toString(), name)) continue; // a group
+            if (!ScheduledMessages.sameChat(String.valueOf(x.getCharSequence(Notification.EXTRA_TITLE, "")), name)) continue;
+            if (Boolean.FALSE.equals(ScheduledMessages.sameNumber(number, no.getShortcutId(), n.getTag(), n.getKey()))) continue; // same name, other person
+            Notification.Action a = replyAction(no);
+            if (a == null) continue;
+            String key = no.getShortcutId() != null ? no.getShortcutId() : n.getKey();
+            if (chat != null && !chat.equals(key)) return false; // two chats with the same name: don't guess
+            if (chat == null) { chat = key; reply = a; }
+        }
+        if (reply == null) return false;
+        try {
+            android.app.RemoteInput[] inputs = reply.getRemoteInputs();
+            Bundle words = new Bundle();
+            for (android.app.RemoteInput in : inputs) words.putCharSequence(in.getResultKey(), text.trim());
+            android.content.Intent fill = new android.content.Intent();
+            android.app.RemoteInput.addResultsToIntent(inputs, fill, words);
+            reply.actionIntent.send(c, 0, fill);
+            return true;
+        } catch (Exception e) { ErrorLog.ignored("JarvisNotifications.replyTo", e); return false; }
+    }
+
+    private static Notification.Action replyAction(Notification no) {
+        if (no.actions == null) return null;
+        for (Notification.Action a : no.actions) {
+            android.app.RemoteInput[] in = a.getRemoteInputs();
+            if (a.actionIntent == null || in == null || in.length == 0) continue;
+            for (android.app.RemoteInput r : in) if (r.getAllowFreeFormInput()) return a;
+        }
+        return null;
     }
 
     /** Words to speak for the newest notifications, optionally only from one app (by name). */
