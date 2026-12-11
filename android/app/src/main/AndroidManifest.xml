@@ -45,7 +45,8 @@
         <receiver android:name=".ReminderReceiver" android:exported="false" />
         <!-- 24/7 watchdog: restarts "Hey Jarvis" if Android stopped it (only while the user has it on). -->
         <receiver android:name=".KeepAlive" android:exported="false" />
-        <!-- Optional, user-enabled: taps Send in WhatsApp after a spoken "yes". Limited to WhatsApp in its XML. -->
+        <!-- Optional, user-enabled: taps, types and reads the screen for voice commands, and taps Send in WhatsApp after a spoken
+             "yes". Its XML lists no apps; the code blocks banking, UPI, wallet and password apps (WhatsAppSender.BLOCKED). -->
         <service android:name=".WhatsAppSender" android:exported="true" android:label="@string/whatsapp_sender_label" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter><action android:name="android.accessibilityservice.AccessibilityService" /></intent-filter>
             <meta-data android:name="android.accessibilityservice" android:resource="@xml/whatsapp_sender" />
@@ -73,6 +74,8 @@
         <!-- Voice unlock: invisible; asks Android to show its own PIN pad. -->
         <activity android:name=".SendWhenUnlockedActivity" android:exported="false" android:excludeFromRecents="true" android:showWhenLocked="true" android:turnScreenOn="true" android:launchMode="singleTop" android:taskAffinity="" android:theme="@android:style/Theme.DeviceDefault.Dialog.NoActionBar" />
         <activity android:name=".UnlockActivity" android:exported="false" android:excludeFromRecents="true" android:showWhenLocked="true" android:turnScreenOn="true" android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <!-- "Talk to KALKI" launcher shortcut: starts one command (like the assist gesture) and closes at once. -->
+        <activity android:name=".TalkActivity" android:exported="false" android:excludeFromRecents="true" android:noHistory="true" android:taskAffinity="" android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <activity android:name=".LaunchActivity" android:exported="false" android:excludeFromRecents="true" android:noHistory="true" android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <receiver android:name=".BootReceiver" android:exported="true">
             <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /></intent-filter>

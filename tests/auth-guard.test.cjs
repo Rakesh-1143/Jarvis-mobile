@@ -19,6 +19,11 @@ const KEY = 'k'.repeat(32);
   assert.equal(guard.blocked(req('2.2.2.2')), false, 'other addresses are not affected');
   clock += 1001;
   assert.equal(guard.blocked(req('1.1.1.1')), false, 'the block ends after the window');
+  // The same wrong secret counts once per window; different ones each count.
+  for (let i = 0; i < 5; i++) guard.fail(req('3.3.3.3'), 'stale');
+  assert.equal(guard.blocked(req('3.3.3.3')), false, 'one stale key counts once');
+  guard.fail(req('3.3.3.3'), 'guess-1'); guard.fail(req('3.3.3.3'), 'guess-2');
+  assert.equal(guard.blocked(req('3.3.3.3')), true);
   assert.equal(clientIp(req('10.0.0.1', '6.6.6.6, 9.9.9.9'), true), '9.9.9.9', 'behind the proxy a faked first entry is ignored');
   assert.equal(clientIp(req('10.0.0.1', '9.9.9.9'), false), '10.0.0.1', 'without a trusted proxy the header is ignored');
   assert.equal(clientIp(req('10.0.0.1'), true), '10.0.0.1');
@@ -52,11 +57,19 @@ const KEY = 'k'.repeat(32);
     assert.equal((await post('/api/access/activate', { email: 'mallory@example.com', key: second.key })).status, 403);
     assert.equal((await post('/api/access/activate', { email: 'sita@example.com', key: second.key })).status, 200);
 
-    // Ten wrong keys from one address: then even the right key gets 429 for a while.
-    for (let i = 0; i < 9; i++) await post('/api/command', { text: 'show my emails' }, { 'X-Jarvis-Key': `wrong-${i}` });
-    const blocked = await post('/api/command', { text: 'show my emails' }, { 'X-Jarvis-Key': KEY });
-    assert.equal(blocked.status, 429);
-    // Requests without a key (public tools) still work.
+    // One stale key sent again and again counts once, so the owner is never locked out by an old saved key.
+    const emails = (headers) => post('/api/command', { text: 'show my emails' }, headers);
+    for (let i = 0; i < 15; i++) assert.equal((await emails({ 'X-Jarvis-Key': 'stale-key' })).status, 200);
+    // A public tool doesn't check the key at all, so a wrong key there counts nothing.
+    for (let i = 0; i < 15; i++) assert.equal((await post('/api/command', { text: 'what is the time' }, { 'X-Jarvis-Key': `other-${i}` })).status, 200);
+    assert.equal((await emails({ 'X-Jarvis-Key': 'one-more-wrong' })).status, 200, 'not blocked yet');
+    // Ten different wrong keys from one address (the bad activation key above counted too): wrong guesses get 429...
+    for (let i = 0; i < 7; i++) await emails({ 'X-Jarvis-Key': `wrong-${i}` });
+    assert.equal((await emails({ 'X-Jarvis-Key': 'wrong-again' })).status, 429);
+    // ...and so does the right key while the address is blocked, so the answer code can't tell a guesser it was right.
+    assert.equal((await emails({ 'X-Jarvis-Key': KEY })).status, 429);
+    assert.equal((await fetch(`${base}/api/admin/status`, { headers: { Authorization: `Bearer ${token}` } })).status, 429);
+    // Requests without a key still work.
     assert.equal((await post('/api/command', { text: 'what is the time' })).status, 200);
   } finally {
     await srv.stop();

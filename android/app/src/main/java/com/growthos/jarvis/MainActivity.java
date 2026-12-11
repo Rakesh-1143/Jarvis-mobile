@@ -20,12 +20,6 @@ public final class MainActivity extends Activity {
     private static final int AUDIO_REQUEST=41, WAKE_REQUEST=42, FILE_REQUEST=43, SPEECH_REQUEST=44, CONTACTS_REQUEST=45;
     private WebView webView; private AdvancedIntelligenceBridge advancedBridge; private PermissionRequest pendingPermissionRequest; private ValueCallback<Uri[]> fileCallback;
     private String pendingShareJson; private String pendingWhatsApp; private SpeechBridge speech; private String pendingSpeechLang;
-    private final BroadcastReceiver wakeReceiver=new BroadcastReceiver(){ public void onReceive(Context c,Intent i){
-        if(!WakeWordService.ACTION_COMMAND.equals(i.getAction())) return; String command=i.getStringExtra(WakeWordService.EXTRA_COMMAND);
-        if(command==null||command.trim().isEmpty()) return; String n=command.trim().toLowerCase(Locale.ROOT);
-        if(n.matches("whats?app\\s+(open|launch|start)(?:\\s+chey)?\\s*")){try{startActivity(getPackageManager().getLaunchIntentForPackage("com.whatsapp"));}catch(Exception e){Toast.makeText(MainActivity.this,"WhatsApp is not installed",Toast.LENGTH_SHORT).show();}return;}
-        dispatch("jarvis-native-command", command.trim());
-    }};
     @Override protected void onCreate(Bundle state){ super.onCreate(state); getWindow().setStatusBarColor(0xff02070d); getWindow().setNavigationBarColor(0xff02070d);
         webView=new WebView(this); setContentView(webView); WebSettings s=webView.getSettings(); s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setMediaPlaybackRequiresUserGesture(true); s.setAllowFileAccess(false); s.setAllowContentAccess(true); s.setAllowFileAccessFromFileURLs(false); s.setAllowUniversalAccessFromFileURLs(false); s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW); s.setSafeBrowsingEnabled(true);
         advancedBridge=new AdvancedIntelligenceBridge(this,(event,payload)->dispatch(event,payload),()->onAppPage);
@@ -36,7 +30,7 @@ public final class MainActivity extends Activity {
             @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){return r.isForMainFrame()&&openExternalIfNeeded(r.getUrl());}
             @Override public boolean shouldOverrideUrlLoading(WebView v,String u){return openExternalIfNeeded(Uri.parse(u));}
             @Override public void onPageStarted(WebView v,String u,android.graphics.Bitmap f){pageReady=false;onAppPage=u!=null&&isAppHost(Uri.parse(u));super.onPageStarted(v,u,f);}
-            @Override public void onPageFinished(WebView v,String u){onAppPage=u!=null&&isAppHost(Uri.parse(u));super.onPageFinished(v,u);pageReady=true;dispatchPendingShare();copyAiKey();}
+            @Override public void onPageFinished(WebView v,String u){onAppPage=u!=null&&isAppHost(Uri.parse(u));super.onPageFinished(v,u);pageReady=true;dispatchPendingShare();syncAiKey();}
         });
         webView.setWebChromeClient(new WebChromeClient(){
             @Override public void onPermissionRequest(final PermissionRequest r){runOnUiThread(()->{if(hasRecordAudioPermission()&&isTrustedOrigin(r.getOrigin()))r.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});else if(!hasRecordAudioPermission()){pendingPermissionRequest=r;requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},AUDIO_REQUEST);}else r.deny();});}
@@ -46,7 +40,8 @@ public final class MainActivity extends Activity {
     @Override protected void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);handleIntent(i);}
     private void handleIntent(Intent i){
         if(i==null)return; String a=i.getAction(); Uri u=i.getData();
-        if(Intent.ACTION_VIEW.equals(a)&&u!=null){dispatch("jarvis-native-deeplink",u.toString());return;}
+        // A link to KALKI's own site (from a browser, a message, a QR code) opens that page here; anything else is ignored.
+        if(Intent.ACTION_VIEW.equals(a)&&u!=null){if(webView!=null&&"https".equalsIgnoreCase(u.getScheme())&&isAppHost(u)&&inAppPath(u))webView.loadUrl(u.toString());return;}
         if(!Intent.ACTION_SEND.equals(a)&&!Intent.ACTION_SEND_MULTIPLE.equals(a))return;
         try { JSONObject p=new JSONObject(); p.put("mimeType",i.getType()==null?"application/octet-stream":i.getType());
             CharSequence title=i.getCharSequenceExtra(Intent.EXTRA_TITLE), text=i.getCharSequenceExtra(Intent.EXTRA_TEXT);
@@ -56,10 +51,21 @@ public final class MainActivity extends Activity {
         } catch(Exception ignored){Toast.makeText(this,"Unable to preview shared content",Toast.LENGTH_SHORT).show();}
     }
     private void addShareUri(JSONArray fs,Uri u,String type)throws Exception{if(u==null)return;JSONObject f=new JSONObject();f.put("uri",u.toString());f.put("name",u.getLastPathSegment()==null?"Shared item":u.getLastPathSegment());f.put("mimeType",type==null?"application/octet-stream":type);fs.put(f);}
-    /** Lets voice commands answer questions with the Gemini key the user saved in KALKI settings. Only from KALKI's own page; stays on this phone. */
-    private void copyAiKey(){if(webView==null)return;String u=webView.getUrl();if(u==null||!"rakesh-1143.github.io".equalsIgnoreCase(Uri.parse(u).getHost()))return;
-        webView.evaluateJavascript("(function(){try{return localStorage.getItem('jarvis_api_key')||''}catch(e){return ''}})()",v->{try{if(v!=null&&v.length()>2)GeminiClient.saveKey(this,new org.json.JSONArray("["+v+"]").getString(0));}catch(Exception ex){ErrorLog.ignored("MainActivity", ex);}});}
-    @Override protected void onPause(){copyAiKey();super.onPause();}
+    /** A file picked with "Choose PDF/source/image": shown like a shared file (name and type only; the page never reads it). */
+    private void showChosenFile(Uri u){if(u==null)return;try{String type=getContentResolver().getType(u),name=null;
+        try(Cursor c=getContentResolver().query(u,new String[]{android.provider.OpenableColumns.DISPLAY_NAME},null,null,null)){if(c!=null&&c.moveToFirst())name=c.getString(0);}catch(Exception ex){ErrorLog.ignored("MainActivity.showChosenFile",ex);}
+        JSONArray fs=new JSONArray();addShareUri(fs,u,type);if(name!=null&&!name.trim().isEmpty())fs.getJSONObject(0).put("name",name.trim());
+        JSONObject p=new JSONObject();p.put("mimeType",type==null?"application/octet-stream":type);p.put("title",fs.getJSONObject(0).getString("name"));p.put("files",fs);p.put("previewOnly",true);
+        pendingShareJson=p.toString();dispatchPendingShare();}catch(Exception ex){ErrorLog.ignored("MainActivity.showChosenFile",ex);}}
+    /**
+     * Keeps the phone's AI key (used by voice commands) in step with the key saved on KALKI's own page: a new key typed on
+     * the page is copied to the phone, a key removed on the page is removed from the phone, and a key removed in Jarvis
+     * setup is removed from the page too. The key stays on this phone.
+     */
+    private void syncAiKey(){if(webView==null||!pageReady)return;String u=webView.getUrl();if(u==null||!isAppHost(Uri.parse(u)))return;
+        if(GeminiClient.removedInSetup(this)){webView.evaluateJavascript("(function(){try{localStorage.removeItem('jarvis_api_key');return ''}catch(e){return ''}})()",v->GeminiClient.pageKeyRemoved(this));return;}
+        webView.evaluateJavascript("(function(){try{return localStorage.getItem('jarvis_api_key')||''}catch(e){return null}})()",v->{try{if(v!=null&&!v.equals("null"))GeminiClient.syncFromPage(this,new org.json.JSONArray("["+v+"]").getString(0));}catch(Exception ex){ErrorLog.ignored("MainActivity.syncAiKey", ex);}});}
+    @Override protected void onPause(){syncAiKey();super.onPause();}
     /** True once the page has loaded, so a shared item is shown once (not again on every later page load). */
     private boolean pageReady;
     /** The share preview lives on the main page only (not on Connectors or Settings). */
@@ -67,20 +73,21 @@ public final class MainActivity extends Activity {
     private void dispatchPendingShare(){if(webView==null||pendingShareJson==null||!pageReady||!onAppPage||!onHomePage())return;String q=JSONObject.quote(pendingShareJson);pendingShareJson=null;webView.post(()->webView.evaluateJavascript("window.dispatchEvent(new CustomEvent('kalki-share',{detail:JSON.parse("+q+")}));",null));}
     private void dispatch(String event,String value){if(webView==null)return;webView.post(()->webView.evaluateJavascript("window.dispatchEvent(new CustomEvent("+JSONObject.quote(event)+",{detail:"+JSONObject.quote(value)+"}));",null));}
     private String JSONObjectQuote(String s){return org.json.JSONObject.quote(s);}
-    @Override protected void onStart(){super.onStart();IntentFilter f=new IntentFilter(WakeWordService.ACTION_COMMAND);// Android 12 has no "not exported" flag, so require our own signature-only permission: other apps cannot send fake commands.
-        if(Build.VERSION.SDK_INT>=33)registerReceiver(wakeReceiver,f,RECEIVER_NOT_EXPORTED);else registerReceiver(wakeReceiver,f,getPackageName()+".permission.INTERNAL",null);
+    @Override protected void onStart(){super.onStart();syncAiKey();
         // Back on screen: let the page's timers and animations run again (paused in onStop).
         if(webView!=null){webView.onResume();webView.resumeTimers();}
         // If "Hey Jarvis" was switched on but the listener died (app update, app disabled/re-enabled,
         // KALKI no longer the default assistant), opening the app brings it back. The app is in the
         // foreground here, so Android allows starting the microphone service.
         if(WakeWordService.isEnabled(this)&&!WakeWordService.running)WakeWordService.start(this,null);}
-    @Override protected void onStop(){try{unregisterReceiver(wakeReceiver);}catch(Exception ex){ErrorLog.ignored("MainActivity", ex);}
+    @Override protected void onStop(){
         // Off screen: stop the page's JavaScript timers and animations so they use no CPU or battery in the background.
         // "Hey Jarvis" keeps working: it runs in WakeWordService, not in the page.
         if(webView!=null){webView.onPause();webView.pauseTimers();}super.onStop();}
     private boolean openExternalIfNeeded(Uri u){String scheme=u.getScheme();if(("http".equalsIgnoreCase(scheme)||"https".equalsIgnoreCase(scheme))&&isAppHost(u))return false;try{startActivity(new Intent(Intent.ACTION_VIEW,u));}catch(Exception e){Toast.makeText(this,"No app can open this link",Toast.LENGTH_SHORT).show();}return true;}
     /** KALKI's own pages stay in the app; other sites (YouTube, Google sign-in, ...) open in their app or the browser. */
+    /** Inside KALKI's own folder on the host (other sites share github.io), e.g. /Jarvis-mobile/... */
+    private boolean inAppPath(Uri u){String base=Uri.parse(BuildConfig.JARVIS_START_URL).getPath(),p=u.getPath();if(base==null||base.isEmpty()||base.equals("/"))return true;String dir=base.substring(0,base.lastIndexOf('/')+1);return p!=null&&p.startsWith(dir);}
     private boolean isAppHost(Uri u){String host=u.getHost(),appHost=Uri.parse(BuildConfig.JARVIS_START_URL).getHost();return host!=null&&host.equalsIgnoreCase(appHost);}
     /** Only KALKI's own site may use the microphone; other sites (for example inside a frame) are refused. */
     private boolean isTrustedOrigin(Uri o){return o!=null&&"https".equalsIgnoreCase(o.getScheme())&&isAppHost(o);}
@@ -118,7 +125,7 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public String offlineAnswer(String text){if(!onAppPage)return "";try{String a=TypedAnswers.answer(text,System.currentTimeMillis(),java.time.ZoneId.systemDefault());return a==null?"":a;}catch(RuntimeException e){return "";}}
         @JavascriptInterface public String nativeVersion(){return "kalki-android-0.8.0-voice";}
     }
-    @Override protected void onActivityResult(int req,int result,Intent data){super.onActivityResult(req,result,data);if(req==AdvancedIntelligenceBridge.SCREEN_CAPTURE_REQUEST&&advancedBridge!=null){advancedBridge.screenResult(result==RESULT_OK);return;}if(req==1203&&advancedBridge!=null){advancedBridge.fileResult(result==RESULT_OK);return;}if(req==FILE_REQUEST&&fileCallback!=null){Uri[] r=WebChromeClient.FileChooserParams.parseResult(result,data);fileCallback.onReceiveValue(r);fileCallback=null;}}
+    @Override protected void onActivityResult(int req,int result,Intent data){super.onActivityResult(req,result,data);if(req==AdvancedIntelligenceBridge.SCREEN_CAPTURE_REQUEST&&advancedBridge!=null){advancedBridge.screenResult(result==RESULT_OK);return;}if(req==AdvancedIntelligenceBridge.FILE_REQUEST&&advancedBridge!=null){boolean ok=result==RESULT_OK&&data!=null&&data.getData()!=null;advancedBridge.fileResult(ok);if(ok)showChosenFile(data.getData());return;}if(req==FILE_REQUEST&&fileCallback!=null){Uri[] r=WebChromeClient.FileChooserParams.parseResult(result,data);fileCallback.onReceiveValue(r);fileCallback=null;}}
     private void safeStart(Runnable r){try{r.run();}catch(Exception e){Toast.makeText(this,"This phone has no such settings screen",Toast.LENGTH_SHORT).show();}}
     private boolean hasContactsPermission(){return checkSelfPermission(Manifest.permission.READ_CONTACTS)==PackageManager.PERMISSION_GRANTED;}
     /** Tries each {to,message} guess; the first name found in contacts wins. Never sends by itself. */
@@ -143,7 +150,7 @@ public final class MainActivity extends Activity {
         return best;
     }
     private static String normalizePhone(String raw){String d=raw.replaceAll("[^0-9]","");if(raw.trim().startsWith("+"))return d.length()>=8?d:null;if(d.startsWith("00"))d=d.substring(2);else if(d.length()==11&&d.startsWith("0"))d="91"+d.substring(1);else if(d.length()==10)d="91"+d;return d.length()>=8?d:null;}
-    @Override public void onRequestPermissionsResult(int c,String[] p,int[] r){super.onRequestPermissionsResult(c,p,r);if(c==CONTACTS_REQUEST){String j=pendingWhatsApp;pendingWhatsApp=null;if(j!=null)openWhatsAppForCandidates(j);return;}if(c==SPEECH_REQUEST){String l=pendingSpeechLang;pendingSpeechLang=null;if(hasRecordAudioPermission())speech.start(l);else dispatch("jarvis-native-speech","{\"type\":\"error\",\"error\":\"not-allowed\"}");return;}if(c==AUDIO_REQUEST&&pendingPermissionRequest!=null){if(hasRecordAudioPermission()&&isTrustedOrigin(pendingPermissionRequest.getOrigin()))pendingPermissionRequest.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});else pendingPermissionRequest.deny();pendingPermissionRequest=null;}else if(c==WAKE_REQUEST&&hasRecordAudioPermission()&&hasNotificationPermission())startWakeService();else if(c==WAKE_REQUEST&&webView!=null)webView.evaluateJavascript("document.getElementById('wake-word-toggle')?.click();document.getElementById('wake-word-toggle')&&(document.getElementById('wake-word-toggle').checked=false);",null);}
+    @Override public void onRequestPermissionsResult(int c,String[] p,int[] r){super.onRequestPermissionsResult(c,p,r);if(c==AdvancedIntelligenceBridge.CAMERA_REQUEST&&advancedBridge!=null){advancedBridge.cameraResult(hasCameraPermission());return;}if(c==CONTACTS_REQUEST){String j=pendingWhatsApp;pendingWhatsApp=null;if(j!=null)openWhatsAppForCandidates(j);return;}if(c==SPEECH_REQUEST){String l=pendingSpeechLang;pendingSpeechLang=null;if(hasRecordAudioPermission())speech.start(l);else dispatch("jarvis-native-speech","{\"type\":\"error\",\"error\":\"not-allowed\"}");return;}if(c==AUDIO_REQUEST&&pendingPermissionRequest!=null){if(hasRecordAudioPermission()&&isTrustedOrigin(pendingPermissionRequest.getOrigin()))pendingPermissionRequest.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});else pendingPermissionRequest.deny();pendingPermissionRequest=null;}else if(c==WAKE_REQUEST&&hasRecordAudioPermission()&&hasNotificationPermission())startWakeService();else if(c==WAKE_REQUEST&&webView!=null)webView.evaluateJavascript("document.getElementById('wake-word-toggle')?.click();document.getElementById('wake-word-toggle')&&(document.getElementById('wake-word-toggle').checked=false);",null);}
     @Override public void onBackPressed(){if(webView!=null&&webView.canGoBack())webView.goBack();else super.onBackPressed();}
     @Override protected void onDestroy(){/* Jarvis keeps listening after the app closes; turn it off in Jarvis setup or the notification. */if(speech!=null)speech.destroy();if(fileCallback!=null)fileCallback.onReceiveValue(null);if(webView!=null){webView.removeJavascriptInterface("JarvisNative");webView.removeJavascriptInterface("JarvisAdvanced");webView.removeJavascriptInterface("JarvisAutomation");webView.destroy();}super.onDestroy();}
 }

@@ -369,7 +369,7 @@ final class CommandRunner {
                 if (r == null) {
                     s.remember(heard, "quiet time needs access");
                     s.say("Boss, turn on notification reading in Jarvis setup so I can switch Do Not Disturb. Opening the setting now.",
-                            () -> { AppOpener.open(s, new Intent("android.settings.ZEN_MODE_SETTINGS")); s.endInteraction(); });
+                            () -> { AppOpener.open(s, new Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)); s.endInteraction(); });
                     return;
                 }
                 long now = System.currentTimeMillis(), end = Quiet.endAt(c.message, now);
@@ -388,7 +388,7 @@ final class CommandRunner {
                 s.remember(heard, "do not disturb " + c.target + (r == null ? " (needs access)" : ""));
                 if (r != null) { s.say(r, s::endInteraction); return; }
                 s.say("Boss, turn on notification reading in Jarvis setup so I can switch Do Not Disturb. Opening the setting now.",
-                        () -> { AppOpener.open(s, new Intent("android.settings.ZEN_MODE_SETTINGS")); s.endInteraction(); });
+                        () -> { AppOpener.open(s, new Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)); s.endInteraction(); });
                 return;
             }
             case RINGER: {

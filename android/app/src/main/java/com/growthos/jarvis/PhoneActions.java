@@ -105,8 +105,26 @@ final class PhoneActions {
 
     /** Places the call when allowed, else opens the dialer with the number. */
     static Intent call(Context c, String digits) {
-        Uri tel = Uri.parse("tel:" + (digits.length() > 10 && !digits.startsWith("+") ? "+" + digits : digits));
-        return new Intent(canCall(c) ? Intent.ACTION_CALL : Intent.ACTION_DIAL, tel);
+        return new Intent(canCall(c) ? Intent.ACTION_CALL : Intent.ACTION_DIAL, Uri.parse("tel:" + dialString(digits)));
+    }
+
+    /**
+     * What to dial for a stored or spoken number. Contacts keep numbers as digits with the country code but no "+"
+     * ("919876543210"), so those get their "+" back. A number dialled within India stays as it is: a leading 0 (STD
+     * code, or 00 for abroad), a toll-free 1800/1860 number, or 10 digits or fewer. Any other 11 to 15 digits that start
+     * with 2 to 9 can only be a country code and number (no Indian number has that shape). An 11-digit 1800/1860 number
+     * is Indian toll-free; any other 11 to 15 digits starting with 1 is a US or Canada number and gets its "+".
+     * Plain Java (unit-tested).
+     */
+    static String dialString(String number) {
+        if (number == null) return "";
+        String n = number.trim();
+        if (n.startsWith("+")) return n;
+        String d = n.replaceAll("[^0-9]", "");
+        if (d.isEmpty() || !d.equals(n.replaceAll("[\\s()-]", ""))) return n; // star codes like *123# dial as said
+        if (d.length() <= 10 || d.startsWith("0")) return d;
+        if (d.length() == 11 && (d.startsWith("1800") || d.startsWith("1860"))) return d;
+        return d.length() <= 15 ? "+" + d : d;
     }
 
     /** answer, reject, end. Needs the "phone calls" permission. */
