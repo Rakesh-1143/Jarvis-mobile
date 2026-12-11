@@ -63,6 +63,16 @@ final class Conversation {
             if (routine != null && !routine.isEmpty()) { s.session.touch(SystemClock.elapsedRealtime()); s.commands.runRoutine(g, routine, guesses); return; }
         }
         VoiceCommand c = VoiceCommand.parse(text);
+        // "massage Ravi I'm late", "turn on the touch": a commonly misheard word, fixed only when the sentence as heard
+        // wasn't understood, so nothing that already worked changes.
+        if (c.type == VoiceCommand.Type.UNKNOWN && !text.isEmpty()) {
+            String fixed = Heard.fix(text);
+            VoiceCommand fc = fixed.equals(text.toLowerCase(Locale.ROOT).replaceAll("\\s+", " ").trim()) ? null : VoiceCommand.parse(fixed);
+            if (fc != null && fc.type != VoiceCommand.Type.UNKNOWN) {
+                s.remember(text, "heard as \"" + fixed + "\"");
+                c = fc; text = fixed;
+            }
+        }
         List<AppMatcher.App> apps = null;
         if (c.type == VoiceCommand.Type.OPEN_APP || c.type == VoiceCommand.Type.SEARCH || c.type == VoiceCommand.Type.UNKNOWN) {
             apps = s.launcherApps();

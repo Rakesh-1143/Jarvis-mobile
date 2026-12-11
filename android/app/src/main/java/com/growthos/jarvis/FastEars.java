@@ -279,7 +279,22 @@ final class FastEars {
             // "Hey Jarvis" ... (pause, waiting for the beep) ... "open camera": the pause after the wake phrase
             // alone is not the end of the command.
             if (end && "".equals(WakePhrase.command(text))) { restart(); return false; }
-            return end;
+            return holdIfUnfinished(end);
+        }
+
+        /** Words when the last pause began over a sentence that wasn't finished, and when (ms of sound). */
+        private String heldText;
+        private long heldAt;
+
+        /**
+         * "call ... Ravi", "set an alarm for ... 6": a pause right after a word that needs more is the speaker thinking,
+         * so wait up to {@link Heard#UNFINISHED_GRACE_MS} longer before ending. New words start the check again.
+         */
+        private boolean holdIfUnfinished(boolean end) {
+            if (!end) { if (heldText != null && !heldText.equals(text)) heldText = null; return false; }
+            if (!Heard.unfinished(text)) { heldText = null; return true; }
+            if (heldText == null || !heldText.equals(text)) { heldText = text; heldAt = millis(); return false; }
+            return millis() - heldAt >= Heard.UNFINISHED_GRACE_MS;
         }
 
         /** Words heard so far, lower case. */
