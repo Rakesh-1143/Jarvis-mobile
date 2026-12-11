@@ -36,6 +36,33 @@ final class DeviceCommands {
         return v;
     }
 
+    /** "read it again", "read that again", "tell me again", "say it once more": what Jarvis said last. */
+    static final Pattern REPEAT_MORE = Pattern.compile("^(?:read|say|tell me)\\s+(?:it|that|this)\\s+(?:again|once more|one more time)$"
+            + "|^(?:tell me|say)\\s+again$|^repeat(?:\\s+(?:that|it))?\\s+(?:once more|one more time)$|^repeat what you (?:just )?said$");
+    /** "read my last message", "read my last WhatsApp message", "what was the latest notification": the newest one only. */
+    static final Pattern LAST_MESSAGE = Pattern.compile("^(?:read|tell me|show me|what(?:'s|s| is| was))\\s+(?:out\\s+)?(?:me\\s+)?(?:my|the)\\s+(?:last|latest|most recent|newest)\\s+"
+            + "(?:(" + VoiceCommand.WA + "|instagram|telegram|gmail|sms)\\s+)?(?:message|msg|text|notification)(?:\\s+(?:on|in|from)\\s+(" + VoiceCommand.WA + "|instagram|telegram|gmail|sms))?$");
+    /** "where am i", "where am i right now", "show my location", "what's my location": the map at the phone's location. */
+    static final Pattern WHERE_AM_I = Pattern.compile("^where am i(?:\\s+(?:now|right now|at the moment|currently))?$|^(?:show|open)\\s+(?:me\\s+)?(?:my|the)\\s+(?:current\\s+)?location(?:\\s+on (?:the )?map)?$"
+            + "|^what(?:'s|s| is)\\s+my\\s+(?:current\\s+)?location$");
+
+    /**
+     * Questions answered on the phone without the AI: the next calendar event, the newest message, where am I.
+     * Checked before the "what's my …" memory questions, which would otherwise catch them.
+     */
+    static VoiceCommand offline(String t) {
+        VoiceCommand next = NextEvent.parse(t);
+        if (next != null) return next;
+        Matcher m = LAST_MESSAGE.matcher(t);
+        if (m.matches()) {
+            String app = m.group(1) != null ? m.group(1) : m.group(2) != null ? m.group(2) : "";
+            if (app.matches(VoiceCommand.WA)) app = "whatsapp";
+            return new VoiceCommand(VoiceCommand.Type.READ_NOTIFICATIONS, app, "last");
+        }
+        if (WHERE_AM_I.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.MAP_SEARCH, "here");
+        return null;
+    }
+
     static VoiceCommand device(String t) {
         Matcher m;
         // "silent for 2 hours", "don't disturb me until 6 pm": before plain DND / ringer, which have no end time.
@@ -91,7 +118,9 @@ final class DeviceCommands {
         if (VoiceCommand.ROUTINE_LIST_P.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.ROUTINE_LIST, "");
         m = VoiceCommand.ROUTINE_DELETE_P.matcher(t);
         if (m.matches()) return new VoiceCommand(VoiceCommand.Type.ROUTINE_DELETE, (m.group(1) != null ? m.group(1) : m.group(2)).trim());
-        if (VoiceCommand.REPEAT.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.REPEAT, "");
+        if (VoiceCommand.REPEAT.matcher(t).matches() || REPEAT_MORE.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.REPEAT, "");
+        VoiceCommand offline = offline(t);
+        if (offline != null) return offline;
         if (VoiceCommand.SCREENSHOT.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.SCREENSHOT, "");
         if (VoiceCommand.LOCK.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.LOCK, "");
         if (VoiceCommand.UNLOCK.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.UNLOCK, "");

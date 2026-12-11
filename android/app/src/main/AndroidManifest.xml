@@ -85,6 +85,8 @@
             <intent-filter><action android:name="android.intent.action.MY_PACKAGE_REPLACED" /></intent-filter>
             <!-- Exempt from the implicit-broadcast limits; protected, so only Android sends it. -->
             <intent-filter><action android:name="android.intent.action.TIMEZONE_CHANGED" /></intent-filter>
+            <!-- Android 12+: sent when the user allows "Alarms and reminders"; reminders are set again, on time. -->
+            <intent-filter><action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" /></intent-filter>
         </receiver>
         <!-- Exported so Android's assistant settings gear can open it. Read-only status screen. -->
         <activity android:name=".AssistantSetupActivity" android:exported="true" android:label="Jarvis setup" android:screenOrientation="portrait" />

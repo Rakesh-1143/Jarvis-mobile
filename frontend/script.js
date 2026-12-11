@@ -62,7 +62,7 @@ document.addEventListener("DOMContentLoaded", () => {
         // The personal key (Connectors → Personal key) unlocks owner-only answers such as Gmail and Calendar.
         let personalKey = "";
         try { personalKey = localStorage.getItem("kalki.personalKey") || ""; } catch (_) { /* storage blocked: public tools still work */ }
-        const response = await fetch(BACKEND_COMMAND_URL, {
+        const response = await (window.KalkiBackend ? window.KalkiBackend.fetch : fetch)(BACKEND_COMMAND_URL, {
             method: "POST",
             headers: { "Content-Type": "application/json", "X-Jarvis-Key": personalKey },
             body: JSON.stringify({ text, ...(window.KalkiRouter.requestContext?.(conversationPreferences()) || {}) })
@@ -367,7 +367,8 @@ document.addEventListener("DOMContentLoaded", () => {
         try { return String(window.JarvisNative.offlineAnswer(String(text)) || "").trim(); } catch (_) { return ""; }
     }
         function handleLocalCommand(text) {
-        const command = normalizeCommand(text);
+        const command = normalizeCommand(text), link = window.KalkiRouter.quickLink?.(text); // Maps directions / Spotify search (command-router.js)
+        if (link) { if (voiceConversationActive) stopVoiceConversation(true, "Voice chat stopped while opening a link."); showMessage("KALKI", link.message, "ai"); window.KalkiExtras?.addAction(link.label, () => openLink(link.url)); openLink(link.url); return true; }
         const draft = parseWhatsAppSend(String(text).trim()) || parseWhatsAppSend(command);
         if (draft) { if (draft[0].scheduled) showMessage("J.A.R.V.I.S", window.KalkiRouter.scheduleHint(draft[0], Boolean(window.JarvisNative)), "ai"); else if (draft[0].message) sendWhatsAppDraft(draft); else showMessage("J.A.R.V.I.S", window.KalkiRouter.askWhatToSay(draft[0].to), "ai"); return true; }
         if (/\b(send|message|msg|text)\b/i.test(command) && /\bwhats?app\b/i.test(command)) {
@@ -474,7 +475,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const requestedSkill = detectSkill(commandText);
         // Gmail / Calendar / Drive questions like "what's on my calendar today" (same rules as backend/google-data.js).
         const googleIntent = /\b(?:my|unread|latest|recent|new)\s+(?:\w+\s+)?(?:e-?mails?|mails?|inbox|gmail)\b|\b(?:check|show|read|open)\s+(?:my\s+)?(?:gmail|inbox)\b|\b(?:my|today'?s|tomorrow'?s)\s+(?:\w+\s+)?(?:calendar|events?|meetings?|schedule|agenda)\b|\bon my calendar\b|\b(?:my|recent)\s+(?:\w+\s+)?(?:google\s+)?drive(?:\s+files)?\b|\bmy\s+(?:recent\s+)?files\b/i.test(commandText);
-        if (!hasPendingFile && (googleIntent || (everydayTool && isExplicitToolRequest(commandText, everydayTool)) || (requestedSkill && isExplicitAction(commandText)))) {
+        if (!hasPendingFile && !window.KalkiRouter.quickLink?.(commandText) && (googleIntent || (everydayTool && isExplicitToolRequest(commandText, everydayTool)) || (requestedSkill && isExplicitAction(commandText)))) {
             if (requestedSkill === "whatsapp" && handleLocalCommand(userText)) { finishVoiceTurn(); return; }
             let askAi = false;
             try {
@@ -503,10 +504,7 @@ document.addEventListener("DOMContentLoaded", () => {
             if (!askAi) return;
         }
 
-        if (handleLocalCommand(userText)) {
-            finishVoiceTurn();
-            return;
-        }
+        if (handleLocalCommand(userText)) { finishVoiceTurn(); return; } // WhatsApp drafts, Maps and Spotify links
         if (!getApiKey()) {
             showMessage("KALKI", "I need an AI key (Gemini or Claude) before I can generate an AI reply. Settings is open so you can add it on this device; no request was sent.", "ai");
             openApiKeySettings();

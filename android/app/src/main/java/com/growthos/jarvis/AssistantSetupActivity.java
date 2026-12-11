@@ -65,7 +65,7 @@ public final class AssistantSetupActivity extends Activity {
         catch (Exception e) { ttsStatus = "Not available"; }
     }
 
-    @Override protected void onResume() { super.onResume(); render(); }
+    @Override protected void onResume() { super.onResume(); ExactAlarms.recheck(this); render(); } // back from the alarms page: on time now
 
     @Override protected void onDestroy() { if (tts != null) tts.shutdown(); super.onDestroy(); }
 

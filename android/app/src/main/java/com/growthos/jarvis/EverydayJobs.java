@@ -48,6 +48,14 @@ final class EverydayJobs {
                 return;
             }
             case MAP_SEARCH: {
+                if ("here".equals(c.target)) { // "where am i": the map at the phone's location (Maps finds it; KALKI needs no location permission)
+                    s.remember(heard, "where am i");
+                    // Google Maps opens on the blue dot by itself; a "my location" search only finds places with that name.
+                    Intent maps = s.getPackageManager().getLaunchIntentForPackage("com.google.android.apps.maps");
+                    AppOpener.open(s, (maps != null ? maps : new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("geo:0,0"))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                    s.say("Here's where you are on the map, Boss.", done);
+                    return;
+                }
                 boolean route = c.target.startsWith("dir:");
                 String place = route ? c.target.substring(4) : c.target;
                 android.net.Uri u = route ? android.net.Uri.parse("https://www.google.com/maps/dir/?api=1&destination=" + android.net.Uri.encode(place))

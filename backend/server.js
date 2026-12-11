@@ -18,6 +18,7 @@ const RELIABILITY = require('./reliability');
 const { createAdminRoutes } = require('./admin-routes');
 const { createSafeCache } = require('./safe-cache');
 const { createAuthGuard } = require('./auth-guard');
+const { createRateLimiter, limitFromEnv } = require('./rate-limiter');
 const ACCESS = require('./auth-entitlements');
 const { version: VERSION } = require('./package.json');
 
@@ -257,7 +258,21 @@ async function dayOrganizer(isOwnerFn) {
   if (isOwnerFn()) { const plan = await GOOGLE_DATA.dayPlan(); if (plan) return plan; }
   return handleSkill('dayOrganizer');
 }
-async function routeCommand(body, { personalKey = '', isOwner: ownerFn = () => false } = {}) {
+// Typed or spoken commands are short. Longer text is cut to this many characters before any pattern runs on it:
+// some skill patterns slow down a lot on very long text (seconds at 250 KB), which anyone could use to stall the server.
+// A command is cut rather than refused, so the person still gets an answer, with a note that only the start was read.
+const MAX_COMMAND_CHARS = 1000;
+const TRUNCATED_NOTE = `Only the first ${MAX_COMMAND_CHARS} characters of your message were read.`;
+/** Cuts text to max characters without leaving half of an emoji (a lone surrogate) at the end. */
+const cutText = (text, max) => text.slice(0, max).replace(/[\uD800-\uDBFF]$/, '');
+async function routeCommand(body, options) {
+  const raw = String(body.text || '').trim(); // spaces at the ends are dropped anyway: they never make a command "too long"
+  if (raw.length <= MAX_COMMAND_CHARS) return routeCommandText(body, options);
+  const result = await routeCommandText({ ...body, text: cutText(raw, MAX_COMMAND_CHARS) }, options);
+  if (!result || typeof result !== 'object') return result;
+  return { ...result, truncated: true, note: TRUNCATED_NOTE, ...(typeof result.message === 'string' ? { message: `${result.message} (${TRUNCATED_NOTE})` } : {}) };
+}
+async function routeCommandText(body, { personalKey = '', isOwner: ownerFn = () => false } = {}) {
   let ownerAnswer;
   const owner = () => (ownerAnswer === undefined ? (ownerAnswer = Boolean(ownerFn())) : ownerAnswer);
   const text=String(body.text||'').trim();
@@ -314,17 +329,35 @@ async function routeCommand(body, { personalKey = '', isOwner: ownerFn = () => f
   }
   return {executed:false,skill,providerConnected:false,skillInfo:SKILLS[skill],message:`${SKILLS[skill].name} is recognized, but its provider is not connected. Nothing was executed.`};
 }
+// At most RATE_LIMIT_PER_MINUTE (default 60, backend/rate-limiter.js) requests a minute per address on each of these route groups.
+const RATE_LIMIT=createRateLimiter({limit:limitFromEnv()});
+function rateLimitGroup(pathname) {
+  if(pathname==='/api/command') return 'command';
+  if(pathname.startsWith('/api/interaction/')) return 'interaction';
+  if(pathname==='/api/intelligence/plan') return 'plan';
+  if(pathname==='/api/youtube/analytics') return 'youtube';
+  return null;
+}
+// Analysis and plan previews refuse long text (400) instead of cutting it: their answer is about the whole text, so a
+// result for only part of it would be wrong without saying so. The app's own fields stay well under the limit.
+const tooLong=(value)=>value!=null&&String(value).length>MAX_COMMAND_CHARS;
+const TOO_LONG={ok:false,message:`Message too long. Keep it under ${MAX_COMMAND_CHARS} characters.`};
 async function handleRequest(req,res) {
   if(req.method==='OPTIONS') return json(res,204,{});
   const url=new URL(req.url,`http://${req.headers.host}`);
   const presentsSecret=Boolean(req.headers.authorization||req.headers['x-jarvis-key'])||url.pathname==='/api/access/activate';
   // The right server token or personal key is never blocked; only wrong guesses are.
   if(presentsSecret&&AUTH_GUARD.blocked(req)) return json(res,429,{ok:false,message:'Too many wrong keys from this address. Try again in 15 minutes.'});
+  const limitGroup=rateLimitGroup(url.pathname);
+  if(limitGroup) {
+    const verdict=RATE_LIMIT.take(req,limitGroup);
+    if(!verdict.allowed) { res.setHeader('Retry-After',String(verdict.retryAfterSeconds)); return json(res,429,{ok:false,rateLimited:true,retryAfterSeconds:verdict.retryAfterSeconds,message:`Too many requests from this address. Try again in ${verdict.retryAfterSeconds} seconds.`}); }
+  }
   try {
     if(req.method==='GET'&&url.pathname==='/api/health') return json(res,200,{ok:true,service:'jarvis-backend',version:VERSION,...RELIABILITY.uptime(),keepAlive:keepAliveStatus(),explicitActionsOnly:true,backgroundReplies:false,whatsappBridge:Boolean(WPP_BRIDGE_URL&&WPP_BRIDGE_TOKEN),googleOAuth:googleConfigured(),skills:Object.keys(SKILLS),everydayTools:Object.keys(TOOL_REGISTRY)});
     if(req.method==='GET'&&url.pathname==='/api/interaction/brain') return json(res,200,{ok:true,capabilities:['acknowledgement','follow_up','clarification','emotion_tone','recent_context','opt_in_greeting_preview'],policy:INTERACTION.DEFAULT_POLICY,note:'No background messages or actions are performed.'});
-    if(req.method==='POST'&&url.pathname==='/api/interaction/analyze') { const body=await readBody(req); return json(res,200,INTERACTION.analyze(body)); }
-    if(req.method==='POST'&&url.pathname==='/api/interaction/greeting-preview') { const body=await readBody(req); return json(res,200,{ok:true,preview:INTERACTION.morningGreetingPreview(body)}); }
+    if(req.method==='POST'&&url.pathname==='/api/interaction/analyze') { const body=await readBody(req); if(tooLong(body.text)) return json(res,400,TOO_LONG); return json(res,200,INTERACTION.analyze(body)); }
+    if(req.method==='POST'&&url.pathname==='/api/interaction/greeting-preview') { const body=await readBody(req); if(tooLong(body.profile&&body.profile.displayName)) return json(res,400,TOO_LONG); return json(res,200,{ok:true,preview:INTERACTION.morningGreetingPreview(body)}); }
     if(req.method==='GET'&&url.pathname==='/api/tools') return json(res,200,{ok:true,tools:TOOL_REGISTRY,note:'All tools are explicit-command-only. Live values are returned only from verified provider responses; unavailable values are never guessed.'});
     if(req.method==='GET'&&url.pathname==='/api/connectors/status') return json(res,200,{ok:true,providers:await connectorStatus(),note:'Safe configuration booleans only; secrets and tokens are never returned.'});
     const verifyMatch=url.pathname.match(/^\/api\/connectors\/([A-Za-z]+)\/verify$/);
@@ -360,7 +393,8 @@ async function handleRequest(req,res) {
       if(url.searchParams.get('error')) return json(res,400,{ok:false,message:'Google authorization was not completed'});
       const code=url.searchParams.get('code'); if(!code) return json(res,400,{ok:false,message:'Google authorization code is missing'});
       try { await GOOGLE.secureTokenStore.set(state.provider,await GOOGLE.exchangeCode(code)); res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}); return res.end(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>Connected</title><body style="font:16px system-ui;padding:24px;background:#0b0d12;color:#f1f3f7"><h2>✅ ${state.provider==='gmail'?'Gmail':state.provider==='calendar'?'Google Calendar':'Google Drive'} connected</h2><p>Go back to KALKI and ask, for example: <b>${state.provider==='gmail'?'show my emails':state.provider==='calendar'?'what is on my calendar today':'show my drive files'}</b>.</p></body>`); }
-      catch(error) { return json(res,503,{ok:false,message:error.message}); }
+      // The reason is logged, never sent: it could name server settings. No token or code is ever in the answer.
+      catch(error) { console.error('Google sign-in could not be completed:',error.message); return json(res,503,{ok:false,message:'Google sign-in could not be completed. Open Connectors in the app and tap Connect securely again.'}); }
     }
     // Daily digests for the owner's own chats. Server token only (the daily GitHub workflow sends it).
     const digestRoutes={'/api/automation/morning-digest':DIGEST.SECTIONS,'/api/automation/daily-ai-launch':['ai']};
@@ -407,7 +441,7 @@ async function handleRequest(req,res) {
     }
     if(req.method==='GET'&&url.pathname==='/api/skills') return json(res,200,{ok:true,skills:Object.fromEntries(Object.entries(SKILLS).map(([id,meta])=>[id,{id,...meta,handler:Boolean(SKILL_HANDLERS[id])}]))});
     if(req.method==='GET'&&url.pathname==='/api/intelligence/status') return json(res,200,{ok:true,capabilities:ADVANCED.capabilityStatus(),policy:'explicit consent and approval gates; no autonomous execution'});
-    if(req.method==='POST'&&url.pathname==='/api/intelligence/plan') { const body=await readBody(req); return json(res,200,{ok:true,plan:ADVANCED.preparePlan(body.text)}); }
+    if(req.method==='POST'&&url.pathname==='/api/intelligence/plan') { const body=await readBody(req); if(tooLong(body.text)) return json(res,400,TOO_LONG); return json(res,200,{ok:true,plan:ADVANCED.preparePlan(body.text)}); }
     // Ownership is checked only when the command needs it (Google data, Telegram/Notion, Day Organizer).
     if(req.method==='POST'&&url.pathname==='/api/command') return json(res,200,{ok:true,result:await routeCommand(await readBody(req),{personalKey:req.headers['x-jarvis-key'],isOwner:()=>isOwner(req)})});
     const directSkillRoutes = {'/api/skills/day-organizer':'dayOrganizer','/api/skills/stay-in-touch':'stayInTouch','/api/skills/whatsapp-audio':'whatsappAudioTranscription','/api/skills/unavailable-time-reply-drafts':'unavailableTimeReplyDrafts'};
@@ -419,8 +453,12 @@ async function handleRequest(req,res) {
     if(req.method==='POST'&&url.pathname==='/api/youtube/analytics') { const report=await cachedDailyYouTubeAnalytics(); return json(res,200,{...report,summary:summarizeYouTube(report)}); }
     if(req.method==='POST'&&url.pathname==='/api/whatsapp/send') {
       if(!authorized(req)) return json(res,401,{ok:false,message:'Provider execution requires the server token.'});
-      const body=await readBody(req); if(!body.recipient||!body.message) return json(res,400,{ok:false,message:'recipient and message are required'});
-      return json(res,200,{ok:true,result:await whatsappRequest('/send',{recipient:body.recipient,message:body.message,source:'jarvis-explicit-command'})});
+      const body=await readBody(req);
+      // Plain text only: a recipient (name, number or chat id) up to 100 characters and a message up to 4096 characters.
+      const recipient=typeof body.recipient==='string'?body.recipient.trim():'', text=typeof body.message==='string'?body.message.trim():'';
+      if(!recipient||!text) return json(res,400,{ok:false,message:'recipient and message are required'});
+      if(recipient.length>100||text.length>4096) return json(res,400,{ok:false,message:'recipient must be at most 100 characters and message at most 4096.'});
+      return json(res,200,{ok:true,result:await whatsappRequest('/send',{recipient,message:text,source:'jarvis-explicit-command'})});
     }
     return json(res,404,{ok:false,message:'Not found'});
   } catch(error) {

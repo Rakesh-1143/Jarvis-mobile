@@ -12,7 +12,8 @@
     const setKey = (v) => { try { v ? localStorage.setItem(KEY_STORAGE, v) : localStorage.removeItem(KEY_STORAGE); } catch (_) { /* storage blocked */ } };
 
     async function call(body) {
-        const r = await fetch(COMMAND_URL, {
+        // backend-fetch.js: a 75 s limit, and a "waking the server" note after 5 s.
+        const r = await (window.KalkiBackend ? window.KalkiBackend.fetch : fetch)(COMMAND_URL, {
             method: "POST",
             headers: { "Content-Type": "application/json", "X-Jarvis-Key": getKey() },
             body: JSON.stringify(body)
