@@ -440,13 +440,15 @@ document.addEventListener("DOMContentLoaded", () => {
             finishVoiceTurn();
             return;
         }
-        if (/whats?app/i.test(commandText) && handleLocalCommand(userText)) {
+        // A message with a file attached goes to the AI (a shared "WhatsApp Image …" file is not a WhatsApp command).
+        const attaching = Boolean(window.kalkiPendingFile);
+        if (!attaching && /whats?app/i.test(commandText) && handleLocalCommand(userText)) {
             finishVoiceTurn();
             return;
         }
         // Telegram / Notion commands, and "yes" / "no" for a message waiting to be sent (frontend/personal-connectors.js).
         // A question that only mentions Telegram/Notion ("what is notion") comes back explicitOnly with no message: the AI answers it.
-        if (window.KalkiConnectors?.wants(commandText)) {
+        if (!attaching && window.KalkiConnectors?.wants(commandText)) {
             let handled = true;
             try {
                 const result = await window.KalkiConnectors.handle(commandText);
@@ -753,7 +755,9 @@ document.addEventListener("DOMContentLoaded", () => {
             // The composer is a one-line input (it drops line breaks), so the parts are joined with " · ".
             const parts = [`${action} this shared content.`];
             if (shared.title) parts.push(`Title: ${shared.title}`);
-            parts.push(shared.text ? `Content: ${String(shared.text).replace(/\s*\n\s*/g, " ")}` : "Content: Shared file content is available for review in the originating app.");
+            // A shared image/PDF/text file that is attached to the next message (frontend/share-attach.js) is named instead.
+            const attached = window.KalkiShareAttach?.contentLine(shared);
+            parts.push(shared.text ? `Content: ${String(shared.text).replace(/\s*\n\s*/g, " ")}` : attached || "Content: Shared file content is available for review in the originating app.");
             if (messageInput) { messageInput.value = `${parts.join(" · ")} · [Draft — review and press Send to approve]`; messageInput.focus(); }
             showMessage("KALKI", `${action} draft prepared. Review it in the composer; no action was sent or executed.`, "ai");
         }));

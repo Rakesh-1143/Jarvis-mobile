@@ -94,10 +94,15 @@ final class AutomationStore {
             long step = stepFor(r.optString("repeat", "none")), at = r.optLong("at");
             // Quiet time that ended while the phone was off: turn the sound back on now, never leave it silent.
             if (at <= now && step <= 0 && Quiet.KIND.equals(r.optString("kind"))) { try { r.put("at", now + 5000); } catch (Exception ex) { ErrorLog.ignored("AutomationStore.rescheduleAll", ex); } keep.put(r); continue; }
-            // A WhatsApp message due while the phone was off: send it if it is only a little late, else say it wasn't sent.
+            // A WhatsApp message due while the phone was off: send it if it is only a little late, else say it wasn't sent
+            // (a repeating one then waits for its next time, so there's never a burst of late sends).
             if (at <= now && ScheduledMessages.KIND.equals(r.optString("kind"))) {
                 if (ScheduledMessages.stillSend(at, now)) { try { r.put("at", now + 5000); } catch (Exception ex) { ErrorLog.ignored("AutomationStore.rescheduleAll", ex); } keep.put(r); }
-                else ScheduledSender.missed(c, r);
+                else {
+                    ScheduledSender.missed(c, r); // once, as "tap to send", even if several days were missed
+                    JSONObject next = RepeatingMessages.following(r, now); // a repeating one goes on from its next time
+                    if (next != null) keep.put(next);
+                }
                 continue;
             }
             // A one-time reminder that came due while the phone was off: show it now, marked late, instead of losing it.
@@ -109,6 +114,25 @@ final class AutomationStore {
         }
         save(c, keep);
         for (int i = 0; i < keep.length(); i++) schedule(c, keep.optJSONObject(i));
+    }
+
+    /**
+     * After the phone's time zone changes (travel): each repeating WhatsApp message keeps its clock time in the new zone
+     * ("every day at 9" is 9 AM where the phone is now). Its id stays, so the new alarm replaces the old one. Returns how
+     * many moved. Plain reminders keep their time: they save no clock time to work it out again.
+     */
+    static synchronized int retimeRepeats(Context c) {
+        JSONArray a = all(c); long now = System.currentTimeMillis();
+        java.util.List<JSONObject> moved = new java.util.ArrayList<>();
+        for (int i = 0; i < a.length(); i++) {
+            JSONObject r = a.optJSONObject(i); long at = RepeatingMessages.retimed(r, now);
+            if (at <= 0) continue;
+            try { r.put("at", at); moved.add(r); } catch (Exception ex) { ErrorLog.ignored("AutomationStore.retimeRepeats", ex); }
+        }
+        if (moved.isEmpty()) return 0;
+        save(c, a);
+        for (JSONObject r : moved) schedule(c, r);
+        return moved.size();
     }
 
     /** How late a missed one-time reminder may still be shown after the phone comes back on. */

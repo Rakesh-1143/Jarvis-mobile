@@ -76,10 +76,16 @@
         <activity android:name=".UnlockActivity" android:exported="false" android:excludeFromRecents="true" android:showWhenLocked="true" android:turnScreenOn="true" android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <!-- "Talk to KALKI" launcher shortcut: starts one command (like the assist gesture) and closes at once. -->
         <activity android:name=".TalkActivity" android:exported="false" android:excludeFromRecents="true" android:noHistory="true" android:taskAffinity="" android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <!-- "KALKI" Quick Settings tile: a tap opens TalkActivity (starts one command), lit while "Hey Jarvis" runs. -->
+        <service android:name=".JarvisTile" android:exported="true" android:label="KALKI" android:icon="@android:drawable/ic_btn_speak_now" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+        </service>
         <activity android:name=".LaunchActivity" android:exported="false" android:excludeFromRecents="true" android:noHistory="true" android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <receiver android:name=".BootReceiver" android:exported="true">
             <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /></intent-filter>
             <intent-filter><action android:name="android.intent.action.MY_PACKAGE_REPLACED" /></intent-filter>
+            <!-- Exempt from the implicit-broadcast limits; protected, so only Android sends it. -->
+            <intent-filter><action android:name="android.intent.action.TIMEZONE_CHANGED" /></intent-filter>
         </receiver>
         <!-- Exported so Android's assistant settings gear can open it. Read-only status screen. -->
         <activity android:name=".AssistantSetupActivity" android:exported="true" android:label="Jarvis setup" android:screenOrientation="portrait" />

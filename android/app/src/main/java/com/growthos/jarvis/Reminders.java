@@ -126,6 +126,13 @@ final class Reminders {
         return new long[]{c.getTimeInMillis(), repeat};
     }
 
+    /** True when the request has a word {@link #matches} counts (3+ letters, not "the", "my"…). */
+    static boolean hasWords(String request) {
+        for (String w : request.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9 ]", " ").trim().split("\\s+"))
+            if (w.length() >= 3 && !w.matches("(?:the|my|about|for|reminder|reminders)")) return true;
+        return false;
+    }
+
     /** True when every word of the request (3+ letters) is in the reminder text: "medicine" finds "take medicine". */
     static boolean matches(String text, String request) {
         String t = " " + text.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9 ]", " ") + " ";

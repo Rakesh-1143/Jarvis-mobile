@@ -4,10 +4,18 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 
-/** After a restart or an app update: sets KALKI reminders again (Android forgets alarms) and brings listening back if the user had it on. */
+/**
+ * After a restart or an app update: sets KALKI reminders again (Android forgets alarms) and brings listening back if the
+ * user had it on. After a time zone change: moves repeating WhatsApp messages to their clock time in the new zone.
+ */
 public final class BootReceiver extends BroadcastReceiver {
     @Override public void onReceive(Context c, Intent i) {
         String a = i == null ? null : i.getAction();
+        // Travel to another time zone: "every day at 9" messages go at 9 where the phone is now.
+        if (Intent.ACTION_TIMEZONE_CHANGED.equals(a)) {
+            try { AutomationStore.retimeRepeats(c); } catch (Exception ex) { ErrorLog.ignored("BootReceiver.timeZone", ex); }
+            return;
+        }
         if (!Intent.ACTION_BOOT_COMPLETED.equals(a) && !Intent.ACTION_MY_PACKAGE_REPLACED.equals(a)) return;
         try { AutomationStore.rescheduleAll(c); } catch (Exception ex) { ErrorLog.ignored("BootReceiver.onReceive", ex); }
         // A scheduled WhatsApp message that was being sent when the phone restarted or the app updated.

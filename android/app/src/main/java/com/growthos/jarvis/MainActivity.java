@@ -47,16 +47,37 @@ public final class MainActivity extends Activity {
             CharSequence title=i.getCharSequenceExtra(Intent.EXTRA_TITLE), text=i.getCharSequenceExtra(Intent.EXTRA_TEXT);
             if(title!=null)p.put("title",title.toString()); if(text!=null)p.put("text",text.toString()); JSONArray fs=new JSONArray(); ClipData clip=i.getClipData();
             if(clip!=null)for(int n=0;n<clip.getItemCount();n++)addShareUri(fs,clip.getItemAt(n).getUri(),i.getType()); else {Uri stream=i.getParcelableExtra(Intent.EXTRA_STREAM);if(stream!=null)addShareUri(fs,stream,i.getType());}
-            p.put("files",fs);p.put("previewOnly",true);pendingShareJson=p.toString();dispatchPendingShare();
+            p.put("files",fs);p.put("previewOnly",true);
+            // Read a stream only when the sender granted it (a share made with startActivity sets this for its uris), so KALKI never
+            // reads something with its own permissions that the sending app couldn't read itself.
+            final int seq=++shareSeq;List<Uri> streams=(i.getFlags()&Intent.FLAG_GRANT_READ_URI_PERMISSION)!=0?readableStreams(fs):new ArrayList<>();
+            if(streams.isEmpty()){pendingShareJson=p.toString();pendingShareSmall=null;dispatchPendingShare();return;}
+            // Read the first image/PDF/text file off the main thread, then show the preview with its content attached.
+            final String shareType=i.getType();final ContentResolver cr=getContentResolver();final String pkg=getPackageName();
+            new Thread(()->{JSONObject c=null;for(int n=0;n<streams.size()&&n<10&&c==null;n++)c=ShareContent.read(cr,streams.get(n),shareType,pkg);final JSONObject found=c;runOnUiThread(()->finishShare(seq,p,found));},"kalki-share-read").start();
         } catch(Exception ignored){Toast.makeText(this,"Unable to preview shared content",Toast.LENGTH_SHORT).show();}
     }
+    /** Bumped for every share, so a slow read of an older share never replaces a newer one. */
+    private int shareSeq;
+    /** The shared content:// streams of other apps, in order (file:// paths and KALKI's own files are left out). */
+    private List<Uri> readableStreams(JSONArray fs){List<Uri> out=new ArrayList<>();String pkg=getPackageName();for(int n=0;n<fs.length();n++){Uri u=Uri.parse(fs.optJSONObject(n).optString("uri"));if(ShareContent.readable(u.getScheme(),u.getAuthority(),pkg))out.add(u);}return out;}
+    private void finishShare(int seq,JSONObject p,JSONObject content){if(seq!=shareSeq)return;String small=null;
+        try{if(content!=null){if(!content.has("skipped"))small=ShareContent.withoutContent(p,content.optString("name"),content.optString("mimeType")).toString();p.put(content.has("skipped")?"contentSkipped":"content",content);JSONArray fs=p.optJSONArray("files");
+            // The provider's display name ("report.pdf") reads better than the last part of the uri ("1234").
+            String src=content.optString("uri");if(fs!=null)for(int n=0;n<fs.length();n++){JSONObject f=fs.getJSONObject(n);if(src.equals(f.optString("uri"))){f.put("name",content.optString("name"));break;}}content.remove("uri");}}
+        catch(Exception ex){ErrorLog.ignored("MainActivity.finishShare",ex);}
+        // A big file can run out of memory as JSON: then only its name goes, marked too big.
+        try{pendingShareJson=p.toString();pendingShareSmall=small;}catch(OutOfMemoryError ex){ErrorLog.ignored("MainActivity.finishShare",ex);pendingShareJson=small;pendingShareSmall=null;}
+        dispatchPendingShare();}
+    /** The pending share without its file content, sent if the full one runs out of memory on its way to the page. */
+    private String pendingShareSmall;
     private void addShareUri(JSONArray fs,Uri u,String type)throws Exception{if(u==null)return;JSONObject f=new JSONObject();f.put("uri",u.toString());f.put("name",u.getLastPathSegment()==null?"Shared item":u.getLastPathSegment());f.put("mimeType",type==null?"application/octet-stream":type);fs.put(f);}
     /** A file picked with "Choose PDF/source/image": shown like a shared file (name and type only; the page never reads it). */
     private void showChosenFile(Uri u){if(u==null)return;try{String type=getContentResolver().getType(u),name=null;
         try(Cursor c=getContentResolver().query(u,new String[]{android.provider.OpenableColumns.DISPLAY_NAME},null,null,null)){if(c!=null&&c.moveToFirst())name=c.getString(0);}catch(Exception ex){ErrorLog.ignored("MainActivity.showChosenFile",ex);}
         JSONArray fs=new JSONArray();addShareUri(fs,u,type);if(name!=null&&!name.trim().isEmpty())fs.getJSONObject(0).put("name",name.trim());
         JSONObject p=new JSONObject();p.put("mimeType",type==null?"application/octet-stream":type);p.put("title",fs.getJSONObject(0).getString("name"));p.put("files",fs);p.put("previewOnly",true);
-        pendingShareJson=p.toString();dispatchPendingShare();}catch(Exception ex){ErrorLog.ignored("MainActivity.showChosenFile",ex);}}
+        pendingShareJson=p.toString();pendingShareSmall=null;dispatchPendingShare();}catch(Exception ex){ErrorLog.ignored("MainActivity.showChosenFile",ex);}}
     /**
      * Keeps the phone's AI key (used by voice commands) in step with the key saved on KALKI's own page: a new key typed on
      * the page is copied to the phone, a key removed on the page is removed from the phone, and a key removed in Jarvis
@@ -70,7 +91,9 @@ public final class MainActivity extends Activity {
     private boolean pageReady;
     /** The share preview lives on the main page only (not on Connectors or Settings). */
     private boolean onHomePage(){String u=webView.getUrl();String path=u==null?null:Uri.parse(u).getPath();return path==null||path.endsWith("/")||path.endsWith("/index.html");}
-    private void dispatchPendingShare(){if(webView==null||pendingShareJson==null||!pageReady||!onAppPage||!onHomePage())return;String q=JSONObject.quote(pendingShareJson);pendingShareJson=null;webView.post(()->webView.evaluateJavascript("window.dispatchEvent(new CustomEvent('kalki-share',{detail:JSON.parse("+q+")}));",null));}
+    private void dispatchPendingShare(){if(webView==null||pendingShareJson==null||!pageReady||!onAppPage||!onHomePage())return;final String json=pendingShareJson,small=pendingShareSmall;pendingShareJson=null;pendingShareSmall=null;
+        webView.post(()->{try{webView.evaluateJavascript(shareScript(json),null);}catch(OutOfMemoryError ex){ErrorLog.ignored("MainActivity.dispatchPendingShare",ex);if(small!=null)webView.evaluateJavascript(shareScript(small),null);}});}
+    private static String shareScript(String json){return "window.dispatchEvent(new CustomEvent('kalki-share',{detail:JSON.parse("+JSONObject.quote(json)+")}));";}
     private void dispatch(String event,String value){if(webView==null)return;webView.post(()->webView.evaluateJavascript("window.dispatchEvent(new CustomEvent("+JSONObject.quote(event)+",{detail:"+JSONObject.quote(value)+"}));",null));}
     private String JSONObjectQuote(String s){return org.json.JSONObject.quote(s);}
     @Override protected void onStart(){super.onStart();syncAiKey();

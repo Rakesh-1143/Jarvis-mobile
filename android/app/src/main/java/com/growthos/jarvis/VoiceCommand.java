@@ -159,7 +159,7 @@ public final class VoiceCommand {
         if (later) {
             if (ScheduledMessages.isList(t)) return new VoiceCommand(Type.SCHEDULED_LIST, "");
             String cancel = ScheduledMessages.cancelTarget(t);
-            if (cancel != null) return new VoiceCommand(Type.SCHEDULED_CANCEL, cancel);
+            if (cancel != null) return new VoiceCommand(Type.SCHEDULED_CANCEL, cancel, ScheduledMessages.cancelWords(t));
             String[] sl = ScheduledMessages.parse(t);
             if (sl != null) { VoiceCommand v = new VoiceCommand(Type.SEND_LATER, sl[1], sl[2]); v.when = sl[0]; return v; }
         }

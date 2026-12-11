@@ -23,7 +23,7 @@ final class ScheduledMessageCommands {
         switch (c.type) {
             case SEND_LATER: sendLater(heard, c, guesses); return;
             case SCHEDULED_LIST: list(heard); return;
-            default: cancel(heard, c.target);
+            default: cancel(heard, c.target, c.message);
         }
     }
 
@@ -38,7 +38,8 @@ final class ScheduledMessageCommands {
             return;
         }
         long now = System.currentTimeMillis();
-        String problem = ScheduledMessages.problem(ScheduledMessages.at(c.when, now), now);
+        // A repeating one ("every day at 9") always has a next time within a week.
+        String problem = RepeatingMessages.isRepeat(c.when) ? null : ScheduledMessages.problem(ScheduledMessages.at(c.when, now), now);
         if ("soon".equals(problem)) { s.say("Boss, that's less than a minute away. Say: send a message to " + c.target + ", to send it now.", s::endInteraction); return; }
         if ("far".equals(problem)) { s.say("Boss, I can schedule messages up to 7 days ahead.", s::endInteraction); return; }
 
@@ -88,19 +89,27 @@ final class ScheduledMessageCommands {
         }));
     }
 
-    /** "Boss, in 10 minutes I'll send hi to Ravi Kumar on WhatsApp. Okay?" Saved only after a clear yes. */
+    /**
+     * "Boss, in 10 minutes I'll send hi to Ravi Kumar on WhatsApp. Okay?", or for a repeating one "Boss, every day at
+     * 9:00 AM I'll send good morning to Amma on WhatsApp, starting tomorrow at 9:00 AM. Okay?" Saved only after a clear yes.
+     */
     private void confirm(String heard, String when, AppMatcher.App person, String pkg, String text) {
         long now = System.currentTimeMillis();
+        boolean repeat = RepeatingMessages.isRepeat(when);
         String said = ScheduledMessages.describe(ScheduledMessages.at(when, now), now);
-        s.say("Boss, " + said + " I'll send " + text + " to " + person.label + " on WhatsApp. Okay?", () -> s.listen(r -> {
+        String ask = repeat ? "Boss, " + RepeatingMessages.describe(when) + " I'll send " + text + " to " + person.label + " on WhatsApp, starting " + said + ". Okay?"
+                : "Boss, " + said + " I'll send " + text + " to " + person.label + " on WhatsApp. Okay?";
+        s.say(ask, () -> s.listen(r -> {
             boolean yes = false;
             for (String g : r) if (g != null && (VoiceCommand.isYes(g) || g.trim().toLowerCase(java.util.Locale.ROOT).matches("(?:yes\\s+)?(?:schedule it|save it|ok(?:ay)? schedule)"))) { yes = true; break; }
             if (!yes) { s.remember(heard, "send later: not confirmed"); s.say("Okay Boss, not scheduled.", s::endInteraction); return; }
             long t = System.currentTimeMillis(), at = ScheduledMessages.at(when, t); // "in 10 minutes" counts from the yes
             try {
-                JSONObject saved = ScheduledSender.save(s, person.label, person.packageName, pkg, text, at);
-                s.remember(heard, "scheduled WhatsApp to " + person.label + " " + ScheduledMessages.describe(at, t));
-                StringBuilder b = new StringBuilder("Done, Boss. I'll send it ").append(ScheduledMessages.describe(at, t)).append(".");
+                JSONObject saved = ScheduledSender.save(s, person.label, person.packageName, pkg, text, at, repeat ? when : null);
+                String whenSaid = repeat ? RepeatingMessages.describe(when) + ", starting " + ScheduledMessages.describe(at, t) : ScheduledMessages.describe(at, t);
+                s.remember(heard, "scheduled WhatsApp to " + person.label + " " + whenSaid);
+                StringBuilder b = new StringBuilder("Done, Boss. I'll send it ").append(whenSaid).append(".");
+                if (repeat) b.append(" Each time I'll count down 10 seconds first, so you can cancel it. Say: cancel the message to ").append(person.label).append(", to stop it.");
                 android.app.KeyguardManager km = (android.app.KeyguardManager) s.getSystemService(android.content.Context.KEYGUARD_SERVICE);
                 if (!WhatsAppSender.isOn(s)) b.append(" Jarvis control is off. If they have a WhatsApp notification on your phone then, I'll send it as a reply to it by itself; otherwise I'll show a notification and you tap send. Turn on Jarvis control in Jarvis setup to always send it by itself.");
                 else if (!WhatsAppSender.running()) b.append(" Jarvis control is switched on but Android has stopped it. Turn it off and on again in accessibility settings, or I can't press send.");
@@ -117,21 +126,22 @@ final class ScheduledMessageCommands {
     // ---------- list and cancel ----------
 
     private void list(String heard) {
-        List<JSONObject> all = ScheduledSender.pending(s);
+        List<JSONObject> all = RepeatingMessages.oneEach(ScheduledSender.pending(s));
         s.remember(heard, "listed " + all.size() + " scheduled messages");
         if (all.isEmpty()) { s.say("Boss, you have no scheduled WhatsApp messages. Say: after 10 minutes, send a message to Ravi saying hi.", s::endInteraction); return; }
         long now = System.currentTimeMillis();
         StringBuilder b = new StringBuilder("Boss, you have ").append(all.size()).append(all.size() == 1 ? " scheduled WhatsApp message. " : " scheduled WhatsApp messages. ");
         for (int i = 0; i < Math.min(5, all.size()); i++) {
             JSONObject o = all.get(i);
-            b.append("To ").append(o.optString("to")).append(", ").append(ScheduledMessages.describe(o.optLong("at"), now)).append(": ").append(o.optString("message")).append(". ");
+            b.append("To ").append(o.optString("to")).append(", ").append(RepeatingMessages.when(o, now)).append(": ").append(o.optString("message")).append(". ");
         }
         if (all.size() > 5) b.append("And ").append(all.size() - 5).append(" more.");
         s.say(b.toString().trim(), s::endInteraction);
     }
 
-    private void cancel(String heard, String target) {
-        List<JSONObject> all = ScheduledSender.pending(s);
+    /** words: "good morning" or "9 am" in "cancel the good morning / 9 am message to Amma" (picks among that person's messages), or "". */
+    private void cancel(String heard, String target, String words) {
+        List<JSONObject> pending = ScheduledSender.pending(s), all = RepeatingMessages.oneEach(pending);
         if (all.isEmpty()) { s.remember(heard, "no scheduled messages to cancel"); s.say("Boss, you have no scheduled WhatsApp messages.", s::endInteraction); return; }
         List<JSONObject> gone = new ArrayList<>();
         if ("all".equals(target)) gone.addAll(all);
@@ -147,10 +157,24 @@ final class ScheduledMessageCommands {
             if (hits.isEmpty()) { s.remember(heard, "no scheduled message to " + target); s.say("Boss, there's no scheduled message to " + target + ".", s::endInteraction); return; }
             if (people.size() > 1) { s.say(ScheduledMessages.askWhich(target, new ArrayList<>(people)) + " Say: cancel the message to, and the full name.", s::endInteraction); return; }
             for (int i : hits) gone.add(all.get(i));
+            if (words != null && !words.isEmpty()) { // "the good morning / 9 am / Monday message": only that one
+                List<JSONObject> picked = ScheduledMessages.pick(gone, words);
+                if (picked.isEmpty()) {
+                    String to = gone.get(0).optString("to");
+                    s.remember(heard, "no scheduled message to " + to + " with those words");
+                    s.say("Boss, I couldn't find that message to " + to + ". Say: list my scheduled messages, or: cancel the message to " + to + ".", s::endInteraction);
+                    return;
+                }
+                gone = picked;
+            }
         }
-        for (JSONObject o : gone) ScheduledSender.cancel(s, o.optString("id"));
+        // A repeating message stops for good: its next time and one counting down right now (same series) both go.
+        java.util.Set<String> series = new java.util.HashSet<>();
+        for (JSONObject o : gone) series.add(RepeatingMessages.series(o));
+        boolean repeating = false;
+        for (JSONObject o : pending) if (series.contains(RepeatingMessages.series(o))) { repeating |= RepeatingMessages.repeats(o); ScheduledSender.cancel(s, o.optString("id")); }
         s.remember(heard, "cancelled " + gone.size() + " scheduled messages");
-        s.say(gone.size() == 1 ? "Okay Boss, I won't send the message to " + gone.get(0).optString("to") + "."
+        s.say(gone.size() == 1 ? "Okay Boss, I won't send the message to " + gone.get(0).optString("to") + (repeating ? " any more." : ".")
                 : "Okay Boss, cancelled " + gone.size() + " scheduled messages.", s::endInteraction);
     }
 }
