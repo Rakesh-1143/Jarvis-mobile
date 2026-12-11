@@ -105,4 +105,13 @@ public class ListenPolicyTest {
         assertEquals("CALL_CONTROL [end]", said("hang up"));
         assertEquals("VOLUME [mute]", said("mute"));
     }
+
+    @Test public void anUnverifiedWakeOverJarvissVoiceOnlyStopsTheTalk() {
+        assertEquals(ListenPolicy.WakeAction.WAKE, ListenPolicy.afterVoiceCheck(true, false, true));
+        assertEquals(ListenPolicy.WakeAction.WAKE, ListenPolicy.afterVoiceCheck(true, true, true));
+        // The owner can always interrupt; someone else only silences Jarvis and gives no command.
+        assertEquals(ListenPolicy.WakeAction.HUSH, ListenPolicy.afterVoiceCheck(false, true, true));
+        assertEquals(ListenPolicy.WakeAction.IGNORE, ListenPolicy.afterVoiceCheck(false, true, false));
+        assertEquals(ListenPolicy.WakeAction.IGNORE, ListenPolicy.afterVoiceCheck(false, false, true));
+    }
 }

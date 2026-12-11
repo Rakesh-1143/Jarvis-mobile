@@ -240,7 +240,7 @@ final class ScheduledSender {
         String pkg = pkgFor(c, r);
         if (pkg == null) return false;
         if (!JarvisNotifications.connected()) { log(c, r, "no notification access, so I can't reply from the lock screen"); return false; }
-        if (!JarvisNotifications.replyTo(c, pkg, r.optString("to"), r.optString("message"))) {
+        if (!JarvisNotifications.replyTo(c, pkg, r.optString("to"), r.optString("number"), r.optString("message"))) {
             log(c, r, "no WhatsApp notification from " + r.optString("to") + " to reply to");
             return false;
         }

@@ -193,7 +193,7 @@ public final class JarvisNotifications extends NotificationListenerService {
      * nothing is unlocked and WhatsApp is not opened. Only a one-to-one chat whose title is exactly the contact's
      * name, never a group, and only when exactly one chat matches. Returns false when there is no such notification.
      */
-    static boolean replyTo(Context c, String pkg, String name, String text) {
+    static boolean replyTo(Context c, String pkg, String name, String number, String text) {
         JarvisNotifications s = instance;
         if (s == null || pkg == null || name == null || text == null || text.trim().isEmpty()) return false;
         StatusBarNotification[] all;
@@ -211,6 +211,7 @@ public final class JarvisNotifications extends NotificationListenerService {
             CharSequence conv = x.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE);
             if (conv != null && conv.length() > 0 && !ScheduledMessages.sameChat(conv.toString(), name)) continue; // a group
             if (!ScheduledMessages.sameChat(String.valueOf(x.getCharSequence(Notification.EXTRA_TITLE, "")), name)) continue;
+            if (Boolean.FALSE.equals(ScheduledMessages.sameNumber(number, no.getShortcutId(), n.getTag(), n.getKey()))) continue; // same name, other person
             Notification.Action a = replyAction(no);
             if (a == null) continue;
             String key = no.getShortcutId() != null ? no.getShortcutId() : n.getKey();

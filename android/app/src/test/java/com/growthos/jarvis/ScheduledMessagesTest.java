@@ -181,4 +181,12 @@ public class ScheduledMessagesTest {
         assertTrue(ScheduledMessages.controlProblem(false, false, 30L * 24 * 60 * 60_000L).contains("Jarvis control is off"));
         assertTrue(ScheduledMessages.controlProblem(false, false, -1).contains("Jarvis control is off"));
     }
+
+    @Test public void aNotificationReplyNeverGoesToAnotherNumberWithTheSameName() {
+        assertEquals(Boolean.TRUE, ScheduledMessages.sameNumber("+91 98765 43210", "919876543210@s.whatsapp.net"));
+        assertEquals(Boolean.TRUE, ScheduledMessages.sameNumber("9876543210", null, "0|com.whatsapp|1|919876543210@s.whatsapp.net|10012"));
+        assertEquals(Boolean.FALSE, ScheduledMessages.sameNumber("9876543210", "919999911111@s.whatsapp.net"));
+        assertNull(ScheduledMessages.sameNumber("9876543210", "some-shortcut", null));
+        assertNull(ScheduledMessages.sameNumber("", "919876543210@s.whatsapp.net"));
+    }
 }

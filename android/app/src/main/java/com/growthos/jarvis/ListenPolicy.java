@@ -55,6 +55,19 @@ final class ListenPolicy {
      */
     static boolean conversationWithoutWake(boolean voiceIdOn, boolean fastListening) { return !voiceIdOn || fastListening; }
 
+    /** What a "Hey Jarvis" does after the voice ID / noisy place check. */
+    enum WakeAction { WAKE, HUSH, IGNORE }
+
+    /**
+     * passed = the voice ID / noisy place check let it through (or is off). A "Hey Jarvis" that failed while Jarvis was
+     * talking can't be judged fairly (Jarvis's own voice is in the clip), so it only stops Jarvis talking (HUSH): the
+     * owner can always interrupt, but someone else can never give a command that way. Otherwise a failed check is ignored.
+     */
+    static WakeAction afterVoiceCheck(boolean passed, boolean jarvisTalking, boolean bargeInOn) {
+        if (passed) return WakeAction.WAKE;
+        return jarvisTalking && bargeInOn ? WakeAction.HUSH : WakeAction.IGNORE;
+    }
+
     /** Lower music and videos while Jarvis listens or talks, so the command is heard and the reply is clear. */
     static boolean duckMedia(boolean musicActive, int audioMode) { return musicActive && !inCall(audioMode); }
 

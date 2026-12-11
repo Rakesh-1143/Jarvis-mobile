@@ -353,6 +353,25 @@ final class ScheduledMessages {
      * Whether a WhatsApp notification title is the one-to-one chat with this contact: "Ravi Kumar" or
      * "Ravi Kumar (3 messages)" for "Ravi Kumar", ignoring case. Never a near match: a reply must go to the exact person.
      */
+    /**
+     * Whether a WhatsApp notification's chat id (its shortcut id, tag or key, which hold "919876543210@s.whatsapp.net"
+     * for a one-to-one chat) is this phone number: TRUE or FALSE, or null when none of them holds a chat id. Two
+     * contacts with the same name must never get each other's message, so a different number always loses.
+     */
+    static Boolean sameNumber(String number, String... ids) {
+        String want = number == null ? "" : number.replaceAll("\\D", "");
+        if (want.length() < 7) return null;
+        for (String id : ids) {
+            if (id == null) continue;
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d{7,15})@(?:s\\.whatsapp\\.net|c\\.us)").matcher(id);
+            if (!m.find()) continue;
+            String got = m.group(1);
+            int n = Math.min(10, Math.min(got.length(), want.length()));
+            return got.substring(got.length() - n).equals(want.substring(want.length() - n));
+        }
+        return null;
+    }
+
     static boolean sameChat(String title, String name) {
         if (title == null || name == null) return false;
         String t = title.replaceFirst("\\s*\\(\\d+\\s+(?:new\\s+)?messages?\\)\\s*$", "").trim();

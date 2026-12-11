@@ -232,6 +232,9 @@ public final class WakeWordService extends Service {
         instance = this;
         MyVoice.warmUp(this);
         FastEars.warmUp(this);
+        // A scheduled WhatsApp message Android interrupted (the app was killed mid-countdown): carry on with it now,
+        // not only after a reboot or when Jarvis control reconnects (it may be off).
+        try { ScheduledSender.resume(this); } catch (Exception ex) { ErrorLog.ignored("WakeWordService.resume", ex); }
         try { registerReceiver(unlockReceiver, new android.content.IntentFilter(Intent.ACTION_USER_PRESENT)); } catch (Exception ex) { ErrorLog.ignored("WakeWordService.onCreate", ex); }
         try {
             android.content.IntentFilter f = new android.content.IntentFilter();
@@ -469,15 +472,15 @@ public final class WakeWordService extends Service {
                     gate.confirmed(now);
                 } else if (verdict != WakeGate.Verdict.WAKE) continue;
                 // Voice ID and noisy place mode: "Hey Jarvis" from someone else, or from across a loud room, is ignored.
-                // Not while Jarvis is talking: the clip then holds Jarvis's own voice, and the owner could never interrupt it
-                // ("Hey Jarvis, stop"). In fast listening the command after it is still checked against the owner's voice.
-                boolean selfHeard = mode == Mode.RESPONDING || echo;
-                String turnedAway = (owner == null && !noisyOn) || selfHeard ? null : OwnerVoice.wakeGate(this, owner, noisyOn, preroll.tail(OwnerVoice.WAKE_CHECK_CHUNKS), engine.backgroundDb());
-                if (turnedAway != null) {
-                    Log.i(TAG, "wake ignored: " + turnedAway);
+                // Voice ID and noisy place mode: "Hey Jarvis" from someone else, or from across a loud room, is ignored.
+                String turnedAway = owner == null && !noisyOn ? null : OwnerVoice.wakeGate(this, owner, noisyOn, preroll.tail(OwnerVoice.WAKE_CHECK_CHUNKS), engine.backgroundDb());
+                ListenPolicy.WakeAction action = ListenPolicy.afterVoiceCheck(turnedAway == null, mode == Mode.RESPONDING && (speakingId != null || echo), bargeOn);
+                if (action != ListenPolicy.WakeAction.WAKE) {
+                    Log.i(TAG, (action == ListenPolicy.WakeAction.HUSH ? "wake over Jarvis's voice, unverified: only stopping the talk: " : "wake ignored: ") + turnedAway);
                     gate.quietFrom(now);
                     engine.reset();
                     if (confirmed != null) confirmed.close();
+                    if (action == ListenPolicy.WakeAction.HUSH) main.post(this::hush);
                     continue;
                 }
                 Log.i(TAG, String.format(Locale.US, "wake: model score %.2f, voice match %.2f, loudness %.0f dBFS", score, match, liveDb));
@@ -674,6 +677,18 @@ public final class WakeWordService extends Service {
         remember("", "interrupted by \"Hey Jarvis\"");
         speech.stopTalking();
         onWake(score);
+    }
+
+    /**
+     * "Hey Jarvis" over Jarvis's own voice that voice ID couldn't confirm: stop talking, take no command.
+     * The owner says "Hey Jarvis" again (now checked properly) to give one.
+     */
+    private void hush() {
+        if (mode != Mode.RESPONDING || stopping) return;
+        remember("", "stopped talking: \"Hey Jarvis\" over my voice couldn't be checked as yours; say it again for a command");
+        speech.stopTalking();
+        turn++;
+        endInteraction();
     }
 
     /** Used by VoiceBus.interrupt(). */
