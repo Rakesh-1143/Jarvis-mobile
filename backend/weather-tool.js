@@ -12,13 +12,26 @@ const WHEN_WORDS = /(?:^|\s)(?:(?:in|at|for|during|over|by|on|through)\s+)?(?:(?
 const FILLER = new Set(('what whats how hows is are was will be it its the a an today todays tomorrow tomorrows tonight like forecast current '
   + 'currently now right live local here there this outside tell me my show check give get please report update updates info details condition '
   + 'conditions and of about in at for on to going rain weather temperature hey hi ok okay kalki jarvis do you know can could say').split(' '));
-/** "Delhi weather" -> "Delhi"; "weather mumbai today" -> "mumbai": the words before "weather", else after it, without filler. */
+// Words that show the sentence is about the weather itself, not a place: "why is the weather so bad", "is the weather nice".
+const NOT_PLACE = new Set(('why when where which who whose i im we you he she they us them our your his her their these those so very too '
+  + 'really much more less such same nice good bad great lovely terrible awful horrible beautiful perfect pleasant gloomy crazy weird hot cold '
+  + 'warm cool humid dry wet sunny rainy cloudy windy stormy snowy foggy love hate likes feel feels feeling looks looking look seems seem '
+  + 'not no any some all just also still even than then if but or because space app apps widget channel news map radar station alert alerts '
+  + 'search find open launch play set turn start stop call text send share note remind add message whatsapp email '
+  + 'city town area place location home village').split(' '));
+/** "Delhi weather" -> "Delhi"; "weather mumbai today" -> "mumbai": the words before "weather", or after it, without filler.
+ *  Words on both sides, or a word that can't be part of a place name, mean no place was said. */
 function placeAroundWeather(t) {
   const parts = t.split(/(?:^|\s)(?:weather|temperature|varsham)(?=\s|$)/iu);
   if (parts.length < 2) return '';
-  const keep = (words) => words.split(/\s+/).filter((w) => /^\p{L}[\p{L}.'-]*$/u.test(w) && !FILLER.has(w.toLowerCase().replace(/['.]/g, ''))).join(' ');
-  const place = keep(parts[0]) || keep(parts.slice(1).join(' '));
-  return place.length <= 60 && place.split(' ').length <= 4 ? place : '';
+  const plain = (w) => w.toLowerCase().replace(/'s$/, '').replace(/['.]/g, '');
+  const keep = (words) => words.split(/\s+/).filter((w) => /^\p{L}[\p{L}.'-]*$/u.test(w) && !FILLER.has(plain(w))).map((w) => w.replace(/'s$/i, ''));
+  const before = keep(parts[0]), after = keep(parts.slice(1).join(' '));
+  if (before.length && after.length) return '';
+  const words = before.length ? before : after;
+  if (!words.length || words.length > 4 || words.some((w) => NOT_PLACE.has(plain(w)))) return '';
+  const place = words.join(' ');
+  return place.length <= 60 ? place : '';
 }
 /** "weather in Delhi tomorrow" -> "Delhi"; "weather for tomorrow in new york" -> "new york"; "weather in São Paulo" -> "São Paulo";
  *  "Delhi weather" -> "Delhi"; "weather mumbai" -> "mumbai"; or ''. */

@@ -254,6 +254,16 @@ class PortInUseTests(unittest.TestCase):
         self.assertNotIn("Traceback", err.getvalue())
         self.assertNotIn("listening", out.getvalue())
 
+    def test_second_agent_cannot_share_the_port(self):
+        # Never SO_REUSEPORT: with it, two copies of the agent could both listen on the same port.
+        first = agent.start_server(agent.AgentState(), port=0)
+        try:
+            self.assertFalse(first.allow_reuse_port)
+            with self.assertRaises(OSError):
+                agent.start_server(agent.AgentState(), port=first.server_address[1]).server_close()
+        finally:
+            first.server_close()
+
     def test_any_bind_error_is_reported_not_raised(self):
         err = io.StringIO()
         with patch.object(agent, "ThreadingHTTPServer", side_effect=OSError(98, "Address already in use")), \

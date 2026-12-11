@@ -318,6 +318,19 @@ final class Spoken {
     private static final Pattern HOURS_MINUTES = Pattern.compile("\\b(\\d{1,3}) (?:hours?|hrs?)(?: and)? (\\d{1,3}) (?:minutes?|mins?)\\b");
     private static final Pattern MINUTES_SECONDS = Pattern.compile("\\b(\\d{1,4}) (?:minutes?|mins?)(?: and)? (\\d{1,3}) (?:seconds?|secs?)\\b");
 
+    /** A length in two units, said or typed: "1 hour 30 minutes", "one hour and thirty minutes", "2 mins 10 secs". */
+    private static final Pattern MIXED = Pattern.compile("\\b(?:hours?|hrs?)\\s+(?:and\\s+)?(?:\\S+\\s+){1,3}?(?:minutes?|mins?)\\b"
+            + "|\\b(?:minutes?|mins?)\\s+(?:and\\s+)?(?:\\S+\\s+){1,3}?(?:seconds?|secs?)\\b");
+
+    /**
+     * The text with a length in two units folded into one ("remind me in 1 hour 30 minutes to stretch" → "… in 90 minutes to
+     * stretch"), so a reminder does not take "1 hour" and keep "30 minutes" in its message; the text unchanged otherwise.
+     */
+    static String mixedLengths(String t) {
+        if (t == null) return "";
+        return MIXED.matcher(t.toLowerCase(Locale.ROOT)).find() ? numbers(t) : t;
+    }
+
     /** "N big (and) M small" → the total in the small unit ({@code factor} small units to one big one). */
     private static String foldUnits(Pattern p, String s, int factor, String unit) {
         Matcher m = p.matcher(s);

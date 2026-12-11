@@ -58,7 +58,8 @@ async function wikipediaAnswer(text, fetchImpl = (...args) => globalThis.fetch(.
   let d = await summary(fetchImpl, q), title = q;
   if (!d) {
     const found = await closestTitle(fetchImpl, q);
-    if (found && found.toLowerCase() !== q.toLowerCase()) { d = await summary(fetchImpl, found); title = found; }
+    // Titles are case-sensitive after the first letter: "taj mahal" has no page, but the "Taj Mahal" that search finds does.
+    if (found && found !== q) { d = await summary(fetchImpl, found); title = found; }
   }
   if (!d) return { executed: false, tool, notFound: true, message: `I couldn’t find a Wikipedia page called “${q}”. Try a different spelling or a shorter name.` };
   return {

@@ -157,7 +157,7 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public void disableWakeWord(){if(!onAppPage)return;runOnUiThread(MainActivity.this::stopWakeService);}
         @JavascriptInterface public void openAssistantSetup(){if(!onAppPage)return;runOnUiThread(()->safeStart(()->startActivity(new Intent(MainActivity.this,AssistantSetupActivity.class))));}
         /** Opens a WhatsApp chat with the message typed. The user still taps Send. */
-        @JavascriptInterface public void whatsappToContact(String json){if(!onAppPage)return;runOnUiThread(()->{if(hasContactsPermission())openWhatsAppForCandidates(json);else{pendingWhatsApp=json;requestPermissions(new String[]{Manifest.permission.READ_CONTACTS},CONTACTS_REQUEST);}});}
+        @JavascriptInterface public void whatsappToContact(String json){if(!onAppPage)return;runOnUiThread(()->{if(hasContactsPermission())openWhatsAppForCandidates(json);else{boolean asking=pendingCall!=null||pendingWhatsApp!=null;pendingWhatsApp=json;if(!asking)requestPermissions(new String[]{Manifest.permission.READ_CONTACTS},CONTACTS_REQUEST);}});}
         /** The settings page's wake-word switch shows whether "Hey Jarvis" is really on. */
         @JavascriptInterface public boolean isWakeWordEnabled(){if(!onAppPage)return false;return wakeOn();}
         /**
@@ -167,7 +167,7 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public String runCommand(String text){if(!onAppPage||text==null||text.length()>TypedCommands.MAX_TEXT)return TypedCommands.notHandled();
             String r=TypedCommands.run(MainActivity.this,text,MainActivity.this::startTyped);
             // "call amma" before Contacts is allowed: ask for it, then run the same text again (see onRequestPermissionsResult).
-            if(TypedCommands.wantsContacts(r)){final String t=text;runOnUiThread(()->{pendingCall=t;requestPermissions(new String[]{Manifest.permission.READ_CONTACTS},CONTACTS_REQUEST);});}
+            if(TypedCommands.wantsContacts(r)){final String t=text;runOnUiThread(()->{boolean asking=pendingCall!=null||pendingWhatsApp!=null;pendingCall=t;if(!asking)requestPermissions(new String[]{Manifest.permission.READ_CONTACTS},CONTACTS_REQUEST);});}
             return r;}
         /** Typed chat: the phone's own answer for world time, unit conversions and dates, or "" to let the chat carry on. */
         @JavascriptInterface public String offlineAnswer(String text){if(!onAppPage)return "";try{String a=TypedAnswers.answer(text,System.currentTimeMillis(),java.time.ZoneId.systemDefault());return a==null?"":a;}catch(RuntimeException e){return "";}}

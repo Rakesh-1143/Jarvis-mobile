@@ -49,7 +49,10 @@ final class WeatherAsk {
             "weather", "rain", "there", "here", "in", "at", "for", "on", "with", "about", "please", "jarvis", "kalki", "boss",
             // commands about weather, not a place: "search weather today", "open weather app"
             "search", "google", "find", "look", "lookup", "open", "launch", "play", "read", "set", "turn", "start", "stop", "call", "text",
-            "send", "share", "type", "say", "speak", "write", "post", "add", "remove", "delete", "save", "note", "remind", "explain", "describe"));
+            "send", "share", "type", "say", "speak", "write", "post", "add", "remove", "delete", "save", "note", "remind", "explain", "describe",
+            // messages and languages, not places: "whatsapp mom weather tomorrow", "weather in hindi"
+            "message", "msg", "sms", "whatsapp", "email", "mail", "ping", "ask", "reply", "forward", "translate", "meaning", "word", "words",
+            "hindi", "telugu", "tamil", "kannada", "malayalam", "marathi", "bengali", "gujarati", "urdu", "english", "space", "solar"));
 
     /** The WEATHER command for an everyday weather question, else null. */
     static VoiceCommand parse(String text) {

@@ -45,6 +45,37 @@ public class RoundSevenAndroidTest {
         assertFalse(TypedCommands.looksLikeName("a b c d"));
         assertFalse(TypedCommands.looksLikeName(null));
         assertTrue(TypedCommands.looksLikeName("Amma"));
+        // Names in Indian scripts carry vowel signs (marks), and helplines are not contacts.
+        assertTrue(TypedCommands.looksLikeName("అమ్మ"));
+        assertTrue(TypedCommands.looksLikeName("अम्मा"));
+        assertFalse(TypedCommands.looksLikeName("customer care"));
+        assertFalse(TypedCommands.looksLikeName("call recording"));
+    }
+
+    // ---------- review fixes: mixed lengths in reminders, weather words that are not places ----------
+
+    @Test public void remindersTakeTheWholeMixedLength() {
+        String[][] cases = {
+            {"remind me in 1 hour 30 minutes to call mom", "+5400", "call mom"},
+            {"remind me in one hour thirty minutes to stretch", "+5400", "stretch"},
+            {"remind me to call mom in 1 hour 30 minutes", "+5400", "call mom"},
+            {"remind me in 2 minutes and 30 seconds to stir", "+150", "stir"},
+            {"remind me in 10 minutes to drink water", "+600", "drink water"},
+        };
+        for (String[] c : cases) {
+            VoiceCommand v = VoiceCommand.parse(c[0]);
+            assertEquals(c[0], VoiceCommand.Type.REMINDER, v.type);
+            assertEquals(c[0], c[1], v.target);
+            assertEquals(c[0], c[2], v.message);
+        }
+        assertEquals("open one note", Spoken.mixedLengths("open one note"));
+        assertEquals("remind me in 90 minutes", Spoken.mixedLengths("remind me in 1 hour 30 minutes"));
+    }
+
+    @Test public void messagesAndLanguagesAreNotWeatherPlaces() {
+        for (String t : new String[]{"whatsapp mom weather tomorrow", "message mom weather", "weather in hindi", "space weather", "email boss weather"})
+            assertNull(t, WeatherAsk.parse(t));
+        assertEquals("delhi", WeatherAsk.parse("delhi weather").target);
     }
 
     @Test public void needsContactsAnswer() throws Exception {
@@ -63,7 +94,10 @@ public class RoundSevenAndroidTest {
     @Test public void appAsksThenRunsAgainAndOnlyDials() throws Exception {
         String main = source("java/com/growthos/jarvis/MainActivity.java");
         assertTrue(main.contains("TypedCommands.wantsContacts(r)"));
-        assertTrue(main.contains("pendingCall=t;requestPermissions(new String[]{Manifest.permission.READ_CONTACTS},CONTACTS_REQUEST)"));
+        assertTrue(main.contains("pendingCall=t;if(!asking)requestPermissions(new String[]{Manifest.permission.READ_CONTACTS},CONTACTS_REQUEST)"));
+        // A second ask while the Contacts prompt is up waits for that one (Android answers an overlapping request at once, as denied).
+        assertTrue(main.contains("boolean asking=pendingCall!=null||pendingWhatsApp!=null;pendingCall=t;"));
+        assertTrue(main.contains("boolean asking=pendingCall!=null||pendingWhatsApp!=null;pendingWhatsApp=json;"));
         assertTrue(main.contains("finishPendingCall(call)"));
         assertTrue(main.contains("TypedCommands.CONTACTS_DENIED"));
         for (String f : new String[]{"MainActivity.java", "TypedCommands.java", "FilePicker.java"})

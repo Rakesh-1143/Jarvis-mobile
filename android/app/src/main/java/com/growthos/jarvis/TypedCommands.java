@@ -129,7 +129,8 @@ final class TypedCommands {
             "the", "a", "an", "of", "it", "this", "that", "these", "those", "some", "any", "my", "your", "me", "him", "her", "them", "us",
             "back", "again", "now", "today", "tomorrow", "tonight", "later", "soon", "morning", "evening", "afternoon", "night", "please",
             "tips", "tricks", "guide", "stack", "overflow", "function", "method", "api", "police", "ambulance", "bell", "duty", "center",
-            "centre", "log", "logs", "graph", "graphs", "and", "or", "to", "for", "with", "on", "at", "in", "about", "when", "if"));
+            "centre", "log", "logs", "graph", "graphs", "and", "or", "to", "for", "with", "on", "at", "in", "about", "when", "if",
+            "customer", "care", "support", "service", "helpline", "emergency", "recording", "recordings", "history", "settings", "waiting"));
 
     /**
      * True for 1 to 3 words of letters only that could be a contact's name ("amma", "ravi kumar"), so a typed call can ask
@@ -138,7 +139,8 @@ final class TypedCommands {
     static boolean looksLikeName(String who) {
         if (who == null) return false;
         String q = who.trim().toLowerCase(Locale.ROOT).replaceFirst("^my\\s+", ""); // "call my mom"
-        if (!q.matches("\\p{L}+(?:\\s+\\p{L}+){0,2}")) return false;
+        // Letters with their marks, so names in Indian scripts count too ("అమ్మ", "अम्मा").
+        if (!q.matches("\\p{L}[\\p{L}\\p{M}]*(?:\\s+\\p{L}[\\p{L}\\p{M}]*){0,2}")) return false;
         for (String w : q.split("\\s+")) if (NOT_NAME_WORDS.contains(w)) return false;
         return true;
     }

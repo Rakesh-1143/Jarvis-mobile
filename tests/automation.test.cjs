@@ -44,6 +44,8 @@ assert.equal(say("yes"), null); assert.equal(store.length, 2); // A yes with not
 say("clear my reminders"); assert.equal(say("tell me a joke"), null); assert.equal(store.length, 2); // Anything else cancels.
 assert.equal(say("yes"), null); assert.equal(store.length, 2);
 say("delete all reminders"); assert.match(say("stop reminders"), /kept/); assert.equal(store.length, 2);
+// A long message in between (over 300 characters) also cancels: a later "yes" deletes nothing.
+say("delete all reminders"); assert.equal(say("x ".repeat(200)), null); assert.equal(say("yes"), null); assert.equal(store.length, 2);
 assert.match(say("delete all reminders"), /Delete all 2/);
 assert.match(say("Yes."), /Deleted 2/); assert.equal(store.length, 0);
 assert.match(say("delete all reminders"), /no reminders/);

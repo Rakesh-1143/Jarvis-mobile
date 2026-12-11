@@ -43,6 +43,20 @@ const missing = () => ({ ok: false, status: 404, json: async () => ({}) });
   assert.equal(calls.length, 3);
   assert.match(calls[1], /^https:\/\/en\.wikipedia\.org\/w\/api\.php\?action=opensearch&search=sachin%20tendulkr&limit=1&namespace=0&format=json$/);
 
+  // Review fix: a title that differs only in case ("taj mahal" → "Taj Mahal") is still looked up; titles are case-sensitive.
+  calls = [];
+  const cased = await wikipediaAnswer('wikipedia taj mahal', async (url) => {
+    calls.push(url);
+    if (url.includes('/page/summary/Taj_Mahal')) return ok({ title: 'Taj Mahal', extract: 'A mausoleum in Agra.' });
+    if (url.includes('/page/summary/')) return missing();
+    return ok(['taj mahal', ['Taj Mahal'], [''], ['']]);
+  });
+  assert.deepEqual([cased.executed, cased.message, calls.length], [true, 'Taj Mahal: A mausoleum in Agra.', 3]);
+  // The same exact title is not fetched twice.
+  calls = [];
+  await wikipediaAnswer('wikipedia Qwxzzy', async (url) => { calls.push(url); return url.includes('opensearch') ? ok(['Qwxzzy', ['Qwxzzy'], [], []]) : missing(); });
+  assert.equal(calls.length, 2);
+
   // Nothing found by either: the same "couldn't find" reply as before.
   const none = await wikipediaAnswer('wikipedia qwxzzy', async (url) => (url.includes('opensearch') ? ok(['qwxzzy', [], [], []]) : missing()));
   assert.deepEqual([none.executed, none.notFound], [false, true]);

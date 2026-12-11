@@ -220,7 +220,8 @@
     /** Returns a reply string when the text is an automation command, otherwise null. */
     function handle(text) {
         const c = clean(text);
-        if (!c || c.length > 300) return null;
+        // Any message, even an empty or a very long one, ends a waiting "delete all" question, so a later "yes" can't delete.
+        if (!c || c.length > 300) { pendingDeleteAll = null; return null; }
         for (const h of HANDLERS) {
             try { const reply = h(c); if (reply) return reply; } catch (error) { console.error("KALKI automation error:", error); return "Sorry, that automation failed. Nothing was changed."; }
         }

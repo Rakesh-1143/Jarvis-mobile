@@ -17,6 +17,11 @@ const W = require('../backend/weather-tool');
     'current weather': '', 'how’s the weather': '', 'weather update': '', 'weather at night': '', weather: '', 'weather 2 days': ''
   };
   for (const [said, want] of Object.entries(place)) assert.equal(W.weatherPlace(said), want, said);
+  // Review fix: words about the weather itself are not a place ("why" is a town in Arizona, "nice" a city in France).
+  for (const said of ['why is the weather so bad', 'is the weather nice', 'I love this weather', 'how is the weather looking',
+    'bad weather today', 'weather app', 'my city weather', 'my area weather', 'whatsapp mom weather'])
+    assert.equal(W.weatherPlace(said), '', said);
+  assert.equal(W.weatherPlace("what is delhi's weather"), 'delhi');
   // End to end with a stand-in provider: "Delhi weather" asks the geocoder for Delhi, not the default city.
   const asked = [];
   const fakeFetch = async (url) => {
@@ -74,6 +79,9 @@ const W = require('../backend/weather-tool');
   assert.match(T.timeAnswer('time in kerala', at).message, /^Time in Kerala: .*5:30 pm \(Asia\/Kolkata\)\.$/i);
   assert.equal(T.zoneForPlace('LISBON'), 'Europe/Lisbon', 'case does not matter');
   assert.equal(T.zoneForPlace('los_angeles'), 'America/Los_Angeles', 'underscores and spaces are the same');
+  // Review fix: zone "cities" that are everyday words are not places.
+  for (const word of ['christmas', 'easter', 'center', 'wake', 'midway', 'reunion']) assert.equal(T.zoneForPlace(word), null, word);
+  assert.equal(T.timeAnswer('what time is mass at christmas', at).executed, false);
   const unknown = T.timeAnswer('time in Atlantis', at);
   assert.deepEqual([unknown.executed, unknown.needsAI], [false, true]);
   assert.match(unknown.message, /Try a big city, for example: time in London\./);

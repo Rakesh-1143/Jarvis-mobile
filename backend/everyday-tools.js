@@ -73,6 +73,8 @@ const INDIA_REGIONS = ['andhra pradesh','arunachal pradesh','assam','bihar','chh
   'tamil nadu','telangana','tripura','uttar pradesh','uttarakhand','west bengal','andaman and nicobar','andaman and nicobar islands','andaman',
   'chandigarh','dadra and nagar haveli','daman and diu','dadra and nagar haveli and daman and diu','lakshadweep','ladakh','jammu and kashmir',
   'jammu','kashmir','puducherry','pondicherry'];
+// Zone "cities" that are everyday words: "what time is mass at christmas" is not Indian/Christmas.
+const ZONE_WORDS = new Set(['christmas','easter','center','wake','midway','reunion','troll','casey','davis','palmer','knox','monticello','beulah','salem','marengo','petersburg','vevay','winamac','tell city','vincennes','new salem']);
 let ZONE_CITIES = null;
 /** "lisbon" -> "Europe/Lisbon", "ho chi minh" -> "Asia/Ho_Chi_Minh": the city part of every zone Intl knows, or null. */
 function intlZoneFor(place) {
@@ -82,7 +84,7 @@ function intlZoneFor(place) {
     for (const zone of zones) {
       if (!zone.includes('/') || /^Etc\//.test(zone)) continue;
       const city = zone.split('/').pop().replace(/_/g, ' ').toLowerCase();
-      if (!ZONE_CITIES.has(city)) ZONE_CITIES.set(city, zone);
+      if (!ZONE_CITIES.has(city) && !ZONE_WORDS.has(city)) ZONE_CITIES.set(city, zone);
     }
   }
   return ZONE_CITIES.get(place.replace(/_/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase()) || null;

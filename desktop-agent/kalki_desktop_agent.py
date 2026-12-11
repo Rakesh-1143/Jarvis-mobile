@@ -281,6 +281,8 @@ def start_server(state: AgentState, host: str = HOST, port: int | None = None) -
     server = ThreadingHTTPServer((host, PORT if port is None else port), Handler, bind_and_activate=False)
     # On Windows SO_REUSEADDR lets a second copy bind a port that is already in use, so it is only used elsewhere.
     server.allow_reuse_address = os.name != "nt"
+    # Never SO_REUSEPORT (some Python versions turn it on for HTTPServer): it would let a second copy listen on the same port.
+    server.allow_reuse_port = False
     try:
         server.server_bind()
         server.server_activate()
