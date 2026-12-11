@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="style.css?v=gemini-key-settings-1">
   <link rel="stylesheet" href="layers-base.css?v=1">
   <link rel="stylesheet" href="social-agent.css?v=local-preview-1">
-  <link rel="stylesheet" href="theme.css?v=1">
+  <link rel="stylesheet" href="theme.css?v=2">
   <script>
     // Light mode for slow phones. Saved choice wins; otherwise on when the phone has 4 GB RAM or less.
     (() => {
@@ -26,7 +26,7 @@
 <body>
   <div class="app-shell">
     <header class="app-header">
-      <button class="icon-button menu-button" type="button" aria-label="Open menu"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
+      <button class="icon-button menu-button" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="side-menu"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
       <div class="brand-lockup">
         <div class="brand-mark" aria-hidden="true"><img src="1789578396977-559ec457.jpg" alt="KALKI"></div>
         <div><h1>KALKI</h1><p><span class="status-dot"></span> <span class="status-text">Online · ready to help</span></p></div>
@@ -103,13 +103,13 @@
 
     <div class="composer-wrap">
       <div class="composer" role="group" aria-label="Message composer">
-        <button id="attach-btn" class="composer-icon" type="button" aria-label="Attach a file" aria-expanded="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+        <button id="attach-btn" class="composer-icon" type="button" aria-label="Attach a file" aria-expanded="false" aria-haspopup="menu" aria-controls="attachment-menu"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
         <input id="img-input" type="file" accept="image/*,.pdf,.txt" hidden>
         <input id="camera-input" type="file" accept="image/*" capture="environment" hidden>
         <input id="msg" type="text" aria-label="Message KALKI" placeholder="Talk or message KALKI..." autocomplete="off" enterkeyhint="send">
         <button id="mic-btn" class="composer-icon voice-conversation-toggle" type="button" aria-label="Start voice conversation" title="Start voice conversation" aria-pressed="false">🎙</button>
         <button id="send" class="send-button" type="button" aria-label="Send message">↑</button>
-      <div id="attachment-menu" class="attachment-menu" hidden role="menu"><button id="cam-btn" type="button" role="menuitem"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg> Take a photo</button><button id="file-btn" type="button" role="menuitem"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4"/></svg> Choose an image or file</button></div>
+      <div id="attachment-menu" class="attachment-menu" hidden role="menu" aria-label="Attach"><button id="cam-btn" type="button" role="menuitem" tabindex="-1"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg> Take a photo</button><button id="file-btn" type="button" role="menuitem" tabindex="-1"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4"/></svg> Choose an image or file</button></div>
       </div>
       <div id="attachment-chip" class="attachment-chip" hidden></div>
       <p id="voice-mode-status" class="voice-mode-status" role="status" aria-live="polite">Tap the mic or the orb to start talking.</p>
@@ -117,7 +117,7 @@
     </div>
   </div>
 
-  <aside class="side-sheet" aria-label="Navigation">
+  <aside id="side-menu" class="side-sheet" aria-label="Navigation" inert aria-hidden="true">
     <button class="sheet-close" type="button" aria-label="Close menu">×</button>
     <p class="eyebrow">KALKI</p><h2>Assistant</h2>
     <button id="new-chat-link" class="sheet-link" type="button"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>New conversation</span></button>
@@ -173,12 +173,12 @@
   <div class="sheet-backdrop"></div>
 
   <script src="vendor/chrono.min.js"></script>
-  <script src="automation.js?v=automation-1"></script>
+  <script src="automation.js?v=automation-2"></script>
   <script src="backend-fetch.js?v=1"></script>
   <script src="personal-connectors.js?v=tg-notion-3"></script>
-  <script src="gemini-chat.js?v=byok-claude-3"></script>
+  <script src="gemini-chat.js?v=byok-claude-4"></script>
   <script src="command-router.js?v=router-6"></script>
-  <script src="desktop-link.js?v=pairing-2"></script>
+  <script src="desktop-link.js?v=pairing-3"></script>
   <script src="script.js?v=byok-claude-7"></script>
   <script src="kalki-extras.js?v=2"></script>
   <script src="share-attach.js?v=2"></script>
@@ -281,7 +281,22 @@
     if (window.JarvisNative) { const desk = document.getElementById('desktop-agent-settings'); if (desk) desk.hidden = true; }
 
     const attachButton = document.getElementById('attach-btn'), attachmentMenu = document.getElementById('attachment-menu'), fileInput = document.getElementById('img-input');
-    function toggleAttachment(open) { if (!attachmentMenu || !attachButton) return; attachmentMenu.hidden = !open; attachButton.setAttribute('aria-expanded', String(open)); }
+    const attachItems = () => Array.from(attachmentMenu?.querySelectorAll('[role="menuitem"]') || []);
+    // Opening moves focus to the first item; closing with Escape (returnFocus) puts it back on the + button.
+    function toggleAttachment(open, returnFocus) {
+      if (!attachmentMenu || !attachButton) return;
+      const wasOpen = !attachmentMenu.hidden;
+      attachmentMenu.hidden = !open; attachButton.setAttribute('aria-expanded', String(open));
+      if (open && !wasOpen) attachItems()[0]?.focus();
+      else if (!open && wasOpen && (returnFocus || attachmentMenu.contains(document.activeElement))) attachButton.focus();
+    }
+    // role="menu": Up/Down/Home/End move between the items, Tab leaves and closes the menu.
+    attachmentMenu?.addEventListener('keydown', (event) => {
+      const items = attachItems(), at = items.indexOf(document.activeElement);
+      const to = {ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: items.length - 1}[event.key];
+      if (to !== undefined && items.length) { event.preventDefault(); items[(to + items.length) % items.length].focus(); }
+      else if (event.key === 'Tab') toggleAttachment(false);
+    });
     attachButton?.addEventListener('click', (event) => { event.stopPropagation(); toggleAttachment(attachmentMenu?.hidden !== false); });
     const cameraInput = document.getElementById('camera-input');
     document.getElementById('cam-btn')?.addEventListener('click', () => { toggleAttachment(false); (cameraInput || fileInput)?.click(); });
@@ -321,9 +336,32 @@
     window.addEventListener('kalki:voice-state', syncVoiceUi);
     window.addEventListener('kalki:assistant-state', e => { document.body.dataset.assistant = e.detail?.state || 'idle'; });
     syncVoiceUi();
+    // Side menu for keyboards and screen readers: while closed it is inert and hidden from assistive tech; the menu
+    // button's aria-expanded follows it. script.js and others open/close it with the body's menu-open class, so watch that.
+    let sideMenuOpen = null;
+    function syncSideMenu(moveFocus) {
+      const open = document.body.classList.contains('menu-open');
+      if (open === sideMenuOpen) return;
+      const hadFocus = sheet?.contains(document.activeElement) || document.activeElement === document.body;
+      sideMenuOpen = open;
+      menu?.setAttribute('aria-expanded', String(open));
+      if (sheet) { sheet.inert = !open; if (open) sheet.removeAttribute('aria-hidden'); else sheet.setAttribute('aria-hidden', 'true'); }
+      if (!moveFocus) return;
+      // Opening focuses the close button unless something in the menu already has focus (e.g. the API key box).
+      if (open && !sheet?.contains(document.activeElement)) sheet?.querySelector('.sheet-close')?.focus({preventScroll: true});
+      else if (!open && hadFocus) menu?.focus({preventScroll: true});
+    }
+    new MutationObserver(() => syncSideMenu(true)).observe(document.body, {attributes: true, attributeFilter: ['class']});
+    // Escape closes the attachment menu first, then the side menu.
+    document.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape') return;
+      if (attachmentMenu && !attachmentMenu.hidden) { event.preventDefault(); toggleAttachment(false, true); return; }
+      if (document.body.classList.contains('menu-open')) { event.preventDefault(); toggleMenu(false); }
+    });
     // A reload or a return from Settings keeps the menu/panel that was open, so Back still closes it.
     restoreFromHistory();
     if (kalkiState()) settleHistory();
+    syncSideMenu(false);
   </script>
 </body>
 </html>

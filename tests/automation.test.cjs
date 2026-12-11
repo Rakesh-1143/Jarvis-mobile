@@ -35,7 +35,18 @@ assert.equal(store[2].text, "pay the electricity bill"); assert.equal(new Date(s
 assert.match(say("remind me"), /When should I remind you/);
 assert.match(say("show my reminders"), /1\. drink water/);
 assert.match(say("delete reminder 1"), /drink water/); assert.equal(store.length, 2);
-assert.match(say("delete all reminders"), /Deleted 2/); assert.equal(store.length, 0);
+// "Delete all" and "stop" never remove anything without a yes.
+assert.match(say("stop reminders"), /Nothing was deleted/); assert.equal(store.length, 2);
+assert.match(say("stop reminder 1"), /Nothing was deleted/); assert.equal(store.length, 2);
+assert.match(say("delete all reminders"), /Delete all 2 reminders\?/); assert.equal(store.length, 2);
+assert.match(say("no"), /kept/); assert.equal(store.length, 2);
+assert.equal(say("yes"), null); assert.equal(store.length, 2); // A yes with nothing pending does nothing.
+say("clear my reminders"); assert.equal(say("tell me a joke"), null); assert.equal(store.length, 2); // Anything else cancels.
+assert.equal(say("yes"), null); assert.equal(store.length, 2);
+say("delete all reminders"); assert.match(say("stop reminders"), /kept/); assert.equal(store.length, 2);
+assert.match(say("delete all reminders"), /Delete all 2/);
+assert.match(say("Yes."), /Deleted 2/); assert.equal(store.length, 0);
+assert.match(say("delete all reminders"), /no reminders/);
 
 assert.match(say("set alarm for 6:30 am"), /Alarm set/); assert.deepEqual(calls.at(-1), ["alarm", 6, 30]);
 assert.match(say("wake me up at 5 pm"), /Alarm set/); assert.deepEqual(calls.at(-1), ["alarm", 17, 0]);

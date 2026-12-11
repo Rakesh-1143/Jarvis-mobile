@@ -21,6 +21,10 @@ PORT = 43187
 ALLOWED_ORIGIN = "https://rakesh-1143.github.io"
 PAIR_CODE_TTL = 300
 NEW_CODE_HINT = "In the desktop agent window, type n and press Enter for a new code."
+# Without a terminal to type in (started by a service, a shortcut or with input redirected), "type n" can't work.
+RESTART_HINT = "Restart the agent for a new code."
+MAX_PAIR_ATTEMPTS = 5
+TOO_MANY_CODES = "Too many wrong codes. Restart the agent for a new code."
 MAX_BODY_BYTES = 4096
 ALLOWED_ACTIONS = {"calculator", "notes", "browser"}
 
@@ -77,8 +81,14 @@ def launch_app(action: str) -> str:
     return {"calculator": "Opened Calculator.", "notes": "Opened the text editor."}[action]
 
 
+def new_code_hint(interactive: bool) -> str:
+    """How to get a new code: type n in the agent's own terminal, or restart it when there is no terminal."""
+    return NEW_CODE_HINT if interactive else RESTART_HINT
+
+
 class AgentState:
-    def __init__(self) -> None:
+    def __init__(self, interactive: bool = True) -> None:
+        self.interactive = interactive
         self.pair_code = f"{secrets.randbelow(100_000_000):08d}"
         self.code_expires_at = time.monotonic() + PAIR_CODE_TTL
         self.pair_attempts = 0
@@ -213,11 +223,16 @@ class Handler(BaseHTTPRequestHandler):
     def _pair(self, body: dict[str, Any]) -> None:
         code = str(body.get("code", ""))
         with self.state.lock:
+            hint = new_code_hint(getattr(self.state, "interactive", True))
             if self.state.session_token:
-                self._send_json(409, {"ok": False, "message": f"This agent is already paired. {NEW_CODE_HINT}"})
+                self._send_json(409, {"ok": False, "message": f"This agent is already paired. {hint}"})
                 return
-            if not self.state.pair_code or time.monotonic() > self.state.code_expires_at or self.state.pair_attempts >= 5:
-                self._send_json(410, {"ok": False, "message": f"Pairing code expired. {NEW_CODE_HINT}"})
+            if not self.state.pair_code or time.monotonic() > self.state.code_expires_at:
+                self._send_json(410, {"ok": False, "message": f"Pairing code expired. {hint}"})
+                return
+            if self.state.pair_attempts >= MAX_PAIR_ATTEMPTS:
+                # 429, not 410: the code did not expire, it was locked after too many guesses.
+                self._send_json(429, {"ok": False, "message": TOO_MANY_CODES})
                 return
             self.state.pair_attempts += 1
             if not hmac.compare_digest(code, self.state.pair_code):
@@ -261,16 +276,42 @@ class Handler(BaseHTTPRequestHandler):
         self._send_json(200, {"ok": True, "message": result, "action": action})
 
 
-def main() -> None:
-    state = AgentState()
-    server = ThreadingHTTPServer((HOST, PORT), Handler)
+def start_server(state: AgentState, host: str = HOST, port: int | None = None) -> ThreadingHTTPServer:
+    """Binds the local port. Raises OSError when it is taken (usually by a copy of this agent that is already running)."""
+    server = ThreadingHTTPServer((host, PORT if port is None else port), Handler, bind_and_activate=False)
+    # On Windows SO_REUSEADDR lets a second copy bind a port that is already in use, so it is only used elsewhere.
+    server.allow_reuse_address = os.name != "nt"
+    try:
+        server.server_bind()
+        server.server_activate()
+    except OSError:
+        server.server_close()
+        raise
     server.agent_state = state  # type: ignore[attr-defined]
-    print("KALKI desktop agent listening on http://127.0.0.1:43187")
+    return server
+
+
+def main() -> None:
+    interactive = bool(sys.stdin and sys.stdin.isatty())
+    state = AgentState(interactive=interactive)
+    try:
+        server = start_server(state)
+    except OSError as exc:
+        print(
+            f"KALKI desktop agent is already running on port {PORT} (or the port is in use). "
+            f"Close the other copy and try again. ({exc.strerror or exc})",
+            file=sys.stderr,
+            flush=True,
+        )
+        raise SystemExit(1) from None
+    print(f"KALKI desktop agent listening on http://{HOST}:{PORT}")
     print(f"Pairing code (valid for 5 minutes, one use): {state.pair_code}")
     print("Only Calculator, text editor, and blank browser tab are enabled. Ctrl+C stops the agent.")
-    print("Type n and press Enter at any time for a new pairing code (this unpairs any paired page).")
-    if sys.stdin and sys.stdin.isatty():
+    if interactive:
+        print("Type n and press Enter at any time for a new pairing code (this unpairs any paired page).")
         threading.Thread(target=console_loop, args=(state,), daemon=True).start()
+    else:
+        print("No terminal input here: restart the agent for a new code.")
     try:
         server.serve_forever()
     except KeyboardInterrupt:
