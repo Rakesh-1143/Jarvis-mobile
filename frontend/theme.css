@@ -834,3 +834,14 @@ html.kalki-lite .orb-core, html.kalki-lite .welcome-orb, html.kalki-lite .voice-
 /* Keep one simple sign that KALKI is listening. */
 html.kalki-lite body[data-voice="listening"] .orb-ring,
 html.kalki-lite body[data-voice="active"] .orb-ring { animation: orb-ripple 1.6s ease-out infinite !important; }
+/* Small additions: attachment chip, undo toast, extra buttons on a reply, plan steps. */
+.api-key-actions { flex-wrap: wrap; }
+.attachment-chip { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; margin: 0 0 6px; padding: 5px 6px 5px 11px; border: 1px solid var(--line-strong, var(--line)); border-radius: 999px; background: var(--surface-2); color: #dfe2e9; font-size: 12px; }
+.attachment-chip[hidden] { display: none !important; }
+.attachment-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.attachment-chip button { width: 24px; height: 24px; border: 0; border-radius: 50%; background: rgba(255,255,255,.08); color: #fff; font-size: 13px; line-height: 1; }
+.kalki-toast { position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 60; display: flex; align-items: center; gap: 12px; max-width: calc(100vw - 32px); padding: 10px 12px 10px 16px; border: 1px solid var(--line-strong, var(--line)); border-radius: 14px; background: #1b1e2a; color: #eef0f6; font-size: 13px; box-shadow: 0 10px 30px #0008; }
+.kalki-toast button { border: 0; border-radius: 10px; padding: 7px 12px; background: var(--accent); color: #111; font-weight: 700; font-size: 12.5px; }
+.msg-action { display: inline-flex; margin: 10px 8px 0 0; min-height: 30px; padding: 5px 12px; border: 1px solid var(--line-strong, var(--line)); border-radius: 999px; background: rgba(143,125,255,.12); color: #fff; font-size: 12px; }
+.ai-plan-steps { margin: 10px 0 0; padding-left: 20px; color: #dfe2e9; font-size: 13px; line-height: 1.5; }
+.ai-plan-status { color: var(--muted); font-size: 12px; min-height: 18px; margin: 8px 0 0; }

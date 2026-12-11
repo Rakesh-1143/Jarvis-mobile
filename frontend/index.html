@@ -75,7 +75,7 @@
           <label>Context pack / notes<textarea id="creator-context" rows="2" placeholder="Reuse approved context packs, brand notes, or a source link (optional)"></textarea></label>
           <button class="creator-primary" type="submit">Prepare creator brief →</button>
         </form>
-        <section id="creator-output" class="creator-output" hidden aria-live="polite"><div class="creator-output-head"><strong id="creator-output-title">Creator plan</strong><span id="creator-output-state">BRIEF READY</span></div><div id="creator-cards" class="creator-cards"></div><div class="creator-preview"><div><strong>Workflow preview</strong><p id="creator-workflow"></p></div><div class="creator-boundary">No video rendering worker or provider is configured. Asset search terms are planning-only; use original, licensed, or permissioned footage/music.</div></div><div class="creator-approval"><label><input id="creator-approval" type="checkbox"> I explicitly approve exporting this planning package (no upload or publish).</label><button id="creator-export" type="button" disabled>Download plan placeholder</button><button id="creator-reset" type="button" class="creator-secondary">Start over</button></div></section>
+        <section id="creator-output" class="creator-output" hidden aria-live="polite"><div class="creator-output-head"><strong id="creator-output-title">Creator plan</strong><span id="creator-output-state">BRIEF READY</span></div><div id="creator-cards" class="creator-cards"></div><div class="creator-preview"><div><strong>Workflow preview</strong><p id="creator-workflow"></p></div><div class="creator-boundary">No video rendering worker or provider is configured. Asset search terms are planning-only; use original, licensed, or permissioned footage/music.</div></div><div class="creator-approval"><label><input id="creator-approval" type="checkbox"> I explicitly approve exporting this planning package (no upload or publish).</label><button id="creator-export" type="button" disabled>Download plan</button><button id="creator-reset" type="button" class="creator-secondary">Start over</button></div></section>
       </section>
       <section id="social-agent-panel" class="social-agent-panel" hidden aria-labelledby="social-agent-title">
         <header class="social-head"><div><p class="eyebrow">KALKI · AGENTS</p><h2 id="social-agent-title">Social Automation Agent</h2><p>Build and test Instagram automation rules privately. This workspace stores drafts and simulation records in this browser only.</p></div><span id="social-agent-connection-state" class="social-pending">INSTAGRAM · PENDING</span></header>
@@ -105,11 +105,13 @@
       <div class="composer" role="group" aria-label="Message composer">
         <button id="attach-btn" class="composer-icon" type="button" aria-label="Attach a file" aria-expanded="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
         <input id="img-input" type="file" accept="image/*,.pdf,.txt" hidden>
+        <input id="camera-input" type="file" accept="image/*" capture="environment" hidden>
         <input id="msg" type="text" placeholder="Talk or message KALKI..." autocomplete="off" enterkeyhint="send">
         <button id="mic-btn" class="composer-icon voice-conversation-toggle" type="button" aria-label="Start voice conversation" title="Start voice conversation" aria-pressed="false">🎙</button>
         <button id="send" class="send-button" type="button" aria-label="Send message">↑</button>
-      <div id="attachment-menu" class="attachment-menu" hidden role="menu"><button id="cam-btn" type="button" role="menuitem"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg> Take or choose an image</button><button id="file-btn" type="button" role="menuitem"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4"/></svg> Choose a file</button></div>
+      <div id="attachment-menu" class="attachment-menu" hidden role="menu"><button id="cam-btn" type="button" role="menuitem"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg> Take a photo</button><button id="file-btn" type="button" role="menuitem"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4"/></svg> Choose an image or file</button></div>
       </div>
+      <div id="attachment-chip" class="attachment-chip" hidden></div>
       <p id="voice-mode-status" class="voice-mode-status" role="status" aria-live="polite">Tap the mic or the orb to start talking.</p>
       <p class="safe-note">KALKI only takes action when you explicitly ask.</p>
     </div>
@@ -145,7 +147,7 @@
         <button id="tts-stop-button" class="voice-setting-button" type="button">Stop speaking</button>
         <p id="tts-status" class="voice-setting-status" role="status" aria-live="polite">Use the speaker button on a reply, or enable automatic reading.</p>
       </section>
-      <section class="desktop-agent-settings" aria-labelledby="desktop-agent-title">
+      <section id="desktop-agent-settings" class="desktop-agent-settings" aria-labelledby="desktop-agent-title">
         <div class="voice-setting-heading"><strong id="desktop-agent-title">Desktop companion</strong><small>Connect a local agent to open approved apps on this computer.</small></div>
         <p class="desktop-agent-note">This version only opens Calculator, Notes, or a blank browser tab after you approve. It cannot run terminal commands or read files.</p>
         <label class="api-key-label" for="desktop-pair-code">One-time pairing code</label>
@@ -160,7 +162,7 @@
         <input id="gemini-api-key" class="api-key-input" type="password" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="220" aria-describedby="gemini-key-privacy gemini-key-status" placeholder="Paste your Gemini or Claude API key">
         <p id="gemini-key-privacy" class="api-key-help">Saved only in this browser or device. When you ask KALKI for an AI reply, the key is sent directly from this page to Google’s Gemini API or Anthropic’s Claude API over HTTPS. You pay your AI provider directly (Gemini has a free tier). It is not stored on KALKI’s server. Anyone with access to this browser profile may be able to access browser-local data.</p>
         <p id="gemini-key-status" class="api-key-status" role="status" aria-live="polite">No key saved on this device.</p>
-        <div class="api-key-actions"><button id="save-api-key" type="button" class="api-key-save">Save key on this device</button><button id="clear-api-key" type="button" class="api-key-clear">Clear saved key</button></div>
+        <div class="api-key-actions"><button id="save-api-key" type="button" class="api-key-save">Save key on this device</button><button id="test-api-key" type="button" class="api-key-clear">Test key</button><button id="clear-api-key" type="button" class="api-key-clear">Clear saved key</button></div>
         <a class="api-key-link" href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer">Get a free Gemini API key from Google AI Studio ↗</a>
         <a class="api-key-link" href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener noreferrer">Get a Claude API key from the Anthropic console ↗</a>
       </section>
@@ -176,7 +178,9 @@
   <script src="gemini-chat.js?v=byok-claude-1"></script>
   <script src="command-router.js?v=router-1"></script>
   <script src="desktop-link.js?v=router-1"></script>
-  <script src="script.js?v=byok-claude-1"></script>
+  <script src="script.js?v=byok-claude-2"></script>
+  <script src="kalki-extras.js?v=1"></script>
+  <script src="creator-agent.js?v=1"></script>
   <script>
     // Only the Android app has the native setup screen.
     (() => {
@@ -207,6 +211,44 @@
     const composerWrap = document.querySelector('.composer-wrap');
     const welcomeSurface = document.querySelector('.welcome');
     const sharePreview = document.getElementById('kalki-share-preview');
+    // Back button (Android hardware Back and the browser's Back): the open menu and the Creator/Social panels are
+    // history entries, so Back closes them instead of leaving KALKI. At most one entry of ours sits on top of the page.
+    let currentSurface = 'assistant', fromHistory = false, backPending = false, menuWasOpen = false;
+    const kalkiState = () => (history.state && history.state.kalki) ? history.state : null;
+    function settleHistory() {
+      const open = document.body.classList.contains('menu-open');
+      try {
+        if (currentSurface !== 'assistant' || open) {
+          const next = {kalki: true, surface: currentSurface, menu: open};
+          if (kalkiState()) history.replaceState(next, ''); else history.pushState(next, '');
+          return;
+        }
+        // Back on plain chat: remove our entry, so the next Back press does what it normally does.
+        if (kalkiState() && !backPending) {
+          history.replaceState({kalki: true, surface: 'assistant', menu: false}, '');
+          backPending = true;
+          setTimeout(() => {
+            if (kalkiState() && currentSurface === 'assistant' && !document.body.classList.contains('menu-open')) history.back();
+            else backPending = false;
+          }, 0);
+        }
+      } catch (_) { /* History blocked: Back keeps its old behaviour. */ }
+    }
+    new MutationObserver(() => {
+      const open = document.body.classList.contains('menu-open');
+      if (open === menuWasOpen) return;
+      menuWasOpen = open;
+      if (!fromHistory) settleHistory();
+    }).observe(document.body, {attributes: true, attributeFilter: ['class']});
+    function restoreFromHistory() {
+      const state = kalkiState();
+      fromHistory = true; backPending = false;
+      menuWasOpen = Boolean(state?.menu);
+      document.body.classList.toggle('menu-open', menuWasOpen);
+      setSurface(state?.surface || 'assistant');
+      fromHistory = false;
+    }
+    window.addEventListener('popstate', restoreFromHistory);
     function setSurface(surface) {
       const assistant = surface === 'assistant';
       const creator = surface === 'creator';
@@ -221,32 +263,30 @@
       if (composerWrap) composerWrap.hidden = !assistant;
       const backToChat = document.getElementById('back-to-chat-link');
       if (backToChat) backToChat.hidden = assistant;
+      const changed = surface !== currentSurface;
+      currentSurface = surface;
+      if (!fromHistory) settleHistory();
       window.dispatchEvent(new CustomEvent('kalki:surface-change', {detail: {surface}}));
-      window.scrollTo({top: 0, behavior: 'smooth'});
+      if (changed || !fromHistory) window.scrollTo({top: 0, behavior: 'smooth'});
     }
     const creatorPanel = document.getElementById('creator-agent-panel');
     const socialAgentPanel = document.getElementById('social-agent-panel');
     const creatorLink = document.getElementById('creator-agent-link');
-    const creatorForm = document.getElementById('creator-agent-form');
-    const creatorOutput = document.getElementById('creator-output');
-    const creatorApproval = document.getElementById('creator-approval');
-    const creatorExport = document.getElementById('creator-export');
     function showCreatorAgent() { toggleMenu(false); setSurface('creator'); creatorPanel?.focus?.({preventScroll:true}); }
     creatorLink?.addEventListener('click', (event) => { event.preventDefault(); showCreatorAgent(); });
     document.getElementById('social-agent-link')?.addEventListener('click', (event) => { event.preventDefault(); toggleMenu(false); setSurface('social'); socialAgentPanel?.scrollIntoView({behavior:'smooth',block:'start'}); });
-    creatorForm?.addEventListener('submit', (event) => { event.preventDefault(); const topic=document.getElementById('creator-topic').value.trim(); if(!topic)return; const lang=document.getElementById('creator-language').value, length=document.getElementById('creator-length').value, style=document.getElementById('creator-style').value, audience=document.getElementById('creator-audience').value||'Telugu viewers'; const esc=(v)=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"'":'&#39;'}[c])); const cards=[['Hook + script plan',`${lang} hook: “${esc(topic)} గురించి 3 quick points — చివరి tip miss అవ్వకండి.”\n\nBeat 1 (0–3s): Curiosity hook\nBeat 2 (3–${length==='30 seconds'?'20':'35'}s): Explain one useful idea with a clear example\nBeat 3: Recap + soft CTA for ${esc(audience)}`],['Metadata',`Title: ${esc(topic)} — Telugu creator short\nDescription: A concise ${esc(lang)} explainer for ${esc(audience)}. Verify every claim before recording.\nTags: ${esc(topic)}, Telugu AI, creator tips, Shorts, ${esc(style)}`],['Assets + voice',`Footage search keywords: ${esc(topic)}, creator desk, abstract technology, phone screen (use only original/licensed/permissioned media).\nVoiceover: ${esc(lang)}, warm and energetic, ${length}.\nSubtitles: burn-in-safe Telugu/Teluglish captions; Music: royalty-free or original only.`],['Thumbnail prompt',`Vertical thumbnail concept: cinematic ${esc(style)} creator setup, bold Telugu headline about “${esc(topic)}”, high contrast, clean subject, no logos or copyrighted characters, 9:16-safe composition.`]]; document.getElementById('creator-output-title').textContent=`${topic} · ${length}`; document.getElementById('creator-cards').replaceChildren(...cards.map(([t,b])=>{const d=document.createElement('article');d.className='creator-card';d.innerHTML=`<h3>${t}</h3><p>${b.replace(/\n/g,'<br>')}</p>`;return d;})); document.getElementById('creator-workflow').textContent=`Brief → ${lang} script + hook → approved/licensed assets → ${esc(style)} edit plan → review-only preview → explicit export approval. Upload/publish remains unavailable.`; creatorOutput.hidden=false; creatorApproval.checked=false; creatorExport.disabled=true; creatorPanel.querySelectorAll('[data-creator-stage]').forEach((x,i)=>x.classList.toggle('is-active',i===5)); });
-    creatorApproval?.addEventListener('change',()=>{creatorExport.disabled=!creatorApproval.checked;});
-    creatorExport?.addEventListener('click',()=>{if(!creatorApproval.checked)return; const blob=new Blob([JSON.stringify({type:'KALKI Creator Agent planning package',topic:document.getElementById('creator-topic').value,generatedAt:new Date().toISOString(),status:'planning-only',upload:false,publish:false},null,2)],{type:'application/json'}); const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='kalki-creator-plan.json';a.click();URL.revokeObjectURL(a.href);});
-    document.getElementById('creator-reset')?.addEventListener('click',()=>{creatorOutput.hidden=true; creatorForm.reset(); creatorPanel.querySelectorAll('[data-creator-stage]').forEach((x,i)=>x.classList.toggle('is-active',i===0));});
+    // The desktop companion talks to an agent on this computer (127.0.0.1); it can't work from the phone app.
+    if (window.JarvisNative) { const desk = document.getElementById('desktop-agent-settings'); if (desk) desk.hidden = true; }
 
     const attachButton = document.getElementById('attach-btn'), attachmentMenu = document.getElementById('attachment-menu'), fileInput = document.getElementById('img-input');
     function toggleAttachment(open) { if (!attachmentMenu || !attachButton) return; attachmentMenu.hidden = !open; attachButton.setAttribute('aria-expanded', String(open)); }
     attachButton?.addEventListener('click', (event) => { event.stopPropagation(); toggleAttachment(attachmentMenu?.hidden !== false); });
-    document.getElementById('cam-btn')?.addEventListener('click', () => { toggleAttachment(false); fileInput?.click(); });
+    const cameraInput = document.getElementById('camera-input');
+    document.getElementById('cam-btn')?.addEventListener('click', () => { toggleAttachment(false); (cameraInput || fileInput)?.click(); });
     document.getElementById('file-btn')?.addEventListener('click', () => { toggleAttachment(false); fileInput?.click(); });
-    fileInput?.addEventListener('change', () => {
-      // Read the file so the next message sends it to Gemini (images, PDF and text only).
-      const file = fileInput.files?.[0]; const input = document.getElementById('msg'); fileInput.value = '';
+    function readPickedFile(picker) {
+      // Read the file so the next message sends it to the AI (images, PDF and text only).
+      const file = picker.files?.[0]; const input = document.getElementById('msg'); picker.value = '';
       if (!file || !input) return;
       const type = file.type || (/\.txt$/i.test(file.name) ? 'text/plain' : '');
       const status = document.getElementById('voice-mode-status');
@@ -256,7 +296,9 @@
       reader.onload = () => { window.kalkiPendingFile = { name: file.name, mimeType: type, data: String(reader.result).split(',')[1] || '' }; input.value = `Please look at this file (${file.name}) and tell me what it says.`; input.focus(); if (status) status.textContent = `📎 ${file.name} attached. Edit the question if you like, then press Send.`; };
       reader.onerror = () => { window.kalkiPendingFile = null; if (status) status.textContent = 'Could not read that file. Please try another one.'; };
       reader.readAsDataURL(file);
-    });
+    }
+    fileInput?.addEventListener('change', () => readPickedFile(fileInput));
+    cameraInput?.addEventListener('change', () => readPickedFile(cameraInput));
     document.addEventListener('click', (event) => { if (attachmentMenu && !attachmentMenu.contains(event.target) && event.target !== attachButton) toggleAttachment(false); });
     // UI helpers: suggestions, tools, new chat, voice orb, and voice-state styling hooks.
     const msgInput = document.getElementById('msg');
@@ -277,7 +319,9 @@
     window.addEventListener('kalki:voice-state', syncVoiceUi);
     window.addEventListener('kalki:assistant-state', e => { document.body.dataset.assistant = e.detail?.state || 'idle'; });
     syncVoiceUi();
-    setSurface('assistant');
+    // A reload or a return from Settings keeps the menu/panel that was open, so Back still closes it.
+    restoreFromHistory();
+    if (kalkiState()) settleHistory();
   </script>
 </body>
 </html>

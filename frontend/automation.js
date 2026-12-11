@@ -88,8 +88,16 @@
         if (n) return n.removeAllReminders();
         const count = list().length; webTimers.forEach((t) => clearTimeout(t)); webTimers.clear(); saveWeb([]); return count;
     }
-    // Browser only: re-arm reminders saved earlier (the page must stay open).
-    list().forEach((r) => { if (!native()) armWeb(r); });
+    // Browser only: re-arm reminders saved earlier (the page must stay open). One-time reminders that came due while
+    // the page was closed are taken out and kept for the chat to show once as "Missed reminder" (takeMissed()).
+    let missed = [];
+    if (!native()) {
+        const now = Date.now(), items = list();
+        missed = items.filter((r) => r.at <= now && (r.repeat || "none") === "none");
+        if (missed.length) saveWeb(items.filter((r) => !missed.includes(r)));
+        items.forEach((r) => { if (!missed.includes(r)) armWeb(r); });
+    }
+    function takeMissed() { const out = missed; missed = []; return out; }
 
     // ---------- command handlers (each returns a reply string or null) ----------
     function handleList(c) {
@@ -126,6 +134,12 @@
         return native().openPanel(panel)
             ? `Opening ${word} settings. Android does not let apps switch this by themselves, so please tap the switch.`
             : `I could not open ${word} settings on this phone.`;
+    }
+    function handleShowAlarms(c) {
+        if (!/^(?:show|open|list|check|see|view)\s+(?:me\s+)?(?:all\s+)?(?:my\s+)?(?:the\s+)?alarms?$|^(?:my\s+)?alarms$|^what alarms\b/i.test(c)) return null;
+        const n = native();
+        if (!n || typeof n.showAlarms !== "function") return "Alarms live in your phone's Clock app. I can open it from the KALKI Android app.";
+        return n.showAlarms() ? "Opening your alarms in the Clock app." : "I could not find a Clock app with alarms.";
     }
     function handleTimer(c) {
         if (!native()) return null; // The website already has its own timer.
@@ -179,7 +193,7 @@
         return reply;
     }
 
-    const HANDLERS = [handleList, handleRemove, handleTorch, handlePanel, handleTimer, handleAlarm, handleReminder];
+    const HANDLERS = [handleList, handleRemove, handleShowAlarms, handleTorch, handlePanel, handleTimer, handleAlarm, handleReminder];
     /** Returns a reply string when the text is an automation command, otherwise null. */
     function handle(text) {
         const c = clean(text);
@@ -189,5 +203,5 @@
         }
         return null;
     }
-    window.kalkiAutomation = { handle, list, remove, removeAll, parseTime, parseDuration };
+    window.kalkiAutomation = { handle, list, remove, removeAll, parseTime, parseDuration, takeMissed };
 })();
