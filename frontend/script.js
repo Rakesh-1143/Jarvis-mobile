@@ -371,10 +371,7 @@ document.addEventListener("DOMContentLoaded", () => {
         function handleLocalCommand(text) {
         const command = normalizeCommand(text);
         const draft = parseWhatsAppSend(String(text).trim()) || parseWhatsAppSend(command);
-        if (draft) {
-            sendWhatsAppDraft(draft);
-            return true;
-        }
+        if (draft) { if (draft[0].message) sendWhatsAppDraft(draft); else showMessage("J.A.R.V.I.S", window.KalkiRouter.askWhatToSay(draft[0].to), "ai"); return true; }
         if (/\b(send|message|msg|text)\b/i.test(command) && /\bwhats?app\b/i.test(command)) {
             showMessage("J.A.R.V.I.S", 'Tell me who and what. For example: "send WhatsApp to 9876543210 saying I am on the way". Nothing was sent.', "ai");
             return true;

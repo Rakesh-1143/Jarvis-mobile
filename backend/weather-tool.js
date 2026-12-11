@@ -6,11 +6,14 @@ const { weatherWord } = require('./morning-digest');
 const { validTimeZone } = require('./everyday-tools');
 
 const wantsTomorrow = (text) => /\btomorrow\b|\brepu\b|రేపు/i.test(String(text));
-/** "weather in Delhi tomorrow" -> "Delhi"; "weather for tomorrow in new york" -> "new york"; or ''. */
+// Times of day and spans of days are when, not where: "weather at night", "rain in the afternoon", "for next week".
+const WHEN_WORDS = /(?:^|\s)(?:(?:in|at|for|during|over|by|on|through)\s+)?(?:(?:the|this|next|coming|tomorrow|today|rest of the)\s+)*(?:\d+\s+)?(?:week\s?ends?|weeks?|months?|mornings?|afternoons?|evenings?|nights?|noon|midnight|days?|hours?)(?=\s|$)/giu;
+/** "weather in Delhi tomorrow" -> "Delhi"; "weather for tomorrow in new york" -> "new york"; "weather in São Paulo" -> "São Paulo"; or ''. */
 function weatherPlace(text) {
-  const t = String(text).replace(/\b(?:tomorrow|today|tonight|right now|now|please|at the moment|repu)\b/gi, ' ').replace(/[?.!,]+/g, ' ').replace(/\s+/g, ' ');
-  const m = t.match(/\b(?:in|at|for)\s+([A-Za-z][A-Za-z .'-]{0,60})/i);
-  return m ? m[1].replace(/^(?:(?:in|at|for)\s+)+/i, '').replace(/\s+(?:in|at|for)$/i, '').trim() : '';
+  const t = ` ${String(text).replace(/[?.!,]+/g, ' ')} `.replace(/\bat the moment\b/gi, ' ').replace(WHEN_WORDS, ' ')
+    .replace(/(?:^|\s)(?:tomorrow|today|tonight|right now|now|please|repu|later|currently)(?=\s|$)/giu, ' ').replace(/\s+/g, ' ');
+  const m = t.match(/(?:^|\s)(?:in|at|for)\s+(\p{L}[\p{L} .'-]{0,60})/iu);
+  return m ? m[1].replace(/^(?:(?:in|at|for)\s+)+/iu, '').replace(/\s+(?:in|at|for)$/iu, '').trim() : '';
 }
 const cleanCity = (city) => (typeof city === 'string' && /^[\p{L}][\p{L} .'-]{0,59}$/u.test(city.trim()) ? city.trim() : '');
 function sentCoordinates(context) {

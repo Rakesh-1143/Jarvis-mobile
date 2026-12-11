@@ -1,9 +1,12 @@
 package com.growthos.jarvis;
 
+import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.List;
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import org.json.JSONObject;
 
 /**
  * Reminders for another day or on repeat: "remind me tomorrow at 9 to call Ravi", "remind me to take medicine
@@ -40,16 +43,17 @@ final class Reminders {
         String[] r = parseWhen(t, false);
         return r == null ? null : new String[]{r[0], r[1]};
     }
-
     /**
      * {spec, task, bare} like {@link #parse}; with {@code allowEmpty} the task may be "" (a calendar event's title is optional).
-     * bare is "1" when an hour was said without AM/PM or a part of the day ("tomorrow at 3"), else "".
+     * bare is "1" when an hour was said without AM/PM or a part of the day ("tomorrow at 3"), else "". A bare hour of
+     * 1 to 7 is already moved to the afternoon ("tomorrow at 3" is 15:00).
      */
     static String[] parseWhen(String t, boolean allowEmpty) {
         if (t == null || !t.startsWith("remind me")) return null;
         // Times said as words ("at nine", "half past six") become digits first.
         String rest = " " + Spoken.numbers(t.substring("remind me".length()).trim()) + " ";
         String when = null, part = null;
+        int dayTh = 0; // "on the 11th": the month is picked once the time is known
         Matcher m;
         if ((m = DAILY.matcher(rest)).find()) { when = "daily"; part = m.group(1); rest = cut(rest, m); }
         else if ((m = WEEKLY.matcher(rest)).find()) { String d = m.group(1) != null ? m.group(1) : m.group(2); when = "weekly:" + (index(DAYS, d) + 1); rest = cut(rest, m); }
@@ -62,7 +66,7 @@ final class Reminders {
         else if ((m = TOMORROW.matcher(rest)).find()) { when = "tomorrow"; part = m.group(1); rest = cut(rest, m); }
         else if ((m = DATE_DM.matcher(rest)).find()) { String d = date(m.group(2), m.group(1)); if (d == null) return null; when = "date:" + d; rest = cut(rest, m); }
         else if ((m = DATE_MD.matcher(rest)).find()) { String d = date(m.group(1), m.group(2)); if (d == null) return null; when = "date:" + d; rest = cut(rest, m); }
-        else if ((m = DATE_TH.matcher(rest)).find()) { String d = dayOfMonth(Integer.parseInt(m.group(1)), System.currentTimeMillis()); if (d == null) return null; when = "date:" + d; rest = cut(rest, m); }
+        else if ((m = DATE_TH.matcher(rest)).find()) { dayTh = Integer.parseInt(m.group(1)); if (dayTh < 1 || dayTh > 31) return null; when = "date:"; rest = cut(rest, m); }
         else if ((m = ON_DAY.matcher(rest)).find()) { when = "dow:" + (index(DAYS, m.group(1)) + 1); part = m.group(2); rest = cut(rest, m); }
         if (when == null) return null;
         int h = 9, mi = 0; // a day without a time: 9 in the morning
@@ -74,6 +78,8 @@ final class Reminders {
             bare = ap == null || ap.startsWith("o");
             if (ap != null && (ap.startsWith("p") || ap.contains("evening") || ap.contains("night"))) { if (h < 12) h += 12; }
             else if (ap != null && (ap.startsWith("a") || ap.contains("morning")) && h == 12) h = 0;
+            // "tomorrow at 5", "on Friday at 3": an hour of 1 to 7 without AM/PM is in the afternoon, as for calendar events.
+            if (bare && h >= 1 && h <= 7) h += 12;
             if (h > 23 || mi > 59) return null;
             timed = true;
             rest = cut(rest, m);
@@ -85,17 +91,26 @@ final class Reminders {
         if (task.matches("(?:to|about|at)")) task = "";
         if (task.isEmpty() && !allowEmpty) return null;
         if (!timed && when.equals("tomorrow") && part == null) { h = 9; mi = 0; }
+        if (dayTh > 0) { String d = dayOfMonth(dayTh, h, mi, System.currentTimeMillis()); if (d == null) return null; when = "date:" + d; }
         return new String[]{when + String.format(Locale.ROOT, " %02d:%02d", h, mi), task, bare ? "1" : ""};
     }
 
     /** "12-15" for "on the 15th": this month when the day is still ahead (or today), else next month; null for a day no month has. */
-    static String dayOfMonth(int day, long now) {
+    static String dayOfMonth(int day, long now) { return dayOfMonth(day, -1, 0, now); }
+
+    /**
+     * Like {@link #dayOfMonth(int, long)}, but "on the 11th at 9" said on the 11th after 9 is next month's 11th (not next
+     * year's). A month without that day ("the 31st" in a 30-day month, "the 29th" in a short February) is skipped.
+     * h &lt; 0: no time, so today still counts.
+     */
+    static String dayOfMonth(int day, int h, int mi, long now) {
         if (day < 1 || day > 31) return null;
         Calendar c = Calendar.getInstance(); c.setTimeInMillis(now);
-        int month = c.get(Calendar.MONTH) + (day < c.get(Calendar.DAY_OF_MONTH) ? 1 : 0);
-        for (int i = 0; i < 3; i++, month++) { // "on the 31st" in a 30-day month: the next month that has it
-            int mo = month % 12 + 1;
-            if (day <= daysIn(mo)) return String.format(Locale.ROOT, "%02d-%02d", mo, day);
+        boolean todayPassed = day == c.get(Calendar.DAY_OF_MONTH) && h >= 0 && c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE) >= h * 60 + mi;
+        if (day < c.get(Calendar.DAY_OF_MONTH) || todayPassed) c.add(Calendar.MONTH, 1);
+        for (int i = 0; i < 12; i++, c.add(Calendar.MONTH, 1)) {
+            c.set(Calendar.DAY_OF_MONTH, 1);
+            if (day <= c.getActualMaximum(Calendar.DAY_OF_MONTH)) return String.format(Locale.ROOT, "%02d-%02d", c.get(Calendar.MONTH) + 1, day);
         }
         return null;
     }
@@ -204,7 +219,8 @@ final class Reminders {
     }
 
     // ---------- deleting: "delete all reminders", "cancel the reminder at 5 pm" ----------
-    private static final Pattern DELETE_ALL = Pattern.compile("^(?:delete|cancel|remove|clear|erase|stop)\\s+(?:all\\s+(?:of\\s+)?|every\\s+)?(?:my\\s+|the\\s+)?reminders$"
+    // No "stop": "stop the reminders" may mean a ringing one, so it never deletes them all (and "delete all" asks first).
+    private static final Pattern DELETE_ALL = Pattern.compile("^(?:delete|cancel|remove|clear|erase)\\s+(?:all\\s+(?:of\\s+)?|every\\s+)?(?:my\\s+|the\\s+)?reminders$"
             + "|^(?:delete|cancel|remove|clear|erase)\\s+(?:all|every)\\s+(?:my\\s+|the\\s+)?(?:reminder|reminders)$");
     private static final Pattern DELETE_AT = Pattern.compile("^(?:delete|cancel|remove|stop|turn off|clear)\\s+(?:the\\s+|my\\s+)?reminders?\\s+(?:that(?:'s| is)\\s+)?(?:set\\s+)?(?:at|for)\\s+(\\d{1,2})(?:[:. ](\\d{2}))?\\s*(am|pm|a m|p m|in the morning|in the evening|at night|tonight|o'?clock)?(?:\\s+(?:today|tonight))?$");
 
@@ -233,6 +249,49 @@ final class Reminders {
         if (c.get(Calendar.MINUTE) != mi) return false;
         return "12h".equals(flag) ? c.get(Calendar.HOUR_OF_DAY) % 12 == h % 12 : c.get(Calendar.HOUR_OF_DAY) == h;
     }
+
+    static final long DAY_MS = 86_400_000L;
+
+    /**
+     * The reminders "delete the reminder at 5 pm" means: those due in the next 24 hours at that time. For a bare hour
+     * ("at 5") the next 5 o'clock (AM or PM, as {@link #todayAt} picks it) wins; the other half of the day counts only
+     * when nothing is due at the next one. More than one hit means the caller asks which.
+     */
+    static List<JSONObject> atTimeSoon(List<JSONObject> reminders, String which, String flag, long now) {
+        List<JSONObject> hits = new ArrayList<>(), next = new ArrayList<>();
+        String hm = which == null || !which.startsWith("at:") ? null : VoiceCommand.hhmm(which.substring(3));
+        if (hm == null) return hits;
+        long first = todayAt(hm, flag, now);
+        Calendar f = Calendar.getInstance(); f.setTimeInMillis(first);
+        for (JSONObject o : reminders) {
+            long at = o == null ? 0 : o.optLong("at");
+            if (at <= now || at > now + DAY_MS || !atTime(at, which, flag)) continue;
+            hits.add(o);
+            Calendar c = Calendar.getInstance(); c.setTimeInMillis(at);
+            if (c.get(Calendar.HOUR_OF_DAY) == f.get(Calendar.HOUR_OF_DAY)) next.add(o);
+        }
+        return next.isEmpty() ? hits : next;
+    }
+
+    /** True for a reminder that comes back (daily or weekly): deleting it by its time alone needs a yes. */
+    static boolean repeating(JSONObject o) { return o != null && !"none".equals(o.optString("repeat", "none")); }
+
+    /** The reminder whose words were said ("call ravi") among {@code hits}, or null when none or several fit. */
+    static JSONObject pick(List<JSONObject> hits, List<String> said) {
+        for (String g : said) {
+            if (g == null || !hasWords(g)) continue;
+            JSONObject found = null; int n = 0;
+            for (JSONObject o : hits) if (matches(o.optString("text"), g)) { found = o; n++; }
+            if (n == 1) return found;
+        }
+        return null;
+    }
+
+    /** Minutes under which a reminder rings as a Clock timer when exact alarms are not allowed (a KALKI alarm may come late). */
+    static final long CLOCK_TIMER_MS = 30 * 60_000L;
+
+    /** True when a reminder for {@code at} should be a Clock timer: soon, and Android may delay an inexact KALKI alarm. */
+    static boolean useClockTimer(long at, long now, boolean exactAllowed) { return !exactAllowed && at > now && at - now < CLOCK_TIMER_MS; }
 
     private static String cut(String s, Matcher m) { return (s.substring(0, m.start()) + " " + s.substring(m.end())).replaceAll("\\s+", " "); }
 

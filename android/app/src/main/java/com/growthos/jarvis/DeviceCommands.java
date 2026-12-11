@@ -12,7 +12,7 @@ final class DeviceCommands {
     private DeviceCommands() { }
 
     /** "set an alarm in 1 hour", "wake me up in 30 minutes", "alarm for 20 minutes from now". */
-    static final Pattern ALARM_IN = Pattern.compile("^(?:set\\s+(?:an?\\s+|the\\s+|my\\s+)?alarm|wake me(?:\\s+up)?|alarm)\\s+(?:for\\s+)?(?:in\\s+|after\\s+)?(?:about\\s+)?(\\d{1,4}|a|an|one)\\s*(minutes?|mins?|hours?|hrs?)(?:\\s+from now)?$");
+    static final Pattern ALARM_IN = Pattern.compile("^(?:set\\s+(?:an?\\s+|the\\s+|my\\s+)?alarm|wake me(?:\\s+up)?|alarm)\\s+(?:for\\s+)?(?:in\\s+|after\\s+)?(?:about\\s+)?(\\d{1,4}|a|an|one)\\s*(minutes?|mins?|hours?|hrs?)(?:\\s+from(?:\\s+now)?)?$"); // "now" is already cut from the end
     /** "weather tomorrow", "what's the weather like tomorrow in delhi", "tomorrow's forecast", "will it rain tomorrow". */
     static final Pattern WEATHER_TOMORROW = Pattern.compile("^(?:what(?:'s|s| is| will be)?\\s+|how(?:'s|s| is| will be)?\\s+)?(?:the\\s+)?(?:weather|forecast)(?:\\s+(?:like|forecast|report))*\\s+(?:for\\s+)?tomorrow(?:\\s+(?:in|at|for)\\s+(.+))?$"
             + "|^(?:what(?:'s|s| is)\\s+|how(?:'s|s| is)\\s+)?(?:the\\s+)?(?:weather|forecast)\\s+(?:in|at|for)\\s+(.+?)\\s+(?:for\\s+)?tomorrow$"

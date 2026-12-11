@@ -114,7 +114,10 @@ final class ClockTimes {
         if (old <= now) return -1; // due or firing: it moves on when it fires
         long at = -1;
         String was = r.optString(ZONE, "");
-        if (!was.isEmpty()) {
+        // A daily item already in its run (due within a day) takes its next clock time from now here: keeping the old
+        // zone's date could skip a day after flying west. Weekly ones, and one that starts later, keep their day.
+        boolean running = "daily".equals(r.optString("repeat")) && old - now <= 24 * 3_600_000L;
+        if (!was.isEmpty() && !running) {
             // The same local day it was due on, at its clock time here: one that starts later (next Thursday) still starts then.
             Calendar day = Calendar.getInstance(TimeZone.getTimeZone(was));
             day.setTimeInMillis(old);

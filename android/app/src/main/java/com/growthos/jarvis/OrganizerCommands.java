@@ -53,6 +53,13 @@ final class OrganizerCommands {
             case REMINDER: { // later today ("at 5 pm", "in 10 minutes", "tonight"): a KALKI reminder too, so it can be listed and cancelled
                 long now = System.currentTimeMillis(), at = Reminders.todayAt(c.target, c.when, now);
                 if (at < 0) { s.remember(heard, "reminder time unclear: " + c.target); s.say("Boss, I didn't catch when to remind you.", s::endInteraction); return; }
+                if (Reminders.useClockTimer(at, now, AutomationStore.canExact(s))) { // soon, and a KALKI alarm may come late: the Clock app's timer is on time
+                    final int secs = (int) Math.max(1, (at - now + 999) / 1000);
+                    s.remember(heard, "reminder as a timer in " + Reminders.length(secs) + ": " + c.message);
+                    s.say("Okay Boss, I'll remind you " + Reminders.sayToday(c.target, c.when, at, now) + " to " + c.message + ".",
+                            () -> { AppOpener.open(s, PhoneActions.timer(secs).putExtra(android.provider.AlarmClock.EXTRA_MESSAGE, c.message)); s.endInteraction(); });
+                    return;
+                }
                 save(heard, c.message, at, 0, c.target, "I'll remind you " + Reminders.sayToday(c.target, c.when, at, now) + " to " + c.message + ".");
                 return;
             }
@@ -310,21 +317,54 @@ final class OrganizerCommands {
         } catch (Exception e) { s.remember(heard, "reminder not saved: " + e); s.say("Boss, I couldn't set that reminder.", s::endInteraction); }
     }
 
-    /** "delete all reminders" (message "all") or "delete the reminder at 5 pm" (message "at:17:00"): KALKI reminders only, never the daily briefing. */
-    private void deleteSome(String heard, VoiceCommand c) {
+    /**
+     * "delete all reminders" (message "all": asks "Delete all N reminders?" first) or "delete the reminder at 5 pm"
+     * (message "at:17:00": only reminders due in the next day; asks which when several fit, and asks before deleting a
+     * repeating one). KALKI reminders only, never the daily briefing.
+     */
+    private void deleteSome(final String heard, VoiceCommand c) {
         org.json.JSONArray a = AutomationStore.all(s);
-        List<org.json.JSONObject> hits = new ArrayList<>();
-        for (int i = 0; i < a.length(); i++) {
-            org.json.JSONObject o = a.optJSONObject(i);
-            if (AutomationStore.isReminder(o) && ("all".equals(c.message) || Reminders.atTime(o.optLong("at"), c.message, c.when))) hits.add(o);
-        }
-        for (org.json.JSONObject o : hits) AutomationStore.remove(s, o.optString("id"));
-        s.remember(heard, "deleted " + hits.size() + " reminders (" + c.message + ")");
-        if (hits.isEmpty()) {
-            s.say("all".equals(c.message) ? "Boss, you have no reminders to delete." : "Boss, I didn't find a reminder at that time.", s::endInteraction);
+        final List<org.json.JSONObject> mine = new ArrayList<>();
+        for (int i = 0; i < a.length(); i++) { org.json.JSONObject o = a.optJSONObject(i); if (AutomationStore.isReminder(o)) mine.add(o); }
+        if ("all".equals(c.message)) {
+            if (mine.isEmpty()) { s.remember(heard, "no reminders to delete"); s.say("Boss, you have no reminders to delete.", s::endInteraction); return; }
+            s.say(mine.size() == 1 ? "Delete your reminder to " + mine.get(0).optString("text") + ", Boss?" : "Delete all " + mine.size() + " reminders, Boss?", () -> s.listen(r -> {
+                if (!yes(r)) { s.remember(heard, "reminders kept"); s.say("Okay Boss, I kept them.", s::endInteraction); return; }
+                for (org.json.JSONObject o : mine) AutomationStore.remove(s, o.optString("id"));
+                s.remember(heard, "deleted " + mine.size() + " reminders (all)");
+                s.say(mine.size() == 1 ? "Deleted it, Boss." : "Deleted all " + mine.size() + " reminders, Boss.", s::endInteraction);
+            }));
             return;
         }
-        if (hits.size() == 1) { s.say("Deleted the reminder to " + hits.get(0).optString("text") + ", Boss.", s::endInteraction); return; }
-        s.say("Deleted " + hits.size() + " reminders, Boss.", s::endInteraction);
+        final long now = System.currentTimeMillis();
+        final List<org.json.JSONObject> hits = Reminders.atTimeSoon(mine, c.message, c.when, now);
+        if (hits.isEmpty()) { s.remember(heard, "no reminder " + c.message); s.say("Boss, I didn't find a reminder at that time in the next day.", s::endInteraction); return; }
+        if (hits.size() > 1) {
+            StringBuilder b = new StringBuilder("Boss, you have ").append(hits.size()).append(" reminders then: ");
+            for (int i = 0; i < hits.size(); i++) b.append(i == 0 ? "" : i == hits.size() - 1 ? " and " : ", ").append(hits.get(i).optString("text"));
+            s.say(b.append(". Which one should I delete?").toString(), () -> s.listen(r -> {
+                org.json.JSONObject one = Reminders.pick(hits, r);
+                if (one == null) { s.remember(heard, "reminders kept: unclear which"); s.say("Okay Boss, I kept them all.", s::endInteraction); return; }
+                deleteOne(heard, one); // its words were said, so even a repeating one goes
+            }));
+            return;
+        }
+        final org.json.JSONObject one = hits.get(0);
+        if (!Reminders.repeating(one)) { deleteOne(heard, one); return; }
+        s.say("Delete your reminder to " + one.optString("text") + ", " + Reminders.when(one.optLong("at"), one.optString("repeat"), now) + ", Boss?", () -> s.listen(r -> {
+            if (yes(r)) deleteOne(heard, one);
+            else { s.remember(heard, "repeating reminder kept"); s.say("Okay Boss, I kept it.", s::endInteraction); }
+        }));
+    }
+
+    private void deleteOne(String heard, org.json.JSONObject o) {
+        AutomationStore.remove(s, o.optString("id"));
+        s.remember(heard, "reminder deleted");
+        s.say("Deleted the reminder to " + o.optString("text") + ", Boss.", s::endInteraction);
+    }
+
+    private static boolean yes(List<String> said) {
+        for (String g : said) if (g != null && VoiceCommand.isYes(g)) return true;
+        return false;
     }
 }

@@ -119,9 +119,7 @@ final class Everyday {
         String spec = "", left = r;
         if (dated != null) {
             spec = dated[0]; left = dated[1];
-            // "a meeting tomorrow at 3": an event hour of 1 to 7 without AM/PM is in the afternoon (as for today below).
-            int h = Integer.parseInt(spec.substring(spec.length() - 5, spec.length() - 3));
-            if (!dated[2].isEmpty() && h >= 1 && h <= 7) spec = spec.substring(0, spec.length() - 5) + String.format(Locale.ROOT, "%02d", h + 12) + spec.substring(spec.length() - 3);
+            // "a meeting tomorrow at 3": parseWhen puts a bare hour of 1 to 7 in the afternoon (as for today below).
         }
         else {
             String r2 = " " + Spoken.numbers(r) + " ";
