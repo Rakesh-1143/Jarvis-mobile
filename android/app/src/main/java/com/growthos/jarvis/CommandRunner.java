@@ -665,22 +665,6 @@ final class CommandRunner {
                 if (!fromBrain && s.people.unknownPerson(c, guesses)) { brain(heard, guesses, apps); return; }
                 s.people.whatsappCall(heard, c);
                 return;
-            case REMINDER: {
-                String task = c.message;
-                if (c.target.startsWith("+")) {
-                    int secs = Integer.parseInt(c.target.substring(1));
-                    String len = secs % 3600 == 0 ? secs / 3600 + " hour" + (secs == 3600 ? "" : "s") : secs % 60 == 0 ? secs / 60 + " minute" + (secs == 60 ? "" : "s") : secs + " seconds";
-                    s.remember(heard, "reminder in " + len + ": " + task);
-                    s.say("Okay Boss, I'll remind you to " + task + " in " + len + ".", () -> { AppOpener.open(s, PhoneActions.timer(secs).putExtra(android.provider.AlarmClock.EXTRA_MESSAGE, task)); s.endInteraction(); });
-                } else {
-                    String[] hm = c.target.split(":");
-                    int h = Integer.parseInt(hm[0]), mi = Integer.parseInt(hm[1]);
-                    String when = String.format(java.util.Locale.ENGLISH, "%d:%02d %s", h % 12 == 0 ? 12 : h % 12, mi, h < 12 ? "AM" : "PM");
-                    s.remember(heard, "reminder " + when + ": " + task);
-                    s.say("Okay Boss, I'll remind you to " + task + " at " + when + ".", () -> { AppOpener.open(s, PhoneActions.alarm(h, mi).putExtra(android.provider.AlarmClock.EXTRA_MESSAGE, task)); s.endInteraction(); });
-                }
-                return;
-            }
             case NOTE:
                 try { Notes.add(s, c.message); s.remember(heard, "note saved"); s.say("Noted, Boss.", s::endInteraction); }
                 catch (Exception e) { s.remember(heard, "note failed: " + e); s.say("Boss, I couldn't save the note.", s::endInteraction); }
@@ -709,7 +693,7 @@ final class CommandRunner {
                 s.remember(heard, "weather " + city);
                 s.updateNotification("Checking the weather…", false);
                 final int myTurn = s.turn;
-                new Thread(() -> { String w = Weather.now(city); s.main.post(() -> { if (s.mode == WakeWordService.Mode.RESPONDING && myTurn == s.turn) s.say(w, s::endInteraction); }); }, "jarvis-weather").start();
+                new Thread(() -> { String w = Weather.now(city, "tomorrow".equals(c.message)); s.main.post(() -> { if (s.mode == WakeWordService.Mode.RESPONDING && myTurn == s.turn) s.say(w, s::endInteraction); }); }, "jarvis-weather").start();
                 return;
             }
             case PHOTO: {

@@ -102,28 +102,33 @@
     // -> opens the chat with the message already typed. The user taps Send in
     // WhatsApp; Jarvis never sends by itself. Returns candidate {to, message}
     // pairs, best guess first (the Android app checks which name is a contact).
+    // A separator between who and what: "saying", "that", "with message", or a colon ("to ravi: running late").
+    const WA_SEP = "(?:\\s+(?:saying|that says|says|that|with message|message)\\b|\\s*:(?=\\s|$))";
     function parseWhatsAppSend(command) {
         let c = String(command).replace(/^(?:hey\s+)?(?:kalki|jarvis)[,\s]+/i, "").replace(/[.!]+$/, "").replace(/\s+/g, " ").trim();
         if (!/\bwhats?\s?app\b/i.test(c)) return null;
-        const sep = "(?:saying|that|says|with message|message|:)";
-        let m = c.match(new RegExp(`^(?:please\\s+)?(?:send\\s+(?:a\\s+)?)?whats?app(?:\\s+(?:message|msg))?\\s+to\\s+(.+?)\\s+${sep}\\s*(.+)$`, "i"))
-            || c.match(new RegExp(`^(?:please\\s+)?(?:send\\s+(?:a\\s+)?)?(?:message|msg|text)\\s+(?:to\\s+)?(.+?)\\s+on\\s+whats?app\\s*${sep}?\\s*(.+)$`, "i"));
+        let m = c.match(new RegExp(`^(?:please\\s+)?(?:send\\s+(?:a\\s+)?)?whats?\\s?app(?:\\s+(?:message|msg))?\\s+to\\s+(.+?)${WA_SEP}\\s*(.+)$`, "i"))
+            || c.match(new RegExp(`^(?:please\\s+)?(?:send\\s+(?:a\\s+)?)?(?:message|msg|text|tell)\\s+(?:to\\s+)?(.+?)\\s+(?:on|via|in)\\s+whats?\\s?app(?:${WA_SEP})?\\s*(.+)$`, "i"));
         if (m) return [{ to: m[1].trim(), message: m[2].trim() }];
         m = c.match(/^(?:please\s+)?send\s+(.+?)\s+to\s+(.+?)\s+on\s+whats?app$/i);
         if (m) return [{ to: m[2].trim(), message: m[1].trim() }];
         // Looser phrasing: drop "open whatsapp (and)" / "on whatsapp", then a send verb.
         c = c.replace(/^(?:please\s+)?(?:open|launch|start)\s+(?:the\s+)?whats?\s?app\s*(?:and\s+|then\s+|,\s*)?/i, "")
-            .replace(/\s+(?:on|in|via|through|using)\s+whats?\s?app$/i, "")
+            .replace(/\s+(?:on|in|via|through|using)\s+whats?\s?app\b/gi, "")
             .replace(/^whats?\s?app\s+/i, "").trim();
         const verb = c.match(/^(send(?:ing)?|message|msg|text|tell|say)\s+(?:(?:a\s+)?(?:whats?\s?app\s+)?(?:message|msg)\s+)?(.+)$/i);
-        if (!verb) return null;
+        if (!verb) {
+            // "whatsapp ravi saying hello": a short name or number, a separator, then the words.
+            m = c.match(new RegExp(`^(?:to\\s+)?(\\S+(?:\\s+\\S+){0,2}?)${WA_SEP}\\s*(.+)$`, "i"));
+            return m ? [{ to: m[1].trim(), message: m[2].trim() }] : null;
+        }
         const tellFirst = /^(tell|message|msg|text)/i.test(verb[1]);
         let body = verb[2].replace(/^(?:a\s+)?(?:whats?\s?app\b\s*)?(?:(?:message|msg)\b\s*)?/i, "").trim();
         if (!body) return null;
-        m = body.match(new RegExp(`^(?:to\\s+)?(.+?)\\s+${sep}\\s+(.+)$`, "i"));
+        m = body.match(new RegExp(`^(?:to\\s+)?(.+?)${WA_SEP}\\s*(.+)$`, "i"));
         if (m) return [{ to: m[1].trim(), message: m[2].trim() }];
         m = body.match(/^(.+?)\s+to\s+(\S+(?:\s+\S+)?)$/i);
-        if (m) return [{ to: m[2].trim(), message: m[1].trim() }, { to: m[2].split(" ")[0], message: m[1].trim() }];
+        if (m) return [{ to: m[2].trim(), message: m[1].trim() }].concat(m[2].includes(" ") ? [{ to: m[2].split(" ")[0], message: m[1].trim() }] : []);
         m = body.match(/^to\s+(\S+)\s+(.+)$/i);
         if (m) return [{ to: m[1], message: m[2].trim() }];
         const phone = body.match(/\+?\d[\d\s-]{8,}\d/);
@@ -138,7 +143,17 @@
         return tellFirst ? [first, last] : [last, first];
     }
 
-    const api = { SKILL_REGISTRY, detectSkill, normalizeVoiceStopPhrase, detectEverydayTool, parseCurrency, normalizeCommand, isExplicitAction, isExplicitToolRequest, parseWhatsAppSend };
+    // Sent with each command so the server answers time, timers and weather for this person: their own time zone, and
+    // the app's language setting (Settings) or else the browser's. Teluglish is Latin letters, so it gets English replies.
+    function requestContext(prefs, env) {
+        const g = env || (typeof window !== "undefined" ? window : globalThis);
+        let timeZone = "";
+        try { timeZone = String((g.Intl || Intl).DateTimeFormat().resolvedOptions().timeZone || ""); } catch (_) { timeZone = ""; }
+        const setting = { english: "en", telugu: "te", teluglish: "en-IN" }[prefs && prefs.language];
+        return { timeZone, language: setting || String((g.navigator && g.navigator.language) || "en") };
+    }
+
+    const api = { SKILL_REGISTRY, detectSkill, normalizeVoiceStopPhrase, detectEverydayTool, parseCurrency, normalizeCommand, isExplicitAction, isExplicitToolRequest, parseWhatsAppSend, requestContext };
     if (typeof module === "object" && module.exports) module.exports = api;
     else root.KalkiRouter = api;
 })(typeof window !== "undefined" ? window : globalThis);

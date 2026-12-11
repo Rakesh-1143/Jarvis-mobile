@@ -53,12 +53,22 @@ const CITY_ZONES = {
 };
 /** The place asked about ("what time is it in New York?" -> "new york"), or ''. */
 function timePlace(text) { return extractAfter(String(text), [/\btime\b.*?\b(?:in|at)\s+([A-Za-z][A-Za-z .'-]{1,40})/i]).toLowerCase().replace(/^the\s+/, '').replace(/\s+(?:now|right now|today|please|currently)$/, '').trim(); }
-function timeAnswer(text, now = new Date()) {
+// The page sends its own time zone and language. A zone is used only if Intl knows it; Telugu only when asked for.
+function validTimeZone(zone) {
+  if (typeof zone !== 'string' || !zone || zone.length > 64) return null;
+  try { new Intl.DateTimeFormat('en-US', { timeZone: zone }); return zone; } catch { return null; }
+}
+const wantsTelugu = (language) => typeof language === 'string' && language.trim().toLowerCase().startsWith('te');
+function timeAnswer(text, now = new Date(), context = {}) {
   const place = timePlace(text);
-  const zone = place ? CITY_ZONES[place] : 'Asia/Kolkata';
+  const zone = place ? CITY_ZONES[place] : (validTimeZone(context.timeZone) || 'Asia/Kolkata');
   if (!zone) return { executed:false, tool:'time', needsAI:true, message:`I don’t know the time zone for “${place}” yet. Try a big city, for example: time in London.` };
+  if (!place || place === 'india') {
+    const clock = now.toLocaleTimeString('en-IN', { timeZone:zone, hour:'numeric', minute:'2-digit' });
+    const label = zone === 'Asia/Kolkata' ? 'IST' : zone;
+    return { executed:true, tool:'time', timeZone:zone, message: wantsTelugu(context.language) ? `ఇప్పుడు సమయం ${clock} (${label}).` : `It’s ${clock} (${label}).`, speak:true };
+  }
   const clock = new Intl.DateTimeFormat('en-IN', { timeZone:zone, hour:'numeric', minute:'2-digit', weekday:'short' }).format(now);
-  if (zone === 'Asia/Kolkata' && (!place || place === 'india')) return { executed:true, tool:'time', message:`ఇప్పుడు సమయం ${now.toLocaleTimeString('en-IN',{timeZone:'Asia/Kolkata',hour:'numeric',minute:'2-digit'})} (IST).`, speak:true };
   const name = place.replace(/\b\w/g, (c) => c.toUpperCase());
   return { executed:true, tool:'time', timeZone:zone, message:`Time in ${name}: ${clock} (${zone}).`, speak:true };
 }
@@ -81,11 +91,15 @@ function parseCurrency(text) {
   const amount = Number(m[1].replace(/,/g, '')), from = currencyCode(m[2]), to = currencyCode(m[3]);
   return from && to && Number.isFinite(amount) && amount > 0 && amount < 1e12 ? { amount, from, to } : null;
 }
+function timerMessage(seconds, language) {
+  const length = seconds < 60 ? `${seconds} seconds` : `${Math.round(seconds / 60)} minute(s)`;
+  return wantsTelugu(language) ? `Timer ${length}కి start చేశాను. పూర్తయ్యాక notification/voice result ఇస్తాను.` : `Timer started for ${length}. I’ll let you know when it’s done.`;
+}
 function makePassword(length=20) { const chars='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%^&*_-+='; let out=''; const bytes=crypto.randomBytes(length); for(let i=0;i<length;i++) out+=chars[bytes[i]%chars.length]; return out; }
-function runLocalTool(tool, text) {
+function runLocalTool(tool, text, context = {}) {
   const now = new Date();
-  if (tool==='time') return timeAnswer(text, now);
-  if (tool==='timer') { const seconds=secondsFrom(text); return {executed:true,tool,seconds,message:`Timer ${seconds<60?seconds+' seconds':Math.round(seconds/60)+' minute(s)'}కి start చేశాను. పూర్తయ్యాక notification/voice result ఇస్తాను.`,notify:true,speak:true}; }
+  if (tool==='time') return timeAnswer(text, now, context);
+  if (tool==='timer') { const seconds=secondsFrom(text); return {executed:true,tool,seconds,message:timerMessage(seconds,context.language),notify:true,speak:true}; }
   if (tool==='dice') { const coin=/coin|head|tail|నాణెం/i.test(text); const value=coin?(crypto.randomInt(2)?'Heads':'Tails'):String(crypto.randomInt(1,7)); return {executed:true,tool,message:coin?`Coin flip result: ${value}.`:`Dice result: ${value}.`,speak:true}; }
   if (tool==='joke') return {executed:true,tool,message:jokes[crypto.randomInt(jokes.length)],speak:true};
   if (tool==='motivation') return {executed:true,tool,message:quotes[crypto.randomInt(quotes.length)],speak:true};
@@ -119,4 +133,4 @@ function detectEverydayTool(text='') {
   const hit = EVERYDAY_RULES.find(([tool, rule]) => rule.test(text) && (tool !== 'currency' || /exchange\s+rate|currency/i.test(text) || parseCurrency(text)));
   return hit ? hit[0] : null;
 }
-module.exports = { TOOL_REGISTRY, detectEverydayTool, runLocalTool, explicit, extractAfter, translatePhrase, parseCurrency, passwordLength, timeAnswer, CITY_ZONES };
+module.exports = { TOOL_REGISTRY, detectEverydayTool, runLocalTool, explicit, extractAfter, translatePhrase, parseCurrency, passwordLength, timeAnswer, CITY_ZONES, validTimeZone, wantsTelugu };

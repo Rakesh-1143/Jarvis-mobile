@@ -65,7 +65,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const response = await fetch(BACKEND_COMMAND_URL, {
             method: "POST",
             headers: { "Content-Type": "application/json", "X-Jarvis-Key": personalKey },
-            body: JSON.stringify({ text })
+            body: JSON.stringify({ text, ...(window.KalkiRouter.requestContext?.(conversationPreferences()) || {}) })
         });
         const data = await response.json().catch(() => ({}));
         if (!response.ok || !data.ok) {

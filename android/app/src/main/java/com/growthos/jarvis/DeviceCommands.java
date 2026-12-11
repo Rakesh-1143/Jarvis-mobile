@@ -2,6 +2,7 @@ package com.growthos.jarvis;
 
 import java.util.Locale;
 import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Phone and device commands for {@link VoiceCommand#parse}: quiet hours, toggles, brightness, volume, alarms,
@@ -9,6 +10,31 @@ import java.util.regex.Matcher;
  */
 final class DeviceCommands {
     private DeviceCommands() { }
+
+    /** "set an alarm in 1 hour", "wake me up in 30 minutes", "alarm for 20 minutes from now". */
+    static final Pattern ALARM_IN = Pattern.compile("^(?:set\\s+(?:an?\\s+|the\\s+|my\\s+)?alarm|wake me(?:\\s+up)?|alarm)\\s+(?:for\\s+)?(?:in\\s+|after\\s+)?(?:about\\s+)?(\\d{1,4}|a|an|one)\\s*(minutes?|mins?|hours?|hrs?)(?:\\s+from now)?$");
+    /** "weather tomorrow", "what's the weather like tomorrow in delhi", "tomorrow's forecast", "will it rain tomorrow". */
+    static final Pattern WEATHER_TOMORROW = Pattern.compile("^(?:what(?:'s|s| is| will be)?\\s+|how(?:'s|s| is| will be)?\\s+)?(?:the\\s+)?(?:weather|forecast)(?:\\s+(?:like|forecast|report))*\\s+(?:for\\s+)?tomorrow(?:\\s+(?:in|at|for)\\s+(.+))?$"
+            + "|^(?:what(?:'s|s| is)\\s+|how(?:'s|s| is)\\s+)?(?:the\\s+)?(?:weather|forecast)\\s+(?:in|at|for)\\s+(.+?)\\s+(?:for\\s+)?tomorrow$"
+            + "|^(?:what(?:'s|s| is)\\s+|how(?:'s|s| is)\\s+)?tomorrow(?:'s|s)?\\s+(?:weather|forecast)(?:\\s+(?:like|report))?(?:\\s+(?:in|at|for)\\s+(.+))?$"
+            + "|^(?:what|how)\\s+will\\s+(?:the\\s+)?weather\\s+be(?:\\s+like)?\\s+tomorrow(?:\\s+(?:in|at)\\s+(.+))?$"
+            + "|^(?:will it|is it going to|is it gonna|will there be)\\s+(?:rain|be rainy|be raining|be hot|be cold|be sunny)\\s+tomorrow(?:\\s+in\\s+(.+))?$");
+
+    /** WEATHER with message "tomorrow" (target = city or ""), or null. */
+    static VoiceCommand weatherTomorrow(String t) {
+        Matcher m = WEATHER_TOMORROW.matcher(t);
+        if (!m.matches()) return null;
+        String city = null;
+        for (int g = 1; g <= m.groupCount() && city == null; g++) city = m.group(g);
+        return new VoiceCommand(VoiceCommand.Type.WEATHER, city == null ? "" : city.trim(), "tomorrow");
+    }
+
+    /** A command whose third part (a flag such as "12h") rides in {@link VoiceCommand#when}. */
+    private static VoiceCommand flagged(VoiceCommand.Type type, String[] p) {
+        VoiceCommand v = new VoiceCommand(type, p[0], p[1]);
+        v.when = p[2];
+        return v;
+    }
 
     static VoiceCommand device(String t) {
         Matcher m;
@@ -106,8 +132,14 @@ final class DeviceCommands {
         String[] plan = Reminders.parse(t);
         if (plan != null) return new VoiceCommand(VoiceCommand.Type.REMINDER_PLAN, plan[0], plan[1]);
         if (VoiceCommand.REMINDER_LIST_P.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.REMINDER_LIST, "");
+        // "delete all reminders", "cancel the reminder at 5 pm": before the delete-by-words pattern ("for 5 pm" is no words).
+        String[] gone = Reminders.deleteWhich(t);
+        if (gone != null) return flagged(VoiceCommand.Type.REMINDER_DELETE, gone);
         m = VoiceCommand.REMINDER_DELETE_P.matcher(t);
         if (m.matches()) return new VoiceCommand(VoiceCommand.Type.REMINDER_DELETE, (m.group(1) != null ? m.group(1) : m.group(2)).trim());
+        // Later today: "remind me at 5 pm to call mom", "after 10 minutes", "tonight at 9", "at 3" (the next 3 o'clock), "tonight".
+        String[] soon = Reminders.today(t);
+        if (soon != null) return flagged(VoiceCommand.Type.REMINDER, soon);
         m = VoiceCommand.REMIND_AT.matcher(t);
         if (m.matches()) { String c = VoiceCommand.clock(m.group(2), m.group(3), m.group(4)); if (c != null) return new VoiceCommand(VoiceCommand.Type.REMINDER, c, m.group(1).trim()); }
         m = VoiceCommand.REMIND_AT2.matcher(t);
@@ -123,6 +155,8 @@ final class DeviceCommands {
         if (m.matches()) return new VoiceCommand(VoiceCommand.Type.NOTE, "", (m.group(1) != null ? m.group(1) : m.group(2)).trim());
         m = VoiceCommand.NAVIGATE.matcher(t);
         if (m.matches()) return new VoiceCommand(VoiceCommand.Type.NAVIGATE, (m.group(1) != null ? m.group(1) : m.group(2)).trim());
+        VoiceCommand tomorrow = weatherTomorrow(t);
+        if (tomorrow != null) return tomorrow;
         m = VoiceCommand.WEATHER.matcher(t);
         if (m.matches()) { String city = m.group(1) != null ? m.group(1) : m.group(2); return new VoiceCommand(VoiceCommand.Type.WEATHER, city == null ? "" : city.trim()); }
         if (VoiceCommand.FEELS.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.WEATHER, "");
@@ -163,6 +197,11 @@ final class DeviceCommands {
         }
         m = VoiceCommand.TORCH.matcher(t);
         if (m.matches()) return new VoiceCommand(VoiceCommand.Type.TORCH, m.group(1) != null ? m.group(1) : m.group(2));
+        m = ALARM_IN.matcher(t);
+        if (m.matches()) { // "wake me up in 30 minutes": a timer that rings then
+            int n = m.group(1).matches("\\d+") ? Integer.parseInt(m.group(1)) : 1, secs = VoiceCommand.seconds(String.valueOf(n), m.group(2));
+            if (secs >= 60 && secs <= 86400) return new VoiceCommand(VoiceCommand.Type.TIMER, String.valueOf(secs));
+        }
         m = VoiceCommand.ALARM.matcher(t);
         if (m.matches()) {
             int h = Integer.parseInt(m.group(1)), min = m.group(2) == null ? 0 : Integer.parseInt(m.group(2));

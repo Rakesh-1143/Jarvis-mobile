@@ -16,6 +16,7 @@ final class OrganizerCommands {
     /** Every command type this class carries out. */
     static boolean handles(VoiceCommand.Type t) {
         switch (t) {
+            case REMINDER:
             case REMINDER_PLAN:
             case REMINDER_LIST:
             case REMINDER_DELETE:
@@ -49,17 +50,16 @@ final class OrganizerCommands {
     /** Carries out one of the {@link #handles} commands. */
     void run(final String heard, final VoiceCommand c, List<String> guesses, List<AppMatcher.App> apps, boolean fromBrain) {
         switch (c.type) {
+            case REMINDER: { // later today ("at 5 pm", "in 10 minutes", "tonight"): a KALKI reminder too, so it can be listed and cancelled
+                long now = System.currentTimeMillis(), at = Reminders.todayAt(c.target, c.when, now);
+                if (at < 0) { s.remember(heard, "reminder time unclear: " + c.target); s.say("Boss, I didn't catch when to remind you.", s::endInteraction); return; }
+                save(heard, c.message, at, 0, c.target, "I'll remind you " + Reminders.sayToday(c.target, c.when, at, now) + " to " + c.message + ".");
+                return;
+            }
             case REMINDER_PLAN: {
-                try {
-                    long now = System.currentTimeMillis();
-                    long[] next = Reminders.next(c.target, now);
-                    org.json.JSONObject r = new org.json.JSONObject().put("id", "voice-" + now).put("text", c.message).put("at", next[0])
-                            .put("repeat", Reminders.repeatName(next[1])).put("createdAt", now);
-                    boolean exact = AutomationStore.put(s, r);
-                    s.remember(heard, "reminder " + c.target + ": " + c.message);
-                    s.say("Okay Boss, I'll remind you to " + c.message + " " + Reminders.describe(c.target) + "."
-                            + (exact ? "" : " It may be a few minutes late until you allow alarms and reminders in Jarvis setup."), s::endInteraction);
-                } catch (Exception e) { s.remember(heard, "reminder not saved: " + e); s.say("Boss, I couldn't set that reminder.", s::endInteraction); }
+                long now = System.currentTimeMillis();
+                long[] next = Reminders.next(c.target, now);
+                save(heard, c.message, next[0], next[1], c.target, "I'll remind you to " + c.message + " " + Reminders.describe(c.target) + ".");
                 return;
             }
             case REMINDER_LIST: {
@@ -81,6 +81,7 @@ final class OrganizerCommands {
                 return;
             }
             case REMINDER_DELETE: {
+                if ("all".equals(c.message) || c.message.startsWith("at:")) { deleteSome(heard, c); return; }
                 org.json.JSONArray a = AutomationStore.all(s);
                 org.json.JSONObject hit = null;
                 for (int i = 0; i < a.length(); i++) { org.json.JSONObject o = a.optJSONObject(i); if (AutomationStore.isReminder(o) && Reminders.matches(o.optString("text"), c.target)) { hit = o; break; } }
@@ -296,5 +297,34 @@ final class OrganizerCommands {
             default:
                 break; // not an organizer command: CommandRunner checks handles() first
         }
+    }
+    /** Saves a KALKI reminder (repeat 0 none, 1 daily, 2 weekly) and says {@code words} after "Okay Boss, ". */
+    private void save(String heard, String text, long at, long repeat, String when, String words) {
+        try {
+            long now = System.currentTimeMillis();
+            org.json.JSONObject r = new org.json.JSONObject().put("id", "voice-" + now).put("text", text).put("at", at)
+                    .put("repeat", Reminders.repeatName(repeat)).put("createdAt", now);
+            boolean exact = AutomationStore.put(s, r);
+            s.remember(heard, "reminder " + when + ": " + text);
+            s.say("Okay Boss, " + words + (exact ? "" : " It may be a few minutes late until you allow alarms and reminders in Jarvis setup."), s::endInteraction);
+        } catch (Exception e) { s.remember(heard, "reminder not saved: " + e); s.say("Boss, I couldn't set that reminder.", s::endInteraction); }
+    }
+
+    /** "delete all reminders" (message "all") or "delete the reminder at 5 pm" (message "at:17:00"): KALKI reminders only, never the daily briefing. */
+    private void deleteSome(String heard, VoiceCommand c) {
+        org.json.JSONArray a = AutomationStore.all(s);
+        List<org.json.JSONObject> hits = new ArrayList<>();
+        for (int i = 0; i < a.length(); i++) {
+            org.json.JSONObject o = a.optJSONObject(i);
+            if (AutomationStore.isReminder(o) && ("all".equals(c.message) || Reminders.atTime(o.optLong("at"), c.message, c.when))) hits.add(o);
+        }
+        for (org.json.JSONObject o : hits) AutomationStore.remove(s, o.optString("id"));
+        s.remember(heard, "deleted " + hits.size() + " reminders (" + c.message + ")");
+        if (hits.isEmpty()) {
+            s.say("all".equals(c.message) ? "Boss, you have no reminders to delete." : "Boss, I didn't find a reminder at that time.", s::endInteraction);
+            return;
+        }
+        if (hits.size() == 1) { s.say("Deleted the reminder to " + hits.get(0).optString("text") + ", Boss.", s::endInteraction); return; }
+        s.say("Deleted " + hits.size() + " reminders, Boss.", s::endInteraction);
     }
 }
