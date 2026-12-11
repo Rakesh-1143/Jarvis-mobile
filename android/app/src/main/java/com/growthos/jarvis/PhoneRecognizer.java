@@ -45,6 +45,7 @@ final class PhoneRecognizer {
         final long startedAt = SystemClock.elapsedRealtime();
         final boolean[] began = {false};
         final boolean[] ready = {false};
+        final int[] lastError = {-1}; // why the last recognizer failed, so the final words say what to fix
         // The last partial words. On a moto g31 Google's final result sometimes came back empty (NO_SPEECH) although the
         // phone had transcribed the command; then the partial words are the best we have.
         final String[] partial = {null};
@@ -54,7 +55,7 @@ final class PhoneRecognizer {
             s.ears.releaseRecognizer();
             if (more && s.mode == WakeWordService.Mode.RESPONDING && myTurn == s.turn && !s.stopping) startRecognizer(handler, attempt, quiet, pick + 1);
             else if (quiet) s.talk.quietMiss();
-            else s.say("Sorry Boss, I couldn't listen just now.", s::endInteraction);
+            else s.say(errorWords(lastError[0], FastEars.installed(s)), s::endInteraction);
         };
         s.notReady = () -> { if (s.recognizer == mine && !ready[0]) tryNext.run(); };
         s.recognizer.setRecognitionListener(new RecognitionListener() {
@@ -83,6 +84,7 @@ final class PhoneRecognizer {
                 if (!ready[0] && !miss && e != SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS && e != SpeechRecognizer.ERROR_NETWORK
                         && e != SpeechRecognizer.ERROR_NETWORK_TIMEOUT && e != SpeechRecognizer.ERROR_SERVER && s.recognizer == mine) {
                     s.remember("", "speech error " + e + " (" + speechError(e) + ") before listening");
+                    lastError[0] = e;
                     tryNext.run();
                     return;
                 }
@@ -103,11 +105,8 @@ final class PhoneRecognizer {
                     else { final int myTurn = s.turn; s.main.postDelayed(() -> { if (s.mode == WakeWordService.Mode.RESPONDING && myTurn == s.turn && s.recognizer == null && !s.stopping) startRecognizer(handler, attempt + 1, quiet); }, 400); }
                     return;
                 }
-                String msg = e == SpeechRecognizer.ERROR_NETWORK || e == SpeechRecognizer.ERROR_NETWORK_TIMEOUT || e == SpeechRecognizer.ERROR_SERVER
-                        ? "Boss, internet is unavailable. I can still perform offline actions once speech works offline."
-                        : e == SpeechRecognizer.ERROR_NO_MATCH || e == SpeechRecognizer.ERROR_SPEECH_TIMEOUT ? "Sorry Boss, I didn't catch that." : "Sorry Boss, I couldn't listen just now.";
                 s.remember("", "speech error " + e + " (" + speechError(e) + ")");
-                s.say(msg, s::endInteraction);
+                s.say(errorWords(e, FastEars.installed(s)), s::endInteraction);
             }
             @Override public void onReadyForSpeech(Bundle b) { started(); }
             @Override public void onBeginningOfSpeech() { began[0] = true; started(); }
@@ -156,6 +155,24 @@ final class PhoneRecognizer {
     static void silence(Intent i) {
         i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, (long) END_SILENCE_MS);
         i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, (long) MAYBE_END_SILENCE_MS);
+    }
+
+    /**
+     * What Jarvis says when the phone's recognizer fails (fast listening is off whenever this recognizer runs), so each
+     * error says what to do. No internet points to the "Fast listening (on the phone, no internet)" part of Jarvis setup,
+     * by its button: "Use fast listening" when the model is on the phone, else "Download fast listening".
+     * fastDownloaded: the fast listening model is on the phone (then it only needs turning on).
+     */
+    static String errorWords(int e, boolean fastDownloaded) {
+        switch (e) {
+            case SpeechRecognizer.ERROR_NETWORK: case SpeechRecognizer.ERROR_NETWORK_TIMEOUT: case SpeechRecognizer.ERROR_SERVER:
+                return fastDownloaded ? "Boss, there's no internet. To hear you offline, tap Use fast listening in Jarvis setup."
+                        : "Boss, there's no internet. To hear you offline, tap Download fast listening in Jarvis setup when you're on Wi-Fi.";
+            case SpeechRecognizer.ERROR_NO_MATCH: case SpeechRecognizer.ERROR_SPEECH_TIMEOUT: return "Sorry Boss, I didn't catch that.";
+            case SpeechRecognizer.ERROR_RECOGNIZER_BUSY: case SpeechRecognizer.ERROR_AUDIO: return "Boss, the microphone is busy with another app.";
+            case SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS: return "Boss, I need microphone permission. Open Jarvis setup to allow it.";
+            default: return "Sorry Boss, I couldn't listen just now.";
+        }
     }
 
     static String speechError(int e) {

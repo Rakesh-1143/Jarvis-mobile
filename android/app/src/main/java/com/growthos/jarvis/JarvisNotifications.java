@@ -21,7 +21,12 @@ public final class JarvisNotifications extends NotificationListenerService {
     private static volatile JarvisNotifications instance;
 
     @Override public void onListenerConnected() { instance = this; }
-    @Override public void onListenerDisconnected() { if (instance == this) instance = null; }
+    @Override public void onListenerDisconnected() {
+        if (instance == this) instance = null;
+        // Android unbinds a listener now and then; without this, reading and call announcements stop silently.
+        // Not when the user turned access off (then it stays off).
+        if (isOn(this)) rebind(this);
+    }
     @Override public void onDestroy() { if (instance == this) instance = null; super.onDestroy(); }
 
     static boolean isOn(Context c) {
@@ -30,6 +35,47 @@ public final class JarvisNotifications extends NotificationListenerService {
     }
 
     static boolean connected() { return instance != null; }
+
+    /**
+     * Asks Android to connect the listener again while access is on but it isn't connected (Android drops it after an
+     * update or under memory pressure). Returns true when a reconnect was asked for.
+     */
+    static boolean ensureConnected(Context c) {
+        if (connected() || !isOn(c)) return false;
+        return rebind(c);
+    }
+
+    /** At most one reconnect request per this long: setup redraws every second and Android may drop the listener in a loop. */
+    static final long REBIND_GAP_MS = 30_000L;
+    private static volatile long lastRebindAt = -REBIND_GAP_MS;
+
+    /** True when a reconnect may be asked for now (none in the last {@link #REBIND_GAP_MS}, or the clock went back). */
+    static boolean rebindDue(long last, long now) { return now - last >= REBIND_GAP_MS || now < last; }
+
+    /** Asks Android to reconnect, at most once per {@link #REBIND_GAP_MS}; true when one was asked for (now or just before). */
+    private static synchronized boolean rebind(Context c) {
+        long now = android.os.SystemClock.elapsedRealtime();
+        if (!rebindDue(lastRebindAt, now)) return true; // asked a moment ago: still on its way
+        lastRebindAt = now;
+        try { requestRebind(new ComponentName(c, JarvisNotifications.class)); return true; }
+        catch (Exception e) { ErrorLog.ignored("JarvisNotifications.rebind", e); return false; }
+    }
+
+    /**
+     * What to say when notification reading can't run now. Access on but not connected: asks Android to reconnect and
+     * says so (Jarvis setup shows it as on, so "turn it on" would contradict it). Access off: turn it on in setup.
+     */
+    static String unavailable(Context c) {
+        boolean on = isOn(c), linked = connected();
+        return unavailableWords(on, linked, on && !linked && rebind(c));
+    }
+
+    static String unavailableWords(boolean on, boolean linked, boolean reconnecting) {
+        if (!on) return "Boss, turn on notification reading in Jarvis setup first.";
+        if (linked) return "Boss, I couldn't reach your notifications just now. Ask me again in a moment.";
+        return reconnecting ? "Boss, reconnecting to your notifications, ask me again in a moment."
+                : "Boss, notification reading is on but not connected. Turn it off and on again in Jarvis setup.";
+    }
 
     // ---------- incoming calls ----------
 

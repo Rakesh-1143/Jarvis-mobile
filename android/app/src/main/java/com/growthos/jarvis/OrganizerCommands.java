@@ -89,6 +89,8 @@ final class OrganizerCommands {
             }
             case REMINDER_DELETE: {
                 if ("all".equals(c.message) || c.message.startsWith("at:")) { deleteSome(heard, c); return; }
+                // "stop the reminder", "snooze the reminder", "delete that reminder": the one that just rang, else a named guess.
+                if (c.message.startsWith("rang:") || c.message.isEmpty() && Reminders.vague(c.target)) { thisOne(heard, c.message.startsWith("rang:") ? c.message.substring(5) : "delete"); return; }
                 org.json.JSONArray a = AutomationStore.all(s);
                 org.json.JSONObject hit = null;
                 for (int i = 0; i < a.length(); i++) { org.json.JSONObject o = a.optJSONObject(i); if (AutomationStore.isReminder(o) && Reminders.matches(o.optString("text"), c.target)) { hit = o; break; } }
@@ -342,11 +344,7 @@ final class OrganizerCommands {
         if (hits.size() > 1) {
             StringBuilder b = new StringBuilder("Boss, you have ").append(hits.size()).append(" reminders then: ");
             for (int i = 0; i < hits.size(); i++) b.append(i == 0 ? "" : i == hits.size() - 1 ? " and " : ", ").append(hits.get(i).optString("text"));
-            s.say(b.append(". Which one should I delete?").toString(), () -> s.listen(r -> {
-                org.json.JSONObject one = Reminders.pick(hits, r);
-                if (one == null) { s.remember(heard, "reminders kept: unclear which"); s.say("Okay Boss, I kept them all.", s::endInteraction); return; }
-                deleteOne(heard, one); // its words were said, so even a repeating one goes
-            }));
+            s.say(b.append(". Which one should I delete?").toString(), () -> s.listen(r -> deletePicked(heard, hits, r, now)));
             return;
         }
         final org.json.JSONObject one = hits.get(0);
@@ -355,6 +353,88 @@ final class OrganizerCommands {
             if (yes(r)) deleteOne(heard, one);
             else { s.remember(heard, "repeating reminder kept"); s.say("Okay Boss, I kept it.", s::endInteraction); }
         }));
+    }
+
+    /**
+     * "stop / dismiss / delete / snooze the reminder" (action "dismiss", "delete" or "snooze:MINUTES"). The reminder
+     * notification shown in the last 15 minutes is the one meant: dismiss closes it, snooze brings it back later, delete
+     * closes it and asks before deleting one that repeats. With none showing, stop and dismiss do nothing, and for delete a
+     * guess is always named and asked about first ("Delete your reminder to X?"), and with several reminders Jarvis asks which.
+     */
+    private void thisOne(final String heard, String action) {
+        final long now = System.currentTimeMillis();
+        org.json.JSONArray a = AutomationStore.all(s);
+        final List<org.json.JSONObject> mine = new ArrayList<>();
+        for (int i = 0; i < a.length(); i++) { org.json.JSONObject o = a.optJSONObject(i); if (AutomationStore.isReminder(o)) mine.add(o); }
+        android.app.NotificationManager nm = (android.app.NotificationManager) s.getSystemService(android.content.Context.NOTIFICATION_SERVICE);
+        android.service.notification.StatusBarNotification shown = rang(nm, now);
+        if (shown != null) {
+            android.os.Bundle x = shown.getNotification().extras;
+            String text = Reminders.shownText(x == null ? null : x.getCharSequence(android.app.Notification.EXTRA_TEXT));
+            if (text.isEmpty()) text = "your reminder";
+            org.json.JSONObject saved = null; // still saved when it repeats (one-time reminders are deleted when they ring)
+            for (org.json.JSONObject o : mine) if (o.optString("id").hashCode() == shown.getId()) saved = o;
+            nm.cancel(shown.getTag(), shown.getId());
+            if (action.startsWith("snooze")) {
+                int mins = action.contains(":") ? Integer.parseInt(action.substring(action.indexOf(':') + 1)) : (int) (ReminderReceiver.SNOOZE_MS / 60_000L);
+                try {
+                    org.json.JSONObject r = ReminderReceiver.snoozed(saved != null ? saved.optString("id") : "rang-" + Integer.toHexString(shown.getId()), text, now);
+                    r.put("at", now + mins * 60_000L);
+                    AutomationStore.put(s, r);
+                } catch (Exception e) { s.remember(heard, "snooze not saved: " + e); s.say("Boss, I couldn't snooze it.", s::endInteraction); return; }
+                s.remember(heard, "reminder snoozed " + mins + " min");
+                s.say("Okay Boss, I'll remind you again in " + mins + (mins == 1 ? " minute" : " minutes") + " to " + text + ".", s::endInteraction);
+                return;
+            }
+            if (action.equals("delete") && saved != null && Reminders.repeating(saved)) { confirmDelete(heard, saved, now); return; }
+            if (saved != null && !Reminders.repeating(saved)) AutomationStore.remove(s, saved.optString("id"));
+            s.remember(heard, "rung reminder dismissed");
+            s.say(saved != null && Reminders.repeating(saved)
+                    ? "Dismissed your reminder to " + text + ", Boss. It will ring again " + Reminders.when(saved.optLong("at"), saved.optString("repeat"), now) + "."
+                    : (action.equals("delete") ? "Deleted" : "Dismissed") + " your reminder to " + text + ", Boss.", s::endInteraction);
+            return;
+        }
+        if (action.startsWith("snooze")) { s.remember(heard, "snooze: no reminder ringing"); s.say("Boss, no reminder is ringing right now.", s::endInteraction); return; }
+        // "stop / dismiss / close the reminder" with none ringing deletes nothing: only "delete the reminder" guesses and asks.
+        if (!action.equals("delete")) { s.remember(heard, "stop reminder: none ringing, all kept"); s.say("Boss, no reminder is ringing right now. Your reminders are kept.", s::endInteraction); return; }
+        if (mine.isEmpty()) { s.remember(heard, "no reminders to delete"); s.say("Boss, you have no reminders.", s::endInteraction); return; }
+        org.json.JSONObject guess = Reminders.guess(mine, now);
+        if (guess != null) { confirmDelete(heard, guess, now); return; }
+        s.say(Reminders.askWhich(mine, now), () -> s.listen(r -> deletePicked(heard, mine, r, now)));
+    }
+
+    /**
+     * The answer to "which one should I delete?": "cancel", "keep them", "none" or an answer that fits none or several
+     * keeps them all; one reminder named by its words is deleted (and named), asking first when a single word named it.
+     */
+    private void deletePicked(String heard, List<org.json.JSONObject> among, List<String> said, long now) {
+        String by = Reminders.pickedBy(among, said);
+        org.json.JSONObject one = by == null ? null : Reminders.pick(among, java.util.Collections.singletonList(by));
+        if (one == null) { s.remember(heard, "reminders kept: unclear which"); s.say("Okay Boss, I kept them all.", s::endInteraction); return; }
+        if (Reminders.oneWord(by)) confirmDelete(heard, one, now);
+        else deleteOne(heard, one); // its words were said, so even a repeating one goes
+    }
+
+    /** Names the reminder and deletes it only on a yes. */
+    private void confirmDelete(final String heard, final org.json.JSONObject o, long now) {
+        s.say("Delete your reminder to " + o.optString("text") + ", " + Reminders.when(o.optLong("at"), o.optString("repeat"), now) + ", Boss?", () -> s.listen(r -> {
+            if (yes(r)) deleteOne(heard, o);
+            else { s.remember(heard, "reminder kept"); s.say("Okay Boss, I kept it.", s::endInteraction); }
+        }));
+    }
+
+    /** KALKI's reminder notification that rang in the last {@link Reminders#RANG_MS} and is still showing, or null. */
+    private static android.service.notification.StatusBarNotification rang(android.app.NotificationManager nm, long now) {
+        if (nm == null) return null;
+        android.service.notification.StatusBarNotification[] all;
+        try { all = nm.getActiveNotifications(); } catch (Exception e) { ErrorLog.ignored("OrganizerCommands.rang", e); return null; }
+        List<android.service.notification.StatusBarNotification> mine = new ArrayList<>();
+        for (android.service.notification.StatusBarNotification n : all == null ? new android.service.notification.StatusBarNotification[0] : all)
+            if (n != null && ReminderReceiver.CHANNEL.equals(n.getNotification().getChannelId())) mine.add(n);
+        long[] at = new long[mine.size()];
+        for (int i = 0; i < at.length; i++) at[i] = mine.get(i).getPostTime();
+        int i = Reminders.justRang(at, now);
+        return i < 0 ? null : mine.get(i);
     }
 
     private void deleteOne(String heard, org.json.JSONObject o) {

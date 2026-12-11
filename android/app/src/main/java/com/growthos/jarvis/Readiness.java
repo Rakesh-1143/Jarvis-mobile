@@ -44,7 +44,8 @@ final class Readiness {
         out.add(new Item("unused", "Keep KALKI's permissions", "Android takes away the microphone and other permissions from apps it thinks are unused", !mayPauseUnused(c)));
         out.add(new Item("data", "Background data allowed", "Data Saver blocks the internet in the background, so AI answers fail when the screen is off", !dataSaverBlocks(c)));
         out.add(new Item("alarms", "Alarms and reminders", "so timed automations and reminders run on time", AutomationStore.canExact(c)));
-        out.add(new Item("notifications", "Notification reading", "for Do Not Disturb, silent mode and reading messages", JarvisNotifications.isOn(c)));
+        JarvisNotifications.ensureConnected(c); // access on but the listener dropped: reconnect it while the setup is checked
+        out.add(new Item("notifications", "Notification reading", "for Do Not Disturb, silent mode, reading messages and announcing calls", JarvisNotifications.isOn(c)));
         out.add(new Item("control", "Jarvis control", "so I can flip switches and tap, type and scroll in apps", WhatsAppSender.isOn(c)));
         out.add(new Item("write", "Modify system settings", "for brightness, rotation and screen timeout", DeviceControl.canWrite(c)));
         out.add(new Item("contacts", "Contacts", "so I can call and message people by name", Contacts.allowed(c)));

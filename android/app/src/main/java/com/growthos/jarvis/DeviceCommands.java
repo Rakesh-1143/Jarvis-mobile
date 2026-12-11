@@ -135,6 +135,9 @@ final class DeviceCommands {
         // "delete all reminders", "cancel the reminder at 5 pm": before the delete-by-words pattern ("for 5 pm" is no words).
         String[] gone = Reminders.deleteWhich(t);
         if (gone != null) return flagged(VoiceCommand.Type.REMINDER_DELETE, gone);
+        // "stop the reminder", "dismiss the reminder", "snooze the reminder": the one that just rang (or a named guess).
+        String[] rang = Reminders.thisOne(t);
+        if (rang != null) return flagged(VoiceCommand.Type.REMINDER_DELETE, rang);
         m = VoiceCommand.REMINDER_DELETE_P.matcher(t);
         if (m.matches()) return new VoiceCommand(VoiceCommand.Type.REMINDER_DELETE, (m.group(1) != null ? m.group(1) : m.group(2)).trim());
         // Later today: "remind me at 5 pm to call mom", "after 10 minutes", "tonight at 9", "at 3" (the next 3 o'clock), "tonight".

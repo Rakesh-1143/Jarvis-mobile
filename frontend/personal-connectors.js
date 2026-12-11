@@ -18,7 +18,7 @@
             body: JSON.stringify(body)
         });
         const d = await r.json().catch(() => ({}));
-        if (!r.ok || !d.ok) throw new Error(d.message || "Server not reachable");
+        if (!r.ok || !d.ok) throw Object.assign(new Error(d.message || "Server not reachable"), { status: r.status, fromServer: Boolean(d.message) }); // the server's own words are shown
         return d.result || {};
     }
 

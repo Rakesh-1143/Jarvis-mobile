@@ -4,9 +4,7 @@ import android.Manifest;
 import android.app.Activity;
 import android.content.*;
 import android.content.pm.PackageManager;
-import android.database.Cursor;
 import android.net.Uri;
-import android.provider.ContactsContract;
 import android.os.*;
 import android.webkit.*;
 import android.widget.Toast;
@@ -16,29 +14,54 @@ import java.util.*;
 
 /** Thin, secure WebView shell with explicit, preview-only Android share handoff. */
 public final class MainActivity extends Activity {
-    private static final int AUDIO_REQUEST=41, WAKE_REQUEST=42, FILE_REQUEST=43, SPEECH_REQUEST=44, CONTACTS_REQUEST=45;
+    private static final int AUDIO_REQUEST=41, WAKE_REQUEST=42, FILE_REQUEST=43, SPEECH_REQUEST=44, CONTACTS_REQUEST=45, WAKE_NOTIFY_REQUEST=46;
     private WebView webView; private PermissionRequest pendingPermissionRequest; private ValueCallback<Uri[]> fileCallback;
     private String pendingShareJson; private String pendingWhatsApp; private SpeechBridge speech; private String pendingSpeechLang;
     @Override protected void onCreate(Bundle state){ super.onCreate(state); getWindow().setStatusBarColor(0xff02070d); getWindow().setNavigationBarColor(0xff02070d);
-        webView=new WebView(this); setContentView(webView); WebSettings s=webView.getSettings(); s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setMediaPlaybackRequiresUserGesture(true); s.setAllowFileAccess(false); s.setAllowContentAccess(true); s.setAllowFileAccessFromFileURLs(false); s.setAllowUniversalAccessFromFileURLs(false); s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW); s.setSafeBrowsingEnabled(true);
+        webView=new WebView(this); android.widget.FrameLayout root=new android.widget.FrameLayout(this); root.addView(webView); offlineView=OfflineView.build(this,this::retryLoad,this::openTalk); offlineView.setVisibility(android.view.View.GONE); root.addView(offlineView); setContentView(root); WebSettings s=webView.getSettings(); s.setCacheMode(cacheModeNow()); s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setMediaPlaybackRequiresUserGesture(true); s.setAllowFileAccess(false); s.setAllowContentAccess(true); s.setAllowFileAccessFromFileURLs(false); s.setAllowUniversalAccessFromFileURLs(false); s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW); s.setSafeBrowsingEnabled(true);
         speech=new SpeechBridge(this,json->dispatch("jarvis-native-speech",json));
         webView.addJavascriptInterface(new NativeBridge(),"JarvisNative");
         webView.addJavascriptInterface(new AutomationBridge(this,()->onAppPage),"JarvisAutomation"); webView.setWebViewClient(new WebViewClient(){
             @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){return r.isForMainFrame()&&openExternalIfNeeded(r.getUrl());}
             @Override public boolean shouldOverrideUrlLoading(WebView v,String u){return openExternalIfNeeded(Uri.parse(u));}
-            @Override public void onPageStarted(WebView v,String u,android.graphics.Bitmap f){pageReady=false;onAppPage=u!=null&&isAppHost(Uri.parse(u));super.onPageStarted(v,u,f);}
-            @Override public void onPageFinished(WebView v,String u){onAppPage=u!=null&&isAppHost(Uri.parse(u));super.onPageFinished(v,u);pageReady=true;dispatchPendingShare();syncAiKey();}
+            @Override public void onPageStarted(WebView v,String u,android.graphics.Bitmap f){pageReady=false;mainFrameFailed=false;onAppPage=u!=null&&isAppPage(Uri.parse(u));super.onPageStarted(v,u,f);}
+            @Override public void onPageFinished(WebView v,String u){onAppPage=!mainFrameFailed&&u!=null&&isAppPage(Uri.parse(u));super.onPageFinished(v,u);if(mainFrameFailed)return;offlineView.setVisibility(android.view.View.GONE);v.getSettings().setCacheMode(cacheModeNow());pageReady=true;dispatchPendingShare();syncAiKey();}
+            // The page itself could not load (offline, no cache yet): the native fallback, never the browser's error page.
+            // The error page is not the app page, so the bridges ignore it.
+            @Override public void onReceivedError(WebView v,WebResourceRequest r,WebResourceError e){if(r==null||!r.isForMainFrame())return;mainFrameFailed=true;onAppPage=false;pageReady=false;
+                Uri u=r.getUrl();failedUrl=u!=null&&"https".equalsIgnoreCase(u.getScheme())&&isAppPage(u)?u.toString():BuildConfig.JARVIS_START_URL;offlineView.setVisibility(android.view.View.VISIBLE);}
         });
         webView.setWebChromeClient(new WebChromeClient(){
             @Override public void onPermissionRequest(final PermissionRequest r){runOnUiThread(()->{if(hasRecordAudioPermission()&&isTrustedOrigin(r.getOrigin()))r.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});else if(!hasRecordAudioPermission()){pendingPermissionRequest=r;requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},AUDIO_REQUEST);}else r.deny();});}
             @Override public boolean onShowFileChooser(WebView v,ValueCallback<Uri[]> cb,FileChooserParams p){if(fileCallback!=null)fileCallback.onReceiveValue(null);fileCallback=cb;try{startActivityForResult(p.createIntent(),FILE_REQUEST);}catch(Exception e){fileCallback=null;return false;}return true;}
         });
-        String url=BuildConfig.JARVIS_START_URL; if(!url.startsWith("https://")){Toast.makeText(this,"KALKI URL must use HTTPS",Toast.LENGTH_LONG).show();return;} webView.loadUrl(url); handleIntent(getIntent()); }
+        String url=BuildConfig.JARVIS_START_URL; if(!url.startsWith("https://")){Toast.makeText(this,"KALKI URL must use HTTPS",Toast.LENGTH_LONG).show();return;} webView.loadUrl(url); handleIntent(getIntent()); watchNetwork(); }
+    /** The native "no internet" screen over the WebView; the page to load again on Retry. */
+    private android.view.View offlineView; private volatile boolean mainFrameFailed; private String failedUrl;
+    /** Offline: the copy of KALKI saved by the last visit, if any; online: the normal web rules. */
+    private int cacheModeNow(){return OfflineView.cacheMode(OfflineView.online(this));}
+    private void retryLoad(){if(webView==null)return;webView.getSettings().setCacheMode(cacheModeNow());Toast.makeText(this,"Trying again…",Toast.LENGTH_SHORT).show();webView.loadUrl(failedUrl==null?BuildConfig.JARVIS_START_URL:failedUrl);}
+    /** Follows the connection: a validated network loads normally (and retries the offline screen once); a lost one uses the saved copy. */
+    private android.net.ConnectivityManager.NetworkCallback netWatch; private boolean autoRetried;
+    private void watchNetwork(){android.net.ConnectivityManager cm=(android.net.ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);if(cm==null)return;
+        android.net.ConnectivityManager.NetworkCallback cb=new android.net.ConnectivityManager.NetworkCallback(){
+            @Override public void onCapabilitiesChanged(android.net.Network n,android.net.NetworkCapabilities nc){if(OfflineView.online(nc.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET),nc.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)))runOnUiThread(MainActivity.this::networkBack);}
+            @Override public void onLost(android.net.Network n){runOnUiThread(MainActivity.this::networkLost);}};
+        try{cm.registerDefaultNetworkCallback(cb);netWatch=cb;}catch(RuntimeException e){ErrorLog.ignored("MainActivity.watchNetwork",e);}}
+    private void networkBack(){if(webView==null||isDestroyed())return;webView.getSettings().setCacheMode(OfflineView.cacheMode(true));
+        // Once per reconnection, so a site that is down doesn't reload on every signal change.
+        if(offlineView!=null&&offlineView.getVisibility()==android.view.View.VISIBLE&&!autoRetried){autoRetried=true;retryLoad();}}
+    private void networkLost(){autoRetried=false;if(webView!=null&&!isDestroyed())webView.getSettings().setCacheMode(OfflineView.cacheMode(false));}
+    /** Reads the contacts and the app list off the main thread, so the first typed "call amma" or "open camera" doesn't stall the page. */
+    private void warmCaches(){final Context app=getApplicationContext();final boolean contacts=hasContactsPermission();
+        new Thread(()->{try{LauncherApps.get(app);if(contacts)Contacts.withNumbers(app);}catch(RuntimeException e){ErrorLog.ignored("MainActivity.warmCaches",e);}},"kalki-warm").start();}
+    /** Voice commands work without internet: "Talk to KALKI" takes one, like the launcher shortcut. */
+    private void openTalk(){safeStart(()->startActivity(new Intent(this,TalkActivity.class)));}
     @Override protected void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);handleIntent(i);}
     private void handleIntent(Intent i){
         if(i==null)return; String a=i.getAction(); Uri u=i.getData();
         // A link to KALKI's own site (from a browser, a message, a QR code) opens that page here; anything else is ignored.
-        if(Intent.ACTION_VIEW.equals(a)&&u!=null){if(webView!=null&&"https".equalsIgnoreCase(u.getScheme())&&isAppHost(u)&&inAppPath(u))webView.loadUrl(u.toString());return;}
+        if(Intent.ACTION_VIEW.equals(a)&&u!=null){if(webView!=null&&"https".equalsIgnoreCase(u.getScheme())&&isAppPage(u))webView.loadUrl(u.toString());return;}
         if(!Intent.ACTION_SEND.equals(a)&&!Intent.ACTION_SEND_MULTIPLE.equals(a))return;
         try { JSONObject p=new JSONObject(); p.put("mimeType",i.getType()==null?"application/octet-stream":i.getType());
             CharSequence title=i.getCharSequenceExtra(Intent.EXTRA_TITLE), text=i.getCharSequenceExtra(Intent.EXTRA_TEXT);
@@ -74,7 +97,7 @@ public final class MainActivity extends Activity {
      * the page is copied to the phone, a key removed on the page is removed from the phone, and a key removed in Jarvis
      * setup is removed from the page too. The key stays on this phone.
      */
-    private void syncAiKey(){if(webView==null||!pageReady)return;String u=webView.getUrl();if(u==null||!isAppHost(Uri.parse(u)))return;
+    private void syncAiKey(){if(webView==null||!pageReady)return;String u=webView.getUrl();if(u==null||!isAppPage(Uri.parse(u)))return;
         if(GeminiClient.removedInSetup(this)){webView.evaluateJavascript("(function(){try{localStorage.removeItem('jarvis_api_key');return ''}catch(e){return ''}})()",v->GeminiClient.pageKeyRemoved(this));return;}
         webView.evaluateJavascript("(function(){try{return localStorage.getItem('jarvis_api_key')||''}catch(e){return null}})()",v->{try{if(v!=null&&!v.equals("null"))GeminiClient.syncFromPage(this,new org.json.JSONArray("["+v+"]").getString(0));}catch(Exception ex){ErrorLog.ignored("MainActivity.syncAiKey", ex);}});}
     @Override protected void onPause(){syncAiKey();super.onPause();}
@@ -86,9 +109,9 @@ public final class MainActivity extends Activity {
         webView.post(()->{try{webView.evaluateJavascript(shareScript(json),null);}catch(OutOfMemoryError ex){ErrorLog.ignored("MainActivity.dispatchPendingShare",ex);if(small!=null)webView.evaluateJavascript(shareScript(small),null);}});}
     private static String shareScript(String json){return "window.dispatchEvent(new CustomEvent('kalki-share',{detail:JSON.parse("+JSONObject.quote(json)+")}));";}
     private void dispatch(String event,String value){if(webView==null)return;webView.post(()->webView.evaluateJavascript("window.dispatchEvent(new CustomEvent("+JSONObject.quote(event)+",{detail:"+JSONObject.quote(value)+"}));",null));}
-    @Override protected void onStart(){super.onStart();syncAiKey();
+    @Override protected void onStart(){super.onStart();syncAiKey();warmCaches();
         // Back on screen: let the page's timers and animations run again (paused in onStop).
-        if(webView!=null){webView.onResume();webView.resumeTimers();}
+        if(webView!=null){webView.onResume();webView.resumeTimers();webView.getSettings().setCacheMode(cacheModeNow());}
         // If "Hey Jarvis" was switched on but the listener died (app update, app disabled/re-enabled,
         // KALKI no longer the default assistant), opening the app brings it back. The app is in the
         // foreground here, so Android allows starting the microphone service.
@@ -97,10 +120,15 @@ public final class MainActivity extends Activity {
         // Off screen: stop the page's JavaScript timers and animations so they use no CPU or battery in the background.
         // "Hey Jarvis" keeps working: it runs in WakeWordService, not in the page.
         if(webView!=null){webView.onPause();webView.pauseTimers();}super.onStop();}
-    private boolean openExternalIfNeeded(Uri u){String scheme=u.getScheme();if(("http".equalsIgnoreCase(scheme)||"https".equalsIgnoreCase(scheme))&&isAppHost(u))return false;try{startActivity(new Intent(Intent.ACTION_VIEW,u));}catch(Exception e){Toast.makeText(this,"No app can open this link",Toast.LENGTH_SHORT).show();}return true;}
-    /** KALKI's own pages stay in the app; other sites (YouTube, Google sign-in, ...) open in their app or the browser. */
-    /** Inside KALKI's own folder on the host (other sites share github.io), e.g. /Jarvis-mobile/... */
-    private boolean inAppPath(Uri u){String base=Uri.parse(BuildConfig.JARVIS_START_URL).getPath(),p=u.getPath();if(base==null||base.isEmpty()||base.equals("/"))return true;String dir=base.substring(0,base.lastIndexOf('/')+1);return p!=null&&p.startsWith(dir);}
+    private boolean openExternalIfNeeded(Uri u){String scheme=u.getScheme();if(("http".equalsIgnoreCase(scheme)||"https".equalsIgnoreCase(scheme))&&isAppPage(u))return false;try{startActivity(new Intent(Intent.ACTION_VIEW,u));}catch(Exception e){Toast.makeText(this,"No app can open this link",Toast.LENGTH_SHORT).show();}return true;}
+    /**
+     * KALKI's own pages (the start page's folder on its host) stay in the app with the bridges; other sites, and other
+     * folders on the same host (other projects on github.io), open in their app or the browser.
+     */
+    private boolean isAppPage(Uri u){return isAppHost(u)&&inAppPath(Uri.parse(BuildConfig.JARVIS_START_URL).getPath(),u.getPath());}
+    /** Inside the start page's folder: start "/Jarvis-mobile/frontend/" allows "/Jarvis-mobile/frontend/settings.html", not "/other-repo/". Plain Java (unit-tested). */
+    static boolean inAppPath(String base,String p){if(base==null||base.isEmpty()||base.equals("/"))return true;String dir=base.substring(0,base.lastIndexOf('/')+1);if(dir.equals("/")){if(base.indexOf('.')>=0)return true;dir=base+"/";}
+        if(p==null)return false;if(p.contains("/../")||p.endsWith("/.."))return false;return p.regionMatches(true,0,dir,0,dir.length())||(p+"/").equalsIgnoreCase(dir);}
     private boolean isAppHost(Uri u){String host=u.getHost(),appHost=Uri.parse(BuildConfig.JARVIS_START_URL).getHost();return host!=null&&host.equalsIgnoreCase(appHost);}
     /** Only KALKI's own site may use the microphone; other sites (for example inside a frame) are refused. */
     private boolean isTrustedOrigin(Uri o){return o!=null&&"https".equalsIgnoreCase(o.getScheme())&&isAppHost(o);}
@@ -108,8 +136,14 @@ public final class MainActivity extends Activity {
     private volatile boolean onAppPage;
     private boolean hasRecordAudioPermission(){return checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED;}
     private boolean hasNotificationPermission(){return Build.VERSION.SDK_INT<33||checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED;}
-    private void requestWakePermissions(){ArrayList<String> p=new ArrayList<>();if(!hasRecordAudioPermission())p.add(Manifest.permission.RECORD_AUDIO);if(Build.VERSION.SDK_INT>=33&&!hasNotificationPermission())p.add(Manifest.permission.POST_NOTIFICATIONS);if(p.isEmpty())startWakeService();else requestPermissions(p.toArray(new String[0]),WAKE_REQUEST);}
+    /** "Hey Jarvis" needs only the microphone. The notification permission is asked after, and a no keeps it listening. */
+    private void requestWakePermissions(){if(!hasRecordAudioPermission()){requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},WAKE_REQUEST);return;}startWakeService();askWakeNotifications();}
+    private void askWakeNotifications(){if(!hasNotificationPermission())requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},WAKE_NOTIFY_REQUEST);}
+    /** Tells the settings page what really happened, so its switch shows the truth. */
+    private void wakeStateToPage(String note){try{dispatch("jarvis-native-wake",new JSONObject().put("enabled",wakeOn()).put("note",note==null?"":note).toString());}catch(org.json.JSONException ex){ErrorLog.ignored("MainActivity.wakeStateToPage",ex);}}
     private void startNativeSpeech(String lang){if(speech==null)return;if(hasRecordAudioPermission()){speech.start(lang);return;}pendingSpeechLang=lang==null?"":lang;requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},SPEECH_REQUEST);}
+    /** "Hey Jarvis" is really on: switched on and the microphone allowed (a refused or revoked mic means it can't listen). */
+    private boolean wakeOn(){return WakeWordService.isEnabled(this)&&hasRecordAudioPermission();}
     private void startWakeService(){if(!hasRecordAudioPermission())return;WakeWordService.setEnabled(this,true);}
     private void stopWakeService(){WakeWordService.setEnabled(this,false);}
     private final class NativeBridge{
@@ -123,36 +157,51 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public void openAssistantSetup(){if(!onAppPage)return;runOnUiThread(()->safeStart(()->startActivity(new Intent(MainActivity.this,AssistantSetupActivity.class))));}
         /** Opens a WhatsApp chat with the message typed. The user still taps Send. */
         @JavascriptInterface public void whatsappToContact(String json){if(!onAppPage)return;runOnUiThread(()->{if(hasContactsPermission())openWhatsAppForCandidates(json);else{pendingWhatsApp=json;requestPermissions(new String[]{Manifest.permission.READ_CONTACTS},CONTACTS_REQUEST);}});}
+        /** The settings page's wake-word switch shows whether "Hey Jarvis" is really on. */
+        @JavascriptInterface public boolean isWakeWordEnabled(){if(!onAppPage)return false;return wakeOn();}
+        /**
+         * Typed phone actions (call, open an app, battery, torch, alarm, timer, volume): {"handled":true,"say":"..."} or
+         * {"handled":false} for anything else. A call only opens the dialer with the number; the user taps Call.
+         */
+        @JavascriptInterface public String runCommand(String text){if(!onAppPage||text==null||text.length()>TypedCommands.MAX_TEXT)return TypedCommands.notHandled();
+            return TypedCommands.run(MainActivity.this,text,i->runOnUiThread(()->{if(!onAppPage)return;try{startActivity(i);}catch(RuntimeException e){ErrorLog.ignored("MainActivity.runCommand",e);Toast.makeText(MainActivity.this,"This phone could not open that",Toast.LENGTH_SHORT).show();}}));}
         /** Typed chat: the phone's own answer for world time, unit conversions and dates, or "" to let the chat carry on. */
         @JavascriptInterface public String offlineAnswer(String text){if(!onAppPage)return "";try{String a=TypedAnswers.answer(text,System.currentTimeMillis(),java.time.ZoneId.systemDefault());return a==null?"":a;}catch(RuntimeException e){return "";}}
     }
     @Override protected void onActivityResult(int req,int result,Intent data){super.onActivityResult(req,result,data);if(req==FILE_REQUEST&&fileCallback!=null){Uri[] r=WebChromeClient.FileChooserParams.parseResult(result,data);fileCallback.onReceiveValue(r);fileCallback=null;}}
     private void safeStart(Runnable r){try{r.run();}catch(Exception e){Toast.makeText(this,"This phone has no such settings screen",Toast.LENGTH_SHORT).show();}}
     private boolean hasContactsPermission(){return checkSelfPermission(Manifest.permission.READ_CONTACTS)==PackageManager.PERMISSION_GRANTED;}
-    /** Tries each {to,message} guess; the first name found in contacts wins. Never sends by itself. */
+    /** Tries each {to,message} guess; the first name found in contacts wins. Never sends by itself. Contacts are read off the UI thread. */
     private void openWhatsAppForCandidates(String json){
-        try{JSONArray a=new JSONArray(json);if(a.length()==0)return;
-            if(hasContactsPermission()){for(int i=0;i<a.length();i++){JSONObject o=a.getJSONObject(i);String num=findContactNumber(o.optString("to"));if(num!=null){openWhatsAppUrl("https://wa.me/"+num+"?text="+Uri.encode(o.optString("message")));return;}}}
-            JSONObject first=a.getJSONObject(0);
-            Toast.makeText(this,(hasContactsPermission()?"\""+first.optString("to")+"\" is not in your contacts.":"No contacts permission.")+" Pick the chat in WhatsApp.",Toast.LENGTH_LONG).show();
-            openWhatsAppUrl("whatsapp://send?text="+Uri.encode(first.optString("message")));
-        }catch(Exception e){Toast.makeText(this,"Could not open WhatsApp",Toast.LENGTH_SHORT).show();}
+        final JSONArray a;try{a=new JSONArray(json);}catch(org.json.JSONException e){ErrorLog.ignored("MainActivity.openWhatsAppForCandidates",e);Toast.makeText(this,"Could not open WhatsApp",Toast.LENGTH_SHORT).show();return;}
+        if(a.length()==0)return;final boolean allowed=hasContactsPermission();
+        new Thread(()->{String url=null,note=null;
+            try{if(allowed){List<AppMatcher.App> people=Contacts.withNumbers(this);for(int i=0;i<a.length()&&url==null&&note==null;i++){JSONObject o=a.getJSONObject(i);ContactPick p=findContactNumber(o.optString("to"),people);
+                    if(p.number!=null)url="https://wa.me/"+p.number+"?text="+Uri.encode(o.optString("message"));else if(p.choices!=null)note=p.choices;}}
+                if(url==null){JSONObject first=a.getJSONObject(0);if(note==null)note=allowed?"\""+first.optString("to")+"\" is not in your contacts.":"No contacts permission.";url="whatsapp://send?text="+Uri.encode(first.optString("message"));}
+            }catch(org.json.JSONException|RuntimeException e){ErrorLog.ignored("MainActivity.openWhatsAppForCandidates",e);}
+            final String go=url,say=note;
+            runOnUiThread(()->{if(say!=null)Toast.makeText(this,say+" Pick the chat in WhatsApp.",Toast.LENGTH_LONG).show();if(go!=null)openWhatsAppUrl(go);else Toast.makeText(this,"Could not open WhatsApp",Toast.LENGTH_SHORT).show();});
+        },"kalki-wa-contact").start();
     }
     private void openWhatsAppUrl(String url){Intent i=new Intent(Intent.ACTION_VIEW,Uri.parse(url));for(String pkg:new String[]{"com.whatsapp","com.whatsapp.w4b",null}){try{i.setPackage(pkg);startActivity(i);return;}catch(Exception ex){ErrorLog.ignored("MainActivity", ex);}}Toast.makeText(this,"WhatsApp is not installed",Toast.LENGTH_SHORT).show();}
-    /** Best phone-contact match for a spoken name, as digits with country code (10-digit numbers get 91). */
-    private String findContactNumber(String name){
-        if(name==null)return null;String q=name.trim().toLowerCase(Locale.ROOT);if(q.length()<2||q.matches(".*\\d.*"))return null;
-        String best=null;int bestScore=0;
-        try(Cursor c=getContentResolver().query(ContactsContract.CommonDataKinds.Phone.CONTENT_URI,new String[]{ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,ContactsContract.CommonDataKinds.Phone.NUMBER},ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME+" LIKE ?",new String[]{"%"+q+"%"},null)){
-            while(c!=null&&c.moveToNext()){String dn=c.getString(0),n=c.getString(1);if(dn==null||n==null)continue;String d=dn.trim().toLowerCase(Locale.ROOT);
-                int score=d.equals(q)?4:(d.startsWith(q+" ")||d.endsWith(" "+q)||d.contains(" "+q+" "))?3:d.startsWith(q)?2:1;
-                String num=normalizePhone(n);if(num!=null&&score>bestScore){best=num;bestScore=score;}}
-        }catch(Exception ex){ErrorLog.ignored("MainActivity", ex);}
-        return best;
+    /** A contact lookup: the number (digits with country code), or which people share the name, or neither. */
+    static final class ContactPick{final String number,choices;ContactPick(String number,String choices){this.number=number;this.choices=choices;}}
+    /**
+     * The number for a name, matched the same way as voice commands ("amma", "ravi work", a name saved in Hindi or Telugu,
+     * the default number first). A typed phone number is used as it is. Several people with the name: none is picked.
+     */
+    static ContactPick findContactNumber(String name,List<AppMatcher.App> people){
+        if(name==null)return new ContactPick(null,null);String q=name.trim();
+        if(q.matches("\\+?[\\d\\s()-]{8,}"))return new ContactPick(Contacts.normalizePhone(q),null);
+        if(q.length()<2||people==null||people.isEmpty())return new ContactPick(null,null);
+        List<AppMatcher.App> same=AppMatcher.sameNameChoices(q,people);
+        if(!same.isEmpty()){StringBuilder b=new StringBuilder("More than one contact is called \"").append(q).append("\": ");for(int i=0;i<same.size();i++)b.append(i==0?"":", ").append(same.get(i).label);return new ContactPick(null,b.append(".").toString());}
+        AppMatcher.App p=AppMatcher.matchName(q,people);return new ContactPick(p==null?null:p.packageName,null);
     }
-    private static String normalizePhone(String raw){String d=raw.replaceAll("[^0-9]","");if(raw.trim().startsWith("+"))return d.length()>=8?d:null;if(d.startsWith("00"))d=d.substring(2);else if(d.length()==11&&d.startsWith("0"))d="91"+d.substring(1);else if(d.length()==10)d="91"+d;return d.length()>=8?d:null;}
-    @Override public void onRequestPermissionsResult(int c,String[] p,int[] r){super.onRequestPermissionsResult(c,p,r);if(c==CONTACTS_REQUEST){String j=pendingWhatsApp;pendingWhatsApp=null;if(j!=null)openWhatsAppForCandidates(j);return;}if(c==SPEECH_REQUEST){String l=pendingSpeechLang;pendingSpeechLang=null;if(hasRecordAudioPermission())speech.start(l);else dispatch("jarvis-native-speech","{\"type\":\"error\",\"error\":\"not-allowed\"}");return;}if(c==AUDIO_REQUEST&&pendingPermissionRequest!=null){if(hasRecordAudioPermission()&&isTrustedOrigin(pendingPermissionRequest.getOrigin()))pendingPermissionRequest.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});else pendingPermissionRequest.deny();pendingPermissionRequest=null;}else if(c==WAKE_REQUEST&&hasRecordAudioPermission()&&hasNotificationPermission())startWakeService();else if(c==WAKE_REQUEST&&webView!=null)webView.evaluateJavascript("document.getElementById('wake-word-toggle')?.click();document.getElementById('wake-word-toggle')&&(document.getElementById('wake-word-toggle').checked=false);",null);}
+    @Override public void onRequestPermissionsResult(int c,String[] p,int[] r){super.onRequestPermissionsResult(c,p,r);if(c==CONTACTS_REQUEST){String j=pendingWhatsApp;pendingWhatsApp=null;if(j!=null)openWhatsAppForCandidates(j);return;}if(c==SPEECH_REQUEST){String l=pendingSpeechLang;pendingSpeechLang=null;if(hasRecordAudioPermission())speech.start(l);else dispatch("jarvis-native-speech","{\"type\":\"error\",\"error\":\"not-allowed\"}");return;}if(c==AUDIO_REQUEST&&pendingPermissionRequest!=null){if(hasRecordAudioPermission()&&isTrustedOrigin(pendingPermissionRequest.getOrigin()))pendingPermissionRequest.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});else pendingPermissionRequest.deny();pendingPermissionRequest=null;}else if(c==WAKE_REQUEST){if(hasRecordAudioPermission()){startWakeService();wakeStateToPage("");askWakeNotifications();}else{Toast.makeText(this,"\u201cHey Jarvis\u201d needs the microphone. It stays off.",Toast.LENGTH_LONG).show();wakeStateToPage("mic-denied");}}
+        else if(c==WAKE_NOTIFY_REQUEST&&!hasNotificationPermission()&&WakeWordService.isEnabled(this)){Toast.makeText(this,"\u201cHey Jarvis\u201d is on. Without notifications you won't see its status; turn it off in Jarvis setup or Settings.",Toast.LENGTH_LONG).show();wakeStateToPage("no-notifications");}}
     @Override public void onBackPressed(){if(webView!=null&&webView.canGoBack())webView.goBack();else super.onBackPressed();}
-    @Override protected void onDestroy(){/* Jarvis keeps listening after the app closes; turn it off in Jarvis setup or the notification. */if(speech!=null)speech.destroy();if(fileCallback!=null)fileCallback.onReceiveValue(null);if(webView!=null){webView.removeJavascriptInterface("JarvisNative");webView.removeJavascriptInterface("JarvisAutomation");webView.destroy();}super.onDestroy();}
+    @Override protected void onDestroy(){/* Jarvis keeps listening after the app closes; turn it off in Jarvis setup or the notification. */if(netWatch!=null){try{((android.net.ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE)).unregisterNetworkCallback(netWatch);}catch(RuntimeException e){ErrorLog.ignored("MainActivity.onDestroy",e);}netWatch=null;}if(speech!=null)speech.destroy();if(fileCallback!=null)fileCallback.onReceiveValue(null);if(webView!=null){webView.removeJavascriptInterface("JarvisNative");webView.removeJavascriptInterface("JarvisAutomation");webView.destroy();}super.onDestroy();}
 }
 
