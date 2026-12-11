@@ -48,10 +48,31 @@ final class AutomationStore {
         save(c, out); alarms(c).cancel(pending(c, id)); return found;
     }
 
+    /**
+     * Removes every reminder the owner set. Scheduled WhatsApp messages, quiet time's end, automations and the
+     * daily briefing share this list but are not reminders: they stay.
+     */
     static synchronized int removeAll(Context c) {
-        JSONArray a = all(c);
-        for (int i = 0; i < a.length(); i++) { JSONObject o = a.optJSONObject(i); if (o != null) alarms(c).cancel(pending(c, o.optString("id"))); }
-        save(c, new JSONArray()); return a.length();
+        JSONArray a = all(c), keep = new JSONArray();
+        int removed = 0;
+        for (int i = 0; i < a.length(); i++) {
+            JSONObject o = a.optJSONObject(i);
+            if (o == null) continue;
+            if (!isReminder(o)) { keep.put(o); continue; }
+            alarms(c).cancel(pending(c, o.optString("id")));
+            removed++;
+        }
+        save(c, keep); return removed;
+    }
+
+    /** A reminder the owner set (not a scheduled message, quiet time, an automation or the briefing). */
+    static boolean isReminder(JSONObject o) { return o != null && o.optString("kind", "").isEmpty(); }
+
+    /** The owner's reminders (and the daily briefing, which reads as one). */
+    static JSONArray reminders(Context c) {
+        JSONArray a = all(c), out = new JSONArray();
+        for (int i = 0; i < a.length(); i++) { JSONObject o = a.optJSONObject(i); if (isReminder(o) || o != null && DailyBriefing.KIND.equals(o.optString("kind"))) out.put(o); }
+        return out;
     }
 
     /** Called after a reminder fires: repeat ones move to their next time, one-time ones are deleted. */

@@ -21,12 +21,13 @@ final class LessonCommands {
 
     /**
      * A lesson command ("that was wrong …", "list my lessons", "forget lesson 2") is handled and true is returned.
-     * Anything else is noted as the owner's last request (what a later correction fixes) and false is returned.
+     * Anything else is noted as the owner's last request (what a later correction fixes) and false is returned;
+     * background = conversation-mode talk that is no command (the TV, other people), never noted.
      */
-    boolean command(String text, List<String> guesses) {
+    boolean command(String text, List<String> guesses, boolean background) {
         Lessons.Talk t = Lessons.talk(text);
         if (t == null) {
-            if (text != null && !text.trim().isEmpty() && !AgentRules.saysSecret(text)) { lastRequest = text.trim(); lastRequestAt = SystemClock.elapsedRealtime(); }
+            if (!background && text != null && !text.trim().isEmpty() && !AgentRules.saysSecret(text)) { lastRequest = text.trim(); lastRequestAt = SystemClock.elapsedRealtime(); }
             return false;
         }
         // "that's wrong" alone just after opening an app: the app-name correction asks which app was meant.
@@ -50,15 +51,16 @@ final class LessonCommands {
 
     /**
      * Uses a lesson for these words: the same words run it (risky steps read back first), similar words ask first.
-     * True when a lesson took over the request.
+     * True when a lesson took over the request. exactOnly: only a lesson for these very words (background talk).
      */
-    boolean apply(String text, List<String> guesses) {
+    boolean apply(String text, List<String> guesses, boolean exactOnly) {
         if (text == null || text.isEmpty()) return false;
         if (text.equals(lessonSkip)) { lessonSkip = null; return false; } // the owner said no to the lesson just now
         if (s.phoneLocked()) return false; // lessons are private: never read back or replayed on a locked phone
         Lessons.Match m = Lessons.match(s, guesses.isEmpty() ? Collections.singletonList(text) : guesses);
         if (m == null) return false;
         if (m.fit == Lessons.Fit.EXACT) { use(text, guesses, m.lesson); return true; }
+        if (exactOnly) return false;
         // Only similar: a routine with that exact name wins, otherwise ask before using the lesson.
         if (Routines.find(s, text) != null) return false;
         final Lessons.Lesson l = m.lesson;

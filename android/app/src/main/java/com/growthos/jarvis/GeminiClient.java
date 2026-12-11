@@ -184,7 +184,8 @@ final class GeminiClient {
     static JSONObject forModel(JSONObject body, String model) {
         boolean deep = deep(body);
         String[] t = noThinking.contains(model) ? null : thinkingFor(model, deep);
-        if (t == null && !deep) return body;
+        JSONObject g0 = body.optJSONObject("generationConfig");
+        if (t == null && (g0 == null || !g0.has(DEEP))) return body; // Gemini refuses unknown fields: never send DEEP
         try {
             JSONObject b = new JSONObject(body.toString());
             JSONObject g = b.optJSONObject("generationConfig");

@@ -210,6 +210,7 @@ final class ScheduledMessages {
     /** "in 10 minutes", "in 2 hours and 5 minutes", "today at 5:00 PM", "tomorrow at 9:00 AM". */
     static String describe(long at, long now) {
         long min = Math.round((at - now) / 60_000.0);
+        if (min <= 0) return "due now, waiting to be sent"; // its time came: counting down, or waiting for you to unlock
         if (min < 60) return "in " + min + (min == 1 ? " minute" : " minutes");
         if (min < 180) {
             String hours = "in " + (min / 60) + (min / 60 == 1 ? " hour" : " hours");

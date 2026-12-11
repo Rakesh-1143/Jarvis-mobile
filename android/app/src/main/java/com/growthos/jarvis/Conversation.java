@@ -45,8 +45,11 @@ final class Conversation {
         // Lessons the owner taught: "that was wrong, do it like this …", "remember, when I say X, do Y", "forget lesson 2",
         // then a lesson for these very words (similar words ask first). Before plug-ins, so screen jobs can be corrected too.
         boolean meant = !s.softWake || s.sessionListen || s.softWakeHadName; // not an unsure wake that may be the TV
-        if (!text.isEmpty() && meant && s.lessons.command(text, guesses)) { s.session.touch(SystemClock.elapsedRealtime()); return; }
-        if (!text.isEmpty() && meant && s.lessons.apply(text, guesses)) { s.session.touch(SystemClock.elapsedRealtime()); return; }
+        // Conversation mode also hears the TV: talk that is no command is never noted as the request a correction fixes,
+        // and only a lesson for exactly these words may answer it (no "should I use your lesson?" over the room).
+        boolean background = s.sessionListen && !text.isEmpty() && VoiceCommand.parse(text).type == VoiceCommand.Type.UNKNOWN && !ActiveSession.worthAnswering(text, false);
+        if (!text.isEmpty() && meant && s.lessons.command(text, guesses, background)) { s.session.touch(SystemClock.elapsedRealtime()); return; }
+        if (!text.isEmpty() && meant && s.lessons.apply(text, guesses, background)) { s.session.touch(SystemClock.elapsedRealtime()); return; }
         if (!text.isEmpty() && !s.phoneLocked() && VoiceBus.dispatch(text.toLowerCase(Locale.ROOT), guesses, new BusTurn(s, s.turn))) {
             s.remember(text, "handled by a plug-in (screen agent)");
             s.session.touch(SystemClock.elapsedRealtime());
@@ -202,6 +205,7 @@ final class Conversation {
         if (!ListenPolicy.micHears(s.audioMode(), WhatsAppSender.running()) || s.phoneLocked()) { s.session.end(); return false; }
         long pausedFor = WakeWordService.prefs(s).getLong(WakeWordService.KEY_PAUSED_UNTIL, 0) - System.currentTimeMillis();
         if (pausedFor > 0) { s.session.end(); return false; }
+        s.refreshVoiceSettings(); // voice ID, noisy place mode or interrupting may have changed in setup since "Hey Jarvis"
         if (!ListenPolicy.conversationWithoutWake(s.owner != null, s.fastOn)) { s.remember("", "voice ID on without fast listening: say \"Hey Jarvis\" for each command"); s.session.end(); return false; }
         s.sessionListen = true;
         s.primeWithPreroll = false;

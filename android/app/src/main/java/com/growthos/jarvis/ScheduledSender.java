@@ -75,13 +75,13 @@ final class ScheduledSender {
         return new JSONObject(r.toString()).put("exact", exact);
     }
 
-    /** Scheduled messages not sent yet, soonest first. */
+    /** Scheduled messages not sent yet, soonest first: also those whose time came (counting down, waiting for unlock). */
     static List<JSONObject> pending(Context c) {
-        List<JSONObject> out = new ArrayList<>();
+        List<JSONObject> out = new ArrayList<>(active.values());
         JSONArray a = AutomationStore.all(c);
         for (int i = 0; i < a.length(); i++) {
             JSONObject o = a.optJSONObject(i);
-            if (o != null && ScheduledMessages.KIND.equals(o.optString("kind"))) out.add(o);
+            if (o != null && ScheduledMessages.KIND.equals(o.optString("kind")) && !active.containsKey(o.optString("id"))) out.add(o);
         }
         out.sort((x, y) -> Long.compare(x.optLong("at"), y.optLong("at")));
         return out;
@@ -92,6 +92,7 @@ final class ScheduledSender {
         boolean found = AutomationStore.remove(c, id);
         JSONObject r = active.remove(id);
         if (r != null) found = true;
+        if (r != null && r.optBoolean("opened")) WhatsAppSender.cancelArm(r.optString("message")); // WhatsApp is opening: don't press Send
         if (forget(c, id)) found = true;
         waitingUnlock.remove(id);
         waitingForUnlock = !waitingUnlock.isEmpty();
@@ -107,8 +108,11 @@ final class ScheduledSender {
         String id = i.getStringExtra("id");
         if (id == null || !ACTION_CANCEL.equals(i.getAction())) return;
         JSONObject r = active.get(id);
+        // Its chat was opened and Send is no longer awaited: WhatsApp may already have sent it.
+        boolean mayHaveGone = r != null && r.optBoolean("opened") && !WhatsAppSender.armedFor(r.optString("message"));
         cancel(c, id);
-        if (r != null) WakeWordService.announce("Okay Boss, the message to " + r.optString("to") + " is cancelled.");
+        if (r != null) WakeWordService.announce(mayHaveGone ? "Boss, the message to " + r.optString("to") + " may already have been sent. Please check the chat."
+                : "Okay Boss, the message to " + r.optString("to") + " is cancelled.");
     }
 
     /** For the "Unlock to send" screen. */
@@ -424,6 +428,8 @@ final class ScheduledSender {
     private static void post(Context c, String id, Notification.Builder b) {
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null) return;
+        // Android 13+ drops a notification silently (no exception) when KALKI may not show notifications.
+        if (!nm.areNotificationsEnabled()) ScheduledLog.add(c, id, "", "notifications are turned off for KALKI, so the Cancel countdown and \"tap to send\" can't be shown");
         try { nm.notify(id.hashCode(), b.build()); }
         catch (SecurityException ex) { ErrorLog.ignored("ScheduledSender.notify", ex); ScheduledLog.add(c, id, "", "notifications are turned off for KALKI, so this step couldn't be shown"); }
     }
@@ -465,6 +471,8 @@ final class ScheduledSender {
         StringBuilder b = new StringBuilder();
         boolean on = WhatsAppSender.isOn(c), running = WhatsAppSender.running();
         b.append("control ").append(on ? (running ? "on" : "on but not running") : "off");
+        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm != null) b.append(", notifications ").append(nm.areNotificationsEnabled() ? "allowed" : "OFF");
         KeyguardManager km = (KeyguardManager) c.getSystemService(Context.KEYGUARD_SERVICE);
         if (km != null) b.append(", lock ").append(!km.isKeyguardLocked() ? "open" : km.isDeviceLocked() ? "PIN needed" : "no PIN needed");
         PowerManager pm = (PowerManager) c.getSystemService(Context.POWER_SERVICE);

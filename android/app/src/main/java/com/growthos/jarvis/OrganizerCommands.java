@@ -63,7 +63,7 @@ final class OrganizerCommands {
                 return;
             }
             case REMINDER_LIST: {
-                org.json.JSONArray a = AutomationStore.all(s);
+                org.json.JSONArray a = AutomationStore.reminders(s); // scheduled messages and quiet time have their own commands
                 List<org.json.JSONObject> rs = new ArrayList<>();
                 for (int i = 0; i < a.length(); i++) { org.json.JSONObject o = a.optJSONObject(i); if (o != null) rs.add(o); }
                 rs.sort((x, y) -> Long.compare(x.optLong("at"), y.optLong("at")));
@@ -83,7 +83,7 @@ final class OrganizerCommands {
             case REMINDER_DELETE: {
                 org.json.JSONArray a = AutomationStore.all(s);
                 org.json.JSONObject hit = null;
-                for (int i = 0; i < a.length(); i++) { org.json.JSONObject o = a.optJSONObject(i); if (o != null && Reminders.matches(o.optString("text"), c.target)) { hit = o; break; } }
+                for (int i = 0; i < a.length(); i++) { org.json.JSONObject o = a.optJSONObject(i); if (AutomationStore.isReminder(o) && Reminders.matches(o.optString("text"), c.target)) { hit = o; break; } }
                 if (hit == null) { s.remember(heard, "no reminder " + c.target); s.say("Boss, I didn't find a reminder about " + c.target + ".", s::endInteraction); return; }
                 AutomationStore.remove(s, hit.optString("id"));
                 s.remember(heard, "reminder deleted");
