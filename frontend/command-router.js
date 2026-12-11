@@ -6,7 +6,7 @@
 
     // Skill router: no background actions. A skill runs only after an explicit command.
     const SKILL_REGISTRY = {
-        whatsapp: { name: "WhatsApp", keywords: /\bwhatsapp|message|reply|chat\b/i },
+        whatsapp: { name: "WhatsApp", keywords: /\b(whatsapp|message|reply|chat)\b/i },
         youtube: { name: "YouTube", keywords: /\b(youtube|video)\b/i },
         search: { name: "Web Search", keywords: /\b(search|google|web|news|weather)\b/i },
         email: { name: "Email", keywords: /\b(email|mail|gmail|outlook)\b/i },
@@ -72,9 +72,12 @@
     // Same verb list as the backend (backend/everyday-tools.js explicit()), so tool
     // buttons like "Give me motivation" or "Roll a dice" reach the backend.
     const QUERY_TOOLS = new Set(["weather", "currency", "meaning", "wikipedia", "bitcoin", "techNews", "translate"]);
+    const TIMER_LENGTH = /\b\d+(?:\.\d+)?\s*(?:seconds?|secs?|minutes?|mins?|hours?|hrs?)\b/i;
     function isExplicitToolRequest(text, tool) {
         // Short lookups like "weather in Hyderabad" are clear enough on their own.
         if (QUERY_TOOLS.has(tool) && String(text).trim().split(/\s+/).length <= 6) return true;
+        // "set a timer for 5 minutes", "timer for 2 minutes": a timer with a length is clear on its own.
+        if (tool === "timer" && TIMER_LENGTH.test(text)) return true;
         return /\b(show|tell|give|check|search|find|open|start|roll|flip|translate|convert|define|meaning|generate|play|launch|look|what|how|motivate|inspire)\b|చెప్పు|చూడు|తెరువు|చేయి|వెతుకు|పంపు/i.test(text);
     }
 
