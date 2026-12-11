@@ -3,10 +3,10 @@ const crypto = require('node:crypto');
 const { URL } = require('node:url');
 const SKILLS = require('./skills');
 const GOOGLE = require('./google-oauth');
-const { buildDailyYouTubeAnalytics } = require('./youtube-analytics');
+const { cachedDailyYouTubeAnalytics, summarizeReport: summarizeYouTube } = require('./youtube-analytics');
 const { buildDailyAiLaunchUpdate } = require('./ai-launch-updates');
 const { SKILL_HANDLERS, handleSkill } = require('./zapia-skills');
-const { TOOL_REGISTRY, detectEverydayTool, runLocalTool, explicit: everydayExplicit, extractAfter } = require('./everyday-tools');
+const { TOOL_REGISTRY, detectEverydayTool, runLocalTool, explicit: everydayExplicit, extractAfter, parseCurrency } = require('./everyday-tools');
 const ADVANCED = require('./advanced-intelligence');
 const INTERACTION = require('./interaction-brain');
 const GOOGLE_DATA = require('./google-data');
@@ -48,21 +48,42 @@ async function loadActivationKeys() {
 }
 loadActivationKeys().catch((e) => console.error('Activation keys could not be read yet:', e.message));
 const sha256 = (s) => crypto.createHash('sha256').update(String(s)).digest('hex');
+// No code uses a YouTube, search, Outlook or Slack credential yet, so these never show as connected, whatever is set.
+const NOT_BUILT = { youtube: 'KALKI has no YouTube account connector yet. "Search YouTube for …" opens the results page instead.',
+  webSearch: 'KALKI has no web search connector yet. "Search the web for …" opens Google results instead.',
+  outlook: 'An Outlook connector is not built yet. Gmail works through Google sign-in.',
+  slack: 'A Slack connector is not built yet.' };
+const notBuiltStatus = () => ({ status: 'not_connected', available: false, reason: 'not_implemented', lastVerifiedAt: null });
+async function googleStatus(name) {
+  try {
+    if (!(await GOOGLE.secureTokenStore.get(name))) return { status: 'not_connected', lastVerifiedAt: null };
+    const meta = await GOOGLE.secureTokenStore.metadata(name);
+    return { status: meta && meta.status !== 'pending' ? meta.status : 'connected', lastVerifiedAt: (meta && meta.lastVerifiedAt) || null };
+  } catch (e) { console.error(`${name} status could not be read:`, e.message); return { status: 'error', lastVerifiedAt: null }; }
+}
 async function connectorStatus() {
   const providers = {
     whatsapp: Boolean(WPP_BRIDGE_URL && WPP_BRIDGE_TOKEN),
-    youtube: Boolean(process.env.YOUTUBE_API_KEY || process.env.GOOGLE_YOUTUBE_API_KEY),
-    webSearch: Boolean(process.env.SEARCH_API_KEY || process.env.TAVILY_API_KEY || process.env.SERPAPI_API_KEY),
-    outlook: Boolean(process.env.OUTLOOK_CLIENT_ID && process.env.OUTLOOK_CLIENT_SECRET),
-    slack: Boolean(process.env.SLACK_CLIENT_ID && process.env.SLACK_CLIENT_SECRET),
     telegram: PERSONAL.configured.telegram(),
     notion: PERSONAL.configured.notion()
   };
-  for (const name of Object.keys(GOOGLE.PROVIDERS)) {
-    try { providers[name] = Boolean(await GOOGLE.secureTokenStore.get(name)); }
-    catch { providers[name] = false; }
-  }
+  for (const name of Object.keys(NOT_BUILT)) providers[name] = notBuiltStatus();
+  for (const name of Object.keys(GOOGLE.PROVIDERS)) providers[name] = await googleStatus(name);
   return providers;
+}
+const googleConfigured = () => ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'GOOGLE_REDIRECT_URI', 'GOOGLE_OAUTH_STATE_SECRET', 'GOOGLE_TOKEN_ENCRYPTION_KEY'].every((k) => Boolean(process.env[k]));
+const VERIFY_MESSAGES = { connected: 'Verified just now with a read-only check. Nothing was changed.', expired: 'The Google sign-in has expired. Tap Connect securely to sign in again.',
+  error: 'Google did not confirm the connection right now. Try again shortly.', not_connected: 'Not connected yet. Tap Connect securely to sign in with Google.' };
+/** Refreshes the saved Google token if needed, then makes a read-only check. Never returns the token. */
+async function verifyGoogle(name) {
+  try { await GOOGLE.accessToken(name); }
+  catch (e) { console.error(`${name} token refresh failed:`, e.message); }
+  let result;
+  try { result = await GOOGLE.verify(name); }
+  catch (e) { console.error(`${name} verification failed:`, e.message); result = { status: 'error', lastVerifiedAt: null }; }
+  const meta = await GOOGLE.secureTokenStore.metadata(name).catch(() => null);
+  const lastVerifiedAt = result.lastVerifiedAt || (meta && meta.lastVerifiedAt) || null;
+  return { status: result.status, lastVerifiedAt, message: VERIFY_MESSAGES[result.status] || VERIFY_MESSAGES.error };
 }
 const keysUnavailable = (e) => { console.error('Activation keys unavailable:', e.message); return Object.assign(new Error('Activation keys are unavailable for a moment. Try again shortly.'), { status: 503 }); };
 async function createActivationKey() {
@@ -118,48 +139,77 @@ const AUTH_GUARD = createAuthGuard();
 // A short server token could be guessed; it is refused (logged at start) until a longer one is set.
 const MIN_TOKEN_LENGTH = 24;
 if (API_TOKEN && API_TOKEN.length < MIN_TOKEN_LENGTH) console.error(`JARVIS_API_TOKEN is shorter than ${MIN_TOKEN_LENGTH} characters, so it is not accepted. Set a longer random token.`);
+const tokenOk = (req) => API_TOKEN.length >= MIN_TOKEN_LENGTH && crypto.timingSafeEqual(tokenDigest(req.headers.authorization||''),tokenDigest(`Bearer ${API_TOKEN}`));
+// A wrong secret counts once per distinct value (auth-guard), so one stale key saved in an app can't lock anyone out.
 function authorized(req) {
-  const ok = API_TOKEN.length >= MIN_TOKEN_LENGTH && crypto.timingSafeEqual(tokenDigest(req.headers.authorization||''),tokenDigest(`Bearer ${API_TOKEN}`));
-  if (!ok && req.headers.authorization) AUTH_GUARD.fail(req);
+  const ok = tokenOk(req);
+  if (!ok && req.headers.authorization) AUTH_GUARD.fail(req, req.headers.authorization);
   return ok;
 }
 /** The owner: the server token, or the personal key the web app keeps on the owner's phone (X-Jarvis-Key). */
 function isOwner(req) {
-  if (authorized(req)) return true;
+  if (tokenOk(req)) return true;
   const key = req.headers['x-jarvis-key'];
   if (PERSONAL.keyOk(key)) return true;
-  if (key) AUTH_GUARD.fail(req);
+  if (key) AUTH_GUARD.fail(req, key);
+  else if (req.headers.authorization) AUTH_GUARD.fail(req, req.headers.authorization);
   return false;
 }
+/** True when the request carries the valid server token or personal key. Counts nothing. */
+const presentsValidSecret = (req) => tokenOk(req) || PERSONAL.keyOk(req.headers['x-jarvis-key']);
 const OWNER_ONLY_MESSAGE = 'Your Gmail, Calendar and Drive are private. Add your personal key: open the menu → Connectors → Personal key. Nothing was shown.';
 // Client mistakes carry their HTTP status (400/413) so they are not reported as server errors (500).
 const clientError=(message,status)=>Object.assign(new Error(message),{status});
-function readBody(req) { return new Promise((resolve,reject)=>{ let data=''; req.on('data',c=>{data+=c;if(data.length>262144){reject(clientError('Request body too large',413));req.destroy();}}); req.on('end',()=>{try{resolve(data?JSON.parse(data):{});}catch{reject(clientError('Invalid JSON',400));}}); req.on('error',reject); }); }
+// Every route expects a JSON object; null, arrays, numbers and strings are refused with 400.
+// A too-large body is drained and dropped (not kept), so the 413 answer still reaches the caller.
+function readBody(req) { return new Promise((resolve,reject)=>{ let data='', tooBig=false; req.on('data',c=>{if(tooBig)return;data+=c;if(data.length>262144){tooBig=true;data='';reject(clientError('Request body too large',413));}}); req.on('end',()=>{if(tooBig)return;let value;try{value=data?JSON.parse(data):{};}catch{return reject(clientError('Invalid JSON',400));} if(!value||typeof value!=='object'||Array.isArray(value)) return reject(clientError('Send a JSON object',400)); resolve(value);}); req.on('error',reject); }); }
 // Admin dashboard, beta access, billing status and WhatsApp policy routes (backend/admin-routes.js).
 const ADMIN = createAdminRoutes({
-  authorized, json, readBody,
+  authorized, isOwner, json, readBody,
   statusRows: async (flags) => ({Backend:true,'WhatsApp bridge':Boolean(WPP_BRIDGE_URL&&WPP_BRIDGE_TOKEN),'AI automation':Boolean(process.env.GEMINI_API_KEY||process.env.GOOGLE_AI_API_KEY),'Explicit-action guard':true,'Keep-alive (24/7)':Boolean(keepAlive.state.enabled),Telegram:PERSONAL.configured.telegram()&&Boolean(process.env.TELEGRAM_CHAT_ID),'Daily digest':flags.dailyDigest}),
   onFlagsChanged: (flags) => applyKeepAlive(flags)
 });
 function detectSkill(text='') {
-  const patterns = {dailyAiLaunchUpdate:/\b(?:daily|today(?:'s)?|new|latest)\s+AI\s+(?:launch(?:es)?|release(?:s)?|tools?|models?)\b|AI\s+launch\s+updates?/i,whatsappAudioTranscription:/whatsapp.*\b(?:audio|voice|transcri(?:be|ption)|summar(?:ize|y))\b|\b(?:audio|voice)\b.*whatsapp/i,unavailableTimeReplyDrafts:/\b(?:unavailable|busy|out of office|ooo|can't take calls?)\b.*\b(?:reply|response|draft)|\b(?:reply|response|draft)\b.*\b(?:unavailable|busy|out of office|ooo)\b/i,dayOrganizer:/\b(?:organize|plan)\b.*\b(?:day|today|calendar|tasks?|email)|\b(?:day|today)\b.*\b(?:organize|plan)\b/i,stayInTouch:/\b(?:stay in touch|keep in touch|follow[- ]?ups?|check in)\b.*\b(?:contacts?|people|conversation|messages?|email)|\b(?:contacts?|people)\b.*\b(?:follow[- ]?ups?|stay in touch)\b/i,whatsapp:/whatsapp|message|reply|chat/i,search:/google|search|web|news|weather/i,youtube:/youtube|video/i,email:/email|mail|gmail|outlook/i,calendar:/calendar|schedule|meeting|event/i,tasks:/task|reminder|todo/i,contacts:/contact|phone number|address book/i,drive:/drive|file|folder|upload|download/i,documents:/pdf|word|docx|excel|xlsx|spreadsheet|powerpoint|pptx/i,travel:/flight|hotel|travel|trip/i,places:/restaurant|place|shop|near me|directions/i,prices:/price|cost|cheap|compare|buy/i,media:/image|photo|picture|video edit/i,automation:/automate|automation|workflow|multi[- ]step/i,memory:/remember|memory|save this/i};
+  const patterns = {youtubeAnalytics:/youtube\s+(?:channel\s+)?(?:analytics|stats|statistics|report)/i,dailyAiLaunchUpdate:/\b(?:daily|today(?:'s)?|new|latest)\s+AI\s+(?:launch(?:es)?|release(?:s)?|tools?|models?)\b|AI\s+launch\s+updates?/i,whatsappAudioTranscription:/whatsapp.*\b(?:audio|voice|transcri(?:be|ption)|summar(?:ize|y))\b|\b(?:audio|voice)\b.*whatsapp/i,unavailableTimeReplyDrafts:/\b(?:unavailable|busy|out of office|ooo|can't take calls?)\b.*\b(?:reply|response|draft)|\b(?:reply|response|draft)\b.*\b(?:unavailable|busy|out of office|ooo)\b/i,dayOrganizer:/\b(?:organize|plan)\b.*\b(?:day|today|calendar|tasks?|email)|\b(?:day|today)\b.*\b(?:organize|plan)\b/i,stayInTouch:/\b(?:stay in touch|keep in touch|follow[- ]?ups?|check in)\b.*\b(?:contacts?|people|conversation|messages?|email)|\b(?:contacts?|people)\b.*\b(?:follow[- ]?ups?|stay in touch)\b/i,whatsapp:/whatsapp|message|reply|chat/i,search:/google|search|web|news|weather/i,youtube:/youtube|video/i,email:/email|mail|gmail|outlook/i,calendar:/calendar|schedule|meeting|event/i,tasks:/task|reminder|todo/i,contacts:/contact|phone number|address book/i,drive:/drive|file|folder|upload|download/i,documents:/pdf|word|docx|excel|xlsx|spreadsheet|powerpoint|pptx/i,travel:/flight|hotel|travel|trip/i,places:/restaurant|place|shop|near me|directions/i,prices:/price|cost|cheap|compare|buy/i,media:/image|photo|picture|video edit/i,automation:/automate|automation|workflow|multi[- ]step/i,memory:/remember|memory|save this/i};
   return Object.keys(patterns).find(key=>patterns[key].test(text)) || null;
 }
-function isExplicitAction(text='') { return /\b(open|launch|start|send|reply|message|tell|search|find|create|add|schedule|show|read|save|remember|plan|organize|draft|transcribe|summarize|summarise|follow[- ]?up|check in)\b|\b(?:daily|today(?:'s)?|new|latest)\s+AI\s+(?:launch(?:es)?|release(?:s)?|tools?|models?)\b|AI\s+launch\s+updates?|chey|pampu|cheppu|choodu|vetuku|teruvu/i.test(text); }
+function isExplicitAction(text='') { return /\b(open|launch|start|send|reply|message|tell|search|find|create|add|schedule|show|check|compare|read|save|remember|plan|organize|draft|transcribe|summarize|summarise|follow[- ]?up|check in)\b|\b(?:daily|today(?:'s)?|new|latest)\s+AI\s+(?:launch(?:es)?|release(?:s)?|tools?|models?)\b|AI\s+launch\s+updates?|chey|pampu|cheppu|choodu|vetuku|teruvu/i.test(text); }
 async function whatsappRequest(path,payload) {
   if (!WPP_BRIDGE_URL || !WPP_BRIDGE_TOKEN) return {configured:false, executed:false, message:'WhatsApp is not connected. No message was sent.'};
   const r=await fetch(`${WPP_BRIDGE_URL.replace(/\/$/,'')}${path}`,{method:'POST',headers:{'Content-Type':'application/json','Authorization':`Bearer ${WPP_BRIDGE_TOKEN}`},body:JSON.stringify(payload)});
   const body=await r.json().catch(()=>({})); if(!r.ok) throw new Error(body.message||'WhatsApp bridge request failed'); return {...body,executed:true};
 }
 const { weatherWord } = DIGEST;
+// Gulf currencies that Frankfurter (ECB rates) doesn't list are fixed to the US dollar, so they convert through USD.
+const USD_PEGS = { AED: 3.6725, SAR: 3.75, QAR: 3.64, OMR: 0.3845, BHD: 0.376 };
+/** { value, date, pegged: [codes] } or { unsupported: code } for a currency with no reference rate. */
+async function convertCurrency(amount, from, to) {
+  const pegged = [from, to].filter((c) => USD_PEGS[c]);
+  const base = USD_PEGS[from] ? 'USD' : from, target = USD_PEGS[to] ? 'USD' : to;
+  const baseAmount = USD_PEGS[from] ? amount / USD_PEGS[from] : amount, factor = USD_PEGS[to] || 1;
+  if (base === target) return { value: baseAmount * factor, date: null, pegged };
+  const r = await fetch(`https://api.frankfurter.app/latest?amount=${baseAmount}&from=${base}&to=${target}`);
+  if (r.status === 404 || r.status === 422) return { unsupported: [from, to].filter((c) => !USD_PEGS[c]).join(' or ') };
+  if (!r.ok) throw new Error('provider unavailable');
+  const d = await r.json(); const value = d?.rates?.[target];
+  if (typeof value !== 'number') throw new Error('value unavailable');
+  return { value: value * factor, date: d.date || null, pegged };
+}
 // Dictionary, Wikipedia and currency answers are reused for a short time (backend/safe-cache.js); weather, Bitcoin and news never are.
 const LIVE_CACHE = createSafeCache();
 function liveTool(tool, text) { return LIVE_CACHE.wrap(tool, text, () => fetchLiveTool(tool, text)); }
 async function fetchLiveTool(tool, text) {
   try {
     if (tool === 'bitcoin') { const r=await fetch('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=inr'); if(!r.ok) throw new Error('provider unavailable'); const d=await r.json(); const v=d?.bitcoin?.inr; if(typeof v!=='number') throw new Error('value unavailable'); return {executed:true,tool,message:`Bitcoin price: ₹${v.toLocaleString('en-IN')} (live provider result).`,source:'CoinGecko'}; }
-    if (tool === 'currency') { const pair=text.match(/(\d+(?:\.\d+)?)\s*(USD|EUR|GBP|AED|INR)\s*(?:to|in)\s*(INR|USD|EUR|GBP|AED)/i); if(!pair) return {executed:false,tool,message:'Please say an amount and currencies, for example: convert 100 USD to INR.'}; const amount=Number(pair[1]), from=pair[2].toUpperCase(), to=pair[3].toUpperCase(); const r=await fetch(`https://api.frankfurter.app/latest?amount=${amount}&from=${from}&to=${to}`); if(!r.ok) throw new Error('provider unavailable'); const d=await r.json(); const value=d?.rates?.[to]; if(typeof value!=='number') throw new Error('value unavailable'); return {executed:true,tool,message:`${amount} ${from} = ${value.toLocaleString('en-IN')} ${to} (Frankfurter reference rate${d.date?` for ${d.date}`:''}).`,source:'Frankfurter'}; }
-    if (tool === 'wikipedia') { const q=extractAfter(text,[/(?:wikipedia|wiki)\s+(?:search\s+)?(?:for\s+)?(.+)/i]); if(!q) return {executed:false,tool,message:'Please tell me what to search on Wikipedia.'}; const r=await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(q.replace(/ /g,'_'))}`); if(!r.ok) throw new Error('page unavailable'); const d=await r.json(); return {executed:true,tool,message:d.extract?`${d.title}: ${d.extract}`:'Wikipedia page found, but its summary is unavailable.',url:d.content_urls?.desktop?.page||`https://en.wikipedia.org/wiki/${encodeURIComponent(q)}`,source:'Wikipedia'}; }
+    if (tool === 'currency') {
+      const pair=parseCurrency(text); if(!pair) return {executed:false,tool,needsAI:true,message:'Please say an amount and two currencies, for example: convert 100 USD to INR.'};
+      const {amount,from,to}=pair; const shown=(n)=>n.toLocaleString('en-IN',{maximumFractionDigits:n<1?6:2});
+      if(from===to) return {executed:true,tool,message:`${shown(amount)} ${from} = ${shown(amount)} ${to}.`};
+      const r=await convertCurrency(amount,from,to);
+      if(r.unsupported) return {executed:false,tool,needsAI:true,message:`I don’t have a reference rate for ${r.unsupported}. No value was invented.`};
+      return {executed:true,tool,message:`${shown(amount)} ${from} = ${shown(r.value)} ${to} (Frankfurter reference rate${r.date?` for ${r.date}`:''}${r.pegged.length?`; ${r.pegged.join(' and ')} at its fixed US dollar rate`:''}).`,source:'Frankfurter'};
+    }
+    if (tool === 'wikipedia') { const q=extractAfter(text,[/(?:wikipedia|wiki)\s+(?:search\s+)?(?:for\s+)?(.+)/i]); if(!q) return {executed:false,tool,message:'Please tell me what to search on Wikipedia.'}; const r=await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(q.replace(/ /g,'_'))}`); if(r.status===404) return {executed:false,tool,notFound:true,message:`I couldn’t find a Wikipedia page called “${q}”. Try a different spelling or a shorter name.`}; if(!r.ok) throw new Error('page unavailable'); const d=await r.json(); return {executed:true,tool,message:d.extract?`${d.title}: ${d.extract}`:'Wikipedia page found, but its summary is unavailable.',url:d.content_urls?.desktop?.page||`https://en.wikipedia.org/wiki/${encodeURIComponent(q)}`,source:'Wikipedia'}; }
     if (tool === 'weather') {
       // Open-Meteo: free, no API key. Default city when none is said.
       const place=extractAfter(text,[/\b(?:in|at|for)\s+([A-Za-z][A-Za-z .'-]{1,60})/i]).replace(/\s+(?:today|now|tomorrow|please|right now)$/i,'')||'Hyderabad';
@@ -189,10 +239,34 @@ async function fetchLiveTool(tool, text) {
   } catch (_) { return {executed:false,tool,unavailable:true,message:`${TOOL_REGISTRY[tool].name} is temporarily unavailable. No value was invented.`}; }
   return {executed:false,tool,unavailable:true,message:`${TOOL_REGISTRY[tool].name} is unavailable.`};
 }
-async function routeCommand(body, { personalKey = '', owner = false } = {}) {
-  // Telegram and Notion first, so words like "time" inside a note don't trigger other tools.
+// Read-only asks ("show meetings for tomorrow", "check email") can be answered from the owner's Google account.
+const GOOGLE_SKILLS = { email: 'gmail', calendar: 'calendar', drive: 'drive' };
+const wantsToRead = (text) => /\b(show|check|read|list|see|view|open|get|any|what|search|find)\b/i.test(text) && !/\b(create|add|schedule|book|send|reply|draft|write|delete|cancel|move|upload)\b/i.test(text);
+// Places, travel and shopping open a results page, like search, when the ask is a lookup ("find restaurants near me").
+const wantsLookup = (text) => /^\s*(?:please\s+)?(?:find|search|show|look\s+(?:up|for)|open|get|check|compare|book)\b/i.test(text) || /\bnear\s+me\b|\bdirections\s+to\b/i.test(text);
+function resultsPage(skill, text) {
+  const q = text.replace(/^\s*(?:please\s+)?(?:find|search(?:\s+for)?|show|look\s+(?:up|for)|open|get|check|compare|book)\s+(?:me\s+)?(?:the\s+)?/i, '').replace(/\s+on\s+google(?:\s+maps)?$/i, '').replace(/[?.!]+$/, '').trim();
+  if (!q) return null;
+  const e = encodeURIComponent(q);
+  if (skill === 'places') return { url: `https://www.google.com/maps/search/?api=1&query=${e}`, where: 'Google Maps', q };
+  if (skill === 'prices') return { url: `https://www.google.com/search?tbm=shop&q=${e}`, where: 'Google Shopping', q };
+  if (/\bflights?\b/i.test(q)) return { url: `https://www.google.com/travel/flights?q=${e}`, where: 'Google Flights', q };
+  if (/\b(?:hotels?|stays?|resorts?)\b/i.test(q)) return { url: `https://www.google.com/travel/search?q=${e}`, where: 'Google Hotels', q };
+  return { url: `https://www.google.com/search?q=${e}`, where: 'Google', q };
+}
+/** Day Organizer: a real plan from the owner's Google Calendar and Gmail when connected; otherwise what's needed. */
+async function dayOrganizer(isOwnerFn) {
+  if (isOwnerFn()) { const plan = await GOOGLE_DATA.dayPlan(); if (plan) return plan; }
+  return handleSkill('dayOrganizer');
+}
+async function routeCommand(body, { personalKey = '', isOwner: ownerFn = () => false } = {}) {
+  let ownerAnswer;
+  const owner = () => (ownerAnswer === undefined ? (ownerAnswer = Boolean(ownerFn())) : ownerAnswer);
+  const text=String(body.text||'').trim();
+  // Telegram and Notion first, so words like "time" inside a note don't trigger other tools. A wrong key is counted.
+  if (body.confirmId || PERSONAL.detect(text)) owner();
   const personal=await PERSONAL.handle(body,personalKey); if(personal) return personal;
-  const text=String(body.text||'').trim(); if(!text) throw new Error('Command text is required');
+  if(!text) throw clientError('Command text is required',400);
   const everydayTool=detectEverydayTool(text);
   if (everydayTool) {
     if (!everydayExplicit(text,everydayTool)) return {executed:false,explicitOnly:true,tool:everydayTool,message:`${TOOL_REGISTRY[everydayTool].name} is ready. Please explicitly ask me to use it.`};
@@ -202,24 +276,37 @@ async function routeCommand(body, { personalKey = '', owner = false } = {}) {
   const googleIntent=GOOGLE_DATA.detectGoogleIntent(text);
   if(googleIntent) {
     // Email senders, events and file names are private: only the owner may read them.
-    if(!owner) return {executed:false,needsPersonalKey:true,intent:googleIntent,message:OWNER_ONLY_MESSAGE};
+    if(!owner()) return {executed:false,needsPersonalKey:true,intent:googleIntent,message:OWNER_ONLY_MESSAGE};
     return GOOGLE_DATA.answerGoogle(googleIntent,text);
   }
   const skill=detectSkill(text);
-  if(!skill || !isExplicitAction(text)) return {executed:false,explicitOnly:true,reason:'Ask with an explicit action (for example: search, create, send, or show).'};
+  if(!skill || (skill!=='youtubeAnalytics' && !isExplicitAction(text))) return {executed:false,explicitOnly:true,reason:'Ask with an explicit action (for example: search, create, send, or show).'};
   if(skill==='youtubeAnalytics') {
-    return { executed: true, skill, action: 'report', report: await buildDailyYouTubeAnalytics(), message: 'Public YouTube analytics report prepared. Nothing was sent.' };
+    const report=await cachedDailyYouTubeAnalytics();
+    return { executed: report.ok===true, skill, action: 'report', report, speak: true, message: summarizeYouTube(report) };
   }
   if(skill==='dailyAiLaunchUpdate') {
-    return { executed: false, skill, action: 'report', report: buildDailyAiLaunchUpdate(), message: 'Daily AI launch update requested explicitly. No message was sent and nothing was scheduled.' };
+    const report=await buildDailyAiLaunchUpdate();
+    const items=report.items||[];
+    const message=items.length?`AI launches from the last 24 hours:\n${items.slice(0,6).map((x,i)=>`${i+1}. ${x.source}: ${x.title}`).join('\n')}`:'No new AI launch posts from OpenAI, Google AI, Anthropic or Hugging Face in the last 24 hours.';
+    return { executed: true, skill, action: 'report', report, speak: true, sent: false, scheduled: false, message };
   }
+  if(skill==='dayOrganizer') return dayOrganizer(owner);
   if(SKILL_HANDLERS[skill]) return handleSkill(skill);
+  if(GOOGLE_SKILLS[skill] && wantsToRead(text) && owner() && await GOOGLE_DATA.isConnected(GOOGLE_SKILLS[skill])) return GOOGLE_DATA.answerGoogle(GOOGLE_SKILLS[skill],text);
+  // "search flights to goa", "search restaurants near me": the travel or maps page is more useful than plain results.
+  const lookupSkill=skill==='search'&&wantsLookup(text)?(/\b(?:flights?|hotels?)\b/i.test(text)?'travel':/\bnear\s+me\b|\brestaurants?\b/i.test(text)?'places':null):null;
+  if(lookupSkill) { const page=resultsPage(lookupSkill,text); if(page) return {executed:true,skill:lookupSkill,url:page.url,openOnly:true,message:`Opening ${page.where} for “${page.q}”. Nothing was booked or bought.`}; }
   if(skill==='search'||skill==='youtube') {
     // No paid search API is set up, so open the results page instead.
     const q=extractAfter(text,[/\b(?:search|google|find|look up)\b\s+(?:the\s+)?(?:web|internet|google|youtube)?\s*(?:for|about)?\s*(.+)/i,/\b(?:show|play|open)\b\s+(?:me\s+)?(.+?)(?:\s+on\s+youtube)?$/i]).replace(/\s+on\s+(?:google|youtube)$/i,'').replace(/^(?:the\s+)?(?:web|internet|google|youtube|videos?)$/i,'');
     if(!q) return {executed:false,skill,message:'Tell me what to search for. For example: search the web for best phones 2026.'};
     const yt=skill==='youtube';
     return {executed:true,skill,url:yt?`https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`:`https://www.google.com/search?q=${encodeURIComponent(q)}`,message:`Opening ${yt?'YouTube':'Google'} results for “${q}”.`};
+  }
+  if(['places','travel','prices'].includes(skill) && wantsLookup(text) && (skill!=='prices'||/\b(?:prices?|cheap\w*|buy|deals?|costs?)\b/i.test(text))) {
+    const page=resultsPage(skill,text);
+    if(page) return {executed:true,skill,url:page.url,openOnly:true,message:`Opening ${page.where} for “${page.q}”. Nothing was booked or bought.`};
   }
   if(skill==='whatsapp') {
     if(/\b(open|launch|start)\b.*whatsapp|whatsapp.*\b(open|launch|start)\b/i.test(text)) return {executed:true,skill,action:'open',url:'https://wa.me/',message:'Opening WhatsApp. No message was sent.'};
@@ -231,43 +318,46 @@ async function handleRequest(req,res) {
   if(req.method==='OPTIONS') return json(res,204,{});
   const url=new URL(req.url,`http://${req.headers.host}`);
   const presentsSecret=Boolean(req.headers.authorization||req.headers['x-jarvis-key'])||url.pathname==='/api/access/activate';
-  if(presentsSecret&&AUTH_GUARD.blocked(req)) return json(res,429,{ok:false,message:'Too many wrong keys from this address. Try again in 15 minutes.'});
-  if(req.method==='GET'&&url.pathname==='/api/health') return json(res,200,{ok:true,service:'jarvis-backend',version:VERSION,...RELIABILITY.uptime(),keepAlive:keepAliveStatus(),explicitActionsOnly:true,backgroundReplies:false,whatsappBridge:Boolean(WPP_BRIDGE_URL&&WPP_BRIDGE_TOKEN),googleOAuth:true,skills:Object.keys(SKILLS),everydayTools:Object.keys(TOOL_REGISTRY)});
-  if(req.method==='GET'&&url.pathname==='/api/interaction/brain') return json(res,200,{ok:true,capabilities:['acknowledgement','follow_up','clarification','emotion_tone','recent_context','opt_in_greeting_preview'],policy:INTERACTION.DEFAULT_POLICY,note:'No background messages or actions are performed.'});
-  if(req.method==='POST'&&url.pathname==='/api/interaction/analyze') { const body=await readBody(req); return json(res,200,INTERACTION.analyze(body)); }
-  if(req.method==='POST'&&url.pathname==='/api/interaction/greeting-preview') { const body=await readBody(req); return json(res,200,{ok:true,preview:INTERACTION.morningGreetingPreview(body)}); }
-  if(req.method==='GET'&&url.pathname==='/api/tools') return json(res,200,{ok:true,tools:TOOL_REGISTRY,note:'All tools are explicit-command-only. Live values are returned only from verified provider responses; unavailable values are never guessed.'});
-  if(req.method==='GET'&&url.pathname==='/api/connectors/status') return json(res,200,{ok:true,providers:await connectorStatus(),note:'Safe configuration booleans only; secrets and tokens are never returned.'});
-  const verifyMatch=url.pathname.match(/^\/api\/connectors\/([A-Za-z]+)\/verify$/);
-  if(req.method==='GET'&&verifyMatch) {
-    const provider=verifyMatch[1], providers=await connectorStatus();
-    if(!(provider in providers)) return json(res,404,{ok:false,message:'Unknown connector.'});
-    const ready=providers[provider];
-    const hints={whatsapp:'WhatsApp is not connected. Sending messages needs a private WhatsApp bridge (WPP_BRIDGE_URL and WPP_BRIDGE_TOKEN on the server). You can still say "open WhatsApp".'};
-    return json(res,200,{ok:true,provider,status:ready?'connected':'not_connected',executed:false,message:ready?'Setup found on the server. Nothing was executed.':(hints[provider]||'Not set up yet. The required server settings are missing. Nothing was executed.')});
-  }
-  // OAuth start/callback are public by design; signed, short-lived, single-use state
-  // prevents token leakage. Tokens are never returned to the client.
-  // Connecting a Google account is owner-only, or a stranger could swap in their own account. The web app POSTs
-  // with the personal key and then opens the returned Google page; a plain link (GET) is refused.
-  if(url.pathname==='/api/google/oauth/start'&&(req.method==='GET'||req.method==='POST')) {
-    if(req.method==='GET') return json(res,405,{ok:false,message:'Open Connectors in the app and tap Connect securely (it needs your personal key).'});
-    if(!isOwner(req)) return json(res,401,{ok:false,needsPersonalKey:true,message:'Connecting Google needs your personal key (menu → Connectors → Personal key).'});
-    const body=await readBody(req);
-    const name=String(body.provider||url.searchParams.get('provider')||'');
-    if(!GOOGLE.provider(name)) return json(res,400,{ok:false,message:'Unsupported Google provider',providers:Object.keys(GOOGLE.PROVIDERS)});
-    try { return json(res,200,{ok:true,url:GOOGLE.authorizationUrl(name)}); }
-    catch(error) { return json(res,503,{ok:false,message:error.message}); }
-  }
-  if(req.method==='GET'&&url.pathname==='/api/google/oauth/callback') {
-    const state=GOOGLE.consumeState(url.searchParams.get('state'));
-    if(!state) return json(res,400,{ok:false,message:'Invalid or expired Google OAuth state'});
-    if(url.searchParams.get('error')) return json(res,400,{ok:false,message:'Google authorization was not completed'});
-    const code=url.searchParams.get('code'); if(!code) return json(res,400,{ok:false,message:'Google authorization code is missing'});
-    try { await GOOGLE.secureTokenStore.set(state.provider,await GOOGLE.exchangeCode(code)); res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}); return res.end(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>Connected</title><body style="font:16px system-ui;padding:24px;background:#0b0d12;color:#f1f3f7"><h2>✅ ${state.provider==='gmail'?'Gmail':state.provider==='calendar'?'Google Calendar':'Google Drive'} connected</h2><p>Go back to KALKI and ask, for example: <b>${state.provider==='gmail'?'show my emails':state.provider==='calendar'?'what is on my calendar today':'show my drive files'}</b>.</p></body>`); }
-    catch(error) { return json(res,503,{ok:false,message:error.message}); }
-  }
+  // The right server token or personal key is never blocked; only wrong guesses are.
+  if(presentsSecret&&AUTH_GUARD.blocked(req)&&!presentsValidSecret(req)) return json(res,429,{ok:false,message:'Too many wrong keys from this address. Try again in 15 minutes.'});
   try {
+    if(req.method==='GET'&&url.pathname==='/api/health') return json(res,200,{ok:true,service:'jarvis-backend',version:VERSION,...RELIABILITY.uptime(),keepAlive:keepAliveStatus(),explicitActionsOnly:true,backgroundReplies:false,whatsappBridge:Boolean(WPP_BRIDGE_URL&&WPP_BRIDGE_TOKEN),googleOAuth:googleConfigured(),skills:Object.keys(SKILLS),everydayTools:Object.keys(TOOL_REGISTRY)});
+    if(req.method==='GET'&&url.pathname==='/api/interaction/brain') return json(res,200,{ok:true,capabilities:['acknowledgement','follow_up','clarification','emotion_tone','recent_context','opt_in_greeting_preview'],policy:INTERACTION.DEFAULT_POLICY,note:'No background messages or actions are performed.'});
+    if(req.method==='POST'&&url.pathname==='/api/interaction/analyze') { const body=await readBody(req); return json(res,200,INTERACTION.analyze(body)); }
+    if(req.method==='POST'&&url.pathname==='/api/interaction/greeting-preview') { const body=await readBody(req); return json(res,200,{ok:true,preview:INTERACTION.morningGreetingPreview(body)}); }
+    if(req.method==='GET'&&url.pathname==='/api/tools') return json(res,200,{ok:true,tools:TOOL_REGISTRY,note:'All tools are explicit-command-only. Live values are returned only from verified provider responses; unavailable values are never guessed.'});
+    if(req.method==='GET'&&url.pathname==='/api/connectors/status') return json(res,200,{ok:true,providers:await connectorStatus(),note:'Safe configuration booleans only; secrets and tokens are never returned.'});
+    const verifyMatch=url.pathname.match(/^\/api\/connectors\/([A-Za-z]+)\/verify$/);
+    if(req.method==='GET'&&verifyMatch) {
+      const provider=verifyMatch[1], providers=await connectorStatus();
+      if(!(provider in providers)) return json(res,404,{ok:false,message:'Unknown connector.'});
+      if(GOOGLE.provider(provider)) { const v=await verifyGoogle(provider); return json(res,200,{ok:true,provider,executed:false,...v}); }
+      if(NOT_BUILT[provider]) return json(res,200,{ok:true,provider,status:'not_connected',available:false,reason:'not_implemented',executed:false,message:NOT_BUILT[provider]});
+      const ready=providers[provider];
+      const hints={whatsapp:'WhatsApp is not connected. Sending messages needs a private WhatsApp bridge (WPP_BRIDGE_URL and WPP_BRIDGE_TOKEN on the server). You can still say "open WhatsApp".'};
+      return json(res,200,{ok:true,provider,status:ready?'connected':'not_connected',executed:false,message:ready?'Setup found on the server. Nothing was executed.':(hints[provider]||'Not set up yet. The required server settings are missing. Nothing was executed.')});
+    }
+    // OAuth start/callback are public by design; signed, short-lived, single-use state
+    // prevents token leakage. Tokens are never returned to the client.
+    // Connecting a Google account is owner-only, or a stranger could swap in their own account. The web app POSTs
+    // with the personal key and then opens the returned Google page; a plain link (GET) is refused.
+    if(url.pathname==='/api/google/oauth/start'&&(req.method==='GET'||req.method==='POST')) {
+      if(req.method==='GET') return json(res,405,{ok:false,message:'Open Connectors in the app and tap Connect securely (it needs your personal key).'});
+      if(!isOwner(req)) return json(res,401,{ok:false,needsPersonalKey:true,message:'Connecting Google needs your personal key (menu → Connectors → Personal key).'});
+      const body=await readBody(req);
+      const name=String(body.provider||url.searchParams.get('provider')||'');
+      if(!GOOGLE.provider(name)) return json(res,400,{ok:false,message:'Unsupported Google provider',providers:Object.keys(GOOGLE.PROVIDERS)});
+      try { return json(res,200,{ok:true,url:GOOGLE.authorizationUrl(name)}); }
+      catch(error) { return json(res,503,{ok:false,message:error.message}); }
+    }
+    if(req.method==='GET'&&url.pathname==='/api/google/oauth/callback') {
+      const state=GOOGLE.consumeState(url.searchParams.get('state'));
+      if(!state) return json(res,400,{ok:false,message:'Invalid or expired Google OAuth state'});
+      if(url.searchParams.get('error')) return json(res,400,{ok:false,message:'Google authorization was not completed'});
+      const code=url.searchParams.get('code'); if(!code) return json(res,400,{ok:false,message:'Google authorization code is missing'});
+      try { await GOOGLE.secureTokenStore.set(state.provider,await GOOGLE.exchangeCode(code)); res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}); return res.end(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>Connected</title><body style="font:16px system-ui;padding:24px;background:#0b0d12;color:#f1f3f7"><h2>✅ ${state.provider==='gmail'?'Gmail':state.provider==='calendar'?'Google Calendar':'Google Drive'} connected</h2><p>Go back to KALKI and ask, for example: <b>${state.provider==='gmail'?'show my emails':state.provider==='calendar'?'what is on my calendar today':'show my drive files'}</b>.</p></body>`); }
+      catch(error) { return json(res,503,{ok:false,message:error.message}); }
+    }
     // Daily digests for the owner's own chats. Server token only (the daily GitHub workflow sends it).
     const digestRoutes={'/api/automation/morning-digest':DIGEST.SECTIONS,'/api/automation/daily-ai-launch':['ai']};
     if(req.method==='POST'&&digestRoutes[url.pathname]) {
@@ -314,21 +404,27 @@ async function handleRequest(req,res) {
     if(req.method==='GET'&&url.pathname==='/api/skills') return json(res,200,{ok:true,skills:Object.fromEntries(Object.entries(SKILLS).map(([id,meta])=>[id,{id,...meta,handler:Boolean(SKILL_HANDLERS[id])}]))});
     if(req.method==='GET'&&url.pathname==='/api/intelligence/status') return json(res,200,{ok:true,capabilities:ADVANCED.capabilityStatus(),policy:'explicit consent and approval gates; no autonomous execution'});
     if(req.method==='POST'&&url.pathname==='/api/intelligence/plan') { const body=await readBody(req); return json(res,200,{ok:true,plan:ADVANCED.preparePlan(body.text)}); }
-    if(req.method==='POST'&&url.pathname==='/api/command') return json(res,200,{ok:true,result:await routeCommand(await readBody(req),{personalKey:req.headers['x-jarvis-key'],owner:isOwner(req)})});
+    // Ownership is checked only when the command needs it (Google data, Telegram/Notion, Day Organizer).
+    if(req.method==='POST'&&url.pathname==='/api/command') return json(res,200,{ok:true,result:await routeCommand(await readBody(req),{personalKey:req.headers['x-jarvis-key'],isOwner:()=>isOwner(req)})});
     const directSkillRoutes = {'/api/skills/day-organizer':'dayOrganizer','/api/skills/stay-in-touch':'stayInTouch','/api/skills/whatsapp-audio':'whatsappAudioTranscription','/api/skills/unavailable-time-reply-drafts':'unavailableTimeReplyDrafts'};
     if(req.method==='POST'&&directSkillRoutes[url.pathname]) {
       const skill=directSkillRoutes[url.pathname]; const body=await readBody(req); const text=String(body.text||body.command||'').trim();
       if(!text || !isExplicitAction(text)) return json(res,200,{ok:true,result:{executed:false,skill,explicitOnly:true,reason:'An explicit action is required. Nothing was executed.'}});
-      return json(res,200,{ok:true,result:handleSkill(skill)});
+      return json(res,200,{ok:true,result:skill==='dayOrganizer'?await dayOrganizer(()=>isOwner(req)):handleSkill(skill)});
     }
-    if(req.method==='POST'&&url.pathname==='/api/youtube/analytics') return json(res,200,await buildDailyYouTubeAnalytics());
+    if(req.method==='POST'&&url.pathname==='/api/youtube/analytics') { const report=await cachedDailyYouTubeAnalytics(); return json(res,200,{...report,summary:summarizeYouTube(report)}); }
     if(req.method==='POST'&&url.pathname==='/api/whatsapp/send') {
       if(!authorized(req)) return json(res,401,{ok:false,message:'Provider execution requires the server token.'});
       const body=await readBody(req); if(!body.recipient||!body.message) return json(res,400,{ok:false,message:'recipient and message are required'});
       return json(res,200,{ok:true,result:await whatsappRequest('/send',{recipient:body.recipient,message:body.message,source:'jarvis-explicit-command'})});
     }
     return json(res,404,{ok:false,message:'Not found'});
-  } catch(error) { return json(res,error.status||500,{ok:false,message:error.message}); }
+  } catch(error) {
+    // Client mistakes keep their status and message; anything unexpected is logged and answered without internals.
+    if(error.status) return json(res,error.status,{ok:false,message:error.message});
+    console.error('Request failed:',req.method,url.pathname,error);
+    return json(res,500,{ok:false,message:'Something went wrong on the server. Nothing was changed.'});
+  }
 }
 // Catch every error (for example invalid JSON) so one bad request cannot crash the server.
 const server=http.createServer(async(req,res)=>{

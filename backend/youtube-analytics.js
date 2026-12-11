@@ -18,7 +18,7 @@ function xmlValue(block, tag) {
   return match ? match[1].replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1').trim() : null;
 }
 function parseFeed(xml, since) {
-  return [...xml.matchAll(/<entry>([\\s\\S]*?)<\/entry>/gi)].map(match => {
+  return [...xml.matchAll(/<entry(?:\s[^>]*)?>([\s\S]*?)<\/entry>/gi)].map(match => {
     const block = match[1];
     const published = xmlValue(block, 'published') || xmlValue(block, 'updated');
     const videoId = xmlValue(block, 'yt:videoId') || xmlValue(block, 'videoId');
@@ -130,4 +130,26 @@ async function buildDailyYouTubeAnalytics() {
     } catch (fallbackError) { return unavailable(`Could not verify the public channel or RSS feed (${rssError.message}; fallback: ${fallbackError.message}).`); }
   }
 }
-module.exports = { buildDailyYouTubeAnalytics, parseVisibleChannelVideos };
+/** A short spoken summary of a report from buildDailyYouTubeAnalytics(). Only reported values; nothing is estimated. */
+function summarizeReport(report) {
+  if (!report || report.ok !== true) return (report && report.message) || 'YouTube public analytics are temporarily unavailable. No metrics were inferred.';
+  const uploads = Array.isArray(report.uploads) ? report.uploads : [];
+  const channel = (report.channel && report.channel.name) || CHANNEL_NAME;
+  if (!uploads.length) return `${channel}: no new uploads in the previous 24 hours.`;
+  const count = (n, word) => (typeof n === 'number' ? `${n.toLocaleString('en-IN')} ${word}${n === 1 ? '' : 's'}` : null);
+  const lines = uploads.slice(0, 5).map((v, i) => {
+    const stats = [count(v.views, 'view'), count(v.likes, 'like'), count(v.comments, 'comment')].filter(Boolean);
+    return `${i + 1}. ${v.title}: ${stats.length ? stats.join(', ') : 'counts not shown publicly'}`;
+  });
+  return `${channel}: ${uploads.length} new upload${uploads.length > 1 ? 's' : ''} in the previous 24 hours.\n${lines.join('\n')}`;
+}
+// The public pages change slowly, so a report is reused for 10 minutes (only successful ones).
+const CACHE_MS = 10 * 60 * 1000;
+let cached = null;
+let inFlight = null;
+async function cachedDailyYouTubeAnalytics({ now = Date.now, build = buildDailyYouTubeAnalytics } = {}) {
+  if (cached && cached.expires > now()) return cached.report;
+  if (!inFlight) inFlight = Promise.resolve().then(build).then((report) => { if (report && report.ok === true) cached = { report, expires: now() + CACHE_MS }; return report; }).finally(() => { inFlight = null; });
+  return inFlight;
+}
+module.exports = { buildDailyYouTubeAnalytics, cachedDailyYouTubeAnalytics, parseVisibleChannelVideos, parseFeed, summarizeReport };

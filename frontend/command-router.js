@@ -33,24 +33,41 @@
             .replace(/\s+/g, " ").trim()
             .replace(/\s+(?:please|now)$/i, "").trim();
     }
+    // Each tool answers only a clear ask, so ordinary questions ("how much time does it take to boil an egg",
+    // "tell me a funny story") go to the AI. Same rules as backend/everyday-tools.js (tests check they agree).
+    const CURRENCY_WORDS = { dollar: "USD", dollars: "USD", usd: "USD", buck: "USD", bucks: "USD", rupee: "INR", rupees: "INR", rs: "INR", inr: "INR", euro: "EUR", euros: "EUR",
+        pound: "GBP", pounds: "GBP", sterling: "GBP", dirham: "AED", dirhams: "AED", yen: "JPY", yuan: "CNY", renminbi: "CNY", riyal: "SAR", riyals: "SAR", ringgit: "MYR",
+        "singapore dollar": "SGD", "singapore dollars": "SGD", "australian dollar": "AUD", "australian dollars": "AUD", "canadian dollar": "CAD", "canadian dollars": "CAD" };
+    const ISO_CODES = new Set("USD INR EUR GBP AED JPY CNY SAR MYR SGD AUD CAD CHF NZD HKD KRW THB IDR PHP ZAR BRL MXN SEK NOK DKK PLN CZK HUF RON BGN TRY ILS ISK QAR OMR KWD BHD PKR BDT LKR NPR".split(" "));
+    const CURRENCY_TERM = "(?:(?:singapore|australian|canadian)\\s+dollars?|dollars?|bucks?|rupees?|rs\\.?|euros?|pounds?|sterling|dirhams?|yen|yuan|renminbi|riyals?|ringgit|[a-z]{3})";
+    const CURRENCY_PAIR = new RegExp(`(\\d[\\d,]*(?:\\.\\d+)?)\\s*(${CURRENCY_TERM})\\s+(?:to|in|into|=)\\s+(${CURRENCY_TERM})\\b`, "i");
+    function currencyCode(word) { const w = String(word).toLowerCase().replace(/\.$/, "").replace(/\s+/g, " "); return CURRENCY_WORDS[w] || (ISO_CODES.has(w.toUpperCase()) ? w.toUpperCase() : null); }
+    function parseCurrency(text) {
+        const m = String(text).match(CURRENCY_PAIR); if (!m) return null;
+        const amount = Number(m[1].replace(/,/g, "")), from = currencyCode(m[2]), to = currencyCode(m[3]);
+        return from && to && Number.isFinite(amount) && amount > 0 && amount < 1e12 ? { amount, from, to } : null;
+    }
+    const EVERYDAY_RULES = [
+        ["time", /\bwhat\s+time\s+is\s+it\b|\bwhat(?:'s|\s+is)\s+(?:the\s+)?(?:current\s+|local\s+)?time\b(?!\s+(?:difference|zone|complexity|travel))|\b(?:current|local)\s+time\b|^\s*(?:(?:the|tell\s+me\s+the)\s+)?time(?:\s+(?:now|right\s+now|please|(?:in|at)\s+[a-z][a-z .'-]*))?\s*[?.!]*$|\btell\s+(?:me\s+)?the\s+time\b|\btime\s+(?:is\s+it\s+)?now\b|\bsamayam\b|సమయం/i],
+        ["weather", /\b(?:weather|varsham)\b|వాతావరణం|\btemperature\s+(?:in|at|outside|today|now|right\s+now)\b|\b(?:current|today'?s|outside)\s+temperature\b/i],
+        ["timer", /\b(timer|alarm|countdown)\b/i],
+        ["dice", /\b(?:roll|throw)\s+(?:a\s+|the\s+|two\s+|2\s+)?(?:dice|die)\b|\bdice\s+roll\b|^\s*(?:roll\s+)?dice\s*[?.!]*$|\b(?:flip|toss)\s+(?:a\s+|the\s+)?coin\b|\bcoin\s+(?:flip|toss)\b|\bheads\s+or\s+tails\b|నాణెం/i],
+        ["joke", /\b(?:tell|give|say|crack|share)\s+(?:me\s+|us\s+)?(?:a\s+|another\s+|one\s+more\s+|some\s+)?(?:funny\s+|good\s+|short\s+|silly\s+)?jokes?\b|\bjoke\s+(?:please|cheppu)\b|^\s*(?:any\s+|a\s+)?jokes?\s*(?:please)?\s*[?.!]*$|\bmake\s+me\s+laugh\b/i],
+        ["motivation", /\b(?:motivate|inspire)\s+me\b|\b(?:give|tell|share|send)\s+(?:me\s+)?(?:a\s+|some\s+)?(?:motivation(?:al)?|inspiration(?:al)?|inspiring)(?:\s+(?:quotes?|lines?|thoughts?|words?))?\b|\b(?:motivational|inspirational)\s+quotes?\b|\bquote\s+of\s+the\s+day\b|^\s*(?:some\s+)?motivation\s*(?:please)?\s*[?.!]*$/i],
+        ["techNews", /\b(tech news|technology news|ai news)\b/i],
+        ["translate", /\b(translate|translation|telugu lo)\b/i],
+        ["currency", new RegExp(`\\bexchange\\s+rates?\\b|\\bcurrency\\s+(?:rate|converter|conversion)\\b|${CURRENCY_PAIR.source}`, "i")],
+        ["meaning", /\b(meaning|define|dictionary)\b/i],
+        ["password", /\b(?:generate|create|make|give|suggest)\b.*\bpassword\b|\b(?:strong|random|secure)\s+password\b|\bpassword\s+generator\b/i],
+        ["wikipedia", /\b(wikipedia|wiki)\b/i],
+        ["openYouTube", /\b(open|launch)\s+(youtube|yt)\b/i],
+        ["openGoogle", /\b(open|launch)\s+(google)\b/i],
+        ["youtubeSearch", /\byoutube\b.*\b(song|search|play)\b|\b(play|search)\b.*\b(on|in)\s+youtube\b/i],
+        ["bitcoin", /\b(bitcoin|btc)\b/i]
+    ];
     function detectEverydayTool(text) {
-        if (/\b(time|what time|samayam)\b/i.test(text)) return "time";
-        if (/\b(weather|temperature|varsham)\b/i.test(text)) return "weather";
-        if (/\b(timer|countdown|alarm)\b/i.test(text)) return "timer";
-        if (/\b(dice|roll|coin|flip|heads?|tails?)\b/i.test(text)) return "dice";
-        if (/\b(joke|funny)\b/i.test(text)) return "joke";
-        if (/\b(motivat\w*|inspir\w*|quotes?)\b/i.test(text)) return "motivation";
-        if (/\b(tech news|ai news)\b/i.test(text)) return "techNews";
-        if (/\b(translate|telugu lo)\b/i.test(text)) return "translate";
-        if (/\b(currency|convert|exchange rate|rupees?|inr|dollar)\b/i.test(text)) return "currency";
-        if (/\b(meaning|define|dictionary)\b/i.test(text)) return "meaning";
-        if (/\b(password)\b/i.test(text)) return "password";
-        if (/\b(wikipedia|wiki)\b/i.test(text)) return "wikipedia";
-        if (/\b(open|launch)\s+(youtube|yt)\b/i.test(text)) return "openYouTube";
-        if (/\b(open|launch)\s+google\b/i.test(text)) return "openGoogle";
-        if (/\byoutube\b.*\b(song|search|play)\b|\b(play|search)\b.*\b(on|in)\s+youtube\b/i.test(text)) return "youtubeSearch";
-        if (/\b(bitcoin|btc)\b/i.test(text)) return "bitcoin";
-        return null;
+        const hit = EVERYDAY_RULES.find(([tool, rule]) => rule.test(text) && (tool !== "currency" || /exchange\s+rate|currency/i.test(text) || parseCurrency(text)));
+        return hit ? hit[0] : null;
     }
 
     // Normalize common English–Telugu (and Telugu transliteration) phrases before routing.
@@ -65,20 +82,20 @@
     }
 
     function isExplicitAction(text) {
-        return /\b(open|launch|start|send|reply|message|tell|search|find|create|add|schedule|show|read|do)\b/i.test(text)
+        return /\b(open|launch|start|send|reply|message|tell|search|find|create|add|schedule|show|read|check|do)\b/i.test(text)
             || /చెప్పు|పంపు|చూడు|వెతుకు|తెరువు|చేయి|చెయ్/i.test(text);
     }
 
     // Same verb list as the backend (backend/everyday-tools.js explicit()), so tool
     // buttons like "Give me motivation" or "Roll a dice" reach the backend.
-    const QUERY_TOOLS = new Set(["weather", "currency", "meaning", "wikipedia", "bitcoin", "techNews", "translate"]);
+    const QUERY_TOOLS = new Set(["time", "weather", "currency", "meaning", "wikipedia", "bitcoin", "techNews", "translate"]);
     const TIMER_LENGTH = /\b\d+(?:\.\d+)?\s*(?:seconds?|secs?|minutes?|mins?|hours?|hrs?)\b/i;
     function isExplicitToolRequest(text, tool) {
         // Short lookups like "weather in Hyderabad" are clear enough on their own.
         if (QUERY_TOOLS.has(tool) && String(text).trim().split(/\s+/).length <= 6) return true;
         // "set a timer for 5 minutes", "timer for 2 minutes": a timer with a length is clear on its own.
         if (tool === "timer" && TIMER_LENGTH.test(text)) return true;
-        return /\b(show|tell|give|check|search|find|open|start|roll|flip|translate|convert|define|meaning|generate|play|launch|look|what|how|motivate|inspire)\b|చెప్పు|చూడు|తెరువు|చేయి|వెతుకు|పంపు/i.test(text);
+        return /\b(show|tell|give|check|search|find|open|start|roll|flip|toss|translate|convert|define|meaning|generate|play|launch|look|what|how|motivate|inspire)\b|చెప్పు|చూడు|తెరువు|చేయి|వెతుకు|పంపు/i.test(text);
     }
 
     // "send WhatsApp to Ravi saying hello", "open whatsapp sending hello ravi", ...
@@ -121,7 +138,7 @@
         return tellFirst ? [first, last] : [last, first];
     }
 
-    const api = { SKILL_REGISTRY, detectSkill, normalizeVoiceStopPhrase, detectEverydayTool, normalizeCommand, isExplicitAction, isExplicitToolRequest, parseWhatsAppSend };
+    const api = { SKILL_REGISTRY, detectSkill, normalizeVoiceStopPhrase, detectEverydayTool, parseCurrency, normalizeCommand, isExplicitAction, isExplicitToolRequest, parseWhatsAppSend };
     if (typeof module === "object" && module.exports) module.exports = api;
     else root.KalkiRouter = api;
 })(typeof window !== "undefined" ? window : globalThis);

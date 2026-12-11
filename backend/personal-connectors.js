@@ -96,6 +96,8 @@ async function handle(body, personalKey) {
       if (!r) return { executed: false, skill, speak: true, message: /^(me|myself)$/i.test(to)
         ? 'I don’t know your Telegram chat yet. Add TELEGRAM_CHAT_ID on the server. Nothing was sent.'
         : `I can’t find ${to} on Telegram. Ask ${to} to open your Jarvis bot and press Start, then try again. Nothing was sent.` };
+      if (r.ambiguous) return { executed: false, skill, speak: true, ambiguous: true, options: r.options,
+        message: `I know more than one ${to} on Telegram: ${r.options.join(', ')}. Which one? Say it with their @username, for example: send Telegram to @username saying ${message}. Nothing was sent.` };
       const confirmId = crypto.randomBytes(16).toString('hex');
       PENDING.set(confirmId, { chatId: r.id, label: r.label, text: message.slice(0, 4000), expires: Date.now() + CONFIRM_MS });
       for (const [id, p] of PENDING) if (p.expires < Date.now()) PENDING.delete(id);
