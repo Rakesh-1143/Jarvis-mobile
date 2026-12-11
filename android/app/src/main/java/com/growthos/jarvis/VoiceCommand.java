@@ -31,7 +31,7 @@ public final class VoiceCommand {
 
     VoiceCommand(Type type, String target) { this(type, target, ""); }
     /** The same command with other words (e.g. "this" filled in with what's on screen). */
-    static VoiceCommand withMessage(VoiceCommand c, String message) { return new VoiceCommand(c.type, c.target, message); }
+    static VoiceCommand withMessage(VoiceCommand c, String message) { VoiceCommand v = new VoiceCommand(c.type, c.target, message); v.when = c.when; return v; }
 
     /** A tap on whatever on screen carries these words (used after Jarvis scrolled to it). */
     static VoiceCommand tap(String target) { return new VoiceCommand(Type.TAP, target); }
@@ -43,12 +43,16 @@ public final class VoiceCommand {
     boolean loose;
     /** One job of several ("…, and <this> and …") that Jarvis couldn't read: the AI works out this part alone. */
     boolean askBrain;
-    /** For SEND_LATER: when to send (a {@link ScheduledMessages} spec such as "in 600" or "today 17:00"). */
+    /**
+     * For SEND_LATER: when to send (a {@link ScheduledMessages} spec such as "in 600" or "today 17:00"). For REMINDER and
+     * REMINDER_DELETE: a flag from {@link Reminders#today} / {@link Reminders#deleteWhich} ("12h": the hour had no AM/PM).
+     */
     String when = "";
 
-    private static final String SAYING = "(?:\\s*,?\\s*(?:by\\s+)?(?:saying|say|says|that|telling|tell|as|with|message)\\s+)";
-    // "send (a) (whatsapp) message to Ravi (by) saying hi", "message Ravi saying hi", "tell Ravi that hi"
-    private static final Pattern SEND_TO = Pattern.compile("^(?:please\\s+)?(?:send|sent|write)\\s+(?:a\\s+)?(?:whatsapp\\s+|whats app\\s+)?(?:message|msg|text|massage|messages)\\s+(?:to|for)\\s+(.+?)(?:" + SAYING + "(.+))?$");
+    // ", saying", "that says", "telling", or "Ravi: hi" (a colon with a space after it, so "5:30" stays a time)
+    private static final String SAYING = "(?:\\s*:\\s+|\\s*,?\\s*(?:by\\s+)?(?:saying|that says|say|says|that|telling|tell|as|with|message)\\s+)";
+    // "send (a) (whatsapp) message to Ravi (by) saying hi", "send a whatsapp to Ravi saying hi", "message Ravi saying hi", "tell Ravi that hi"
+    private static final Pattern SEND_TO = Pattern.compile("^(?:please\\s+)?(?:send|sent|write)\\s+(?:a\\s+)?(?:(?:whatsapp|whats app)(?:\\s+(?:message|msg|text|massage|messages))?|message|msg|text|massage|messages)\\s+(?:to|for)\\s+(.+?)(?:" + SAYING + "(.+))?$");
     private static final Pattern VERB_TO = Pattern.compile("^(?:please\\s+)?(?:message|text|whatsapp|whats app|tell|ping)\\s+(?:to\\s+)?(.+?)" + SAYING + "(.+)$");
     private static final String IN_APP = "\\s+(?:in|on|from|at|using|inside)\\s+(?:the\\s+)?(.+?)(?:\\s+(?:app|application))?";
     // "search latest movies on YouTube", "play Leo songs on YouTube", "find pizza near me in maps"
@@ -184,6 +188,8 @@ public final class VoiceCommand {
             }
         }
         // Everyday wordings ("give amma a call", "take me to settings"): precise whole-sentence rules, used only when understood.
+        VoiceCommand tomorrow = DeviceCommands.weatherTomorrow(t); // before the rewrites, one of which turns "rain tomorrow" into "today"
+        if (tomorrow != null) return tomorrow;
         String plain = Phrasings.rewrite(t), said = Spoken.numbers(t), plainSaid = Phrasings.rewrite(said);
         if (!plain.equals(t)) { VoiceCommand p = parseText(plain); if (p.type != Type.UNKNOWN) return p; }
         if (!plainSaid.equals(said)) { VoiceCommand p = parseText(plainSaid); if (p.type != Type.UNKNOWN) return p; } // "… for ten minutes to …"

@@ -102,35 +102,47 @@
     // -> opens the chat with the message already typed. The user taps Send in
     // WhatsApp; Jarvis never sends by itself. Returns candidate {to, message}
     // pairs, best guess first (the Android app checks which name is a contact).
+    // A separator between who and what: "saying", "that", "with message", or a colon ("to ravi: running late").
+    const WA_SEP = "(?:\\s+(?:saying|that says|says|that|with message|message)\\b|\\s*:(?=\\s|$))";
+    // Not a contact's name: a question or helper word first ("is", "why", "can"...), or WhatsApp itself.
+    const NOT_A_NAME = /^(?:is|are|was|were|am|do|does|did|why|what|how|when|where|who|which|can|could|will|would|should|shall|has|have|had|may|might|must)\b|whats?\s?app/i;
+    // When the person named who but not what: nothing is opened or sent yet.
+    const askWhatToSay = (to) => `What should I say to ${to}? For example: "send WhatsApp to ${to} saying I am on the way". Nothing was sent.`;
     function parseWhatsAppSend(command) {
         let c = String(command).replace(/^(?:hey\s+)?(?:kalki|jarvis)[,\s]+/i, "").replace(/[.!]+$/, "").replace(/\s+/g, " ").trim();
         if (!/\bwhats?\s?app\b/i.test(c)) return null;
-        const sep = "(?:saying|that|says|with message|message|:)";
-        let m = c.match(new RegExp(`^(?:please\\s+)?(?:send\\s+(?:a\\s+)?)?whats?app(?:\\s+(?:message|msg))?\\s+to\\s+(.+?)\\s+${sep}\\s*(.+)$`, "i"))
-            || c.match(new RegExp(`^(?:please\\s+)?(?:send\\s+(?:a\\s+)?)?(?:message|msg|text)\\s+(?:to\\s+)?(.+?)\\s+on\\s+whats?app\\s*${sep}?\\s*(.+)$`, "i"));
+        let m = c.match(new RegExp(`^(?:please\\s+)?(?:send\\s+(?:a\\s+)?)?whats?\\s?app(?:\\s+(?:message|msg))?\\s+to\\s+(.+?)${WA_SEP}\\s*(.+)$`, "i"))
+            || c.match(new RegExp(`^(?:please\\s+)?(?:send\\s+(?:a\\s+)?)?(?:message|msg|text|tell)\\s+(?:to\\s+)?(.+?)\\s+(?:on|via|in)\\s+whats?\\s?app(?:${WA_SEP})?\\s*(.+)$`, "i"));
         if (m) return [{ to: m[1].trim(), message: m[2].trim() }];
         m = c.match(/^(?:please\s+)?send\s+(.+?)\s+to\s+(.+?)\s+on\s+whats?app$/i);
         if (m) return [{ to: m[2].trim(), message: m[1].trim() }];
         // Looser phrasing: drop "open whatsapp (and)" / "on whatsapp", then a send verb.
         c = c.replace(/^(?:please\s+)?(?:open|launch|start)\s+(?:the\s+)?whats?\s?app\s*(?:and\s+|then\s+|,\s*)?/i, "")
-            .replace(/\s+(?:on|in|via|through|using)\s+whats?\s?app$/i, "")
+            .replace(/\s+(?:on|in|via|through|using)\s+whats?\s?app\b/gi, "")
             .replace(/^whats?\s?app\s+/i, "").trim();
         const verb = c.match(/^(send(?:ing)?|message|msg|text|tell|say)\s+(?:(?:a\s+)?(?:whats?\s?app\s+)?(?:message|msg)\s+)?(.+)$/i);
-        if (!verb) return null;
+        if (!verb) {
+            // "whatsapp ravi saying hello": a short name or number, a separator, then the words.
+            // The name is a number or at most two words that don't open a question ("is whatsapp working that is weird").
+            m = c.match(new RegExp(`^(?:to\\s+)?(\\+?\\d[\\d\\s-]{5,}\\d|\\S+(?:\\s+\\S+)?)${WA_SEP}\\s*(.+)$`, "i"));
+            return m && !NOT_A_NAME.test(m[1]) ? [{ to: m[1].trim(), message: m[2].trim() }] : null;
+        }
         const tellFirst = /^(tell|message|msg|text)/i.test(verb[1]);
         let body = verb[2].replace(/^(?:a\s+)?(?:whats?\s?app\b\s*)?(?:(?:message|msg)\b\s*)?/i, "").trim();
         if (!body) return null;
-        m = body.match(new RegExp(`^(?:to\\s+)?(.+?)\\s+${sep}\\s+(.+)$`, "i"));
+        m = body.match(new RegExp(`^(?:to\\s+)?(.+?)${WA_SEP}\\s*(.+)$`, "i"));
         if (m) return [{ to: m[1].trim(), message: m[2].trim() }];
         m = body.match(/^(.+?)\s+to\s+(\S+(?:\s+\S+)?)$/i);
-        if (m) return [{ to: m[2].trim(), message: m[1].trim() }, { to: m[2].split(" ")[0], message: m[1].trim() }];
+        if (m) return [{ to: m[2].trim(), message: m[1].trim() }].concat(m[2].includes(" ") ? [{ to: m[2].split(" ")[0], message: m[1].trim() }] : []);
+        const phone = body.match(/\+?\d[\d\s-]{8,}\d/);
+        if (phone) { // "send whatsapp to 9876543210" alone: the chat, and the page asks what to say
+            const message = body.replace(phone[0], " ").replace(/\s+/g, " ").replace(/^to\s+/i, "").trim();
+            return [{ to: phone[0].trim(), message }];
+        }
         m = body.match(/^to\s+(\S+)\s+(.+)$/i);
         if (m) return [{ to: m[1], message: m[2].trim() }];
-        const phone = body.match(/\+?\d[\d\s-]{8,}\d/);
-        if (phone) {
-            const message = body.replace(phone[0], " ").replace(/\s+/g, " ").replace(/^to\s+/i, "").trim();
-            return message ? [{ to: phone[0], message }] : null;
-        }
+        m = body.match(/^to\s+(\S+)$/i); // "send whatsapp to ravi": who, but not what yet
+        if (m && !NOT_A_NAME.test(m[1])) return [{ to: m[1].trim(), message: "" }];
         const words = body.split(" ");
         if (words.length < 2) return null;
         const last = { to: words[words.length - 1], message: words.slice(0, -1).join(" ") };
@@ -138,7 +150,17 @@
         return tellFirst ? [first, last] : [last, first];
     }
 
-    const api = { SKILL_REGISTRY, detectSkill, normalizeVoiceStopPhrase, detectEverydayTool, parseCurrency, normalizeCommand, isExplicitAction, isExplicitToolRequest, parseWhatsAppSend };
+    // Sent with each command so the server answers time, timers and weather for this person: their own time zone, and
+    // the app's language setting (Settings) or else the browser's. Teluglish is Latin letters, so it gets English replies.
+    function requestContext(prefs, env) {
+        const g = env || (typeof window !== "undefined" ? window : globalThis);
+        let timeZone = "";
+        try { timeZone = String((g.Intl || Intl).DateTimeFormat().resolvedOptions().timeZone || ""); } catch (_) { timeZone = ""; }
+        const setting = { english: "en", telugu: "te", teluglish: "en-IN" }[prefs && prefs.language];
+        return { timeZone, language: setting || String((g.navigator && g.navigator.language) || "en") };
+    }
+
+    const api = { SKILL_REGISTRY, detectSkill, normalizeVoiceStopPhrase, detectEverydayTool, parseCurrency, normalizeCommand, isExplicitAction, isExplicitToolRequest, parseWhatsAppSend, askWhatToSay, requestContext };
     if (typeof module === "object" && module.exports) module.exports = api;
     else root.KalkiRouter = api;
 })(typeof window !== "undefined" ? window : globalThis);

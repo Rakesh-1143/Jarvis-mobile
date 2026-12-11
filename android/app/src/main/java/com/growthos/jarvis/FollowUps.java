@@ -71,7 +71,11 @@ final class FollowUps {
                 else target = last.target.matches("\\d{2}:\\d{2}") ? clock(value, last.target) : clock(value, null);
                 if (target == null || target.equals(last.target)) return null;
                 out.add(new VoiceCommand(VoiceCommand.Type.REMINDER_DELETE, last.message));
-                out.add(new VoiceCommand(VoiceCommand.Type.REMINDER, target, last.message));
+                VoiceCommand moved = new VoiceCommand(VoiceCommand.Type.REMINDER, target, last.message);
+                // "remind me at 3" then "make it 4": still the next 4 o'clock (flag "12h"), not 4 AM; "make it 4 pm" is 4 PM.
+                Matcher said = CLOCK.matcher(value);
+                if (secs <= 0 && said.matches() && said.group(3) == null) moved.when = last.when;
+                out.add(moved);
                 return out;
             }
             case VOLUME_SET: {

@@ -13,6 +13,7 @@ const GOOGLE_DATA = require('./google-data');
 const PERSONAL = require('./personal-connectors');
 const TELEGRAM = require('./telegram');
 const DIGEST = require('./morning-digest');
+const { weatherAnswer } = require('./weather-tool');
 const RELIABILITY = require('./reliability');
 const { createAdminRoutes } = require('./admin-routes');
 const { createSafeCache } = require('./safe-cache');
@@ -178,7 +179,6 @@ async function whatsappRequest(path,payload) {
   const r=await fetch(`${WPP_BRIDGE_URL.replace(/\/$/,'')}${path}`,{method:'POST',headers:{'Content-Type':'application/json','Authorization':`Bearer ${WPP_BRIDGE_TOKEN}`},body:JSON.stringify(payload)});
   const body=await r.json().catch(()=>({})); if(!r.ok) throw new Error(body.message||'WhatsApp bridge request failed'); return {...body,executed:true};
 }
-const { weatherWord } = DIGEST;
 // Gulf currencies that Frankfurter (ECB rates) doesn't list are fixed to the US dollar, so they convert through USD.
 const USD_PEGS = { AED: 3.6725, SAR: 3.75, QAR: 3.64, OMR: 0.3845, BHD: 0.376 };
 /** { value, date, pegged: [codes] } or { unsupported: code } for a currency with no reference rate. */
@@ -196,8 +196,8 @@ async function convertCurrency(amount, from, to) {
 }
 // Dictionary, Wikipedia and currency answers are reused for a short time (backend/safe-cache.js); weather, Bitcoin and news never are.
 const LIVE_CACHE = createSafeCache();
-function liveTool(tool, text) { return LIVE_CACHE.wrap(tool, text, () => fetchLiveTool(tool, text)); }
-async function fetchLiveTool(tool, text) {
+function liveTool(tool, text, context) { return LIVE_CACHE.wrap(tool, text, () => fetchLiveTool(tool, text, context)); }
+async function fetchLiveTool(tool, text, context = {}) {
   try {
     if (tool === 'bitcoin') { const r=await fetch('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=inr'); if(!r.ok) throw new Error('provider unavailable'); const d=await r.json(); const v=d?.bitcoin?.inr; if(typeof v!=='number') throw new Error('value unavailable'); return {executed:true,tool,message:`Bitcoin price: ₹${v.toLocaleString('en-IN')} (live provider result).`,source:'CoinGecko'}; }
     if (tool === 'currency') {
@@ -209,15 +209,7 @@ async function fetchLiveTool(tool, text) {
       return {executed:true,tool,message:`${shown(amount)} ${from} = ${shown(r.value)} ${to} (Frankfurter reference rate${r.date?` for ${r.date}`:''}${r.pegged.length?`; ${r.pegged.join(' and ')} at its fixed US dollar rate`:''}).`,source:'Frankfurter'};
     }
     if (tool === 'wikipedia') { const q=extractAfter(text,[/(?:wikipedia|wiki)\s+(?:search\s+)?(?:for\s+)?(.+)/i]); if(!q) return {executed:false,tool,message:'Please tell me what to search on Wikipedia.'}; const r=await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(q.replace(/ /g,'_'))}`); if(r.status===404) return {executed:false,tool,notFound:true,message:`I couldn’t find a Wikipedia page called “${q}”. Try a different spelling or a shorter name.`}; if(!r.ok) throw new Error('page unavailable'); const d=await r.json(); return {executed:true,tool,message:d.extract?`${d.title}: ${d.extract}`:'Wikipedia page found, but its summary is unavailable.',url:d.content_urls?.desktop?.page||`https://en.wikipedia.org/wiki/${encodeURIComponent(q)}`,source:'Wikipedia'}; }
-    if (tool === 'weather') {
-      // Open-Meteo: free, no API key. Default city when none is said.
-      const place=extractAfter(text,[/\b(?:in|at|for)\s+([A-Za-z][A-Za-z .'-]{1,60})/i]).replace(/\s+(?:today|now|tomorrow|please|right now)$/i,'')||'Hyderabad';
-      const g=await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(place)}&count=1&language=en&format=json`); if(!g.ok) throw new Error('provider unavailable');
-      const loc=(await g.json())?.results?.[0]; if(!loc) return {executed:false,tool,message:`I could not find a place called “${place}”. Try: weather in Hyderabad.`};
-      const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${loc.latitude}&longitude=${loc.longitude}&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m&timezone=auto`); if(!r.ok) throw new Error('provider unavailable');
-      const c=(await r.json())?.current; if(typeof c?.temperature_2m!=='number') throw new Error('value unavailable');
-      return {executed:true,tool,speak:true,source:'Open-Meteo',message:`Weather in ${loc.name}${loc.country?', '+loc.country:''}: ${Math.round(c.temperature_2m)}°C, ${weatherWord(c.weather_code)}, humidity ${c.relative_humidity_2m}%, wind ${Math.round(c.wind_speed_10m)} km/h.`};
-    }
+    if (tool === 'weather') return await weatherAnswer(text, context);
     if (tool === 'techNews') {
       // Hacker News public API: free, no API key.
       const r=await fetch('https://hacker-news.firebaseio.com/v0/topstories.json'); if(!r.ok) throw new Error('provider unavailable');
@@ -276,8 +268,10 @@ async function routeCommand(body, { personalKey = '', isOwner: ownerFn = () => f
   const everydayTool=detectEverydayTool(text);
   if (everydayTool) {
     if (!everydayExplicit(text,everydayTool)) return {executed:false,explicitOnly:true,tool:everydayTool,message:`${TOOL_REGISTRY[everydayTool].name} is ready. Please explicitly ask me to use it.`};
-    if (TOOL_REGISTRY[everydayTool].kind === 'local') return runLocalTool(everydayTool,text);
-    return liveTool(everydayTool,text);
+    // The page's own time zone, language and (optional) city or coordinates; each tool checks them before use.
+    const context={timeZone:body.timeZone,language:body.language,city:body.city,latitude:body.latitude,longitude:body.longitude};
+    if (TOOL_REGISTRY[everydayTool].kind === 'local') return runLocalTool(everydayTool,text,context);
+    return liveTool(everydayTool,text,context);
   }
   const googleIntent=GOOGLE_DATA.detectGoogleIntent(text);
   if(googleIntent) {

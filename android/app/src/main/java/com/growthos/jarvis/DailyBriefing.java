@@ -51,7 +51,8 @@ final class DailyBriefing {
     static boolean set(Context c, int hour, int minute) throws Exception {
         long now = System.currentTimeMillis();
         JSONObject r = new JSONObject().put("id", ID).put("text", "Daily briefing at " + spokenTime(hour, minute))
-                .put("at", nextAt(now, hour, minute)).put("repeat", "daily").put("kind", KIND).put("createdAt", now);
+                .put("at", nextAt(now, hour, minute)).put("repeat", "daily").put("kind", KIND).put("createdAt", now)
+                .put(ClockTimes.CLOCK, String.format(Locale.ROOT, "%02d:%02d", hour, minute)); // stays at this clock time after travel
         return AutomationStore.put(c, r);
     }
 

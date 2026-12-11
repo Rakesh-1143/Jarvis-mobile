@@ -16,6 +16,7 @@ final class OrganizerCommands {
     /** Every command type this class carries out. */
     static boolean handles(VoiceCommand.Type t) {
         switch (t) {
+            case REMINDER:
             case REMINDER_PLAN:
             case REMINDER_LIST:
             case REMINDER_DELETE:
@@ -49,17 +50,23 @@ final class OrganizerCommands {
     /** Carries out one of the {@link #handles} commands. */
     void run(final String heard, final VoiceCommand c, List<String> guesses, List<AppMatcher.App> apps, boolean fromBrain) {
         switch (c.type) {
+            case REMINDER: { // later today ("at 5 pm", "in 10 minutes", "tonight"): a KALKI reminder too, so it can be listed and cancelled
+                long now = System.currentTimeMillis(), at = Reminders.todayAt(c.target, c.when, now);
+                if (at < 0) { s.remember(heard, "reminder time unclear: " + c.target); s.say("Boss, I didn't catch when to remind you.", s::endInteraction); return; }
+                if (Reminders.useClockTimer(at, now, AutomationStore.canExact(s))) { // soon, and a KALKI alarm may come late: the Clock app's timer is on time
+                    final int secs = (int) Math.max(1, (at - now + 999) / 1000);
+                    s.remember(heard, "reminder as a timer in " + Reminders.length(secs) + ": " + c.message);
+                    s.say("Okay Boss, I'll remind you " + Reminders.sayToday(c.target, c.when, at, now) + " to " + c.message + ".",
+                            () -> { AppOpener.open(s, PhoneActions.timer(secs).putExtra(android.provider.AlarmClock.EXTRA_MESSAGE, c.message)); s.endInteraction(); });
+                    return;
+                }
+                save(heard, c.message, at, 0, c.target, "I'll remind you " + Reminders.sayToday(c.target, c.when, at, now) + " to " + c.message + ".");
+                return;
+            }
             case REMINDER_PLAN: {
-                try {
-                    long now = System.currentTimeMillis();
-                    long[] next = Reminders.next(c.target, now);
-                    org.json.JSONObject r = new org.json.JSONObject().put("id", "voice-" + now).put("text", c.message).put("at", next[0])
-                            .put("repeat", Reminders.repeatName(next[1])).put("createdAt", now);
-                    boolean exact = AutomationStore.put(s, r);
-                    s.remember(heard, "reminder " + c.target + ": " + c.message);
-                    s.say("Okay Boss, I'll remind you to " + c.message + " " + Reminders.describe(c.target) + "."
-                            + (exact ? "" : " It may be a few minutes late until you allow alarms and reminders in Jarvis setup."), s::endInteraction);
-                } catch (Exception e) { s.remember(heard, "reminder not saved: " + e); s.say("Boss, I couldn't set that reminder.", s::endInteraction); }
+                long now = System.currentTimeMillis();
+                long[] next = Reminders.next(c.target, now);
+                save(heard, c.message, next[0], next[1], c.target, "I'll remind you to " + c.message + " " + Reminders.describe(c.target) + ".");
                 return;
             }
             case REMINDER_LIST: {
@@ -81,6 +88,7 @@ final class OrganizerCommands {
                 return;
             }
             case REMINDER_DELETE: {
+                if ("all".equals(c.message) || c.message.startsWith("at:")) { deleteSome(heard, c); return; }
                 org.json.JSONArray a = AutomationStore.all(s);
                 org.json.JSONObject hit = null;
                 for (int i = 0; i < a.length(); i++) { org.json.JSONObject o = a.optJSONObject(i); if (AutomationStore.isReminder(o) && Reminders.matches(o.optString("text"), c.target)) { hit = o; break; } }
@@ -296,5 +304,67 @@ final class OrganizerCommands {
             default:
                 break; // not an organizer command: CommandRunner checks handles() first
         }
+    }
+    /** Saves a KALKI reminder (repeat 0 none, 1 daily, 2 weekly) and says {@code words} after "Okay Boss, ". */
+    private void save(String heard, String text, long at, long repeat, String when, String words) {
+        try {
+            long now = System.currentTimeMillis();
+            org.json.JSONObject r = new org.json.JSONObject().put("id", "voice-" + now).put("text", text).put("at", at)
+                    .put("repeat", Reminders.repeatName(repeat)).put("createdAt", now);
+            boolean exact = AutomationStore.put(s, r);
+            s.remember(heard, "reminder " + when + ": " + text);
+            s.say("Okay Boss, " + words + (exact ? "" : " It may be a few minutes late until you allow alarms and reminders in Jarvis setup."), s::endInteraction);
+        } catch (Exception e) { s.remember(heard, "reminder not saved: " + e); s.say("Boss, I couldn't set that reminder.", s::endInteraction); }
+    }
+
+    /**
+     * "delete all reminders" (message "all": asks "Delete all N reminders?" first) or "delete the reminder at 5 pm"
+     * (message "at:17:00": only reminders due in the next day; asks which when several fit, and asks before deleting a
+     * repeating one). KALKI reminders only, never the daily briefing.
+     */
+    private void deleteSome(final String heard, VoiceCommand c) {
+        org.json.JSONArray a = AutomationStore.all(s);
+        final List<org.json.JSONObject> mine = new ArrayList<>();
+        for (int i = 0; i < a.length(); i++) { org.json.JSONObject o = a.optJSONObject(i); if (AutomationStore.isReminder(o)) mine.add(o); }
+        if ("all".equals(c.message)) {
+            if (mine.isEmpty()) { s.remember(heard, "no reminders to delete"); s.say("Boss, you have no reminders to delete.", s::endInteraction); return; }
+            s.say(mine.size() == 1 ? "Delete your reminder to " + mine.get(0).optString("text") + ", Boss?" : "Delete all " + mine.size() + " reminders, Boss?", () -> s.listen(r -> {
+                if (!yes(r)) { s.remember(heard, "reminders kept"); s.say("Okay Boss, I kept them.", s::endInteraction); return; }
+                for (org.json.JSONObject o : mine) AutomationStore.remove(s, o.optString("id"));
+                s.remember(heard, "deleted " + mine.size() + " reminders (all)");
+                s.say(mine.size() == 1 ? "Deleted it, Boss." : "Deleted all " + mine.size() + " reminders, Boss.", s::endInteraction);
+            }));
+            return;
+        }
+        final long now = System.currentTimeMillis();
+        final List<org.json.JSONObject> hits = Reminders.atTimeSoon(mine, c.message, c.when, now);
+        if (hits.isEmpty()) { s.remember(heard, "no reminder " + c.message); s.say("Boss, I didn't find a reminder at that time in the next day.", s::endInteraction); return; }
+        if (hits.size() > 1) {
+            StringBuilder b = new StringBuilder("Boss, you have ").append(hits.size()).append(" reminders then: ");
+            for (int i = 0; i < hits.size(); i++) b.append(i == 0 ? "" : i == hits.size() - 1 ? " and " : ", ").append(hits.get(i).optString("text"));
+            s.say(b.append(". Which one should I delete?").toString(), () -> s.listen(r -> {
+                org.json.JSONObject one = Reminders.pick(hits, r);
+                if (one == null) { s.remember(heard, "reminders kept: unclear which"); s.say("Okay Boss, I kept them all.", s::endInteraction); return; }
+                deleteOne(heard, one); // its words were said, so even a repeating one goes
+            }));
+            return;
+        }
+        final org.json.JSONObject one = hits.get(0);
+        if (!Reminders.repeating(one)) { deleteOne(heard, one); return; }
+        s.say("Delete your reminder to " + one.optString("text") + ", " + Reminders.when(one.optLong("at"), one.optString("repeat"), now) + ", Boss?", () -> s.listen(r -> {
+            if (yes(r)) deleteOne(heard, one);
+            else { s.remember(heard, "repeating reminder kept"); s.say("Okay Boss, I kept it.", s::endInteraction); }
+        }));
+    }
+
+    private void deleteOne(String heard, org.json.JSONObject o) {
+        AutomationStore.remove(s, o.optString("id"));
+        s.remember(heard, "reminder deleted");
+        s.say("Deleted the reminder to " + o.optString("text") + ", Boss.", s::endInteraction);
+    }
+
+    private static boolean yes(List<String> said) {
+        for (String g : said) if (g != null && VoiceCommand.isYes(g)) return true;
+        return false;
     }
 }

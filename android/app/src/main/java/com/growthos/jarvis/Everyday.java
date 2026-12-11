@@ -108,12 +108,19 @@ final class Everyday {
         return null;
     }
 
-    /** {spec, title} for a calendar event: spec like Reminders ("tomorrow 10:00", "date:12-25 18:00", "today 15:30", or "" for no time). */
+    /**
+     * {spec, title} for a calendar event: spec like Reminders ("tomorrow 10:00", "dow:5 15:00", "date:12-25 18:00", "today 15:30",
+     * or "" for no time). The day words (tomorrow, a weekday, "on the 15th") are read first and left out of the title, even
+     * when nothing else is said ("add a meeting tomorrow at 3 pm" is "Meeting" tomorrow at 15:00).
+     */
     static String[] event(String kind, String rest) {
         String r = rest.trim();
-        String[] dated = Reminders.parse("remind me " + (r.isEmpty() ? "x" : r));
+        String[] dated = r.isEmpty() ? null : Reminders.parseWhen("remind me " + r, true);
         String spec = "", left = r;
-        if (dated != null && !r.isEmpty()) { spec = dated[0]; left = dated[1].equals("x") ? "" : dated[1]; }
+        if (dated != null) {
+            spec = dated[0]; left = dated[1];
+            // "a meeting tomorrow at 3": parseWhen puts a bare hour of 1 to 7 in the afternoon (as for today below).
+        }
         else {
             String r2 = " " + Spoken.numbers(r) + " ";
             Matcher tm = TIME_AP.matcher(r2);

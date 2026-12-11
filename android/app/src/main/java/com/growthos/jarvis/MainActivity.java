@@ -8,7 +8,6 @@ import android.database.Cursor;
 import android.net.Uri;
 import android.provider.ContactsContract;
 import android.os.*;
-import android.provider.Settings;
 import android.webkit.*;
 import android.widget.Toast;
 import org.json.JSONArray;
@@ -18,14 +17,12 @@ import java.util.*;
 /** Thin, secure WebView shell with explicit, preview-only Android share handoff. */
 public final class MainActivity extends Activity {
     private static final int AUDIO_REQUEST=41, WAKE_REQUEST=42, FILE_REQUEST=43, SPEECH_REQUEST=44, CONTACTS_REQUEST=45;
-    private WebView webView; private AdvancedIntelligenceBridge advancedBridge; private PermissionRequest pendingPermissionRequest; private ValueCallback<Uri[]> fileCallback;
+    private WebView webView; private PermissionRequest pendingPermissionRequest; private ValueCallback<Uri[]> fileCallback;
     private String pendingShareJson; private String pendingWhatsApp; private SpeechBridge speech; private String pendingSpeechLang;
     @Override protected void onCreate(Bundle state){ super.onCreate(state); getWindow().setStatusBarColor(0xff02070d); getWindow().setNavigationBarColor(0xff02070d);
         webView=new WebView(this); setContentView(webView); WebSettings s=webView.getSettings(); s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setMediaPlaybackRequiresUserGesture(true); s.setAllowFileAccess(false); s.setAllowContentAccess(true); s.setAllowFileAccessFromFileURLs(false); s.setAllowUniversalAccessFromFileURLs(false); s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW); s.setSafeBrowsingEnabled(true);
-        advancedBridge=new AdvancedIntelligenceBridge(this,(event,payload)->dispatch(event,payload),()->onAppPage);
         speech=new SpeechBridge(this,json->dispatch("jarvis-native-speech",json));
         webView.addJavascriptInterface(new NativeBridge(),"JarvisNative");
-        webView.addJavascriptInterface(advancedBridge,"JarvisAdvanced");
         webView.addJavascriptInterface(new AutomationBridge(this,()->onAppPage),"JarvisAutomation"); webView.setWebViewClient(new WebViewClient(){
             @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){return r.isForMainFrame()&&openExternalIfNeeded(r.getUrl());}
             @Override public boolean shouldOverrideUrlLoading(WebView v,String u){return openExternalIfNeeded(Uri.parse(u));}
@@ -72,12 +69,6 @@ public final class MainActivity extends Activity {
     /** The pending share without its file content, sent if the full one runs out of memory on its way to the page. */
     private String pendingShareSmall;
     private void addShareUri(JSONArray fs,Uri u,String type)throws Exception{if(u==null)return;JSONObject f=new JSONObject();f.put("uri",u.toString());f.put("name",u.getLastPathSegment()==null?"Shared item":u.getLastPathSegment());f.put("mimeType",type==null?"application/octet-stream":type);fs.put(f);}
-    /** A file picked with "Choose PDF/source/image": shown like a shared file (name and type only; the page never reads it). */
-    private void showChosenFile(Uri u){if(u==null)return;try{String type=getContentResolver().getType(u),name=null;
-        try(Cursor c=getContentResolver().query(u,new String[]{android.provider.OpenableColumns.DISPLAY_NAME},null,null,null)){if(c!=null&&c.moveToFirst())name=c.getString(0);}catch(Exception ex){ErrorLog.ignored("MainActivity.showChosenFile",ex);}
-        JSONArray fs=new JSONArray();addShareUri(fs,u,type);if(name!=null&&!name.trim().isEmpty())fs.getJSONObject(0).put("name",name.trim());
-        JSONObject p=new JSONObject();p.put("mimeType",type==null?"application/octet-stream":type);p.put("title",fs.getJSONObject(0).getString("name"));p.put("files",fs);p.put("previewOnly",true);
-        pendingShareJson=p.toString();pendingShareSmall=null;dispatchPendingShare();}catch(Exception ex){ErrorLog.ignored("MainActivity.showChosenFile",ex);}}
     /**
      * Keeps the phone's AI key (used by voice commands) in step with the key saved on KALKI's own page: a new key typed on
      * the page is copied to the phone, a key removed on the page is removed from the phone, and a key removed in Jarvis
@@ -95,7 +86,6 @@ public final class MainActivity extends Activity {
         webView.post(()->{try{webView.evaluateJavascript(shareScript(json),null);}catch(OutOfMemoryError ex){ErrorLog.ignored("MainActivity.dispatchPendingShare",ex);if(small!=null)webView.evaluateJavascript(shareScript(small),null);}});}
     private static String shareScript(String json){return "window.dispatchEvent(new CustomEvent('kalki-share',{detail:JSON.parse("+JSONObject.quote(json)+")}));";}
     private void dispatch(String event,String value){if(webView==null)return;webView.post(()->webView.evaluateJavascript("window.dispatchEvent(new CustomEvent("+JSONObject.quote(event)+",{detail:"+JSONObject.quote(value)+"}));",null));}
-    private String JSONObjectQuote(String s){return org.json.JSONObject.quote(s);}
     @Override protected void onStart(){super.onStart();syncAiKey();
         // Back on screen: let the page's timers and animations run again (paused in onStop).
         if(webView!=null){webView.onResume();webView.resumeTimers();}
@@ -117,7 +107,6 @@ public final class MainActivity extends Activity {
     /** True while the page shown is KALKI's own site. The native bridges ignore calls from any other page. */
     private volatile boolean onAppPage;
     private boolean hasRecordAudioPermission(){return checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED;}
-    private boolean hasCameraPermission(){return checkSelfPermission(Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED;}
     private boolean hasNotificationPermission(){return Build.VERSION.SDK_INT<33||checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED;}
     private void requestWakePermissions(){ArrayList<String> p=new ArrayList<>();if(!hasRecordAudioPermission())p.add(Manifest.permission.RECORD_AUDIO);if(Build.VERSION.SDK_INT>=33&&!hasNotificationPermission())p.add(Manifest.permission.POST_NOTIFICATIONS);if(p.isEmpty())startWakeService();else requestPermissions(p.toArray(new String[0]),WAKE_REQUEST);}
     private void startNativeSpeech(String lang){if(speech==null)return;if(hasRecordAudioPermission()){speech.start(lang);return;}pendingSpeechLang=lang==null?"":lang;requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},SPEECH_REQUEST);}
@@ -125,30 +114,19 @@ public final class MainActivity extends Activity {
     private void stopWakeService(){WakeWordService.setEnabled(this,false);}
     private final class NativeBridge{
         @JavascriptInterface public void enableWakeWord(){if(!onAppPage)return;runOnUiThread(MainActivity.this::requestWakePermissions);}
-        @JavascriptInterface public void requestScreenCapture(){if(!onAppPage)return;advancedBridge.requestScreenCapture();}
-        @JavascriptInterface public void requestCameraPermission(){if(!onAppPage)return;advancedBridge.requestCameraPermission();}
-        @JavascriptInterface public void chooseSourceFile(){if(!onAppPage)return;advancedBridge.chooseSourceFile();}
-        @JavascriptInterface public void launchSafeIntent(String action){if(!onAppPage)return;advancedBridge.launchSafeIntent(action);}
         @JavascriptInterface public boolean speechAvailable(){if(!onAppPage)return false;return speech!=null&&speech.isAvailable();}
         @JavascriptInterface public void startListening(String lang){if(!onAppPage)return;runOnUiThread(()->startNativeSpeech(lang));}
         @JavascriptInterface public void stopListening(){if(!onAppPage)return;runOnUiThread(()->{if(speech!=null)speech.stop();});}
         @JavascriptInterface public void speak(String text,String lang){if(!onAppPage)return;runOnUiThread(()->{if(speech!=null)speech.speak(text,lang);});}
         @JavascriptInterface public void stopSpeaking(){if(!onAppPage)return;runOnUiThread(()->{if(speech!=null)speech.stopSpeaking();});}
         @JavascriptInterface public void disableWakeWord(){if(!onAppPage)return;runOnUiThread(MainActivity.this::stopWakeService);}
-        @JavascriptInterface public String permissionStatus(){if(!onAppPage)return "{}";return "{\"microphone\":"+hasRecordAudioPermission()+",\"camera\":"+hasCameraPermission()+",\"notifications\":"+hasNotificationPermission()+"}";}
-        @JavascriptInterface public void openWhatsApp(){if(!onAppPage)return;runOnUiThread(()->{try{Intent i=getPackageManager().getLaunchIntentForPackage("com.whatsapp");if(i==null)i=getPackageManager().getLaunchIntentForPackage("com.whatsapp.w4b");if(i==null)throw new ActivityNotFoundException();startActivity(i);}catch(Exception e){if(!onAppPage)return;Toast.makeText(MainActivity.this,"WhatsApp is not installed",Toast.LENGTH_SHORT).show();}});}
-        @JavascriptInterface public void openCamera(){if(!onAppPage)return;runOnUiThread(()->{try{startActivity(new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE));}catch(Exception e){if(!onAppPage)return;Toast.makeText(MainActivity.this,"No camera app is available",Toast.LENGTH_SHORT).show();}});}
-        @JavascriptInterface public void openNotificationSettings(){if(!onAppPage)return;runOnUiThread(()->safeStart(()->startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName()))));}
-        @JavascriptInterface public void openBatterySettings(){if(!onAppPage)return;runOnUiThread(()->{try{startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));}catch(Exception e){if(!onAppPage)return;startActivity(new Intent(Settings.ACTION_SETTINGS));}});}
         @JavascriptInterface public void openAssistantSetup(){if(!onAppPage)return;runOnUiThread(()->safeStart(()->startActivity(new Intent(MainActivity.this,AssistantSetupActivity.class))));}
-        @JavascriptInterface public void openAppSettings(){if(!onAppPage)return;runOnUiThread(()->safeStart(()->startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName())))));}
         /** Opens a WhatsApp chat with the message typed. The user still taps Send. */
         @JavascriptInterface public void whatsappToContact(String json){if(!onAppPage)return;runOnUiThread(()->{if(hasContactsPermission())openWhatsAppForCandidates(json);else{pendingWhatsApp=json;requestPermissions(new String[]{Manifest.permission.READ_CONTACTS},CONTACTS_REQUEST);}});}
         /** Typed chat: the phone's own answer for world time, unit conversions and dates, or "" to let the chat carry on. */
         @JavascriptInterface public String offlineAnswer(String text){if(!onAppPage)return "";try{String a=TypedAnswers.answer(text,System.currentTimeMillis(),java.time.ZoneId.systemDefault());return a==null?"":a;}catch(RuntimeException e){return "";}}
-        @JavascriptInterface public String nativeVersion(){return "kalki-android-0.8.0-voice";}
     }
-    @Override protected void onActivityResult(int req,int result,Intent data){super.onActivityResult(req,result,data);if(req==AdvancedIntelligenceBridge.SCREEN_CAPTURE_REQUEST&&advancedBridge!=null){advancedBridge.screenResult(result==RESULT_OK);return;}if(req==AdvancedIntelligenceBridge.FILE_REQUEST&&advancedBridge!=null){boolean ok=result==RESULT_OK&&data!=null&&data.getData()!=null;advancedBridge.fileResult(ok);if(ok)showChosenFile(data.getData());return;}if(req==FILE_REQUEST&&fileCallback!=null){Uri[] r=WebChromeClient.FileChooserParams.parseResult(result,data);fileCallback.onReceiveValue(r);fileCallback=null;}}
+    @Override protected void onActivityResult(int req,int result,Intent data){super.onActivityResult(req,result,data);if(req==FILE_REQUEST&&fileCallback!=null){Uri[] r=WebChromeClient.FileChooserParams.parseResult(result,data);fileCallback.onReceiveValue(r);fileCallback=null;}}
     private void safeStart(Runnable r){try{r.run();}catch(Exception e){Toast.makeText(this,"This phone has no such settings screen",Toast.LENGTH_SHORT).show();}}
     private boolean hasContactsPermission(){return checkSelfPermission(Manifest.permission.READ_CONTACTS)==PackageManager.PERMISSION_GRANTED;}
     /** Tries each {to,message} guess; the first name found in contacts wins. Never sends by itself. */
@@ -173,8 +151,8 @@ public final class MainActivity extends Activity {
         return best;
     }
     private static String normalizePhone(String raw){String d=raw.replaceAll("[^0-9]","");if(raw.trim().startsWith("+"))return d.length()>=8?d:null;if(d.startsWith("00"))d=d.substring(2);else if(d.length()==11&&d.startsWith("0"))d="91"+d.substring(1);else if(d.length()==10)d="91"+d;return d.length()>=8?d:null;}
-    @Override public void onRequestPermissionsResult(int c,String[] p,int[] r){super.onRequestPermissionsResult(c,p,r);if(c==AdvancedIntelligenceBridge.CAMERA_REQUEST&&advancedBridge!=null){advancedBridge.cameraResult(hasCameraPermission());return;}if(c==CONTACTS_REQUEST){String j=pendingWhatsApp;pendingWhatsApp=null;if(j!=null)openWhatsAppForCandidates(j);return;}if(c==SPEECH_REQUEST){String l=pendingSpeechLang;pendingSpeechLang=null;if(hasRecordAudioPermission())speech.start(l);else dispatch("jarvis-native-speech","{\"type\":\"error\",\"error\":\"not-allowed\"}");return;}if(c==AUDIO_REQUEST&&pendingPermissionRequest!=null){if(hasRecordAudioPermission()&&isTrustedOrigin(pendingPermissionRequest.getOrigin()))pendingPermissionRequest.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});else pendingPermissionRequest.deny();pendingPermissionRequest=null;}else if(c==WAKE_REQUEST&&hasRecordAudioPermission()&&hasNotificationPermission())startWakeService();else if(c==WAKE_REQUEST&&webView!=null)webView.evaluateJavascript("document.getElementById('wake-word-toggle')?.click();document.getElementById('wake-word-toggle')&&(document.getElementById('wake-word-toggle').checked=false);",null);}
+    @Override public void onRequestPermissionsResult(int c,String[] p,int[] r){super.onRequestPermissionsResult(c,p,r);if(c==CONTACTS_REQUEST){String j=pendingWhatsApp;pendingWhatsApp=null;if(j!=null)openWhatsAppForCandidates(j);return;}if(c==SPEECH_REQUEST){String l=pendingSpeechLang;pendingSpeechLang=null;if(hasRecordAudioPermission())speech.start(l);else dispatch("jarvis-native-speech","{\"type\":\"error\",\"error\":\"not-allowed\"}");return;}if(c==AUDIO_REQUEST&&pendingPermissionRequest!=null){if(hasRecordAudioPermission()&&isTrustedOrigin(pendingPermissionRequest.getOrigin()))pendingPermissionRequest.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});else pendingPermissionRequest.deny();pendingPermissionRequest=null;}else if(c==WAKE_REQUEST&&hasRecordAudioPermission()&&hasNotificationPermission())startWakeService();else if(c==WAKE_REQUEST&&webView!=null)webView.evaluateJavascript("document.getElementById('wake-word-toggle')?.click();document.getElementById('wake-word-toggle')&&(document.getElementById('wake-word-toggle').checked=false);",null);}
     @Override public void onBackPressed(){if(webView!=null&&webView.canGoBack())webView.goBack();else super.onBackPressed();}
-    @Override protected void onDestroy(){/* Jarvis keeps listening after the app closes; turn it off in Jarvis setup or the notification. */if(speech!=null)speech.destroy();if(fileCallback!=null)fileCallback.onReceiveValue(null);if(webView!=null){webView.removeJavascriptInterface("JarvisNative");webView.removeJavascriptInterface("JarvisAdvanced");webView.removeJavascriptInterface("JarvisAutomation");webView.destroy();}super.onDestroy();}
+    @Override protected void onDestroy(){/* Jarvis keeps listening after the app closes; turn it off in Jarvis setup or the notification. */if(speech!=null)speech.destroy();if(fileCallback!=null)fileCallback.onReceiveValue(null);if(webView!=null){webView.removeJavascriptInterface("JarvisNative");webView.removeJavascriptInterface("JarvisAutomation");webView.destroy();}super.onDestroy();}
 }
 
