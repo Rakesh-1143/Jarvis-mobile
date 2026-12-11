@@ -74,6 +74,9 @@ final class ClaudeClient {
                 break;
             }
         }
+        // Speed: Claude keeps the read start of the request (rules, apps, earlier turns) for a few minutes, so the next
+        // request in a conversation starts answering sooner. Too short a request is simply not cached.
+        out.put("cache_control", new JSONObject().put("type", "ephemeral"));
         if (withFallbacks) out.put("fallbacks", "default");
         return out;
     }
