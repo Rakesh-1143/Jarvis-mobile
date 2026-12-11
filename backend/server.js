@@ -156,7 +156,6 @@ function isOwner(req) {
   return false;
 }
 /** True when the request carries the valid server token or personal key. Counts nothing. */
-const presentsValidSecret = (req) => tokenOk(req) || PERSONAL.keyOk(req.headers['x-jarvis-key']);
 const OWNER_ONLY_MESSAGE = 'Your Gmail, Calendar and Drive are private. Add your personal key: open the menu → Connectors → Personal key. Nothing was shown.';
 // Client mistakes carry their HTTP status (400/413) so they are not reported as server errors (500).
 const clientError=(message,status)=>Object.assign(new Error(message),{status});
@@ -255,6 +254,13 @@ function resultsPage(skill, text) {
   return { url: `https://www.google.com/search?q=${e}`, where: 'Google', q };
 }
 /** Day Organizer: a real plan from the owner's Google Calendar and Gmail when connected; otherwise what's needed. */
+// "Latest AI launches" fetches four sites: share one answer for 10 minutes and one fetch at a time.
+let aiLaunchCache=null, aiLaunchInFlight=null;
+async function cachedAiLaunchUpdate(now=Date.now()) {
+  if(aiLaunchCache&&now-aiLaunchCache.at<10*60*1000) return aiLaunchCache.report;
+  if(!aiLaunchInFlight) aiLaunchInFlight=buildDailyAiLaunchUpdate().then((report)=>{aiLaunchCache={at:Date.now(),report};return report;}).finally(()=>{aiLaunchInFlight=null;});
+  return aiLaunchInFlight;
+}
 async function dayOrganizer(isOwnerFn) {
   if (isOwnerFn()) { const plan = await GOOGLE_DATA.dayPlan(); if (plan) return plan; }
   return handleSkill('dayOrganizer');
@@ -286,7 +292,7 @@ async function routeCommand(body, { personalKey = '', isOwner: ownerFn = () => f
     return { executed: report.ok===true, skill, action: 'report', report, speak: true, message: summarizeYouTube(report) };
   }
   if(skill==='dailyAiLaunchUpdate') {
-    const report=await buildDailyAiLaunchUpdate();
+    const report=await cachedAiLaunchUpdate();
     const items=report.items||[];
     const message=items.length?`AI launches from the last 24 hours:\n${items.slice(0,6).map((x,i)=>`${i+1}. ${x.source}: ${x.title}`).join('\n')}`:'No new AI launch posts from OpenAI, Google AI, Anthropic or Hugging Face in the last 24 hours.';
     return { executed: true, skill, action: 'report', report, speak: true, sent: false, scheduled: false, message };
@@ -319,7 +325,7 @@ async function handleRequest(req,res) {
   const url=new URL(req.url,`http://${req.headers.host}`);
   const presentsSecret=Boolean(req.headers.authorization||req.headers['x-jarvis-key'])||url.pathname==='/api/access/activate';
   // The right server token or personal key is never blocked; only wrong guesses are.
-  if(presentsSecret&&AUTH_GUARD.blocked(req)&&!presentsValidSecret(req)) return json(res,429,{ok:false,message:'Too many wrong keys from this address. Try again in 15 minutes.'});
+  if(presentsSecret&&AUTH_GUARD.blocked(req)) return json(res,429,{ok:false,message:'Too many wrong keys from this address. Try again in 15 minutes.'});
   try {
     if(req.method==='GET'&&url.pathname==='/api/health') return json(res,200,{ok:true,service:'jarvis-backend',version:VERSION,...RELIABILITY.uptime(),keepAlive:keepAliveStatus(),explicitActionsOnly:true,backgroundReplies:false,whatsappBridge:Boolean(WPP_BRIDGE_URL&&WPP_BRIDGE_TOKEN),googleOAuth:googleConfigured(),skills:Object.keys(SKILLS),everydayTools:Object.keys(TOOL_REGISTRY)});
     if(req.method==='GET'&&url.pathname==='/api/interaction/brain') return json(res,200,{ok:true,capabilities:['acknowledgement','follow_up','clarification','emotion_tone','recent_context','opt_in_greeting_preview'],policy:INTERACTION.DEFAULT_POLICY,note:'No background messages or actions are performed.'});
@@ -331,7 +337,11 @@ async function handleRequest(req,res) {
     if(req.method==='GET'&&verifyMatch) {
       const provider=verifyMatch[1], providers=await connectorStatus();
       if(!(provider in providers)) return json(res,404,{ok:false,message:'Unknown connector.'});
-      if(GOOGLE.provider(provider)) { const v=await verifyGoogle(provider); return json(res,200,{ok:true,provider,executed:false,...v}); }
+      if(GOOGLE.provider(provider)) {
+        // The live check uses the owner's Google token, so only the owner may run it; others see the saved status.
+        if(!isOwner(req)) { const s=providers[provider]; return json(res,200,{ok:true,provider,executed:false,...s,message:VERIFY_MESSAGES[s.status]||VERIFY_MESSAGES.error}); }
+        const v=await verifyGoogle(provider); return json(res,200,{ok:true,provider,executed:false,...v});
+      }
       if(NOT_BUILT[provider]) return json(res,200,{ok:true,provider,status:'not_connected',available:false,reason:'not_implemented',executed:false,message:NOT_BUILT[provider]});
       const ready=providers[provider];
       const hints={whatsapp:'WhatsApp is not connected. Sending messages needs a private WhatsApp bridge (WPP_BRIDGE_URL and WPP_BRIDGE_TOKEN on the server). You can still say "open WhatsApp".'};

@@ -1,6 +1,7 @@
 package com.growthos.jarvis;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 
 import java.util.Calendar;
@@ -54,6 +55,15 @@ public class ReminderPhrasingsTest {
         assertEquals("REMINDER [+600] [stretch]", said("add a reminder for ten minutes to stretch"));
         assertEquals("REMINDER_PLAN [daily 08:00] [take medicine]", said("create a reminder every day at 8 am to take medicine"));
         assertEquals("REMINDER_PLAN [in:3 09:00] [pay rent]", said("set reminder in 3 days to pay rent"));
+        assertEquals("REMINDER [11:00] [pay rent]", said("set a reminder for 11 o'clock to pay rent"));
+        assertEquals("REMINDER [17:30] [call ravi]", said("set a reminder for 5:30 pm to call ravi"));
+    }
+
+    /** A number that isn't a time or a length of time must not become one: the AI gets these instead. */
+    @Test public void numbersThatArentTimesStayUnparsed() {
+        assertFalse(said("set a reminder for 3 people meeting").startsWith("REMINDER"));
+        assertFalse(said("add a reminder for 2 tablets of paracetamol").startsWith("REMINDER"));
+        assertFalse(said("add a reminder for 15 minutes before the meeting").startsWith("REMINDER"));
     }
 
     @Test public void theAiCanSetADatedReminder() {

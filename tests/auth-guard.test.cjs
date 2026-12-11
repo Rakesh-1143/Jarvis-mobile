@@ -66,11 +66,10 @@ const KEY = 'k'.repeat(32);
     // Ten different wrong keys from one address (the bad activation key above counted too): wrong guesses get 429...
     for (let i = 0; i < 7; i++) await emails({ 'X-Jarvis-Key': `wrong-${i}` });
     assert.equal((await emails({ 'X-Jarvis-Key': 'wrong-again' })).status, 429);
-    // ...but the right personal key and the server token still work, and so do requests without a key.
-    const owner = await emails({ 'X-Jarvis-Key': KEY });
-    assert.equal(owner.status, 200);
-    assert.notEqual((await owner.json()).result.needsPersonalKey, true);
-    assert.equal((await fetch(`${base}/api/admin/status`, { headers: { Authorization: `Bearer ${token}` } })).status, 200);
+    // ...and so does the right key while the address is blocked, so the answer code can't tell a guesser it was right.
+    assert.equal((await emails({ 'X-Jarvis-Key': KEY })).status, 429);
+    assert.equal((await fetch(`${base}/api/admin/status`, { headers: { Authorization: `Bearer ${token}` } })).status, 429);
+    // Requests without a key still work.
     assert.equal((await post('/api/command', { text: 'what is the time' })).status, 200);
   } finally {
     await srv.stop();

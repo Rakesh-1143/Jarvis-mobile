@@ -19,6 +19,7 @@ public class DeviceFixesTest {
         assertEquals("100", PhoneActions.dialString("100"));
         assertEquals("00447911123456", PhoneActions.dialString("00447911123456"));
         assertEquals("+447911123456", PhoneActions.dialString("447911123456")); // a UK contact saved as +44 …
+        assertEquals("+14155552671", PhoneActions.dialString("14155552671")); // a US contact saved without its +
         assertEquals("*123#", PhoneActions.dialString("*123#"));
         assertEquals("", PhoneActions.dialString(null));
     }

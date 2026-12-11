@@ -41,7 +41,7 @@ public final class MainActivity extends Activity {
     private void handleIntent(Intent i){
         if(i==null)return; String a=i.getAction(); Uri u=i.getData();
         // A link to KALKI's own site (from a browser, a message, a QR code) opens that page here; anything else is ignored.
-        if(Intent.ACTION_VIEW.equals(a)&&u!=null){if(webView!=null&&"https".equalsIgnoreCase(u.getScheme())&&isAppHost(u))webView.loadUrl(u.toString());return;}
+        if(Intent.ACTION_VIEW.equals(a)&&u!=null){if(webView!=null&&"https".equalsIgnoreCase(u.getScheme())&&isAppHost(u)&&inAppPath(u))webView.loadUrl(u.toString());return;}
         if(!Intent.ACTION_SEND.equals(a)&&!Intent.ACTION_SEND_MULTIPLE.equals(a))return;
         try { JSONObject p=new JSONObject(); p.put("mimeType",i.getType()==null?"application/octet-stream":i.getType());
             CharSequence title=i.getCharSequenceExtra(Intent.EXTRA_TITLE), text=i.getCharSequenceExtra(Intent.EXTRA_TEXT);
@@ -86,6 +86,8 @@ public final class MainActivity extends Activity {
         if(webView!=null){webView.onPause();webView.pauseTimers();}super.onStop();}
     private boolean openExternalIfNeeded(Uri u){String scheme=u.getScheme();if(("http".equalsIgnoreCase(scheme)||"https".equalsIgnoreCase(scheme))&&isAppHost(u))return false;try{startActivity(new Intent(Intent.ACTION_VIEW,u));}catch(Exception e){Toast.makeText(this,"No app can open this link",Toast.LENGTH_SHORT).show();}return true;}
     /** KALKI's own pages stay in the app; other sites (YouTube, Google sign-in, ...) open in their app or the browser. */
+    /** Inside KALKI's own folder on the host (other sites share github.io), e.g. /Jarvis-mobile/... */
+    private boolean inAppPath(Uri u){String base=Uri.parse(BuildConfig.JARVIS_START_URL).getPath(),p=u.getPath();if(base==null||base.isEmpty()||base.equals("/"))return true;String dir=base.substring(0,base.lastIndexOf('/')+1);return p!=null&&p.startsWith(dir);}
     private boolean isAppHost(Uri u){String host=u.getHost(),appHost=Uri.parse(BuildConfig.JARVIS_START_URL).getHost();return host!=null&&host.equalsIgnoreCase(appHost);}
     /** Only KALKI's own site may use the microphone; other sites (for example inside a frame) are refused. */
     private boolean isTrustedOrigin(Uri o){return o!=null&&"https".equalsIgnoreCase(o.getScheme())&&isAppHost(o);}
