@@ -17,12 +17,20 @@ document.getElementById('clear-data').onclick=()=>{const withKeys=document.getEl
 (()=>{const t=document.getElementById('wake-word-toggle'),s=document.getElementById('wake-status'),n=document.getElementById('wake-note'),bridge=window.JarvisNative;
  const label=on=>{s.textContent=on?'On — listening for “Hey Jarvis”':'Off'};
  if(!bridge||typeof bridge.enableWakeWord!=='function'||typeof bridge.disableWakeWord!=='function'){t.checked=false;t.disabled=true;s.textContent='Android app only';n.textContent='The wake word works only in the KALKI Android app.';return;}
- // No status call exists in the app yet, so show the last choice made here (it can also be turned off from Jarvis setup or the notification).
- const status=['wakeWordEnabled','isWakeWordEnabled'].find(m=>typeof bridge[m]==='function');let on=localStorage.getItem('kalki.wakeEnabled')==='true';
- if(status){try{on=Boolean(bridge[status]())}catch(_){/* Keep the last choice. */}}
- t.checked=on;label(on);n.textContent=status?'Shows what the app reports.':'Shows your last choice on this phone. You can also turn it off from Jarvis setup or the notification.';
+ // The app reports whether "Hey Jarvis" is really on (it can also be turned off from Jarvis setup or the notification);
+ // an older app without that call shows the last choice made here.
+ const hasStatus=typeof bridge.isWakeWordEnabled==='function';let on=localStorage.getItem('kalki.wakeEnabled')==='true';
+ const read=()=>{if(!hasStatus)return on;try{return Boolean(bridge.isWakeWordEnabled())}catch(_){return on}};
+ const show=v=>{t.checked=v;label(v);localStorage.setItem('kalki.wakeEnabled',String(v));};
+ on=read();t.checked=on;label(on);n.textContent=hasStatus?'Shows what the app reports.':'Shows your last choice on this phone. You can also turn it off from Jarvis setup or the notification.';
  t.onchange=()=>{try{t.checked?bridge.enableWakeWord():bridge.disableWakeWord()}catch(_){n.textContent='The app could not change the wake word. Nothing was changed.';t.checked=!t.checked;return}
-  localStorage.setItem('kalki.wakeEnabled',String(t.checked));label(t.checked);n.textContent=t.checked?'If Android asks, allow the microphone and notifications so “Hey Jarvis” can work.':'Wake word turned off. The microphone is not used for it.';};
+  localStorage.setItem('kalki.wakeEnabled',String(t.checked));label(t.checked);n.textContent=t.checked?'If Android asks, allow the microphone so “Hey Jarvis” can listen. Notifications are optional.':'Wake word turned off. The microphone is not used for it.';};
+ // The app answers after Android's permission questions: the switch shows what really happened.
+ const NOTES={'mic-denied':'“Hey Jarvis” needs the microphone, so it stays off. Allow it in Android settings to turn it on.','no-notifications':'“Hey Jarvis” is on. Without notifications you won’t see its status; turn it off here or in Jarvis setup.'};
+ window.addEventListener('jarvis-native-wake',e=>{let d={};try{d=JSON.parse(String(e.detail||'{}'))}catch(_){return}
+  show(hasStatus?read():Boolean(d.enabled));if(NOTES[d.note])n.textContent=NOTES[d.note];});
+ // Back on this page (the app can turn it off elsewhere): show the current state again.
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&hasStatus)show(read());});
 })();
 // "← Back" returns in history when we came from KALKI, so it matches the phone's Back button; the link stays as a fallback.
 document.getElementById('back-link').addEventListener('click',e=>{try{if(document.referrer&&new URL(document.referrer).origin===location.origin&&history.length>1){e.preventDefault();history.back();}}catch(_){/* Bad referrer: let the link work. */}});

@@ -92,6 +92,8 @@ async function handle(body, personalKey) {
     if (intent === 'telegramSend') {
       const { to, message } = parseSend(text);
       if (!message) return { executed: false, skill, speak: true, message: 'What should I say? Try: send Telegram to Ravi saying I will be late.' };
+      // A name made only of emoji or symbols cleans to "": ask for a name instead of guessing (never the owner).
+      if (!TELEGRAM.clean(to)) return { executed: false, skill, speak: true, message: `I couldn’t tell who to send it to. Say a name, for example: send Telegram to Ravi saying ${message}. Nothing was sent.` };
       const r = await TELEGRAM.findRecipient(to);
       if (!r) return { executed: false, skill, speak: true, message: /^(me|myself)$/i.test(to)
         ? 'I don’t know your Telegram chat yet. Add TELEGRAM_CHAT_ID on the server. Nothing was sent.'

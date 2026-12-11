@@ -108,7 +108,7 @@
     const NOT_A_NAME = /^(?:is|are|was|were|am|do|does|did|why|what|how|when|where|who|which|can|could|will|would|should|shall|has|have|had|may|might|must)\b|whats?\s?app/i;
     // When the person named who but not what: nothing is opened or sent yet.
     const askWhatToSay = (to) => `What should I say to ${to}? For example: "send WhatsApp to ${to} saying I am on the way". Nothing was sent.`;
-    function parseWhatsAppSend(command) {
+    function parseWhatsAppDraft(command) {
         let c = String(command).replace(/^(?:hey\s+)?(?:kalki|jarvis)[,\s]+/i, "").replace(/[.!]+$/, "").replace(/\s+/g, " ").trim();
         if (!/\bwhats?\s?app\b/i.test(c)) return null;
         let m = c.match(new RegExp(`^(?:please\\s+)?(?:send\\s+(?:a\\s+)?)?whats?\\s?app(?:\\s+(?:message|msg))?\\s+to\\s+(.+?)${WA_SEP}\\s*(.+)$`, "i"))
@@ -150,6 +150,101 @@
         return tellFirst ? [first, last] : [last, first];
     }
 
+    // "whatsapp to ravi at 5:30 saying hi": the time lands in the name. It is cut out of `to` and kept as `scheduled`,
+    // so the page never sends "hi" now. Scheduling is done by voice in the app (WhatsAppSender), not by typing.
+    // A clock time never stops inside "5:30" (the colon is not a "who: what" separator there).
+    const CLOCK = "\\d{1,2}(?:[:.]\\d{2})?(?![:.]?\\d)(?:\\s*(?:am|pm|a\\.m\\.?|p\\.m\\.?))?";
+    const SCHEDULE_WORDS = `(?:at\\s+${CLOCK}|at\\s+(?:noon|midnight)|(?:day\\s+after\\s+)?tomorrow|tonight|today|this\\s+(?:morning|afternoon|evening)`
+        + "|in\\s+(?:\\d+|an?|one|two|three|five|ten|half\\s+an?)\\s+(?:minutes?|mins?|hours?|hrs?|seconds?|secs?)|every\\s+\\w+|on\\s+(?:mon|tues|wednes|thurs|fri|satur|sun)day)";
+    const SCHEDULE_PHRASE = `${SCHEDULE_WORDS}(?:\\s+at\\s+${CLOCK})?`;
+    const SCHEDULE_IN_NAME = new RegExp(`(?:^|\\s+)(${SCHEDULE_WORDS}\\b.*)$`, "i");
+    const SCHEDULE_FIRST = new RegExp(`^(${SCHEDULE_PHRASE})(?:\\s+(?:saying|that says|says|that|with message)\\s+|\\s*:\\s+|$)(.*)$`, "i");
+    // "whatsapp ravi at 5 saying hi": too many words for a name, so the time before "saying" is taken out first.
+    const SCHEDULE_BEFORE_WORDS = new RegExp(`\\s+(${SCHEDULE_PHRASE})(?=\\s+(?:saying|that says|says|with message)\\b|\\s*:\\s)`, "i");
+    function parseWhatsAppSend(command) {
+        const found = parseWhatsAppDraft(command);
+        if (!found) {
+            const loose = String(command).match(SCHEDULE_BEFORE_WORDS);
+            const rest = loose && parseWhatsAppDraft(String(command).replace(loose[0], ""));
+            return rest ? rest.map((c) => ({ to: c.to, message: c.message, scheduled: loose[1].trim() })) : null;
+        }
+        return found.map((c) => {
+            const first = String(c.message).match(SCHEDULE_FIRST); // "message ravi on whatsapp tonight saying hi"
+            if (first) return { to: String(c.to).trim(), message: first[2].trim(), scheduled: first[1].trim() };
+            const m = String(c.to).match(SCHEDULE_IN_NAME);
+            if (!m) return c;
+            return { to: String(c.to).slice(0, m.index).trim(), message: c.message, scheduled: m[1].trim() };
+        });
+    }
+    /** What the page says for a typed WhatsApp message with a time: nothing is opened or sent now. */
+    function scheduleHint(draft, inApp) {
+        const example = `'Hey Jarvis, ${draft.scheduled} send ${draft.message || "hi"} to ${draft.to || "Ravi"}'`;
+        return `To schedule a message, say it to Jarvis by voice, e.g. ${example}.${inApp ? "" : " Voice scheduling works in the KALKI Android app."} Nothing was sent.`;
+    }
+
+    // Typed phone actions ("call amma", "open camera", "battery", "turn on torch", "volume up") are done by the Android app
+    // (JarvisNative.runCommand) instead of going to the AI. Only short texts that look like one are passed to it, so
+    // ordinary chat never leaves the page, and WhatsApp stays with the page's own draft flow above.
+    // "call"/"dial"/"open"/"launch" must come first ("how do I call a function" is chat); device words can be anywhere.
+    const PHONE_VERB_FIRST = /^(?:(?:hey|ok|okay)\s+)?(?:(?:jarvis|kalki)[,\s]+)?(?:please\s+)?(?:(?:can|could|will)\s+you\s+)?(?:call|dial|ring|open|launch)\b/i;
+    const PHONE_DEVICE_WORD = /\b(?:battery|torch|flash\s?light|alarms?|timers?|volume)\b/i;
+    const NOT_PHONE_ACTION = /\bwhats?\s?app\b|\b(?:how\s+(?:do|does|to|can)|why|explain|meaning|invent(?:ed|or)?|what\s+is\s+an?)\b/i;
+    function looksLikePhoneAction(text) {
+        const t = String(text || "").trim();
+        if (!t || t.length > 100 || t.split(/\s+/).length > 10 || NOT_PHONE_ACTION.test(t)) return false;
+        return PHONE_VERB_FIRST.test(t) || PHONE_DEVICE_WORD.test(t);
+    }
+    /** The app's reply when it did the phone action itself, otherwise "" (old app, not a phone action, or not handled). */
+    function tryNativeCommand(text, bridge, hasFile = false) {
+        if (hasFile || !bridge || typeof bridge.runCommand !== "function" || !looksLikePhoneAction(text)) return "";
+        let result;
+        try { result = JSON.parse(String(bridge.runCommand(String(text).trim()) || "{}")); }
+        catch (error) { console.warn("Phone command bridge failed; the page handles it:", error && error.message); return ""; }
+        if (!result || result.handled !== true) return "";
+        return String(result.say || "").trim() || "Done.";
+    }
+
+    // Voice mode: a network or busy recognizer would otherwise retry about once a second forever.
+    const VOICE_RETRY_LIMIT = 2;
+    function voiceErrorKind(code) {
+        const c = String(code || "");
+        return c === "network" ? "network" : /busy/.test(c) ? "busy" : "";
+    }
+    /** After `count` network/busy errors in a row, the status to stop with; "" means keep listening. */
+    function voiceStopMessage(code, count) {
+        const kind = voiceErrorKind(code);
+        if (!kind || count < VOICE_RETRY_LIMIT) return "";
+        return kind === "network" ? "No internet: voice needs a connection." : "The phone’s speech recognizer is busy. Close other voice apps, then tap the mic to retry.";
+    }
+
+    // Errors shown in the chat: plain English, never a raw "Failed to fetch".
+    const OFFLINE = "You’re offline. Check your connection and try again.";
+    const NETWORK_FAILURE = /failed to fetch|networkerror|network ?error|load failed|network request failed|err_internet|err_network/i;
+    const isNetworkFailure = (error) => NETWORK_FAILURE.test(String((error && error.message) || error || ""));
+    function isOffline(env) {
+        const nav = (env || (typeof navigator !== "undefined" ? { navigator } : {})).navigator;
+        return Boolean(nav && nav.onLine === false);
+    }
+    /** An AI reply failed: the offline text for network failures, else the error's own message. */
+    function aiErrorText(error, env) {
+        if (isOffline(env) || isNetworkFailure(error)) return OFFLINE;
+        return String((error && error.message) || "").trim() || "The AI reply failed. Please try again.";
+    }
+    /**
+     * A backend command failed. When the server answered with a JSON error message (429, 400, 500...), that message is
+     * shown as it is. "Waking up" is only for no answer at all (network failure, timeout) or the host's own 502/503/504
+     * page, since the free server sleeps. error.fromServer / error.status are set by the page when a response came back.
+     */
+    function backendErrorText(error, nothing = "Nothing was executed.", env) {
+        const message = String((error && error.message) || "").trim();
+        if (error && error.fromServer && message) return message;
+        if (isOffline(env)) return `${OFFLINE} ${nothing}`;
+        const status = Number(error && error.status) || 0;
+        if (!status || status === 502 || status === 503 || status === 504)
+            return `Server is not reachable right now (it may be waking up, which can take up to a minute). Please try again. ${nothing}`;
+        return `The server had a problem (error ${status}). Please try again. ${nothing}`;
+    }
+
     // Sent with each command so the server answers time, timers and weather for this person: their own time zone, and
     // the app's language setting (Settings) or else the browser's. Teluglish is Latin letters, so it gets English replies.
     function requestContext(prefs, env) {
@@ -160,7 +255,8 @@
         return { timeZone, language: setting || String((g.navigator && g.navigator.language) || "en") };
     }
 
-    const api = { SKILL_REGISTRY, detectSkill, normalizeVoiceStopPhrase, detectEverydayTool, parseCurrency, normalizeCommand, isExplicitAction, isExplicitToolRequest, parseWhatsAppSend, askWhatToSay, requestContext };
+    const api = { SKILL_REGISTRY, detectSkill, normalizeVoiceStopPhrase, detectEverydayTool, parseCurrency, normalizeCommand, isExplicitAction, isExplicitToolRequest, parseWhatsAppSend, askWhatToSay, requestContext,
+        scheduleHint, looksLikePhoneAction, tryNativeCommand, voiceErrorKind, voiceStopMessage, aiErrorText, backendErrorText, isNetworkFailure, OFFLINE };
     if (typeof module === "object" && module.exports) module.exports = api;
     else root.KalkiRouter = api;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -158,14 +158,21 @@
                 throw new Error(message || `Claude connection failed (${response.status}).`);
             }
             const reply = streaming ? await readStream(response, onPartial, idle, claudeDelta) : claudeText(await response.json());
-            if (!reply) throw new Error("Claude nundi reply raledu.");
+            if (!reply) throw new Error("Claude sent an empty reply. Please try again.");
             return reply;
         } catch (e) {
             if (abort?.signal.aborted) throw new Error("AI reply timed out.");
-            throw e;
+            throw networkError(e);
         } finally {
             clearTimeout(timer);
         }
+    }
+
+    // fetch() rejects with a TypeError ("Failed to fetch", "Load failed", "NetworkError...") when there is no connection.
+    const OFFLINE = "You’re offline. Check your connection and try again.";
+    function networkError(e) {
+        const offline = typeof navigator !== "undefined" && navigator && navigator.onLine === false;
+        return offline || (e && e.name === "TypeError" && /fetch|network|load failed/i.test(e.message || "")) ? new Error(OFFLINE) : e;
     }
 
     // File types each provider reads (Gemini inline_data; Claude image/document blocks, text files turned into text here).
@@ -196,7 +203,7 @@
      * Streams when onPartial is given and the browser supports it. Resolves with the full reply text.
      */
     async function ask({ apiKey, contents, system, onPartial = null, fetchImpl = root.fetch, models = MODEL_NAMES, stream = null, stallMs = STALL_MS }) {
-        if (!apiKey) throw new Error("API key enter cheyyaledu.");
+        if (!apiKey) throw new Error("No AI key is set. Add your Gemini or Claude key in Settings.");
         const problem = contentsProblem(contents, apiKey);
         if (problem) throw new Error(problem);
         const streaming = typeof onPartial === "function" && (stream ?? canStream(fetchImpl));
@@ -230,13 +237,14 @@
                 if (response.ok) {
                     const reply = streaming ? await readStream(response, onPartial, idle) : textOf(await response.json());
                     if (reply) return reply;
-                    lastError = "AI nundi reply raledu.";
+                    lastError = "The AI sent an empty reply. Please try again.";
                     continue;
                 }
                 lastError = error?.error?.message || `AI connection failed (${response.status}).`;
                 if (!TEMPORARY.test(lastError)) break;
             } catch (e) {
-                lastError = abort?.signal.aborted ? "AI reply timed out." : e.message;
+                lastError = abort?.signal.aborted ? "AI reply timed out." : networkError(e).message;
+                if (lastError === OFFLINE) break; // No connection: trying the next model would fail the same way.
             } finally {
                 clearTimeout(timer);
             }

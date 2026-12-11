@@ -1,7 +1,7 @@
 'use strict';
 // Desktop agent pairing and approve-first actions (frontend/desktop-link.js) with a fake page and fake fetch.
 const assert = require('node:assert/strict');
-const { create } = require('../frontend/desktop-link.js');
+const { create, TOKEN_KEY } = require('../frontend/desktop-link.js');
 
 function el(tag = 'div') {
   const e = {
@@ -69,5 +69,54 @@ const reply = (data, status = 200) => ({ ok: status < 300, status, json: async (
   find(card2, 'desktop-cancel-button').listeners.click();
   assert.equal(card2.dataset.desktopState, 'cancelled');
   assert.equal(calls.length, before);
+
+  // The token lives in sessionStorage (this tab only): a reload keeps the pairing, Disconnect and a 401 clear it.
+  const memoryStore = () => { const m = new Map(); return { m, getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; };
+  const tab = memoryStore();
+  const opts = (more) => Object.assign({ chatBox: el(), status: el('p'), codeInput: el('input'), pairButton: el('button'), unpairButton: el('button'),
+    openSettings() {}, normalizeCommand: (t) => t.trim(), agentUrl: 'http://127.0.0.1:43187', fetchImpl, doc, secure: () => true, storage: tab }, more);
+  const first = opts();
+  const p1 = create(first);
+  first.codeInput.value = '87654321';
+  next = [reply({ ok: true, token: 'tok-tab' })];
+  await p1.pair();
+  assert.equal(tab.getItem(TOKEN_KEY), 'tok-tab');
+  const reloaded = opts();
+  const p2 = create(reloaded);
+  assert.equal(p2.paired(), true, 'a reload in the same tab stays paired');
+  assert.match(reloaded.status.textContent, /Paired in this browser tab/);
+  next = [reply({ ok: true, message: 'Opened Calculator.' })];
+  await p2.execute('calculator');
+  assert.equal(calls[calls.length - 1].opts.headers.Authorization, 'Bearer tok-tab');
+  next = [reply({ ok: true, message: 'Disconnected.' })];
+  await reloaded.unpairButton.listeners.click();
+  assert.equal(p2.paired(), false);
+  assert.equal(tab.getItem(TOKEN_KEY), null, 'Disconnect clears the saved token');
+  tab.setItem(TOKEN_KEY, 'tok-old');
+  const p3 = create(opts());
+  next = [reply({ ok: false, message: 'Pair this desktop again in KALKI Settings.' }, 401)];
+  await assert.rejects(p3.execute('notes'));
+  assert.equal(tab.getItem(TOKEN_KEY), null, 'a refused token is cleared');
+  // Blocked storage: pairing still works for this page.
+  const blocked = { getItem() { throw new Error('blocked'); }, setItem() { throw new Error('blocked'); }, removeItem() { throw new Error('blocked'); } };
+  const b = opts({ storage: blocked });
+  const p4 = create(b);
+  b.codeInput.value = '11112222';
+  next = [reply({ ok: true, token: 'tok-mem' })];
+  await p4.pair();
+  assert.equal(p4.paired(), true);
+
+  // 409 (already paired) and 410 (code expired): say how to get a new code from the agent.
+  for (const code of [409, 410]) {
+    const o = opts({ storage: memoryStore() });
+    const p = create(o);
+    o.codeInput.value = '12345678';
+    next = [reply({ ok: false, message: 'agent text' }, code)];
+    await p.pair();
+    assert.equal(p.paired(), false);
+    assert.ok(o.status.classList.set.has('is-error'));
+    assert.match(o.status.textContent, /type n and press Enter for a new code/, String(code));
+    assert.match(o.status.textContent, code === 409 ? /already paired/ : /expired/);
+  }
   console.log('Desktop link tests passed (fake agent, no network).');
 })().catch((e) => { console.error(e); process.exit(1); });

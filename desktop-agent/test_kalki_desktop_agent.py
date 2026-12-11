@@ -141,6 +141,56 @@ class LocalAgentProtocolTests(unittest.TestCase):
         agent.Handler._pair(self.handler, {"code": "01234567"})
         self.assertEqual(self.handler.responses[-1][0], 410)
 
+    def test_new_code_from_terminal_revokes_old_token(self):
+        status, data = self.pair()
+        self.assertEqual(status, 200)
+        old_token = data["token"]
+        agent.Handler._pair(self.handler, {"code": "01234567"})
+        self.assertEqual(self.handler.responses[-1][0], 409)
+        self.assertIn("type n", self.handler.responses[-1][1]["message"])
+
+        reply = agent.handle_console_command(self.handler.state, "n\n")
+        new_code = self.handler.state.pair_code
+        self.assertRegex(new_code, r"^\d{8}$")
+        self.assertIn(new_code, reply)
+        self.assertIsNone(self.handler.state.session_token)
+
+        # The old page's token no longer works; the old code does not either.
+        self.handler.headers["Authorization"] = f"Bearer {old_token}"
+        agent.Handler._command(self.handler, {"action": "calculator"})
+        self.assertEqual(self.handler.responses[-1][0], 401)
+        if new_code != "01234567":
+            agent.Handler._pair(self.handler, {"code": "01234567"})
+            self.assertEqual(self.handler.responses[-1][0], 401)
+        agent.Handler._pair(self.handler, {"code": new_code})
+        self.assertEqual(self.handler.responses[-1][0], 200)
+        self.assertNotEqual(self.handler.responses[-1][1]["token"], old_token)
+
+    def test_new_code_after_expiry_resets_attempts_and_expiry(self):
+        self.handler.state.code_expires_at = time.monotonic() - 1
+        self.handler.state.pair_attempts = 5
+        agent.Handler._pair(self.handler, {"code": "01234567"})
+        self.assertEqual(self.handler.responses[-1][0], 410)
+        self.assertIn("type n", self.handler.responses[-1][1]["message"])
+        agent.handle_console_command(self.handler.state, "new")
+        self.assertEqual(self.handler.state.pair_attempts, 0)
+        self.assertGreater(self.handler.state.code_expires_at, time.monotonic() + agent.PAIR_CODE_TTL - 5)
+        agent.Handler._pair(self.handler, {"code": self.handler.state.pair_code})
+        self.assertEqual(self.handler.responses[-1][0], 200)
+
+    def test_console_ignores_other_input(self):
+        before = self.handler.state.pair_code
+        self.assertIsNone(agent.handle_console_command(self.handler.state, "   "))
+        self.assertIn("Unknown", agent.handle_console_command(self.handler.state, "hello"))
+        self.assertIn("type n", agent.handle_console_command(self.handler.state, "help").lower())
+        self.assertEqual(self.handler.state.pair_code, before)
+
+    def test_console_loop_reads_until_closed(self):
+        out = io.StringIO()
+        agent.console_loop(self.handler.state, io.StringIO("n\nhelp\n"), out)
+        self.assertIn(self.handler.state.pair_code, out.getvalue())
+        self.assertIn("Ctrl+C", out.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,13 +1,14 @@
 // The optional KALKI desktop agent: pairing with the one-time code it prints, and the approve-first cards for
 // opening Calculator, the text editor or a browser tab on that computer. Nothing runs on the computer until the
-// person taps Approve. The session token stays in this page's memory only (never saved).
+// person taps Approve. The session token is kept in sessionStorage: it survives a reload or moving between KALKI pages in
+// this tab, ends when the tab closes, is never put in localStorage, and is cleared on Disconnect or when the agent refuses it.
 // Works in the browser (window.KalkiDesktop) and in Node for the tests (module.exports).
 (function (root) {
     "use strict";
 
     function create({ chatBox, status: statusEl, codeInput, pairButton, unpairButton, openSettings, normalizeCommand, agentUrl,
-        fetchImpl = (...args) => root.fetch(...args), doc = root.document, secure = () => root.isSecureContext }) {
-        let token = null;
+        fetchImpl = (...args) => root.fetch(...args), doc = root.document, secure = () => root.isSecureContext, storage = sessionStore() }) {
+        let token = readToken(storage);
 
         function setStatus(message, state = "") {
             if (!statusEl) return;
@@ -15,6 +16,13 @@
             statusEl.classList.toggle("is-saved", state === "connected");
             statusEl.classList.toggle("is-error", state === "error");
         }
+
+        function setToken(value) {
+            token = value || null;
+            try { if (token) storage?.setItem(TOKEN_KEY, token); else storage?.removeItem(TOKEN_KEY); }
+            catch (error) { console.warn("Desktop pairing kept for this page only (tab storage blocked):", error && error.message); }
+        }
+        if (token) setStatus("Paired in this browser tab. Each desktop action still needs approval.", "connected");
 
         async function pair() {
             const code = codeInput?.value.trim() || "";
@@ -35,10 +43,11 @@
                     body: JSON.stringify({ code })
                 });
                 const data = await response.json().catch(() => ({}));
+                if (response.status === 409 || response.status === 410) throw new Error(PAIR_AGAIN[response.status]);
                 if (!response.ok || !data.ok || !data.token) throw new Error(data.message || "Pairing failed.");
-                token = data.token;
+                setToken(data.token);
                 if (codeInput) codeInput.value = "";
-                setStatus("Paired for this browser session. Each desktop action still needs approval.", "connected");
+                setStatus("Paired in this browser tab. Each desktop action still needs approval.", "connected");
                 refreshPending(true);
             } catch (error) {
                 const message = error?.message && error.message !== "Failed to fetch"
@@ -84,8 +93,8 @@
             const data = await response.json().catch(() => ({}));
             if (!response.ok || !data.ok) {
                 if (response.status === 401) {
-                    token = null;
-                    setStatus("This browser lost its pairing. Restart the agent to create a fresh code.", "error");
+                    setToken(null);
+                    setStatus(`This browser lost its pairing. ${NEW_CODE_HINT}`, "error");
                     refreshPending(false);
                 }
                 throw new Error(data.message || "Desktop action was not completed.");
@@ -150,7 +159,7 @@
         });
         unpairButton?.addEventListener("click", async () => {
             if (!token) {
-                setStatus("No active pairing in this page. Restart the agent if it is still paired elsewhere.");
+                setStatus(`No active pairing in this tab. If the agent is still paired elsewhere: ${NEW_CODE_HINT}`);
                 return;
             }
             try {
@@ -161,12 +170,13 @@
                 });
                 const data = await response.json().catch(() => ({}));
                 if (!response.ok || !data.ok) throw new Error(data.message || "Could not disconnect.");
-                token = null;
+                setToken(null);
                 setStatus(data.message || "Disconnected. The agent created a new one-time code.");
                 refreshPending(false);
-            } catch (_) {
-                token = null;
-                setStatus("Could not reach the agent. This page cleared its token; restart the agent to reset pairing.", "error");
+            } catch (error) {
+                console.warn("Desktop disconnect failed:", error && error.message);
+                setToken(null);
+                setStatus(`Could not reach the agent. This tab cleared its token. ${NEW_CODE_HINT}`, "error");
                 refreshPending(false);
             }
         });
@@ -174,7 +184,20 @@
         return { pair, detectAction, showApprovalCard, execute, paired: () => Boolean(token) };
     }
 
-    const api = { create };
+    const TOKEN_KEY = "kalki.desktop.token";
+    const NEW_CODE_HINT = "In the desktop agent window, type n and press Enter for a new code, then enter it here.";
+    const PAIR_AGAIN = {
+        409: `The desktop agent is already paired, probably with an earlier page. ${NEW_CODE_HINT} (This unpairs the old page.)`,
+        410: `That pairing code expired (codes last 5 minutes). ${NEW_CODE_HINT}`
+    };
+    function sessionStore() {
+        try { return root.sessionStorage || null; } catch (error) { console.warn("Tab storage unavailable:", error && error.message); return null; }
+    }
+    function readToken(storage) {
+        try { return (storage && storage.getItem(TOKEN_KEY)) || null; } catch (error) { console.warn("Tab storage unreadable:", error && error.message); return null; }
+    }
+
+    const api = { create, TOKEN_KEY };
     if (typeof module === "object" && module.exports) module.exports = api;
     else root.KalkiDesktop = api;
 })(typeof window !== "undefined" ? window : globalThis);

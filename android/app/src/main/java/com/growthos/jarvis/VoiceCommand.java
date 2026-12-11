@@ -837,9 +837,47 @@ public final class VoiceCommand {
             + "|^(?:tell|message|text|send)\\s+(?:him|her|them)\\s+(?:that\\s+|saying\\s+)?(.+)$");
     private static final Pattern REPLY_TO_P = Pattern.compile("^reply\\s+to\\s+(.+?)\\s+(?:saying|that|with|as)\\s+(.+)$");
 
+    /** "reply to ravi ok", "reply to ravi kumar I'm coming", "reply to amma": a name, then the words (no "saying"). */
+    private static final Pattern REPLY_TO_NAME_P = Pattern.compile("^(?:reply|respond)\\s+to\\s+(.+)$");
+    /** Words that start a message rather than a name ("reply to ravi OK", "reply to ravi I'm coming"). */
+    private static final java.util.Set<String> MESSAGE_START = new java.util.HashSet<>(java.util.Arrays.asList((
+            "i i'm im i'll ill i've i'd ok okay okk k kk yes yeah yep yup no nope nah sure will would am is are was were coming come came on "
+            + "the a an to call calling please pls plz thanks thank thx ty haha lol see be reached reaching reach hi hey hello good great nice "
+            + "can could we we're we'll let lets let's sorry done fine not don't dont didn't can't cant won't wait where when what why how who "
+            + "in at just already almost you your you're u ur love miss happy congrats congratulations bye tomorrow today tonight now later soon "
+            + "leaving left busy home there here all it its it's that this they he she my me send bring get take have had has do did alright cool "
+            + "got give tell meet after before sent free same yo morning night evening noted perfect right wrong maybe definitely of for with as "
+            + "and but so if or saying message text haan han nahi nahin theek thik accha acha achha ji main mai hum aa kal abhi ruko chalo bas "
+            + "kya kab kahan everyone everybody").split(" ")));
+
+    /** "reply to whatsapp", "reply to the last message": an app or a message, never a person. */
+    private static final java.util.Set<String> NOT_A_NAME = new java.util.HashSet<>(java.util.Arrays.asList(
+            "whatsapp", "email", "emails", "mail", "gmail", "message", "messages", "msg", "sms", "telegram", "last", "latest", "everyone", "everybody", "all"));
+
+    /**
+     * SEND_MESSAGE for "reply to NAME words" without "saying": the first word after "to", plus the second when it doesn't
+     * look like the start of a message, is the name. Null when the first word is a pronoun or a message word ("reply to
+     * that OK" stays a reply to the last person). The usual spoken confirm still comes before anything is sent.
+     */
+    static VoiceCommand replyToName(String t) {
+        Matcher m = REPLY_TO_NAME_P.matcher(t);
+        if (!m.matches()) return null;
+        String[] w = m.group(1).trim().split("\\s+");
+        boolean my = w[0].equals("my") && w.length >= 2 && !MESSAGE_START.contains(w[1]); // "reply to my wife ok"
+        if (!my && (PRONOUN.matcher(w[0]).matches() || MESSAGE_START.contains(w[0]) || NOT_A_NAME.contains(w[0]) || w[0].matches(".*\\d.*"))) return null;
+        int n = my ? 2 : 1;
+        if (!my && w.length >= 2 && !MESSAGE_START.contains(w[1]) && !w[1].matches(".*\\d.*")) n = 2;
+        if (n > w.length) return null;
+        StringBuilder words = new StringBuilder();
+        for (int i = n; i < w.length; i++) words.append(i == n ? "" : " ").append(w[i]);
+        return send(String.join(" ", java.util.Arrays.copyOfRange(w, 0, n)), words.toString());
+    }
+
     static VoiceCommand reply(String t) {
         Matcher m = REPLY_TO_P.matcher(t);
         if (m.matches() && !PRONOUN.matcher(m.group(1)).matches()) return send(m.group(1), m.group(2));
+        VoiceCommand named = replyToName(t);
+        if (named != null) return named;
         m = REPLY_P.matcher(t);
         if (!m.matches()) return null;
         String text = m.group(1) != null ? m.group(1) : m.group(2) != null ? m.group(2) : "";

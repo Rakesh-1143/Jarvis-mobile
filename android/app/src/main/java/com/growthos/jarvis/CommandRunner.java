@@ -223,7 +223,7 @@ final class CommandRunner {
                 if (s.phoneLocked()) { s.say("Boss, please unlock your phone first.", s::endInteraction); return; }
                 String opened = JarvisNotifications.open(s, c.target);
                 s.remember(heard, opened == null ? "open notification: reading is off" : opened.isEmpty() ? "no notification for " + c.target : "opened notification " + opened);
-                if (opened == null) s.say("Boss, turn on notification reading in Jarvis setup first.", s::endInteraction);
+                if (opened == null) s.say(JarvisNotifications.unavailable(s), s::endInteraction);
                 else if (opened.isEmpty()) s.say(c.target.isEmpty() ? "Boss, there's no notification to open." : "Boss, I don't see a notification from " + c.target + ".", s::endInteraction);
                 else s.endInteraction();
                 return;
@@ -274,7 +274,7 @@ final class CommandRunner {
             case NOTIF_CLEAR: {
                 int n = JarvisNotifications.clearAll();
                 s.remember(heard, "cleared notifications " + n);
-                s.say(n < 0 ? "Boss, turn on notification reading in Jarvis setup first." : n == 0 ? "Boss, there are no notifications to clear."
+                s.say(n < 0 ? JarvisNotifications.unavailable(s) : n == 0 ? "Boss, there are no notifications to clear."
                         : "Cleared " + n + (n == 1 ? " notification" : " notifications") + ", Boss.", s::endInteraction);
                 return;
             }
@@ -713,7 +713,7 @@ final class CommandRunner {
                 return;
             }
             case MESSAGES_FROM: {
-                if (!JarvisNotifications.connected()) { s.remember(heard, "notification access off"); s.say("Boss, turn on notification reading in Jarvis setup first.", s::endInteraction); return; }
+                if (!JarvisNotifications.connected()) { s.remember(heard, "notification access off"); s.say(JarvisNotifications.unavailable(s), s::endInteraction); return; }
                 String r = JarvisNotifications.readFrom(s, c.target, 4);
                 s.remember(heard, "read messages from " + c.target);
                 if (r != null && !r.startsWith("Boss, no new messages")) s.notePerson(c.target);
@@ -721,7 +721,7 @@ final class CommandRunner {
                 return;
             }
             case READ_NOTIFICATIONS: {
-                if (!JarvisNotifications.connected()) { s.remember(heard, "notification access off"); s.say("Boss, turn on notification reading in Jarvis setup first.", s::endInteraction); return; }
+                if (!JarvisNotifications.connected()) { s.remember(heard, "notification access off"); s.say(JarvisNotifications.unavailable(s), s::endInteraction); return; }
                 String r = JarvisNotifications.readRecent(s, c.target, 5);
                 s.remember(heard, "read notifications" + (c.target.isEmpty() ? "" : " from " + c.target));
                 s.say(r == null ? "Boss, I couldn't read notifications." : r, s::endInteraction);

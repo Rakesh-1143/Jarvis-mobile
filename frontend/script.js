@@ -45,7 +45,7 @@ document.addEventListener("DOMContentLoaded", () => {
     let voiceConversationActive = false;
     let voiceTurnPending = false;
     let recognitionStarting = false;
-    let voiceRestartTimer = null;
+    let voiceRestartTimer = null, voiceNetErrors = 0; // network/busy recognizer errors in a row
     const API_KEY_STORAGE = "jarvis_api_key";
     const BACKEND_HEALTH_URL = "https://jarvis-backend-s5xl.onrender.com/api/health";
     const BACKEND_COMMAND_URL = "https://jarvis-backend-s5xl.onrender.com/api/command";
@@ -68,9 +68,7 @@ document.addEventListener("DOMContentLoaded", () => {
             body: JSON.stringify({ text, ...(window.KalkiRouter.requestContext?.(conversationPreferences()) || {}) })
         });
         const data = await response.json().catch(() => ({}));
-        if (!response.ok || !data.ok) {
-            throw new Error(data.message || "Backend command bridge unavailable.");
-        }
+        if (!response.ok || !data.ok) throw Object.assign(new Error(data.message || "Backend command bridge unavailable."), { status: response.status, fromServer: Boolean(data.message) });
         return data.result || {};
     }
 
@@ -371,7 +369,7 @@ document.addEventListener("DOMContentLoaded", () => {
         function handleLocalCommand(text) {
         const command = normalizeCommand(text);
         const draft = parseWhatsAppSend(String(text).trim()) || parseWhatsAppSend(command);
-        if (draft) { if (draft[0].message) sendWhatsAppDraft(draft); else showMessage("J.A.R.V.I.S", window.KalkiRouter.askWhatToSay(draft[0].to), "ai"); return true; }
+        if (draft) { if (draft[0].scheduled) showMessage("J.A.R.V.I.S", window.KalkiRouter.scheduleHint(draft[0], Boolean(window.JarvisNative)), "ai"); else if (draft[0].message) sendWhatsAppDraft(draft); else showMessage("J.A.R.V.I.S", window.KalkiRouter.askWhatToSay(draft[0].to), "ai"); return true; }
         if (/\b(send|message|msg|text)\b/i.test(command) && /\bwhats?app\b/i.test(command)) {
             showMessage("J.A.R.V.I.S", 'Tell me who and what. For example: "send WhatsApp to 9876543210 saying I am on the way". Nothing was sent.', "ai");
             return true;
@@ -429,8 +427,9 @@ document.addEventListener("DOMContentLoaded", () => {
             finishVoiceTurn();
             return;
         }
-        // World time, unit conversions and dates: the Android app answers these itself, like "Hey Jarvis" does.
-        const offlineReply = nativeOfflineAnswer(userText);
+        // The Android app does typed phone actions ("call amma", "volume up"; command-router.js) and answers world time,
+        // unit conversions and dates itself, like "Hey Jarvis" does.
+        const offlineReply = window.KalkiRouter.tryNativeCommand(userText, window.JarvisNative, Boolean(window.kalkiPendingFile)) || nativeOfflineAnswer(userText);
         if (offlineReply) {
             showMessage("KALKI", offlineReply, "ai");
             if (!ttsAutoRead?.checked && !voiceConversationActive) speak(offlineReply);
@@ -456,7 +455,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 }
             } catch (error) {
                 console.error("Telegram/Notion error:", error);
-                showMessage("SYSTEM", "Server is not reachable right now (it may be waking up, which can take up to a minute). Please try again. Nothing was sent.", "ai");
+                showMessage("SYSTEM", window.KalkiRouter.backendErrorText(error, "Nothing was sent."), "ai");
             }
             if (handled) { finishVoiceTurn(); return; }
         }
@@ -497,7 +496,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 }
             } catch (error) {
                 console.error("JARVIS backend bridge error:", error);
-                showMessage("SYSTEM", "Server is not reachable right now (it may be waking up, which can take up to a minute). Please try again. Nothing was executed.", "ai");
+                showMessage("SYSTEM", window.KalkiRouter.backendErrorText(error), "ai");
             } finally {
                 if (!askAi) finishVoiceTurn();
             }
@@ -533,7 +532,7 @@ document.addEventListener("DOMContentLoaded", () => {
         } catch (error) {
             live?.remove();
             console.error("JARVIS AI Error:", error);
-            showMessage("SYSTEM", error.message, "ai");
+            showMessage("SYSTEM", window.KalkiRouter.aiErrorText(error), "ai");
         } finally {
             publishKalkiAssistantState("idle");
             messageInput.disabled = false;
@@ -622,7 +621,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (voiceConversationActive) return;
         stopSpeaking(false);
         voiceConversationActive = true;
-        voiceTurnPending = false;
+        voiceTurnPending = false; voiceNetErrors = 0;
         if (hasNativeTts() || ("speechSynthesis" in window && "SpeechSynthesisUtterance" in window)) {
             setVoiceModeStatus("Voice chat is on. Listening after the greeting…", true);
             speak("Hi, I’m KALKI. I’m listening.", null);
@@ -700,7 +699,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 .join(" ").trim();
             if (!text || !messageInput || !voiceConversationActive) return;
             messageInput.value = text;
-            voiceTurnPending = true;
+            voiceTurnPending = true; voiceNetErrors = 0;
             setVoiceModeStatus("Heard you. KALKI is thinking…", true);
             sendMessage();
         };
@@ -713,6 +712,8 @@ document.addEventListener("DOMContentLoaded", () => {
                 stopVoiceConversation(false, "Microphone unavailable. Check the browser permission and tap the mic to retry.");
                 return;
             }
+            const giveUp = window.KalkiRouter.voiceStopMessage(code, voiceNetErrors = window.KalkiRouter.voiceErrorKind(code) ? voiceNetErrors + 1 : 0);
+            if (giveUp && voiceConversationActive) { voiceNetErrors = 0; stopVoiceConversation(false, giveUp); showMessage("SYSTEM", giveUp, "ai", false); return; }
             if (voiceConversationActive) {
                 setVoiceModeStatus(code === "no-speech" ? "I didn’t hear anything. Listening again…" : "Voice input paused briefly. Trying again…", true);
                 scheduleVoiceListening(850);

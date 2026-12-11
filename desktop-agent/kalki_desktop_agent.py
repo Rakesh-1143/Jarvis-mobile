@@ -20,6 +20,7 @@ HOST = "127.0.0.1"
 PORT = 43187
 ALLOWED_ORIGIN = "https://rakesh-1143.github.io"
 PAIR_CODE_TTL = 300
+NEW_CODE_HINT = "In the desktop agent window, type n and press Enter for a new code."
 MAX_BODY_BYTES = 4096
 ALLOWED_ACTIONS = {"calculator", "notes", "browser"}
 
@@ -85,11 +86,40 @@ class AgentState:
         self.lock = threading.Lock()
 
     def reset_pairing(self) -> str:
+        """New one-time code; the old code and any paired browser token stop working at once."""
         self.pair_code = f"{secrets.randbelow(100_000_000):08d}"
         self.code_expires_at = time.monotonic() + PAIR_CODE_TTL
         self.pair_attempts = 0
         self.session_token = None
         return self.pair_code
+
+    def new_code(self) -> str:
+        """Thread-safe reset, used by the agent's own terminal (never reachable over HTTP)."""
+        with self.lock:
+            return self.reset_pairing()
+
+
+def handle_console_command(state: AgentState, line: str) -> str | None:
+    """A line typed in the agent's terminal. "n" (or "new") issues a fresh code and unpairs the old browser."""
+    word = line.strip().lower()
+    if word in ("n", "new", "new code"):
+        code = state.new_code()
+        return f"New KALKI pairing code (valid 5 minutes, one use): {code}. Any previously paired page was disconnected."
+    if word in ("h", "help", "?"):
+        return "Type n and press Enter for a new pairing code. Ctrl+C stops the agent."
+    if word:
+        return "Unknown command. Type n and press Enter for a new pairing code."
+    return None
+
+
+def console_loop(state: AgentState, stream: Any = None, out: Any = None) -> None:
+    """Reads commands from the agent's own terminal until it closes. Only a person at this computer can type here."""
+    stream = stream or sys.stdin
+    out = out or sys.stdout
+    for line in stream:
+        reply = handle_console_command(state, line)
+        if reply:
+            print(reply, file=out, flush=True)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -184,10 +214,10 @@ class Handler(BaseHTTPRequestHandler):
         code = str(body.get("code", ""))
         with self.state.lock:
             if self.state.session_token:
-                self._send_json(409, {"ok": False, "message": "This agent is already paired. Restart it to pair again."})
+                self._send_json(409, {"ok": False, "message": f"This agent is already paired. {NEW_CODE_HINT}"})
                 return
-            if time.monotonic() > self.state.code_expires_at or self.state.pair_attempts >= 5:
-                self._send_json(410, {"ok": False, "message": "Pairing code expired. Restart the desktop agent for a new code."})
+            if not self.state.pair_code or time.monotonic() > self.state.code_expires_at or self.state.pair_attempts >= 5:
+                self._send_json(410, {"ok": False, "message": f"Pairing code expired. {NEW_CODE_HINT}"})
                 return
             self.state.pair_attempts += 1
             if not hmac.compare_digest(code, self.state.pair_code):
@@ -238,6 +268,9 @@ def main() -> None:
     print("KALKI desktop agent listening on http://127.0.0.1:43187")
     print(f"Pairing code (valid for 5 minutes, one use): {state.pair_code}")
     print("Only Calculator, text editor, and blank browser tab are enabled. Ctrl+C stops the agent.")
+    print("Type n and press Enter at any time for a new pairing code (this unpairs any paired page).")
+    if sys.stdin and sys.stdin.isatty():
+        threading.Thread(target=console_loop, args=(state,), daemon=True).start()
     try:
         server.serve_forever()
     except KeyboardInterrupt:

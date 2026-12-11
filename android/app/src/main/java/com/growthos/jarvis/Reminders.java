@@ -240,6 +240,79 @@ final class Reminders {
         return new String[]{"", "at:" + c, ap == null && h >= 1 && h <= 12 ? "12h" : ""};
     }
 
+    // ---------- "stop the reminder", "dismiss the reminder", "snooze the reminder": the one that just rang ----------
+    private static final Pattern THIS_ONE = Pattern.compile("^(stop|dismiss|silence|mute|turn off|switch off|close|delete|cancel|remove|snooze)"
+            + "\\s+(?:the\\s+|my\\s+|this\\s+|that\\s+)?(reminders?)(?:\\s+(?:for\\s+)?(\\d{1,3})\\s*(?:minutes?|mins?))?$");
+
+    /**
+     * {target, message, flag} for REMINDER_DELETE about no reminder in particular: message "rang:dismiss" (stop, dismiss),
+     * "rang:quiet" ("stop reminders": only the one ringing, nothing is deleted),
+     * "rang:delete" (delete, cancel, remove) or "rang:snooze:MINUTES" (the notification's Snooze button length,
+     * unless said). Null for anything else. "Delete my reminders" (all of them) is {@link #deleteWhich}'s.
+     */
+    static String[] thisOne(String t) {
+        Matcher m = t == null ? null : THIS_ONE.matcher(t);
+        if (m == null || !m.matches()) return null;
+        String verb = m.group(1);
+        if (verb.equals("snooze")) {
+            int mins = m.group(3) == null ? (int) (ReminderReceiver.SNOOZE_MS / 60_000L) : Integer.parseInt(m.group(3));
+            return mins >= 1 && mins <= 120 ? new String[]{"", "rang:snooze:" + mins, ""} : null;
+        }
+        if (m.group(3) != null) return null;
+        boolean delete = verb.matches("delete|cancel|remove"), many = m.group(2).equals("reminders");
+        if (delete && many) return null; // all of them: deleteWhich asks first
+        // "stop reminders": silence the one ringing, never a delete (with none ringing, all are kept).
+        return new String[]{"", delete ? "rang:delete" : many ? "rang:quiet" : "rang:dismiss", ""};
+    }
+
+    /** A REMINDER_DELETE target that names no reminder: "the", "my", "this", "that", "it", "this one", nothing. */
+    static boolean vague(String target) {
+        return target == null || target.trim().replaceFirst("\\s*reminders?$", "").matches("(?:the|my|this|that|it|the one|this one|that one)?");
+    }
+
+    /** How long after it rang a reminder is still "the reminder" for stop, dismiss and snooze. */
+    static final long RANG_MS = 15 * 60_000L;
+
+    /** Index of the newest of these shown reminder notifications if it was posted in the last 15 minutes, else -1. */
+    static int justRang(long[] postedAt, long now) {
+        int best = -1;
+        for (int i = 0; postedAt != null && i < postedAt.length; i++)
+            if (postedAt[i] <= now && now - postedAt[i] <= RANG_MS && (best < 0 || postedAt[i] > postedAt[best])) best = i;
+        return best;
+    }
+
+    /** The reminder's words as its notification shows them, without the " (This was due ...)" late note. */
+    static String shownText(CharSequence shown) {
+        return shown == null ? "" : shown.toString().replaceFirst("\\s*\\(This was due .*\\)\\s*$", "").trim();
+    }
+
+    /**
+     * The reminder a vague "delete the reminder" most likely means when none just rang: the one due nearest to now within
+     * 15 minutes, else the only one. Null when it isn't clear (the caller asks which). Always asked about by name.
+     */
+    static JSONObject guess(List<JSONObject> reminders, long now) {
+        JSONObject best = null;
+        long bestGap = Long.MAX_VALUE;
+        for (JSONObject o : reminders) {
+            long gap = o == null ? Long.MAX_VALUE : Math.abs(o.optLong("at") - now);
+            if (gap <= RANG_MS && gap < bestGap) { best = o; bestGap = gap; }
+        }
+        return best != null ? best : reminders.size() == 1 ? reminders.get(0) : null;
+    }
+
+    /** "Boss, you have 3 reminders: call Ravi, today at 5:00 PM, … Which one should I delete?" (soonest first, up to 5). */
+    static String askWhich(List<JSONObject> reminders, long now) {
+        List<JSONObject> rs = new ArrayList<>(reminders);
+        rs.sort((x, y) -> Long.compare(x.optLong("at"), y.optLong("at")));
+        StringBuilder b = new StringBuilder("Boss, you have ").append(rs.size()).append(" reminders: ");
+        int n = Math.min(5, rs.size());
+        for (int i = 0; i < n; i++)
+            b.append(i == 0 ? "" : i == n - 1 && rs.size() <= 5 ? " and " : "; ").append(rs.get(i).optString("text")).append(", ")
+                    .append(when(rs.get(i).optLong("at"), rs.get(i).optString("repeat"), now));
+        if (rs.size() > 5) b.append("; and ").append(rs.size() - 5).append(" more");
+        return b.append(". Which one should I delete?").toString();
+    }
+
     /** True when a reminder that goes off at {@code at} is the one "at:HH:MM" names (either half of the day with flag "12h"). */
     static boolean atTime(long at, String which, String flag) {
         String hm = which == null || !which.startsWith("at:") ? null : VoiceCommand.hhmm(which.substring(3));
