@@ -11,8 +11,8 @@ import java.util.regex.Pattern;
  * They are saved as KALKI routines in {@link AutomationStore}, so they survive restarts and show a notification.
  * ("Remind me to … at 5 pm" for today, and "in 10 minutes", still use the Clock app as before.)
  *
- * The "when" is kept as a small spec string: "tomorrow 09:00", "dow:5 17:00" (5 = Friday), "daily 08:00",
- * "weekly:1 10:00" (Mondays), "date:12-25 09:00". Plain Java, unit-tested.
+ * The "when" is kept as a small spec string: "tomorrow 09:00", "in:3 09:00" (in 3 days), "dow:5 17:00" (5 = Friday),
+ * "daily 08:00", "weekly:1 10:00" (Mondays), "date:12-25 09:00". Plain Java, unit-tested.
  */
 final class Reminders {
     private Reminders() { }
@@ -24,6 +24,8 @@ final class Reminders {
     private static final Pattern DAILY = Pattern.compile("\\b(?:every ?day|daily|each day|every (morning|evening|night|afternoon))\\b");
     /** "every Monday", "each Friday", "on Mondays" repeat; "on Monday" alone is just the next Monday. */
     private static final Pattern WEEKLY = Pattern.compile("\\b(?:every|each)\\s+(monday|tuesday|wednesday|thursday|friday|saturday|sunday)s?\\b|\\bon\\s+(monday|tuesday|wednesday|thursday|friday|saturday|sunday)s\\b");
+    /** "in 3 days", "in a week", "in 2 weeks", "day after tomorrow" (number words are digits by now). */
+    private static final Pattern IN_DAYS = Pattern.compile("\\b(?:in|after)\\s+(\\d{1,3}|a|an|one)\\s+(days?|weeks?)(?:\\s+(?:from\\s+)?(?:now|today))?\\b|\\b(?:the\\s+)?day\\s+after\\s+(?:tomorrow|tmrw)\\b");
     private static final Pattern TOMORROW = Pattern.compile("\\b(?:tomorrow|tmrw|tommorow|repu)\\b(?:\\s+(morning|evening|night|afternoon))?");
     private static final Pattern ON_DAY = Pattern.compile("\\b(?:on\\s+|this\\s+|next\\s+|coming\\s+)?(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\\b(?:\\s+(morning|evening|night|afternoon))?");
     private static final Pattern DATE_DM = Pattern.compile("\\b(?:on\\s+)?(?:the\\s+)?(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?" + MONTH + "\\b");
@@ -39,6 +41,12 @@ final class Reminders {
         Matcher m;
         if ((m = DAILY.matcher(rest)).find()) { when = "daily"; part = m.group(1); rest = cut(rest, m); }
         else if ((m = WEEKLY.matcher(rest)).find()) { String d = m.group(1) != null ? m.group(1) : m.group(2); when = "weekly:" + (index(DAYS, d) + 1); rest = cut(rest, m); }
+        else if ((m = IN_DAYS.matcher(rest)).find()) {
+            int n = m.group(1) == null ? 2 : m.group(1).matches("\\d+") ? Integer.parseInt(m.group(1)) : 1;
+            if (m.group(2) != null && m.group(2).startsWith("week")) n *= 7;
+            if (n < 1 || n > 366) return null;
+            when = n == 1 ? "tomorrow" : "in:" + n; rest = cut(rest, m);
+        }
         else if ((m = TOMORROW.matcher(rest)).find()) { when = "tomorrow"; part = m.group(1); rest = cut(rest, m); }
         else if ((m = DATE_DM.matcher(rest)).find()) { String d = date(m.group(2), m.group(1)); if (d == null) return null; when = "date:" + d; rest = cut(rest, m); }
         else if ((m = DATE_MD.matcher(rest)).find()) { String d = date(m.group(1), m.group(2)); if (d == null) return null; when = "date:" + d; rest = cut(rest, m); }
@@ -93,6 +101,7 @@ final class Reminders {
         String w = p[0];
         long repeat = 0; // 0 none, 1 daily, 2 weekly
         if (w.equals("tomorrow")) c.add(Calendar.DAY_OF_YEAR, 1);
+        else if (w.startsWith("in:")) c.add(Calendar.DAY_OF_YEAR, Integer.parseInt(w.substring(3)));
         else if (w.equals("daily")) { repeat = 1; if (c.getTimeInMillis() <= now) c.add(Calendar.DAY_OF_YEAR, 1); }
         else if (w.startsWith("dow:") || w.startsWith("weekly:")) {
             int want = Integer.parseInt(w.substring(w.indexOf(':') + 1)); // 1 = Monday
@@ -138,6 +147,7 @@ final class Reminders {
         String at = "at " + DailyBriefing.spokenTime(Integer.parseInt(hm[0]), Integer.parseInt(hm[1]));
         String w = p[0];
         if (w.equals("tomorrow")) return "tomorrow " + at;
+        if (w.startsWith("in:")) { int n = Integer.parseInt(w.substring(3)); return (n % 7 == 0 ? "in " + n / 7 + (n == 7 ? " week " : " weeks ") : "in " + n + " days ") + at; }
         if (w.equals("daily")) return "every day " + at;
         if (w.startsWith("weekly:")) return "every " + cap(DAYS[Integer.parseInt(w.substring(7)) - 1]) + " " + at;
         if (w.startsWith("dow:")) return "on " + cap(DAYS[Integer.parseInt(w.substring(4)) - 1]) + " " + at;

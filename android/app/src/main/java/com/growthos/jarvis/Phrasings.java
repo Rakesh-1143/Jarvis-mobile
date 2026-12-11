@@ -50,6 +50,10 @@ final class Phrasings {
             {"^(?:wake|get)\\s+up\\s+((?:at|by|tomorrow)\\b.*)$", "wake me up $1"},
             {"^(?:find|get|show)\\s+me\\s+(?!a\\s+coffee)(.+?\\s+(?:near me|nearby|near by|around me|close by))$", "find $1"},
             {"^(?:countdown|count\\s+down)\\s+(?:from\\s+)?(\\d.*)$", "set a timer for $1"},
+            // "set a reminder for 5 pm to call ravi", "add a reminder for 10 minutes to stretch", "create a reminder to pay rent tomorrow"
+            {"^(?:set|add|create|make|put|keep)\\s+(?:up\\s+)?(?:a\\s+|an\\s+|one\\s+|me\\s+a\\s+)?reminder\\s+for\\s+(?:me\\s+)?(\\d+\\s*(?:minutes?|mins?|hours?|hrs?|seconds?|days?|weeks?)\\b.*)$", "remind me in $1"},
+            {"^(?:set|add|create|make|put|keep)\\s+(?:up\\s+)?(?:a\\s+|an\\s+|one\\s+|me\\s+a\\s+)?reminder\\s+for\\s+(?:me\\s+)?(\\d{1,2}(?:[:.]\\d{2})?\\s*(?:am|pm|a m|p m|o'?clock)?(?:\\s.*)?)$", "remind me at $1"},
+            {"^(?:set|add|create|make|put|keep)\\s+(?:up\\s+)?(?:a\\s+|an\\s+|one\\s+|me\\s+a\\s+)?reminder\\s+(?:for\\s+(?:me\\s+)?)?(?=.*\\S\\s)(.+)$", "remind me $1"},
             {"^(?:don'?t|do\\s+not)\\s+let\\s+me\\s+forget\\s+to\\s+(.+?)\\s+((?:at|in|on|by|tomorrow|tonight|today|this)\\b.*)$", "remind me $2 to $1"},
             // Calls and messages said another way
             {"^get\\s+(?!me\\b)(.+?)\\s+on\\s+the\\s+(?:phone|line)$", "call $1"},

@@ -155,6 +155,8 @@ final class PlanCheck {
                     if (!durationFits(heard, Integer.parseInt(c.target.substring(1)), true)) return new Problem(Kind.ASK, "Boss, when should I remind you?");
                 } else if (!timeFits(heard, c.target)) return new Problem(Kind.ASK, "Boss, what time should I remind you?");
                 return null;
+            case REMINDER_PLAN:
+                return timeFits(heard, c.target.substring(c.target.indexOf(' ') + 1)) ? null : new Problem(Kind.ASK, "Boss, what time should I remind you?");
             case TIMER:
                 return durationFits(heard, VoiceCommand.number(c.target), false) ? null : new Problem(Kind.ASK, "Boss, for how long should the timer be?");
             case SCREEN_TIMEOUT:
@@ -450,6 +452,7 @@ final class PlanCheck {
             case DAILY_BRIEFING: return t.equals("off") ? "stop the daily briefing" : "brief you every day at " + spokenTime(t);
             case TIMER: return "start a timer for " + spokenLength(VoiceCommand.number(t));
             case REMINDER: return "remind you " + (t.startsWith("+") ? "in " + spokenLength(VoiceCommand.number(t.substring(1))) : "at " + spokenTime(t)) + " to " + m;
+            case REMINDER_PLAN: return "remind you " + Reminders.describe(t) + " to " + m;
             case CALL: return "call " + t;
             case SEND_MESSAGE: return "send " + t + " a WhatsApp message" + (m.isEmpty() ? "" : " saying " + m);
             case SMS: return "text " + t + (m.isEmpty() ? "" : " saying " + m);

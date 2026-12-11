@@ -184,8 +184,9 @@ public final class VoiceCommand {
             }
         }
         // Everyday wordings ("give amma a call", "take me to settings"): precise whole-sentence rules, used only when understood.
-        String plain = Phrasings.rewrite(t);
+        String plain = Phrasings.rewrite(t), said = Spoken.numbers(t), plainSaid = Phrasings.rewrite(said);
         if (!plain.equals(t)) { VoiceCommand p = parseText(plain); if (p.type != Type.UNKNOWN) return p; }
+        if (!plainSaid.equals(said)) { VoiceCommand p = parseText(plainSaid); if (p.type != Type.UNKNOWN) return p; } // "… for ten minutes to …"
         VoiceCommand v = parseText(t);
         // "open/start …" is a catch-all, so "start a timer for two minutes" still deserves the number-word try.
         if (v.type != Type.UNKNOWN && v.type != Type.OPEN_APP) return v;
@@ -848,10 +849,10 @@ public final class VoiceCommand {
     static final Pattern SETTING_PAGES = Pattern.compile("wifi|bluetooth|mobile data|data|hotspot|location|gps|display|brightness|sound|battery|apps|storage|security|date and time|airplane mode|flight mode");
 
 
-    /** Actions that read out or change private things: refused while a secure lock screen is showing. */
     /** The brain's chosen action as a checked command, or null (see {@link BrainCommands#fromBrain}). */
     public static VoiceCommand fromBrain(String action, String target, String message) { return BrainCommands.fromBrain(action, target, message); }
 
+    /** Actions that read out or change private things: refused while a secure lock screen is showing. */
     public static boolean isPrivate(Type t) {
         switch (t) {
             case READ_NOTIFICATIONS: case READ_NOTES: case CLEAR_NOTES: case READ_SCREEN: case TAP: case TYPE: case SET_NAME: case SCREENSHOT:
@@ -859,7 +860,7 @@ public final class VoiceCommand {
             case LEARNED: case RESET_LEARNING: case TEACH: case CORRECT: case ROUTINE_SAVE: case ROUTINE_LIST: case ROUTINE_DELETE:
             case AUTOMATION_SAVE: case AUTOMATION_LIST: case AUTOMATION_DELETE:
             case EXPENSE_ADD: case EXPENSE_TOTAL: case EXPENSE_UNDO: case RECALL: case LIST_READ: case LIST_REMOVE: case LIST_CLEAR: case REMINDER_LIST: case REMINDER_DELETE: case MESSAGES_FROM: case NOTE_FIND: case SCREEN_LOOK: case COPY_TEXT: case OPEN_CHAT: case SHARE_SCREEN: case OPEN_NOTIF: case EMAIL: case CAL_ADD: case CONNECT: case SHARE_LINK: case SMS: case CONTACT_ADD: case MAIL:
-            case SEND_LATER: case SCHEDULED_LIST: case SCHEDULED_CANCEL:
+            case SEND_LATER: case SCHEDULED_LIST: case SCHEDULED_CANCEL: case NOTIF_CLEAR:
                 return true;
             default:
                 return false;

@@ -297,7 +297,7 @@ public final class AssistantSetupActivity extends Activity {
         row("AI key (your own Gemini or Claude key)", ai ? who + " · saved encrypted on this phone; only your words (and a screenshot for screen jobs) go to " + who
                 : "No key yet · paste your own Gemini or Claude key so Jarvis understands anything you say. You pay your AI provider directly; KALKI never sees the key.", ai);
         button(ai ? "Change AI key" : "Paste AI key", v -> askForKey());
-        if (ai) button("Remove AI key", v -> { GeminiClient.clearKey(this); Toast.makeText(this, "AI key removed from this phone", Toast.LENGTH_SHORT).show(); render(); });
+        if (ai) button("Remove AI key", v -> { GeminiClient.removeKeyInSetup(this); Toast.makeText(this, "AI key removed from this phone", Toast.LENGTH_SHORT).show(); render(); });
         boolean notif = JarvisNotifications.isOn(this);
         row("Read notifications aloud", notif ? "On · never reads OTPs, codes or bank messages" : "Off", notif);
         button(notif ? "Turn off notification reading" : "Turn on notification reading", v -> {
@@ -700,7 +700,7 @@ public final class AssistantSetupActivity extends Activity {
                 .setPositiveButton("Save", (d, w) -> {
                     String why = AiKeys.problem(box.getText().toString());
                     if (why != null) { Toast.makeText(this, why, Toast.LENGTH_LONG).show(); return; }
-                    GeminiClient.saveKey(this, box.getText().toString().trim());
+                    GeminiClient.saveKeyInSetup(this, box.getText().toString().trim());
                     Toast.makeText(this, GeminiClient.provider(this) + " key saved on this phone", Toast.LENGTH_SHORT).show();
                     render();
                 })
