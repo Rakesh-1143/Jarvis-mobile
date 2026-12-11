@@ -99,7 +99,8 @@ public class RoundFiveFixesTest {
         String body = org.substring(one, org.indexOf("\n    }\n", one));
         // With nothing ringing, the guess goes through confirmDelete and never straight to deleteOne.
         String guessed = body.substring(body.indexOf("Reminders.guess("));
-        assertTrue(guessed.indexOf("confirmDelete(") < guessed.indexOf("deleteOne("));
+        assertTrue(guessed.contains("confirmDelete(")); // the "which one?" answer goes through deletePicked, never straight to deleteOne
+        assertFalse(guessed.contains("deleteOne("));
         assertTrue(body.contains("ReminderReceiver.snoozed("));
     }
 

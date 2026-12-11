@@ -60,13 +60,19 @@ final class OfflineView {
         return online ? android.webkit.WebSettings.LOAD_DEFAULT : android.webkit.WebSettings.LOAD_CACHE_ELSE_NETWORK;
     }
 
-    /** True when Android reports a working internet connection now. */
+    /**
+     * Online only when the network has internet and Android checked that it really reaches it (validated): a Wi-Fi with
+     * a sign-in page or no backhaul says "internet" but loads nothing. Plain Java (unit-tested).
+     */
+    static boolean online(boolean internet, boolean validated) { return internet && validated; }
+
+    /** True when Android reports a working (validated) internet connection now. */
     static boolean online(Context c) {
         try {
             ConnectivityManager cm = (ConnectivityManager) c.getSystemService(Context.CONNECTIVITY_SERVICE);
             if (cm == null) return true;
             NetworkCapabilities nc = cm.getNetworkCapabilities(cm.getActiveNetwork());
-            return nc != null && nc.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);
+            return nc != null && online(nc.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET), nc.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED));
         } catch (Exception ex) {
             ErrorLog.ignored("OfflineView.online", ex);
             return true;

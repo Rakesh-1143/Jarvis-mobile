@@ -349,15 +349,41 @@ final class Reminders {
     /** True for a reminder that comes back (daily or weekly): deleting it by its time alone needs a yes. */
     static boolean repeating(JSONObject o) { return o != null && !"none".equals(o.optString("repeat", "none")); }
 
-    /** The reminder whose words were said ("call ravi") among {@code hits}, or null when none or several fit. */
+    /** The reminder whose words were said ("call ravi") among {@code hits}, or null when none or several fit, or the answer was "cancel". */
     static JSONObject pick(List<JSONObject> hits, List<String> said) {
+        String g = pickedBy(hits, said);
+        if (g == null) return null;
+        for (JSONObject o : hits) if (matches(o.optString("text"), g)) return o;
+        return null;
+    }
+
+    // An answer to "which one should I delete?" that deletes nothing, even when a reminder has the word ("stop by the shop").
+    private static final Pattern KEEP = Pattern.compile("^(?:no|nope|none|nothing|cancel|cancel it|keep|keep (?:it|them|all|them all|both)|stop|never ?mind|forget it|leave it|leave them|none of them|neither)$");
+
+    /** True when any heard version of the answer is "cancel", "keep them", "none", "no", "never mind", "stop". */
+    static boolean keepAnswer(List<String> said) {
+        if (said != null) for (String g : said) if (g != null && KEEP.matcher(g.toLowerCase(Locale.ROOT).replaceAll("[^a-z ]", " ").trim().replaceAll("\\s+", " ")).matches()) return true;
+        return false;
+    }
+
+    /** The heard version of the answer that names exactly one of {@code hits}, or null (none, several, or a keep answer). */
+    static String pickedBy(List<JSONObject> hits, List<String> said) {
+        if (said == null || keepAnswer(said)) return null;
         for (String g : said) {
             if (g == null || !hasWords(g)) continue;
-            JSONObject found = null; int n = 0;
-            for (JSONObject o : hits) if (matches(o.optString("text"), g)) { found = o; n++; }
-            if (n == 1) return found;
+            int n = 0;
+            for (JSONObject o : hits) if (matches(o.optString("text"), g)) n++;
+            if (n == 1) return g;
         }
         return null;
+    }
+
+    /** True when the answer named the reminder by a single word ("milk"): Jarvis names it and asks before deleting. */
+    static boolean oneWord(String said) {
+        int n = 0;
+        if (said != null) for (String w : said.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9 ]", " ").trim().split("\\s+"))
+            if (w.length() >= 3 && !w.matches("(?:the|my|about|for|reminder|reminders|one|that|this)")) n++;
+        return n <= 1;
     }
 
     /** Minutes under which a reminder rings as a Clock timer when exact alarms are not allowed (a KALKI alarm may come late). */

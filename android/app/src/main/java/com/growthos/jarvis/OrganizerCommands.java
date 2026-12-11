@@ -344,11 +344,7 @@ final class OrganizerCommands {
         if (hits.size() > 1) {
             StringBuilder b = new StringBuilder("Boss, you have ").append(hits.size()).append(" reminders then: ");
             for (int i = 0; i < hits.size(); i++) b.append(i == 0 ? "" : i == hits.size() - 1 ? " and " : ", ").append(hits.get(i).optString("text"));
-            s.say(b.append(". Which one should I delete?").toString(), () -> s.listen(r -> {
-                org.json.JSONObject one = Reminders.pick(hits, r);
-                if (one == null) { s.remember(heard, "reminders kept: unclear which"); s.say("Okay Boss, I kept them all.", s::endInteraction); return; }
-                deleteOne(heard, one); // its words were said, so even a repeating one goes
-            }));
+            s.say(b.append(". Which one should I delete?").toString(), () -> s.listen(r -> deletePicked(heard, hits, r, now)));
             return;
         }
         final org.json.JSONObject one = hits.get(0);
@@ -362,8 +358,8 @@ final class OrganizerCommands {
     /**
      * "stop / dismiss / delete / snooze the reminder" (action "dismiss", "delete" or "snooze:MINUTES"). The reminder
      * notification shown in the last 15 minutes is the one meant: dismiss closes it, snooze brings it back later, delete
-     * closes it and asks before deleting one that repeats. With none showing, a guess is always named and asked about
-     * first ("Delete your reminder to X?"), and with several reminders Jarvis asks which.
+     * closes it and asks before deleting one that repeats. With none showing, stop and dismiss do nothing, and for delete a
+     * guess is always named and asked about first ("Delete your reminder to X?"), and with several reminders Jarvis asks which.
      */
     private void thisOne(final String heard, String action) {
         final long now = System.currentTimeMillis();
@@ -399,15 +395,24 @@ final class OrganizerCommands {
             return;
         }
         if (action.startsWith("snooze")) { s.remember(heard, "snooze: no reminder ringing"); s.say("Boss, no reminder is ringing right now.", s::endInteraction); return; }
-        if (action.equals("quiet")) { s.remember(heard, "stop reminders: none ringing, all kept"); s.say("Boss, no reminder is ringing right now. Your reminders are kept.", s::endInteraction); return; }
+        // "stop / dismiss / close the reminder" with none ringing deletes nothing: only "delete the reminder" guesses and asks.
+        if (!action.equals("delete")) { s.remember(heard, "stop reminder: none ringing, all kept"); s.say("Boss, no reminder is ringing right now. Your reminders are kept.", s::endInteraction); return; }
         if (mine.isEmpty()) { s.remember(heard, "no reminders to delete"); s.say("Boss, you have no reminders.", s::endInteraction); return; }
         org.json.JSONObject guess = Reminders.guess(mine, now);
         if (guess != null) { confirmDelete(heard, guess, now); return; }
-        s.say(Reminders.askWhich(mine, now), () -> s.listen(r -> {
-            org.json.JSONObject one = Reminders.pick(mine, r);
-            if (one == null) { s.remember(heard, "reminders kept: unclear which"); s.say("Okay Boss, I kept them all.", s::endInteraction); return; }
-            deleteOne(heard, one); // its words were said
-        }));
+        s.say(Reminders.askWhich(mine, now), () -> s.listen(r -> deletePicked(heard, mine, r, now)));
+    }
+
+    /**
+     * The answer to "which one should I delete?": "cancel", "keep them", "none" or an answer that fits none or several
+     * keeps them all; one reminder named by its words is deleted (and named), asking first when a single word named it.
+     */
+    private void deletePicked(String heard, List<org.json.JSONObject> among, List<String> said, long now) {
+        String by = Reminders.pickedBy(among, said);
+        org.json.JSONObject one = by == null ? null : Reminders.pick(among, java.util.Collections.singletonList(by));
+        if (one == null) { s.remember(heard, "reminders kept: unclear which"); s.say("Okay Boss, I kept them all.", s::endInteraction); return; }
+        if (Reminders.oneWord(by)) confirmDelete(heard, one, now);
+        else deleteOne(heard, one); // its words were said, so even a repeating one goes
     }
 
     /** Names the reminder and deletes it only on a yes. */

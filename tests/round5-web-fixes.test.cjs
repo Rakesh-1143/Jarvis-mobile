@@ -14,6 +14,11 @@ for (const t of ['how do I call a function in python', 'why is my battery draini
   'tell me a story about a phone call', 'send whatsapp to ravi saying call me', '', 'please explain how volume of a cone works',
   'call '.repeat(12)])
   assert.equal(R.looksLikePhoneAction(t), false, t);
+// Round 5 review: chat about calls never reaches the phone; real calls still do.
+for (const t of ['Call of Duty tips', 'call stack overflow', 'ring a bell', 'call center jobs near me', 'dial tips for beginners'])
+  assert.equal(R.looksLikePhoneAction(t), false, t);
+for (const t of ['call amma', 'dial ravi', 'call 9876543210', 'ring amma', 'call ravi kumar'])
+  assert.equal(R.looksLikePhoneAction(t), true, t);
 
 const calls = [];
 const bridge = (answer) => ({ runCommand(text) { calls.push(text); if (answer instanceof Error) throw answer; return answer; } });

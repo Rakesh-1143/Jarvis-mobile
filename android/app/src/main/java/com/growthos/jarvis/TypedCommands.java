@@ -5,7 +5,6 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
@@ -15,7 +14,8 @@ import org.json.JSONObject;
  * Phone actions typed in the app's chat ("call amma", "open camera", "battery", "torch on", "alarm 6:30", "timer 5 minutes",
  * "volume up"), done by the phone instead of going to the AI. Only this short list: anything else (messages, payments,
  * screen taps, settings) is left to the chat. A call only opens the dialer with the number, so the dialer is the
- * confirmation: nothing is rung without the user's tap.
+ * confirmation: nothing is rung without the user's tap. A typed call is done only for a phone number or a contact's
+ * whole name ("Call of Duty tips" and "call ravi tomorrow" are chat), and money or password apps are never opened.
  * Answers {"handled":true,"say":"..."} or {"handled":false} as a JSON string (the page's JarvisNative.runCommand contract).
  */
 final class TypedCommands {
@@ -55,11 +55,14 @@ final class TypedCommands {
     static String run(Context c, String text, Consumer<Intent> starter) {
         VoiceCommand cmd = allowed(text);
         if (cmd == null) return notHandled();
+        // A page calling again and again (a loop, a bad script) gets one phone action a second at most.
+        if (!takeTurn(android.os.SystemClock.elapsedRealtime())) return handled("One moment, Boss.");
         try {
             switch (cmd.type) {
                 case CALL: return call(c, cmd.target, starter);
                 case OPEN_APP: {
                     AppMatcher.App app = AppMatcher.match(cmd.target, LauncherApps.get(c));
+                    if (app != null && sensitiveApp(app.packageName)) return handled("Open that app yourself, Boss.");
                     Intent launch = app == null ? null : c.getPackageManager().getLaunchIntentForPackage(app.packageName);
                     if (launch == null) return notHandled(); // not an app on this phone: the chat answers
                     return open(c, launch, "Opening " + app.label + ".", starter);
@@ -86,28 +89,75 @@ final class TypedCommands {
         }
     }
 
-    /** "call amma mobile" / "call 98765 43210": opens the dialer with the number; the user taps Call. */
+    /** "call amma mobile" / "call 98765 43210": opens the dialer with the number; the user taps Call. Anything else: the chat. */
     private static String call(Context c, String who, Consumer<Intent> starter) {
-        String number = SpokenNumbers.phone(who);
-        String name;
-        if (number != null) name = SpokenNumbers.spaced(number);
-        else {
-            if (!Contacts.allowed(c)) return handled("Boss, please allow contacts in Jarvis setup, then ask me again.");
-            List<AppMatcher.App> people = Contacts.withNumbers(c);
-            List<AppMatcher.App> choices = AppMatcher.sameNameChoices(who, people);
-            if (!choices.isEmpty()) return handled(whichOne(who, choices));
-            AppMatcher.App p = AppMatcher.matchName(who, people);
-            if (p == null) {
-                List<String> labels = new ArrayList<>();
-                for (AppMatcher.App a : people) labels.add(a.label);
-                List<String> near = NameSuggest.similar(who, labels, 3);
-                return handled("Boss, I couldn't find " + who.trim() + " in your contacts." + (near.isEmpty() ? "" : " Did you mean " + String.join(" or ", near) + "?"));
-            }
-            number = p.packageName;
-            name = p.label + (p.kind.isEmpty() || "other".equals(p.kind) ? "" : " (" + p.kind + ")");
-        }
-        return open(c, dial(number), "Opening the dialer for " + name + ". Tap call to ring.", starter);
+        String[] plan = callPlan(who, Contacts.allowed(c), () -> Contacts.withNumbers(c));
+        if (plan == null) return notHandled();
+        if (plan[0] == null) return handled(plan[1]);
+        return open(c, dial(plan[0]), "Opening the dialer for " + plan[1] + ". Tap call to ring.", starter);
     }
+
+    /**
+     * What a typed call does: {number, name} to dial, {null, words} to answer (several people share the name), or null to
+     * leave it to the chat (no contacts permission, nobody fits, or only loosely: "call of duty tips", "ring a bell",
+     * "call ravi tomorrow"). Plain Java (unit-tested).
+     */
+    static String[] callPlan(String who, boolean contactsAllowed, java.util.function.Supplier<List<AppMatcher.App>> contacts) {
+        String number = SpokenNumbers.phone(who);
+        if (number != null) return new String[]{number, SpokenNumbers.spaced(number)};
+        if (!contactsAllowed || who == null) return null;
+        List<AppMatcher.App> people = contacts.get();
+        if (people == null || people.isEmpty()) return null;
+        List<AppMatcher.App> choices = AppMatcher.sameNameChoices(who, people);
+        if (!choices.isEmpty()) {
+            for (AppMatcher.App a : choices) if (!wholeName(who, a)) return null;
+            return new String[]{null, whichOne(who, choices)};
+        }
+        AppMatcher.App p = AppMatcher.matchName(who, people);
+        if (!wholeName(who, p)) return null;
+        return new String[]{p.packageName, p.label + (p.kind.isEmpty() || "other".equals(p.kind) ? "" : " (" + p.kind + ")")};
+    }
+
+    private static final String KIND_WORDS = "(?:mobile|cell|cellphone|phone|work|office|home|landline|number|no|on|at|his|her|their|the)";
+
+    /**
+     * True when every word typed names this contact ("ravi", "ravi kumar", "ravi's work number") or it is a family word
+     * the contact was matched by ("amma"): no leftover words ("tomorrow", "tips", "overflow") and no sound-alike guess.
+     */
+    static boolean wholeName(String who, AppMatcher.App p) {
+        if (p == null || who == null) return false;
+        String q = AppMatcher.norm(who.replaceAll("(?i)(\\p{L})['\u2019]s\\b", "$1")).replaceFirst("^(?:the|my|to)\\s+", "")
+                .replaceFirst("\\s+(?:garu|gaaru|ji|sir)$", "");
+        if (q.isEmpty()) return false;
+        if (AppMatcher.isRelationWord(q)) return true;
+        java.util.Set<String> label = new java.util.HashSet<>(java.util.Arrays.asList(AppMatcher.norm(p.label).split(" ")));
+        if (p.latin != null) label.addAll(java.util.Arrays.asList(AppMatcher.norm(p.latin).split(" ")));
+        String compactQ = q.replace(" ", "");
+        if (compactQ.equals(AppMatcher.norm(p.label).replace(" ", "")) || p.latin != null && compactQ.equals(AppMatcher.norm(p.latin).replace(" ", ""))) return true;
+        boolean kindSaid = AppMatcher.splitKind(who) != null, named = false;
+        for (String w : q.split(" ")) {
+            if (label.contains(w)) { named = true; continue; }
+            if (kindSaid && w.matches(KIND_WORDS)) continue;
+            return false;
+        }
+        return named;
+    }
+
+    /** Money, banking, trading and password apps: never opened from the typed chat (the voice path refuses them too). */
+    static boolean sensitiveApp(String pkg) { return pkg == null || WhatsAppSender.blocked(pkg) || WhatsAppSender.payApp(pkg); }
+
+    static final long TURN_MS = 1000L;
+    private static long lastTurn = -TURN_MS;
+
+    /** True when a typed phone action may run now: at most one per {@link #TURN_MS}. */
+    static synchronized boolean takeTurn(long now) {
+        if (!turnDue(lastTurn, now)) return false;
+        lastTurn = now;
+        return true;
+    }
+
+    /** Pure: the last action was at {@code last}; may one run at {@code now}? (A clock that went back allows it.) */
+    static boolean turnDue(long last, long now) { return now - last >= TURN_MS || now < last; }
 
     /** The dialer with the number filled in (ACTION_DIAL, never ACTION_CALL): nothing rings until the user taps Call. */
     static Intent dial(String number) {

@@ -189,9 +189,12 @@
     const PHONE_VERB_FIRST = /^(?:(?:hey|ok|okay)\s+)?(?:(?:jarvis|kalki)[,\s]+)?(?:please\s+)?(?:(?:can|could|will)\s+you\s+)?(?:call|dial|ring|open|launch)\b/i;
     const PHONE_DEVICE_WORD = /\b(?:battery|torch|flash\s?light|alarms?|timers?|volume)\b/i;
     const NOT_PHONE_ACTION = /\bwhats?\s?app\b|\b(?:how\s+(?:do|does|to|can)|why|explain|meaning|invent(?:ed|or)?|what\s+is\s+an?)\b/i;
+    // "Call of Duty tips", "call stack overflow", "ring a bell": chat about a call, not a call. The app also refuses
+    // anything that is not a phone number or a contact's whole name, so this only keeps obvious chat on the page.
+    const CHAT_ABOUT_CALLS = /^(?:call|dial|ring)\s+(?:of\b|stacks?\b|a\s+bell\b|centers?\b|centres?\b|graphs?\b|logs?\b)|\b(?:tips|tricks|guide|tutorial|overflow)\b/i;
     function looksLikePhoneAction(text) {
         const t = String(text || "").trim();
-        if (!t || t.length > 100 || t.split(/\s+/).length > 10 || NOT_PHONE_ACTION.test(t)) return false;
+        if (!t || t.length > 100 || t.split(/\s+/).length > 10 || NOT_PHONE_ACTION.test(t) || CHAT_ABOUT_CALLS.test(t)) return false;
         return PHONE_VERB_FIRST.test(t) || PHONE_DEVICE_WORD.test(t);
     }
     /** The app's reply when it did the phone action itself, otherwise "" (old app, not a phone action, or not handled). */

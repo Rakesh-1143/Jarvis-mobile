@@ -38,7 +38,7 @@ final class SystemControl {
     private static final Pattern LAST_APP = Pattern.compile("^(?:switch|go)\\s+(?:back\\s+)?to\\s+(?:the\\s+)?(?:last|previous)\\s+app$|^(?:last|previous) app$|^switch apps?$");
     private static final Pattern CLOSE_ALL = Pattern.compile("^(?:close|clear|kill|remove|stop)\\s+all\\s+(?:the\\s+|my\\s+)?(?:apps|recent apps|recents|open apps|running apps|background apps)$|^clear (?:the\\s+|my\\s+)?recents?(?: apps)?$");
     private static final Pattern CLOSE_APP = Pattern.compile("^(?:close|exit|quit|kill|force close|force stop)\\s+(?:the\\s+)?(.+?)(?:\\s+app)?$");
-    private static final Pattern NOT_APPS = Pattern.compile("(?:this |that |the )?(?:alarm|timer|notifications?|door|window|eyes|it all|everything|popup|pop up|pop-up|ad|ads|advertisement|dialog|dialog box|banner|offer|prompt|keyboard|tab|menu|full ?screen|full-screen|full screen mode)");
+    private static final Pattern NOT_APPS = Pattern.compile("(?:this |that |the |my )?(?:alarm|timer|reminders?|notifications?|door|window|eyes|it all|everything|popup|pop up|pop-up|ad|ads|advertisement|dialog|dialog box|banner|offer|prompt|keyboard|tab|menu|full ?screen|full-screen|full screen mode)");
     private static final String STREAM = "(ring|ringer|ringtone|alarm|alarms|notification|notifications|call|calls|media|music)";
     private static final Pattern STREAM_SET = Pattern.compile("^(?:set\\s+|make\\s+|put\\s+|turn\\s+)?(?:the\\s+|my\\s+)?" + STREAM + "\\s+volume\\s+(?:to\\s+|at\\s+)?(\\d{1,3})\\s*(?:%|percent|per cent)?$");
     private static final Pattern STREAM_STEP = Pattern.compile("^(?:the\\s+|my\\s+)?" + STREAM + "\\s+volume\\s+(up|down|max|full|maximum|mute|off|zero|higher|lower)$"
