@@ -177,6 +177,11 @@ final class OwnerVoice {
         return s;
     }
 
+    /** Like {@link #score}, but {@link SpeakerCheck#TOO_SHORT} for a command with too little voice to judge. */
+    static float commandScore(Context c, SpeakerCheck.Profile p, short[] pcm, int len, float need) {
+        return SpeakerCheck.tooShortToJudge(pcm, len, WakeWordEngine.CHUNK) ? SpeakerCheck.TOO_SHORT : score(c, p, pcm, len, need);
+    }
+
     /** The score needed for this sound: lower in a loud room (see {@link SpeakerCheck#needed}). */
     static float needed(SpeakerCheck.Profile p, short[] pcm, int len, float roomDb) {
         short[] v = SpeakerCheck.voiced(pcm, len, WakeWordEngine.CHUNK);
@@ -195,6 +200,8 @@ final class OwnerVoice {
                 return String.format(Locale.US, "voice %.0f dBFS is not clearly louder than the room (%.0f dBFS)", voice, roomDb);
         }
         if (p == null) return null;
+        // A clipped or very quick "Hey Jarvis" can't be judged: with voice ID on it doesn't wake Jarvis (say it again).
+        if (SpeakerCheck.tooShortToJudge(clip, clip.length, WakeWordEngine.CHUNK)) { lastScore = SpeakerCheck.TOO_SHORT; lastAccepted = false; return "too little voice to check it's you"; }
         float need = needed(p, clip, clip.length, roomDb);
         float score = score(c, p, clip, clip.length, need);
         android.util.Log.i("JarvisWake", String.format(Locale.US, "voice ID: match %.2f, needs %.2f", score, need));

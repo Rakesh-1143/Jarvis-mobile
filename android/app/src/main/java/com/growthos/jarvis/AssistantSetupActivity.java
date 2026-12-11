@@ -425,7 +425,8 @@ public final class AssistantSetupActivity extends Activity {
                 WakeWordService.liveDb, WakeWordService.liveDb < -85 ? " (silent?)" : "", WakeWordService.liveScore, WakeWordService.bestScore, WakeWordService.liveMatch, WakeWordService.bestMatch);
         if (!WakeWordService.engineInfo.isEmpty()) s += "\nEngine: " + WakeWordService.engineInfo;
         float id = OwnerVoice.lastScore;
-        if (!Float.isNaN(id)) s += String.format(Locale.US, "\nVoice ID, last check: %.2f · %s", id, OwnerVoice.lastAccepted ? "you" : "not you, ignored");
+        if (id == SpeakerCheck.TOO_SHORT) s += "\nVoice ID, last check: too short to tell, ignored (say \"Hey Jarvis\" a little slower)";
+        else if (!Float.isNaN(id)) s += String.format(Locale.US, "\nVoice ID, last check: %.2f · %s", id, OwnerVoice.lastAccepted ? "you" : "not you, ignored");
         liveView.setText(s);
         liveText = s.replace("\n", " · ");
         ui.postDelayed(liveTick, 500);

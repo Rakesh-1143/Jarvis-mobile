@@ -27,6 +27,18 @@ final class Speech {
         s.ownSoundUntil = SystemClock.elapsedRealtime() + WakeWordService.ECHO_TAIL_MS;
     }
 
+    /**
+     * "Hey Jarvis" over Jarvis's own voice that voice ID couldn't confirm: stop talking, take no command.
+     * The owner says "Hey Jarvis" again (now checked properly) to give one.
+     */
+    void hush() {
+        if (s.mode != WakeWordService.Mode.RESPONDING || s.stopping) return;
+        s.remember("", "stopped talking: \"Hey Jarvis\" over my voice couldn't be checked as yours; say it again for a command");
+        stopTalking();
+        s.turn++;
+        s.endInteraction();
+    }
+
     void phoneVoice(String text) {
         if (!s.ttsReady || s.tts == null || text == null) { s.main.post(this::speechFinished); return; }
         try { s.tts.setSpeechRate(WakeWordService.prefs(s).getFloat(WakeWordService.KEY_RATE, 1.0f)); } catch (Exception ex) { ErrorLog.ignored("Speech.phoneVoice", ex); }

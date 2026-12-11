@@ -231,4 +231,13 @@ public class LessonsTest {
         String said = Lessons.speak(b);
         assertTrue(said, said.startsWith("You taught me 1 lesson. Lesson 1: when you say lights, I turn on the torch."));
     }
+
+    @Test public void anExactMatchOnlyOnALowerGuessAsksFirst() {
+        Lessons.Book b = new Lessons.Book();
+        b.teach("play music", "", "open spotify", 1);
+        Lessons.Match m = b.match(Arrays.asList("play news", "play music"));
+        assertNotNull(m);
+        assertEquals(Lessons.Fit.PARTIAL, m.fit);
+        assertEquals(Lessons.Fit.EXACT, b.match(Arrays.asList("play music", "play news")).fit);
+    }
 }

@@ -54,7 +54,8 @@ final class Conversation {
             return;
         }
         // A routine the owner made ("good night") wins over everything else: they chose that name.
-        for (String g : guesses) {
+        // Only the top guesses: a far-off 4th or 5th guess must not run a routine the owner didn't ask for.
+        for (String g : guesses.subList(0, Math.min(VoiceUnlock.SECRET_GUESSES, guesses.size()))) {
             List<String> routine = g == null ? null : Routines.find(s, g);
             if (routine != null && !routine.isEmpty()) { s.session.touch(SystemClock.elapsedRealtime()); s.commands.runRoutine(g, routine, guesses); return; }
         }

@@ -350,10 +350,6 @@ final class ScheduledMessages {
     static boolean tooLate(long firedAt, long now) { return firedAt > 0 && now - firedAt > UNLOCK_WAIT_MS; }
 
     /**
-     * Whether a WhatsApp notification title is the one-to-one chat with this contact: "Ravi Kumar" or
-     * "Ravi Kumar (3 messages)" for "Ravi Kumar", ignoring case. Never a near match: a reply must go to the exact person.
-     */
-    /**
      * Whether a WhatsApp notification's chat id (its shortcut id, tag or key, which hold "919876543210@s.whatsapp.net"
      * for a one-to-one chat) is this phone number: TRUE or FALSE, or null when none of them holds a chat id. Two
      * contacts with the same name must never get each other's message, so a different number always loses.
@@ -372,6 +368,10 @@ final class ScheduledMessages {
         return null;
     }
 
+    /**
+     * Whether a WhatsApp notification title is the one-to-one chat with this contact: "Ravi Kumar" or
+     * "Ravi Kumar (3 messages)" for "Ravi Kumar", ignoring case. Never a near match: a reply must go to the exact person.
+     */
     static boolean sameChat(String title, String name) {
         if (title == null || name == null) return false;
         String t = title.replaceFirst("\\s*\\(\\d+\\s+(?:new\\s+)?messages?\\)\\s*$", "").trim();

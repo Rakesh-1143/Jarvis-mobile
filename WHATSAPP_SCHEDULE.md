@@ -25,7 +25,7 @@ A time **inside the words** stays part of the message and is sent now as usual: 
    - Screen off: turns it on. Lock screen without a PIN, or kept open by Smart Lock: dismissed. **Locked with a PIN or fingerprint**: see "Sending while the phone is locked" below.
    - Opens the WhatsApp chat with the words typed; Jarvis control (accessibility) presses Send only when the message box holds exactly those words (the same safety as voice messages).
    - Result: a "Sent to Ravi" notification, or "Not sent to Ravi: tap to send" which opens the chat with the words ready. A phone that was locked goes back to the home screen and locks again.
-5. **Failures handled**: WhatsApp not installed; Jarvis control off (a tap-to-send notification instead); contact not found or ambiguous (asked at setup time); a payment app opened (Jarvis control turns itself off as before, the message falls back to tap-to-send); phone locked; phone off at that time.
+5. **Failures handled**: WhatsApp not installed; Jarvis control off (sent as a reply to that person's WhatsApp notification when there is one, after the same 10-second Cancel countdown; otherwise a tap-to-send notification); contact not found or ambiguous (asked at setup time); a payment app opened (Jarvis control turns itself off as before, the message falls back to tap-to-send); phone locked; phone off at that time.
 
 ## Sending while the phone is locked
 

@@ -139,7 +139,9 @@ final class Speed {
      */
     static String liveAnswer(Context c, GeminiClient.Brain brain, Future<String> early, String heard, String name, String city, Runnable searching) {
         if (brain != null && brain.actions.isEmpty() && brain.live) {
-            if (early != null) return result(early, 25000);
+            String got = early != null ? result(early, 25000) : null;
+            if (got != null) return got;
+            // No early search, or it failed: search now (once more), so a live question still gets its answer.
             if (searching != null) searching.run();
             return GeminiClient.askLive(c, heard, name, city);
         }

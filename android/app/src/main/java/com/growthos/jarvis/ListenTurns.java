@@ -45,7 +45,9 @@ final class ListenTurns {
         final boolean quiet = s.fastQuiet;
         // Voice ID: someone else talking. In conversation mode (no "Hey Jarvis" this turn) Jarvis just keeps waiting
         // for the owner; after the owner's own "Hey Jarvis" only a clearly different voice is turned away.
-        if (!words.isEmpty() && !Float.isNaN(voice) && !SpeakerCheck.commandOk(voice, need, !quiet)) {
+        // Too short to judge: fine right after the owner's checked "Hey Jarvis", never in conversation mode (no wake word).
+        boolean shortAfterWake = voice == SpeakerCheck.TOO_SHORT && !quiet;
+        if (!words.isEmpty() && !Float.isNaN(voice) && !shortAfterWake && !SpeakerCheck.commandOk(voice, need, !quiet)) {
             s.remember(words, String.format(java.util.Locale.US, "ignored: not the owner's voice (match %.2f, needs %.2f)", voice, quiet ? need : need - SpeakerCheck.AFTER_WAKE_SLACK));
             if (quiet) { s.talk.quietMiss(); return; }
             s.say("Sorry Boss, that didn't sound like you, so I ignored it.", s::endInteraction);

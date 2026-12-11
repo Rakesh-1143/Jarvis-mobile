@@ -139,7 +139,8 @@ final class Lessons {
 
         /** The lesson for what was heard: the same words (EXACT), similar words (PARTIAL, ask first), or null. */
         Match match(List<String> guesses) {
-            Match partial = null;
+            Match partial = null, lowerExact = null;
+            String topKey = "";
             double bestScore = 0;
             if (guesses == null) return null;
             boolean best = true;
@@ -147,17 +148,24 @@ final class Lessons {
                 if (g == null) continue;
                 String k = key(g);
                 if (k.isEmpty()) continue;
+                if (best) topKey = k;
                 for (int i = lessons.size() - 1; i >= 0; i--) {
                     Lesson l = lessons.get(i);
                     String lk = key(l.when);
-                    if (lk.equals(k)) return new Match(l, Fit.EXACT);
+                    // Exact on the best guess: use it. Exact only on a lower guess that doesn't sound like the best one
+                    // ("play news" heard, "play music" taught): the owner may have said something else, so ask first.
+                    // A lower guess counts as exact only when the best guess sounds like it ("lay some music"), a mishearing.
+                    if (lk.equals(k)) {
+                        if (best || closeness(topKey, lk) >= PARTIAL_AT) return new Match(l, Fit.EXACT);
+                        if (lowerExact == null) lowerExact = new Match(l, Fit.PARTIAL);
+                    }
                     // Only the recognizer's best guess may half-match: the others are often far off.
                     double s = best ? closeness(k, lk) : 0;
                     if (s > bestScore) { bestScore = s; partial = new Match(l, Fit.PARTIAL); }
                 }
                 best = false;
             }
-            return bestScore >= PARTIAL_AT ? partial : null;
+            return bestScore >= PARTIAL_AT ? partial : lowerExact;
         }
 
         /** Lessons for the AI, most relevant to these words first, one per line; "" when none. */
@@ -522,7 +530,7 @@ final class Lessons {
      */
     static synchronized String forCheck(Context c, List<String> guesses) {
         Match m = load(c).match(guesses);
-        if (m == null) return "";
+        if (m == null || m.fit != Fit.EXACT) return "";
         Lesson l = m.lesson;
         return l.when + " " + (l.replays() ? String.join(" ", l.steps) : l.meaning);
     }

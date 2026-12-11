@@ -19,10 +19,30 @@ import org.json.JSONObject;
  */
 public final class SendWhenUnlockedActivity extends Activity {
     private String id;
+    /** The screen now showing, if any (main thread only). */
+    private static java.lang.ref.WeakReference<SendWhenUnlockedActivity> shown = new java.lang.ref.WeakReference<>(null);
+
+    /** The phone was unlocked (fingerprint while this showed, or any other way): close the screen. */
+    static void closeShown() {
+        SendWhenUnlockedActivity a = shown.get();
+        if (a != null && !a.isFinishing()) a.finish();
+    }
+
+    /** That message was cancelled elsewhere (the notification's Cancel): close the screen if it shows that one. */
+    static void closeIfShowing(String messageId) {
+        SendWhenUnlockedActivity a = shown.get();
+        if (a != null && messageId != null && messageId.equals(a.id)) a.finish();
+    }
+
+    @Override protected void onDestroy() {
+        if (shown.get() == this) shown.clear();
+        super.onDestroy();
+    }
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true); }
+        shown = new java.lang.ref.WeakReference<>(this);
         show(getIntent());
     }
 

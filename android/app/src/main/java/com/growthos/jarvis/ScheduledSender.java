@@ -96,6 +96,7 @@ final class ScheduledSender {
         waitingUnlock.remove(id);
         waitingForUnlock = !waitingUnlock.isEmpty();
         cancelNotification(c, id);
+        SendWhenUnlockedActivity.closeIfShowing(id);
         if (found) ScheduledLog.add(c, id, r == null ? "" : r.optString("to"), "cancelled");
         if (active.isEmpty()) { stopUnlockWait(c); release(); }
         return found;
@@ -163,8 +164,10 @@ final class ScheduledSender {
             }
             active.put(id, r);
             log(app, r, "Jarvis was restarted while sending: carrying on");
-            if (r.optBoolean("waitUnlock")) waitForUnlock(app, r);
-            else { holdCpu(app); main.postDelayed(() -> attempt(app, id, 0), 3000); }
+            // Check the lock and Jarvis control again: the phone may have been unlocked meanwhile (no unlock event will come).
+            r.remove("waitUnlock");
+            holdCpu(app);
+            main.postDelayed(() -> attempt(app, id, 0), 3000);
         }
     }
 
@@ -316,6 +319,7 @@ final class ScheduledSender {
     /** The phone was unlocked: send what was waiting (or, if it waited too long, offer "tap to send"). */
     static void unlocked(Context c) {
         Context app = c.getApplicationContext();
+        SendWhenUnlockedActivity.closeShown(); // its job is done: the phone is open
         if (waitingUnlock.isEmpty()) return;
         List<String> ids = new ArrayList<>(waitingUnlock);
         waitingUnlock.clear();

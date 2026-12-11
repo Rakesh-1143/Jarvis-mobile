@@ -185,4 +185,24 @@ public class SpeakerCheckTest {
         p.clear();
         assertEquals(0, p.tail(5).length);
     }
+
+    private static short[] clip(int loudChunks, int quietChunks) {
+        short[] pcm = new short[(loudChunks + quietChunks) * 1280];
+        Random r = new Random(7);
+        for (int i = 0; i < loudChunks * 1280; i++) pcm[i] = (short) (r.nextGaussian() * 6000);
+        for (int i = loudChunks * 1280; i < pcm.length; i++) pcm[i] = (short) (r.nextGaussian() * 30);
+        return pcm;
+    }
+
+    @Test public void tooLittleVoiceCantBeJudgedSoItIsNotLetThrough() {
+        short[] quick = clip(3, 17); // 0.24 s of voice in 1.6 s
+        assertTrue(SpeakerCheck.tooShortToJudge(quick, quick.length, 1280));
+        short[] full = clip(10, 10); // 0.8 s of voice
+        assertFalse(SpeakerCheck.tooShortToJudge(full, full.length, 1280));
+        short[] silence = clip(0, 20);
+        assertFalse(SpeakerCheck.tooShortToJudge(silence, silence.length, 1280));
+        // The "too short" score fails every check on its own.
+        assertFalse(SpeakerCheck.commandOk(SpeakerCheck.TOO_SHORT, 0.35f, true));
+        assertFalse(SpeakerCheck.isOwner(SpeakerCheck.TOO_SHORT, 0.20f));
+    }
 }

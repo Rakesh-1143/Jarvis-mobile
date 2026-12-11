@@ -36,6 +36,18 @@ final class SpeakerCheck {
     static final float AFTER_WAKE_SLACK = 0.10f;
     /** Less voiced sound than this (0.5 s at 16 kHz) is too little to judge. */
     static final int MIN_VOICED_SAMPLES = 8000;
+    /**
+     * The "score" for sound with voice but too little of it to judge (see {@link #MIN_VOICED_SAMPLES}). Unlike NaN
+     * (the check couldn't run at all, e.g. the model failed, which lets the sound through so Jarvis is never deaf),
+     * this fails every check, except a command right after the owner's own checked "Hey Jarvis".
+     */
+    static final float TOO_SHORT = -2f;
+
+    /** True when there is voice in the sound but too little to tell whose it is. */
+    static boolean tooShortToJudge(short[] pcm, int len, int chunk) {
+        int v = voiced(pcm, len, chunk).length;
+        return v > 0 && v < MIN_VOICED_SAMPLES;
+    }
     /** Enrollment needs at least this many good samples. */
     static final int MIN_SAMPLES = 3;
 

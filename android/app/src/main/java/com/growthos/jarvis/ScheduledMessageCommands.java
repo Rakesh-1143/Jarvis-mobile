@@ -102,7 +102,7 @@ final class ScheduledMessageCommands {
                 s.remember(heard, "scheduled WhatsApp to " + person.label + " " + ScheduledMessages.describe(at, t));
                 StringBuilder b = new StringBuilder("Done, Boss. I'll send it ").append(ScheduledMessages.describe(at, t)).append(".");
                 android.app.KeyguardManager km = (android.app.KeyguardManager) s.getSystemService(android.content.Context.KEYGUARD_SERVICE);
-                if (!WhatsAppSender.isOn(s)) b.append(" Jarvis control is off, so I'll show a notification and you tap send. Turn on Jarvis control in Jarvis setup to send it by itself.");
+                if (!WhatsAppSender.isOn(s)) b.append(" Jarvis control is off. If they have a WhatsApp notification on your phone then, I'll send it as a reply to it by itself; otherwise I'll show a notification and you tap send. Turn on Jarvis control in Jarvis setup to always send it by itself.");
                 else if (!WhatsAppSender.running()) b.append(" Jarvis control is switched on but Android has stopped it. Turn it off and on again in accessibility settings, or I can't press send.");
                 else if (km != null && km.isKeyguardSecure()) b.append(" If your phone is locked with a PIN then, I'll turn the screen on and send it the moment you unlock.");
                 if (!saved.optBoolean("exact", true)) b.append(" It may be a few minutes late until you allow alarms and reminders in Jarvis setup.");

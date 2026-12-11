@@ -232,8 +232,7 @@ public final class WakeWordService extends Service {
         instance = this;
         MyVoice.warmUp(this);
         FastEars.warmUp(this);
-        // A scheduled WhatsApp message Android interrupted (the app was killed mid-countdown): carry on with it now,
-        // not only after a reboot or when Jarvis control reconnects (it may be off).
+        // A scheduled WhatsApp message interrupted when Android killed the app: carry on (Jarvis control may be off).
         try { ScheduledSender.resume(this); } catch (Exception ex) { ErrorLog.ignored("WakeWordService.resume", ex); }
         try { registerReceiver(unlockReceiver, new android.content.IntentFilter(Intent.ACTION_USER_PRESENT)); } catch (Exception ex) { ErrorLog.ignored("WakeWordService.onCreate", ex); }
         try {
@@ -432,7 +431,7 @@ public final class WakeWordService extends Service {
                             // Voice ID: was this command the owner's? (NaN = not checked: voice ID off, or too little sound.)
                             SpeakerCheck.Profile p = owner;
                             final float need = p == null ? 0f : OwnerVoice.needed(p, cmd, cmdLen, engine.backgroundDb());
-                            final float voice = p != null && !words.isEmpty() ? OwnerVoice.score(this, p, cmd, cmdLen, need) : Float.NaN;
+                            final float voice = p == null || words.isEmpty() ? Float.NaN : OwnerVoice.commandScore(this, p, cmd, cmdLen, need);
                             final String w = words;
                             main.post(() -> ears.fastResult(w, voice, need));
                         }
@@ -471,16 +470,15 @@ public final class WakeWordService extends Service {
                     if (confirmed == null) continue;
                     gate.confirmed(now);
                 } else if (verdict != WakeGate.Verdict.WAKE) continue;
-                // Voice ID and noisy place mode: "Hey Jarvis" from someone else, or from across a loud room, is ignored.
-                // Voice ID and noisy place mode: "Hey Jarvis" from someone else, or from across a loud room, is ignored.
+                // Voice ID and noisy place mode: others' or far-off "Hey Jarvis" is ignored; over Jarvis's voice it only hushes it.
                 String turnedAway = owner == null && !noisyOn ? null : OwnerVoice.wakeGate(this, owner, noisyOn, preroll.tail(OwnerVoice.WAKE_CHECK_CHUNKS), engine.backgroundDb());
                 ListenPolicy.WakeAction action = ListenPolicy.afterVoiceCheck(turnedAway == null, mode == Mode.RESPONDING && (speakingId != null || echo), bargeOn);
                 if (action != ListenPolicy.WakeAction.WAKE) {
-                    Log.i(TAG, (action == ListenPolicy.WakeAction.HUSH ? "wake over Jarvis's voice, unverified: only stopping the talk: " : "wake ignored: ") + turnedAway);
+                    Log.i(TAG, (action == ListenPolicy.WakeAction.HUSH ? "unverified wake over my voice, only hushing: " : "wake ignored: ") + turnedAway);
                     gate.quietFrom(now);
                     engine.reset();
                     if (confirmed != null) confirmed.close();
-                    if (action == ListenPolicy.WakeAction.HUSH) main.post(this::hush);
+                    if (action == ListenPolicy.WakeAction.HUSH) main.post(speech::hush);
                     continue;
                 }
                 Log.i(TAG, String.format(Locale.US, "wake: model score %.2f, voice match %.2f, loudness %.0f dBFS", score, match, liveDb));
@@ -677,18 +675,6 @@ public final class WakeWordService extends Service {
         remember("", "interrupted by \"Hey Jarvis\"");
         speech.stopTalking();
         onWake(score);
-    }
-
-    /**
-     * "Hey Jarvis" over Jarvis's own voice that voice ID couldn't confirm: stop talking, take no command.
-     * The owner says "Hey Jarvis" again (now checked properly) to give one.
-     */
-    private void hush() {
-        if (mode != Mode.RESPONDING || stopping) return;
-        remember("", "stopped talking: \"Hey Jarvis\" over my voice couldn't be checked as yours; say it again for a command");
-        speech.stopTalking();
-        turn++;
-        endInteraction();
     }
 
     /** Used by VoiceBus.interrupt(). */
