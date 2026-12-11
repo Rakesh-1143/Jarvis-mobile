@@ -1,7 +1,8 @@
 // The optional KALKI desktop agent: pairing with the one-time code it prints, and the approve-first cards for
 // opening Calculator, the text editor or a browser tab on that computer. Nothing runs on the computer until the
 // person taps Approve. The session token is kept in sessionStorage: it survives a reload or moving between KALKI pages in
-// this tab, ends when the tab closes, is never put in localStorage, and is cleared on Disconnect or when the agent refuses it.
+// this tab, is forgotten when the tab closes, is never put in localStorage, and is cleared on Disconnect or when the agent refuses it.
+// Closing the tab does not unpair the agent itself: a new tab gets "already paired" until a new code is made (type n there).
 // Works in the browser (window.KalkiDesktop) and in Node for the tests (module.exports).
 (function (root) {
     "use strict";
@@ -50,7 +51,7 @@
                 setStatus("Paired in this browser tab. Each desktop action still needs approval.", "connected");
                 refreshPending(true);
             } catch (error) {
-                const message = error?.message && error.message !== "Failed to fetch"
+                const message = error?.message && !isNetworkError(error)
                     ? error.message
                     : "Could not reach the agent. Start it on this computer, allow local-network access, and try again.";
                 setStatus(message, "error");
@@ -145,7 +146,12 @@
                     card.dataset.desktopState = "completed";
                     status.textContent = result;
                 } catch (error) {
-                    status.textContent = error.message || "Desktop action failed. Nothing else was attempted.";
+                    status.textContent = isNetworkError(error)
+                        ? "Desktop agent not reachable. Start it, then tap Approve again."
+                        : (error?.message || "Desktop action failed. Nothing else was attempted.");
+                    // Let the person try again or cancel. Approve stays off only when this tab has no pairing left.
+                    approve.disabled = !token;
+                    cancel.disabled = false;
                 }
             });
             chatBox.appendChild(card);
@@ -190,6 +196,12 @@
         409: `The desktop agent is already paired, probably with an earlier page. ${NEW_CODE_HINT} (This unpairs the old page.)`,
         410: `That pairing code expired (codes last 5 minutes). ${NEW_CODE_HINT}`
     };
+    // fetch rejects with a TypeError ("Failed to fetch", "Load failed", "NetworkError…") or an AbortError when nothing answers.
+    function isNetworkError(error) {
+        if (!error) return false;
+        if (error.name === "TypeError" || error.name === "AbortError" || error instanceof TypeError) return true;
+        return /failed to fetch|load failed|networkerror|network request failed|aborted/i.test(String(error.message || ""));
+    }
     function sessionStore() {
         try { return root.sessionStorage || null; } catch (error) { console.warn("Tab storage unavailable:", error && error.message); return null; }
     }
@@ -197,7 +209,7 @@
         try { return (storage && storage.getItem(TOKEN_KEY)) || null; } catch (error) { console.warn("Tab storage unreadable:", error && error.message); return null; }
     }
 
-    const api = { create, TOKEN_KEY };
+    const api = { create, TOKEN_KEY, isNetworkError };
     if (typeof module === "object" && module.exports) module.exports = api;
     else root.KalkiDesktop = api;
 })(typeof window !== "undefined" ? window : globalThis);

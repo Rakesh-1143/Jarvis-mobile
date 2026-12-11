@@ -845,3 +845,7 @@ html.kalki-lite body[data-voice="active"] .orb-ring { animation: orb-ripple 1.6s
 .msg-action { display: inline-flex; margin: 10px 8px 0 0; min-height: 30px; padding: 5px 12px; border: 1px solid var(--line-strong, var(--line)); border-radius: 999px; background: rgba(143,125,255,.12); color: #fff; font-size: 12px; }
 .ai-plan-steps { margin: 10px 0 0; padding-left: 20px; color: #dfe2e9; font-size: 13px; line-height: 1.5; }
 .ai-plan-status { color: var(--muted); font-size: 12px; min-height: 18px; margin: 8px 0 0; }
+
+/* The closed side menu is hidden, not just moved off screen, so keyboards and screen readers skip it (index.html also sets inert). */
+.side-sheet { visibility: hidden; transition: transform .22s ease, visibility 0s linear .22s; }
+.menu-open .side-sheet { visibility: visible; transition: transform .22s ease, visibility 0s; }

@@ -23,7 +23,11 @@ final class DeviceCommands {
     /** WEATHER with message "tomorrow" (target = city or ""), or null. */
     static VoiceCommand weatherTomorrow(String t) {
         Matcher m = WEATHER_TOMORROW.matcher(t);
-        if (!m.matches()) return null;
+        if (!m.matches()) {
+            // "is it going to rain in pune tomorrow", "delhi weather tomorrow": other wordings of tomorrow's forecast.
+            VoiceCommand ask = WeatherAsk.parse(t);
+            return ask != null && "tomorrow".equals(ask.message) ? ask : null;
+        }
         String city = null;
         for (int g = 1; g <= m.groupCount() && city == null; g++) city = m.group(g);
         return new VoiceCommand(VoiceCommand.Type.WEATHER, city == null ? "" : city.trim(), "tomorrow");
@@ -189,6 +193,10 @@ final class DeviceCommands {
         if (m.matches()) return new VoiceCommand(VoiceCommand.Type.NAVIGATE, (m.group(1) != null ? m.group(1) : m.group(2)).trim());
         VoiceCommand tomorrow = weatherTomorrow(t);
         if (tomorrow != null) return tomorrow;
+        // "delhi weather", "weather mumbai", "how's the weather today", "is it raining in pune": everyday wordings,
+        // first so "will it rain in chennai today" asks about chennai, not "chennai today".
+        VoiceCommand ask = WeatherAsk.parse(t);
+        if (ask != null) return ask;
         m = VoiceCommand.WEATHER.matcher(t);
         if (m.matches()) { String city = m.group(1) != null ? m.group(1) : m.group(2); return new VoiceCommand(VoiceCommand.Type.WEATHER, city == null ? "" : city.trim()); }
         if (VoiceCommand.FEELS.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.WEATHER, "");

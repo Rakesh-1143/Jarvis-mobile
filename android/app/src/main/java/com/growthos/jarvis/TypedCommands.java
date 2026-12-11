@@ -93,19 +93,21 @@ final class TypedCommands {
     private static String call(Context c, String who, Consumer<Intent> starter) {
         String[] plan = callPlan(who, Contacts.allowed(c), () -> Contacts.withNumbers(c));
         if (plan == null) return notHandled();
+        if (plan[0] == null && NEEDS_CONTACTS.equals(plan[1])) return needsContacts(who);
         if (plan[0] == null) return handled(plan[1]);
         return open(c, dial(plan[0]), "Opening the dialer for " + plan[1] + ". Tap call to ring.", starter);
     }
 
     /**
-     * What a typed call does: {number, name} to dial, {null, words} to answer (several people share the name), or null to
-     * leave it to the chat (no contacts permission, nobody fits, or only loosely: "call of duty tips", "ring a bell",
-     * "call ravi tomorrow"). Plain Java (unit-tested).
+     * What a typed call does: {number, name} to dial, {null, words} to answer (several people share the name),
+     * {null, {@link #NEEDS_CONTACTS}} when it looks like a name but Contacts isn't allowed yet, or null to leave it to the
+     * chat (nobody fits, or only loosely: "call of duty tips", "ring a bell", "call ravi tomorrow"). Plain Java (unit-tested).
      */
     static String[] callPlan(String who, boolean contactsAllowed, java.util.function.Supplier<List<AppMatcher.App>> contacts) {
         String number = SpokenNumbers.phone(who);
         if (number != null) return new String[]{number, SpokenNumbers.spaced(number)};
-        if (!contactsAllowed || who == null) return null;
+        if (who == null) return null;
+        if (!contactsAllowed) return looksLikeName(who) ? new String[]{null, NEEDS_CONTACTS} : null;
         List<AppMatcher.App> people = contacts.get();
         if (people == null || people.isEmpty()) return null;
         List<AppMatcher.App> choices = AppMatcher.sameNameChoices(who, people);
@@ -117,6 +119,50 @@ final class TypedCommands {
         if (!wholeName(who, p)) return null;
         return new String[]{p.packageName, p.label + (p.kind.isEmpty() || "other".equals(p.kind) ? "" : " (" + p.kind + ")")};
     }
+
+    /** The second part of a {@link #callPlan} that waits for the Contacts permission. */
+    static final String NEEDS_CONTACTS = "needs-contacts";
+    /** The answer when Contacts stays off. */
+    static final String CONTACTS_DENIED = "Allow Contacts so I can call people by name.";
+    /** Words after "call" that make it chat rather than a name ("call the police", "call ravi tomorrow"). */
+    private static final java.util.Set<String> NOT_NAME_WORDS = new java.util.HashSet<>(java.util.Arrays.asList(
+            "the", "a", "an", "of", "it", "this", "that", "these", "those", "some", "any", "my", "your", "me", "him", "her", "them", "us",
+            "back", "again", "now", "today", "tomorrow", "tonight", "later", "soon", "morning", "evening", "afternoon", "night", "please",
+            "tips", "tricks", "guide", "stack", "overflow", "function", "method", "api", "police", "ambulance", "bell", "duty", "center",
+            "centre", "log", "logs", "graph", "graphs", "and", "or", "to", "for", "with", "on", "at", "in", "about", "when", "if",
+            "customer", "care", "support", "service", "helpline", "emergency", "recording", "recordings", "history", "settings", "waiting"));
+
+    /**
+     * True for 1 to 3 words of letters only that could be a contact's name ("amma", "ravi kumar"), so a typed call can ask
+     * for Contacts instead of going to the chat. Plain Java (unit-tested).
+     */
+    static boolean looksLikeName(String who) {
+        if (who == null) return false;
+        String q = who.trim().toLowerCase(Locale.ROOT).replaceFirst("^my\\s+", ""); // "call my mom"
+        // Letters with their marks, so names in Indian scripts count too ("అమ్మ", "अम्मा").
+        if (!q.matches("\\p{L}[\\p{L}\\p{M}]*(?:\\s+\\p{L}[\\p{L}\\p{M}]*){0,2}")) return false;
+        for (String w : q.split("\\s+")) if (NOT_NAME_WORDS.contains(w)) return false;
+        return true;
+    }
+
+    /** {"handled":true,"say":"…","needsContacts":true}: the app asks for Contacts, then runs the same text again. */
+    static String needsContacts(String who) {
+        try {
+            return new JSONObject().put("handled", true).put("say", "Allow Contacts and I'll open the dialer for " + who.trim() + ".")
+                    .put("needsContacts", true).toString();
+        } catch (org.json.JSONException e) { ErrorLog.ignored("TypedCommands.needsContacts", e); return notHandled(); }
+    }
+
+    /** What a {@link #run} answer says, or null when it wasn't handled. */
+    static String sayOf(String answer) {
+        try {
+            JSONObject o = new JSONObject(answer == null ? "{}" : answer);
+            return o.optBoolean("handled") ? o.optString("say", "") : null;
+        } catch (org.json.JSONException e) { ErrorLog.ignored("TypedCommands.sayOf", e); return null; }
+    }
+
+    /** True for a {@link #run} answer that waits for the Contacts permission. */
+    static boolean wantsContacts(String answer) { return answer != null && answer.contains("\"needsContacts\":true"); }
 
     private static final String KIND_WORDS = "(?:mobile|cell|cellphone|phone|work|office|home|landline|number|no|on|at|his|her|their|the)";
 

@@ -193,7 +193,7 @@ public final class VoiceCommand {
         String plain = Phrasings.rewrite(t), said = Spoken.numbers(t), plainSaid = Phrasings.rewrite(said);
         if (!plain.equals(t)) { VoiceCommand p = parseText(plain); if (p.type != Type.UNKNOWN) return p; }
         if (!plainSaid.equals(said)) { VoiceCommand p = parseText(plainSaid); if (p.type != Type.UNKNOWN) return p; } // "… for ten minutes to …"
-        VoiceCommand v = parseText(t);
+        VoiceCommand v = parseText(Spoken.mixedLengths(t)); // "in 1 hour 30 minutes" is one length, not "1 hour" + words
         // "open/start …" is a catch-all, so "start a timer for two minutes" still deserves the number-word try.
         if (v.type != Type.UNKNOWN && v.type != Type.OPEN_APP) return v;
         // Numbers said as words: "set a timer for five minutes", "wake me up at half past six".

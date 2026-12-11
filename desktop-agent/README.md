@@ -34,7 +34,7 @@ python3 -m unittest discover -s desktop-agent -p 'test_*.py' -v
 
 - The server binds only to `127.0.0.1:43187`, and browser requests are accepted only from the exact origin `https://rakesh-1143.github.io`.
 - Pairing uses a random one-time code with a five-minute expiry and a five-attempt limit, checked with a constant-time comparison. A new code can only be asked for in the agent's own terminal (typing `n`); there is no network endpoint for it, and a new code revokes the previous session token.
-- The resulting session token is kept in the browser tab's `sessionStorage`: it survives a reload of KALKI in that tab, ends when the tab is closed, and is never written to `localStorage`. **Disconnect** removes it, and so does any request the agent refuses with 401.
+- The resulting session token is kept in the browser tab's `sessionStorage`: it survives a reload of KALKI in that tab and is never written to `localStorage`. Closing the tab forgets the token in the browser, but the agent stays paired: a new tab is told the agent is already paired until you type `n` in the agent window (or restart the agent) for a new code. **Disconnect** removes it, and so does any request the agent refuses with 401.
 - The agent accepts only the fixed action IDs `calculator`, `notes`, and `browser`; it does not accept shell text, arbitrary commands, file paths, or user-supplied URLs.
 - It does not provide terminal execution, file browsing/editing, screenshots, camera access, or remote access.
 - The TTS feature is separate and uses the browser/device's built-in speech voices. Automatic reading is off by default and can be enabled in Settings; per-reply reading is user-triggered. No audio is sent to KALKI's server.

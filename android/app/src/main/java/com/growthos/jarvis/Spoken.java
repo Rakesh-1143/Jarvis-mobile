@@ -303,6 +303,9 @@ final class Spoken {
         s = multiply(s, "hundred", 100);
         s = multiply(s, "thousand", 1000);
         s = multiply(s, "lakhs?", 100000);
+        // Mixed lengths: "1 hour 30 minutes" → "90 minutes", "2 minutes and 30 seconds" → "150 seconds".
+        s = foldUnits(HOURS_MINUTES, s, 60, "minutes");
+        s = foldUnits(MINUTES_SECONDS, s, 60, "seconds");
         // Clock idioms, now with digits: "6 o'clock", "6 oh 5", "half past 6", "quarter to 7"
         s = s.replaceAll("\\b(\\d{1,2}) o'? ?clock\\b", "$1")
                 .replaceAll("\\b(\\d{1,2}) (?:oh|o) (\\d)\\b", "$1:0$2");
@@ -310,6 +313,31 @@ final class Spoken {
         s = replaceClock(QUARTER_PAST, s, 0, 15);
         s = replaceClock(QUARTER_TO, s, -1, 45);
         return s.replaceAll("\\s+", " ").trim();
+    }
+
+    private static final Pattern HOURS_MINUTES = Pattern.compile("\\b(\\d{1,3}) (?:hours?|hrs?)(?: and)? (\\d{1,3}) (?:minutes?|mins?)\\b");
+    private static final Pattern MINUTES_SECONDS = Pattern.compile("\\b(\\d{1,4}) (?:minutes?|mins?)(?: and)? (\\d{1,3}) (?:seconds?|secs?)\\b");
+
+    /** A length in two units, said or typed: "1 hour 30 minutes", "one hour and thirty minutes", "2 mins 10 secs". */
+    private static final Pattern MIXED = Pattern.compile("\\b(?:hours?|hrs?)\\s+(?:and\\s+)?(?:\\S+\\s+){1,3}?(?:minutes?|mins?)\\b"
+            + "|\\b(?:minutes?|mins?)\\s+(?:and\\s+)?(?:\\S+\\s+){1,3}?(?:seconds?|secs?)\\b");
+
+    /**
+     * The text with a length in two units folded into one ("remind me in 1 hour 30 minutes to stretch" → "… in 90 minutes to
+     * stretch"), so a reminder does not take "1 hour" and keep "30 minutes" in its message; the text unchanged otherwise.
+     */
+    static String mixedLengths(String t) {
+        if (t == null) return "";
+        return MIXED.matcher(t.toLowerCase(Locale.ROOT)).find() ? numbers(t) : t;
+    }
+
+    /** "N big (and) M small" → the total in the small unit ({@code factor} small units to one big one). */
+    private static String foldUnits(Pattern p, String s, int factor, String unit) {
+        Matcher m = p.matcher(s);
+        StringBuffer b = new StringBuffer();
+        while (m.find()) m.appendReplacement(b, (Long.parseLong(m.group(1)) * factor + Long.parseLong(m.group(2))) + " " + unit);
+        m.appendTail(b);
+        return b.toString();
     }
 
     /** "2 thousand 500" → "2500"; "5 hundred and 50" → "550". */
