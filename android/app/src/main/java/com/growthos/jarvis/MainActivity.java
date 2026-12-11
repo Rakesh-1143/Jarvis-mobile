@@ -47,9 +47,24 @@ public final class MainActivity extends Activity {
             CharSequence title=i.getCharSequenceExtra(Intent.EXTRA_TITLE), text=i.getCharSequenceExtra(Intent.EXTRA_TEXT);
             if(title!=null)p.put("title",title.toString()); if(text!=null)p.put("text",text.toString()); JSONArray fs=new JSONArray(); ClipData clip=i.getClipData();
             if(clip!=null)for(int n=0;n<clip.getItemCount();n++)addShareUri(fs,clip.getItemAt(n).getUri(),i.getType()); else {Uri stream=i.getParcelableExtra(Intent.EXTRA_STREAM);if(stream!=null)addShareUri(fs,stream,i.getType());}
-            p.put("files",fs);p.put("previewOnly",true);pendingShareJson=p.toString();dispatchPendingShare();
+            p.put("files",fs);p.put("previewOnly",true);
+            final int seq=++shareSeq;List<Uri> streams=readableStreams(fs);
+            if(streams.isEmpty()){pendingShareJson=p.toString();dispatchPendingShare();return;}
+            // Read the first image/PDF/text file off the main thread, then show the preview with its content attached.
+            final String shareType=i.getType();final ContentResolver cr=getContentResolver();final String pkg=getPackageName();
+            new Thread(()->{JSONObject c=null;for(int n=0;n<streams.size()&&n<10&&c==null;n++)c=ShareContent.read(cr,streams.get(n),shareType,pkg);final JSONObject found=c;runOnUiThread(()->finishShare(seq,p,found));},"kalki-share-read").start();
         } catch(Exception ignored){Toast.makeText(this,"Unable to preview shared content",Toast.LENGTH_SHORT).show();}
     }
+    /** Bumped for every share, so a slow read of an older share never replaces a newer one. */
+    private int shareSeq;
+    /** The shared content:// streams of other apps, in order (file:// paths and KALKI's own files are left out). */
+    private List<Uri> readableStreams(JSONArray fs){List<Uri> out=new ArrayList<>();String pkg=getPackageName();for(int n=0;n<fs.length();n++){Uri u=Uri.parse(fs.optJSONObject(n).optString("uri"));if(ShareContent.readable(u.getScheme(),u.getAuthority(),pkg))out.add(u);}return out;}
+    private void finishShare(int seq,JSONObject p,JSONObject content){if(seq!=shareSeq)return;
+        try{if(content!=null){p.put(content.has("skipped")?"contentSkipped":"content",content);JSONArray fs=p.optJSONArray("files");
+            // The provider's display name ("report.pdf") reads better than the last part of the uri ("1234").
+            String src=content.optString("uri");if(fs!=null)for(int n=0;n<fs.length();n++){JSONObject f=fs.getJSONObject(n);if(src.equals(f.optString("uri"))){f.put("name",content.optString("name"));break;}}content.remove("uri");}}
+        catch(Exception ex){ErrorLog.ignored("MainActivity.finishShare",ex);}
+        pendingShareJson=p.toString();dispatchPendingShare();}
     private void addShareUri(JSONArray fs,Uri u,String type)throws Exception{if(u==null)return;JSONObject f=new JSONObject();f.put("uri",u.toString());f.put("name",u.getLastPathSegment()==null?"Shared item":u.getLastPathSegment());f.put("mimeType",type==null?"application/octet-stream":type);fs.put(f);}
     /** A file picked with "Choose PDF/source/image": shown like a shared file (name and type only; the page never reads it). */
     private void showChosenFile(Uri u){if(u==null)return;try{String type=getContentResolver().getType(u),name=null;

@@ -70,7 +70,7 @@
     remove.setAttribute("aria-label", `Remove ${pendingFile.name || "the attached file"}`);
     remove.addEventListener("click", () => {
       const input = document.getElementById("msg"), status = document.getElementById("voice-mode-status");
-      if (input && pendingFile && input.value === `Please look at this file (${pendingFile.name}) and tell me what it says.`) input.value = "";
+      if (input && pendingFile && (input.value === `Please look at this file (${pendingFile.name}) and tell me what it says.` || input.value === pendingFile.draft)) input.value = "";
       window.kalkiPendingFile = null;
       if (status) status.textContent = "Attachment removed.";
     });

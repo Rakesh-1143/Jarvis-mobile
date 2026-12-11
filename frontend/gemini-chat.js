@@ -168,12 +168,37 @@
         }
     }
 
+    // File types each provider reads (Gemini inline_data; Claude image/document blocks, text files turned into text here).
+    const GEMINI_TYPES = /^(image\/(png|jpeg|webp|heic|heif)|application\/pdf|text\/(plain|csv|html|markdown|xml|css|javascript|rtf))$/;
+    const CLAUDE_TYPES = /^(image\/(png|jpeg|gif|webp)|application\/pdf|text\/[\w.+-]+)$/;
+
+    /** Why this file can't go to the AI behind apiKey, or "" when it can. */
+    function attachmentProblem(mimeType, apiKey, name = "") {
+        const type = String(mimeType || "").toLowerCase();
+        const claude = isClaudeKey(apiKey);
+        if ((claude ? CLAUDE_TYPES : GEMINI_TYPES).test(type)) return "";
+        const what = name ? `${name} (${type || "unknown type"})` : (type || "this file type");
+        const hint = /^image\/hei[cf]$/.test(type) ? " Share it as JPEG or PNG, or use a Gemini key." : " Images, PDF and text files work.";
+        return `${claude ? "Claude" : "Gemini"} can't read ${what}.${hint}`;
+    }
+
+    /** The first attached file in the turns that the provider can't read, as a message; "" when all are fine. */
+    function contentsProblem(contents, apiKey) {
+        for (const turn of contents || []) for (const p of turn.parts || []) {
+            const problem = p.inlineData ? attachmentProblem(p.inlineData.mimeType, apiKey) : "";
+            if (problem) return `${problem} Nothing was sent.`;
+        }
+        return "";
+    }
+
     /**
      * Asks Gemini (or Claude, for an "sk-ant-" key) for a chat reply. options: { apiKey, contents, system, onPartial, fetchImpl, models, stallMs }.
      * Streams when onPartial is given and the browser supports it. Resolves with the full reply text.
      */
     async function ask({ apiKey, contents, system, onPartial = null, fetchImpl = root.fetch, models = MODEL_NAMES, stream = null, stallMs = STALL_MS }) {
         if (!apiKey) throw new Error("API key enter cheyyaledu.");
+        const problem = contentsProblem(contents, apiKey);
+        if (problem) throw new Error(problem);
         const streaming = typeof onPartial === "function" && (stream ?? canStream(fetchImpl));
         if (isClaudeKey(apiKey)) return askClaude({ apiKey, contents, system, onPartial, fetchImpl, streaming, stallMs });
         let lastError = "AI connection failed.";
@@ -219,7 +244,7 @@
         throw new Error(lastError);
     }
 
-    const api = { ask, sseParser, textOf, thinkingFor, MODEL_NAMES, isClaudeKey, claudeMessages, claudeDelta, CLAUDE_MODEL };
+    const api = { ask, attachmentProblem, sseParser, textOf, thinkingFor, MODEL_NAMES, isClaudeKey, claudeMessages, claudeDelta, CLAUDE_MODEL };
     if (typeof module === "object" && module.exports) module.exports = api;
     else root.KalkiGemini = api;
 })(typeof window !== "undefined" ? window : globalThis);
