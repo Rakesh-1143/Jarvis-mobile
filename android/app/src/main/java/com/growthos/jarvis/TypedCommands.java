@@ -159,7 +159,7 @@ final class TypedCommands {
     /** Pure: the last action was at {@code last}; may one run at {@code now}? (A clock that went back allows it.) */
     static boolean turnDue(long last, long now) { return now - last >= TURN_MS || now < last; }
 
-    /** The dialer with the number filled in (ACTION_DIAL, never ACTION_CALL): nothing rings until the user taps Call. */
+    /** The dialer with the number filled in (the dial screen, never a direct call): nothing rings until the user taps Call. */
     static Intent dial(String number) {
         return new Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + PhoneActions.dialString(number)));
     }
