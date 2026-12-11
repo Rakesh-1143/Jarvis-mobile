@@ -139,7 +139,7 @@ final class ScheduledMessageCommands {
         s.say(b.toString().trim(), s::endInteraction);
     }
 
-    /** words: "good morning" in "cancel the good morning message to Amma" (picks among that person's messages), or "". */
+    /** words: "good morning" or "9 am" in "cancel the good morning / 9 am message to Amma" (picks among that person's messages), or "". */
     private void cancel(String heard, String target, String words) {
         List<JSONObject> pending = ScheduledSender.pending(s), all = RepeatingMessages.oneEach(pending);
         if (all.isEmpty()) { s.remember(heard, "no scheduled messages to cancel"); s.say("Boss, you have no scheduled WhatsApp messages.", s::endInteraction); return; }
@@ -157,9 +157,8 @@ final class ScheduledMessageCommands {
             if (hits.isEmpty()) { s.remember(heard, "no scheduled message to " + target); s.say("Boss, there's no scheduled message to " + target + ".", s::endInteraction); return; }
             if (people.size() > 1) { s.say(ScheduledMessages.askWhich(target, new ArrayList<>(people)) + " Say: cancel the message to, and the full name.", s::endInteraction); return; }
             for (int i : hits) gone.add(all.get(i));
-            if (words != null && !words.isEmpty()) { // "the good morning message": only that one
-                List<JSONObject> picked = new ArrayList<>();
-                for (JSONObject o : gone) if (Reminders.matches(o.optString("message"), words)) picked.add(o);
+            if (words != null && !words.isEmpty()) { // "the good morning / 9 am / Monday message": only that one
+                List<JSONObject> picked = ScheduledMessages.pick(gone, words);
                 if (picked.isEmpty()) {
                     String to = gone.get(0).optString("to");
                     s.remember(heard, "no scheduled message to " + to + " with those words");

@@ -48,5 +48,30 @@ const problemFor = (key) => (type, name) => attachmentProblem(type, key, name);
     contents: [{ role: 'user', parts: [{ text: 'look' }, { inlineData: { mimeType: 'image/heic', data: 'AAAA' } }] }] }), /can't read.*Nothing was sent/);
   assert.equal(called, false);
 
+  // In the page, the summary written for an attached file wins over script.js's "Received <type>", which is set up on
+  // DOMContentLoaded before this file's listener.
+  {
+    const vm = require('node:vm');
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const winListeners = {}, docListeners = {};
+    const el = (id) => ({ id, textContent: '', value: '' });
+    const els = { 'share-summary': el('share-summary'), msg: el('msg'), 'voice-mode-status': el('voice-mode-status') };
+    const doc = { readyState: 'loading', getElementById: (id) => els[id] || null,
+      addEventListener: (type, fn) => { (docListeners[type] = docListeners[type] || []).push(fn); } };
+    const win = { document: doc, localStorage: { getItem: () => '' }, btoa: (b) => Buffer.from(b, 'binary').toString('base64'), TextEncoder,
+      addEventListener: (type, fn) => { (winListeners[type] = winListeners[type] || []).push(fn); } };
+    // script.js (loaded first) registers its DOMContentLoaded set-up first.
+    doc.addEventListener('DOMContentLoaded', () => win.addEventListener('kalki-share', (e) => { els['share-summary'].textContent = `Received ${e.detail.mimeType}`; }));
+    const ctx = vm.createContext({ window: win, globalThis: win });
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '../frontend/share-attach.js'), 'utf8'), ctx);
+    assert.equal((winListeners['kalki-share'] || []).length, 0, 'not installed before DOMContentLoaded');
+    for (const fn of docListeners.DOMContentLoaded) fn();
+    const detail = { mimeType: 'image/jpeg', content: { name: 'photo.jpg', mimeType: 'image/jpeg', kind: 'image', base64: 'AAAA' } };
+    for (const fn of winListeners['kalki-share']) fn({ detail });
+    assert.equal(els['share-summary'].textContent, 'photo.jpg is attached to your next message.');
+    assert.equal(win.kalkiPendingFile.name, 'photo.jpg');
+  }
+
   console.log('share-attach tests passed');
 })().catch((e) => { console.error(e); process.exit(1); });

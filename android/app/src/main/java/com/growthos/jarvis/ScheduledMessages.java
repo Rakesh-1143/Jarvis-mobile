@@ -1,6 +1,7 @@
 package com.growthos.jarvis;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Calendar;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -8,6 +9,7 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import org.json.JSONObject;
 
 /**
  * WhatsApp messages sent later, by themselves: "after 10 minutes send a WhatsApp message to Ravi saying hi",
@@ -285,7 +287,84 @@ final class ScheduledMessages {
         Matcher m = CANCEL_WORDS.matcher(t);
         if (!m.matches()) return "";
         String w = m.group(1) != null ? m.group(1) : m.group(3);
-        return w.replaceAll(KIND_WORDS, " ").replaceAll("\\s+", " ").trim();
+        return w.replaceAll(KIND_WORDS, " ").replaceAll("\\bsending\\b", " ").replaceAll("\\s+", " ").trim();
+    }
+
+    private static final Pattern PICK_CLOCK = Pattern.compile("\\b(?:at\\s+)?(\\d{1,2})(?:[:.](\\d{2}))?\\s*(am|pm|a m|p m|o'?clock)?(?=\\s|$)");
+    private static final Pattern PICK_DAY = Pattern.compile("\\b(?:on\\s+|every\\s+)?(monday|tuesday|wednesday|thursday|friday|saturday|sunday)s?\\b");
+    private static final Pattern PICK_KIND = Pattern.compile("\\b(?:every\\s+|on\\s+)?(weekdays?|weekends?|daily|every\\s*day)\\b");
+    private static final Pattern PICK_PART = Pattern.compile("(?<!good )\\b(?:in\\s+the\\s+|at\\s+|every\\s+)?(morning|afternoon|evening|night)\\b");
+
+    /**
+     * Which of one person's waiting messages "cancel the 9 am / Monday / weekday / good morning message to Ravi"
+     * means. A time, weekday or kind is matched against when each one is sent, other words against its text. When
+     * nothing matches but the person has only one, that one; empty when nothing matches among several. No usable
+     * words at all ("stop sending messages to Ravi") means all of them.
+     */
+    static List<JSONObject> pick(List<JSONObject> theirs, String words) {
+        String w = words == null ? "" : words.toLowerCase(Locale.ROOT).replaceAll("\\bsending\\b", " ").trim();
+        int hour = -1, minute = -1, day = 0;
+        String ampm = "", kind = null, part = null;
+        Matcher m = PICK_CLOCK.matcher(w);
+        if (m.find() && Integer.parseInt(m.group(1)) <= 23) {
+            hour = Integer.parseInt(m.group(1));
+            minute = m.group(2) == null ? -1 : Integer.parseInt(m.group(2));
+            ampm = m.group(3) == null ? "" : m.group(3).replace(" ", "");
+            w = w.substring(0, m.start()) + " " + w.substring(m.end());
+        }
+        if ((m = PICK_DAY.matcher(w)).find()) { day = Arrays.asList(Reminders.DAYS).indexOf(m.group(1)) + 1; w = m.replaceAll(" "); }
+        if ((m = PICK_KIND.matcher(w)).find()) { String k = m.group(1); kind = k.startsWith("weekday") ? "weekdays" : k.startsWith("weekend") ? "weekends" : "daily"; w = m.replaceAll(" "); }
+        if ((m = PICK_PART.matcher(w)).find()) { part = m.group(1); w = m.replaceAll(" "); }
+        String text = w.replaceAll("\\b(?:every|o'?clock)\\b", " ").replaceAll("\\s+", " ").trim();
+        boolean useText = Reminders.hasWords(text), useWhen = hour >= 0 || day > 0 || kind != null || part != null;
+        if (!useText && !useWhen) return new ArrayList<>(theirs);
+        List<JSONObject> out = new ArrayList<>();
+        for (JSONObject o : theirs) {
+            if (useText && !Reminders.matches(o.optString("message"), text)) continue;
+            if (useWhen && !sentAt(o, hour, minute, ampm, day, kind, part)) continue;
+            out.add(o);
+        }
+        if (hour >= 0 && minute < 0 && out.size() > 1) { // "the 9 message" with 9:00 and 9:30: the one on the hour
+            List<JSONObject> onHour = new ArrayList<>();
+            for (JSONObject o : out) if (sentAt(o, hour, 0, ampm, day, kind, part)) onHour.add(o);
+            if (!onHour.isEmpty()) out = onHour;
+        }
+        if (day > 0 && out.size() > 1) { // "the Monday message" with an every-Monday one and a weekday one: every Monday
+            List<JSONObject> thatDay = new ArrayList<>();
+            for (JSONObject o : out) if (!o.optString("every", "").matches("week(?:day|end)s .*")) thatDay.add(o);
+            if (!thatDay.isEmpty()) out = thatDay;
+        }
+        // "the meet at 5 message": the time may be part of the words.
+        if (out.isEmpty() && words != null) for (JSONObject o : theirs) if (Reminders.matches(o.optString("message"), words)) out.add(o);
+        if (out.isEmpty() && theirs.size() == 1) out.add(theirs.get(0));
+        return out;
+    }
+
+    /** True when a saved message is sent at that hour (-1: any), on that weekday (0: any), of that kind and day part. */
+    private static boolean sentAt(JSONObject o, int hour, int minute, String ampm, int day, String kind, String part) {
+        String every = o.optString("every", "");
+        boolean repeat = RepeatingMessages.isRepeat(every);
+        Calendar c = Calendar.getInstance();
+        c.setTimeInMillis(o.optLong("at"));
+        int h = c.get(Calendar.HOUR_OF_DAY), mi = c.get(Calendar.MINUTE), dow = (c.get(Calendar.DAY_OF_WEEK) + 5) % 7 + 1;
+        if (repeat) { String[] hm = every.split(" ")[1].split(":"); h = Integer.parseInt(hm[0]); mi = Integer.parseInt(hm[1]); }
+        if (hour >= 0) {
+            boolean pm = ampm.startsWith("p"), am = ampm.startsWith("a");
+            int want = pm && hour < 12 ? hour + 12 : am && hour == 12 ? 0 : hour;
+            if ((am || pm || hour > 12 || hour == 0) ? h != want : h % 12 != hour % 12) return false;
+            if (minute >= 0 && mi != minute) return false;
+        }
+        if (kind != null && !every.startsWith(kind)) return false;
+        if (day > 0) {
+            boolean ok = repeat ? every.startsWith("weekly:" + day + " ") || (every.startsWith("weekdays") && day <= 5) || (every.startsWith("weekends") && day >= 6)
+                    : dow == day;
+            if (!ok) return false;
+        }
+        if (part != null && hour < 0) {
+            boolean ok = part.equals("morning") ? h >= 4 && h < 12 : part.equals("afternoon") ? h >= 12 && h < 17 : part.equals("evening") ? h >= 17 && h < 21 : h >= 20 || h < 4;
+            if (!ok) return false;
+        }
+        return true;
     }
 
     /** "all", "" (the only one), the person's name, or null when it isn't about scheduled messages. */

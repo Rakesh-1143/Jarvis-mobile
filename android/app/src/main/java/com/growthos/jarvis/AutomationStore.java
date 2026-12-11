@@ -116,6 +116,25 @@ final class AutomationStore {
         for (int i = 0; i < keep.length(); i++) schedule(c, keep.optJSONObject(i));
     }
 
+    /**
+     * After the phone's time zone changes (travel): each repeating WhatsApp message keeps its clock time in the new zone
+     * ("every day at 9" is 9 AM where the phone is now). Its id stays, so the new alarm replaces the old one. Returns how
+     * many moved. Plain reminders keep their time: they save no clock time to work it out again.
+     */
+    static synchronized int retimeRepeats(Context c) {
+        JSONArray a = all(c); long now = System.currentTimeMillis();
+        java.util.List<JSONObject> moved = new java.util.ArrayList<>();
+        for (int i = 0; i < a.length(); i++) {
+            JSONObject r = a.optJSONObject(i); long at = RepeatingMessages.retimed(r, now);
+            if (at <= 0) continue;
+            try { r.put("at", at); moved.add(r); } catch (Exception ex) { ErrorLog.ignored("AutomationStore.retimeRepeats", ex); }
+        }
+        if (moved.isEmpty()) return 0;
+        save(c, a);
+        for (JSONObject r : moved) schedule(c, r);
+        return moved.size();
+    }
+
     /** How late a missed one-time reminder may still be shown after the phone comes back on. */
     static final long LATE_LIMIT_MS = DAY;
 

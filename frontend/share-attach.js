@@ -86,5 +86,12 @@
 
     const api = { plan, contentLine, textToBase64, TEXT_SEND_LIMIT };
     if (typeof module === "object" && module.exports) module.exports = api;
-    else { root.KalkiShareAttach = api; if (root.document) install(root.document); }
+    else {
+        root.KalkiShareAttach = api;
+        const doc = root.document;
+        // script.js sets up its share preview on DOMContentLoaded and writes "Received <type>" in the summary. This file
+        // loads after it, so installing on DOMContentLoaded too puts this listener after that one: its summary wins.
+        if (doc && doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", () => install(doc), { once: true });
+        else if (doc) install(doc);
+    }
 })(typeof window !== "undefined" ? window : globalThis);

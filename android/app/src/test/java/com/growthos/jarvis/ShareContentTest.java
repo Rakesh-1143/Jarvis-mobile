@@ -50,6 +50,12 @@ public class ShareContentTest {
         assertFalse(ShareContent.readable("content", "com.growthos.jarvis", "com.growthos.jarvis"));
         assertTrue(ShareContent.readable("content", "com.growthos.jarvisx", "com.growthos.jarvis"));
         assertFalse(ShareContent.readable(null, "x", "com.growthos.jarvis"));
+        // Contacts, call log, calendar and SMS would be read with KALKI's own permissions: never.
+        for (String a : new String[]{"com.android.contacts", "contacts", "call_log", "com.android.calendar", "calendar", "sms", "mms", "mms-sms", "telephony", "10@com.android.contacts", "COM.ANDROID.CONTACTS"})
+            assertFalse(a, ShareContent.readable("content", a, "com.growthos.jarvis"));
+        assertFalse(ShareContent.readable("content", "0@com.growthos.jarvis.fileprovider", "com.growthos.jarvis"));
+        assertTrue(ShareContent.readable("content", "media", "com.growthos.jarvis"));
+        assertTrue(ShareContent.readable("content", "com.whatsapp.provider.media", "com.growthos.jarvis"));
     }
 
     @Test public void dropsAHalfCharacterAtTheCut() {
@@ -59,5 +65,17 @@ public class ShareContentTest {
         assertFalse(text.contains("�"));
         assertTrue("నమస్కారం".startsWith(text));
         assertEquals("hello", ShareContent.decodeText("hello".getBytes(StandardCharsets.UTF_8), false));
+    }
+
+    @Test public void tooBigForMemoryKeepsOnlyTheName() throws Exception {
+        org.json.JSONObject p = new org.json.JSONObject().put("mimeType", "image/*").put("previewOnly", true)
+                .put("files", new org.json.JSONArray().put(new org.json.JSONObject().put("name", "a.png")));
+        org.json.JSONObject small = ShareContent.withoutContent(p.put("content", new org.json.JSONObject().put("base64", "AAAA")), "a.png", "image/png");
+        assertFalse(small.has("content"));
+        assertTrue(p.has("content")); // the original is left alone
+        assertEquals("too_big", small.getJSONObject("contentSkipped").getString("skipped"));
+        assertEquals("a.png", small.getJSONObject("contentSkipped").getString("name"));
+        assertEquals(ShareContent.MAX_BINARY_BYTES, small.getJSONObject("contentSkipped").getInt("limitBytes"));
+        assertTrue(small.getBoolean("previewOnly"));
     }
 }

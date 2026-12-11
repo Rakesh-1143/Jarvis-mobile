@@ -67,10 +67,39 @@ final class ShareContent {
         return m.isEmpty() ? null : m;
     }
 
-    /** Only streams handed over by another app: content:// and not a provider of KALKI itself. */
+    /**
+     * Providers KALKI could read with its own permissions (contacts, call log, calendar, SMS): another app sharing one of
+     * these uris must not get KALKI to read data that app can't read itself.
+     */
+    private static final java.util.Set<String> PRIVATE_AUTHORITIES = new java.util.HashSet<>(java.util.Arrays.asList(
+            "com.android.contacts", "contacts", "icc", "call_log", "call_log_shadow", "com.android.calendar", "calendar",
+            "sms", "mms", "mms-sms", "telephony", "com.android.voicemail", "com.android.blockednumber", "user_dictionary"));
+
+    /** Only streams handed over by another app: content://, not a provider of KALKI itself, not contacts/calendar/SMS. */
     static boolean readable(String scheme, String authority, String ownPackage) {
         if (!"content".equalsIgnoreCase(scheme) || authority == null || authority.isEmpty()) return false;
-        return ownPackage == null || !(authority.equals(ownPackage) || authority.startsWith(ownPackage + "."));
+        // "10@com.android.contacts" is the same provider for another user or the work profile.
+        String a = authority.substring(authority.indexOf('@') + 1).toLowerCase(Locale.ROOT);
+        if (a.isEmpty() || PRIVATE_AUTHORITIES.contains(a)) return false;
+        String own = ownPackage == null ? null : ownPackage.toLowerCase(Locale.ROOT);
+        return own == null || !(a.equals(own) || a.startsWith(own + "."));
+    }
+
+    /**
+     * The share without its file content, as if the file had been over the cap: sent instead when the share with the
+     * content is too big for memory (a copy that shares p's values; p is not changed).
+     */
+    static JSONObject withoutContent(JSONObject p, String name, String mimeType) {
+        JSONObject out = new JSONObject();
+        try {
+            for (java.util.Iterator<String> k = p.keys(); k.hasNext(); ) {
+                String key = k.next();
+                if (!key.equals("content") && !key.equals("contentSkipped")) out.put(key, p.get(key));
+            }
+            out.put("contentSkipped", new JSONObject().put("name", name == null ? "Shared file" : name).put("mimeType", mimeType == null ? "" : mimeType)
+                    .put("skipped", "too_big").put("limitBytes", MAX_BINARY_BYTES));
+        } catch (org.json.JSONException ex) { ErrorLog.ignored("ShareContent.withoutContent", ex); }
+        return out;
     }
 
     /** UTF-8 text from the bytes read; a character cut in half at the cap is dropped. */

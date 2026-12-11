@@ -8,6 +8,7 @@ import static org.junit.Assert.assertTrue;
 import java.util.Arrays;
 import java.util.Calendar;
 import java.util.List;
+import java.util.TimeZone;
 import org.json.JSONObject;
 import org.junit.Test;
 
@@ -137,5 +138,96 @@ public class RepeatingMessagesTest {
         assertEquals("SCHEDULED_CANCEL [] [ravi] []", said("cancel the message to ravi"));
         assertEquals("all", ScheduledMessages.cancelTarget("cancel all scheduled messages"));
         assertNull(ScheduledMessages.cancelTarget("delete the last message to ravi"));
+    }
+
+    @Test public void nightAndEveningTimes() {
+        assertEquals("SEND_LATER [daily 00:00] [amma] [good night]", said("every night at 12 send good night to amma"));
+        assertEquals("SEND_LATER [daily 01:00] [ravi] [hi]", said("every night at 1 send hi to ravi"));
+        assertEquals("daily 05:00", RepeatingMessages.spec("every night at 5"));
+        assertEquals("daily 18:00", RepeatingMessages.spec("every night at 6"));
+        assertEquals("daily 22:30", RepeatingMessages.spec("every night at 10:30"));
+        assertEquals("daily 21:00", RepeatingMessages.spec("every day at 9 at night"));
+        assertEquals("daily 00:00", RepeatingMessages.spec("every day at 12 at night"));
+        assertEquals("daily 02:00", RepeatingMessages.spec("every day at 2 at night"));
+        assertEquals("daily 00:00", RepeatingMessages.spec("every evening at 12"));
+        assertEquals("daily 19:00", RepeatingMessages.spec("every evening at 7"));
+        assertEquals("daily 17:00", RepeatingMessages.spec("every day at 5 in the evening"));
+        assertEquals("daily 07:00", RepeatingMessages.spec("every morning at 7"));
+        assertEquals("daily 11:30", RepeatingMessages.spec("every morning at 11:30"));
+        assertEquals("daily 14:00", RepeatingMessages.spec("every afternoon at 2"));
+        assertEquals("daily 23:00", RepeatingMessages.spec("every night at 11 pm")); // a said am/pm still wins
+        assertEquals("daily 13:00", RepeatingMessages.spec("every day at 13:00"));
+    }
+
+    @Test public void aTimeLeftInTheNameIsNotARepeat() {
+        assertNull(RepeatingMessages.parse("every day at 9 pm send hi to ravi at 10"));
+        assertFalse(said("every day at 9 pm send hi to ravi at 10").startsWith("SEND")); // never saved for "ravi at 10"
+        assertEquals("SEND_LATER [daily 21:00] [ravi] [hi]", said("every day at 9 pm send hi to ravi"));
+    }
+
+    private static JSONObject waiting(String id, String to, String text, String every, long at) throws Exception {
+        JSONObject o = new JSONObject().put("id", id).put("series", id).put("kind", ScheduledMessages.KIND).put("to", to).put("message", text).put("at", at);
+        return every == null ? o : o.put("every", every);
+    }
+
+    @Test public void stopPhrasesThatNameNoWords() throws Exception {
+        assertEquals("SCHEDULED_CANCEL [] [ravi] []", said("stop sending messages to ravi"));
+        JSONObject daily = waiting("a", "Ravi", "good morning", "daily 09:00", at(8, 9, 0));
+        List<JSONObject> one = Arrays.asList(daily);
+        assertEquals(one, ScheduledMessages.pick(one, ""));
+        // A time or a weekday is matched against when it's sent; with only one, that one either way.
+        VoiceCommand nine = VoiceCommand.parse("cancel the 9 am message to amma");
+        assertEquals(VoiceCommand.Type.SCHEDULED_CANCEL, nine.type);
+        assertEquals("amma", nine.target);
+        assertEquals(one, ScheduledMessages.pick(one, nine.message));
+        VoiceCommand monday = VoiceCommand.parse("cancel the monday message to ravi");
+        assertEquals(VoiceCommand.Type.SCHEDULED_CANCEL, monday.type);
+        assertEquals(one, ScheduledMessages.pick(one, monday.message));
+        assertEquals(one, ScheduledMessages.pick(one, "unrelated words"));
+    }
+
+    @Test public void pickingOneOfSeveral() throws Exception {
+        JSONObject morning = waiting("a", "Amma", "good morning", "daily 09:00", at(8, 9, 0));
+        JSONObject night = waiting("b", "Amma", "good night", "daily 21:30", at(7, 21, 30));
+        JSONObject mon = waiting("c", "Amma", "weekly call", "weekly:1 10:00", at(14, 10, 0));
+        JSONObject wkd = waiting("d", "Amma", "leaving office", "weekdays 18:00", at(8, 18, 0));
+        JSONObject once = waiting("e", "Amma", "meet me at 5", null, at(9, 17, 0)); // Wednesday 5 PM
+        List<JSONObject> all = Arrays.asList(morning, night, mon, wkd, once);
+        assertEquals(Arrays.asList(morning), ScheduledMessages.pick(all, "good morning"));
+        assertEquals(Arrays.asList(night), ScheduledMessages.pick(all, "good night"));
+        assertEquals(Arrays.asList(morning), ScheduledMessages.pick(all, "9 am"));
+        assertEquals(Arrays.asList(morning), ScheduledMessages.pick(all, "9"));
+        assertEquals(Arrays.asList(night), ScheduledMessages.pick(all, "9:30"));
+        assertEquals(Arrays.asList(night), ScheduledMessages.pick(all, "9:30 pm"));
+        assertEquals(Arrays.asList(mon), ScheduledMessages.pick(all, "monday"));
+        assertEquals(Arrays.asList(wkd), ScheduledMessages.pick(all, "weekday"));
+        assertEquals(Arrays.asList(once), ScheduledMessages.pick(all, "wednesday"));
+        assertEquals(Arrays.asList(morning), ScheduledMessages.pick(Arrays.asList(morning, night, wkd), "morning"));
+        assertEquals(Arrays.asList(wkd), ScheduledMessages.pick(Arrays.asList(morning, night, wkd), "evening"));
+        assertEquals(Arrays.asList(night), ScheduledMessages.pick(Arrays.asList(morning, night, wkd), "night"));
+        assertEquals(Arrays.asList(once), ScheduledMessages.pick(all, "meet at 5")); // the time is part of the words
+        assertEquals(all, ScheduledMessages.pick(all, "sending"));
+        assertTrue(ScheduledMessages.pick(all, "birthday").isEmpty()); // several and nothing fits: ask, cancel nothing
+        assertTrue(ScheduledMessages.pick(all, "11 am").isEmpty());
+    }
+
+    @Test public void travelKeepsTheClockTime() throws Exception {
+        TimeZone was = TimeZone.getDefault();
+        try {
+            TimeZone.setDefault(TimeZone.getTimeZone("Asia/Kolkata"));
+            long now = at(7, 8, 0), nine = at(7, 9, 0);
+            JSONObject r = waiting("a", "Amma", "good morning", "daily 09:00", nine);
+            assertEquals(-1, RepeatingMessages.retimed(r, now)); // same zone: nothing moves
+            TimeZone.setDefault(TimeZone.getTimeZone("Europe/London"));
+            long moved = RepeatingMessages.retimed(r, now);
+            Calendar c = Calendar.getInstance(); c.setTimeInMillis(moved);
+            assertEquals(9, c.get(Calendar.HOUR_OF_DAY));
+            assertEquals(0, c.get(Calendar.MINUTE));
+            assertTrue(moved > now);
+            assertEquals(-1, RepeatingMessages.retimed(new JSONObject(r.toString()).put("firedAt", now), now)); // counting down
+            assertEquals(-1, RepeatingMessages.retimed(waiting("b", "Amma", "hi", null, nine), now)); // one-time
+        } finally {
+            TimeZone.setDefault(was);
+        }
     }
 }

@@ -106,7 +106,8 @@ final class RepeatingMessages {
             String words = whole.type == VoiceCommand.Type.SEND_MESSAGE ? whole.message : "";
             if (!words.isEmpty() && words.contains(phrase)) return null; // the repeat is part of the words
         }
-        if (inner.target.matches(".*\\b(?:every|daily|weekdays?|weekends?|\\d+\\s*(?:am|pm))\\b.*")) return null; // a time left in the name
+        // A time left in the name ("ravi at 10" from "every day at 9 pm send hi to ravi at 10"): not a repeat, so it's asked.
+        if (inner.target.matches(".*\\b(?:every|daily|weekdays?|weekends?|\\d+\\s*(?:am|pm)|at\\s+\\d+)\\b.*")) return null;
         return new String[]{spec, inner.target, inner.message};
     }
 
@@ -135,11 +136,16 @@ final class RepeatingMessages {
             h = Integer.parseInt(hh); mi = mm == null ? 0 : Integer.parseInt(mm);
             if (h > 23 || mi > 59) return null;
             String a = ap == null ? "" : ap.replace(" ", "");
-            if (a.isEmpty() || a.startsWith("o")) a = part == null ? "" : part.equals("morning") ? "am" : "pm";
+            if (a.isEmpty() || a.startsWith("o")) a = part == null ? "" : part.equals("morning") ? "am" : part.equals("afternoon") ? "pm" : part;
             else if (a.contains("morning")) a = "am";
-            else if (a.contains("afternoon") || a.contains("evening") || a.contains("night")) a = "pm";
+            else if (a.contains("afternoon")) a = "pm";
+            else if (a.contains("evening")) a = "evening";
+            else if (a.contains("night")) a = "night";
             if (h > 12 || h == 0) a = "24"; // "at 17:30"
-            if (a.equals("pm") && h < 12) h += 12;
+            // "every night at 12" is midnight and "every night at 1" is 1 AM; "every night at 9" is 9 PM.
+            if (a.equals("night")) h = h == 12 ? 0 : h <= 5 ? h : h + 12;
+            else if (a.equals("evening")) h = h == 12 ? 0 : h + 12; // "every evening at 12": midnight, not noon
+            else if (a.equals("pm") && h < 12) h += 12;
             else if (a.equals("am") && h == 12) h = 0;
             else if (a.isEmpty()) h = h == 12 ? 12 : h <= 6 ? h + 12 : h; // "every day at 5" is 5 PM, "at 9" is 9 AM
         } else {
@@ -200,6 +206,16 @@ final class RepeatingMessages {
             ErrorLog.ignored("RepeatingMessages.following", ex);
             return null;
         }
+    }
+
+    /**
+     * The new time of a waiting repeating message after the phone's time zone changed: the next time its clock time
+     * ("daily 09:00") comes round in the zone the phone is in now, or -1 to leave it (one-time, counting down, or unchanged).
+     */
+    static long retimed(JSONObject r, long now) {
+        if (!repeats(r) || r.has("firedAt") || r.optLong("at") <= now) return -1;
+        long at = first(r.optString("every"), now);
+        return at == r.optLong("at") ? -1 : at;
     }
 
     /** Which series a saved message belongs to (its own id for a one-time message). */
