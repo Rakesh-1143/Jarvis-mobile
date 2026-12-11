@@ -36,14 +36,14 @@
     }
     // "note buy milk", "note: buy milk", "take a note buy milk", "notes: call the bank". The page has no notes of its own,
     // so these go on to the normal flow (the AI, or the "add an AI key" answer) instead of a shopping search.
-    const NOTE_COMMAND = /^\s*(?:(?:hey|ok|okay)\s+)?(?:(?:jarvis|kalki)[,\s]+)?(?:please\s+)?(?:(?:take|make|add|write|save|create)\s+(?:a\s+|this\s+)?note(?:\s+down)?\b|note(?:\s+down)?\s*:?\s+\S|notes?\s*:)/i;
+    const NOTE_COMMAND = /^\s*(?:(?:hey|ok|okay)\s+)?(?:(?:jarvis|kalki)[,\s]+)?(?:please\s+)?(?:(?:take|make|add|write|save|create)\s+(?:a\s+|this\s+)?note(?:\s+down)?\b|note(?:\s+down)?\s+(?!\d+\b)\S|notes?\s*:)/i; // "note 13 pro price" is a phone
     function isNoteCommand(text) { return NOTE_COMMAND.test(String(text || "")); }
 
     // Links that work with no AI key and no server: "navigate to MG Road" / "directions to Charminar" open Google Maps
     // directions, "play Believer on Spotify" opens Spotify's search. Only a command that starts this way, so chat such as
-    // "how do I navigate to a folder" stays chat. Returns { kind, target, url, label, message } or null.
+    // "how do I navigate to a folder", "way to go", "directions for use" or "take me for a walk" stays chat. Returns { kind, target, url, label, message } or null.
     const LEAD = "^\\s*(?:(?:hey|ok|okay)\\s+)?(?:(?:jarvis|kalki)[,\\s]+)?(?:please\\s+)?(?:(?:can|could|will)\\s+you\\s+)?";
-    const MAPS_COMMAND = new RegExp(`${LEAD}(?:navigate|take\\s+me|(?:(?:show|give|get)\\s+(?:me\\s+)?)?(?:the\\s+)?(?:directions|route|way))\\s+(?:to|for)\\s+(.+)$`, "i");
+    const MAPS_COMMAND = new RegExp(`${LEAD}(?:navigate|take\\s+me|(?:(?:show|give|get)\\s+(?:me\\s+)?)?(?:the\\s+)?(?:directions|route)|(?:show|tell)\\s+me\\s+the\\s+way)\\s+to\\s+(.+)$`, "i");
     const SPOTIFY_COMMAND = new RegExp(`${LEAD}(?:play|search(?:\\s+for)?|find)\\s+(.+?)\\s+(?:on|in|using|from)\\s+spotify$|${LEAD}search\\s+spotify\\s+for\\s+(.+)$`, "i");
     const TIDY_TARGET = (t) => String(t || "").replace(/[\s.!?]+$/, "").replace(/\s+(?:please|now)$/i, "")
         .replace(/\s+(?:on|in|using|with|via)\s+(?:google\s+)?maps?$/i, "").replace(/\s+/g, " ").trim();

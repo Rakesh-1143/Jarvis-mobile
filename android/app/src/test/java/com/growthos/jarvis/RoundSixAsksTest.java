@@ -107,12 +107,12 @@ public class RoundSixAsksTest {
         assertTrue(ExactAlarms.isPermissionChange("android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED"));
         assertFalse(ExactAlarms.isPermissionChange("android.intent.action.BOOT_COMPLETED"));
         assertFalse(ExactAlarms.isPermissionChange(null));
-        assertTrue(ExactAlarms.shouldReschedule(ExactAlarms.NOT_ALLOWED, true));   // just allowed
-        assertTrue(ExactAlarms.shouldReschedule(ExactAlarms.ALLOWED, false));      // taken away: set the inexact way
-        assertFalse(ExactAlarms.shouldReschedule(ExactAlarms.ALLOWED, true));
-        assertFalse(ExactAlarms.shouldReschedule(ExactAlarms.NOT_ALLOWED, false));
-        assertTrue(ExactAlarms.shouldReschedule(ExactAlarms.UNKNOWN, true));
-        assertFalse(ExactAlarms.shouldReschedule(ExactAlarms.UNKNOWN, false));
+        assertTrue(ExactAlarms.shouldReschedule(31, ExactAlarms.NOT_ALLOWED, true));   // just allowed
+        assertTrue(ExactAlarms.shouldReschedule(31, ExactAlarms.ALLOWED, false));      // taken away: set the inexact way
+        assertFalse(ExactAlarms.shouldReschedule(31, ExactAlarms.ALLOWED, true));
+        assertFalse(ExactAlarms.shouldReschedule(31, ExactAlarms.NOT_ALLOWED, false));
+        assertTrue(ExactAlarms.shouldReschedule(31, ExactAlarms.UNKNOWN, true));
+        assertFalse(ExactAlarms.shouldReschedule(31, ExactAlarms.UNKNOWN, false));
     }
 
     private static String read(String path) throws Exception {
@@ -136,6 +136,6 @@ public class RoundSixAsksTest {
         assertTrue(exact.contains("AutomationStore.rescheduleAll(c)") && exact.contains("KeepAlive.schedule("));
         String runner = read("src/main/java/com/growthos/jarvis/CommandRunner.java");
         assertTrue(runner.contains("NextEvent.say(s, c.message)") && runner.contains("\"last\".equals(c.message) ? 1 : 5"));
-        assertTrue(read("src/main/java/com/growthos/jarvis/EverydayJobs.java").contains("geo:0,0?q=my+location"));
+        assertTrue(read("src/main/java/com/growthos/jarvis/EverydayJobs.java").contains("getLaunchIntentForPackage(\"com.google.android.apps.maps\")"));
     }
 }

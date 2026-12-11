@@ -5,6 +5,21 @@
 // The address comes from the same clientIp() as the wrong-key guard (auth-guard.js), with the same proxy rules.
 const { clientIp } = require('./auth-guard');
 
+/**
+ * The key an address is counted under. IPv4 (also written ::ffff:1.2.3.4) as it is; IPv6 by its /64 network, because one
+ * home or server usually holds a whole /64 and could otherwise get a fresh allowance from each of its addresses.
+ */
+function addressKey(ip) {
+  const a = String(ip || 'unknown').trim().toLowerCase().replace(/%.*$/, '');
+  const v4 = a.match(/^(?:::ffff:)?(\d{1,3}(?:\.\d{1,3}){3})$/);
+  if (v4) return v4[1];
+  if (!a.includes(':') || !/^[0-9a-f:.]+$/.test(a)) return a;
+  const [head, tail] = a.split('::');
+  const left = head ? head.split(':') : [], right = tail ? tail.split(':') : [];
+  const groups = a.includes('::') ? [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill('0'), ...right] : left;
+  return `${groups.slice(0, 4).map((g) => (parseInt(g, 16) || 0).toString(16)).join(':')}::/64`;
+}
+
 function createRateLimiter({ limit = 30, windowMs = 60 * 1000, maxTracked = 10000, now = Date.now, ipOf = clientIp } = {}) {
   const hits = new Map(); // key -> sorted request times (ms) inside the window, at most `limit` of them
   let calls = 0;
@@ -31,16 +46,18 @@ function createRateLimiter({ limit = 30, windowMs = 60 * 1000, maxTracked = 1000
    */
   function take(req, group = 'default') {
     const t = now();
-    const key = `${group}|${ipOf(req)}`;
+    const key = `${group}|${addressKey(ipOf(req))}`;
     calls += 1;
-    if (calls % 500 === 0 || hits.size > maxTracked) sweep(t);
+    if (calls % 500 === 0) sweep(t);
     const list = recent(key, t) || [];
     if (list.length >= limit) {
       return { allowed: false, retryAfterSeconds: Math.max(1, Math.ceil((list[0] + windowMs - t) / 1000)) };
     }
     list.push(t);
     hits.delete(key); hits.set(key, list); // most recently seen last, so eviction drops the stalest address
-    if (hits.size > maxTracked) sweep(t);
+    // Over the cap: drop the least recently seen address. A full sweep here would cost a pass over every address on
+    // each request from a new address, which is exactly what a caller with many addresses sends.
+    while (hits.size > maxTracked) hits.delete(hits.keys().next().value);
     return { allowed: true };
   }
 
@@ -56,4 +73,4 @@ function limitFromEnv(value = process.env.RATE_LIMIT_PER_MINUTE) {
   return Number.isInteger(n) && n >= 1 && n <= 1000 ? n : DEFAULT_LIMIT;
 }
 
-module.exports = { createRateLimiter, limitFromEnv, DEFAULT_LIMIT };
+module.exports = { createRateLimiter, limitFromEnv, addressKey, DEFAULT_LIMIT };

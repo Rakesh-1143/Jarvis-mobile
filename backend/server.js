@@ -266,7 +266,7 @@ const TRUNCATED_NOTE = `Only the first ${MAX_COMMAND_CHARS} characters of your m
 /** Cuts text to max characters without leaving half of an emoji (a lone surrogate) at the end. */
 const cutText = (text, max) => text.slice(0, max).replace(/[\uD800-\uDBFF]$/, '');
 async function routeCommand(body, options) {
-  const raw = String(body.text || '');
+  const raw = String(body.text || '').trim(); // spaces at the ends are dropped anyway: they never make a command "too long"
   if (raw.length <= MAX_COMMAND_CHARS) return routeCommandText(body, options);
   const result = await routeCommandText({ ...body, text: cutText(raw, MAX_COMMAND_CHARS) }, options);
   if (!result || typeof result !== 'object') return result;

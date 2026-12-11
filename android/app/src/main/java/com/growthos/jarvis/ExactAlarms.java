@@ -2,6 +2,7 @@ package com.growthos.jarvis;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.os.Build;
 
 /**
  * "Alarms and reminders" (exact alarms) turned on after reminders were already set: those alarms were set the inexact
@@ -24,7 +25,11 @@ final class ExactAlarms {
      * Whether alarms should be set again, given the last value seen ({@link #UNKNOWN} the first time) and the value now.
      * A change either way counts; the first look counts only when exact alarms are allowed (alarms set before may be inexact).
      */
-    static boolean shouldReschedule(int last, boolean allowedNow) {
+    static boolean shouldReschedule(int last, boolean allowedNow) { return shouldReschedule(Build.VERSION.SDK_INT, last, allowedNow); }
+
+    /** As above for this SDK level: before Android 12 every alarm was always exact, so nothing is ever set again. */
+    static boolean shouldReschedule(int sdk, int last, boolean allowedNow) {
+        if (sdk < 31) return false;
         if (last == UNKNOWN) return allowedNow;
         return allowedNow != (last == ALLOWED);
     }
@@ -41,7 +46,7 @@ final class ExactAlarms {
         try {
             boolean now = AutomationStore.canExact(c);
             int last = prefs(c).getInt(KEY_LAST, UNKNOWN);
-            if (!shouldReschedule(last, now)) { if (last == UNKNOWN) remember(c, now); return; }
+            if (!shouldReschedule(last, now)) { if (last != (now ? ALLOWED : NOT_ALLOWED)) remember(c, now); return; }
             remember(c, now);
             reschedule(c);
         } catch (Exception ex) { ErrorLog.ignored("ExactAlarms.recheck", ex); }

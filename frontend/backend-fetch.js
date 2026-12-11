@@ -11,12 +11,17 @@
     const SLOW_AFTER_MS = 5000;
     const WAKING = "Waking the server, this can take up to a minute…";
 
-    // The chat page's toast (kalki-extras.js), when there is one and the caller gave no onSlow.
+    // The chat page's toast (kalki-extras.js), when there is one and the caller gave no onSlow. It is shared, so it goes
+    // away only when the last slow call ends (a first call that answers must not hide the note of one still waiting).
+    let slowCalls = 0;
     function defaultSlowNote(message) {
+        slowCalls += 1;
         const extras = root.KalkiExtras;
-        if (extras && typeof extras.toast === "function") extras.toast(message, "", null, 60000);
+        if (extras && typeof extras.toast === "function") extras.toast(message, "", null, TIMEOUT_MS);
     }
     function defaultDone() {
+        slowCalls = Math.max(0, slowCalls - 1);
+        if (slowCalls) return;
         const box = root.document && root.document.querySelector && root.document.querySelector(".kalki-toast");
         if (box && box.textContent === WAKING) box.remove();
     }
@@ -37,9 +42,10 @@
         const onDone = typeof h.onDone === "function" ? h.onDone : (typeof h.onSlow === "function" ? null : defaultDone);
         const controller = new AbortController();
         const callerSignal = opts.signal;
+        const passAbort = () => controller.abort();
         if (callerSignal) {
             if (callerSignal.aborted) controller.abort();
-            else callerSignal.addEventListener("abort", () => controller.abort(), { once: true });
+            else callerSignal.addEventListener("abort", passAbort, { once: true });
         }
         opts.signal = controller.signal;
         let slow = false, timedOut = false;
@@ -50,6 +56,7 @@
         const stopTimer = later(() => { timedOut = true; controller.abort(); }, h.timeoutMs == null ? TIMEOUT_MS : h.timeoutMs);
         const finish = () => {
             cancel(slowTimer); cancel(stopTimer);
+            if (callerSignal) callerSignal.removeEventListener("abort", passAbort); // a long-lived signal keeps no dead listeners
             if (slow && onDone) {
                 try { onDone(); } catch (error) { console.warn("Clearing the waking note failed:", error && error.message); }
             }
