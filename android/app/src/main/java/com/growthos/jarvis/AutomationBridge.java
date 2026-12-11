@@ -46,11 +46,13 @@ public final class AutomationBridge {
     }
     @JavascriptInterface public String listReminders() {
         if (!ok()) return "[]";
-        return AutomationStore.all(activity).toString();
+        return AutomationStore.reminders(activity).toString(); // not scheduled messages, quiet time or automations
     }
     @JavascriptInterface public boolean removeReminder(String id) {
         if (!ok()) return false;
-        return id != null && AutomationStore.remove(activity, id);
+        if (id == null) return false;
+        JSONObject o = AutomationStore.find(activity, id);
+        return o != null && (AutomationStore.isReminder(o) || DailyBriefing.KIND.equals(o.optString("kind"))) && AutomationStore.remove(activity, id);
     }
     @JavascriptInterface public int removeAllReminders() {
         if (!ok()) return 0;

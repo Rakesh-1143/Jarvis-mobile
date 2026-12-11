@@ -865,6 +865,17 @@ public final class WhatsAppSender extends AccessibilityService {
 
     private static void disarm() { pendingText = null; pendingPkg = null; main.removeCallbacks(expire); updateEvents(); }
 
+    /** A scheduled message was cancelled while its chat was opening: don't press Send for it. True when that stopped it. */
+    static boolean cancelArm(String text) {
+        if (text == null || pendingText == null || !text.trim().equals(pendingText)) return false;
+        pendingDone = null;
+        disarm();
+        return true;
+    }
+
+    /** True while Jarvis control is still waiting to press Send for these words. */
+    static boolean armedFor(String text) { String t = pendingText; return t != null && text != null && text.trim().equals(t); }
+
     /** Stops waiting to press Send, and says so to whoever waits for the result. */
     private static void giveUp() { disarm(); done(false); }
 

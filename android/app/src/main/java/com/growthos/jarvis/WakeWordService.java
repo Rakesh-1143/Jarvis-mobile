@@ -8,7 +8,6 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
-import android.content.pm.ResolveInfo;
 import android.content.pm.ServiceInfo;
 import android.media.AudioAttributes;
 import android.media.AudioFormat;
@@ -74,8 +73,11 @@ public final class WakeWordService extends Service {
         if (w == null) return;
         w.main.post(() -> { if (w.ttsReady && w.tts != null && w.mode != Mode.RESPONDING) w.tts.speak(text, TextToSpeech.QUEUE_ADD, new Bundle(), "jarvis-note"); });
     }
-    /** True while the user is talking with Jarvis (a scheduled message waits for that to finish). */
-    static boolean talking() { WakeWordService w = instance; return w != null && running && w.mode == Mode.RESPONDING; }
+    /**
+     * True while the user is talking with Jarvis (a scheduled message waits for that to finish). Not while conversation
+     * mode only waits for the next command (up to 10 minutes). Main thread.
+     */
+    static boolean talking() { WakeWordService w = instance; return w != null && running && w.mode == Mode.RESPONDING && !(w.sessionListen && (w.fastHandler != null || w.recognizer != null)); }
     static volatile String state = "Off";
     /** Live values for the setup screen (same process; nothing is stored). */
     static volatile float liveDb = -120f, liveScore, bestScore, liveMatch, bestMatch;
@@ -571,7 +573,7 @@ public final class WakeWordService extends Service {
         main.postDelayed(() -> whenMicFree(r, tries + 1), 25);
     }
 
-    private void refreshVoiceSettings() {
+    void refreshVoiceSettings() {
         fastOn = FastEars.on(this);
         if (fastOn && !FastEars.loaded() && !lowMemory) FastEars.warmUp(this);
         bargeOn = prefs(this).getBoolean(KEY_BARGE, true);
@@ -823,7 +825,7 @@ public final class WakeWordService extends Service {
     String lastResult = "";
 
     void remember(String heard, String result) {
-        if (result != null && !secretListen) lastResult = result;
+        if (result != null && heard != null && !heard.isEmpty() && !secretListen) lastResult = result; // diagnostics ("speech miss") aren't what Jarvis did
         if (heard != null && !heard.isEmpty() && Learning.isMiss(result)) Learning.miss(this, heard);
         SharedPreferences p = prefs(this);
         String line = new java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT).format(new java.util.Date())
@@ -840,39 +842,14 @@ public final class WakeWordService extends Service {
     /** True while listening for the spoken password: the recognizer prefers offline, and the words are never logged. */
     boolean secretListen;
 
-    /** Apps with an icon in the app drawer. */
     boolean phoneLocked() {
         android.app.KeyguardManager km = (android.app.KeyguardManager) getSystemService(KEYGUARD_SERVICE);
         return km != null && km.isKeyguardLocked() && km.isKeyguardSecure();
     }
 
-    List<AppMatcher.App> launcherApps() { return launcherApps(this); }
-
-    private static List<AppMatcher.App> appCache;
-    private static long appCacheAt;
-    private static final long APP_CACHE_MS = 2 * 60 * 1000;
-
-    /** Installed apps with a launcher icon. Cached for 2 minutes: reading every label is slow on a busy phone. */
-    static synchronized List<AppMatcher.App> launcherApps(Context c) {
-        Learning.load(c); // learned app names, before anyone matches a name
-        long now = SystemClock.elapsedRealtime();
-        if (appCache != null && now - appCacheAt < APP_CACHE_MS) return appCache;
-        appCache = java.util.Collections.unmodifiableList(loadLauncherApps(c));
-        appCacheAt = now;
-        return appCache;
-    }
-
-    private static List<AppMatcher.App> loadLauncherApps(Context c) {
-        PackageManager pm = c.getPackageManager();
-        Intent i = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
-        List<AppMatcher.App> apps = new ArrayList<>();
-        for (ResolveInfo r : pm.queryIntentActivities(i, 0)) {
-            if (r.activityInfo == null || !r.activityInfo.enabled) continue;
-            CharSequence label = r.loadLabel(pm);
-            if (label != null) apps.add(new AppMatcher.App(label.toString(), r.activityInfo.packageName));
-        }
-        return apps;
-    }
+    /** Apps with an icon in the app drawer (cached; see LauncherApps). */
+    List<AppMatcher.App> launcherApps() { return LauncherApps.get(this); }
+    static List<AppMatcher.App> launcherApps(Context c) { return LauncherApps.get(c); }
 
     String appLabel(String pkg) {
         try { return getPackageManager().getApplicationLabel(getPackageManager().getApplicationInfo(pkg, 0)).toString(); }

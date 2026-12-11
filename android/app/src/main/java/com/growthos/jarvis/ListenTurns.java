@@ -45,8 +45,9 @@ final class ListenTurns {
         final boolean quiet = s.fastQuiet;
         // Voice ID: someone else talking. In conversation mode (no "Hey Jarvis" this turn) Jarvis just keeps waiting
         // for the owner; after the owner's own "Hey Jarvis" only a clearly different voice is turned away.
-        // Too short to judge: fine right after the owner's checked "Hey Jarvis", never in conversation mode (no wake word).
-        boolean shortAfterWake = voice == SpeakerCheck.TOO_SHORT && !quiet;
+        // Too short to judge: fine right after the owner's checked "Hey Jarvis", never in conversation mode (no wake word),
+        // except "Stop Jarvis": ending the conversation is always safe, and the owner must be able to say it.
+        boolean shortAfterWake = voice == SpeakerCheck.TOO_SHORT && (!quiet || VoiceCommand.endsWithStop(words));
         if (!words.isEmpty() && !Float.isNaN(voice) && !shortAfterWake && !SpeakerCheck.commandOk(voice, need, !quiet)) {
             s.remember(words, String.format(java.util.Locale.US, "ignored: not the owner's voice (match %.2f, needs %.2f)", voice, quiet ? need : need - SpeakerCheck.AFTER_WAKE_SLACK));
             if (quiet) { s.talk.quietMiss(); return; }

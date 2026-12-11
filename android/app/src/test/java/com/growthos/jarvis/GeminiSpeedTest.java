@@ -29,6 +29,15 @@ public class GeminiSpeedTest {
         org.junit.Assert.assertFalse(GeminiClient.forModel(body, "gemini-2.5-pro").getJSONObject("generationConfig").has(GeminiClient.DEEP));
     }
 
+    @Test public void shortCommandsNeverSendTheMarker() throws Exception {
+        // A short command (DEEP false) on a model with no thinking setting: Google refuses unknown fields with a 400.
+        org.json.JSONObject body = new org.json.JSONObject().put("generationConfig", new org.json.JSONObject().put("maxOutputTokens", 4096).put(GeminiClient.DEEP, false));
+        for (String m : new String[] {"gemini-flash-latest", "gemini-flash-lite-latest", "gemini-2.0-flash", "gemini-3.6-flash"})
+            org.junit.Assert.assertFalse(m, GeminiClient.forModel(body, m).getJSONObject("generationConfig").has(GeminiClient.DEEP));
+        org.json.JSONObject plain = new org.json.JSONObject().put("generationConfig", new org.json.JSONObject().put("maxOutputTokens", 10));
+        org.junit.Assert.assertSame("a request without the marker is sent as it is", plain, GeminiClient.forModel(plain, "gemini-flash-latest"));
+    }
+
     @Test public void unknownModelsGetNothing() {
         assertNull(GeminiClient.thinkingFor("gemini-flash-latest"));
         assertNull(GeminiClient.thinkingFor("gemini-2.5-pro"));

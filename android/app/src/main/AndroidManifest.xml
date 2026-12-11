@@ -55,6 +55,8 @@
             <intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter>
         </service>
         <service android:name=".WakeWordService" android:exported="false" android:foregroundServiceType="microphone" />
+        <!-- Keeps Jarvis running for the few seconds a scheduled WhatsApp message counts down and is sent. -->
+        <service android:name=".ScheduledSendService" android:exported="false" android:foregroundServiceType="shortService" />
         <!-- Default digital assistant (user picks it in Android settings). -->
         <service android:name=".JarvisVoiceInteractionService" android:exported="true" android:label="KALKI" android:permission="android.permission.BIND_VOICE_INTERACTION">
             <meta-data android:name="android.voice_interaction" android:resource="@xml/jarvis_voice_interaction" />

@@ -467,8 +467,13 @@ document.addEventListener("DOMContentLoaded", () => {
             let askAi = false;
             try {
                 const result = await sendBackendCommand(commandText);
-                // Backend can't do this one itself (for example translation): let Gemini answer.
-                if (result.needsAI && getApiKey()) askAi = true;
+                // Backend can't do this one itself (for example translation): let Gemini answer. The same for an
+                // ordinary question that only sounded like a skill ("tell me a good place to visit in Goa", "help me
+                // write a reply"): a skill with no connected provider, or a search with nothing to search, goes to the AI.
+                // Never for Gmail/Calendar/Drive, live values that are unavailable, or a WhatsApp send the user named.
+                const onlySoundedLikeSkill = result.executed === false && Boolean(result.skill) && !result.unavailable && !result.needsPersonalKey
+                    && !googleIntent && !/\bwhatsapp\b/i.test(commandText) && (result.providerConnected === false || result.skill === "search");
+                if ((result.needsAI || onlySoundedLikeSkill) && getApiKey()) askAi = true;
                 else {
                 showMessage("KALKI", result.message || result.reason || "Command received.", "ai");
                 if (result.url && result.executed) openLink(result.url);
@@ -520,7 +525,7 @@ document.addEventListener("DOMContentLoaded", () => {
             publishKalkiAssistantState("idle");
             messageInput.disabled = false;
             sendButton.disabled = false;
-            sendButton.textContent = "SEND";
+            sendButton.textContent = "↑";
             finishVoiceTurn();
             if (!voiceConversationActive) messageInput.focus();
         }
