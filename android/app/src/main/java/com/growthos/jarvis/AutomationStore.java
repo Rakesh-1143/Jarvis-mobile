@@ -94,10 +94,15 @@ final class AutomationStore {
             long step = stepFor(r.optString("repeat", "none")), at = r.optLong("at");
             // Quiet time that ended while the phone was off: turn the sound back on now, never leave it silent.
             if (at <= now && step <= 0 && Quiet.KIND.equals(r.optString("kind"))) { try { r.put("at", now + 5000); } catch (Exception ex) { ErrorLog.ignored("AutomationStore.rescheduleAll", ex); } keep.put(r); continue; }
-            // A WhatsApp message due while the phone was off: send it if it is only a little late, else say it wasn't sent.
+            // A WhatsApp message due while the phone was off: send it if it is only a little late, else say it wasn't sent
+            // (a repeating one then waits for its next time, so there's never a burst of late sends).
             if (at <= now && ScheduledMessages.KIND.equals(r.optString("kind"))) {
                 if (ScheduledMessages.stillSend(at, now)) { try { r.put("at", now + 5000); } catch (Exception ex) { ErrorLog.ignored("AutomationStore.rescheduleAll", ex); } keep.put(r); }
-                else ScheduledSender.missed(c, r);
+                else {
+                    ScheduledSender.missed(c, r); // once, as "tap to send", even if several days were missed
+                    JSONObject next = RepeatingMessages.following(r, now); // a repeating one goes on from its next time
+                    if (next != null) keep.put(next);
+                }
                 continue;
             }
             // A one-time reminder that came due while the phone was off: show it now, marked late, instead of losing it.

@@ -20,6 +20,7 @@ import java.util.regex.Pattern;
  *   "today 17:00"     5 PM (tomorrow if 5 PM has passed)
  *   "today~ 05:00"    "at 5": 5 AM or 5 PM, whichever comes first
  *   "tomorrow 09:00"  "tomorrow~ 05:00" (tomorrow at 5: 5 PM; 7 to 11 are mornings)
+ * Repeating ones ("every day at 9 …", spec "daily 09:00") are read by {@link RepeatingMessages}.
  */
 final class ScheduledMessages {
     private ScheduledMessages() { }
@@ -177,6 +178,7 @@ final class ScheduledMessages {
 
     /** When a spec happens, in millis, counted from now. */
     static long at(String spec, long now) {
+        if (RepeatingMessages.isRepeat(spec)) return RepeatingMessages.first(spec, now);
         String[] p = spec.split(" ");
         if (p[0].equals("in")) return now + Long.parseLong(p[1]) * 1000L;
         String[] hm = p[1].split(":");
@@ -235,6 +237,8 @@ final class ScheduledMessages {
      */
     static String[] parse(String t) {
         if (t == null || t.isEmpty()) return null;
+        String[] repeat = RepeatingMessages.parse(t); // "every day at 9 send good morning to amma"
+        if (repeat != null) return repeat;
         boolean explicit = false;
         Matcher sm = SCHEDULE.matcher(t);
         if (sm.matches()) { t = ("send " + sm.group(1) + " " + sm.group(2)).replaceAll("\\s+", " ").trim(); explicit = true; }
@@ -251,7 +255,7 @@ final class ScheduledMessages {
                 if (!shortHi) return null;
             }
         }
-        if (inner.target.matches(".*\\d+\\s*(?:minutes?|mins?|hours?|pm|am)\\b.*")) return null; // a time left in the name
+        if (inner.target.matches(".*\\d+\\s*(?:minutes?|mins?|hours?|pm|am)\\b.*") || RepeatingMessages.mentionsRepeat(inner.target)) return null; // a time left in the name
         return new String[]{f.spec, inner.target, inner.message};
     }
 
@@ -265,15 +269,36 @@ final class ScheduledMessages {
             + "|^(.+?)\\s+(?:ki|ku)\\s+(?:scheduled\\s+)?(?:message|msg)\\s+(?:cancel\\s+(?:cheyyi|cheyi|chey|cheyandi)|pampoddu|pampakandi|pampaku)$");
     private static final Pattern CANCEL_ONE = Pattern.compile("^(?:cancel|delete|remove|stop)\\s+(?:the\\s+|my\\s+|that\\s+)?(?:scheduled|pending|later)\\s+(?:whatsapp\\s+)?(?:message|msg|text)$|^don't send (?:the|that) (?:whatsapp )?message$");
 
+    /** "cancel the good morning message to Amma", "stop the daily message to Amma", "stop sending good morning to Amma". */
+    private static final Pattern CANCEL_WORDS = Pattern.compile("^(?:cancel|delete|remove|stop|don't send|do not send|dont send)\\s+(?:the\\s+|my\\s+|that\\s+)?(.+?)\\s+(?:whatsapp\\s+)?(?:message|msg|text|messages)\\s+(?:to|for)\\s+(.+?)$"
+            + "|^stop\\s+sending\\s+(?:the\\s+)?(.+?)\\s+(?:messages?\\s+)?to\\s+(.+?)$");
+    private static final String KIND_WORDS = "\\b(?:scheduled|pending|later|daily|weekly|repeating|recurring|everyday|every day|every week|whatsapp|whats app)\\b";
+
     static boolean isList(String t) { return LIST_P.matcher(t).matches(); }
+
+    /**
+     * The words that pick which message to cancel ("good morning" in "cancel the good morning message to Amma"), or ""
+     * when none were said ("cancel the daily message to Amma").
+     */
+    static String cancelWords(String t) {
+        if (t == null || CANCEL_TO.matcher(t).matches()) return "";
+        Matcher m = CANCEL_WORDS.matcher(t);
+        if (!m.matches()) return "";
+        String w = m.group(1) != null ? m.group(1) : m.group(3);
+        return w.replaceAll(KIND_WORDS, " ").replaceAll("\\s+", " ").trim();
+    }
 
     /** "all", "" (the only one), the person's name, or null when it isn't about scheduled messages. */
     static String cancelTarget(String t) {
         if (CANCEL_ALL.matcher(t).matches()) return "all";
         if (CANCEL_ONE.matcher(t).matches()) return "";
         Matcher m = CANCEL_TO.matcher(t);
-        if (!m.matches()) return null;
-        String who = (m.group(1) != null ? m.group(1) : m.group(2)).replaceFirst("\\s+(?:on|in)\\s+whatsapp$", "").trim();
+        String who;
+        if (m.matches()) who = m.group(1) != null ? m.group(1) : m.group(2);
+        else if ((m = CANCEL_WORDS.matcher(t)).matches() && !(m.group(1) != null ? m.group(1) : m.group(3)).matches("(?:last|previous|latest|sent|voice|old|new|unread)\\b.*"))
+            who = m.group(2) != null ? m.group(2) : m.group(4);
+        else return null;
+        who = who.replaceFirst("\\s+(?:on|in)\\s+whatsapp$", "").replaceFirst("\\s+(?:every\\s*day|daily|every week|weekly)$", "").trim();
         return who.isEmpty() ? null : who;
     }
 
