@@ -129,7 +129,7 @@ final class ScheduledSender {
         active.put(id, r);
         keep(app, r);
         log(app, r, "time came · " + conditions(app));
-        holdCpu(app);
+        holdCpu(app, r);
         // Always count down with Cancel: even with Jarvis control off, a reply through that person's notification
         // sends it by itself, so the owner must get the chance to stop it.
         notify(app, id, ScheduledMessages.heads(r.optString("to"), HEADS_SECONDS), "Tap Cancel to stop it.", true, null, true);
@@ -170,7 +170,7 @@ final class ScheduledSender {
             log(app, r, "Jarvis was restarted while sending: carrying on");
             // Check the lock and Jarvis control again: the phone may have been unlocked meanwhile (no unlock event will come).
             r.remove("waitUnlock");
-            holdCpu(app);
+            holdCpu(app, r);
             main.postDelayed(() -> attempt(app, id, 0), 3000);
         }
     }
@@ -329,7 +329,7 @@ final class ScheduledSender {
         waitingUnlock.clear();
         waitingForUnlock = false;
         stopUnlockWait(app);
-        holdCpu(app);
+        holdCpu(app, ids.size() == 1 ? active.get(ids.get(0)) : null); // the user just unlocked: Android usually allows it
         long now = System.currentTimeMillis();
         for (String w : ids) {
             JSONObject r = active.get(w);
@@ -492,8 +492,12 @@ final class ScheduledSender {
 
     // ---------- power ----------
 
-    /** Keeps the processor awake while sending (at most 3 minutes). */
-    private static synchronized void holdCpu(Context c) {
+    /**
+     * Keeps the processor awake and Jarvis running while sending (at most 3 minutes): the wake lock alone doesn't stop
+     * Android freezing Jarvis when "Hey Jarvis" is off, so {@link ScheduledSendService} keeps it in the foreground.
+     */
+    private static synchronized void holdCpu(Context c, JSONObject r) {
+        if (!ScheduledSendService.start(c) && r != null) log(c, r, "Android didn't let Jarvis stay open for this, so it may be paused before sending");
         PowerManager pm = (PowerManager) c.getSystemService(Context.POWER_SERVICE);
         if (pm == null) return;
         if (cpu == null) { cpu = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "kalki:whatsapp_later"); cpu.setReferenceCounted(false); }
@@ -502,6 +506,7 @@ final class ScheduledSender {
 
     private static synchronized void release() {
         try { if (cpu != null && cpu.isHeld()) cpu.release(); } catch (Exception ex) { ErrorLog.ignored("ScheduledSender.release", ex); }
+        ScheduledSendService.stop();
     }
 
     /** Turns the screen on for a short while, so WhatsApp can open. */
