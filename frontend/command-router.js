@@ -23,6 +23,7 @@
     };
 
     function detectSkill(text) {
+        if (isNoteCommand(text)) return null; // "note buy milk" is a note, not a price lookup ("buy")
         return Object.entries(SKILL_REGISTRY)
             .find(([, skill]) => skill.keywords.test(text))?.[0] || null;
     }
@@ -33,6 +34,36 @@
             .replace(/\s+/g, " ").trim()
             .replace(/\s+(?:please|now)$/i, "").trim();
     }
+    // "note buy milk", "note: buy milk", "take a note buy milk", "notes: call the bank". The page has no notes of its own,
+    // so these go on to the normal flow (the AI, or the "add an AI key" answer) instead of a shopping search.
+    const NOTE_COMMAND = /^\s*(?:(?:hey|ok|okay)\s+)?(?:(?:jarvis|kalki)[,\s]+)?(?:please\s+)?(?:(?:take|make|add|write|save|create)\s+(?:a\s+|this\s+)?note(?:\s+down)?\b|note(?:\s+down)?\s*:?\s+\S|notes?\s*:)/i;
+    function isNoteCommand(text) { return NOTE_COMMAND.test(String(text || "")); }
+
+    // Links that work with no AI key and no server: "navigate to MG Road" / "directions to Charminar" open Google Maps
+    // directions, "play Believer on Spotify" opens Spotify's search. Only a command that starts this way, so chat such as
+    // "how do I navigate to a folder" stays chat. Returns { kind, target, url, label, message } or null.
+    const LEAD = "^\\s*(?:(?:hey|ok|okay)\\s+)?(?:(?:jarvis|kalki)[,\\s]+)?(?:please\\s+)?(?:(?:can|could|will)\\s+you\\s+)?";
+    const MAPS_COMMAND = new RegExp(`${LEAD}(?:navigate|take\\s+me|(?:(?:show|give|get)\\s+(?:me\\s+)?)?(?:the\\s+)?(?:directions|route|way))\\s+(?:to|for)\\s+(.+)$`, "i");
+    const SPOTIFY_COMMAND = new RegExp(`${LEAD}(?:play|search(?:\\s+for)?|find)\\s+(.+?)\\s+(?:on|in|using|from)\\s+spotify$|${LEAD}search\\s+spotify\\s+for\\s+(.+)$`, "i");
+    const TIDY_TARGET = (t) => String(t || "").replace(/[\s.!?]+$/, "").replace(/\s+(?:please|now)$/i, "")
+        .replace(/\s+(?:on|in|using|with|via)\s+(?:google\s+)?maps?$/i, "").replace(/\s+/g, " ").trim();
+    function quickLink(text) {
+        const t = String(text || "").trim().replace(/[.!?]+$/, "");
+        if (!t || t.length > 120 || isNoteCommand(t)) return null;
+        let m = t.match(MAPS_COMMAND);
+        if (m) {
+            const target = TIDY_TARGET(m[1]);
+            if (!target || /^(?:me|here|there|it|this|that)$/i.test(target)) return null;
+            return { kind: "maps", target, label: "Open Google Maps", url: `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(target)}`,
+                message: `Opening directions to ${target} in Google Maps.` };
+        }
+        m = t.match(SPOTIFY_COMMAND);
+        const target = m ? TIDY_TARGET(m[1] || m[2]) : "";
+        if (!target) return null;
+        return { kind: "spotify", target, label: "Open Spotify", url: `https://open.spotify.com/search/${encodeURIComponent(target)}`,
+            message: `Opening Spotify search for "${target}". Tap the song to play it.` };
+    }
+
     // Each tool answers only a clear ask, so ordinary questions ("how much time does it take to boil an egg",
     // "tell me a funny story") go to the AI. Same rules as backend/everyday-tools.js (tests check they agree).
     const CURRENCY_WORDS = { dollar: "USD", dollars: "USD", usd: "USD", buck: "USD", bucks: "USD", rupee: "INR", rupees: "INR", rs: "INR", inr: "INR", euro: "EUR", euros: "EUR",
@@ -259,7 +290,7 @@
     }
 
     const api = { SKILL_REGISTRY, detectSkill, normalizeVoiceStopPhrase, detectEverydayTool, parseCurrency, normalizeCommand, isExplicitAction, isExplicitToolRequest, parseWhatsAppSend, askWhatToSay, requestContext,
-        scheduleHint, looksLikePhoneAction, tryNativeCommand, voiceErrorKind, voiceStopMessage, aiErrorText, backendErrorText, isNetworkFailure, OFFLINE };
+        scheduleHint, looksLikePhoneAction, isNoteCommand, quickLink, tryNativeCommand, voiceErrorKind, voiceStopMessage, aiErrorText, backendErrorText, isNetworkFailure, OFFLINE };
     if (typeof module === "object" && module.exports) module.exports = api;
     else root.KalkiRouter = api;
 })(typeof window !== "undefined" ? window : globalThis);

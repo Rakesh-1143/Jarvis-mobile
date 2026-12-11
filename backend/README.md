@@ -8,6 +8,8 @@ This backend is the command/skill gateway for the JARVIS frontend.
 - A skill executes only after an explicit `/api/command` request.
 - Every protected route requires `Authorization: Bearer <JARVIS_API_TOKEN>`.
 - WhatsApp credentials stay server-side in environment variables.
+- Command text is read up to 1000 characters (longer text is cut, and the answer says so); interaction analysis and plan previews refuse longer text with 400.
+- `/api/command`, `/api/interaction/*`, `/api/intelligence/plan` and `/api/youtube/analytics` allow 60 requests a minute per address and route group (`RATE_LIMIT_PER_MINUTE`, 1 to 1000), then answer 429 with `Retry-After`. The address follows the same proxy rules as the wrong-key guard (`TRUST_PROXY`, `RENDER`).
 
 ## Run
 

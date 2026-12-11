@@ -159,7 +159,7 @@ final class CommandRunner {
             }
             case NEXT_ALARM: { String r = Extras.nextAlarm(s); s.remember(heard, "next alarm"); s.say(r, s::endInteraction); return; }
             case CALENDAR: {
-                String r = Extras.calendar(s, "tomorrow".equals(c.target) ? 1 : 0);
+                String r = "next".equals(c.target) ? NextEvent.say(s, c.message) : Extras.calendar(s, "tomorrow".equals(c.target) ? 1 : 0);
                 s.remember(heard, "calendar " + c.target);
                 s.say(r, s::endInteraction);
                 return;
@@ -722,7 +722,7 @@ final class CommandRunner {
             }
             case READ_NOTIFICATIONS: {
                 if (!JarvisNotifications.connected()) { s.remember(heard, "notification access off"); s.say(JarvisNotifications.unavailable(s), s::endInteraction); return; }
-                String r = JarvisNotifications.readRecent(s, c.target, 5);
+                String r = JarvisNotifications.readRecent(s, c.target, "last".equals(c.message) ? 1 : 5); // "read my last message": the newest only
                 s.remember(heard, "read notifications" + (c.target.isEmpty() ? "" : " from " + c.target));
                 s.say(r == null ? "Boss, I couldn't read notifications." : r, s::endInteraction);
                 return;
