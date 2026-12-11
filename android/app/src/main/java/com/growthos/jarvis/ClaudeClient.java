@@ -74,6 +74,9 @@ final class ClaudeClient {
                 break;
             }
         }
+        // Speed: Claude keeps the read start of the request (rules, apps, earlier turns) for a few minutes, so the next
+        // request in a conversation starts answering sooner. Too short a request is simply not cached.
+        out.put("cache_control", new JSONObject().put("type", "ephemeral"));
         if (withFallbacks) out.put("fallbacks", "default");
         return out;
     }
@@ -138,11 +141,15 @@ final class ClaudeClient {
             String ra = h.getHeaderField("retry-after");
             if (ra != null) { try { r.retryAfterMs = (long) (Double.parseDouble(ra.trim()) * 1000); } catch (NumberFormatException ignored) { /* an HTTP date instead of seconds: use our own wait */ } }
             r.body = read(r.code >= 400 ? h.getErrorStream() : h.getInputStream());
+            Speed.lastNetAt = android.os.SystemClock.elapsedRealtime();
         } catch (java.net.SocketTimeoutException e) {
             r.code = -2;
         } catch (Exception e) {
             r.code = -1;
-        } finally { if (h != null) h.disconnect(); }
+        } finally {
+            // A reply read to the end keeps the connection open for the next request; only a failed one is dropped.
+            if (h != null && r.code < 0) h.disconnect();
+        }
         return r;
     }
 
