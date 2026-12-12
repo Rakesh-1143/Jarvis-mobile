@@ -48,6 +48,15 @@ final class Speech {
         s.endInteraction();
     }
 
+    /** A bare "stop" / "bas" / "chup" heard over Jarvis's voice (no wake word): stop talking, take no command. */
+    void stopWord() {
+        if (s.mode != WakeWordService.Mode.RESPONDING || s.stopping || s.speakingId == null) return;
+        s.remember("", "stopped talking: heard \"stop\"");
+        stopTalking();
+        s.turn++;
+        s.endInteraction();
+    }
+
     /** Bumped by every new reply and by stopTalking(), so a reply still waiting for the voice to load can't speak late. */
     private int generation;
     /** Language the phone voice is set to other than English ("hi", "te"), or null for English. */
