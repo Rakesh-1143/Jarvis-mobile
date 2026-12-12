@@ -22,6 +22,7 @@ import java.util.regex.Pattern;
  * - Words the recognizer often mishears at the start of a command: "said an alarm" / "sat a timer" (set), "turn of the
  *   torch" / "switch the wifi of" (off), "cal amma" (call), "remained me to" (remind me to), "volume app" (volume up),
  *   "send message ravi saying hi" (message to ravi). See {@link HearMisheard}.
+ * - Whole commands that used to fail ("buzz me in 10 minutes", "call priya too", "play it again"): see {@link HeardGaps}.
  * - Clock words for alarms and reminders: "alarm for half 7" is 7:30, "at 6 sharp" / "at sharp 6" is 6.
  */
 final class HeardCleanup {
@@ -68,6 +69,7 @@ final class HeardCleanup {
         t = OK_GOOGLE.matcher(t).replaceFirst("");
         t = LEAD_FILLER.matcher(t).replaceFirst("$1");
         t = HearMisheard.fix(t);
+        t = HeardGaps.fix(t);
         java.util.regex.Matcher bare = CONNECT_BARE.matcher(t);
         // Only a command of its own: "send a message to ravi saying connect to wifi" keeps the message's words.
         if (bare.matches() && !MESSAGE_JOB.matcher(bare.group(1)).find()) t = bare.group(1) + "open " + (bare.group(2).startsWith("wi") ? "wifi" : "bluetooth") + " settings";
