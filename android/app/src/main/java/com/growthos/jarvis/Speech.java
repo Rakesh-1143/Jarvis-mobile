@@ -4,6 +4,7 @@ import android.os.Bundle;
 import android.os.SystemClock;
 import android.speech.tts.TextToSpeech;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Jarvis's voice for {@link WakeWordService}: speaking long replies in parts, stopping mid-sentence, and
@@ -16,6 +17,7 @@ final class Speech {
 
     /** Stops speech, listening and queued steps of the current command. Nothing pending is sent. */
     void stopTalking() {
+        generation++;
         s.afterSpeech = null;
         s.fastHandler = null;
         s.asrWanted = false;
@@ -39,15 +41,60 @@ final class Speech {
         s.endInteraction();
     }
 
-    void phoneVoice(String text) {
-        if (!s.ttsReady || s.tts == null || text == null) { s.main.post(this::speechFinished); return; }
+    /** Bumped by every new reply and by stopTalking(), so a reply still waiting for the voice to load can't speak late. */
+    private int generation;
+    /** Language the phone voice is set to other than English ("hi", "te"), or null for English. */
+    private String language;
+    /** How long a reply waits for the phone voice to finish loading (it takes a second or two after Jarvis starts). */
+    static final int READY_TRIES = 16, READY_STEP_MS = 250;
+
+    void phoneVoice(String text) { phoneVoice(text, ++generation, 0, s.afterSpeech); }
+
+    private void phoneVoice(String text, int gen, int tries, Runnable then) {
+        if (gen != generation || s.afterSpeech != then) return; // stopped, or something newer is being said
+        if (text == null) { s.main.post(this::speechFinished); return; }
+        if (!s.ttsReady || s.tts == null) {
+            // The first reply can come before the phone voice is ready: wait for it instead of dropping the reply.
+            if (tries < READY_TRIES && !s.stopping) { s.main.postDelayed(() -> phoneVoice(text, gen, tries + 1, then), READY_STEP_MS); return; }
+            s.remember("", "couldn't speak: the phone's text-to-speech voice isn't working");
+            s.main.post(this::speechFinished);
+            return;
+        }
+        // Never talk over a phone or video call; the steps still run.
+        if (ListenPolicy.inCall(PhoneSound.mode(s))) { s.main.post(this::speechFinished); return; }
         try { s.tts.setSpeechRate(WakeWordService.prefs(s).getFloat(WakeWordService.KEY_RATE, 1.0f)); } catch (Exception ex) { ErrorLog.ignored("Speech.phoneVoice", ex); }
+        // No markdown, emoji or links read out; Hindi/Telugu script read by a Hindi/Telugu voice.
+        String said = useLanguage(SayClean.forVoiceOnly(text));
         // Long answers are spoken sentence by sentence, so the first words start sooner.
-        List<String> parts = SpeechText.parts(text);
+        List<String> parts = SpeechText.parts(said);
         if (parts.isEmpty()) { s.main.post(this::speechFinished); return; }
         String base = "jarvis-" + SystemClock.elapsedRealtime() + "-";
         s.speakingId = base + (parts.size() - 1);
         for (int k = 0; k < parts.size(); k++) s.tts.speak(parts.get(k), k == 0 ? TextToSpeech.QUEUE_FLUSH : TextToSpeech.QUEUE_ADD, new Bundle(), base + k);
+    }
+
+    /** Sets the phone voice's language for the script the text is written in; returns what to say. */
+    private String useLanguage(String said) {
+        String want = SayClean.scriptLanguage(said);
+        try {
+            if (want == null) { if (language != null) english(); return said; }
+            if (want.equals(language)) return said;
+            int r = s.tts.setLanguage(new Locale(want, "IN"));
+            if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) {
+                // The English voice can't read this script; say so instead of reading out nothing.
+                english();
+                return SayClean.noVoiceNote(want, false);
+            }
+            language = want;
+        } catch (Exception ex) { ErrorLog.ignored("Speech.useLanguage", ex); }
+        return said;
+    }
+
+    private void english() {
+        language = null;
+        int r = s.tts.setLanguage(new Locale("en", "IN"));
+        if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) s.tts.setLanguage(Locale.US);
+        s.voices.applySavedVoice();
     }
 
     void spokenPartDone(String id) {

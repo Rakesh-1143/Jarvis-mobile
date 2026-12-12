@@ -21,8 +21,8 @@ final class Hinglish {
     /** Strong Hindi words; English look-alikes ("do", "band", "bas", "hai") alone are not enough. */
     private static final Pattern HINDI = Pattern.compile("\\b(?:karo|kardo|kar do|karna|kariye|kijiye|lagao|laga do|lagado|lagana|bhejo|bhej do|bhejdo|kholo|khol do|"
             + "chalao|chala do|bajao|baja do|sunao|suna do|baje|bajey|subah|savere|shaam|sham|raat|dopahar|yaad|kitne|kitna|kitni|kya|hua|chalu|jalao|jala do|bujhao|"
-            + "badhao|badha do|ghatao|mujhe|muje|usko|unko|unhe|isko|ruko|ruk jao|dhundo|dhoondo|khojo|bolo|bol do|batao|bata do|kaho|keh do|mausam|tareekh|tarikh|"
-            + "bachi|milao|mila do|rakho|rakh do|daalo|kheencho|khicho|chahiye|wapas|dobara|phir se|baad|ghanta|ghante|minat|aadha|adha|dedh|saade|sava|paune)\\b|\\b(?:lo|le lo)$");
+            + "badhao|badha do|ghatao|bujha do|mujhe|muje|usko|unko|unhe|isko|ruko|ruk jao|dhundo|dhoondo|khojo|bolo|bol do|batao|bata do|kaho|keh do|mausam|tareekh|tarikh|"
+            + "bachi|milao|mila do|rakho|rakh do|daalo|kheencho|khicho|chahiye|wapas|dobara|phir se|baad|ghanta|ghante|minat|aadha|adha|dedh|saade|sava|paune|dhai|dhaai)\\b|\\b(?:lo|le lo)$");
 
     static boolean has(String t) { return t != null && HINDI.matcher(t).find(); }
 
@@ -32,7 +32,7 @@ final class Hinglish {
     private static final String TO = "(?:ko|ku|ke liye)";
     private static final String ON = "(?:on|chalu|shuru|start|jalao|jala do|jaladu)(?:\\s+" + DO + ")?";
     private static final String OFF = "(?:off|band|bandh|bujhao|bujha do|stop)(?:\\s+" + DO + ")?";
-    private static final String THINGS = "(torch|flashlight|flash light|wifi|wi-fi|bluetooth|hotspot|mobile data|data|location|gps|dnd|do not disturb|airplane mode|flight mode|dark mode|battery saver|nfc)";
+    private static final String THINGS = "(torch|flashlight|flash light|flash|wifi|wi-fi|bluetooth|hotspot|mobile data|data|location|gps|dnd|do not disturb|airplane mode|flight mode|dark mode|battery saver|nfc)";
     private static final String REMIND = "(?:yaad dilana|yaad dila dena|yaad dilao|yaad dila do|yaad karwana|yaad karana|remind " + DO + ")";
 
     private static final String[][] NUMBERS = {
@@ -54,6 +54,8 @@ final class Hinglish {
         // Durations
         t = t.replaceAll("\\b(?:aadha|adha|half) (?:ghanta|ghante|ganta|hour)\\b", "30 minutes")
                 .replaceAll("\\bdedh (?:ghanta|ghante|ganta)\\b", "90 minutes")
+                .replaceAll("\\bdhai (?:ghanta|ghante|ganta)\\b", "150 minutes")
+                .replaceAll("\\bdedh (?=baje|bajey)", "1:30 ").replaceAll("\\b(?:dhai|dhaai|adhai) (?=baje|bajey)", "2:30 ")
                 .replaceAll("\\b(\\d+) (?:minute|minat|mint|min|mins|nimishalu|nimishala|nimisham)\\b", "$1 minutes")
                 .replaceAll("\\b(\\d+) (?:ghanta|ghante|ghanton|gantalu|gantala|ganta)\\b", "$1 hours")
                 .replaceAll("\\b(\\d+) (?:second|sekand|sekanlu)\\b", "$1 seconds")
@@ -132,22 +134,35 @@ final class Hinglish {
             {"^(?:wapas|wapis|back)\\s+(?:call|phone)\\s+(?:" + DO + "|lagao|laga do|milao)$|^call back\\s+" + DO + "$", "call back"},
             {"^(.+?)\\s+" + TO + "\\s+(?:video call)\\s+(?:" + DO + "|lagao|laga do|milao)$", "whatsapp video call $1"},
             {"^(.+?)\\s+" + TO + "\\s+(?:call|phone|fone)\\s+(?:" + DO + "|lagao|laga do|lagado|milao|mila do)$", "call $1"},
+            // Songs in an app: "youtube pe believer chalao", "spotify par arijit singh ke gaane bajao"
+            {"^(youtube|you tube|spotify|youtube music|jiosaavn|saavn|gaana|wynk)\\s+(?:pe|par|mein|me|main)\\s+(.+?)\\s+(?:ke|ka|ki)\\s+(?:gaane|gane|gaana|gana|songs?)\\s+(?:chalao|chala do|bajao|baja do|lagao|laga do|sunao|suna do|play " + DO + ")$", "play $2 songs on $1"},
+            {"^(youtube|you tube|spotify|youtube music|jiosaavn|saavn|gaana|wynk)\\s+(?:pe|par|mein|me|main)\\s+(.+?)\\s+(?:chalao|chala do|bajao|baja do|lagao|laga do|sunao|suna do|play " + DO + ")$", "play $2 on $1"},
             // Alarms, timers, reminders
             {"^(tomorrow\\s+|today\\s+)?(.+?)\\s+(?:ka\\s+|ki\\s+|ke\\s+liye\\s+|pe\\s+|par\\s+)?alarm\\s+(?:" + PUT + "|pettu|pettandi|pettey|petti|set cheyyi|set chey)$", "set alarm for $2 $1"},
             {"^alarm\\s+" + PUT + "\\s+(tomorrow\\s+)?(.+?)(?:\\s+(?:ka|ki|ke liye|pe|par))?$", "set alarm for $2 $1"},
+            // "saade paanch baje ka alarm" (no verb: still an alarm for that time)
+            {"^(tomorrow\\s+|today\\s+)?(\\d[\\d: ]*(?:\\s+(?:am|pm))?)\\s+(?:ka|ki|ke liye)\\s+alarm$", "set alarm for $2 $1"},
+            // "alarm 6 baje laga do", "alarm kal subah 7 baje ka laga do": the time between "alarm" and the verb.
+            {"^alarm\\s+(tomorrow\\s+|today\\s+)?(\\d.*?)(?:\\s+(?:ka|ki|ke liye|pe|par))?\\s+(?:" + PUT + "|pettu|pettandi|set cheyyi|set chey)$", "set alarm for $2 $1"},
             {"^(.+?)\\s+(?:ka|ki|ke liye)\\s+timer\\s+(?:" + PUT + "|chalu " + DO + "|start " + DO + ")$", "set timer for $1"},
             {"^timer\\s+(?:" + PUT + ")\\s+(.+?)(?:\\s+(?:ka|ki|ke liye))?$", "set timer for $1"},
             {"^(in\\s+\\d+\\s+(?:minutes|hours|seconds))\\s+(?:mujhe\\s+|muje\\s+)?(.+?)\\s+(?:ki\\s+|ka\\s+|ke\\s+)?" + REMIND + "$", "remind me $1 to $2"},
+            // "5 minute baad yaad dilana paani peena": what to remember after the verb
+            {"^(in\\s+\\d+\\s+(?:minutes|hours|seconds))\\s+(?:mujhe\\s+|muje\\s+)?" + REMIND + "\\s+(?:ki\\s+|ke\\s+)?(.+)$", "remind me $1 to $2"},
             {"^(tomorrow\\s+|today\\s+)?(\\d{1,2}(?::\\d{2})?\\s*(?:am|pm)?)\\s+(?:mujhe\\s+|muje\\s+)?(.+?)\\s+(?:ki\\s+|ka\\s+|ke\\s+)?" + REMIND + "$", "remind me $1at $2 to $3"},
             {"^(?:mujhe\\s+|muje\\s+)?(.+?)\\s+(?:ki\\s+|ka\\s+|ke\\s+)?" + REMIND + "\\s+(in\\s+\\d+\\s+(?:minutes|hours|seconds))$", "remind me $2 to $1"},
-            {"^(tomorrow\\s+|today\\s+)?(\\d{1,2}(?::\\d{2})?\\s*(?:am|pm)?)\\s+(?:mujhe\\s+|muje\\s+)?(?:utha dena|utha do|uthana|jaga dena|jaga do|jagana)$", "wake me up at $2 $1"},
+            {"^(?:mujhe\\s+|muje\\s+)?(tomorrow\\s+|today\\s+)?(\\d{1,2}(?::\\d{2})?\\s*(?:am|pm)?)\\s+(?:mujhe\\s+|muje\\s+)?(?:utha dena|utha do|uthana|jaga dena|jaga do|jagana)$", "wake me up at $2 $1"},
             // Switches
             {"^(?:mobile\\s+)?data\\s+" + ON + "$", "turn on mobile data"},
             {"^(?:mobile\\s+)?data\\s+" + OFF + "$", "turn off mobile data"},
             {"^(?:the\\s+|my\\s+)?" + THINGS + "\\s+" + ON + "$", "turn on $1"},
             {"^(?:the\\s+|my\\s+)?" + THINGS + "\\s+" + OFF + "$", "turn off $1"},
-            {"^(?:volume|awaaz|awaz|aawaz|aavaaz)\\s+(?:badhao|badha do|badhaiye|tez " + DO + "|zyada " + DO + "|jyada " + DO + "|upar " + DO + "|full " + DO + ")$", "volume up"},
-            {"^(?:volume|awaaz|awaz|aawaz|aavaaz)\\s+(?:kam " + DO + "|ghatao|ghata do|dheere " + DO + "|dheemi " + DO + "|neeche " + DO + ")$", "volume down"},
+            {"^(?:thoda\\s+|aur\\s+)?(?:volume|awaaz|awaz|aawaz|aavaaz)\\s+(?:thoda\\s+|aur\\s+|thoda aur\\s+)?(?:badhao|badha do|badhaiye|tez " + DO + "|zyada " + DO + "|jyada " + DO + "|upar " + DO + ")$", "volume up"},
+            {"^(?:volume|awaaz|awaz|aawaz|aavaaz)\\s+(?:full|poora|pura|max|maximum)\\s+" + DO + "$", "volume max"},
+            // "volume 50 karo", "volume 30 percent pe rakho", "volume zero karo"
+            {"^(?:volume|awaaz|awaz|sound)\\s+(\\d{1,3}|zero)\\s*(?:percent|%)?\\s*(?:ki|ku|ka|pe|par|tak|mein)?\\s+(?:" + PUT + "|" + DO + "|pettu|cheyyi|chey)$", "volume $1"},
+            {"^mute\\s+" + DO + "$", "mute"}, {"^unmute\\s+" + DO + "$", "unmute"},
+            {"^(?:thoda\\s+|aur\\s+)?(?:volume|awaaz|awaz|aawaz|aavaaz)\\s+(?:thoda\\s+|aur\\s+|thoda aur\\s+)?(?:kam " + DO + "|ghatao|ghata do|dheere " + DO + "|dheemi " + DO + "|neeche " + DO + ")$", "volume down"},
             {"^(?:volume|awaaz|awaz|aawaz|aavaaz)\\s+(?:band|mute)\\s+" + DO + "$", "mute"},
             {"^(?:brightness|roshni|light)\\s+(?:badhao|badha do|tez " + DO + "|zyada " + DO + "|jyada " + DO + ")$", "brightness up"},
             {"^(?:brightness|roshni|light)\\s+(?:kam " + DO + "|ghatao|ghata do|dheemi " + DO + ")$", "brightness down"},

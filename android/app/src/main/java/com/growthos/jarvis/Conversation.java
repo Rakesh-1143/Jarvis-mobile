@@ -40,6 +40,8 @@ final class Conversation {
             return;
         }
         String text = guesses.isEmpty() || guesses.get(0) == null ? "" : guesses.get(0);
+        // "Chup", "khamosh", "bas bas": be quiet now, silently (not "Okay Boss", and never sent to the AI).
+        if (ReplyHush.isHush(text)) { s.remember(text, "told to be quiet: stopped"); s.speech.stopTalking(); s.turn++; s.endInteraction(); return; }
         // A command restarts the 10 minutes; in conversation mode only once it is known not to be background talk.
         if (!text.isEmpty() && !s.sessionListen) s.session.touch(SystemClock.elapsedRealtime());
         // Lessons the owner taught: "that was wrong, do it like this …", "remember, when I say X, do Y", "forget lesson 2",

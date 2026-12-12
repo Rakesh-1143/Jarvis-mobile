@@ -133,7 +133,7 @@ public final class VoiceCommand {
 
     private static VoiceCommand parse(String text, boolean later) {
         // Punctuation goes, except a dot inside a number ("99.50 rupees", "6.30").
-        String t = text == null ? "" : text.toLowerCase(Locale.ROOT).replaceAll("(?<!\\w)\\.|\\.(?!\\w)", " ").replaceAll("[!?,]+", " ").replaceAll("\\s+", " ").trim();
+        String t = HeardCleanup.tidy(text); // also "p.m." → "pm", "um"/"uh" dropped, "ok jarvis" = "hey jarvis", "what's app" = whatsapp
         if (isEndSession(t)) return new VoiceCommand(Type.END_SESSION, "");
         if (isTurnOff(t)) return new VoiceCommand(Type.STOP_LISTENING, "");
         t = t.replaceFirst("^(?:hey\\s+)?(?:jarvis|kalki)\\s+", "");

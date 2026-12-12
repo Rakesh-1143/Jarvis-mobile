@@ -28,6 +28,8 @@ final class Spoken {
     private static final String SEND_ONLY = "(?:pampu|pampandi|pampinchu|pampey|send " + DO + ")";
     private static final String UP = "(?:penchu|pencu|penchandi|ekkuva " + DO + "|peddaga " + DO + "|increase " + DO + ")";
     private static final String DOWN = "(?:thagginchu|tagginchu|thaggiinchu|tagginchandi|thagginchandi|takkuva " + DO + "|decrease " + DO + ")";
+    /** "konchem" / "inka" (a little / more) before a verb: "volume konchem penchu". */
+    private static final String LITTLE = "(?:(?:konchem|koncham|konjam|inka|inkaa|chala|chaala)\\s+)?";
     private static final String GO = "(?:vellu|vellandi|velli|po|pondi)";
     private static final String HOW_MUCH = "(?:entha|enta|enti|entha undi|enta undi|entha ayyindi|enta ayyindi|ayyindi|entha aindi|enta aindi)";
     private static final String HOW_IS = "(?:ela|yela)\\s+(?:undi|vundi|untundi)";
@@ -154,10 +156,10 @@ final class Spoken {
             {"^(\\d+)\\s*" + MINUTES + "\\s+(?:tarvata|taruvata|lo)\\s+(.+?)\\s+(?:ani\\s+)?gurtu\\s+" + DO + "$", "remind me to $2 in $1 minutes"},
             // Phone lock, volume
             {"^(?:phone|screen|mobile|phone ni)\\s+lock\\s+" + DO + "$", "lock the phone"},
-            {"^(?:volume|sound)\\s+" + UP + "$", "volume up"},
-            {"^(?:brightness|velugu|screen velugu)\\s+" + UP + "$", "brightness up"},
-            {"^(?:brightness|velugu|screen velugu)\\s+" + DOWN + "$", "brightness down"},
-            {"^(?:volume|sound)\\s+" + DOWN + "$", "volume down"},
+            {"^(?:volume|sound)\\s+" + LITTLE + UP + "$", "volume up"},
+            {"^(?:brightness|velugu|screen velugu)\\s+" + LITTLE + UP + "$", "brightness up"},
+            {"^(?:brightness|velugu|screen velugu)\\s+" + LITTLE + DOWN + "$", "brightness down"},
+            {"^(?:volume|sound)\\s+" + LITTLE + DOWN + "$", "volume down"},
             {"^(?:volume|sound)\\s+(?:full|max|maximum)\\s+" + DO + "$", "volume max"},
             {"^(?:volume|sound)\\s+(?:off|mute)\\s+" + DO + "$", "mute"},
             // Open: "youtube terichu", "camera open cheyyi" (also handled by VoiceCommand)
@@ -195,6 +197,7 @@ final class Spoken {
             // Navigation and search
             {"^(.+?)\\s+" + TO + "\\s+(?:dari\\s+chupinchu|route\\s+chupinchu|dari\\s+choopinchu|navigate\\s+" + DO + "|teesuku\\s+" + GO + "|tisuku\\s+" + GO + ")$", "navigate to $1"},
             {"^youtube\\s+lo\\s+(.+?)\\s+(?:vetuku|vethuku|search\\s+" + DO + "|" + PUT + "|play\\s+" + DO + ")$", "play $1 on youtube"},
+            {"^(spotify|youtube music|jiosaavn|saavn|gaana|wynk)\\s+lo\\s+(.+?)\\s+(?:" + PUT + "|play\\s+" + DO + "|vinipinchu)$", "play $2 on $1"},
             {"^(.+?)\\s+(?:gurinchi\\s+)?(?:vetuku|vethuku|search\\s+" + DO + "|google\\s+" + DO + ")$", "search $1"},
             // Going back, home, stop listening
             {"^(?:venakki|venaki|back)(?:\\s+" + GO + ")?$", "go back"},
@@ -303,6 +306,9 @@ final class Spoken {
         s = multiply(s, "hundred", 100);
         s = multiply(s, "thousand", 1000);
         s = multiply(s, "lakhs?", 100000);
+        // "a minute and a half" = 90 seconds, "2 and a half minutes" = 150 seconds, "3 and a half hours" = 210 minutes.
+        s = s.replaceAll(" (?:a|1) minute and a half ", " 90 seconds ");
+        s = halves(s);
         // Mixed lengths: "1 hour 30 minutes" → "90 minutes", "2 minutes and 30 seconds" → "150 seconds".
         s = foldUnits(HOURS_MINUTES, s, 60, "minutes");
         s = foldUnits(MINUTES_SECONDS, s, 60, "seconds");
@@ -312,7 +318,39 @@ final class Spoken {
         s = replaceClock(HALF_PAST, s, 0, 30);
         s = replaceClock(QUARTER_PAST, s, 0, 15);
         s = replaceClock(QUARTER_TO, s, -1, 45);
+        s = minutesPastTo(s);
         return s.replaceAll("\\s+", " ").trim();
+    }
+
+    private static final Pattern AND_A_HALF = Pattern.compile("\\b(\\d{1,3}) and a half (minutes?|mins?|hours?|hrs?)\\b");
+
+    private static String halves(String s) {
+        Matcher m = AND_A_HALF.matcher(s);
+        StringBuffer b = new StringBuffer();
+        while (m.find()) {
+            int n = Integer.parseInt(m.group(1));
+            boolean hours = m.group(2).startsWith("h");
+            m.appendReplacement(b, (n * 60 + 30) + (hours ? " minutes" : " seconds"));
+        }
+        m.appendTail(b);
+        return b.toString();
+    }
+
+    /** "at 10 past 6" → "at 6:10", "for 20 to 7" → "for 6:40": only right after a time word, so "add 10 to 7" stays maths. */
+    private static final Pattern PAST_TO = Pattern.compile("\\b(at|for|by|alarm|up|till|until) (\\d{1,2}) (?:minutes? )?(past|to) (\\d{1,2})\\b(?!:| (?:minutes?|hours?|percent|%))");
+
+    static String minutesPastTo(String s) {
+        Matcher m = PAST_TO.matcher(s);
+        StringBuffer b = new StringBuffer();
+        while (m.find()) {
+            int min = Integer.parseInt(m.group(2)), h = Integer.parseInt(m.group(4));
+            if (min < 1 || min > 30 || h < 1 || h > 12) { m.appendReplacement(b, Matcher.quoteReplacement(m.group())); continue; }
+            boolean past = m.group(3).equals("past");
+            int hh = past ? h : (h == 1 ? 12 : h - 1), mm = past ? min : 60 - min;
+            m.appendReplacement(b, m.group(1) + " " + hh + ":" + (mm < 10 ? "0" : "") + mm);
+        }
+        m.appendTail(b);
+        return b.toString();
     }
 
     private static final Pattern HOURS_MINUTES = Pattern.compile("\\b(\\d{1,3}) (?:hours?|hrs?)(?: and)? (\\d{1,3}) (?:minutes?|mins?)\\b");

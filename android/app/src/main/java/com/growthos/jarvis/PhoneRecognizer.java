@@ -60,9 +60,13 @@ final class PhoneRecognizer {
         s.notReady = () -> { if (s.recognizer == mine && !ready[0]) tryNext.run(); };
         s.recognizer.setRecognitionListener(new RecognitionListener() {
             @Override public void onResults(Bundle b) {
-                ArrayList<String> r = b == null ? null : b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                // A late answer from a recognizer that was already given up on (timed out, or replaced by the next one)
+                // must not run a command after Jarvis moved on, nor close the recognizer that is listening now.
+                if (s.recognizer != mine) { s.remember("", "late result from an old speech recognizer ignored"); return; }
+                // Blank and repeated guesses dropped; a guess that heard "hey jarvis" plus the command goes first.
+                ArrayList<String> r = ListenRecovery.tidyGuesses(b == null ? null : b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION));
                 s.ears.releaseRecognizer();
-                if ((r == null || r.isEmpty() || r.get(0) == null || r.get(0).trim().isEmpty()) && partial[0] != null) {
+                if (r.isEmpty() && partial[0] != null) {
                     s.remember("", "empty final result, using the partial words");
                     r = new ArrayList<>(); r.add(partial[0]);
                 }
@@ -70,6 +74,7 @@ final class PhoneRecognizer {
                 handler.accept(r == null ? new ArrayList<>() : r);
             }
             @Override public void onError(int e) {
+                if (s.recognizer != mine) return; // an old recognizer's error (already released or replaced): not ours
                 boolean miss = e == SpeechRecognizer.ERROR_NO_MATCH || e == SpeechRecognizer.ERROR_SPEECH_TIMEOUT;
                 if (miss && partial[0] != null && s.recognizer == mine) { // "no speech" although words came in as partial results
                     String words = partial[0];
@@ -81,8 +86,7 @@ final class PhoneRecognizer {
                     return;
                 }
                 // Failed before it ever listened (not connected, busy, client error): another recognizer may work.
-                if (!ready[0] && !miss && e != SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS && e != SpeechRecognizer.ERROR_NETWORK
-                        && e != SpeechRecognizer.ERROR_NETWORK_TIMEOUT && e != SpeechRecognizer.ERROR_SERVER && s.recognizer == mine) {
+                if (!ready[0] && !miss && e != SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS && !ListenRecovery.offline(e)) {
                     s.remember("", "speech error " + e + " (" + speechError(e) + ") before listening");
                     lastError[0] = e;
                     tryNext.run();
@@ -92,7 +96,7 @@ final class PhoneRecognizer {
                 // A quiet (conversation-mode) listen never speaks: background noise or a dropped network must not make
                 // Jarvis talk over the room again and again. No internet ends conversation mode instead of retrying.
                 if (quiet) {
-                    boolean offline = e == SpeechRecognizer.ERROR_NETWORK || e == SpeechRecognizer.ERROR_NETWORK_TIMEOUT || e == SpeechRecognizer.ERROR_SERVER;
+                    boolean offline = ListenRecovery.offline(e);
                     s.remember("", "quiet listen: speech " + (miss ? "miss " : "error ") + e + (offline ? ", conversation mode ended" : ""));
                     if (offline) s.session.end();
                     s.talk.quietMiss();
@@ -103,6 +107,15 @@ final class PhoneRecognizer {
                     s.remember("", "speech miss " + e + " after " + ms + " ms" + (began[0] ? " (heard voice)" : "") + ", listening again");
                     if (began[0]) s.say("Sorry Boss, please say that again.", () -> s.listen(handler, attempt + 1, quiet));
                     else { final int myTurn = s.turn; s.main.postDelayed(() -> { if (s.mode == WakeWordService.Mode.RESPONDING && myTurn == s.turn && s.recognizer == null && !s.stopping) startRecognizer(handler, attempt + 1, quiet); }, 400); }
+                    return;
+                }
+                // Busy, client error or an audio glitch after it was listening: usually gone a moment later, so try
+                // again quietly, waiting longer each time (never a tight loop), before saying anything.
+                long wait = ListenRecovery.glitchRetryDelay(e, attempt);
+                if (wait >= 0) {
+                    s.remember("", "speech error " + e + " (" + speechError(e) + "), trying again in " + wait + " ms");
+                    final int turnNow = s.turn;
+                    s.main.postDelayed(() -> { if (s.mode == WakeWordService.Mode.RESPONDING && turnNow == s.turn && s.recognizer == null && !s.stopping) startRecognizer(handler, attempt + 1, quiet); }, wait);
                     return;
                 }
                 s.remember("", "speech error " + e + " (" + speechError(e) + ")");
@@ -166,11 +179,14 @@ final class PhoneRecognizer {
     static String errorWords(int e, boolean fastDownloaded) {
         switch (e) {
             case SpeechRecognizer.ERROR_NETWORK: case SpeechRecognizer.ERROR_NETWORK_TIMEOUT: case SpeechRecognizer.ERROR_SERVER:
+            case ListenRecovery.ERROR_SERVER_DISCONNECTED: case ListenRecovery.ERROR_TOO_MANY_REQUESTS:
                 return fastDownloaded ? "Boss, there's no internet. To hear you offline, tap Use fast listening in Jarvis setup."
                         : "Boss, there's no internet. To hear you offline, tap Download fast listening in Jarvis setup when you're on Wi-Fi.";
             case SpeechRecognizer.ERROR_NO_MATCH: case SpeechRecognizer.ERROR_SPEECH_TIMEOUT: return "Sorry Boss, I didn't catch that.";
             case SpeechRecognizer.ERROR_RECOGNIZER_BUSY: case SpeechRecognizer.ERROR_AUDIO: return "Boss, the microphone is busy with another app.";
             case SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS: return "Boss, I need microphone permission. Open Jarvis setup to allow it.";
+            case ListenRecovery.ERROR_LANGUAGE_NOT_SUPPORTED: case ListenRecovery.ERROR_LANGUAGE_UNAVAILABLE:
+                return "Boss, the phone's speech recognizer has no English language pack. Download it in the Google app's voice settings, or turn on fast listening in Jarvis setup.";
             default: return "Sorry Boss, I couldn't listen just now.";
         }
     }
@@ -179,7 +195,9 @@ final class PhoneRecognizer {
         switch (e) {
             case SpeechRecognizer.ERROR_NO_MATCH: return "no words recognized";
             case SpeechRecognizer.ERROR_SPEECH_TIMEOUT: return "no speech heard";
-            case SpeechRecognizer.ERROR_NETWORK: case SpeechRecognizer.ERROR_NETWORK_TIMEOUT: case SpeechRecognizer.ERROR_SERVER: return "network";
+            case SpeechRecognizer.ERROR_NETWORK: case SpeechRecognizer.ERROR_NETWORK_TIMEOUT: case SpeechRecognizer.ERROR_SERVER:
+            case ListenRecovery.ERROR_SERVER_DISCONNECTED: case ListenRecovery.ERROR_TOO_MANY_REQUESTS: return "network";
+            case ListenRecovery.ERROR_LANGUAGE_NOT_SUPPORTED: case ListenRecovery.ERROR_LANGUAGE_UNAVAILABLE: return "language pack missing";
             case SpeechRecognizer.ERROR_AUDIO: return "microphone busy or audio error";
             case SpeechRecognizer.ERROR_RECOGNIZER_BUSY: return "recognizer busy";
             case SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS: return "permission";

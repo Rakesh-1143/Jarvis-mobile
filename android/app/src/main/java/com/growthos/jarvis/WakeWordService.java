@@ -788,7 +788,7 @@ public final class WakeWordService extends Service {
                 talk.handleCommand(again);
                 return;
             }
-            if (t.isEmpty() || t.matches("(?:no|nothing|no thanks|no thank you|thanks|thank you|ok|okay|that's all|thats all|done|bye|stop|cancel)(?: jarvis| boss)?")) {
+            if (ListenRecovery.endsFollowUp(t)) { // "never mind", "that's all, thanks", "cancel"
                 followUps = 0;
                 if (t.startsWith("thank")) say("You're welcome, Boss.", this::endInteraction); else endInteraction();
                 return;

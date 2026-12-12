@@ -136,6 +136,11 @@ final class MyVoice {
      */
     static void speak(Context c, String text, float rate, java.util.function.Consumer<Boolean> done) {
         final int my = ++generation;
+        // Hindi or Telugu script: the trained voice reads only Latin letters; the phone voice picks the right language.
+        if (SayClean.scriptLanguage(text) != null) { main.post(() -> { if (generation == my) done.accept(false); }); return; }
+        // Never talk over a phone or video call (the command still runs).
+        if (ListenPolicy.inCall(PhoneSound.mode(c))) { main.post(() -> { if (generation == my) done.accept(true); }); return; }
+        final String said = SayClean.forVoiceOnly(text); // no markdown, emoji or links read out
         final Context app = c.getApplicationContext();
         new Thread(() -> {
             boolean ok = false;
@@ -146,7 +151,7 @@ final class MyVoice {
                     AudioTrack t = trackFor(sr);
                     final boolean[] started = {false};
                     final long[] written = {0};
-                    tts.generateWithCallback(text, 0, Math.max(0.6f, Math.min(2.0f, rate)), samples -> {
+                    tts.generateWithCallback(said, 0, Math.max(0.6f, Math.min(2.0f, rate)), samples -> {
                         if (generation != my) return 0;
                         if (!started[0]) { started[0] = true; t.play(); }
                         short[] pcm = new short[samples.length];
@@ -162,7 +167,7 @@ final class MyVoice {
                         while (generation == my && (t.getPlaybackHeadPosition() & 0xffffffffL) < written[0] && System.currentTimeMillis() < until) Thread.sleep(30);
                         if (generation == my) t.pause();
                     }
-                    ok = started[0] || text.trim().isEmpty();
+                    ok = started[0] || said.isEmpty();
                 }
             } catch (Throwable ex) { ErrorLog.ignored("MyVoice.Thread", ex); }
             final boolean result = ok;
