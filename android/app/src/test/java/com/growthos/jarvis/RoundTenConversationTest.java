@@ -28,23 +28,20 @@ public class RoundTenConversationTest {
     }
 
     @Test public void olderConfirmationsGetAPlainYesOrNo() {
-        assertEquals("yes", AnswerYesNo.plainWord("bhej do"));
-        assertEquals("yes", AnswerYesNo.plainWord("cheyyi"));
-        assertEquals("no", AnswerYesNo.plainWord("vaddu"));
-        assertEquals("no", AnswerYesNo.plainWord("rehne do"));
-        assertNull(AnswerYesNo.plainWord("haan"));   // already understood
-        assertNull(AnswerYesNo.plainWord("nahi"));   // already understood
+        // VoiceCommand.isYes/isNo now understand these words themselves, so no extra plain word is needed.
+        assertNull(AnswerYesNo.plainWord("bhej do"));
+        assertNull(AnswerYesNo.plainWord("vaddu"));
+        assertNull(AnswerYesNo.plainWord("haan"));
         assertNull(AnswerYesNo.plainWord("open youtube"));
-        assertTrue(VoiceCommand.isYes(AnswerYesNo.plainWord("kar do")));
-        assertTrue(VoiceCommand.isNo(AnswerYesNo.plainWord("mat karo")));
+        assertTrue(VoiceCommand.isYes("kar do"));
+        assertTrue(VoiceCommand.isYes("cheyyi"));
+        assertTrue(VoiceCommand.isNo("mat karo"));
     }
 
     @Test public void plainAnswerFirstOnlyRightAfterAQuestion() {
-        assertEquals(java.util.Arrays.asList("yes", "bhej do"), ListenTurns.withPlainAnswer("bhej do", true));
-        assertEquals(java.util.Arrays.asList("bhej do", "yes"), ListenTurns.withPlainAnswer("bhej do", false));
-        assertEquals(java.util.Arrays.asList("no", "vaddu"), ListenTurns.withPlainAnswer("vaddu", true));
+        assertEquals(java.util.Arrays.asList("bhej do"), ListenTurns.withPlainAnswer("bhej do", true));
+        assertEquals(java.util.Arrays.asList("vaddu"), ListenTurns.withPlainAnswer("vaddu", false));
         assertEquals(java.util.Arrays.asList("open youtube"), ListenTurns.withPlainAnswer("open youtube", true));
-        assertEquals(java.util.Arrays.asList("haan"), ListenTurns.withPlainAnswer("haan", true));
     }
 
     @Test public void knowsWhichRepliesAreYesNoQuestions() {
@@ -126,6 +123,13 @@ public class RoundTenConversationTest {
         assertTrue(conv.contains("if (whole == null && unclear && !again) { askMissing(text, kind, true); return; }"));
         // The timer question is asked last, so its answer is read as an answer to a yes/no question.
         assertTrue(conv.contains("+ \" timer as well?\", () -> s.listen("));
+    }
+
+    @Test public void olderConfirmationsUnderstandHindiAndTeluguToo() {
+        for (String y : new String[] {"bhej do", "kar do", "avunu", "sare", "haan ji", "pampu", "yes please"}) assertTrue(y, VoiceCommand.isYes(y));
+        for (String n : new String[] {"vaddu", "rehne do", "mat bhejo", "ledu", "no thanks"}) assertTrue(n, VoiceCommand.isNo(n));
+        for (String u : new String[] {"ha ha", "haha", "kar", "vaddu", "nahi", "hmm", "call amma"}) assertFalse(u, VoiceCommand.isYes(u));
+        assertFalse(VoiceCommand.isNo("bhej do"));
     }
 
     private static String src(String name) throws Exception {

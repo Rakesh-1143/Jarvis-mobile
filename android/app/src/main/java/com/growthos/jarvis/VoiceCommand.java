@@ -618,8 +618,8 @@ public final class VoiceCommand {
     private static final Pattern NO = Pattern.compile("^(?:no|nope|nah|don't|do not|cancel|stop|wait|don't send|do not send|leave it|nahi)(?:\\s+.*)?$");
 
     /** A clear spoken yes. Anything unclear counts as no, so nothing is sent by mistake. */
-    public static boolean isYes(String text) { return YES.matcher(clean(text)).matches(); }
-    public static boolean isNo(String text) { return NO.matcher(clean(text)).matches(); }
+    public static boolean isYes(String text) { return YES.matcher(clean(text)).matches() || AnswerYesNo.ownYes(text); } // "bhej do", "avunu", "हाँ" too
+    public static boolean isNo(String text) { return NO.matcher(clean(text)).matches() || AnswerYesNo.ownNo(text); } // "vaddu", "rehne do" too
     private static String clean(String text) {
         return text == null ? "" : text.toLowerCase(Locale.ROOT).replaceAll("[.!?,]+", " ").replaceAll("\\s+", " ").trim();
     }

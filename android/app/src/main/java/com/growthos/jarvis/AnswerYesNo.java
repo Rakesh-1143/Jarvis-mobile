@@ -34,6 +34,18 @@ final class AnswerYesNo {
     /** Laughter ("ha ha", "haha") and half a word ("kar"): never a yes, so nothing is sent on them. */
     private static final Pattern NOT_AN_ANSWER = Pattern.compile("^(?:ha\\s*){2,}$|^(?:ha){2,}h?$|^(?:hehe|hihi|hehehe|lol)$|^kar$");
 
+    /** This class's own yes words only (no call back into VoiceCommand), so VoiceCommand.isYes can use them too. */
+    static boolean ownYes(String heard) {
+        String t = clean(heard);
+        return !t.isEmpty() && !NOT_AN_ANSWER.matcher(t).matches() && !NO.matcher(t).matches() && YES.matcher(t).matches();
+    }
+
+    /** This class's own no words only, for VoiceCommand.isNo. */
+    static boolean ownNo(String heard) {
+        String t = clean(heard);
+        return !t.isEmpty() && NO.matcher(t).matches();
+    }
+
     /** YES, NO, or UNCLEAR for one heard answer. */
     static Answer read(String heard) {
         String t = clean(heard);
