@@ -26,7 +26,7 @@ final class Everyday {
             + "|^(shuffle)(?: (?:the|my|all|all the|all my))?(?: (?:music|songs?|playlist|tracks|it|this|this playlist|play))?$|^(?:play|put)(?: (?:the|my|some))?(?: (?:music|songs|playlist|it))? on (shuffle)$"
             + "|^(stop|no) shuffl(?:e|ing)$|^(unshuffle)(?: (?:the|my))?(?: (?:music|songs|playlist))?$");
     /** "repeat this song" (one), "repeat the playlist" / "repeat on" (all), "repeat off": never a bare "repeat" (say that again). */
-    private static final Pattern REPEAT_ONE = Pattern.compile("^(?:repeat|loop)(?: this| the| that| current)? (?:song|track|gaana|gana)$|^(?:put|play|keep|set)(?: this| the)? (?:song|track) on (?:repeat|loop)$");
+    private static final Pattern REPEAT_ONE = Pattern.compile("^(?:repeat|loop)(?: this| the| that| current)? (?:song|track|gaana|gana)$|^(?:put|play|keep|set)(?: this| the)? (?:song|track) on (?:repeat|loop)$|^play it again$");
     private static final Pattern REPEAT_ALL = Pattern.compile("^(?:repeat|loop)(?: the| this| my)? (?:playlist|album|all songs|songs)$|^(?:turn |switch )?on (?:the )?repeat(?: mode)?$|^(?:turn |switch )?(?:the )?repeat mode on$|^(?:turn |switch )?repeat on$|^enable repeat(?: mode)?$");
     private static final Pattern REPEAT_OFF = Pattern.compile("^(?:turn |switch )?off (?:the )?repeat(?: mode)?$|^(?:turn |switch )?(?:the )?repeat(?: mode)? off$|^disable repeat(?: mode)?$|^stop (?:repeating|looping)(?: (?:the |this )?(?:song|track|playlist))?$");
     private static final Pattern EMAIL = Pattern.compile("^(?:send|write|compose|draft)\\s+(?:an?\\s+)?(?:e-?mail|mail)(?:\\s+to\\s+(.+?))?(?:\\s+(?:saying|that says|about|with subject|telling (?:him|her|them))\\s+(.+))?$"
@@ -48,6 +48,8 @@ final class Everyday {
     private static final Pattern RECORDER = Pattern.compile("^(?:record|start recording)\\s+(?:audio|my voice|a voice (?:note|recording|memo)|voice|sound|a recording)$|^start (?:a )?(?:voice|audio) (?:recording|memo|note)$|^open (?:the )?(?:voice |sound |audio )?recorder$");
     private static final Pattern SCREEN_REC = Pattern.compile("^(?:record|start recording)\\s+(?:my |the |this )?screen$|^start (?:a )?screen ?(?:recording|record|recorder)$|^screen ?record(?:ing)?$|^open (?:the )?screen recorder$");
     private static final Pattern WALLPAPER = Pattern.compile("^(?:set|change)\\s+(?:my\\s+|the\\s+|a\\s+|a new\\s+)?(?:home screen |lock screen )?wallpaper$");
+    private static final Pattern APP_NOTIF = Pattern.compile("^(?:(?:turn|switch|shut)\\s+off|stop|mute|disable|block)\\s+(?:the\\s+|my\\s+)?(\\S.*?)\\s+(?:app\\s+)?notifications?$"
+            + "|^(\\S.*?)\\s+(?:app\\s+)?(?:ke\\s+|ki\\s+)?notifications?\\s+(?:band|bandh|off|mute)\\s+(?:karo|kar do|kardo|karna)$");
     private static final Pattern RINGTONE = Pattern.compile("^(?:change|set)\\s+(?:my\\s+|the\\s+)?(?:ringtone|ring tone|notification sound|notification tone|alarm sound|alarm tone)$");
     private static final Pattern FONT = Pattern.compile("^(?:increase|decrease|change|reduce)\\s+(?:the\\s+)?(?:font|text)\\s+size$|^make (?:the )?(?:font|text) (?:bigger|smaller|larger)$|^(?:bigger|smaller|larger) (?:font|text)$");
     private static final Pattern QR = Pattern.compile("^(?:scan|read)\\s+(?:a|the|this)\\s+(?:qr|qr code|barcode|bar code)$|^open (?:the )?(?:qr|qr code) scanner$|^qr (?:code )?scan(?:ner)?$");
@@ -117,6 +119,10 @@ final class Everyday {
         if (RECORDER.matcher(t).matches()) return new String[]{"OPEN_SCREEN", "recorder", ""};
         if (SCREEN_REC.matcher(t).matches()) return new String[]{"OPEN_SCREEN", "screen_record", ""};
         if (WALLPAPER.matcher(t).matches()) return new String[]{"OPEN_SCREEN", "wallpaper", ""};
+        if ((m = APP_NOTIF.matcher(t)).matches()) {
+            String app = (m.group(1) != null ? m.group(1) : m.group(2)).trim();
+            if (app.split(" ").length <= 3 && !app.matches("(?:.*\\b)?(?:all|the|my|these|those|every|any|some|phone|this|that|it|its|your|of|other|annoying|group|email|mail|app|apps)(?:\\b.*)?")) return new String[]{"OPEN_SCREEN", "notif:" + app, ""};
+        }
         if (RINGTONE.matcher(t).matches()) return new String[]{"OPEN_SCREEN", "sound", ""};
         if (FONT.matcher(t).matches()) return new String[]{"OPEN_SCREEN", "font", ""};
         if (QR.matcher(t).matches()) return new String[]{"OPEN_SCREEN", "qr", ""};

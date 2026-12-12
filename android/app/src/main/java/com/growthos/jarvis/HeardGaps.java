@@ -9,8 +9,9 @@ import java.util.regex.Pattern;
  * - "half past six alarm" / "6:30 alarm" is an alarm for that time.
  * - "buzz me in 10 minutes" is a 10 minute timer.
  * - "call priya too" / "call priya also" calls Priya.
- * - "play that again" / "play this song again" / "repeat one" repeat the song that is playing. A bare "play it again"
- *   stays not understood (SearchStepsTest expects that), so it is never searched as a song called "it again".
+ * - "play that again" / "play it once more" / "repeat one" / "gaana phir se chalao" / "malli play cheyyi" repeat the
+ *   song that is playing. A bare "play it again" is left as heard here; {@link Everyday} reads it as repeat this song,
+ *   so it is never searched as a song called "it again".
  */
 final class HeardGaps {
     private HeardGaps() { }
@@ -20,7 +21,7 @@ final class HeardGaps {
     private static final Pattern TIME_ALARM = Pattern.compile(P + "((?:half past|quarter past|quarter to)\\s+[a-z0-9]+|\\d{1,2}(?::\\d{2})?(?:\\s*(?:am|pm))?)\\s+alarm$");
     private static final Pattern BUZZ = Pattern.compile(P + "buzz me\\s+(?:in|after)\\s+(\\S.*\\b(?:seconds?|secs?|minutes?|mins?|hours?|hrs?))$");
     private static final Pattern CALL_TOO = Pattern.compile(P + "(call\\s+(?!(?:me|him|her|them)\\b)\\S.*?)\\s+(?:too|also)$");
-    private static final Pattern AGAIN = Pattern.compile(P + "(?:play\\s+(?:this|that)(?:\\s+song)?\\s+again|play\\s+it(?:\\s+song)?\\s+again\\s+please|repeat\\s+one)$");
+    private static final Pattern AGAIN = Pattern.compile(P + "(?:play\\s+(?:this|that)(?:\\s+song)?\\s+again|play\\s+it(?:\\s+song)?\\s+(?:again\\s+please|once\\s+more(?:\\s+please)?)|repeat\\s+one|(?:gaana|song|gana)\\s+(?:phir|fir)\\s+se\\s+(?:chalao|bajao|lagao)|malli\\s+play\\s+cheyyi)$");
 
     /** The rewritten command, or the same words when no rule fits. Expects lowercase, tidied words. */
     static String fix(String t) {

@@ -131,6 +131,7 @@ final class EverydayJobs {
             case OPEN_SCREEN: {
                 String k = c.target;
                 if (k.equals("screen_record")) { s.screens.screenRecord(heard, myTurn); return; }
+                if (k.startsWith("notif:")) { NewAppNotifications.open(s, heard, k.substring(6), done); return; }
                 Intent i;
                 String words;
                 switch (k) {
