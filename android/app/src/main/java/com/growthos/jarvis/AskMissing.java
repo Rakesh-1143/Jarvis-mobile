@@ -83,8 +83,8 @@ final class AskMissing {
         return c.type == VoiceCommand.Type.ALARM_CONTROL && c.target.startsWith("cancel:") ? cmd : null;
     }
 
-    /** Words around the time in an answer to "which alarm?" that are not the time. */
-    private static final Pattern AROUND = Pattern.compile("^(?:(?:the|that|my|one|alarm|for|at|of|set for|wala|vala) )+|(?: (?:one|wala|wali|waala|vala|alarm|ka|ki|ke|di|dhi|idi|please|boss|o'clock|oclock|o clock|gantala|gantalaki|gantaki|ganta))+$");
+    /** Words around the time in an answer to "which alarm?" that are not the time ("one" only as "the one"/"one at", never the hour "one am"). */
+    private static final Pattern AROUND = Pattern.compile("^(?:(?:the|that|my)(?: one)? |(?:alarm|for|at|of|set for|wala|vala) |one (?=(?:for|at|of) ))+|(?: (?:one|wala|wali|waala|vala|alarm|ka|ki|ke|di|dhi|idi|please|boss|o'clock|oclock|o clock|gantala|gantalaki|gantaki|ganta))+$");
 
     /** "the 6 am one" → "6 am", "6 baje wala" → "6 baje", "the 7 o'clock one" → "7", "6 gantala di" → "6". */
     static String when(String a) { return AROUND.matcher(a).replaceAll("").trim(); }

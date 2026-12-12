@@ -65,8 +65,21 @@ public class RoundElevenFeaturesTest {
 
     @Test public void timerLeftMatchesWhatCommandRunnerRemembers() throws Exception {
         String runner = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(src("CommandRunner.java"))), "UTF-8");
-        assertTrue("the TIMER line TimerLeft reads", runner.contains("s.remember(heard, \"timer \" + len)"));
-        assertTrue("the stop line TimerLeft reads", runner.contains("s.remember(heard, \"alarm \" + c.target)"));
+        assertTrue("the TIMER line TimerLeft reads, kept when set", runner.contains("TimerLeft.remember(s, heard, \"timer \" + len)"));
+        assertTrue("the stop line TimerLeft reads, which forgets the kept line", runner.contains("TimerLeft.remember(s, heard, \"alarm \" + c.target)"));
+    }
+
+    @Test public void timerLineIsKeptWhenSetAndForgottenWhenStopped() {
+        String set = "10:00 \"set a timer for 10 minutes\" -> timer 10 minutes";
+        assertEquals("2026-12-12|" + set, TimerLeft.kept("2026-12-12", set, "timer 10 minutes"));
+        assertEquals("stop the timer forgets it", "", TimerLeft.kept("2026-12-12", "10:03 \"stop the timer\" -> alarm timer", "alarm timer"));
+        assertNull("other commands leave it", TimerLeft.kept("2026-12-12", "10:03 \"what time is it\" -> time", "time"));
+        assertNull("stopping an alarm leaves it", TimerLeft.kept("2026-12-12", "10:03 \"stop the alarm\" -> alarm dismiss", "alarm dismiss"));
+        assertNull("line and result must agree", TimerLeft.kept("2026-12-12", "10:03 \"x\" -> time", "timer 10 minutes"));
+        // What EverydayJobs reads back once 5 newer commands pushed the line out of the log: still running.
+        String kept = TimerLeft.kept("2026-12-12", set, "timer 10 minutes");
+        String log = "10:04 \"a\" -> time\n10:03 \"b\" -> date\n10:02 \"c\" -> battery\n10:01 \"d\" -> time\n10:01 \"e\" -> date";
+        assertEquals("About 6 minutes left on your 10 minute timer, Boss.", TimerLeft.words(log + "\n" + kept.substring(11), LocalTime.of(10, 4, 30)));
     }
 
     private static String src(String name) {
@@ -87,6 +100,13 @@ public class RoundElevenFeaturesTest {
         assertEquals("cancel:06:00", VoiceCommand.parse(AskMissing.complete(AskMissing.Kind.CANCEL_ALARM, "the 6 am one")).target);
         assertEquals("cancel:06:00", VoiceCommand.parse(AskMissing.complete(AskMissing.Kind.CANCEL_ALARM, "6 baje wala")).target);
         assertNull("never a guess", AskMissing.complete(AskMissing.Kind.CANCEL_ALARM, "the morning one"));
+        // "one" is the hour here, not "the ... one"
+        assertEquals("cancel my alarm for one am", AskMissing.complete(AskMissing.Kind.CANCEL_ALARM, "one am"));
+        assertEquals("cancel my alarm for one thirty", AskMissing.complete(AskMissing.Kind.CANCEL_ALARM, "one thirty"));
+        assertEquals("cancel my alarm for one", AskMissing.complete(AskMissing.Kind.CANCEL_ALARM, "one o'clock"));
+        assertEquals("cancel my alarm for 6 am", AskMissing.complete(AskMissing.Kind.CANCEL_ALARM, "that one for 6 am"));
+        assertEquals("cancel my alarm for 6 am", AskMissing.complete(AskMissing.Kind.CANCEL_ALARM, "one at 6 am"));
+        assertEquals("cancel:01:00", VoiceCommand.parse(AskMissing.complete(AskMissing.Kind.CANCEL_ALARM, "one am")).target);
         assertNull("never all", AskMissing.complete(AskMissing.Kind.CANCEL_ALARM, "all of them"));
         assertEquals("stop the alarm", AskMissing.complete(AskMissing.Kind.CANCEL_ALARM, "the ringing one"));
     }
@@ -107,10 +127,17 @@ public class RoundElevenFeaturesTest {
     // ---------- shuffle ----------
 
     @Test public void shuffleWordings() {
-        for (String s : new String[]{"shuffle music", "shuffle songs", "shuffle", "shuffle on", "turn on shuffle", "play on shuffle", "play music on shuffle",
-                "shuffle my playlist", "enable shuffle", "shuffle karo", "gaane shuffle karo", "shuffle pe chalao", "patalu shuffle cheyyi"}) {
+        // asking for shuffled music also starts a paused player
+        for (String s : new String[]{"shuffle music", "shuffle songs", "play on shuffle", "play music on shuffle",
+                "shuffle my playlist", "shuffle karo", "gaane shuffle karo", "shuffle pe chalao", "patalu shuffle cheyyi"}) {
+            is(s, VoiceCommand.Type.INFO, "shuffle:play");
+        }
+        // only the mode: a paused (maybe old) app is not started
+        for (String s : new String[]{"shuffle", "shuffle on", "turn on shuffle", "enable shuffle", "switch on shuffle", "put it on shuffle"}) {
             is(s, VoiceCommand.Type.INFO, "shuffle:on");
         }
+        assertTrue(NewMediaShuffle.startsPlayback("play songs on shuffle"));
+        assertTrue(!NewMediaShuffle.startsPlayback("turn on shuffle"));
         for (String s : new String[]{"shuffle off", "turn off shuffle", "stop shuffle", "disable shuffle", "shuffle band karo"}) {
             is(s, VoiceCommand.Type.INFO, "shuffle:off");
         }

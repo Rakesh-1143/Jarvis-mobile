@@ -21,8 +21,8 @@ final class HearMisheard {
     private static final Pattern CALL = Pattern.compile(P + "(?:cal|caal|coll)\\s+(?=\\S)");
     private static final Pattern REMIND = Pattern.compile(P + "(?:remained|remain|remine|remaind|remand)\\s+me\\b");
     private static final Pattern UP = Pattern.compile(P + "((?:turn\\s+(?:the\\s+)?)?(?:volume|brightness|sound))\\s+(?:app|op)$");
-    private static final Pattern MESSAGE_TO = Pattern.compile(P + "((?:send|sent)\\s+(?:a\\s+)?(?:whatsapp\\s+)?(?:message|msg|text))\\s+"
-            + "(?!(?:to|saying|that|on|via|through|for|me|him|her|them|the|a)\\b)([a-z]+(?:\\s+[a-z]+)?)\\s+saying\\b");
+    private static final Pattern MESSAGE_TO = Pattern.compile(P + "((?:send|sent)\\s+(?:a\\s+)?(?:whatsapp\\s+)?(?:message|msg|text)(?:\\s+(?:message|msg))?)\\s+"
+            + "(?!(?:to|saying|that|on|via|through|for|me|him|her|them|the|a|message|msg|text)\\b)([a-z]+(?:\\s+[a-z]+)?)\\s+saying\\b");
 
     /** "phone karo ravi ko", "call lagao amma ko": the verb said before the name (Hindi word order) is a call to that name. */
     private static final Pattern CALL_KO = Pattern.compile(P + "(?:phone|call|fone)\\s+(?:karo|kar do|kardo|lagao|laga do|lagado|kijiye|karna|milao|mila do)\\s+"
@@ -33,7 +33,7 @@ final class HearMisheard {
     private static final Pattern ALARM_KEEP = Pattern.compile(P + "(alarm|timer)\\s+(?:keep|put|kept)\\s+(?=(?:at|for|of)\\s)");
     private static final Pattern TIMER_OF = Pattern.compile("^(.*\\bset an? timer) of (?=\\d)");
 
-    private static final Pattern RING_UP = Pattern.compile(P + "(?:ring\\s+up|buzz|phone\\s+up)\\s+(?!(?:me|him|her|them)\\b)(?=\\S)");
+    private static final Pattern RING_UP = Pattern.compile(P + "(?:ring\\s+up|phone\\s+up)\\s+(?!(?:me|him|her|them)\\b)(?=\\S)");
     private static final Pattern SHOOT = Pattern.compile(P + "(?:shoot|ping|fire\\s+off|drop)\\s+(?:a\\s+|an\\s+)?(?:quick\\s+)?(?:whatsapp\\s+)?(message|msg|text)\\s+to\\s+");
     private static final Pattern MESSAGE_WORDS = Pattern.compile("\\b(?:message|msg|text|whatsapp|saying|tell|email|mail|sms|note|write)\\b");
     private static final Pattern MSG = Pattern.compile(P + "msg\\s+(?=\\S+(?:\\s+\\S+)?\\s+saying\\b)");

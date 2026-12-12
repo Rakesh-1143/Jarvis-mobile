@@ -266,7 +266,7 @@ final class CommandRunner {
                 return;
             }
             case ALARM_CONTROL: {
-                s.remember(heard, "alarm " + c.target);
+                TimerLeft.remember(s, heard, "alarm " + c.target); // "stop the timer" also forgets the kept timer line
                 AppOpener.open(s, SystemControl.alarmIntent(c.target).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); // first: a ringing alarm stops at once
                 s.say(SystemControl.alarmWords(c.target), s::endInteraction);
                 return;
@@ -749,7 +749,7 @@ final class CommandRunner {
             case TIMER: {
                 int secs = Integer.parseInt(c.target);
                 String len = secs % 3600 == 0 ? secs / 3600 + " hour" + (secs == 3600 ? "" : "s") : secs % 60 == 0 ? secs / 60 + " minute" + (secs == 60 ? "" : "s") : secs + " seconds";
-                s.remember(heard, "timer " + len);
+                TimerLeft.remember(s, heard, "timer " + len); // logs it and keeps the line for "time left"
                 s.say("Timer for " + len + ", Boss.", () -> { AppOpener.open(s, PhoneActions.timer(secs)); s.endInteraction(); });
                 return;
             }

@@ -21,6 +21,31 @@ final class TimerLeft {
     /** Where the newest timer line is kept, with its date, after the 5-line log has moved on. */
     static final String KEY_KEPT = "timer_left_kept";
 
+    /**
+     * Logs a command like {@link WakeWordService#remember}, then keeps the timer line the moment a timer is SET (so "time left"
+     * still knows it after the 5-line log moves on) and forgets it when the timer is stopped ("-> alarm timer").
+     */
+    static void remember(WakeWordService s, String heard, String result) {
+        s.remember(heard, result);
+        try {
+            android.content.SharedPreferences p = WakeWordService.prefs(s);
+            String log = p.getString(WakeWordService.KEY_COMMAND_LOG, "");
+            String k = kept(java.time.LocalDate.now().toString(), log.split("\n", 2)[0], result);
+            if (k == null) return;
+            if (k.isEmpty()) p.edit().remove(KEY_KEPT).apply(); else p.edit().putString(KEY_KEPT, k).apply();
+        } catch (Exception e) { ErrorLog.ignored("TimerLeft.remember", e); }
+    }
+
+    /** What {@link #KEY_KEPT} becomes after a command: "today|line" for a timer set, "" (forget it) for a stop, null (as is) otherwise. */
+    static String kept(String today, String newestLine, String result) {
+        if (result == null) return null;
+        String r = result.trim();
+        if (r.equals("alarm timer")) return "";
+        if (!SET.matcher(r).matches() || newestLine == null) return null;
+        Matcher m = LINE.matcher(newestLine.trim());
+        return m.matches() && m.group(3).trim().equals(r) ? today + "|" + newestLine.trim() : null;
+    }
+
     /** The newest log line that set a timer, or null (also null when "stop the timer" came after it). */
     static String timerLine(String log) {
         if (log == null) return null;

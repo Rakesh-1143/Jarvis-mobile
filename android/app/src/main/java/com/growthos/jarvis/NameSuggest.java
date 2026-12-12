@@ -90,6 +90,9 @@ final class NameSuggest {
             + "|second|2nd|two|2|rendu|rendo|rendodi|doosra|dusra|doosri|dusri|doosre|dusre|third|3rd|three|3|moodu|mudo|muddodi|teesra|tisra|teesri|tisri|teesre)\\b");
     private static final Pattern NO_THEN = Pattern.compile("^(?:no|nope|nahi|nahin|kadu|kaadu|not that(?: one)?)\\s+(?:no\\s+)?(?:i\\s+(?:mean|meant|said)\\s+|it'?s\\s+|call\\s+)?(.+)$");
 
+    /** "no not ravi kumar", "no wait ravi kumar", "ravi kumar ko mat karo": the name after "no" is the one refused. */
+    private static final Pattern NEGATED = Pattern.compile("\\b(?:not|dont|don t|do not|mat|nahi|nahin|na|wait|cancel|stop|vaddu)\\b");
+
     /**
      * Which option the answer picks: "yes" (when there is one), "the second one", "the last one", "doosra wala",
      * "Ravindra", "no, Ravi Teja". -1 = none (no, cancel, something else), and -1 too when the answer fits two options
@@ -101,7 +104,7 @@ final class NameSuggest {
         if (VoiceCommand.isNo(a)) {
             // "no, Ravi Teja": a correction that names one of the options picks it; a plain "no" picks nothing.
             Matcher no = NO_THEN.matcher(a);
-            return no.matches() ? named(no.group(1), options) : -1;
+            return no.matches() && !NEGATED.matcher(no.group(1)).find() ? named(no.group(1), options) : -1;
         }
         if (options.size() == 1 && (VoiceCommand.isYes(a) || a.matches("(?:yes\\s+)?call(?:\\s+(?:him|her|them))?"))) return 0;
         int byName = named(a, options);

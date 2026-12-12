@@ -44,8 +44,16 @@ final class NewMediaShuffle {
         return "one".equals(which) ? "This song is on repeat" + in + ", Boss." : "all".equals(which) ? "Repeating the playlist" + in + ", Boss." : "Repeat off" + in + ", Boss.";
     }
 
-    static String shuffle(Context c, boolean on) {
-        String app = send(c, ACTION, ARGUMENT, on ? ALL : NONE, on);
+    /** "shuffle music", "shuffle my playlist", "play songs on shuffle" (and Hinglish "gaane shuffle karo", which becomes "shuffle music"): asks for music, not just the mode. */
+    private static final java.util.regex.Pattern PLAY = java.util.regex.Pattern.compile(
+            "^shuffle(?: (?:the|my|all|all the|all my))? (?:music|songs?|playlist|tracks|play|this playlist)$|^play(?: (?:the|my|some))?(?: (?:music|songs|playlist|it))? on shuffle$");
+
+    /** True when the words ask to play shuffled music, so a paused player is started; "shuffle on" / "enable shuffle" only flip the mode. */
+    static boolean startsPlayback(String t) { return t != null && PLAY.matcher(t.trim()).matches(); }
+
+    /** Shuffle on or off; {@code play} (from {@link #startsPlayback}) also starts a paused player. */
+    static String shuffle(Context c, boolean on, boolean play) {
+        String app = send(c, ACTION, ARGUMENT, on ? ALL : NONE, on && play);
         return app == null ? "Boss, the music app didn't let me change shuffle." : words(app, on, !app.equals(NOTHING), !app.equals(NOT_ALLOWED));
     }
 

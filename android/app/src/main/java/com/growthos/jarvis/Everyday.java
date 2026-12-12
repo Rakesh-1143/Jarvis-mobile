@@ -87,7 +87,8 @@ final class Everyday {
         if ((m = SHUFFLE.matcher(t)).matches()) {
             String w = "";
             for (int g = 1; g <= m.groupCount() && w.isEmpty(); g++) if (m.group(g) != null) w = m.group(g);
-            return new String[]{"INFO", w.matches("off|disable|stop|no|unshuffle") ? "shuffle:off" : "shuffle:on", ""};
+            // "shuffle music" / "play songs on shuffle" also start a paused player; "shuffle on" / "enable shuffle" only flip the mode.
+            return new String[]{"INFO", w.matches("off|disable|stop|no|unshuffle") ? "shuffle:off" : NewMediaShuffle.startsPlayback(t) ? "shuffle:play" : "shuffle:on", ""};
         }
         if ((m = EMAIL.matcher(t)).matches()) {
             String who = m.group(1) != null ? m.group(1) : m.group(3), body = m.group(2) != null ? m.group(2) : m.group(4);

@@ -58,10 +58,32 @@ final class Dates {
         return new String[]{String.format(Locale.ROOT, "%02d-%02d", month, day), day + " " + cap(MONTHS[month - 1])};
     }
 
+    private static final String ORD = "(?:(?:twenty[ -])?(?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth)|thirty[ -]first|thirtieth|twentieth"
+            + "|tenth|eleventh|twelfth|thirteenth|fourteenth|fifteenth|sixteenth|seventeenth|eighteenth|nineteenth)";
+    /** "may" is a month only when no sentence goes on after it ("the first may i come" is not 1 May). */
+    private static final String MONTH_NEAR = MONTH.replace("|may|", "|may(?!\\s+(?:i|we|you|he|she|they|it|be|have|not|also|come|go|see|need|get|take|want|well)\\b)|");
+    /** Not a day: "march second week", "march first half". */
+    private static final String NOT_DAY = "(?!\\s+(?:week|weeks|weekend|half|quarter|time|round|day|days|month|year)\\b)";
+    private static final Pattern ORD_BEFORE = Pattern.compile("\\b(" + ORD + ")(?=\\s+(?:of\\s+)?" + MONTH_NEAR + "\\b)");
+    private static final Pattern ORD_AFTER = Pattern.compile("(?<!\\b(?:i|we|you|he|she|they|it|who|that|this)\\s)\\b" + MONTH_NEAR + "(\\s+(?:the\\s+)?)(" + ORD + ")\\b" + NOT_DAY);
+
+    /** Day words only right next to a month ("twenty fifth december", "march the second"), never elsewhere in a sentence. */
+    private static String dayWordsNearMonth(String t) {
+        Matcher m = ORD_BEFORE.matcher(t);
+        StringBuffer b = new StringBuffer();
+        while (m.find()) m.appendReplacement(b, dayWords(m.group(1)));
+        m.appendTail(b);
+        m = ORD_AFTER.matcher(b.toString());
+        StringBuffer c = new StringBuffer();
+        while (m.find()) m.appendReplacement(c, m.group(1) + " " + dayWords(m.group(3)));
+        m.appendTail(c);
+        return c.toString();
+    }
+
     /** A date somewhere inside a sentence ("Amma's birthday is on 12 March"), as "MM-DD", or null. */
     static String find(String text) {
         if (text == null) return null;
-        text = dayWords(text.toLowerCase(Locale.ROOT));
+        text = dayWordsNearMonth(text.toLowerCase(Locale.ROOT));
         Matcher m = Pattern.compile("\\b(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?" + MONTH + "\\b|\\b" + MONTH + "\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b").matcher(text.toLowerCase(Locale.ROOT));
         if (!m.find()) return null;
         String[] p = m.group(1) != null ? parse(m.group(1) + " " + m.group(2)) : parse(m.group(3) + " " + m.group(4));

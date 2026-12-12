@@ -64,7 +64,7 @@ final class SpokenNumbers {
         if (t.isEmpty()) return null;
         StringBuilder out = new StringBuilder();
         int times = 0;
-        boolean wordUsed = false;
+        boolean wordUsed = false, paired = false;
         String[] w = t.split(" ");
         for (int i = 0; i < w.length; i++) {
             String x = w[i];
@@ -78,9 +78,10 @@ final class SpokenNumbers {
                 out.append(TENS.get(x)).append(unit ? DIGITS.get(w[i + 1]) : "0");
                 if (unit) i++;
                 wordUsed = true;
+                paired = true;
                 continue;
             }
-            if (times == 0 && TEENS.containsKey(x)) { out.append(TEENS.get(x)); wordUsed = true; continue; }
+            if (times == 0 && TEENS.containsKey(x)) { out.append(TEENS.get(x)); wordUsed = true; paired = true; continue; }
             if (x.equals("hundred") && i > 0 && UNITS.contains(w[i - 1]) && times == 0) { out.append("00"); wordUsed = true; continue; }
             String d = x.matches("\\d+") ? x : DIGITS.get(x);
             if (d == null) return null;
@@ -95,6 +96,8 @@ final class SpokenNumbers {
         int count = out.length() - (out.length() > 0 && out.charAt(0) == '+' ? 1 : 0);
         // Short words like "to", "for", "no" alone are ordinary words: a number needs real length when words are used.
         if (count < min || wordUsed && count < 3) return null;
+        // "seven eleven", "twenty four seven" are names (a shop, a contact), not short codes: pairs only in a real number.
+        if (paired && count < 5) return null;
         return out.toString();
     }
 

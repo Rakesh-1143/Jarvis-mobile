@@ -121,4 +121,39 @@ public class RoundElevenAccuracyTest {
         assertEquals(VoiceCommand.Type.DATE, p("date today").type);
         assertEquals(VoiceCommand.Type.DATE, p("today's date").type);
     }
+    @Test public void noFollowedByARefusedNameIsNotAPick() {
+        List<String> two = Arrays.asList("Ravi Kumar", "Ravi Teja");
+        assertEquals(-1, NameSuggest.pick("no not ravi kumar", two));
+        assertEquals(-1, NameSuggest.pick("no don't call ravi kumar", two));
+        assertEquals(-1, NameSuggest.pick("nahi ravi kumar ko mat karo", two));
+        assertEquals(-1, NameSuggest.pick("no wait ravi kumar", two));
+        assertEquals(1, NameSuggest.pick("no ravi teja", two));
+        assertEquals(1, NameSuggest.pick("no I mean ravi teja", two));
+    }
+    @Test public void numberWordNamesAreNotShortCodes() {
+        assertEquals(null, SpokenNumbers.phone("seven eleven"));
+        assertEquals(null, SpokenNumbers.phone("twenty four seven"));
+        assertEquals("100", SpokenNumbers.phone("one hundred"));
+        assertEquals("9848012345", SpokenNumbers.phone("ninety eight four eight zero one two three four five"));
+    }
+    @Test public void buzzIsNotACall() {
+        assertEquals("buzz my phone", HearMisheard.fix("buzz my phone"));
+        assertEquals("call amma", HearMisheard.fix("ring up amma"));
+    }
+    @Test public void sendTextMessageNameSaying() {
+        assertEquals("send text message to ravi saying hi", HearMisheard.fix("send text message ravi saying hi"));
+        VoiceCommand m = p("send text message ravi saying hi");
+        assertEquals(VoiceCommand.Type.SMS, m.type); // a "text message" is an SMS
+        assertEquals("ravi", m.target);
+        assertEquals("hi", m.message);
+    }
+    @Test public void ordinalWordsCountOnlyNextToAMonth() {
+        assertEquals(null, Dates.find("the meeting is in march second week"));
+        assertEquals(null, Dates.find("i may see you the first may i come"));
+        assertEquals("12-25", Dates.find("her birthday is on twenty fifth december"));
+        assertEquals("08-15", Dates.find("we leave on fifteenth august"));
+        assertEquals("12-31", Dates.find("party on thirty first of december"));
+        assertEquals("03-02", Dates.find("meeting on march the second"));
+        assertEquals("05-01", Dates.find("holiday on first may"));
+    }
 }

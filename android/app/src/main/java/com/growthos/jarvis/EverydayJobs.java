@@ -21,7 +21,7 @@ final class EverydayJobs {
             case INFO: {
                 if (c.target.equals("timer_left")) { timerLeft(heard); return; }
                 if (c.target.startsWith("shuffle:") || c.target.startsWith("repeat_song:")) {
-                    String r = c.target.startsWith("shuffle:") ? NewMediaShuffle.shuffle(s, c.target.endsWith(":on"))
+                    String r = c.target.startsWith("shuffle:") ? NewMediaShuffle.shuffle(s, !c.target.endsWith(":off"), c.target.endsWith(":play"))
                             : NewMediaShuffle.repeat(s, c.target.substring(c.target.indexOf(':') + 1));
                     s.remember(heard, "media " + c.target);
                     s.say(r, done);
