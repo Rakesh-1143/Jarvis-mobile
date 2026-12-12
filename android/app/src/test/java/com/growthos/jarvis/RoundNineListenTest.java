@@ -115,4 +115,14 @@ public class RoundNineListenTest {
         assertTrue(src("FastEars.java").contains("ListenRecovery.dangling(text)"));
         assertTrue(src("ListenTurns.java").contains("ListenRecovery.echoOfReply(words, s.lastSpoken)"));
     }
+
+    // Review fix: "turn the torch on" is a whole command; no extra wait before it runs.
+    @Test public void switchedOnIsNotDangling() {
+        assertFalse(ListenRecovery.dangling("turn the torch on"));
+        assertFalse(ListenRecovery.dangling("hey jarvis wifi on"));
+        assertFalse(ListenRecovery.dangling("turn it on"));
+        assertTrue(ListenRecovery.dangling("play believer on"));
+        assertTrue(ListenRecovery.dangling("set an alarm on"));
+        assertTrue(ListenRecovery.dangling("hey jarvis call"));
+    }
 }

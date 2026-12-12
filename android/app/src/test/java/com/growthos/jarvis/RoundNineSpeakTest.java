@@ -186,4 +186,19 @@ public class RoundNineSpeakTest {
         assertTrue(session.contains("if (!WakeWordService.start(getContext(), WakeWordService.ACTION_LISTEN_NOW))"));
         assertTrue(session.contains("AssistantSetupActivity.class"));
     }
+
+    // Review fixes.
+    @Test public void multiplicationIsSpokenAsTimes() {
+        assertEquals("3 times 4 = 12.", SayClean.clean("3 * 4 = 12."));
+        assertEquals("So 12*5 is 60.", SayClean.clean("So 12*5 is 60.").replace(" times ", "*"));
+        assertEquals("This is bold.", SayClean.clean("This is **bold**."));
+    }
+
+    @Test public void englishVoiceComesBackAfterAHindiReply() throws Exception {
+        String s = src("Speech.java");
+        int done = s.indexOf("void spokenPartDone");
+        assertTrue(s.indexOf("restoreEnglish();", done) > done && s.indexOf("restoreEnglish();", done) < s.indexOf("speechFinished();", done));
+        int stop = s.indexOf("void stopTalking");
+        assertTrue(s.indexOf("restoreEnglish();", stop) < s.indexOf("void hush", stop));
+    }
 }

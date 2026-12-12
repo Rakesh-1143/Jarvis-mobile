@@ -35,9 +35,11 @@ final class HeardCleanup {
     private static final Pattern WAKE_TWICE = Pattern.compile("^(?:hey\\s+)?(jarvis|kalki)(?:\\s+(?:hey\\s+)?(?:jarvis|kalki))+\\b");
     private static final Pattern OK_GOOGLE = Pattern.compile("^(?:ok|okay|hey)\\s+google\\s+(?=\\S)");
     private static final String HOUR_1_11 = "((?:[1-9]|1[01])(?::\\d{2})?)";
-    private static final Pattern TONIGHT = Pattern.compile("\\b" + HOUR_1_11 + "\\s+(?:tonight|this evening|in the night)\\b");
-    private static final Pattern TOMORROW_MORNING = Pattern.compile("\\b(\\d{1,2}(?::\\d{2})?)(?:\\s+(?:am|a m))?\\s+tomorrow morning\\b");
-    private static final Pattern TOMORROW_EVENING = Pattern.compile("\\b" + HOUR_1_11 + "(?:\\s+(?:pm|p m))?\\s+tomorrow (?:evening|night)\\b");
+    /** Only a number said as a time ("at 7 tonight", "alarm 7 tonight"), never a count ("remind me to take 2 tonight"). */
+    private static final String AS_TIME = "\\b(at|for|by|around|till|until|alarm|me|up)\\s+";
+    private static final Pattern TONIGHT = Pattern.compile(AS_TIME + HOUR_1_11 + "\\s+(?:tonight|this evening|in the night)\\b");
+    private static final Pattern TOMORROW_MORNING = Pattern.compile(AS_TIME + "(\\d{1,2}(?::\\d{2})?)(?:\\s+(?:am|a m))?\\s+tomorrow morning\\b");
+    private static final Pattern TOMORROW_EVENING = Pattern.compile(AS_TIME + HOUR_1_11 + "(?:\\s+(?:pm|p m))?\\s+tomorrow (?:evening|night)\\b");
     private static final Pattern CLOCK_JOB = Pattern.compile("\\b(?:alarm|wake me|remind me|reminder)\\b");
     private static final Pattern MESSAGE_JOB = Pattern.compile("\\b(?:message|msg|text|whatsapp|saying|tell|email|mail|sms)\\b");
     private static final Pattern WHATS_APP = Pattern.compile("\\b(?:what'?s|whats)\\s+app\\b");
@@ -54,20 +56,22 @@ final class HeardCleanup {
         t = OK_GOOGLE.matcher(t).replaceFirst("");
         t = LEAD_FILLER.matcher(t).replaceFirst("$1");
         java.util.regex.Matcher bare = CONNECT_BARE.matcher(t);
-        if (bare.matches()) t = bare.group(1) + "open " + (bare.group(2).startsWith("wi") ? "wifi" : "bluetooth") + " settings";
+        // Only a command of its own: "send a message to ravi saying connect to wifi" keeps the message's words.
+        if (bare.matches() && !MESSAGE_JOB.matcher(bare.group(1)).find()) t = bare.group(1) + "open " + (bare.group(2).startsWith("wi") ? "wifi" : "bluetooth") + " settings";
         t = MESSAGE_NAME.matcher(t).replaceFirst("$1text ");
         java.util.regex.Matcher call = MAKE_CALL.matcher(t);
-        if (call.matches() && !WHEN_WORDS.matcher(call.group(2)).find()) t = call.group(1) + "call " + call.group(2);
+        if (call.matches() && !WHEN_WORDS.matcher(call.group(2)).find() && !MESSAGE_JOB.matcher(call.group(1)).find()) t = call.group(1) + "call " + call.group(2);
         if (CLOCK_JOB.matcher(t).find() && !MESSAGE_JOB.matcher(t).find()) { // a message's own words stay as said
-            t = t.replaceAll("\\b(?:12\\s+)?(?:midnight|12 tonight|12 at night)\\b", "12 am").replaceAll("\\b(?:12\\s+)?noon\\b", "12 pm");
+            t = t.replaceAll("\\b12(:\\d{2})\\s+(?:tonight|at night)\\b", "12$1 am") // "12:30 tonight" is just after midnight
+                    .replaceAll("\\b(?:12\\s+)?(?:midnight|12 tonight|12 at night)\\b", "12 am").replaceAll("\\b(?:12\\s+)?noon\\b", "12 pm");
             t = t.replaceAll("\\bwake me (?=at |by |for |tomorrow )", "wake me up ").replaceAll("\\bset (?:my|me an?|up an?) alarm\\b", "set an alarm")
                     .replaceAll("\\balarm on (?=\\d)", "alarm for ");
             t = t.replaceAll("\\btomorrow morning at (\\d{1,2}(?::\\d{2})?)\\b(?!\\s*(?:am|pm|a m|p m))", "tomorrow at $1 am")
                     .replaceAll("\\b(?:tonight|this evening) at " + HOUR_1_11 + "\\b(?!\\s*(?:am|pm|a m|p m))", "at $1 pm")
                     .replaceAll("\\btomorrow (?:evening|night) at " + HOUR_1_11 + "\\b(?!\\s*(?:am|pm|a m|p m))", "tomorrow at $1 pm");
-            t = TONIGHT.matcher(t).replaceAll("$1 pm");
-            t = TOMORROW_MORNING.matcher(t).replaceAll("$1 am tomorrow");
-            t = TOMORROW_EVENING.matcher(t).replaceAll("$1 pm tomorrow");
+            t = TONIGHT.matcher(t).replaceAll("$1 $2 pm");
+            t = TOMORROW_MORNING.matcher(t).replaceAll("$1 $2 am tomorrow");
+            t = TOMORROW_EVENING.matcher(t).replaceAll("$1 $2 pm tomorrow");
         }
         t = WHATS_APP.matcher(t).replaceAll("whatsapp");
         return t;

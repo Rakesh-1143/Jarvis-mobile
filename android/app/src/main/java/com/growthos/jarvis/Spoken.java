@@ -337,7 +337,7 @@ final class Spoken {
     }
 
     /** "at 10 past 6" → "at 6:10", "for 20 to 7" → "for 6:40": only right after a time word, so "add 10 to 7" stays maths. */
-    private static final Pattern PAST_TO = Pattern.compile("\\b(at|for|by|alarm|up|till|until) (\\d{1,2}) (?:minutes? )?(past|to) (\\d{1,2})\\b(?!:| (?:minutes?|hours?|percent|%))");
+    private static final Pattern PAST_TO = Pattern.compile("\\b(at|for|by|alarm|up|till|until) (\\d{1,2}) (?:minutes? )?(past|to) (\\d{1,2})\\b(?!:|\\s*%| (?:minutes?|mins?|hours?|hrs?|seconds?|secs?|days?|weeks?|months?|years?|percent|people|persons?|members?|guests?|times|kg|km|rupees)\\b)");
 
     static String minutesPastTo(String s) {
         Matcher m = PAST_TO.matcher(s);

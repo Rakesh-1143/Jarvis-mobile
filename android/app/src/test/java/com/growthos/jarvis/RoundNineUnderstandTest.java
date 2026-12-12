@@ -148,4 +148,43 @@ public class RoundNineUnderstandTest {
         assertEquals(VoiceCommand.Type.REMINDER, r.type);
         assertEquals("paani peena", r.message);
     }
+
+    // Review fixes: a message's own words are never rewritten, and number ranges stay numbers.
+    @Test public void messageWordsAreNotRewrittenAsCommands() {
+        assertEquals("send a message to ravi saying connect to wifi", HeardCleanup.tidy("send a message to ravi saying connect to wifi"));
+        assertEquals("text ravi saying please make a call to mom", HeardCleanup.tidy("text ravi saying please make a call to mom"));
+        assertEquals("tell amma to make a call to ravi", HeardCleanup.tidy("tell amma to make a call to ravi"));
+        VoiceCommand c = VoiceCommand.parse("send a message to ravi saying connect to wifi");
+        assertEquals(VoiceCommand.Type.SEND_MESSAGE, c.type);
+        assertEquals("connect to wifi", c.message);
+        // The commands themselves still work.
+        assertEquals("open wifi settings", HeardCleanup.tidy("connect to wifi"));
+        assertEquals("call ravi", HeardCleanup.tidy("make a call to ravi"));
+    }
+
+    @Test public void numberRangesAreNotClockTimes() {
+        assertEquals("search hotels for 2 to 4 people", Spoken.numbers("search hotels for 2 to 4 people"));
+        assertEquals("remind me for 2 to 3 days", Spoken.numbers("remind me for 2 to 3 days"));
+        assertEquals("set volume up 5 to 10 percent", Spoken.numbers("set volume up 5 to 10 percent"));
+        assertEquals("alarm for 6:50", Spoken.numbers("alarm for 10 to 7"));
+        assertEquals("wake me up at 5:40 tomorrow", Spoken.numbers("wake me up at 20 to 6 tomorrow"));
+    }
+
+    @Test public void namesAndWordsAreNotEatenAsFiller() {
+        assertEquals("text uma i'm late", HeardCleanup.tidy("text uma i'm late"));
+        assertEquals("call hema", HeardCleanup.tidy("call hema"));
+        assertEquals("hum log chalein", HeardCleanup.tidy("hum log chalein"));
+        assertEquals("call uma", HeardCleanup.tidy("call umm uma"));
+    }
+
+    @Test public void aCountBeforeTonightIsNotATime() {
+        assertEquals("remind me to take 2 tonight", HeardCleanup.tidy("remind me to take 2 tonight"));
+        assertEquals("remind me to buy 2 tomorrow morning", HeardCleanup.tidy("remind me to buy 2 tomorrow morning"));
+        assertEquals("set an alarm for 7 pm", HeardCleanup.tidy("set an alarm for 7 tonight"));
+        assertEquals("wake me up at 5 am tomorrow", HeardCleanup.tidy("wake me up at 5 tomorrow morning"));
+        assertEquals("remind me to call amma at 7 pm", HeardCleanup.tidy("remind me to call amma at 7 tonight"));
+        VoiceCommand c = VoiceCommand.parse("set an alarm for 12:30 tonight");
+        assertEquals(VoiceCommand.Type.ALARM, c.type);
+        assertEquals("00:30", c.target);
+    }
 }

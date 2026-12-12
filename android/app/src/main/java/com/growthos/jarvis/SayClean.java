@@ -49,6 +49,7 @@ final class SayClean {
             lines.append(l);
         }
         t = lines.toString();
+        t = t.replaceAll("(?<=\\d)[ \t]*\\*[ \t]*(?=\\d)", " times "); // "3 * 4 = 12" is maths, not markdown
         t = t.replace("`", "").replaceAll("\\*+|~~|(?<![\\p{L}\\p{N}])_+|_+(?![\\p{L}\\p{N}])", "").replace("#", "");
         t = noEmoji(t);
         t = t.replace("\u00b0C", " degrees").replace("\u00b0", " degrees");

@@ -26,7 +26,14 @@ final class Speech {
         MyVoice.stop();
         if (s.tts != null) try { s.tts.stop(); } catch (Exception ex) { ErrorLog.ignored("Speech.stopTalking", ex); }
         s.speakingId = null;
+        restoreEnglish();
         s.ownSoundUntil = SystemClock.elapsedRealtime() + WakeWordService.ECHO_TAIL_MS;
+    }
+
+    /** After a Hindi or Telugu reply ends or is cut off, the English voice comes back (notes and greetings are English). */
+    private void restoreEnglish() {
+        if (language == null || s.tts == null) return;
+        try { english(); } catch (Exception ex) { ErrorLog.ignored("Speech.restoreEnglish", ex); }
     }
 
     /**
@@ -100,6 +107,8 @@ final class Speech {
     void spokenPartDone(String id) {
         if (id == null || !id.equals(s.speakingId)) return; // a short note, or an older reply that was cut off
         s.speakingId = null;
+        // After a Hindi or Telugu reply, the English voice comes back (notes and greetings are spoken in English).
+        restoreEnglish();
         speechFinished();
     }
 

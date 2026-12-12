@@ -82,8 +82,13 @@ final class ListenRecovery {
         if (t.isEmpty()) return false;
         String cmd = WakePhrase.command(t);
         if (cmd != null) t = cmd.toLowerCase(Locale.ROOT);
+        // "turn the torch on", "wifi on": a switch flipped is a whole command, not a pause before more words.
+        if (SWITCHED_ON.matcher(t).find()) return false;
         return !t.isEmpty() && DANGLING.matcher(t).find();
     }
+
+    private static final Pattern SWITCHED_ON = Pattern.compile("(?:^|\\s)(?:torch|flashlight|flash|light|lights|wifi|wi-fi|bluetooth|hotspot|data|location|gps|dnd|mode"
+            + "|saver|nfc|it|this|that|tv|fan|ac|subtitles|captions|volume|sound)\\s+on$");
 
     private static final Pattern END_FOLLOW_UP = Pattern.compile("(?:no|nope|nothing|no thanks|no thank you|thanks|thank you|thank you so much|thanks a lot"
             + "|ok|okay|ok thanks|okay thanks|that's all|thats all|that's it|thats it|done|bye|goodbye|stop|cancel|cancel that|never mind|nevermind"
