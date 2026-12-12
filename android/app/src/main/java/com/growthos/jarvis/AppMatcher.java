@@ -26,9 +26,9 @@ public final class AppMatcher {
     /** Spoken words -> common app name. Only used when no installed app matches the words directly. */
     private static final Map<String, String[]> ALIASES = new HashMap<>();
     static {
-        alias("whatsapp", "whatsapp", "whats app", "what's app", "what sap", "watsapp", "whatsup");
+        alias("whatsapp", "whatsapp", "whats app", "what's app", "what sap", "watsapp", "whatsup", "wats app", "watts app", "whats", "what's", "wats", "watts", "whatapp", "what app");
         alias("youtube", "youtube", "you tube", "yt", "videos", "video app");
-        alias("chrome", "chrome", "google chrome", "browser", "internet");
+        alias("chrome", "chrome", "google chrome", "browser", "internet", "chrome browser");
         alias("play store", "play store", "playstore", "google play", "app store");
         alias("maps", "maps", "google maps", "map");
         alias("gallery", "gallery", "photos", "google photos", "pictures");
@@ -48,6 +48,11 @@ public final class AppMatcher {
         alias("chatgpt", "chatgpt", "chat gpt", "chat gbt", "chat gpd");
         alias("yt music", "youtube music", "you tube music", "yt music");
         alias("prime video", "amazon prime", "prime video", "amazon prime video", "prime");
+        // Google Pay is labelled "Google Pay" on some phones and "GPay" on others: try both names.
+        ALIASES.put(norm("g pay"), new String[]{"google pay", "gpay"});
+        ALIASES.put(norm("gpay"), new String[]{"google pay", "gpay"});
+        ALIASES.put(norm("google pay"), new String[]{"google pay", "gpay"});
+        ALIASES.put(norm("tez"), new String[]{"google pay", "gpay"});
     }
     /** Spoken words -> package, learned from use (see Learning). Checked first: the owner's own words win. */
     static volatile Map<String, String> learned = java.util.Collections.emptyMap();
@@ -69,10 +74,13 @@ public final class AppMatcher {
         if (q.isEmpty()) return null;
         String pkg = learned.get(q);
         if (pkg != null) for (App a : apps) if (a.packageName.equals(pkg)) return a;
-        App best = find(q, apps);
-        if (best != null) return best;
         String[] alias = ALIASES.get(q);
-        if (alias != null && (best = find(alias[0], apps)) != null) return best;
+        App best;
+        // A short nickname means its usual app first: "yt" is YouTube, not "YT Music".
+        if (alias != null && q.length() <= 3 && (best = findAny(alias, apps)) != null) return best;
+        best = find(q, apps);
+        if (best != null) return best;
+        if (alias != null && (best = findAny(alias, apps)) != null) return best;
         // Second tries: "my jio" (MyJio: "my" is part of the name), "zee five" (ZEE5),
         // "google keep" / "microsoft teams" (labels often leave the company out: "Keep Notes", "Teams").
         String full = norm(spoken).replaceFirst("\\s+(app|application)$", "");
@@ -81,8 +89,19 @@ public final class AppMatcher {
             if (t.isEmpty() || t.equals(q)) continue;
             if ((best = find(t, apps)) != null) return best;
             alias = ALIASES.get(t);
-            if (alias != null && (best = find(alias[0], apps)) != null) return best;
+            if (alias != null && (best = findAny(alias, apps)) != null) return best;
         }
+        return null;
+    }
+
+    /** Is this a common app name Jarvis knows ("youtube", "insta", "g pay")? For wordings like "go to youtube". */
+    static boolean isKnownApp(String spoken) {
+        String q = norm(spoken);
+        return !q.isEmpty() && (ALIASES.containsKey(q) || learned.containsKey(q));
+    }
+
+    private static App findAny(String[] names, List<App> apps) {
+        for (String n : names) { App a = find(n, apps); if (a != null) return a; }
         return null;
     }
 

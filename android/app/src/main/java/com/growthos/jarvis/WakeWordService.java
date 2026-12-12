@@ -68,7 +68,7 @@ public final class WakeWordService extends Service {
     static void announce(String text) {
         WakeWordService w = instance;
         if (w == null) return;
-        w.main.post(() -> { if (w.ttsReady && w.tts != null && w.mode != Mode.RESPONDING) w.tts.speak(text, TextToSpeech.QUEUE_ADD, new Bundle(), "jarvis-note"); });
+        w.main.post(() -> { if (w.ttsReady && w.tts != null && w.mode != Mode.RESPONDING) w.tts.speak(SayClean.clean(text), TextToSpeech.QUEUE_ADD, new Bundle(), "jarvis-note"); });
     }
     /**
      * True while the user is talking with Jarvis (a scheduled message waits for that to finish). Not while conversation
@@ -159,9 +159,8 @@ public final class WakeWordService extends Service {
     final PowerWatch power = new PowerWatch(this);
     final ServiceNotice notices = new ServiceNotice(this);
     final Speech speech = new Speech(this);
-
+    private final InterruptEars stopEars = new InterruptEars(); // a bare "stop" / "bas" / "chup" over Jarvis's voice (audio thread only)
     public static SharedPreferences prefs(Context c) { return c.getSharedPreferences(PREFS, MODE_PRIVATE); }
-
     public static boolean isEnabled(Context c) { return prefs(c).getBoolean(KEY_ENABLED, false); }
 
     /** Turns always-on listening on or off and starts or stops the service. */
@@ -390,6 +389,7 @@ public final class WakeWordService extends Service {
                 if (n < 0) { retryLater("Microphone stopped (" + n + "). Trying again."); return; }
                 if (n != chunk.length) continue;
                 if (asr == null) preroll.add(chunk); // the last ~3 s, for words said just before "Hey Jarvis"
+                if (stopEars.heard(this, chunk, asr == null && fastOn && bargeOn && mode == Mode.RESPONDING && speakingId != null, lastSpoken)) main.post(speech::stopWord);
                 // Free the big model on this thread, the only one that uses it, and only while no command is being heard.
                 if (lowMemory && asr == null && !asrWanted && mode == Mode.WAITING && FastEars.loaded()) { FastEars.release(); Log.i(TAG, "low memory: fast listening model released"); }
                 if (++soundChecks % 12 == 0) { // about once a second: what else is making sound or using the mic
@@ -502,7 +502,7 @@ public final class WakeWordService extends Service {
             Log.w(TAG, "audio loop", t);
             retryLater("Listening error. Trying again.");
         } finally {
-            if (asr != null) { asr.close(); asrWanted = false; main.post(ears::fastFailed); }
+            if (asr != null) { asr.close(); asrWanted = false; main.post(ears::fastFailed); } stopEars.close();
             try { rec.stop(); } catch (Exception ex) { ErrorLog.ignored("WakeWordService.audioLoop", ex); }
             filters.release();
             rec.release();
@@ -788,7 +788,7 @@ public final class WakeWordService extends Service {
                 talk.handleCommand(again);
                 return;
             }
-            if (t.isEmpty() || t.matches("(?:no|nothing|no thanks|no thank you|thanks|thank you|ok|okay|that's all|thats all|done|bye|stop|cancel)(?: jarvis| boss)?")) {
+            if (ListenRecovery.endsFollowUp(t)) { // "never mind", "that's all, thanks", "cancel"
                 followUps = 0;
                 if (t.startsWith("thank")) say("You're welcome, Boss.", this::endInteraction); else endInteraction();
                 return;
@@ -873,7 +873,7 @@ public final class WakeWordService extends Service {
     static final String KEY_NAME = "user_name", KEY_RATE = "speech_rate", KEY_VOICE = "tts_voice";
 
     /** Last thing Jarvis said, for "repeat that". */
-    String lastSpoken = "";
+    volatile String lastSpoken = "";
 
     void say(String text, Runnable then) {
         // An automation running while speaking would disturb (silent, in a call, music): do the steps without talking.

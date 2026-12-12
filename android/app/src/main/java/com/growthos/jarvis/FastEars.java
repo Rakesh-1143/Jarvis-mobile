@@ -243,6 +243,9 @@ final class FastEars {
         /** Words of earlier parts that ended while priming (older talk, kept only for the wake check). */
         private String earlier = "";
         private long fed;
+        /** 80 ms chunks of pause already allowed after a sentence that stops mid-way ("call ..."), and its words. */
+        private int danglingChunks;
+        private String danglingText = "";
 
         Session(OnlineRecognizer r) {
             this.r = r;
@@ -279,6 +282,12 @@ final class FastEars {
             // "Hey Jarvis" ... (pause, waiting for the beep) ... "open camera": the pause after the wake phrase
             // alone is not the end of the command.
             if (end && "".equals(WakePhrase.command(text))) { restart(); return false; }
+            // "call ... amma": people pause before a name or number. A sentence that stops on such a word gets a little
+            // more time (about 1.2 s) before it counts as finished; it still ends then, so nothing hangs.
+            if (end) {
+                if (!text.equals(danglingText)) { danglingText = text; danglingChunks = 0; }
+                if (ListenRecovery.dangling(text) && danglingChunks < ListenRecovery.DANGLING_EXTRA_CHUNKS) { danglingChunks++; return false; }
+            }
             return end;
         }
 

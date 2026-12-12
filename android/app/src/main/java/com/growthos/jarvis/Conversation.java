@@ -40,6 +40,8 @@ final class Conversation {
             return;
         }
         String text = guesses.isEmpty() || guesses.get(0) == null ? "" : guesses.get(0);
+        // "Chup", "khamosh", "bas bas": be quiet now, silently (not "Okay Boss", and never sent to the AI).
+        if (ReplyHush.isHush(text)) { s.remember(text, "told to be quiet: stopped"); s.speech.stopTalking(); s.turn++; s.endInteraction(); return; }
         // A command restarts the 10 minutes; in conversation mode only once it is known not to be background talk.
         if (!text.isEmpty() && !s.sessionListen) s.session.touch(SystemClock.elapsedRealtime());
         // Lessons the owner taught: "that was wrong, do it like this …", "remember, when I say X, do Y", "forget lesson 2",
@@ -74,6 +76,9 @@ final class Conversation {
                 if (c.type == VoiceCommand.Type.UNKNOWN && gc.type != VoiceCommand.Type.UNKNOWN) { c = gc; text = g; }
             }
         }
+        // A bare "set an alarm" / "set a timer" / "remind me": ask for the time instead of sending it to the AI.
+        final AskMissing.Kind missing = c.type == VoiceCommand.Type.UNKNOWN && meant ? AskMissing.bare(text) : null;
+        if (missing != null) { askMissing(text, missing); return; }
         // "make it 7" right after "set an alarm for 6", "actually 50" after the volume: change what was just done.
         // Not after an unsure wake without the name: that may be the TV.
         if (c.type == VoiceCommand.Type.UNKNOWN && (!s.softWake || s.sessionListen || s.softWakeHadName)) {
@@ -184,6 +189,24 @@ final class Conversation {
             if (pick == null) { s.remember(text, "number not picked"); s.say("Okay Boss, please say it again.", s::endInteraction); return; }
             List<String> one = new ArrayList<>();
             one.add(pick);
+            handleCommand(one);
+        }));
+    }
+
+    /** Asks for the missing time ("For how long?") and runs the bare command completed with the next answer. */
+    private void askMissing(String text, AskMissing.Kind kind) {
+        s.remember(text, "asked for the missing part of a " + kind);
+        s.pending.clear();
+        s.softWake = false;
+        s.session.touch(SystemClock.elapsedRealtime());
+        s.say(AskMissing.question(kind), () -> s.listen(r -> {
+            String said = r.isEmpty() ? null : r.get(0);
+            String cmd = said == null ? null : WakePhrase.command(said); // "Hey Jarvis, 6 30" answers too
+            if (cmd != null && !cmd.isEmpty()) said = cmd;
+            String whole = ListenRecovery.endsFollowUp(said) ? null : AskMissing.complete(kind, said);
+            if (whole == null) { s.remember(text, "missing part not given"); s.say("Okay Boss.", s::endInteraction); return; }
+            List<String> one = new ArrayList<>();
+            one.add(whole);
             handleCommand(one);
         }));
     }

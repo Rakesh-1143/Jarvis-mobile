@@ -43,6 +43,8 @@ final class ListenTurns {
         if (h == null || s.mode != WakeWordService.Mode.RESPONDING || s.stopping || s.fastTurn != s.turn) return;
         final int attempt = s.fastAttempt;
         final boolean quiet = s.fastQuiet;
+        // Jarvis's own reply coming back through the mic is not a command: treat it as nothing heard.
+        if (ListenRecovery.echoOfReply(words, s.lastSpoken)) { s.remember(words, "ignored: my own reply heard back"); words = ""; voice = Float.NaN; }
         // Voice ID: someone else talking. In conversation mode (no "Hey Jarvis" this turn) Jarvis just keeps waiting
         // for the owner; after the owner's own "Hey Jarvis" only a clearly different voice is turned away.
         // Too short to judge: fine right after the owner's checked "Hey Jarvis", never in conversation mode (no wake word),

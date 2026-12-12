@@ -15,14 +15,14 @@ import java.util.regex.Pattern;
  * The rest of the sentence is returned exactly as heard (case, commas and punctuation kept), because routines are
  * split on commas and dictated messages should keep their capitals.
  *
- * The on-phone speech engine often writes the name a little differently ("jervis", "jarvas"), so a few close
+ * The on-phone speech engine often writes the name a little differently ("jervis", "jarvas", "jarbis"), so a few close
  * spellings count too. Pure Java, so it is covered by unit tests.
  */
 final class WakePhrase {
     private WakePhrase() { }
 
     /** The name as the speech engines write it. */
-    private static final String NAME = "(jarvis|jarviss|jarvas|jervis|jarves|jarvi|javis|jarvish|jarwis|jaarvis|jarvees|jarvice|kalki)";
+    private static final String NAME = "(jarvis|jarviss|jarvas|jervis|jarves|jarvi|javis|jarvish|jarwis|jaarvis|jarvees|jarvice|jarbis|jarviz|jarvez|jaravis|kalki)";
     /** Optional greeting before the name. */
     private static final String GREETING = "(?:(hey|hi|hay|hai|he|ok|okay|a|hello|yo)[\\s,]+)?";
     private static final Pattern WAKE = Pattern.compile("(?<![\\p{L}'])" + GREETING + NAME + "(?![\\p{L}])",

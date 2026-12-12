@@ -80,6 +80,8 @@ final class DeviceCommands {
         // The screen like a person: type in a named box, press enter, scroll to the top, zoom, copy what's shown, look at it.
         String[] scr = ScreenControl.parse(t);
         if (scr != null) return new VoiceCommand(VoiceCommand.Type.valueOf(scr[0]), scr[1], scr[2]);
+        VoiceCommand vol = SpokenDevice.parse(t);
+        if (vol != null) return vol;
         // Phone settings Jarvis changes itself, and switches it flips with Jarvis control.
         String[] dc = DeviceControl.parse(t);
         if (dc != null) return new VoiceCommand(VoiceCommand.Type.valueOf(dc[0]), dc[1]);
