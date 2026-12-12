@@ -22,7 +22,12 @@ final class WakeNote {
      * voiceReady: the phone's text-to-speech voice has loaded; busy: Jarvis is hearing or answering a command.
      */
     static Step decide(boolean stopping, boolean inCall, boolean voiceReady, boolean busy, int tries) {
-        if (stopping || inCall) return Step.DROP;
+        return decide(stopping, inCall, voiceReady, busy, tries, false);
+    }
+
+    /** The same; hushed = the owner told Jarvis to stop talking ("stop", "chup") after the note came: it is not said later. */
+    static Step decide(boolean stopping, boolean inCall, boolean voiceReady, boolean busy, int tries, boolean hushed) {
+        if (stopping || inCall || hushed) return Step.DROP;
         if (voiceReady && !busy) return Step.SPEAK;
         return tries < MAX_TRIES ? Step.WAIT : Step.DROP;
     }
@@ -33,11 +38,14 @@ final class WakeNote {
         return Math.min(15_000L, 1_000L + n * 80L);
     }
 
-    static void speak(WakeWordService w, String text, int tries) {
+    static void speak(WakeWordService w, String text, int tries) { speak(w, text, tries, android.os.SystemClock.elapsedRealtime()); }
+
+    /** since = when the note came (elapsedRealtime). */
+    private static void speak(WakeWordService w, String text, int tries, long since) {
         if (text == null || text.trim().isEmpty()) return;
         Step step = decide(w.stopping || WakeWordService.running() != w, ListenPolicy.inCall(PhoneSound.mode(w)),
-                w.ttsReady && w.tts != null, w.mode == WakeWordService.Mode.RESPONDING, tries);
-        if (step == Step.WAIT) { w.main.postDelayed(() -> speak(w, text, tries + 1), STEP_MS); return; }
+                w.ttsReady && w.tts != null, w.mode == WakeWordService.Mode.RESPONDING, tries, w.speech.stoppedAt >= since);
+        if (step == Step.WAIT) { w.main.postDelayed(() -> speak(w, text, tries + 1, since), STEP_MS); return; }
         if (step == Step.DROP) { android.util.Log.i("JarvisWake", "note not spoken (in a call, busy or no voice)"); return; }
         w.speech.ownSound(speakingMs(text)); // its words must not wake Jarvis
         w.tts.speak(SayClean.clean(text), TextToSpeech.QUEUE_ADD, new Bundle(), "jarvis-note");

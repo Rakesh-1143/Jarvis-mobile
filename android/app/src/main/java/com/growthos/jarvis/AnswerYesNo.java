@@ -31,10 +31,13 @@ final class AnswerYesNo {
             + "|नहीं|नही|ना|मत करो|रहने दो|छोड़ो|వద్దు|లేదు|కాదు|ఆగు"
             + ")" + TAIL + "$");
 
+    /** Laughter ("ha ha", "haha") and half a word ("kar"): never a yes, so nothing is sent on them. */
+    private static final Pattern NOT_AN_ANSWER = Pattern.compile("^(?:ha\\s*){2,}$|^(?:ha){2,}h?$|^(?:hehe|hihi|hehehe|lol)$|^kar$");
+
     /** YES, NO, or UNCLEAR for one heard answer. */
     static Answer read(String heard) {
         String t = clean(heard);
-        if (t.isEmpty()) return Answer.UNCLEAR;
+        if (t.isEmpty() || NOT_AN_ANSWER.matcher(t).matches()) return Answer.UNCLEAR;
         if (NO.matcher(t).matches() || VoiceCommand.isNo(t)) return Answer.NO; // a no wins: nothing is done by mistake
         if (YES.matcher(t).matches() || VoiceCommand.isYes(t)) return Answer.YES;
         return Answer.UNCLEAR;

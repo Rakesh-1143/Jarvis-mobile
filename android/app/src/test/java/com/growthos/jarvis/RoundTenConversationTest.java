@@ -118,7 +118,7 @@ public class RoundTenConversationTest {
         assertTrue(conv.contains("SayAgainOrSlower.command(text, recentPerson())"));
         assertTrue(conv.contains("AnswerYesNo.read(g) == AnswerYesNo.Answer.YES"));
         assertTrue(ears.contains("h.accept(withPlainAnswer(words, answersQuestion));"));
-        assertTrue(ears.contains("heardSoonAfterReply(SystemClock.elapsedRealtime(), s.speech.endedAt) && ListenRecovery.echoOfReply"));
+        assertTrue(ears.contains("heardSoonAfterReply(SystemClock.elapsedRealtime(), s.speech.endedAt, words) && (ListenRecovery.echoOfReply(words, s.lastSpoken) || echoOfQuestion(words, s.lastSpoken))"));
         assertTrue(speech.contains("endedAt = SystemClock.elapsedRealtime();"));
         assertTrue(src("SpeechBridge.java").contains("tts.setSpeechRate(WakeWordService.prefs(activity).getFloat(WakeWordService.KEY_RATE, 1.0f))"));
         // An unclear answer to "15 or 50?" or "For how long?" is asked once more, never guessed.
@@ -133,5 +133,52 @@ public class RoundTenConversationTest {
         while (f != null && !new java.io.File(f, "android/app/src/main").isDirectory()) f = f.getParentFile();
         String root = f == null ? "." : f.getPath();
         return new String(Files.readAllBytes(Paths.get(root, "android/app/src/main/java/com/growthos/jarvis", name)), "UTF-8");
+    }
+    // Review fixes
+
+    @Test public void laughterAndHalfAWordAreNeverAYes() {
+        for (String w : new String[]{"ha ha", "ha ha ha", "haha", "hahaha", "kar", "lol"}) {
+            assertEquals(w, AnswerYesNo.Answer.UNCLEAR, AnswerYesNo.read(w));
+            assertNull(w, AnswerYesNo.plainWord(w)); // no "yes" is added for a send confirmation to read
+            assertEquals(w, java.util.Arrays.asList(w), ListenTurns.withPlainAnswer(w, true));
+        }
+        assertEquals(AnswerYesNo.Answer.YES, AnswerYesNo.read("haan kar"));
+        assertEquals(AnswerYesNo.Answer.YES, AnswerYesNo.read("ha"));
+    }
+
+    @Test public void aMessagesOwnWordsOrANewCommandAreNotAYes() {
+        for (String w : new String[]{"haan main aa raha hoon", "ok call amma", "send it to ravi", "bhejo mat", "theek hai baad mein", "send it later", "yes no"})
+            assertTrue(w, AnswerYesNo.read(w) != AnswerYesNo.Answer.YES);
+    }
+
+    @Test public void messageHerTooMeansTheLatestPerson() {
+        // Messaged Ravi, then a WhatsApp call to Amma (which notes no one): "message her too" is Amma.
+        assertEquals("amma", SayAgainOrSlower.person(new VoiceCommand(VoiceCommand.Type.WHATSAPP_CALL, "amma"), "Ravi"));
+        assertEquals("amma", SayAgainOrSlower.person(new VoiceCommand(VoiceCommand.Type.CALL, "amma"), "Ravi"));
+        // Called Amma, then read Ravi's messages: Ravi.
+        assertEquals("Ravi", SayAgainOrSlower.person(new VoiceCommand(VoiceCommand.Type.READ_NOTIFICATIONS, "ravi"), "Ravi"));
+        assertEquals("Ravi", SayAgainOrSlower.person(new VoiceCommand(VoiceCommand.Type.CALL, "her"), "Ravi"));
+        assertEquals("Ravi", SayAgainOrSlower.person(null, "Ravi"));
+        assertNull(SayAgainOrSlower.person(new VoiceCommand(VoiceCommand.Type.CALL, "98765 43210"), null));
+        assertNull(SayAgainOrSlower.person(null, null));
+    }
+
+    @Test public void aLongEchoOfALongReplyIsStillHeardBack() {
+        String echo = "Opening YouTube and playing the latest songs by Arijit Singh for you Boss";
+        // The words arrive only after they were said: 4 s after the reply ended is still the echo of a long reply.
+        assertTrue(ListenTurns.heardSoonAfterReply(13_000, 9_000, echo));
+        assertFalse(ListenTurns.heardSoonAfterReply(13_000, 9_000, "timer for 5 minutes")); // the owner saying it again
+        assertFalse(ListenTurns.heardSoonAfterReply(60_000, 9_000, echo));
+        assertFalse(ListenTurns.heardSoonAfterReply(10_000, 0, echo));
+    }
+    @Test public void jarvisHearingItsOwnSendQuestionIsNotAYes() {
+        String q = "Message to Amma: hi. Send it, Boss?";
+        assertTrue(VoiceCommand.isYes("send it boss")); // why it matters: the old confirmation reads this as a yes
+        assertTrue(ListenTurns.echoOfQuestion("Send it, Boss", q));
+        assertTrue(ListenTurns.echoOfQuestion("hi send it boss", q));
+        assertFalse(ListenTurns.echoOfQuestion("send it", q));        // too short to tell: the owner's answer
+        assertFalse(ListenTurns.echoOfQuestion("yes send it", q));
+        assertFalse(ListenTurns.echoOfQuestion("haan bhej do", q));
+        assertFalse(ListenTurns.echoOfQuestion("send it boss", "Message sent, Boss.")); // not a question
     }
 }

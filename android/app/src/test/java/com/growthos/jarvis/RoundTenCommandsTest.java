@@ -1,6 +1,8 @@
 package com.growthos.jarvis;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -186,5 +188,24 @@ public class RoundTenCommandsTest {
         if (!java.nio.file.Files.exists(p)) p = java.nio.file.Paths.get("android/app/src/main/java/com/growthos/jarvis/VoiceCommand.java");
         if (!java.nio.file.Files.exists(p)) return; // run from elsewhere: nothing to read
         assertEquals(true, java.nio.file.Files.readAllLines(p).size() <= 922);
+    }
+    @Test public void oneBareWordOnlyCountsAfterAClearHeyJarvis() {
+        for (String w : new String[]{"silent", "vibrate", "lock"}) assertTrue(w, VoiceCommand.parse(w).loose);
+        assertEquals(VoiceCommand.Type.RINGER, VoiceCommand.parse("silent").type);
+        assertFalse(VoiceCommand.parse("switch to silent").loose);
+        assertFalse(VoiceCommand.parse("phone ko silent karo").loose);
+        assertFalse(VoiceCommand.parse("lock it").loose);
+    }
+    @Test public void wordsThatAreNoPlaceAreNoDirections() {
+        for (String w : new String[]{"main kaise jaun", "ab kaise jaye", "aur kitna door hai", "abhi kitna door hai", "wo kitni door hai", "find the way to make pasta"}) {
+            VoiceCommand c = VoiceCommand.parse(w);
+            assertTrue(w + " -> " + c.type + " " + c.target, c.type != VoiceCommand.Type.NAVIGATE && c.type != VoiceCommand.Type.MAP_SEARCH);
+        }
+        is("charminar kaise jaye", VoiceCommand.Type.NAVIGATE, "charminar");
+        is("get directions to charminar", VoiceCommand.Type.NAVIGATE, "charminar");
+        is("show me the way to charminar", VoiceCommand.Type.NAVIGATE, "charminar");
+        assertTrue(VoiceCommand.parse("airport kitni door hai").type != VoiceCommand.Type.UNKNOWN);
+        // "reply later to mom" is not a message saying "later".
+        assertTrue(VoiceCommand.parse("reply later to mom").type != VoiceCommand.Type.SEND_MESSAGE);
     }
 }

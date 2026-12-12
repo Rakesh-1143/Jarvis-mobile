@@ -591,7 +591,7 @@ public final class WakeWordService extends Service {
                 if (asrWanted) { asrWanted = false; ears.fastFailed(); }
                 return;
             }
-            long wait = WakeMicRetry.delayMs(++retries, why); // a busy mic (call, camera, voice note) is waited out, never given up on
+            long wait = WakeMicRetry.delayMs(retries = WakeMicRetry.next(retries, why), why); // a busy mic (call, camera, voice note) is waited out, never given up on
             if (wait < 0) { fail(why + " Gave up after " + WakeMicRetry.MAX_ERRORS + " tries."); return; }
             updateNotification(why, false);
             main.postDelayed(this::startWaiting, wait);

@@ -18,6 +18,20 @@ final class WakeMicRetry {
     /** The microphone was taken or refused (as opposed to a fault in Jarvis's own listening code). */
     static boolean micTaken(String why) { return why != null && why.startsWith("Microphone"); }
 
+    /** The kind of the last failure (busy mic or not), so each kind counts its own tries. Main thread only. */
+    private static boolean lastBusy;
+
+    /**
+     * The try number after one more failure. A failure of the other kind starts counting afresh: a listening error
+     * right after a long busy spell (try 12) still gets its {@link #MAX_ERRORS} tries instead of giving up at once.
+     */
+    static int next(int retries, String why) {
+        boolean busy = micTaken(why);
+        int n = busy == lastBusy ? Math.max(0, retries) + 1 : 1;
+        lastBusy = busy;
+        return n;
+    }
+
     /** Wait in ms before try number {@code attempt} (1 = first retry), or -1 to give up. */
     static long delayMs(int attempt, String why) {
         int a = Math.max(1, attempt);

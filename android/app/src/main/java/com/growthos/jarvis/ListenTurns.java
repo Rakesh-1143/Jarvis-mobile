@@ -38,12 +38,35 @@ final class ListenTurns {
     static final long ECHO_WINDOW_MS = 2000;
 
     /** True when words heard at now could still be the echo of a reply that ended at endedAt. */
-    static boolean heardSoonAfterReply(long now, long endedAt) { return endedAt > 0 && now - endedAt < ECHO_WINDOW_MS; }
+    static boolean heardSoonAfterReply(long now, long endedAt) { return heardSoonAfterReply(now, endedAt, ""); }
+
+    /**
+     * The same, measured from when the heard words began: the words arrive only once they have been said (about 80 ms a
+     * letter, as {@link WakeNote#speakingMs}), so a long echo of a long reply still counts as heard back.
+     */
+    static boolean heardSoonAfterReply(long now, long endedAt, String words) {
+        long saying = words == null ? 0 : Math.min(15_000L, words.length() * 80L);
+        return endedAt > 0 && now - endedAt < ECHO_WINDOW_MS + saying;
+    }
 
     void fastPartial(String words) {
         if (s.fastHandler == null || words.isEmpty()) return;
         s.updateNotification("Heard: " + words, false);
         VoiceBus.partial(words);
+    }
+
+    /**
+     * The end of Jarvis's own question heard back ("send it boss" after "Message to Amma: hi. Send it, Boss?"): never
+     * the owner's yes. Three words or more, the very last words of the question.
+     */
+    static boolean echoOfQuestion(String heard, String lastSpoken) {
+        if (heard == null || lastSpoken == null || !lastSpoken.trim().endsWith("?")) return false;
+        String h = plain(heard), q = plain(lastSpoken);
+        return h.split(" ").length >= 3 && (" " + q).endsWith(" " + h);
+    }
+
+    private static String plain(String s) {
+        return s.toLowerCase(java.util.Locale.ROOT).replaceAll("[^\\p{L}\\p{N}' ]+", " ").replaceAll("\\s+", " ").trim();
     }
 
     /**
@@ -59,7 +82,7 @@ final class ListenTurns {
         // Jarvis's own reply coming back through the mic is not a command: treat it as nothing heard.
         // Only right after the reply ended (within ECHO_WINDOW_MS): later, "timer for 5 minutes" after "Timer for 5 minutes
         // is set." is the owner saying it again, not the speaker heard back.
-        if (heardSoonAfterReply(SystemClock.elapsedRealtime(), s.speech.endedAt) && ListenRecovery.echoOfReply(words, s.lastSpoken)) { s.remember(words, "ignored: my own reply heard back"); words = ""; voice = Float.NaN; }
+        if (heardSoonAfterReply(SystemClock.elapsedRealtime(), s.speech.endedAt, words) && (ListenRecovery.echoOfReply(words, s.lastSpoken) || echoOfQuestion(words, s.lastSpoken))) { s.remember(words, "ignored: my own reply heard back"); words = ""; voice = Float.NaN; }
         // Voice ID: someone else talking. In conversation mode (no "Hey Jarvis" this turn) Jarvis just keeps waiting
         // for the owner; after the owner's own "Hey Jarvis" only a clearly different voice is turned away.
         // Too short to judge: fine right after the owner's checked "Hey Jarvis", never in conversation mode (no wake word),

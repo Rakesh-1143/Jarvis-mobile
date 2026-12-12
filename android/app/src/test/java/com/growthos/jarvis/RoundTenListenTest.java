@@ -40,7 +40,7 @@ public class RoundTenListenTest {
 
     @Test public void serviceUsesTheRetryRulesAndForgetsOldBusySpells() throws Exception {
         String s = src("WakeWordService.java");
-        assertTrue(s.contains("WakeMicRetry.delayMs(++retries, why)"));
+        assertTrue(s.contains("WakeMicRetry.delayMs(retries = WakeMicRetry.next(retries, why), why)"));
         assertFalse(s.contains("retries > 5"));
         assertTrue("retries reset once the mic works again", s.contains("main.post(() -> retries = 0)"));
         assertTrue("the service must not grow", s.split("\n", -1).length <= 975);
@@ -71,5 +71,24 @@ public class RoundTenListenTest {
         assertEquals(1000L, WakeNote.speakingMs(null));
         assertTrue(src("WakeWordService.java").contains("WakeNote.speak(w, text, 0)"));
         assertTrue(src("WakeNote.java").contains("ListenPolicy.inCall("));
+    }
+    @Test public void aNoteWaitingWhenTheOwnerSaysStopIsNotSaidLater() throws Exception {
+        assertEquals(WakeNote.Step.DROP, WakeNote.decide(false, false, true, false, 3, true));
+        assertEquals(WakeNote.Step.SPEAK, WakeNote.decide(false, false, true, false, 3, false));
+        assertTrue(src("WakeNote.java").contains("w.speech.stoppedAt >= since"));
+        assertTrue(src("Speech.java").contains("endedAt = stoppedAt = SystemClock.elapsedRealtime();"));
+    }
+    @Test public void aListeningErrorAfterALongBusySpellStillGetsItsTries() {
+        String busy = "Microphone is busy. Trying again.", err = "Listening error. Trying again.";
+        int r = 0;
+        for (int i = 0; i < 12; i++) r = WakeMicRetry.next(r, busy); // a long camera video
+        assertEquals(12, r);
+        r = WakeMicRetry.next(r, err);
+        assertEquals(1, r);
+        assertTrue("not given up at once", WakeMicRetry.delayMs(r, err) > 0);
+        for (int i = 0; i < 4; i++) r = WakeMicRetry.next(r, err);
+        assertTrue(WakeMicRetry.delayMs(r, err) > 0);
+        assertEquals(-1L, WakeMicRetry.delayMs(WakeMicRetry.next(r, err), err)); // still gives up after MAX_ERRORS errors
+        assertEquals(1, WakeMicRetry.next(0, busy));
     }
 }

@@ -194,12 +194,8 @@ final class Conversation {
 
     /** Whoever Jarvis just called or messaged: "message her too" means them. */
     private String recentPerson() {
-        String who = s.recentPerson();
-        if (who != null) return who;
         VoiceCommand last = SystemClock.elapsedRealtime() - s.lastActionAt < WakeWordService.LAST_ACTION_MS ? s.lastAction : null;
-        if (last == null || last.target == null || last.target.isEmpty()) return null;
-        boolean person = last.type == VoiceCommand.Type.CALL || last.type == VoiceCommand.Type.SEND_MESSAGE || last.type == VoiceCommand.Type.WHATSAPP_CALL;
-        return person && !last.target.matches("(?:him|her|them|\\+?[0-9 ]+)") ? last.target : null;
+        return SayAgainOrSlower.person(last, s.recentPerson());
     }
 
     /** Asks "did you say 15 or 50?" and runs the guess with the number picked; anything unclear does nothing. */

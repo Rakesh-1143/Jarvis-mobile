@@ -27,6 +27,8 @@ final class Hinglish {
     static boolean has(String t) { return t != null && HINDI.matcher(t).find(); }
 
     private static final String DO = "(?:karo|kar do|kardo|kar|kariye|kijiye|karna|kar dena|kar dijiye)";
+    /** Words said before "kaise jaun" / "kitna door hai" that are never the place ("main kaise jaun", "aur kitna door hai"). */
+    private static final String NOT_A_PLACE = "main|mai|mein|hum|ham|ab|abhi|aur|or|wo|woh|vo|voh|ye|yeh|yah|yaha|yahan|waha|wahan|vaha|vahan|phir|fir|aage|tum|aap|kya|kab|kahan";
     private static final String PUT = "(?:lagao|laga do|lagado|laga dena|lagana|set " + DO + "|rakho|rakh do|kar do|karo)";
     private static final String SEND = "(?:bhejo|bhej do|bhejdo|bhej dena|send " + DO + "|" + DO + ")";
     private static final String TO = "(?:ko|ku|ke liye)";
@@ -184,8 +186,9 @@ final class Hinglish {
             {"^(?:mera\\s+|meri\\s+)?(?:last|aakhri|akhri|latest|naya|nayi)\\s+(?:message|msg)\\s+(?:padho|padh do|padh ke sunao|padhkar sunao|sunao|suna do|batao)$", "read my last message"},
             {"^(?:mere\\s+|meri\\s+)?(?:notifications?|messages?|msg)\\s+(?:padho|padh do|padh ke sunao|padhkar sunao|sunao|suna do)$", "read my notifications"},
             // Directions: "charminar kaise jaye", "charminar ka rasta batao", "airport kitni door hai"
-            {"^(.+?)\\s+(?:kaise|kaisay)\\s+(?:jaye|jayen|jaaye|jau|jaun|jaana hai|jana hai|pahunche|pahunchu)$|^(.+?)\\s+(?:ka|ki|ke)\\s+(?:rasta|raasta|route|direction|directions)\\s+(?:batao|bata do|dikhao|dikha do)$", "navigate to $1$2"},
-            {"^(.+?)\\s+(?:kitni|kitna)\\s+(?:door|dur|duur)\\s+(?:hai|he)$", "how far is $1"},
+            // "main kaise jaun", "aur kitna door hai": no place named (a word like "main" or "aur" is never the place).
+            {"^(?!(?:" + NOT_A_PLACE + ")\\s+(?:kaise|kaisay)\\s)(.+?)\\s+(?:kaise|kaisay)\\s+(?:jaye|jayen|jaaye|jau|jaun|jaana hai|jana hai|pahunche|pahunchu)$|^(.+?)\\s+(?:ka|ki|ke)\\s+(?:rasta|raasta|route|direction|directions)\\s+(?:batao|bata do|dikhao|dikha do)$", "navigate to $1$2"},
+            {"^(?!(?:" + NOT_A_PLACE + ")\\s+(?:kitni|kitna)\\s)(.+?)\\s+(?:kitni|kitna)\\s+(?:door|dur|duur)\\s+(?:hai|he)$", "how far is $1"},
             // Music controls: "gaana band karo", "agla gaana", "pichla gaana chalao", "gaana bajao" (not the Gaana app: "gaana app kholo" opens it)
             {"^(?:gaana|gana|gaane|gane|music|song|songs|video)\\s+(?:band|bandh|rok|roko|rok do|pause|stop|ruko)(?:\\s+" + DO + ")?$", "pause"},
             {"^(?:agla|agle|next)\\s+(?:gaana|gana|gaane|gane|song|video|track)(?:\\s+(?:chalao|chala do|bajao|baja do|lagao|laga do|sunao|suna do|play " + DO + "))?$"

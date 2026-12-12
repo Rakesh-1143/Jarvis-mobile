@@ -60,6 +60,20 @@ final class SayAgainOrSlower {
         return null;
     }
 
+    /**
+     * Who "message her too" means. recentAction = the last command (null when too old); noted = the person Jarvis last
+     * messaged, called or read (null when too old). The last command wins when it was about a person ("message Ravi",
+     * then a WhatsApp call to Amma: Amma), because a WhatsApp call notes no one; otherwise the noted person.
+     */
+    static String person(VoiceCommand recentAction, String noted) {
+        VoiceCommand a = recentAction;
+        boolean aboutPerson = a != null && a.target != null && !a.target.trim().isEmpty()
+                && (a.type == VoiceCommand.Type.CALL || a.type == VoiceCommand.Type.SEND_MESSAGE || a.type == VoiceCommand.Type.WHATSAPP_CALL)
+                && !a.target.trim().matches("(?i)(?:him|her|them|this number|\\+?[0-9 ]+)");
+        if (aboutPerson) return a.target.trim();
+        return noted == null || noted.trim().isEmpty() ? null : noted.trim();
+    }
+
     /** True for "message her too" style words, which must never send "too" as the message. */
     static boolean isFollowUpToPerson(String heard) {
         String t = clean(heard);

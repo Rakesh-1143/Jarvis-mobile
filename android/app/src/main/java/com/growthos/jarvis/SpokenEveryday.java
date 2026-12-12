@@ -50,7 +50,7 @@ final class SpokenEveryday {
             {"^(?:open|launch|start)\\s+(?:the\\s+)?camera\\s+(?:and|to|then|and then)\\s+(?:record|take|shoot|start recording|make)\\s+(?:a\\s+)?video$", "VIDEO", "back", ""},
             {"^(?:take|click|capture|snap)\\s+(?:a\\s+)?(?:quick|nice|new)\\s+(photo|picture|pic|selfie)$", "PHOTO", "$1", ""},
             // Directions
-            {"^(?:get|give me|show me|find|open)\\s+(?:the\\s+)?(?:directions|direction|route|way)\\s+(?:to|for)\\s+(.+)$|^(?:start|begin)\\s+(?:the\\s+)?navigation\\s+(?:to|for)\\s+(.+)$"
+            {"^(?:get|give me|show me|find|open)\\s+(?:the\\s+)?(?:directions|direction|route)\\s+(?:to|for)\\s+(.+)$|^(?:get|give me|show me)\\s+(?:the\\s+)?way\\s+(?:to|for)\\s+(.+)$|^(?:start|begin)\\s+(?:the\\s+)?navigation\\s+(?:to|for)\\s+(.+)$"
                     + "|^navigate\\s+me\\s+(?:to\\s+)?(.+)$"
                     + "|^open\\s+(?:google\\s+)?maps?\\s+(?:and|then)\\s+(?:navigate|take me|get directions|show me the way|show the way|show me the route|go)\\s+to\\s+(.+)$", "NAVIGATE", "$1", ""},
             // Phone state
@@ -70,12 +70,14 @@ final class SpokenEveryday {
             {"^(?:capture|grab)\\s+(?:the|my|this)\\s+screen$", "SCREENSHOT", "", ""},
             // Messages
             // "reply ok to ravi": a short answer to Ravi (not "ok to ravi" into whatever chat is open); "reply going to college" stays a reply.
-            {"^reply\\s+(ok|okay|ok done|yes|yeah|yes done|no|nope|thanks|thank you|done|sure|fine|coming|on my way|noted|got it|haan|haan ji|nahi|will do|later|busy|i'm busy|i am busy|i'll call you later|i will call you later|call you later)\\s+to\\s+(?!(?:him|her|them|me|you|it|us|everyone|everybody|all|this|that|the)\\b)([a-z]+(?:\\s+[a-z]+)?)$", "SEND_MESSAGE", "$2", "$1"},
+            {"^reply\\s+(ok|okay|ok done|yes|yeah|yes done|no|nope|thanks|thank you|done|sure|fine|coming|on my way|noted|got it|haan|haan ji|nahi|will do|busy|i'm busy|i am busy|i'll call you later|i will call you later|call you later)\\s+to\\s+(?!(?:him|her|them|me|you|it|us|everyone|everybody|all|this|that|the)\\b)([a-z]+(?:\\s+[a-z]+)?)$", "SEND_MESSAGE", "$2", "$1"},
             {"^who\\s+(?:messaged|texted|pinged|wrote to)\\s+me(?:\\s+(?:today|recently|just now))?$", "READ_NOTIFICATIONS", "", ""},
             {"^(?:read|check|show)\\s+(?:me\\s+)?(?:my\\s+|the\\s+)?(?:new\\s+|latest\\s+|recent\\s+)?(?:sms|smses|text messages|texts)$", "READ_NOTIFICATIONS", "sms", ""},
     };
     private static final Pattern[] PATTERNS = new Pattern[RULES.length];
     static { for (int i = 0; i < RULES.length; i++) PATTERNS[i] = Pattern.compile(RULES[i][0]); }
+
+    private static final Pattern BARE_WORD = Pattern.compile("^(?:silent|vibrate|lock)$");
 
     /** The command for one of these wordings, or null (then the usual rules decide). */
     static VoiceCommand parse(String t) {
@@ -96,7 +98,11 @@ final class SpokenEveryday {
                 message = message.replace("$1", g.trim());
             }
             if (type.equals("RINGER")) target = target.equals("silent") ? "silent" : target.startsWith("vibrat") ? "vibrate" : "normal";
-            return new VoiceCommand(VoiceCommand.Type.valueOf(type), target, message);
+            VoiceCommand c = new VoiceCommand(VoiceCommand.Type.valueOf(type), target, message);
+            // One bare word ("silent", "lock") may be someone else in the room: only after a clear "Hey Jarvis",
+            // never in conversation mode or after an unsure wake.
+            c.loose = BARE_WORD.matcher(t).matches();
+            return c;
         }
         return null;
     }
