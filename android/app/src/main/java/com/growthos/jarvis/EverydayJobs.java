@@ -19,6 +19,14 @@ final class EverydayJobs {
         Runnable done = s::endInteraction;
         switch (c.type) {
             case INFO: {
+                if (c.target.equals("timer_left")) { timerLeft(heard); return; }
+                if (c.target.startsWith("shuffle:") || c.target.startsWith("repeat_song:")) {
+                    String r = c.target.startsWith("shuffle:") ? NewMediaShuffle.shuffle(s, c.target.endsWith(":on"))
+                            : NewMediaShuffle.repeat(s, c.target.substring(c.target.indexOf(':') + 1));
+                    s.remember(heard, "media " + c.target);
+                    s.say(r, done);
+                    return;
+                }
                 android.os.StatFs st = new android.os.StatFs(android.os.Environment.getDataDirectory().getPath());
                 s.remember(heard, "storage");
                 s.say(Everyday.storageWords(st.getAvailableBytes(), st.getTotalBytes()), done);
@@ -158,6 +166,22 @@ final class EverydayJobs {
                 }, 1800);
             }
         }
+    }
+
+    /** "How much time is left on the timer?": from the log of timers Jarvis set, else the Clock's own timers screen. */
+    private void timerLeft(String heard) {
+        android.content.SharedPreferences p = WakeWordService.prefs(s);
+        String today = java.time.LocalDate.now().toString(), log = p.getString(WakeWordService.KEY_COMMAND_LOG, "");
+        // The log keeps 5 lines, so the timer's line is kept too (for today) and read after the newer lines.
+        String kept = p.getString(TimerLeft.KEY_KEPT, "");
+        String line = TimerLeft.timerLine(log);
+        if (line != null) p.edit().putString(TimerLeft.KEY_KEPT, today + "|" + line).apply();
+        else if (kept.startsWith(today + "|")) log = log + "\n" + kept.substring(today.length() + 1);
+        String r = TimerLeft.words(log, java.time.LocalTime.now());
+        if (r != null) { s.remember(heard, "timer left"); s.say(r, s::endInteraction); return; }
+        s.remember(heard, "timer left: none known, showing timers");
+        AppOpener.open(s, new Intent(android.provider.AlarmClock.ACTION_SHOW_TIMERS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        s.say("Boss, I didn't set a timer that's still running. Here are the Clock's timers.", s::endInteraction);
     }
 
     boolean installed(String pkg) {

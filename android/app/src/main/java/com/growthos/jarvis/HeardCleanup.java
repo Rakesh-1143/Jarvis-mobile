@@ -19,6 +19,10 @@ import java.util.regex.Pattern;
  * - "jarvis jarvis open youtube" (the wake word said twice) and "ok google open youtube" (habit) lose the extra name.
  * - For alarms and reminders, "wake me at 6" and "set my alarm for 6" are the usual wordings, and "7 tonight" is 7 pm and "6:30 tomorrow morning" is 6:30 am tomorrow (never 12: "12 tonight"
  *   is midnight; a message's words are never changed).
+ * - Words the recognizer often mishears at the start of a command: "said an alarm" / "sat a timer" (set), "turn of the
+ *   torch" / "switch the wifi of" (off), "cal amma" (call), "remained me to" (remind me to), "volume app" (volume up),
+ *   "send message ravi saying hi" (message to ravi). See {@link HearMisheard}.
+ * - Clock words for alarms and reminders: "alarm for half 7" is 7:30, "at 6 sharp" / "at sharp 6" is 6.
  */
 final class HeardCleanup {
     private HeardCleanup() { }
@@ -63,6 +67,7 @@ final class HeardCleanup {
         t = WAKE_TWICE.matcher(t).replaceFirst("$1");
         t = OK_GOOGLE.matcher(t).replaceFirst("");
         t = LEAD_FILLER.matcher(t).replaceFirst("$1");
+        t = HearMisheard.fix(t);
         java.util.regex.Matcher bare = CONNECT_BARE.matcher(t);
         // Only a command of its own: "send a message to ravi saying connect to wifi" keeps the message's words.
         if (bare.matches() && !MESSAGE_JOB.matcher(bare.group(1)).find()) t = bare.group(1) + "open " + (bare.group(2).startsWith("wi") ? "wifi" : "bluetooth") + " settings";
@@ -73,6 +78,7 @@ final class HeardCleanup {
         if (CLOCK_JOB.matcher(t).find() && !MESSAGE_JOB.matcher(t).find()) { // a message's own words stay as said
             t = t.replaceAll("\\b12(:\\d{2})\\s+(?:tonight|at night)\\b", "12$1 am") // "12:30 tonight" is just after midnight
                     .replaceAll("\\b(?:12\\s+)?(?:midnight|12 tonight|12 at night)\\b", "12 am").replaceAll("\\b(?:12\\s+)?noon\\b", "12 pm");
+            t = HearMisheard.clockWords(t);
             t = t.replaceAll("\\bwake me (?=at |by |for |tomorrow )", "wake me up ").replaceAll("\\bset (?:my|me an?|up an?) alarm\\b", "set an alarm")
                     .replaceAll("\\balarm on (?=\\d)", "alarm for ");
             t = t.replaceAll("\\btomorrow morning at (\\d{1,2}(?::\\d{2})?)\\b(?!\\s*(?:am|pm|a m|p m))", "tomorrow at $1 am")

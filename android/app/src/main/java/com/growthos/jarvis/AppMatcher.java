@@ -62,8 +62,30 @@ public final class AppMatcher {
     /** Lowercase, no accents, no punctuation, single spaces. */
     public static String norm(String s) {
         if (s == null) return "";
-        String n = Normalizer.normalize(s, Normalizer.Form.NFD).replaceAll("\\p{M}+", "");
-        return n.toLowerCase(Locale.ROOT).replace("'", "").replaceAll("[^a-z0-9]+", " ").trim();
+        // Matching a name scores every app and contact label several times per command: remembered results and
+        // ready-made patterns keep that from compiling thousands of regular expressions before Jarvis can answer.
+        String done = Norms.DONE.get(s);
+        if (done != null) return done;
+        String n = ascii(s) ? s : Norms.MARKS.matcher(Normalizer.normalize(s, Normalizer.Form.NFD)).replaceAll("");
+        String out = Norms.NOT_WORD.matcher(n.toLowerCase(Locale.ROOT).replace("'", "")).replaceAll(" ").trim();
+        if (Norms.DONE.size() >= NORMED_MAX) Norms.DONE.clear();
+        Norms.DONE.put(s, out);
+        return out;
+    }
+
+    /** In their own class so they are ready when the name list above (built at class load) calls norm(). */
+    private static final class Norms {
+        static final java.util.regex.Pattern MARKS = java.util.regex.Pattern.compile("\\p{M}+");
+        static final java.util.regex.Pattern NOT_WORD = java.util.regex.Pattern.compile("[^a-z0-9]+");
+        /** Labels and spoken words already normalised (bounded: cleared when full). */
+        static final java.util.Map<String, String> DONE = new java.util.concurrent.ConcurrentHashMap<>();
+    }
+    static final int NORMED_MAX = 5000;
+
+    /** Plain ASCII text has no accents for the Unicode decomposition to take off. */
+    private static boolean ascii(String s) {
+        for (int i = 0; i < s.length(); i++) if (s.charAt(i) > 0x7f) return false;
+        return true;
     }
 
     private static String compact(String s) { return norm(s).replace(" ", ""); }

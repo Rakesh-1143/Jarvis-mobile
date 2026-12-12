@@ -145,6 +145,20 @@ final class Hinglish {
             // (before the alarm-set rules, whose PUT has "karo"). No time to cancel: AskMissing asks which.
             {"^(?:alarm|alarm ko)\\s+snooze\\s+" + DO + "$", "snooze the alarm"},
             {"^(?:alarm|alarm ko)\\s+(?:off|band|bandh|stop)\\s+" + DO + "$", "turn off my alarm"},
+            // Timers: "timer band karo" stops it; "timer kitna bacha", "timer lo inka entha time undi" asks what's left (TimerLeft).
+            {"^(?:timer|timer ko)\\s+(?:(?:off|band|bandh|stop|cancel|khatam)\\s+" + DO + "|roko|rok do|aapu|aapey|aapandi|apu)$", "stop the timer"},
+            {"^(?:timer|timer mein|timer me|timer main|timer ka|timer ki)\\s+(?:abhi\\s+|aur\\s+|abhi aur\\s+)?(?:kitna|kitni|kitne)\\s+(?:time\\s+|der\\s+|samay\\s+|minute\\s+|minutes\\s+)?(?:bacha|bachi|bache|baaki|baki)(?:\\s+(?:hai|he|h|hain))?$"
+                    + "|^(?:abhi\\s+|aur\\s+)?(?:kitna|kitni)\\s+(?:time|der|samay)\\s+(?:bacha|bachi|baaki|baki)(?:\\s+(?:hai|he|h))?$"
+                    + "|^timer\\s*(?:lo|ki|ku)?\\s+(?:inka\\s+)?(?:entha|enta|enni nimishalu|enni minutes)\\s+(?:time\\s+|samayam\\s+)?(?:undi|vundi|migilindi|migilundi|unnayi)$", "how much time is left on the timer"},
+            // Auto-rotate: "auto rotate on karo", "rotation band karo", "screen rotation chalu kar do", "auto rotate off cheyyi"
+            {"^(?:auto[ -]?rotate|auto[ -]?rotation|screen rotation|screen rotate|rotation|rotate)\\s+" + ON + "$|^(?:auto[ -]?rotate|rotation)\\s+on\\s+(?:cheyyi|chey|cheyandi)$", "turn on auto rotate"},
+            {"^(?:auto[ -]?rotate|auto[ -]?rotation|screen rotation|screen rotate|rotation|rotate)\\s+" + OFF + "$|^(?:auto[ -]?rotate|rotation)\\s+off\\s+(?:cheyyi|chey|cheyandi)$", "turn off auto rotate"},
+            // Shuffle: "gaane shuffle karo", "shuffle pe chalao", "shuffle band karo", "patalu shuffle cheyyi"
+            // Repeat: "yeh gaana repeat karo", "gaana repeat pe lagao", "repeat band karo"
+            {"^(?:(?:yeh|ye|is|isi)\\s+)?(?:gaana|gana|gaane|song)\\s+(?:ko\\s+)?(?:repeat|loop)\\s+(?:(?:pe|par|mein|me)\\s+)?(?:" + DO + "|lagao|laga do|chalao|chala do|rakho|rakh do|cheyyi|chey|pettu)$", "repeat this song"},
+            {"^(?:repeat|repeat mode)\\s+(?:off|band|bandh|hatao|hata do)(?:\\s+" + DO + ")?$", "repeat off"},
+            {"^(?:shuffle|shuffle mode)\\s+(?:off|band|bandh|hatao|hata do)(?:\\s+" + DO + ")?$", "shuffle off"},
+            {"^(?:(?:gaane|gane|gaana|gana|songs?|music|playlist|patalu|paatalu)\\s+(?:ko\\s+)?)?shuffle\\s+(?:(?:mein|me|main|pe|par)\\s+)?(?:" + DO + "|on " + DO + "|chalu " + DO + "|chalao|chala do|bajao|baja do|lagao|laga do|cheyyi|chey|cheyandi|pettu)$", "shuffle music"},
             {"^(tomorrow\\s+|today\\s+)?(.+?)\\s+(?:ka\\s+|ki\\s+|ke\\s+liye\\s+|pe\\s+|par\\s+)?alarm\\s+(?:" + PUT + "|pettu|pettandi|pettey|petti|set cheyyi|set chey)$", "set alarm for $2 $1"},
             {"^alarm\\s+" + PUT + "\\s+(tomorrow\\s+)?(.+?)(?:\\s+(?:ka|ki|ke liye|pe|par))?$", "set alarm for $2 $1"},
             // "saade paanch baje ka alarm" (no verb: still an alarm for that time)

@@ -30,7 +30,7 @@ final class PhoneRecognizer {
     void startRecognizer(java.util.function.Consumer<List<String>> handler, int attempt, boolean quiet, int pick) {
         VoiceBus.state("Listening");
         s.micForRecognizer = true; // keep the audio thread off the mic, also when trying the next recognizer
-        final List<ComponentName> choices = JarvisRecognitionService.delegates(s);
+        final List<ComponentName> choices = QuickRecognizers.get(s, SystemClock.elapsedRealtime()); // kept a minute: the mic opens sooner
         final ComponentName delegate = pick < choices.size() ? choices.get(pick) : null;
         try {
             s.recognizer = delegate != null ? SpeechRecognizer.createSpeechRecognizer(s, delegate) : SpeechRecognizer.createSpeechRecognizer(s);
@@ -54,8 +54,8 @@ final class PhoneRecognizer {
             s.remember("", "speech recognizer " + (delegate == null ? "default" : delegate.getPackageName()) + " did not start" + (more ? ", trying the next one" : ""));
             s.ears.releaseRecognizer();
             if (more && s.mode == WakeWordService.Mode.RESPONDING && myTurn == s.turn && !s.stopping) startRecognizer(handler, attempt, quiet, pick + 1);
-            else if (quiet) s.talk.quietMiss();
-            else s.say(errorWords(lastError[0], FastEars.installed(s)), s::endInteraction);
+            else if (quiet) { QuickRecognizers.forget(); s.talk.quietMiss(); }
+            else { QuickRecognizers.forget(); s.say(errorWords(lastError[0], FastEars.installed(s)), s::endInteraction); }
         };
         s.notReady = () -> { if (s.recognizer == mine && !ready[0]) tryNext.run(); };
         s.recognizer.setRecognitionListener(new RecognitionListener() {
@@ -128,6 +128,7 @@ final class PhoneRecognizer {
                 ready[0] = true;
                 s.main.removeCallbacks(s.notReady);
                 JarvisRecognitionService.worked(delegate);
+                QuickRecognizers.worked(delegate);
             }
             @Override public void onRmsChanged(float v) { }
             @Override public void onBufferReceived(byte[] b) { }

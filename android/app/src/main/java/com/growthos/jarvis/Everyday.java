@@ -16,6 +16,19 @@ final class Everyday {
 
     private static final Pattern STORAGE = Pattern.compile("^(?:how much|what(?:'s|s| is) my|check(?: my)?|show(?: my)?)\\s+(?:free\\s+|phone\\s+|internal\\s+)?(?:storage|space)(?:\\s+(?:is\\s+)?(?:left|free|available|remaining|do i have|have i got))?$"
             + "|^how much (?:free )?(?:space|storage) do i have(?: left)?$|^is (?:my|the) (?:phone|storage) (?:full|almost full)$");
+    /** "how much time is left on the timer", "how long until my timer rings", "time left": answered from Jarvis's own log (TimerLeft). */
+    private static final Pattern TIMER_LEFT = Pattern.compile("^(?:how much|what(?:'s|s| is)(?: the)?) (?:time|longer)(?: is| do i have)? (?:left|remaining)(?: (?:on|in|for) (?:the |my |that )?timer)?$"
+            + "|^how (?:long|many minutes)(?: is| are)? (?:left|remaining)(?: (?:on|in|for) (?:the |my |that )?timer)?$|^(?:time|minutes) (?:left|remaining)(?: (?:on|in) (?:the |my )?timer)?$"
+            + "|^how long (?:until|till|before|for) (?:the |my |that )?timer (?:ends|rings|goes off|is done|finishes)$|^(?:check|show)(?: me)? (?:the |my )?timer$"
+            + "|^how much (?:time )?(?:is )?(?:left|remaining) (?:on|in) (?:the |my |that )?timer$|^(?:the |my )?timer (?:status|time left|kitna bacha)$");
+    /** "shuffle music", "turn on shuffle", "play on shuffle", "shuffle off": shuffle in the app that is playing (NewMediaShuffle). */
+    private static final Pattern SHUFFLE = Pattern.compile("^(?:turn |switch )?(on|off) (?:the )?shuffle(?: mode)?$|^(?:turn |switch )?(?:the )?shuffle(?: mode)? (on|off)$|^(enable|disable) shuffle(?: mode)?$"
+            + "|^(shuffle)(?: (?:the|my|all|all the|all my))?(?: (?:music|songs?|playlist|tracks|it|this|this playlist|play))?$|^(?:play|put)(?: (?:the|my|some))?(?: (?:music|songs|playlist|it))? on (shuffle)$"
+            + "|^(stop|no) shuffl(?:e|ing)$|^(unshuffle)(?: (?:the|my))?(?: (?:music|songs|playlist))?$");
+    /** "repeat this song" (one), "repeat the playlist" / "repeat on" (all), "repeat off": never a bare "repeat" (say that again). */
+    private static final Pattern REPEAT_ONE = Pattern.compile("^(?:repeat|loop)(?: this| the| that| current)? (?:song|track|gaana|gana)$|^(?:put|play|keep|set)(?: this| the)? (?:song|track) on (?:repeat|loop)$");
+    private static final Pattern REPEAT_ALL = Pattern.compile("^(?:repeat|loop)(?: the| this| my)? (?:playlist|album|all songs|songs)$|^(?:turn |switch )?on (?:the )?repeat(?: mode)?$|^(?:turn |switch )?(?:the )?repeat mode on$|^(?:turn |switch )?repeat on$|^enable repeat(?: mode)?$");
+    private static final Pattern REPEAT_OFF = Pattern.compile("^(?:turn |switch )?off (?:the )?repeat(?: mode)?$|^(?:turn |switch )?(?:the )?repeat(?: mode)? off$|^disable repeat(?: mode)?$|^stop (?:repeating|looping)(?: (?:the |this )?(?:song|track|playlist))?$");
     private static final Pattern EMAIL = Pattern.compile("^(?:send|write|compose|draft)\\s+(?:an?\\s+)?(?:e-?mail|mail)(?:\\s+to\\s+(.+?))?(?:\\s+(?:saying|that says|about|with subject|telling (?:him|her|them))\\s+(.+))?$"
             + "|^e-?mail\\s+(?!me\\b)(.+?)(?:\\s+(?:saying|that|about)\\s+(.+))?$");
     private static final Pattern READ_MAIL = Pattern.compile("^(?:read|check|show|any|do i have any|open)\\s+(?:me\\s+)?(?:my\\s+)?(?:new\\s+|latest\\s+|last\\s+|unread\\s+|recent\\s+)?(?:e-?mails?|mails?|inbox)$");
@@ -67,6 +80,15 @@ final class Everyday {
             return new String[]{"OPEN_CHAT", m.group(2).trim(), hint};
         }
         if (STORAGE.matcher(t).matches()) return new String[]{"INFO", "storage", ""};
+        if (TIMER_LEFT.matcher(t).matches()) return new String[]{"INFO", "timer_left", ""};
+        if (REPEAT_ONE.matcher(t).matches()) return new String[]{"INFO", "repeat_song:one", ""};
+        if (REPEAT_ALL.matcher(t).matches()) return new String[]{"INFO", "repeat_song:all", ""};
+        if (REPEAT_OFF.matcher(t).matches()) return new String[]{"INFO", "repeat_song:off", ""};
+        if ((m = SHUFFLE.matcher(t)).matches()) {
+            String w = "";
+            for (int g = 1; g <= m.groupCount() && w.isEmpty(); g++) if (m.group(g) != null) w = m.group(g);
+            return new String[]{"INFO", w.matches("off|disable|stop|no|unshuffle") ? "shuffle:off" : "shuffle:on", ""};
+        }
         if ((m = EMAIL.matcher(t)).matches()) {
             String who = m.group(1) != null ? m.group(1) : m.group(3), body = m.group(2) != null ? m.group(2) : m.group(4);
             return new String[]{"EMAIL", who == null ? "" : who.trim(), body == null ? "" : body.trim()};

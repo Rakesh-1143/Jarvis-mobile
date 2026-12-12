@@ -23,7 +23,11 @@ final class DeviceControl {
     private static final Pattern BRIGHT_MIN = Pattern.compile("^(?:min|minimum|lowest|low)\\s+brightness$|^(?:screen\\s+)?brightness\\s+(?:min|minimum|lowest|low)$");
     private static final Pattern BRIGHT_AUTO = Pattern.compile("^(?:turn|switch)\\s+(on|off)\\s+(?:the\\s+)?(?:auto|automatic|adaptive)\\s+brightness$|^(?:auto|automatic|adaptive)\\s+brightness\\s+(on|off)$|^(enable|disable)\\s+(?:auto|automatic|adaptive)\\s+brightness$");
     private static final Pattern VOLUME_SET = Pattern.compile("^(?:set|change|make|put|turn)?\\s*(?:the\\s+)?(?:media\\s+|music\\s+)?volume\\s+(?:to\\s+|at\\s+)(\\d{1,3})\\s*(?:%|percent|per cent)?$|^(?:the\\s+)?(?:media\\s+)?volume\\s+(\\d{1,3})\\s*(?:%|percent|per cent)$");
-    private static final Pattern ROTATE = Pattern.compile("^(?:turn|switch)\\s+(on|off)\\s+(?:the\\s+)?(?:auto[ -]?rotat(?:e|ion)|screen rotation|rotation)$|^(?:auto[ -]?rotat(?:e|ion)|screen rotation|rotation)\\s+(on|off)$|^(lock|unlock)\\s+(?:the\\s+)?(?:screen\\s+)?(?:rotation|orientation)$|^(enable|disable)\\s+(?:auto[ -]?rotat(?:e|ion)|rotation)$");
+    private static final Pattern ROTATE = Pattern.compile("^(?:turn|switch)\\s+(on|off)\\s+(?:the\\s+)?(?:auto[ -]?rotat(?:e|ion)|screen rotation|rotation)$|^(?:auto[ -]?rotat(?:e|ion)|screen rotation|rotation)\\s+(on|off)$|^(lock|unlock)\\s+(?:the\\s+)?(?:screen\\s+)?(?:rotation|orientation)$|^(enable|disable)\\s+(?:the\\s+)?(?:auto[ -]?rotat(?:e|ion)|screen rotation|rotation)$"
+            // "turn auto rotate on", "rotate the screen", "stop the screen rotating", "lock the screen in portrait"
+            + "|^(?:turn|switch)\\s+(?:the\\s+)?(?:auto[ -]?rotat(?:e|ion)|screen rotation|rotation)\\s+(on|off)$|^(rotate)\\s+(?:the\\s+|my\\s+)?(?:screen|phone|display)$"
+            + "|^(stop)\\s+(?:the\\s+)?(?:screen\\s+)?(?:from\\s+)?(?:auto[ -]?)?rotat(?:e|ing|ion)(?:\\s+(?:the\\s+)?screen)?$"
+            + "|^(?:lock|keep)\\s+(?:the\\s+)?(?:screen\\s+|phone\\s+)?(?:in\\s+|to\\s+|on\\s+)?(portrait)(?:\\s+mode)?$|^(portrait)\\s+(?:mode\\s+)?(?:lock|only)$");
     private static final Pattern TIMEOUT = Pattern.compile("^(?:set|change|make)?\\s*(?:the\\s+)?screen\\s+(?:timeout|time out|off time|sleep)\\s+(?:to\\s+)?(\\d{1,2})\\s*(seconds?|secs?|minutes?|mins?)$");
 
     /** {type, target} or null. type: BRIGHTNESS (set:N, up, down, max, min, auto:on/off), VOLUME_SET (N), ROTATE (on/off), SCREEN_TIMEOUT (seconds). */
@@ -39,7 +43,7 @@ final class DeviceControl {
         m = VOLUME_SET.matcher(t);
         if (m.matches()) { int p = Integer.parseInt(first(m)); return p <= 100 ? new String[]{"VOLUME_SET", String.valueOf(p)} : null; }
         m = ROTATE.matcher(t);
-        if (m.matches()) { String w = first(m); return new String[]{"ROTATE", w.equals("on") || w.equals("unlock") || w.equals("enable") ? "on" : "off"}; }
+        if (m.matches()) { String w = first(m); return new String[]{"ROTATE", w.equals("on") || w.equals("unlock") || w.equals("enable") || w.equals("rotate") ? "on" : "off"}; }
         m = TIMEOUT.matcher(t);
         if (m.matches()) {
             int n = Integer.parseInt(m.group(1)), secs = m.group(2).startsWith("m") ? n * 60 : n;

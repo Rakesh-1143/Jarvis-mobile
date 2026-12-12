@@ -22,11 +22,31 @@ final class Dates {
             {"new year's eve|new years eve", "12-31", "New Year's Eve"}, {"independence day|august 15", "08-15", "Independence Day"},
             {"republic day", "01-26", "Republic Day"}, {"gandhi jayanti", "10-02", "Gandhi Jayanti"}, {"valentine's day|valentines day|valentine day", "02-14", "Valentine's Day"},
             {"children's day|childrens day", "11-14", "Children's Day"}, {"teachers day|teacher's day|teachers' day", "09-05", "Teachers' Day"},
-            {"women's day|womens day", "03-08", "Women's Day"}, {"telangana formation day|telangana day", "06-02", "Telangana Formation Day"}};
+            {"women's day|womens day", "03-08", "Women's Day"}, {"telangana formation day|telangana day", "06-02", "Telangana Formation Day"},
+            {"christmas eve|christmas eve day", "12-24", "Christmas Eve"}, {"halloween", "10-31", "Halloween"},
+            {"world environment day|environment day", "06-05", "World Environment Day"}, {"yoga day|international yoga day", "06-21", "International Yoga Day"}};
 
-    /** {"MM-DD", spoken name} for a holiday or a date like "25 december", or null. */
+    private static final String[] ORDINALS = {"first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth",
+            "eleventh", "twelfth", "thirteenth", "fourteenth", "fifteenth", "sixteenth", "seventeenth", "eighteenth", "nineteenth", "twentieth"};
+
+    /** Day numbers said as words, as the recognizer often writes them: "twenty fifth" → "25", "fifteenth" → "15", "thirty first" → "31". */
+    static String dayWords(String t) {
+        String s = t;
+        for (int i = ORDINALS.length - 1; i >= 0; i--) {
+            if (i < 9) {
+                s = s.replaceAll("\\btwenty[ -]" + ORDINALS[i] + "\\b", String.valueOf(21 + i));
+                if (i == 0) s = s.replaceAll("\\bthirty[ -]first\\b", "31");
+            }
+        }
+        s = s.replaceAll("\\bthirtieth\\b", "30");
+        for (int i = ORDINALS.length - 1; i >= 0; i--) s = s.replaceAll("\\b" + ORDINALS[i] + "\\b", String.valueOf(i + 1));
+        return s;
+    }
+
+    /** {"MM-DD", spoken name} for a holiday or a date like "25 december" or "twenty fifth of december", or null. */
     static String[] parse(String what) {
         String w = what == null ? "" : what.toLowerCase(Locale.ROOT).replaceAll("[?.!]", "").replaceFirst("^(?:the\\s+|next\\s+|this\\s+)", "").trim();
+        if (w.matches(".*\\b(?:first|second|third|\\w+th|twentieth|thirtieth)\\b.*") && w.matches(".*\\b" + MONTH + "\\b.*")) w = dayWords(w).replaceFirst("^the\\s+", "");
         for (String[] h : HOLIDAYS) if (w.matches("(?:" + h[0] + ")")) return new String[]{h[1], h[2]};
         Matcher m = DM.matcher(w);
         String mo = null, d = null;
@@ -40,6 +60,8 @@ final class Dates {
 
     /** A date somewhere inside a sentence ("Amma's birthday is on 12 March"), as "MM-DD", or null. */
     static String find(String text) {
+        if (text == null) return null;
+        text = dayWords(text.toLowerCase(Locale.ROOT));
         Matcher m = Pattern.compile("\\b(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?" + MONTH + "\\b|\\b" + MONTH + "\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b").matcher(text.toLowerCase(Locale.ROOT));
         if (!m.find()) return null;
         String[] p = m.group(1) != null ? parse(m.group(1) + " " + m.group(2)) : parse(m.group(3) + " " + m.group(4));

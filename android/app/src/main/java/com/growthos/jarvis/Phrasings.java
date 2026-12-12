@@ -22,7 +22,7 @@ final class Phrasings {
             {"^(?:set\\s+)?(?:the\\s+)?brightness\\s+(?:to\\s+)?(max|maximum|full|highest)$", "max brightness"},
             {"^(?:set\\s+)?(?:the\\s+)?brightness\\s+(?:to\\s+)?(min|minimum|lowest)$", "min brightness"},
             {"^(?:the\\s+)?(?:torch|flashlight|flash light)(?:\\s+light)?$", "turn on the torch"},
-            {"^tell me the (?:date|day)(?:\\s+today)?$|^which date is (?:it|today)$", "what's the date"},
+            {"^tell me the (?:date|day)(?:\\s+today)?$|^which date is (?:it|today)$|^(?:the\\s+)?date\\s+today$|^today'?s\\s+date$|^what\\s+date\\s+is\\s+(?:it|today)$", "what's the date"},
             {"^what day is it today$|^which day is (?:it|today)$", "what day is it"},
             {"^(?:is it going to|will it|is it gonna)\\s+rain\\s+(?:tomorrow|today|later|tonight|this evening)$", "will it rain today"},
             {"^snooze (?:it|that|this)$", "snooze"},

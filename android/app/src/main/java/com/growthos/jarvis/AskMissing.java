@@ -78,11 +78,16 @@ final class AskMissing {
      */
     private static String cancelAlarm(String a) {
         if (RINGING.matcher(a).matches()) return "stop the alarm";
-        String cmd = a.matches("^(?:cancel|delete|remove|turn off|disable|switch off) .*") ? a
-                : "cancel my alarm for " + a.replaceFirst("^(?:the )?(?:one )?(?:for|at|of) ", "").replaceFirst(" (?:one|wala|alarm)$", "");
+        String cmd = a.matches("^(?:cancel|delete|remove|turn off|disable|switch off) .*") ? a : "cancel my alarm for " + when(a);
         VoiceCommand c = VoiceCommand.parse(cmd);
         return c.type == VoiceCommand.Type.ALARM_CONTROL && c.target.startsWith("cancel:") ? cmd : null;
     }
+
+    /** Words around the time in an answer to "which alarm?" that are not the time. */
+    private static final Pattern AROUND = Pattern.compile("^(?:(?:the|that|my|one|alarm|for|at|of|set for|wala|vala) )+|(?: (?:one|wala|wali|waala|vala|alarm|ka|ki|ke|di|dhi|idi|please|boss|o'clock|oclock|o clock|gantala|gantalaki|gantaki|ganta))+$");
+
+    /** "the 6 am one" → "6 am", "6 baje wala" → "6 baje", "the 7 o'clock one" → "7", "6 gantala di" → "6". */
+    static String when(String a) { return AROUND.matcher(a).replaceAll("").trim(); }
 
     private static String clean(String s) {
         return s.toLowerCase(Locale.ROOT).replaceAll("[.,!?।]", " ").replaceAll("\\s+", " ").trim();
