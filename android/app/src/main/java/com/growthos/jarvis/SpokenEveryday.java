@@ -71,6 +71,9 @@ final class SpokenEveryday {
             // Messages
             // "reply ok to ravi": a short answer to Ravi (not "ok to ravi" into whatever chat is open); "reply going to college" stays a reply.
             {"^reply\\s+(ok|okay|ok done|yes|yeah|yes done|no|nope|thanks|thank you|done|sure|fine|coming|on my way|noted|got it|haan|haan ji|nahi|will do|busy|i'm busy|i am busy|i'll call you later|i will call you later|call you later)\\s+to\\s+(?!(?:him|her|them|me|you|it|us|everyone|everybody|all|this|that|the)\\b)([a-z]+(?:\\s+[a-z]+)?)$", "SEND_MESSAGE", "$2", "$1"},
+            // "last notification", "what was that notification": the newest one only, as "what was the last notification" already does.
+            {"^(?:read|tell|show)\\s+(?:me\\s+)?(?:my\\s+|the\\s+)?(?:last|latest|newest|most recent)\\s+notification$|^what\\s+(?:was|is)\\s+(?:my\\s+|the\\s+)?(?:last|latest|newest)\\s+notification$"
+                    + "|^(?:my\\s+|the\\s+)?(?:last|latest)\\s+notification$|^what\\s+(?:was|is)\\s+that\\s+notification$|^who\\s+(?:was|is)\\s+(?:the\\s+)?(?:last|latest)\\s+notification\\s+from$", "READ_NOTIFICATIONS", "", "last"},
             {"^who\\s+(?:messaged|texted|pinged|wrote to)\\s+me(?:\\s+(?:today|recently|just now))?$", "READ_NOTIFICATIONS", "", ""},
             {"^(?:read|check|show)\\s+(?:me\\s+)?(?:my\\s+|the\\s+)?(?:new\\s+|latest\\s+|recent\\s+)?(?:sms|smses|text messages|texts)$", "READ_NOTIFICATIONS", "sms", ""},
     };
@@ -82,6 +85,7 @@ final class SpokenEveryday {
     /** The command for one of these wordings, or null (then the usual rules decide). */
     static VoiceCommand parse(String t) {
         if (t == null || t.isEmpty()) return null;
+        if (NowPlaying.asks(t)) return new VoiceCommand(VoiceCommand.Type.INFO, "now_playing", ""); // "what song is this", "kaunsa gaana chal raha hai"
         for (int i = 0; i < PATTERNS.length; i++) {
             Matcher m = PATTERNS[i].matcher(t);
             if (!m.matches()) continue;

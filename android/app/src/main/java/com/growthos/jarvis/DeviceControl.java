@@ -30,10 +30,16 @@ final class DeviceControl {
             + "|^(?:lock|keep)\\s+(?:the\\s+)?(?:screen\\s+|phone\\s+)?(?:in\\s+|to\\s+|on\\s+)?(portrait)(?:\\s+mode)?$|^(portrait)\\s+(?:mode\\s+)?(?:lock|only)$");
     private static final Pattern TIMEOUT = Pattern.compile("^(?:set|change|make)?\\s*(?:the\\s+)?screen\\s+(?:timeout|time out|off time|sleep)\\s+(?:to\\s+)?(\\d{1,2})\\s*(seconds?|secs?|minutes?|mins?)$");
 
+    /** "half volume", "set the volume to half", "brightness half", "half brightness": 50 percent. */
+    private static final Pattern VOLUME_HALF = Pattern.compile("^(?:(?:set|put|make|turn|keep|bring)\\s+)?(?:the\\s+)?(?:media\\s+|music\\s+)?volume\\s+(?:to\\s+|at\\s+)?(?:half|half way|halfway|fifty fifty)$|^half\\s+(?:the\\s+)?volume$");
+    private static final Pattern BRIGHT_HALF = Pattern.compile("^(?:(?:set|put|make|turn|keep|bring)\\s+)?(?:the\\s+)?(?:screen\\s+)?brightness\\s+(?:to\\s+|at\\s+)?(?:half|half way|halfway)$|^half\\s+(?:the\\s+)?brightness$");
+
     /** {type, target} or null. type: BRIGHTNESS (set:N, up, down, max, min, auto:on/off), VOLUME_SET (N), ROTATE (on/off), SCREEN_TIMEOUT (seconds). */
     static String[] parse(String t) {
         Matcher m = BRIGHT_SET.matcher(t);
         if (m.matches()) { int p = Integer.parseInt(m.group(1)); return p <= 100 ? new String[]{"BRIGHTNESS", "set:" + p} : null; }
+        if (BRIGHT_HALF.matcher(t).matches()) return new String[]{"BRIGHTNESS", "set:50"};
+        if (VOLUME_HALF.matcher(t).matches()) return new String[]{"VOLUME_SET", "50"};
         if (BRIGHT_UP.matcher(t).matches()) return new String[]{"BRIGHTNESS", "up"};
         if (BRIGHT_DOWN.matcher(t).matches()) return new String[]{"BRIGHTNESS", "down"};
         if (BRIGHT_MAX.matcher(t).matches()) return new String[]{"BRIGHTNESS", "max"};

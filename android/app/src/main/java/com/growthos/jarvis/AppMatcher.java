@@ -302,16 +302,65 @@ public final class AppMatcher {
             // The same person saved twice (two numbers, one name) is no real choice: offer their best number once.
             if (scoreApp(q, a) == best && seen.add(person(a))) out.add(bestNumber(a, people, kind));
         }
-        if (out.size() < 2) { out.clear(); return out; }
+        if (out.size() < 2) {
+            out.clear();
+            return best < FUZZY ? closeChoices(q, kind, people) : out;
+        }
         out.sort((x, y) -> Integer.compare(x.label.length(), y.label.length()));
         return out.size() > 3 ? new java.util.ArrayList<>(out.subList(0, 3)) : out;
     }
 
+    /** Scores below this only mean "spelled or sounding a bit like it" (no exact, prefix or whole-word match). */
+    static final int FUZZY = 65;
+    /** Two misheard-name guesses this close in how they sound are a coin toss: ask rather than ring the wrong person. */
+    static final double CLOSE_GAP = 0.05;
+
+    /**
+     * No contact really has the spoken name, only names that sound a bit like it, and two or more sound about as
+     * close: "call rajesh" with Rakesh and Ramesh Babu saved gives both (best first), so Jarvis asks "did you mean"
+     * instead of calling Rakesh. Empty when one is clearly closer: that one goes straight through.
+     */
+    private static List<App> closeChoices(String q, String kind, List<App> people) {
+        java.util.Map<String, App> byPerson = new java.util.LinkedHashMap<>();
+        java.util.Map<String, Double> how = new java.util.HashMap<>();
+        for (App a : people) {
+            if (scoreApp(q, a) == 0) continue;
+            double c = NameSuggest.closeness(q, a.label);
+            if (a.latin != null) c = Math.max(c, NameSuggest.closeness(q, a.latin));
+            String who = person(a);
+            if (c > 0 && (!how.containsKey(who) || how.get(who) < c)) { how.put(who, c); byPerson.put(who, a); }
+        }
+        List<App> out = new java.util.ArrayList<>();
+        if (how.size() < 2) return out;
+        double top = java.util.Collections.max(how.values());
+        List<String> keys = new java.util.ArrayList<>(how.keySet());
+        keys.sort((x, y) -> Double.compare(how.get(y), how.get(x)));
+        for (String k : keys) if (top - how.get(k) < CLOSE_GAP && out.size() < 3) out.add(bestNumber(byPerson.get(k), people, kind));
+        if (out.size() < 2) out.clear();
+        return out;
+    }
+
     /** "Boss, I have 2 contacts called Ravi: Ravi Kumar or Ravi Teja? Say the name, or first or second." */
     static String whichOne(String spoken, List<App> choices) {
+        if (!choices.isEmpty() && notNamed(spoken, choices)) {
+            // Only look-alikes ("rajesh": Rakesh or Ramesh Babu): saying "2 contacts called rajesh" would be wrong.
+            List<String> labels = new java.util.ArrayList<>();
+            for (App a : choices) labels.add(a.label);
+            return NameSuggest.ask(spoken.trim(), labels);
+        }
         StringBuilder b = new StringBuilder("Boss, I have ").append(choices.size()).append(" contacts called ").append(spoken.trim()).append(": ");
         for (int i = 0; i < choices.size(); i++) b.append(i == 0 ? "" : i == choices.size() - 1 ? " or " : ", ").append(choices.get(i).label);
         return b.append("? Say the name, or say ").append(choices.size() == 2 ? "first or second." : "first, second or third.").toString();
+    }
+
+    /** True when none of the choices really carries the spoken name (each only spelled or sounding like it). */
+    static boolean notNamed(String spoken, List<App> choices) {
+        if (spoken == null) return false;
+        String q = cleanName(spoken);
+        String[] k = splitKind(spoken);
+        String q2 = k == null ? q : cleanName(k[0]);
+        for (App a : choices) if (scoreApp(q, a) >= FUZZY || scoreApp(q2, a) >= FUZZY) return false;
+        return true;
     }
 
     /**

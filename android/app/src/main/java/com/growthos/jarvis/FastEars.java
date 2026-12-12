@@ -246,6 +246,8 @@ final class FastEars {
         /** 80 ms chunks of pause already allowed after a sentence that stops mid-way ("call ..."), and its words. */
         private int danglingChunks;
         private String danglingText = "";
+        /** 80 ms chunks in which the words heard have not changed. */
+        private int stableChunks;
 
         Session(OnlineRecognizer r) {
             this.r = r;
@@ -277,8 +279,17 @@ final class FastEars {
         }
 
         /** Feeds 80 ms of audio. Returns true when the command has ended (pause after words, or nothing said). */
-        boolean feed(short[] pcm) {
+        boolean feed(short[] pcm) { return feed(pcm, false); }
+
+        /**
+         * The same; shortAnswer = Jarvis just asked a yes/no question, so a clear "yes"/"haan"/"vaddu" followed by a short
+         * pause ends the listen without waiting the full 0.8 s ({@link ShortAnswer}).
+         */
+        boolean feed(short[] pcm, boolean shortAnswer) {
+            String before = text;
             boolean end = decode(pcm);
+            stableChunks = text.equals(before) ? stableChunks + 1 : 0;
+            if (!end && ShortAnswer.endEarly(shortAnswer, text, stableChunks)) return true;
             // "Hey Jarvis" ... (pause, waiting for the beep) ... "open camera": the pause after the wake phrase
             // alone is not the end of the command.
             if (end && "".equals(WakePhrase.command(text))) { restart(); return false; }

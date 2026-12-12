@@ -184,6 +184,14 @@ final class Hinglish {
             {"^(?:volume|awaaz|awaz|aawaz|aavaaz)\\s+(?:full|poora|pura|max|maximum)\\s+" + DO + "$", "volume max"},
             // "volume 50 karo", "volume 30 percent pe rakho", "volume zero karo"
             {"^(?:volume|awaaz|awaz|sound)\\s+(\\d{1,3}|zero)\\s*(?:percent|%)?\\s*(?:ki|ku|ka|pe|par|tak|mein)?\\s+(?:" + PUT + "|" + DO + "|pettu|cheyyi|chey)$", "volume $1"},
+            // "volume aadha karo", "awaaz half kar do", "brightness aadhi karo": half way
+            {"^(?:volume|awaaz|awaz|aawaz|aavaaz|sound)\\s+(?:aadha|adha|aadhi|adhi|half)\\s+(?:" + PUT + "|" + DO + ")$", "volume 50"},
+            {"^(?:brightness|roshni)\\s+(?:aadha|adha|aadhi|adhi|half)\\s+(?:" + PUT + "|" + DO + ")$", "set brightness to 50"},
+            // "kaunsa gaana chal raha hai", "gaane ka naam batao"; "last notification kya tha"
+            {"^(?:ye\\s+|yeh\\s+|abhi\\s+)?(?:kaunsa|kaun sa|konsa|kon sa)\\s+(?:gaana|gana|song)\\s+(?:chal raha hai|chal rha hai|baj raha hai|baj rha hai|hai)$"
+                    + "|^(?:ye\\s+|yeh\\s+|is\\s+)?(?:gaane|gane|song)\\s+ka\\s+naam\\s+(?:kya\\s+)?(?:hai|batao|bata do|bolo)$", "what song is this"},
+            {"^(?:last|aakhri|akhri|pichla|pichli)\\s+(?:notification|notifiction)\\s+(?:kya|kiska)\\s+(?:tha|thi|hai|aaya|aayi|aaya tha|aayi thi)$"
+                    + "|^(?:last|aakhri|akhri|pichla|pichli)\\s+(?:notification|notifiction)\\s+(?:padho|padh do|sunao|suna do|batao|bata do)$", "read my last notification"},
             {"^mute\\s+" + DO + "$", "mute"}, {"^unmute\\s+" + DO + "$", "unmute"},
             {"^(?:thoda\\s+|aur\\s+)?(?:volume|awaaz|awaz|aawaz|aavaaz)\\s+(?:thoda\\s+|aur\\s+|thoda aur\\s+)?(?:kam " + DO + "|ghatao|ghata do|dheere " + DO + "|dheemi " + DO + "|neeche " + DO + ")$", "volume down"},
             {"^(?:volume|awaaz|awaz|aawaz|aavaaz)\\s+(?:band|mute)\\s+" + DO + "$", "mute"},

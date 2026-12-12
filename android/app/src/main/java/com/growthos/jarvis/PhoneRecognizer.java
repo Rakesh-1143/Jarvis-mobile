@@ -50,6 +50,10 @@ final class PhoneRecognizer {
         // phone had transcribed the command; then the partial words are the best we have.
         final String[] partial = {null};
         final boolean more = delegate != null; // Android's default is the last thing to try
+        // Right after "Send it, Boss?": a clear "yes"/"haan"/"vaddu" whose words stop changing for a moment is the whole
+        // answer, so listening stops then instead of waiting the 1-1.5 s end-of-command silence (ShortAnswer).
+        final boolean shortAnswer = s.ears.shortAnswer;
+        final Runnable[] earlyEnd = {null};
         final Runnable tryNext = () -> {
             s.remember("", "speech recognizer " + (delegate == null ? "default" : delegate.getPackageName()) + " did not start" + (more ? ", trying the next one" : ""));
             s.ears.releaseRecognizer();
@@ -136,6 +140,19 @@ final class PhoneRecognizer {
             @Override public void onPartialResults(Bundle b) {
                 ArrayList<String> p = b == null ? null : b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
                 if (p != null && !p.isEmpty() && p.get(0) != null && !p.get(0).trim().isEmpty()) { partial[0] = p.get(0).trim(); s.updateNotification("Heard: " + p.get(0), false); VoiceBus.partial(p.get(0)); }
+                if (shortAnswer) endSoon(partial[0]);
+            }
+            /** A clear short yes/no that stays the same for ShortAnswer.PARTIAL_STABLE_MS ends the listen; new words wait again. */
+            private void endSoon(String words) {
+                if (earlyEnd[0] != null) s.main.removeCallbacks(earlyEnd[0]);
+                earlyEnd[0] = null;
+                if (!ShortAnswer.complete(words)) return;
+                earlyEnd[0] = () -> {
+                    if (s.recognizer != mine || !words.equals(partial[0])) return;
+                    s.remember("", "short answer \"" + words + "\" heard, ending the listen early");
+                    try { mine.stopListening(); } catch (Exception ex) { ErrorLog.ignored("PhoneRecognizer.endSoon", ex); }
+                };
+                s.main.postDelayed(earlyEnd[0], ShortAnswer.PARTIAL_STABLE_MS);
             }
             @Override public void onEvent(int t, Bundle b) { }
         });

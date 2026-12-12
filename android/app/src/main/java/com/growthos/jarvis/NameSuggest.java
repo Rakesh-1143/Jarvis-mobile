@@ -24,6 +24,12 @@ final class NameSuggest {
         return out;
     }
 
+    /** How close one contact name is to what was heard: 1 the same, 0 not close enough to offer (below 0.6). */
+    static double closeness(String heard, String name) {
+        List<Map.Entry<String, Double>> s = scored(heard, java.util.Collections.singletonList(name));
+        return s.isEmpty() ? 0 : s.get(0).getValue();
+    }
+
     /** Every contact name close enough to what was heard, with how close (best first). */
     private static List<Map.Entry<String, Double>> scored(String heard, List<String> names) {
         String q = sound(AppMatcher.norm(heard).replaceFirst("^(?:the|my|to|tu|two|too)\\s+", "").replaceFirst("\\s+(?:garu|gaaru|ji|sir)$", ""));

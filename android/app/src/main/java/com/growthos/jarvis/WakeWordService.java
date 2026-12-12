@@ -413,7 +413,7 @@ public final class WakeWordService extends Service {
                     }
                 }
                 if (asr != null) {
-                    boolean end = asr.feed(chunk);
+                    boolean end = asr.feed(chunk, ears.shortAnswer);
                     if (owner != null && cmdLen + chunk.length <= cmd.length) { System.arraycopy(chunk, 0, cmd, cmdLen, chunk.length); cmdLen += chunk.length; }
                     String words = asr.text();
                     if (!words.equals(lastPartial)) { lastPartial = words; final String w = words; main.post(() -> ears.fastPartial(w)); }
