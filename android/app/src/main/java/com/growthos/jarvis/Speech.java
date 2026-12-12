@@ -27,6 +27,7 @@ final class Speech {
         if (s.tts != null) try { s.tts.stop(); } catch (Exception ex) { ErrorLog.ignored("Speech.stopTalking", ex); }
         s.speakingId = null;
         restoreEnglish();
+        endedAt = SystemClock.elapsedRealtime();
         s.ownSoundUntil = SystemClock.elapsedRealtime() + WakeWordService.ECHO_TAIL_MS;
     }
 
@@ -123,7 +124,11 @@ final class Speech {
 
     void ownSound(long ms) { long t = SystemClock.elapsedRealtime() + ms; if (s.ownSoundUntil < t) s.ownSoundUntil = t; }
 
+    /** When Jarvis last stopped speaking (elapsedRealtime), for telling its echo from the owner repeating it. */
+    volatile long endedAt;
+
     void speechFinished() {
+        endedAt = SystemClock.elapsedRealtime();
         s.ownSoundUntil = SystemClock.elapsedRealtime() + WakeWordService.ECHO_TAIL_MS;
         Runnable r = s.afterSpeech; s.afterSpeech = null;
         if (r != null) r.run();

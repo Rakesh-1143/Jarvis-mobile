@@ -1,6 +1,7 @@
 package com.growthos.jarvis;
 
 import android.media.AudioManager;
+import android.os.SystemClock;
 import android.speech.SpeechRecognizer;
 import java.util.ArrayList;
 import java.util.List;
@@ -18,6 +19,8 @@ final class ListenTurns {
         s.main.removeCallbacks(s.watchdog);
         s.main.postDelayed(s.watchdog, WakeWordService.RESPONSE_WATCHDOG_MS);
         s.fastHandler = handler; s.fastAttempt = attempt; s.fastQuiet = quiet; s.fastTurn = s.turn;
+        // Listening that starts the moment a yes/no question ends is its answer (a later "Hey Jarvis" is a new command).
+        answersQuestion = !quiet && AnswerYesNo.yesNoQuestion(s.lastSpoken) && SystemClock.elapsedRealtime() - s.speech.endedAt < 1000;
         WakeWordService.state = "Listening to your command";
         s.updateNotification("Listening…", false);
         VoiceBus.state("Listening");
@@ -26,6 +29,16 @@ final class ListenTurns {
         s.micForRecognizer = false;
         s.ensureMic();
     }
+
+    /** Turn in which an unclear yes/no answer was already asked again (only once per question). */
+    private int reaskedTurn = -1;
+    /** This listen started right as a yes/no question ended. */
+    private boolean answersQuestion;
+    /** Jarvis's own voice comes back through the mic only this soon after a reply ends. */
+    static final long ECHO_WINDOW_MS = 2000;
+
+    /** True when words heard at now could still be the echo of a reply that ended at endedAt. */
+    static boolean heardSoonAfterReply(long now, long endedAt) { return endedAt > 0 && now - endedAt < ECHO_WINDOW_MS; }
 
     void fastPartial(String words) {
         if (s.fastHandler == null || words.isEmpty()) return;
@@ -44,7 +57,9 @@ final class ListenTurns {
         final int attempt = s.fastAttempt;
         final boolean quiet = s.fastQuiet;
         // Jarvis's own reply coming back through the mic is not a command: treat it as nothing heard.
-        if (ListenRecovery.echoOfReply(words, s.lastSpoken)) { s.remember(words, "ignored: my own reply heard back"); words = ""; voice = Float.NaN; }
+        // Only right after the reply ended (within ECHO_WINDOW_MS): later, "timer for 5 minutes" after "Timer for 5 minutes
+        // is set." is the owner saying it again, not the speaker heard back.
+        if (heardSoonAfterReply(SystemClock.elapsedRealtime(), s.speech.endedAt) && ListenRecovery.echoOfReply(words, s.lastSpoken)) { s.remember(words, "ignored: my own reply heard back"); words = ""; voice = Float.NaN; }
         // Voice ID: someone else talking. In conversation mode (no "Hey Jarvis" this turn) Jarvis just keeps waiting
         // for the owner; after the owner's own "Hey Jarvis" only a clearly different voice is turned away.
         // Too short to judge: fine right after the owner's checked "Hey Jarvis", never in conversation mode (no wake word),
@@ -59,15 +74,37 @@ final class ListenTurns {
         if (words.isEmpty()) {
             if (quiet) { s.talk.quietMiss(); return; }
             s.remember("", "fast listening heard nothing" + (attempt < 1 ? ", listening again" : ""));
-            if (attempt < 1) s.say("Sorry Boss, please say that again.", () -> listenFast(h, attempt + 1, false));
+            final boolean wasQuestion = answersQuestion; // the answer to "Send it?" is still an answer when asked again
+            if (attempt < 1) s.say("Sorry Boss, please say that again.", () -> { listenFast(h, attempt + 1, false); answersQuestion = wasQuestion; });
             else s.say("Sorry Boss, I didn't catch that.", s::endInteraction);
+            return;
+        }
+        // Answer to "Shall I send it?" that is neither a clear yes nor a clear no ("hmm", half a word): ask once more
+        // instead of guessing. A known command is passed on as before.
+        if (!quiet && answersQuestion && reaskedTurn != s.turn && AnswerYesNo.read(words) == AnswerYesNo.Answer.UNCLEAR
+                && VoiceCommand.parse(words).type == VoiceCommand.Type.UNKNOWN && words.trim().split("\\s+").length <= 4) {
+            reaskedTurn = s.turn;
+            s.remember(words, "unclear answer to a yes/no question, asking once more");
+            s.say("Sorry Boss, was that a yes or a no?", () -> { listenFast(h, attempt, false); answersQuestion = true; });
             return;
         }
         VoiceBus.heard(words);
         VoiceBus.state("Thinking");
+        h.accept(withPlainAnswer(words, answersQuestion));
+    }
+
+    /**
+     * "bhej do", "kar do", "cheyyi", "vaddu", "rehne do": also given as a plain "yes"/"no", which every confirmation reads.
+     * Right after a yes/no question it comes first (some confirmations read only the first guess); otherwise it is an
+     * extra guess after the words, so a command is still read from the words.
+     */
+    static List<String> withPlainAnswer(String words, boolean afterQuestion) {
         List<String> r = new ArrayList<>();
+        String plain = AnswerYesNo.plainWord(words);
+        if (plain != null && afterQuestion) r.add(plain);
         r.add(words);
-        h.accept(r);
+        if (plain != null && !afterQuestion) r.add(plain);
+        return r;
     }
 
     /** Fast listening could not run: use the phone's recognizer for this and later commands. */

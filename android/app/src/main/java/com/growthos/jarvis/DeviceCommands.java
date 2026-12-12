@@ -72,6 +72,9 @@ final class DeviceCommands {
         // "silent for 2 hours", "don't disturb me until 6 pm": before plain DND / ringer, which have no end time.
         String[] quiet = Quiet.parse(t);
         if (quiet != null) return new VoiceCommand(VoiceCommand.Type.QUIET_FOR, quiet[0], quiet[1]);
+        // Everyday wordings the rules below miss or misread ("call back the last caller", "phone ko silent karo").
+        VoiceCommand everyday = SpokenEveryday.parse(t);
+        if (everyday != null) return everyday;
         VoiceCommand rep = VoiceCommand.reply(t);
         if (rep != null) return rep;
         // Alarms, notifications, screens, each volume, "where is my phone", text boxes.

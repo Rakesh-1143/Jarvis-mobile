@@ -1,0 +1,45 @@
+package com.growthos.jarvis;
+
+import android.os.Bundle;
+import android.speech.tts.TextToSpeech;
+
+/**
+ * Short spoken notes ("Message sent, Boss.", a reminder) for {@link WakeWordService#announce}. A note that arrives
+ * while the phone voice is still loading, or while Jarvis is busy with a command, waits a little instead of being
+ * dropped; a note never talks over a phone or video call. Main thread only.
+ */
+final class WakeNote {
+    private WakeNote() { }
+
+    enum Step { SPEAK, WAIT, DROP }
+
+    /** How often, and how many times, a waiting note looks again (about 20 s in all). */
+    static final int MAX_TRIES = 40;
+    static final long STEP_MS = 500L;
+
+    /**
+     * What to do with a note now. inCall: a phone or internet call is going on (Jarvis must not talk over it);
+     * voiceReady: the phone's text-to-speech voice has loaded; busy: Jarvis is hearing or answering a command.
+     */
+    static Step decide(boolean stopping, boolean inCall, boolean voiceReady, boolean busy, int tries) {
+        if (stopping || inCall) return Step.DROP;
+        if (voiceReady && !busy) return Step.SPEAK;
+        return tries < MAX_TRIES ? Step.WAIT : Step.DROP;
+    }
+
+    /** Rough time a note takes to say, so the wake word ignores Jarvis's own voice meanwhile (capped at 15 s). */
+    static long speakingMs(String text) {
+        int n = text == null ? 0 : text.length();
+        return Math.min(15_000L, 1_000L + n * 80L);
+    }
+
+    static void speak(WakeWordService w, String text, int tries) {
+        if (text == null || text.trim().isEmpty()) return;
+        Step step = decide(w.stopping || WakeWordService.running() != w, ListenPolicy.inCall(PhoneSound.mode(w)),
+                w.ttsReady && w.tts != null, w.mode == WakeWordService.Mode.RESPONDING, tries);
+        if (step == Step.WAIT) { w.main.postDelayed(() -> speak(w, text, tries + 1), STEP_MS); return; }
+        if (step == Step.DROP) { android.util.Log.i("JarvisWake", "note not spoken (in a call, busy or no voice)"); return; }
+        w.speech.ownSound(speakingMs(text)); // its words must not wake Jarvis
+        w.tts.speak(SayClean.clean(text), TextToSpeech.QUEUE_ADD, new Bundle(), "jarvis-note");
+    }
+}

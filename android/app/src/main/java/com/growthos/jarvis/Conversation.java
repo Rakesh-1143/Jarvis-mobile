@@ -76,6 +76,14 @@ final class Conversation {
                 if (c.type == VoiceCommand.Type.UNKNOWN && gc.type != VoiceCommand.Type.UNKNOWN) { c = gc; text = g; }
             }
         }
+        // "kya bola" / "malli cheppu" (say it again), "dheere bolo" / "jaldi bolo" (speed, remembered), and "message her too"
+        // right after calling Amma ("too" must never be sent as the message). In conversation mode a bare "kya bola" may be
+        // the TV, so it only repeats within a minute of Jarvis speaking.
+        if (meant && (c.type == VoiceCommand.Type.UNKNOWN || c.type == VoiceCommand.Type.REPLY && SayAgainOrSlower.isFollowUpToPerson(text))) {
+            VoiceCommand said = SayAgainOrSlower.command(text, recentPerson());
+            boolean late = s.sessionListen && SystemClock.elapsedRealtime() - s.speech.endedAt > 60_000;
+            if (said != null && !(said.type == VoiceCommand.Type.REPEAT && late)) c = said;
+        }
         // A bare "set an alarm" / "set a timer" / "remind me": ask for the time instead of sending it to the AI.
         final AskMissing.Kind missing = c.type == VoiceCommand.Type.UNKNOWN && meant ? AskMissing.bare(text) : null;
         if (missing != null) { askMissing(text, missing); return; }
@@ -84,14 +92,18 @@ final class Conversation {
         if (c.type == VoiceCommand.Type.UNKNOWN && (!s.softWake || s.sessionListen || s.softWakeHadName)) {
             VoiceCommand last = SystemClock.elapsedRealtime() - s.lastActionAt < WakeWordService.LAST_ACTION_MS ? s.lastAction : null;
             int timer = FollowUps.newTimer(last, text);
+            // "make it 10" after a 5 minute timer: same unit as the timer.
+            String unitAdded = timer <= 0 && last != null && last.type == VoiceCommand.Type.TIMER ? SayAgainOrSlower.withTimerUnit(text, last.target) : null;
+            if (unitAdded != null) timer = FollowUps.newTimer(last, unitAdded);
             if (timer > 0) {
                 final VoiceCommand next = new VoiceCommand(VoiceCommand.Type.TIMER, String.valueOf(timer));
                 final String said = text;
                 s.remember(text, "asked before a second timer of " + timer + " s");
-                s.say("Boss, Android doesn't let me stop the timer that's running. Should I start a new " + PlanCheck.spokenLength(timer)
-                        + " timer as well? Stop the old one in the Clock app.", () -> s.listen(r -> {
+                // The question comes last, so an unclear answer ("hmm") is asked once more instead of read as a no.
+                s.say("Boss, Android doesn't let me stop the timer that's running; stop the old one in the Clock app. Should I start a new "
+                        + PlanCheck.spokenLength(timer) + " timer as well?", () -> s.listen(r -> {
                     boolean yes = false;
-                    for (String g : r) if (g != null && VoiceCommand.isYes(g)) { yes = true; break; }
+                    for (String g : r) if (AnswerYesNo.read(g) == AnswerYesNo.Answer.YES) { yes = true; break; }
                     if (!yes) { s.say("Okay Boss.", s::endInteraction); return; }
                     s.commands.execute(said, next, guesses, null, true);
                 }));
@@ -180,12 +192,29 @@ final class Conversation {
         s.commands.execute(text, c, guesses, apps, false);
     }
 
+    /** Whoever Jarvis just called or messaged: "message her too" means them. */
+    private String recentPerson() {
+        String who = s.recentPerson();
+        if (who != null) return who;
+        VoiceCommand last = SystemClock.elapsedRealtime() - s.lastActionAt < WakeWordService.LAST_ACTION_MS ? s.lastAction : null;
+        if (last == null || last.target == null || last.target.isEmpty()) return null;
+        boolean person = last.type == VoiceCommand.Type.CALL || last.type == VoiceCommand.Type.SEND_MESSAGE || last.type == VoiceCommand.Type.WHATSAPP_CALL;
+        return person && !last.target.matches("(?:him|her|them|\\+?[0-9 ]+)") ? last.target : null;
+    }
+
     /** Asks "did you say 15 or 50?" and runs the guess with the number picked; anything unclear does nothing. */
-    private void askNumber(String text, List<String> guesses, int[] pair) {
+    private void askNumber(String text, List<String> guesses, int[] pair) { askNumber(text, guesses, pair, false); }
+
+    /** again = this is the second ask: an unclear answer then ends (asked once more, never guessed). */
+    private void askNumber(String text, List<String> guesses, int[] pair, boolean again) {
         s.remember(text, "unsure of the number: " + pair[0] + " or " + pair[1]);
         s.pending.clear();
-        s.say(PlanCheck.doubtQuestion(pair), () -> s.listen(r -> {
+        String question = again ? "Sorry Boss, " + pair[0] + " or " + pair[1] + "?" : PlanCheck.doubtQuestion(pair);
+        s.say(question, () -> s.listen(r -> {
             String pick = PlanCheck.pickGuess(guesses, pair, r);
+            boolean heard = !r.isEmpty() && r.get(0) != null && !r.get(0).trim().isEmpty();
+            boolean stop = heard && (AnswerYesNo.read(r.get(0)) == AnswerYesNo.Answer.NO || ListenRecovery.endsFollowUp(r.get(0)));
+            if (pick == null && !again && heard && !stop) { askNumber(text, guesses, pair, true); return; }
             if (pick == null) { s.remember(text, "number not picked"); s.say("Okay Boss, please say it again.", s::endInteraction); return; }
             List<String> one = new ArrayList<>();
             one.add(pick);
@@ -194,7 +223,10 @@ final class Conversation {
     }
 
     /** Asks for the missing time ("For how long?") and runs the bare command completed with the next answer. */
-    private void askMissing(String text, AskMissing.Kind kind) {
+    private void askMissing(String text, AskMissing.Kind kind) { askMissing(text, kind, false); }
+
+    /** again = the second ask (the same question once more): an unclear answer then ends instead of a third ask. */
+    private void askMissing(String text, AskMissing.Kind kind, boolean again) {
         s.remember(text, "asked for the missing part of a " + kind);
         s.pending.clear();
         s.softWake = false;
@@ -204,6 +236,10 @@ final class Conversation {
             String cmd = said == null ? null : WakePhrase.command(said); // "Hey Jarvis, 6 30" answers too
             if (cmd != null && !cmd.isEmpty()) said = cmd;
             String whole = ListenRecovery.endsFollowUp(said) ? null : AskMissing.complete(kind, said);
+            // "hmm", half a word: asked once more. "Never mind", "nahi", silence: ends.
+            boolean unclear = said != null && !said.trim().isEmpty() && !ListenRecovery.endsFollowUp(said) && AnswerYesNo.read(said) != AnswerYesNo.Answer.NO
+                    && VoiceCommand.parse(said).type == VoiceCommand.Type.UNKNOWN && AskMissing.bare(said) == null;
+            if (whole == null && unclear && !again) { askMissing(text, kind, true); return; }
             if (whole == null) { s.remember(text, "missing part not given"); s.say("Okay Boss.", s::endInteraction); return; }
             List<String> one = new ArrayList<>();
             one.add(whole);

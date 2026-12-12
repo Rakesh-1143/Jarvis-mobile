@@ -21,8 +21,8 @@ final class Hinglish {
     /** Strong Hindi words; English look-alikes ("do", "band", "bas", "hai") alone are not enough. */
     private static final Pattern HINDI = Pattern.compile("\\b(?:karo|kardo|kar do|karna|kariye|kijiye|lagao|laga do|lagado|lagana|bhejo|bhej do|bhejdo|kholo|khol do|"
             + "chalao|chala do|bajao|baja do|sunao|suna do|baje|bajey|subah|savere|shaam|sham|raat|dopahar|yaad|kitne|kitna|kitni|kya|hua|chalu|jalao|jala do|bujhao|"
-            + "badhao|badha do|ghatao|bujha do|mujhe|muje|usko|unko|unhe|isko|ruko|ruk jao|dhundo|dhoondo|khojo|bolo|bol do|batao|bata do|kaho|keh do|mausam|tareekh|tarikh|"
-            + "bachi|milao|mila do|rakho|rakh do|daalo|kheencho|khicho|chahiye|wapas|dobara|phir se|baad|ghanta|ghante|minat|aadha|adha|dedh|saade|sava|paune|dhai|dhaai)\\b|\\b(?:lo|le lo)$");
+            + "badhao|badha do|ghatao|bujha do|mujhe|muje|usko|unko|unhe|isko|ruko|ruk jao|dhundo|dhoondo|khojo|bolo|bol do|batao|bata do|kaho|keh do|mausam|tareekh|tarikh|roko|rok do|band kar|daal do|dal do|padho|padh do|padh ke|kaise|rasta|agla|agle|pichla|pichle|aaj|kaunsa|konsa|gaana|gaane|"
+            + "bachi|milao|mila do|rakho|rakh do|daalo|kheencho|khicho|chahiye|wapas|dobara|phir se|baad|ghanta|ghante|minat|aadha|adha|dedh|saade|sava|paune|dhai|dhaai)\\b|\\b(?:lo|le lo|lelo|le)$");
 
     static boolean has(String t) { return t != null && HINDI.matcher(t).find(); }
 
@@ -130,6 +130,8 @@ final class Hinglish {
     /** Rules applied in order; the first that matches the whole (time-normalised) sentence wins. */
     private static final Object[][] RULES = {
             // Calls
+            {"^(.+?)\\s+" + TO + "\\s+whatsapp\\s+(?:se\\s+|pe\\s+|par\\s+)?(?:call|phone)\\s+(?:" + DO + "|lagao|laga do|milao|mila do)$", "whatsapp call $1"},
+            {"^(.+?)\\s+" + TO + "\\s+whatsapp\\s+(?:se\\s+|pe\\s+|par\\s+)?video\\s+call\\s+(?:" + DO + "|lagao|laga do|milao|mila do)$", "whatsapp video call $1"},
             {"^(?:usko|use|unko|unhe|isko|inko)\\s+(?:call|phone|fone)\\s+(?:" + DO + "|lagao|laga do|milao|mila do)$", "call him"},
             {"^(?:wapas|wapis|back)\\s+(?:call|phone)\\s+(?:" + DO + "|lagao|laga do|milao)$|^call back\\s+" + DO + "$", "call back"},
             {"^(.+?)\\s+" + TO + "\\s+(?:video call)\\s+(?:" + DO + "|lagao|laga do|milao)$", "whatsapp video call $1"},
@@ -155,6 +157,8 @@ final class Hinglish {
             // Switches
             {"^(?:mobile\\s+)?data\\s+" + ON + "$", "turn on mobile data"},
             {"^(?:mobile\\s+)?data\\s+" + OFF + "$", "turn off mobile data"},
+            {"^(?:net|internet)\\s+" + ON + "$", "turn on mobile data"},
+            {"^(?:net|internet)\\s+" + OFF + "$", "turn off mobile data"},
             {"^(?:the\\s+|my\\s+)?" + THINGS + "\\s+" + ON + "$", "turn on $1"},
             {"^(?:the\\s+|my\\s+)?" + THINGS + "\\s+" + OFF + "$", "turn off $1"},
             {"^(?:thoda\\s+|aur\\s+)?(?:volume|awaaz|awaz|aawaz|aavaaz)\\s+(?:thoda\\s+|aur\\s+|thoda aur\\s+)?(?:badhao|badha do|badhaiye|tez " + DO + "|zyada " + DO + "|jyada " + DO + "|upar " + DO + ")$", "volume up"},
@@ -166,14 +170,29 @@ final class Hinglish {
             {"^(?:volume|awaaz|awaz|aawaz|aavaaz)\\s+(?:band|mute)\\s+" + DO + "$", "mute"},
             {"^(?:brightness|roshni|light)\\s+(?:badhao|badha do|tez " + DO + "|zyada " + DO + "|jyada " + DO + ")$", "brightness up"},
             {"^(?:brightness|roshni|light)\\s+(?:kam " + DO + "|ghatao|ghata do|dheemi " + DO + ")$", "brightness down"},
-            {"^(?:phone\\s+|mobile\\s+)?(silent|vibrate)\\s+(?:pe\\s+|par\\s+|mein\\s+|me\\s+)?(?:" + DO + "|rakho|rakh do|daalo|dal do)$", "put the phone on $1"},
+            {"^(?:phone\\s+|mobile\\s+)?(?:ko\\s+)?(silent|vibrate)\\s+(?:mode\\s+)?(?:pe\\s+|par\\s+|mein\\s+|me\\s+)?(?:" + DO + "|rakho|rakh do|daalo|dal do|daal do)$", "put the phone on $1"},
             {"^(?:phone|mobile|screen)\\s+lock\\s+" + DO + "$|^lock\\s+" + DO + "$", "lock the phone"},
             // Questions
             {"^(?:abhi\\s+)?(?:kya\\s+)?(?:time|samay|waqt|tym)\\s+(?:kya\\s+)?(?:hua|hai|hua hai|ho gaya|ho raha hai)(?:\\s+hai)?$|^kitne\\s+baje\\s+(?:hai|hain|hue|ho gaye)$|^kitna\\s+baja\\s+(?:hai|hua)?$", "what time is it"},
-            {"^(?:aaj\\s+)?(?:kya\\s+)?(?:date|tareekh|tarikh)\\s+(?:kya\\s+)?hai$|^aaj\\s+(?:kaun\\s+sa|konsa|kya)\\s+(?:din|date)\\s+hai$", "what is the date"},
+            {"^(?:aaj\\s+)?(?:ki\\s+)?(?:kya\\s+)?(?:date|tareekh|tarikh)\\s+(?:kya\\s+)?hai$|^aaj\\s+(?:kaun\\s+sa|kaunsa|konsa|kon\\s+sa|kaun|kya)\\s+(?:din|date|tareekh|tarikh|vaar|var)\\s+hai$", "what is the date"},
             {"^(?:battery|charge|charging)\\s+(?:kitni|kitna)\\s+(?:hai|bachi hai|bachi|bacha hai)$", "how much battery"},
-            {"^(?:aaj\\s+)?(?:mausam|weather)\\s+(?:kaisa|kaisi|kya)\\s+(?:hai|rahega|hoga)$", "what's the weather"},
+            {"^(?:aaj\\s+(?:ka\\s+)?)?(?:mausam|weather)\\s+(?:kaisa|kaisi|kya)\\s+(?:hai|rahega|hoga)$", "what's the weather"},
+            {"^(?:kal|kaal)\\s+(?:ka\\s+)?(?:mausam|weather)(?:\\s+(?:kaisa|kaisi|kya)\\s+(?:hai|rahega|hoga))?$", "weather tomorrow"},
+            {"^camera\\s+(?:on|chalu|start)\\s+" + DO + "$", "open camera"},
             // Apps, music, search, camera
+            // Reading messages: "last message padho", "notification padho", "message padh ke sunao" (not a song called that)
+            {"^(?:mera\\s+|meri\\s+)?(?:last|aakhri|akhri|latest|naya|nayi)\\s+(?:message|msg)\\s+(?:padho|padh do|padh ke sunao|padhkar sunao|sunao|suna do|batao)$", "read my last message"},
+            {"^(?:mere\\s+|meri\\s+)?(?:notifications?|messages?|msg)\\s+(?:padho|padh do|padh ke sunao|padhkar sunao|sunao|suna do)$", "read my notifications"},
+            // Directions: "charminar kaise jaye", "charminar ka rasta batao", "airport kitni door hai"
+            {"^(.+?)\\s+(?:kaise|kaisay)\\s+(?:jaye|jayen|jaaye|jau|jaun|jaana hai|jana hai|pahunche|pahunchu)$|^(.+?)\\s+(?:ka|ki|ke)\\s+(?:rasta|raasta|route|direction|directions)\\s+(?:batao|bata do|dikhao|dikha do)$", "navigate to $1$2"},
+            {"^(.+?)\\s+(?:kitni|kitna)\\s+(?:door|dur|duur)\\s+(?:hai|he)$", "how far is $1"},
+            // Music controls: "gaana band karo", "agla gaana", "pichla gaana chalao", "gaana bajao" (not the Gaana app: "gaana app kholo" opens it)
+            {"^(?:gaana|gana|gaane|gane|music|song|songs|video)\\s+(?:band|bandh|rok|roko|rok do|pause|stop|ruko)(?:\\s+" + DO + ")?$", "pause"},
+            {"^(?:agla|agle|next)\\s+(?:gaana|gana|gaane|gane|song|video|track)(?:\\s+(?:chalao|chala do|bajao|baja do|lagao|laga do|sunao|suna do|play " + DO + "))?$"
+                    + "|^(?:gaana|gana|song|video)\\s+(?:next|aage|badlo|badal do|change)(?:\\s+" + DO + ")?$", "next song"},
+            {"^(?:pichla|pichle|previous|purana)\\s+(?:gaana|gana|gaane|gane|song|video|track)(?:\\s+(?:chalao|chala do|bajao|baja do|lagao|laga do|sunao|suna do|play " + DO + "))?$", "previous song"},
+            {"^(?:koi\\s+|ek\\s+)?(?:gaana|gana|gaane|gane|music|songs?)\\s+(?:chalao|chala do|bajao|baja do|lagao|laga do|sunao|suna do|shuru " + DO + "|chalu " + DO + "|play " + DO + "|start " + DO + ")$", "play music"},
+            {"^(?:ek\\s+)?(?:screenshot|screen shot)\\s+(?:lo|le lo|lelo|le|le do|lena|kheencho|khicho|khinch do|capture " + DO + "|click " + DO + "|" + DO + ")$", "take a screenshot"},
             {"^(.+?)\\s+(?:ka\\s+|ke\\s+)?(?:gaana|gana|gaane|gane|song|songs)\\s+(?:bajao|baja do|chalao|chala do|lagao|laga do|sunao|suna do|play " + DO + ")$", "play $1 songs"},
             {"^(.+?)\\s+(?:bajao|baja do|sunao|suna do|play " + DO + ")$", "play $1"},
             {"^(.+?)\\s+(?:kholo|khol do|kholdo|open " + DO + "|chalao|chala do|start " + DO + ")$", "open $1"},
@@ -198,6 +217,8 @@ final class Hinglish {
         if (r != null) return r;
         String t = times(raw);
         r = apply(COMPILED, RULES, t);
+        // "aaj 5 baje alarm lagao": an alarm is always the next time that comes, so "today" adds nothing (and isn't understood).
+        if (r != null) r = r.replaceFirst("^(set alarm for .+?) today$", "$1");
         return r != null ? r : t;
     }
 

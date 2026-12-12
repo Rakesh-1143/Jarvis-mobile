@@ -128,6 +128,8 @@ final class SpeechBridge {
             String script = SayClean.scriptLanguage(said);
             if (script != null) said = SayClean.noVoiceNote(script, true);
         }
+        // The speed the owner chose by voice ("speak slower", "dheere bolo") is used in the app's chat too.
+        try { tts.setSpeechRate(WakeWordService.prefs(activity).getFloat(WakeWordService.KEY_RATE, 1.0f)); } catch (Exception ex) { ErrorLog.ignored("SpeechBridge.say", ex); }
         duck();
         String id = "kalki-reply-" + (++replies);
         speakingId = id;
