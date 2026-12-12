@@ -36,7 +36,7 @@ final class HeardCleanup {
      * ("ravi kumar hi") is left alone, since its second word doesn't start a message.
      */
     private static final Pattern MESSAGE_SPLIT = Pattern.compile("^((?:(?:hey|ok|okay|please|jarvis|kalki)\\s+)*)(?:message|whatsapp|text)\\s+"
-            + "(?!(?:me|him|her|them|to|back|the|a|my|your|on|in|at|and|saying|that|everyone|all|whatsapp|sms)\\b)([a-z]+)\\s+"
+            + "(?!(?:me|him|her|them|to|back|the|a|my|your|on|in|at|and|saying|that|everyone|everybody|someone|somebody|all|us|group|status|story|jarvis|kalki|whatsapp|sms)\\b)([a-z]+)\\s+"
             + "((?:hi|hello|hey|good (?:morning|night|evening|afternoon)|happy birthday|thanks|thank you|sorry|ok|okay|on the way|on my way|call me|where are you|see you|love you|miss you|coming|reached)\\b.*)$");
     private static final Pattern MAKE_CALL = Pattern.compile("^(.*?)\\b(?:make|place|do)\\s+a\\s+(?:phone\\s+|quick\\s+|voice\\s+)?call\\s+to\\s+([^\\d]+?)$");
     private static final Pattern WHEN_WORDS = Pattern.compile("\\b(?:today|tomorrow|tonight|at|on|am|pm|morning|evening|monday|tuesday|wednesday|thursday|friday|saturday|sunday|calendar)\\b");
