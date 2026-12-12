@@ -44,7 +44,8 @@ public class SafetyRulesTest {
 
     @Test public void readsNormalMessages() {
         for (String s : new String[]{"Ravi on my way", "Amma call me when free", "Meeting moved to 5 pm", "Happy birthday!",
-                "Lunch at 1?", "Sent you a photo", "Your order has shipped"})
+                "Lunch at 1?", "Sent you a photo", "Your order has shipped", "Let's spin the wheel tonight", "Cupid game invite",
+                "Picnic by the riverbank", "Talk on work-life balance at 5", "Spinach is on the list"})
             assertFalse(s, JarvisNotifications.secret(s));
         assertFalse(JarvisNotifications.secret(null));
     }

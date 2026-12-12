@@ -142,8 +142,10 @@ public final class JarvisNotifications extends NotificationListenerService {
         catch (Exception e) { return false; }
     }
 
-    private static final Pattern SECRET = Pattern.compile("(?is).*(\\botp\\b|one[- ]time|verification code|security code|login code|passcode|password|pin\\b|\\bcvv\\b|"
-            + "debited|credited|a/c|acct|account no|upi|transaction|txn|balance|bank|card ending|\\bcode\\b.*\\d{4,}|\\d{4,8}\\s+is your).*");
+    // Whole words only, so "spin", "Cupid", "riverbank" and "work-life balance" are still read; a balance counts
+    // when an amount in rupees follows it ("Available balance is Rs 2,000").
+    private static final Pattern SECRET = Pattern.compile("(?is).*(\\botp\\b|one[- ]time|verification code|security code|login code|passcode|password|\\bpin\\b|\\bcvv\\b|"
+            + "\\bdebited\\b|\\bcredited\\b|\\ba/c\\b|\\bacct\\b|account no|\\bupi\\b|\\btransaction|\\btxn\\b|\\bbal(?:ance)?\\b[^.]{0,30}?(?:rs\\.?|inr|\u20b9)\\s*\\d|\\bbank\\b|card ending|\\bcode\\b.*\\d{4,}|\\d{4,8}\\s+is your).*");
 
     /** True for codes, passwords and bank messages: Jarvis never reads these aloud or opens them. */
     static boolean secret(CharSequence titleAndText) { return titleAndText != null && SECRET.matcher(titleAndText).matches(); }
