@@ -25,7 +25,7 @@ final class NowPlaying {
             + "|^(?:now playing|song name|current song|name this song|who sings this(?: song)?|who(?:'s| is) (?:the )?(?:singer|artist)(?: of this song)?|who(?:'s| is) singing(?: this)?)$"
             + "|^(?:what is the name of|tell me the name of) (?:this|the|that) (?:song|track)$|^(?:tell me )?(?:the )?(?:song|track) name$"
             // Hinglish: "kaunsa gaana chal raha hai", "ye kaun sa gana hai", "gaane ka naam kya hai"
-            + "|^(?:ye\\s+|yeh\\s+|abhi\\s+)?(?:kaunsa|kaun sa|konsa|kon sa|kaun|kya)\\s+(?:gaana|gana|song|gaanaa)\\s+(?:chal raha hai|chal rha hai|baj raha hai|baj rha hai|hai|chal raha|baj raha)$"
+            + "|^(?:ye\\s+|yeh\\s+|abhi\\s+)?(?:kaunsa|kaun sa|konsa|kon sa|kaun)\\s+(?:gaana|gana|song|gaanaa)\\s+(?:chal raha hai|chal rha hai|baj raha hai|baj rha hai|hai|chal raha|baj raha)$"
             + "|^(?:ye\\s+|yeh\\s+|is\\s+)?(?:gaane|gane|song)\\s+ka\\s+naam\\s+(?:kya\\s+)?(?:hai|batao|bata do|bolo)$|^(?:ye\\s+|yeh\\s+)?(?:gaana|gana|song)\\s+(?:kaunsa|kaun sa|konsa)\\s+hai$"
             // Telugu: "ee pata enti", "ee song peru enti", "ye pata vastundi"
             + "|^(?:ee|ye|ippudu)\\s+(?:pata|paata|song)\\s+(?:enti|emiti|peru enti|peru emiti|vastundi|playing)$|^(?:ippudu\\s+)?(?:ye|e|edi)\\s+(?:pata|paata|song)\\s+(?:vastundi|play avutundi)$");
@@ -45,6 +45,20 @@ final class NowPlaying {
         return "Boss, this is " + title + " by " + artist + in + ".";
     }
 
+    /**
+     * Words for a session that is paused or stopped (nothing playing now): "Nothing is playing right now, Boss. The last
+     * song was X by Y." Saying "this is X" would be wrong when the music has stopped.
+     */
+    static String lastWords(String title, String artist, String app, boolean allowed) {
+        if (!allowed) return words(null, null, null, false, false);
+        title = title == null ? "" : title.trim();
+        artist = artist == null ? "" : artist.trim();
+        if (title.isEmpty()) return words(null, null, null, false, true);
+        String in = app == null || app.trim().isEmpty() ? "" : " on " + app.trim();
+        boolean by = !artist.isEmpty() && !title.toLowerCase(java.util.Locale.ROOT).contains(artist.toLowerCase(java.util.Locale.ROOT));
+        return "Nothing is playing right now, Boss. The last song was " + title + (by ? " by " + artist : "") + in + ".";
+    }
+
     /** Reads the playing (or else the most recent) media session and returns the words to speak. */
     static String tell(Context c) {
         if (!JarvisNotifications.isOn(c)) return words(null, null, null, false, false);
@@ -53,16 +67,18 @@ final class NowPlaying {
         try { all = m == null ? null : m.getActiveSessions(new ComponentName(c, JarvisNotifications.class)); }
         catch (SecurityException e) { ErrorLog.ignored("NowPlaying.sessions", e); return words(null, null, null, false, false); }
         MediaController pick = null;
+        boolean playing = false;
         if (all != null) for (MediaController x : all) {
             PlaybackState st = x.getPlaybackState();
-            if (st != null && st.getState() == PlaybackState.STATE_PLAYING) { pick = x; break; }
+            if (st != null && st.getState() == PlaybackState.STATE_PLAYING) { pick = x; playing = true; break; }
             if (pick == null && x.getMetadata() != null) pick = x;
         }
         if (pick == null) return words(null, null, null, false, true);
         MediaMetadata md = pick.getMetadata();
         String title = md == null ? "" : text(md, MediaMetadata.METADATA_KEY_TITLE, MediaMetadata.METADATA_KEY_DISPLAY_TITLE);
         String artist = md == null ? "" : text(md, MediaMetadata.METADATA_KEY_ARTIST, MediaMetadata.METADATA_KEY_ALBUM_ARTIST);
-        return words(title, artist, label(c, pick.getPackageName()), true, true);
+        String app = label(c, pick.getPackageName());
+        return playing ? words(title, artist, app, true, true) : lastWords(title, artist, app, true);
     }
 
     private static String text(MediaMetadata md, String key, String fallback) {

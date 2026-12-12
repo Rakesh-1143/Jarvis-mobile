@@ -63,4 +63,10 @@ public class RoundElevenShortAnswerTest {
         assertTrue(src("InterruptEars.java").contains("session.feed(chunk)"));
         assertEquals(974, service.split("\n", -1).length - 1);
     }
+
+    @Test public void hindiFullStopReadTheSameInBothChecks() {
+        assertEquals("nahi", ShortAnswer.clean("Nahi\u0964"));
+        assertEquals(ShortAnswer.stableChunksNeeded("nahi"), ShortAnswer.stableChunksNeeded("nahi\u0964"));
+        assertEquals(ShortAnswer.NO_STABLE_CHUNKS, ShortAnswer.stableChunksNeeded("No."));
+    }
 }

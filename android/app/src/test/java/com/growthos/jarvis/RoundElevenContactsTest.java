@@ -64,4 +64,19 @@ public class RoundElevenContactsTest {
         List<AppMatcher.App> apps = Arrays.asList(new AppMatcher.App("Maps", "a"), new AppMatcher.App("Maps Go", "b"));
         assertEquals("Maps", AppMatcher.match("maps", apps).label);
     }
+
+    @Test public void whatsAppLookalikesAreNotCalledSameName() {
+        MainActivity.ContactPick p = MainActivity.findContactNumber("rajesh", PEOPLE);
+        assertNull(p.number);
+        assertEquals("Couldn't find \"rajesh\". Did you mean Rakesh or Ramesh Babu?", p.choices);
+        List<AppMatcher.App> two = Arrays.asList(new AppMatcher.App("Ravi Kumar", "1"), new AppMatcher.App("Ravi Teja", "2"));
+        assertTrue(MainActivity.findContactNumber("ravi", two).choices.startsWith("More than one contact is called \"ravi\": "));
+    }
+
+    @Test public void sendLaterLookalikesGetDidYouMean() {
+        List<String> look = Arrays.asList("Rakesh", "Ramesh Babu");
+        assertTrue(ScheduledMessageCommands.whichQuestion("rajesh", look, PEOPLE).startsWith("Boss, I couldn't find rajesh in your contacts. Did you mean Rakesh or Ramesh Babu?"));
+        List<AppMatcher.App> two = Arrays.asList(new AppMatcher.App("Ravi Kumar", "1"), new AppMatcher.App("Ravi Teja", "2"));
+        assertEquals("Boss, which ravi: Ravi Kumar or Ravi Teja?", ScheduledMessageCommands.whichQuestion("ravi", Arrays.asList("Ravi Kumar", "Ravi Teja"), two));
+    }
 }

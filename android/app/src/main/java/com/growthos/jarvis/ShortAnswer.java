@@ -29,7 +29,7 @@ final class ShortAnswer {
     /** True when the heard words are a complete short yes or no that may end the listen after a short pause. */
     static boolean complete(String heard) {
         if (heard == null) return false;
-        String t = heard.toLowerCase(Locale.ROOT).replaceAll("[.!?,।]+", " ").replaceAll("\\s+", " ").trim();
+        String t = clean(heard);
         if (t.isEmpty() || t.split(" ").length > MAX_WORDS || MORE_COMING.matcher(t).find()) return false;
         return AnswerYesNo.read(t) != AnswerYesNo.Answer.UNCLEAR;
     }
@@ -37,7 +37,12 @@ final class ShortAnswer {
     /** Chunks of unchanged words needed before ending early on these words, or -1 when they must not end early. */
     static int stableChunksNeeded(String heard) {
         if (!complete(heard)) return -1;
-        return AnswerYesNo.read(heard) == AnswerYesNo.Answer.NO ? NO_STABLE_CHUNKS : YES_STABLE_CHUNKS;
+        return AnswerYesNo.read(clean(heard)) == AnswerYesNo.Answer.NO ? NO_STABLE_CHUNKS : YES_STABLE_CHUNKS;
+    }
+
+    /** Lower case, punctuation (the Hindi full stop too) turned to spaces: the same words for both checks. */
+    static String clean(String heard) {
+        return heard == null ? "" : heard.toLowerCase(Locale.ROOT).replaceAll("[.!?,\u0964]+", " ").replaceAll("\\s+", " ").trim();
     }
 
     /**

@@ -72,4 +72,17 @@ public class RoundElevenMoreFeaturesTest {
         for (String bad : new String[]{"ACTION_CALL", "sendTextMessage", "SmsManager", "ACTION_SEND", "upi:"}) assertFalse(bad, src.contains(bad));
         assertTrue(src.length() > 0);
     }
+
+    @Test public void pausedSongIsNotCalledPlaying() {
+        assertEquals("Nothing is playing right now, Boss. The last song was Kesariya by Arijit Singh on Spotify.", NowPlaying.lastWords("Kesariya", "Arijit Singh", "Spotify", true));
+        assertEquals("Nothing is playing right now, Boss. The last song was Kesariya.", NowPlaying.lastWords("Kesariya", null, null, true));
+        assertEquals("Boss, nothing is playing right now.", NowPlaying.lastWords("", "x", "Spotify", true));
+        assertTrue(NowPlaying.lastWords("Kesariya", "x", "y", false).contains("notification access"));
+    }
+
+    @Test public void kyaGaanaHaiIsPraiseNotAQuestion() {
+        assertFalse(NowPlaying.asks("kya gaana hai"));
+        assertFalse(NowPlaying.asks("kya song hai"));
+        assertTrue(NowPlaying.asks("kaunsa gaana hai"));
+    }
 }
