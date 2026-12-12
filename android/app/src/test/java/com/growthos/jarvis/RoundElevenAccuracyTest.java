@@ -29,6 +29,17 @@ public class RoundElevenAccuracyTest {
         assertEquals("ravi", p("phone karo ravi ko").target);
     }
 
+    @Test public void ordinarySentencesAboutAlarmsKeepTheirWords() {
+        assertEquals("fix the alarm", HeardCleanup.tidy("fix the alarm"));
+        assertEquals("make the alarm louder", HeardCleanup.tidy("make the alarm louder"));
+        assertEquals("keep timer running", HeardCleanup.tidy("keep timer running"));
+        assertEquals("turn of events", HeardCleanup.tidy("turn of events"));
+        assertEquals("07:00", p("make an alarm for 7").target);
+        assertEquals(VoiceCommand.Type.TIMER, p("make a timer of 5 minutes").type);
+        assertEquals("06:00", p("put an alarm for 6").target);
+        assertEquals(VoiceCommand.Type.TIMER, p("create a timer for 3 minutes").type);
+    }
+
     @Test public void messagesKeepTheirOwnWords() {
         assertEquals("send message to ravi saying turn of the light", HeardCleanup.tidy("send message to ravi saying turn of the light"));
         assertEquals("text amma said a lot", HeardCleanup.tidy("text amma said a lot"));
