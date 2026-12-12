@@ -208,4 +208,13 @@ public class RoundTenCommandsTest {
         // "reply later to mom" is not a message saying "later".
         assertTrue(VoiceCommand.parse("reply later to mom").type != VoiceCommand.Type.SEND_MESSAGE);
     }
+
+    @Test public void messageNameThenWordsWithoutSaying() {
+        assertEquals("message amma saying hi", HeardCleanup.tidy("whatsapp amma hi"));
+        assertEquals("message ravi saying on the way", HeardCleanup.tidy("message ravi on the way"));
+        assertEquals("message amma saying good morning", HeardCleanup.tidy("text amma good morning"));
+        assertEquals("whatsapp ravi kumar hi", HeardCleanup.tidy("whatsapp ravi kumar hi")); // two-word name: left alone
+        assertEquals("message me hi", HeardCleanup.tidy("message me hi"));
+        assertEquals("message ravi saying hi there", HeardCleanup.tidy("message ravi saying hi there"));
+    }
 }

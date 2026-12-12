@@ -30,6 +30,14 @@ final class HeardCleanup {
     private static final Pattern CONNECT_BARE = Pattern.compile("^(.*?)\\bconnect\\s+(?:me\\s+)?(?:to|with)\\s+(?:the\\s+|a\\s+)?(wifi|wi-fi|wi fi|bluetooth)$");
     /** "message ravi i'm late" / "whatsapp amma reached home": said like "text ravi i'm late", which is understood. */
     private static final Pattern MESSAGE_NAME = Pattern.compile("^((?:(?:hey|ok|okay|please|jarvis|kalki)\\s+)*)(?:message|whatsapp)\\s+(?=(?!me\\b|him\\b|her\\b|them\\b|to\\b|back\\b)\\S+\\s+(?:i|i'm|im|i'll|ill|we|we're|we'll|my|our|reached|coming|running|late)\\b)");
+    /**
+     * "whatsapp amma hi", "text ravi good morning", "message amma on the way": a one-word name, then words that plainly
+     * start a message, becomes "message amma saying hi" (understood, and confirmed before sending). A two-word name
+     * ("ravi kumar hi") is left alone, since its second word doesn't start a message.
+     */
+    private static final Pattern MESSAGE_SPLIT = Pattern.compile("^((?:(?:hey|ok|okay|please|jarvis|kalki)\\s+)*)(?:message|whatsapp|text)\\s+"
+            + "(?!(?:me|him|her|them|to|back|the|a|my|your|on|in|at|and|saying|that|everyone|all|whatsapp|sms)\\b)([a-z]+)\\s+"
+            + "((?:hi|hello|hey|good (?:morning|night|evening|afternoon)|happy birthday|thanks|thank you|sorry|ok|okay|on the way|on my way|call me|where are you|see you|love you|miss you|coming|reached)\\b.*)$");
     private static final Pattern MAKE_CALL = Pattern.compile("^(.*?)\\b(?:make|place|do)\\s+a\\s+(?:phone\\s+|quick\\s+|voice\\s+)?call\\s+to\\s+([^\\d]+?)$");
     private static final Pattern WHEN_WORDS = Pattern.compile("\\b(?:today|tomorrow|tonight|at|on|am|pm|morning|evening|monday|tuesday|wednesday|thursday|friday|saturday|sunday|calendar)\\b");
     private static final Pattern WAKE_TWICE = Pattern.compile("^(?:hey\\s+)?(jarvis|kalki)(?:\\s+(?:hey\\s+)?(?:jarvis|kalki))+\\b");
@@ -59,6 +67,7 @@ final class HeardCleanup {
         // Only a command of its own: "send a message to ravi saying connect to wifi" keeps the message's words.
         if (bare.matches() && !MESSAGE_JOB.matcher(bare.group(1)).find()) t = bare.group(1) + "open " + (bare.group(2).startsWith("wi") ? "wifi" : "bluetooth") + " settings";
         t = MESSAGE_NAME.matcher(t).replaceFirst("$1text ");
+        if (!t.contains(" saying ")) t = MESSAGE_SPLIT.matcher(t).replaceFirst("$1message $2 saying $3");
         java.util.regex.Matcher call = MAKE_CALL.matcher(t);
         if (call.matches() && !WHEN_WORDS.matcher(call.group(2)).find() && !MESSAGE_JOB.matcher(call.group(1)).find()) t = call.group(1) + "call " + call.group(2);
         if (CLOCK_JOB.matcher(t).find() && !MESSAGE_JOB.matcher(t).find()) { // a message's own words stay as said
