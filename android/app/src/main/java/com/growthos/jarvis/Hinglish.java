@@ -141,7 +141,10 @@ final class Hinglish {
             // Songs in an app: "youtube pe believer chalao", "spotify par arijit singh ke gaane bajao"
             {"^(youtube|you tube|spotify|youtube music|jiosaavn|saavn|gaana|wynk)\\s+(?:pe|par|mein|me|main)\\s+(.+?)\\s+(?:ke|ka|ki)\\s+(?:gaane|gane|gaana|gana|songs?)\\s+(?:chalao|chala do|bajao|baja do|lagao|laga do|sunao|suna do|play " + DO + ")$", "play $2 songs on $1"},
             {"^(youtube|you tube|spotify|youtube music|jiosaavn|saavn|gaana|wynk)\\s+(?:pe|par|mein|me|main)\\s+(.+?)\\s+(?:chalao|chala do|bajao|baja do|lagao|laga do|sunao|suna do|play " + DO + ")$", "play $2 on $1"},
-            // Alarms, timers, reminders
+            // Alarms, timers, reminders. "alarm snooze karo" snoozes; "alarm band karo" stops it like "turn off my alarm"
+            // (before the alarm-set rules, whose PUT has "karo"). No time to cancel: AskMissing asks which.
+            {"^(?:alarm|alarm ko)\\s+snooze\\s+" + DO + "$", "snooze the alarm"},
+            {"^(?:alarm|alarm ko)\\s+(?:off|band|bandh|stop)\\s+" + DO + "$", "turn off my alarm"},
             {"^(tomorrow\\s+|today\\s+)?(.+?)\\s+(?:ka\\s+|ki\\s+|ke\\s+liye\\s+|pe\\s+|par\\s+)?alarm\\s+(?:" + PUT + "|pettu|pettandi|pettey|petti|set cheyyi|set chey)$", "set alarm for $2 $1"},
             {"^alarm\\s+" + PUT + "\\s+(tomorrow\\s+)?(.+?)(?:\\s+(?:ka|ki|ke liye|pe|par))?$", "set alarm for $2 $1"},
             // "saade paanch baje ka alarm" (no verb: still an alarm for that time)

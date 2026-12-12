@@ -11,12 +11,22 @@ import java.util.regex.Pattern;
 final class AskMissing {
     private AskMissing() {}
 
-    enum Kind { ALARM, TIMER, REMINDER }
+    enum Kind { ALARM, TIMER, REMINDER, CANCEL_ALARM }
 
     private static final String END = "(?: (?:please|pls|plz|jarvis|boss|na|yaar|ji))*$";
     private static final Pattern ALARM = Pattern.compile("^(?:(?:please|jarvis|hey jarvis) )*(?:(?:can you |could you )?(?:set|put|create|make|add|start)(?: me)? (?:an? |the |my )?(?:new )?alarm|alarm (?:laga ?do|lagao|laga dijiye|set karo|set kar do|lagana hai)|(?:ek )?alarm laga ?do|wake me(?: up)?|mujhe utha (?:dena|do))" + END);
     private static final Pattern TIMER = Pattern.compile("^(?:(?:please|jarvis|hey jarvis) )*(?:(?:can you |could you )?(?:set|put|create|make|add|start)(?: me)? (?:an? |the |my )?(?:new )?timer|timer (?:set karo|set kar do|laga ?do|lagao|chalu karo|start karo|lagana hai)|(?:ek )?timer laga ?do)" + END);
     private static final Pattern REMINDER = Pattern.compile("^(?:(?:please|jarvis|hey jarvis) )*(?:remind me|(?:can you |could you )?(?:set|create|make|add)(?: me)? (?:an? |the |my )?(?:new )?reminder|reminder (?:set karo|set kar do|laga ?do|lagao)|yaad dila ?(?:dena|do))" + END);
+
+    /**
+     * "cancel the alarm", "delete my alarm", "alarm cancel karo", "alarm hatao", "alarm teeseyi": which alarm is not said,
+     * and cancelling needs its time. Jarvis asks "Which alarm?" and never guesses (and never cancels them all).
+     */
+    private static final Pattern CANCEL_ALARM = Pattern.compile("^(?:(?:please|jarvis|hey jarvis) )*(?:(?:can you |could you )?(?:cancel|delete|remove|clear)(?: (?:the|my|that|an?))? alarm"
+            + "|(?:mera |my |the )?alarm (?:cancel|delete|remove|hatao|hata do|hata dijiye|nikalo|nikal do|mitao|mita do|teeseyi|teesey|teeseyandi|teesesey|teeseyyi|cancel cheyyi|cancel chey|delete cheyyi|delete chey)"
+            + "(?: (?:karo|kar do|kardo|kar dijiye|kijiye|cheyyi|chey|cheyandi))?)" + END);
+    /** "this one", "the ringing one": the alarm that is ringing now, which "stop the alarm" turns off. */
+    private static final Pattern RINGING = Pattern.compile("^(?:(?:this|that|the) (?:one|ringing one|ringing alarm|one ringing)|ringing one|(?:the one )?(?:that's |that is |which is )?ringing(?: now)?|stop it|yeh wala|ye wala|idi)$");
 
     /** The command that is missing its time, or null when the sentence is not such a bare command. */
     static Kind bare(String heard) {
@@ -26,6 +36,7 @@ final class AskMissing {
         if (ALARM.matcher(t).matches()) return Kind.ALARM;
         if (TIMER.matcher(t).matches()) return Kind.TIMER;
         if (REMINDER.matcher(t).matches()) return Kind.REMINDER;
+        if (CANCEL_ALARM.matcher(t).matches()) return Kind.CANCEL_ALARM;
         return null;
     }
 
@@ -34,6 +45,7 @@ final class AskMissing {
         switch (k) {
             case ALARM: return "What time should I set the alarm for, Boss?";
             case TIMER: return "For how long, Boss?";
+            case CANCEL_ALARM: return "Which alarm, Boss? Say the time.";
             default: return "When should I remind you, and what about?";
         }
     }
@@ -46,6 +58,7 @@ final class AskMissing {
         if (k == null || answer == null) return null;
         String a = clean(answer);
         if (a.isEmpty() || bare(a) != null) return null;
+        if (k == Kind.CANCEL_ALARM) return cancelAlarm(a);
         // The owner said the whole thing again ("set an alarm for 6"): use it as it is.
         if (a.startsWith("set ") || a.startsWith("remind me") || a.startsWith("wake me")) return a;
         switch (k) {
@@ -57,6 +70,18 @@ final class AskMissing {
             default:
                 return "remind me " + a;
         }
+    }
+
+    /**
+     * "6 am" after "which alarm?" gives "cancel my alarm for 6 am"; "the ringing one" gives "stop the alarm". Only a
+     * command that names one alarm time comes back (never "all", never a guess): anything else is null.
+     */
+    private static String cancelAlarm(String a) {
+        if (RINGING.matcher(a).matches()) return "stop the alarm";
+        String cmd = a.matches("^(?:cancel|delete|remove|turn off|disable|switch off) .*") ? a
+                : "cancel my alarm for " + a.replaceFirst("^(?:the )?(?:one )?(?:for|at|of) ", "").replaceFirst(" (?:one|wala|alarm)$", "");
+        VoiceCommand c = VoiceCommand.parse(cmd);
+        return c.type == VoiceCommand.Type.ALARM_CONTROL && c.target.startsWith("cancel:") ? cmd : null;
     }
 
     private static String clean(String s) {
