@@ -14,7 +14,10 @@ import org.junit.Test;
 /** Round 9: the wake word and the listening loop (retries, alternatives, follow-ups, pauses, mishearings). */
 public class RoundNineListenTest {
     private static String src(String name) throws Exception {
-        return new String(Files.readAllBytes(Paths.get("android/app/src/main/java/com/growthos/jarvis/" + name)), StandardCharsets.UTF_8);
+        java.nio.file.Path p = Paths.get("android/app/src/main/java/com/growthos/jarvis/" + name);
+        if (!Files.exists(p)) p = Paths.get("src/main/java/com/growthos/jarvis/" + name);
+        if (!Files.exists(p)) p = Paths.get("app/src/main/java/com/growthos/jarvis/" + name);
+        return new String(Files.readAllBytes(p), StandardCharsets.UTF_8);
     }
 
     @Test public void wakeWithTheCommandInOneBreath() {

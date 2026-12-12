@@ -68,7 +68,7 @@ public final class WakeWordService extends Service {
     static void announce(String text) {
         WakeWordService w = instance;
         if (w == null) return;
-        w.main.post(() -> { if (w.ttsReady && w.tts != null && w.mode != Mode.RESPONDING) w.tts.speak(text, TextToSpeech.QUEUE_ADD, new Bundle(), "jarvis-note"); });
+        w.main.post(() -> { if (w.ttsReady && w.tts != null && w.mode != Mode.RESPONDING) w.tts.speak(SayClean.clean(text), TextToSpeech.QUEUE_ADD, new Bundle(), "jarvis-note"); });
     }
     /**
      * True while the user is talking with Jarvis (a scheduled message waits for that to finish). Not while conversation

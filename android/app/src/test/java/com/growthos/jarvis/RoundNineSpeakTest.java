@@ -179,4 +179,11 @@ public class RoundNineSpeakTest {
         assertTrue(hush < c.indexOf("s.lessons.command(text"));
         assertTrue(c.indexOf("s.speech.stopTalking()", hush) > hush);
     }
+
+    @Test public void notesAreCleanAndAssistGestureNeverFailsSilently() throws Exception {
+        assertTrue(src("WakeWordService.java").contains("w.tts.speak(SayClean.clean(text)"));
+        String session = src("JarvisSessionService.java");
+        assertTrue(session.contains("if (!WakeWordService.start(getContext(), WakeWordService.ACTION_LISTEN_NOW))"));
+        assertTrue(session.contains("AssistantSetupActivity.class"));
+    }
 }
