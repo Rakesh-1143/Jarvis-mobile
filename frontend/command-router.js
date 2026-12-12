@@ -79,8 +79,8 @@
         return from && to && Number.isFinite(amount) && amount > 0 && amount < 1e12 ? { amount, from, to } : null;
     }
     const EVERYDAY_RULES = [
-        ["time", /\bwhat\s+time\s+is\s+it\b|\bwhat(?:'s|\s+is)\s+(?:the\s+)?(?:current\s+|local\s+)?time\b(?!\s+(?:difference|zone|complexity|travel))|\b(?:current|local)\s+time\b|^\s*(?:(?:the|tell\s+me\s+the)\s+)?time(?:\s+(?:now|right\s+now|please|(?:in|at)\s+[a-z][a-z .'-]*))?\s*[?.!]*$|\btell\s+(?:me\s+)?the\s+time\b|\btime\s+(?:is\s+it\s+)?now\b|\bsamayam\b|సమయం/i],
-        ["weather", /\b(?:weather|varsham)\b|వాతావరణం|\btemperature\s+(?:in|at|outside|today|now|right\s+now)\b|\b(?:current|today'?s|outside)\s+temperature\b/i],
+        ["time", /\bwhat\s+time\s+is\s+it\b|\bwhat(?:'s|\s+is)\s+(?:the\s+)?(?:current\s+|local\s+)?time\b(?!\s+(?:difference|zone|complexity|travel))|\b(?:current|local)\s+time\b|^\s*(?:(?:the|tell\s+me\s+the)\s+)?time(?:\s+(?:now|right\s+now|please|(?:in|at)\s+[a-z][a-z .'-]*))?\s*[?.!]*$|\btell\s+(?:me\s+)?the\s+time\b|\btime\s+(?:is\s+it\s+)?now\b|\bsamayam\b|సమయం|\btime\s+ent(?:h)?a\b|\bkitne\s+baje\b|టైం\s*ఎంత|టైమ్\s*ఎంత|कितने\s*बजे/i],
+        ["weather", /\b(?:weather|varsham|mausam|vathavaranam|vatavaranam)\b|వాతావరణం|मौसम|\btemperature\s+(?:in|at|outside|today|now|right\s+now)\b|\b(?:current|today'?s|outside)\s+temperature\b/i],
         ["timer", /\b(timer|alarm|countdown)\b/i],
         ["dice", /\b(?:roll|throw)\s+(?:a\s+|the\s+|two\s+|2\s+)?(?:dice|die)\b|\bdice\s+roll\b|^\s*(?:roll\s+)?dice\s*[?.!]*$|\b(?:flip|toss)\s+(?:a\s+|the\s+)?coin\b|\bcoin\s+(?:flip|toss)\b|\bheads\s+or\s+tails\b|నాణెం/i],
         ["joke", /\b(?:tell|give|say|crack|share)\s+(?:me\s+|us\s+)?(?:a\s+|another\s+|one\s+more\s+|some\s+)?(?:funny\s+|good\s+|short\s+|silly\s+)?jokes?\b|\bjoke\s+(?:please|cheppu)\b|^\s*(?:any\s+|a\s+)?jokes?\s*(?:please)?\s*[?.!]*$|\bmake\s+me\s+laugh\b/i],
@@ -109,6 +109,7 @@
             .replace(/\b(pampu|pampinch(u|andi)?|send\s+chey)\b/gi, "send")
             .replace(/\b(cheppu|chepp(u|andi)?|teliyajey)\b/gi, "tell me")
             .replace(/\b(latest)\s+AI\s+(news|vishayalu)\b/gi, "search latest AI news")
+            .replace(/(\d[\d,]*(?:\.\d+)?\s*[a-z]+)\s+(?:kitne|kitna|enni|entha)\s+(?:rupaye|rupaiye|rupees?|rupayalu)\b/gi, "$1 to rupees") // "100 dollar kitne rupaye"
             .replace(/\s+/g, " ").trim();
     }
 

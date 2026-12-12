@@ -88,7 +88,9 @@
     const part = h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
     return `${part}${name ? `, ${name}` : ""}. I’m ready when you are.`;
   }
+  let postReply = null; // the chat's "post a KALKI message" function, handed over by script.js through greet()
   async function greet(post) {
+    if (typeof post === "function") postReply = post;
     const conv = readJson("kalki.conversation"), prefs = readJson("kalki.preferences");
     if (conv.greetingOptIn !== true || typeof post !== "function") return;
     const today = new Date().toDateString();
@@ -106,6 +108,15 @@
     } catch (_) { /* Server asleep or offline: use the local greeting. */ }
     post(text || localGreeting(name));
   }
+
+  // ---------- a reply from the Android app (for example a reminder that fired), shown as a KALKI message ----------
+  function nativeReply(event) {
+    const detail = event?.detail;
+    if (typeof detail !== "string" || typeof postReply !== "function") return;
+    const text = detail.trim().slice(0, 500);
+    if (text) postReply(text);
+  }
+  window.addEventListener("kalki-native-reply", nativeReply);
 
   window.KalkiExtras = { toast, addAction, greet };
 })();
