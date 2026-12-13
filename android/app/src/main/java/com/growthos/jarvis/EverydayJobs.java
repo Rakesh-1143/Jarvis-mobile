@@ -50,6 +50,7 @@ final class EverydayJobs {
         switch (c.type) {
             case INFO: {
                 if (c.target.equals("timer_left")) { timerLeft(heard); return; }
+                if (Talk12.run(s, heard, c, done)) return; // "say that slower": slow down and say it again
                 if (round12(heard, c, done)) return;
                 if (c.target.equals("now_playing")) { s.remember(heard, "now playing"); s.say(NowPlaying.tell(s), done); return; }
                 if (c.target.startsWith("shuffle:") || c.target.startsWith("repeat_song:")) {
