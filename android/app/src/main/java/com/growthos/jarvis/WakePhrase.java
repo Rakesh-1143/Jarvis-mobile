@@ -136,8 +136,13 @@ final class WakePhrase {
     static String misheardNameAtStart(String heard) {
         if (heard == null) return null;
         Matcher m = LOOSE_START.matcher(heard);
-        return m.find() ? "hey jarvis" + heard.substring(m.end()) : heard;
+        // Only when a command (or nothing) follows: "hey travis scott ka gaana bajao", "hi travis how are you" keep the name.
+        return m.find() && COMMAND_NEXT.matcher(heard.substring(m.end())).find() ? "hey jarvis" + heard.substring(m.end()) : heard;
     }
+
+    /** What follows a misheard name looks like a command (the same words as for "service"), never "Scott" or "how are you". */
+    private static final Pattern COMMAND_NEXT = Pattern.compile("^(?![\\s,.!?]*(?:scott\\b|how\\s+(?:are|r)\\s+(?:you|u)\\b))" + SERVICE_ENDS,
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 
     /** A message or note command that has reached its body ("send a message to mom saying ..."). */
     private static final Pattern DICTATION = Pattern.compile(

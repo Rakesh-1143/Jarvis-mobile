@@ -118,7 +118,7 @@ final class Conversation {
             }
             List<VoiceCommand> changed = FollowUps.adjust(last, text);
             // "and the bluetooth too" / "bluetooth bhi" after wifi on; "cancel that" after an alarm or a reminder.
-            if (changed == null) changed = Follow12.next(last, text, SystemClock.elapsedRealtime() - s.lastActionAt);
+            if (changed == null) changed = Follow12.next(last, text, SystemClock.elapsedRealtime() - s.lastActionAt, Follow12.TOO_WINDOW_MS);
             if (changed != null && !changed.isEmpty()) {
                 s.remember(text, "changes the last " + last.type + " " + last.target);
                 s.pending.clear();
@@ -195,8 +195,8 @@ final class Conversation {
         if (s.softWake && !s.sessionListen && c.type != VoiceCommand.Type.UNKNOWN) s.session.start(SystemClock.elapsedRealtime());
         s.softWake = false;
         s.session.touch(SystemClock.elapsedRealtime());
-        // "set a timer for fifteen minutes" heard as 15 by one guess and 50 by another: ask, never pick one.
-        final int[] doubt = PlanCheck.usesNumber(c.type) ? PlanCheck.soundAlike(guesses) : null;
+        // "set a timer for fifteen minutes" heard as 15 by one guess and 50 by another: ask, never pick one (named timers too).
+        final int[] doubt = PlanCheck.usesNumber(c.type) || FunVoice.usesNumber(c) ? PlanCheck.soundAlike(guesses) : null;
         if (doubt != null) { askNumber(text, guesses, doubt); return; }
         s.commands.execute(text, c, guesses, apps, false);
     }

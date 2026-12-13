@@ -15,7 +15,15 @@ final class Phrasings {
     private static final String I_WORDS = "(?:i|i'm|im|i'll|ill|i am|we|we're|we'll|my|our|reached|coming|running|on my way)\\b.*";
     private static final String PLACES = "petrol pump|petrol bunk|gas station|atm|hospital|pharmacy|medical shop|medical store|chemist|police station|bus stop|bus stand|railway station|metro station|restaurant|hotel|bank|temple|mandir|masjid|mosque|church|park|mall|toilet|washroom|clinic|market|post office|parking|cng pump|charging station|dhaba";
     /** Words after "message"/"whatsapp" that are not a contact's name ("whatsapp open", "message sent"). */
-    private static final String NOT_NAME = "(?:me|him|her|them|us|back|someone|somebody|everyone|everybody|all|messages?|mode|size|box|reply|please|open|close|kholo|launch|start|band|karo|kar|kardo|bhejo|bhej|sent|send|delivered|received|seen|mute|unmute|status|web|settings|backup|chat|chats|group|groups|call|calls|video|update|notifications?|app|read|check|show|delete|clear|chalao|dikhao|padho|sunao|nahi|no|yes|ok|okay|again|aaya|tone|ringtone|lock|search|history|forward|copy|karna|karo|chey|cheyyi|pampu|business|story|stories|dp|photo|photos|images?|media|data|storage|cheyandi|speech|voice|audio|english|hindi|telugu|download|install|uninstall|kar|lo|pe|par)$";
+    private static final String NOT_NAME = "(?:me|him|her|them|us|back|someone|somebody|everyone|everybody|all|messages?|mode|size|box|reply|please|open|close|kholo|launch|start|band|karo|kar|kardo|bhejo|bhej|sent|send|delivered|received|seen|mute|unmute|status|web|settings|backup|chat|chats|group|groups|call|calls|video|update|notifications?|app|read|check|show|delete|clear|chalao|dikhao|padho|sunao|nahi|no|yes|ok|okay|again|aaya|tone|ringtone|lock|search|history|forward|copy|karna|karo|chey|cheyyi|pampu|business|story|stories|dp|photo|photos|images?|media|data|storage|cheyandi|speech|voice|audio|english|hindi|telugu|download|install|uninstall|kar|lo|pe|par|later|now|deleted|here|there|this|that|it|tomorrow|today|tonight|unread|new|last|pending|failed|requests?|sound)$";
+    /** The same words, for the start of a longer name ("message ravi kumar I'm late"). */
+    private static final String NOT_NAME_WORD = NOT_NAME.substring(0, NOT_NAME.length() - 1) + "\\b";
+    /** A name of one to three words said before the message: "ravi", "ravi kumar", "mom and dad" (shortest that fits). */
+    private static final String NAME = "((?!" + NOT_NAME_WORD + "|the\\b|a\\b|my\\b|your\\b)[a-z]+(?:\\s+(?!" + NOT_NAME_WORD + "|(?:i|i'm|im|i'll|ill|i've|we|we're|we'll|my|our|reached|coming|running|on|ring|saying|to)\\b)[a-z]+){0,2}?)";
+    /** How a message said without "saying" starts: "I'm late", "reached home", "call me". */
+    private static final String MSG = "((?:i|i'm|im|i'll|ill|i am|i've|we|we're|we'll|my|our|reached|coming|running|on my way)\\b.*|(?:call|ring)\\s+me\\b.*)";
+    /** A time after "give a call to ravi": a reminder to call, never a call now. */
+    private static final String LATER = "((?:tomorrow|today|tonight|in\\s+\\d+|at\\s+\\d+|after\\s+\\d+)\\b.*)";
     private static final String THINGS = "(torch|flashlight|flash light|wifi|wi-fi|bluetooth|hotspot|mobile data|data|location|gps|dnd|do not disturb|airplane mode|flight mode|dark mode|battery saver)";
     private static final String[][] RULES = {
             {"^give\\s+(.+?)\\s+a\\s+(?:call|ring|buzz)$", "call $1"},
@@ -71,7 +79,9 @@ final class Phrasings {
             {"^(?:fire\\s+up|pull\\s+up|bring\\s+up|load\\s+up|boot\\s+up)\\s+(?:the\\s+|my\\s+)?(.+?)(?:\\s+app)?$", "open $1"},
             {"^take\\s+me\\s+to\\s+(?:the\\s+|my\\s+)?(.+?)\\s+app$", "open $1"},
             // Round 12, as people in India say them: "give a call to suresh", "dial papa's number", "on the wifi"
-            {"^(?:give|put|place)\\s+a\\s+(?:phone\\s+)?call\\s+to\\s+(.+)$", "call $1"},
+            {"^(?:give|put|place)\\s+a\\s+(?:phone\\s+)?call\\s+to\\s+(.+?)\\s+" + LATER + "$", "remind me $2 to call $1"},
+            {"^(?:give|put|place)\\s+a\\s+(?:phone\\s+)?call\\s+to\\s+(?!.*\\b(?:later|tomorrow|tonight|today|baad mein|kal)\\b)(.+)$", "call $1"},
+            {"^call\\s+of\\s+duty(?:\\s+mobile)?$", "open call of duty"},
             {"^(?:call|dial|ring|phone)\\s+(?:to\\s+)?(.+?)'s\\s+(?:(?:mobile|phone|cell)\\s+)?(?:number|mobile|phone|cell)$", "call $1"},
             {"^(?:send\\s+(?:a\\s+)?)?(?:whatsapp|whats app)(?:\\s+(?:message|msg|text))?\\s+to\\s+(\\S+)\\s+(" + I_WORDS + ")$", "send whatsapp message to $1 saying $2"},
             {"^send\\s+(?:a\\s+)?(?:message|msg|text)\\s+to\\s+(\\S+)\\s+(" + I_WORDS + ")$", "send message to $1 saying $2"},
@@ -123,6 +133,11 @@ final class Phrasings {
             {"^(?:what(?:'s|s| is)\\s+(?:the\\s+)?)?humidity(?:\\s+(?:today|now|outside|right now))?$", "what's the weather"},
             {"^today\\s+is\\s+which\\s+day$|^today\\s+which\\s+day$", "what day is it"},
             {"^(?:restart|reboot|switch\\s+off|turn\\s+off|power\\s+off|shut\\s+down)\\s+(?:the\\s+|my\\s+)?(?:phone|mobile)$", "power menu"},
+            // Names of two or three words before a message said without "saying" (one-word names are read above)
+            {"^(?:send\\s+(?:an?\\s+)?)?(?:whatsapp|whats app)(?:\\s+(?:message|msg|text))?\\s+(?:to\\s+)?" + NAME + "\\s+" + MSG + "$", "send whatsapp message to $1 saying $2"},
+            {"^(?:send\\s+(?:an?\\s+)?)?(?:message|msg|text)\\s+(?:to\\s+)?" + NAME + "\\s+" + MSG + "$", "send message to $1 saying $2"},
+            {"^(?:send\\s+(?:a\\s+)?)?(?:whatsapp|whats app|message|msg|text)\\s+to\\s+((?!" + NOT_NAME_WORD + ")[a-z]+\\s+(?!" + NOT_NAME_WORD + ")[a-z]+)$", "send message to $1"},
+            {"^(?:send\\s+(?:an?\\s+)?)?sms\\s+(?:to\\s+)?" + NAME + "\\s+" + MSG + "$", "send sms to $1 saying $2"},
             {"^(?:make|take|write|add)\\s+a\\s+note\\s+to\\s+(?!my\\b|the\\b|list\\b)(.+)$", "take a note $1"}};
     private static final Pattern[] PATTERNS = new Pattern[RULES.length];
     static { for (int i = 0; i < RULES.length; i++) PATTERNS[i] = Pattern.compile(RULES[i][0]); }

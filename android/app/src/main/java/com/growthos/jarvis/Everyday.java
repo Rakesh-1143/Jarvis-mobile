@@ -85,6 +85,7 @@ final class Everyday {
         if (fun != null) return fun;
         String[] more = MoreAnswers.parse(t); // tip, split a bill, age, days since, days left, world time/conversions in Hindi and Telugu
         if (more != null) return more;
+        String[] handy = HandyVoice.parse(t); if (handy != null) return handy; // Hindi/Telugu shopping list, "light on karo", "pause the timer", "every 2 hours"
         if (STORAGE.matcher(t).matches()) return new String[]{"INFO", "storage", ""};
         if (TIMER_LEFT.matcher(t).matches()) return new String[]{"INFO", "timer_left", ""};
         if (REPEAT_ONE.matcher(t).matches()) return new String[]{"INFO", "repeat_song:one", ""};

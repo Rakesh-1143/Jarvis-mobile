@@ -35,7 +35,7 @@ final class HeardCleanup {
     private static final Pattern LEAD_FILLER = Pattern.compile("^((?:(?:hey|ok|okay|please|jarvis|kalki)\\s+)*)(?:so|well|actually|basically|alright|all right|kindly|do one thing|ek kaam karo)\\s+(?=\\S)");
     private static final Pattern CONNECT_BARE = Pattern.compile("^(.*?)\\bconnect\\s+(?:me\\s+)?(?:to|with)\\s+(?:the\\s+|a\\s+)?(wifi|wi-fi|wi fi|bluetooth)$");
     /** "message ravi i'm late" / "whatsapp amma reached home": said like "text ravi i'm late", which is understood. */
-    private static final Pattern MESSAGE_NAME = Pattern.compile("^((?:(?:hey|ok|okay|please|jarvis|kalki)\\s+)*)(?:message|whatsapp)\\s+(?=(?!me\\b|him\\b|her\\b|them\\b|to\\b|back\\b)\\S+\\s+(?:i|i'm|im|i'll|ill|we|we're|we'll|my|our|reached|coming|running|late)\\b)");
+    private static final Pattern MESSAGE_NAME = Pattern.compile("^((?:(?:hey|ok|okay|please|jarvis|kalki)\\s+)*)(?:message|whatsapp)\\s+(?=(?!(?:me|him|her|them|us|to|back|everyone|everybody|all|someone|somebody|web|status|group|groups|call|video|voice|settings|notifications?|chat|chats|update|backup|business|app|messages?|story)\\b)\\S+\\s+(?:i|i'm|im|i'll|ill|we|we're|we'll|my|our|reached|coming|running|late)\\b)");
     /**
      * "whatsapp amma hi", "text ravi good morning", "message amma on the way": a one-word name, then words that plainly
      * start a message, becomes "message amma saying hi" (understood, and confirmed before sending). A two-word name
@@ -44,7 +44,7 @@ final class HeardCleanup {
     private static final Pattern MESSAGE_SPLIT = Pattern.compile("^((?:(?:hey|ok|okay|please|jarvis|kalki)\\s+)*)(?:message|whatsapp|text)\\s+"
             + "(?!(?:me|him|her|them|to|back|the|a|my|your|on|in|at|and|saying|that|everyone|everybody|someone|somebody|all|us|group|status|story|jarvis|kalki|whatsapp|sms)\\b)([a-z]+)\\s+"
             + "((?:hi|hello|hey|good (?:morning|night|evening|afternoon)|happy birthday|thanks|thank you|sorry|ok|okay|on the way|on my way|call me|where are you|see you|love you|miss you|coming|reached)\\b.*)$");
-    private static final Pattern MAKE_CALL = Pattern.compile("^(.*?)\\b(?:make|place|do)\\s+a\\s+(?:phone\\s+|quick\\s+|voice\\s+)?call\\s+to\\s+([^\\d]+?)$");
+    private static final Pattern MAKE_CALL = Pattern.compile("^(.*?)\\b(?:make|place|do)\\s+a\\s+(?:phone\\s+|quick\\s+|voice\\s+)?call\\s+to\\s+(?!.*\\b(?:later|tomorrow|tonight|today|kal|baad mein)\\b)([^\\d]+?)$");
     private static final Pattern WHEN_WORDS = Pattern.compile("\\b(?:today|tomorrow|tonight|at|on|am|pm|morning|evening|monday|tuesday|wednesday|thursday|friday|saturday|sunday|calendar)\\b");
     private static final Pattern WAKE_TWICE = Pattern.compile("^(?:hey\\s+)?(jarvis|kalki)(?:\\s+(?:hey\\s+)?(?:jarvis|kalki))+\\b");
     private static final Pattern OK_GOOGLE = Pattern.compile("^(?:ok|okay|hey)\\s+google\\s+(?=\\S)");

@@ -31,7 +31,9 @@ final class HeardGaps {
     private static final Pattern TELUGU_SAY = Pattern.compile(P + "(\\S+(?:\\s+\\S+)?)\\s+(ki|ku)\\s+(?!(?:message|msg)\\b)(.+?)\\s+ani\\s+(" + SEND + ")$");
 
     /** "whatsapp pe ravi ko message bhejo ki …": messages go by WhatsApp anyway, and "whatsapp pe" is not part of the name. */
-    private static final Pattern WHATSAPP_PE = Pattern.compile(P + "(?:whatsapp|whats app)\\s+(?:pe|par|mein|me|se|par se)\\s+(?=\\S+(?:\\s+\\S+)?\\s+(?:ko|ku)\\s+\\S)");
+    private static final Pattern WHATSAPP_PE = Pattern.compile(P + "(?:whatsapp|whats app)\\s+(?:pe|par|mein|me|se|par se)\\s+(?=\\S+(?:\\s+\\S+)?\\s+(?:ko|ku)\\s+(?!(?:video\\s+|voice\\s+)?call\\b)\\S)");
+    /** "whatsapp pe ravi ko call karo" is a WhatsApp call, not a phone call (dropping "whatsapp pe" made it dial). */
+    private static final Pattern WHATSAPP_PE_CALL = Pattern.compile(P + "(?:whatsapp|whats app)\\s+(?:pe|par|mein|me|se|par se)\\s+(\\S+(?:\\s+\\S+)?)\\s+(?:ko|ku)\\s+(video\\s+|voice\\s+)?call\\s+(?:karo|kar do|kardo|karna|lagao|laga do|milao|mila do|chey|cheyyi)$");
 
     /** The rewritten command, or the same words when no rule fits. Expects lowercase, tidied words. */
     static String fix(String t) {
@@ -42,6 +44,7 @@ final class HeardGaps {
         t = CALL_TOO.matcher(t).replaceFirst("$1$2");
         t = AGAIN.matcher(t).replaceFirst("$1repeat this song");
         t = WHATSAPP_LO.matcher(t).replaceFirst("$1$2 $3");
+        t = WHATSAPP_PE_CALL.matcher(t).replaceFirst("$1whatsapp $3call $2");
         t = WHATSAPP_PE.matcher(t).replaceFirst("$1");
         t = TELUGU_SAY.matcher(t).replaceFirst("$1$2 $3 $4 ani message $5");
         return t;

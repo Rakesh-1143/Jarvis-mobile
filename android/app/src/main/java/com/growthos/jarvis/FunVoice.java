@@ -29,12 +29,14 @@ final class FunVoice {
             + "|^" + SW + "\\s+(?:time|status|kitna hua|kitna hua hai|kitna time hua|kitne hue|kya hua|kitna|entha|entha ayyindi|enta ayyindi|entha time ayyindi)$");
     private static final Pattern SW_RESET = Pattern.compile("^(?:reset|clear|restart)\\s+(?:the\\s+|my\\s+)?" + SW + "$|^" + SW + "\\s+(?:reset|clear)(?:\\s+" + HI_DO + ")?$");
 
-    private static final Pattern COUNTDOWN = Pattern.compile("^(?:please\\s+)?(?:count\\s*down|do a count\\s*down|start a count\\s*down|countdown)(?:\\s+(?:from|starting from|starting at)\\s+(\\d{1,2}))?$"
+    /** "count down from 10", "start a countdown"; a bare "countdown" (a film, a TV show) starts nothing. */
+    private static final Pattern COUNTDOWN = Pattern.compile("^(?:please\\s+)?(?:do|start) a count\\s*down(?:\\s+(?:from|starting from|starting at)\\s+(\\d{1,2}))?$"
+            + "|^(?:please\\s+)?count\\s*down\\s+(?:from|starting from|starting at)\\s+(\\d{1,2})$"
             + "|^(?:(\\d{1,2})\\s+(?:se|say)\\s+)?ulti\\s+(?:ginti|gintee)(?:\\s+(?:karo|kar do|kardo|bolo|sunao|gino))?$"
             + "|^(\\d{1,2})\\s+(?:nundi|nunchi|se)\\s+(?:count\\s*down|countdown|reverse count)(?:\\s+(?:cheyyi|cheyi|chey|karo|kar do|cheppu))?$");
 
     private static final Pattern LAST_ASKED = Pattern.compile("^what (?:did|was it) i (?:ask|say|tell)(?: you)?(?: (?:last|last time|before|earlier|just now|a moment ago))$"
-            + "|^what did i (?:last|just) ask(?: you)?$|^what was (?:my )?(?:last|previous) (?:question|request)$"
+            + "|^what did i (?:last|just) ask(?: you)?$"
             + "|^(?:maine|mainey|mene|maine tumse|mene tumse)\\s+(?:abhi\\s+|last\\s+|pichli baar\\s+|pehle\\s+|abhi abhi\\s+)?(?:kya|kia)\\s+(?:bola|kaha|poocha|pucha|pucha tha|poocha tha|bola tha|kaha tha)(?:\\s+tha)?$"
             + "|^nenu\\s+(?:last\\s+|mundu\\s+|inthaku mundu\\s+|ippudu\\s+)?(?:em|emi|emiti|enti)\\s+(?:adiganu|annanu|cheppanu|adigaanu)$");
 
@@ -95,7 +97,8 @@ final class FunVoice {
         if (SW_RESET.matcher(t).matches()) return info("fun:sw:reset");
         Matcher m = COUNTDOWN.matcher(t);
         if (m.matches()) {
-            String n = m.group(1) != null ? m.group(1) : m.group(2) != null ? m.group(2) : m.group(3);
+            String n = null;
+            for (int g = 1; g <= m.groupCount() && n == null; g++) n = m.group(g);
             int from = n == null ? 10 : Integer.parseInt(n);
             return from >= 2 && from <= 30 ? info("fun:countdown:" + from) : null;
         }
@@ -110,6 +113,11 @@ final class FunVoice {
             return y - x <= 1_000_000_000L ? info("fun:number:" + x + "-" + y) : null;
         }
         return null;
+    }
+
+    /** A named timer ("set a pasta timer for 15 minutes"): a misheard 15/50 would run the wrong length, so it is asked like a plain timer. */
+    static boolean usesNumber(VoiceCommand c) {
+        return c != null && c.type == VoiceCommand.Type.INFO && c.target != null && c.target.startsWith("fun:timer:");
     }
 
     private static String[] info(String target) { return new String[]{"INFO", target, ""}; }

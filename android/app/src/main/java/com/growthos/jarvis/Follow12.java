@@ -50,8 +50,17 @@ final class Follow12 {
     static java.util.List<VoiceCommand> next(VoiceCommand last, String text) { return next(last, text, 0); }
 
     /** The same, with how long ago (ms) the last action was done: "cancel that" counts only within {@link #CANCEL_WINDOW_MS}. */
-    static java.util.List<VoiceCommand> next(VoiceCommand last, String text, long sinceLastMs) {
-        VoiceCommand c = too(last, text);
+    static java.util.List<VoiceCommand> next(VoiceCommand last, String text, long sinceLastMs) { return next(last, text, sinceLastMs, Long.MAX_VALUE); }
+
+    /**
+     * "bluetooth too" only this soon after the last action when heard without the wake word: the TV saying "and location too"
+     * a few minutes later must not switch anything on.
+     */
+    static final long TOO_WINDOW_MS = 30_000L;
+
+    /** The same; a "too" follow-up counts only within tooWindowMs of the last action ({@link #TOO_WINDOW_MS} in Conversation). */
+    static java.util.List<VoiceCommand> next(VoiceCommand last, String text, long sinceLastMs, long tooWindowMs) {
+        VoiceCommand c = sinceLastMs <= tooWindowMs ? too(last, text) : null;
         if (c == null && sinceLastMs <= CANCEL_WINDOW_MS) c = cancelThat(last, text);
         if (c == null) return null;
         java.util.List<VoiceCommand> out = new java.util.ArrayList<>();
@@ -80,7 +89,7 @@ final class Follow12 {
             String state = last.type == VoiceCommand.Type.TOGGLE ? last.message : last.target;
             if (!"on".equals(state) && !"off".equals(state)) return null;
             VoiceCommand c = VoiceCommand.parse("turn " + state + " " + thing);
-            if (!SWITCHES.contains(c.type) || c.loose) return null;
+            if (!SWITCHES.contains(c.type) || c.loose || !harmless(c)) return null;
             if (c.type == last.type && c.target.equals(last.target) && c.message.equals(last.message)) return null;
             return c;
         }
@@ -90,6 +99,16 @@ final class Follow12 {
             return c;
         }
         return null;
+    }
+
+    /**
+     * Only these are switched by a "too" follow-up: wifi, bluetooth, torch, do not disturb (volume and brightness are levels).
+     * Location, hotspot, mobile data, airplane mode and rotation need the whole command.
+     */
+    static boolean harmless(VoiceCommand c) {
+        if (c == null) return false;
+        if (c.type == VoiceCommand.Type.TORCH || c.type == VoiceCommand.Type.DND) return true;
+        return c.type == VoiceCommand.Type.TOGGLE && ("wifi".equals(c.target) || "bluetooth".equals(c.target));
     }
 
     private static final Pattern CANCEL = Pattern.compile("^(?:no\\s+|actually\\s+|wait\\s+)?(?:cancel|delete|remove|scrap)\\s+(?:that|it|this|the\\s+(?:alarm|reminder)|that\\s+(?:alarm|reminder))$"

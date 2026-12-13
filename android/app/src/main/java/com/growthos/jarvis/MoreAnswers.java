@@ -132,6 +132,12 @@ final class MoreAnswers {
         return "";
     }
 
+    /** "how old is my son born in 2015": someone else's age, so the answer doesn't say "you". */
+    static boolean aboutSomeoneElse(String heard) {
+        return heard != null && OTHER.matcher(heard.toLowerCase(Locale.ROOT)).find();
+    }
+
+    private static final Pattern OTHER = Pattern.compile("\\b(?:is|would)\\s+(?:someone|somebody|a person|a child|a kid|my\\s+\\w+)\\b|^(?:age|the age) of\\b|\\b(?:they were|he was|she was)\\b");
     private static final Pattern YEAR = Pattern.compile("\\b((?:19|20)\\d\\d)\\b");
 
     /** "1995" or "1995-08-15" for "1995", "15 august 1995", "august 15 1995"; null when it is not a birth date. */
@@ -158,14 +164,17 @@ final class MoreAnswers {
     }
 
     /** The spoken answer for a "more:" target, worked out for {@code today}. */
-    static String answer(String target, LocalDate today) {
+    static String answer(String target, LocalDate today) { return answer(target, "", today); }
+
+    /** As {@link #answer(String, LocalDate)}, with the words heard, so an age asked about someone else isn't said as "you". */
+    static String answer(String target, String heard, LocalDate today) {
         String w = target.startsWith("more:") ? target.substring(5) : target;
         String[] p = w.split(":");
         try {
             switch (p[0]) {
                 case "tip": return tip(p[1], p[2]);
                 case "split": return split(p[1], Integer.parseInt(p[2]));
-                case "age": return age(p[1], today);
+                case "age": return age(p[1], today, aboutSomeoneElse(heard));
                 case "since": return since(p[1], today);
                 case "yearleft": {
                     long left = ChronoUnit.DAYS.between(today, LocalDate.of(today.getYear(), 12, 31));
@@ -192,7 +201,7 @@ final class MoreAnswers {
         BigDecimal r = v.setScale(2, RoundingMode.HALF_UP).stripTrailingZeros();
         String s = r.toPlainString();
         String[] parts = s.split("\\.");
-        String whole = String.format(Locale.ROOT, "%,d", Long.parseLong(parts[0]));
+        String whole = String.format(Locale.ROOT, "%,d", new java.math.BigInteger(parts[0])); // no overflow on huge amounts
         return whole + (parts.length > 1 ? "." + parts[1] : "");
     }
 
@@ -213,11 +222,15 @@ final class MoreAnswers {
         return money(a) + " split " + n + " ways is " + money(each) + " each, Boss.";
     }
 
-    static String age(String d, LocalDate today) {
+    static String age(String d, LocalDate today) { return age(d, today, false); }
+
+    /** {@code other}: asked about someone else ("how old is my son born in 2015"), so the answer doesn't say "you". */
+    static String age(String d, LocalDate today, boolean other) {
         if (d.length() == 4) {
             int y = Integer.parseInt(d), years = today.getYear() - y;
             if (years < 0) return "Boss, " + y + " hasn't come yet.";
             if (years == 0) return "Born this year, Boss, so less than a year old.";
+            if (other) return "Someone born in " + y + " turns " + years + " this year, Boss. So " + years + " if the birthday has passed, " + (years - 1) + " if not.";
             return "Born in " + y + ", you turn " + years + " this year, Boss. So " + years + " if your birthday has passed, " + (years - 1) + " if not.";
         }
         LocalDate b = LocalDate.parse(d);
@@ -226,6 +239,7 @@ final class MoreAnswers {
         LocalDate next = b.plusYears(years + 1);
         long until = ChronoUnit.DAYS.between(today, next);
         String bday = b.getDayOfMonth() + " " + cap(Dates.MONTHS[b.getMonthValue() - 1]) + " " + b.getYear();
+        if (other) return "Born on " + bday + ", that's " + years + (years == 1 ? " year" : " years") + " old, Boss. The next birthday is in " + until + (until == 1 ? " day." : " days.");
         if (b.getMonthValue() == today.getMonthValue() && b.getDayOfMonth() == today.getDayOfMonth()) return "Born on " + bday + ", you're " + years + " today. Happy birthday, Boss!";
         return "Born on " + bday + ", you're " + years + " years old, Boss. Your next birthday is in " + until + (until == 1 ? " day." : " days.");
     }
@@ -233,8 +247,10 @@ final class MoreAnswers {
     static String since(String d, LocalDate today) {
         LocalDate when;
         if (d.length() == 5) {
-            when = LocalDate.of(today.getYear(), Integer.parseInt(d.substring(0, 2)), Integer.parseInt(d.substring(3)));
-            if (when.isAfter(today)) when = when.minusYears(1);
+            int mon = Integer.parseInt(d.substring(0, 2)), day = Integer.parseInt(d.substring(3)), y = today.getYear();
+            // The last time that date came: "29 february" in a year without one is the last leap day, not an error.
+            while (y > today.getYear() - 9 && (!java.time.YearMonth.of(y, mon).isValidDay(day) || LocalDate.of(y, mon, day).isAfter(today))) y--;
+            when = LocalDate.of(y, mon, day);
         } else when = LocalDate.parse(d);
         long days = ChronoUnit.DAYS.between(when, today);
         String name = when.getDayOfMonth() + " " + cap(Dates.MONTHS[when.getMonthValue() - 1]) + (when.getYear() == today.getYear() ? "" : " " + when.getYear());
