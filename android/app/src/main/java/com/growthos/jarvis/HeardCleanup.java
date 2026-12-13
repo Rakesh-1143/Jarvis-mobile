@@ -11,7 +11,8 @@ import java.util.regex.Pattern;
  * - Hesitations go: "um open camera", "jarvis uh what's the time", "set an alarm for, um, 7".
  * - "ok jarvis", "okay jarvis", "hi jarvis", "hello jarvis" start like "hey jarvis".
  * - "what's app" / "whats app" is WhatsApp (otherwise "open what's app" opened an app called "what's").
- * - "please jarvis open youtube", "so open youtube", "okay well set an alarm": the extra words before the command go.
+ * - "please jarvis open youtube", "so open youtube", "okay well set an alarm", "kindly call ravi", "do one thing call amma":
+ *   the extra words before the command go.
  * - "message ravi i'm late" is a message to Ravi, like "text ravi i'm late".
  * - "make a call to ravi" / "place a call to ravi" is a call (it used to become a calendar event "Call to ravi").
  * - "connect to wifi" / "connect to bluetooth" (no network named) opens that settings page, instead of looking for a
@@ -31,7 +32,7 @@ final class HeardCleanup {
     private static final Pattern AM_PM = Pattern.compile("\\b([ap])\\s?\\.\\s?m\\b\\.?");
     private static final Pattern FILLER = Pattern.compile("(?<![\\p{L}'])(?:u+m+|u+h+m*|e+r+m+|h+m+|a+h+m+)(?![\\p{L}'])");
     private static final Pattern WAKE_GREETING = Pattern.compile("^(?:(?:ok|okay|hi|hello|yo|hai|please|so)\\s+)+(jarvis|kalki)\\b");
-    private static final Pattern LEAD_FILLER = Pattern.compile("^((?:(?:hey|ok|okay|please|jarvis|kalki)\\s+)*)(?:so|well|actually|basically|alright|all right)\\s+(?=\\S)");
+    private static final Pattern LEAD_FILLER = Pattern.compile("^((?:(?:hey|ok|okay|please|jarvis|kalki)\\s+)*)(?:so|well|actually|basically|alright|all right|kindly|do one thing|ek kaam karo)\\s+(?=\\S)");
     private static final Pattern CONNECT_BARE = Pattern.compile("^(.*?)\\bconnect\\s+(?:me\\s+)?(?:to|with)\\s+(?:the\\s+|a\\s+)?(wifi|wi-fi|wi fi|bluetooth)$");
     /** "message ravi i'm late" / "whatsapp amma reached home": said like "text ravi i'm late", which is understood. */
     private static final Pattern MESSAGE_NAME = Pattern.compile("^((?:(?:hey|ok|okay|please|jarvis|kalki)\\s+)*)(?:message|whatsapp)\\s+(?=(?!me\\b|him\\b|her\\b|them\\b|to\\b|back\\b)\\S+\\s+(?:i|i'm|im|i'll|ill|we|we're|we'll|my|our|reached|coming|running|late)\\b)");

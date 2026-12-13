@@ -40,10 +40,19 @@ final class Follow12 {
         return null;
     }
 
+    /**
+     * "cancel that" only takes back what was done this recently. The last action is kept for 15 minutes, and a "cancel that"
+     * heard much later (the TV, someone else in conversation mode) must not delete a reminder or an alarm set long ago.
+     */
+    static final long CANCEL_WINDOW_MS = 2 * 60_000L;
+
     /** What to run for a follow-up about the last action ("bluetooth too", "cancel that"), or null. */
-    static java.util.List<VoiceCommand> next(VoiceCommand last, String text) {
+    static java.util.List<VoiceCommand> next(VoiceCommand last, String text) { return next(last, text, 0); }
+
+    /** The same, with how long ago (ms) the last action was done: "cancel that" counts only within {@link #CANCEL_WINDOW_MS}. */
+    static java.util.List<VoiceCommand> next(VoiceCommand last, String text, long sinceLastMs) {
         VoiceCommand c = too(last, text);
-        if (c == null) c = cancelThat(last, text);
+        if (c == null && sinceLastMs <= CANCEL_WINDOW_MS) c = cancelThat(last, text);
         if (c == null) return null;
         java.util.List<VoiceCommand> out = new java.util.ArrayList<>();
         out.add(c);

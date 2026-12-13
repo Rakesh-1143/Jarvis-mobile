@@ -118,7 +118,7 @@ final class Conversation {
             }
             List<VoiceCommand> changed = FollowUps.adjust(last, text);
             // "and the bluetooth too" / "bluetooth bhi" after wifi on; "cancel that" after an alarm or a reminder.
-            if (changed == null) changed = Follow12.next(last, text);
+            if (changed == null) changed = Follow12.next(last, text, SystemClock.elapsedRealtime() - s.lastActionAt);
             if (changed != null && !changed.isEmpty()) {
                 s.remember(text, "changes the last " + last.type + " " + last.target);
                 s.pending.clear();

@@ -147,7 +147,7 @@ public class RoundTwelveChainTest {
         if (!Files.exists(p)) p = Paths.get("src/main/java/com/growthos/jarvis/Conversation.java");
         String src = new String(Files.readAllBytes(p), "UTF-8");
         assertTrue(src.contains("Follow12.afterLead(text)"));
-        assertTrue(src.contains("Follow12.next(last, text)"));
+        assertTrue(src.contains("Follow12.next(last, text"));
         assertTrue(src.contains("Follow12.again(text)"));
     }
 }

@@ -12,6 +12,9 @@ import java.util.regex.Pattern;
  * - "play that again" / "play it once more" / "repeat one" / "gaana phir se chalao" / "malli play cheyyi" repeat the
  *   song that is playing. A bare "play it again" is left as heard here; {@link Everyday} reads it as repeat this song,
  *   so it is never searched as a song called "it again".
+ * - "ravi ki whatsapp lo hi ani pampu" / "ravi ki hi ani pampu" (Telugu: send Ravi "hi") is a message saying "hi", not
+ *   one saying "whatsapp lo hi ani"; "whatsapp lo" (on WhatsApp) is never part of the message,
+ *   and "whatsapp pe ravi ko message bhejo ki …" goes to Ravi, not to a contact called "whatsapp pe ravi".
  */
 final class HeardGaps {
     private HeardGaps() { }
@@ -23,6 +26,13 @@ final class HeardGaps {
     private static final Pattern CALL_TOO = Pattern.compile(P + "(call\\s+(?!(?:me|him|her|them)\\b)\\S.*?)\\s+(?:too|also)$");
     private static final Pattern AGAIN = Pattern.compile(P + "(?:play\\s+(?:this|that)(?:\\s+song)?\\s+again|play\\s+it(?:\\s+song)?\\s+(?:again\\s+please|once\\s+more(?:\\s+please)?)|repeat\\s+one|(?:gaana|song|gana)\\s+(?:phir|fir)\\s+se\\s+(?:chalao|bajao|lagao)|malli\\s+play\\s+cheyyi)$");
 
+    private static final String SEND = "(?:pampu|pampandi|pampinchu|pampey)";
+    private static final Pattern WHATSAPP_LO = Pattern.compile(P + "(\\S+(?:\\s+\\S+)?\\s+(?:ki|ku))\\s+(?:whatsapp|whats app)\\s+lo\\s+(.+\\s+" + SEND + ")$");
+    private static final Pattern TELUGU_SAY = Pattern.compile(P + "(\\S+(?:\\s+\\S+)?)\\s+(ki|ku)\\s+(?!(?:message|msg)\\b)(.+?)\\s+ani\\s+(" + SEND + ")$");
+
+    /** "whatsapp pe ravi ko message bhejo ki …": messages go by WhatsApp anyway, and "whatsapp pe" is not part of the name. */
+    private static final Pattern WHATSAPP_PE = Pattern.compile(P + "(?:whatsapp|whats app)\\s+(?:pe|par|mein|me|se|par se)\\s+(?=\\S+(?:\\s+\\S+)?\\s+(?:ko|ku)\\s+\\S)");
+
     /** The rewritten command, or the same words when no rule fits. Expects lowercase, tidied words. */
     static String fix(String t) {
         if (t == null) return "";
@@ -31,6 +41,9 @@ final class HeardGaps {
         t = BUZZ.matcher(t).replaceFirst("$1set a timer for $2");
         t = CALL_TOO.matcher(t).replaceFirst("$1$2");
         t = AGAIN.matcher(t).replaceFirst("$1repeat this song");
+        t = WHATSAPP_LO.matcher(t).replaceFirst("$1$2 $3");
+        t = WHATSAPP_PE.matcher(t).replaceFirst("$1");
+        t = TELUGU_SAY.matcher(t).replaceFirst("$1$2 $3 $4 ani message $5");
         return t;
     }
 }

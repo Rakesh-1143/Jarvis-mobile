@@ -32,6 +32,9 @@ final class MultiTask {
 
     /** "turn on wifi and bluetooth": the second job borrows the first one's verb. */
     private static final Pattern VERB = Pattern.compile("^(turn on|turn off|switch on|switch off|open|close|call|increase|decrease|play|search|set)\\b");
+    /** A verb alone, with nothing to act on: "play" from "play | phir | se ud chala". */
+    private static final Pattern BARE_VERB = Pattern.compile("^(?:play|open|launch|call|dial|ring|search|find|send|message|text|whatsapp|set|start"
+            + "|turn on|turn off|switch on|switch off|turn|switch|put|show|remind|add|chalao|lagao|karo|kar do)$");
     private static final Pattern TO_ME = Pattern.compile("^(?:me|us|myself)\\b.*");
     /** How a new job starts. After a job with the user's own words, anything else is still those words. */
     private static final String VERBS = "turn|switch|open|launch|close|call|dial|ring|set|play|search|find|send|message|text|whatsapp|"
@@ -78,6 +81,9 @@ final class MultiTask {
                 out.set(last, ChainSplit.join(out.get(last), sep, part));
                 continue;
             }
+            // "play phir se ud chala", "play fir se", "play aur ek gaana": a verb left with nothing to act on means the joining
+            // word was part of a name or a song, not a second job: the sentence is one job.
+            if (BARE_VERB.matcher(part).matches()) return none;
             Matcher v = VERB.matcher(part);
             if (v.find()) verb = v.group(1);
             out.add(part);

@@ -11,6 +11,12 @@ import java.util.regex.Pattern;
 final class Phrasings {
     private Phrasings() { }
 
+    /** The start of a message said straight after a one-word name ("whatsapp to ravi I'm late"). */
+    private static final String I_WORDS = "(?:i|i'm|im|i'll|ill|i am|we|we're|we'll|my|our|reached|coming|running|on my way)\\b.*";
+    private static final String PLACES = "petrol pump|petrol bunk|gas station|atm|hospital|pharmacy|medical shop|medical store|chemist|police station|bus stop|bus stand|railway station|metro station|restaurant|hotel|bank|temple|mandir|masjid|mosque|church|park|mall|toilet|washroom|clinic|market|post office|parking|cng pump|charging station|dhaba";
+    /** Words after "message"/"whatsapp" that are not a contact's name ("whatsapp open", "message sent"). */
+    private static final String NOT_NAME = "(?:me|him|her|them|us|back|someone|somebody|everyone|everybody|all|messages?|mode|size|box|reply|please|open|close|kholo|launch|start|band|karo|kar|kardo|bhejo|bhej|sent|send|delivered|received|seen|mute|unmute|status|web|settings|backup|chat|chats|group|groups|call|calls|video|update|notifications?|app|read|check|show|delete|clear|chalao|dikhao|padho|sunao|nahi|no|yes|ok|okay|again|aaya|tone|ringtone|lock|search|history|forward|copy|karna|karo|chey|cheyyi|pampu|business|story|stories|dp|photo|photos|images?|media|data|storage|cheyandi|speech|voice|audio|english|hindi|telugu|download|install|uninstall|kar|lo|pe|par)$";
+    private static final String THINGS = "(torch|flashlight|flash light|wifi|wi-fi|bluetooth|hotspot|mobile data|data|location|gps|dnd|do not disturb|airplane mode|flight mode|dark mode|battery saver)";
     private static final String[][] RULES = {
             {"^give\\s+(.+?)\\s+a\\s+(?:call|ring|buzz)$", "call $1"},
             {"^let\\s+(?!me\\b|us\\b)(.+?)\\s+know\\s+(?:that\\s+)?(.+)$", "send message to $1 saying $2"},
@@ -63,7 +69,61 @@ final class Phrasings {
             {"^tell\\s+(?!me\\b|him\\b|her\\b|them\\b|us\\b|jarvis\\b|kalki\\b)(\\S+)\\s+(?:that\\s+)?((?:i|i'm|im|i'll|ill|we|we're|we'll|my|our)\\b.*)$", "send message to $1 saying $2"},
             // Opening apps: "fire up youtube", "pull up the camera", "take me to the instagram app"
             {"^(?:fire\\s+up|pull\\s+up|bring\\s+up|load\\s+up|boot\\s+up)\\s+(?:the\\s+|my\\s+)?(.+?)(?:\\s+app)?$", "open $1"},
-            {"^take\\s+me\\s+to\\s+(?:the\\s+|my\\s+)?(.+?)\\s+app$", "open $1"}};
+            {"^take\\s+me\\s+to\\s+(?:the\\s+|my\\s+)?(.+?)\\s+app$", "open $1"},
+            // Round 12, as people in India say them: "give a call to suresh", "dial papa's number", "on the wifi"
+            {"^(?:give|put|place)\\s+a\\s+(?:phone\\s+)?call\\s+to\\s+(.+)$", "call $1"},
+            {"^(?:call|dial|ring|phone)\\s+(?:to\\s+)?(.+?)'s\\s+(?:(?:mobile|phone|cell)\\s+)?(?:number|mobile|phone|cell)$", "call $1"},
+            {"^(?:send\\s+(?:a\\s+)?)?(?:whatsapp|whats app)(?:\\s+(?:message|msg|text))?\\s+to\\s+(\\S+)\\s+(" + I_WORDS + ")$", "send whatsapp message to $1 saying $2"},
+            {"^send\\s+(?:a\\s+)?(?:message|msg|text)\\s+to\\s+(\\S+)\\s+(" + I_WORDS + ")$", "send message to $1 saying $2"},
+            {"^(?:send\\s+(?:an?\\s+)?)?sms\\s+(?:to\\s+)?(\\S+)\\s+(" + I_WORDS + "|(?:call|ring)\\s+me\\b.*|reached\\b.*)$", "send sms to $1 saying $2"},
+            {"^(?:message|msg|text)\\s+(?!" + NOT_NAME + ")([a-z]+)$", "send message to $1"},
+            {"^sms\\s+(?!" + NOT_NAME + ")([a-z]+)$", "send sms to $1"},
+            {"^(?:whatsapp|whats app|message|msg)\\s+(?:karo|kar do|bhejo|bhej do)\\s+(\\S+)\\s+(?:ko|ku)\\s+(?:ki\\s+|ke\\s+)?(.+)$", "send whatsapp message to $1 saying $2"},
+            {"^timer\\s+(\\d+\\s*(?:minutes?|mins?|seconds?|secs?|hours?|ghante|ghanta))\\s+(?:ka|ki|ke liye)\\s+(?:lagao|laga do|laga dena|set karo|set kar do|chalu karo|start karo|lagana)$", "set a timer for $1"},
+            {"^(?:set\\s+(?:a\\s+)?)?reminder\\s+(?:for\\s+)?((?:tomorrow|today|tonight)\\s+(?:at\\s+)?\\d{1,2}(?::\\d{2})?\\s*(?:am|pm))\\s+(?:for\\s+|to\\s+|about\\s+)?(.+)$", "remind me $1 to $2"},
+            {"^(on|off)\\s+(?:the\\s+|my\\s+)?(torch|flashlight|flash light|wifi|wi-fi|bluetooth|hotspot|mobile data|data|location|gps|dnd|do not disturb|airplane mode|flight mode|aeroplane mode|auto rotate|rotation|battery saver|dark mode)$", "turn $1 the $2"},
+            {"^(?:sound|aawaz)\\s+(?:thoda\\s+)?(?:badhao|badha do|tez karo|tez kar do|zyada karo|badhaiye)$", "volume up"},
+            {"^(?:sound)\\s+(?:thoda\\s+)?(?:kam karo|kam kar do|ghatao|ghata do|dheere karo|dheema karo)$", "volume down"},
+            {"^brightness\\s+(?:full|poori|puri|max|maximum)\\s+(?:karo|kar do|kardo)$", "max brightness"},
+            {"^(?:abhi\\s+)?(?:time|samay|tym|tyme)\\s+(?:batao|bata do|bolo|bataiye|kitna hua|kitne baje hain|kya ho raha hai)$", "what time is it"},
+            {"^(?:aaj\\s+(?:ki\\s+)?)?(?:date|tareekh|tarikh)\\s+(?:batao|bata do|bolo|bataiye)$", "what's the date"},
+            {"^(?:(?:paas|pass|nazdeek|najdeek)\\s+(?:mein|me|ka|ki|wala|wali)\\s+|nazdeeki\\s+|sabse\\s+(?:paas|nazdeek)\\s+(?:ka|ki|wala|wali)\\s+)?(" + PLACES + ")\\s+(?:kahan|kaha|kidhar|kahaan)\\s+(?:hai|he|h|milega|milegi)$", "nearest $1"},
+            {"^(?:mera\\s+|meri\\s+|my\\s+)?(.+?)\\s+(?:ki\\s+taraf|ke\\s+liye|tak)\\s+(?:navigate|navigation|rasta|raasta|route)\\s+(?:karo|kar do|dikhao|dikha do|batao|chalu karo|start karo|lagao)$", "navigate to $1"},
+            {"^note\\s+(?:this|that|it)\\s+down\\s+(.+)$", "take a note $1"},
+            {"^call\\s+(\\S+)\\s+garu$", "call $1"},
+            {"^(\\S+a)ku\\s+(?:phone|call|fone)\\s+(?:chey|cheyyi|cheyi|cheyandi|kalupu)$", "call $1"},
+            {"^" + THINGS + "\\s+(?:veyyi|veyi|vey|veyandi|aan\\s+cheyyi|aan\\s+chey|on\\s+chey)$", "turn on $1"},
+            {"^" + THINGS + "\\s+(?:aarpu|arpu|aarpey|aapu|aapey|aapandi|aapeyi|off\\s+chey|band\\s+cheyyi)$", "turn off $1"},
+            {"^volume\\s+(?:taggiyyi|taggiyi|tagginchu|tagginchandi|thaggiyyi|thaggiyi|thagginchandi)$|^volume\\s+decrease$", "volume down"},
+            {"^volume\\s+increase$", "volume up"},
+            {"^(?:send\\s+(?:a\\s+)?)?(?:whatsapp|whats app|message|msg|text)\\s+to\\s+(?!" + NOT_NAME + ")([a-z]+)$|^whatsapp\\s+(?!" + NOT_NAME + ")([a-z]+)$", "send message to $1$2"},
+            {"^(?:send\\s+(?:a\\s+)?)?(?:message|msg|text)\\s+to\\s+(\\S+)\\s+(" + I_WORDS + ")$|^send\\s+(?:a\\s+)?(?:whatsapp|whats app)\\s+(?!to\\b)(\\S+)\\s+(" + I_WORDS + ")$", "send message to $1$3 saying $2$4"},
+            {"^play\\s+(?:the\\s+)?(next|previous)(?:\\s+one)?$", "$1 song"},
+            {"^timer\\s+(?:of|for)\\s+(\\d.*)$", "set a timer for $1"},
+            {"^(?:set\\s+(?:a\\s+)?)?reminder\\s+(at\\s+\\d{1,2}(?::\\d{2})?\\s*(?:am|pm))\\s+(?:to\\s+|for\\s+|about\\s+)?(.+)$", "remind me $1 to $2"},
+            {"^today'?s?\\s+date$", "what's the date"},
+            {"^(\\S+(?:\\s+\\S+)?)\\s+(?:ko|ku)\\s+(?:sms|text)\\s+(?:karo|kar do|kardo|bhejo|bhej do)$", "send sms to $1"},
+            {"^(?:ringer|ringtone|phone\\s+ki\\s+ring)\\s+(?:on|chalu|wapas\\s+on)\\s+(?:karo|kar do|kardo)$", "ringer normal"},
+            {"^brightness\\s+(?:thoda\\s+aur|thoda|aur)\\s+(?:badhao|badha do|tez karo|zyada karo)$", "increase brightness"},
+            {"^brightness\\s+(?:thoda\\s+aur|thoda|aur)\\s+(?:kam karo|kam kar do|ghatao|ghata do)$", "decrease brightness"},
+            {"^(?:nearest|nearby|near by)\\s+(.+?)\\s+(?:dikhao|dikha do|batao|bata do|dhundo|dhoondo|khojo)$", "nearest $1"},
+            {"^(?:paas|pass|nazdeek|najdeek)\\s+(?:mein|me|ka|ki|wala|wali)\\s+(" + PLACES + ")$", "nearest $1"},
+            {"^(\\d+)\\s+(?:ghante|ghanta|ghanton)\\s+ka\\s+timer(?:\\s+(?:lagao|laga do|set karo|set kar do|chalu karo|start karo))?$", "set a timer for $1 hours"},
+            {"^(?:saare|sare|sab|sabhi|all)\\s+alarms?\\s+(?:delete|hatao|hata do|cancel|band)(?:\\s+(?:karo|kar do|kardo))?$", "delete all alarms"},
+            {"^note\\s+(?:karo|kar lo|kar do|karlo|kardo)\\s+(?:ki\\s+)?(.+)$", "take a note $1"},
+            {"^(?:phone|mobile)\\s+(?:ka\\s+|ki\\s+|mein\\s+|me\\s+)?(?:charge|charging|battery)\\s+(?:kitna|kitni|kitne)\\s+(?:hai|he|h|bacha hai|bachi hai|baki hai)$", "how much battery is left"},
+            {"^(?:missed\\s+calls?|miss\\s+calls?)\\s+(?:dikhao|dikha do|batao|bata do|padho|sunao)$", "who called me"},
+            {"^alarm\\s+set\\s+((?:for|at)\\s+.+)$", "set alarm $1"},
+            {"^(?:show|list|read|check)\\s+(?:me\\s+)?(?:all\\s+)?(?:my|the)\\s+alarms$", "what alarms do i have"},
+            {"^show\\s+(?:me\\s+)?(?:the\\s+)?(?:nearby|near by)\\s+(.+)$", "nearby $1"},
+            {"^(?:how(?:'s|s| is)\\s+(?:the\\s+)?)?traffic\\s+(?:to|towards|for)\\s+(?:my\\s+)?(.+)$|^is\\s+there\\s+(?:any\\s+)?traffic\\s+(?:on\\s+the\\s+way|on\\s+my\\s+way)\\s+(?:to\\s+)?(?:my\\s+)?(.+)$", "how long to reach $1$2"},
+            {"^(?:weather|mausam)\\s+kaisa\\s+(?:hai|rahega|hoga|he)\\s+kal$|^kal\\s+(?:ka\\s+)?(?:weather|mausam)\\s+(?:kaisa\\s+)?(?:hai|rahega|hoga|batao)$", "weather tomorrow"},
+            {"^kal\\s+(?:barish|baarish|baarish|rain)\\s+(?:hogi|aayegi|ayegi|hoga)(?:\\s+kya)?$", "will it rain tomorrow"},
+            {"^(?:aaj\\s+)?(?:barish|baarish|rain)\\s+(?:hogi|aayegi|ayegi|hoga)(?:\\s+kya)?(?:\\s+aaj)?$", "will it rain today"},
+            {"^(?:what(?:'s|s| is)\\s+(?:the\\s+)?)?humidity(?:\\s+(?:today|now|outside|right now))?$", "what's the weather"},
+            {"^today\\s+is\\s+which\\s+day$|^today\\s+which\\s+day$", "what day is it"},
+            {"^(?:restart|reboot|switch\\s+off|turn\\s+off|power\\s+off|shut\\s+down)\\s+(?:the\\s+|my\\s+)?(?:phone|mobile)$", "power menu"},
+            {"^(?:make|take|write|add)\\s+a\\s+note\\s+to\\s+(?!my\\b|the\\b|list\\b)(.+)$", "take a note $1"}};
     private static final Pattern[] PATTERNS = new Pattern[RULES.length];
     static { for (int i = 0; i < RULES.length; i++) PATTERNS[i] = Pattern.compile(RULES[i][0]); }
 
@@ -73,6 +133,6 @@ final class Phrasings {
             Matcher m = PATTERNS[i].matcher(t);
             if (m.matches()) return m.replaceFirst(RULES[i][1]).trim();
         }
-        return t;
+        return SaidInIndia.reminder(t); // "yaad dilana kal 10 baje meeting hai"
     }
 }

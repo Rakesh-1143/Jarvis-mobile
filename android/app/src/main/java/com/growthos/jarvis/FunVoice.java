@@ -51,7 +51,14 @@ final class FunVoice {
             + "|^(?:set|start|put)\\s+(?:an?\\s+|the\\s+|my\\s+)?" + LABEL + "\\s+timer\\s+(?:for|of)\\s+" + LEN + "()$"
             + "|^" + LABEL + "\\s+(?:ke liye|ka|ki|kosam|ki koraku)\\s+" + LEN + "\\s+(?:ka\\s+)?timer\\s+(?:lagao|laga do|lagado|set karo|rakho|pettu|petti|set cheyyi)()$");
 
-    /** {seconds, label} for a named timer, or null. */
+    /**
+     * Words that are no name for a timer: "set the timer for 10 minutes" (a plain timer, not one called "the"), "set a new /
+     * quick / another / countdown timer", "for us / for you / for later", a sentence cut off after "for the".
+     */
+    private static final Pattern JUNK_LABEL = Pattern.compile("^(?:the|my|your|our|this|new|another|other|quick|short|simple|small|normal|regular"
+            + "|first|second|third|next|one|count ?down|reverse|us|you|him|her|them|everyone|someone|somebody|now|later|today|tonight|please|some|ok|okay)$");
+
+    /** {seconds, label} for a named timer ({seconds, ""} when the "name" is only a word like "new" or "the"), or null. */
     static String[] namedTimer(String t) {
         Matcher m = NAMED_TIMER.matcher(t);
         if (!m.matches()) return null;
@@ -67,7 +74,9 @@ final class FunVoice {
         label = label.trim();
         if (label.isEmpty() || label.split(" ").length > 4 || label.matches("(?:.*\\b)?(?:me|it|this|that|a|an|and|minutes?|seconds?|hours?|timer|alarm|reminder|ten|five|twenty|thirty)(?:\\b.*)?")) return null;
         int k = Integer.parseInt(n), secs = unit.matches("sec.*") ? k : unit.matches("h.*|ghant.*|gant.*") ? k * 3600 : k * 60;
-        return secs >= 1 && secs <= 24 * 3600 ? new String[]{String.valueOf(secs), label} : null;
+        if (secs < 1 || secs > 24 * 3600) return null;
+        // "set a new timer for 5 minutes", "set the timer for 10 minutes": a plain timer (label ""), not one named "new".
+        return new String[]{String.valueOf(secs), JUNK_LABEL.matcher(label).matches() ? "" : label};
     }
 
     /** "10 minutes", "2 hours", "90 seconds": the wording the timer log uses, so "how much time is left" ({@link TimerLeft}) knows it. */
@@ -79,7 +88,7 @@ final class FunVoice {
     static String[] parse(String t) {
         if (t == null) return null;
         String[] timer = namedTimer(t);
-        if (timer != null) return new String[]{"INFO", "fun:timer:" + timer[0], timer[1]};
+        if (timer != null) return timer[1].isEmpty() ? new String[]{"TIMER", timer[0], ""} : new String[]{"INFO", "fun:timer:" + timer[0], timer[1]};
         if (SW_START.matcher(t).matches()) return info("fun:sw:start");
         if (SW_STOP.matcher(t).matches()) return info("fun:sw:stop");
         if (SW_CHECK.matcher(t).matches()) return info("fun:sw:check");
@@ -159,9 +168,13 @@ final class FunVoice {
                 Matcher m = LOG_LINE.matcher(line.trim());
                 if (!m.matches()) continue;
                 String heard = m.group(2).trim();
-                if (heard.isEmpty() || heard.equals("(nothing)") || m.group(3).startsWith("last asked")) continue;
+                // Not the owner's words (the TV, another voice, Jarvis's own echo) and empty turns are no question of theirs.
+                if (heard.isEmpty() || heard.equals("(nothing)") || m.group(3).startsWith("last asked") || m.group(3).startsWith("ignored")) continue;
                 String[] p = parse(heard.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}0-9 ']", "").replaceAll("\\s+", " ").trim());
                 if (p != null && p[1].equals("fun:last_asked")) continue;
+                // "remember my ATM pin is 4321": the log keeps the words, but a password, PIN or code is never read out loud.
+                if (Memory.secret(heard) || AgentRules.saysSecret(heard) || m.group(3).startsWith("refused to store"))
+                    return "Boss, at " + m.group(1) + " you said something with a password, PIN or code in it, so I won't read it out.";
                 return "Boss, at " + m.group(1) + " you said: " + heard + ".";
             }
         }

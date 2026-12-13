@@ -88,10 +88,18 @@ final class WakePhrase {
     }
 
     /**
+     * "service" is an everyday word ("okay service center ka number do", "hey service provider is bad"), so it only stands
+     * for the name when nothing follows it, a pause mark does, or a command starts right after it ("ok service stop").
+     */
+    private static final String SERVICE_ENDS = "(?=\\s*$|\\s*[,.!?]|\\s+(?:open|close|call|dial|play|pause|resume|stop|start|turn|switch|set|send|message"
+            + "|text|whatsapp|what|what's|whats|how|tell|show|search|find|remind|take|read|volume|torch|flashlight|wifi|bluetooth|please|next|go|lock"
+            + "|mute|unmute|increase|decrease|make|check|navigate|kya|kitna|kitne|batao|bata|chalao|cheppu|emi|enti)\\b)";
+
+    /**
      * A misheard name with a greeting ("hey travis") at the very start, accepted only right after a soft wake-model
      * score. Without the greeting ("Travis Scott new song") it is left alone: that is how people talk about others.
      */
-    private static final String RISKY = "(?:travis|charvis|garvis|harvis|service|jar vis|jarvis's)";
+    private static final String RISKY = "(?:travis|charvis|garvis|harvis|jar vis|jarvis's|service" + SERVICE_ENDS + ")";
     private static final Pattern LOOSE_START = Pattern.compile("^[\\s,.]*(?:hey|hi|hay|hai|ok|okay|hello|yo)[\\s,.!]+" + RISKY + "(?![\\p{L}])",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     /**
