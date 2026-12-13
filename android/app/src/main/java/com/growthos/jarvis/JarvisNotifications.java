@@ -85,6 +85,7 @@ public final class JarvisNotifications extends NotificationListenerService {
 
     @Override public void onNotificationPosted(StatusBarNotification n) {
         try {
+            Voice13.posted(n); // "read my messages aloud": a new WhatsApp / SMS message is read out
             if (!incoming(n)) return;
             if (n.getKey().equals(ringingKey) && System.currentTimeMillis() - ringingAt < 60000) return; // updated, same call
             ringingKey = n.getKey();

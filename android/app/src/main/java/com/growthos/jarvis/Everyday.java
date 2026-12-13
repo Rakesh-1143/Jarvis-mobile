@@ -81,6 +81,7 @@ final class Everyday {
                     : kind.matches("document|file|pdf") ? "document" : kind.equals("contact") ? "contact" : "photo";
             return new String[]{"OPEN_CHAT", m.group(2).trim(), hint};
         }
+        String[] r13 = Voice13.parse(t); if (r13 != null) return r13; // "read my messages aloud", "stop reading messages", "emi for 5 lakh at 9 percent for 3 years"
         String[] fun = FunVoice.parse(t); // stopwatch, countdown, "what did I ask last", "pick a number between 1 and 10"
         if (fun != null) return fun;
         String[] more = MoreAnswers.parse(t); // tip, split a bill, age, days since, days left, world time/conversions in Hindi and Telugu

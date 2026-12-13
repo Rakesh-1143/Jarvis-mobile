@@ -1,0 +1,199 @@
+package com.growthos.jarvis;
+
+import android.app.Notification;
+import android.os.Bundle;
+import android.service.notification.StatusBarNotification;
+
+import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * Round 13 voice features:
+ * <ul>
+ * <li>"read my messages aloud" / "read new whatsapp messages as they come": every new WhatsApp or SMS message is read
+ *     out as it arrives ("Message from Ravi: see you at 5"), until "stop reading messages". Off by default; it needs
+ *     notification access, and it never talks over a command Jarvis is busy with.</li>
+ * <li>"emi for 5 lakh at 9 percent for 3 years": the monthly loan EMI, total interest and total paid.</li>
+ * </ul>
+ */
+final class Voice13 {
+    private Voice13() { }
+
+    /** Read new messages aloud as they arrive. Off until the owner asks. */
+    static final String KEY_READ_ALOUD = "read_messages_aloud";
+
+    private static final String MSGS = "(?:new |incoming |my |all |my new |my incoming |)(?:whatsapp |whats app |text |sms |)(?:messages?|texts?|chats?|notifications)";
+    private static final Pattern ALOUD_ON = Pattern.compile("^(?:please |jarvis |)(?:"
+            + "(?:read|announce|speak|say) (?:out |)" + MSGS + " (?:out |)(?:aloud|out loud|loudly|as they come|when they come|as they arrive|when they arrive|automatically|from now on)(?: (?:as they come|when they come|as they arrive|when they arrive|from now on|automatically))?"
+            + "|(?:turn on|switch on|start|enable) (?:reading|announcing) " + MSGS + "(?: (?:aloud|out loud|automatically))?"
+            + "|(?:turn on|switch on|enable|start) (?:message|messages|whatsapp) (?:announcements?|read ?aloud|reading)"
+            + "|(?:keep|start) reading " + MSGS + "(?: (?:aloud|out loud))?"
+            + "|(?:naye |nayi |)(?:messages?|message) aate hi (?:padh(?:kar| ke|ke)? |)(?:sunao|bolo|batao)"
+            + ")(?: please| boss| jarvis)*$");
+    private static final Pattern ALOUD_OFF = Pattern.compile("^(?:please |jarvis |)(?:"
+            + "(?:stop|quit) (?:reading|announcing) " + MSGS + "(?: (?:aloud|out loud|automatically))?"
+            + "|stop reading (?:out |)(?:messages|texts)(?: (?:aloud|out loud))?"
+            + "|(?:don'?t|do not|dont) (?:read|announce) " + MSGS + "(?: (?:aloud|out loud|anymore|any more|automatically))*"
+            + "|(?:turn off|switch off|disable) (?:reading|announcing) " + MSGS + "(?: (?:aloud|out loud|automatically))?"
+            + "|(?:turn off|switch off|disable|stop) (?:message|messages|whatsapp) (?:announcements?|read ?aloud|reading)"
+            + "|(?:messages?|message) (?:padhna|bolna|sunana) band karo"
+            + ")(?: please| boss| jarvis)*$");
+
+    // "emi for 5 lakh at 9 percent for 3 years", "what is the emi on a 10 lakh loan at 8.5% for 20 years", "loan emi 2 lakh 12 percent 24 months"
+    private static final String AMT = "(?:rs\\.? |rupees |₹ ?|)(\\d+(?:\\.\\d+)?)\\s*(lakhs?|lacs?|lac|crores?|cr|thousand|k|)(?: rupees| rs)?";
+    private static final Pattern EMI = Pattern.compile("^(?:what is |what's |whats |tell me |calculate |find |)(?:the |my |)(?:loan |home loan |car loan |personal loan |)emi"
+            + "(?: (?:for|on|of))?(?: a| an| my)? " + AMT + "(?: (?:home |car |personal |)loan)?"
+            + "(?: (?:at|with|@))? (\\d+(?:\\.\\d+)?)\\s*(?:%|percent|per cent|percentage)(?: (?:interest|rate|interest rate))?(?: (?:a|per) year)?"
+            + "(?: (?:for|over|in))? (\\d+(?:\\.\\d+)?)\\s*(years?|yrs?|months?)(?: please| boss| jarvis)*$");
+
+    /** {"INFO", "voice13:...", payload} or null. */
+    static String[] parse(String t) {
+        if (t == null || t.isEmpty()) return null;
+        if (ALOUD_OFF.matcher(t).matches()) return new String[]{"INFO", "voice13:aloud_off", ""};
+        if (ALOUD_ON.matcher(t).matches()) return new String[]{"INFO", "voice13:aloud_on", ""};
+        Matcher m = EMI.matcher(t.replace(",", ""));
+        if (m.matches()) return new String[]{"INFO", "voice13:emi", m.group(1) + " " + m.group(2) + "|" + m.group(3) + "|" + m.group(4) + " " + m.group(5)};
+        return null;
+    }
+
+    /** The rupee amount of "5 lakh", "1.2 crore", "50 thousand", "50000"; -1 when unreadable. */
+    static double rupees(String spoken) {
+        String[] p = spoken.trim().split("\\s+");
+        double n;
+        try { n = Double.parseDouble(p[0]); } catch (NumberFormatException e) { ErrorLog.ignored("Voice13.rupees", e); return -1; }
+        String unit = p.length > 1 ? p[1] : "";
+        if (unit.startsWith("la")) n *= 100000;
+        else if (unit.startsWith("cr")) n *= 10000000;
+        else if (unit.equals("thousand") || unit.equals("k")) n *= 1000;
+        return n;
+    }
+
+    /** Months in "3 years" / "36 months"; -1 when unreadable. */
+    static int months(String spoken) {
+        String[] p = spoken.trim().split("\\s+");
+        double n;
+        try { n = Double.parseDouble(p[0]); } catch (NumberFormatException e) { ErrorLog.ignored("Voice13.months", e); return -1; }
+        long m = Math.round(p.length > 1 && p[1].startsWith("m") ? n : n * 12);
+        return m < 1 || m > 600 ? -1 : (int) m;
+    }
+
+    /** The monthly EMI for principal p at a yearly rate (percent) over n months: p·r·(1+r)^n / ((1+r)^n − 1). */
+    static double emi(double p, double yearlyPercent, int n) {
+        double r = yearlyPercent / 12 / 100;
+        if (r == 0) return p / n;
+        double f = Math.pow(1 + r, n);
+        return p * r * f / (f - 1);
+    }
+
+    /** "about 15,900 rupees" (whole rupees, Indian grouping: 1,58,000). */
+    static String money(double v) {
+        long n = Math.round(v);
+        String s = Long.toString(Math.abs(n));
+        if (s.length() > 3) {
+            String last = s.substring(s.length() - 3), head = s.substring(0, s.length() - 3);
+            StringBuilder b = new StringBuilder();
+            while (head.length() > 2) { b.insert(0, "," + head.substring(head.length() - 2)); head = head.substring(0, head.length() - 2); }
+            s = head + b + "," + last;
+        }
+        return s + " rupees";
+    }
+
+    /** The spoken answer for "voice13:emi" with payload "5 lakh|9|3 years". */
+    static String emiAnswer(String payload) {
+        String[] p = payload == null ? new String[0] : payload.split("\\|");
+        if (p.length != 3) return "Sorry Boss, say it like: EMI for 5 lakh at 9 percent for 3 years.";
+        double amount = rupees(p[0]);
+        int n = months(p[2]);
+        double rate;
+        try { rate = Double.parseDouble(p[1]); } catch (NumberFormatException e) { ErrorLog.ignored("Voice13.emiAnswer", e); rate = -1; }
+        if (amount <= 0 || amount > 1e11 || n < 1 || rate < 0 || rate > 60) return "Sorry Boss, I couldn't work that out. Say it like: EMI for 5 lakh at 9 percent for 3 years.";
+        double e = emi(amount, rate, n), total = e * n;
+        String term = n % 12 == 0 ? (n / 12) + (n == 12 ? " year" : " years") : n + (n == 1 ? " month" : " months");
+        return String.format(Locale.ROOT, "Your EMI is about %s a month for %s. You pay about %s in interest, %s in all.",
+                money(e), term, money(total - amount), money(total));
+    }
+
+    /** Runs a "voice13:" answer on the main thread. */
+    static void run(WakeWordService s, String heard, String target, String payload, Runnable done) {
+        String what = target.substring(8);
+        if (what.equals("emi")) { s.remember(heard, "loan emi"); s.say(emiAnswer(payload), done); return; }
+        boolean on = what.equals("aloud_on");
+        WakeWordService.prefs(s).edit().putBoolean(KEY_READ_ALOUD, on).apply();
+        s.remember(heard, on ? "read messages aloud: on" : "read messages aloud: off");
+        if (!on) { s.say("Okay Boss, I'll stop reading new messages aloud.", done); return; }
+        if (!JarvisNotifications.connected()) { s.say("I'll read new messages aloud, Boss, but first " + JarvisNotifications.unavailable(s), done); return; }
+        s.say("Okay Boss, I'll read new WhatsApp and text messages aloud as they come. Say stop reading messages to turn it off.", done);
+    }
+
+    // ---------- copy here, paste there ----------
+
+    private static final Pattern COPY_PASTE = Pattern.compile("^(copy .+?)\\s+and\\s+(?:then\\s+)?paste(?:\\s+(?:it|this|that|them))?\\s+(?:in|into|on|to|inside|in to)\\s+(?:the\\s+|my\\s+)?(.+?)(?:\\s+app)?$");
+    private static final Pattern BOXY = Pattern.compile(".*\\b(?:box|bar|field|search|here|chat|message)$");
+
+    /**
+     * "copy this and paste it in whatsapp" / "copy the link and paste in chrome": copy, open the other app, paste: the same
+     * as "copy the link and then open chrome and then paste it". "...paste it in the search bar" stays in this app. Other
+     * words come back as they were.
+     */
+    static String copyPaste(String t) {
+        if (t == null || !t.startsWith("copy ")) return t;
+        Matcher m = COPY_PASTE.matcher(t);
+        if (!m.matches()) return t;
+        String place = m.group(2).trim();
+        if (place.isEmpty() || place.split(" ").length > 3) return t;
+        if (BOXY.matcher(place).matches()) return m.group(1) + " and then paste it in the " + place;
+        return m.group(1) + " and then open " + place + " and then paste it";
+    }
+
+    // ---------- reading new messages as they arrive ----------
+
+    private static volatile String lastSaid = "";
+    private static volatile long lastAt;
+
+    /** WhatsApp, WhatsApp Business and the common SMS apps. */
+    static boolean messageApp(String pkg) {
+        return pkg != null && (pkg.equals("com.whatsapp") || pkg.equals("com.whatsapp.w4b") || pkg.equals("com.google.android.apps.messaging")
+                || pkg.equals("com.samsung.android.messaging") || pkg.equals("com.android.mms") || pkg.equals("com.oneplus.mms")
+                || pkg.equals("com.android.messaging"));
+    }
+
+    /**
+     * The words to read for a new message, or null to stay quiet: a summary ("5 new messages"), a call, an empty or
+     * "checking for new messages" line, or the same message again within a minute (apps repost the same notification).
+     */
+    static String line(String title, String text, long now) {
+        String who = title == null ? "" : title.trim(), what = text == null ? "" : text.trim();
+        if (who.isEmpty() || what.isEmpty()) return null;
+        String lw = what.toLowerCase(Locale.ROOT);
+        if (lw.matches("\\d+ (?:new )?messages?(?: from \\d+ chats?)?") || lw.startsWith("checking for new messages") || lw.contains("calling")
+                || lw.matches("(?:missed )?(?:voice |video )?call") || lw.startsWith("incoming ")) return null;
+        if (who.toLowerCase(Locale.ROOT).matches("whatsapp|messages|\\d+ new messages")) return null;
+        String key = who + "\u0000" + what;
+        if (key.equals(lastSaid) && now - lastAt < 60000) return null;
+        lastSaid = key;
+        lastAt = now;
+        if (what.length() > 220) what = what.substring(0, 220).replaceFirst("\\s+\\S*$", "") + ", and more";
+        if (lw.matches("(?:📷 |🎤 |)(?:photo|image|video|voice message|audio|sticker|gif|document)(?: \\(.*\\))?")) return "New " + lw.replaceAll("[^a-z ]", "").trim() + " from " + who + ".";
+        return "Message from " + who + ": " + what;
+    }
+
+    /** From the notification listener (any thread): a new notification. Reads it when it is a new message and the owner asked. */
+    static void posted(StatusBarNotification n) {
+        if (n == null || !messageApp(n.getPackageName()) || n.isOngoing()) return;
+        WakeWordService w = WakeWordService.running();
+        if (w == null || !WakeWordService.prefs(w).getBoolean(KEY_READ_ALOUD, false)) return;
+        Notification no = n.getNotification();
+        if (no == null || (no.flags & Notification.FLAG_GROUP_SUMMARY) != 0 || Notification.CATEGORY_CALL.equals(no.category)) return;
+        Bundle x = no.extras;
+        String title = x == null ? "" : String.valueOf(x.getCharSequence(Notification.EXTRA_TITLE, ""));
+        String text = x == null ? "" : String.valueOf(x.getCharSequence(Notification.EXTRA_TEXT, ""));
+        String said = line(title, text, System.currentTimeMillis());
+        if (said == null) return;
+        w.main.post(() -> {
+            if (!w.startOwnTurn("New message")) return; // busy with a command: don't talk over it
+            w.remember("", "new message read aloud");
+            w.say(said, w::endInteraction);
+        });
+    }
+}

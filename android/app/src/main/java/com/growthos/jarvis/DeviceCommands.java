@@ -188,7 +188,8 @@ final class DeviceCommands {
         m = VoiceCommand.REMIND_IN.matcher(t);
         if (m.matches()) {
             if (m.group(1) != null) return new VoiceCommand(VoiceCommand.Type.REMINDER, "+" + VoiceCommand.seconds(m.group(2), m.group(3)), m.group(1).trim());
-            return new VoiceCommand(VoiceCommand.Type.REMINDER, "+" + VoiceCommand.seconds(m.group(4), m.group(5)), m.group(6).trim());
+            String task = m.group(6).trim(); // "remind me in 10 minutes to": a dangling word is no task (a plain "reminder")
+            return new VoiceCommand(VoiceCommand.Type.REMINDER, "+" + VoiceCommand.seconds(m.group(4), m.group(5)), task.matches("(?:to|about|that)") ? Reminders.NO_TASK : task);
         }
         if (VoiceCommand.READ_NOTES.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.READ_NOTES, "");
         if (VoiceCommand.CLEAR_NOTES.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.CLEAR_NOTES, "");

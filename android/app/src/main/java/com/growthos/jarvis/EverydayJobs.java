@@ -18,7 +18,7 @@ final class EverydayJobs {
     /** "fun:...", "handy:...", "daily12:...", "extra12:...", "more:...": the round 12 answers (null: no). */
     static boolean isRound12(String target) {
         return target != null && (target.startsWith("fun:") || target.startsWith("handy:") || target.startsWith("daily12:")
-                || target.startsWith("extra12:") || target.startsWith("more:"));
+                || target.startsWith("extra12:") || target.startsWith("more:") || target.startsWith("voice13:"));
     }
 
     /**
@@ -33,6 +33,7 @@ final class EverydayJobs {
             if (t.startsWith("fun:")) FunVoiceJobs.run(s, heard, t, msg, done);
             else if (t.startsWith("handy:")) { s.remember(heard, t.substring(6)); s.say(HandyVoice.answer(c.target, c.message), done); }
             else if (t.startsWith("daily12:")) Daily12Jobs.run(s, heard, t, done);
+            else if (t.startsWith("voice13:")) Voice13.run(s, heard, t, msg, done);
             else if (t.startsWith("extra12:")) { s.remember(heard, t.substring(8)); s.say(Extra12.answer(t, msg, java.time.LocalDateTime.now()), done); }
             else { s.remember(heard, t.substring(5)); s.say(MoreAnswers.answer(t, heard, java.time.LocalDate.now()), done); }
         } catch (RuntimeException ex) {
