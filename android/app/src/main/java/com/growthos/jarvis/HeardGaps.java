@@ -77,6 +77,8 @@ final class HeardGaps {
     private static final Pattern CALL_ME_HI = Pattern.compile(P + "(?:mujhe|mujhko|muje)\\s+((?:(?:kal|aaj|subah|savere|shaam|sham|raat|dopahar)\\s+)*\\d{1,2}(?::\\d{2})?\\s+baje(?:\\s+(?:subah|savere|shaam|sham|raat|dopahar))?)\\s+(?:call|phone)\\s+(?:karna|karo|kar do|kardo|kar dena)$");
     /** "ravi ki (whatsapp lo) message pampu 25 nimishalu lo vastanu ani": the dangling "ani" (Telugu quote mark) is not part of the message. */
     private static final Pattern MSG_ANI = Pattern.compile(P + "(\\S+(?:\\s+\\S+)?\\s+(?:ki|ku))\\s+((?:whatsapp|whats app)\\s+lo\\s+)?(?:message|msg)\\s+" + SEND + "\\s+(ani\\s+(?=\\S))?(\\S.*?)(\\s+ani)?$");
+    /** "dedh ghante baad yaad dilana" (no task): a plain reminder in 90 minutes, as "remind me in an hour and a half". */
+    private static final Pattern HI_HALF_REMIND = Pattern.compile(P + "(?:mujhe\\s+|muje\\s+)?(dedh|dhai|dhaai|aadha|adha)\\s+(?:ghante|ghanta|ganta)\\s+(?:ke\\s+)?baad\\s+(?:mujhe\\s+|muje\\s+)?(?:yaad dilana|yaad dila dena|yaad dilao|yaad dila do)$");
     private static final String[] HI_NUM = {"ek", "1", "do", "2", "teen", "3", "char", "4", "chaar", "4", "paanch", "5", "panch", "5", "das", "10", "pandrah", "15", "bees", "20", "tees", "30"};
     /** Telugu tens and units said apart, "iravai aidu" (25): one number, never "20 5". */
     private static final Pattern TE_TENS = Pattern.compile("\\b(iravai|muppai|nalabhai|nalabai|yabhai|yabai)\\s+(okati|oka|rendu|moodu|mudu|naalugu|nalugu|aidu|aaru|edu|enimidi|tommidi)\\b");
@@ -103,6 +105,8 @@ final class HeardGaps {
         if (ring.matches()) t = ring.group(3) != null && ring.group(3).matches("\\s+(?:at|for)\\s+\\d.*") ? ring.group(1) + "set an alarm" + ring.group(3) : ring.replaceFirst("$1i want the $2 to ring$3");
         t = CALL_BACK_LATER.matcher(t).replaceFirst("$1i will $2");
         t = BAAD_MEIN.matcher(t).replaceFirst("$1");
+        java.util.regex.Matcher hh = HI_HALF_REMIND.matcher(t);
+        if (hh.matches()) t = hh.group(1) + "remind me in " + (hh.group(2).startsWith("de") ? "an hour and a half" : hh.group(2).startsWith("dh") ? "2 and a half hours" : "half an hour");
         t = callMeHindi(t);
         t = SMS_ME.matcher(t).replaceFirst("$1send sms");
         t = CALL_ME_AT.matcher(t).replaceFirst("$1wake me up ");

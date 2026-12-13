@@ -121,6 +121,7 @@ final class Reminders {
 
     // ---------- later today: "remind me at 5 pm to call mom", "in 10 minutes", "after an hour", "tonight at 9", "tonight" ----------
     private static final Pattern IN_TIME = Pattern.compile("\\b(?:in|after)\\s+(?:about\\s+)?(\\d{1,4}|a|an|one)\\s*(minutes?|mins?|hours?|hrs?|seconds?|secs?)(?:\\s+from\\s+now)?\\b");
+    private static final Pattern HALF_TIME = Pattern.compile("\\b(in|after)\\s+(?:about\\s+)?((?:an|one|1) hour and a half|(?:\\d{1,3}|one|two|three|four|five|six|seven|eight|nine|ten) and a half (?:hours?|hrs?|minutes?|mins?)|1\\.5 (?:hours?|hrs?)|half (?:an|a) hour)\\b");
     private static final Pattern PART_TODAY = Pattern.compile("\\b(?:tonight|tonite|to night|this evening|this afternoon|this morning|in the evening|in the afternoon|in the morning|at night|in the night)\\b");
 
     /**
@@ -133,7 +134,11 @@ final class Reminders {
         if (t == null || !t.startsWith("remind me")) return null;
         String rest = " " + t.substring("remind me".length()).trim() + " ";
         String target = null, flag = "";
-        Matcher m = IN_TIME.matcher(rest);
+        Matcher m = HALF_TIME.matcher(rest);
+        // "in an hour and a half" is 90 minutes, never "in an hour" with the task "a half"; with no task it is a plain "reminder".
+        boolean half = m.find();
+        if (half) rest = rest.substring(0, m.start()) + m.group(1) + " " + Spoken.numbers(m.group(2)) + rest.substring(m.end());
+        m = IN_TIME.matcher(rest);
         if (m.find()) {
             int n = m.group(1).matches("\\d+") ? Integer.parseInt(m.group(1)) : 1;
             if (n < 1) return null;
@@ -177,7 +182,7 @@ final class Reminders {
         if (task.matches("(?:to|about|at|in|after)")) return null;
         if (task.equals("today")) task = ""; // "remind me at 5 pm today": "today" is the when, never the task
         // "remind me at 5 pm" with no task: a plain "reminder" at 17:00 (not a 5 AM one called "pm"). Only for a clock time.
-        if (task.isEmpty()) { if (!clock) return null; task = NO_TASK; }
+        if (task.isEmpty()) { if (!clock && !half) return null; task = NO_TASK; }
         return new String[]{target, task, flag};
     }
 
