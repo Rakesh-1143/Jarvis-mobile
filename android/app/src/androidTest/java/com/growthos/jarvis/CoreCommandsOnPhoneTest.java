@@ -1,0 +1,55 @@
+package com.growthos.jarvis;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+
+import org.junit.Test;
+import org.junit.runner.RunWith;
+
+/**
+ * On a (virtual) phone, with Android's own regular-expression engine (it is not the one the plain-Java tests use):
+ * everyday commands are understood the same way, and the phone has an app for each of them.
+ */
+@RunWith(AndroidJUnit4.class)
+public class CoreCommandsOnPhoneTest {
+    private final Context ctx = InstrumentationRegistry.getInstrumentation().getTargetContext();
+
+    private static String said(String s) { VoiceCommand c = VoiceCommand.parse(s); return c.type + " " + c.target + " " + c.message; }
+
+    @Test public void everydayCommandsAreUnderstood() {
+        assertEquals("ALARM 06:00 ", said("set an alarm for 6 am"));
+        assertEquals("TORCH on ", said("turn on the torch"));
+        assertEquals("OPEN_APP settings ", said("open settings"));
+        assertEquals("TAP sign in ", said("click on sign in"));
+        assertEquals("CLOSE_APP whatsapp ", said("whatsapp band karo"));
+        assertEquals("CLOSE_APP whatsapp ", said("close whatsapp"));
+        assertEquals("CALL_CONTROL end ", said("call cut karo"));
+        assertEquals("TOGGLE wifi off", said("wifi band karo"));
+        assertEquals("REMINDER +600 call mom", said("remind me in 10 minutes to call mom"));
+        assertEquals("INFO voice13:aloud_on ", said("read my messages aloud"));
+        assertEquals("CALL ravi ", said("ravi ko call karo"));
+    }
+
+    @Test public void thePhoneHasAnAppForEachJob() {
+        PackageManager pm = ctx.getPackageManager();
+        assertNotNull("no clock app takes alarms", PhoneActions.alarm(6, 0).resolveActivity(pm));
+        assertNotNull("no settings app", new Intent(android.provider.Settings.ACTION_SETTINGS).resolveActivity(pm));
+    }
+
+    @Test public void manyPhrasesNeverCrash() {
+        String[] all = {"hey jarvis what's the time", "volume full karo", "kal subah 7 baje alarm laga do", "ravi ko message karo ki main aa raha hoon",
+            "repu udayam 7 ki alarm pettu", "remind me in an hour and a half to stretch", "emi for 5 lakh at 9 percent for 3 years",
+            "copy this and paste it in whatsapp", "open youtube and search believer", "play believer on youtube", "book a cab to the airport on uber",
+            "what's 15 percent of 2400", "how many days until christmas", "call 99999999999999999999", "", "   ", "😀", "स्टॉप"};
+        for (String s : all) assertNotNull(s, VoiceCommand.parse(s));
+        assertTrue(true);
+    }
+}

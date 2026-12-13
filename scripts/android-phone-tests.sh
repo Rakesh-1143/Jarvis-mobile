@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+# Jarvis on a virtual phone: device tests, a real call ended by voice command, and speed/memory limits.
+# Run by .github/workflows/android-phone-tests.yml inside the emulator runner (adb already connected).
+set -uo pipefail
+cd "$(dirname "$0")/../android"
+PKG=com.growthos.jarvis
+OUT=phone-test-output
+mkdir -p "$OUT"
+FAIL=0
+fail() { echo "::error::$*"; echo "FAIL: $*" >> "$OUT/summary.txt"; FAIL=1; }
+note() { echo "$*"; echo "$*" >> "$OUT/summary.txt"; }
+
+# Limits. A new feature only lands if these still hold. Virtual phones are slower than real ones, so these are
+# generous for the emulator; what matters is that a change doesn't push them up.
+MAX_COLD_START_MS=4500      # tap on the icon to first screen
+MAX_OPEN_PSS_KB=260000      # the app's own memory with its screen open (the web page runs in a separate process)
+MAX_BACKGROUND_PSS_KB=200000
+MAX_BACKGROUND_CPU_PCT=2    # in the background, over 30 seconds
+MAX_FAST_EARS_LEFT_KB=20000 # memory still held after the listening model is let go
+
+adb wait-for-device
+adb shell 'while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 1; done'
+adb install -r -g app/build/outputs/apk/debug/app-debug.apk || fail "install"
+adb install -r -g app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk || fail "install tests"
+
+run_tests() { # class
+  adb shell am instrument -w -r -e class "$PKG.$1" "$PKG.test/androidx.test.runner.AndroidJUnitRunner" > "$OUT/$1.txt" 2>&1
+  cat "$OUT/$1.txt" | grep -E "jarvis-perf|OK \(|FAILURES|Tests run|AssumptionViolated|Error|at com.growthos" | head -40
+  if grep -q "^OK (" "$OUT/$1.txt" && ! grep -q "FAILURES!!!" "$OUT/$1.txt"; then note "$1: passed"; else fail "$1 failed (see $OUT/$1.txt)"; fi
+  grep -o "jarvis-perf=[a-z_]*=[0-9-]*" "$OUT/$1.txt" | sed 's/jarvis-perf=//' >> "$OUT/numbers.txt" || true
+}
+
+echo "== Everyday commands on the phone =="
+run_tests CoreCommandsOnPhoneTest
+
+echo "== A real incoming call, answered and then ended with \"call cut karo\" =="
+adb emu gsm call 5551234
+sleep 4
+run_tests PhoneCallOnPhoneTest
+sleep 2
+if adb emu gsm list | grep -qiE "incoming|active|held"; then fail "a call is still up after \"call cut karo\""; adb emu gsm cancel 5551234; else note "call ended by \"call cut karo\": yes"; fi
+
+echo "== Start-up time =="
+times=()
+for i in 1 2 3; do
+  adb shell am force-stop $PKG; sleep 2
+  t=$(adb shell am start -W -n $PKG/.MainActivity | tr -d '\r' | awk -F': ' '/TotalTime/{print $2}')
+  times+=("${t:-99999}"); sleep 3
+done
+COLD=$(printf "%s\n" "${times[@]}" | sort -n | sed -n 2p)
+note "cold_start_ms=$COLD (runs: ${times[*]})"
+[ "$COLD" -le "$MAX_COLD_START_MS" ] || fail "start-up took ${COLD} ms (limit $MAX_COLD_START_MS)"
+
+pss() { adb shell dumpsys meminfo $PKG | tr -d '\r' | awk '/TOTAL PSS:/{print $3; exit} /^ *TOTAL /{print $2; exit}'; }
+sleep 10
+OPEN=$(pss); note "open_pss_kb=$OPEN"
+[ "${OPEN:-999999999}" -le "$MAX_OPEN_PSS_KB" ] || fail "memory with the app open ${OPEN} kB (limit $MAX_OPEN_PSS_KB)"
+
+echo "== In the background =="
+adb shell input keyevent KEYCODE_HOME
+sleep 30
+PID=$(adb shell pidof $PKG | tr -d '\r')
+if [ -n "$PID" ]; then
+  ticks() { adb shell run-as $PKG cat /proc/$PID/stat | tr -d '\r' | awk '{print $14+$15}'; }
+  a=$(ticks); sleep 30; b=$(ticks)
+  CPU=$(( (b - a) * 100 / (30 * 100) ))  # clock ticks are 1/100 s
+  note "background_cpu_pct=$CPU (ticks $a -> $b)"
+  [ "$CPU" -le "$MAX_BACKGROUND_CPU_PCT" ] || fail "background CPU ${CPU}% (limit $MAX_BACKGROUND_CPU_PCT%)"
+  BG=$(pss); note "background_pss_kb=$BG"
+  [ "${BG:-999999999}" -le "$MAX_BACKGROUND_PSS_KB" ] || fail "background memory ${BG} kB (limit $MAX_BACKGROUND_PSS_KB)"
+else
+  note "background: Android already closed the app (0 memory, 0 CPU)"
+fi
+WL=$(adb shell dumpsys power | tr -d '\r' | sed -n '/Wake Locks:/,/^$/p' | grep -ci "kalki\|$PKG" || true)
+note "wake_locks_held_in_background=$WL"
+[ "$WL" -eq 0 ] || fail "Jarvis holds $WL wake lock(s) while idle"
+AL=$(adb shell dumpsys alarm | tr -d '\r' | grep -c "$PKG" || true)
+note "alarm_entries=$AL"
+
+echo "== Speech model memory, and that it is let go when idle =="
+run_tests MemoryOnPhoneTest
+LEFT=$(awk -F= '/fast_ears_ram_after_free_kb/{print $2}' "$OUT/numbers.txt" | tail -1)
+[ -z "$LEFT" ] || [ "$LEFT" -le "$MAX_FAST_EARS_LEFT_KB" ] || fail "after letting the model go, ${LEFT} kB still held (limit $MAX_FAST_EARS_LEFT_KB)"
+
+echo; echo "== Numbers =="; cat "$OUT/numbers.txt" 2>/dev/null; cat "$OUT/summary.txt"
+exit $FAIL
