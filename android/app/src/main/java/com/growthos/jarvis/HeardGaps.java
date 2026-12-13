@@ -66,6 +66,8 @@ final class HeardGaps {
     /** "phone silent tonight" / "phone silent at night": a wish about later, never a call to "silent tonight" (no command; the AI answers). */
     private static final Pattern PHONE_MODE_LATER = Pattern.compile(P + "(?:phone|mobile)\\s+((?:silent|silence|vibrate|vibration|mute|dnd|off|switch off|band)(?:\\s+mode)?\\s+(?:tonight|at night|in the night|tomorrow|today|later|raat ko|raat mein|raat me|raat bhar|kal)(?:\\s+.*)?)$");
     /** "ring alarm at night" / "ring the alarm": never a call to "alarm at night" (no command; the AI answers). */
+    /** "ring the bell" / "ring a bell": not a contact called "the bell"; left for the AI (like "ring the alarm"). */
+    private static final Pattern RING_BELL = Pattern.compile(P + "ring\\s+((?:the\\s+|a\\s+|my\\s+)?(?:door\\s*)?bells?)$");
     private static final Pattern RING_ALARM = Pattern.compile(P + "ring\\s+(?:the\\s+|an\\s+|my\\s+)?(alarms?)(\\s+.*)?$");
     /** "call back later": never a call to "back later" (no command; the AI answers). */
     private static final Pattern CALL_BACK_LATER = Pattern.compile(P + "(call\\s+back\\s+(?:later|soon|sometime|some time|after some time|in a while|baad mein|baad me))$");
@@ -96,6 +98,7 @@ final class HeardGaps {
         java.util.regex.Matcher ani = MSG_ANI.matcher(t);
         if (ani.matches() && (ani.group(3) != null || ani.group(4) != null || ani.group(6) != null)) t = ani.group(1) + ani.group(2) + " message pampu " + ani.group(5);
         t = PHONE_MODE_LATER.matcher(t).replaceFirst("$1keep phone $2");
+        t = RING_BELL.matcher(t).replaceFirst("$1i want $2 to ring");
         java.util.regex.Matcher ring = RING_ALARM.matcher(t);
         if (ring.matches()) t = ring.group(3) != null && ring.group(3).matches("\\s+(?:at|for)\\s+\\d.*") ? ring.group(1) + "set an alarm" + ring.group(3) : ring.replaceFirst("$1i want the $2 to ring$3");
         t = CALL_BACK_LATER.matcher(t).replaceFirst("$1i will $2");

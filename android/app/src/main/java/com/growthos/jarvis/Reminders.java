@@ -89,9 +89,9 @@ final class Reminders {
         } else if (part != null) {
             h = part.equals("morning") ? 8 : part.equals("afternoon") ? 14 : part.equals("evening") ? 18 : 21;
         }
-        String task = rest.trim().replaceFirst("^(?:to|about|that|i (?:have|need) to|i should)\\s+", "").replaceFirst("\\s+(?:please|boss)$", "").trim();
+        String task = rest.trim().replaceFirst("^and\\s+", "").replaceFirst("^(?:to|about|that|i (?:have|need) to|i should)\\s+", "").replaceFirst("\\s+(?:please|boss)$", "").trim();
         task = task.replaceFirst("^(?:to|about)\\s+", "").trim();
-        if (task.matches("(?:to|about|at)")) task = "";
+        if (task.matches("(?:to|about|at|that)")) task = ""; // "remind me tomorrow at 5 to": a dangling word is no task
         // "remind me tomorrow at 9 am" with no task: a plain "reminder" at that time (never the day words as the task).
         if (task.isEmpty() && !allowEmpty) { if (!timed) return null; task = NO_TASK; }
         if (!timed && when.equals("tomorrow") && part == null) { h = 9; mi = 0; }
@@ -169,9 +169,11 @@ final class Reminders {
             if (h > 23 || mi > 59) return null;
             target = String.format(Locale.ROOT, "%02d:%02d", h, mi);
         }
-        String task = rest.trim().replaceFirst("^(?:to|about|that|i (?:have|need) to|i should)\\s+", "")
+        String task = rest.trim().replaceFirst("^and\\s+", "").replaceFirst("^(?:to|about|that|i (?:have|need) to|i should)\\s+", "")
                 .replaceFirst("(?:\\s+(?:please|boss|today))+$", "").replaceFirst("^today\\s+", "").trim();
         task = task.replaceFirst("^(?:to|about)\\s+", "").trim();
+        // "remind me at 5 to" / "at 5 pm about": a dangling word after a clock time is no task (a plain "reminder"), never one called "to".
+        if (clock && task.matches("(?:to|about|that)")) task = "";
         if (task.matches("(?:to|about|at|in|after)")) return null;
         if (task.equals("today")) task = ""; // "remind me at 5 pm today": "today" is the when, never the task
         // "remind me at 5 pm" with no task: a plain "reminder" at 17:00 (not a 5 AM one called "pm"). Only for a clock time.
