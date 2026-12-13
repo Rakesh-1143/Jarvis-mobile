@@ -63,4 +63,19 @@ public class RoundThirteenVoiceTest {
         assertEquals("CALL ravi ", said("call ravi"));
         assertEquals("CALL kat ", said("call kat")); // a friend called Kat
     }
+
+    @Test public void hindiAndTeluguCloseApp() {
+        assertEquals("CLOSE_APP whatsapp ", said("whatsapp band karo"));
+        assertEquals("CLOSE_APP whatsapp ", said("whatsapp ko band karo"));
+        assertEquals("CLOSE_APP youtube ", said("youtube close karo"));
+        assertEquals("CLOSE_APP whatsapp ", said("whatsapp close cheyi"));
+        assertEquals("CLOSE_APP instagram ", said("instagram app band kar do"));
+        assertEquals("CLOSE_APP whatsapp ", said("close whatsapp"));
+        // switches and music still turn off, never "close an app"
+        assertEquals(VoiceCommand.Type.TOGGLE, VoiceCommand.parse("wifi band karo").type);
+        assertEquals(VoiceCommand.Type.TORCH, VoiceCommand.parse("torch band karo").type);
+        assertEquals(VoiceCommand.Type.MEDIA, VoiceCommand.parse("gaana band karo").type);
+        assertEquals(VoiceCommand.Type.ALARM_CONTROL, VoiceCommand.parse("alarm band karo").type);
+        assertNull(Voice13.closeApp("sab band karo"));
+    }
 }

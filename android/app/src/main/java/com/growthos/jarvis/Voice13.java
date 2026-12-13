@@ -52,6 +52,8 @@ final class Voice13 {
         if (t == null || t.isEmpty()) return null;
         if (ALOUD_OFF.matcher(t).matches()) return new String[]{"INFO", "voice13:aloud_off", ""};
         if (ALOUD_ON.matcher(t).matches()) return new String[]{"INFO", "voice13:aloud_on", ""};
+        String app = closeApp(t);
+        if (app != null) return new String[]{"CLOSE_APP", app, ""};
         Matcher m = EMI.matcher(t.replace(",", ""));
         if (m.matches()) return new String[]{"INFO", "voice13:emi", m.group(1) + " " + m.group(2) + "|" + m.group(3) + "|" + m.group(4) + " " + m.group(5)};
         return null;
@@ -141,6 +143,22 @@ final class Voice13 {
     static String endCall(String t) {
         if (t == null || t.isEmpty() || !(t.contains("call") || t.contains("phone") || t.contains("kol"))) return t;
         return END_CALL_SAID.matcher(t).matches() ? "end the call" : t;
+    }
+
+    // ---------- Hindi / Telugu "close the app" ----------
+
+    private static final Pattern CLOSE_SAID = Pattern.compile("^(?:please |jarvis |)(?:ye |yeh |ee |)(.{2,30}?)(?: app)?(?: ko| ni| nu)? (?:band|bandh|close|exit|kill|quit)" + DO1 + "(?: please| jarvis| boss| na)*$");
+    /** Things that turn off rather than close ("wifi band karo" is a switch, never an app). */
+    private static final Pattern NOT_AN_APP = Pattern.compile(".*\\b(?:wifi|wi fi|bluetooth|torch|flash|flashlight|light|lights|data|mobile data|internet|net|hotspot|dnd|do not disturb|alarm|alarms|music|gaana|gana|song|songs|video|tv|fan|ac|call|phone|location|gps|volume|sound|awaaz|timer|stopwatch|stop watch|countdown|count down|reminder|notification|notifications|screen|rotation|auto rotate|airplane|flight mode|aeroplane|mic|camera flash|vibration|ringer|silent|jarvis|listening|sab|sabhi|all apps|saare|everything|tab|tabs|this|isse|ise|yeh|ye|it|door|gate|window)\\b.*");
+
+    /** "whatsapp band karo", "youtube ko band kar do", "whatsapp close cheyi": the app to close, or null. */
+    static String closeApp(String t) {
+        if (t == null || t.isEmpty()) return null;
+        Matcher m = CLOSE_SAID.matcher(t);
+        if (!m.matches()) return null;
+        String app = m.group(1).trim().replaceFirst("^(?:the|my|meri|mera|mere|na)\\s+", "");
+        if (app.isEmpty() || app.matches("(?:play|turn|switch|open|start|put|set|call)\\b.*") || NOT_AN_APP.matcher(app).matches() || app.split(" ").length > 3) return null;
+        return app;
     }
 
     // ---------- copy here, paste there ----------
