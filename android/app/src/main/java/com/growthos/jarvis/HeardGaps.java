@@ -38,9 +38,22 @@ final class HeardGaps {
 
     /** "sms me" / "send an sms to me": not a text to a contact called "me" (no command; the sentence goes to the AI instead). */
     private static final Pattern SMS_ME = Pattern.compile(P + "(?:send\\s+(?:an?\\s+)?)?sms\\s+(?:to\\s+)?(?:me|myself)(?=\\s|$)");
-    /** "ravi ko 5 baje call karna hai" / "kal 5 baje amma ko call karna" / "mujhe ravi ko ...": a reminder to call then, not a call now. */
-    private static final Pattern CALL_AT_BAJE = Pattern.compile(P + "(?:(?:mujhe|main|mai)\\s+)?(?:(kal|aaj)\\s+)?(?:(\\d{1,2}(?::\\d{2})?)\\s+baje\\s+)?([a-z]+(?:\\s+[a-z]+)?)\\s+(?:ko|ku)\\s+(?:(kal|aaj)\\s+)?(?:(\\d{1,2}(?::\\d{2})?)\\s+baje\\s+)?"
-            + "(?:phone|call)\\s+(?:karna hai|karna|karna h|kar dena|kar lena|karne ko bolna|yaad dilana|karna yaad dilana)$");
+    /** "ravi ko 5 baje call karna hai" / "kal subah ravi ko call karna" / "ravi ko 5 baje call karo": a reminder to call then, not a call now. */
+    private static final String WHEN_W = "(?:kal|aaj|subah|savere|shaam|sham|raat|dopahar|\\d{1,2}(?::\\d{2})?|baje)";
+    private static final Pattern CALL_AT_BAJE = Pattern.compile(P + "(?:(?:mujhe|main|mai)\\s+)?((?:" + WHEN_W + "\\s+)*)((?!" + WHEN_W + "\\b)[a-z]+(?:\\s+(?!" + WHEN_W + "\\b)[a-z]+)?)\\s+(?:ko|ku)\\s+((?:" + WHEN_W + "\\s+)*)"
+            + "(?:phone|call)\\s+(?:karna hai|karna|karna h|kar dena|kar lena|karne ko bolna|yaad dilana|karna yaad dilana|karo|kar do|kardo)$");
+    /** The when of {@link #CALL_AT_BAJE}: day, part of day and clock time ("kal subah 9 baje", "shaam 6 baje", "5 baje"). */
+    private static final Pattern WHEN_HI = Pattern.compile("^(?:(kal|aaj)\\s*)?(?:(subah|savere|shaam|sham|raat|dopahar)\\s*)?(?:(\\d{1,2}(?::\\d{2})?)\\s+baje)?(?:\\s*(subah|savere|shaam|sham|raat|dopahar))?$");
+    /** "ring me at 6 am" / "call me in 10 minutes" / "call me tomorrow at 7": an alarm (never the name "at 6 am" or a call to "me"). */
+    private static final Pattern CALL_ME_AT = Pattern.compile(P + "(?:call|ring)\\s+me\\s+(?=(?:at|by)\\s+\\d|in\\s+(?:\\d+|an?|one)\\s+(?:minutes?|mins?|hours?|hrs?)$|(?:tomorrow|tonight)(?:\\s+(?:at\\s+)?\\d.*)?$)");
+    /** "ek ghanta baad ravi ko message karo ki …": a message sent later ({@link ScheduledMessages}, asked first), not to "ek ghanta baad ravi". */
+    private static final Pattern HI_AFTER = Pattern.compile(P + "(ek|do|teen|char|chaar|paanch|panch|das|pandrah|bees|tees|aadha|adha|\\d{1,3})\\s+(ghante|ghanta|ghanton|minute|minat|mint|minutes)\\s+(?:ke\\s+)?baad\\s+"
+            + "(?=\\S+(?:\\s+\\S+)?\\s+(?:ko|ku)\\s+(?:whatsapp\\s+)?(?:message|msg|whatsapp|text)\\s)");
+    private static final String[] HI_NUM = {"ek", "1", "do", "2", "teen", "3", "char", "4", "chaar", "4", "paanch", "5", "panch", "5", "das", "10", "pandrah", "15", "bees", "20", "tees", "30"};
+    /** Telugu tens and units said apart, "iravai aidu" (25): one number, never "20 5". */
+    private static final Pattern TE_TENS = Pattern.compile("\\b(iravai|muppai|nalabhai|nalabai|yabhai|yabai)\\s+(okati|oka|rendu|moodu|mudu|naalugu|nalugu|aidu|aaru|edu|enimidi|tommidi)\\b");
+    private static final String[] TE_UNITS = {"okati", "oka", "rendu", "moodu", "mudu", "naalugu", "nalugu", "aidu", "aaru", "edu", "enimidi", "tommidi"};
+    private static final int[] TE_UNIT_VALUES = {1, 1, 2, 3, 3, 4, 4, 5, 6, 7, 8, 9};
 
     /** The rewritten command, or the same words when no rule fits. Expects lowercase, tidied words. */
     static String fix(String t) {
@@ -55,11 +68,55 @@ final class HeardGaps {
         t = WHATSAPP_PE.matcher(t).replaceFirst("$1");
         t = TELUGU_SAY.matcher(t).replaceFirst("$1$2 $3 $4 ani message $5");
         t = SMS_ME.matcher(t).replaceFirst("$1send sms");
+        t = CALL_ME_AT.matcher(t).replaceFirst("$1wake me up ");
+        t = afterHours(t);
+        t = teluguTens(t);
+        return callLater(t);
+    }
+
+    /** "kal subah ravi ko call karna" → "remind me tomorrow morning to call ravi"; anything else unchanged. */
+    private static String callLater(String t) {
         java.util.regex.Matcher c = CALL_AT_BAJE.matcher(t);
-        if (c.matches() && (c.group(3) != null) != (c.group(6) != null) && !c.group(4).matches("(?:kal|aaj|mujhe|mere|main|mai)(?:\\s.*)?")) {
-            String day = c.group(2) != null ? c.group(2) : c.group(5), when = c.group(3) != null ? c.group(3) : c.group(6);
-            t = c.group(1) + "remind me " + ("kal".equals(day) ? "tomorrow " : "") + "at " + when + " to call " + c.group(4);
+        if (!c.matches() || c.group(3).matches("(?:mujhe|mere|main|mai|isko|usko|unko|sabko)(?:\\s.*)?")) return t;
+        java.util.regex.Matcher w = WHEN_HI.matcher((c.group(2) + " " + c.group(4)).trim().replaceAll("\\s+", " "));
+        if (!w.matches() || w.group().isEmpty()) return t;
+        boolean kal = "kal".equals(w.group(1));
+        String part = w.group(2) != null ? w.group(2) : w.group(4), clock = w.group(3), who = " to call " + c.group(3);
+        String en = part == null ? null : part.startsWith("s") && !part.startsWith("sh") ? "morning" : part.equals("dopahar") ? "afternoon" : part.equals("raat") ? "night" : "evening";
+        if (clock != null) {
+            int h = Integer.parseInt(clock.split(":")[0]);
+            String ap = en == null ? "" : en.equals("morning") ? " am" : en.equals("evening") ? " pm"
+                    : en.equals("night") ? (h == 12 || h < 6 ? " am" : " pm") : (h == 12 || h <= 6 ? " pm" : " am");
+            return c.group(1) + "remind me " + (kal ? "tomorrow " : "") + "at " + clock + ap + who;
         }
-        return t;
+        if (en != null) return c.group(1) + "remind me " + (kal ? "tomorrow " + en : en.equals("night") ? "tonight" : en.equals("morning") ? "in the morning" : "this " + en) + who;
+        return c.group(1) + "remind me " + (kal ? "tomorrow" : "this evening") + who;
+    }
+
+    /** "ek ghanta baad ravi ko message karo ki …" → "after 1 hour ravi ko message karo ki …" (read by {@link ScheduledMessages}). */
+    private static String afterHours(String t) {
+        java.util.regex.Matcher m = HI_AFTER.matcher(t);
+        if (!m.find()) return t;
+        String n = m.group(2);
+        for (int i = 0; i < HI_NUM.length; i += 2) if (HI_NUM[i].equals(n)) n = HI_NUM[i + 1];
+        boolean hours = m.group(3).startsWith("ghant");
+        if (n.startsWith("a")) { n = hours ? "30" : null; hours = false; } // "aadha ghanta": half an hour
+        if (n == null) return t;
+        return m.group(1) + "after " + n + (!hours ? " minutes " : "1".equals(n) ? " hour " : " hours ") + t.substring(m.end());
+    }
+
+    /** "iravai aidu" → "25". */
+    private static String teluguTens(String t) {
+        java.util.regex.Matcher m = TE_TENS.matcher(t);
+        if (!m.find()) return t;
+        StringBuffer b = new StringBuffer();
+        do {
+            String tens = m.group(1);
+            int v = tens.startsWith("i") ? 20 : tens.startsWith("m") ? 30 : tens.startsWith("n") ? 40 : 50;
+            for (int i = 0; i < TE_UNITS.length; i++) if (TE_UNITS[i].equals(m.group(2))) v += TE_UNIT_VALUES[i];
+            m.appendReplacement(b, String.valueOf(v));
+        } while (m.find());
+        m.appendTail(b);
+        return b.toString();
     }
 }

@@ -36,7 +36,7 @@ final class Extra12 {
     private static final Pattern TE_DATE_ON = Pattern.compile("^(?:(vachhe|vache|vacche|vachche|vachey|vachchey|next|coming|ee|e|ii|this) )?" + TE_DAY
             + "(?: (?:na|ki|nadu|naadu|roju))? (?:date|tedi|tedhi|thedi|thedhi|teedi) (?:entha|enta|enti|emiti|yenti|ento|entho|enni|enthi)$");
 
-    private static final String CLOCK = "(\\d{1,2})(?:[:.](\\d{2}))?";
+    private static final String CLOCK = "(\\d{1,2})(?:[:. ](\\d{2}))?"; // "5:30", "5.30", "5 30" (the dot is often gone by now)
     private static final Pattern EN_UNTIL = Pattern.compile("^(?:how many (?:hours|minutes|hours and minutes)|how long|how much(?: more)? time)(?: (?:is it|is there|are there|is left|are left|do i have|left|more|now))? (?:until|till|til|to|before) (?:it(?:'s| is) )?"
             + "(?:" + CLOCK + "(?: ?(am|pm|a m|p m|o'clock|o clock|oclock))?|(noon|midday|midnight))(?: (?:today|tonight|this evening|this morning))?$"
             + "|^(?:time|hours|minutes)(?: left)? (?:until|till|to) (?:" + CLOCK + "(?: ?(am|pm|a m|p m|o'clock|o clock|oclock))?|(noon|midday|midnight))$");
@@ -56,10 +56,14 @@ final class Extra12 {
     private static final Pattern TE_LEAP = Pattern.compile("^(ee|e|ii|ee samvatsaram|ee samvathsaram|ee year|ee edadi|\\d{4}) (?:samvatsaram |year |edadi )?leap year (?:aa|ah|na|ena|aaa|ayyindaa|avutunda)$");
     private static final Pattern NEXT_LEAP = Pattern.compile("^(?:when(?:'s|s| is)|which (?:year )?is) the next leap year$|^next leap year (?:kab hai|kab hoga|kaunsa hai|eppudu|enti|when)$|^(?:agla|agle) leap year kab (?:hai|hoga|aayega)$");
 
+    private static final Pattern SPLIT_YEAR = Pattern.compile("\\b(1[6-9]|20) ([0-9]{2})(?=$| a | ko | leap| was| be| na| ki| e | ye | emi )");
+
     /** {type, target, message} for {@link Everyday#parse}, or null. */
     static String[] parse(String t) {
         if (t == null || t.isEmpty() || t.length() > 80) return null;
         if (t.matches(".*\\b(?:nineteen|twenty|two thousand)\\b.*") && t.matches(".*\\b(?:leap|day|din|roju|vaaram|varam)\\b.*")) t = years(t);
+        // Number words already turned into digits say a year in two halves: "15 august 19 47", "is 20 28 a leap year".
+        if (t.matches(".*\\b(?:leap|day|din|roju|vaaram|varam)\\b.*")) t = SPLIT_YEAR.matcher(t).replaceAll("$1$2");
         Matcher m;
         if ((m = EN_DATE_ON.matcher(t)).matches() || (m = HI_DATE_ON.matcher(t)).matches() || (m = TE_DATE_ON.matcher(t)).matches()) {
             String when = null, day = null;

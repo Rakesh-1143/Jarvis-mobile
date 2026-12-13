@@ -356,7 +356,7 @@ final class Spoken {
         // (Each idiom is only looked for when its key word is in the sentence: the same result, fewer regex passes.)
         boolean half = s.contains("half");
         if (half) s = HOUR_AND_HALF.matcher(s).replaceAll(" 90 minutes ");
-        if (half) s = ONE_AND_HALF_HOURS.matcher(s).replaceAll(" 90 minutes ");
+        if (half || s.contains("1.5")) s = ONE_AND_HALF_HOURS.matcher(s).replaceAll(" 90 minutes "); // "1.5 hours" has no "half"
         if (half) s = HALF_AN_HOUR.matcher(s).replaceAll(" 30 minutes ");
         if (s.contains("quarter")) s = QUARTER_HOUR.matcher(s).replaceAll(" 15 minutes ");
         if (s.contains("couple")) s = COUPLE.matcher(s).replaceAll(" 2 $1 ");

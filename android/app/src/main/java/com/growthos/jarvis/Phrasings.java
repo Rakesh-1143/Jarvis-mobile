@@ -24,6 +24,8 @@ final class Phrasings {
     private static final String MSG = "((?:i|i'm|im|i'll|ill|i am|i've|we|we're|we'll|my|our|reached|coming|running|on my way)\\b.*|(?:call|ring)\\s+me\\b.*)";
     /** A time after "give a call to ravi": a reminder to call, never a call now. */
     private static final String LATER = "((?:tomorrow|today|tonight|in\\s+\\d+|at\\s+\\d+|after\\s+\\d+)\\b.*)";
+    /** Who "call … today" is for: a name of one or two words, never a phone setting ("ring alarm", "phone silent"). */
+    private static final String CALLEE = "((?!(?:me|him|her|them|us|back|of|silent|silence|lock|tone|mode|off|on|restart|reboot|vibrate|vibration|charge|charging|recording|alarms?|dnd|mute|unmute|ringer|ringtone|switch|shut|battery|screen|volume|logs?|history|waiting|settings|bell|data|wifi|hotspot|bluetooth|torch|power)\\b)[a-z]+(?:\\s+(?!(?:tomorrow|today|tonight|in|at|after|on|this|later)\\b)[a-z]+)??)";
     private static final String THINGS = "(torch|flashlight|flash light|wifi|wi-fi|bluetooth|hotspot|mobile data|data|location|gps|dnd|do not disturb|airplane mode|flight mode|dark mode|battery saver)";
     private static final String[][] RULES = {
             {"^give\\s+(.+?)\\s+a\\s+(?:call|ring|buzz)$", "call $1"},
@@ -84,6 +86,11 @@ final class Phrasings {
             {"^call\\s+of\\s+duty(?:\\s+mobile)?$", "open call of duty"},
             // "call ravi at 5 pm" / "call amma in 10 minutes": a reminder to call then, never a call now to "ravi at 5 pm"
             // (never "phone silent at 10 pm" / "ring alarm at 6": not a person; "call ravi at 5 pm on whatsapp" keeps "on whatsapp" with the call; "... sharp" is dropped; "... and turn on wifi" is left to the usual call, which asks first)
+            // "call ravi today" / "call ravi in the morning" / "call ravi this evening": a reminder to call then (bare "today" is this evening)
+            {"^(?:call|ring|phone)\\s+" + CALLEE + "\\s+(?:later\\s+)?today$", "remind me this evening to call $1"},
+            {"^(?:call|ring|phone)\\s+" + CALLEE + "\\s+(?:today|this)\\s+(morning|afternoon|evening)$", "remind me this $2 to call $1"},
+            {"^(?:call|ring|phone)\\s+" + CALLEE + "\\s+(in\\s+the\\s+(?:morning|afternoon|evening)|at\\s+night|in\\s+the\\s+night)$", "remind me $2 to call $1"},
+            {"^(?:call|ring|phone)\\s+" + CALLEE + "\\s+today\\s+night$", "remind me tonight to call $1"},
             {"^(?:call|ring|phone)\\s+((?!(?:me|him|her|them|us|back|of|silent|silence|lock|tone|mode|off|on|restart|reboot|vibrate|vibration|charge|charging|recording|alarms?|dnd|mute|unmute|ringer|ringtone|switch|shut|battery|screen|volume|logs?|history|waiting|settings|bell|data|wifi|hotspot|bluetooth|torch|power)\\b)[a-z]+(?:\\s+(?!(?:tomorrow|today|tonight|in|at|after|on)\\b)[a-z]+)??)\\s+on\\s+(whatsapp|whats app|video|speaker)\\s+(?!.*\\b(?:and|then|aur|phir)\\b)(?!.*\\bon\\s+(?!(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)\\b))" + LATER + "$", "remind me $3 to call $1 on $2"},
             {"^(?:call|ring|phone)\\s+((?!(?:me|him|her|them|us|back|of|silent|silence|lock|tone|mode|off|on|restart|reboot|vibrate|vibration|charge|charging|recording|alarms?|dnd|mute|unmute|ringer|ringtone|switch|shut|battery|screen|volume|logs?|history|waiting|settings|bell|data|wifi|hotspot|bluetooth|torch|power)\\b)[a-z]+(?:\\s+(?!(?:tomorrow|today|tonight|in|at|after|on)\\b)[a-z]+)??)\\s+(?!.*\\b(?:and|then|aur|phir)\\b)((?:tomorrow|today|tonight|in\\s+\\d+|at\\s+\\d+|after\\s+\\d+)\\b.*?)\\s+on\\s+(whatsapp|whats app|video|speaker)$", "remind me $2 to call $1 on $3"},
             {"^(video|whatsapp|whats app)\\s+call\\s+((?!(?:me|him|her|them|us|back|of|silent|silence|lock|tone|mode|off|on|restart|reboot|vibrate|vibration|charge|charging|recording|alarms?|dnd|mute|unmute|ringer|ringtone|switch|shut|battery|screen|volume|logs?|history|waiting|settings|bell|data|wifi|hotspot|bluetooth|torch|power)\\b)[a-z]+(?:\\s+(?!(?:tomorrow|today|tonight|in|at|after|on)\\b)[a-z]+)??)\\s+(?!.*\\b(?:and|then|aur|phir)\\b)(?!.*\\bon\\s+(?!(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)\\b))" + LATER + "$", "remind me $3 to $1 call $2"},
