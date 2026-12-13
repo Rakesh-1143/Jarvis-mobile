@@ -519,18 +519,11 @@ final class CommandRunner {
                 return;
             }
             case MEDIA: {
-                int key = "pause".equals(c.target) ? android.view.KeyEvent.KEYCODE_MEDIA_PAUSE : "next".equals(c.target) ? android.view.KeyEvent.KEYCODE_MEDIA_NEXT
-                        : "previous".equals(c.target) ? android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS : "forward".equals(c.target) ? android.view.KeyEvent.KEYCODE_MEDIA_FAST_FORWARD
-                        : "rewind".equals(c.target) ? android.view.KeyEvent.KEYCODE_MEDIA_REWIND : android.view.KeyEvent.KEYCODE_MEDIA_PLAY;
                 s.remember(heard, "media " + c.target);
-                // After Jarvis finishes speaking, so the video's sound focus is back.
-                s.main.postDelayed(() -> {
-                    AudioManager am = (AudioManager) s.getSystemService(android.content.Context.AUDIO_SERVICE);
-                    if (am != null) {
-                        am.dispatchMediaKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, key));
-                        am.dispatchMediaKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, key));
-                    }
-                }, 300);
+                // After Jarvis gives the sound back; the playing app's own media session, whatever the app (MediaKeys).
+                final String what = c.target;
+                s.main.postDelayed(() -> MediaKeys.send(s, what), 300);
+                // (pause is checked again at 0.8 s and 2 s: some apps start again by themselves)
                 s.endInteraction();
                 return;
             }

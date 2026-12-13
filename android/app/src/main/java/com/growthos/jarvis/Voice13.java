@@ -48,10 +48,15 @@ final class Voice13 {
             + "(?: (?:for|over|in))? (\\d+(?:\\.\\d+)?)\\s*(years?|yrs?|months?)(?: please| boss| jarvis)*$");
 
     /** {"INFO", "voice13:...", payload} or null. */
+    /** "pause youtube", "resume spotify", "pause the reel": the playing media, whatever the app (MediaKeys). */
+    static final Pattern PAUSE_APP = Pattern.compile("^(?:please |jarvis |)(pause|stop|resume|unpause) (?:the |my |)(?:youtube|spotify|instagram|netflix|hotstar|jiohotstar|prime video|jiocinema|jiosaavn|saavn|gaana|wynk|mx player|vlc|reel|reels|short|shorts|podcast|audiobook|movie|film|episode|playback)(?: please)?$");
+
     static String[] parse(String t) {
         if (t == null || t.isEmpty()) return null;
         if (ALOUD_OFF.matcher(t).matches()) return new String[]{"INFO", "voice13:aloud_off", ""};
         if (ALOUD_ON.matcher(t).matches()) return new String[]{"INFO", "voice13:aloud_on", ""};
+        Matcher pm = PAUSE_APP.matcher(t);
+        if (pm.matches()) return new String[]{"MEDIA", pm.group(1).startsWith("p") || pm.group(1).startsWith("s") ? "pause" : "play", ""};
         String app = closeApp(t);
         if (app != null) return new String[]{"CLOSE_APP", app, ""};
         Matcher m = EMI.matcher(t.replace(",", ""));

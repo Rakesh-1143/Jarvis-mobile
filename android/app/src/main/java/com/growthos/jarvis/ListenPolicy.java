@@ -45,7 +45,9 @@ final class ListenPolicy {
      * filter on all the time: the room's noise is the bigger problem there.
      */
     static boolean filters(boolean jarvisTalkingOrListening, boolean musicActive, int audioMode, boolean noisyPlace) {
-        return noisyPlace || jarvisTalkingOrListening || musicActive || audioMode != MODE_NORMAL;
+        // Not for music or a video while waiting: the phone's filters can't remove another app's sound from this kind
+        // of mic, but they do bend the voice enough that "Hey Jarvis" was missed over a playing video (Moto G31).
+        return noisyPlace || jarvisTalkingOrListening || audioMode != MODE_NORMAL;
     }
 
     /**

@@ -25,7 +25,7 @@ adb install -r -g app/build/outputs/apk/androidTest/debug/app-debug-androidTest.
 
 run_tests() { # class
   adb shell am instrument -w -r -e class "$PKG.$1" "$PKG.test/androidx.test.runner.AndroidJUnitRunner" > "$OUT/$1.txt" 2>&1
-  cat "$OUT/$1.txt" | grep -E "jarvis-perf|OK \(|FAILURES|Tests run|AssumptionViolated|Error|at com.growthos" | head -40
+  grep -E "jarvis-perf|OK \(|FAILURES|Tests run|AssumptionViolated|Assumption|Error|at com.growthos" "$OUT/$1.txt" | head -40
   if grep -q "^OK (" "$OUT/$1.txt" && ! grep -q "FAILURES!!!" "$OUT/$1.txt"; then note "$1: passed"; else fail "$1 failed (see $OUT/$1.txt)"; fi
   grep -o "jarvis-perf=[a-z_]*=[0-9-]*" "$OUT/$1.txt" | sed 's/jarvis-perf=//' >> "$OUT/numbers.txt" || true
 }
