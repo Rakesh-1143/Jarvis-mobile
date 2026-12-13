@@ -52,4 +52,15 @@ public class RoundThirteenVoiceTest {
         assertEquals("REMINDER +600 reminder", said("remind me in 10 minutes to"));
         assertEquals("REMINDER +600 call mom", said("remind me in 10 minutes to call mom"));
     }
+
+    @Test public void hindiAndTeluguHangUp() {
+        for (String s : new String[]{"call cut karo", "call kaat do", "phone kaat do", "call band karo", "phone rakh do", "call cut cheyi",
+                "call kat do", "call cut kar do", "call disconnect karo", "hey jarvis call cut karo", "ye call kaat do please"})
+            assertEquals(s, "CALL_CONTROL end ", said(s));
+        // calls to people stay calls
+        assertEquals(VoiceCommand.Type.CALL, VoiceCommand.parse("ravi ko call karo").type);
+        assertEquals("ravi", VoiceCommand.parse("ravi ko call karo").target);
+        assertEquals("CALL ravi ", said("call ravi"));
+        assertEquals("CALL kat ", said("call kat")); // a friend called Kat
+    }
 }

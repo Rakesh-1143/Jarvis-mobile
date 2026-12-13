@@ -126,6 +126,23 @@ final class Voice13 {
         s.say("Okay Boss, I'll read new WhatsApp and text messages aloud as they come. Say stop reading messages to turn it off.", done);
     }
 
+    // ---------- Hindi / Telugu "hang up" ----------
+
+    private static final String DO = "(?: (?:karo|kar do|kardo|kar dijiye|kar dena|kar|do|de do|dedo|dijiye|dena|de|chey|cheyi|cheyyi|cheyyandi|cheyandi|chesey|chey ra|pettu|pettey|pettandi))*";
+    private static final String DO1 = DO.substring(0, DO.length() - 1) + "+";
+    private static final Pattern END_CALL_SAID = Pattern.compile("^(?:hey jarvis |jarvis |please |)(?:(?:ye |yeh |is |ee |)(?:"
+            + "(?:call|phone|kol) (?:cut|cut off|disconnect|end|kaato|katto)" + DO
+            + "|(?:call|phone|kol) (?:kat|kaat|katt|khatam|khatm)" + DO1 // "call kat" alone may be a friend called Kat
+            + "|call (?:band|bandh|rakh|rakho)" + DO1
+            + "|phone (?:rakh|rakho|neeche rakh)" + DO1
+            + "))(?: please| jarvis| boss| na)*$");
+
+    /** "call cut karo", "call kaat do", "phone rakh do", "call cut cheyi": "end the call"; other words come back as they were. */
+    static String endCall(String t) {
+        if (t == null || t.isEmpty() || !(t.contains("call") || t.contains("phone") || t.contains("kol"))) return t;
+        return END_CALL_SAID.matcher(t).matches() ? "end the call" : t;
+    }
+
     // ---------- copy here, paste there ----------
 
     private static final Pattern COPY_PASTE = Pattern.compile("^(copy .+?)\\s+and\\s+(?:then\\s+)?paste(?:\\s+(?:it|this|that|them))?\\s+(?:in|into|on|to|inside|in to)\\s+(?:the\\s+|my\\s+)?(.+?)(?:\\s+app)?$");

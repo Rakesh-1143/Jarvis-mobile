@@ -105,6 +105,7 @@ final class HeardCleanup {
             t = TOMORROW_EVENING.matcher(t).replaceAll("$1 $2 pm tomorrow");
         }
         t = WHATS_APP.matcher(t).replaceAll("whatsapp");
+        t = Voice13.endCall(t); // "call cut karo", "phone kaat do", "call cut cheyi": hang up, never a call to "cut karo"
         return t;
     }
 }
