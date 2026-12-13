@@ -87,6 +87,7 @@ final class Everyday {
         if (more != null) return more;
         String[] handy = HandyVoice.parse(t); if (handy != null) return handy; // Hindi/Telugu shopping list, "light on karo", "pause the timer", "every 2 hours"
         String[] daily = Daily12.parse(t); if (daily != null) return daily; // "good night jarvis", "shubh ratri", "alarm kitne baje hai", "give me some examples"
+        String[] extra = Extra12.parse(t); if (extra != null) return extra; // "what date is next friday", "6 baje mein kitna time hai", "what day was 15 august 1947", "is 2028 a leap year"
         if (STORAGE.matcher(t).matches()) return new String[]{"INFO", "storage", ""};
         if (TIMER_LEFT.matcher(t).matches()) return new String[]{"INFO", "timer_left", ""};
         if (REPEAT_ONE.matcher(t).matches()) return new String[]{"INFO", "repeat_song:one", ""};

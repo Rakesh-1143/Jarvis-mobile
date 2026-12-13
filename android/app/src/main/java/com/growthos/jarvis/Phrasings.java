@@ -83,7 +83,11 @@ final class Phrasings {
             {"^(?:give|put|place)\\s+a\\s+(?:phone\\s+)?call\\s+to\\s+(?!.*\\b(?:later|tomorrow|tonight|today|baad mein|kal)\\b)(.+)$", "call $1"},
             {"^call\\s+of\\s+duty(?:\\s+mobile)?$", "open call of duty"},
             // "call ravi at 5 pm" / "call amma in 10 minutes": a reminder to call then, never a call now to "ravi at 5 pm"
-            {"^(?:call|ring|phone)\\s+((?!(?:me|him|her|them|us|back|of)\\b)[a-z]+(?:\\s+(?!(?:tomorrow|today|tonight|in|at|after)\\b)[a-z]+)??)\\s+" + LATER + "$", "remind me $2 to call $1"},
+            // (never "phone silent at 10 pm" / "ring alarm at 6": not a person; "call ravi at 5 pm on whatsapp" keeps "on whatsapp" with the call; "... sharp" is dropped; "... and turn on wifi" is left to the usual call, which asks first)
+            {"^(?:call|ring|phone)\\s+((?!(?:me|him|her|them|us|back|of|silent|silence|lock|tone|mode|off|on|restart|reboot|vibrate|vibration|charge|charging|recording|alarms?|dnd|mute|unmute|ringer|ringtone|switch|shut|battery|screen|volume|logs?|history|waiting|settings|bell|data|wifi|hotspot|bluetooth|torch|power)\\b)[a-z]+(?:\\s+(?!(?:tomorrow|today|tonight|in|at|after|on)\\b)[a-z]+)??)\\s+on\\s+(whatsapp|whats app|video|speaker)\\s+(?!.*\\b(?:and|then|aur|phir)\\b)(?!.*\\bon\\s+(?!(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)\\b))" + LATER + "$", "remind me $3 to call $1 on $2"},
+            {"^(?:call|ring|phone)\\s+((?!(?:me|him|her|them|us|back|of|silent|silence|lock|tone|mode|off|on|restart|reboot|vibrate|vibration|charge|charging|recording|alarms?|dnd|mute|unmute|ringer|ringtone|switch|shut|battery|screen|volume|logs?|history|waiting|settings|bell|data|wifi|hotspot|bluetooth|torch|power)\\b)[a-z]+(?:\\s+(?!(?:tomorrow|today|tonight|in|at|after|on)\\b)[a-z]+)??)\\s+(?!.*\\b(?:and|then|aur|phir)\\b)((?:tomorrow|today|tonight|in\\s+\\d+|at\\s+\\d+|after\\s+\\d+)\\b.*?)\\s+on\\s+(whatsapp|whats app|video|speaker)$", "remind me $2 to call $1 on $3"},
+            {"^(video|whatsapp|whats app)\\s+call\\s+((?!(?:me|him|her|them|us|back|of|silent|silence|lock|tone|mode|off|on|restart|reboot|vibrate|vibration|charge|charging|recording|alarms?|dnd|mute|unmute|ringer|ringtone|switch|shut|battery|screen|volume|logs?|history|waiting|settings|bell|data|wifi|hotspot|bluetooth|torch|power)\\b)[a-z]+(?:\\s+(?!(?:tomorrow|today|tonight|in|at|after|on)\\b)[a-z]+)??)\\s+(?!.*\\b(?:and|then|aur|phir)\\b)(?!.*\\bon\\s+(?!(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)\\b))" + LATER + "$", "remind me $3 to $1 call $2"},
+            {"^(?:call|ring|phone)\\s+((?!(?:me|him|her|them|us|back|of|silent|silence|lock|tone|mode|off|on|restart|reboot|vibrate|vibration|charge|charging|recording|alarms?|dnd|mute|unmute|ringer|ringtone|switch|shut|battery|screen|volume|logs?|history|waiting|settings|bell|data|wifi|hotspot|bluetooth|torch|power)\\b)[a-z]+(?:\\s+(?!(?:tomorrow|today|tonight|in|at|after|on)\\b)[a-z]+)??)\\s+(?!.*\\b(?:and|then|aur|phir)\\b)(?!.*\\bon\\s+(?!(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)\\b))((?:tomorrow|today|tonight|in\\s+\\d+|at\\s+\\d+|after\\s+\\d+)\\b.*?)(?:\\s+sharp)?$", "remind me $2 to call $1"},
             {"^(?:add|put|write)\\s+(.+?)\\s+(?:to|on|in|into|onto)\\s+(?:the\\s+|my\\s+)?list$", "add $1 to my shopping list"},
             {"^(?:remove|delete|take|cross|strike)\\s+(.+?)\\s+(?:off|from|out of)\\s+(?:the\\s+|my\\s+)?list$", "remove $1 from my shopping list"},
             {"^(?:call|dial|ring|phone)\\s+(?:to\\s+)?(.+?)'s\\s+(?:(?:mobile|phone|cell)\\s+)?(?:number|mobile|phone|cell)$", "call $1"},
@@ -145,10 +149,17 @@ final class Phrasings {
             {"^(?:make|take|write|add)\\s+a\\s+note\\s+to\\s+(?!my\\b|the\\b|list\\b)(.+)$", "take a note $1"}};
     private static final Pattern[] PATTERNS = new Pattern[RULES.length];
     static { for (int i = 0; i < RULES.length; i++) PATTERNS[i] = Pattern.compile(RULES[i][0]); }
+    /** For each first letter of a sentence, the rules that can match it, in order (the rest cannot, so they are skipped). */
+    private static final int[][] BY_FIRST;
+    static {
+        String[] firsts = new String[RULES.length];
+        for (int i = 0; i < RULES.length; i++) firsts[i] = RuleFirstChars.of(RULES[i][0]);
+        BY_FIRST = RuleFirstChars.index(firsts);
+    }
 
     /** The plain command for this sentence, or the sentence unchanged. */
     static String rewrite(String t) {
-        for (int i = 0; i < RULES.length; i++) {
+        for (int i : RuleFirstChars.rulesFor(BY_FIRST, t)) {
             Matcher m = PATTERNS[i].matcher(t);
             if (m.matches()) return m.replaceFirst(RULES[i][1]).trim();
         }

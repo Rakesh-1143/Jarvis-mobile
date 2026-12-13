@@ -79,6 +79,13 @@ final class SpokenEveryday {
     };
     private static final Pattern[] PATTERNS = new Pattern[RULES.length];
     static { for (int i = 0; i < RULES.length; i++) PATTERNS[i] = Pattern.compile(RULES[i][0]); }
+    /** For each first letter, the rules that can match a sentence starting with it, in order (see RuleFirstChars). */
+    private static final int[][] BY_FIRST;
+    static {
+        String[] firsts = new String[RULES.length];
+        for (int i = 0; i < RULES.length; i++) firsts[i] = RuleFirstChars.of(RULES[i][0]);
+        BY_FIRST = RuleFirstChars.index(firsts);
+    }
 
     private static final Pattern BARE_WORD = Pattern.compile("^(?:silent|vibrate|lock)$");
 
@@ -86,7 +93,7 @@ final class SpokenEveryday {
     static VoiceCommand parse(String t) {
         if (t == null || t.isEmpty()) return null;
         if (NowPlaying.asks(t)) return new VoiceCommand(VoiceCommand.Type.INFO, "now_playing", ""); // "what song is this", "kaunsa gaana chal raha hai"
-        for (int i = 0; i < PATTERNS.length; i++) {
+        for (int i : RuleFirstChars.rulesFor(BY_FIRST, t)) {
             Matcher m = PATTERNS[i].matcher(t);
             if (!m.matches()) continue;
             String type = RULES[i][1], target = RULES[i][2], message = RULES[i][3];

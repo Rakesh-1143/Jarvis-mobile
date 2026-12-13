@@ -23,6 +23,7 @@ final class EverydayJobs {
                 if (c.target.startsWith("fun:")) { FunVoiceJobs.run(s, heard, c.target, c.message, done); return; }
                 if (c.target.startsWith("handy:")) { s.remember(heard, c.target.substring(6)); s.say(HandyVoice.answer(c.target, c.message), done); return; }
                 if (c.target.startsWith("daily12:")) { Daily12Jobs.run(s, heard, c.target, done); return; }
+                if (c.target.startsWith("extra12:")) { s.remember(heard, c.target.substring(8)); s.say(Extra12.answer(c.target, c.message, java.time.LocalDateTime.now()), done); return; }
                 if (c.target.startsWith("more:")) { s.remember(heard, c.target.substring(5)); s.say(MoreAnswers.answer(c.target, heard, java.time.LocalDate.now()), done); return; }
                 if (c.target.equals("now_playing")) { s.remember(heard, "now playing"); s.say(NowPlaying.tell(s), done); return; }
                 if (c.target.startsWith("shuffle:") || c.target.startsWith("repeat_song:")) {

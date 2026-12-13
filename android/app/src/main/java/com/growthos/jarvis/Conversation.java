@@ -185,7 +185,8 @@ final class Conversation {
             return;
         }
         // Conversation mode also hears the TV and other people: a short sentence that is no command is ignored.
-        if (s.sessionListen && c.type == VoiceCommand.Type.UNKNOWN && !ActiveSession.worthAnswering(text, false)) {
+        // A bare "good night" there is most likely people saying it to each other (not "good night jarvis").
+        if (s.sessionListen && (c.type == VoiceCommand.Type.UNKNOWN && !ActiveSession.worthAnswering(text, false) || Daily12.overheard(c, text))) {
             s.remember(text, "ignored in conversation mode (not a command)");
             s.pending.clear();
             s.endInteraction();

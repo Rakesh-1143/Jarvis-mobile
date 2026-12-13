@@ -59,6 +59,16 @@ final class Daily12 {
         return null;
     }
 
+    /**
+     * True for a bare "good night" / "shubh ratri" heard in conversation mode without Jarvis's name: at bedtime that is
+     * people saying it to each other or the TV, so it is not answered there ("good night jarvis" still is).
+     */
+    static boolean overheard(VoiceCommand c, String heard) {
+        if (c == null || c.type != VoiceCommand.Type.INFO || !"daily12:night".equals(c.target)) return false;
+        String h = heard == null ? "" : heard.toLowerCase(Locale.ROOT);
+        return !h.matches(".*\\b(?:jarvis|kalki)\\b.*");
+    }
+
     /** Six things to try, round 12 ones among them. */
     static final String EXAMPLES_ANSWER = "Boss, try these: start a stopwatch. Count down from 10. Set a pasta timer for 15 minutes. "
             + "What is the tip on 800 at 10 percent. Split 1200 between 4. Add milk to my shopping list. "

@@ -91,10 +91,11 @@ final class FunVoice {
         if (t == null) return null;
         String[] timer = namedTimer(t);
         if (timer != null) return timer[1].isEmpty() ? new String[]{"TIMER", timer[0], ""} : new String[]{"INFO", "fun:timer:" + timer[0], timer[1]};
-        if (SW_START.matcher(t).matches()) return info("fun:sw:start");
-        if (SW_STOP.matcher(t).matches()) return info("fun:sw:stop");
-        if (SW_CHECK.matcher(t).matches()) return info("fun:sw:check");
-        if (SW_RESET.matcher(t).matches()) return info("fun:sw:reset");
+        boolean sw = t.contains("watch"); // every stopwatch wording has "stopwatch" or "stop watch": skip the four big patterns otherwise
+        if (sw && SW_START.matcher(t).matches()) return info("fun:sw:start");
+        if (sw && SW_STOP.matcher(t).matches()) return info("fun:sw:stop");
+        if (sw && SW_CHECK.matcher(t).matches()) return info("fun:sw:check");
+        if (sw && SW_RESET.matcher(t).matches()) return info("fun:sw:reset");
         Matcher m = COUNTDOWN.matcher(t);
         if (m.matches()) {
             String n = null;

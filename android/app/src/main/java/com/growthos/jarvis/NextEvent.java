@@ -23,6 +23,9 @@ import java.util.regex.Pattern;
  * message the thing asked about ("meeting", "dentist appointment"). Read on the phone, no internet needed.
  */
 final class NextEvent {
+    /** "what time is my meeting with ravi" (compiled once, not for every sentence). */
+    private static final Pattern WITH_PERSON = Pattern.compile("^(.+?\\s+(?:meeting|appointment|call|interview|session))\\s+with\\s+([a-z][a-z' ]{0,30})$");
+    private static final Pattern DR = Pattern.compile("\\bdr\\b");
     private NextEvent() { }
 
     static final long LOOK_AHEAD_MS = 60L * 24 * 3600 * 1000;
@@ -41,7 +44,7 @@ final class NextEvent {
     /** CALENDAR "next" with the thing asked about, or null. */
     static VoiceCommand parse(String t) {
         // "what time is my meeting with ravi": the person is looked for in the title too.
-        Matcher with = Pattern.compile("^(.+?\\s+(?:meeting|appointment|call|interview|session))\\s+with\\s+([a-z][a-z' ]{0,30})$").matcher(t);
+        Matcher with = WITH_PERSON.matcher(t);
         String who = with.matches() ? with.group(2).trim() : "";
         Matcher m = ASK.matcher(with.matches() ? with.group(1) : t);
         if (!m.matches()) return null;
@@ -114,7 +117,7 @@ final class NextEvent {
     /** The word in the title; "doctor" also matches "Dr" ("Dr Rao checkup"). */
     private static boolean has(String title, String w) {
         if (title.contains(w)) return true;
-        return (w.equals("doctor") || w.equals("doctors")) && Pattern.compile("\\bdr\\b").matcher(title).find();
+        return (w.equals("doctor") || w.equals("doctors")) && DR.matcher(title).find();
     }
 
     /** "Boss, your next meeting is Standup at 10:30 AM today." */

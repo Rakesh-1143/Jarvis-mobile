@@ -113,9 +113,9 @@ final class Lists {
             for (java.util.Iterator<String> it = o.keys(); it.hasNext(); ) {
                 String k = it.next();
                 JSONArray a = o.getJSONArray(k);
-                List<String> l = new ArrayList<>();
-                for (int i = 0; i < a.length(); i++) l.add(a.getString(i));
-                out.put(k, l);
+                // Lists saved before round 12 as "the" / "my" ("add milk to the list") now read as the shopping list.
+                List<String> l = out.computeIfAbsent(k.matches("(?:the|my|a|our|this|that|your)") ? "shopping" : k, x -> new ArrayList<>());
+                for (int i = 0; i < a.length(); i++) if (!contains(l, a.getString(i))) l.add(a.getString(i));
             }
         } catch (Exception ex) { ErrorLog.ignored("Lists.load", ex); /* unreadable: start fresh */ }
         return out;

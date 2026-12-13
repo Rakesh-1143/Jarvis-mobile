@@ -243,6 +243,13 @@ final class Spoken {
     };
     private static final Pattern[] RULE_PATTERNS = new Pattern[RULES.length];
     static { for (int i = 0; i < RULES.length; i++) RULE_PATTERNS[i] = Pattern.compile((String) RULES[i][0]); }
+    /** For each first letter, the Telugu rules that can match a sentence starting with it, in order (see RuleFirstChars). */
+    private static final int[][] RULES_BY_FIRST;
+    static {
+        String[] firsts = new String[RULES.length];
+        for (int i = 0; i < RULES.length; i++) firsts[i] = RuleFirstChars.of((String) RULES[i][0]);
+        RULES_BY_FIRST = RuleFirstChars.index(firsts);
+    }
 
     /** English command for a Telugu-English sentence, or the sentence unchanged when no rule fits. */
     private static final Pattern REPEAT_TE = Pattern.compile("^(?:(\\d|rendu|moodu|mudu|naalugu|aidu)\\s+(?:sarlu|saarlu|sarle|times)\\s+(.+)|(.+?)\\s+(\\d|rendu|moodu|mudu|naalugu|aidu)\\s+(?:sarlu|saarlu|sarle))$");
@@ -280,7 +287,7 @@ final class Spoken {
         s = SPACES.matcher(s).replaceAll(" ").trim();
         // "whatsapp lo ravi ki hi pampu": messages go by WhatsApp anyway, and "whatsapp lo" is not part of the name.
         s = WHATSAPP_LO.matcher(s).replaceFirst("");
-        for (int i = 0; i < RULES.length; i++) {
+        for (int i : RuleFirstChars.rulesFor(RULES_BY_FIRST, s)) {
             Matcher m = RULE_PATTERNS[i].matcher(s);
             if (m.matches()) return SPACES.matcher(m.replaceFirst((String) RULES[i][1])).replaceAll(" ").trim();
         }
@@ -346,19 +353,23 @@ final class Spoken {
     private static String numbersUncached(String t) {
         String s = " " + t.toLowerCase(Locale.ROOT) + " ";
         // Idioms first, while they are still words.
-        s = HOUR_AND_HALF.matcher(s).replaceAll(" 90 minutes ");
-        s = ONE_AND_HALF_HOURS.matcher(s).replaceAll(" 90 minutes ");
-        s = HALF_AN_HOUR.matcher(s).replaceAll(" 30 minutes ");
-        s = QUARTER_HOUR.matcher(s).replaceAll(" 15 minutes ");
-        s = COUPLE.matcher(s).replaceAll(" 2 $1 ");
-        s = AN_HOUR.matcher(s).replaceAll(" 1 hour ");
-        s = A_MINUTE.matcher(s).replaceAll(" 1 minute ");
-        // twenty five → 25
+        // (Each idiom is only looked for when its key word is in the sentence: the same result, fewer regex passes.)
+        boolean half = s.contains("half");
+        if (half) s = HOUR_AND_HALF.matcher(s).replaceAll(" 90 minutes ");
+        if (half) s = ONE_AND_HALF_HOURS.matcher(s).replaceAll(" 90 minutes ");
+        if (half) s = HALF_AN_HOUR.matcher(s).replaceAll(" 30 minutes ");
+        if (s.contains("quarter")) s = QUARTER_HOUR.matcher(s).replaceAll(" 15 minutes ");
+        if (s.contains("couple")) s = COUPLE.matcher(s).replaceAll(" 2 $1 ");
+        if (s.contains(" an hour ")) s = AN_HOUR.matcher(s).replaceAll(" 1 hour ");
+        if (s.contains(" a minute ")) s = A_MINUTE.matcher(s).replaceAll(" 1 minute ");
+        // twenty five → 25 (every tens word ends in "ty")
         Matcher m = COMPOUND.matcher(s);
         StringBuffer b = new StringBuffer();
-        while (m.find()) m.appendReplacement(b, String.valueOf(index(TENS, m.group(1)) * 10 + index(UNITS, m.group(2))));
-        m.appendTail(b);
-        s = b.toString();
+        if (s.contains("ty")) {
+            while (m.find()) m.appendReplacement(b, String.valueOf(index(TENS, m.group(1)) * 10 + index(UNITS, m.group(2))));
+            m.appendTail(b);
+            s = b.toString();
+        }
         // Each word on its own: the digits put in are never words, so one pass equals one pass per word.
         m = NUMBER_WORD.matcher(s);
         if (m.find()) {
@@ -376,7 +387,7 @@ final class Spoken {
         s = multiply(s, TIMES_THOUSAND, 1000);
         s = multiply(s, TIMES_LAKH, 100000);
         // "a minute and a half" = 90 seconds, "2 and a half minutes" = 150 seconds, "3 and a half hours" = 210 minutes.
-        s = MINUTE_AND_HALF.matcher(s).replaceAll(" 90 seconds ");
+        if (s.contains("half")) s = MINUTE_AND_HALF.matcher(s).replaceAll(" 90 seconds ");
         s = halves(s);
         // Mixed lengths: "1 hour 30 minutes" → "90 minutes", "2 minutes and 30 seconds" → "150 seconds".
         s = foldUnits(HOURS_MINUTES, s, 60, "minutes");

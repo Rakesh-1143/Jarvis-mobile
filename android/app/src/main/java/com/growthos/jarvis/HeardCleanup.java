@@ -57,14 +57,27 @@ final class HeardCleanup {
     private static final Pattern CLOCK_JOB = Pattern.compile("\\b(?:alarm|wake me|remind me|reminder)\\b");
     private static final Pattern MESSAGE_JOB = Pattern.compile("\\b(?:message|msg|text|whatsapp|saying|tell|email|mail|sms)\\b");
     private static final Pattern WHATS_APP = Pattern.compile("\\b(?:what'?s|whats)\\s+app\\b");
+    // Compiled once (these used to be compiled again on every sentence); same patterns, same order.
+    private static final Pattern LONE_DOT = Pattern.compile("(?<!\\w)\\.|\\.(?!\\w)");
+    private static final Pattern MARKS = Pattern.compile("[!?,]+");
+    private static final Pattern SPACES = Pattern.compile("\\s+");
+    private static final Pattern TWELVE_TONIGHT = Pattern.compile("\\b12(:\\d{2})\\s+(?:tonight|at night)\\b");
+    private static final Pattern MIDNIGHT = Pattern.compile("\\b(?:12\\s+)?(?:midnight|12 tonight|12 at night)\\b");
+    private static final Pattern NOON = Pattern.compile("\\b(?:12\\s+)?noon\\b");
+    private static final Pattern WAKE_ME = Pattern.compile("\\bwake me (?=at |by |for |tomorrow )");
+    private static final Pattern SET_MY_ALARM = Pattern.compile("\\bset (?:my|me an?|up an?) alarm\\b");
+    private static final Pattern ALARM_ON = Pattern.compile("\\balarm on (?=\\d)");
+    private static final Pattern MORNING_AT = Pattern.compile("\\btomorrow morning at (\\d{1,2}(?::\\d{2})?)\\b(?!\\s*(?:am|pm|a m|p m))");
+    private static final Pattern TONIGHT_AT = Pattern.compile("\\b(?:tonight|this evening) at " + HOUR_1_11 + "\\b(?!\\s*(?:am|pm|a m|p m))");
+    private static final Pattern TOMORROW_NIGHT_AT = Pattern.compile("\\btomorrow (?:evening|night) at " + HOUR_1_11 + "\\b(?!\\s*(?:am|pm|a m|p m))");
 
     /** Lowercase, tidied words of what was heard ("" for null). */
     static String tidy(String text) {
         if (text == null) return "";
         String t = text.toLowerCase(Locale.ROOT);
         t = AM_PM.matcher(t).replaceAll("$1m");
-        t = t.replaceAll("(?<!\\w)\\.|\\.(?!\\w)", " ").replaceAll("[!?,]+", " ").replaceAll("\\s+", " ").trim();
-        t = FILLER.matcher(t).replaceAll(" ").replaceAll("\\s+", " ").trim();
+        t = SPACES.matcher(MARKS.matcher(LONE_DOT.matcher(t).replaceAll(" ")).replaceAll(" ")).replaceAll(" ").trim();
+        t = SPACES.matcher(FILLER.matcher(t).replaceAll(" ")).replaceAll(" ").trim();
         t = WAKE_GREETING.matcher(t).replaceFirst("$1");
         t = WAKE_TWICE.matcher(t).replaceFirst("$1");
         t = OK_GOOGLE.matcher(t).replaceFirst("");
@@ -79,14 +92,14 @@ final class HeardCleanup {
         java.util.regex.Matcher call = MAKE_CALL.matcher(t);
         if (call.matches() && !WHEN_WORDS.matcher(call.group(2)).find() && !MESSAGE_JOB.matcher(call.group(1)).find()) t = call.group(1) + "call " + call.group(2);
         if (CLOCK_JOB.matcher(t).find() && !MESSAGE_JOB.matcher(t).find()) { // a message's own words stay as said
-            t = t.replaceAll("\\b12(:\\d{2})\\s+(?:tonight|at night)\\b", "12$1 am") // "12:30 tonight" is just after midnight
-                    .replaceAll("\\b(?:12\\s+)?(?:midnight|12 tonight|12 at night)\\b", "12 am").replaceAll("\\b(?:12\\s+)?noon\\b", "12 pm");
+            t = TWELVE_TONIGHT.matcher(t).replaceAll("12$1 am"); // "12:30 tonight" is just after midnight
+            t = NOON.matcher(MIDNIGHT.matcher(t).replaceAll("12 am")).replaceAll("12 pm");
             t = HearMisheard.clockWords(t);
-            t = t.replaceAll("\\bwake me (?=at |by |for |tomorrow )", "wake me up ").replaceAll("\\bset (?:my|me an?|up an?) alarm\\b", "set an alarm")
-                    .replaceAll("\\balarm on (?=\\d)", "alarm for ");
-            t = t.replaceAll("\\btomorrow morning at (\\d{1,2}(?::\\d{2})?)\\b(?!\\s*(?:am|pm|a m|p m))", "tomorrow at $1 am")
-                    .replaceAll("\\b(?:tonight|this evening) at " + HOUR_1_11 + "\\b(?!\\s*(?:am|pm|a m|p m))", "at $1 pm")
-                    .replaceAll("\\btomorrow (?:evening|night) at " + HOUR_1_11 + "\\b(?!\\s*(?:am|pm|a m|p m))", "tomorrow at $1 pm");
+            t = SET_MY_ALARM.matcher(WAKE_ME.matcher(t).replaceAll("wake me up ")).replaceAll("set an alarm");
+            t = ALARM_ON.matcher(t).replaceAll("alarm for ");
+            t = MORNING_AT.matcher(t).replaceAll("tomorrow at $1 am");
+            t = TONIGHT_AT.matcher(t).replaceAll("at $1 pm");
+            t = TOMORROW_NIGHT_AT.matcher(t).replaceAll("tomorrow at $1 pm");
             t = TONIGHT.matcher(t).replaceAll("$1 $2 pm");
             t = TOMORROW_MORNING.matcher(t).replaceAll("$1 $2 am tomorrow");
             t = TOMORROW_EVENING.matcher(t).replaceAll("$1 $2 pm tomorrow");

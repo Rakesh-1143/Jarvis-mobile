@@ -36,10 +36,10 @@ final class HeardGaps {
     /** "whatsapp pe ravi ko call karo" is a WhatsApp call, not a phone call (dropping "whatsapp pe" made it dial). */
     private static final Pattern WHATSAPP_PE_CALL = Pattern.compile(P + "(?:whatsapp|whats app)\\s+(?:pe|par|mein|me|se|par se)\\s+(\\S+(?:\\s+\\S+)?)\\s+(?:ko|ku)\\s+(video\\s+|voice\\s+)?call\\s+(?:karo|kar do|kardo|karna|lagao|laga do|milao|mila do|chey|cheyyi)$");
 
-    /** "sms me" / "send an sms to me": not a text to a contact called "me" (who to send to is asked instead). */
+    /** "sms me" / "send an sms to me": not a text to a contact called "me" (no command; the sentence goes to the AI instead). */
     private static final Pattern SMS_ME = Pattern.compile(P + "(?:send\\s+(?:an?\\s+)?)?sms\\s+(?:to\\s+)?(?:me|myself)(?=\\s|$)");
-    /** "ravi ko 5 baje call karna hai" / "kal 5 baje amma ko call karna": a reminder to call then, not a call now. */
-    private static final Pattern CALL_AT_BAJE = Pattern.compile(P + "(?:(kal|aaj)\\s+)?(?:(\\d{1,2}(?::\\d{2})?)\\s+baje\\s+)?([a-z]+(?:\\s+[a-z]+)?)\\s+(?:ko|ku)\\s+(?:(kal|aaj)\\s+)?(?:(\\d{1,2}(?::\\d{2})?)\\s+baje\\s+)?"
+    /** "ravi ko 5 baje call karna hai" / "kal 5 baje amma ko call karna" / "mujhe ravi ko ...": a reminder to call then, not a call now. */
+    private static final Pattern CALL_AT_BAJE = Pattern.compile(P + "(?:(?:mujhe|main|mai)\\s+)?(?:(kal|aaj)\\s+)?(?:(\\d{1,2}(?::\\d{2})?)\\s+baje\\s+)?([a-z]+(?:\\s+[a-z]+)?)\\s+(?:ko|ku)\\s+(?:(kal|aaj)\\s+)?(?:(\\d{1,2}(?::\\d{2})?)\\s+baje\\s+)?"
             + "(?:phone|call)\\s+(?:karna hai|karna|karna h|kar dena|kar lena|karne ko bolna|yaad dilana|karna yaad dilana)$");
 
     /** The rewritten command, or the same words when no rule fits. Expects lowercase, tidied words. */
