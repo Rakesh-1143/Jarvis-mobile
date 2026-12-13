@@ -13,6 +13,36 @@ final class EverydayJobs {
 
     EverydayJobs(WakeWordService s) { this.s = s; }
 
+    static final String ROUND12_SORRY = "Sorry Boss, I couldn't work that out.";
+
+    /** "fun:...", "handy:...", "daily12:...", "extra12:...", "more:...": the round 12 answers (null: no). */
+    static boolean isRound12(String target) {
+        return target != null && (target.startsWith("fun:") || target.startsWith("handy:") || target.startsWith("daily12:")
+                || target.startsWith("extra12:") || target.startsWith("more:"));
+    }
+
+    /**
+     * The round 12 answers (stopwatch, countdown, named timer, good night, next alarm, dates, tip/split...). They run on the
+     * main thread, so a payload one of them can't read (a number too big, a missing part) says sorry instead of stopping
+     * Jarvis. A missing message counts as empty. False when the target is none of these.
+     */
+    private boolean round12(String heard, VoiceCommand c, Runnable done) {
+        String t = c.target, msg = c.message == null ? "" : c.message;
+        if (!isRound12(t)) return false;
+        try {
+            if (t.startsWith("fun:")) FunVoiceJobs.run(s, heard, t, msg, done);
+            else if (t.startsWith("handy:")) { s.remember(heard, t.substring(6)); s.say(HandyVoice.answer(c.target, c.message), done); }
+            else if (t.startsWith("daily12:")) Daily12Jobs.run(s, heard, t, done);
+            else if (t.startsWith("extra12:")) { s.remember(heard, t.substring(8)); s.say(Extra12.answer(t, msg, java.time.LocalDateTime.now()), done); }
+            else { s.remember(heard, t.substring(5)); s.say(MoreAnswers.answer(t, heard, java.time.LocalDate.now()), done); }
+        } catch (RuntimeException ex) {
+            ErrorLog.ignored("EverydayJobs.round12", ex);
+            s.remember(heard, "answer failed: " + t);
+            s.say(ROUND12_SORRY, done);
+        }
+        return true;
+    }
+
     /** Everyday jobs: storage, e-mail, places, how far, news, calendar, cabs, recorder/wallpaper/QR screens, Wi-Fi/Bluetooth. */
     void everyday(String heard, VoiceCommand c) {
         final int myTurn = s.turn;
@@ -20,11 +50,7 @@ final class EverydayJobs {
         switch (c.type) {
             case INFO: {
                 if (c.target.equals("timer_left")) { timerLeft(heard); return; }
-                if (c.target.startsWith("fun:")) { FunVoiceJobs.run(s, heard, c.target, c.message, done); return; }
-                if (c.target.startsWith("handy:")) { s.remember(heard, c.target.substring(6)); s.say(HandyVoice.answer(c.target, c.message), done); return; }
-                if (c.target.startsWith("daily12:")) { Daily12Jobs.run(s, heard, c.target, done); return; }
-                if (c.target.startsWith("extra12:")) { s.remember(heard, c.target.substring(8)); s.say(Extra12.answer(c.target, c.message, java.time.LocalDateTime.now()), done); return; }
-                if (c.target.startsWith("more:")) { s.remember(heard, c.target.substring(5)); s.say(MoreAnswers.answer(c.target, heard, java.time.LocalDate.now()), done); return; }
+                if (round12(heard, c, done)) return;
                 if (c.target.equals("now_playing")) { s.remember(heard, "now playing"); s.say(NowPlaying.tell(s), done); return; }
                 if (c.target.startsWith("shuffle:") || c.target.startsWith("repeat_song:")) {
                     String r = c.target.startsWith("shuffle:") ? NewMediaShuffle.shuffle(s, !c.target.endsWith(":off"), c.target.endsWith(":play"))

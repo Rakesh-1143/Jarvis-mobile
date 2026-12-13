@@ -54,6 +54,9 @@ final class PhoneRecognizer {
         // answer, so listening stops then instead of waiting the 1-1.5 s end-of-command silence (ShortAnswer).
         final boolean shortAnswer = s.ears.shortAnswer;
         final Runnable[] earlyEnd = {null};
+        // Right after Jarvis's own open question ("What should the message say?") the answer is free words, not a command:
+        // "go home" there is a message that may go on after a breath, so a clear command does not end that listen early.
+        final boolean commandEnds = clearCommandMayEnd(s.lastSpoken, SystemClock.elapsedRealtime() - s.speech.endedAt);
         final Runnable tryNext = () -> {
             s.remember("", "speech recognizer " + (delegate == null ? "default" : delegate.getPackageName()) + " did not start" + (more ? ", trying the next one" : ""));
             s.ears.releaseRecognizer();
@@ -64,6 +67,7 @@ final class PhoneRecognizer {
         s.notReady = () -> { if (s.recognizer == mine && !ready[0]) tryNext.run(); };
         s.recognizer.setRecognitionListener(new RecognitionListener() {
             @Override public void onResults(Bundle b) {
+                cancelEarlyEnd(); // the listen is over: a pending early end has nothing left to stop
                 // A late answer from a recognizer that was already given up on (timed out, or replaced by the next one)
                 // must not run a command after Jarvis moved on, nor close the recognizer that is listening now.
                 if (s.recognizer != mine) { s.remember("", "late result from an old speech recognizer ignored"); return; }
@@ -78,6 +82,7 @@ final class PhoneRecognizer {
                 handler.accept(r == null ? new ArrayList<>() : r);
             }
             @Override public void onError(int e) {
+                cancelEarlyEnd();
                 if (s.recognizer != mine) return; // an old recognizer's error (already released or replaced): not ours
                 boolean miss = e == SpeechRecognizer.ERROR_NO_MATCH || e == SpeechRecognizer.ERROR_SPEECH_TIMEOUT;
                 if (miss && partial[0] != null && s.recognizer == mine) { // "no speech" although words came in as partial results
@@ -148,9 +153,8 @@ final class PhoneRecognizer {
              * without the full end silence; new words wait again.
              */
             private void endSoon(String words) {
-                if (earlyEnd[0] != null) s.main.removeCallbacks(earlyEnd[0]);
-                earlyEnd[0] = null;
-                boolean clear = shortAnswer ? ShortAnswer.complete(words) : ClearCommand.complete(words);
+                cancelEarlyEnd();
+                boolean clear = (shortAnswer || commandEnds) && (shortAnswer ? ShortAnswer.complete(words) : ClearCommand.complete(words));
                 if (!clear) return;
                 earlyEnd[0] = () -> {
                     if (s.recognizer != mine || !words.equals(partial[0])) return;
@@ -158,6 +162,11 @@ final class PhoneRecognizer {
                     try { mine.stopListening(); } catch (Exception ex) { ErrorLog.ignored("PhoneRecognizer.endSoon", ex); }
                 };
                 s.main.postDelayed(earlyEnd[0], shortAnswer ? ShortAnswer.PARTIAL_STABLE_MS : ClearCommand.PARTIAL_STABLE_MS);
+            }
+            /** Drops a posted early end (new words came, or the listen already ended), so no old one fires later. */
+            private void cancelEarlyEnd() {
+                if (earlyEnd[0] != null) s.main.removeCallbacks(earlyEnd[0]);
+                earlyEnd[0] = null;
             }
             @Override public void onEvent(int t, Bundle b) { }
         });
@@ -178,6 +187,18 @@ final class PhoneRecognizer {
         s.main.postDelayed(s.notReady, WakeWordService.READY_TIMEOUT_MS);
         s.main.removeCallbacks(s.commandTimeout);
         s.main.postDelayed(s.commandTimeout, WakeWordService.COMMAND_TIMEOUT_MS);
+    }
+
+    /** How soon after Jarvis's question ends a listen counts as its answer. */
+    static final long ANSWER_WINDOW_MS = 3000;
+
+    /**
+     * Whether a clear closed command ("turn on the torch") may end this listen early: not when it is the answer to a
+     * question Jarvis has just asked (lastSpoken ending in "?", sinceSpokenMs ago), where any words are the answer.
+     */
+    static boolean clearCommandMayEnd(String lastSpoken, long sinceSpokenMs) {
+        boolean asked = lastSpoken != null && lastSpoken.trim().endsWith("?");
+        return !(asked && sinceSpokenMs >= 0 && sinceSpokenMs < ANSWER_WINDOW_MS);
     }
 
     /** Alternatives asked from the recognizer. */

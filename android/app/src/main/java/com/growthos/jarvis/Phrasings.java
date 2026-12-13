@@ -87,7 +87,7 @@ final class Phrasings {
             // "call ravi at 5 pm" / "call amma in 10 minutes": a reminder to call then, never a call now to "ravi at 5 pm"
             // (never "phone silent at 10 pm" / "ring alarm at 6": not a person; "call ravi at 5 pm on whatsapp" keeps "on whatsapp" with the call; "... sharp" is dropped; "... and turn on wifi" is left to the usual call, which asks first)
             // "call ravi today" / "call ravi in the morning" / "call ravi this evening": a reminder to call then (bare "today" is this evening)
-            {"^(?:call|ring|phone)\\s+" + CALLEE + "\\s+(?:later\\s+)?today$", "remind me this evening to call $1"},
+            {"^(?:call|ring|phone)\\s+" + CALLEE + "\\s+(?:later\\s+)?today(?:\\s+(?:itself|only|sometime|anytime))?$", "remind me this evening to call $1"},
             {"^(?:call|ring|phone)\\s+" + CALLEE + "\\s+(?:today|this)\\s+(morning|afternoon|evening)$", "remind me this $2 to call $1"},
             {"^(?:call|ring|phone)\\s+" + CALLEE + "\\s+(in\\s+the\\s+(?:morning|afternoon|evening)|at\\s+night|in\\s+the\\s+night)$", "remind me $2 to call $1"},
             {"^(?:call|ring|phone)\\s+" + CALLEE + "\\s+today\\s+night$", "remind me tonight to call $1"},

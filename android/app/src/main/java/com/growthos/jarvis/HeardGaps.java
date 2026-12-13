@@ -15,7 +15,8 @@ import java.util.regex.Pattern;
  * - "ravi ki whatsapp lo hi ani pampu" / "ravi ki hi ani pampu" (Telugu: send Ravi "hi") is a message saying "hi", not
  *   one saying "whatsapp lo hi ani"; "whatsapp lo" (on WhatsApp) is never part of the message,
  *   and "whatsapp pe ravi ko message bhejo ki …" goes to Ravi, not to a contact called "whatsapp pe ravi".
- * - "ravi ko 5 baje call karna hai" is a reminder to call Ravi at 5; "sms me" is not a text to a contact called "me".
+ * - "ravi ko 5 baje call karna hai" / "ravi ko call karo 5 baje" is a reminder to call Ravi at 5; "ravi ko abhi call karo" calls now;
+ *   "sms me" is not a text to a contact called "me"; "call me back" / "call me a cab" / "call me later" never rename the user.
  */
 final class HeardGaps {
     private HeardGaps() { }
@@ -45,7 +46,18 @@ final class HeardGaps {
     /** The when of {@link #CALL_AT_BAJE}: day, part of day and clock time ("kal subah 9 baje", "shaam 6 baje", "5 baje"). */
     private static final Pattern WHEN_HI = Pattern.compile("^(?:(kal|aaj)\\s*)?(?:(subah|savere|shaam|sham|raat|dopahar)\\s*)?(?:(\\d{1,2}(?::\\d{2})?)\\s+baje)?(?:\\s*(subah|savere|shaam|sham|raat|dopahar))?$");
     /** "ring me at 6 am" / "call me in 10 minutes" / "call me tomorrow at 7": an alarm (never the name "at 6 am" or a call to "me"). */
-    private static final Pattern CALL_ME_AT = Pattern.compile(P + "(?:call|ring)\\s+me\\s+(?=(?:at|by)\\s+\\d|in\\s+(?:\\d+|an?|one)\\s+(?:minutes?|mins?|hours?|hrs?)$|(?:tomorrow|tonight)(?:\\s+(?:at\\s+)?\\d.*)?$)");
+    private static final Pattern CALL_ME_AT = Pattern.compile(P + "(?:call|ring)\\s+me\\s+(?:back\\s+)?(?=(?:at|by)\\s+\\d{1,2}(?:[:. ]\\d{2})?(?:\\s*(?:am|pm|a m|p m|o'clock|o clock|oclock))?(?:\\s+(?:today|tomorrow|tonight|in\\s+the\\s+(?:morning|evening)))?$"
+            + "|in\\s+(?:\\d+|an?|one)\\s+(?:minutes?|mins?|hours?|hrs?)$|(?:tomorrow|tonight)(?:\\s+(?:at\\s+)?\\d.*)?$)");
+    /** "call me back" / "ring me back later" / "call me a cab": never the name "back" or "a cab", and never a call to "me back" (no command; the AI answers). */
+    private static final Pattern CALL_ME_BACK = Pattern.compile(P + "(?:call|ring)\\s+me\\s+(?:back(?:\\s+(?:later|soon|please|sometime))?|(?:a|an)\\s+(cab|taxi|auto|car|ride|rickshaw))$");
+    /** What "call me …" says that is never a name: "call me at 98480 …", "call me later", "call me when you're free" (the AI answers). */
+    private static final Pattern CALL_ME_NOT_NAME = Pattern.compile(P + "(?:call|ring)\\s+me\\s+((?:at|on|in|by|after|tomorrow|tonight|today|later|soon|now|when|whenever|if|once|asap|back)\\b.*)$");
+    /** "call me ravi from now on": the name is "ravi". */
+    private static final Pattern NAME_FROM_NOW = Pattern.compile(P + "(call\\s+me\\s+\\S.*?)\\s+(?:from\\s+now(?:\\s+on)?|hereafter|from\\s+today(?:\\s+onwards?)?)$");
+    /** "ravi ko abhi call karo" / "ravi ko turant phone karo": a call now, the same as "ravi ko call karo". */
+    private static final Pattern HI_NOW = Pattern.compile(P + "(\\S+(?:\\s+\\S+)?\\s+(?:ko|ku))\\s+(?:abhi\\s+ke\\s+abhi|abhi\\s+turant|abhi|turant|jaldi|jaldi\\s+se|fauran|isi\\s+waqt)\\s+((?:phone|call)\\s+(?:karo|kar do|kardo|lagao|laga do|milao|mila do))$");
+    /** "ravi ko call karo 5 baje" / "ravi ko call karna kal subah": the when said last, read as {@link #CALL_AT_BAJE}. */
+    private static final Pattern CALL_THEN_WHEN = Pattern.compile(P + "(\\S+(?:\\s+\\S+)?\\s+(?:ko|ku))\\s+((?:phone|call)\\s+(?:karna hai|karna|karo|kar do|kardo|kar dena|kar lena))\\s+((?:(?:kal|aaj|subah|savere|shaam|sham|raat|dopahar|\\d{1,2}(?::\\d{2})?|baje)\\s*)+)$");
     /** "ek ghanta baad ravi ko message karo ki …": a message sent later ({@link ScheduledMessages}, asked first), not to "ek ghanta baad ravi". */
     private static final Pattern HI_AFTER = Pattern.compile(P + "(ek|do|teen|char|chaar|paanch|panch|das|pandrah|bees|tees|aadha|adha|\\d{1,3})\\s+(ghante|ghanta|ghanton|minute|minat|mint|minutes)\\s+(?:ke\\s+)?baad\\s+"
             + "(?=\\S+(?:\\s+\\S+)?\\s+(?:ko|ku)\\s+(?:whatsapp\\s+)?(?:message|msg|whatsapp|text)\\s)");
@@ -69,6 +81,17 @@ final class HeardGaps {
         t = TELUGU_SAY.matcher(t).replaceFirst("$1$2 $3 $4 ani message $5");
         t = SMS_ME.matcher(t).replaceFirst("$1send sms");
         t = CALL_ME_AT.matcher(t).replaceFirst("$1wake me up ");
+        java.util.regex.Matcher back = CALL_ME_BACK.matcher(t);
+        if (back.matches()) t = back.group(1) + (back.group(2) != null ? "book a " + back.group(2) : "i want a call back");
+        t = CALL_ME_NOT_NAME.matcher(t).replaceFirst("$1i want a call $2");
+        t = NAME_FROM_NOW.matcher(t).replaceFirst("$1$2");
+        t = HI_NOW.matcher(t).replaceFirst("$1$2 $3");
+        java.util.regex.Matcher late = CALL_THEN_WHEN.matcher(t);
+        if (late.matches() && late.group(4).trim().matches(".*\\b(?:kal|aaj|subah|savere|shaam|sham|raat|dopahar|baje)\\b.*")) {
+            String moved = late.group(1) + late.group(4).trim() + " " + late.group(2) + " " + late.group(3);
+            String done = callLater(moved);
+            if (!done.equals(moved)) return done;
+        }
         t = afterHours(t);
         t = teluguTens(t);
         return callLater(t);
@@ -76,7 +99,8 @@ final class HeardGaps {
 
     /** "kal subah ravi ko call karna" → "remind me tomorrow morning to call ravi"; anything else unchanged. */
     private static String callLater(String t) {
-        java.util.regex.Matcher c = CALL_AT_BAJE.matcher(t);
+        // "ravi ko shaam ko call karna": "shaam ko" (in the evening) is the when, never part of the name.
+        java.util.regex.Matcher c = CALL_AT_BAJE.matcher(t.replaceAll("\\b(subah|savere|shaam|sham|raat|dopahar)\\s+(?:ko|mein|me|main)\\s+(?=(?:\\S+\\s+)*?(?:phone|call)\\s+\\S+(?:\\s+\\S+)?$)", "$1 "));
         if (!c.matches() || c.group(3).matches("(?:mujhe|mere|main|mai|isko|usko|unko|sabko)(?:\\s.*)?")) return t;
         java.util.regex.Matcher w = WHEN_HI.matcher((c.group(2) + " " + c.group(4)).trim().replaceAll("\\s+", " "));
         if (!w.matches() || w.group().isEmpty()) return t;
