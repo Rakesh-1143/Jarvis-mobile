@@ -15,7 +15,7 @@ public final class AgentRules {
 
     /** "agent, open amazon and ...", "do this on screen: ...", "do it for me: ...". */
     private static final Pattern EXPLICIT = Pattern.compile("^(?:(?:hey\\s+)?(?:jarvis|kalki)\\s+)?(?:please\\s+)?"
-            + "(?:screen agent|agent|automate|do it for me|do this for me|do this on (?:the )?screen|on (?:the )?screen|step by step)\\s*(?:and\\s+|to\\s+)?(.+)$");
+            + "(?:screen agent|agent mode|agent|automate|do it for me|do this for me|do this on (?:the )?screen|on (?:the )?screen|step by step)\\s*(?:and\\s+|to\\s+)?(.+)$");
     /** Verbs of things done on a screen. Three or more in one sentence is a job for the agent. */
     private static final Pattern VERB = Pattern.compile("\\b(?:open|go to|search|find|tap|click|press|select|choose|pick|type|write|enter|scroll|swipe|play|add|like|subscribe|follow|turn on|turn off|switch on|switch off|enable|disable|book|fill|check|show|set|change|save|download)\\b");
     private static final Pattern THEN = Pattern.compile("\\b(?:then|after that|next)\\b");
@@ -26,6 +26,21 @@ public final class AgentRules {
      * The goal to give the agent, or null when Jarvis's normal commands should handle the words.
      * "open YouTube and search songs" stays a normal command; three or more screen steps go to the agent.
      */
+    private static final Pattern APP_TASK = Pattern.compile("^(?:(?:hey\\s+)?(?:jarvis|kalki)\\s+)?(?:please\\s+|can you\\s+)*"
+            + "((?:order|reorder|book|buy|get me|get|add|schedule|find me|find a|find the cheapest) .{2,80}? (?:on|from|in|using|through|via|with) (?:the\\s+)?"
+            + "(?:uber|ola|rapido|blinkit|zepto|swiggy|swiggy instamart|instamart|zomato|bigbasket|big basket|amazon|flipkart|jiomart|dmart|myntra|meesho|bookmyshow|book my show|redbus|irctc|makemytrip|make my trip)"
+            + "(?: app)?)(?:\\s+(?:please|for me|boss))*$");
+
+    /**
+     * "book a cab to the airport on Uber", "order milk and bread on Blinkit": a job inside a named app, for the agent when it
+     * can run (Jarvis control on and an AI key saved); otherwise Jarvis's usual commands handle the words. Null when not one.
+     */
+    public static String appTask(String heard) {
+        if (heard == null) return null;
+        Matcher m = APP_TASK.matcher(heard.toLowerCase(Locale.ROOT).replaceAll("[.!?,]+", " ").replaceAll("\\s+", " ").trim());
+        return m.matches() ? m.group(1) : null;
+    }
+
     public static String goal(String heard) {
         if (heard == null) return null;
         String t = heard.toLowerCase(Locale.ROOT).replaceAll("[.!?]+", " ").replaceAll("\\s+", " ").trim();

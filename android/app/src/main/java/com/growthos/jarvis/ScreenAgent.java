@@ -88,6 +88,7 @@ final class ScreenAgent implements VoiceBus.Handler {
         }
         String goal = AgentRules.goal(heard);
         if (goal == null) goal = ScreenSteps.goal(heard);
+        if (goal == null && svc != null && ready(svc)) goal = AgentRules.appTask(heard); // "order milk on blinkit": the agent does it
         if (goal != null) { start(goal, turn); return true; }
         return false;
     }
