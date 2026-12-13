@@ -17,8 +17,8 @@ final class VoicePatterns {
     static final Pattern WAKE_START = Pattern.compile("^(?:hey\\s+)?(?:jarvis|kalki)\\s+");
     /** The same, allowing a comma: "jarvis, turn on the torch". */
     static final Pattern WAKE_START_COMMA = Pattern.compile("^(?:hey\\s+)?(?:jarvis|kalki)\\s*,?\\s+");
-    /** Endings that add nothing: "louder please", "call nanna for me". */
-    static final Pattern EMPTY_ENDING = Pattern.compile("(?:\\s+(?:please|pls|plz|boss|jarvis|kalki|right now|now|for me|thanks|thank you))+$");
+    /** Endings that add nothing: "louder please", "call nanna for me". "call me boss" keeps its "boss" (the name asked for). */
+    static final Pattern EMPTY_ENDING = Pattern.compile("(?!(?<=^call me) boss$)(?:\\s+(?:please|pls|plz|boss|jarvis|kalki|right now|now|for me|thanks|thank you))+$");
 
     /** Lower case, . ! ? and commas become spaces, runs of spaces become one, trimmed (same as the old replaceAll chain). */
     static String plain(String s) {

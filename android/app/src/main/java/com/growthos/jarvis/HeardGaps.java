@@ -17,6 +17,8 @@ import java.util.regex.Pattern;
  *   and "whatsapp pe ravi ko message bhejo ki …" goes to Ravi, not to a contact called "whatsapp pe ravi".
  * - "ravi ko 5 baje call karna hai" / "ravi ko call karo 5 baje" is a reminder to call Ravi at 5; "ravi ko abhi call karo" calls now;
  *   "sms me" is not a text to a contact called "me"; "call me back" / "call me a cab" / "call me later" never rename the user.
+ * - "phone silent tonight" / "ring alarm at night" / "call back later" never call anyone; "baad mein ravi ko message karo ki …"
+ *   goes to Ravi; "mujhe kal 5 baje call karna" is an alarm like "call me tomorrow at 5"; a dangling Telugu "ani" leaves the message.
  */
 final class HeardGaps {
     private HeardGaps() { }
@@ -61,6 +63,18 @@ final class HeardGaps {
     /** "ek ghanta baad ravi ko message karo ki …": a message sent later ({@link ScheduledMessages}, asked first), not to "ek ghanta baad ravi". */
     private static final Pattern HI_AFTER = Pattern.compile(P + "(ek|do|teen|char|chaar|paanch|panch|das|pandrah|bees|tees|aadha|adha|\\d{1,3})\\s+(ghante|ghanta|ghanton|minute|minat|mint|minutes)\\s+(?:ke\\s+)?baad\\s+"
             + "(?=\\S+(?:\\s+\\S+)?\\s+(?:ko|ku)\\s+(?:whatsapp\\s+)?(?:message|msg|whatsapp|text)\\s)");
+    /** "phone silent tonight" / "phone silent at night": a wish about later, never a call to "silent tonight" (no command; the AI answers). */
+    private static final Pattern PHONE_MODE_LATER = Pattern.compile(P + "(?:phone|mobile)\\s+((?:silent|silence|vibrate|vibration|mute|dnd|off|switch off|band)(?:\\s+mode)?\\s+(?:tonight|at night|in the night|tomorrow|today|later|raat ko|raat mein|raat me|raat bhar|kal)(?:\\s+.*)?)$");
+    /** "ring alarm at night" / "ring the alarm": never a call to "alarm at night" (no command; the AI answers). */
+    private static final Pattern RING_ALARM = Pattern.compile(P + "ring\\s+(?:the\\s+|an\\s+|my\\s+)?(alarms?)(\\s+.*)?$");
+    /** "call back later": never a call to "back later" (no command; the AI answers). */
+    private static final Pattern CALL_BACK_LATER = Pattern.compile(P + "(call\\s+back\\s+(?:later|soon|sometime|some time|after some time|in a while|baad mein|baad me))$");
+    /** "baad mein ravi ko message karo ki …": "baad mein" (later) is never part of the name; the message is read as usual. */
+    private static final Pattern BAAD_MEIN = Pattern.compile(P + "baad\\s+(?:mein|me|main|mai)\\s+(?=\\S+(?:\\s+\\S+)?\\s+(?:ko|ku)\\s+(?:whatsapp\\s+)?(?:message|msg|whatsapp|text|sms)\\s)");
+    /** "mujhe kal 5 baje call karna" (call me at 5 tomorrow): read as "call me tomorrow at 5", an alarm. */
+    private static final Pattern CALL_ME_HI = Pattern.compile(P + "(?:mujhe|mujhko|muje)\\s+((?:(?:kal|aaj|subah|savere|shaam|sham|raat|dopahar)\\s+)*\\d{1,2}(?::\\d{2})?\\s+baje(?:\\s+(?:subah|savere|shaam|sham|raat|dopahar))?)\\s+(?:call|phone)\\s+(?:karna|karo|kar do|kardo|kar dena)$");
+    /** "ravi ki (whatsapp lo) message pampu 25 nimishalu lo vastanu ani": the dangling "ani" (Telugu quote mark) is not part of the message. */
+    private static final Pattern MSG_ANI = Pattern.compile(P + "(\\S+(?:\\s+\\S+)?\\s+(?:ki|ku))\\s+((?:whatsapp|whats app)\\s+lo\\s+)?(?:message|msg)\\s+" + SEND + "\\s+(ani\\s+(?=\\S))?(\\S.*?)(\\s+ani)?$");
     private static final String[] HI_NUM = {"ek", "1", "do", "2", "teen", "3", "char", "4", "chaar", "4", "paanch", "5", "panch", "5", "das", "10", "pandrah", "15", "bees", "20", "tees", "30"};
     /** Telugu tens and units said apart, "iravai aidu" (25): one number, never "20 5". */
     private static final Pattern TE_TENS = Pattern.compile("\\b(iravai|muppai|nalabhai|nalabai|yabhai|yabai)\\s+(okati|oka|rendu|moodu|mudu|naalugu|nalugu|aidu|aaru|edu|enimidi|tommidi)\\b");
@@ -79,6 +93,14 @@ final class HeardGaps {
         t = WHATSAPP_PE_CALL.matcher(t).replaceFirst("$1whatsapp $3call $2");
         t = WHATSAPP_PE.matcher(t).replaceFirst("$1");
         t = TELUGU_SAY.matcher(t).replaceFirst("$1$2 $3 $4 ani message $5");
+        java.util.regex.Matcher ani = MSG_ANI.matcher(t);
+        if (ani.matches() && (ani.group(3) != null || ani.group(4) != null || ani.group(6) != null)) t = ani.group(1) + ani.group(2) + " message pampu " + ani.group(5);
+        t = PHONE_MODE_LATER.matcher(t).replaceFirst("$1keep phone $2");
+        java.util.regex.Matcher ring = RING_ALARM.matcher(t);
+        if (ring.matches()) t = ring.group(3) != null && ring.group(3).matches("\\s+(?:at|for)\\s+\\d.*") ? ring.group(1) + "set an alarm" + ring.group(3) : ring.replaceFirst("$1i want the $2 to ring$3");
+        t = CALL_BACK_LATER.matcher(t).replaceFirst("$1i will $2");
+        t = BAAD_MEIN.matcher(t).replaceFirst("$1");
+        t = callMeHindi(t);
         t = SMS_ME.matcher(t).replaceFirst("$1send sms");
         t = CALL_ME_AT.matcher(t).replaceFirst("$1wake me up ");
         java.util.regex.Matcher back = CALL_ME_BACK.matcher(t);
@@ -95,6 +117,19 @@ final class HeardGaps {
         t = afterHours(t);
         t = teluguTens(t);
         return callLater(t);
+    }
+
+    /** "mujhe kal 5 baje call karna" → "call me tomorrow at 5" (then read as an alarm, like the English). */
+    private static String callMeHindi(String t) {
+        java.util.regex.Matcher c = CALL_ME_HI.matcher(t);
+        if (!c.matches()) return t;
+        java.util.regex.Matcher w = WHEN_HI.matcher(c.group(2).trim().replaceAll("\\s+", " "));
+        if (!w.matches() || w.group(3) == null) return t;
+        String part = w.group(2) != null ? w.group(2) : w.group(4), clock = w.group(3);
+        int h = Integer.parseInt(clock.split(":")[0]);
+        String ap = part == null ? "" : part.startsWith("s") && !part.startsWith("sh") ? " am" : part.startsWith("sh") ? " pm"
+                : part.equals("raat") ? (h == 12 || h < 6 ? " am" : " pm") : (h == 12 || h <= 6 ? " pm" : " am");
+        return c.group(1) + "call me " + ("kal".equals(w.group(1)) ? "tomorrow " : "") + "at " + clock + ap;
     }
 
     /** "kal subah ravi ko call karna" → "remind me tomorrow morning to call ravi"; anything else unchanged. */
