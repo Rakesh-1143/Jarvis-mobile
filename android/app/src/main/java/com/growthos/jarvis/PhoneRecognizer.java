@@ -140,19 +140,24 @@ final class PhoneRecognizer {
             @Override public void onPartialResults(Bundle b) {
                 ArrayList<String> p = b == null ? null : b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
                 if (p != null && !p.isEmpty() && p.get(0) != null && !p.get(0).trim().isEmpty()) { partial[0] = p.get(0).trim(); s.updateNotification("Heard: " + p.get(0), false); VoiceBus.partial(p.get(0)); }
-                if (shortAnswer) endSoon(partial[0]);
+                endSoon(partial[0]);
             }
-            /** A clear short yes/no that stays the same for ShortAnswer.PARTIAL_STABLE_MS ends the listen; new words wait again. */
+            /**
+             * A clear short yes/no (after Jarvis's question) that stays the same for ShortAnswer.PARTIAL_STABLE_MS, or a clear
+             * closed command ("turn on the torch") that stays the same for ClearCommand.PARTIAL_STABLE_MS, ends the listen
+             * without the full end silence; new words wait again.
+             */
             private void endSoon(String words) {
                 if (earlyEnd[0] != null) s.main.removeCallbacks(earlyEnd[0]);
                 earlyEnd[0] = null;
-                if (!ShortAnswer.complete(words)) return;
+                boolean clear = shortAnswer ? ShortAnswer.complete(words) : ClearCommand.complete(words);
+                if (!clear) return;
                 earlyEnd[0] = () -> {
                     if (s.recognizer != mine || !words.equals(partial[0])) return;
-                    s.remember("", "short answer \"" + words + "\" heard, ending the listen early");
+                    s.remember("", (shortAnswer ? "short answer \"" : "clear command \"") + words + "\" heard, ending the listen early");
                     try { mine.stopListening(); } catch (Exception ex) { ErrorLog.ignored("PhoneRecognizer.endSoon", ex); }
                 };
-                s.main.postDelayed(earlyEnd[0], ShortAnswer.PARTIAL_STABLE_MS);
+                s.main.postDelayed(earlyEnd[0], shortAnswer ? ShortAnswer.PARTIAL_STABLE_MS : ClearCommand.PARTIAL_STABLE_MS);
             }
             @Override public void onEvent(int t, Bundle b) { }
         });

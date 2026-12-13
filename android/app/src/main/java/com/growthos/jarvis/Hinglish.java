@@ -47,58 +47,105 @@ final class Hinglish {
      * Times and durations in Hindi or Telugu words → English: "kal subah 7 baje" → "tomorrow 7 am", "saade 6 shaam" →
      * "6:30 pm", "10 minute baad" → "in 10 minutes", "aadha ghanta" → "30 minutes", "repu udayam 7 ki" → "tomorrow 7 am".
      */
+    // Compiled once: times() runs on every utterance, so none of its patterns is compiled per call.
+    private static final Pattern SPACES = Pattern.compile("\\s+");
+    /** "do" and every number word, right before a unit; what they become (digits) is never one of them. */
+    private static final Pattern NUMBER_BEFORE_UNIT = Pattern.compile("\\b(do|" + numberWords() + ")" + UNIT_AFTER);
+    private static final Pattern HALF_HOUR = Pattern.compile("\\b(?:aadha|adha|half) (?:ghanta|ghante|ganta|hour)\\b");
+    private static final Pattern DEDH_HOURS = Pattern.compile("\\bdedh (?:ghanta|ghante|ganta)\\b");
+    private static final Pattern DHAI_HOURS = Pattern.compile("\\bdhai (?:ghanta|ghante|ganta)\\b");
+    private static final Pattern DEDH_BAJE = Pattern.compile("\\bdedh (?=baje|bajey)");
+    private static final Pattern DHAI_BAJE = Pattern.compile("\\b(?:dhai|dhaai|adhai) (?=baje|bajey)");
+    private static final Pattern N_MINUTES = Pattern.compile("\\b(\\d+) (?:minute|minat|mint|min|mins|nimishalu|nimishala|nimisham)\\b");
+    private static final Pattern N_HOURS = Pattern.compile("\\b(\\d+) (?:ghanta|ghante|ghanton|gantalu|gantala|ganta)\\b");
+    private static final Pattern N_SECONDS = Pattern.compile("\\b(\\d+) (?:second|sekand|sekanlu)\\b");
+    private static final Pattern AFTER_LENGTH = Pattern.compile("\\b(\\d+ (?:minutes|hours|seconds)) (?:baad|ke baad|mein|me|lo|tarvata|taruvata)\\b");
+    private static final Pattern SAADE = Pattern.compile("\\bsaade (\\d{1,2})\\b");
+    private static final Pattern SAVA = Pattern.compile("\\bsava (\\d{1,2})\\b");
+    private static final Pattern PAUNE = Pattern.compile("\\bpaune (\\d{1,2})\\b");
+    private static final String CLOCK = "(\\d{1,2}(?::\\d{2})?)";
+    private static final String CLOCK_TAIL = "(?:\\s+(?:baje|bajey|o'clock|oclock|ki|ku|ke|ko|gantalaki|gantalaku|gantaki))?";
+    private static final Pattern[] MORNING = dayPartPatterns("(?:subah|savere|subha|morning|udayam|poddunna|podduna|tellavari)");
+    private static final Pattern[] NOON = dayPartPatterns("(?:dopahar|dopehar|madhyaham|madhyahnam|afternoon)");
+    private static final Pattern[] EVENING = dayPartPatterns("(?:shaam|sham|evening|sayantram|saayantram|sayantaram)");
+    private static final Pattern[] NIGHT = dayPartPatterns("(?:raat|rat|night|ratri|raatri|rathri)");
+    private static final Pattern ENGLISH_PART = Pattern.compile("\\b" + CLOCK + " (?:in the |at )(morning|afternoon|evening|night)\\b|\\btonight (?:at )?" + CLOCK + "\\b");
+    private static final Pattern BAJE = Pattern.compile("\\b(\\d{1,2}(?::\\d{2})?) (?:baje|bajey)\\b");
+    private static final Pattern TOMORROW = Pattern.compile("\\b(?:repu|kal|kaal)\\b(?=.*\\b(?:\\d|am|pm|alarm|remind|reminder|yaad|briefing|meeting)\\b)");
+    private static final Pattern TODAY = Pattern.compile("\\b(?:aaj|ivvala|ivala|ee roju)\\b(?=.*\\b(?:\\d|am|pm|alarm|remind|reminder|yaad)\\b)");
+
+    private static String numberWords() {
+        StringBuilder b = new StringBuilder();
+        for (String[] n : NUMBERS) b.append(b.length() == 0 ? "" : "|").append(n[0]);
+        return b.toString();
+    }
+
+    private static String numberValue(String w) {
+        if (w.equals("do")) return "2";
+        for (String[] n : NUMBERS) if (n[0].equals(w)) return n[1];
+        return w;
+    }
+
+    /** The part of the day before the clock ("subah 7 baje"), then after it ("7 baje subah"). */
+    private static Pattern[] dayPartPatterns(String word) {
+        return new Pattern[]{Pattern.compile("\\b" + word + "\\s+(?:ke\\s+|ki\\s+|ko\\s+)?" + CLOCK + CLOCK_TAIL + "\\b"),
+                Pattern.compile("\\b" + CLOCK + CLOCK_TAIL + "\\s+" + word + "\\b")};
+    }
+
+    /**
+     * Times and durations in Hindi or Telugu words → English: "kal subah 7 baje" → "tomorrow 7 am", "saade 6 shaam" →
+     * "6:30 pm", "10 minute baad" → "in 10 minutes", "aadha ghanta" → "30 minutes", "repu udayam 7 ki" → "tomorrow 7 am".
+     */
     static String times(String text) {
         if (text == null) return "";
-        String t = " " + text.toLowerCase(Locale.ROOT).replaceAll("\\s+", " ").trim() + " ";
+        String t = " " + SPACES.matcher(text.toLowerCase(Locale.ROOT)).replaceAll(" ").trim() + " ";
         // Number words only right before a unit ("do" alone is English).
-        t = t.replaceAll("\\bdo" + UNIT_AFTER, "2");
-        for (String[] n : NUMBERS) t = t.replaceAll("\\b" + n[0] + UNIT_AFTER, n[1]);
-        // Durations
-        t = t.replaceAll("\\b(?:aadha|adha|half) (?:ghanta|ghante|ganta|hour)\\b", "30 minutes")
-                .replaceAll("\\bdedh (?:ghanta|ghante|ganta)\\b", "90 minutes")
-                .replaceAll("\\bdhai (?:ghanta|ghante|ganta)\\b", "150 minutes")
-                .replaceAll("\\bdedh (?=baje|bajey)", "1:30 ").replaceAll("\\b(?:dhai|dhaai|adhai) (?=baje|bajey)", "2:30 ")
-                .replaceAll("\\b(\\d+) (?:minute|minat|mint|min|mins|nimishalu|nimishala|nimisham)\\b", "$1 minutes")
-                .replaceAll("\\b(\\d+) (?:ghanta|ghante|ghanton|gantalu|gantala|ganta)\\b", "$1 hours")
-                .replaceAll("\\b(\\d+) (?:second|sekand|sekanlu)\\b", "$1 seconds")
-                .replaceAll("\\b(\\d+ (?:minutes|hours|seconds)) (?:baad|ke baad|mein|me|lo|tarvata|taruvata)\\b", "in $1");
-        // Half and quarter hours: "saade 6" = 6:30, "sava 6" = 6:15, "paune 7" = 6:45.
-        Matcher m = Pattern.compile("\\bsaade (\\d{1,2})\\b").matcher(t);
+        Matcher m = NUMBER_BEFORE_UNIT.matcher(t);
         StringBuffer b = new StringBuffer();
+        while (m.find()) m.appendReplacement(b, numberValue(m.group(1)));
+        m.appendTail(b); t = b.toString();
+        // Durations
+        t = HALF_HOUR.matcher(t).replaceAll("30 minutes");
+        t = DEDH_HOURS.matcher(t).replaceAll("90 minutes");
+        t = DHAI_HOURS.matcher(t).replaceAll("150 minutes");
+        t = DEDH_BAJE.matcher(t).replaceAll("1:30 ");
+        t = DHAI_BAJE.matcher(t).replaceAll("2:30 ");
+        t = N_MINUTES.matcher(t).replaceAll("$1 minutes");
+        t = N_HOURS.matcher(t).replaceAll("$1 hours");
+        t = N_SECONDS.matcher(t).replaceAll("$1 seconds");
+        t = AFTER_LENGTH.matcher(t).replaceAll("in $1");
+        // Half and quarter hours: "saade 6" = 6:30, "sava 6" = 6:15, "paune 7" = 6:45.
+        m = SAADE.matcher(t); b = new StringBuffer();
         while (m.find()) m.appendReplacement(b, m.group(1) + ":30");
         m.appendTail(b); t = b.toString();
-        m = Pattern.compile("\\bsava (\\d{1,2})\\b").matcher(t); b = new StringBuffer();
+        m = SAVA.matcher(t); b = new StringBuffer();
         while (m.find()) m.appendReplacement(b, m.group(1) + ":15");
         m.appendTail(b); t = b.toString();
-        m = Pattern.compile("\\bpaune (\\d{1,2})\\b").matcher(t); b = new StringBuffer();
+        m = PAUNE.matcher(t); b = new StringBuffer();
         while (m.find()) { int h = Integer.parseInt(m.group(1)); m.appendReplacement(b, (h <= 1 ? 12 : h - 1) + ":45"); }
         m.appendTail(b); t = b.toString();
         // Part of the day before or after the clock: "subah 7 baje", "7 baje subah", "sayantram 6 ki".
-        String clock = "(\\d{1,2}(?::\\d{2})?)";
-        String tail = "(?:\\s+(?:baje|bajey|o'clock|oclock|ki|ku|ke|ko|gantalaki|gantalaku|gantaki))?";
-        t = dayPart(t, "(?:subah|savere|subha|morning|udayam|poddunna|podduna|tellavari)", clock, tail, "am");
-        t = dayPart(t, "(?:dopahar|dopehar|madhyaham|madhyahnam|afternoon)", clock, tail, "noon");
-        t = dayPart(t, "(?:shaam|sham|evening|sayantram|saayantram|sayantaram)", clock, tail, "pm");
-        t = dayPart(t, "(?:raat|rat|night|ratri|raatri|rathri)", clock, tail, "night");
+        t = dayPart(t, MORNING, "am");
+        t = dayPart(t, NOON, "noon");
+        t = dayPart(t, EVENING, "pm");
+        t = dayPart(t, NIGHT, "night");
         // English: "7 in the morning", "6 in the evening", "9 at night", "tonight at 9".
-        m = Pattern.compile("\\b" + clock + " (?:in the |at )(morning|afternoon|evening|night)\\b|\\btonight (?:at )?" + clock + "\\b").matcher(t); b = new StringBuffer();
+        m = ENGLISH_PART.matcher(t); b = new StringBuffer();
         while (m.find()) {
             String c = m.group(1) != null ? m.group(1) : m.group(3), w = m.group(2) == null ? "night" : m.group(2);
             m.appendReplacement(b, Matcher.quoteReplacement((m.group(3) != null ? "tonight " : "") + withHalf(c, w.equals("morning") ? "am" : w.equals("afternoon") ? "noon" : w.equals("evening") ? "pm" : "night")));
         }
         m.appendTail(b); t = b.toString();
-        t = t.replaceAll("\\b(\\d{1,2}(?::\\d{2})?) (?:baje|bajey)\\b", "$1");
+        t = BAJE.matcher(t).replaceAll("$1");
         // Days: "kal" with a time or an alarm word is tomorrow (a command is never about yesterday).
-        t = t.replaceAll("\\b(?:repu|kal|kaal)\\b(?=.*\\b(?:\\d|am|pm|alarm|remind|reminder|yaad|briefing|meeting)\\b)", "tomorrow")
-                .replaceAll("\\b(?:aaj|ivvala|ivala|ee roju)\\b(?=.*\\b(?:\\d|am|pm|alarm|remind|reminder|yaad)\\b)", "today");
-        return t.replaceAll("\\s+", " ").trim();
+        t = TOMORROW.matcher(t).replaceAll("tomorrow");
+        t = TODAY.matcher(t).replaceAll("today");
+        return SPACES.matcher(t).replaceAll(" ").trim();
     }
 
     /** "subah 7" / "7 baje subah" → "7 am"; noon and night pick the half of the day the hour means there. */
-    private static String dayPart(String t, String word, String clock, String tail, String half) {
-        Pattern before = Pattern.compile("\\b" + word + "\\s+(?:ke\\s+|ki\\s+|ko\\s+)?" + clock + tail + "\\b");
-        Pattern after = Pattern.compile("\\b" + clock + tail + "\\s+" + word + "\\b");
-        for (Pattern p : new Pattern[]{before, after}) {
+    private static String dayPart(String t, Pattern[] beforeAndAfter, String half) {
+        for (Pattern p : beforeAndAfter) {
             Matcher m = p.matcher(t);
             StringBuffer b = new StringBuffer();
             while (m.find()) m.appendReplacement(b, Matcher.quoteReplacement(withHalf(m.group(1), half)));
@@ -242,7 +289,7 @@ final class Hinglish {
 
     /** English command for a Hinglish (or Telugu-time) sentence, or the sentence with only its times normalised. */
     static String english(String text) {
-        String raw = text == null ? "" : text.toLowerCase(Locale.ROOT).replaceAll("\\s+", " ").trim();
+        String raw = text == null ? "" : SPACES.matcher(text.toLowerCase(Locale.ROOT)).replaceAll(" ").trim();
         String r = apply(RAW, RAW_RULES, raw);
         if (r != null) return r;
         String t = times(raw);
@@ -258,7 +305,7 @@ final class Hinglish {
             if (!m.matches()) continue;
             String out = (String) rules[i][1];
             for (int g = m.groupCount(); g >= 1; g--) out = out.replace("$" + g, m.group(g) == null ? "" : m.group(g).trim() + " ");
-            return out.replaceAll("\\s+", " ").trim();
+            return SPACES.matcher(out).replaceAll(" ").trim();
         }
         return null;
     }

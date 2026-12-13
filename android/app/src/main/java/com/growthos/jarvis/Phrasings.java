@@ -82,6 +82,10 @@ final class Phrasings {
             {"^(?:give|put|place)\\s+a\\s+(?:phone\\s+)?call\\s+to\\s+(.+?)\\s+" + LATER + "$", "remind me $2 to call $1"},
             {"^(?:give|put|place)\\s+a\\s+(?:phone\\s+)?call\\s+to\\s+(?!.*\\b(?:later|tomorrow|tonight|today|baad mein|kal)\\b)(.+)$", "call $1"},
             {"^call\\s+of\\s+duty(?:\\s+mobile)?$", "open call of duty"},
+            // "call ravi at 5 pm" / "call amma in 10 minutes": a reminder to call then, never a call now to "ravi at 5 pm"
+            {"^(?:call|ring|phone)\\s+((?!(?:me|him|her|them|us|back|of)\\b)[a-z]+(?:\\s+(?!(?:tomorrow|today|tonight|in|at|after)\\b)[a-z]+)??)\\s+" + LATER + "$", "remind me $2 to call $1"},
+            {"^(?:add|put|write)\\s+(.+?)\\s+(?:to|on|in|into|onto)\\s+(?:the\\s+|my\\s+)?list$", "add $1 to my shopping list"},
+            {"^(?:remove|delete|take|cross|strike)\\s+(.+?)\\s+(?:off|from|out of)\\s+(?:the\\s+|my\\s+)?list$", "remove $1 from my shopping list"},
             {"^(?:call|dial|ring|phone)\\s+(?:to\\s+)?(.+?)'s\\s+(?:(?:mobile|phone|cell)\\s+)?(?:number|mobile|phone|cell)$", "call $1"},
             {"^(?:send\\s+(?:a\\s+)?)?(?:whatsapp|whats app)(?:\\s+(?:message|msg|text))?\\s+to\\s+(\\S+)\\s+(" + I_WORDS + ")$", "send whatsapp message to $1 saying $2"},
             {"^send\\s+(?:a\\s+)?(?:message|msg|text)\\s+to\\s+(\\S+)\\s+(" + I_WORDS + ")$", "send message to $1 saying $2"},

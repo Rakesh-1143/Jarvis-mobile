@@ -15,6 +15,7 @@ import java.util.regex.Pattern;
  * - "ravi ki whatsapp lo hi ani pampu" / "ravi ki hi ani pampu" (Telugu: send Ravi "hi") is a message saying "hi", not
  *   one saying "whatsapp lo hi ani"; "whatsapp lo" (on WhatsApp) is never part of the message,
  *   and "whatsapp pe ravi ko message bhejo ki …" goes to Ravi, not to a contact called "whatsapp pe ravi".
+ * - "ravi ko 5 baje call karna hai" is a reminder to call Ravi at 5; "sms me" is not a text to a contact called "me".
  */
 final class HeardGaps {
     private HeardGaps() { }
@@ -35,6 +36,12 @@ final class HeardGaps {
     /** "whatsapp pe ravi ko call karo" is a WhatsApp call, not a phone call (dropping "whatsapp pe" made it dial). */
     private static final Pattern WHATSAPP_PE_CALL = Pattern.compile(P + "(?:whatsapp|whats app)\\s+(?:pe|par|mein|me|se|par se)\\s+(\\S+(?:\\s+\\S+)?)\\s+(?:ko|ku)\\s+(video\\s+|voice\\s+)?call\\s+(?:karo|kar do|kardo|karna|lagao|laga do|milao|mila do|chey|cheyyi)$");
 
+    /** "sms me" / "send an sms to me": not a text to a contact called "me" (who to send to is asked instead). */
+    private static final Pattern SMS_ME = Pattern.compile(P + "(?:send\\s+(?:an?\\s+)?)?sms\\s+(?:to\\s+)?(?:me|myself)(?=\\s|$)");
+    /** "ravi ko 5 baje call karna hai" / "kal 5 baje amma ko call karna": a reminder to call then, not a call now. */
+    private static final Pattern CALL_AT_BAJE = Pattern.compile(P + "(?:(kal|aaj)\\s+)?(?:(\\d{1,2}(?::\\d{2})?)\\s+baje\\s+)?([a-z]+(?:\\s+[a-z]+)?)\\s+(?:ko|ku)\\s+(?:(kal|aaj)\\s+)?(?:(\\d{1,2}(?::\\d{2})?)\\s+baje\\s+)?"
+            + "(?:phone|call)\\s+(?:karna hai|karna|karna h|kar dena|kar lena|karne ko bolna|yaad dilana|karna yaad dilana)$");
+
     /** The rewritten command, or the same words when no rule fits. Expects lowercase, tidied words. */
     static String fix(String t) {
         if (t == null) return "";
@@ -47,6 +54,12 @@ final class HeardGaps {
         t = WHATSAPP_PE_CALL.matcher(t).replaceFirst("$1whatsapp $3call $2");
         t = WHATSAPP_PE.matcher(t).replaceFirst("$1");
         t = TELUGU_SAY.matcher(t).replaceFirst("$1$2 $3 $4 ani message $5");
+        t = SMS_ME.matcher(t).replaceFirst("$1send sms");
+        java.util.regex.Matcher c = CALL_AT_BAJE.matcher(t);
+        if (c.matches() && (c.group(3) != null) != (c.group(6) != null) && !c.group(4).matches("(?:kal|aaj|mujhe|mere|main|mai)(?:\\s.*)?")) {
+            String day = c.group(2) != null ? c.group(2) : c.group(5), when = c.group(3) != null ? c.group(3) : c.group(6);
+            t = c.group(1) + "remind me " + ("kal".equals(day) ? "tomorrow " : "") + "at " + when + " to call " + c.group(4);
+        }
         return t;
     }
 }

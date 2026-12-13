@@ -19,9 +19,12 @@ final class Lists {
     private static final String FILE = "lists.json";
     private Lists() { }
 
-    /** "grocery" and "shopping" are the same list; so are "todo", "to do" and "tasks". */
+    /** "grocery" and "shopping" are the same list; so are "todo", "to do" and "tasks". "the"/"my"/no name is shopping. */
     static String canonical(String name) {
         String n = name == null ? "" : name.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9 ]", " ").replaceAll("\\s+", " ").trim();
+        n = n.replaceFirst("^(?:my|the|our|a)\\s+(?=\\S)", "");
+        // "add milk to the list" / "to my list": no name said, so the shopping list (not a list called "the").
+        if (n.matches("(?:|the|my|a|our|this|that|your)")) return "shopping";
         if (n.matches("(?:shopping|grocery|groceries|grocery shopping|kirana|market|vegetable|vegetables)")) return "shopping";
         if (n.matches("(?:to do|todo|to-do|task|tasks|things to do|work)")) return "to-do";
         return n;

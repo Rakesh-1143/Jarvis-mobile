@@ -195,8 +195,10 @@ final class Conversation {
         if (s.softWake && !s.sessionListen && c.type != VoiceCommand.Type.UNKNOWN) s.session.start(SystemClock.elapsedRealtime());
         s.softWake = false;
         s.session.touch(SystemClock.elapsedRealtime());
-        // "set a timer for fifteen minutes" heard as 15 by one guess and 50 by another: ask, never pick one (named timers too).
-        final int[] doubt = PlanCheck.usesNumber(c.type) || FunVoice.usesNumber(c) ? PlanCheck.soundAlike(guesses) : null;
+        // "set a timer for fifteen minutes" heard as 15 by one guess and 50 by another: ask, never pick one (named timers
+        // too, and a timer later in a chain: "turn on wifi and set a pasta timer for 15 minutes"; the steps queued just now).
+        final int[] doubt = PlanCheck.usesNumber(c.type) || FunVoice.usesNumber(c) ? PlanCheck.soundAlike(guesses)
+                : PlanCheck.chainDoubt(null, s.pendingGuesses == guesses ? s.pending : null, guesses);
         if (doubt != null) { askNumber(text, guesses, doubt); return; }
         s.commands.execute(text, c, guesses, apps, false);
     }

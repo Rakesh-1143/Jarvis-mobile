@@ -67,9 +67,13 @@ final class MoreAnswers {
 
     // Days since a date.
     private static final Pattern SINCE = Pattern.compile("^how many days (?:has it been |have passed |have gone by |have gone |went by |is it |it has been |it's been )?since (.+?)(?: till today| to today| until today| till now| until now| today)?$"
-            + "|^(?:how many )?days (?:since|after) (.+)$|^how many days ago was (.+)$|^how long (?:has it been |is it |ago was it |it has been |it's been )?since (.+)$"
+            + "|^(?:how many )?days since (.+)$|^how many days ago was (.+)$|^how long (?:has it been |is it |ago was it |it has been |it's been )?since (.+)$"
             + "|^(.+?)\\s+(?:se|say)\\s+(?:ab tak\\s+|aaj tak\\s+)?(?:kitne|kitna)\\s+(?:din|dino)\\s+(?:hue|ho gaye|ho gye|hogaye|hua|beet gaye|guzre|ho gaye hain|hue hain|hue hai)$"
             + "|^(.+?)\\s+(?:nundi|nunchi|nunchi ippati varaku|nundi ippati varaku)\\s+(?:enni|entha)\\s+(?:rojulu|days)(?:\\s+(?:ayyindi|ayyayi|ayyai|gadichayi|gadichindi|ayyindhi))?$");
+
+    /** "what date is 30 days after 5 march", "10 days from today", "2 weeks before 15 august": date arithmetic, not "days since". */
+    private static final Pattern PLUS = Pattern.compile("^(?:what(?:'s|s| is| will be| was)?\\s+(?:the\\s+)?(?:date\\s+|day\\s+)?(?:is\\s+|will it be\\s+|was it\\s+|will be\\s+|was\\s+)?)?"
+            + "(\\d{1,4})\\s+(days?|weeks?)\\s+(after|from|before)(?:\\s+(.+?))?$");
 
     private static final Pattern YEAR_LEFT = Pattern.compile("^how many days (?:are |is )?(?:left|remaining|remain|to go) (?:in|of|for|till the end of|until the end of|to the end of) (?:this|the) year$"
             + "|^(?:how many )?days (?:left|remaining) (?:in|of) (?:this|the) year$|^how many days (?:are )?(?:left|remaining|to go) (?:till|until|for|to) (?:the )?(?:end of (?:the |this )?year|year end|new year)$"
@@ -113,6 +117,12 @@ final class MoreAnswers {
         if ((m = AGE.matcher(t)).matches()) {
             String d = born(first(m));
             return d == null ? null : info("more:age:" + d);
+        }
+        if ((m = PLUS.matcher(t)).matches()) {
+            String w = m.group(4) == null ? (m.group(3).equals("from") ? "today" : "") : m.group(4).trim(); // "10 days from now" ("now" trimmed)
+            String d = w.matches("(?:today|now|right now)") ? "today" : w.isEmpty() ? null : sinceDate(w);
+            long n = Long.parseLong(m.group(1)) * (m.group(2).startsWith("week") ? 7 : 1);
+            return d == null ? null : info("more:plus:" + (m.group(3).equals("before") ? -n : n) + ":" + d);
         }
         if ((m = SINCE.matcher(t)).matches()) {
             String d = sinceDate(first(m));
@@ -176,6 +186,7 @@ final class MoreAnswers {
                 case "split": return split(p[1], Integer.parseInt(p[2]));
                 case "age": return age(p[1], today, aboutSomeoneElse(heard));
                 case "since": return since(p[1], today);
+                case "plus": return plus(Long.parseLong(p[1]), p[2], today);
                 case "yearleft": {
                     long left = ChronoUnit.DAYS.between(today, LocalDate.of(today.getYear(), 12, 31));
                     return left == 0 ? "Today is the last day of " + today.getYear() + ", Boss." : left + (left == 1 ? " day is" : " days are") + " left in " + today.getYear() + " after today, Boss.";
@@ -262,6 +273,21 @@ final class MoreAnswers {
             out += " That's " + wk + " weeks" + (rem == 0 ? "." : " and " + rem + (rem == 1 ? " day." : " days."));
         }
         return out;
+    }
+
+    /** "30 days after 5 March is Saturday, 4 April, Boss." {@code d}: "today", "MM-DD" (this year) or "YYYY-MM-DD". */
+    static String plus(long days, String d, LocalDate today) {
+        LocalDate base = d.equals("today") ? today
+                : d.length() == 5 ? LocalDate.of(today.getYear(), Integer.parseInt(d.substring(0, 2)), Integer.parseInt(d.substring(3))) : LocalDate.parse(d);
+        LocalDate to = base.plusDays(days);
+        long n = Math.abs(days);
+        String count = n % 7 == 0 && n >= 7 ? (n / 7) + (n == 7 ? " week" : " weeks") : n + (n == 1 ? " day" : " days");
+        String from = d.equals("today") ? "today" : dayName(base, today);
+        return count + (days < 0 ? " before " : " after ") + from + " is " + cap(to.getDayOfWeek().name().toLowerCase(Locale.ROOT)) + ", " + dayName(to, today) + ", Boss.";
+    }
+
+    private static String dayName(LocalDate x, LocalDate today) {
+        return x.getDayOfMonth() + " " + cap(Dates.MONTHS[x.getMonthValue() - 1]) + (x.getYear() == today.getYear() ? "" : " " + x.getYear());
     }
 
     private static String cap(String s) { return Character.toUpperCase(s.charAt(0)) + s.substring(1); }

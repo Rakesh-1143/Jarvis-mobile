@@ -279,17 +279,21 @@ final class FastEars {
         }
 
         /** Feeds 80 ms of audio. Returns true when the command has ended (pause after words, or nothing said). */
-        boolean feed(short[] pcm) { return feed(pcm, false); }
+        boolean feed(short[] pcm) { return feed(pcm, false, false); }
 
         /**
          * The same; shortAnswer = Jarvis just asked a yes/no question, so a clear "yes"/"haan"/"vaddu" followed by a short
          * pause ends the listen without waiting the full 0.8 s ({@link ShortAnswer}).
          */
-        boolean feed(short[] pcm, boolean shortAnswer) {
+        boolean feed(short[] pcm, boolean shortAnswer) { return feed(pcm, shortAnswer, true); }
+
+        /** commandListen = Jarvis's own command listen (not interrupt listening), where a clear closed command ends early. */
+        private boolean feed(short[] pcm, boolean shortAnswer, boolean commandListen) {
             String before = text;
             boolean end = decode(pcm);
             stableChunks = text.equals(before) ? stableChunks + 1 : 0;
             if (!end && ShortAnswer.endEarly(shortAnswer, text, stableChunks)) return true;
+            if (!end && commandListen && !shortAnswer && ClearCommand.endEarly(text, stableChunks)) return true; // "turn on the torch": nothing more comes
             // "Hey Jarvis" ... (pause, waiting for the beep) ... "open camera": the pause after the wake phrase
             // alone is not the end of the command; nor is a misheard "hey travis" / "hey service" alone.
             if (end && "".equals(WakePhrase.afterSoftWake(text))) { restart(); return false; }

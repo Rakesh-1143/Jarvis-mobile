@@ -25,6 +25,7 @@ public class RoundSevenAndroidTest {
 
     private static String[] plan(String typed) {
         VoiceCommand c = TypedCommands.allowed(typed);
+        if (c == null) return null; // e.g. "call ravi tomorrow" is now a reminder, which typed chat leaves to the chat
         assertEquals(typed, VoiceCommand.Type.CALL, c.type);
         return TypedCommands.callPlan(c.target, false, Collections::emptyList);
     }

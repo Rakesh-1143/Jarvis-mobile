@@ -256,20 +256,33 @@ final class Spoken {
         return telugu(what) + " " + n + " times";
     }
 
+    // Compiled once: telugu() runs on every utterance.
+    private static final Pattern[] TELUGU_NUMBER_WORDS = new Pattern[TELUGU_NUMBERS.length];
+    private static final Pattern[] TELUGU_ORDINAL_WORDS = new Pattern[TELUGU_ORDINALS.length];
+    static {
+        for (int i = 0; i < TELUGU_NUMBERS.length; i++) TELUGU_NUMBER_WORDS[i] = Pattern.compile("\\b" + TELUGU_NUMBERS[i][0] + "\\b");
+        for (int i = 0; i < TELUGU_ORDINALS.length; i++) TELUGU_ORDINAL_WORDS[i] = Pattern.compile("\\b(?:" + TELUGU_ORDINALS[i][0] + ")\\b");
+    }
+    private static final Pattern MORNING_AT = Pattern.compile("\\b(?:poddunna|udayam|udhayam|morning)\\s+(\\d{1,2}(?:[:. ]\\d{2})?)\\b");
+    private static final Pattern EVENING_AT = Pattern.compile("\\b(?:sayantram|saayantram|sayankalam|ratri|raatri|evening|night)\\s+(\\d{1,2}(?:[:. ]\\d{2})?)\\b");
+    private static final Pattern O_CLOCK_TE = Pattern.compile("\\b(\\d{1,2}(?:[:. ]\\d{2})?)\\s+(?:gantalaki|gantalaku|gantaki)\\b");
+    private static final Pattern SPACES = Pattern.compile("\\s+");
+    private static final Pattern WHATSAPP_LO = Pattern.compile("^(?:whatsapp|whats app)\\s+lo\\s+(?=.+?\\s+" + TO + "\\s+)");
+
     static String telugu(String t) {
         if (t == null) return "";
         String s = t;
-        for (String[] n : TELUGU_NUMBERS) s = s.replaceAll("\\b" + n[0] + "\\b", n[1]);
-        for (String[] n : TELUGU_ORDINALS) s = s.replaceAll("\\b(?:" + n[0] + ")\\b", n[1]);
-        s = s.replaceAll("\\b(?:poddunna|udayam|udhayam|morning)\\s+(\\d{1,2}(?:[:. ]\\d{2})?)\\b", "$1 am")
-                .replaceAll("\\b(?:sayantram|saayantram|sayankalam|ratri|raatri|evening|night)\\s+(\\d{1,2}(?:[:. ]\\d{2})?)\\b", "$1 pm")
-                .replaceAll("\\b(\\d{1,2}(?:[:. ]\\d{2})?)\\s+(?:gantalaki|gantalaku|gantaki)\\b", "$1 ki")
-                .replaceAll("\\s+", " ").trim();
+        for (int i = 0; i < TELUGU_NUMBERS.length; i++) s = TELUGU_NUMBER_WORDS[i].matcher(s).replaceAll(TELUGU_NUMBERS[i][1]);
+        for (int i = 0; i < TELUGU_ORDINALS.length; i++) s = TELUGU_ORDINAL_WORDS[i].matcher(s).replaceAll(TELUGU_ORDINALS[i][1]);
+        s = MORNING_AT.matcher(s).replaceAll("$1 am");
+        s = EVENING_AT.matcher(s).replaceAll("$1 pm");
+        s = O_CLOCK_TE.matcher(s).replaceAll("$1 ki");
+        s = SPACES.matcher(s).replaceAll(" ").trim();
         // "whatsapp lo ravi ki hi pampu": messages go by WhatsApp anyway, and "whatsapp lo" is not part of the name.
-        s = s.replaceFirst("^(?:whatsapp|whats app)\\s+lo\\s+(?=.+?\\s+" + TO + "\\s+)", "");
+        s = WHATSAPP_LO.matcher(s).replaceFirst("");
         for (int i = 0; i < RULES.length; i++) {
             Matcher m = RULE_PATTERNS[i].matcher(s);
-            if (m.matches()) return m.replaceFirst((String) RULES[i][1]).replaceAll("\\s+", " ").trim();
+            if (m.matches()) return SPACES.matcher(m.replaceFirst((String) RULES[i][1])).replaceAll(" ").trim();
         }
         return s;
     }
@@ -289,45 +302,93 @@ final class Spoken {
         return -1;
     }
 
+    // Compiled once: numbers() runs on every utterance (several times), so no regex is compiled per call.
+    private static final Pattern HOUR_AND_HALF = Pattern.compile(" (?:an|one) hour and a half ");
+    private static final Pattern ONE_AND_HALF_HOURS = Pattern.compile(" (?:one and a half|1 and a half|1\\.5) hours? ");
+    private static final Pattern HALF_AN_HOUR = Pattern.compile(" half (?:an|a) hour ");
+    private static final Pattern QUARTER_HOUR = Pattern.compile(" (?:a )?quarter (?:of )?an hour ");
+    private static final Pattern COUPLE = Pattern.compile(" (?:a )?couple (?:of )?(minutes|hours|seconds) ");
+    private static final Pattern AN_HOUR = Pattern.compile(" an hour ");
+    private static final Pattern A_MINUTE = Pattern.compile(" a minute ");
+    /** Any single number word ("zero" … "nineteen", "twenty" … "ninety"), found in one pass instead of one pass per word. */
+    private static final Pattern NUMBER_WORD = Pattern.compile("\\b(" + String.join("|", UNITS) + "|" + String.join("|", java.util.Arrays.copyOfRange(TENS, 2, TENS.length)) + ")\\b");
+    private static final Pattern A_BIG = Pattern.compile("\\ba (hundred|thousand|lakh)\\b");
+    private static final Pattern TIMES_HUNDRED = bigWord("hundred");
+    private static final Pattern TIMES_THOUSAND = bigWord("thousand");
+    private static final Pattern TIMES_LAKH = bigWord("lakhs?");
+    private static final Pattern MINUTE_AND_HALF = Pattern.compile(" (?:a|1) minute and a half ");
+    private static final Pattern O_CLOCK = Pattern.compile("\\b(\\d{1,2}) o'? ?clock\\b");
+    private static final Pattern OH_DIGIT = Pattern.compile("\\b(\\d{1,2}) (?:oh|o) (\\d)\\b");
+
+    private static Pattern bigWord(String word) { return Pattern.compile("\\b(\\d+) " + word + "\\b(?: and)?(?: (\\d+)\\b)?"); }
+
+    /**
+     * The last few answers of {@link #numbers}: one utterance asks for the same text many times (VoiceCommand, reminders,
+     * scheduled messages, automations…), and the answer depends only on the text.
+     */
+    private static final int NUMBERS_CACHE_SIZE = 32;
+    private static final java.util.Map<String, String> NUMBERS_CACHE = new java.util.LinkedHashMap<String, String>(64, 0.75f, true) {
+        @Override protected boolean removeEldestEntry(java.util.Map.Entry<String, String> eldest) { return size() > NUMBERS_CACHE_SIZE; }
+    };
+
     /** "set a timer for five minutes" → "set a timer for 5 minutes"; "half past six" → "6:30". */
     static String numbers(String t) {
         if (t == null) return "";
+        synchronized (NUMBERS_CACHE) {
+            String hit = NUMBERS_CACHE.get(t);
+            if (hit != null) return hit;
+        }
+        String s = numbersUncached(t);
+        synchronized (NUMBERS_CACHE) { NUMBERS_CACHE.put(t, s); }
+        return s;
+    }
+
+    private static String numbersUncached(String t) {
         String s = " " + t.toLowerCase(Locale.ROOT) + " ";
         // Idioms first, while they are still words.
-        s = s.replaceAll(" (?:an|one) hour and a half ", " 90 minutes ")
-                .replaceAll(" (?:one and a half|1 and a half|1\\.5) hours? ", " 90 minutes ")
-                .replaceAll(" half (?:an|a) hour ", " 30 minutes ")
-                .replaceAll(" (?:a )?quarter (?:of )?an hour ", " 15 minutes ")
-                .replaceAll(" (?:a )?couple (?:of )?(minutes|hours|seconds) ", " 2 $1 ")
-                .replaceAll(" an hour ", " 1 hour ")
-                .replaceAll(" a minute ", " 1 minute ");
+        s = HOUR_AND_HALF.matcher(s).replaceAll(" 90 minutes ");
+        s = ONE_AND_HALF_HOURS.matcher(s).replaceAll(" 90 minutes ");
+        s = HALF_AN_HOUR.matcher(s).replaceAll(" 30 minutes ");
+        s = QUARTER_HOUR.matcher(s).replaceAll(" 15 minutes ");
+        s = COUPLE.matcher(s).replaceAll(" 2 $1 ");
+        s = AN_HOUR.matcher(s).replaceAll(" 1 hour ");
+        s = A_MINUTE.matcher(s).replaceAll(" 1 minute ");
         // twenty five → 25
         Matcher m = COMPOUND.matcher(s);
         StringBuffer b = new StringBuffer();
         while (m.find()) m.appendReplacement(b, String.valueOf(index(TENS, m.group(1)) * 10 + index(UNITS, m.group(2))));
         m.appendTail(b);
         s = b.toString();
-        for (int i = TENS.length - 1; i >= 2; i--) s = s.replaceAll("\\b" + TENS[i] + "\\b", String.valueOf(i * 10));
-        for (int i = UNITS.length - 1; i >= 0; i--) s = s.replaceAll("\\b" + UNITS[i] + "\\b", String.valueOf(i));
+        // Each word on its own: the digits put in are never words, so one pass equals one pass per word.
+        m = NUMBER_WORD.matcher(s);
+        if (m.find()) {
+            b = new StringBuffer();
+            do {
+                int u = index(UNITS, m.group(1));
+                m.appendReplacement(b, String.valueOf(u >= 0 ? u : index(TENS, m.group(1)) * 10));
+            } while (m.find());
+            m.appendTail(b);
+            s = b.toString();
+        }
         // Big amounts: "2 hundred" → 200, "2 thousand 5 hundred" → 2500, "1 lakh 50 thousand" → 150000.
-        s = s.replaceAll("\\ba (hundred|thousand|lakh)\\b", "1 $1");
-        s = multiply(s, "hundred", 100);
-        s = multiply(s, "thousand", 1000);
-        s = multiply(s, "lakhs?", 100000);
+        s = A_BIG.matcher(s).replaceAll("1 $1");
+        s = multiply(s, TIMES_HUNDRED, 100);
+        s = multiply(s, TIMES_THOUSAND, 1000);
+        s = multiply(s, TIMES_LAKH, 100000);
         // "a minute and a half" = 90 seconds, "2 and a half minutes" = 150 seconds, "3 and a half hours" = 210 minutes.
-        s = s.replaceAll(" (?:a|1) minute and a half ", " 90 seconds ");
+        s = MINUTE_AND_HALF.matcher(s).replaceAll(" 90 seconds ");
         s = halves(s);
         // Mixed lengths: "1 hour 30 minutes" → "90 minutes", "2 minutes and 30 seconds" → "150 seconds".
         s = foldUnits(HOURS_MINUTES, s, 60, "minutes");
         s = foldUnits(MINUTES_SECONDS, s, 60, "seconds");
         // Clock idioms, now with digits: "6 o'clock", "6 oh 5", "half past 6", "quarter to 7"
-        s = s.replaceAll("\\b(\\d{1,2}) o'? ?clock\\b", "$1")
-                .replaceAll("\\b(\\d{1,2}) (?:oh|o) (\\d)\\b", "$1:0$2");
+        s = O_CLOCK.matcher(s).replaceAll("$1");
+        s = OH_DIGIT.matcher(s).replaceAll("$1:0$2");
         s = replaceClock(HALF_PAST, s, 0, 30);
         s = replaceClock(QUARTER_PAST, s, 0, 15);
         s = replaceClock(QUARTER_TO, s, -1, 45);
         s = minutesPastTo(s);
-        return s.replaceAll("\\s+", " ").trim();
+        return SPACES.matcher(s).replaceAll(" ").trim();
     }
 
     private static final Pattern AND_A_HALF = Pattern.compile("\\b(\\d{1,3}) and a half (minutes?|mins?|hours?|hrs?)\\b");
@@ -387,8 +448,8 @@ final class Spoken {
     }
 
     /** "2 thousand 500" → "2500"; "5 hundred and 50" → "550". */
-    private static String multiply(String s, String word, int factor) {
-        Matcher m = Pattern.compile("\\b(\\d+) " + word + "\\b(?: and)?(?: (\\d+)\\b)?").matcher(s);
+    private static String multiply(String s, Pattern p, int factor) {
+        Matcher m = p.matcher(s);
         StringBuffer b = new StringBuffer();
         while (m.find()) {
             long rest = m.group(2) == null ? 0 : Long.parseLong(m.group(2));
