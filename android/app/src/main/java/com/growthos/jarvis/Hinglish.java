@@ -131,6 +131,8 @@ final class Hinglish {
 
     /** Rules applied in order; the first that matches the whole (time-normalised) sentence wins. */
     private static final Object[][] RULES = {
+            // "stopwatch start karo" starts Jarvis's own stopwatch (FunVoice), not the Clock app
+            {"^(?:stop ?watch)\\s+(?:start|chalu|shuru|on)\\s+" + DO + "$", "start the stopwatch"},
             // Calls
             {"^(.+?)\\s+" + TO + "\\s+whatsapp\\s+(?:se\\s+|pe\\s+|par\\s+)?(?:call|phone)\\s+(?:" + DO + "|lagao|laga do|milao|mila do)$", "whatsapp call $1"},
             {"^(.+?)\\s+" + TO + "\\s+whatsapp\\s+(?:se\\s+|pe\\s+|par\\s+)?video\\s+call\\s+(?:" + DO + "|lagao|laga do|milao|mila do)$", "whatsapp video call $1"},

@@ -48,18 +48,22 @@ final class MultiTask {
                 .replaceFirst("^(?:hey\\s+|ok\\s+|okay\\s+)?(?:jarvis|kalki)\\s*,?\\s+", "");
         VoiceCommand whole = VoiceCommand.parse(t);
         if (WHOLE.contains(whole.type)) return none;
-        String[] raw = VoiceCommand.STEP_SPLIT.split(t);
-        if (raw.length < 2) return none;
+        // English "and / then / ,", Hindi "aur / phir", Telugu "chesi / tarvata": each joining word is kept for the
+        // words that go back together ("ravi ko message karo ki main aa raha hoon aur khana lao" stays as said).
+        // "wifi aur bluetooth on karo", "turn wifi and bluetooth off": the on/off said once is for every switch.
+        List<String> raw = ChainSplit.split(ChainSplit.shareTail(t));
+        if (raw.size() < 3) return none;
         List<String> out = new ArrayList<>();
         List<VoiceCommand> kinds = new ArrayList<>();
         String verb = null;
-        for (String r : raw) {
-            String part = r.trim();
+        for (int i = 0; i < raw.size(); i += 2) {
+            String part = raw.get(i).trim();
+            String sep = i == 0 ? " and " : raw.get(i - 1);
             if (part.isEmpty()) continue;
             // "send hi to ravi saying let's meet and have lunch", "search tom and jerry on youtube": still the same job.
             if (!kinds.isEmpty() && FREE_TEXT.contains(kinds.get(kinds.size() - 1).type) && !STARTS_JOB.matcher(part).find()) {
                 int last = out.size() - 1;
-                out.set(last, out.get(last) + " and " + part);
+                out.set(last, ChainSplit.join(out.get(last), sep, part));
                 kinds.set(kinds.size() - 1, read(out.get(last)));
                 continue;
             }
@@ -71,7 +75,7 @@ final class MultiTask {
             // Still unknown right after a job with the user's own words: it is part of those words.
             if (c.type == VoiceCommand.Type.UNKNOWN && !kinds.isEmpty() && FREE_TEXT.contains(kinds.get(kinds.size() - 1).type)) {
                 int last = out.size() - 1;
-                out.set(last, out.get(last) + " and " + part);
+                out.set(last, ChainSplit.join(out.get(last), sep, part));
                 continue;
             }
             Matcher v = VERB.matcher(part);

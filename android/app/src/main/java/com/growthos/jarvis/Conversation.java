@@ -84,6 +84,13 @@ final class Conversation {
             boolean late = s.sessionListen && SystemClock.elapsedRealtime() - s.speech.endedAt > 60_000;
             if (said != null && !(said.type == VoiceCommand.Type.REPEAT && late)) c = said;
         }
+        // "also turn off the torch", "aur volume full", "and then call amma": the joining word is dropped and the rest runs as
+        // usual (a call or message still asks first). "phir se karo", "dobara karo", "ek baar aur": do the last thing again.
+        if (meant && c.type == VoiceCommand.Type.UNKNOWN) {
+            String rest = Follow12.afterLead(text);
+            if (rest != null) { text = rest; c = VoiceCommand.parse(rest); }
+            else if (Follow12.again(text)) c = new VoiceCommand(VoiceCommand.Type.AGAIN, "");
+        }
         // A bare "set an alarm" / "set a timer" / "remind me": ask for the time instead of sending it to the AI.
         final AskMissing.Kind missing = c.type == VoiceCommand.Type.UNKNOWN && meant ? AskMissing.bare(text) : null;
         if (missing != null) { askMissing(text, missing); return; }
@@ -110,6 +117,8 @@ final class Conversation {
                 return;
             }
             List<VoiceCommand> changed = FollowUps.adjust(last, text);
+            // "and the bluetooth too" / "bluetooth bhi" after wifi on; "cancel that" after an alarm or a reminder.
+            if (changed == null) changed = Follow12.next(last, text);
             if (changed != null && !changed.isEmpty()) {
                 s.remember(text, "changes the last " + last.type + " " + last.target);
                 s.pending.clear();

@@ -20,6 +20,7 @@ final class EverydayJobs {
         switch (c.type) {
             case INFO: {
                 if (c.target.equals("timer_left")) { timerLeft(heard); return; }
+                if (c.target.startsWith("fun:")) { FunVoiceJobs.run(s, heard, c.target, c.message, done); return; }
                 if (c.target.equals("now_playing")) { s.remember(heard, "now playing"); s.say(NowPlaying.tell(s), done); return; }
                 if (c.target.startsWith("shuffle:") || c.target.startsWith("repeat_song:")) {
                     String r = c.target.startsWith("shuffle:") ? NewMediaShuffle.shuffle(s, !c.target.endsWith(":off"), c.target.endsWith(":play"))

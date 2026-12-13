@@ -81,6 +81,8 @@ final class Everyday {
                     : kind.matches("document|file|pdf") ? "document" : kind.equals("contact") ? "contact" : "photo";
             return new String[]{"OPEN_CHAT", m.group(2).trim(), hint};
         }
+        String[] fun = FunVoice.parse(t); // stopwatch, countdown, "what did I ask last", "pick a number between 1 and 10"
+        if (fun != null) return fun;
         if (STORAGE.matcher(t).matches()) return new String[]{"INFO", "storage", ""};
         if (TIMER_LEFT.matcher(t).matches()) return new String[]{"INFO", "timer_left", ""};
         if (REPEAT_ONE.matcher(t).matches()) return new String[]{"INFO", "repeat_song:one", ""};

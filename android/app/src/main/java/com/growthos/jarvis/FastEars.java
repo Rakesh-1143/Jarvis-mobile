@@ -261,7 +261,7 @@ final class FastEars {
             s.acceptWaveform(buf, SAMPLE_RATE);
             fed += pcm.length;
             while (r.isReady(s)) r.decode(s);
-            text = clean(r.getResult(s).getText());
+            text = WakePhrase.misheardNameAtStart(clean(r.getResult(s).getText())); // "hey travis ..." -> "hey jarvis ..."
             return r.isEndpoint(s);
         }
 
@@ -291,8 +291,8 @@ final class FastEars {
             stableChunks = text.equals(before) ? stableChunks + 1 : 0;
             if (!end && ShortAnswer.endEarly(shortAnswer, text, stableChunks)) return true;
             // "Hey Jarvis" ... (pause, waiting for the beep) ... "open camera": the pause after the wake phrase
-            // alone is not the end of the command.
-            if (end && "".equals(WakePhrase.command(text))) { restart(); return false; }
+            // alone is not the end of the command; nor is a misheard "hey travis" / "hey service" alone.
+            if (end && "".equals(WakePhrase.afterSoftWake(text))) { restart(); return false; }
             // "call ... amma": people pause before a name or number. A sentence that stops on such a word gets a little
             // more time (about 1.2 s) before it counts as finished; it still ends then, so nothing hangs.
             if (end) {
