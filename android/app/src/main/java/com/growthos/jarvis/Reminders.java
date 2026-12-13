@@ -173,6 +173,7 @@ final class Reminders {
                 .replaceFirst("(?:\\s+(?:please|boss|today))+$", "").replaceFirst("^today\\s+", "").trim();
         task = task.replaceFirst("^(?:to|about)\\s+", "").trim();
         if (task.matches("(?:to|about|at|in|after)")) return null;
+        if (task.equals("today")) task = ""; // "remind me at 5 pm today": "today" is the when, never the task
         // "remind me at 5 pm" with no task: a plain "reminder" at 17:00 (not a 5 AM one called "pm"). Only for a clock time.
         if (task.isEmpty()) { if (!clock) return null; task = NO_TASK; }
         return new String[]{target, task, flag};

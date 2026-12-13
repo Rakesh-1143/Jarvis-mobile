@@ -35,7 +35,7 @@ final class Everyday {
     // "take me to the nearest …" stays navigation and "search for … near me" a web search (as before).
     private static final Pattern NEAREST = Pattern.compile("^(?:find|show me|where is|where's|locate)?\\s*(?:the\\s+|a\\s+|an\\s+)?(?:nearest|closest|nearby)\\s+(.+)$"
             + "|^(?:find|show me|any|are there any|is there an?)?\\s*(?:a\\s+|an\\s+|the\\s+|some\\s+)?(?!search\\b)(.+?)\\s+(?:near me|nearby|around me|close to me|near here|around here)$");
-    private static final Pattern HOW_FAR = Pattern.compile("^(?:how far is it(?: from here)? to|how far is|how far away is|what(?:'s| is) the distance to|distance to|how long (?:will it take |would it take |does it take )?to (?:get to|get back|get|reach|go to|go back|drive to)|how long to)\\s+(.+?)(?:\\s+from here)?$");
+    private static final Pattern HOW_FAR = Pattern.compile("^(?:how far is it(?: from here)? to|how far is|how far away is|what(?:'s| is) the distance to|distance to|how long (?:will it take |would it take |does it take )?to (?:get to|reach|go to|drive to|(?:get|go)(?: back)?(?=\\s+home(?:\\s+from here)?$))|how long to)\\s+(.+?)(?:\\s+from here)?$");
     private static final Pattern NEWS = Pattern.compile("^(?:what(?:'s|s| is) (?:in )?the |tell me the |read (?:me )?the |give me the |any |play the |read |the )?(?:latest |top |today's |todays |breaking |current |morning )?(?:news|headlines|news headlines)(?: today| now| please| for today)?$"
             + "|^(?:what(?:'s|s| is) the |any |latest |read the |tell me the )?(?:latest )?news (?:about|on|from|in|regarding) (.+)$|^(?:latest |today's )?([a-z]+(?: [a-z]+)?) news(?: today| headlines)?$");
     private static final String EVENT = "(meeting|event|appointment|calendar event|call|interview|class|session)";
@@ -105,8 +105,9 @@ final class Everyday {
             return new String[]{"EMAIL", who == null ? "" : who.trim(), body == null ? "" : body.trim()};
         }
         if (READ_MAIL.matcher(t).matches()) return new String[]{"READ_NOTIFICATIONS", "gmail", ""};
-        // "how long to go" / "how long to get there" name no place: left for the fallbacks, never a route to "go".
-        if ((m = HOW_FAR.matcher(t)).matches() && !m.group(1).trim().matches("(?:go|get|reach|there|it|this|that|here|back)")) return new String[]{"MAP_SEARCH", "dir:" + m.group(1).trim(), ""};
+        // "how long to go" / "how long to get there" name no place, and "how long does it take to get ready / a passport" is
+        // no trip: left for the fallbacks. A bare "get" / "go" is a route only to home ("how long to get home").
+        if ((m = HOW_FAR.matcher(t)).matches() && !m.group(1).trim().matches("(?:go|get|reach|there|it|this|that|here|back|(?:get|go|be|become)\\s.*)")) return new String[]{"MAP_SEARCH", "dir:" + m.group(1).trim(), ""};
         if ((m = NEAREST.matcher(t)).matches()) {
             String what = (m.group(1) != null ? m.group(1) : m.group(2)).trim();
             if (!what.isEmpty() && what.split(" ").length <= 5 && !what.matches("(?:me|my .*|it|this|that|you)")) return new String[]{"MAP_SEARCH", what, ""};
