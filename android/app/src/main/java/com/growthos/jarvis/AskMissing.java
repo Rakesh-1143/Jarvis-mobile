@@ -23,7 +23,7 @@ final class AskMissing {
      * and cancelling needs its time. Jarvis asks "Which alarm?" and never guesses (and never cancels them all).
      */
     private static final Pattern CANCEL_ALARM = Pattern.compile("^(?:(?:please|jarvis|hey jarvis) )*(?:(?:can you |could you )?(?:cancel|delete|remove|clear)(?: (?:the|my|that|an?))? alarm"
-            + "|(?:mera |my |the )?alarm (?:cancel|delete|remove|hatao|hata do|hata dijiye|nikalo|nikal do|mitao|mita do|teeseyi|teesey|teeseyandi|teesesey|teeseyyi|cancel cheyyi|cancel chey|delete cheyyi|delete chey)"
+            + "|(?:mera |my |the |kal ka |kal wala |kal vala |subah ka |subah wala |subah vala |shaam ka |shaam wala |raat ka |raat wala |repu |poddunna )?alarm (?:cancel|delete|remove|hatao|hata do|hata dijiye|nikalo|nikal do|mitao|mita do|teeseyi|teesey|teeseyandi|teesesey|teeseyyi|cancel cheyyi|cancel chey|delete cheyyi|delete chey)"
             + "(?: (?:karo|kar do|kardo|kar dijiye|kijiye|cheyyi|chey|cheyandi))?)" + END);
     /** "share my location", "location bhejo", "naa location pampu": nobody named, so Jarvis asks who gets it. */
     private static final Pattern LOCATION = Pattern.compile("^(?:(?:please|jarvis|hey jarvis) )*(?:(?:can you |could you )?(?:share|send)(?: (?:my|the))?(?: (?:live|current))? location"

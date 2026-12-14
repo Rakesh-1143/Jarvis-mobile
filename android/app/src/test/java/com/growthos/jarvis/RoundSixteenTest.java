@@ -143,4 +143,16 @@ public class RoundSixteenTest {
         for (String x : new String[]{"sabhi alarms dikhao", "naa alarms chupinchu"})
             assertEquals(x, VoiceCommand.Type.NEXT_ALARM, p(x).type);
     }
+
+    @Test public void aNamedAlarmIsCancelledAWeekdayAlarmIsSetAndAnUnnamedOneAsksWhich() {
+        assertEquals("ALARM_CONTROL|cancel:06:00", p("6 baje wala alarm hatao").type + "|" + p("6 baje wala alarm hatao").target);
+        assertEquals("cancel:06:30", p("6:30 baje wala alarm cancel karo").target);
+        assertEquals("cancel:22:00", p("raat 10 baje wala alarm hatao").target);
+        assertEquals("ALARM|07:00|weekdays", p("weekdays pe 7 baje alarm").type + "|" + p("weekdays pe 7 baje alarm").target + "|" + p("weekdays pe 7 baje alarm").message);
+        assertEquals(VoiceCommand.Type.PHOTO, p("camera se photo khicho").type);
+        for (String x : new String[]{"kal ka alarm hatao", "subah wala alarm hatao"}) {
+            assertEquals(x, VoiceCommand.Type.UNKNOWN, p(x).type);
+            assertEquals(x, AskMissing.Kind.CANCEL_ALARM, AskMissing.bare(x));
+        }
+    }
 }
