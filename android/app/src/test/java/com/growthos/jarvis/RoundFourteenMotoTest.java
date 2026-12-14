@@ -159,7 +159,11 @@ public class RoundFourteenMotoTest {
                 {"paas mein petrol pump dikhao", "MAP_SEARCH", "petrol pump", null}, {"airport ke liye uber book karo", "RIDE", "uber", "airport"},
                 {"google pe search karo best phones", "SEARCH", "google", "best phones"}, {"meri notes padho", "READ_NOTES", null, null},
                 {"maine lunch pe 200 kharch kiye", "EXPENSE_ADD", "200", "lunch"}, {"aaj kitna kharch hua", "EXPENSE_TOTAL", "today", null},
-                {"brightness thaggincu", "BRIGHTNESS", "down", null}, {"volume thaggincu", "VOLUME", "down", null}};
+                {"brightness thaggincu", "BRIGHTNESS", "down", null}, {"volume thaggincu", "VOLUME", "down", null},
+                {"time enta ayindi", "TIME", null, null}, {"repu weather ela untundi", "WEATHER", null, "tomorrow"}, {"evaru call chesaru", "MISSED_CALLS", null, null},
+                {"ravi message chaduvu", "MESSAGES_FROM", "ravi", null}, {"google lo search cheyi best phones", "SEARCH", "google", "best phones"},
+                {"hyderabad ki daari chupinchu", "NAVIGATE", "hyderabad", null}, {"reminder pettu 5 nimishallo neellu thagali", "REMINDER", "+300", "neellu thagali"},
+                {"naa reminders chupinchu", "REMINDER_LIST", null, null}, {"note rasko paalu konali", "NOTE", null, "paalu konali"}};
         for (String[] c : cases) {
             VoiceCommand v = p(c[0]);
             assertEquals(c[0], c[1], v.type.name());

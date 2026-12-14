@@ -45,6 +45,16 @@ final class Hindi14 {
             // Telugu
             {"^(?:brightness|screen light)\\s+(?:thaggincu|tagginchu|thagginchu|takkuva cheyi|thaggu)$", "decrease brightness"},
             {"^(?:brightness|screen light)\\s+(?:penchu|penchandi|ekkuva cheyi|perugu)$", "increase brightness"},
+            {"^(?:time|tym|samayam)\\s+(?:enta|entha|yenta|yentha)(?:\\s+(?:ayindi|aindi|ayyindi))?$", "what's the time"},
+            {"^repu\\s+(?:weather|vaatavaranam|vatavaranam)\\s+(?:ela|yela)\\s+(?:untundi|undi|untadi)$", "weather tomorrow"},
+            {"^(?:missed\\s+calls?|miss\\s+calls?)\\s+(?:chupinchu|chupinchandi|cheppu|chudu)$|^(?:evaru|yevaru)\\s+(?:call|phone)\\s+(?:chesaru|chesindi|chesadu|chesaaru)$", "who called me"},
+            {"^" + WHO + "\\s+(?:message|messages|msg|msgs)\\s+(?:chaduvu|chadavu|chadivi vinipinchu|cheppu)$", "what did $1 say"},
+            {"^google\\s+(?:lo|lu)\\s+(?:search|vethuku|vetuku)\\s+(?:cheyi|cheyyi|chey)\\s+(.{3,})$", "search $1 on google"},
+            {"^google\\s+(?:lo|lu)\\s+(.{3,}?)\\s+(?:search cheyi|search cheyyi|vethuku|vetuku)$", "search $1 on google"},
+            {"^(.+?)\\s+(?:ki|ku|varaku)\\s+(?:daari|dari|route|map)\\s+(?:chupinchu|chupinchandi|chupi)$", "navigate to $1"},
+            {"^(?:naa|na|nā)\\s+(?:reminders?)\\s+(?:chupinchu|cheppu|chudu)$", "what are my reminders"},
+            {"^(?:reminder|gurthu|gurtu)\\s+(?:pettu|cheyi)\\s+(\\d+)\\s+(?:nimishallo|nimishala lo|minutes lo|nimishalaki)\\s+(.+)$", "remind me in $1 minutes to $2"},
+            {"^note\\s+(?:rasko|raasko|raayi|rayi|raasuko|cheyi|cheyyi)\\s+(.+)$", "take a note $1"},
             {"^(?:volume|sound|sowndu)\\s+(?:thaggincu|tagginchu|thagginchu|takkuva cheyi|thaggu)$", "volume down"},
     };
     private static final Pattern[] PATTERNS = new Pattern[RULES.length];
