@@ -61,7 +61,7 @@ final class MediaKeys {
         if (!playingNow.isEmpty()) return playingNow;
         if (!atWake.isEmpty()) return atWake;
         List<String> one = new ArrayList<>();
-        if (("play".equals(what) || "next".equals(what) || "previous".equals(what)) && !all.isEmpty()) one.add(all.get(0));
+        if (("play".equals(what) || "restart".equals(what) || "next".equals(what) || "previous".equals(what)) && !all.isEmpty()) one.add(all.get(0));
         return one;
     }
 
@@ -98,6 +98,7 @@ final class MediaKeys {
                 case "previous": t.skipToPrevious(); break;
                 case "forward": t.fastForward(); break;
                 case "rewind": t.rewind(); break;
+                case "restart": t.seekTo(0); t.play(); break; // "play it from the beginning"
                 default: t.play();
             }
         } catch (RuntimeException e) { ErrorLog.ignored("MediaKeys.act", e); }
@@ -107,7 +108,7 @@ final class MediaKeys {
         switch (what == null ? "" : what) {
             case "pause": return KeyEvent.KEYCODE_MEDIA_PAUSE;
             case "next": return KeyEvent.KEYCODE_MEDIA_NEXT;
-            case "previous": return KeyEvent.KEYCODE_MEDIA_PREVIOUS;
+            case "previous": case "restart": return KeyEvent.KEYCODE_MEDIA_PREVIOUS; // most players restart the item on Previous
             case "forward": return KeyEvent.KEYCODE_MEDIA_FAST_FORWARD;
             case "rewind": return KeyEvent.KEYCODE_MEDIA_REWIND;
             default: return KeyEvent.KEYCODE_MEDIA_PLAY;

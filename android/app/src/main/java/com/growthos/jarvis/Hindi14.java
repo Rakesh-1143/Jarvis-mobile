@@ -44,6 +44,8 @@ final class Hindi14 {
             // Facts to remember ("yaad rakho ki meri gaadi level 2 pe hai"); bare "yaad rakho" still saves the screen.
             {"^(?:yaad rakho|yaad rakhna|yaad rakh lo|yad rakho)\\s+(?:ki\\s+)?(?!(?:ye|yeh|isse|ise|isko|is screen ko|ye screen|is page ko)$)(\\S+\\s+.{3,})$", "remember that $1"},
             {"^(?:gurtupettuko|gurthupettuko|gurtu pettuko|gurthu pettuko)\\s+(?!(?:idi|ee screen)$)(\\S+\\s+.{3,})$|^(.{6,}?)\\s+ani\\s+(?:gurtupettuko|gurthupettuko|gurtu pettuko|gurthu pettuko)$", "remember that $1$2"},
+            {"^(?:video|gaana|song)\\s+(?:shuru|starting|start)\\s+se\\s+(?:chalao|chala do|lagao|play karo|dikhao)$", "restart the video"},
+            {"^comments\\s+(?:kholo|khol do|dikhao|dikha do|open karo|chupinchu)$", "tap comments"},
             {"^(?:qr|q r|barcode)(?:\\s+code)?\\s+(?:scan|skan)\\s+(?:karo|kar do|kardo|cheyi|cheyyi|chey|cheyandi)$", "scan a qr code"},
             {"^screenshot\\s+(?:teesko|tisko|teeyi|tiyi|theeyi|teesuko|tesko|teeyandi)$", "take a screenshot"},
             {"^(?:home|home screen)\\s+(?:pe|par)?\\s*(?:jao|chalo|jaao)$", "go home"},

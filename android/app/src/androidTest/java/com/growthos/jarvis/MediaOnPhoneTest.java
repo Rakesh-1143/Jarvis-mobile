@@ -32,7 +32,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 public class MediaOnPhoneTest {
     private final Context ctx = InstrumentationRegistry.getInstrumentation().getTargetContext();
     private final Handler main = new Handler(Looper.getMainLooper());
-    private final AtomicInteger pauses = new AtomicInteger(), plays = new AtomicInteger();
+    private final AtomicInteger pauses = new AtomicInteger(), plays = new AtomicInteger(), seeksToStart = new AtomicInteger();
     private volatile boolean restartsByItself;
     private volatile int state;
     private MediaSession session;
@@ -40,7 +40,7 @@ public class MediaOnPhoneTest {
     private void setState(int s) {
         state = s;
         session.setPlaybackState(new PlaybackState.Builder()
-                .setActions(PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE | PlaybackState.ACTION_PLAY_PAUSE)
+                .setActions(PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE | PlaybackState.ACTION_PLAY_PAUSE | PlaybackState.ACTION_SEEK_TO)
                 .setState(s, 0, 1f).build());
     }
 
@@ -62,6 +62,7 @@ public class MediaOnPhoneTest {
                     if (restartsByItself && pauses.get() == 1) main.postDelayed(() -> setState(PlaybackState.STATE_PLAYING), 400);
                 }
                 @Override public void onPlay() { plays.incrementAndGet(); setState(PlaybackState.STATE_PLAYING); }
+                @Override public void onSeekTo(long pos) { if (pos == 0) seeksToStart.incrementAndGet(); }
             }, main);
             setState(PlaybackState.STATE_PLAYING);
             session.setActive(true);
@@ -105,6 +106,14 @@ public class MediaOnPhoneTest {
         main.post(() -> MediaKeys.send(ctx, "play"));
         SystemClock.sleep(600);
         assertTrue("the player got no play", plays.get() >= 1);
+        assertEquals(PlaybackState.STATE_PLAYING, state);
+    }
+
+    @Test public void restartGoesBackToTheStart() {
+        MediaKeys.noteWake(ctx);
+        main.post(() -> MediaKeys.send(ctx, "restart")); // "play it from the beginning"
+        SystemClock.sleep(600);
+        assertTrue("the player was not sent to the start", seeksToStart.get() >= 1);
         assertEquals(PlaybackState.STATE_PLAYING, state);
     }
 }

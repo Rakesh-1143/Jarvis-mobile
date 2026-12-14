@@ -24,6 +24,9 @@ final class SpokenEveryday {
             {"^(?:play\\s+|go\\s+back\\s+to\\s+|back\\s+to\\s+|skip\\s+back\\s+to\\s+)?(?:the\\s+)?previous\\s+(?:track|song|video)$|^previous track$", "MEDIA", "previous", ""},
             {"^(?:unpause|un pause|unpause (?:the )?(?:music|song|video)|start (?:the )?music|start playing(?: (?:the )?music)?|play (?:the )?music again"
                     + "|continue (?:the )?(?:music|song|video)|resume playback|resume playing)$", "MEDIA", "play", ""},
+            {"^(?:restart|replay)\\s+(?:the|this)\\s+(?:video|song|track)$|^(?:play|start|watch)\\s+(?:it|this|the video|the song|this video|this song)\\s+(?:again\\s+)?from\\s+the\\s+(?:beginning|start)$"
+                    + "|^(?:play|start)\\s+from\\s+the\\s+(?:beginning|start)$|^go\\s+(?:back\\s+)?to\\s+the\\s+(?:beginning|start)\\s+of\\s+the\\s+(?:video|song)$"
+                    + "|^(?:video|song)\\s+modati\\s+nunchi\\s+(?:play cheyi|pettu)$", "MEDIA", "restart", ""},
             {"^(?:play|put on)\\s+(?:something|anything|some songs|any song|a song)$", "MEDIA", "play", ""},
             {"^(?:mute|stop|turn off|switch off|close)\\s+(?:the\\s+)?music$|^music\\s+off$", "MEDIA", "pause", ""},
             {"^(?:music|song)\\s+band$", "MEDIA", "pause", ""},

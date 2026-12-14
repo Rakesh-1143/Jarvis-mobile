@@ -399,4 +399,21 @@ public class RoundFourteenMotoTest {
         assertEquals("when i say bye, lock the phone", Hindi14.routineWords("jab main bye bolu to lock the phone"));
         assertEquals("nenu chala bore ga undi", Hindi14.routineWords("nenu chala bore ga undi"));
     }
+
+    @Test public void videoFromTheStartAndComments() {
+        for (String s : new String[]{"restart the video", "play it from the beginning", "play this video again from the start", "video shuru se chalao", "video modati nunchi play cheyi"}) {
+            VoiceCommand c = p(s);
+            assertEquals(s, VoiceCommand.Type.MEDIA, c.type);
+            assertEquals(s, "restart", c.target);
+        }
+        assertEquals(android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS, MediaKeys.keyCode("restart"));
+        assertEquals(java.util.Collections.singletonList("com.google.android.youtube"),
+                MediaKeys.targets(new java.util.ArrayList<>(), new java.util.ArrayList<>(), java.util.Arrays.asList("com.google.android.youtube", "x"), "restart"));
+        for (String s : new String[]{"open comments", "show me the comments", "comments kholo"}) {
+            VoiceCommand c = p(s);
+            assertEquals(s, VoiceCommand.Type.TAP, c.type);
+            assertEquals(s, "comments", c.target);
+        }
+        assertEquals("previous", p("replay").target);
+    }
 }
