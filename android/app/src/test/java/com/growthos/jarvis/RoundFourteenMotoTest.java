@@ -614,4 +614,13 @@ public class RoundFourteenMotoTest {
             assertEquals(s, "amma", c.target);
         }
     }
+
+    @Test public void aBitBrighterOrLouder() {
+        assertEquals("up", p("make the screen a bit brighter").target);
+        assertEquals("down", p("make the screen a little darker").target);
+        assertEquals(VoiceCommand.Type.BRIGHTNESS, p("increase brightness a little").type);
+        VoiceCommand v = p("make it a bit louder");
+        assertEquals(VoiceCommand.Type.VOLUME, v.type);
+        assertEquals("up", v.target);
+    }
 }
