@@ -714,4 +714,14 @@ public class RoundFourteenMotoTest {
         assertEquals("TYPE", p("good morning type karo").type.name());
         assertEquals("NOTE", p("note likho kal bank jana hai").type.name());
     }
+
+    @Test
+    public void sendAMessageWithNoNameAsksWho() {
+        for (String s : new String[] {"send a message", "send a whatsapp message", "text someone", "send a text", "message bhejo", "whatsapp message bhejo", "i want to send a message"}) {
+            assertEquals(s, "SEND_MESSAGE", p(s).type.name());
+            assertTrue(s, PeopleActions.noOneNamed(p(s).target));
+        }
+        assertTrue(PeopleActions.noOneNamed(p("message likho").target));
+        assertFalse(PeopleActions.noOneNamed(p("message ravi").target));
+    }
 }

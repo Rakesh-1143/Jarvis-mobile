@@ -39,6 +39,8 @@ public class CoreCommandsOnPhoneTest {
         assertEquals("ALARM 06:00 daily", said("set an alarm for 6 every day"));
         assertEquals("MEDIA pause ", said("pause karo"));
         assertEquals("REMINDER +600 reminder", said("remind me in 10 minutes"));
+        assertEquals("SEND_MESSAGE someone ", said("send a message"));
+        assertEquals("TYPE  hello", said("hello likho"));
     }
 
     @Test public void thePhoneHasAnAppForEachJob() {

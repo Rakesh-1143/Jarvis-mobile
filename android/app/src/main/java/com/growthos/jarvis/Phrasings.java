@@ -43,6 +43,7 @@ final class Phrasings {
             {"^(?:is it going to|will it|is it gonna)\\s+rain\\s+(?:tomorrow|today|later|tonight|this evening)$", "will it rain today"},
             {"^(like|subscribe|dislike)$", "tap $1"},
             {"^(?:i\\s+(?:want|need)\\s+to\\s+)?(?:make|place)\\s+a\\s+(?:phone\\s+)?call$|^call$", "call someone"},
+            {"^(?:i\\s+(?:want|need)\\s+to\\s+)?(?:send|write)\\s+(?:a\\s+)?(?:new\\s+)?(?:whatsapp\\s+)?(?:message|text|msg)$|^(?:text|message)\\s+(?:someone|somebody)$", "send message to someone"},
             {"^(?:turn|switch)\\s+on\\s+(?:the\\s+)?light\\s+(?:mode|theme)$|^(?:use|go to)\\s+(?:the\\s+)?light\\s+(?:mode|theme)$", "turn off dark mode"},
             {"^(?:make|turn)\\s+(?:the\\s+)?(?:screen|display|phone)\\s+(?:a\\s+)?(?:bit|little|little\\s+bit|tad)\\s+(brighter|darker|dimmer)$", "make the screen $1"},
             {"^(increase|decrease|raise|lower|reduce)\\s+(?:the\\s+)?brightness\\s+(?:(?:a\\s+)?(?:bit|little|little\\s+bit|tad)|slightly)$", "$1 brightness"},

@@ -198,7 +198,7 @@ public class RoundTwelveAccuracyTest {
 
     @Test public void appWordsAfterWhatsappAreNotContacts() {
         for (String s : new String[]{"whatsapp open", "whatsapp close", "message sent", "message delivered", "whatsapp status",
-                "whatsapp backup", "whatsapp mute", "message karo", "whatsapp karo", "message bhejo", "text size", "whatsapp launch", "text to speech", "whatsapp download"})
+                "whatsapp backup", "whatsapp mute", "message karo", "whatsapp karo", "text size", "whatsapp launch", "text to speech", "whatsapp download"})
             assertNotEquals(s, VoiceCommand.Type.SEND_MESSAGE, VoiceCommand.parse(s).type);
         assertEquals(VoiceCommand.Type.OPEN_APP, VoiceCommand.parse("whatsapp open").type);
         assertEquals("whatsapp", VoiceCommand.parse("whatsapp open").target);

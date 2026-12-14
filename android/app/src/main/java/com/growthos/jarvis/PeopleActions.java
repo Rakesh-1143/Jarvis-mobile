@@ -19,6 +19,15 @@ final class PeopleActions {
      * Without the accessibility switch on, the chat opens with the message typed and the user taps Send.
      */
     void sendMessage(String heard, VoiceCommand c, List<String> guesses) {
+        if (noOneNamed(c.target)) { // "send a message", "message bhejo": no person was named, so ask who.
+            s.say("Who should I message, Boss?", () -> s.listen(r -> {
+                String name = r.isEmpty() || r.get(0) == null ? "" : r.get(0).trim().replaceFirst("(?i)^(?:send\\s+(?:a\\s+)?message\\s+to|message|to)\\s+", "")
+                        .replaceFirst("(?i)\\s+(?:ko|ki|ku|ke liye)(?:\\s+(?:message|msg)(?:\\s+\\S+)?)?$", "").trim();
+                if (noOneNamed(name) || VoiceCommand.isNo(name) || VoiceCommand.parse(name).type == VoiceCommand.Type.CANCEL) { s.remember(heard, "message cancelled"); s.say("Okay Boss, not sent.", s::endInteraction); return; }
+                sendMessage(heard + " " + name, new VoiceCommand(c.type, name, c.message), java.util.Collections.emptyList());
+            }));
+            return;
+        }
         String pkg = Contacts.whatsappPackage(s);
         if (pkg == null) { s.remember(heard, "WhatsApp not installed: SMS instead"); s.phoneJobs.sms(heard, c.target, c.message); return; }
         if (!Contacts.allowed(s)) {
@@ -187,7 +196,7 @@ final class PeopleActions {
     /** "call Ravi" or "call 98765 43210": confirms by voice, then calls (or opens the dialer without the permission). */
     /** "call karo", "make a call", "call someone": no person was named, so Jarvis asks who. */
     static boolean noOneNamed(String who) {
-        return who == null || who.trim().matches("(?i)(?:|call|calls|a call|someone|somebody|anyone|karo|kar do|kardo|lagao|laga do|lagado|cheyi|cheyyi|chey|cheyandi|do|please|now|abhi)");
+        return who == null || who.trim().matches("(?i)(?:|call|calls|a call|someone|somebody|anyone|anybody|likho|likh do|bhejo|bhej do|pampu|karo|kar do|kardo|lagao|laga do|lagado|cheyi|cheyyi|chey|cheyandi|do|please|now|abhi)");
     }
 
     void callSomeone(String heard, String who) {
