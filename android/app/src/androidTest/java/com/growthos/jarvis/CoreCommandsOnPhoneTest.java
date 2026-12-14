@@ -58,6 +58,7 @@ public class CoreCommandsOnPhoneTest {
         assertTrue(PhoneStatus14.answer(ctx, "version").startsWith("Boss, this phone runs Android "));
         assertTrue(PhoneStatus14.answer(ctx, "model").startsWith("Boss, this is a "));
         assertTrue(PhoneStatus14.answer(ctx, "net").startsWith("Boss, "));
+        for (String w : new String[] {"sound", "dnd", "brightness", "chargetime"}) assertTrue(w, PhoneStatus14.answer(ctx, w).startsWith("Boss, "));
     }
 
     @Test public void manyPhrasesNeverCrash() {

@@ -2,7 +2,11 @@ package com.growthos.jarvis;
 
 import android.app.ActivityManager;
 import android.content.Context;
+import android.app.NotificationManager;
+import android.media.AudioManager;
 import android.net.ConnectivityManager;
+import android.os.BatteryManager;
+import android.provider.Settings;
 import android.net.NetworkCapabilities;
 import android.os.Build;
 
@@ -11,7 +15,8 @@ import java.util.regex.Pattern;
 
 /**
  * Quick questions about the phone answered on the phone, with no AI and nothing kept running: "am I on wifi",
- * "is my data on", "am I online", "how much RAM is free", "what Android version is this", "which phone is this".
+ * "is my data on", "am I online", "how much RAM is free", "what Android version is this", "which phone is this",
+ * "is the phone on silent", "what's the volume", "is DND on", "what's the brightness", "how long until fully charged".
  * Each answer reads the system once when asked.
  */
 final class PhoneStatus14 {
@@ -25,9 +30,17 @@ final class PhoneStatus14 {
     private static final Pattern VERSION = Pattern.compile("^(?:what|which)\\s+(?:android\\s+)?version\\s+(?:of android\\s+)?(?:is this|is my phone|am i on|do i have|is it)$|^(?:what|which)\\s+android\\s+(?:version\\s+)?(?:is this|am i on|do i have|is my phone on)$|^android\\s+version\\s+(?:kya|kaunsa|konsa)\\s+hai$");
     private static final Pattern MODEL = Pattern.compile("^(?:which|what)\\s+(?:phone|mobile|model)\\s+(?:is this|do i have|am i using)$|^(?:what's|what is)\\s+my\\s+(?:phone|phone model|mobile)$|^(?:ye|yeh)\\s+(?:kaunsa|konsa)\\s+(?:phone|mobile)\\s+hai$");
 
-    private static final String[] WORDS = {"wifi", "wi fi", "net", "data", "online", "connected", "ram", "memory", "android", "phone", "mobile", "model"};
+    private static final Pattern SOUND = Pattern.compile("^(?:what's|what is|how loud is)\\s+(?:the\\s+|my\\s+)?(?:volume|ringer|ringer volume|sound)(?:\\s+level)?$|^(?:is|is my)\\s+(?:the\\s+)?(?:phone|ringer|mobile)\\s+(?:on\\s+)?(?:silent|vibrate|mute|muted)$"
+            + "|^(?:volume|awaaz|aawaz|awaz)\\s+(?:kitna|kitni)\\s+(?:hai|he)$|^(?:kya\\s+)?(?:phone|mobile)\\s+(?:silent|vibrate|mute)\\s+(?:pe|par|mein|me)\\s+hai(?:\\s+kya)?$|^volume\\s+entha\\s+undi$|^phone\\s+(?:silent|vibrate)\\s+lo\\s+unda$");
+    private static final Pattern DND = Pattern.compile("^(?:is|is my)\\s+(?:the\\s+)?(?:dnd|do not disturb)(?:\\s+mode)?\\s+(?:on|turned on|enabled)$|^(?:dnd|do not disturb)\\s+(?:on hai|chalu hai|laga hai)(?:\\s+kya)?$|^dnd\\s+on\\s+lo\\s+unda$");
+    private static final Pattern BRIGHT = Pattern.compile("^(?:what's|what is)\\s+(?:the\\s+|my\\s+)?(?:screen\\s+)?brightness(?:\\s+level)?$|^how bright is (?:the|my) screen$|^brightness\\s+(?:kitni|kitna)\\s+(?:hai|he)$|^brightness\\s+entha\\s+undi$");
+    private static final Pattern CHARGE_TIME = Pattern.compile("^how long (?:until|till|before|for|will it take for) (?:the |my )?(?:phone |battery |it )?(?:is |to be |to get )?(?:fully charged|full|charged|charge fully)$|^when will (?:the|my) (?:phone|battery) be (?:fully )?(?:charged|full)$"
+            + "|^(?:full charge|poora charge|pura charge|battery full)\\s+(?:kab|kitni der mein)\\s+(?:hoga|ho jayega|hogi|ho jayegi)$|^(?:full charge|charge full|battery full)\\s+(?:eppudu|entha sepu lo)\\s+(?:avtundi|avutundi)$");
 
-    /** {"INFO", "moto14:status", "net" | "ram" | "version" | "model"}, or null. */
+    private static final String[] WORDS = {"wifi", "wi fi", "net", "data", "online", "connected", "ram", "memory", "android", "phone", "mobile", "model",
+            "volume", "awaaz", "aawaz", "awaz", "ringer", "sound", "dnd", "disturb", "bright", "charge", "full"};
+
+    /** {"INFO", "moto14:status", "net" | "ram" | "version" | "model" | "sound" | "dnd" | "brightness" | "chargetime"}, or null. */
     static String[] parse(String t) {
         if (t.length() > 50) return null;
         boolean maybe = false;
@@ -37,6 +50,10 @@ final class PhoneStatus14 {
         if (RAM.matcher(t).matches()) return info("ram");
         if (VERSION.matcher(t).matches()) return info("version");
         if (MODEL.matcher(t).matches()) return info("model");
+        if (SOUND.matcher(t).matches()) return info("sound");
+        if (DND.matcher(t).matches()) return info("dnd");
+        if (BRIGHT.matcher(t).matches()) return info("brightness");
+        if (CHARGE_TIME.matcher(t).matches()) return info("chargetime");
         return null;
     }
 
@@ -53,6 +70,25 @@ final class PhoneStatus14 {
             }
             case "version": return "Boss, this phone runs Android " + Build.VERSION.RELEASE + ".";
             case "model": return "Boss, this is a " + modelName(Build.MANUFACTURER, Build.MODEL) + ".";
+            case "sound": {
+                AudioManager am = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
+                return soundWords(am.getRingerMode(), percent(am.getStreamVolume(AudioManager.STREAM_RING), am.getStreamMaxVolume(AudioManager.STREAM_RING)),
+                        percent(am.getStreamVolume(AudioManager.STREAM_MUSIC), am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)));
+            }
+            case "dnd": {
+                NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+                return dndWords(nm != null && nm.getCurrentInterruptionFilter() > NotificationManager.INTERRUPTION_FILTER_ALL);
+            }
+            case "brightness": {
+                int v = Settings.System.getInt(c.getContentResolver(), Settings.System.SCREEN_BRIGHTNESS, -1);
+                int mode = Settings.System.getInt(c.getContentResolver(), Settings.System.SCREEN_BRIGHTNESS_MODE, 0);
+                return brightnessWords(v < 0 ? -1 : percent(v, 255), mode == Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC);
+            }
+            case "chargetime": {
+                BatteryManager bm = (BatteryManager) c.getSystemService(Context.BATTERY_SERVICE);
+                long ms = Build.VERSION.SDK_INT >= 28 ? bm.computeChargeTimeRemaining() : -1;
+                return chargeTimeWords(bm.isCharging(), bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY), ms);
+            }
             default: return netWords(network(c));
         }
     }
@@ -74,6 +110,30 @@ final class PhoneStatus14 {
             case "other": return "Boss, you're online.";
             default: return "Boss, the phone isn't connected to the internet right now.";
         }
+    }
+
+    static int percent(int v, int max) { return max <= 0 ? 0 : Math.round(v * 100f / max); }
+
+    static String soundWords(int ringerMode, int ringPct, int mediaPct) {
+        if (ringerMode == AudioManager.RINGER_MODE_SILENT) return "Boss, the phone is on silent. Media volume is " + mediaPct + "%.";
+        if (ringerMode == AudioManager.RINGER_MODE_VIBRATE) return "Boss, the phone is on vibrate. Media volume is " + mediaPct + "%.";
+        return "Boss, the ringer is at " + ringPct + "% and media volume is " + mediaPct + "%.";
+    }
+
+    static String dndWords(boolean on) { return on ? "Boss, Do Not Disturb is on." : "Boss, Do Not Disturb is off."; }
+
+    static String brightnessWords(int pct, boolean auto) {
+        if (pct < 0) return auto ? "Boss, brightness is set to automatic." : "Boss, I couldn't read the brightness.";
+        return "Boss, brightness is at about " + pct + "%" + (auto ? ", set to automatic." : ".");
+    }
+
+    static String chargeTimeWords(boolean charging, int level, long ms) {
+        if (level >= 100) return "Boss, the battery is already full.";
+        if (!charging) return "Boss, the phone isn't charging right now. Battery is at " + level + "%.";
+        if (ms <= 0) return "Boss, it's charging and at " + level + "%. The phone doesn't say how long it will take.";
+        long min = Math.max(1, Math.round(ms / 60000.0));
+        String time = min < 60 ? min + (min == 1 ? " minute" : " minutes") : (min / 60) + (min / 60 == 1 ? " hour" : " hours") + (min % 60 == 0 ? "" : " " + (min % 60) + " minutes");
+        return "Boss, it's at " + level + "% and should be full in about " + time + ".";
     }
 
     static String ramWords(long free, long total) {

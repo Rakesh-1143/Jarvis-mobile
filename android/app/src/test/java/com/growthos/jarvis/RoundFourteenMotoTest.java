@@ -724,4 +724,24 @@ public class RoundFourteenMotoTest {
         assertTrue(PeopleActions.noOneNamed(p("message likho").target));
         assertFalse(PeopleActions.noOneNamed(p("message ravi").target));
     }
+
+    @Test
+    public void soundDndBrightnessAndChargeTimeQuestions() {
+        assertEquals("sound", p("what's the volume").message);
+        assertEquals("sound", p("phone silent pe hai kya").message);
+        assertEquals("dnd", p("dnd on hai kya").message);
+        assertEquals("brightness", p("brightness kitni hai").message);
+        assertEquals("chargetime", p("how long until fully charged").message);
+        assertEquals("chargetime", p("full charge kab hoga").message);
+        assertEquals("VOLUME", p("volume up").type.name());
+        assertEquals("DND", p("turn on dnd").type.name());
+        assertEquals("storage", p("storage kitna bacha hai").target);
+        assertEquals("BATTERY", p("kya phone charge ho raha hai").type.name());
+        assertEquals("Boss, the phone is on silent. Media volume is 40%.", PhoneStatus14.soundWords(android.media.AudioManager.RINGER_MODE_SILENT, 0, 40));
+        assertEquals("Boss, the ringer is at 60% and media volume is 40%.", PhoneStatus14.soundWords(android.media.AudioManager.RINGER_MODE_NORMAL, 60, 40));
+        assertEquals("Boss, brightness is at about 50%, set to automatic.", PhoneStatus14.brightnessWords(PhoneStatus14.percent(128, 255), true));
+        assertEquals("Boss, it's at 60% and should be full in about 1 hour 5 minutes.", PhoneStatus14.chargeTimeWords(true, 60, 65 * 60000L));
+        assertEquals("Boss, the phone isn't charging right now. Battery is at 30%.", PhoneStatus14.chargeTimeWords(false, 30, -1));
+        assertEquals("Boss, the battery is already full.", PhoneStatus14.chargeTimeWords(true, 100, 0));
+    }
 }
