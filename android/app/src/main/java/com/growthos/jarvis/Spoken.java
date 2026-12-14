@@ -145,6 +145,10 @@ final class Spoken {
             {"^(.+?)\\s+" + TO + "\\s+(?:call|phone|fone|kall)(?:\\s+" + DO + ")?$", "call $1"},
             {"^(.+?)\\s+" + TO + "\\s+(?:call|phone|fone|kall)\\s+" + DO + "\\s+(?:speaker|loudspeaker|loud speaker)\\s+(?:lo|mode lo|lo petti)$", "call $1"},
             // Messages: "ravi ki hi ani message pampu", "ravi ki message pampu hi", "ravi ki message pampu"
+            // Words first: "ela unnav ani ravi ki message pampu", "nenu late ga vastanu ani amma ki cheppu", "amma ki cheppu nenu vastunna ani"
+            {"^(.+?)\\s+ani\\s+([a-z]+(?:\\s+[a-z]+)?)\\s+" + TO + "\\s+(?:whatsapp\\s+(?:lo|loki)\\s+)?(?:message|msg|mesage)\\s+" + SEND + "$", "send message to $2 saying $1"},
+            {"^(.+?)\\s+ani\\s+([a-z]+(?:\\s+[a-z]+)?)\\s+" + TO + "\\s+(?:cheppu|chepu|cheppandi)$", "send message to $2 saying $1"},
+            {"^([a-z]+(?:\\s+[a-z]+)?)\\s+" + TO + "\\s+(?:cheppu|chepu|cheppandi)\\s+(.+?)\\s+ani$", "send message to $1 saying $2"},
             {"^(.+?)\\s+" + TO + "\\s+(?:whatsapp\\s+(?:lo|loki)\\s+)?(.+?)\\s+ani\\s+(?:whatsapp\\s+)?(?:message|msg|mesage)\\s+" + SEND + "$", "send message to $1 saying $2"},
             {"^(.+?)\\s+" + TO + "\\s+(?:whatsapp\\s+)?(?:message|msg|mesage)\\s+" + SEND + "\\s+(.+)$", "send message to $1 saying $2"},
             {"^(.+?)\\s+" + TO + "\\s+(?:whatsapp\\s+)?(?:message|msg|mesage)\\s+" + SEND + "$", "send message to $1"},

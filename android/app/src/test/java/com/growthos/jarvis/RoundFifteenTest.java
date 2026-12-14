@@ -475,4 +475,17 @@ public class RoundFifteenTest {
         assertEquals(14 * 3600_000L, Automations.atTime("11:00", nine) - nine); // "at 11 am" is tomorrow
         assertTrue(Automations.describe("once:at:22:00").startsWith("at 10:00 PM"));
     }
+
+    @Test
+    public void messagesWithTheWordsSaidFirstInTeluguAndHindi() {
+        for (String[] c : new String[][] {{"ela unnav ani ravi ki message pampu", "ravi", "ela unnav"},
+                {"nenu vastunna ani amma ki message pettu", "amma", "nenu vastunna"},
+                {"nenu late ga vastanu ani amma ki cheppu", "amma", "nenu late ga vastanu"},
+                {"amma ki cheppu nenu late ga vastanu ani", "amma", "nenu late ga vastanu"},
+                {"main late aaunga ye amma ko bolo", "amma", "main late aaunga"}}) {
+            VoiceCommand v = p(c[0]);
+            assertEquals(c[0], "SEND_MESSAGE|" + c[1] + "|" + c[2], v.type.name() + "|" + v.target + "|" + v.message);
+        }
+        assertEquals("hi", p("ravi ki hi ani message pampu").message);
+    }
 }
