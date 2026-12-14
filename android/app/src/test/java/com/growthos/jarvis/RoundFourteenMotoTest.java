@@ -429,6 +429,9 @@ public class RoundFourteenMotoTest {
             assertEquals(s, "ravi", c.target);
             assertEquals(s, "photo", c.message);
         }
+        VoiceCommand loc = p("send ravi my location");
+        assertEquals(VoiceCommand.Type.OPEN_CHAT, loc.type);
+        assertEquals("location", loc.message);
         for (String s : new String[]{"read the last message from ravi", "read ravi's last message"}) {
             VoiceCommand c = p(s);
             assertEquals(s, VoiceCommand.Type.MESSAGES_FROM, c.type);

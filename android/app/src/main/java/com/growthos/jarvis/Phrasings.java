@@ -57,6 +57,7 @@ final class Phrasings {
             {"^(?:show|open)(?: me)?\\s+the\\s+(?:last|latest|most recent)\\s+(?:photo|picture|pic)(?:\\s+i took)?$", "show my last photo"},
             {"^remember\\s+(?!(?:that|to|me|this|it|when|where|what|my|i|i'm|im|our|we|mine|us)\\b)((?:the\\s+)?[a-z]+(?:'s|s')?\\s+.{2,60}?\\s+(?:is|are|was)\\s+.+)$", "remember that $1"},
             {"^(?:open|show(?: me)?|go to)\\s+(?:the\\s+)?comments(?:\\s+section)?$", "tap comments"},
+            {"^(?:send|share)\\s+(?!(?:my|the|this|that|a|an)\\b)([a-z][a-z ]{1,25}?)\\s+my\\s+(?:current\\s+|live\\s+)?location$", "send my location to $1"},
             {"^reply\\s+to\\s+(?:this|that|the|his|her|their|the last|the latest|my last)\\s+(?:message|msg|chat|text)$", "reply"},
             {"^(?:send|share|forward)\\s+(?:my|the)\\s+(?:last|latest|recent|newest)\\s+(?:photo|picture|pic|image|screenshot)\\s+(?:to|with)\\s+([a-z][a-z ]{1,25})$", "send a photo to $1"},
             {"^(?:read|tell)(?:\\s+me)?\\s+(?:the\\s+)?(?:last|latest)\\s+(?:message|messages|msg|text)\\s+from\\s+([a-z][a-z ]{1,25})$|^read(?:\\s+me)?\\s+([a-z][a-z ]{1,25}?)'s\\s+(?:last|latest)\\s+(?:message|messages|msg|text)$", "what did $1$2 say"},
