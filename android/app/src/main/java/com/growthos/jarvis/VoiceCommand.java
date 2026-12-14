@@ -315,14 +315,14 @@ public final class VoiceCommand {
         }
         VoiceCommand whole = parse(text);
         // "open gmail and turn on dnd" is not an app called "gmail and turn on dnd".
-        boolean openCatchAll = whole.type == Type.OPEN_APP && STEP_SPLIT.matcher(" " + whole.target + " ").find()
+        boolean openCatchAll = whole.type == Type.OPEN_APP && ChainSplit.JOIN.matcher(" " + whole.target + " ").find()
                 // "battery" anywhere in a sentence reads the battery level: "turn on battery saver and brightness 20" is two steps.
                 || whole.type == Type.BATTERY && STEP_SPLIT.matcher(" " + (text == null ? "" : text.toLowerCase(Locale.ROOT)) + " ").find();
         if (whole.type != Type.UNKNOWN && !openCatchAll) return out;
         // Keep commas: "set an alarm for 6, turn off the torch and lock the phone" has three parts.
         String t = text == null ? "" : VoicePatterns.WAKE_START_COMMA.matcher(VoicePatterns.plainWithCommas(text))
                 .replaceFirst("");
-        String[] parts = STEP_SPLIT.split(t);
+        String[] parts = ChainSplit.JOIN.split(t);
         if (parts.length < 2 || parts.length > 3) return out;
         for (String part : parts) {
             VoiceCommand c = parse(part);

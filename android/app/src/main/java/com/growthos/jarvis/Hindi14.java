@@ -272,12 +272,14 @@ final class Hindi14 {
     /** The English command, or null when no rule fits. Expects lowercase, tidied words. */
     // "jab main good night bolu to wifi band karo", "nenu good night ante wifi off cheyi": a routine, read with its commas.
     private static final Pattern ROUTINE_HI = Pattern.compile("^jab\\s+(?:main|mai|me|mein)\\s+(.{2,30}?),?\\s+(?:bolu|bolun|boloon|bolunga|bolungi|kahu|kahun|kahunga|bolta hoon|bolti hoon),?\\s+(?:to|toh|tab|tab tum),?\\s+(.+)$");
+    private static final Pattern ROUTINE_HI_AFTER = Pattern.compile("^jab\\s+(?:main|mai|me|mein)\\s+(?:bolu|bolun|boloon|kahu|kahun)\\s+(.{2,30}?),?\\s+(?:to|toh|tab|tab tum),?\\s+(.+)$");
     private static final Pattern ROUTINE_TE = Pattern.compile("^nenu\\s+(.{2,30}?),?\\s+(?:ante|anagane|ani cheppagane|cheppagane),?\\s+(.+)$");
 
     /** The English "when i say X, Y" for a Hindi or Telugu routine, else the words themselves. */
     static String routineWords(String t) {
         if (t == null || !(t.startsWith("jab ") || t.startsWith("nenu "))) return t;
         Matcher m = ROUTINE_HI.matcher(t);
+        if (!m.matches()) m = ROUTINE_HI_AFTER.matcher(t); // "jab main bolu gaming to ...": the name after "bolu"
         if (!m.matches()) { m = ROUTINE_TE.matcher(t); if (!m.matches()) return t; }
         return "when i say " + m.group(1).trim() + ", " + m.group(2).trim();
     }

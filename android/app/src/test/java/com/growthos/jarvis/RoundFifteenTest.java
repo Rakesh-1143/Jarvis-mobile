@@ -368,4 +368,18 @@ public class RoundFifteenTest {
         assertEquals("amma birthday", p("amma birthday eppudu").target);
         assertEquals("UNKNOWN", p("my birthday is today").type.name()); // not a date, so nothing to save
     }
+
+    @Test
+    public void routinesWithHindiAndTeluguStepsAreSaved() {
+        for (String[] c : new String[][] {
+                {"jab main gaming bolu to dnd on karo aur bgmi kholo", "gaming", "dnd on karo | bgmi kholo"},
+                {"jab main bolu gaming to dnd on karo aur bgmi kholo", "gaming", "dnd on karo | bgmi kholo"},
+                {"when i say gaming, dnd on karo aur bgmi kholo", "gaming", "dnd on karo | bgmi kholo"},
+                {"nenu gaming ante dnd on cheyi mariyu bgmi open cheyi", "gaming", "dnd on cheyi | bgmi open cheyi"}}) {
+            VoiceCommand v = p(c[0]);
+            assertEquals(c[0], "ROUTINE_SAVE|" + c[1] + "|" + c[2], v.type.name() + "|" + v.target + "|" + v.message);
+        }
+        assertEquals("DND", p("dnd on karo").type.name());
+        assertEquals("OPEN_APP", p("bgmi kholo").type.name());
+    }
 }
