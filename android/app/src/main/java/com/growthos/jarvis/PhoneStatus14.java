@@ -34,6 +34,7 @@ final class PhoneStatus14 {
             + "|^(?:volume|awaaz|aawaz|awaz)\\s+(?:kitna|kitni)\\s+(?:hai|he)$|^(?:kya\\s+)?(?:phone|mobile)\\s+(?:silent|vibrate|mute)\\s+(?:pe|par|mein|me)\\s+hai(?:\\s+kya)?$|^volume\\s+entha\\s+undi$|^phone\\s+(?:silent|vibrate)\\s+lo\\s+unda$");
     private static final Pattern DND = Pattern.compile("^(?:is|is my)\\s+(?:the\\s+)?(?:dnd|do not disturb)(?:\\s+mode)?\\s+(?:on|turned on|enabled)$|^(?:dnd|do not disturb)\\s+(?:on hai|chalu hai|laga hai)(?:\\s+kya)?$|^dnd\\s+on\\s+lo\\s+unda$");
     private static final Pattern BRIGHT = Pattern.compile("^(?:what's|what is)\\s+(?:the\\s+|my\\s+)?(?:screen\\s+)?brightness(?:\\s+level)?$|^how bright is (?:the|my) screen$|^brightness\\s+(?:kitni|kitna)\\s+(?:hai|he)$|^brightness\\s+entha\\s+undi$");
+    private static final Pattern SLOW = Pattern.compile("^is my phone slow$");
     private static final Pattern CHARGE_TIME = Pattern.compile("^how long (?:until|till|before|for|will it take for) (?:the |my )?(?:phone |battery |it )?(?:is |to be |to get )?(?:fully charged|full|charged|charge fully)$|^when will (?:the|my) (?:phone|battery) be (?:fully )?(?:charged|full)$"
             + "|^(?:full charge|poora charge|pura charge|battery full)\\s+(?:kab|kitni der mein)\\s+(?:hoga|ho jayega|hogi|ho jayegi)$|^(?:full charge|charge full|battery full)\\s+(?:eppudu|entha sepu lo)\\s+(?:avtundi|avutundi)$");
 
@@ -54,6 +55,7 @@ final class PhoneStatus14 {
         if (DND.matcher(t).matches()) return info("dnd");
         if (BRIGHT.matcher(t).matches()) return info("brightness");
         if (CHARGE_TIME.matcher(t).matches()) return info("chargetime");
+        if (SLOW.matcher(t).matches()) return info("slow");
         return null;
     }
 
@@ -83,6 +85,12 @@ final class PhoneStatus14 {
                 int v = Settings.System.getInt(c.getContentResolver(), Settings.System.SCREEN_BRIGHTNESS, -1);
                 int mode = Settings.System.getInt(c.getContentResolver(), Settings.System.SCREEN_BRIGHTNESS_MODE, 0);
                 return brightnessWords(v < 0 ? -1 : percent(v, 255), mode == Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC);
+            }
+            case "slow": { // "my phone is slow": how much memory is free, and the one step that helps; nothing is closed without asking
+                ActivityManager am = (ActivityManager) c.getSystemService(Context.ACTIVITY_SERVICE);
+                ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
+                am.getMemoryInfo(mi);
+                return slowWords(mi.availMem, mi.totalMem, mi.lowMemory);
             }
             case "chargetime": {
                 BatteryManager bm = (BatteryManager) c.getSystemService(Context.BATTERY_SERVICE);
@@ -134,6 +142,12 @@ final class PhoneStatus14 {
         long min = Math.max(1, Math.round(ms / 60000.0));
         String time = min < 60 ? min + (min == 1 ? " minute" : " minutes") : (min / 60) + (min / 60 == 1 ? " hour" : " hours") + (min % 60 == 0 ? "" : " " + (min % 60) + " minutes");
         return "Boss, it's at " + level + "% and should be full in about " + time + ".";
+    }
+
+    static String slowWords(long free, long total, boolean low) {
+        String ram = String.format(Locale.ENGLISH, "%.1f GB of %.0f GB", free / 1e9, Math.ceil(total / 1e9));
+        if (low || free < total / 6) return "Boss, memory is nearly full: only " + ram + " is free. Say 'close all apps' and the phone should feel faster.";
+        return "Boss, " + ram + " of memory is free, so memory isn't the problem. Restarting the phone or closing the app that's stuck usually helps.";
     }
 
     static String ramWords(long free, long total) {

@@ -196,8 +196,8 @@ final class Spoken {
             {"^(?:ivvala\\s+)?varsham\\s+(?:padutunda|vastunda|padtunda|padutundaa|vasthunda)(?:\\s+ivvala)?$", "will it rain today"},
             // Alarms: "6 ki alarm pettu", "alarm pettu 6 ki", "poddunna 6 ki alarm pettu"
             {"^(\\d{1,2}(?:[:. ]\\d{2})?(?:\\s*(?:am|pm))?)\\s*(?:" + TO + "|gantalaki|gantalaku)?\\s+alarm\\s+" + PUT + "$", "set alarm for $1"},
-            {"^alarm\\s+" + PUT + "\\s+(\\d{1,2}(?:[:. ]\\d{2})?(?:\\s*(?:am|pm))?)\\s*(?:" + TO + "|gantalaki|gantalaku)?$", "set alarm for $1"},
-            {"^alarm\\s+(\\d{1,2}(?:[:. ]\\d{2})?(?:\\s*(?:am|pm))?)\\s*(?:" + TO + "|gantalaki|gantalaku)?\\s+" + PUT + "$", "set alarm for $1"},
+            {"^(?:(?:repu|repo|udayam|poddunna|poddune)\\s+)*alarm\\s+" + PUT + "\\s+(\\d{1,2}(?:[:. ]\\d{2})?(?:\\s*(?:am|pm))?)\\s*(?:" + TO + "|gantalaki|gantalaku)?$", "set alarm for $1"},
+            {"^(?:(?:repu|repo|udayam|poddunna|poddune)\\s+)*alarm\\s+(\\d{1,2}(?:[:. ]\\d{2})?(?:\\s*(?:am|pm))?)\\s*(?:" + TO + "|gantalaki|gantalaku)?\\s+" + PUT + "$", "set alarm for $1"},
             // Timers: "5 nimishalu timer pettu", "timer pettu 10 nimishalu"
             {"^(\\d+)\\s*" + MINUTES + "\\s+(?:ki\\s+)?timer(?:\\s+" + PUT + ")?$", "set a timer for $1 minutes"},
             {"^(\\d+)\\s*" + HOURS + "\\s+(?:ki\\s+)?timer(?:\\s+" + PUT + ")?$", "set a timer for $1 hours"},

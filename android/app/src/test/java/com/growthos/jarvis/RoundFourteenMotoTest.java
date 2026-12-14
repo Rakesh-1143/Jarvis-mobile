@@ -802,4 +802,17 @@ public class RoundFourteenMotoTest {
         assertTrue(Daily12.sleep(now + (7 * 60 + 20) * 60_000L, now), Daily12.sleep(now + (7 * 60 + 20) * 60_000L, now).startsWith("Boss, if you sleep now you'll get about 7 hours 20 minutes before your alarm at "));
         assertEquals("Boss, you have no alarm set, so you can sleep as long as you like.", Daily12.sleep(0, now));
     }
+
+    @Test
+    public void slowPhoneDeveloperOptionsAndTeluguAlarmOrder() {
+        for (String s : new String[] {"my phone is slow", "phone slow hai", "phone hang ho raha hai", "ram clear karo", "speed up my phone", "phone slow avutundi"})
+            assertEquals(s, "slow", p(s).message);
+        assertEquals("developer options", p("developer options kholo").target);
+        assertEquals("about phone", p("about phone").target);
+        assertEquals("sound", p("sound settings").target);
+        assertEquals("close_all", p("background apps band karo").target);
+        assertEquals("06:00", p("repu alarm 6 ki pettu").target);
+        assertTrue(PhoneStatus14.slowWords(500_000_000L, 8_000_000_000L, false).contains("close all apps"));
+        assertTrue(PhoneStatus14.slowWords(4_000_000_000L, 8_000_000_000L, false).contains("memory isn't the problem"));
+    }
 }

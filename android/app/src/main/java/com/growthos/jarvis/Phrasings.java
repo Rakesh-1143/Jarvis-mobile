@@ -43,6 +43,8 @@ final class Phrasings {
             {"^(?:is it going to|will it|is it gonna)\\s+rain\\s+(?:tomorrow|today|later|tonight|this evening)$", "will it rain today"},
             {"^(like|subscribe|dislike)$", "tap $1"},
             {"^(?:i\\s+(?:want|need)\\s+to\\s+)?(?:make|place)\\s+a\\s+(?:phone\\s+)?call$|^call$", "call someone"},
+            {"^(?:open\\s+|show\\s+|go to\\s+)?(?:the\\s+)?(about phone|developer options)(?:\\s+page)?$|^(wifi|bluetooth|sound|battery|display|storage|location|security) settings$", "open $1$2 settings"},
+            {"^(?:speed up|clean up|clean|boost)\\s+(?:my\\s+|the\\s+)?phone$|^(?:my\\s+|the\\s+)?phone\\s+is\\s+(?:slow|hanging|lagging|stuck|very slow|so slow)$|^why is my phone (?:so )?(?:slow|hanging|lagging)$|^free up (?:some )?(?:ram|memory)$|^clear (?:the )?(?:ram|memory)$", "is my phone slow"},
             {"^(?:i\\s+(?:want|need)\\s+to\\s+)?(?:send|write)\\s+(?:a\\s+)?(?:new\\s+)?(?:whatsapp\\s+)?(?:message|text|msg)$|^(?:text|message)\\s+(?:someone|somebody)$", "send message to someone"},
             {"^(?:turn|switch)\\s+on\\s+(?:the\\s+)?light\\s+(?:mode|theme)$|^(?:use|go to)\\s+(?:the\\s+)?light\\s+(?:mode|theme)$", "turn off dark mode"},
             {"^(?:make|turn)\\s+(?:the\\s+)?(?:screen|display|phone)\\s+(?:a\\s+)?(?:bit|little|little\\s+bit|tad)\\s+(brighter|darker|dimmer)$", "make the screen $1"},

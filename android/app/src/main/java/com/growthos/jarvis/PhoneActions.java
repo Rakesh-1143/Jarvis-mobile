@@ -130,6 +130,8 @@ final class PhoneActions {
             case "security": a = Settings.ACTION_SECURITY_SETTINGS; break;
             case "date and time": a = Settings.ACTION_DATE_SETTINGS; break;
             case "airplane mode": case "flight mode": a = Settings.ACTION_AIRPLANE_MODE_SETTINGS; break;
+            case "about phone": a = Settings.ACTION_DEVICE_INFO_SETTINGS; break;
+            case "developer options": case "developer": a = Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS; break;
             default: a = Settings.ACTION_SETTINGS;
         }
         return new Intent(a);
