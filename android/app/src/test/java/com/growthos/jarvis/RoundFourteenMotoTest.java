@@ -353,5 +353,10 @@ public class RoundFourteenMotoTest {
         assertEquals(VoiceCommand.Type.READ_SCREEN, p("read it out loud to me").type);
         assertEquals(VoiceCommand.Type.OPEN_SCREEN, p("qr code scan karo").type);
         assertEquals(VoiceCommand.Type.OPEN_SCREEN, p("qr scan cheyi").type);
+        assertEquals("play", p("video chalu karo").target);
+        assertEquals(VoiceCommand.Type.MEDIA, p("gaana shuru karo").type);
+        assertEquals(VoiceCommand.Type.PLAY_ITEM, p("video play cheyi").type);
+        for (String s : new String[]{"meri last photo dikhao", "show the last photo", "last photo dikhao"})
+            assertEquals(s, "gallery", p(s).target);
     }
 }
