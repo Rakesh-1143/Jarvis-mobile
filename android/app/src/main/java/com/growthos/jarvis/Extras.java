@@ -129,6 +129,11 @@ final class Extras {
         return calls(c, CallLog.Calls.TYPE + "=" + CallLog.Calls.MISSED_TYPE + " AND " + CallLog.Calls.DATE + ">" + (System.currentTimeMillis() - 24L * 3600 * 1000), 10);
     }
 
+    /** Missed calls from the last 24 hours that the phone still shows as new (not yet looked at). Null without permission. */
+    static List<String[]> newMissedCalls(Context c) {
+        return calls(c, CallLog.Calls.TYPE + "=" + CallLog.Calls.MISSED_TYPE + " AND " + CallLog.Calls.NEW + "=1 AND " + CallLog.Calls.DATE + ">" + (System.currentTimeMillis() - 24L * 3600 * 1000), 10);
+    }
+
     /** The most recent incoming or missed call: {name or number, number}, or null. */
     static String[] lastCaller(Context c) {
         List<String[]> l = calls(c, CallLog.Calls.TYPE + " IN (" + CallLog.Calls.MISSED_TYPE + "," + CallLog.Calls.INCOMING_TYPE + ")", 1);

@@ -1,0 +1,265 @@
+package com.growthos.jarvis;
+
+import android.content.Context;
+import android.content.pm.PackageManager;
+
+import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * Motorola-style helpers, built to stay light: nothing runs in the background, nothing is loaded until asked, no network.
+ *
+ * - Catch me up: "what did I miss" gives one short summary of new missed calls and messages, grouped by app and person.
+ * - Remember this: "remember this" keeps the words on the screen (never from bank or password apps, never codes or
+ *   passwords), "what did I save about the hotel" finds them again. At most 50, about 600 letters each, in one small file.
+ * - Clean dictation: a message's stutters and spoken corrections go ("meet at 5 no 6" becomes "meet at 6").
+ */
+final class Moto14 {
+    private Moto14() { }
+
+    // ---------- what was said ----------
+
+    private static final String LEAD = "^(?:please |jarvis |hey jarvis |ok |okay |)";
+    private static final Pattern CATCH_UP = Pattern.compile(LEAD + "(?:catch me up|catch up|what did i miss|what have i missed|what all did i miss"
+            + "|anything new|any updates|any news for me|what's new|whats new|give me a catch up|kya miss hua|kya miss kiya|maine kya miss kiya"
+            + "|kuch naya hai|kuch new hai|emi miss ayyanu|emaina kotta undi)(?: for me| today| boss| jarvis| please)*$");
+    private static final Pattern SAVE = Pattern.compile(LEAD + "(?:remember (?:this|this screen|this page|what's on (?:the |my |)screen|whats on (?:the |my |)screen|what is on (?:the |my |)screen)"
+            + "|save (?:this screen|this page|what's on (?:the |my |)screen|whats on (?:the |my |)screen|the screen)"
+            + "|(?:ye |yeh |isse |ise |is screen ko |)yaad rakho|(?:ye |yeh |isse |)yaad rakh lo|(?:idi |ee screen |)gurtu pettuko|(?:idi |)gurthu pettuko)(?: for me| please| boss| jarvis)*$");
+    private static final Pattern FIND = Pattern.compile(LEAD + "(?:what did i save|what have i saved|find what i saved|show what i saved|what was saved|find the screen i saved|find my saved screen)"
+            + "(?: about| for| on| with)? ?(.*)$");
+    private static final Pattern LIST = Pattern.compile(LEAD + "(?:show |read |list |)(?:my |all my |)saved screens?$");
+    private static final Pattern FORGET = Pattern.compile(LEAD + "(?:forget|delete|clear|remove|erase) (?:what i saved|everything i saved|my saved screens?|all saved screens?|the saved screens?)$");
+
+    /** {"INFO", "moto14:...", payload} or null. */
+    static String[] parse(String t) {
+        if (t == null || t.isEmpty()) return null;
+        if (CATCH_UP.matcher(t).matches()) return new String[]{"INFO", "moto14:catchup", ""};
+        if (SAVE.matcher(t).matches()) return new String[]{"INFO", "moto14:save", ""};
+        if (FORGET.matcher(t).matches()) return new String[]{"INFO", "moto14:forget", ""};
+        if (LIST.matcher(t).matches()) return new String[]{"INFO", "moto14:find", ""};
+        Matcher m = FIND.matcher(t);
+        if (m.matches()) return new String[]{"INFO", "moto14:find", m.group(1).replaceFirst("^(?:the|my|a) ", "").trim()};
+        return null;
+    }
+
+    /** Runs a "moto14:" job on the main thread. */
+    static void run(WakeWordService s, String heard, String target, String payload, Runnable done) {
+        String what = target.substring(7);
+        if (what.equals("catchup")) { s.remember(heard, "catch me up"); s.say(catchUp(s), done); return; }
+        File f = new File(s.getFilesDir(), FILE);
+        if (what.equals("forget")) {
+            boolean had = f.exists() && f.delete();
+            s.remember(heard, "forgot saved screens");
+            s.say(had ? "Done Boss, I've deleted the screens you saved." : "Boss, you haven't saved any screens.", done);
+            return;
+        }
+        if (what.equals("find")) {
+            s.remember(heard, "find saved screen");
+            s.say(findAnswer(load(f), payload, System.currentTimeMillis()), done);
+            return;
+        }
+        // save
+        if (!WhatsAppSender.running()) { s.remember(heard, "Jarvis control is off"); s.say(WakeWordService.CONTROL_OFF, done); return; }
+        String seen = WhatsAppSender.readScreen(), pkg = WhatsAppSender.foregroundApp();
+        if (seen == null || pkg == null) { s.remember(heard, "save screen: app not allowed"); s.say("Boss, I don't save from this app.", done); return; }
+        String text = keepable(seen);
+        if (text.isEmpty()) { s.remember(heard, "save screen: nothing to keep"); s.say("Boss, there's nothing on this screen I can keep.", done); return; }
+        List<String[]> all = load(f);
+        add(all, new String[]{String.valueOf(System.currentTimeMillis()), label(s, pkg), text});
+        store(f, all);
+        s.remember(heard, "saved screen");
+        s.say("Saved, Boss. Ask me what you saved about it any time.", done);
+    }
+
+    // ---------- catch me up ----------
+
+    /** The whole spoken summary: new missed calls, then messages by app and person. */
+    static String catchUp(Context c) {
+        List<String[]> calls = Extras.newMissedCalls(c);
+        List<String[]> items = new ArrayList<>();
+        int hidden = JarvisNotifications.unseen(c, items);
+        String r = digest(calls, items, hidden);
+        if (hidden < 0) r = (r.isEmpty() ? "Boss," : r) + " To hear your messages too, " + lowerFirst(JarvisNotifications.unavailable(c));
+        return r.isEmpty() ? "Boss, nothing new. No missed calls and no new messages." : r.trim();
+    }
+
+    private static String lowerFirst(String s) {
+        String t = s.replaceFirst("^Boss,?\\s*", "");
+        return t.isEmpty() ? t : Character.toLowerCase(t.charAt(0)) + t.substring(1);
+    }
+
+    /**
+     * Pure: calls = {name, number, clock} newest first (null = no call-history permission); items = {app, who, count};
+     * hidden = private ones skipped (-1 = notification reading off). "" when there is nothing to say.
+     */
+    static String digest(List<String[]> calls, List<String[]> items, int hidden) {
+        StringBuilder b = new StringBuilder();
+        if (calls != null && !calls.isEmpty()) {
+            List<String> who = new ArrayList<>();
+            for (String[] call : calls) if (!who.contains(call[0])) who.add(call[0]);
+            b.append(calls.size()).append(calls.size() == 1 ? " missed call" : " missed calls").append(", from ").append(names(who, 3)).append(". ");
+        }
+        List<String> apps = new ArrayList<>();
+        for (String[] it : items) if (!apps.contains(it[0])) apps.add(it[0]);
+        int spoken = 0;
+        for (String app : apps) {
+            if (spoken == 4) { b.append("And ").append(apps.size() - 4).append(apps.size() - 4 == 1 ? " more app. " : " more apps. "); break; }
+            int total = 0;
+            List<String> who = new ArrayList<>();
+            List<Integer> counts = new ArrayList<>();
+            for (String[] it : items) {
+                if (!it[0].equals(app)) continue;
+                int n = Math.max(1, count(it[2]));
+                total += n;
+                int at = who.indexOf(it[1]);
+                if (at < 0) { who.add(it[1]); counts.add(n); } else counts.set(at, counts.get(at) + n);
+            }
+            List<String> top = new ArrayList<>();
+            for (int k = 0; k < who.size() && top.size() < 3; k++) { // busiest first
+                int best = 0;
+                for (int i = 1; i < who.size(); i++) if (counts.get(i) > counts.get(best)) best = i;
+                String w = who.get(best);
+                if (!w.isEmpty()) top.add(counts.get(best) > 1 ? w + " (" + counts.get(best) + ")" : w);
+                counts.set(best, -1);
+            }
+            b.append(app).append(": ").append(total).append(total == 1 ? " message" : " messages");
+            if (!top.isEmpty()) b.append(", from ").append(names(top, 3)).append(who.size() > 3 ? " and others" : "");
+            b.append(". ");
+            spoken++;
+        }
+        if (hidden > 0) b.append("I skipped ").append(hidden).append(hidden == 1 ? " private one" : " private ones").append(", like codes or bank messages. ");
+        if (b.length() == 0) return "";
+        return ("Boss, here's what you missed. " + b).trim();
+    }
+
+    private static int count(String n) { try { return Integer.parseInt(n); } catch (RuntimeException e) { return 1; } }
+
+    private static String names(List<String> l, int max) {
+        List<String> n = l.size() > max ? l.subList(0, max) : l;
+        if (n.size() == 1) return n.get(0);
+        return String.join(", ", n.subList(0, n.size() - 1)) + " and " + n.get(n.size() - 1);
+    }
+
+    // ---------- remember this ----------
+
+    static final String FILE = "saved_screens.tsv";
+    static final int MAX = 50, LETTERS = 600;
+
+    /** The screen's words minus anything private (codes, passwords, bank lines), at most 600 letters. Pure. */
+    static String keepable(String seen) {
+        StringBuilder b = new StringBuilder();
+        for (String part : seen.split("\\.\\s+|\\n")) {
+            String p = part.replaceAll("[\\t\\r]", " ").trim();
+            if (p.isEmpty() || Memory.secret(p) || JarvisNotifications.secret(p)) continue;
+            if (b.length() + p.length() + 2 > LETTERS) break;
+            b.append(p).append(". ");
+        }
+        return b.toString().trim();
+    }
+
+    /** Adds the newest at the end and keeps the last 50. Pure. */
+    static void add(List<String[]> all, String[] entry) {
+        all.add(entry);
+        while (all.size() > MAX) all.remove(0);
+    }
+
+    private static final java.util.Set<String> SMALL = new java.util.HashSet<>(java.util.Arrays.asList(
+            "the", "and", "for", "about", "with", "what", "that", "this", "from", "screen", "saved", "save", "was", "you", "your", "my", "a", "an", "on", "in", "of", "to", "it"));
+
+    /** The newest saved entry that best matches the words (all entries when the words are empty), or -1. Pure. */
+    static int find(List<String[]> all, String words) {
+        List<String> want = new ArrayList<>();
+        for (String w : words.toLowerCase(Locale.ROOT).split("[^\\p{L}\\p{N}]+")) if (w.length() > 1 && !SMALL.contains(w)) want.add(w);
+        int best = -1, bestScore = 0;
+        for (int i = all.size() - 1; i >= 0; i--) {
+            String hay = (all.get(i)[1] + " " + all.get(i)[2]).toLowerCase(Locale.ROOT);
+            int score = want.isEmpty() ? 1 : 0;
+            for (String w : want) if (hay.contains(w)) score++;
+            if (score > bestScore) { best = i; bestScore = score; }
+        }
+        return best;
+    }
+
+    /** What Jarvis says for "what did I save (about …)". Pure apart from the clock. */
+    static String findAnswer(List<String[]> all, String words, long now) {
+        if (all.isEmpty()) return "Boss, you haven't saved any screens yet. Say remember this on any screen.";
+        int i = find(all, words);
+        if (i < 0) return "Boss, I couldn't find anything you saved about " + words + ".";
+        String[] e = all.get(i);
+        String text = e[2].length() > 300 ? e[2].substring(0, 300) : e[2];
+        String head = words.isEmpty() ? "Boss, you saved " + all.size() + (all.size() == 1 ? " screen" : " screens") + ". The newest, from " : "From ";
+        return head + e[1] + ", " + when(parseLong(e[0]), now) + ": " + text;
+    }
+
+    private static long parseLong(String n) { try { return Long.parseLong(n); } catch (RuntimeException e) { return 0; } }
+
+    static String when(long at, long now) {
+        java.time.ZoneId z = java.time.ZoneId.systemDefault();
+        java.time.LocalDateTime t = java.time.LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(at), z);
+        java.time.LocalDate today = java.time.LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(now), z).toLocalDate();
+        String clock = String.format(Locale.ENGLISH, "%d:%02d %s", t.getHour() % 12 == 0 ? 12 : t.getHour() % 12, t.getMinute(), t.getHour() < 12 ? "AM" : "PM");
+        if (t.toLocalDate().equals(today)) return "today at " + clock;
+        if (t.toLocalDate().equals(today.minusDays(1))) return "yesterday at " + clock;
+        return t.getDayOfMonth() + " " + t.getMonth().getDisplayName(java.time.format.TextStyle.FULL, Locale.ENGLISH) + " at " + clock;
+    }
+
+    static List<String[]> load(File f) {
+        List<String[]> out = new ArrayList<>();
+        if (!f.exists()) return out;
+        try {
+            for (String line : java.nio.file.Files.readAllLines(f.toPath(), java.nio.charset.StandardCharsets.UTF_8)) {
+                String[] p = line.split("\t", 3);
+                if (p.length == 3) out.add(p);
+            }
+        } catch (Exception e) { ErrorLog.ignored("Moto14.load", e); }
+        return out;
+    }
+
+    static void store(File f, List<String[]> all) {
+        StringBuilder b = new StringBuilder();
+        for (String[] e : all) b.append(e[0]).append('\t').append(e[1].replaceAll("[\\t\\n]", " ")).append('\t').append(e[2].replaceAll("[\\t\\n]", " ")).append('\n');
+        try { java.nio.file.Files.write(f.toPath(), b.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)); }
+        catch (Exception e) { ErrorLog.ignored("Moto14.store", e); }
+    }
+
+    private static String label(Context c, String pkg) {
+        try { PackageManager pm = c.getPackageManager(); return pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString(); }
+        catch (Exception e) { return pkg; }
+    }
+
+    // ---------- clean dictation ----------
+
+    private static final Pattern STUTTER = Pattern.compile("\\b(i|i'm|i'll|im|ill|we|you|he|she|it|they|the|a|an|to|and|but|so|are|was|will|can|my|me|in|on|at|of|for|this|it's|its)(?:\\s+\\1\\b)+", Pattern.CASE_INSENSITIVE);
+    private static final String SAY_AGAIN = "(?:no no|no|sorry|no sorry|sorry no|no wait|wait no|wait|i mean|sorry i mean|no i mean|i mean to say|actually|actually no|no actually|make that|make it|or rather|rather)";
+    private static final String NUM = "(?:\\d{1,2}(?::\\d{2})?(?:\\s?(?:am|pm))?|\\d+(?:\\.\\d+)?)";
+    private static final String DAY = "(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|today|tomorrow|tonight)";
+    private static final String PART = "(?:morning|afternoon|evening|night)";
+    private static final Pattern FIX_NUM = Pattern.compile("\\b" + NUM + "\\s+" + SAY_AGAIN + "\\s+(" + NUM + ")\\b", Pattern.CASE_INSENSITIVE);
+    private static final Pattern FIX_DAY = Pattern.compile("\\b" + DAY + "\\s+" + SAY_AGAIN + "\\s+(" + DAY + ")\\b", Pattern.CASE_INSENSITIVE);
+    private static final Pattern FIX_PART = Pattern.compile("\\b" + PART + "\\s+" + SAY_AGAIN + "\\s+(" + PART + ")\\b", Pattern.CASE_INSENSITIVE);
+    private static final Pattern START_OVER = Pattern.compile("^.*\\b(?:scratch that|cancel that|start over|let me start again|delete that)\\s+(\\S.*)$", Pattern.CASE_INSENSITIVE);
+
+    /**
+     * A dictated message without stutters ("i i will" → "i will") or spoken corrections ("at 5 no 6" → "at 6",
+     * "monday sorry tuesday" → "tuesday", "… scratch that i'm on my way" → "i'm on my way"). Only numbers, days and
+     * parts of the day are corrected, so ordinary words like "no" stay. Pure, and running it twice changes nothing.
+     */
+    static String dictation(String m) {
+        if (m == null || m.isEmpty()) return m;
+        String t = m;
+        Matcher so = START_OVER.matcher(t);
+        if (so.matches()) t = so.group(1);
+        t = STUTTER.matcher(t).replaceAll("$1");
+        for (int i = 0; i < 3; i++) {
+            String before = t;
+            t = FIX_PART.matcher(FIX_DAY.matcher(FIX_NUM.matcher(t).replaceAll("$1")).replaceAll("$1")).replaceAll("$1");
+            if (t.equals(before)) break;
+        }
+        return t.replaceAll("\\s{2,}", " ").trim();
+    }
+}

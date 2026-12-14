@@ -44,7 +44,7 @@ final class Phrasings {
             {"^snooze (?:it|that|this)$", "snooze"},
             {"^where did i park(?:\\s+it)?$", "what did i tell you about parked"},
             {"^(?:turn|switch)\\s+off\\s+(?:the\\s+)?(?:silent|vibrate|vibration)(?:\\s+mode)?$|^(?:turn|switch)\\s+(?:the\\s+)?(?:sound|ringer)\\s+(?:back\\s+)?on$", "ringer normal"},
-            {"^what did i miss$|^anything new$|^any (?:updates|news for me)$|^what's new$", "read my notifications"},
+            {"^what did i miss$|^anything new$|^any (?:updates|news for me)$|^what's new$", "catch me up"},
             {"^(?:take me to|go to|show me)\\s+(?:the\\s+)?settings$", "open settings"},
             {"^(?:what's|whats|what is)\\s+the\\s+time\\s+(?:in india|here)$", "what's the time"},
             {"^(?:got|have you got|do you have)\\s+the\\s+time$", "what time is it"},

@@ -1,0 +1,108 @@
+package com.growthos.jarvis;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+
+import org.junit.Test;
+
+/** Motorola-style helpers: catch me up, remember this, clean dictation. All light: no background work, no network. */
+public class RoundFourteenMotoTest {
+    private static VoiceCommand p(String s) { return VoiceCommand.parse(s); }
+
+    @Test public void catchMeUpPhrases() {
+        for (String s : new String[]{"what did i miss", "catch me up", "anything new", "any updates", "what's new", "jarvis what did i miss today", "kya miss hua", "maine kya miss kiya"}) {
+            VoiceCommand c = p(s);
+            assertEquals(s, VoiceCommand.Type.INFO, c.type);
+            assertEquals(s, "moto14:catchup", c.target);
+        }
+    }
+
+    @Test public void catchMeUpGroupsByAppAndPerson() {
+        List<String[]> calls = Arrays.asList(new String[]{"Mom", "1", "9:10 AM"}, new String[]{"Ravi", "2", "9:00 AM"}, new String[]{"Mom", "1", "8:00 AM"});
+        List<String[]> items = Arrays.asList(new String[]{"WhatsApp", "Ravi", "3"}, new String[]{"WhatsApp", "Family", "1"}, new String[]{"Gmail", "Amazon", "1"});
+        String r = Moto14.digest(calls, items, 1);
+        assertEquals("Boss, here's what you missed. 3 missed calls, from Mom and Ravi. WhatsApp: 4 messages, from Ravi (3) and Family. "
+                + "Gmail: 1 message, from Amazon. I skipped 1 private one, like codes or bank messages.", r);
+    }
+
+    @Test public void catchMeUpWithNothingOrNoPermission() {
+        assertEquals("", Moto14.digest(new ArrayList<>(), new ArrayList<>(), 0));
+        assertEquals("", Moto14.digest(null, new ArrayList<>(), -1));
+        String many = Moto14.digest(null, Arrays.asList(new String[]{"A", "x", "1"}, new String[]{"B", "", "2"}, new String[]{"C", "y", "1"},
+                new String[]{"D", "z", "1"}, new String[]{"E", "w", "1"}, new String[]{"F", "v", "1"}), 0);
+        assertTrue(many, many.contains("B: 2 messages. "));
+        assertTrue(many, many.endsWith("And 2 more apps."));
+    }
+
+    @Test public void rememberThisPhrases() {
+        for (String s : new String[]{"remember this", "remember this screen", "remember what's on the screen", "save this screen", "ye yaad rakho", "yaad rakh lo", "idi gurtu pettuko"})
+            assertEquals(s, "moto14:save", p(s).target);
+        assertEquals(VoiceCommand.Type.TAP, p("save this").type); // still a tap on Save
+        VoiceCommand f = p("what did i save about the hotel");
+        assertEquals("moto14:find", f.target);
+        assertEquals("hotel", f.message);
+        assertEquals("moto14:find", p("show my saved screens").target);
+        assertEquals("moto14:forget", p("forget what i saved").target);
+        assertFalse("moto14:save".equals(p("remember that my wife's name is priya").target));
+    }
+
+    @Test public void rememberThisKeepsNoSecrets() {
+        String kept = Moto14.keepable("Hotel Taj, room 304. Your OTP is 482913. Check in 2 PM. Password: hunter2. Card number 4111111111111111");
+        assertEquals("Hotel Taj, room 304. Check in 2 PM.", kept);
+        StringBuilder big = new StringBuilder();
+        for (int i = 0; i < 100; i++) big.append("Line ").append(i).append(" of a long page. ");
+        assertTrue(Moto14.keepable(big.toString()).length() <= Moto14.LETTERS);
+    }
+
+    @Test public void rememberThisFindsTheRightOneAndKeepsFifty() throws Exception {
+        List<String[]> all = new ArrayList<>();
+        Moto14.add(all, new String[]{"1000", "Chrome", "Hotel Taj, room 304"});
+        Moto14.add(all, new String[]{"2000", "Maps", "Parking level 2, pillar B7"});
+        Moto14.add(all, new String[]{"3000", "WhatsApp", "Dinner at 8 with Ravi"});
+        assertEquals(0, Moto14.find(all, "hotel"));
+        assertEquals(1, Moto14.find(all, "where is the parking"));
+        assertEquals(2, Moto14.find(all, ""));
+        assertEquals(-1, Moto14.find(all, "passport"));
+        for (int i = 0; i < 60; i++) Moto14.add(all, new String[]{String.valueOf(i), "App", "note " + i});
+        assertEquals(Moto14.MAX, all.size());
+        assertEquals("note 59", all.get(all.size() - 1)[2]);
+
+        File f = File.createTempFile("saved", ".tsv");
+        Moto14.store(f, all);
+        List<String[]> back = Moto14.load(f);
+        assertEquals(all.size(), back.size());
+        assertEquals("note 59", back.get(back.size() - 1)[2]);
+        assertTrue(Files.size(f.toPath()) < 64 * 1024);
+        f.delete();
+        assertTrue(Moto14.findAnswer(new ArrayList<>(), "", 0).startsWith("Boss, you haven't saved any screens"));
+    }
+
+    @Test public void dictationDropsStuttersAndCorrections() {
+        assertEquals("meet at 6", Moto14.dictation("meet at 5 no 6"));
+        assertEquals("see you at 6 pm", Moto14.dictation("see you at 5 pm no 6 pm"));
+        assertEquals("i will be there tuesday", Moto14.dictation("i i will be there monday sorry tuesday"));
+        assertEquals("call me in the evening", Moto14.dictation("call me in the morning i mean evening"));
+        assertEquals("i'm on my way", Moto14.dictation("i'm late scratch that i'm on my way"));
+        assertEquals("send 600 rupees", Moto14.dictation("send 500 no wait 600 rupees"));
+        // Ordinary words stay.
+        assertEquals("no problem", Moto14.dictation("no problem"));
+        assertEquals("i know that that is true", Moto14.dictation("i know that that is true"));
+        assertEquals("bye bye see you at 5 no worries", Moto14.dictation("bye bye see you at 5 no worries"));
+        assertEquals("very very good", Moto14.dictation("very very good"));
+        // Twice changes nothing.
+        String once = Moto14.dictation("the the meeting is at 4 sorry 5");
+        assertEquals(once, Moto14.dictation(once));
+    }
+
+    @Test public void dictationReachesTheMessage() {
+        assertEquals("meet at 6", p("send a message to ravi saying meet at 5 no 6").message);
+        assertEquals("im on my way", p("whatsapp ravi im late scratch that im on my way").message);
+    }
+}
