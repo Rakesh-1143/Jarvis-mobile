@@ -815,4 +815,18 @@ public class RoundFourteenMotoTest {
         assertTrue(PhoneStatus14.slowWords(500_000_000L, 8_000_000_000L, false).contains("close all apps"));
         assertTrue(PhoneStatus14.slowWords(4_000_000_000L, 8_000_000_000L, false).contains("memory isn't the problem"));
     }
+
+    @Test
+    public void answerLanguageChoiceAndTeluguSongRequests() {
+        assertEquals("hi", p("speak in hindi").message);
+        assertEquals("hi", p("mujhse hindi mein baat karo").message);
+        assertEquals("te", p("telugu lo matladu").message);
+        assertEquals("en", p("back to english").message);
+        assertEquals("REPLY", p("reply in english").type.name());
+        assertEquals("", AnswerLanguage.noteFor(""));
+        assertTrue(AnswerLanguage.noteFor("hi").contains("Hindi"));
+        assertEquals("sid sriram", p("sid sriram songs play cheyi").message);
+        assertEquals("naatu naatu", p("naatu naatu paata play cheyyi").message);
+        assertEquals("spotify", p("spotify lo arijit songs pettu").target);
+    }
 }

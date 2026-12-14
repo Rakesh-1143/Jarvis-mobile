@@ -182,6 +182,7 @@ final class Spoken {
             {"^(?:next|taruvati|taruvatha|vere)\\s+(?:song|pata|paata|video)(?:\\s+(?:" + PUT + "|play\\s+" + DO + "))?$", "next song"},
             {"^(?:previous|mundu|munupati)\\s+(?:song|pata|paata|video)(?:\\s+(?:" + PUT + "|play\\s+" + DO + "))?$", "previous song"},
             {"^(?:music|song|songs|pata|paata|patalu)\\s+(?:" + PUT + "|play\\s+" + DO + "|vinipinchu)$", "play music"},
+            {"^(?!.*\\b(?:lo|on|in|pe)\\b)([a-z][a-z ]{1,30}?)\\s+(?:songs|song|patalu|paatalu|pata|paata)\\s+(?:" + PUT + "|play\\s+" + DO + "|vinipinchu)$", "play $1 songs"},
             // On/off: "torch on cheyyi", "bluetooth off chey", "dnd on cheyyi"
             {"^(.+?)\\s+(on|off)\\s+" + DO + "$", "turn $2 $1"},
             {"^(?:naa\\s+)?(?:location|lokeshan)\\s+(?:pampu|pampinchu|share cheyi)\\s+([a-z]+)\\s+" + TO + "$|^([a-z]+)\\s+" + TO + "\\s+(?:naa\\s+)?(?:location|lokeshan)\\s+(?:pampu|pampinchu|share cheyi)$", "send my location to $1$2"},
