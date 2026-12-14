@@ -36,11 +36,18 @@ public class CoreCommandsOnPhoneTest {
         assertEquals("REMINDER +600 call mom", said("remind me in 10 minutes to call mom"));
         assertEquals("INFO voice13:aloud_on ", said("read my messages aloud"));
         assertEquals("CALL ravi ", said("ravi ko call karo"));
+        assertEquals("ALARM 06:00 daily", said("set an alarm for 6 every day"));
+        assertEquals("MEDIA pause ", said("pause karo"));
+        assertEquals("REMINDER +600 reminder", said("remind me in 10 minutes"));
     }
 
     @Test public void thePhoneHasAnAppForEachJob() {
         PackageManager pm = ctx.getPackageManager();
         assertNotNull("no clock app takes alarms", PhoneActions.alarm(6, 0).resolveActivity(pm));
+        Intent daily = PhoneActions.alarm(6, 0, "daily");
+        assertNotNull("no clock app takes repeating alarms", daily.resolveActivity(pm));
+        assertEquals(7, daily.getIntegerArrayListExtra(android.provider.AlarmClock.EXTRA_DAYS).size());
+        assertEquals(5, PhoneActions.alarm(7, 0, "weekdays").getIntegerArrayListExtra(android.provider.AlarmClock.EXTRA_DAYS).size());
         assertNotNull("no settings app", new Intent(android.provider.Settings.ACTION_SETTINGS).resolveActivity(pm));
     }
 
