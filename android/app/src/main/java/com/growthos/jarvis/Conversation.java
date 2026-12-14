@@ -330,6 +330,14 @@ final class Conversation {
     void learnAppName(String heard, String said, String appWords, List<AppMatcher.App> apps, boolean open) {
         String key = Learning.spokenKey(said);
         AppMatcher.App app = AppMatcher.match(appWords, apps);
+        if (!key.isEmpty() && app == null && !open) {
+            // "when I say bro, I mean Ravi": no app by that name, so it's kept as a lesson (the AI reads it with requests).
+            Lessons.Taught t = Lessons.teach(s, said, "", appWords);
+            if (t.refused != null) { s.remember(heard, "lesson refused"); s.say(t.refused, s::endInteraction); return; }
+            s.remember(heard, "lesson learned: " + t.lesson.when + " = " + t.lesson.describe());
+            s.say(Lessons.confirm(t), s::endInteraction);
+            return;
+        }
         if (key.isEmpty() || app == null) { s.remember(heard, "could not learn: no app " + appWords); s.say("Boss, I couldn't find " + appWords + ". Please say the app's name as it shows on the phone.", s::endInteraction); return; }
         if (!Learning.learnApp(s, key, app)) { s.remember(heard, "refused to learn " + app.label); s.say("Boss, I don't learn shortcuts for money or password apps.", s::endInteraction); return; }
         noteOpened(key);

@@ -193,4 +193,24 @@ public class RoundFourteenMotoTest {
             assertEquals(s, "hotels near me", c.message);
         }
     }
+
+    @Test public void teachingStartsInPlainWords() {
+        for (String s : new String[] {"let me teach you something", "learn this", "teach you a new command", "i want to teach you a new command", "learn something new"}) {
+            Lessons.Talk t = Lessons.talk(s);
+            assertTrue(s, t != null && t.ask == Lessons.Ask.TEACH && t.about.isEmpty());
+        }
+        // Not a lesson: an ordinary question, and the app's own "what have you learned".
+        assertEquals(null, Lessons.talk("let me teach you how to cook"));
+        assertEquals(null, Lessons.talk("what have you learned"));
+    }
+
+    @Test public void aNicknameIsTaughtNotSavedAsARoutine() {
+        for (String s : new String[] {"when i say bro i mean ravi", "when i say bro it means ravi"}) {
+            VoiceCommand c = VoiceCommand.parse(s);
+            assertEquals(s, VoiceCommand.Type.TEACH, c.type);
+            assertEquals(s, "bro", c.target);
+            assertEquals(s, "ravi", c.message);
+        }
+        assertEquals(VoiceCommand.Type.ROUTINE_SAVE, VoiceCommand.parse("when i say good night turn on do not disturb and set an alarm for 6 am").type);
+    }
 }

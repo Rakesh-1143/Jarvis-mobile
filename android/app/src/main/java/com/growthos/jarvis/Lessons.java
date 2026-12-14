@@ -394,6 +394,9 @@ final class Lessons {
 
     private static final Pattern TEACH_P = Pattern.compile("^(?:(?:hey\\s+)?(?:jarvis|kalki)\\s+)?(?:please\\s+)?(?:remember|learn|note|keep in mind|from now on|in future|next time|always)"
             + "(?:\\s+(?:that|this))?\\s+(?:when(?:ever)?|if)\\s+i\\s+(?:say|ask(?:\\s+you)?(?:\\s+to)?|tell you(?:\\s+to)?)\\s+(.+)$");
+    /** "let me teach you something", "learn this", "teach you a new command": a lesson whose words come next. */
+    private static final Pattern TEACH_START = Pattern.compile("^(?:(?:hey\\s+)?(?:jarvis|kalki)\\s+)?(?:(?:let me|i want to|i'll|i will|can i|i wanna)\\s+)?(?:teach|train) (?:you|jarvis)(?: (?:something|something new|a (?:new )?(?:command|thing|lesson|word)))?"
+            + "|^(?:learn (?:this|something new|a new (?:command|word))|new lesson|(?:make|add) a (?:new )?lesson)$");
     /** Clear words between the trigger and the right steps: "… it means …", "… you should …". */
     private static final Pattern TEACH_SPLIT = Pattern.compile("^(.+?)\\s+(?:then\\s+)?(?:it means|that means|i mean|means|you should|you have to|do it like this|do it like|do this|"
             + "the right way is|the right thing is)\\s+(.+)$");
@@ -421,6 +424,7 @@ final class Lessons {
             if (about == null && m.group(1).equals("what i taught you")) return new Talk(Ask.FORGET_ALL, "", "");
             return new Talk(Ask.FORGET, about == null ? "last" : about.trim(), "");
         }
+        if (TEACH_START.matcher(t).matches()) return new Talk(Ask.TEACH, "", "");
         if ((m = TEACH_P.matcher(t)).matches()) {
             String rest = m.group(1).trim();
             Matcher s = TEACH_SPLIT.matcher(rest);

@@ -518,7 +518,7 @@ public final class VoiceCommand {
     private static VoiceCommand routineWith(String rawName, String rawActions, boolean when) {
         String name = VoicePatterns.oneSpace(rawName.replace(",", " ")).trim();
         String actions = ROUTINE_GLUE.matcher(rawActions.replaceFirst("^[\\s,]+", "")).replaceFirst("").trim();
-        if (name.isEmpty() || actions.isEmpty() || name.length() > 30 || name.split(" ").length > 4) return null;
+        if (name.isEmpty() || actions.isEmpty() || name.length() > 30 || name.split(" ").length > 4 || when && actions.matches("(?:that means|it means|i mean|means|mean) .+")) return null; // "… i mean ravi" teaches
         List<String> parts = new ArrayList<>(stepTexts(actions));
         if (parts.isEmpty()) {
             if (!usableStep(parse(actions))) return null;
