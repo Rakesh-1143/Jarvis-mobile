@@ -149,4 +149,16 @@ public class RoundFifteenTest {
         assertEquals("daily 18:00|gym", p("rozana sham 6 baje gym ke liye yaad dilana").target + "|" + p("rozana sham 6 baje gym ke liye yaad dilana").message);
         assertEquals("tomorrow 09:00", p("kal subah 9 baje meeting yaad dilana").target);
     }
+
+    @Test
+    public void teluguDailyRemindersAndCancellingAlarms() {
+        assertEquals("daily 21:00|mandulu", p("roju raatri 9 ki mandulu ani gurtu cheyi").target + "|" + p("roju raatri 9 ki mandulu ani gurtu cheyi").message);
+        assertEquals("daily 07:00|walk", p("prati roju udayam 7 ki walk ani gurtu cheyi").target + "|" + p("prati roju udayam 7 ki walk ani gurtu cheyi").message);
+        assertEquals("daily 09:00", p("roju 9 ki gurtu cheyi mandulu").target);
+        assertEquals("REMINDER_LIST", p("gurtulu chupinchu").type.name());
+        assertEquals("all", p("alarms anni teeseyi").target);
+        assertEquals("cancel:06:00", p("6 ki alarm teeseyi").target);
+        assertEquals("cancel:06:00", p("udayam 6 ki alarm teeseyi").target);
+        assertEquals("06:00", p("6 ki alarm pettu").target);
+    }
 }
