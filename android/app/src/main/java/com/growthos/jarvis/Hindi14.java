@@ -177,6 +177,7 @@ final class Hindi14 {
             {"^(\\d{1,2})\\s+(?:ghante|ghanta|ghanton)\\s+(?:baad|mein|me)\\s+(?:mujhe\\s+)?(?:uthana|utha dena|utha do|jagana|jaga dena|jaga do)$", "wake me in $1 hours", "uth|jaga"},
             {"^(?:ek\\s+)?(?:ghante|ghanta)\\s+(?:baad|mein|me)\\s+(?:mujhe\\s+)?(?:uthana|utha dena|utha do|jagana|jaga dena|jaga do)$", "wake me in 1 hour", "uth|jaga"},
             {"^(?:aadhe|aadha|adhe|adha)\\s+(?:ghante|ghanta)\\s+(?:baad|mein|me)\\s+(?:mujhe\\s+)?(?:uthana|utha dena|utha do|jagana|jaga dena|jaga do)$", "wake me in 30 minutes", "uth|jaga"},
+            {"^(?:screen|display)\\s+(?:ko\\s+)?(?:on rakho|chalu rakho|on hi rehne do|band mat (?:hone do|karo|hona)|off mat (?:hone do|karo))$|^(?:screen|display)\\s+(?:on lo unchu|aapakandi|off cheyyaku|off cheyaku)$", "screen timeout 30 minutes", "rakho|rehne|mat|unchu|aapakandi|cheyyaku|cheyaku"},
             {"^(?!(?:home|ghar|office|school|college|bahar|andar|upar|neeche|niche|peeche|aage|wahan|vahan|yahan|kitchen|room|bazaar|market|mandir)\\b)([a-z][a-z ]{1,20}?)\\s+(?:mein|me|main|pe|par|lo ki|loki)\\s+(?:jao|jaao|chalo|chale jao|vellu|vello|vellandi)$", "open $1", "jao|jaao|chalo|vel"},
             {"^(?!(?:note|message|msg|email|mail|reminder|naam|kuch|ye|yeh|wo|letter|ek)\\b)(.{1,40}?)\\s+(?:likho|likh do|type karo|type kar do|type cheyi|type chey)$", "type $1", "likh|type"},
             {"^(?:ye|yeh|ya)\\s+kya\\s+(?:hai|he)$|^idi\\s+(?:enti|emiti)$", "what is this"},

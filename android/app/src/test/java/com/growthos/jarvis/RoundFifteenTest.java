@@ -253,4 +253,14 @@ public class RoundFifteenTest {
         assertEquals("1 0 0", ContactNumber.digits("100"));
         assertEquals("not saved", ContactNumber.digits(""));
     }
+
+    @Test
+    public void keepTheScreenOnWhileReadingInEnglishHindiAndTelugu() {
+        for (String s : new String[]{"keep the screen on", "keep screen awake while i read", "don't let the screen turn off",
+                "screen on rakho", "screen band mat hone do", "screen on lo unchu"}) {
+            assertEquals(s, "SCREEN_TIMEOUT|1800", p(s).type.name() + "|" + p(s).target);
+        }
+        assertEquals("120", p("screen off timer 2 minutes").target);
+        assertEquals("60", p("lock screen after 1 minute").target);
+    }
 }
