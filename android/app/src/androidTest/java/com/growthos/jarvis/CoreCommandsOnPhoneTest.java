@@ -51,6 +51,13 @@ public class CoreCommandsOnPhoneTest {
         assertNotNull("no settings app", new Intent(android.provider.Settings.ACTION_SETTINGS).resolveActivity(pm));
     }
 
+    @Test public void quickPhoneQuestionsAreAnsweredFromThePhone() {
+        assertTrue(PhoneStatus14.answer(ctx, "ram"), PhoneStatus14.answer(ctx, "ram").contains("GB of"));
+        assertTrue(PhoneStatus14.answer(ctx, "version").startsWith("Boss, this phone runs Android "));
+        assertTrue(PhoneStatus14.answer(ctx, "model").startsWith("Boss, this is a "));
+        assertTrue(PhoneStatus14.answer(ctx, "net").startsWith("Boss, "));
+    }
+
     @Test public void manyPhrasesNeverCrash() {
         String[] all = {"hey jarvis what's the time", "volume full karo", "kal subah 7 baje alarm laga do", "ravi ko message karo ki main aa raha hoon",
             "repu udayam 7 ki alarm pettu", "remind me in an hour and a half to stretch", "emi for 5 lakh at 9 percent for 3 years",

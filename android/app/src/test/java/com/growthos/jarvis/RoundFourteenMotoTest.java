@@ -674,4 +674,20 @@ public class RoundFourteenMotoTest {
         assertEquals("call amma", Hindi14.rewrite("amma ki call karo"));
         assertEquals("how far is hyderabad", Hindi14.rewrite("hyderabad kitni door hai"));
     }
+
+    @Test public void quickQuestionsAboutThePhone() {
+        for (String[] x : new String[][]{{"am i on wifi", "net"}, {"is my data on", "net"}, {"is the internet working", "net"}, {"net chal raha hai kya", "net"},
+                {"net unda", "net"}, {"how much ram is free", "ram"}, {"ram kitni free hai", "ram"}, {"what android version is this", "version"},
+                {"which phone is this", "model"}, {"ye kaunsa phone hai", "model"}}) {
+            VoiceCommand c = p(x[0]);
+            assertEquals(x[0], "moto14:status", c.target);
+            assertEquals(x[0], x[1], c.message);
+        }
+        assertEquals(VoiceCommand.Type.TOGGLE, p("turn on wifi").type);
+        assertEquals("Boss, you're online on Wi-Fi.", PhoneStatus14.netWords("wifi"));
+        assertEquals("Boss, the phone isn't connected to the internet right now.", PhoneStatus14.netWords("none"));
+        assertEquals("Boss, about 2.5 GB of 8 GB memory is free.", PhoneStatus14.ramWords(2_500_000_000L, 7_800_000_000L));
+        assertEquals("motorola edge 50", PhoneStatus14.modelName("motorola", "motorola edge 50"));
+        assertEquals("Samsung SM-A155F", PhoneStatus14.modelName("samsung", "SM-A155F"));
+    }
 }
