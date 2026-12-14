@@ -507,4 +507,17 @@ public class RoundFifteenTest {
         assertEquals("ALARM_CONTROL|cancel:06:30", p("delete the 6:30 alarm").type.name() + "|" + p("delete the 6:30 alarm").target);
         assertEquals("[]", MultiTask.parts("move my alarm to 7").toString()); // which alarm? not guessed
     }
+
+    @Test
+    public void plainHindiForVolumeAndSpending() {
+        assertEquals("up", p("thoda tez karo").target);
+        assertEquals("up", p("aawaz thodi tez karo").target);
+        assertEquals("down", p("thoda kam karo").target);
+        assertEquals("max", p("full volume karo").target);
+        for (String s : new String[] {"500 petrol pe kharch kiye", "maine 500 rupaye petrol pe kharch kiye"})
+            assertEquals(s, "EXPENSE_ADD|500|petrol", p(s).type.name() + "|" + p(s).target + "|" + p(s).message);
+        assertEquals("today", p("aaj maine kitna kharch kiya").target);
+        assertEquals("week", p("is hafte kitna kharch hua").target);
+        assertEquals("month", p("is mahine maine kitna kharch kiya").target);
+    }
 }

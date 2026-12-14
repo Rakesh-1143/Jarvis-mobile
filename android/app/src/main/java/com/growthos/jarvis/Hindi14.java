@@ -233,6 +233,13 @@ final class Hindi14 {
             {"^(?:meri|mere)\\s+notes?\\s+(?:padho|sunao|dikhao|batao)$", "read my notes"},
             {"^(?:maine\\s+)?(.+?)\\s+(?:pe|par|mein|me)\\s+(\\d+)\\s+(?:rupaye\\s+|rupees\\s+|rs\\s+)?(?:kharch|kharche|kharcha|lagaye|lagaaye|diye)(?:\\s+(?:kiye|kiya|hue|hua|kar diye))?$", "i spent $2 on $1", "kharch|lagaye|lagaaye|diye"},
             {"^(?:aaj|today)\\s+(?:kitna|kitne)\\s+(?:kharch|kharcha|paise)\\s+(?:hua|hue|lage|gaye|kiya|kiye)$", "how much did i spend today"},
+            {"^(?:maine\\s+)?(\\d+)\\s+(?:rupaye\\s+|rupees\\s+|rs\\s+|rupay\\s+)?(.+?)\\s+(?:pe|par|mein|me|ke liye)\\s+(?:kharch|kharche|kharcha|lagaye|lagaaye|diye)(?:\\s+(?:kiye|kiya|hue|hua|kar diye))?$", "i spent $1 on $2", "kharch|lagaye|lagaaye|diye"},
+            {"^(?:aaj\\s+)?(?:maine\\s+)?(?:aaj\\s+)?(?:kitna|kitne)\\s+(?:paise\\s+)?(?:kharch|kharcha)\\s+(?:kiya|kiye|kar diya|kar diye)$", "how much did i spend today", "kharch"},
+            {"^(?:is|iss)\\s+(?:hafte|week)\\s+(?:maine\\s+)?(?:kitna|kitne)\\s+(?:paise\\s+)?(?:kharch|kharcha)\\s+(?:hua|hue|kiya|kiye)$", "how much did i spend this week", "kharch"},
+            {"^(?:is|iss)\\s+(?:mahine|month)\\s+(?:maine\\s+)?(?:kitna|kitne)\\s+(?:paise\\s+)?(?:kharch|kharcha)\\s+(?:hua|hue|kiya|kiye)$", "how much did i spend this month", "kharch"},
+            {"^(?:(?:awaaz|aawaz|aavaz|awaz|aawaaz|volume)\\s+)?(?:thoda|thodi|thoda sa|thodi si)\\s+(?:tez|zyada|jyada|upar)(?:\\s+(?:karo|kar do|kardo))?$|^(?:awaaz|aawaz|aavaz|awaz|aawaaz)\\s+(?:thoda|thodi)?\\s*(?:tez|zyada|jyada)\\s+(?:karo|kar do|kardo)$", "volume up", "tez|zyada|jyada|upar"},
+            {"^(?:(?:awaaz|aawaz|aavaz|awaz|aawaaz|volume)\\s+)?(?:thoda|thodi|thoda sa|thodi si)\\s+(?:kam|dheere|dheema|neeche)(?:\\s+(?:karo|kar do|kardo))?$", "volume down", "kam|dheere|dheema|neeche"},
+            {"^(?:full|poora|puri|poori)\\s+(?:volume|awaaz|aawaz)\\s+(?:karo|kar do|kardo|pe karo|chey|cheyi|pettu)$", "full volume", "volume|awaaz|aawaz"},
             // Telugu
             {"^(?:brightness|screen light)\\s+(?:thaggincu|tagginchu|thagginchu|takkuva cheyi|thaggu)$", "decrease brightness"},
             {"^(?:brightness|screen light)\\s+(?:penchu|penchandi|ekkuva cheyi|perugu)$", "increase brightness"},
