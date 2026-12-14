@@ -60,6 +60,7 @@ final class Phrasings {
             {"^do\\s+i\\s+have\\s+(?:a|any)\\s+(?:meeting|meetings)\\s+today$", "what's on my calendar today"},
             {"^snooze (?:it|that|this)$", "snooze"},
             {"^where did i park(?:\\s+it)?$", "what did i tell you about parked"},
+            {"^(?:is|are)\\s+(?:the\\s+)?([a-z][a-z' ]{1,40}?)\\s+open(?:\\s+(now|today|right now|tomorrow|on sunday|on sundays))?$", "google is $1 open $2"},
             // Motorola-style driving mode: new messages are read aloud, so the phone needn't be looked at.
             {"^(?:turn on|switch on|start|enable|activate)\\s+(?:the\\s+)?(?:driving|drive|car)\\s+mode$|^(?:driving|drive|car)\\s+mode(?:\\s+on)?$|^i(?:'m| am)\\s+driving(?:\\s+now)?$", "read my messages aloud"},
             {"^(?:turn off|switch off|stop|disable|end|exit)\\s+(?:the\\s+)?(?:driving|drive|car)\\s+mode$|^(?:driving|drive|car)\\s+mode\\s+off$|^i(?:'m| am)\\s+(?:done driving|not driving)$", "stop reading messages"},

@@ -188,7 +188,7 @@ final class Spoken {
             {"^(?:volume|sound)\\s+(?:full|max|maximum)\\s+" + DO + "$", "volume max"},
             {"^(?:volume|sound)\\s+(?:off|mute)\\s+" + DO + "$", "mute"},
             // Open: "youtube terichu", "camera open cheyyi" (also handled by VoiceCommand)
-            {"^(.+?)\\s+(?:open\\s+" + DO + "|terichu|teruvu|terawu|open)$", "open $1"},
+            {"^(?!(?:is|are|was|will|when)\\s)(.+?)\\s+(?:open\\s+" + DO + "|terichu|teruvu|terawu|open)$", "open $1"},
             // Photos and screenshots: "selfie theeyi"
             {"^(?:oka\\s+)?(photo|selfie|screenshot|pic|picture|foto)\\s+" + TAKE + "$", "take a $1"},
             // Tapping by name, after photos ("photo click cheyyi" takes a photo): "send nokku", "settings meeda click cheyyi"

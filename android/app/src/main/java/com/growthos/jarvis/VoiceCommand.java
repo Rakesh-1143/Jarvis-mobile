@@ -76,7 +76,7 @@ public final class VoiceCommand {
     private static final Pattern SEND_WORDS = Pattern.compile("^(?:please\\s+)?send\\s+(.+?)\\s+to\\s+(.+)$");
 
     private static final Pattern OPEN = Pattern.compile("^(?:please\\s+)?(?:can you\\s+)?(?:open|launch|start|run|show)\\s+(?:up\\s+)?(.+?)(?:\\s+(?:app|application))?(?:\\s+please)?$");
-    private static final Pattern OPEN_SUFFIX = Pattern.compile("^(.+?)\\s+(?:open|kholo|open karo|open cheyyi|open chey)$");
+    private static final Pattern OPEN_SUFFIX = Pattern.compile("^(?!(?:is|are|was|will|when|kab|kya)\\s)(.+?)\\s+(?:open|kholo|open karo|open cheyyi|open chey)$"); // "is the bank open" is a question
     /** Switches the always-on listening off completely ("turn off Jarvis", "disable wake word"). */
     private static final Pattern STOP = Pattern.compile("^(?:turn off|switch off|disable|shut down)\\s+(?:the\\s+)?(?:listening|jarvis|kalki|wake word|hey jarvis|always on listening)$");
     /**

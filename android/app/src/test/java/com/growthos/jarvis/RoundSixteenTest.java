@@ -155,4 +155,11 @@ public class RoundSixteenTest {
             assertEquals(x, AskMissing.Kind.CANCEL_ALARM, AskMissing.bare(x));
         }
     }
+
+    @Test public void isThePlaceOpenIsAQuestionForASearchNeverAnAppToOpen() {
+        for (String x : new String[]{"is the metro open now", "is the bank open", "is dmart open now", "is apollo pharmacy open today"})
+            assertEquals(x, VoiceCommand.Type.SEARCH, p(x).type);
+        assertEquals("OPEN_APP|youtube", p("youtube open").type + "|" + p("youtube open").target);
+        assertEquals("OPEN_APP|whatsapp", p("whatsapp open cheyi").type + "|" + p("whatsapp open cheyi").target);
+    }
 }
