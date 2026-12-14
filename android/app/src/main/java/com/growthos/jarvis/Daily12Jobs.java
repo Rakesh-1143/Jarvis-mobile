@@ -12,6 +12,7 @@ final class Daily12Jobs {
         if (what.equals("examples")) { s.remember(heard, "examples"); s.say(Daily12.EXAMPLES_ANSWER, done); return; }
         long at = nextAlarm(s), now = System.currentTimeMillis();
         if (what.equals("night")) { s.remember(heard, "good night"); s.say(Daily12.night(at, now), done); return; }
+        if (what.equals("sleep")) { s.remember(heard, "hours of sleep"); s.say(Daily12.sleep(at, now), done); return; }
         if (what.equals("alarm_in")) { s.remember(heard, "next alarm"); s.say(Daily12.alarmIn(at, now), done); return; }
         s.say("Sorry Boss, I didn't get that.", done);
     }

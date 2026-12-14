@@ -116,6 +116,7 @@ final class Hindi14 {
             {"^(?:sikka|coin)\\s+(?:uchalo|uchhalo|uchaalo|toss karo|flip karo|veyyi|egaraveyi)$|^toss\\s+(?:karo|kar do|cheyi)$", "flip a coin"},
             {"^(?:dice|pasa|paasa)\\s+(?:phenko|feko|daalo|roll karo|veyyi)$", "roll a dice"},
             {"^(?:umbrella|chhata|chata|chatri|godugu)\\s+(?:le jau|le jaun|le ke jau|lena chahiye|le jana chahiye|teesukella|teesukovala)(?:\\s+kya)?$|^(?:should i|do i need to)\\s+(?:take|carry|bring)\\s+(?:an\\s+)?umbrella(?:\\s+today)?$", "will it rain today"},
+            {"^(?:mere|mera|meri)\\s+alarms?\\s+(?:dikhao|batao|dikha do)$|^(?:kitne|kitni)\\s+baje\\s+(?:ka\\s+)?alarm\\s+(?:hai|laga hai|set hai)$|^alarm\\s+(?:kitne|kitni)\\s+baje\\s+ka\\s+(?:hai|laga hai)$", "when is my next alarm", "alarm"},
             {"^(?!(?:home|ghar|office|school|college|bahar|andar|upar|neeche|niche|peeche|aage|wahan|vahan|yahan|kitchen|room|bazaar|market|mandir)\\b)([a-z][a-z ]{1,20}?)\\s+(?:mein|me|main|pe|par|lo ki|loki)\\s+(?:jao|jaao|chalo|chale jao|vellu|vello|vellandi)$", "open $1", "jao|jaao|chalo|vel"},
             {"^(?!(?:note|message|msg|email|mail|reminder|naam|kuch|ye|yeh|wo|letter|ek)\\b)(.{1,40}?)\\s+(?:likho|likh do|type karo|type kar do|type cheyi|type chey)$", "type $1", "likh|type"},
             {"^(?:ye|yeh|ya)\\s+kya\\s+(?:hai|he)$|^idi\\s+(?:enti|emiti)$", "what is this"},

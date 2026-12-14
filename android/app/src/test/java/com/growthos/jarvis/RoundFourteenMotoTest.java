@@ -790,4 +790,16 @@ public class RoundFourteenMotoTest {
         assertEquals("ola", EverydayJobs.rideApp("ola", "station")[0]);
         assertEquals("the mall", EverydayJobs.rideApp("", "the mall")[1]);
     }
+
+    @Test
+    public void hoursOfSleepBeforeTheAlarm() {
+        assertEquals("daily12:sleep", p("how much sleep will i get").target);
+        assertEquals("daily12:sleep", p("abhi soun to kitne ghante ki neend milegi").target);
+        assertEquals("daily12:sleep", p("ippudu padukunte enni gantalu nidra").target);
+        assertEquals("NEXT_ALARM", p("kitne baje alarm hai").type.name());
+        assertEquals("NEXT_ALARM", p("mere alarm dikhao").type.name());
+        long now = 1_000_000_000_000L;
+        assertTrue(Daily12.sleep(now + (7 * 60 + 20) * 60_000L, now), Daily12.sleep(now + (7 * 60 + 20) * 60_000L, now).startsWith("Boss, if you sleep now you'll get about 7 hours 20 minutes before your alarm at "));
+        assertEquals("Boss, you have no alarm set, so you can sleep as long as you like.", Daily12.sleep(0, now));
+    }
 }

@@ -55,6 +55,7 @@ final class Daily12 {
         if (MORNING.matcher(t).matches()) return new String[]{"BRIEFING", "", ""};
         if (VoiceCommand.NEXT_ALARM.matcher(t).matches()) return null; // "when is my next alarm" stays NEXT_ALARM
         if (ALARM_IN.matcher(t).matches()) return new String[]{"INFO", "daily12:alarm_in", ""};
+        if ((t.contains("sleep") || t.contains("neend") || t.contains("nidra") || t.contains("padukovachu")) && SLEEP.matcher(t).matches()) return new String[]{"INFO", "daily12:sleep", ""};
         if (EXAMPLES.matcher(t).matches()) return new String[]{"INFO", "daily12:examples", ""};
         return null;
     }
@@ -81,6 +82,16 @@ final class Daily12 {
     }
 
     /** "Boss, your next alarm is at 6:30 AM tomorrow, 7 hours 20 minutes from now." (alarmAt 0 = none set). */
+    /** "how much sleep will I get": "Boss, if you sleep now you'll get about 7 hours 20 minutes before your 6:30 AM alarm." */
+    static String sleep(long alarmAt, long now) {
+        if (alarmAt <= now) return "Boss, you have no alarm set, so you can sleep as long as you like.";
+        return "Boss, if you sleep now you'll get about " + span(alarmAt - now) + " before your alarm at " + when(alarmAt, now) + ".";
+    }
+
+    private static final Pattern SLEEP = Pattern.compile("^how (?:much|many hours of|many hours)\\s+(?:sleep|hours)\\s+(?:will|can|do)\\s+i\\s+(?:get|have)(?:\\s+(?:tonight|if i sleep now))?$|^if i (?:sleep|go to sleep|go to bed) now how (?:many hours|much sleep)(?: will i get| do i get| can i get)?$"
+            + "|^how long can i sleep(?: tonight)?$|^(?:abhi|ab)\\s+(?:soun|sou|so jaun|so jau|soya)\\s+to\\s+kitne\\s+ghante\\s+(?:ki\\s+)?(?:neend|sou paunga|so paunga|neend milegi)$|^kitne ghante (?:ki )?neend (?:milegi|mil payegi)$"
+            + "|^ippudu padukunte enni gantalu nidra(?: vastundi| untundi)?$|^enni gantalu (?:padukovachu|nidra)$");
+
     static String alarmIn(long alarmAt, long now) {
         if (alarmAt <= now) return "Boss, you have no alarms set.";
         return "Boss, your next alarm is at " + when(alarmAt, now) + ", " + span(alarmAt - now) + " from now.";
