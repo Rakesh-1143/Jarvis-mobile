@@ -819,4 +819,13 @@ public class RoundFifteenTest {
         assertEquals("down", p("sound taggu").target);
         assertEquals("down", p("brightness taggu").target);
     }
+
+    @Test
+    public void storageLeftAskedInHindiAndTelugu() {
+        for (String w : new String[]{"phone ki memory kitni bachi hai", "storage kitna hai", "storage entha undi", "phone lo storage entha migilindi", "how much space is left on my phone", "storage left"}) {
+            assertEquals(w, VoiceCommand.Type.INFO, p(w).type);
+            assertEquals(w, "storage", p(w).target);
+        }
+        assertEquals("ram", p("ram kitni free hai").message);
+    }
 }

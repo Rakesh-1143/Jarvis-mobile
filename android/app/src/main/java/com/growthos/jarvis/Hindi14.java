@@ -254,6 +254,8 @@ final class Hindi14 {
             {"^([a-z]+(?:\\s+[a-z]+)?)\\s+(?:ki|ku)\\s+reply\\s+(?:ivvu|ivu|pampu|cheyi|chey)\\s+(.+?)\\s+ani$", "reply to $1 saying $2", "reply"},
             {"^(?:koi|kya\\s+koi)\\s+missed\\s+call\\s+(?:aaya|aayi|aai|hai|tha)(?:\\s+(?:kya|hai))?$|^missed\\s+calls?\\s+(?:unnaya|unnayi|vachaya|vachinda|enni)$|^(?:kitne|kitni)\\s+missed\\s+calls?\\s+(?:hain|hai|aaye|aayi)$", "any missed calls", "missed"},
             {"^(?:kitne|kitni)\\s+unread\\s+(?:messages|msgs|message)\\s+(?:hain|hai)$|^(?:how many\\s+)?unread\\s+(?:messages|msgs)(?:\\s+(?:enni|unnaya))?$|^(?:how many|do i have(?: any)?)\\s+unread\\s+messages$", "any new messages", "unread"},
+            // "phone ki memory kitni bachi hai", "storage kitna hai", "storage entha undi": the storage left
+            {"^(?:phone\\s+(?:ki|ka|lo)\\s+|mobile\\s+(?:ki|ka|lo)\\s+)?(?:memory|storage|space|jagah)\\s+(?:kitni|kitna|entha|enta)\\s+(?:bachi|bacha|khali|free|baki)?\\s*(?:hai|he|undi|vundi|migilindi)$|^(?:storage|space)\\s+(?:left|remaining|free)$|^how much (?:space|storage) is (?:left|free) on (?:my|the) phone$", "how much storage is left", "memory|storage|space|jagah"},
             // "silent mode off karo", "ringer normal karo", "agli meeting kab hai", "ivala plan enti"
             {"^(?:silent|silent\\s+mode|vibrate|vibrate\\s+mode)\\s+(?:off|band|hatao|hata\\s+do|teeseyi|tiseyi)(?:\\s+(?:karo|kar\\s+do|kardo|cheyi|chey|cheyyi))?$|^(?:ringer|phone|ringtone)\\s+normal\\s+(?:pe\\s+|lo\\s+)?(?:karo|kar\\s+do|kardo|cheyi|chey|pettu|rakho)$", "ringer normal"},
             {"^(silent|vibrate)\\s+mode\\s+(?:on|chalu|start)\\s+(?:karo|kar\\s+do|kardo|cheyi|chey|cheyyi)$", "$1 mode on", "mode"},
