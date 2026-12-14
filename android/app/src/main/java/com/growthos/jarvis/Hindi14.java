@@ -41,6 +41,9 @@ final class Hindi14 {
             {"^(?:video|gaana|song|music)\\s+(?:chalu|shuru|resume|wapas chalu|start)\\s+(?:karo|kar do|kardo|cheyi|cheyyi|chey)$", "resume the video"},
             {"^video\\s+play\\s+(?:cheyi|cheyyi|chey|cheyandi)$", "play the video"},
             {"^(?:meri|mera|apni|naa)\\s+(?:last|aakhri|latest|chivari)\\s+(?:photo|pic|picture|tasveer)\\s+(?:dikhao|dikha do|kholo|chupinchu|chupi)$|^(?:last|latest)\\s+(?:photo|pic)\\s+(?:dikhao|dikha do|kholo|chupinchu)$", "show my last photo"},
+            // Facts to remember ("yaad rakho ki meri gaadi level 2 pe hai"); bare "yaad rakho" still saves the screen.
+            {"^(?:yaad rakho|yaad rakhna|yaad rakh lo|yad rakho)\\s+(?:ki\\s+)?(?!(?:ye|yeh|isse|ise|isko|is screen ko|ye screen|is page ko)$)(\\S+\\s+.{3,})$", "remember that $1"},
+            {"^(?:gurtupettuko|gurthupettuko|gurtu pettuko|gurthu pettuko)\\s+(?!(?:idi|ee screen)$)(\\S+\\s+.{3,})$|^(.{6,}?)\\s+ani\\s+(?:gurtupettuko|gurthupettuko|gurtu pettuko|gurthu pettuko)$", "remember that $1$2"},
             {"^(?:qr|q r|barcode)(?:\\s+code)?\\s+(?:scan|skan)\\s+(?:karo|kar do|kardo|cheyi|cheyyi|chey|cheyandi)$", "scan a qr code"},
             {"^screenshot\\s+(?:teesko|tisko|teeyi|tiyi|theeyi|teesuko|tesko|teeyandi)$", "take a screenshot"},
             {"^(?:home|home screen)\\s+(?:pe|par)?\\s*(?:jao|chalo|jaao)$", "go home"},
@@ -99,6 +102,18 @@ final class Hindi14 {
     }
 
     /** The English command, or null when no rule fits. Expects lowercase, tidied words. */
+    // "jab main good night bolu to wifi band karo", "nenu good night ante wifi off cheyi": a routine, read with its commas.
+    private static final Pattern ROUTINE_HI = Pattern.compile("^jab\\s+(?:main|mai|me|mein)\\s+(.{2,30}?),?\\s+(?:bolu|bolun|boloon|bolunga|bolungi|kahu|kahun|kahunga|bolta hoon|bolti hoon),?\\s+(?:to|toh|tab|tab tum),?\\s+(.+)$");
+    private static final Pattern ROUTINE_TE = Pattern.compile("^nenu\\s+(.{2,30}?),?\\s+(?:ante|anagane|ani cheppagane|cheppagane),?\\s+(.+)$");
+
+    /** The English "when i say X, Y" for a Hindi or Telugu routine, else the words themselves. */
+    static String routineWords(String t) {
+        if (t == null || !(t.startsWith("jab ") || t.startsWith("nenu "))) return t;
+        Matcher m = ROUTINE_HI.matcher(t);
+        if (!m.matches()) { m = ROUTINE_TE.matcher(t); if (!m.matches()) return t; }
+        return "when i say " + m.group(1).trim() + ", " + m.group(2).trim();
+    }
+
     static String rewrite(String t) {
         if (t == null || t.isEmpty()) return null;
         for (int i : RuleFirstChars.rulesFor(BY_FIRST, t)) {

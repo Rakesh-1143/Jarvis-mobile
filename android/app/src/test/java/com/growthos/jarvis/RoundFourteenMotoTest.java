@@ -373,4 +373,30 @@ public class RoundFourteenMotoTest {
         assertEquals("ravi", ScreenGestures.useCopied(p("call ravi"), "98765 43210").target);
         assertEquals("cricket score", ScreenGestures.useCopied(p("search cricket score on google"), "x").message);
     }
+
+    @Test public void factsAndRoutinesTaughtInHindiAndTelugu() {
+        String[][] facts = {
+            {"yaad rakho ki meri gaadi level 2 pe hai", "meri gaadi level 2 pe hai"},
+            {"yaad rakhna ravi ka birthday 5 march hai", "ravi ka birthday 5 march hai"},
+            {"gurtupettuko naa car level 2 lo undi", "naa car level 2 lo undi"},
+            {"naa car level 2 lo undi ani gurtupettuko", "naa car level 2 lo undi"},
+            {"remember ravi's birthday is 5th march", "ravi's birthday is 5th march"},
+        };
+        for (String[] f : facts) {
+            VoiceCommand c = p(f[0]);
+            assertEquals(f[0], VoiceCommand.Type.REMEMBER, c.type);
+            assertEquals(f[0], f[1], c.message);
+        }
+        for (String s : new String[]{"yaad rakho", "ye yaad rakho", "idi gurtu pettuko", "remember this"})
+            assertEquals(s, "moto14:save", p(s).target);
+        VoiceCommand r = p("jab main good night bolu to wifi band karo");
+        assertEquals(VoiceCommand.Type.ROUTINE_SAVE, r.type);
+        assertEquals("good night", r.target);
+        assertEquals("wifi band karo", r.message);
+        r = p("nenu good night ante wifi off cheyi");
+        assertEquals(VoiceCommand.Type.ROUTINE_SAVE, r.type);
+        assertEquals("good night", r.target);
+        assertEquals("when i say bye, lock the phone", Hindi14.routineWords("jab main bye bolu to lock the phone"));
+        assertEquals("nenu chala bore ga undi", Hindi14.routineWords("nenu chala bore ga undi"));
+    }
 }

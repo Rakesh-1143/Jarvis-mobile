@@ -148,7 +148,7 @@ public final class VoiceCommand {
         String withCommas = VoicePatterns.WAKE_START_COMMA.matcher(VoicePatterns.plainWithCommas(text))
                 .replaceFirst("");
         withCommas = VoicePatterns.stripRepeated(withCommas, POLITE_START_COMMA);
-        VoiceCommand routine = routineDefinition(withCommas);
+        VoiceCommand routine = routineDefinition(Hindi14.routineWords(withCommas));
         if (routine != null) return routine;
         // List items too: "add milk, eggs and bread to my shopping list" is three items.
         VoiceCommand items = list(withCommas);

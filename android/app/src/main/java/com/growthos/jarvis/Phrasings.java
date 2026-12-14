@@ -55,6 +55,7 @@ final class Phrasings {
             {"^(?:take me to|go to)\\s+(?:the\\s+)?(?:play store|playstore|google play(?: store)?)$", "open play store"},
             {"^reply to (?:the |my )?(?:last|latest|recent|new) (?:message|msg|text|chat)(?: on whatsapp)?\\s+(?:saying|with|that)\\s+(.+)$", "reply saying $1"},
             {"^(?:show|open)(?: me)?\\s+the\\s+(?:last|latest|most recent)\\s+(?:photo|picture|pic)(?:\\s+i took)?$", "show my last photo"},
+            {"^remember\\s+(?!(?:that|to|me|this|it|when|where|what|my|i|i'm|im|our|we|mine|us)\\b)((?:the\\s+)?[a-z]+(?:'s|s')?\\s+.{2,60}?\\s+(?:is|are|was)\\s+.+)$", "remember that $1"},
             {"^read\\s+(?:this|that|it)\\s+out(?:\\s+(?:loud|aloud))?(?:\\s+(?:to me|for me))?$", "read this"},
             {"^(?:show(?: me)?\\s+)?(?!(?:open|show|this|that|the|my|current)\\b)([a-z][a-z0-9 ]{1,25}?)\\s+app\\s+(?:info|details)$", "open app info for $1"},
             // Something Jarvis copied, sent on: "send the copied link to Ravi", "paste it in WhatsApp to Ravi".
