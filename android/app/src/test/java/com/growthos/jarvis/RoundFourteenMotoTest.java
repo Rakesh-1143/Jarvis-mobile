@@ -550,4 +550,12 @@ public class RoundFourteenMotoTest {
         assertEquals("virat", t.message);
         assertEquals("amazon", p("amazon lo shoes vethuku").target);
     }
+
+    @Test public void howLongToGetThereInHindiAndTelugu() {
+        assertEquals("dir:office", p("office jaane mein kitna time lagega").target);
+        for (String s : new String[]{"ghar kitni door hai", "ghar pahunchne mein kitna time lagega", "intiki entha time"}) assertEquals(s, "dir:home", p(s).target);
+        assertEquals("dir:hyderabad", p("hyderabad kitni door hai").target);
+        // "How far is it now" has no place, so it isn't sent to the map.
+        for (String s : new String[]{"ye kitna door hai", "abhi kitna door hai", "wo kitni door hai"}) assertEquals(s, VoiceCommand.Type.UNKNOWN, p(s).type);
+    }
 }
