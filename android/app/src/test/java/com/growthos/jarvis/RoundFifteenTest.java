@@ -658,4 +658,16 @@ public class RoundFifteenTest {
         assertEquals("paise bhej dena", p("ravi ko bolo ki paise bhej dena").message);
         assertEquals("call kar dena", p("send ravi a message saying call kar dena").message);
     }
+
+    @Test
+    public void friendlyWordsLikeYaarNaAndRaAddNothingToTheJobButStayInMessages() {
+        assertEquals(VoiceCommand.Type.TORCH, p("torch on karo yaar").type);
+        assertEquals("youtube", p("youtube kholo na").target);
+        assertEquals("off", p("wifi band kar do bhai").message);
+        assertEquals(VoiceCommand.Type.TORCH, p("light veyyi ra").type);
+        assertEquals("youtube", p("youtube open cheyyi raa").target);
+        assertEquals(VoiceCommand.Type.VOLUME, p("zara volume badhao").type);
+        assertEquals("aa jao na", p("send ravi a message saying aa jao na").message);
+        assertEquals("jaldi aao na", p("ravi ko bolo ki jaldi aao na").message);
+    }
 }

@@ -62,6 +62,10 @@ final class HeardCleanup {
     private static final Pattern SAID_WORDS = Pattern.compile("\\b(?:ki|ke|bolo|bol do|bolna|keh do|kehna|kaho|batao|bata do|bata dena)\\b");
     /** "amma ko message kar dena ki …", "ravi ko call kar dena": only the verb after the name changes, never the words. */
     private static final Pattern POLITE_TO = Pattern.compile("^(.{1,40}?\\s+(?:ko|ku)\\s+(?:message|msg|call|phone|whatsapp|sms)\\s+kar)\\s+dena(?=\\s+ki\\s|$)");
+    /** "torch on karo yaar", "youtube kholo na", "light veyyi ra": the friendly word after the verb adds nothing to the job. */
+    private static final Pattern FRIENDLY_END = Pattern.compile("(?<=\\b(?:karo|kar do|kardo|do|kholo|chalao|lagao|badhao|ghatao|bujhao|jalao|hatao|bhejo|cheyi|cheyyi|chey|cheyandi|cheyyandi|veyyi|teeyi|pettu|penchu|thagginchu|tagginchu|pampu|open|on|off))"
+            + "(?:\\s+(?:yaar|yar|bhai|bhaiya|na|naa|ra|raa|jaldi|jaldi se|zara|jara|ji|re))+$");
+    private static final Pattern FRIENDLY_START = Pattern.compile("^(?:zara|jara|jaldi se|jaldi)\\s+(?=\\S+\\s+\\S)");
     private static final Pattern WHATS_APP = Pattern.compile("\\b(?:what'?s|whats)\\s+app\\b");
     // Compiled once (these used to be compiled again on every sentence); same patterns, same order.
     private static final Pattern LONE_DOT = Pattern.compile("(?<!\\w)\\.|\\.(?!\\w)");
@@ -112,6 +116,7 @@ final class HeardCleanup {
         }
         if (t.endsWith(" dena") && !SAID_WORDS.matcher(t).find() && !MESSAGE_JOB.matcher(t).find()) t = POLITE_END.matcher(t).replaceFirst("$1 do");
         else if (t.contains(" dena")) t = POLITE_TO.matcher(t).replaceFirst("$1 do");
+        if (!SAID_WORDS.matcher(t).find() && !MESSAGE_JOB.matcher(t).find()) t = FRIENDLY_START.matcher(FRIENDLY_END.matcher(t).replaceFirst("")).replaceFirst("");
         t = WHATS_APP.matcher(t).replaceAll("whatsapp");
         t = Voice13.endCall(t); // "call cut karo", "phone kaat do", "call cut cheyi": hang up, never a call to "cut karo"
         return t;
