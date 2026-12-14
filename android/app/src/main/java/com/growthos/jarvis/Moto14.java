@@ -59,7 +59,7 @@ final class Moto14 {
     static final String REPLY_IDEAS_ASK = "Read the latest message I got in this chat. Suggest 2 short replies I could send, in the same language and tone, "
             + "numbered one and two. Say only the replies.";
     /** "what does this mean", "iska matlab kya hai": the screen explained simply. */
-    private static final Pattern EXPLAIN = Pattern.compile(LEAD + "(?:what does (?:this|that|it) (?:mean|say)|explain (?:this|that|it|this message|this screen|this page|this to me)(?: to me)?(?: simply| in simple words)?"
+    private static final Pattern EXPLAIN = Pattern.compile(LEAD + "(?:what does (?:this|that|it) (?:mean|say)|explain (?:this|that|it)(?: to me)?(?: simply| in simple words)?"
             + "|(?:ye|yeh|iska|is ka) (?:kya )?(?:matlab|meaning) (?:kya )?(?:hai|he)|(?:ye |yeh |)samjhao|idi ardham enti|deeni ardham enti|deeni meaning enti)(?: boss| jarvis| please)*$");
     /** "who is calling", "kaun call kar raha hai": says who is ringing now, if a call is. */
     private static final Pattern CALLER = Pattern.compile(LEAD + "(?:who(?: is|'s|s) (?:calling|ringing|on the line)(?: me)?(?: now)?|who is this calling|kaun call kar (?:raha|rahi) hai|kiska (?:call|phone) (?:hai|aa raha hai|aaya hai)"
