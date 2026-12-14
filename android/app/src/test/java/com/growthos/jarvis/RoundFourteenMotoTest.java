@@ -703,4 +703,15 @@ public class RoundFourteenMotoTest {
         assertEquals("kal bank jana hai", p("note likho kal bank jana hai").message);
         assertEquals("moto14:catchup", p("kitne message aaye").target);
     }
+
+    @Test
+    public void hindiGoToAppAndTypeWords() {
+        assertEquals("settings", p("settings mein jao").target);
+        assertEquals("youtube", p("youtube pe jao").target);
+        assertEquals("HOME", p("home pe jao").type.name());
+        assertEquals("UNKNOWN", p("ghar pe jao").type.name());
+        assertEquals("hello", p("hello likho").message);
+        assertEquals("TYPE", p("good morning type karo").type.name());
+        assertEquals("NOTE", p("note likho kal bank jana hai").type.name());
+    }
 }

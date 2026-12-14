@@ -103,6 +103,8 @@ final class Hindi14 {
             {"^(?:kal|kl)\\s+(?:ka|ki|mera|meri)\\s+(?:schedule|plan|meetings?|calendar)\\s+(?:batao|bata do|kya hai|dikhao|sunao)$|^(?:kal|kl)\\s+(?:meri\\s+|koi\\s+)?meeting\\s+(?:hai|he)(?:\\s+kya)?$|^repu\\s+(?:naa\\s+)?(?:schedule|meetings?|plan)\\s+(?:enti|emiti|cheppu)$", "what's on my calendar tomorrow"},
             {"^(?:mera|meri)\\s+(calendar|gallery|camera|contacts|files|notes|clock|settings)\\s+(?:kholo|khol do|dikhao|open karo)$", "open $1"},
             {"^(?:ek\\s+)?note\\s+(?:likho|likh lo|likh do|karo|kar lo|bana lo|banao|rasko|rayi|raasko)\\s+(?:ki\\s+)?(.{3,})$", "take a note $1"},
+            {"^(?!(?:home|ghar|office|school|college|bahar|andar|upar|neeche|niche|peeche|aage|wahan|vahan|yahan|kitchen|room|bazaar|market|mandir)\\b)([a-z][a-z ]{1,20}?)\\s+(?:mein|me|main|pe|par|lo ki|loki)\\s+(?:jao|jaao|chalo|chale jao|vellu|vello|vellandi)$", "open $1", "jao|jaao|chalo|vel"},
+            {"^(?!(?:note|message|msg|email|mail|reminder|naam|kuch|ye|yeh|wo|letter|ek)\\b)(.{1,40}?)\\s+(?:likho|likh do|type karo|type kar do|type cheyi|type chey)$", "type $1", "likh|type"},
             {"^(?:ye|yeh|ya)\\s+kya\\s+(?:hai|he)$|^idi\\s+(?:enti|emiti)$", "what is this"},
             {"^(?:ye\\s+|yeh\\s+)?(link|number|address|email|mail id|otp|code|text)\\s+copy\\s+(?:karo|kar do|kardo|kar lo|cheyi|cheyyi|chey)$", "copy the $1"},
             {"^(?:isko|ise|ye|yeh|idi|deenini)\\s+copy\\s+(?:karo|kar do|kardo|kar lo|cheyi|cheyyi|chey)$", "copy this"},
