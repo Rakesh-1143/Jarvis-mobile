@@ -60,6 +60,7 @@ final class Phrasings {
             {"^do\\s+i\\s+have\\s+(?:a|any)\\s+(?:meeting|meetings)\\s+today$", "what's on my calendar today"},
             {"^snooze (?:it|that|this)$", "snooze"},
             {"^where did i park(?:\\s+it)?$", "what did i tell you about parked"},
+            {"^(?:clean|clear|delete|remove)\\s+(?:the\\s+|my\\s+|all\\s+)?junk(?:\\s+files)?$|^clean up my phone$", "open storage settings"},
             // Keep the screen awake (like a phone that stays on while you look at it): the longest timeout Android allows.
             {"^(?:keep|leave)\\s+(?:the\\s+|my\\s+)?screen\\s+(?:on|awake)(?:\\s+(?:while i (?:read|cook|watch|work)|for (?:a while|now)))?$|^don't let (?:the|my) screen (?:turn off|sleep|go off|go dark|lock)$|^stop the screen from (?:turning off|sleeping|locking)$", "screen timeout 30 minutes"},
             {"^(?:screen off timer|screen sleep|sleep timer for the screen)\\s+(\\d{1,2})\\s+(minutes?|mins?)$|^(?:lock|turn off) (?:the )?screen after (\\d{1,2}) (minutes?|mins?)$", "screen timeout $1$3 $2$4"},

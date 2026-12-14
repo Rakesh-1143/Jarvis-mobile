@@ -9,6 +9,10 @@ import java.util.regex.Pattern;
  * timers, torch, calls, notifications, screen and system actions. Pure Java, covered by the unit tests.
  */
 final class DeviceCommands {
+    /** "phone kab tak chalega", "phone ki safai karo", "phone garam hai": a question about the phone, never a call. */
+    private static final java.util.regex.Pattern NOT_A_CALLEE = java.util.regex.Pattern.compile(
+            "^(?:ki|ka|ke|kab|kya|kyu|kyun|kaise|kitna|kitni|kitne|mein|garam|slow|hang|band|ni|ela|enduku|entha|bahut|bohot|itna|chal|chalu|safai|kharab|kaam)(?:\\s|$)");
+
     private DeviceCommands() { }
 
     /** "set an alarm in 1 hour", "wake me up in 30 minutes", "alarm for 20 minutes from now". */
@@ -278,7 +282,7 @@ final class DeviceCommands {
         m = VoiceCommand.TAP.matcher(t);
         if (m.matches()) return new VoiceCommand(VoiceCommand.Type.TAP, m.group(1).trim());
         m = VoiceCommand.CALL.matcher(t);
-        if (m.matches() && !m.group(1).matches("(?:me|back|later)")) {
+        if (m.matches() && !m.group(1).matches("(?:me|back|later)") && !NOT_A_CALLEE.matcher(m.group(1)).find()) {
             String who = m.group(1).trim();
             // "call ravi in whatsapp" said some other way: a WhatsApp call only, never also a phone call.
             java.util.regex.Matcher wa = VoiceCommand.WA_WORD.matcher(who);

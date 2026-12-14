@@ -287,4 +287,18 @@ public class RoundFifteenTest {
         assertEquals("+91 98765 43210", ContactNumber.written("919876543210"));
         assertEquals("98765 43210", ContactNumber.written("9876543210"));
     }
+
+    @Test
+    public void questionsAboutThePhoneAreNeverCalls() {
+        for (String s : new String[]{"phone kab tak chalega", "phone ki safai karo", "phone kaam nahi kar raha"}) {
+            assertTrue(s, !"CALL".equals(p(s).type.name()));
+        }
+        assertEquals("CALL|ravi", p("phone ravi").type.name() + "|" + p("phone ravi").target);
+        assertEquals("kiran", p("call kiran").target);
+        assertEquals("BATTERY", p("phone kab tak chalega").type.name());
+        assertEquals("BATTERY", p("charge entha sepu vastundi").type.name());
+        assertEquals("SETTINGS|storage", p("junk files saaf karo").type.name() + "|" + p("junk files saaf karo").target);
+        assertEquals("storage", p("phone ki safai karo").target);
+        assertEquals("storage", p("memory full hai kya").target);
+    }
 }
