@@ -625,4 +625,14 @@ public class RoundFifteenTest {
             assertEquals(w, "moto14:gestures", p(w).target);
         assertEquals(VoiceCommand.Type.OPEN_APP, p("open moto app").type);
     }
+
+    @Test
+    public void isBluetoothOrLocationOnAndWhereAmIInHindiAndTelugu() {
+        for (String w : new String[]{"is bluetooth on", "is my bluetooth on", "bluetooth on hai kya", "bluetooth unda"}) assertEquals(w, "bluetooth", p(w).message);
+        for (String w : new String[]{"is location on", "is gps on", "location on hai kya", "gps on lo unda"}) assertEquals(w, "location", p(w).message);
+        assertEquals(VoiceCommand.Type.TOGGLE, p("turn on bluetooth").type);
+        assertEquals("Boss, Bluetooth is on.", PhoneStatus14.onOffWords("Bluetooth", true));
+        assertTrue(PhoneStatus14.onOffWords("Location", false).contains("turn on location"));
+        for (String w : new String[]{"main kahan hoon", "abhi main kahan hoon", "nenu ekkada unnanu", "ippudu nenu ekkada unnanu"}) assertEquals(w, VoiceCommand.Type.MAP_SEARCH, p(w).type);
+    }
 }

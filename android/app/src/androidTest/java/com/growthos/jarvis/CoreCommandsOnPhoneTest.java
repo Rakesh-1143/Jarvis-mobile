@@ -60,7 +60,7 @@ public class CoreCommandsOnPhoneTest {
         assertTrue(PhoneStatus14.answer(ctx, "version").startsWith("Boss, this phone runs Android "));
         assertTrue(PhoneStatus14.answer(ctx, "model").startsWith("Boss, this is a "));
         assertTrue(PhoneStatus14.answer(ctx, "net").startsWith("Boss, "));
-        for (String w : new String[] {"sound", "dnd", "brightness", "chargetime", "slow", "heat"}) assertTrue(w, PhoneStatus14.answer(ctx, w).startsWith("Boss, "));
+        for (String w : new String[] {"sound", "dnd", "brightness", "chargetime", "slow", "heat", "bluetooth", "location"}) assertTrue(w, PhoneStatus14.answer(ctx, w).startsWith("Boss, "));
         assertTrue(ContactNumber.answer(ctx, "zzqx nobody").startsWith("Boss, ")); // reads contacts on the phone without crashing
         FlipToSilence.ringing(ctx); // the motion sensor turns on for a ringing call and off again cleanly
         FlipToSilence.stopped(ctx);

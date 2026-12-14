@@ -36,13 +36,17 @@ final class PhoneStatus14 {
             + "|^(?:volume|awaaz|aawaz|awaz)\\s+(?:kitna|kitni)\\s+(?:hai|he)$|^(?:kya\\s+)?(?:phone|mobile)\\s+(?:silent|vibrate|mute)\\s+(?:pe|par|mein|me)\\s+hai(?:\\s+kya)?$|^volume\\s+entha\\s+undi$|^phone\\s+(?:silent|vibrate)\\s+lo\\s+unda$");
     private static final Pattern DND = Pattern.compile("^(?:is|is my)\\s+(?:the\\s+)?(?:dnd|do not disturb)(?:\\s+mode)?\\s+(?:on|turned on|enabled)$|^(?:dnd|do not disturb)\\s+(?:on hai|chalu hai|laga hai)(?:\\s+kya)?$|^dnd\\s+on\\s+lo\\s+unda$");
     private static final Pattern BRIGHT = Pattern.compile("^(?:what's|what is)\\s+(?:the\\s+|my\\s+)?(?:screen\\s+)?brightness(?:\\s+level)?$|^how bright is (?:the|my) screen$|^brightness\\s+(?:kitni|kitna)\\s+(?:hai|he)$|^brightness\\s+entha\\s+undi$");
+    private static final Pattern BT = Pattern.compile("^(?:is|is my|is the)\\s+(?:phone's\\s+|phones\\s+)?bluetooth\\s+(?:on|turned on|enabled|switched on|connected)$|^(?:kya\\s+)?bluetooth\\s+(?:on hai|chalu hai|on he)(?:\\s+kya)?$"
+            + "|^bluetooth\\s+(?:on\\s+lo\\s+)?(?:unda|undaa|undha)$");
+    private static final Pattern LOC = Pattern.compile("^(?:is|is my|is the)\\s+(?:location|gps)(?:\\s+services?)?\\s+(?:on|turned on|enabled|switched on)$|^(?:kya\\s+)?(?:location|gps)\\s+(?:on hai|chalu hai|on he)(?:\\s+kya)?$"
+            + "|^(?:location|gps)\\s+(?:on\\s+lo\\s+)?(?:unda|undaa|undha)$");
     private static final Pattern SLOW = Pattern.compile("^is my phone slow$");
     private static final Pattern HEAT = Pattern.compile("^is my phone hot$");
     private static final Pattern CHARGE_TIME = Pattern.compile("^how long (?:until|till|before|for|will it take for) (?:the |my )?(?:phone |battery |it )?(?:is |to be |to get )?(?:fully charged|full|charged|charge fully)$|^when will (?:the|my) (?:phone|battery) be (?:fully )?(?:charged|full)$"
             + "|^(?:full charge|poora charge|pura charge|battery full)\\s+(?:kab|kitni der mein)\\s+(?:hoga|ho jayega|hogi|ho jayegi)$|^(?:full charge|charge full|battery full)\\s+(?:eppudu|entha sepu lo)\\s+(?:avtundi|avutundi)$");
 
     private static final String[] WORDS = {"wifi", "wi fi", "net", "data", "online", "connected", "ram", "memory", "android", "phone", "mobile", "model",
-            "volume", "awaaz", "aawaz", "awaz", "ringer", "sound", "dnd", "disturb", "bright", "charge", "full"};
+            "volume", "awaaz", "aawaz", "awaz", "ringer", "sound", "dnd", "disturb", "bright", "charge", "full", "bluetooth", "location", "gps"};
 
     /** {"INFO", "moto14:status", "net" | "ram" | "version" | "model" | "sound" | "dnd" | "brightness" | "chargetime"}, or null. */
     static String[] parse(String t) {
@@ -58,6 +62,8 @@ final class PhoneStatus14 {
         if (DND.matcher(t).matches()) return info("dnd");
         if (BRIGHT.matcher(t).matches()) return info("brightness");
         if (CHARGE_TIME.matcher(t).matches()) return info("chargetime");
+        if (BT.matcher(t).matches()) return info("bluetooth");
+        if (LOC.matcher(t).matches()) return info("location");
         if (SLOW.matcher(t).matches()) return info("slow");
         if (HEAT.matcher(t).matches()) return info("heat");
         return null;
@@ -73,6 +79,14 @@ final class PhoneStatus14 {
                 ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
                 am.getMemoryInfo(mi);
                 return ramWords(mi.availMem, mi.totalMem);
+            }
+            case "bluetooth": // the system's own setting: no Bluetooth permission needed to read it
+                return onOffWords("Bluetooth", Settings.Global.getInt(c.getContentResolver(), Settings.Global.BLUETOOTH_ON, 0) == 1);
+            case "location": {
+                android.location.LocationManager lm = (android.location.LocationManager) c.getSystemService(Context.LOCATION_SERVICE);
+                boolean on = Build.VERSION.SDK_INT >= 28 ? lm != null && lm.isLocationEnabled()
+                        : Settings.Secure.getInt(c.getContentResolver(), Settings.Secure.LOCATION_MODE, 0) != 0;
+                return onOffWords("Location", on);
             }
             case "version": return "Boss, this phone runs Android " + Build.VERSION.RELEASE + ".";
             case "model": return "Boss, this is a " + modelName(Build.MANUFACTURER, Build.MODEL) + ".";
@@ -137,6 +151,10 @@ final class PhoneStatus14 {
         if (overheat || celsius >= 43) return "Boss, the battery is " + deg + " degrees, that's hot. Let it cool: unplug the charger and close games or the camera for a while.";
         if (celsius >= 38) return "Boss, the battery is " + deg + " degrees, a bit warm. It's fine, but heavy apps or charging while using it make it warmer.";
         return "Boss, the battery is " + deg + " degrees, that's normal.";
+    }
+
+    static String onOffWords(String what, boolean on) {
+        return "Boss, " + what + " is " + (on ? "on." : "off. Say turn on " + what.toLowerCase(Locale.ROOT) + " if you want it.");
     }
 
     static int percent(int v, int max) { return max <= 0 ? 0 : Math.round(v * 100f / max); }
