@@ -530,4 +530,11 @@ public class RoundFourteenMotoTest {
         // Money is never sent by voice.
         assertEquals(VoiceCommand.Type.UNKNOWN, p("ravi ko paise bhejo").type);
     }
+
+    @Test public void whatJarvisRemembersAskedEveryWay() {
+        for (String s : new String[]{"what did i ask you to remember", "what did you remember", "what have i taught you",
+                "tumhe kya yaad hai", "tumhe mere baare mein kya yaad hai", "maine kya yaad rakhne ko kaha tha", "neeku emi gurtundi"}) {
+            assertEquals(s, VoiceCommand.Type.READ_MEMORY, p(s).type);
+        }
+    }
 }

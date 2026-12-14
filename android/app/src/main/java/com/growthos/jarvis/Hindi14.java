@@ -73,6 +73,7 @@ final class Hindi14 {
             {"^(\\d+)\\s+(?:minute|minutes|minat|mins|min|nimishalu|nimishaalu)\\s+(?:ke liye|tak|varaku|ki)\\s+(?:phone\\s+)?silent(?:\\s+(?:on|mode))?\\s+(?:karo|kar do|kardo|pe daalo|par daalo|cheyi|pettu)$", "silence my phone for $1 minutes"},
             {"^(\\d+)\\s+(?:ghante|ghanta|ghanton|gante|gantalu|ganta)\\s+(?:ke liye|tak|varaku|ki)\\s+(?:dnd|do not disturb)(?:\\s+(?:on|mode))?\\s+(?:karo|kar do|kardo|pe daalo|par daalo|cheyi|pettu)$", "turn on do not disturb for $1 hours"},
             {"^(\\d+)\\s+(?:minute|minutes|minat|mins|min|nimishalu|nimishaalu)\\s+(?:ke liye|tak|varaku|ki)\\s+(?:dnd|do not disturb)(?:\\s+(?:on|mode))?\\s+(?:karo|kar do|kardo|pe daalo|par daalo|cheyi|pettu)$", "turn on do not disturb for $1 minutes"},
+            {"^(?:tumhe|tujhe|aapko|apko)\\s+(?:mere\\s+baare\\s+(?:mein|me)\\s+)?kya\\s+(?:kya\\s+)?yaad\\s+(?:hai|he)$|^maine\\s+(?:tumhe\\s+|tujhe\\s+)?kya\\s+(?:kya\\s+)?yaad\\s+(?:rakhne|rakhne ko|rakhna)\\s+(?:ko\\s+)?(?:kaha|bola)\\s+tha$|^neeku\\s+(?:emi|em|enti|emaina)\\s+gurtundi$|^nenu\\s+(?:emi|em)\\s+gurtupettukomannanu$", "what do you remember"},
             {"^(?:ye|yeh|ya)\\s+kya\\s+(?:hai|he)$|^idi\\s+(?:enti|emiti)$", "what is this"},
             {"^(?:ye\\s+|yeh\\s+)?(link|number|address|email|mail id|otp|code|text)\\s+copy\\s+(?:karo|kar do|kardo|kar lo|cheyi|cheyyi|chey)$", "copy the $1"},
             {"^(?:isko|ise|ye|yeh|idi|deenini)\\s+copy\\s+(?:karo|kar do|kardo|kar lo|cheyi|cheyyi|chey)$", "copy this"},

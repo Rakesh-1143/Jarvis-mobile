@@ -55,6 +55,7 @@ final class Phrasings {
             {"^(?:take me to|go to)\\s+(?:the\\s+)?(?:play store|playstore|google play(?: store)?)$", "open play store"},
             {"^reply to (?:the |my )?(?:last|latest|recent|new) (?:message|msg|text|chat)(?: on whatsapp)?\\s+(?:saying|with|that)\\s+(.+)$", "reply saying $1"},
             {"^(?:show|open)(?: me)?\\s+the\\s+(?:last|latest|most recent)\\s+(?:photo|picture|pic)(?:\\s+i took)?$", "show my last photo"},
+            {"^what\\s+(?:did|have)\\s+(?:i\\s+(?:ask|asked|tell|told)\\s+you\\s+to\\s+remember|you\\s+(?:remember|remembered))$|^what\\s+(?:all\\s+)?(?:have\\s+i\\s+taught|did\\s+i\\s+teach)\\s+you$", "what do you remember"},
             {"^remember\\s+(?!(?:that|to|me|this|it|when|where|what|my|i|i'm|im|our|we|mine|us)\\b)((?:the\\s+)?[a-z]+(?:'s|s')?\\s+.{2,60}?\\s+(?:is|are|was)\\s+.+)$", "remember that $1"},
             {"^(?:open|show(?: me)?|go to)\\s+(?:the\\s+)?comments(?:\\s+section)?$", "tap comments"},
             {"^(?:cancel|delete|remove|clear)\\s+(?:all\\s+)?(?:of\\s+)?(?:my|the)\\s+alarms$", "turn off all alarms"},
