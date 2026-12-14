@@ -871,4 +871,13 @@ public class RoundFifteenTest {
         assertEquals("voice", p("send ravi a voice note").message);
         for (String w : new String[]{"send ravi this", "send ravi the screenshot", "send ravi this photo"}) assertEquals(w, VoiceCommand.Type.SHARE_SCREEN, p(w).type);
     }
+
+    @Test
+    public void drivingModeReadsNewMessagesAloud() {
+        for (String w : new String[]{"turn on driving mode", "i am driving", "start driving mode", "driving mode on karo", "main gaadi chala raha hoon", "nenu drive chestunna"}) {
+            assertEquals(w, VoiceCommand.Type.INFO, p(w).type);
+            assertEquals(w, "voice13:aloud_on", p(w).target);
+        }
+        for (String w : new String[]{"turn off driving mode", "driving mode off karo", "i'm done driving"}) assertEquals(w, "voice13:aloud_off", p(w).target);
+    }
 }
