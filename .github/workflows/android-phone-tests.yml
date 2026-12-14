@@ -66,7 +66,13 @@ jobs:
 
       - name: Build the app and its phone tests
         working-directory: android
-        run: gradle --no-daemon assembleDebug assembleDebugAndroidTest -PJARVIS_ABIS=x86_64
+        # Maven Central sometimes answers "429 Too Many Requests": wait and try again.
+        run: |
+          for i in 1 2 3; do
+            gradle --no-daemon assembleDebug assembleDebugAndroidTest -PJARVIS_ABIS=x86_64 && exit 0
+            echo "Build attempt $i failed; trying again in $((i * 45)) s"; sleep $((i * 45))
+          done
+          exit 1
 
       - name: Allow the virtual phone to use KVM
         run: |

@@ -77,6 +77,18 @@ note "wake_locks_held_in_background=$WL"
 AL=$(adb shell dumpsys alarm | tr -d '\r' | grep -c "$PKG" || true)
 note "alarm_entries=$AL"
 
+echo "== Pause and resume reach a playing app (any player, through its media session) =="
+adb shell cmd notification allow_listener $PKG/$PKG.JarvisNotifications || note "could not give notification access"
+sleep 2
+run_tests MediaOnPhoneTest
+
+echo "== \"Click on ...\" taps in another app (Jarvis control on) =="
+adb shell settings put secure enabled_accessibility_services $PKG/$PKG.WhatsAppSender
+adb shell settings put secure accessibility_enabled 1
+sleep 3
+run_tests TapOnPhoneTest
+adb shell input keyevent KEYCODE_HOME
+
 echo "== Speech model memory, and that it is let go when idle =="
 run_tests MemoryOnPhoneTest
 LEFT=$(awk -F= '/fast_ears_ram_after_free_kb/{print $2}' "$OUT/numbers.txt" | tail -1)
