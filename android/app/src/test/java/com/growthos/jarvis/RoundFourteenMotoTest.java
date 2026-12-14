@@ -856,4 +856,13 @@ public class RoundFourteenMotoTest {
         assertEquals("REPEAT", p("nuvvu emi annavu").type.name());
         assertEquals("fun:last_asked", p("maine kya bola").target);
     }
+
+    @Test
+    public void closingTheAppOnScreenInHindiAndTelugu() {
+        for (String s : new String[] {"is app ko band karo", "ye app band karo", "ee app close cheyi", "app se bahar niklo", "app band karo"}) {
+            assertEquals(s, "CLOSE_APP", p(s).type.name());
+            assertEquals(s, "", p(s).target);
+        }
+        assertEquals("youtube", p("youtube band karo").target);
+    }
 }
