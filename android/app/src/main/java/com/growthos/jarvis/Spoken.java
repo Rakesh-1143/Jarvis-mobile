@@ -161,6 +161,7 @@ final class Spoken {
             {"^(?:ee|aa)\\s+number\\s+(?:ni\\s+)?(?:save|sev)\\s+" + DO + "$", "save this number"},
             {"^(?:ee|aa)\\s+link\\s+(.+?)\\s+" + TO + "\\s+" + SEND_ONLY + "$", "send this link to $1"},
             {"^(?:idi|adi|deenni|danni|daanni|ee photo|ee pic|ee screen|ee page|ee video|ee post)\\s+(.+?)\\s+" + TO + "\\s+" + SEND_ONLY + "$", "send this to $1"},
+            {"^(?!\\d)(.+?)\\s+" + TO + "\\s+(?:oka\\s+)?((?:[a-z]+\\s+){0,2}?)emojis?\\s+" + SEND_ONLY + "$", "send a $2emoji to $1"},
             {"^(?:naa\\s+)?(location|live location|voice message|voice note|sticker|document)\\s+(.+?)\\s+" + TO + "\\s+" + SEND_ONLY + "$", "send my $1 to $2"},
             {"^(.+?)\\s+" + TO + "\\s+(?:naa\\s+)?(location|live location|voice message|voice note|sticker|document)\\s+" + SEND_ONLY + "$", "send my $2 to $1"},
             // "ravi ki photo pampu", "ravi ki video pampu": a photo or video is picked in the chat, never sent as the word.

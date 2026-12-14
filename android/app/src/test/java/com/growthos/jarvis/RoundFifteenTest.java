@@ -935,4 +935,13 @@ public class RoundFifteenTest {
         assertEquals("[youtube kholo, torch on karo]", String.valueOf(MultiTask.parts("youtube kholo aur torch on karo")));
         assertEquals("SEARCH|youtube|kesariya", p("youtube pe kesariya chalao").type + "|" + p("youtube pe kesariya chalao").target + "|" + p("youtube pe kesariya chalao").message);
     }
+
+    @Test public void aNamedEmojiIsSentAsTheEmojiAndANamelessOneIsNotGuessed() {
+        for (String x : new String[]{"send ravi a heart emoji", "ravi ko heart emoji bhejo", "ravi ki heart emoji pampu", "send a heart emoji to ravi"})
+            assertEquals(x, "SEND_MESSAGE|ravi|\u2764\uFE0F", p(x).type + "|" + p(x).target + "|" + p(x).message);
+        assertEquals("\uD83D\uDC4D", p("ravi ko thumbs up emoji bhejo").message);
+        assertEquals("\uD83D\uDE4F", p("amma ko namaste emoji bhejo").message);
+        for (String x : new String[]{"ravi ki emoji pampu", "ravi ko emoji bhejo", "send an emoji to ravi"})
+            assertEquals(x, VoiceCommand.Type.UNKNOWN, p(x).type);
+    }
 }

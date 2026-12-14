@@ -73,6 +73,7 @@ final class Everyday {
     /** {type, target, message} or null. */
     static String[] parse(String t) {
         Matcher m;
+        String[] emoji = EmojiSend.parse(t); if (emoji != null) return emoji; // "send ravi a heart emoji"
         if ((m = MONEY.matcher(t)).matches()) {
             String who = m.group(2) != null ? m.group(2) : m.group(3) != null ? m.group(3) : m.group(5);
             String amount = m.group(1) != null ? m.group(1) : m.group(4) != null ? m.group(4) : "";

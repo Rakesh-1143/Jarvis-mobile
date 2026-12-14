@@ -39,6 +39,7 @@ final class Hindi14 {
             {"^" + WHO + "\\s+(?:ki|ka|ke|tho)\\s+(?:chat|whatsapp chat)\\s+(?:kholo|khol do|open karo|open kar do|dikhao|open cheyi|terichu)$", "open chat with $1", "chat"},
             {"^" + WHO + "\\s+ko\\s+(?:ek\\s+)?(?:voice message|voice note|audio message)\\s+(?:bhejo|bhej do|bhejdo|send karo)$", "send a voice message to $1", " ko "},
             {"^" + WHO + "\\s+ko\\s+(?:ek\\s+|meri\\s+|meri\\s+last\\s+|last\\s+|ye\\s+|yeh\\s+)?(?:photo|pic|picture|tasveer|screenshot)\\s+(?:bhejo|bhej do|bhejdo|send karo|send kar do)$", "send a photo to $1", " ko "},
+            {"^" + WHO + "\\s+ko\\s+(?:ek\\s+)?((?:[a-z]+\\s+){0,2}?)emojis?\\s+(?:bhejo|bhej do|bhejdo|send karo|send kar do)$", "send a $2emoji to $1", "emoji"},
             {"^" + WHO + "\\s+ko\\s+(?:ek\\s+)?(sticker|gif|contact)\\s+(?:bhejo|bhej do|bhejdo|send karo|send kar do)$", "send a $2 to $1", " ko "},
             {"^" + WHO + "\\s+ko\\s+(?:ye\\s+|yeh\\s+|wo\\s+)?link\\s+(?:bhejo|bhej do|bhejdo|send karo|send kar do)$", "send the link to $1", " ko "},
             {"^" + WHO + "\\s+ko\\s+(?:ye|yeh|isko|ise|ye wala|yeh wala)\\s+(?:bhejo|bhej do|bhejdo|send karo|send kar do|forward karo)$", "send this to $1", " ko "},
