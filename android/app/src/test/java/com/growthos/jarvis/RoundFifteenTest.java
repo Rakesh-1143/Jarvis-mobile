@@ -898,4 +898,13 @@ public class RoundFifteenTest {
         FlipForDnd.Flips g = new FlipForDnd.Flips();
         g.feed(-9.6f, 0); assertEquals(0, g.feed(-1f, 1900)); assertEquals(0, g.feed(-9.6f, 2100)); // lifted before 2 s: starts over
     }
+
+    @Test public void aScreenshotSentToSomeoneAndNotificationsSilencedInHindiAndTelugu() {
+        for (String x : new String[]{"screenshot chesi ravi ki pampu", "screenshot lekar ravi ko bhejo", "ek screenshot le ke ravi ko bhejo"})
+            assertEquals(x, "SHARE_SCREEN|ravi", p(x).type + "|" + p(x).target);
+        for (String x : new String[]{"notification band karo", "notifications off karo", "turn off all notifications"})
+            assertEquals(x, "DND|on", p(x).type + "|" + p(x).target);
+        assertEquals("DND|off", p("notifications on karo").type + "|" + p("notifications on karo").target);
+        assertEquals("READ_NOTIFICATIONS", String.valueOf(p("read my notifications").type));
+    }
 }
