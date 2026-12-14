@@ -292,4 +292,20 @@ public class RoundFourteenMotoTest {
         assertEquals(VoiceCommand.Type.REPLY, r.type);
         assertEquals("i'm busy", r.message);
     }
+
+    @Test public void aPlaceInsideAnApp() {
+        java.util.function.Predicate<String> isApp = w -> Arrays.asList("youtube", "whatsapp", "instagram", "settings", "spotify").contains(w);
+        assertEquals(Arrays.asList("youtube", "shorts"), Arrays.asList(AppPlaces.split("youtube shorts", isApp)));
+        assertEquals(Arrays.asList("whatsapp", "status"), Arrays.asList(AppPlaces.split("whatsapp status", isApp)));
+        assertEquals(Arrays.asList("whatsapp", "groups"), Arrays.asList(AppPlaces.split("my whatsapp groups", isApp)));
+        assertEquals(Arrays.asList("spotify", "liked songs"), Arrays.asList(AppPlaces.split("spotify liked songs", isApp)));
+        // Never a step that does something, never a number, never a long sentence, never no app.
+        assertEquals(null, AppPlaces.split("whatsapp pay", isApp));
+        assertEquals(null, AppPlaces.split("whatsapp delete chat", isApp));
+        assertEquals(null, AppPlaces.split("youtube video 2", isApp));
+        assertEquals(null, AppPlaces.split("whatsapp and send hi to ravi now", isApp));
+        assertEquals(null, AppPlaces.split("random words here", isApp));
+        assertEquals(null, AppPlaces.split("youtube", isApp));
+        assertEquals("app info for whatsapp", VoiceCommand.parse("whatsapp app info").target);
+    }
 }
