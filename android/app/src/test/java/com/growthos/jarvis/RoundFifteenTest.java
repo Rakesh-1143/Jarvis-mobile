@@ -422,4 +422,13 @@ public class RoundFifteenTest {
         assertEquals("SEND_MESSAGE|ravi|hello", p("whatsapp ravi saying hello").type.name() + "|" + p("whatsapp ravi saying hello").target + "|" + p("whatsapp ravi saying hello").message);
         assertEquals("ravi", p("whatsapp pe ravi ko message karo ki main late hoon").target);
     }
+
+    @Test
+    public void bookingARideWithTheAppNamedFirstInHindiAndTelugu() {
+        for (String[] c : new String[][] {{"uber book karo airport ke liye", "uber", "airport"}, {"rapido book karo", "rapido", ""},
+                {"ola book karo", "ola", ""}, {"cab book karo station ke liye", "", "station"}, {"ola book cheyi office ki", "ola", "office"}}) {
+            VoiceCommand v = p(c[0]);
+            assertEquals(c[0], "RIDE|" + c[1] + "|" + c[2], v.type.name() + "|" + v.target + "|" + v.message);
+        }
+    }
 }

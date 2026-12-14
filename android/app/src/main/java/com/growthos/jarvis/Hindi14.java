@@ -198,6 +198,10 @@ final class Hindi14 {
             {"^(?:naa|na)\\s+(?:birthday|puttinaroju|puttina roju)\\s+(\\d{1,2}(?:st|nd|rd|th)?\\s+(?:of\\s+)?[a-z]+|[a-z]+\\s+\\d{1,2}(?:st|nd|rd|th)?)(?:\\s+(?:na|ki|ne|ga))?$", "remember my birthday is $1", "birthday|puttin"},
             {"^(?:naa|na|maa)\\s+(?:anniversary|pelli roju|pelliroju)\\s+(\\d{1,2}(?:st|nd|rd|th)?\\s+(?:of\\s+)?[a-z]+|[a-z]+\\s+\\d{1,2}(?:st|nd|rd|th)?)(?:\\s+(?:na|ki|ne|ga))?$", "remember my anniversary is $1", "anniversary|pelli"},
             {"^(?:mera|meri|apna)\\s+(birthday|anniversary)\\s+kab\\s+(?:hai|aata hai|aati hai|padta hai|padti hai)$", "when is my $1", "birthday|anniversary"},
+            // "uber book karo airport ke liye", "ola book karo", "cab book karo station tak"
+            {"^(ola|uber|rapido)\\s+(?:book)\\s+(?:karo|kar do|kardo|kar|cheyi|chey|cheyyi|pettu)$", "book $1", "book"},
+            {"^(ola|uber|rapido)\\s+(?:book)\\s+(?:karo|kar do|kardo|kar|cheyi|chey|cheyyi|pettu)\\s+(.+?)\\s+(?:ke liye|ki|ku|tak|varaku|ko)$", "book $1 to $2", "book"},
+            {"^(?:cab|taxi|gaadi)\\s+(?:book)\\s+(?:karo|kar do|kardo|kar|cheyi|chey|cheyyi|pettu)\\s+(.+?)\\s+(?:ke liye|ki|ku|tak|varaku|ko)$", "book a cab to $1", "book"},
             {"^(?!(?:home|ghar|office|school|college|bahar|andar|upar|neeche|niche|peeche|aage|wahan|vahan|yahan|kitchen|room|bazaar|market|mandir)\\b)([a-z][a-z ]{1,20}?)\\s+(?:mein|me|main|pe|par|lo ki|loki)\\s+(?:jao|jaao|chalo|chale jao|vellu|vello|vellandi)$", "open $1", "jao|jaao|chalo|vel"},
             {"^(?!(?:note|message|msg|email|mail|reminder|naam|kuch|ye|yeh|wo|letter|ek)\\b)(.{1,40}?)\\s+(?:likho|likh do|type karo|type kar do|type cheyi|type chey)$", "type $1", "likh|type"},
             {"^(?:ye|yeh|ya)\\s+kya\\s+(?:hai|he)$|^idi\\s+(?:enti|emiti)$", "what is this"},
