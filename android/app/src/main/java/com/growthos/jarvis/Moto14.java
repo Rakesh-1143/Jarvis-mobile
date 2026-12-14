@@ -17,6 +17,7 @@ import java.util.regex.Pattern;
  * - Remember this: "remember this" keeps the words on the screen (never from bank or password apps, never codes or
  *   passwords), "what did I save about the hotel" finds them again. At most 50, about 600 letters each, in one small file.
  * - Clean dictation: a message's stutters and spoken corrections go ("meet at 5 no 6" becomes "meet at 6").
+ * - Next move: "what can I do here" suggests 2 or 3 steps for the screen, with the screen look that already exists.
  */
 final class Moto14 {
     private Moto14() { }
@@ -35,13 +36,21 @@ final class Moto14 {
     private static final Pattern LIST = Pattern.compile(LEAD + "(?:show |read |list |)(?:my |all my |)saved screens?$");
     private static final Pattern FORGET = Pattern.compile(LEAD + "(?:forget|delete|clear|remove|erase) (?:what i saved|everything i saved|my saved screens?|all saved screens?|the saved screens?)$");
 
-    /** {"INFO", "moto14:...", payload} or null. */
+    private static final Pattern NEXT_MOVE = Pattern.compile(LEAD + "(?:what can i do (?:here|now|on this (?:screen|page|app))|what (?:should|can) i do (?:next|here|now)|what next|what's next for me|whats next for me"
+            + "|(?:suggest|give me|tell me) (?:the |my |some |)next (?:step|steps|move|moves)|what's my next move|whats my next move|my next move|next move"
+            + "|(?:ab|aage|yahan) kya karu|ab kya karna hai|aage kya karna hai|ippudu emi cheyali|ikkada emi cheyali)(?: here| boss| jarvis| please)*$");
+    /** The question for the screen look ("next move"): a few useful steps for the screen the owner is on. */
+    static final String NEXT_MOVE_ASK = "Suggest the 2 or 3 most useful next steps I could take on this screen, most useful first, each in a few words. "
+            + "Only steps that fit what is on the screen. Then say: just tell me which one.";
+
+    /** {"INFO", "moto14:...", payload}, a screen look for "what can I do here", or null. */
     static String[] parse(String t) {
         if (t == null || t.isEmpty()) return null;
         if (CATCH_UP.matcher(t).matches()) return new String[]{"INFO", "moto14:catchup", ""};
         if (SAVE.matcher(t).matches()) return new String[]{"INFO", "moto14:save", ""};
         if (FORGET.matcher(t).matches()) return new String[]{"INFO", "moto14:forget", ""};
         if (LIST.matcher(t).matches()) return new String[]{"INFO", "moto14:find", ""};
+        if (NEXT_MOVE.matcher(t).matches()) return new String[]{"SCREEN_LOOK", NEXT_MOVE_ASK, ""};
         Matcher m = FIND.matcher(t);
         if (m.matches()) return new String[]{"INFO", "moto14:find", m.group(1).replaceFirst("^(?:the|my|a) ", "").trim()};
         return null;

@@ -101,6 +101,15 @@ public class RoundFourteenMotoTest {
         assertEquals(once, Moto14.dictation(once));
     }
 
+    @Test public void nextMoveLooksAtTheScreen() {
+        for (String s : new String[]{"what can i do here", "what should i do next", "suggest next steps", "what can i do on this screen", "ab kya karu", "ippudu emi cheyali"}) {
+            VoiceCommand c = p(s);
+            assertEquals(s, VoiceCommand.Type.SCREEN_LOOK, c.type);
+            assertEquals(s, Moto14.NEXT_MOVE_ASK, c.target);
+        }
+        assertEquals(VoiceCommand.Type.READ_SCREEN, p("what is on the screen").type);
+    }
+
     @Test public void dictationReachesTheMessage() {
         assertEquals("meet at 6", p("send a message to ravi saying meet at 5 no 6").message);
         assertEquals("im on my way", p("whatsapp ravi im late scratch that im on my way").message);
