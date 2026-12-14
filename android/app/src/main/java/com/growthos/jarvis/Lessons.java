@@ -396,7 +396,12 @@ final class Lessons {
             + "(?:\\s+(?:that|this))?\\s+(?:when(?:ever)?|if)\\s+i\\s+(?:say|ask(?:\\s+you)?(?:\\s+to)?|tell you(?:\\s+to)?)\\s+(.+)$");
     /** "let me teach you something", "learn this", "teach you a new command": a lesson whose words come next. */
     private static final Pattern TEACH_START = Pattern.compile("^(?:(?:hey\\s+)?(?:jarvis|kalki)\\s+)?(?:(?:let me|i want to|i'll|i will|can i|i wanna)\\s+)?(?:teach|train) (?:you|jarvis)(?: (?:something|something new|a (?:new )?(?:command|thing|lesson|word)))?"
-            + "|^(?:learn (?:this|something new|a new (?:command|word))|new lesson|(?:make|add) a (?:new )?lesson)$");
+            + "|^(?:learn (?:this|something new|a new (?:command|word))|new lesson|(?:make|add) a (?:new )?lesson)$"
+            // Hindi "main tumhe kuch sikhata hoon", "ye seekh lo"; Telugu "neeku okati nerpista", "idi nerchuko".
+            + "|^(?:main\\s+)?(?:tumhe|tujhe|aapko|tumko)\\s+(?:kuch|kuch naya|ek nayi command|ek naya command|ek cheez|ek baat)\\s+(?:sikhata|sikhati|sikhaunga|sikhaungi|sikhana chahta|sikhana chahti)(?:\\s+(?:hoon|hu|hun|hai))?$"
+            + "|^(?:ye|yeh|isko|ise|ek nayi command|kuch naya|nayi command)\\s+(?:seekh lo|seekho|sikh lo|sikho|seekh le|sikh le)$"
+            + "|^(?:nenu\\s+)?(?:neeku|niku)\\s+(?:okati|edo okati|oka kotha command|kotha command|kothadi)\\s+(?:nerpista|nerpistanu|nerputha|nerputanu)$"
+            + "|^(?:idi|deenni|kotha command)\\s+(?:nerchuko|nerchuko ra|nerchukko)$");
     /** Clear words between the trigger and the right steps: "… it means …", "… you should …". */
     private static final Pattern TEACH_SPLIT = Pattern.compile("^(.+?)\\s+(?:then\\s+)?(?:it means|that means|i mean|means|you should|you have to|do it like this|do it like|do this|"
             + "the right way is|the right thing is)\\s+(.+)$");

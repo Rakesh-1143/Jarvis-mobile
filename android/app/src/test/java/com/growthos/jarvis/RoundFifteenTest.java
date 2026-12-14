@@ -382,4 +382,14 @@ public class RoundFifteenTest {
         assertEquals("DND", p("dnd on karo").type.name());
         assertEquals("OPEN_APP", p("bgmi kholo").type.name());
     }
+
+    @Test
+    public void teachingStartsInHindiAndTeluguToo() {
+        for (String s : new String[] {"main tumhe kuch sikhata hoon", "tumhe ek nayi command sikhata hoon", "ye seekh lo", "kuch naya seekho",
+                "neeku okati nerpista", "nenu neeku kotha command nerpistanu", "idi nerchuko"}) {
+            Lessons.Talk t = Lessons.talk(s);
+            assertTrue(s, t != null && t.ask == Lessons.Ask.TEACH && t.about.isEmpty());
+        }
+        assertEquals(null, Lessons.talk("mujhe cooking sikhao")); // asking to be taught is a question, not a lesson
+    }
 }
