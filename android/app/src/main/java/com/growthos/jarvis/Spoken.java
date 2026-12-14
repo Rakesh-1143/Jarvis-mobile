@@ -39,7 +39,7 @@ final class Spoken {
     private static final String SECONDS = "(?:sekanlu|seconds?|secs?)";
 
     /** Strong Telugu words; "ki" or "lo" alone are not enough (they could be English names). */
-    private static final Pattern TELUGU = Pattern.compile("\\b(?:cheyyi|cheyi|chey|cheyyu|cheyandi|cheyyandi|pettu|pettandi|aapu|apu|aapandi|aapey|theeyi|teeyi|tiyyi|thiyyi|"
+    private static final Pattern TELUGU = Pattern.compile("\\b(?:cheyyi|cheyi|chey|cheyyu|cheyandi|cheyyandi|pettu|pettandi|aapu|apu|aapandi|aapey|theeyi|teeyi|tiyyi|thiyyi|teesuko|teesko|"
             + "chadhuvu|chaduvu|chadavu|chadivi|vinipinchu|pampu|pampandi|cheppu|penchu|pencu|thagginchu|tagginchu|vellu|vetuku|vethuku|entha|enta|ela|undi|vundi|"
             + "nimishalu|nimishala|gantalu|gantala|varsham|vatavaranam|dhanyavadalu|venakki|venaki|vinadam|vinatam|gurtu|chupinchu|choopinchu|"
             + "terichu|teruvu|ippudu|ivvala|ivala|poddunna|udayam|sayantram|saayantram|ratri|raatri|pata|paata|patalu|taruvati|taruvatha|"
@@ -183,7 +183,7 @@ final class Spoken {
             {"^(?:pata|paata|song|music)\\s+(?:marchu|maarchu|change\\s+" + DO + ")$", "next song"},
             {"^(?:next|taruvati|taruvatha|vere)\\s+(?:song|pata|paata|video)(?:\\s+(?:" + PUT + "|play\\s+" + DO + "))?$", "next song"},
             {"^(?:previous|mundu|munupati)\\s+(?:song|pata|paata|video)(?:\\s+(?:" + PUT + "|play\\s+" + DO + "))?$", "previous song"},
-            {"^(?:music|song|songs|pata|paata|patalu)\\s+(?:" + PUT + "|play\\s+" + DO + "|vinipinchu)$", "play music"},
+            {"^(?:(?:edaina|emaina|edoka|oka|manchi|konni)\\s+)?(?:music|song|songs|pata|paata|patalu|paatalu)\\s+(?:" + PUT + "|play\\s+" + DO + "|vinipinchu)$", "play music"},
             {"^(?!.*\\b(?:lo|on|in|pe)\\b)([a-z][a-z ]{1,30}?)\\s+(?:songs|song|patalu|paatalu|pata|paata)\\s+(?:" + PUT + "|play\\s+" + DO + "|vinipinchu)$", "play $1 songs"},
             // On/off: "torch on cheyyi", "bluetooth off chey", "dnd on cheyyi"
             {"^(.+?)\\s+(on|off)\\s+" + DO + "$", "turn $2 $1"},
@@ -197,6 +197,9 @@ final class Spoken {
             {"^(?:repu|repo)\\s+varsham\\s+(?:padutunda|vastunda|padtunda|padutundaa|vasthunda)$", "will it rain tomorrow"},
             {"^(?:repu|repo)\\s+(?:weather|vatavaranam|climate)(?:\\s+" + HOW_IS + ")?$", "what's the weather tomorrow"},
             {"^(?:ivvala\\s+)?varsham\\s+(?:padutunda|vastunda|padtunda|padutundaa|vasthunda)(?:\\s+ivvala)?$", "will it rain today"},
+            // Photos: "selfie teesuko", "oka photo teeyi"
+            {"^(?:oka\\s+)?selfie\\s+(?:teesuko|teesko|teeyi|tiyyi|tiyi|teeyandi|kottu)$", "take a selfie"},
+            {"^(?:oka\\s+)?(?:photo|foto|pic)\\s+(?:teesuko|teesko|teeyi|tiyyi|tiyi|teeyandi|kottu)$", "take a photo"},
             // Alarms: "6 ki alarm pettu", "alarm pettu 6 ki", "poddunna 6 ki alarm pettu"
             {"^(\\d{1,2}(?:[:. ]\\d{2})?(?:\\s*(?:am|pm))?)\\s*(?:" + TO + "|gantalaki|gantalaku)?\\s+alarm\\s+" + PUT + "$", "set alarm for $1"},
             {"^(?:(?:repu|repo|udayam|poddunna|poddune)\\s+)*alarm\\s+" + PUT + "\\s+(\\d{1,2}(?:[:. ]\\d{2})?(?:\\s*(?:am|pm))?)\\s*(?:" + TO + "|gantalaki|gantalaku)?$", "set alarm for $1"},
@@ -283,6 +286,7 @@ final class Spoken {
     private static final Pattern EVENING_AT = Pattern.compile("\\b(?:sayantram|saayantram|sayankalam|ratri|raatri|evening|night)\\s+(\\d{1,2}(?:[:. ]\\d{2})?)\\b");
     private static final Pattern O_CLOCK_TE = Pattern.compile("\\b(\\d{1,2}(?:[:. ]\\d{2})?)\\s+(?:gantalaki|gantalaku|gantaki)\\b");
     private static final Pattern SPACES = Pattern.compile("\\s+");
+    private static final Pattern NAAKU = Pattern.compile("^(?:naaku|naku)\\s+(?=\\d)");
     private static final Pattern WHATSAPP_LO = Pattern.compile("^(?:whatsapp|whats app)\\s+lo\\s+(?=.+?\\s+" + TO + "\\s+)");
 
     static String telugu(String t) {
@@ -296,6 +300,7 @@ final class Spoken {
         s = SPACES.matcher(s).replaceAll(" ").trim();
         // "whatsapp lo ravi ki hi pampu": messages go by WhatsApp anyway, and "whatsapp lo" is not part of the name.
         s = WHATSAPP_LO.matcher(s).replaceFirst("");
+        s = NAAKU.matcher(s).replaceFirst(""); // "naaku 6 ki alarm pettu": "for me" before a time adds nothing
         for (int i : RuleFirstChars.rulesFor(RULES_BY_FIRST, s)) {
             Matcher m = RULE_PATTERNS[i].matcher(s);
             if (m.matches()) return SPACES.matcher(m.replaceFirst((String) RULES[i][1])).replaceAll(" ").trim();

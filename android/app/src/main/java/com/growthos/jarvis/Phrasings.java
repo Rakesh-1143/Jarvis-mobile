@@ -60,6 +60,7 @@ final class Phrasings {
             {"^do\\s+i\\s+have\\s+(?:a|any)\\s+(?:meeting|meetings)\\s+today$", "what's on my calendar today"},
             {"^snooze (?:it|that|this)$", "snooze"},
             {"^where did i park(?:\\s+it)?$", "what did i tell you about parked"},
+            {"^(?:share|show)\\s+(?:my\\s+|the\\s+)?(?:wifi|wi-fi)\\s+(?:password|qr(?:\\s+code)?)$|^(?:wifi|wi-fi)\\s+(?:password|qr(?:\\s+code)?)\\s+(?:batao|dikhao|share karo|cheppu|chupinchu)$", "open wifi settings"},
             {"^i(?:'ve| have)?\\s+parked\\s+(?:my\\s+|the\\s+)?(?:car\\s+|bike\\s+|scooty\\s+)?((?:at|in|on|near|outside|behind)\\s+.{1,40})$", "remember i parked $1"},
             {"^what(?:'s| is| does)\\s+(?:written|it say|this say)(?:\\s+here)?$", "read this"},
             {"^(?:turn|switch)\\s+off\\s+(?:the\\s+)?(?:silent|vibrate|vibration)(?:\\s+mode)?$|^(?:turn|switch)\\s+(?:the\\s+)?(?:sound|ringer)\\s+(?:back\\s+)?on$", "ringer normal"},

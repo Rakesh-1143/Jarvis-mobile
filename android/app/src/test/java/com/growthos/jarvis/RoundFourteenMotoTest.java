@@ -897,4 +897,21 @@ public class RoundFourteenMotoTest {
         assertEquals("parked", p("gaadi kahan park ki thi").target);
         assertEquals("RECALL", p("where did i park").type.name());
     }
+
+    @Test
+    public void photosAnySongWifiSharingAndAlarmForMe() {
+        assertEquals("selfie", p("selfie teesuko").target);
+        assertEquals("photo", p("oka photo teeyi").target);
+        assertEquals("photo", p("photo khincho").target);
+        assertEquals("selfie", p("ek selfie le lo").target);
+        assertEquals("play", p("edaina paata pettu").target);
+        assertEquals("play", p("emaina song play cheyi").target);
+        assertEquals("naatu naatu", p("naatu naatu paata pettu").message);
+        for (String s : new String[] {"share wifi password", "show wifi qr code", "wifi password batao"}) {
+            assertEquals(s, "SETTINGS", p(s).type.name());
+            assertEquals(s, "wifi", p(s).target);
+        }
+        assertEquals("06:00", p("naaku 6 ki alarm pettu").target);
+        assertEquals("REMINDER", p("naku 6 gurtu cheyi").type.name());
+    }
 }

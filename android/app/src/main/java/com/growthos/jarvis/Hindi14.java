@@ -139,6 +139,8 @@ final class Hindi14 {
             {"^(?:isko|ise|ye|yeh|is)\\s+(hindi|english|telugu|tamil|kannada|marathi|bengali|urdu)\\s+(?:mein|me|main)\\s+(?:translate|anuvad)\\s+(?:karo|kar do|kardo)$", "translate this to $1"},
             {"^(?:maine\\s+)?(?:meri\\s+)?(?:car|gaadi|gadi|bike|scooty)\\s+(.{1,30}?)\\s+(?:pe|par|mein|me)\\s+park\\s+(?:ki|kiya|kari)\\s+(?:hai|he)$", "remember i parked at $1"},
             {"^(?:maine\\s+)?(?:meri\\s+)?(?:car|gaadi|gadi|bike|scooty)\\s+kahan\\s+park\\s+(?:ki|kiya|kari)\\s+(?:thi|tha|hai)$", "what did i tell you about parked"},
+            {"^(?:ek\\s+|meri\\s+)?selfie\\s+(?:khincho|kheencho|khich lo|kheench lo|khinch do|nikalo|le lo|lelo)$", "take a selfie"},
+            {"^(?:ek\\s+|meri\\s+)?(?:photo|foto|pic|tasveer|tasvir)\\s+(?:khincho|kheencho|khich lo|kheench lo|khinch do|nikalo|le lo|lelo)$", "take a photo"},
             {"^(?!(?:home|ghar|office|school|college|bahar|andar|upar|neeche|niche|peeche|aage|wahan|vahan|yahan|kitchen|room|bazaar|market|mandir)\\b)([a-z][a-z ]{1,20}?)\\s+(?:mein|me|main|pe|par|lo ki|loki)\\s+(?:jao|jaao|chalo|chale jao|vellu|vello|vellandi)$", "open $1", "jao|jaao|chalo|vel"},
             {"^(?!(?:note|message|msg|email|mail|reminder|naam|kuch|ye|yeh|wo|letter|ek)\\b)(.{1,40}?)\\s+(?:likho|likh do|type karo|type kar do|type cheyi|type chey)$", "type $1", "likh|type"},
             {"^(?:ye|yeh|ya)\\s+kya\\s+(?:hai|he)$|^idi\\s+(?:enti|emiti)$", "what is this"},
