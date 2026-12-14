@@ -175,4 +175,15 @@ public class RoundFifteenTest {
         assertEquals("BACK", p("venakki").type.name());
         assertEquals("BACK", p("go back").type.name());
     }
+
+    @Test
+    public void hindiCalendarEntriesEmailChecksAndJacketWeather() {
+        assertEquals("tomorrow 15:00|Meeting", p("kal 3 baje meeting add karo").target + "|" + p("kal 3 baje meeting add karo").message);
+        assertEquals("tomorrow 10:00|dentist", p("kal subah 10 baje dentist calendar mein daalo").target + "|" + p("kal subah 10 baje dentist calendar mein daalo").message);
+        assertEquals("today 18:00|gym", p("aaj sham 6 baje gym add karo").target + "|" + p("aaj sham 6 baje gym add karo").message);
+        assertEquals("list", p("mera email check karo").target);
+        assertEquals("list", p("naya email aaya kya").target);
+        assertEquals("MAIL|open:1", p("email padho").type.name() + "|" + p("email padho").target);
+        assertEquals("WEATHER", p("do i need a jacket").type.name());
+    }
 }

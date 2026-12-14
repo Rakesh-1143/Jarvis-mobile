@@ -60,6 +60,7 @@ final class Phrasings {
             {"^do\\s+i\\s+have\\s+(?:a|any)\\s+(?:meeting|meetings)\\s+today$", "what's on my calendar today"},
             {"^snooze (?:it|that|this)$", "snooze"},
             {"^where did i park(?:\\s+it)?$", "what did i tell you about parked"},
+            {"^(?:do|should)\\s+i\\s+(?:need|take|wear|carry)\\s+(?:a\\s+)?(?:jacket|sweater|coat|hoodie|shawl)(?:\\s+today)?$", "is it cold today"},
             {"^(?:rewind|skip back|go back)\\s+(?:the|this)\\s+(?:video|song|track)$|^skip back(?:wards)?$", "rewind"},
             {"^(?:forward|fast forward|skip forward|skip ahead)\\s+(?:the\\s+|this\\s+)?(?:video|song|track)$|^skip (?:forward|ahead)$", "forward"},
             {"^(?:turn on|switch on|enable)\\s+(?:the\\s+)?eye\\s+(?:comfort|protection|care)(?:\\s+mode)?$|^eye\\s+(?:comfort|protection|care)(?:\\s+mode)?\\s+(?:on|on karo|chalu karo|on cheyi)$", "turn on night light"},
