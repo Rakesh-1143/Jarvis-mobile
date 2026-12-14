@@ -960,4 +960,11 @@ public class RoundFourteenMotoTest {
         assertEquals(null, Gst.parse("what is gst"));
         assertEquals(null, Gst.parse("5000 pe 180 gst"));
     }
+
+    @Test
+    public void tipWithNoRateAndHindiBillSplit() {
+        assertEquals("more:tip:10:1500", p("tip for 1500").target);
+        assertEquals("more:split:1200:4", p("1200 ko 4 mein baanto").target);
+        assertEquals("more:split:1200:3", p("1200 rupaye 3 mein baant do").target);
+    }
 }

@@ -60,6 +60,7 @@ final class Phrasings {
             {"^do\\s+i\\s+have\\s+(?:a|any)\\s+(?:meeting|meetings)\\s+today$", "what's on my calendar today"},
             {"^snooze (?:it|that|this)$", "snooze"},
             {"^where did i park(?:\\s+it)?$", "what did i tell you about parked"},
+            {"^(?:calculate\\s+|what(?:'s| is)\\s+)?(?:the\\s+|a\\s+)?tip\\s+(?:for|on)\\s+(?:rs\\.?\\s*)?(\\d+)(?:\\s+rupees)?$", "10 percent tip on $1"},
             {"^(?:turn on |switch on |start |enable |put on )?(?:the\\s+)?(?:meeting|focus|study|class)\\s+mode(?:\\s+on)?$|^(?:i'm|im|i am)\\s+(?:in a |in )(?:meeting|class|exam)(?:\\s+now)?$", "meeting mode for 1 hour"},
             {"^(?:turn off |switch off |stop |end |disable )(?:the\\s+)?(?:meeting|focus|study|class|bedtime|sleep)\\s+mode$|^(?:meeting|focus|study|class|bedtime|sleep)\\s+mode\\s+off$|^(?:the\\s+)?meeting\\s+(?:is\\s+)?(?:over|done|finished)$", "turn off do not disturb"},
             {"^(?:turn on |switch on |start |enable )?(?:the\\s+)?(?:bedtime|sleep)\\s+mode(?:\\s+on)?$", "turn on do not disturb"},
