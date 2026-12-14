@@ -135,4 +135,12 @@ public class RoundSixteenTest {
         assertEquals("tomorrow", p("repu weather enti").message);
         assertEquals("WEATHER|hyderabad", p("hyderabad weather enti").type + "|" + p("hyderabad weather enti").target);
     }
+
+    @Test public void snoozeTimerLeftAndAlarmListInHindiAndTelugu() {
+        for (String x : new String[]{"5 minute aur sone do", "snooze cheyi", "aur sone do"})
+            assertEquals(x, "ALARM_CONTROL|snooze", p(x).type + "|" + p(x).target);
+        assertEquals("timer_left", p("kitna time bacha hai timer mein").target);
+        for (String x : new String[]{"sabhi alarms dikhao", "naa alarms chupinchu"})
+            assertEquals(x, VoiceCommand.Type.NEXT_ALARM, p(x).type);
+    }
 }

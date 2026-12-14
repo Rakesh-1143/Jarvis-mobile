@@ -293,6 +293,10 @@ final class Hindi14 {
             {"^(?:gaana|gana|music|song|paata)\\s+(?:thoda\\s+|konchem\\s+)?(?:dheere|dhire|slow\\s+volume|aahista|taggu)(?:\\s+(?:karo|kar\\s+do|cheyi))?$", "volume down", "dheere|dhire|aahista|taggu|slow"},
             {"^whatsapp\\s+(?:pe|par|lo|mein)\\s+status\\s+(?:dekho|dikhao|kholo|chupinchu|choodu|chudu|open\\s+cheyi)$|^whatsapp\\s+status\\s+(?:dekho|dikhao|kholo|chupinchu|choodu|chudu)$", "open whatsapp status", "status"},
             {"^(?:mere\\s+|naa\\s+)?(earphones|earbuds|headphones|airpods|buds|headset)\\s+(?:connect|jodo)\\s*(?:karo|kar\\s+do|cheyi|chey)?$", "connect my $1", "earphones|earbuds|headphones|airpods|buds|headset"},
+            // "5 minute aur sone do", "snooze cheyi", "kitna time bacha hai timer mein", "sabhi alarms dikhao", "naa alarms chupinchu"
+            {"^(?:\\d{1,2}\\s+(?:minute|minutes|min)\\s+)?(?:aur|or)\\s+(?:sone|sona|sula)\\s+(?:do|de|dena|dijiye)$|^snooze\\s+(?:cheyi|chey|cheyyi|pettu)$|^(?:inko|inka)\\s+(?:\\d{1,2}\\s+nimishalu\\s+)?padukonivvu$", "snooze the alarm", "sone|sona|sula|snooze|padukon"},
+            {"^(?:timer\\s+(?:mein|me|lo)\\s+)?(?:kitna|kitni|entha)\\s+(?:time|samay|der|samayam)\\s+(?:bacha|baaki|baki|migilindi|undi)(?:\\s+(?:hai|he))?(?:\\s+timer\\s+(?:mein|me|lo))?$", "how much time is left on the timer", "timer"},
+            {"^(?:sabhi|saare|sab|mere|meri|naa|na|anni)\\s+(?:alarms|alarm)\\s+(?:dikhao|batao|bata\\s+do|chupinchu|cheppu|choopinchu)$", "what alarms do i have", "alarm"},
             {"^(?:restart|reboot)\\s+(?:karo|kar\\s+do|kardo|cheyi|chey|cheyyi)$", "power menu", "restart|reboot"},
             {"^(?:mere\\s+paas|mujhe)\\s+kitne\\s+(?:messages|message|msgs)\\s+(?:hain|hai|aaye\\s+hain|aaye)$|^naaku\\s+enni\\s+messages\\s+(?:vachayi|unnayi)$", "catch me up", "message|msg"},
             {"^(?!(?:home|ghar|office|school|college|bahar|andar|upar|neeche|niche|peeche|aage|wahan|vahan|yahan|kitchen|room|bazaar|market|mandir)\\b)([a-z][a-z ]{1,20}?)\\s+(?:mein|me|main|pe|par|lo ki|loki)\\s+(?:jao|jaao|chalo|chale jao|vellu|vello|vellandi)$", "open $1", "jao|jaao|chalo|vel"},
