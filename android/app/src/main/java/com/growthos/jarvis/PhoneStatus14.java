@@ -2,6 +2,8 @@ package com.growthos.jarvis;
 
 import android.app.ActivityManager;
 import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
 import android.app.NotificationManager;
 import android.media.AudioManager;
 import android.net.ConnectivityManager;
@@ -35,6 +37,7 @@ final class PhoneStatus14 {
     private static final Pattern DND = Pattern.compile("^(?:is|is my)\\s+(?:the\\s+)?(?:dnd|do not disturb)(?:\\s+mode)?\\s+(?:on|turned on|enabled)$|^(?:dnd|do not disturb)\\s+(?:on hai|chalu hai|laga hai)(?:\\s+kya)?$|^dnd\\s+on\\s+lo\\s+unda$");
     private static final Pattern BRIGHT = Pattern.compile("^(?:what's|what is)\\s+(?:the\\s+|my\\s+)?(?:screen\\s+)?brightness(?:\\s+level)?$|^how bright is (?:the|my) screen$|^brightness\\s+(?:kitni|kitna)\\s+(?:hai|he)$|^brightness\\s+entha\\s+undi$");
     private static final Pattern SLOW = Pattern.compile("^is my phone slow$");
+    private static final Pattern HEAT = Pattern.compile("^is my phone hot$");
     private static final Pattern CHARGE_TIME = Pattern.compile("^how long (?:until|till|before|for|will it take for) (?:the |my )?(?:phone |battery |it )?(?:is |to be |to get )?(?:fully charged|full|charged|charge fully)$|^when will (?:the|my) (?:phone|battery) be (?:fully )?(?:charged|full)$"
             + "|^(?:full charge|poora charge|pura charge|battery full)\\s+(?:kab|kitni der mein)\\s+(?:hoga|ho jayega|hogi|ho jayegi)$|^(?:full charge|charge full|battery full)\\s+(?:eppudu|entha sepu lo)\\s+(?:avtundi|avutundi)$");
 
@@ -56,6 +59,7 @@ final class PhoneStatus14 {
         if (BRIGHT.matcher(t).matches()) return info("brightness");
         if (CHARGE_TIME.matcher(t).matches()) return info("chargetime");
         if (SLOW.matcher(t).matches()) return info("slow");
+        if (HEAT.matcher(t).matches()) return info("heat");
         return null;
     }
 
@@ -92,6 +96,12 @@ final class PhoneStatus14 {
                 am.getMemoryInfo(mi);
                 return slowWords(mi.availMem, mi.totalMem, mi.lowMemory);
             }
+            case "heat": { // "is my phone hot", "phone garam ho raha hai": the battery's own reading, no permission
+                Intent b = c.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+                if (b == null) return "Boss, I can't read the phone's temperature.";
+                return heatWords(b.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1000) / 10.0,
+                        b.getIntExtra(BatteryManager.EXTRA_HEALTH, 0) == BatteryManager.BATTERY_HEALTH_OVERHEAT);
+            }
             case "chargetime": {
                 BatteryManager bm = (BatteryManager) c.getSystemService(Context.BATTERY_SERVICE);
                 long ms = Build.VERSION.SDK_INT >= 28 ? bm.computeChargeTimeRemaining() : -1;
@@ -118,6 +128,15 @@ final class PhoneStatus14 {
             case "other": return "Boss, you're online.";
             default: return "Boss, the phone isn't connected to the internet right now.";
         }
+    }
+
+    /** Battery temperature in Celsius, and whether Android says it is overheating. */
+    static String heatWords(double celsius, boolean overheat) {
+        if (celsius < -50) return "Boss, I can't read the phone's temperature.";
+        String deg = String.valueOf(Math.round(celsius));
+        if (overheat || celsius >= 43) return "Boss, the battery is " + deg + " degrees, that's hot. Let it cool: unplug the charger and close games or the camera for a while.";
+        if (celsius >= 38) return "Boss, the battery is " + deg + " degrees, a bit warm. It's fine, but heavy apps or charging while using it make it warmer.";
+        return "Boss, the battery is " + deg + " degrees, that's normal.";
     }
 
     static int percent(int v, int max) { return max <= 0 ? 0 : Math.round(v * 100f / max); }

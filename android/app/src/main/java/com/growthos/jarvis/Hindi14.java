@@ -58,7 +58,7 @@ final class Hindi14 {
             {"^(?:koi\\s+)?(?:message|messages|msg|naya message)\\s+(?:aaya|aya|aaye|aye)(?:\\s+(?:hai|tha))?(?:\\s+kya)?$|^whatsapp\\s+(?:pe|par)\\s+(?:kya|koi message)\\s+(?:aaya|aya)(?:\\s+hai)?$", "catch me up"},
             {"^speaker\\s+(?:pe|par)\\s+(?:daalo|dalo|daal do|karo|rakho)$|^speaker\\s+on\\s+(?:karo|kar do|cheyi)$", "turn on speaker"},
             // "phone garam ho raha hai" was read as "call garam ho raha hai".
-            {"^(?:mera\\s+)?phone\\s+(?:bahut\\s+)?(?:garam|hot|heat)\\s+(?:ho raha hai|horaha hai|ho gaya hai|ho gaya|hai|he)$", "battery temperature"},
+            {"^(?:mera\\s+)?phone\\s+(?:bahut\\s+)?(?:garam|hot|heat)\\s+(?:ho raha hai|horaha hai|ho gaya hai|ho gaya|hai|he)$", "is my phone hot"},
             {"^(?:mera\\s+)?phone\\s+(?:kahan|kaha|kidhar)\\s+(?:hai|he)$|^(?:mera\\s+)?phone\\s+(?:dhundo|dhoondo|dhund do|dhoondh do|find karo)$|^naa\\s+phone\\s+ekkada\\s+undi$", "find my phone"},
             {"^phone\\s+(?:restart|reboot)\\s+(?:karo|kar do|kardo|cheyi|cheyyi)$", "open the power menu"},
             {"^phone\\s+(?:ka|ki|ke)\\s+(?:volume|awaaz|awaz)\\s+(?:badhao|badha do|tez karo|zyada karo|full karo)$", "volume up"},

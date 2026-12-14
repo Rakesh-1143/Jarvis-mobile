@@ -460,7 +460,7 @@ public class RoundFourteenMotoTest {
 
     @Test public void phoneSentencesInHindiAreNotCalls() {
         String[][] cases = {
-            {"phone garam ho raha hai", "BATTERY"}, {"phone kahan hai", "FIND_PHONE"}, {"phone dhundo", "FIND_PHONE"},
+            {"phone garam ho raha hai", "INFO"}, {"phone kahan hai", "FIND_PHONE"}, {"phone dhundo", "FIND_PHONE"},
             {"naa phone ekkada undi", "FIND_PHONE"}, {"phone restart karo", "PHONE_ACTION"}, {"phone ka volume badhao", "VOLUME"},
             {"phone ki awaaz kam karo", "VOLUME"}, {"phone charge ho gaya kya", "BATTERY"},
             {"phone band karo", "CALL_CONTROL"}, {"phone lock karo", "LOCK"}, {"phone ravi", "CALL"},
@@ -966,5 +966,20 @@ public class RoundFourteenMotoTest {
         assertEquals("more:tip:10:1500", p("tip for 1500").target);
         assertEquals("more:split:1200:4", p("1200 ko 4 mein baanto").target);
         assertEquals("more:split:1200:3", p("1200 rupaye 3 mein baant do").target);
+    }
+
+    @Test
+    public void phoneHeatQuestionsReadTheBatteryTemperature() {
+        for (String s : new String[] {"is my phone hot", "phone temperature", "battery temperature", "battery health", "why is my phone so hot",
+                "my phone is heating up", "phone garam ho raha hai", "phone heat avutundi"}) {
+            assertEquals(s, "moto14:status", p(s).target);
+            assertEquals(s, "heat", p(s).message);
+        }
+        assertEquals("BATTERY", p("battery kitni hai").type.name());
+        assertEquals("Boss, the battery is 33 degrees, that's normal.", PhoneStatus14.heatWords(33.2, false));
+        assertTrue(PhoneStatus14.heatWords(39.6, false).contains("40 degrees, a bit warm"));
+        assertTrue(PhoneStatus14.heatWords(45, false).contains("hot. Let it cool"));
+        assertTrue(PhoneStatus14.heatWords(30, true).contains("hot"));
+        assertTrue(PhoneStatus14.heatWords(-100, false).contains("can't read"));
     }
 }
