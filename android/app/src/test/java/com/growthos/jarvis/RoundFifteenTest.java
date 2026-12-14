@@ -975,4 +975,12 @@ public class RoundFifteenTest {
         assertEquals("buy milk", p("take a note buy milk").message);
         assertEquals("doodh lana hai", p("note likho doodh lana hai").message);
     }
+
+    @Test public void phoneRingKaroFindsThePhoneAndWifiPasswordOpensWifiSettings() {
+        for (String x : new String[]{"phone ring karo", "mera phone dhundo", "naa phone ekkada undi"})
+            assertEquals(x, VoiceCommand.Type.FIND_PHONE, p(x).type);
+        for (String x : new String[]{"wifi password kya hai", "wifi ka password batao"})
+            assertEquals(x, "SETTINGS|wifi", p(x).type + "|" + p(x).target);
+        assertEquals(VoiceCommand.Type.RECALL, p("what's my wifi password").type);
+    }
 }
