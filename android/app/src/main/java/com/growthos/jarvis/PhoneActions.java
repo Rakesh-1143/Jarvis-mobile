@@ -120,6 +120,7 @@ final class PhoneActions {
             case "wifi": a = Settings.ACTION_WIFI_SETTINGS; break;
             case "bluetooth": a = Settings.ACTION_BLUETOOTH_SETTINGS; break;
             case "mobile data": case "data": a = Settings.ACTION_DATA_ROAMING_SETTINGS; break;
+            case "data usage": a = android.os.Build.VERSION.SDK_INT >= 28 ? Settings.ACTION_DATA_USAGE_SETTINGS : Settings.ACTION_DATA_ROAMING_SETTINGS; break;
             case "hotspot": a = Settings.ACTION_WIRELESS_SETTINGS; break;
             case "location": case "gps": a = Settings.ACTION_LOCATION_SOURCE_SETTINGS; break;
             case "display": case "brightness": a = Settings.ACTION_DISPLAY_SETTINGS; break;

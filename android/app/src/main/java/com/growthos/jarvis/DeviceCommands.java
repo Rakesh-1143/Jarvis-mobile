@@ -11,7 +11,7 @@ import java.util.regex.Pattern;
 final class DeviceCommands {
     /** "phone kab tak chalega", "phone ki safai karo", "phone garam hai": a question about the phone, never a call. */
     private static final java.util.regex.Pattern NOT_A_CALLEE = java.util.regex.Pattern.compile(
-            "^(?:ki|ka|ke|kab|kya|kyu|kyun|kaise|kitna|kitni|kitne|mein|garam|slow|hang|band|ni|ela|enduku|entha|bahut|bohot|itna|chal|chalu|safai|kharab|kaam)(?:\\s|$)");
+            "^(?:ki|ka|ke|kab|kya|kyu|kyun|kaise|kitna|kitni|kitne|mein|garam|slow|hang|band|ni|ela|enduku|entha|bahut|bohot|itna|chal|chalu|safai|kharab|kaam|switch|swich|off|restart|reboot)(?:\\s|$)");
 
     private DeviceCommands() { }
 

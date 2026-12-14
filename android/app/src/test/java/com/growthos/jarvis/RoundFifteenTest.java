@@ -431,4 +431,18 @@ public class RoundFifteenTest {
             assertEquals(c[0], "RIDE|" + c[1] + "|" + c[2], v.type.name() + "|" + v.target + "|" + v.message);
         }
     }
+
+    @Test
+    public void switchingOffThePhoneIsNeverACallAndOtherEverydayPhoneWords() {
+        for (String s : new String[] {"phone switch off karo", "phone off cheyi", "mobile switch off cheyi", "phone restart karo"})
+            assertEquals(s, "PHONE_ACTION|power_menu", p(s).type.name() + "|" + p(s).target);
+        for (String s : new String[] {"how much data did i use", "data usage", "aaj kitna data use hua", "data entha use ayyindi"})
+            assertEquals(s, "SETTINGS|data usage", p(s).type.name() + "|" + p(s).target);
+        assertEquals("gallery", p("gallery mein last photo dikhao").target);
+        assertEquals("gallery", p("chivari photo chupinchu").target);
+        assertEquals("RINGER|normal", p("general mode pe daalo").type.name() + "|" + p("general mode pe daalo").target);
+        assertEquals("sound", p("ringtone badlo").target);
+        assertEquals("hotspot", p("hotspot ka password kya hai").target);
+        assertEquals("CALL", p("ravi ko call karo").type.name());
+    }
 }

@@ -60,6 +60,7 @@ final class Phrasings {
             {"^do\\s+i\\s+have\\s+(?:a|any)\\s+(?:meeting|meetings)\\s+today$", "what's on my calendar today"},
             {"^snooze (?:it|that|this)$", "snooze"},
             {"^where did i park(?:\\s+it)?$", "what did i tell you about parked"},
+            {"^how much (?:mobile\\s+)?data (?:did i|have i|i have|i've|i) (?:use|used)(?:\\s+(?:today|this month|so far))?$|^(?:show|check|open)?\\s*(?:my\\s+)?(?:mobile\\s+)?data usage$", "open data usage settings"},
             {"^(?:read|check|show)\\s+(?:me\\s+)?(?!my\\b|the\\b|this\\b|that\\b)([a-z]+(?:\\s+[a-z]+)?)'s\\s+(?:last|latest|new|recent|unread)?\\s*(?:whatsapp\\s+)?(?:messages?|texts?|msgs?)$", "read messages from $1"},
             {"^(?:read|check|show)\\s+(?:me\\s+)?(?:my|the)\\s+(?:last|latest|newest)\\s+(?:whatsapp\\s+)?(?:messages?|texts?|msgs?)\\s+from\\s+(.+)$", "read messages from $1"},
             {"^what did\\s+([a-z]+(?:\\s+[a-z]+)?)\\s+(?:say|send|write)(?:\\s+me)?\\s+(?:on|in)\\s+whatsapp$", "what did $1 say"},
