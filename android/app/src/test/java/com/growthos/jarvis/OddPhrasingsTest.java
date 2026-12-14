@@ -66,7 +66,7 @@ public class OddPhrasingsTest {
                 {"that's too loud", "VOLUME [down]"},
                 {"turn it up a bit", "VOLUME [up]"},
                 {"the screen is too dim", "BRIGHTNESS [up]"},
-                {"tell me a joke", "UNKNOWN"},
+                {"tell me a joke", "INFO [moto14:joke]"},
                 {"tell me the time", "TIME"},
                 {"get me a coffee", "UNKNOWN"},
                 {"pull up my calendar", "OPEN_APP"},

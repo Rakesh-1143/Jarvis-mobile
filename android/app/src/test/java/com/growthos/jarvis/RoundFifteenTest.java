@@ -944,4 +944,12 @@ public class RoundFifteenTest {
         for (String x : new String[]{"ravi ki emoji pampu", "ravi ko emoji bhejo", "send an emoji to ravi"})
             assertEquals(x, VoiceCommand.Type.UNKNOWN, p(x).type);
     }
+
+    @Test public void aJokeIsToldAtOnceWithoutTheInternetAndDoesNotRepeatTooSoon() {
+        for (String x : new String[]{"tell me a joke", "ek joke sunao", "oka joke cheppu", "another joke", "make me laugh"})
+            assertEquals(x, "moto14:joke", p(x).target);
+        java.util.Set<String> heard = new java.util.HashSet<>();
+        for (int i = 0; i < Jokes.count(); i++) assertTrue(heard.add(Jokes.next()));
+        assertNull(Jokes.parse("send a joke to ravi"));
+    }
 }
