@@ -927,4 +927,12 @@ public class RoundFifteenTest {
         assertEquals("amma|main late hoon", p("amma ko ek message bhejo ki main late hoon").target + "|" + p("amma ko ek message bhejo ki main late hoon").message);
         assertEquals("ravi|aa jao", p("ravi ki ee message pampu aa jao ani").target + "|" + p("ravi ki ee message pampu aa jao ani").message);
     }
+
+    @Test public void aSongAskedForRightAfterOpeningYouTubePlaysThereNotAsAnAppName() {
+        assertEquals("[youtube kholo, youtube pe kesariya chalao]", String.valueOf(MultiTask.parts("youtube kholo aur kesariya chalao")));
+        assertEquals("[youtube open, youtube lo kesariya pettu]", String.valueOf(MultiTask.parts("youtube open chesi kesariya pettu")));
+        assertEquals("[spotify open, spotify lo believer pettu]", String.valueOf(MultiTask.parts("spotify open chesi believer pettu")));
+        assertEquals("[youtube kholo, torch on karo]", String.valueOf(MultiTask.parts("youtube kholo aur torch on karo")));
+        assertEquals("SEARCH|youtube|kesariya", p("youtube pe kesariya chalao").type + "|" + p("youtube pe kesariya chalao").target + "|" + p("youtube pe kesariya chalao").message);
+    }
 }

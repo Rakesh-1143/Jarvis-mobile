@@ -86,6 +86,12 @@ final class MultiTask {
                 String[] there = inMusicApp(part, kinds.get(kinds.size() - 1));
                 if (there != null) { part = there[0]; c = read(part); }
             }
+            // "youtube kholo aur kesariya chalao", "youtube open chesi kesariya pettu": the song plays in the app just opened
+            // (never "open an app called kesariya").
+            if ((c.type == VoiceCommand.Type.UNKNOWN || c.type == VoiceCommand.Type.OPEN_APP) && !kinds.isEmpty() && PLAY_IT.matcher(part).matches()) {
+                String[] there = inMusicApp(part, kinds.get(kinds.size() - 1), true);
+                if (there != null) { part = there[0]; c = read(part); }
+            }
             if (c.type == VoiceCommand.Type.UNKNOWN && verb != null && part.split(" ").length <= 3 && !STARTS_VERB.matcher(part).find()) {
                 VoiceCommand borrowed = read(verb + " " + part);
                 if (borrowed.type != VoiceCommand.Type.UNKNOWN) { part = verb + " " + part; c = borrowed; }
@@ -131,8 +137,14 @@ final class MultiTask {
     private static final Pattern MUSIC_APP = Pattern.compile("^(?:spotify|jiosaavn|saavn|gaana|wynk|wynk music|youtube music|yt music|amazon music|apple music)$");
 
     /** {the words, said in that app} when the step before opened a music app and these words play there; else null. */
-    static String[] inMusicApp(String part, VoiceCommand before) {
-        if (before == null || before.type != VoiceCommand.Type.OPEN_APP || !MUSIC_APP.matcher(before.target).matches()) return null;
+    static String[] inMusicApp(String part, VoiceCommand before) { return inMusicApp(part, before, false); }
+
+    private static final Pattern PLAY_IT = Pattern.compile("^.+\\s+(?:chalao|chala do|chalado|lagao|laga do|bajao|baja do|pettu|pettandi|play karo|play kar do|play cheyi|vinipinchu|vinipinchandi)$");
+
+    /** youTubeToo: the step before may also have opened YouTube ("youtube kholo aur kesariya chalao"). */
+    static String[] inMusicApp(String part, VoiceCommand before, boolean youTubeToo) {
+        if (before == null || before.type != VoiceCommand.Type.OPEN_APP) return null;
+        if (!MUSIC_APP.matcher(before.target).matches() && !(youTubeToo && before.target.equals("youtube"))) return null;
         String app = before.target;
         String[] tries = part.matches("^(?:play|search|find|put on)\\b.*") ? new String[]{part + " on " + app}
                 : new String[]{app + " pe " + part, app + " lo " + part};
