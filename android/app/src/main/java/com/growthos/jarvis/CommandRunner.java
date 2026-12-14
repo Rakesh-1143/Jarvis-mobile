@@ -228,7 +228,7 @@ final class CommandRunner {
                 else s.endInteraction();
                 return;
             }
-            case SHARE_SCREEN: {
+            case SHARE_SCREEN: { String copied = ScreenGestures.copiedFor(heard); if (copied != null) { if (copied.isEmpty()) s.say("Boss, copy something first, like: copy the link.", s::endInteraction); else execute(heard, VoiceCommand.message(c.target, copied), guesses, apps, true); return; } // "copy the link and send it to Ravi"
                 if (!WhatsAppSender.running()) { s.remember(heard, "share screen: Jarvis control is off"); s.say(WakeWordService.CONTROL_OFF, s::endInteraction); return; }
                 if (s.phoneLocked()) { s.say("Boss, please unlock your phone first.", s::endInteraction); return; }
                 if (Build.VERSION.SDK_INT < 30) { s.say("Boss, sending the screen needs Android 11 or newer.", s::endInteraction); return; }

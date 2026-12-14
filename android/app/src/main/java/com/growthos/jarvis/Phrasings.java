@@ -53,6 +53,9 @@ final class Phrasings {
             {"^(?:power|battery)\\s+(?:saving|saver)(?:\\s+mode)?\\s+(?:on|chalu|shuru)\\s+(?:karo|kar do|kardo|kar dijiye|do|cheyi|cheyyi|chey)$", "turn on battery saver"},
             {"^(?:open|go to|switch to|go back to)\\s+(?:the\\s+|my\\s+)?(?:last|previous|recent|last used)\\s+app$", "switch to the previous app"},
             {"^(?:take me to|go to)\\s+(?:the\\s+)?(?:play store|playstore|google play(?: store)?)$", "open play store"},
+            // Something Jarvis copied, sent on: "send the copied link to Ravi", "paste it in WhatsApp to Ravi".
+            {"^(?:send|share|forward|paste)\\s+(?:the copied (?:text|link|number|address|message|thing|one)|what (?:you|i) (?:just )?copied|the copy)\\s+(?:to|with)\\s+(?!me$)(.+?)(?:\\s+on whatsapp)?$", "send it to $1"},
+            {"^paste\\s+(?:it|this|that)\\s+(?:(?:in|on)\\s+whatsapp\\s+)?(?:to|for)\\s+(?!me$)(.+?)(?:\\s+on whatsapp)?$", "send it to $1"},
             {"^install\\s+(?:the\\s+)?(?!(?:this|that|it|updates?|the update|now|later)\\b)([a-z][a-z0-9 ]{1,28}?)(?:\\s+app)?(?:\\s+from\\s+(?:the\\s+)?play\\s*store)?$", "search $1 on play store"},
             {"^download\\s+(?:the\\s+)?(?!(?:this|that|it)\\b)([a-z][a-z0-9 ]{1,28}?)\\s+(?:app\\s+from\\s+(?:the\\s+)?play\\s*store|from\\s+(?:the\\s+)?play\\s*store|app)$", "search $1 on play store"},
             {"^(?:expand|pull down)\\s+(?:the\\s+|my\\s+)?notifications?(?:\\s+(?:panel|bar|shade))?$", "open notifications"},

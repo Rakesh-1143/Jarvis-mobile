@@ -213,4 +213,19 @@ public class RoundFourteenMotoTest {
         }
         assertEquals(VoiceCommand.Type.ROUTINE_SAVE, VoiceCommand.parse("when i say good night turn on do not disturb and set an alarm for 6 am").type);
     }
+
+    @Test public void whatWasCopiedIsSentNotAScreenshot() {
+        // Copied a minute ago: that text goes; asked for a copy with nothing fresh: "" (asks to copy first); else a screenshot.
+        assertEquals("https://example.com/x", ScreenGestures.copiedText(false, "https://example.com/x", 60_000));
+        assertEquals(null, ScreenGestures.copiedText(false, "https://example.com/x", 5 * 60_000));
+        assertEquals("", ScreenGestures.copiedText(true, null, 0));
+        assertEquals(null, ScreenGestures.copiedText(false, null, 0));
+        for (String s : new String[] {"send the copied text to ravi", "send the copied link to ravi on whatsapp", "paste it in whatsapp to ravi",
+                "paste it to ravi", "send what i copied to ravi", "share what you copied with ravi"}) {
+            VoiceCommand c = VoiceCommand.parse(s);
+            assertEquals(s, VoiceCommand.Type.SHARE_SCREEN, c.type);
+            assertEquals(s, "ravi", c.target);
+        }
+        assertEquals("paste:search", VoiceCommand.parse("paste it in the search bar").target);
+    }
 }

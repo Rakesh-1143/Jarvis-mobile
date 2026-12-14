@@ -309,7 +309,31 @@ final class ScreenGestures {
         android.content.ClipboardManager cb = (android.content.ClipboardManager) s.getSystemService(Context.CLIPBOARD_SERVICE);
         if (cb == null) return null;
         cb.setPrimaryClip(android.content.ClipData.newPlainText("KALKI", hit));
+        lastCopied = hit;
+        lastCopiedAt = android.os.SystemClock.elapsedRealtime();
         return hit;
+    }
+
+    /** What Jarvis copied last, kept in memory only, for a couple of minutes ("copy the link and send it to Ravi"). */
+    private static String lastCopied;
+    private static long lastCopiedAt;
+    static final long COPY_FRESH_MS = 120_000;
+
+    /**
+     * For "send it to Ravi": the text Jarvis just copied (then it is sent, not a screenshot), "" when the words ask for
+     * something copied but nothing is ("send the copied text to Ravi"), or null for the usual screenshot.
+     */
+    static String copiedFor(String heard) {
+        String h = heard == null ? "" : heard.toLowerCase(java.util.Locale.ROOT);
+        if (h.matches(".*\\b(?:screen|screenshot|screen shot|page)\\b.*")) return null;
+        boolean asks = h.matches(".*\\b(?:copied|paste)\\b.*");
+        return copiedText(asks, lastCopied, android.os.SystemClock.elapsedRealtime() - lastCopiedAt);
+    }
+
+    /** Pure part of copiedFor, for tests. */
+    static String copiedText(boolean asksForCopy, String copied, long ageMs) {
+        if (copied != null && ageMs >= 0 && ageMs < COPY_FRESH_MS) return copied;
+        return asksForCopy ? "" : null;
     }
 
     static void collectAllText(AccessibilityNodeInfo n, List<String> out, int depth) {
