@@ -49,10 +49,6 @@ final class OrganizerCommands {
 
     /** Carries out one of the {@link #handles} commands. */
     void run(final String heard, final VoiceCommand c, List<String> guesses, List<AppMatcher.App> apps, boolean fromBrain) {
-        if ((c.type == VoiceCommand.Type.REMINDER || c.type == VoiceCommand.Type.REMINDER_PLAN) && ReminderAbout.pointsAtScreen(c.message)) {
-            String about = ReminderAbout.about(s, c.message); // "remind me about this": say what "this" was
-            if (!about.equals(c.message)) { run(heard, VoiceCommand.withMessage(c, about), guesses, apps, fromBrain); return; }
-        }
         switch (c.type) {
             case REMINDER: { // later today ("at 5 pm", "in 10 minutes", "tonight"): a KALKI reminder too, so it can be listed and cancelled
                 long now = System.currentTimeMillis(), at = Reminders.todayAt(c.target, c.when, now);
