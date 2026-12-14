@@ -438,4 +438,16 @@ public class RoundFourteenMotoTest {
             assertEquals(s, "ravi", c.target);
         }
     }
+
+    @Test public void powerSavingAndFreeingSpace() {
+        VoiceCommand c = p("turn on power saving");
+        assertEquals(VoiceCommand.Type.TOGGLE, c.type);
+        assertEquals("on", c.message);
+        assertEquals("off", p("turn off power saving").message);
+        for (String s : new String[]{"free up space", "my phone is full", "clean up storage on my phone"}) {
+            VoiceCommand v = p(s);
+            assertEquals(s, VoiceCommand.Type.SETTINGS, v.type);
+            assertEquals(s, "storage", v.target);
+        }
+    }
 }

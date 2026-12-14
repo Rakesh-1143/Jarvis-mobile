@@ -57,6 +57,8 @@ final class Phrasings {
             {"^(?:show|open)(?: me)?\\s+the\\s+(?:last|latest|most recent)\\s+(?:photo|picture|pic)(?:\\s+i took)?$", "show my last photo"},
             {"^remember\\s+(?!(?:that|to|me|this|it|when|where|what|my|i|i'm|im|our|we|mine|us)\\b)((?:the\\s+)?[a-z]+(?:'s|s')?\\s+.{2,60}?\\s+(?:is|are|was)\\s+.+)$", "remember that $1"},
             {"^(?:open|show(?: me)?|go to)\\s+(?:the\\s+)?comments(?:\\s+section)?$", "tap comments"},
+            {"^turn\\s+(on|off)\\s+(?:the\\s+)?power\\s+saving$|^(?:switch|put)\\s+(on|off)\\s+(?:the\\s+)?power\\s+saving$", "turn $1$2 battery saver"},
+            {"^(?:free up|clean up|clear up|make)\\s+(?:some\\s+)?(?:space|storage)(?:\\s+on\\s+(?:my|the)\\s+phone)?$|^(?:my\\s+)?(?:phone|storage|phone storage)\\s+is\\s+full$", "open storage settings"},
             {"^(?:send|share)\\s+(?!(?:my|the|this|that|a|an)\\b)([a-z][a-z ]{1,25}?)\\s+my\\s+(?:current\\s+|live\\s+)?location$", "send my location to $1"},
             {"^reply\\s+to\\s+(?:this|that|the|his|her|their|the last|the latest|my last)\\s+(?:message|msg|chat|text)$", "reply"},
             {"^(?:send|share|forward)\\s+(?:my|the)\\s+(?:last|latest|recent|newest)\\s+(?:photo|picture|pic|image|screenshot)\\s+(?:to|with)\\s+([a-z][a-z ]{1,25})$", "send a photo to $1"},
