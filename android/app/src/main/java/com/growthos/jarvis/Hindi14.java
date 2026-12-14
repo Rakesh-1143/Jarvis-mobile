@@ -243,6 +243,9 @@ final class Hindi14 {
             {"^" + WHO + "\\s+(?:ka|ki|ke)\\s+(?:last\\s+|aakhri\\s+|latest\\s+|naya\\s+)?(?:message|msg)\\s+(?:kya|kya kya)\\s+(?:tha|hai|aaya|aaya tha|aaya hai)$", "what did $1 say", "message|msg"},
             {"^((?!(?:naa|na|nee|mee)\\b)[a-z]+(?:\\s+[a-z]+)??)\\s+(?:last|chivari)\\s+(?:message|msg)\\s+(?:enti|emiti|em undi)$", "what did $1 say", "message|msg"},
             {"^(?!(?:naa|na|nee|mee)\\b)" + WHO + "\\s+(?:message|msg)\\s+(?:enti|emiti|em undi)$", "what did $1 say", "message|msg"},
+            {"^(?:screen\\s+)?timeout\\s+(?:ko\\s+)?(\\d{1,2})\\s+(minutes?|mins?|seconds?|secs?)\\s+(?:ka\\s+|ki\\s+)?(?:karo|kar\\s+do|kardo|rakho|set\\s+karo|pettu|cheyi|chey)$", "screen timeout $1 $2", "timeout"},
+            {"^(?:screen\\s+)?timeout\\s+(?:ko\\s+)?(\\d{1,2})\\s+(?:nimishalu|nimishala|nimishaalu)\\s+(?:ka\\s+|ki\\s+)?(?:karo|kar\\s+do|kardo|rakho|set\\s+karo|pettu|cheyi|chey)$", "screen timeout $1 minutes", "timeout"},
+            {"^(?:take\\s+a\\s+)?(?:three|3)\\s+finger\\s+screenshot$", "take a screenshot", "finger"},
             // "silent mode off karo", "ringer normal karo", "agli meeting kab hai", "ivala plan enti"
             {"^(?:silent|silent\\s+mode|vibrate|vibrate\\s+mode)\\s+(?:off|band|hatao|hata\\s+do|teeseyi|tiseyi)(?:\\s+(?:karo|kar\\s+do|kardo|cheyi|chey|cheyyi))?$|^(?:ringer|phone|ringtone)\\s+normal\\s+(?:pe\\s+|lo\\s+)?(?:karo|kar\\s+do|kardo|cheyi|chey|pettu|rakho)$", "ringer normal"},
             {"^(silent|vibrate)\\s+mode\\s+(?:on|chalu|start)\\s+(?:karo|kar\\s+do|kardo|cheyi|chey|cheyyi)$", "$1 mode on", "mode"},

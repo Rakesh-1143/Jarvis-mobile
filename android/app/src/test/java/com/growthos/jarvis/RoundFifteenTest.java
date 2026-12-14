@@ -753,4 +753,12 @@ public class RoundFifteenTest {
         assertEquals("tomorrow", p("repu plan enti").target);
         assertEquals("tomorrow", p("kal ka plan batao").target);
     }
+
+    @Test
+    public void screenTimeoutInHindiAndTeluguAndAThreeFingerScreenshot() {
+        assertEquals("300", p("screen timeout 5 minutes karo").target);
+        assertEquals("120", p("screen timeout 2 nimishalu pettu").target);
+        assertEquals(VoiceCommand.Type.SCREEN_TIMEOUT, p("timeout 2 minute rakho").type);
+        assertEquals(VoiceCommand.Type.SCREENSHOT, p("take a three finger screenshot").type);
+    }
 }
