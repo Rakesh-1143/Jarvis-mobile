@@ -488,4 +488,23 @@ public class RoundFifteenTest {
         }
         assertEquals("hi", p("ravi ki hi ani message pampu").message);
     }
+
+    @Test
+    public void amIFreeReadsTheCalendarInEnglishHindiAndTelugu() {
+        for (String s : new String[] {"am i free at 3", "am i free today", "do i have any meetings at 3", "aaj meri koi meeting hai kya", "ivvala naaku meetings unnaya"})
+            assertEquals(s, "CALENDAR|today", p(s).type.name() + "|" + p(s).target);
+        for (String s : new String[] {"am i free tomorrow", "do i have any meetings tomorrow", "kal main free hoon kya", "repu nenu free ga unnana"})
+            assertEquals(s, "CALENDAR|tomorrow", p(s).type.name() + "|" + p(s).target);
+    }
+
+    @Test
+    public void movingAnAlarmDeletesTheOldOneAndSetsTheNewOne() {
+        assertEquals("[delete the 6 am alarm, set an alarm for 7 am]", MultiTask.parts("move my 6 am alarm to 7 am").toString());
+        assertEquals("[delete the 6:30 alarm, set an alarm for 7]", MultiTask.parts("change the 6:30 alarm to 7").toString());
+        assertEquals("[delete the 6 alarm, set an alarm for 6:30]", MultiTask.parts("change my alarm from 6 to 6:30").toString());
+        assertEquals("[delete the 6 alarm, set an alarm for 7]", MultiTask.parts("6 baje ka alarm 7 baje kar do").toString());
+        assertEquals("[delete the 6 alarm, set an alarm for 7]", MultiTask.parts("6 alarm ni 7 ki marchu").toString());
+        assertEquals("ALARM_CONTROL|cancel:06:30", p("delete the 6:30 alarm").type.name() + "|" + p("delete the 6:30 alarm").target);
+        assertEquals("[]", MultiTask.parts("move my alarm to 7").toString()); // which alarm? not guessed
+    }
 }
