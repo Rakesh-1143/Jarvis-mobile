@@ -841,4 +841,12 @@ public class RoundFifteenTest {
         assertEquals(VoiceCommand.Type.SHARE_SCREEN, p("ravi ki screenshot pampu").type);
         assertEquals("photo baagundi", p("ravi ki photo baagundi ani pampu").message);
     }
+
+    @Test
+    public void aTeluguCallThenAMessageJoinedByChesiIsTwoJobs() {
+        assertEquals(java.util.Arrays.asList("amma ki call cheyi", "ravi ki hi ani pampu"), MultiTask.parts("amma ki call chesi ravi ki hi ani pampu"));
+        assertEquals(java.util.Arrays.asList("amma ki call cheyi", "ravi ki hi ani pampu"), MultiTask.parts("amma ki call chesi tarvata ravi ki hi ani pampu"));
+        assertEquals(VoiceCommand.Type.CALL, p("amma ki call cheyi").type);
+        assertEquals(java.util.Arrays.asList("torch on", "alarm 6 ki pettu"), MultiTask.parts("torch on chesi alarm 6 ki pettu"));
+    }
 }

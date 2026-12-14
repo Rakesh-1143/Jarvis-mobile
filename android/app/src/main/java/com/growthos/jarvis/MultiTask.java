@@ -76,6 +76,11 @@ final class MultiTask {
             String later = Automations.offLater(part, kinds.isEmpty() ? null : kinds.get(kinds.size() - 1)); // "… aur 5 minute baad band karo"
             if (later != null) part = later;
             VoiceCommand c = read(part);
+            // "amma ki call chesi ravi ki hi ani pampu": "chesi" ("having done") carries the first job's verb "cheyi".
+            if (c.type == VoiceCommand.Type.UNKNOWN && i + 1 < raw.size() && raw.get(i + 1).trim().matches("chesi|chesaka|chesi tarvata")) {
+                VoiceCommand done = read(part + " cheyi");
+                if (done.type != VoiceCommand.Type.UNKNOWN) { part = part + " cheyi"; c = done; }
+            }
             // "spotify kholo aur arijit ke gaane lagao": songs asked for right after opening a music app play there, not on YouTube.
             if (c.type == VoiceCommand.Type.SEARCH && c.loose && !kinds.isEmpty()) {
                 String[] there = inMusicApp(part, kinds.get(kinds.size() - 1));
