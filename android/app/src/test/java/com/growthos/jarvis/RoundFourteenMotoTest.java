@@ -513,4 +513,21 @@ public class RoundFourteenMotoTest {
         assertEquals("wifi", p("wifi connect karo").target);
         assertEquals("bluetooth", p("bluetooth se connect karo").target);
     }
+
+    @Test public void cameraQuietTimeAndPhotosInHindi() {
+        assertEquals("photo", p("ek photo lo").target);
+        assertEquals("photo", p("photo kheecho").target);
+        assertEquals("selfie", p("selfie le lo").target);
+        assertEquals("screen_record", p("screen record karo").target);
+        VoiceCommand q = p("1 ghante ke liye silent karo");
+        assertEquals(VoiceCommand.Type.QUIET_FOR, q.type);
+        assertEquals("+60", q.message);
+        assertEquals("+30", p("30 minute ke liye phone silent karo").message);
+        assertEquals("dnd", p("1 ghante ke liye dnd on karo").target);
+        VoiceCommand ph = p("ravi ko photo bhejo");
+        assertEquals(VoiceCommand.Type.OPEN_CHAT, ph.type);
+        assertEquals("photo", ph.message);
+        // Money is never sent by voice.
+        assertEquals(VoiceCommand.Type.UNKNOWN, p("ravi ko paise bhejo").type);
+    }
 }
