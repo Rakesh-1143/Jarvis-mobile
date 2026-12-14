@@ -270,6 +270,7 @@ public class RoundFourteenMotoTest {
                 {"sab apps band karo", "PHONE_ACTION", "close_all", ""},
                 {"recent apps dikhao", "RECENTS", "", ""},
                 {"screenshot teesko", "SCREENSHOT", "", ""},
+                {"ravi ki whatsapp lo nenu late ani cheppu", "SEND_MESSAGE", "ravi", "nenu late"},
         };
         for (String[] c : cases) {
             VoiceCommand v = VoiceCommand.parse(c[0]);

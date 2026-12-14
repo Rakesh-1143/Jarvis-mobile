@@ -141,7 +141,7 @@ final class Spoken {
             {"^(.+?)\\s+" + TO + "\\s+(?:call|phone|fone|kall)(?:\\s+" + DO + ")?$", "call $1"},
             {"^(.+?)\\s+" + TO + "\\s+(?:call|phone|fone|kall)\\s+" + DO + "\\s+(?:speaker|loudspeaker|loud speaker)\\s+(?:lo|mode lo|lo petti)$", "call $1"},
             // Messages: "ravi ki hi ani message pampu", "ravi ki message pampu hi", "ravi ki message pampu"
-            {"^(.+?)\\s+" + TO + "\\s+(.+?)\\s+ani\\s+(?:whatsapp\\s+)?(?:message|msg|mesage)\\s+" + SEND + "$", "send message to $1 saying $2"},
+            {"^(.+?)\\s+" + TO + "\\s+(?:whatsapp\\s+(?:lo|loki)\\s+)?(.+?)\\s+ani\\s+(?:whatsapp\\s+)?(?:message|msg|mesage)\\s+" + SEND + "$", "send message to $1 saying $2"},
             {"^(.+?)\\s+" + TO + "\\s+(?:whatsapp\\s+)?(?:message|msg|mesage)\\s+" + SEND + "\\s+(.+)$", "send message to $1 saying $2"},
             {"^(.+?)\\s+" + TO + "\\s+(?:whatsapp\\s+)?(?:message|msg|mesage)\\s+" + SEND + "$", "send message to $1"},
             // Sending things, not words: "idi ravi ki pampu", "ravi ki location pampu", "ravi ki 500 pampu" (never money), "ravi ki hi pampu"
@@ -151,8 +151,8 @@ final class Spoken {
             {"^(?:idi|adi|deenni|danni|daanni|ee photo|ee pic|ee screen|ee page|ee video|ee post)\\s+(.+?)\\s+" + TO + "\\s+" + SEND_ONLY + "$", "send this to $1"},
             {"^(?:naa\\s+)?(location|live location|voice message|voice note|sticker|document)\\s+(.+?)\\s+" + TO + "\\s+" + SEND_ONLY + "$", "send my $1 to $2"},
             {"^(.+?)\\s+" + TO + "\\s+(?:naa\\s+)?(location|live location|voice message|voice note|sticker|document)\\s+" + SEND_ONLY + "$", "send my $2 to $1"},
-            {"^(?!\\d)(.+?)\\s+" + TO + "\\s+(.+?)\\s+" + SEND_ONLY + "$", "send message to $1 saying $2"},
-            {"^(?!\\d)(.+?)\\s+" + TO + "\\s+(.+?)\\s+ani\\s+(?:cheppu|chepu|cheppandi)$", "send message to $1 saying $2"},
+            {"^(?!\\d)(.+?)\\s+" + TO + "\\s+(?:whatsapp\\s+(?:lo|loki)\\s+)?(.+?)\\s+" + SEND_ONLY + "$", "send message to $1 saying $2"},
+            {"^(?!\\d)(.+?)\\s+" + TO + "\\s+(?:whatsapp\\s+(?:lo|loki)\\s+)?(.+?)\\s+ani\\s+(?:cheppu|chepu|cheppandi)$", "send message to $1 saying $2"},
             // Reminders: "medicine veskovali ani 9 ki gurtu cheyyi" (remind me … at 9)
             {"^(.+?)\\s+ani\\s+(\\d{1,2}(?:[:. ]\\d{2})?(?:\\s*(?:am|pm))?)\\s*" + TO + "?\\s+gurtu\\s+" + DO + "$", "remind me to $1 at $2"},
             {"^(\\d+)\\s*" + MINUTES + "\\s+(?:tarvata|taruvata|lo)\\s+(.+?)\\s+(?:ani\\s+)?gurtu\\s+" + DO + "$", "remind me to $2 in $1 minutes"},
