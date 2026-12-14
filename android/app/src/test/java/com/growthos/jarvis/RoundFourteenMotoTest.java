@@ -245,4 +245,11 @@ public class RoundFourteenMotoTest {
         // A polite "ok" before a command stays polite.
         assertEquals(VoiceCommand.Type.TORCH, VoiceCommand.parse("ok turn on the torch").type);
     }
+
+    @Test public void agentModeAsksForTheJob() {
+        for (String s : new String[] {"start agent mode", "agent mode on", "turn on agent mode", "agent mode", "jarvis start the agent", "agent mode chalu karo", "agent mode start cheyi"})
+            assertTrue(s, AgentRules.startsMode(s));
+        for (String s : new String[] {"agent order milk on blinkit", "agent mode open youtube and play the first video", "order milk on blinkit", "open settings"})
+            assertFalse(s, AgentRules.startsMode(s));
+    }
 }

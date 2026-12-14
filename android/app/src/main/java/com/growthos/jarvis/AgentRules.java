@@ -41,6 +41,15 @@ public final class AgentRules {
         return m.matches() ? m.group(1) : null;
     }
 
+    /** "start agent mode", "agent mode on", "agent mode chalu karo": the agent asks what to do (the words alone are no job). */
+    private static final Pattern START_MODE = Pattern.compile("^(?:(?:hey\\s+)?(?:jarvis|kalki)\\s+)?(?:please\\s+)?(?:"
+            + "(?:start|open|turn on|switch on|use|enable|activate|go into|go to|enter|launch)\\s+(?:the\\s+)?(?:screen\\s+)?agent(?:\\s+mode)?"
+            + "|(?:screen\\s+)?agent(?:\\s+mode)?(?:\\s+(?:on|start|please|chalu karo|chalu kar do|on karo|on kar do|start karo|start cheyi|on cheyi|start chey|on chey))?)$");
+
+    public static boolean startsMode(String heard) {
+        return heard != null && START_MODE.matcher(heard.toLowerCase(Locale.ROOT).replaceAll("[.!?,]+", " ").replaceAll("\\s+", " ").trim()).matches();
+    }
+
     public static String goal(String heard) {
         if (heard == null) return null;
         String t = heard.toLowerCase(Locale.ROOT).replaceAll("[.!?]+", " ").replaceAll("\\s+", " ").trim();

@@ -86,6 +86,13 @@ final class ScreenAgent implements VoiceBus.Handler {
             List<ScreenSteps.Step> steps = ScreenSteps.parse(heard);
             if (steps != null && steps.size() >= 2 && !builtIn(steps)) { runChain(heard, steps, turn); return true; }
         }
+        if (AgentRules.startsMode(heard)) { // "start agent mode": ask for the job, then do it
+            turn.ask("Agent mode, Boss. What should I do?", job -> {
+                if (job == null || job.trim().isEmpty() || VoiceCommand.parse(job).type == VoiceCommand.Type.CANCEL) turn.say("Okay Boss.");
+                else start(job.trim(), turn);
+            });
+            return true;
+        }
         String goal = AgentRules.goal(heard);
         if (goal == null) goal = ScreenSteps.goal(heard);
         if (goal == null && svc != null && ready(svc)) goal = AgentRules.appTask(heard); // "order milk on blinkit": the agent does it
