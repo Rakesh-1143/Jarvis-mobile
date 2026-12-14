@@ -39,7 +39,7 @@ final class Spoken {
     private static final String SECONDS = "(?:sekanlu|seconds?|secs?)";
 
     /** Strong Telugu words; "ki" or "lo" alone are not enough (they could be English names). */
-    private static final Pattern TELUGU = Pattern.compile("\\b(?:cheyyi|cheyi|chey|cheyyu|cheyandi|cheyyandi|pettu|pettandi|aapu|apu|aapandi|aapey|theeyi|teeyi|tiyyi|thiyyi|lepu|lepandi|tarvata|taruvata|teesuko|teesko|unna|unnanu|avutundi|roju|gurtulu|munduki|munduku|dooram|duram|vachinda|vatavaranam|ayindi|padukuntunna|padukuntunnanu|nidrapotunna|"
+    private static final Pattern TELUGU = Pattern.compile("\\b(?:cheyyi|cheyi|chey|cheyyu|cheyandi|cheyyandi|pettu|pettandi|aapu|apu|aapandi|aapey|theeyi|teeyi|tiyyi|thiyyi|lepu|lepandi|tarvata|taruvata|dagarlo|daggarlo|daggara|dhaggara|teesuko|teesko|unna|unnanu|avutundi|roju|gurtulu|munduki|munduku|dooram|duram|vachinda|vatavaranam|ayindi|padukuntunna|padukuntunnanu|nidrapotunna|"
             + "chadhuvu|chaduvu|chadavu|chadivi|vinipinchu|pampu|pampandi|cheppu|penchu|pencu|thagginchu|tagginchu|vellu|vetuku|vethuku|entha|enta|ela|undi|vundi|"
             + "nimishalu|nimishala|gantalu|gantala|varsham|vatavaranam|dhanyavadalu|venakki|venaki|vinadam|vinatam|gurtu|chupinchu|choopinchu|"
             + "terichu|teruvu|ippudu|ivvala|ivala|poddunna|udayam|sayantram|saayantram|ratri|raatri|pata|paata|patalu|taruvati|taruvatha|"
@@ -232,6 +232,8 @@ final class Spoken {
             {"^(\\d{1,3})\\s+(?:nimishala|nimishalu|nimushala|nimishaala|minutes|minute|mins)\\s+(?:tarvata|taruvata|tarwata|lo)\\s+(?:gurtu cheyi|gurtu cheyyi|gurthu cheyi|gurtu chey)$", "remind me in $1 minutes to reminder"},
             {"^(\\d{1,2})\\s+(?:gantala|gantalu|gantalaku|hours|hour)\\s+(?:tarvata|taruvata|tarwata|lo)\\s+(?:gurtu cheyi|gurtu cheyyi|gurthu cheyi|gurtu chey)$", "remind me in $1 hours to reminder"},
             {"^(?:oka\\s+)?(?:ganta|gantalo)\\s*(?:tarvata|taruvata|tarwata|lo)?\\s+(?:gurtu cheyi|gurtu cheyyi|gurthu cheyi|gurtu chey)$", "remind me in 1 hour to reminder"},
+            // "dagarlo hospital ekkada undi", "ikkada daggara petrol bunk": the nearest one on the map
+            {"^(?:ikkada\\s+|naa\\s+)?(?:dagarlo|daggarlo|daggara|dhaggara|dagara|paksana|pakkana)\\s+(?!(?:em|emi|evaru|ekkada)\\b)([a-z][a-z ]{1,25}?)(?:\\s+(?:ekkada undi|ekkada unnayi|ekkada|chupinchu|undi|unda|kavali))?$", "nearest $1"},
             // Alarms: "6 ki alarm pettu", "alarm pettu 6 ki", "poddunna 6 ki alarm pettu"
             {"^(\\d{1,2}(?:[:. ]\\d{2})?(?:\\s*(?:am|pm))?)\\s*(?:" + TO + "|gantalaki|gantalaku)?\\s+alarm\\s+" + PUT + "$", "set alarm for $1"},
             {"^(?:(?:repu|repo|udayam|poddunna|poddune)\\s+)*alarm\\s+" + PUT + "\\s+(\\d{1,2}(?:[:. ]\\d{2})?(?:\\s*(?:am|pm))?)\\s*(?:" + TO + "|gantalaki|gantalaku)?$", "set alarm for $1"},

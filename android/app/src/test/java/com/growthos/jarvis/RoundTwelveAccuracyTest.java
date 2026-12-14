@@ -178,7 +178,7 @@ public class RoundTwelveAccuracyTest {
             {"data band karo", "TOGGLE", "mobile data", "off"},
             {"vibrate pe daalo", "RINGER", "vibrate", ""},
             {"photo lo", "PHOTO", "photo", ""},
-            {"ghar ka rasta dikhao", "NAVIGATE", "ghar", ""},
+            {"ghar ka rasta dikhao", "NAVIGATE", "home", ""},
             {"kal ka mausam", "WEATHER", "", "tomorrow"},
             {"pichla gaana", "MEDIA", "previous", ""},
     };

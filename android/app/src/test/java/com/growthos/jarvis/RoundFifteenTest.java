@@ -263,4 +263,17 @@ public class RoundFifteenTest {
         assertEquals("120", p("screen off timer 2 minutes").target);
         assertEquals("60", p("lock screen after 1 minute").target);
     }
+
+    @Test
+    public void splitScreenRoutesTrafficAndNearbyPlacesInHindiAndTelugu() {
+        assertEquals("split_screen", p("split screen karo").target);
+        assertEquals("split_screen", p("screen ko do hisson mein baanto").target);
+        assertEquals("NAVIGATE|home", p("ghar ka rasta dikhao").type.name() + "|" + p("ghar ka rasta dikhao").target);
+        assertEquals("office", p("office jaane ka rasta batao").target);
+        assertEquals("dir:home", p("ghar kitni der mein pahunchunga").target);
+        assertEquals("dir:office", p("traffic kaisa hai office tak").target);
+        assertEquals("dir:office", p("office tak traffic kaisa hai").target);
+        assertEquals("MAP_SEARCH|hospital", p("dagarlo hospital ekkada undi").type.name() + "|" + p("dagarlo hospital ekkada undi").target);
+        assertEquals("petrol bunk", p("ikkada daggara petrol bunk").target);
+    }
 }
