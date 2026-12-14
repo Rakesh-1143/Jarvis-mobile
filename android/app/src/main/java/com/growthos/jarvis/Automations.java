@@ -44,6 +44,11 @@ final class Automations {
     private static final Pattern ONCE_FIRST = Pattern.compile("^(?:in|after)\\s+(\\d{1,3})\\s*" + WAIT_UNIT + "\\s*,?\\s*(?:then\\s+|please\\s+)*(.+)$"
             + "|^(\\d{1,3})\\s*" + WAIT_UNIT + "\\s+(?:baad|ke baad|mein|tarvata|taruvata)\\s*,?\\s+(.+)$");
     private static final Pattern ONCE_LAST = Pattern.compile("^(.+?)\\s+(?:in|after)\\s+(\\d{1,3})\\s*" + WAIT_UNIT + "$");
+    /** Once at a clock time: "at 10 pm, turn on silent", "lock the phone at 11", "raat 10 baje dnd on karo". Trigger "once:at:HH:MM"
+     *  ("once:at:HH:MM:either" when no am/pm was said: the sooner of the two) until saved. */
+    private static final Pattern ONCE_AT_FIRST = Pattern.compile("^(?:at|by)\\s+" + TIME + "\\s*,?\\s*(?:then\\s+|please\\s+|today\\s+)*(.+)$");
+    private static final Pattern ONCE_AT_LAST = Pattern.compile("^(.+?)\\s+at\\s+" + TIME + "(?:\\s+today)?$");
+    private static final Pattern ONCE_AT_SAID = Pattern.compile("^(?:aaj\\s+|ivvala\\s+)?(?:(raat|rat|subah|shaam|sham|dopahar|rathri|ratri|poddunna|podduna|sayantram|madhyanam)\\s+)?(\\d{1,2})(?:[:. ](\\d{2}))?\\s*(?:baje|bajkar|gantalaki|gantaki|gantalaku)\\s*,?\\s+(.+)$");
     private static final String WHEN = "^when(?:ever)?\\s+";
     private static final Pattern CHARGER_ON = Pattern.compile(WHEN + "(?:i\\s+(?:plug in|connect|attach|put on)\\s+(?:the\\s+|my\\s+)?charger|i\\s+put\\s+(?:my\\s+|the\\s+)?phone\\s+(?:on|to)\\s+charg(?:e|ing)|i\\s+start\\s+charging|(?:my\\s+|the\\s+)?phone\\s+(?:is|starts)\\s+charging|charging\\s+starts)" + GLUE);
     private static final Pattern CHARGER_OFF = Pattern.compile(WHEN + "(?:i\\s+(?:unplug|remove|disconnect|take off)\\s+(?:the\\s+|my\\s+)?(?:charger|phone from (?:the\\s+)?charger)|(?:my\\s+|the\\s+)?phone\\s+stops\\s+charging|charging\\s+stops)" + GLUE);
@@ -86,10 +91,11 @@ final class Automations {
         }
         if (trigger == null) {
             String[] w = onceIn(s);
-            if (w == null) return null;
-            List<String> steps = steps(w[1]);
+            String[] at = w == null ? onceAt(s) : null;
+            if (w == null && at == null) return null;
+            List<String> steps = steps(w != null ? w[1] : at[1]);
             for (String st : steps) if (!onceOk(VoiceCommand.parse(st))) return null;
-            return steps.isEmpty() ? null : new String[]{"once:in:" + w[0], String.join(" | ", steps)};
+            return steps.isEmpty() ? null : new String[]{w != null ? "once:in:" + w[0] : "once:at:" + at[0], String.join(" | ", steps)};
         }
         List<String> steps = steps(actions);
         return steps.isEmpty() ? null : new String[]{trigger, String.join(" | ", steps)};
@@ -105,6 +111,33 @@ final class Automations {
         else return null;
         long secs = Long.parseLong(n) * (unit.startsWith("h") || unit.startsWith("g") ? 3600 : 60);
         return secs < 60 || secs > 24 * 3600 ? null : new String[]{String.valueOf(secs), act};
+    }
+
+    /** {"HH:MM" or "HH:MM:either", actions} for "at 10 pm turn on silent" or "raat 10 baje dnd on karo", or null. */
+    static String[] onceAt(String s) {
+        Matcher m = ONCE_AT_FIRST.matcher(s);
+        String h, mm, ap, act;
+        if (m.matches()) { h = m.group(1); mm = m.group(2); ap = m.group(3); act = m.group(4); }
+        else if ((m = ONCE_AT_LAST.matcher(s)).matches()) { act = m.group(1); h = m.group(2); mm = m.group(3); ap = m.group(4); }
+        else if ((m = ONCE_AT_SAID.matcher(s)).matches()) {
+            String part = m.group(1);
+            ap = part == null ? null : part.matches("subah|poddunna|podduna") ? "am" : part.matches("dopahar|madhyanam") ? (Integer.parseInt(m.group(2)) == 12 ? "pm" : Integer.parseInt(m.group(2)) < 6 ? "pm" : "am") : "pm";
+            h = m.group(2); mm = m.group(3); act = m.group(4);
+        } else return null;
+        String c = VoiceCommand.clock(h, mm, ap);
+        if (c == null || act.trim().isEmpty()) return null;
+        int hh = Integer.parseInt(h);
+        boolean either = (ap == null || ap.isEmpty()) && hh >= 1 && hh <= 11;
+        return new String[]{c + (either ? ":either" : ""), act};
+    }
+
+    /** When a "once:at:" automation runs next, from now. */
+    static long atTime(String spec, long now) {
+        String[] p = spec.split(":");
+        long a = Reminders.next("daily " + p[0] + ":" + p[1], now)[0];
+        if (p.length < 3) return a;
+        long b = Reminders.next("daily " + String.format(Locale.ROOT, "%02d", Integer.parseInt(p[0]) + 12) + ":" + p[1], now)[0];
+        return Math.min(a, b);
     }
 
     private static final Pattern OFF_LATER = Pattern.compile("^(?:(?:after|in)\\s+)?(\\d{1,3})\\s*" + WAIT_UNIT + "\\s+(?:baad|ke baad|mein|tarvata|taruvata)?\\s*"
@@ -177,6 +210,7 @@ final class Automations {
     /** "every day at 10:00 PM", "when you plug in the charger", … */
     static String describe(String trigger) {
         if (trigger.startsWith("once:in:")) { long m = Long.parseLong(trigger.substring(8)) / 60; return m % 60 == 0 ? "in " + (m / 60) + (m == 60 ? " hour" : " hours") : "in " + m + (m == 1 ? " minute" : " minutes"); }
+        if (trigger.startsWith("once:at:")) return "at " + new java.text.SimpleDateFormat("h:mm a", Locale.US).format(new java.util.Date(atTime(trigger.substring(8), System.currentTimeMillis())));
         if (trigger.startsWith("once:")) return "once at " + new java.text.SimpleDateFormat("h:mm a", Locale.US).format(new java.util.Date(Long.parseLong(trigger.substring(5))));
         if (trigger.startsWith("time:")) {
             String spec = trigger.substring(5);
@@ -254,6 +288,7 @@ final class Automations {
         if (list.size() >= MAX) return null;
         String id = "a" + System.currentTimeMillis();
         if (trigger.startsWith("once:in:")) trigger = "once:" + (System.currentTimeMillis() + Long.parseLong(trigger.substring(8)) * 1000L);
+        else if (trigger.startsWith("once:at:")) trigger = "once:" + atTime(trigger.substring(8), System.currentTimeMillis());
         JSONObject o = new JSONObject().put("id", id).put("trigger", trigger).put("steps", new JSONArray(steps)).put("createdAt", System.currentTimeMillis());
         list.add(o);
         write(c, list);

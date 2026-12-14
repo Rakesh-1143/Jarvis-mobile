@@ -456,4 +456,23 @@ public class RoundFifteenTest {
         assertEquals("CALL|ravi", p("phone ravi").type.name() + "|" + p("phone ravi").target);
         assertEquals("CALL|ravi", p("phone ravi on speaker").type.name() + "|" + p("phone ravi on speaker").target);
     }
+
+    @Test
+    public void oneTimeActionsAtAClockTime() {
+        for (String[] c : new String[][] {{"turn on silent mode at 10 pm", "once:at:22:00"}, {"at 10 pm put the phone on silent", "once:at:22:00"},
+                {"raat 10 baje phone silent karo", "once:at:22:00"}, {"at 11 turn on dnd", "once:at:11:00:either"}, {"lock the phone at 11:30 pm", "once:at:23:30"},
+                {"subah 6 baje wifi on karo", "once:at:06:00"}, {"rathri 10 gantalaki dnd on cheyi", "once:at:22:00"}}) {
+            VoiceCommand v = p(c[0]);
+            assertEquals(c[0], "AUTOMATION_SAVE|" + c[1], v.type.name() + "|" + v.target);
+        }
+        assertEquals("ALARM", p("set an alarm at 6 am").type.name()); // alarms and reminders stay as they were
+        assertEquals("REMINDER", p("remind me at 5 to call ravi").type.name());
+        assertEquals("UNKNOWN", p("meet ravi at 5").type.name());
+        java.util.Calendar c = java.util.Calendar.getInstance();
+        c.set(2026, 11, 14, 21, 0, 0); c.set(java.util.Calendar.MILLISECOND, 0);
+        long nine = c.getTimeInMillis();
+        assertEquals(2 * 3600_000L, Automations.atTime("11:00:either", nine) - nine); // at 9 PM, "at 11" is 11 PM tonight
+        assertEquals(14 * 3600_000L, Automations.atTime("11:00", nine) - nine); // "at 11 am" is tomorrow
+        assertTrue(Automations.describe("once:at:22:00").startsWith("at 10:00 PM"));
+    }
 }
