@@ -47,6 +47,7 @@ final class Phrasings {
             {"^(?:make|turn)\\s+(?:the\\s+)?(?:screen|display|phone)\\s+(?:a\\s+)?(?:bit|little|little\\s+bit|tad)\\s+(brighter|darker|dimmer)$", "make the screen $1"},
             {"^(increase|decrease|raise|lower|reduce)\\s+(?:the\\s+)?brightness\\s+(?:(?:a\\s+)?(?:bit|little|little\\s+bit|tad)|slightly)$", "$1 brightness"},
             {"^make\\s+it\\s+(?:a\\s+)?(?:bit|little|little\\s+bit|tad)\\s+(louder|quieter|softer)$", "a little $1"},
+            {"^(?:ee roju|eeroju|ivvala|ippudu|aaj|aaj ka|aaj ki)\\s+(?:weather|vatavaranam|climate|mausam)$", "what's the weather"},
             {"^snooze (?:it|that|this)$", "snooze"},
             {"^where did i park(?:\\s+it)?$", "what did i tell you about parked"},
             {"^(?:turn|switch)\\s+off\\s+(?:the\\s+)?(?:silent|vibrate|vibration)(?:\\s+mode)?$|^(?:turn|switch)\\s+(?:the\\s+)?(?:sound|ringer)\\s+(?:back\\s+)?on$", "ringer normal"},

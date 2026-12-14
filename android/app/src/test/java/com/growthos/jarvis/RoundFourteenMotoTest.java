@@ -623,4 +623,21 @@ public class RoundFourteenMotoTest {
         assertEquals(VoiceCommand.Type.VOLUME, v.type);
         assertEquals("up", v.target);
     }
+
+    @Test public void teluguRemindersWeatherAndLocation() {
+        for (String s : new String[]{"naaku gurtu cheyi 5 ki", "naaku 5 ki gurtu cheyi"}) {
+            VoiceCommand c = p(s);
+            assertEquals(s, VoiceCommand.Type.REMINDER, c.type);
+            assertEquals(s, "05:00", c.target);
+        }
+        assertEquals("amma ki call cheyali", p("5 ki gurtu cheyi amma ki call cheyali ani").message);
+        assertEquals("medicine veskovali", p("5 ki medicine veskovali ani gurtu cheyi").message);
+        assertEquals("tomorrow", p("repu varsham padutunda").message);
+        assertEquals("tomorrow", p("repu weather ela undi").message);
+        // "ee roju" (today) used to be looked up as a place.
+        assertEquals("", p("ee roju weather").target);
+        VoiceCommand loc = p("naa location pampu ravi ki");
+        assertEquals(VoiceCommand.Type.OPEN_CHAT, loc.type);
+        assertEquals("location", loc.message);
+    }
 }

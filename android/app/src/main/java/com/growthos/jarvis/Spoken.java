@@ -156,6 +156,8 @@ final class Spoken {
             // Reminders: "medicine veskovali ani 9 ki gurtu cheyyi" (remind me … at 9)
             {"^(.+?)\\s+ani\\s+(\\d{1,2}(?:[:. ]\\d{2})?(?:\\s*(?:am|pm))?)\\s*" + TO + "?\\s+gurtu\\s+" + DO + "$", "remind me to $1 at $2"},
             {"^(\\d+)\\s*" + MINUTES + "\\s+(?:tarvata|taruvata|lo)\\s+(.+?)\\s+(?:ani\\s+)?gurtu\\s+" + DO + "$", "remind me to $2 in $1 minutes"},
+            {"^(\\d{1,2}(?:[:. ]\\d{2})?(?:\\s*(?:am|pm))?)\\s*" + TO + "?\\s+(.+?)\\s+ani\\s+gurtu\\s+" + DO + "$|^(\\d{1,2}(?:[:. ]\\d{2})?(?:\\s*(?:am|pm))?)\\s*" + TO + "?\\s+gurtu\\s+" + DO + "\\s+(.+?)\\s+ani$", "remind me to $2$4 at $1$3"},
+            {"^(?:naaku\\s+|naku\\s+)?(\\d{1,2}(?:[:. ]\\d{2})?(?:\\s*(?:am|pm))?)\\s*" + TO + "?\\s+gurtu\\s+" + DO + "$|^(?:naaku\\s+|naku\\s+)gurtu\\s+" + DO + "\\s+(\\d{1,2}(?:[:. ]\\d{2})?(?:\\s*(?:am|pm))?)\\s*" + TO + "?$", "remind me at $1$2"},
             // Phone lock, volume
             {"^(?:phone|screen|mobile|phone ni)\\s+lock\\s+" + DO + "$", "lock the phone"},
             // "phone silent cheyyi", "silent lo pettu", "vibrate mode lo pettu": the ringer (never a call to "silent")
@@ -182,12 +184,15 @@ final class Spoken {
             {"^(?:music|song|songs|pata|paata|patalu)\\s+(?:" + PUT + "|play\\s+" + DO + "|vinipinchu)$", "play music"},
             // On/off: "torch on cheyyi", "bluetooth off chey", "dnd on cheyyi"
             {"^(.+?)\\s+(on|off)\\s+" + DO + "$", "turn $2 $1"},
+            {"^(?:naa\\s+)?(?:location|lokeshan)\\s+(?:pampu|pampinchu|share cheyi)\\s+([a-z]+)\\s+" + TO + "$|^([a-z]+)\\s+" + TO + "\\s+(?:naa\\s+)?(?:location|lokeshan)\\s+(?:pampu|pampinchu|share cheyi)$", "send my location to $1$2"},
             // Time, date, weather
             {"^(?:ippudu\\s+)?(?:time|samayam|tym|taim)\\s+" + HOW_MUCH + "(?:\\s+ayyindi)?$", "what time is it"},
             {"^(?:ee roju|eeroju|ivvala|ivala)?\\s*(?:date|tedi|tareekhu|tarikhu)\\s+(?:enti|entha|enta)$", "what's the date"},
             {"^(?:charge|charging)\\s+" + HOW_MUCH + "$", "battery"},
             {"^(.+?)\\s+lo\\s+(?:weather|vatavaranam|climate)\\s+" + HOW_IS + "$", "weather in $1"},
             {"^(?:ivvala\\s+|ippudu\\s+)?(?:weather|vatavaranam|climate|bayata)\\s+" + HOW_IS + "(?:\\s+(?:ivvala|ippudu))?$", "what's the weather"},
+            {"^(?:repu|repo)\\s+varsham\\s+(?:padutunda|vastunda|padtunda|padutundaa|vasthunda)$", "will it rain tomorrow"},
+            {"^(?:repu|repo)\\s+(?:weather|vatavaranam|climate)(?:\\s+" + HOW_IS + ")?$", "what's the weather tomorrow"},
             {"^(?:ivvala\\s+)?varsham\\s+(?:padutunda|vastunda|padtunda|padutundaa|vasthunda)(?:\\s+ivvala)?$", "will it rain today"},
             // Alarms: "6 ki alarm pettu", "alarm pettu 6 ki", "poddunna 6 ki alarm pettu"
             {"^(\\d{1,2}(?:[:. ]\\d{2})?(?:\\s*(?:am|pm))?)\\s*(?:" + TO + "|gantalaki|gantalaku)?\\s+alarm\\s+" + PUT + "$", "set alarm for $1"},
