@@ -146,6 +146,11 @@ final class Conversation {
         // Several jobs in one sentence (up to 6), every one done: "set an alarm for 6, turn off wifi and play believer".
         // Parts Jarvis can't read alone go to the AI one by one while the rest run at once.
         if (!VoiceCommand.runsAsSteps(text) && VoiceCommand.steps(text).size() < 2) {
+            // "move my alarm to 7": the next alarm on the phone is the one that moves.
+            if (c.type == VoiceCommand.Type.UNKNOWN && text.toLowerCase(java.util.Locale.ROOT).contains("alarm")) {
+                String said = HeardCleanup.tidy(text), moved = Voice13.moveNextAlarm(said, Extras.nextAlarmClock(s));
+                if (!moved.equals(said)) text = moved;
+            }
             List<String> jobs = MultiTask.parts(text);
             if (jobs.size() >= 2) {
                 List<VoiceCommand> steps = new java.util.ArrayList<>();

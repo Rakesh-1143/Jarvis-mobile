@@ -190,6 +190,22 @@ final class Voice13 {
         return t;
     }
 
+    private static final Pattern MOVE_NEXT = Pattern.compile("^(?:move|change|shift|reschedule|push|make)\\s+(?:my|the)\\s+(?:next\\s+)?alarm\\s+(?:to|for)\\s+" + CLOCK + "$"
+            + "|^(?:mera|meri)\\s+alarm\\s+" + CLOCK + "\\s+(?:baje\\s+)?(?:pe\\s+|par\\s+|ka\\s+)?(?:kar do|karo|kardo|shift karo|move karo)$"
+            + "|^(?:naa\\s+)?alarm\\s*(?:ni)?\\s+" + CLOCK + "\\s+(?:gantalaki\\s+|ki\\s+)(?:marchu|maarchu|change cheyi)$");
+
+    /**
+     * "move my alarm to 7" with no old time said: the next alarm on the phone ("6:30 am", or null when none) is the one
+     * that moves, so it reads as "move my 6:30 am alarm to 7". Other words, or no next alarm, come back as they were.
+     */
+    static String moveNextAlarm(String t, String next) {
+        if (t == null || next == null || !t.contains("alarm")) return t;
+        Matcher m = MOVE_NEXT.matcher(t);
+        if (!m.matches()) return t;
+        for (int g = 1; g <= m.groupCount(); g++) if (m.group(g) != null) return "move my " + next + " alarm to " + m.group(g);
+        return t;
+    }
+
     /**
      * "copy this and paste it in whatsapp" / "copy the link and paste in chrome": copy, open the other app, paste: the same
      * as "copy the link and then open chrome and then paste it". "...paste it in the search bar" stays in this app. Other

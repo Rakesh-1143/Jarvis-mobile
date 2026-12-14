@@ -31,6 +31,13 @@ final class Extras {
         return d == 0 ? "today" : d == 1 ? "tomorrow" : "on " + new SimpleDateFormat("EEEE d MMMM", Locale.ENGLISH).format(new Date(t));
     }
 
+    /** The next alarm's time as "6:30 am", or null when there is none. */
+    static String nextAlarmClock(Context c) {
+        AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+        AlarmManager.AlarmClockInfo a = am == null ? null : am.getNextAlarmClock();
+        return a == null ? null : clock(a.getTriggerTime()).toLowerCase(Locale.ROOT);
+    }
+
     /** Next alarm from the clock app, as Android reports it. */
     static String nextAlarm(Context c) {
         AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);

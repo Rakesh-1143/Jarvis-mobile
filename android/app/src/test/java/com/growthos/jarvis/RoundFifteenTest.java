@@ -681,4 +681,15 @@ public class RoundFifteenTest {
             assertEquals(w, "home", p(w).target);
         }
     }
+
+    @Test
+    public void movingTheAlarmWithNoOldTimeMovesTheNextAlarm() {
+        assertEquals("move my 6:30 am alarm to 7", Voice13.moveNextAlarm("move my alarm to 7", "6:30 am"));
+        assertEquals("move my 6:30 am alarm to 7", Voice13.moveNextAlarm("mera alarm 7 baje kar do", "6:30 am"));
+        assertEquals("move my 6:30 am alarm to 7", Voice13.moveNextAlarm("alarm ni 7 ki marchu", "6:30 am"));
+        assertEquals("move my alarm to 7", Voice13.moveNextAlarm("move my alarm to 7", null)); // no alarm on the phone: nothing to move
+        assertEquals("set my alarm to 7", Voice13.moveNextAlarm("set my alarm to 7", "6:30 am"));
+        assertEquals(java.util.Arrays.asList("delete the 6:30 am alarm", "set an alarm for 7"), MultiTask.parts(Voice13.moveNextAlarm("change my alarm to 7", "6:30 am")));
+        assertEquals("cancel:06:30", p("delete the 6:30 am alarm").target);
+    }
 }
