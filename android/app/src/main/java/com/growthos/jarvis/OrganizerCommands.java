@@ -213,7 +213,7 @@ final class OrganizerCommands {
                     if (a == null) { s.say("Boss, you already have " + Automations.MAX + " automations. Delete one first.", s::endInteraction); return; }
                     s.remember(heard, "automation saved: " + c.target);
                     String when = Automations.describe(c.target);
-                    boolean needsListening = !c.target.startsWith("time:");
+                    boolean needsListening = !c.target.startsWith("time:") && !c.target.startsWith("once:");
                     s.say("Done, Boss. " + Character.toUpperCase(when.charAt(0)) + when.substring(1) + ", I'll " + Automations.describeSteps(steps) + "."
                             + (needsListening && !WakeWordService.isEnabled(s) ? " Keep Hey Jarvis on so I can notice that." : ""), s::endInteraction);
                 } catch (Exception e) { s.remember(heard, "automation not saved: " + e); s.say("Boss, I couldn't save that automation.", s::endInteraction); }

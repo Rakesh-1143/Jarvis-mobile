@@ -310,4 +310,33 @@ public class RoundFifteenTest {
         assertEquals("amma", p("speaker pe amma ko call karo").target);
         assertEquals("amma", p("speaker lo amma ki call cheyi").target);
     }
+
+    @Test
+    public void oneTimeActionsAWhileFromNowLikeASleepTimer() {
+        assertEquals("AUTOMATION_SAVE|once:in:300|turn off the torch", p("after 5 minutes turn off the torch").type.name() + "|"
+                + p("after 5 minutes turn off the torch").target + "|" + p("after 5 minutes turn off the torch").message);
+        assertEquals("once:in:1800", p("in 30 minutes stop the music").target);
+        assertEquals("once:in:600", p("turn off wifi after 10 minutes").target);
+        assertEquals("once:in:300", p("5 minute baad torch band karo").target);
+        assertEquals("once:in:600", p("10 nimishala tarvata torch aapu").target);
+        assertEquals("once:in:3600", p("1 ghante baad gaana band karo").target);
+        // Not for messages, reminders, alarms or calls: those keep their own meaning.
+        assertEquals("SEND_LATER", p("after 10 minutes send a whatsapp message to ravi saying hi").type.name());
+        assertEquals("REMINDER", p("call ravi in 10 minutes").type.name());
+        assertEquals("TIMER", p("set an alarm in 10 minutes").type.name());
+        assertEquals("SCREEN_TIMEOUT", p("lock screen after 1 minute").type.name());
+        assertTrue(Automations.onceIn("after 2 days turn off wifi") == null);
+        assertTrue(Automations.onceIn("in 30 hours turn off wifi") == null); // more than a day
+        assertEquals("in 5 minutes", Automations.describe("once:in:300"));
+        assertEquals("in 1 hour", Automations.describe("once:in:3600"));
+        assertEquals("in 2 hours", Automations.describe("once:in:7200"));
+    }
+
+    @Test
+    public void turnItOffLaterAfterTurningItOnInTheSameSentence() {
+        assertEquals("[torch on karo, after 5 minutes turn off the torch]", MultiTask.parts("torch on karo aur 5 minute baad band karo").toString());
+        assertEquals("[turn on the torch, after 5 minutes turn off the torch]", MultiTask.parts("turn on the torch and turn it off after 5 minutes").toString());
+        assertEquals("[wifi on karo, after 1 hour turn off wifi]", MultiTask.parts("wifi on karo aur 1 ghante baad band karo").toString());
+        assertEquals("[play music, after 30 minutes stop the music]", MultiTask.parts("play music and stop it after 30 minutes").toString());
+    }
 }

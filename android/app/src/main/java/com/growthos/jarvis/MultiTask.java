@@ -71,6 +71,8 @@ final class MultiTask {
                 kinds.set(kinds.size() - 1, read(out.get(last)));
                 continue;
             }
+            String later = Automations.offLater(part, kinds.isEmpty() ? null : kinds.get(kinds.size() - 1)); // "… aur 5 minute baad band karo"
+            if (later != null) part = later;
             VoiceCommand c = read(part);
             if (c.type == VoiceCommand.Type.UNKNOWN && verb != null && part.split(" ").length <= 3 && !STARTS_VERB.matcher(part).find()) {
                 VoiceCommand borrowed = read(verb + " " + part);
