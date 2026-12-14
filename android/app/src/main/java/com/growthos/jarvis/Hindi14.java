@@ -97,6 +97,7 @@ final class Hindi14 {
             {"^repu\\s+(?:weather|vaatavaranam|vatavaranam)\\s+(?:ela|yela)\\s+(?:untundi|undi|untadi)$", "weather tomorrow"},
             {"^(?:missed\\s+calls?|miss\\s+calls?)\\s+(?:chupinchu|chupinchandi|cheppu|chudu)$|^(?:evaru|yevaru)\\s+(?:call|phone)\\s+(?:chesaru|chesindi|chesadu|chesaaru)$", "who called me"},
             {"^" + WHO + "\\s+(?:message|messages|msg|msgs)\\s+(?:chaduvu|chadavu|chadivi vinipinchu|cheppu)$", "what did $1 say"},
+            {"^(amazon|flipkart|myntra|meesho|swiggy|zomato|instagram|youtube|spotify|maps|google maps|play store|playstore)\\s+(?:pe|par|mein|me|lo|lu)\\s+(.{2,}?)\\s+(?:search|dhundo|dhoondo|khojo|vethuku|vetuku)(?:\\s+(?:karo|kar do|kardo|cheyi|cheyyi))?$", "search $2 on $1"},
             {"^google\\s+(?:lo|lu)\\s+(?:search|vethuku|vetuku)\\s+(?:cheyi|cheyyi|chey)\\s+(.{3,})$", "search $1 on google"},
             {"^google\\s+(?:lo|lu)\\s+(.{3,}?)\\s+(?:search cheyi|search cheyyi|vethuku|vetuku)$", "search $1 on google"},
             {"^(.+?)\\s+(?:ki|ku|varaku)\\s+(?:daari|dari|route|map)\\s+(?:chupinchu|chupinchandi|chupi)$", "navigate to $1"},

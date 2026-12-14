@@ -537,4 +537,13 @@ public class RoundFourteenMotoTest {
             assertEquals(s, VoiceCommand.Type.READ_MEMORY, p(s).type);
         }
     }
+
+    @Test public void searchInsideAnAppInHindi() {
+        VoiceCommand a = p("amazon pe shoes dhundo");
+        assertEquals("amazon", a.target);
+        assertEquals("shoes", a.message);
+        assertEquals("flipkart", p("flipkart pe iphone search karo").target);
+        assertEquals("petrol pump", p("maps mein petrol pump dhundo").message);
+        assertEquals("play store", p("play store pe whatsapp dhundo").target);
+    }
 }
