@@ -88,7 +88,7 @@ final class AppPlaces {
             return true;
         }
         String[] parts = split(t, w -> AppMatcher.match(w, apps) != null);
-        if (parts == null) return false;
+        if (parts == null) return playInstead(s, heard, t, apps);
         AppMatcher.App app = AppMatcher.match(parts[0], apps);
         Intent launch = app == null ? null : s.getPackageManager().getLaunchIntentForPackage(app.packageName);
         if (launch == null) return false;
@@ -96,6 +96,19 @@ final class AppPlaces {
         s.remember(heard, "opened " + app.label + ", then " + place);
         AppOpener.open(s, launch);
         InApp.tapSoon(s, heard, InApp.OPEN_DELAY_MS, "Here's " + place + ", Boss.", "Here's " + app.label + ", Boss. I couldn't find " + place + " on the screen.", place);
+        return true;
+    }
+
+    /** "kesariya chalao", "believer pettu": no app has that name, and the words asked for playing, so the song plays. */
+    private static final Pattern PLAY_ASKED = Pattern.compile(".*\\s(?:chalao|chala do|chalado|lagao|laga do|bajao|baja do|pettu|pettandi|play karo|play kar do|play cheyi|vinipinchu)$");
+
+    private static boolean playInstead(WakeWordService s, String heard, String t, List<AppMatcher.App> apps) {
+        String h = heard == null ? "" : heard.toLowerCase(Locale.ROOT).replaceAll("[.,!?]", " ").replaceAll("\\s+", " ").trim();
+        if (!PLAY_ASKED.matcher(h).matches()) return false;
+        VoiceCommand play = VoiceCommand.parse("play " + t);
+        if (play.type != VoiceCommand.Type.SEARCH) return false;
+        s.remember(heard, "no app called " + t + ", so it plays");
+        s.commands.execute(heard, play, new java.util.ArrayList<>(), apps, false);
         return true;
     }
 }
