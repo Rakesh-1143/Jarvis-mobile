@@ -952,4 +952,15 @@ public class RoundFifteenTest {
         for (int i = 0; i < Jokes.count(); i++) assertTrue(heard.add(Jokes.next()));
         assertNull(Jokes.parse("send a joke to ravi"));
     }
+
+    @Test public void liveNumbersLikeTheScoreOrGoldRateComeFromAGoogleSearch() {
+        assertEquals("SEARCH|cricket score today", p("cricket score batao").type + "|" + p("cricket score batao").message);
+        assertEquals("cricket score today", p("what's the cricket score").message);
+        assertEquals("dollar rate today", p("dollar ka rate kya hai").message);
+        assertEquals("gold rate today", p("sone ka bhav kya hai").message);
+        assertEquals("gold rate today", p("bangaram rate entha").message);
+        assertEquals("petrol price today", p("petrol price entha").message);
+        assertEquals("PHONE_ACTION|power_menu", p("restart karo").type + "|" + p("restart karo").target);
+        assertEquals("moto14:catchup", p("mere paas kitne messages hain").target);
+    }
 }
