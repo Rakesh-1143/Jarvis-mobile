@@ -983,4 +983,17 @@ public class RoundFifteenTest {
             assertEquals(x, "SETTINGS|wifi", p(x).type + "|" + p(x).target);
         assertEquals(VoiceCommand.Type.RECALL, p("what's my wifi password").type);
     }
+
+    @Test public void hindiRemindersToCallBirthdaysThingsToKeepAndEarphones() {
+        assertEquals("REMINDER|+300|call ravi", p("ravi ko 5 minute baad call karna yaad dilana").type + "|" + p("ravi ko 5 minute baad call karna yaad dilana").target + "|" + p("ravi ko 5 minute baad call karna yaad dilana").message);
+        assertEquals("+7200|message ravi", p("ravi ko 2 ghante baad message karna yaad dilana").target + "|" + p("ravi ko 2 ghante baad message karna yaad dilana").message);
+        assertEquals("tomorrow 08:00|call amma", p("kal subah amma ko call karne ka reminder").target + "|" + p("kal subah amma ko call karne ka reminder").message);
+        assertEquals("RECALL|ravi's birthday", p("ravi ka birthday kab hai").type + "|" + p("ravi ka birthday kab hai").target);
+        assertEquals("RECALL|my birthday", p("mera birthday kab hai").type + "|" + p("mera birthday kab hai").target);
+        assertEquals("ravi's birthday is 5 june", p("ravi ka birthday 5 june hai yaad rakhna").message);
+        assertEquals("my locker code is 1234", p("mera locker code 1234 yaad rakhna").message);
+        assertEquals("VOLUME|down", p("gaana thoda dheere").type + "|" + p("gaana thoda dheere").target);
+        assertEquals("whatsapp status", p("whatsapp pe status dekho").target);
+        assertEquals("CONNECT|earphones", p("earphones connect karo").type + "|" + p("earphones connect karo").message);
+    }
 }
