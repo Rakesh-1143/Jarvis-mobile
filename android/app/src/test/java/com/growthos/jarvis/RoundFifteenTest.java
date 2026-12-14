@@ -581,4 +581,23 @@ public class RoundFifteenTest {
         assertEquals("youtube shorts", p("shorts chalao").target);
         assertEquals(2, MultiTask.parts("instagram kholo aur reels dikhao").size());
     }
+
+    @Test
+    public void chopTwiceForTheTorchIsOffUntilTurnedOnAndNeedsTwoRealChops() {
+        assertEquals("moto14:chop", p("turn on chop for torch").target);
+        assertEquals("on", p("chop chop torch on karo").message);
+        assertEquals("off", p("fast flashlight off").message);
+        assertEquals(VoiceCommand.Type.UNKNOWN, p("chop the onions").type);
+        assertEquals(VoiceCommand.Type.TORCH, p("turn on torch").type);
+        ChopTorch.Chops c = new ChopTorch.Chops();
+        assertTrue(!c.feed(9.8f, 0) && !c.feed(30f, 100) && !c.feed(9f, 200)); // one chop
+        assertTrue(c.feed(31f, 450)); // the second, in time: torch
+        assertTrue(!c.feed(9f, 500) && !c.feed(30f, 700) && !c.feed(9f, 800) && !c.feed(30f, 1000)); // resting after the change
+        ChopTorch.Chops walk = new ChopTorch.Chops(); // walking and bumps stay well under a chop
+        for (int i = 0; i < 50; i++) assertTrue(!walk.feed(i % 2 == 0 ? 18f : 6f, i * 150L));
+        ChopTorch.Chops slow = new ChopTorch.Chops(); // two chops far apart are not a chop chop
+        assertTrue(!slow.feed(30f, 0) && !slow.feed(9f, 100) && !slow.feed(30f, 2000));
+        ChopTorch.Chops held = new ChopTorch.Chops(); // one long shake is one chop
+        assertTrue(!held.feed(30f, 0) && !held.feed(30f, 200) && !held.feed(30f, 400));
+    }
 }

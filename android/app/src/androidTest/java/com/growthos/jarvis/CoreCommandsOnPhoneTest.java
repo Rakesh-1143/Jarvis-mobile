@@ -64,6 +64,8 @@ public class CoreCommandsOnPhoneTest {
         assertTrue(ContactNumber.answer(ctx, "zzqx nobody").startsWith("Boss, ")); // reads contacts on the phone without crashing
         FlipToSilence.ringing(ctx); // the motion sensor turns on for a ringing call and off again cleanly
         FlipToSilence.stopped(ctx);
+        ChopTorch.set(ctx, true); // the chop watch starts and stops cleanly (no torch needed on a virtual phone)
+        ChopTorch.set(ctx, false);
         assertTrue(PhoneActions.torchLevel(ctx, false).startsWith("Boss") || PhoneActions.torchLevel(ctx, false).startsWith("Torch"));
         PhoneActions.torch(ctx, false);
     }
