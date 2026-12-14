@@ -807,4 +807,16 @@ public class RoundFifteenTest {
         for (String w : new String[]{"koi missed call aaya", "missed calls unnaya", "kitne missed calls hain"}) assertEquals(w, VoiceCommand.Type.MISSED_CALLS, p(w).type);
         for (String w : new String[]{"kitne unread messages hain", "how many unread messages"}) assertEquals(w, VoiceCommand.Type.READ_NOTIFICATIONS, p(w).type);
     }
+
+    @Test
+    public void aTeluguWhatsAppMessageLeavesOutAniAndTagguLowersTheVolume() {
+        for (String w : new String[]{"whatsapp lo amma ki hi ani pampu", "whatsapp lo amma ki message pampu hi ani", "amma ki hi ani pampu"}) {
+            assertEquals(w, VoiceCommand.Type.SEND_MESSAGE, p(w).type);
+            assertEquals(w, "amma", p(w).target);
+            assertEquals(w, "hi", p(w).message);
+        }
+        assertEquals("down", p("volume taggu").target);
+        assertEquals("down", p("sound taggu").target);
+        assertEquals("down", p("brightness taggu").target);
+    }
 }

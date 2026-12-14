@@ -27,7 +27,7 @@ final class Spoken {
     /** Only "send" words (SEND also has "pettu", which sets alarms and timers). */
     private static final String SEND_ONLY = "(?:pampu|pampandi|pampinchu|pampey|send " + DO + ")";
     private static final String UP = "(?:penchu|pencu|penchandi|ekkuva " + DO + "|peddaga " + DO + "|increase " + DO + ")";
-    private static final String DOWN = "(?:thagginchu|tagginchu|thaggiinchu|tagginchandi|thagginchandi|takkuva " + DO + "|decrease " + DO + ")";
+    private static final String DOWN = "(?:thagginchu|tagginchu|taggu|thaggu|thaggiinchu|tagginchandi|thagginchandi|takkuva " + DO + "|decrease " + DO + ")";
     /** "konchem" / "inka" (a little / more) before a verb: "volume konchem penchu". */
     private static final String LITTLE = "(?:(?:konchem|koncham|konjam|inka|inkaa|chala|chaala)\\s+)?";
     private static final String GO = "(?:vellu|vellandi|velli|po|pondi)";
@@ -40,7 +40,7 @@ final class Spoken {
 
     /** Strong Telugu words; "ki" or "lo" alone are not enough (they could be English names). */
     private static final Pattern TELUGU = Pattern.compile("\\b(?:cheyyi|cheyi|chey|cheyyu|cheyandi|cheyyandi|pettu|pettandi|aapu|apu|aapandi|aapey|theeyi|teeyi|tiyyi|thiyyi|lepu|lepandi|tarvata|taruvata|dagarlo|daggarlo|daggara|dhaggara|teesuko|teesko|unna|unnanu|avutundi|roju|gurtulu|munduki|munduku|dooram|duram|vachinda|vatavaranam|ayindi|padukuntunna|padukuntunnanu|nidrapotunna|"
-            + "chadhuvu|chaduvu|chadavu|chadivi|vinipinchu|pampu|pampandi|cheppu|penchu|pencu|thagginchu|tagginchu|vellu|vetuku|vethuku|entha|enta|ela|undi|vundi|"
+            + "chadhuvu|chaduvu|chadavu|chadivi|vinipinchu|pampu|pampandi|cheppu|penchu|pencu|thagginchu|tagginchu|taggu|thaggu|vellu|vetuku|vethuku|entha|enta|ela|undi|vundi|"
             + "nimishalu|nimishala|gantalu|gantala|varsham|vatavaranam|dhanyavadalu|venakki|venaki|vinadam|vinatam|gurtu|chupinchu|choopinchu|"
             + "terichu|teruvu|ippudu|ivvala|ivala|poddunna|udayam|sayantram|saayantram|ratri|raatri|pata|paata|patalu|taruvati|taruvatha|"
             + "okati|rendu|moodu|naalugu|aidu|aaru|enimidi|tommidi|padi|pannendu|ani|kharchu|karchu|kharchayindi|pettanu|kosam|ekkada|eppudu|yeppudu|rojulu|enni|nundi|nunchi|emaina|unnaya|pampindi|pampadu|ivvu|javabu|kavali|kaavali|inka|endhuku|enduku|yenduku|aagipoyav|agipoyav|malli|marokasari|inkosari|adi|daanni|danni|deenni|mundula|"
@@ -153,7 +153,7 @@ final class Spoken {
             {"^(.+?)\\s+ani\\s+([a-z]+(?:\\s+[a-z]+)?)\\s+" + TO + "\\s+(?:cheppu|chepu|cheppandi)$", "send message to $2 saying $1"},
             {"^([a-z]+(?:\\s+[a-z]+)?)\\s+" + TO + "\\s+(?:cheppu|chepu|cheppandi)\\s+(.+?)\\s+ani$", "send message to $1 saying $2"},
             {"^(.+?)\\s+" + TO + "\\s+(?:whatsapp\\s+(?:lo|loki)\\s+)?(.+?)\\s+ani\\s+(?:whatsapp\\s+)?(?:message|msg|mesage)\\s+" + SEND + "$", "send message to $1 saying $2"},
-            {"^(.+?)\\s+" + TO + "\\s+(?:whatsapp\\s+)?(?:message|msg|mesage)\\s+" + SEND + "\\s+(.+)$", "send message to $1 saying $2"},
+            {"^(.+?)\\s+" + TO + "\\s+(?:whatsapp\\s+)?(?:message|msg|mesage)\\s+" + SEND + "\\s+(.+?)(?:\\s+ani)?$", "send message to $1 saying $2"},
             {"^(.+?)\\s+" + TO + "\\s+(?:whatsapp\\s+)?(?:message|msg|mesage)\\s+" + SEND + "$", "send message to $1"},
             // Sending things, not words: "idi ravi ki pampu", "ravi ki location pampu", "ravi ki 500 pampu" (never money), "ravi ki hi pampu"
             {"^(?!\\d)(.+?)\\s+" + TO + "\\s+(?:rs\\s*|₹\\s*)?(\\d[\\d,]*)\\s*(?:rupees|rs|rupayalu)?\\s+" + SEND_ONLY + "$", "send $2 to $1"},
@@ -163,7 +163,7 @@ final class Spoken {
             {"^(?:idi|adi|deenni|danni|daanni|ee photo|ee pic|ee screen|ee page|ee video|ee post)\\s+(.+?)\\s+" + TO + "\\s+" + SEND_ONLY + "$", "send this to $1"},
             {"^(?:naa\\s+)?(location|live location|voice message|voice note|sticker|document)\\s+(.+?)\\s+" + TO + "\\s+" + SEND_ONLY + "$", "send my $1 to $2"},
             {"^(.+?)\\s+" + TO + "\\s+(?:naa\\s+)?(location|live location|voice message|voice note|sticker|document)\\s+" + SEND_ONLY + "$", "send my $2 to $1"},
-            {"^(?!\\d)(.+?)\\s+" + TO + "\\s+(?:whatsapp\\s+(?:lo|loki)\\s+)?(.+?)\\s+" + SEND_ONLY + "$", "send message to $1 saying $2"},
+            {"^(?!\\d)(.+?)\\s+" + TO + "\\s+(?:whatsapp\\s+(?:lo|loki)\\s+)?(.+?)(?:\\s+ani)?\\s+" + SEND_ONLY + "$", "send message to $1 saying $2"},
             {"^(?!\\d)(.+?)\\s+" + TO + "\\s+(?:whatsapp\\s+(?:lo|loki)\\s+)?(.+?)\\s+ani\\s+(?:cheppu|chepu|cheppandi)$", "send message to $1 saying $2"},
             // Reminders: "medicine veskovali ani 9 ki gurtu cheyyi" (remind me … at 9)
             {"^(.+?)\\s+ani\\s+(\\d{1,2}(?:[:. ]\\d{2})?(?:\\s*(?:am|pm))?)\\s*" + TO + "?\\s+gurtu\\s+" + DO + "$", "remind me to $1 at $2"},
