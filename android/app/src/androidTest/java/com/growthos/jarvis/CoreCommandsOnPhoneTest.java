@@ -90,4 +90,17 @@ public class CoreCommandsOnPhoneTest {
         assertTrue(Automations.find(ctx, id) == null);
         assertTrue(AutomationStore.find(ctx, "auto-" + id) == null);
     }
+
+    @Test public void aOneTimeAutomationAtAClockTimeIsSavedForTheNextTimeThatComes() throws Exception {
+        Context ctx = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        long before = System.currentTimeMillis();
+        org.json.JSONObject a = Automations.add(ctx, "once:at:10:00:either", java.util.Collections.singletonList("turn on do not disturb"));
+        assertNotNull(a);
+        String id = a.getString("id");
+        long at = Long.parseLong(a.getString("trigger").substring(5));
+        assertTrue(at > before && at <= before + 12 * 3600_000L + 60_000L); // 10 AM or 10 PM, whichever comes first
+        assertNotNull(AutomationStore.find(ctx, "auto-" + id));
+        Automations.remove(ctx, id);
+        assertTrue(Automations.find(ctx, id) == null);
+    }
 }
