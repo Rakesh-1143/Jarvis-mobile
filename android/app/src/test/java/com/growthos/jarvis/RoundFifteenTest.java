@@ -711,4 +711,14 @@ public class RoundFifteenTest {
         assertEquals("call log", p("recent calls dikhao").target);
         assertEquals("call log", p("call log open karo").target);
     }
+
+    @Test
+    public void whatSomeoneWroteLastInHindiAndTelugu() {
+        for (String w : new String[]{"ravi ka last message kya tha", "ravi last message enti", "ravi message enti"}) {
+            assertEquals(w, VoiceCommand.Type.MESSAGES_FROM, p(w).type);
+            assertEquals(w, "ravi", p(w).target);
+        }
+        assertEquals("ravi kumar", p("ravi kumar last message enti").target);
+        assertTrue(p("naa last message enti").type != VoiceCommand.Type.MESSAGES_FROM);
+    }
 }

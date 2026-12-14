@@ -238,6 +238,10 @@ final class Hindi14 {
             // "last call kisne kiya", "chivari call evaridi": who called; "recent calls dikhao": the list of calls.
             {"^(?:last|aakhri|pichla|pichhla)\\s+(?:call|phone)\\s+(?:kisne kiya|kisne kiya tha|kiska tha|kiska aaya tha|kaun tha)$|^(?:last|chivari|chivaru)\\s+(?:call|phone)\\s+(?:evaridi|evaru chesaru|evaru chesindi)$", "who called me", "kis|kaun|evar"},
             {"^(?:recent calls|call log|call logs|call history)\\s+(?:dikhao|kholo|open karo|chupinchu|open cheyi)$", "open call log", "dikhao|kholo|open|chupinchu"},
+            // "ravi ka last message kya tha", "ravi last message enti": what Ravi wrote.
+            {"^" + WHO + "\\s+(?:ka|ki|ke)\\s+(?:last\\s+|aakhri\\s+|latest\\s+|naya\\s+)?(?:message|msg)\\s+(?:kya|kya kya)\\s+(?:tha|hai|aaya|aaya tha|aaya hai)$", "what did $1 say", "message|msg"},
+            {"^((?!(?:naa|na|nee|mee)\\b)[a-z]+(?:\\s+[a-z]+)??)\\s+(?:last|chivari)\\s+(?:message|msg)\\s+(?:enti|emiti|em undi)$", "what did $1 say", "message|msg"},
+            {"^(?!(?:naa|na|nee|mee)\\b)" + WHO + "\\s+(?:message|msg)\\s+(?:enti|emiti|em undi)$", "what did $1 say", "message|msg"},
             {"^(?!(?:home|ghar|office|school|college|bahar|andar|upar|neeche|niche|peeche|aage|wahan|vahan|yahan|kitchen|room|bazaar|market|mandir)\\b)([a-z][a-z ]{1,20}?)\\s+(?:mein|me|main|pe|par|lo ki|loki)\\s+(?:jao|jaao|chalo|chale jao|vellu|vello|vellandi)$", "open $1", "jao|jaao|chalo|vel"},
             {"^(?!(?:note|message|msg|email|mail|reminder|naam|kuch|ye|yeh|wo|letter|ek)\\b)(.{1,40}?)\\s+(?:likho|likh do|type karo|type kar do|type cheyi|type chey)$", "type $1", "likh|type"},
             {"^(?:ye|yeh|ya)\\s+kya\\s+(?:hai|he)$|^idi\\s+(?:enti|emiti)$", "what is this"},
