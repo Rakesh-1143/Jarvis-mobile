@@ -39,6 +39,7 @@
         <intent><action android:name="android.intent.action.SET_ALARM" /></intent>
         <package android:name="com.whatsapp" />
         <package android:name="com.whatsapp.w4b" />
+        <package android:name="com.google.android.apps.wellbeing" />
     </queries>
     <application android:allowBackup="false" android:icon="@drawable/kalki_logo" android:roundIcon="@drawable/kalki_logo" android:label="KALKI" android:usesCleartextTraffic="false" android:theme="@style/Theme.Jarvis">
         <receiver android:name=".ReminderReceiver" android:exported="false" />

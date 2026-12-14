@@ -283,4 +283,13 @@ public class RoundFourteenMotoTest {
         assertFalse(VoiceCommand.parse("ravi ko photo bhejo").type == VoiceCommand.Type.SEND_MESSAGE);
         assertEquals("", VoiceCommand.parse("amma ko whatsapp message bhejo").message);
     }
+
+    @Test public void screenTimeDownloadsAndReplies() {
+        assertEquals("screen_time", VoiceCommand.parse("show my screen time").target);
+        assertEquals("screen_time", VoiceCommand.parse("how much time did i spend on my phone today").target);
+        assertEquals("downloads", VoiceCommand.parse("open my last downloaded file").target);
+        VoiceCommand r = VoiceCommand.parse("reply to the last message saying i'm busy");
+        assertEquals(VoiceCommand.Type.REPLY, r.type);
+        assertEquals("i'm busy", r.message);
+    }
 }

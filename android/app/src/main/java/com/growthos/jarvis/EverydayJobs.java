@@ -173,6 +173,14 @@ final class EverydayJobs {
                     case "wallpaper": i = Intent.createChooser(new Intent(Intent.ACTION_SET_WALLPAPER), "Set wallpaper"); words = "Pick a wallpaper, Boss."; break;
                     case "sound": i = new Intent(android.provider.Settings.ACTION_SOUND_SETTINGS); words = "Ringtones are here, Boss."; break;
                     case "font": i = new Intent(android.provider.Settings.ACTION_DISPLAY_SETTINGS); words = "Font size is on this Display page, Boss."; break;
+                    case "downloads": i = new Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS); words = "Here are your downloads, Boss."; break;
+                    case "screen_time": {
+                        // Digital Wellbeing's own page where the phone has it; else Settings, where it is listed.
+                        i = new Intent(Intent.ACTION_MAIN).setClassName("com.google.android.apps.wellbeing", "com.google.android.apps.wellbeing.settings.TopLevelSettingsActivity");
+                        if (i.resolveActivity(s.getPackageManager()) == null) { i = new Intent(android.provider.Settings.ACTION_SETTINGS); words = "Screen time is under Digital Wellbeing in Settings, Boss."; }
+                        else words = "Here's your screen time, Boss.";
+                        break;
+                    }
                     case "qr": {
                         AppMatcher.App lens = AppMatcher.match("google lens", s.launcherApps());
                         i = lens != null ? s.getPackageManager().getLaunchIntentForPackage(lens.packageName) : new Intent(android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA);

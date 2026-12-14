@@ -53,6 +53,7 @@ final class Phrasings {
             {"^(?:power|battery)\\s+(?:saving|saver)(?:\\s+mode)?\\s+(?:on|chalu|shuru)\\s+(?:karo|kar do|kardo|kar dijiye|do|cheyi|cheyyi|chey)$", "turn on battery saver"},
             {"^(?:open|go to|switch to|go back to)\\s+(?:the\\s+|my\\s+)?(?:last|previous|recent|last used)\\s+app$", "switch to the previous app"},
             {"^(?:take me to|go to)\\s+(?:the\\s+)?(?:play store|playstore|google play(?: store)?)$", "open play store"},
+            {"^reply to (?:the |my )?(?:last|latest|recent|new) (?:message|msg|text|chat)(?: on whatsapp)?\\s+(?:saying|with|that)\\s+(.+)$", "reply saying $1"},
             // Something Jarvis copied, sent on: "send the copied link to Ravi", "paste it in WhatsApp to Ravi".
             {"^(?:send|share|forward|paste)\\s+(?:the copied (?:text|link|number|address|message|thing|one)|what (?:you|i) (?:just )?copied|the copy)\\s+(?:to|with)\\s+(?!me$)(.+?)(?:\\s+on whatsapp)?$", "send it to $1"},
             {"^paste\\s+(?:it|this|that)\\s+(?:(?:in|on)\\s+whatsapp\\s+)?(?:to|for)\\s+(?!me$)(.+?)(?:\\s+on whatsapp)?$", "send it to $1"},

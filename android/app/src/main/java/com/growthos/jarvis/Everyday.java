@@ -51,6 +51,11 @@ final class Everyday {
     private static final Pattern APP_NOTIF = Pattern.compile("^(?:(?:turn|switch|shut)\\s+off|stop|mute|disable|block)\\s+(?:the\\s+|my\\s+)?(\\S.*?)\\s+(?:app\\s+)?notifications?$"
             + "|^(\\S.*?)\\s+(?:app\\s+)?(?:ke\\s+|ki\\s+)?notifications?\\s+(?:band|bandh|off|mute)\\s+(?:karo|kar do|kardo|karna)$");
     private static final Pattern RINGTONE = Pattern.compile("^(?:change|set)\\s+(?:my\\s+|the\\s+)?(?:ringtone|ring tone|notification sound|notification tone|alarm sound|alarm tone)$");
+    /** "show my screen time", "how much time did I spend on my phone today": the Digital Wellbeing page. */
+    private static final Pattern SCREEN_TIME = Pattern.compile("^(?:show|open|check)(?: me)?\\s+(?:my\\s+)?(?:screen time|phone usage|app usage|digital wellbeing)(?:\\s+today)?$"
+            + "|^how much (?:screen time|time (?:did i spend|have i spent|i spent) on (?:my |the )?phone)(?: today)?(?: do i have| have i used)?$|^(?:my\\s+)?screen time(?:\\s+today)?$");
+    /** "open my downloads", "open the last downloaded file". */
+    private static final Pattern DOWNLOADS = Pattern.compile("^(?:open|show)(?: me)?\\s+(?:my\\s+|the\\s+)?(?:(?:last|latest|recent)\\s+)?(?:downloads|downloaded files?|download folder|downloads folder)$");
     private static final Pattern FONT = Pattern.compile("^(?:increase|decrease|change|reduce)\\s+(?:the\\s+)?(?:font|text)\\s+size$|^make (?:the )?(?:font|text) (?:bigger|smaller|larger)$|^(?:bigger|smaller|larger) (?:font|text)$");
     private static final Pattern QR = Pattern.compile("^(?:scan|read)\\s+(?:a|the|this)\\s+(?:qr|qr code|barcode|bar code)$|^open (?:the )?(?:qr|qr code) scanner$|^qr (?:code )?scan(?:ner)?$");
     private static final Pattern LAST_PHOTO = Pattern.compile("^(?:show|open)\\s+(?:me\\s+)?(?:my\\s+)?(?:last|latest|recent|newest)\\s+(?:photo|photos|picture|pictures|pics|pic|screenshot)$");
@@ -137,6 +142,8 @@ final class Everyday {
         }
         if (RINGTONE.matcher(t).matches()) return new String[]{"OPEN_SCREEN", "sound", ""};
         if (FONT.matcher(t).matches()) return new String[]{"OPEN_SCREEN", "font", ""};
+        if (SCREEN_TIME.matcher(t).matches()) return new String[]{"OPEN_SCREEN", "screen_time", ""};
+        if (DOWNLOADS.matcher(t).matches()) return new String[]{"OPEN_SCREEN", "downloads", ""};
         if (QR.matcher(t).matches()) return new String[]{"OPEN_SCREEN", "qr", ""};
         if (LAST_PHOTO.matcher(t).matches()) return new String[]{"OPEN_SCREEN", "gallery", ""};
         if ((m = WIFI.matcher(t)).matches()) {
