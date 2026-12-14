@@ -133,6 +133,12 @@ final class Hindi14 {
             {"^(?:is|iss|ye|yeh)\\s+number\\s+(?:pe|par|ko)?\\s*(?:call|phone|fone)\\s+(?:karo|kar do|lagao|milao)$", "call this number"},
             {"^(?:is|iss|ye|yeh)\\s+number\\s+(?:ko\\s+)?(?:lagao|milao|dial karo)$", "call this number"},
             {"^(?:is|iss|ye|yeh)\\s+number\\s+(?:ko\\s+)?(?:save|sev|contact mein save)\\s+(?:karo|kar do|kar lo)$", "save this number"},
+            // Reading the screen and parking: "ye page padho", "ye kya likha hai", "isko hindi mein translate karo", "gaadi b2 pe park ki hai"
+            {"^(?:ye|yeh|is|iss)?\\s*(?:page|screen|sab)?\\s*(?:ko\\s+)?(?:padho|padh do|padh ke sunao|padhkar sunao)$|^(?:ye|yeh|yahan|idhar)\\s+kya\\s+likha\\s+(?:hai|he)$", "read this"},
+            {"^(?:is|iss|ye|yeh)\\s+(?:page|screen|article)\\s+ka\\s+(?:summary|saar|saransh)\\s+(?:do|batao|bolo|sunao)$", "summarize this page"},
+            {"^(?:isko|ise|ye|yeh|is)\\s+(hindi|english|telugu|tamil|kannada|marathi|bengali|urdu)\\s+(?:mein|me|main)\\s+(?:translate|anuvad)\\s+(?:karo|kar do|kardo)$", "translate this to $1"},
+            {"^(?:maine\\s+)?(?:meri\\s+)?(?:car|gaadi|gadi|bike|scooty)\\s+(.{1,30}?)\\s+(?:pe|par|mein|me)\\s+park\\s+(?:ki|kiya|kari)\\s+(?:hai|he)$", "remember i parked at $1"},
+            {"^(?:maine\\s+)?(?:meri\\s+)?(?:car|gaadi|gadi|bike|scooty)\\s+kahan\\s+park\\s+(?:ki|kiya|kari)\\s+(?:thi|tha|hai)$", "what did i tell you about parked"},
             {"^(?!(?:home|ghar|office|school|college|bahar|andar|upar|neeche|niche|peeche|aage|wahan|vahan|yahan|kitchen|room|bazaar|market|mandir)\\b)([a-z][a-z ]{1,20}?)\\s+(?:mein|me|main|pe|par|lo ki|loki)\\s+(?:jao|jaao|chalo|chale jao|vellu|vello|vellandi)$", "open $1", "jao|jaao|chalo|vel"},
             {"^(?!(?:note|message|msg|email|mail|reminder|naam|kuch|ye|yeh|wo|letter|ek)\\b)(.{1,40}?)\\s+(?:likho|likh do|type karo|type kar do|type cheyi|type chey)$", "type $1", "likh|type"},
             {"^(?:ye|yeh|ya)\\s+kya\\s+(?:hai|he)$|^idi\\s+(?:enti|emiti)$", "what is this"},

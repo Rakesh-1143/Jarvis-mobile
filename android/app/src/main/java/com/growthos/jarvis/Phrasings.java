@@ -60,6 +60,8 @@ final class Phrasings {
             {"^do\\s+i\\s+have\\s+(?:a|any)\\s+(?:meeting|meetings)\\s+today$", "what's on my calendar today"},
             {"^snooze (?:it|that|this)$", "snooze"},
             {"^where did i park(?:\\s+it)?$", "what did i tell you about parked"},
+            {"^i(?:'ve| have)?\\s+parked\\s+(?:my\\s+|the\\s+)?(?:car\\s+|bike\\s+|scooty\\s+)?((?:at|in|on|near|outside|behind)\\s+.{1,40})$", "remember i parked $1"},
+            {"^what(?:'s| is| does)\\s+(?:written|it say|this say)(?:\\s+here)?$", "read this"},
             {"^(?:turn|switch)\\s+off\\s+(?:the\\s+)?(?:silent|vibrate|vibration)(?:\\s+mode)?$|^(?:turn|switch)\\s+(?:the\\s+)?(?:sound|ringer)\\s+(?:back\\s+)?on$", "ringer normal"},
             {"^what did i miss$|^anything new$|^any (?:updates|news for me)$|^what's new$", "catch me up"},
             {"^(?:the\\s+|ye\\s+|yeh\\s+)?(?:reel|reels|short|shorts|podcast|radio|fm)\\s+(?:band|bandh|stop|ruko|roko|rok)\\s+(?:karo|kar do|kardo|kar dijiye|do|cheyi|cheyyi|chey)$", "pause"},

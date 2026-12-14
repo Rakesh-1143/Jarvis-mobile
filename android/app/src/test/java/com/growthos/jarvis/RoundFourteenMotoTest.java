@@ -882,4 +882,19 @@ public class RoundFourteenMotoTest {
         assertEquals("[copy this, open whatsapp, paste it]", MultiTask.parts("idi copy chesi whatsapp lo paste cheyi").toString());
         assertEquals("[copy this, open whatsapp, paste it]", MultiTask.parts("copy this and paste it in whatsapp").toString());
     }
+
+    @Test
+    public void readingTheScreenTranslatingAndParkingInPlainWords() {
+        for (String s : new String[] {"ye page padho", "ye padho", "screen padho", "ye kya likha hai", "what's written here", "what does this say"}) {
+            assertEquals(s, "READ_SCREEN", p(s).type.name());
+        }
+        assertEquals("READ_NOTIFICATIONS", p("message padho").type.name());
+        assertEquals("SCREEN_LOOK", p("is page ka summary do").type.name());
+        assertTrue(p("isko hindi mein translate karo").target.contains("into Hindi"));
+        assertEquals("i parked at level 2", p("i parked at level 2").message);
+        assertEquals("i parked near gate 3", p("i've parked my car near gate 3").message);
+        assertEquals("i parked at b2", p("gaadi b2 pe park ki hai").message);
+        assertEquals("parked", p("gaadi kahan park ki thi").target);
+        assertEquals("RECALL", p("where did i park").type.name());
+    }
 }
