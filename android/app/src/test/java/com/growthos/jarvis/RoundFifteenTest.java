@@ -921,4 +921,10 @@ public class RoundFifteenTest {
         assertEquals("OPEN_CHAT|ravi|location", p("send my location to ravi").type + "|" + p("send my location to ravi").target + "|" + p("send my location to ravi").message);
         assertNull(AskMissing.bare("share my location with ravi"));
     }
+
+    @Test public void yeMessageBhejoKiAndEeMessagePampuAniSendTheWordsAfterIt() {
+        assertEquals("SEND_MESSAGE|ravi|aa jao", p("ravi ko ye message bhejo ki aa jao").type + "|" + p("ravi ko ye message bhejo ki aa jao").target + "|" + p("ravi ko ye message bhejo ki aa jao").message);
+        assertEquals("amma|main late hoon", p("amma ko ek message bhejo ki main late hoon").target + "|" + p("amma ko ek message bhejo ki main late hoon").message);
+        assertEquals("ravi|aa jao", p("ravi ki ee message pampu aa jao ani").target + "|" + p("ravi ki ee message pampu aa jao ani").message);
+    }
 }
