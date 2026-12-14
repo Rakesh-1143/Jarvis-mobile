@@ -68,6 +68,7 @@ public class CoreCommandsOnPhoneTest {
         ChopTorch.set(ctx, false);
         TwistCamera.set(ctx, true); // the twist watch starts and stops cleanly, or says the phone has no turning sensor
         TwistCamera.set(ctx, false);
+        assertTrue(MotoGestures.words(WakeWordService.prefs(ctx)).contains("chop for torch is off"));
         assertTrue(PhoneActions.torchLevel(ctx, false).startsWith("Boss") || PhoneActions.torchLevel(ctx, false).startsWith("Torch"));
         PhoneActions.torch(ctx, false);
     }

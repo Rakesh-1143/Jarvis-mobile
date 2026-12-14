@@ -618,4 +618,11 @@ public class RoundFifteenTest {
         TwistCamera.Twists walk = new TwistCamera.Twists(); // walking turns the phone only gently
         for (int i = 0; i < 40; i++) assertTrue(!walk.feed(i % 2 == 0 ? 3f : -3f, i * 150L));
     }
+
+    @Test
+    public void whichMotorolaGesturesAreOnIsOneShortAnswer() {
+        for (String w : new String[]{"which gestures are on", "show motorola features", "what are the moto actions", "gestures dikhao", "motorola features enti"})
+            assertEquals(w, "moto14:gestures", p(w).target);
+        assertEquals(VoiceCommand.Type.OPEN_APP, p("open moto app").type);
+    }
 }
