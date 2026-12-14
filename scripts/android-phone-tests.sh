@@ -82,6 +82,13 @@ adb shell cmd notification allow_listener $PKG/$PKG.JarvisNotifications || note 
 sleep 2
 run_tests MediaOnPhoneTest
 
+echo "== \"What did I miss\" names a missed call and a new message =="
+adb emu gsm call 5559876 || true; sleep 4; adb emu gsm cancel 5559876 || true; sleep 2
+adb shell cmd notification post -S bigtext -t Ravi jarvis-catch-up "On my way, see you at 6" || note "could not post a test message"
+sleep 2
+run_tests CatchUpOnPhoneTest
+adb shell cmd notification cancel jarvis-catch-up >/dev/null 2>&1 || true
+
 echo "== \"Click on ...\" taps in another app (Jarvis control on) =="
 adb shell settings put secure enabled_accessibility_services $PKG/$PKG.WhatsAppSender
 adb shell settings put secure accessibility_enabled 1
