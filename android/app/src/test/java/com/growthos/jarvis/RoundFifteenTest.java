@@ -692,4 +692,15 @@ public class RoundFifteenTest {
         assertEquals(java.util.Arrays.asList("delete the 6:30 am alarm", "set an alarm for 7"), MultiTask.parts(Voice13.moveNextAlarm("change my alarm to 7", "6:30 am")));
         assertEquals("cancel:06:30", p("delete the 6:30 am alarm").target);
     }
+
+    @Test
+    public void aJobSaidAfterPhirInAMessageIsItsOwnJobAndScreenshotsAreShared() {
+        assertEquals(java.util.Arrays.asList("ravi ko message karo ki main late hoon", "amma ko call karo"),
+                MultiTask.parts("ravi ko message karo ki main late hoon aur phir amma ko call karo"));
+        assertEquals(0, MultiTask.parts("ravi ko bolo ki main late hoon aur phir ghar aaunga").size()); // all one message
+        assertEquals(0, MultiTask.parts("ravi ko message karo ki main aa raha hoon aur khana lao").size());
+        for (String w : new String[]{"take a screenshot and share it on whatsapp", "screenshot leke whatsapp pe bhejo", "screenshot teesi share cheyi"})
+            assertEquals(w, VoiceCommand.Type.SHARE_SCREEN, p(w).type);
+        assertEquals("ravi", p("take a screenshot and send it to ravi").target);
+    }
 }

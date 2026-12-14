@@ -233,6 +233,8 @@ final class Hindi14 {
             {"^(?:ek\\s+)?(?:cab|taxi|auto|gaadi)\\s+(?:book\\s+(?:karo|kar do|kardo|cheyi|chey|cheyyi|cheyandi)|bulao|bula do|mangao|pilu|pilavu|pilu chey)$", "book a cab", "book|bula|mangao|pilu|pilavu"},
             // "intiki dari chupinchu", "intiki navigate cheyi": the way home ("intiki" is "to home").
             {"^(?:maa\\s+|naa\\s+)?(?:intiki|imtiki|intike)\\s+(?:velle\\s+|vellali\\s+|vellataniki\\s+)?(?:dari|daari|route|way|navigate|navigation|map)(?:\\s+(?:chupinchu|chupinchandi|chupi|cheppu|cheyi|cheyyi|pettu|start cheyi))?$", "navigate to home", "intiki|imtiki|intike"},
+            // "screenshot leke whatsapp pe bhejo", "screenshot teesi share cheyi": the screen's picture, then the share list.
+            {"^screen ?shot\\s+(?:le kar|lekar|leke|le ke|lo aur|teesi|teesukoni|tesi)\\s+(?:(?:whatsapp|instagram|telegram)\\s+(?:pe|par|mein|lo)\\s+)?(?:bhejo|bhej do|share karo|share kar do|pampu|share cheyi|pettu)$", "share this screenshot", "screenshot|screen shot"},
             {"^(?!(?:home|ghar|office|school|college|bahar|andar|upar|neeche|niche|peeche|aage|wahan|vahan|yahan|kitchen|room|bazaar|market|mandir)\\b)([a-z][a-z ]{1,20}?)\\s+(?:mein|me|main|pe|par|lo ki|loki)\\s+(?:jao|jaao|chalo|chale jao|vellu|vello|vellandi)$", "open $1", "jao|jaao|chalo|vel"},
             {"^(?!(?:note|message|msg|email|mail|reminder|naam|kuch|ye|yeh|wo|letter|ek)\\b)(.{1,40}?)\\s+(?:likho|likh do|type karo|type kar do|type cheyi|type chey)$", "type $1", "likh|type"},
             {"^(?:ye|yeh|ya)\\s+kya\\s+(?:hai|he)$|^idi\\s+(?:enti|emiti)$", "what is this"},

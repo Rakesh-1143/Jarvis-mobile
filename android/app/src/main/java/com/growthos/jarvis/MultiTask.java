@@ -52,6 +52,7 @@ final class MultiTask {
         t = Voice13.copyPaste(t);
         t = Voice13.moveAlarm(t); // "move my 6 am alarm to 7": delete it, then set the new one // "copy this and paste it in whatsapp": copy, open WhatsApp, paste
         VoiceCommand whole = VoiceCommand.parse(t);
+        if (whole.type == VoiceCommand.Type.SEND_MESSAGE) { List<String> two = messageThen(t); if (two != null) return two; }
         if (WHOLE.contains(whole.type)) return none;
         // English "and / then / ,", Hindi "aur / phir", Telugu "chesi / tarvata": each joining word is kept for the
         // words that go back together ("ravi ko message karo ki main aa raha hoon aur khana lao" stays as said).
@@ -101,6 +102,24 @@ final class MultiTask {
         int known = 0;
         for (VoiceCommand k : kinds) if (k.type != VoiceCommand.Type.UNKNOWN) known++;
         if (out.size() < 2 || out.size() > MAX || known < 2) return none;
+        return out;
+    }
+
+    /** "ravi ko message karo ki main late hoon aur phir amma ko call karo": a job said after "then", ending in its own verb. */
+    private static final Pattern THEN_JOB = Pattern.compile("^(.+?)\\s+(?:aur phir|aur fir|aur uske baad|uske baad|and then|tarvata|taruvatha|aa tarvata)\\s+"
+            + "(.+?\\s+(?:karo|kar do|kardo|cheyi|cheyyi|chey|lagao|laga do|kholo|chalao|pettu|open cheyi|call cheyi))$");
+    private static final java.util.EnumSet<VoiceCommand.Type> THEN_OK = java.util.EnumSet.of(VoiceCommand.Type.CALL, VoiceCommand.Type.OPEN_APP,
+            VoiceCommand.Type.TOGGLE, VoiceCommand.Type.TORCH, VoiceCommand.Type.ALARM, VoiceCommand.Type.TIMER, VoiceCommand.Type.VOLUME, VoiceCommand.Type.RINGER, VoiceCommand.Type.MEDIA);
+
+    /** {the message, the job after it}, when the words after "then" are a plain phone job; else null (all one message). */
+    static List<String> messageThen(String t) {
+        Matcher m = THEN_JOB.matcher(t);
+        if (!m.matches()) return null;
+        VoiceCommand job = read(m.group(2)), msg = read(m.group(1));
+        if (!THEN_OK.contains(job.type) || job.loose || msg.type != VoiceCommand.Type.SEND_MESSAGE || msg.message == null || msg.message.isEmpty()) return null;
+        List<String> out = new ArrayList<>();
+        out.add(m.group(1));
+        out.add(m.group(2));
         return out;
     }
 
