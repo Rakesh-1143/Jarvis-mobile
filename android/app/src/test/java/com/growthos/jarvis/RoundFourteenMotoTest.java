@@ -982,4 +982,12 @@ public class RoundFourteenMotoTest {
         assertTrue(PhoneStatus14.heatWords(30, true).contains("hot"));
         assertTrue(PhoneStatus14.heatWords(-100, false).contains("can't read"));
     }
+
+    @Test
+    public void searchingInShoppingAndSocialAppsInHindi() {
+        assertEquals("myntra|t shirt", p("myntra pe t shirt dikhao").target + "|" + p("myntra pe t shirt dikhao").message);
+        assertEquals("makemytrip|flight", p("makemytrip pe flight dhundo").target + "|" + p("makemytrip pe flight dhundo").message);
+        assertEquals("instagram|ravi", p("instagram pe ravi ki profile kholo").target + "|" + p("instagram pe ravi ki profile kholo").message);
+        assertEquals("SEARCH", p("blinkit pe milk dikhao").type.name());
+    }
 }
