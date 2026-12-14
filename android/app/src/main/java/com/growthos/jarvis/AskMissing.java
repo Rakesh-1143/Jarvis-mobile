@@ -11,7 +11,7 @@ import java.util.regex.Pattern;
 final class AskMissing {
     private AskMissing() {}
 
-    enum Kind { ALARM, TIMER, REMINDER, CANCEL_ALARM, LOCATION }
+    enum Kind { ALARM, TIMER, REMINDER, CANCEL_ALARM, LOCATION, NOTE }
 
     private static final String END = "(?: (?:please|pls|plz|jarvis|boss|na|yaar|ji))*$";
     private static final Pattern ALARM = Pattern.compile("^(?:(?:please|jarvis|hey jarvis) )*(?:(?:can you |could you )?(?:set|put|create|make|add|start)(?: me)? (?:an? |the |my )?(?:new )?alarm|alarm (?:laga ?do|laga dena|lagao|laga dijiye|set karo|set kar do|lagana hai|pettu|pettandi|set cheyi|set cheyyi|set chey)|(?:ek )?alarm laga ?do|wake me(?: up)?|mujhe utha (?:dena|do))" + END);
@@ -28,6 +28,10 @@ final class AskMissing {
     /** "share my location", "location bhejo", "naa location pampu": nobody named, so Jarvis asks who gets it. */
     private static final Pattern LOCATION = Pattern.compile("^(?:(?:please|jarvis|hey jarvis) )*(?:(?:can you |could you )?(?:share|send)(?: (?:my|the))?(?: (?:live|current))? location"
             + "|(?:mera |meri |apna |apni |naa |na )?(?:live |current )?location (?:bhejo|bhej do|bhejdo|share karo|share kar do|send karo|pampu|pampandi|share cheyi|share chey|send cheyi))" + END);
+    /** "take a note", "note banao", "ek note likho", "note raasko": nothing to write yet, so Jarvis asks what. */
+    private static final Pattern NOTE = Pattern.compile("^(?:(?:please|jarvis|hey jarvis) )*(?:(?:can you |could you )?(?:take|make|write|create|add)(?: me)? (?:an? |the )?(?:new |quick )?note"
+            + "|(?:ek |oka |a )?(?:new )?note (?:banao|bana do|banado|likho|likh do|likhdo|lo|le lo|raasko|rasko|raayi|rayi|raasuko|rasuko|cheyi|chey|pettu))" + END);
+
     /** An answer to "who?": one to three plain words, without "to", "with", "ko" or "ki". */
     private static final Pattern WHO = Pattern.compile("^(?:(?:send it |share it |send |share )?(?:to|with) )?([a-z]+(?: [a-z]+){0,2}?)(?: (?:ko|ki|ku|kosam|ke saath|ke sath))?$");
 
@@ -44,6 +48,7 @@ final class AskMissing {
         if (REMINDER.matcher(t).matches()) return Kind.REMINDER;
         if (CANCEL_ALARM.matcher(t).matches()) return Kind.CANCEL_ALARM;
         if (LOCATION.matcher(t).matches()) return Kind.LOCATION;
+        if (NOTE.matcher(t).matches()) return Kind.NOTE;
         return null;
     }
 
@@ -54,6 +59,7 @@ final class AskMissing {
             case TIMER: return "For how long, Boss?";
             case CANCEL_ALARM: return "Which alarm, Boss? Say the time.";
             case LOCATION: return "Who should I send your location to, Boss?";
+            case NOTE: return "What should I write in the note, Boss?";
             default: return "When should I remind you, and what about?";
         }
     }
@@ -67,6 +73,7 @@ final class AskMissing {
         String a = clean(answer);
         if (a.isEmpty() || bare(a) != null) return null;
         if (k == Kind.CANCEL_ALARM) return cancelAlarm(a);
+        if (k == Kind.NOTE) return a.matches("(?:no|nahi|nothing|cancel|stop|rehne do|vaddu|leave it)") ? null : "take a note " + a.replaceFirst("^(?:write|likho|note) ", "");
         if (k == Kind.LOCATION) {
             java.util.regex.Matcher m = WHO.matcher(a);
             return m.matches() && !m.group(1).matches("(?:no|nahi|nobody|nothing|cancel|stop|leave it|rehne do|vaddu)(?: .*)?") ? "send my location to " + m.group(1) : null;

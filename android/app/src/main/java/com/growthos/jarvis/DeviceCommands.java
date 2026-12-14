@@ -201,7 +201,11 @@ final class DeviceCommands {
         if (VoiceCommand.READ_NOTES.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.READ_NOTES, "");
         if (VoiceCommand.CLEAR_NOTES.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.CLEAR_NOTES, "");
         m = VoiceCommand.NOTE.matcher(t);
-        if (m.matches()) return new VoiceCommand(VoiceCommand.Type.NOTE, "", (m.group(1) != null ? m.group(1) : m.group(2)).trim());
+        if (m.matches()) {
+            String words = (m.group(1) != null ? m.group(1) : m.group(2)).trim();
+            if (AskMissing.bare(t) == AskMissing.Kind.NOTE) return new VoiceCommand(VoiceCommand.Type.UNKNOWN, t); // "note banao": asks what to write
+            return new VoiceCommand(VoiceCommand.Type.NOTE, "", words);
+        }
         m = VoiceCommand.NAVIGATE.matcher(t);
         if (m.matches()) return new VoiceCommand(VoiceCommand.Type.NAVIGATE, (m.group(1) != null ? m.group(1) : m.group(2)).trim());
         VoiceCommand tomorrow = weatherTomorrow(t);

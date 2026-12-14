@@ -963,4 +963,16 @@ public class RoundFifteenTest {
         assertEquals("PHONE_ACTION|power_menu", p("restart karo").type + "|" + p("restart karo").target);
         assertEquals("moto14:catchup", p("mere paas kitne messages hain").target);
     }
+
+    @Test public void aNoteWithNothingToWriteAsksWhatNeverSavesTheWordBanao() {
+        for (String x : new String[]{"note banao", "ek note banao", "take a note", "make a note", "note likho", "oka note raasko"}) {
+            assertEquals(x, VoiceCommand.Type.UNKNOWN, p(x).type);
+            assertEquals(x, AskMissing.Kind.NOTE, AskMissing.bare(x));
+        }
+        String whole = AskMissing.complete(AskMissing.Kind.NOTE, "doodh lana hai");
+        assertEquals("NOTE|doodh lana hai", p(whole).type + "|" + p(whole).message);
+        assertNull(AskMissing.complete(AskMissing.Kind.NOTE, "rehne do"));
+        assertEquals("buy milk", p("take a note buy milk").message);
+        assertEquals("doodh lana hai", p("note likho doodh lana hai").message);
+    }
 }
