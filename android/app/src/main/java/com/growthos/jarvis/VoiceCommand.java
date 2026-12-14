@@ -307,7 +307,7 @@ public final class VoiceCommand {
         if (then != null) { out.add(then[0]); out.add(then[1]); return out; }
         List<String> afterSearch = searchThen(text);
         if (afterSearch != null) return afterSearch;
-        if (ScreenControl.times(low) == 1 && Spoken.hasTelugu(low)) low = Spoken.repeatTelugu(low);
+        if (ScreenControl.times(low) == 1) low = Spoken.hasTelugu(low) ? Spoken.repeatTelugu(low) : ScreenControl.repeatSaidOtherwise(low); // "do baar peeche jao", "skip 3 songs"
         int n = ScreenControl.times(low);
         if (n > 1 && repeatable(parse(ScreenControl.once(low)))) {
             for (int i = 0; i < n; i++) out.add(ScreenControl.once(low));

@@ -252,4 +252,12 @@ public class RoundFourteenMotoTest {
         for (String s : new String[] {"agent order milk on blinkit", "agent mode open youtube and play the first video", "order milk on blinkit", "open settings"})
             assertFalse(s, AgentRules.startsMode(s));
     }
+
+    @Test public void countsSaidOtherWays() {
+        assertEquals(Arrays.asList("next song", "next song", "next song"), VoiceCommand.stepTexts("skip 3 songs"));
+        assertEquals(Arrays.asList("peeche jao", "peeche jao"), VoiceCommand.stepTexts("do baar peeche jao"));
+        assertEquals(Arrays.asList("volume up", "volume up", "volume up"), VoiceCommand.stepTexts("volume up teen baar"));
+        assertTrue(VoiceCommand.stepTexts("call ravi do baar").isEmpty()); // only harmless steps repeat
+        assertEquals("skip this song", ScreenControl.repeatSaidOtherwise("skip this song"));
+    }
 }
