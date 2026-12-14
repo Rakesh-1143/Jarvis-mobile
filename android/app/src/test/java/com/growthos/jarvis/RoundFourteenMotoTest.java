@@ -601,4 +601,17 @@ public class RoundFourteenMotoTest {
         assertFalse(PeopleActions.noOneNamed(p("call amma").target));
         assertFalse(PeopleActions.noOneNamed(p("amma ko call karo").target));
     }
+
+    @Test public void quietAgainThemeAndCallsInHindi() {
+        for (String s : new String[]{"chup karo", "chup ho jao", "matladaku"}) assertEquals(s, VoiceCommand.Type.CANCEL, p(s).type);
+        for (String s : new String[]{"dobara karo", "phir se karo", "malli cheyi"}) assertEquals(s, VoiceCommand.Type.AGAIN, p(s).type);
+        assertEquals("on", p("night mode on karo").message);
+        assertEquals("off", p("light mode on karo").message);
+        assertEquals("off", p("turn on light mode").message);
+        for (String s : new String[]{"amma ki call karo", "amma ku call cheyi"}) {
+            VoiceCommand c = p(s);
+            assertEquals(s, VoiceCommand.Type.CALL, c.type);
+            assertEquals(s, "amma", c.target);
+        }
+    }
 }

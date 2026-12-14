@@ -43,6 +43,7 @@ final class Phrasings {
             {"^(?:is it going to|will it|is it gonna)\\s+rain\\s+(?:tomorrow|today|later|tonight|this evening)$", "will it rain today"},
             {"^(like|subscribe|dislike)$", "tap $1"},
             {"^(?:i\\s+(?:want|need)\\s+to\\s+)?(?:make|place)\\s+a\\s+(?:phone\\s+)?call$|^call$", "call someone"},
+            {"^(?:turn|switch)\\s+on\\s+(?:the\\s+)?light\\s+(?:mode|theme)$|^(?:use|go to)\\s+(?:the\\s+)?light\\s+(?:mode|theme)$", "turn off dark mode"},
             {"^snooze (?:it|that|this)$", "snooze"},
             {"^where did i park(?:\\s+it)?$", "what did i tell you about parked"},
             {"^(?:turn|switch)\\s+off\\s+(?:the\\s+)?(?:silent|vibrate|vibration)(?:\\s+mode)?$|^(?:turn|switch)\\s+(?:the\\s+)?(?:sound|ringer)\\s+(?:back\\s+)?on$", "ringer normal"},

@@ -31,6 +31,7 @@ final class Hindi14 {
             {"^" + WHO + "\\s+ko\\s+ek\\s+(?:message|msg)\\s+(?:bhejo|bhej do|bhejdo|send karo|send kar do|karo|kar do)$", "send a message to $1"},
             {"^" + WHO + "\\s+ko\\s+(?:ek\\s+)?whatsapp(?:\\s+message|\\s+msg)?\\s+(?:karo|kar do|kardo|bhejo|bhej do|bhejdo)$", "send a whatsapp message to $1"},
             // "ravi ko hello bhejo", "amma ko good morning bhej do": the words are the message (never money, files or photos).
+            {"^" + WHO + "\\s+(?:ki|ku|ke)\\s+(?:call|phone)\\s+(?:karo|kar do|kardo|lagao|laga do|cheyi|cheyyi|chey)$", "call $1"},
             {"^" + WHO + "\\s+(?:ki|ka|ke|tho)\\s+(?:chat|whatsapp chat)\\s+(?:kholo|khol do|open karo|open kar do|dikhao|open cheyi|terichu)$", "open chat with $1"},
             {"^" + WHO + "\\s+ko\\s+(?:ek\\s+)?(?:voice message|voice note|audio message)\\s+(?:bhejo|bhej do|bhejdo|send karo)$", "send a voice message to $1"},
             {"^" + WHO + "\\s+ko\\s+(?:ek\\s+|meri\\s+|meri\\s+last\\s+|last\\s+|ye\\s+|yeh\\s+)?(?:photo|pic|picture|tasveer|screenshot)\\s+(?:bhejo|bhej do|bhejdo|send karo|send kar do)$", "send a photo to $1"},
@@ -86,6 +87,10 @@ final class Hindi14 {
             {"^(?:send|bhej)\\s+(?:karo|kar do|kardo|do|de do|dedo|cheyi|cheyyi|chey)$|^(?:ab\\s+)?(?:bhejo|bhej do|bhejdo)$|^pampu$|^pampinchu$", "tap send"},
             {"^(copy|paste|cut)\\s+(?:karo|kar do|kardo|cheyi|cheyyi|chey)$", "$1"},
             {"^(?:sab|sabh|sabhi|sara|saara|pura|poora|anni|antha|motham)\\s+select\\s+(?:karo|kar do|kardo|cheyi|cheyyi|chey)$", "select all"},
+            {"^chup(?:\\s+(?:karo|kar jao|ho jao|raho|rahiye|ho))?$|^nishabdanga\\s+undu$|^matladaku$", "be quiet"},
+            {"^(?:phir\\s+se|fir\\s+se|dobara|ek\\s+baar\\s+aur|ek\\s+bar\\s+aur|malli|marla|inkosari)(?:\\s+(?:karo|kar do|kardo|cheyi|cheyyi|chey))?$", "do it again"},
+            {"^(night mode|dark mode)\\s+(?:on|chalu|shuru)\\s*(?:karo|kar do|kardo|cheyi|cheyyi|chey)?$|^light mode\\s+(?:off|band)\\s*(?:karo|kar do|kardo|cheyi|cheyyi|chey)?$", "turn on dark mode"},
+            {"^(night mode|dark mode)\\s+(?:off|band)\\s*(?:karo|kar do|kardo|cheyi|cheyyi|chey)?$|^light mode\\s+(?:on|chalu|shuru)\\s*(?:karo|kar do|kardo|cheyi|cheyyi|chey)?$", "turn off dark mode"},
             {"^(?:ye|yeh|ya)\\s+kya\\s+(?:hai|he)$|^idi\\s+(?:enti|emiti)$", "what is this"},
             {"^(?:ye\\s+|yeh\\s+)?(link|number|address|email|mail id|otp|code|text)\\s+copy\\s+(?:karo|kar do|kardo|kar lo|cheyi|cheyyi|chey)$", "copy the $1"},
             {"^(?:isko|ise|ye|yeh|idi|deenini)\\s+copy\\s+(?:karo|kar do|kardo|kar lo|cheyi|cheyyi|chey)$", "copy this"},
