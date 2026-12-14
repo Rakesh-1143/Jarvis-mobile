@@ -532,4 +532,14 @@ public class RoundFifteenTest {
         assertEquals("WHATSAPP_CALL|ravi|video", p("whatsapp pe ravi ko video call karo").type.name() + "|" + p("whatsapp pe ravi ko video call karo").target + "|" + p("whatsapp pe ravi ko video call karo").message);
         assertEquals("ravi|hi", p("whatsapp lo ravi ki hi pampu").target + "|" + p("whatsapp lo ravi ki hi pampu").message);
     }
+
+    @Test
+    public void theNthOneOnScreenAndTypingInTheSearchBarInHindiAndTelugu() {
+        assertEquals("PLAY_ITEM|2", p("dusra wala kholo").type.name() + "|" + p("dusra wala kholo").target);
+        assertEquals("PLAY_ITEM|3", p("teesra wala chalao").type.name() + "|" + p("teesra wala chalao").target);
+        assertEquals("PLAY_ITEM|2", p("rendodi play cheyi").type.name() + "|" + p("rendodi play cheyi").target);
+        assertEquals("1|video", p("pehla video chalao").target + "|" + p("pehla video chalao").message);
+        assertEquals("TYPE_IN|search|biryani", p("search bar mein biryani likho").type.name() + "|" + p("search bar mein biryani likho").target + "|" + p("search bar mein biryani likho").message);
+        assertEquals("shoes", p("search mein shoes type karo").message);
+    }
 }
