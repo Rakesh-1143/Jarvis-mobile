@@ -216,4 +216,14 @@ public class RoundFifteenTest {
         assertEquals("up", p("screen bright karo").target);
         assertEquals("down", p("screen dim karo").target);
     }
+
+    @Test
+    public void teluguPutOnAndTakeOffSettings() {
+        assertEquals("airplane mode|on", p("flight mode pettu").target + "|" + p("flight mode pettu").message);
+        assertEquals("dark mode|on", p("dark mode pettu").target + "|" + p("dark mode pettu").message);
+        assertEquals("battery saver|on", p("battery saver pettu").target + "|" + p("battery saver pettu").message);
+        assertEquals("hotspot|off", p("hotspot teeseyi").target + "|" + p("hotspot teeseyi").message);
+        assertEquals("bluetooth|off", p("bluetooth aapeyi").target + "|" + p("bluetooth aapeyi").message);
+        assertEquals("DND", p("dnd pettu").type.name());
+    }
 }

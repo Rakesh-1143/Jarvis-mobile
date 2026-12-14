@@ -187,6 +187,9 @@ final class Spoken {
             {"^(?:previous|mundu|munupati)\\s+(?:song|pata|paata|video)(?:\\s+(?:" + PUT + "|play\\s+" + DO + "))?$", "previous song"},
             {"^(?:(?:edaina|emaina|edoka|oka|manchi|konni)\\s+)?(?:music|song|songs|pata|paata|patalu|paatalu)\\s+(?:" + PUT + "|play\\s+" + DO + "|vinipinchu)$", "play music"},
             {"^(?!.*\\b(?:lo|on|in|pe)\\b)([a-z][a-z ]{1,30}?)\\s+(?:songs|song|patalu|paatalu|pata|paata)\\s+(?:" + PUT + "|play\\s+" + DO + "|vinipinchu)$", "play $1 songs"},
+            // "dark mode pettu", "hotspot teeseyi": put on / take off a setting
+            {"^(flight mode|airplane mode|dark mode|dnd|do not disturb|battery saver|power saver|hotspot|wifi|bluetooth|torch|mobile data|data|location|night light)\\s+(?:pettu|pettandi|veyyi|veyi|vey)$", "turn on $1"},
+            {"^(flight mode|airplane mode|dark mode|dnd|do not disturb|battery saver|power saver|hotspot|wifi|bluetooth|torch|mobile data|data|location|night light)\\s+(?:teeseyi|teesey|teeyi|teesivey|teesiveyi|aapu|apu|aapeyi|apey)$", "turn off $1"},
             // On/off: "torch on cheyyi", "bluetooth off chey", "dnd on cheyyi"
             {"^(.+?)\\s+(on|off)\\s+" + DO + "$", "turn $2 $1"},
             {"^(?:naa\\s+)?(?:location|lokeshan)\\s+(?:pampu|pampinchu|share cheyi)\\s+([a-z]+)\\s+" + TO + "$|^([a-z]+)\\s+" + TO + "\\s+(?:naa\\s+)?(?:location|lokeshan)\\s+(?:pampu|pampinchu|share cheyi)$", "send my location to $1$2"},
