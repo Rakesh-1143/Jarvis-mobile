@@ -447,6 +447,17 @@ public class RoundFourteenMotoTest {
         assertEquals("down", p("lower it").target);
     }
 
+    @Test public void loudnessStorageAndCopyingInHindi() {
+        assertEquals("up", p("awaaz bahut kam hai").target);
+        assertEquals("down", p("awaaz bahut zyada hai").target);
+        for (String s : new String[]{"storage full hai", "phone full ho gaya"}) assertEquals(s, VoiceCommand.Type.SETTINGS, p(s).type); // not a call
+        assertEquals(VoiceCommand.Type.SCREEN_LOOK, p("ye kya hai").type);
+        assertEquals(VoiceCommand.Type.SCREEN_LOOK, p("idi enti").type);
+        assertEquals("link", p("link copy karo").target);
+        assertEquals("number", p("number copy cheyi").target);
+        assertEquals(VoiceCommand.Type.TEXT_EDIT, p("isko copy karo").type);
+    }
+
     @Test public void powerSavingAndFreeingSpace() {
         VoiceCommand c = p("turn on power saving");
         assertEquals(VoiceCommand.Type.TOGGLE, c.type);
