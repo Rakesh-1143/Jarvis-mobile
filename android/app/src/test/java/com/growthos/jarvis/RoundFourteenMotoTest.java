@@ -113,5 +113,15 @@ public class RoundFourteenMotoTest {
     @Test public void dictationReachesTheMessage() {
         assertEquals("meet at 6", p("send a message to ravi saying meet at 5 no 6").message);
         assertEquals("im on my way", p("whatsapp ravi im late scratch that im on my way").message);
+        assertEquals("i will be there at 6", p("type i i will be there at 5 no 6").message);
+    }
+
+    @Test public void typeWithTheBoxNamedFirst() {
+        for (String s : new String[]{"type in the search box hotels near me", "search box mein hotels near me type karo", "type hotels near me in the search box"}) {
+            VoiceCommand c = p(s);
+            assertEquals(s, VoiceCommand.Type.TYPE_IN, c.type);
+            assertEquals(s, "search", c.target);
+            assertEquals(s, "hotels near me", c.message);
+        }
     }
 }
