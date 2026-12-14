@@ -795,4 +795,16 @@ public class RoundFifteenTest {
         }
         for (String w : new String[]{"call amma", "amma ko call karo", "connect my bluetooth speaker", "speaker volume badhao"}) assertTrue(w, !SpeakerAfterCall.asked(w));
     }
+
+    @Test
+    public void replyMissedCallsAndUnreadMessagesInHindiAndTelugu() {
+        VoiceCommand r = p("ravi ko reply karo ki ok");
+        assertEquals(VoiceCommand.Type.SEND_MESSAGE, r.type);
+        assertEquals("ravi", r.target);
+        assertEquals("ok", r.message);
+        assertEquals("main aa raha hoon", p("ravi kumar ko reply bhejo ki main aa raha hoon").message);
+        assertEquals("ok", p("ravi ki reply ivvu ok ani").message);
+        for (String w : new String[]{"koi missed call aaya", "missed calls unnaya", "kitne missed calls hain"}) assertEquals(w, VoiceCommand.Type.MISSED_CALLS, p(w).type);
+        for (String w : new String[]{"kitne unread messages hain", "how many unread messages"}) assertEquals(w, VoiceCommand.Type.READ_NOTIFICATIONS, p(w).type);
+    }
 }
