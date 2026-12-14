@@ -48,6 +48,13 @@ final class Hindi14 {
             {"^comments\\s+(?:kholo|khol do|dikhao|dikha do|open karo|chupinchu)$", "tap comments"},
             {"^(?:awaaz|awaz|aawaz|volume|sound)\\s+(?:bahut\\s+|bohot\\s+|thodi\\s+)?(?:kam|dheemi|dhimi|dheere|halki)\\s+(?:hai|he)$", "volume up"},
             {"^(?:awaaz|awaz|aawaz|volume|sound)\\s+(?:bahut\\s+|bohot\\s+|thodi\\s+)?(?:zyada|jyada|tez|tej|oonchi)\\s+(?:hai|he)$", "volume down"},
+            // "phone garam ho raha hai" was read as "call garam ho raha hai".
+            {"^(?:mera\\s+)?phone\\s+(?:bahut\\s+)?(?:garam|hot|heat)\\s+(?:ho raha hai|horaha hai|ho gaya hai|ho gaya|hai|he)$", "battery temperature"},
+            {"^(?:mera\\s+)?phone\\s+(?:kahan|kaha|kidhar)\\s+(?:hai|he)$|^(?:mera\\s+)?phone\\s+(?:dhundo|dhoondo|dhund do|dhoondh do|find karo)$|^naa\\s+phone\\s+ekkada\\s+undi$", "find my phone"},
+            {"^phone\\s+(?:restart|reboot)\\s+(?:karo|kar do|kardo|cheyi|cheyyi)$", "open the power menu"},
+            {"^phone\\s+(?:ka|ki|ke)\\s+(?:volume|awaaz|awaz)\\s+(?:badhao|badha do|tez karo|zyada karo|full karo)$", "volume up"},
+            {"^phone\\s+(?:ka|ki|ke)\\s+(?:volume|awaaz|awaz)\\s+(?:kam karo|kam kar do|ghatao|ghata do|dheere karo)$", "volume down"},
+            {"^(?:kya\\s+)?phone\\s+(?:full\\s+)?charge\\s+(?:ho gaya|hua|ho gaya hai)(?:\\s+kya)?$", "battery level"},
             {"^(?:phone\\s+(?:ka\\s+)?)?(?:storage|memory|phone)\\s+full\\s+(?:hai|he|ho gaya|ho gaya hai|ho gayi|ayindi)$", "open storage settings"},
             {"^(?:ye|yeh|ya)\\s+kya\\s+(?:hai|he)$|^idi\\s+(?:enti|emiti)$", "what is this"},
             {"^(?:ye\\s+|yeh\\s+)?(link|number|address|email|mail id|otp|code|text)\\s+copy\\s+(?:karo|kar do|kardo|kar lo|cheyi|cheyyi|chey)$", "copy the $1"},

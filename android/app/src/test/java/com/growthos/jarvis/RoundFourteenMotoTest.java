@@ -458,6 +458,16 @@ public class RoundFourteenMotoTest {
         assertEquals(VoiceCommand.Type.TEXT_EDIT, p("isko copy karo").type);
     }
 
+    @Test public void phoneSentencesInHindiAreNotCalls() {
+        String[][] cases = {
+            {"phone garam ho raha hai", "BATTERY"}, {"phone kahan hai", "FIND_PHONE"}, {"phone dhundo", "FIND_PHONE"},
+            {"naa phone ekkada undi", "FIND_PHONE"}, {"phone restart karo", "PHONE_ACTION"}, {"phone ka volume badhao", "VOLUME"},
+            {"phone ki awaaz kam karo", "VOLUME"}, {"phone charge ho gaya kya", "BATTERY"},
+            {"phone band karo", "CALL_CONTROL"}, {"phone lock karo", "LOCK"}, {"phone ravi", "CALL"},
+        };
+        for (String[] k : cases) assertEquals(k[0], k[1], p(k[0]).type.name());
+    }
+
     @Test public void powerSavingAndFreeingSpace() {
         VoiceCommand c = p("turn on power saving");
         assertEquals(VoiceCommand.Type.TOGGLE, c.type);
