@@ -351,4 +351,21 @@ public class RoundFifteenTest {
         assertEquals("spotify", p("open spot if i").target);
         assertEquals("blue tooth is broken", p("send ravi a message saying blue tooth is broken").message); // a message keeps its words
     }
+
+    @Test
+    public void birthdaysAndAnniversariesAreRememberedInEnglishHindiAndTelugu() {
+        for (String[] c : new String[][] {
+                {"my birthday is on 5 march", "my birthday is 5 march"},
+                {"my anniversary is june 12", "my anniversary is june 12"},
+                {"mera birthday 5 march ko hai", "my birthday is 5 march"},
+                {"meri anniversary 12 june ko hai", "my anniversary is 12 june"},
+                {"naa birthday march 5", "my birthday is march 5"}}) {
+            assertEquals(c[0], "REMEMBER", p(c[0]).type.name());
+            assertEquals(c[0], c[1], p(c[0]).message);
+        }
+        assertEquals("my birthday", p("mera birthday kab hai").target);
+        assertEquals("my birthday", p("naa birthday eppudu").target);
+        assertEquals("amma birthday", p("amma birthday eppudu").target);
+        assertEquals("UNKNOWN", p("my birthday is today").type.name()); // not a date, so nothing to save
+    }
 }

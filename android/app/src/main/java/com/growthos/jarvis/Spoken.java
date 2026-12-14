@@ -279,6 +279,7 @@ final class Spoken {
             {"^notifications?\\s+(?:clear|teesey|teeseyi)\\s*" + DO + "?$", "clear all notifications"},
             // Recall: "naa keys ekkada", "amma birthday eppudu"
             {"^(?:naa\\s+|na\\s+)?(.+?)\\s+ekkada(?:\\s+(?:unnayi|unnai|undi|pettanu|petta))?$", "where are my $1"},
+            {"^(?:naa|na)\\s+(birthday|anniversary)\\s+(?:eppudu|yeppudu|epudu)(?:\\s+(?:undi|vastundi))?$", "when is my $1"},
             {"^(?:naa\\s+|na\\s+)?(.+?\\s+(?:birthday|anniversary))\\s+(?:eppudu|yeppudu)$", "when is my $1"},
             // Spending: "lunch ki 200 kharchu", "petrol ki 500 pettanu", "ivvala entha kharchu ayyindi"
             {"^(.+?)\\s+(?:ki|ku|kosam)\\s+(\\d{1,7}(?:\\.\\d{1,2})?)\\s*(?:rupees|rs)?\\s+(?:kharchu|karchu|kharchayindi|kharchu ayyindi|pettanu|ichanu|katti|kattanu)(?:\\s+ayyindi)?$", "spent $2 on $1"},
