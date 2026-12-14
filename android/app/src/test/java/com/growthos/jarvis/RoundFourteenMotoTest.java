@@ -138,6 +138,15 @@ public class RoundFourteenMotoTest {
         assertEquals("hide_keyboard", p("keyboard band karo").target);
         assertEquals("battery saver", p("power saving band karo").target);
         assertEquals(VoiceCommand.Type.CLOSE_APP, p("instagram band karo").type);
+        assertEquals("last_app", p("open the last app").target);
+        assertEquals(VoiceCommand.Type.OPEN_APP, p("take me to the play store").type); // not directions to a shop
+        VoiceCommand i = p("install the hotstar app");
+        assertEquals("play store", i.target);
+        assertEquals("hotstar", i.message);
+        assertEquals(VoiceCommand.Type.TAP, p("download this photo").type);
+        assertFalse("play store".equals(p("download this app").target));
+        assertEquals(VoiceCommand.Type.NOTIFICATIONS, p("expand notifications").type);
+        assertEquals(VoiceCommand.Type.READ_NOTIFICATIONS, p("show notifications").type);
     }
 
     @Test public void everydayHindiAndTeluguAnsweredOnThePhone() {
