@@ -113,6 +113,20 @@ public final class JarvisNotifications extends NotificationListenerService {
         return no.fullScreenIntent != null;
     }
 
+    /** Who the ringing call is from (words to say), or null when no call is ringing. */
+    static String ringingCaller() {
+        JarvisNotifications s = instance;
+        String key = ringingKey;
+        if (s == null || key == null) return null;
+        try {
+            StatusBarNotification[] all = s.getActiveNotifications(new String[]{key});
+            if (all == null || all.length == 0) return null;
+            Bundle x = all[0].getNotification().extras;
+            return ListenPolicy.caller(x == null ? "" : String.valueOf(x.getCharSequence(Notification.EXTRA_TITLE, "")),
+                    x == null ? "" : String.valueOf(x.getCharSequence(Notification.EXTRA_TEXT, "")));
+        } catch (Exception e) { ErrorLog.ignored("JarvisNotifications.ringingCaller", e); return null; }
+    }
+
     /** True when the ringing call's notification has answer/reject buttons Jarvis can press. */
     static boolean ringingCallActions() { return button("answer") != null; }
 

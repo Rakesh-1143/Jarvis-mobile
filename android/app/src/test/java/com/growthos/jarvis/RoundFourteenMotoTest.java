@@ -359,4 +359,15 @@ public class RoundFourteenMotoTest {
         for (String s : new String[]{"meri last photo dikhao", "show the last photo", "last photo dikhao"})
             assertEquals(s, "gallery", p(s).target);
     }
+
+    @Test public void whoIsCallingSaysTheRingingCaller() {
+        for (String s : new String[]{"who is calling", "who's calling me", "kaun call kar raha hai", "kiska call hai", "evaru call chestunnaru"}) {
+            VoiceCommand c = p(s);
+            assertEquals(s, VoiceCommand.Type.INFO, c.type);
+            assertEquals(s, "moto14:caller", c.target);
+        }
+        assertEquals(VoiceCommand.Type.MISSED_CALLS, p("who called me").type);
+        assertEquals("Boss, Ravi is calling. Say: answer the call, or reject the call.", Moto14.callerWords("Ravi"));
+        assertTrue(Moto14.callerWords(null).startsWith("Boss, no call is ringing"));
+    }
 }

@@ -61,6 +61,9 @@ final class Moto14 {
     /** "what does this mean", "iska matlab kya hai": the screen explained simply. */
     private static final Pattern EXPLAIN = Pattern.compile(LEAD + "(?:what does (?:this|that|it) (?:mean|say)|explain (?:this|that|it|this message|this screen|this page|this to me)(?: to me)?(?: simply| in simple words)?"
             + "|(?:ye|yeh|iska|is ka) (?:kya )?(?:matlab|meaning) (?:kya )?(?:hai|he)|(?:ye |yeh |)samjhao|idi ardham enti|deeni ardham enti|deeni meaning enti)(?: boss| jarvis| please)*$");
+    /** "who is calling", "kaun call kar raha hai": says who is ringing now, if a call is. */
+    private static final Pattern CALLER = Pattern.compile(LEAD + "(?:who(?: is|'s|s) (?:calling|ringing|on the line)(?: me)?(?: now)?|who is this calling|kaun call kar (?:raha|rahi) hai|kiska (?:call|phone) (?:hai|aa raha hai|aaya hai)"
+            + "|call (?:pe |par )?kaun hai|evaru call chestunnaru|call evaridi|evaru phone chestunnaru)(?: boss| jarvis| please)*$");
     static final String EXPLAIN_ASK = "Explain simply what this message or screen means, in 2 or 3 short spoken sentences.";
 
     /** {"INFO", "moto14:...", payload}, a screen look for "what can I do here", or null. */
@@ -68,7 +71,7 @@ final class Moto14 {
     private static final Pattern MAYBE = Pattern.compile("catch|miss|new|updat|remember|save|yaad|gurt|forget|delete|clear|remove|erase|next|do |do$|karu|karna|cheyali|kotta");
     /** Cheap gate for the screen looks below: they are short and hold one of these words. */
     private static final String[] LOOK_WORDS = {"scam", "fraud", "fake", "real", "safe", "legit", "spam", "genuine", "asli", "sahi", "nijam",
-            "reply", "answer", "respond", "back", "jawab", "likhu", "cheppali", "rayali", "mean", "explain", "matlab", "samjhao", "ardham"};
+            "reply", "answer", "respond", "back", "jawab", "likhu", "cheppali", "rayali", "mean", "explain", "matlab", "samjhao", "ardham", "call", "ringing", "phone"};
 
     private static String[] screenLook(String t) {
         if (t.length() > 48) return null;
@@ -78,6 +81,7 @@ final class Moto14 {
         if (SCAM.matcher(t).matches()) return new String[]{"SCREEN_LOOK", SCAM_ASK, ""};
         if (REPLY_IDEAS.matcher(t).matches()) return new String[]{"SCREEN_LOOK", REPLY_IDEAS_ASK, ""};
         if (EXPLAIN.matcher(t).matches()) return new String[]{"SCREEN_LOOK", EXPLAIN_ASK, ""};
+        if (CALLER.matcher(t).matches()) return new String[]{"INFO", "moto14:caller", ""};
         return null;
     }
 
@@ -96,9 +100,16 @@ final class Moto14 {
         return null;
     }
 
+    /** "Boss, Ravi is calling. Say answer the call or reject the call." when a call rings; null = none. */
+    static String callerWords(String who) {
+        return who == null ? "Boss, no call is ringing right now. Say: who called me, for the last calls."
+                : "Boss, " + who + " is calling. Say: answer the call, or reject the call.";
+    }
+
     /** Runs a "moto14:" job on the main thread. */
     static void run(WakeWordService s, String heard, String target, String payload, Runnable done) {
         String what = target.substring(7);
+        if (what.equals("caller")) { s.remember(heard, "who is calling"); s.say(callerWords(JarvisNotifications.ringingCaller()), done); return; }
         if (what.equals("catchup")) { s.remember(heard, "catch me up"); s.say(catchUp(s), done); return; }
         File f = new File(s.getFilesDir(), FILE);
         if (what.equals("forget")) {
