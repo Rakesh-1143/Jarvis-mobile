@@ -14,9 +14,9 @@ final class AskMissing {
     enum Kind { ALARM, TIMER, REMINDER, CANCEL_ALARM }
 
     private static final String END = "(?: (?:please|pls|plz|jarvis|boss|na|yaar|ji))*$";
-    private static final Pattern ALARM = Pattern.compile("^(?:(?:please|jarvis|hey jarvis) )*(?:(?:can you |could you )?(?:set|put|create|make|add|start)(?: me)? (?:an? |the |my )?(?:new )?alarm|alarm (?:laga ?do|lagao|laga dijiye|set karo|set kar do|lagana hai)|(?:ek )?alarm laga ?do|wake me(?: up)?|mujhe utha (?:dena|do))" + END);
-    private static final Pattern TIMER = Pattern.compile("^(?:(?:please|jarvis|hey jarvis) )*(?:(?:can you |could you )?(?:set|put|create|make|add|start)(?: me)? (?:an? |the |my )?(?:new )?timer|timer (?:set karo|set kar do|laga ?do|lagao|chalu karo|start karo|lagana hai)|(?:ek )?timer laga ?do)" + END);
-    private static final Pattern REMINDER = Pattern.compile("^(?:(?:please|jarvis|hey jarvis) )*(?:remind me|(?:can you |could you )?(?:set|create|make|add)(?: me)? (?:an? |the |my )?(?:new )?reminder|reminder (?:set karo|set kar do|laga ?do|lagao)|yaad dila ?(?:dena|do))" + END);
+    private static final Pattern ALARM = Pattern.compile("^(?:(?:please|jarvis|hey jarvis) )*(?:(?:can you |could you )?(?:set|put|create|make|add|start)(?: me)? (?:an? |the |my )?(?:new )?alarm|alarm (?:laga ?do|laga dena|lagao|laga dijiye|set karo|set kar do|lagana hai|pettu|pettandi|set cheyi|set cheyyi|set chey)|(?:ek )?alarm laga ?do|wake me(?: up)?|mujhe utha (?:dena|do))" + END);
+    private static final Pattern TIMER = Pattern.compile("^(?:(?:please|jarvis|hey jarvis) )*(?:(?:can you |could you )?(?:set|put|create|make|add|start)(?: me)? (?:an? |the |my )?(?:new )?timer|timer (?:set karo|set kar do|laga ?do|laga dena|lagao|chalu karo|start karo|lagana hai|pettu|pettandi|set cheyi|set chey|start cheyi)|(?:ek )?timer laga ?do)" + END);
+    private static final Pattern REMINDER = Pattern.compile("^(?:(?:please|jarvis|hey jarvis) )*(?:remind me|(?:can you |could you )?(?:set|create|make|add)(?: me)? (?:an? |the |my )?(?:new )?reminder|reminder (?:set karo|set kar do|laga ?do|laga dena|lagao|pettu|set cheyi)|yaad dila ?(?:dena|do)|(?:naaku )?gurtu (?:cheyi|cheyyi|chey|cheyandi))" + END);
 
     /**
      * "cancel the alarm", "delete my alarm", "alarm cancel karo", "alarm hatao", "alarm teeseyi": which alarm is not said,
@@ -64,11 +64,12 @@ final class AskMissing {
         switch (k) {
             case ALARM:
                 if (a.startsWith("in ")) return "set an alarm " + a;
-                return "set an alarm for " + a.replaceFirst("^(?:for|at) ", "");
+                return "set an alarm for " + a.replaceFirst("^(?:for|at) ", "").replaceFirst(" (?:ki|ku|kii|gantalaki|gantalaku|gantaki)$", ""); // Telugu "6 ki"
             case TIMER:
                 return "set a timer for " + a.replaceFirst("^(?:for|in) ", "");
             default:
-                return "remind me " + a;
+                // Telugu "repu 7 ki gym ani" ("… that it's gym") finishes the sentence it was asked for.
+                return a.endsWith(" ani") ? a + " gurtu cheyi" : "remind me " + a;
         }
     }
 

@@ -2,6 +2,7 @@ package com.growthos.jarvis;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.assertNull;
 
 import org.junit.Test;
 
@@ -760,5 +761,18 @@ public class RoundFifteenTest {
         assertEquals("120", p("screen timeout 2 nimishalu pettu").target);
         assertEquals(VoiceCommand.Type.SCREEN_TIMEOUT, p("timeout 2 minute rakho").type);
         assertEquals(VoiceCommand.Type.SCREENSHOT, p("take a three finger screenshot").type);
+    }
+
+    @Test
+    public void aBareAlarmTimerOrReminderInHindiOrTeluguAsksForTheTime() {
+        assertEquals(AskMissing.Kind.ALARM, AskMissing.bare("alarm pettu"));
+        assertEquals(AskMissing.Kind.ALARM, AskMissing.bare("alarm laga dena"));
+        assertEquals(AskMissing.Kind.TIMER, AskMissing.bare("timer pettu"));
+        assertEquals(AskMissing.Kind.REMINDER, AskMissing.bare("gurtu cheyi"));
+        assertNull(AskMissing.bare("alarm pettu 6 ki"));
+        assertEquals("06:00", p(AskMissing.complete(AskMissing.Kind.ALARM, "6 ki")).target);
+        VoiceCommand r = p(AskMissing.complete(AskMissing.Kind.REMINDER, "repu 7 ki gym ani"));
+        assertEquals(VoiceCommand.Type.REMINDER_PLAN, r.type);
+        assertEquals("gym", r.message);
     }
 }
