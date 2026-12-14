@@ -849,4 +849,15 @@ public class RoundFifteenTest {
         assertEquals(VoiceCommand.Type.CALL, p("amma ki call cheyi").type);
         assertEquals(java.util.Arrays.asList("torch on", "alarm 6 ki pettu"), MultiTask.parts("torch on chesi alarm 6 ki pettu"));
     }
+
+    @Test
+    public void stickersLinksContactsAndThisAreSharedNotTextedAsWords() {
+        for (String w : new String[]{"ravi ko sticker bhejo", "ravi ki sticker pampu", "ravi ko gif bhejo"}) assertEquals(w, "sticker", p(w).message);
+        assertEquals("contact", p("ravi ko contact bhejo").message);
+        for (String w : new String[]{"ravi ko link bhejo", "ravi ki link pampu"}) assertEquals(w, VoiceCommand.Type.SHARE_LINK, p(w).type);
+        for (String w : new String[]{"ravi ko ye bhejo", "ravi ki idi pampu", "ravi ko yeh wala bhejo"}) assertEquals(w, VoiceCommand.Type.SHARE_SCREEN, p(w).type);
+        for (String w : new String[]{"ravi ko amma ka number bhejo", "ravi ki amma number pampu"}) assertEquals(w, "amma|ravi", p(w).message);
+        assertEquals("good morning", p("ravi ko good morning bhejo").message);
+        assertEquals("good morning", p("ravi ki good morning pampu").message);
+    }
 }

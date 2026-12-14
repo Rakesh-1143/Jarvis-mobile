@@ -164,7 +164,10 @@ final class Spoken {
             {"^(?:naa\\s+)?(location|live location|voice message|voice note|sticker|document)\\s+(.+?)\\s+" + TO + "\\s+" + SEND_ONLY + "$", "send my $1 to $2"},
             {"^(.+?)\\s+" + TO + "\\s+(?:naa\\s+)?(location|live location|voice message|voice note|sticker|document)\\s+" + SEND_ONLY + "$", "send my $2 to $1"},
             // "ravi ki photo pampu", "ravi ki video pampu": a photo or video is picked in the chat, never sent as the word.
-            {"^(?!\\d)(.+?)\\s+" + TO + "\\s+(?:whatsapp\\s+(?:lo|loki)\\s+)?(?:naa\\s+|na\\s+|oka\\s+)?(?:last\\s+|latest\\s+|chivari\\s+)?(photo|photos|pic|video|videos|selfie|file|pdf|contact)\\s+" + SEND_ONLY + "$", "send a $2 to $1"},
+            {"^(?!\\d)(.+?)\\s+" + TO + "\\s+(?:whatsapp\\s+(?:lo|loki)\\s+)?(?:naa\\s+|na\\s+|oka\\s+)?(?:last\\s+|latest\\s+|chivari\\s+)?(photo|photos|pic|video|videos|selfie|file|pdf|contact|sticker|gif)\\s+" + SEND_ONLY + "$", "send a $2 to $1"},
+            {"^(?!\\d)(.+?)\\s+" + TO + "\\s+(?:ee\\s+)?link\\s+" + SEND_ONLY + "$", "send the link to $1"},
+            {"^(?!\\d)(.+?)\\s+" + TO + "\\s+(?:idi|deenni|danni|ee message|ee photo)\\s+(?:" + SEND_ONLY + "|forward\\s+" + DO + ")$", "send this to $1"},
+            {"^(?!\\d)(.+?)\\s+" + TO + "\\s+([a-z]+)\\s+(?:number|contact)\\s+" + SEND_ONLY + "$", "send $2's number to $1"},
             {"^(?!\\d)(.+?)\\s+" + TO + "\\s+(?:ee\\s+|idi\\s+)?screenshot\\s+(?:teesi\\s+)?" + SEND_ONLY + "$", "send this screenshot to $1"},
             {"^(?!\\d)(.+?)\\s+" + TO + "\\s+(?:whatsapp\\s+(?:lo|loki)\\s+)?(.+?)(?:\\s+ani)?\\s+" + SEND_ONLY + "$", "send message to $1 saying $2"},
             {"^(?!\\d)(.+?)\\s+" + TO + "\\s+(?:whatsapp\\s+(?:lo|loki)\\s+)?(.+?)\\s+ani\\s+(?:cheppu|chepu|cheppandi)$", "send message to $1 saying $2"},
