@@ -61,6 +61,7 @@ public class CoreCommandsOnPhoneTest {
         assertTrue(PhoneStatus14.answer(ctx, "model").startsWith("Boss, this is a "));
         assertTrue(PhoneStatus14.answer(ctx, "net").startsWith("Boss, "));
         for (String w : new String[] {"sound", "dnd", "brightness", "chargetime", "slow", "heat"}) assertTrue(w, PhoneStatus14.answer(ctx, w).startsWith("Boss, "));
+        assertTrue(ContactNumber.answer(ctx, "zzqx nobody").startsWith("Boss, ")); // reads contacts on the phone without crashing
         assertTrue(PhoneActions.torchLevel(ctx, false).startsWith("Boss") || PhoneActions.torchLevel(ctx, false).startsWith("Torch"));
         PhoneActions.torch(ctx, false);
     }

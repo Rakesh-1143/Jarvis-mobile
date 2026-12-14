@@ -239,4 +239,18 @@ public class RoundFifteenTest {
         assertEquals("+3600", p("oka ganta tarvata gurtu cheyi").target);
         assertEquals("pani gurinchi", p("10 nimishala tarvata pani gurinchi gurtu cheyi").message);
     }
+
+    @Test
+    public void contactNumbersAreReadOutDigitByDigit() {
+        assertEquals("moto14:num|ravi", p("what's ravi's number").target + "|" + p("what's ravi's number").message);
+        assertEquals("ravi", p("show ravi's number").message);
+        assertEquals("amma", p("amma ka mobile number kya hai").message);
+        assertEquals("nanna", p("nanna phone number enti").message);
+        assertEquals("amma", p("tell me the number of amma").message);
+        assertTrue(!"moto14:num".equals(p("what's my number").target));
+        assertTrue(!"moto14:num".equals(p("service center ka number do").target)); // still asks the AI
+        assertEquals("9 8 7 6 5, 4 3 2 1 0", ContactNumber.digits("+91 98765 43210"));
+        assertEquals("1 0 0", ContactNumber.digits("100"));
+        assertEquals("not saved", ContactNumber.digits(""));
+    }
 }
