@@ -216,6 +216,7 @@ final class Spoken {
             {"^(?:ivvala\\s+|ippudu\\s+)?(?:weather|vatavaranam|climate|bayata)\\s+" + HOW_IS + "(?:\\s+(?:ivvala|ippudu))?$", "what's the weather"},
             {"^(?:repu|repo)\\s+varsham\\s+(?:padutunda|vastunda|padtunda|padutundaa|vasthunda)$", "will it rain tomorrow"},
             {"^(?:repu|repo)\\s+(?:weather|vatavaranam|climate)(?:\\s+" + HOW_IS + ")?$", "what's the weather tomorrow"},
+            {"^(?!(?:ivala|ivvala|repu|repo|ippudu|ee)\\b)([a-z]+)\\s+(?:lo\\s+)?(?:weather|vatavaranam)\\s+(?:enti|emiti|ela\\s+undi|cheppu|em\\s+undi)$", "what's the weather in $1"},
             {"^(?:ivvala\\s+)?varsham\\s+(?:padutunda|vastunda|padtunda|padutundaa|vasthunda)(?:\\s+ivvala)?$", "will it rain today"},
             // Photos: "selfie teesuko", "oka photo teeyi"
             {"^(?:oka\\s+)?selfie\\s+(?:teesuko|teesko|teeyi|tiyyi|tiyi|teeyandi|kottu)$", "take a selfie"},
@@ -237,6 +238,8 @@ final class Spoken {
             {"^(?:time|samayam|tym)\\s+(?:cheppu|chepu|entha)$", "what time is it"},
             {"^(?:ivala\\s+|ivvala\\s+)?(?:date|tedi|thedi)\\s+(?:cheppu|chepu)$", "what's the date"},
             {"^(?:oka\\s+)?joke\\s+(?:cheppu|chepu)$", "tell me a joke"},
+            {"^(?:ivala\\s+|ivvala\\s+|ee\\s+roju\\s+|ippudu\\s+)?(?:weather|vatavaranam)\\s+(?:enti|emiti|ela\\s+undi|cheppu|em\\s+undi)$", "what's the weather"},
+            {"^(?:repu|repo)\\s+(?:weather|vatavaranam)\\s+(?:enti|emiti|ela\\s+undi|ela\\s+untundi|cheppu|em\\s+undi)$", "what's the weather tomorrow"},
             {"^(?:ivala|ivvala|ee roju)\\s+(?:naa\\s+|na\\s+)?calendar\\s+lo\\s+(?:emundi|emi undi|em undi)$|^ivala\\s+(?:naaku\\s+|naku\\s+)?(?:em|emi)\\s+pani\\s+undi$", "what's on my calendar today"},
             {"^repu\\s+(?:naa\\s+|na\\s+)?calendar\\s+lo\\s+(?:emundi|emi undi|em undi)$|^repu\\s+(?:naaku\\s+|naku\\s+)?(?:em|emi)\\s+pani\\s+undi$", "what's on my calendar tomorrow"},
             {"^(?:kotha|new)\\s+(?:mail|email|mails|emails)\\s+(?:vachinda|vachaya|vacchinda|unnaya)$", "any new emails"},
@@ -343,6 +346,9 @@ final class Spoken {
     private static final Pattern NAAKU = Pattern.compile("^(?:naaku|naku)\\s+(?=\\d)");
     private static final Pattern WHATSAPP_LO = Pattern.compile("^(?:whatsapp|whats app)\\s+lo\\s+(?=.+?\\s+" + TO + "\\s+)(?!.*\\b(?:call|kall)\\b)"); // a WhatsApp call keeps "whatsapp"
 
+    /** Family words heard joined to "ki" ("to"): "ammaki", "nannaki", "akkaki", "tammudiki", "chelliki". */
+    private static final Pattern KIN_KI = Pattern.compile("\\b(amma|nanna|akka|anna|chelli|thatha|tatayya|ammamma|nanamma|bava|mama|atta|babai|pinni|vadina|maridi|bammardi)ki\\b");
+
     static String telugu(String t) {
         if (t == null) return "";
         String s = t;
@@ -352,6 +358,7 @@ final class Spoken {
         s = EVENING_AT.matcher(s).replaceAll("$1 pm");
         s = O_CLOCK_TE.matcher(s).replaceAll("$1 ki");
         s = SPACES.matcher(s).replaceAll(" ").trim();
+        s = KIN_KI.matcher(s).replaceAll("$1 ki").replaceAll("\\bt(h?)ammudiki\\b", "t$1ammudu ki"); // "ammaki call cheyi", "nannaki video call cheyi": "amma ki", "nanna ki"
         // "whatsapp lo ravi ki hi pampu": messages go by WhatsApp anyway, and "whatsapp lo" is not part of the name.
         s = WHATSAPP_LO.matcher(s).replaceFirst("");
         s = NAAKU.matcher(s).replaceFirst(""); // "naaku 6 ki alarm pettu": "for me" before a time adds nothing
