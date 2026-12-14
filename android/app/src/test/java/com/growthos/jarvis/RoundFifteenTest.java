@@ -568,4 +568,17 @@ public class RoundFifteenTest {
         FlipToSilence.Lift pocket = new FlipToSilence.Lift(); // never lay flat: walking around with it is not a pick-up
         for (int i = 0; i < 10; i++) assertTrue(!pocket.feed(3f, 7f, 5f));
     }
+
+    @Test
+    public void songsAskedForAfterOpeningAMusicAppPlayThereAndReelsInHindi() {
+        assertEquals(java.util.Arrays.asList("spotify kholo", "spotify pe arijit ke gaane lagao"), MultiTask.parts("spotify kholo aur arijit ke gaane lagao"));
+        assertEquals(java.util.Arrays.asList("open spotify", "play believer on spotify"), MultiTask.parts("open spotify and play believer"));
+        assertEquals(java.util.Arrays.asList("spotify open", "spotify lo telugu songs pettu"), MultiTask.parts("spotify open chesi telugu songs pettu"));
+        assertEquals(java.util.Arrays.asList("youtube kholo", "arijit ke gaane lagao"), MultiTask.parts("youtube kholo aur arijit ke gaane lagao"));
+        assertEquals(java.util.Arrays.asList("open spotify", "play the first one"), MultiTask.parts("open spotify and play the first one"));
+        assertEquals("instagram reels", p("reels dikhao").target);
+        assertEquals("instagram reels", p("instagram pe reels dikhao").target);
+        assertEquals("youtube shorts", p("shorts chalao").target);
+        assertEquals(2, MultiTask.parts("instagram kholo aur reels dikhao").size());
+    }
 }

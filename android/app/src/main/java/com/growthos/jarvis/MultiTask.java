@@ -75,6 +75,11 @@ final class MultiTask {
             String later = Automations.offLater(part, kinds.isEmpty() ? null : kinds.get(kinds.size() - 1)); // "… aur 5 minute baad band karo"
             if (later != null) part = later;
             VoiceCommand c = read(part);
+            // "spotify kholo aur arijit ke gaane lagao": songs asked for right after opening a music app play there, not on YouTube.
+            if (c.type == VoiceCommand.Type.SEARCH && c.loose && !kinds.isEmpty()) {
+                String[] there = inMusicApp(part, kinds.get(kinds.size() - 1));
+                if (there != null) { part = there[0]; c = read(part); }
+            }
             if (c.type == VoiceCommand.Type.UNKNOWN && verb != null && part.split(" ").length <= 3 && !STARTS_VERB.matcher(part).find()) {
                 VoiceCommand borrowed = read(verb + " " + part);
                 if (borrowed.type != VoiceCommand.Type.UNKNOWN) { part = verb + " " + part; c = borrowed; }
@@ -97,6 +102,21 @@ final class MultiTask {
         for (VoiceCommand k : kinds) if (k.type != VoiceCommand.Type.UNKNOWN) known++;
         if (out.size() < 2 || out.size() > MAX || known < 2) return none;
         return out;
+    }
+
+    private static final Pattern MUSIC_APP = Pattern.compile("^(?:spotify|jiosaavn|saavn|gaana|wynk|wynk music|youtube music|yt music|amazon music|apple music)$");
+
+    /** {the words, said in that app} when the step before opened a music app and these words play there; else null. */
+    static String[] inMusicApp(String part, VoiceCommand before) {
+        if (before == null || before.type != VoiceCommand.Type.OPEN_APP || !MUSIC_APP.matcher(before.target).matches()) return null;
+        String app = before.target;
+        String[] tries = part.matches("^(?:play|search|find|put on)\\b.*") ? new String[]{part + " on " + app}
+                : new String[]{app + " pe " + part, app + " lo " + part};
+        for (String w : tries) {
+            VoiceCommand c = VoiceCommand.parse(w);
+            if (c.type == VoiceCommand.Type.SEARCH && app.equals(c.target) && !c.loose) return new String[]{w};
+        }
+        return null;
     }
 
     /** One part, with "call me later" / "message us" read as not a job of its own. */
