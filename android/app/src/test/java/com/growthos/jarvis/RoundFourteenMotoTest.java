@@ -558,4 +558,16 @@ public class RoundFourteenMotoTest {
         // "How far is it now" has no place, so it isn't sent to the map.
         for (String s : new String[]{"ye kitna door hai", "abhi kitna door hai", "wo kitni door hai"}) assertEquals(s, VoiceCommand.Type.UNKNOWN, p(s).type);
     }
+
+    @Test public void pauseLikeAndShareInHindiAndTelugu() {
+        for (String s : new String[]{"pause karo", "video pause karo", "pause cheyi"}) assertEquals(s, "pause", p(s).target);
+        for (String s : new String[]{"play karo", "resume karo", "play cheyi"}) assertEquals(s, "play", p(s).target);
+        assertEquals("next", p("skip karo").target);
+        for (String[] x : new String[][]{{"like karo", "like"}, {"is video ko like karo", "like"}, {"subscribe karo", "subscribe"},
+                {"share karo", "share"}, {"video save karo", "save"}, {"full screen karo", "full screen"}, {"like", "like"}, {"subscribe", "subscribe"}}) {
+            VoiceCommand c = p(x[0]);
+            assertEquals(x[0], VoiceCommand.Type.TAP, c.type);
+            assertEquals(x[0], x[1], c.target);
+        }
+    }
 }

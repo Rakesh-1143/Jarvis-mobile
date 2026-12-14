@@ -77,6 +77,8 @@ final class Hindi14 {
             {"^ghar\\s+(?:jaane|jane|pahunchne|pahuchne|pohochne)\\s+(?:mein|me|main)\\s+kitna\\s+(?:time|samay|der|waqt)\\s+(?:lagega|lagta hai|lagegi|lag jayega)$|^ghar\\s+(?:kitni|kitna)\\s+(?:door|dur)\\s+(?:hai|he)$|^intiki\\s+(?:entha|enta)\\s+(?:time|sepu|dooram|duram)(?:\\s+(?:padutundi|undi))?$", "how long to get home"},
             {"^(?!(?:ghar|ye|yeh|ya|wo|woh|vo|voh|abhi|ab|aur|kya|kitna|kitni|aap|tum|main|mai|hum|phone|battery|wahan|vahan|yahan|usse|isse)\\b)([a-z][a-z ]{1,28}?)\\s+(?:jaane|jane|pahunchne|pahuchne|pohochne)\\s+(?:mein|me|main)\\s+kitna\\s+(?:time|samay|der|waqt)\\s+(?:lagega|lagta hai|lagegi|lag jayega)$", "how long to reach $1"},
             {"^(?!(?:ghar|ye|yeh|ya|wo|woh|vo|voh|abhi|ab|aur|kya|kitna|kitni|aap|tum|main|mai|hum|phone|battery|wahan|vahan|yahan|usse|isse)\\b)([a-z][a-z ]{1,28}?)\\s+(?:kitni|kitna)\\s+(?:door|dur)\\s+(?:hai|he)$", "how far is $1"},
+            {"^(?:video\\s+|gaana\\s+|song\\s+|isko\\s+|ise\\s+|deenini\\s+)?(pause|play|resume|skip|mute|unmute)\\s+(?:karo|kar do|kardo|kar dijiye|cheyi|cheyyi|chey|cheyandi)$", "$1"},
+            {"^(?:video\\s+|is video\\s+|isko\\s+|ise\\s+|ye\\s+|yeh\\s+|ee video\\s+|deenini\\s+)?(?:ko\\s+)?(like|subscribe|share|save|full screen|fullscreen)\\s+(?:karo|kar do|kardo|kar dijiye|cheyi|cheyyi|chey|cheyandi)$", "tap $1"},
             {"^(?:ye|yeh|ya)\\s+kya\\s+(?:hai|he)$|^idi\\s+(?:enti|emiti)$", "what is this"},
             {"^(?:ye\\s+|yeh\\s+)?(link|number|address|email|mail id|otp|code|text)\\s+copy\\s+(?:karo|kar do|kardo|kar lo|cheyi|cheyyi|chey)$", "copy the $1"},
             {"^(?:isko|ise|ye|yeh|idi|deenini)\\s+copy\\s+(?:karo|kar do|kardo|kar lo|cheyi|cheyyi|chey)$", "copy this"},

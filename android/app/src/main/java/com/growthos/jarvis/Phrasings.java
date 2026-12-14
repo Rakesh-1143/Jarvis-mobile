@@ -41,6 +41,7 @@ final class Phrasings {
             {"^tell me the (?:date|day)(?:\\s+today)?$|^which date is (?:it|today)$|^(?:the\\s+)?date\\s+today$|^today'?s\\s+date$|^what\\s+date\\s+is\\s+(?:it|today)$", "what's the date"},
             {"^what day is it today$|^which day is (?:it|today)$", "what day is it"},
             {"^(?:is it going to|will it|is it gonna)\\s+rain\\s+(?:tomorrow|today|later|tonight|this evening)$", "will it rain today"},
+            {"^(like|subscribe|dislike)$", "tap $1"},
             {"^snooze (?:it|that|this)$", "snooze"},
             {"^where did i park(?:\\s+it)?$", "what did i tell you about parked"},
             {"^(?:turn|switch)\\s+off\\s+(?:the\\s+)?(?:silent|vibrate|vibration)(?:\\s+mode)?$|^(?:turn|switch)\\s+(?:the\\s+)?(?:sound|ringer)\\s+(?:back\\s+)?on$", "ringer normal"},
