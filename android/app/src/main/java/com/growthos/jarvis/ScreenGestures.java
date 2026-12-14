@@ -330,6 +330,28 @@ final class ScreenGestures {
         return copiedText(asks, lastCopied, android.os.SystemClock.elapsedRealtime() - lastCopiedAt);
     }
 
+    /** The text copied in the last 2 minutes, or null. */
+    static String freshCopy() { return copiedText(false, lastCopied, android.os.SystemClock.elapsedRealtime() - lastCopiedAt); }
+
+    private static final java.util.regex.Pattern CALL_IT = java.util.regex.Pattern.compile("^(?:it|that|this|(?:the copied|copied) (?:number|phone number|mobile number)|what i copied)$");
+    private static final java.util.regex.Pattern USE_IT = java.util.regex.Pattern.compile("^(?:open |search |find |look up )?(?:it|that|this|what i copied|(?:the )?copied (?:text|link|address|word|words|name|thing)|the (?:link|address))$");
+
+    /**
+     * "copy the number and call it", "copy the address and open it in maps", "search the copied text": "it" is what
+     * was just copied (in the last 2 minutes). Calls only a real phone number. The command itself when nothing fits.
+     */
+    static VoiceCommand useCopied(VoiceCommand c, String copied) {
+        if (c == null || copied == null || copied.trim().isEmpty()) return c;
+        String t = c.target == null ? "" : c.target.trim().toLowerCase(java.util.Locale.ROOT);
+        String m = c.message == null ? "" : c.message.trim().toLowerCase(java.util.Locale.ROOT);
+        if (c.type == VoiceCommand.Type.CALL && CALL_IT.matcher(t).matches()) {
+            String digits = copied.replaceAll("[^0-9+]", "");
+            return digits.replace("+", "").length() >= 6 && digits.length() <= 16 && copied.matches("[0-9+()\\-\\s.]+") ? new VoiceCommand(c.type, digits) : c;
+        }
+        if (c.type == VoiceCommand.Type.SEARCH && USE_IT.matcher(m).matches()) return new VoiceCommand(c.type, c.target, copied.trim());
+        return c;
+    }
+
     /** Pure part of copiedFor, for tests. */
     static String copiedText(boolean asksForCopy, String copied, long ageMs) {
         if (copied != null && ageMs >= 0 && ageMs < COPY_FRESH_MS) return copied;

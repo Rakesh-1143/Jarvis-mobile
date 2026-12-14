@@ -357,4 +357,20 @@ public class RoundFourteenMotoTest {
         assertEquals("Boss, Ravi is calling. Say: answer the call, or reject the call.", Moto14.callerWords("Ravi"));
         assertTrue(Moto14.callerWords(null).startsWith("Boss, no call is ringing"));
     }
+
+    @Test public void whatWasCopiedIsCalledOrSearched() {
+        VoiceCommand c = ScreenGestures.useCopied(p("call it"), "+91 98765 43210");
+        assertEquals(VoiceCommand.Type.CALL, c.type);
+        assertEquals("+919876543210", c.target);
+        assertEquals("it", ScreenGestures.useCopied(p("call it"), "see you at the hotel").target); // not a number: unchanged
+        assertEquals("it", ScreenGestures.useCopied(p("call it"), null).target);
+        assertEquals("this number", ScreenGestures.useCopied(new VoiceCommand(VoiceCommand.Type.CALL, "this number"), "98765 43210").target); // the screen's number
+        c = ScreenGestures.useCopied(p("open it in maps"), "MG Road, Bengaluru");
+        assertEquals(VoiceCommand.Type.SEARCH, c.type);
+        assertEquals("MG Road, Bengaluru", c.message);
+        assertEquals("hotel taj", ScreenGestures.useCopied(p("search it on google"), "hotel taj").message);
+        assertEquals("hotel taj", ScreenGestures.useCopied(p("search the copied text"), "hotel taj").message);
+        assertEquals("ravi", ScreenGestures.useCopied(p("call ravi"), "98765 43210").target);
+        assertEquals("cricket score", ScreenGestures.useCopied(p("search cricket score on google"), "x").message);
+    }
 }
