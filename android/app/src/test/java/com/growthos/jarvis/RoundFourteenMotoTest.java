@@ -942,4 +942,22 @@ public class RoundFourteenMotoTest {
         assertEquals("ravi", p("ravi ki malli call cheyi").target);
         assertEquals("CALL", p("ravi ki malli call cheyi").type.name());
     }
+
+    @Test
+    public void gstSumsAddedOrTakenOutWithoutTheInternet() {
+        for (String s : new String[] {"what's 18% gst on 5000", "18 percent gst on 5000", "5000 pe 18 gst", "5000 par 18 percent gst kitna hoga",
+                "5,000 plus 18% gst", "5000 ki meeda 18 gst entha"}) {
+            assertEquals(s, "moto14:gst", p(s).target);
+            assertEquals(s, "add|5000|18", p(s).message);
+        }
+        for (String s : new String[] {"5900 including 18% gst", "5900 mein 18 gst kitna hai", "remove 18% gst from 5900"}) {
+            assertEquals(s, "inc|5900|18", p(s).message);
+        }
+        assertEquals("add|1200|5", p("gst on 1200 at 5%").message);
+        assertEquals("Boss, 18% GST on 5000 is 900, so the total is 5900.", Gst.answer("add|5000|18"));
+        assertEquals("Boss, 5900 including 18% GST is 5000 plus 900 GST.", Gst.answer("inc|5900|18"));
+        assertEquals("Boss, 28% GST on 999 is 279.72, so the total is 1278.72.", Gst.answer("add|999|28"));
+        assertEquals(null, Gst.parse("what is gst"));
+        assertEquals(null, Gst.parse("5000 pe 180 gst"));
+    }
 }

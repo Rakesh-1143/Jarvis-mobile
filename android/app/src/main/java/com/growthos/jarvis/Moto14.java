@@ -110,6 +110,7 @@ final class Moto14 {
         if (t.contains("alarm")) { String[] a = repeatingAlarm(t); if (a != null) return a; }
         String[] busy = BusyReply.parse(t); if (busy != null) return busy; // "reject and send a message", "busy hoon bolo"
         String[] lang = AnswerLanguage.parse(t); if (lang != null) return lang; // "speak in hindi", "telugu lo matladu"
+        String[] gst = Gst.parse(t); if (gst != null) return gst; // "18% gst on 5000", "5900 including 18 gst"
         String[] st = PhoneStatus14.parse(t); if (st != null) return st; // "am i on wifi", "how much ram is free", "which phone is this"
         if (t.contains("torch") || t.contains("flashlight")) { // "dim the torch", "torch full karo" (Android 13+ phones with a dimmable torch)
             if (TORCH_LOW.matcher(t).matches()) return new String[]{"INFO", "moto14:torch", "low"};
@@ -138,6 +139,7 @@ final class Moto14 {
     static void run(WakeWordService s, String heard, String target, String payload, Runnable done) {
         String what = target.substring(7);
         if (what.equals("status")) { s.remember(heard, "phone status " + payload); s.say(PhoneStatus14.answer(s, payload), done); return; }
+        if (what.equals("gst")) { s.remember(heard, "gst sum"); s.say(Gst.answer(payload), done); return; }
         if (what.equals("busy")) { BusyReply.run(s, heard, payload, done); return; }
         if (what.equals("lang")) { s.remember(heard, "answer language " + payload); s.say(AnswerLanguage.set(s, payload), done); return; }
         if (what.equals("torch")) { s.remember(heard, "torch " + payload); s.say(PhoneActions.torchLevel(s, payload.equals("high")), done); return; }
