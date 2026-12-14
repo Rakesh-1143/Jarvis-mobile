@@ -640,4 +640,15 @@ public class RoundFourteenMotoTest {
         assertEquals(VoiceCommand.Type.OPEN_CHAT, loc.type);
         assertEquals("location", loc.message);
     }
+
+    @Test public void aPlainReminderAfterAWhile() {
+        for (String[] x : new String[][]{{"remind me in 10 minutes", "+600"}, {"remind me in an hour", "+3600"}, {"remind me after 2 hours", "+7200"},
+                {"10 minute baad yaad dilana", "+600"}, {"2 ghante baad yaad dilana", "+7200"}, {"5 baje yaad dilana", "05:00"}, {"yaad dila dena 5 baje", "05:00"}}) {
+            VoiceCommand c = p(x[0]);
+            assertEquals(x[0], VoiceCommand.Type.REMINDER, c.type);
+            assertEquals(x[0], x[1], c.target);
+            assertEquals(x[0], Reminders.NO_TASK, c.message);
+        }
+        assertEquals("drink water", p("remind me in 10 minutes to drink water").message);
+    }
 }
