@@ -445,4 +445,15 @@ public class RoundFifteenTest {
         assertEquals("hotspot", p("hotspot ka password kya hai").target);
         assertEquals("CALL", p("ravi ko call karo").type.name());
     }
+
+    @Test
+    public void sentencesAboutThePhoneAreNotCallsToSomeoneNamedLikeThem() {
+        for (String s : new String[] {"phone ko update karo", "phone silent at 10 pm", "phone lock in 5 minutes", "phone pe"})
+            assertTrue(s, !p(s).type.name().equals("CALL"));
+        assertEquals("BATTERY", p("phone charging lo undha").type.name());
+        assertEquals("speaker_on", p("phone speaker pe daalo").target);
+        assertEquals("speaker_on", p("speaker on karo").target);
+        assertEquals("CALL|ravi", p("phone ravi").type.name() + "|" + p("phone ravi").target);
+        assertEquals("CALL|ravi", p("phone ravi on speaker").type.name() + "|" + p("phone ravi on speaker").target);
+    }
 }

@@ -210,6 +210,8 @@ final class Hindi14 {
             {"^(?:ringtone|ring tone)\\s+(?:badlo|badal do|change karo|change cheyi|marchu|maarchu)$", "change ringtone", "ringtone|ring tone"},
             {"^(?:gallery|photos)?\\s*(?:mein|me|lo)?\\s*(?:last|aakhri|latest|chivari|new|nayi|naya)\\s+(?:photo|pic|picture|foto)\\s+(?:dikhao|dikha do|kholo|chupinchu|chupi|open cheyi|open karo)$", "show my last photo", "photo|pic|foto"},
             {"^hotspot\\s+(?:ka|ki)?\\s*password\\s+(?:kya hai|batao|bata do|dikhao|enti|cheppu)$", "open hotspot settings", "hotspot"},
+            {"^(?:phone|call|fone)\\s+(?:ko\\s+|ni\\s+)?(?:speaker|loudspeaker|loud speaker)\\s+(?:pe|par|mein|lo)\\s+(?:daalo|dalo|karo|kar do|rakho|pettu|veyyi|cheyi)$|^(?:speaker|loudspeaker)\\s+(?:on karo|chalu karo|on cheyi|pettu)$", "turn on speaker", "speaker"},
+            {"^(?:phone|mobile)\\s+(?:charging|charge)\\s+(?:lo\\s+)?(?:undha|unda|avtunda|avuthunda|ho raha hai kya|ho rha hai kya|ho raha hai|lag raha hai kya|lagi hai kya)$", "is my phone charging", "charg"},
             {"^(?!(?:home|ghar|office|school|college|bahar|andar|upar|neeche|niche|peeche|aage|wahan|vahan|yahan|kitchen|room|bazaar|market|mandir)\\b)([a-z][a-z ]{1,20}?)\\s+(?:mein|me|main|pe|par|lo ki|loki)\\s+(?:jao|jaao|chalo|chale jao|vellu|vello|vellandi)$", "open $1", "jao|jaao|chalo|vel"},
             {"^(?!(?:note|message|msg|email|mail|reminder|naam|kuch|ye|yeh|wo|letter|ek)\\b)(.{1,40}?)\\s+(?:likho|likh do|type karo|type kar do|type cheyi|type chey)$", "type $1", "likh|type"},
             {"^(?:ye|yeh|ya)\\s+kya\\s+(?:hai|he)$|^idi\\s+(?:enti|emiti)$", "what is this"},

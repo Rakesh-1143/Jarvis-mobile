@@ -12,6 +12,9 @@ final class DeviceCommands {
     /** "phone kab tak chalega", "phone ki safai karo", "phone garam hai": a question about the phone, never a call. */
     private static final java.util.regex.Pattern NOT_A_CALLEE = java.util.regex.Pattern.compile(
             "^(?:ki|ka|ke|kab|kya|kyu|kyun|kaise|kitna|kitni|kitne|mein|garam|slow|hang|band|ni|ela|enduku|entha|bahut|bohot|itna|chal|chalu|safai|kharab|kaam|switch|swich|off|restart|reboot)(?:\\s|$)");
+    /** "phone ko update karo", "phone charging lo undha", "phone speaker pe daalo": a sentence about the phone, not "phone Ravi". */
+    private static final java.util.regex.Pattern PHONE_NOT_NAME = java.util.regex.Pattern.compile(
+            "(?:^|\\s)(?:karo|kar do|kardo|kar|cheyi|chey|cheyyi|cheyandi|undha|unda|undi|daalo|dalo|rakho|hai|ho|raha|rahi|pe|par|ko|lo|update|charging|charge|speaker|silent|lock|vibrate)(?:\\s|$)");
 
     private DeviceCommands() { }
 
@@ -282,7 +285,8 @@ final class DeviceCommands {
         m = VoiceCommand.TAP.matcher(t);
         if (m.matches()) return new VoiceCommand(VoiceCommand.Type.TAP, m.group(1).trim());
         m = VoiceCommand.CALL.matcher(t);
-        if (m.matches() && !m.group(1).matches("(?:me|back|later)") && !NOT_A_CALLEE.matcher(m.group(1)).find()) {
+        if (m.matches() && !m.group(1).matches("(?:me|back|later)") && !NOT_A_CALLEE.matcher(m.group(1)).find()
+                && !(t.startsWith("phone ") && PHONE_NOT_NAME.matcher(m.group(1)).find())) {
             String who = m.group(1).trim();
             // "call ravi in whatsapp" said some other way: a WhatsApp call only, never also a phone call.
             java.util.regex.Matcher wa = VoiceCommand.WA_WORD.matcher(who);
