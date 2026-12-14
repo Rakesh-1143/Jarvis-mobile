@@ -120,6 +120,8 @@ final class Hindi14 {
             {"^(about phone|developer options)\\s+(?:kholo|khol do|open karo|dikhao|open cheyi|chupinchu)$", "open $1 settings", "about|developer"},
             {"^(?:mera\\s+|meri\\s+)?(?:phone|mobile)\\s+(?:bahut\\s+|bohot\\s+|kaafi\\s+)?(?:slow|hang|atak|stuck)\\s+(?:hai|ho raha hai|ho gaya hai|ho gaya|chal raha hai|raha hai)$|^(?:phone|mobile)\\s+(?:ki|ka)\\s+speed\\s+(?:badhao|tez karo|fast karo)$|^(?:phone|mobile)\\s+fast\\s+karo$|^ram\\s+(?:clear|khali|saaf|free)\\s+karo$|^phone\\s+(?:slow|hang)\\s+(?:avutundi|aipoyindi|ayyindi)$", "is my phone slow", "slow|hang|atak|stuck|speed|fast|ram"},
             {"^(?:background|piche ke|peeche ke|saare|sare)\\s+apps?\\s+(?:band|close|clear)\\s+(?:karo|kar do|kardo|cheyi)$", "close all apps", "apps"},
+            {"^(?:call|mic|mike|microphone|meri awaaz|apni awaaz)\\s+(?:mute|band|off|bandh)\\s+(?:karo|kar do|kardo|cheyi)$", "mute my mic", "mute|band|off|bandh"},
+            {"^(?:call|mic|mike|microphone|meri awaaz|apni awaaz)\\s+(?:unmute|on|chalu|wapas on)\\s+(?:karo|kar do|kardo|cheyi)$", "unmute my mic", "unmute|on|chalu"},
             {"^(?!(?:home|ghar|office|school|college|bahar|andar|upar|neeche|niche|peeche|aage|wahan|vahan|yahan|kitchen|room|bazaar|market|mandir)\\b)([a-z][a-z ]{1,20}?)\\s+(?:mein|me|main|pe|par|lo ki|loki)\\s+(?:jao|jaao|chalo|chale jao|vellu|vello|vellandi)$", "open $1", "jao|jaao|chalo|vel"},
             {"^(?!(?:note|message|msg|email|mail|reminder|naam|kuch|ye|yeh|wo|letter|ek)\\b)(.{1,40}?)\\s+(?:likho|likh do|type karo|type kar do|type cheyi|type chey)$", "type $1", "likh|type"},
             {"^(?:ye|yeh|ya)\\s+kya\\s+(?:hai|he)$|^idi\\s+(?:enti|emiti)$", "what is this"},

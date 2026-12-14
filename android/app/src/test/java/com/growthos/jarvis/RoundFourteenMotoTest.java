@@ -829,4 +829,17 @@ public class RoundFourteenMotoTest {
         assertEquals("naatu naatu", p("naatu naatu paata play cheyyi").message);
         assertEquals("spotify", p("spotify lo arijit songs pettu").target);
     }
+
+    @Test
+    public void busyReplyAndMicMuteWords() {
+        for (String s : new String[] {"reject and send a message", "reject the call and text them", "busy hoon bolo", "bolo ki main busy hoon", "nenu busy ani cheppu", "reject with message"})
+            assertEquals(s, BusyReply.DEFAULT, p(s).message);
+        assertEquals("I'm driving", p("reject the call and say i'm driving").message);
+        assertEquals("end", p("cut the call").target);
+        assertEquals("UNKNOWN", p("say hello").type.name());
+        assertEquals("mute", p("call mute karo").target);
+        assertEquals("mute", p("mic band karo").target);
+        assertEquals("unmute", p("mic on karo").target);
+        assertEquals("mute", p("mute the call").target);
+    }
 }
