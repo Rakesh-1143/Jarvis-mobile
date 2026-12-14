@@ -860,4 +860,15 @@ public class RoundFifteenTest {
         assertEquals("good morning", p("ravi ko good morning bhejo").message);
         assertEquals("good morning", p("ravi ki good morning pampu").message);
     }
+
+    @Test
+    public void sendRaviAPhotoOrThisWithThePersonFirst() {
+        for (String w : new String[]{"text ravi the photo", "message ravi a photo", "whatsapp ravi a photo"}) {
+            assertEquals(w, VoiceCommand.Type.OPEN_CHAT, p(w).type);
+            assertEquals(w, "photo", p(w).message);
+        }
+        assertEquals("sticker", p("send ravi a sticker").message);
+        assertEquals("voice", p("send ravi a voice note").message);
+        for (String w : new String[]{"send ravi this", "send ravi the screenshot", "send ravi this photo"}) assertEquals(w, VoiceCommand.Type.SHARE_SCREEN, p(w).type);
+    }
 }
