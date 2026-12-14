@@ -775,4 +775,14 @@ public class RoundFifteenTest {
         assertEquals(VoiceCommand.Type.REMINDER_PLAN, r.type);
         assertEquals("gym", r.message);
     }
+
+    @Test
+    public void aRideHomeAndACabToAPlaceInHindi() {
+        for (String w : new String[]{"i need a ride home", "get me a cab home", "ghar ke liye cab book karo", "ghar jaane ke liye cab book karo"}) {
+            assertEquals(w, VoiceCommand.Type.RIDE, p(w).type);
+            assertEquals(w, "home", p(w).message);
+        }
+        assertEquals("station", p("station tak auto bulao").message);
+        assertEquals("airport", p("airport ke liye taxi mangao").message);
+    }
 }

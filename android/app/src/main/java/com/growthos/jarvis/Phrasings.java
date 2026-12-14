@@ -60,6 +60,7 @@ final class Phrasings {
             {"^do\\s+i\\s+have\\s+(?:a|any)\\s+(?:meeting|meetings)\\s+today$", "what's on my calendar today"},
             {"^snooze (?:it|that|this)$", "snooze"},
             {"^where did i park(?:\\s+it)?$", "what did i tell you about parked"},
+            {"^(?:i need|i want|get me|book me|call me)\\s+(?:a\\s+)?(?:ride|cab|taxi|uber|ola)\\s+(?:back\\s+)?home$", "book a cab to home"},
             {"^(?:who|whose)\\s+(?:called me last|was the last call|was my last call|called last)$|^who was the last (?:person )?(?:to call|who called) me$", "who called me"},
             // "take a screenshot and share it on whatsapp": the screen's picture, then the share list (the person picks who).
             {"^(?:take|capture|grab)\\s+(?:a\\s+)?screen ?shot\\s+and\\s+(?:send|share)\\s+it(?:\\s+(?:on|via|in|through|to)\\s+(?:whatsapp|instagram|telegram|gmail|mail|email))?$", "share this screenshot"},
