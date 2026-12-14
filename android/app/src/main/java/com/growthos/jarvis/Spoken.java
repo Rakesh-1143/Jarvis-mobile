@@ -39,7 +39,7 @@ final class Spoken {
     private static final String SECONDS = "(?:sekanlu|seconds?|secs?)";
 
     /** Strong Telugu words; "ki" or "lo" alone are not enough (they could be English names). */
-    private static final Pattern TELUGU = Pattern.compile("\\b(?:cheyyi|cheyi|chey|cheyyu|cheyandi|cheyyandi|pettu|pettandi|aapu|apu|aapandi|aapey|theeyi|teeyi|tiyyi|thiyyi|teesuko|teesko|"
+    private static final Pattern TELUGU = Pattern.compile("\\b(?:cheyyi|cheyi|chey|cheyyu|cheyandi|cheyyandi|pettu|pettandi|aapu|apu|aapandi|aapey|theeyi|teeyi|tiyyi|thiyyi|teesuko|teesko|unna|unnanu|padukuntunna|padukuntunnanu|nidrapotunna|"
             + "chadhuvu|chaduvu|chadavu|chadivi|vinipinchu|pampu|pampandi|cheppu|penchu|pencu|thagginchu|tagginchu|vellu|vetuku|vethuku|entha|enta|ela|undi|vundi|"
             + "nimishalu|nimishala|gantalu|gantala|varsham|vatavaranam|dhanyavadalu|venakki|venaki|vinadam|vinatam|gurtu|chupinchu|choopinchu|"
             + "terichu|teruvu|ippudu|ivvala|ivala|poddunna|udayam|sayantram|saayantram|ratri|raatri|pata|paata|patalu|taruvati|taruvatha|"
@@ -200,6 +200,8 @@ final class Spoken {
             // Photos: "selfie teesuko", "oka photo teeyi"
             {"^(?:oka\\s+)?selfie\\s+(?:teesuko|teesko|teeyi|tiyyi|tiyi|teeyandi|kottu)$", "take a selfie"},
             {"^(?:oka\\s+)?(?:photo|foto|pic)\\s+(?:teesuko|teesko|teeyi|tiyyi|tiyi|teeyandi|kottu)$", "take a photo"},
+            {"^(?:nenu\\s+)?(?:meeting|class|exam)\\s+lo\\s+(?:unna|unnanu|unnaanu|vunna)$", "meeting mode for 1 hour"},
+            {"^(?:nenu\\s+)?(?:padukuntunna|padukuntunnanu|nidrapotunna|padukuntanu)$", "good night"},
             // Alarms: "6 ki alarm pettu", "alarm pettu 6 ki", "poddunna 6 ki alarm pettu"
             {"^(\\d{1,2}(?:[:. ]\\d{2})?(?:\\s*(?:am|pm))?)\\s*(?:" + TO + "|gantalaki|gantalaku)?\\s+alarm\\s+" + PUT + "$", "set alarm for $1"},
             {"^(?:(?:repu|repo|udayam|poddunna|poddune)\\s+)*alarm\\s+" + PUT + "\\s+(\\d{1,2}(?:[:. ]\\d{2})?(?:\\s*(?:am|pm))?)\\s*(?:" + TO + "|gantalaki|gantalaku)?$", "set alarm for $1"},

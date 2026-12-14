@@ -914,4 +914,21 @@ public class RoundFourteenMotoTest {
         assertEquals("06:00", p("naaku 6 ki alarm pettu").target);
         assertEquals("REMINDER", p("naku 6 gurtu cheyi").type.name());
     }
+
+    @Test
+    public void meetingFocusAndBedtimeModesEndByThemselvesOrByWord() {
+        for (String s : new String[] {"meeting mode", "turn on focus mode", "i'm in a meeting", "meeting mein hoon", "focus mode on karo", "nenu meeting lo unna"}) {
+            assertEquals(s, "QUIET_FOR", p(s).type.name());
+            assertEquals(s, "+60", p(s).message);
+        }
+        assertEquals("+120", p("i'm in a meeting for 2 hours").message);
+        for (String s : new String[] {"turn off focus mode", "meeting mode off", "the meeting is over", "meeting khatam ho gayi", "focus mode band karo"}) {
+            assertEquals(s, "DND", p(s).type.name());
+            assertEquals(s, "off", p(s).target);
+        }
+        assertEquals("on", p("bedtime mode on").target);
+        for (String s : new String[] {"i'm going to sleep", "sone ja raha hoon", "nenu padukuntunna"}) {
+            assertEquals(s, "daily12:night", p(s).target);
+        }
+    }
 }

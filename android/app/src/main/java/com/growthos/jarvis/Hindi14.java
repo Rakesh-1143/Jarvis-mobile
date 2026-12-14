@@ -141,6 +141,11 @@ final class Hindi14 {
             {"^(?:maine\\s+)?(?:meri\\s+)?(?:car|gaadi|gadi|bike|scooty)\\s+kahan\\s+park\\s+(?:ki|kiya|kari)\\s+(?:thi|tha|hai)$", "what did i tell you about parked"},
             {"^(?:ek\\s+|meri\\s+)?selfie\\s+(?:khincho|kheencho|khich lo|kheench lo|khinch do|nikalo|le lo|lelo)$", "take a selfie"},
             {"^(?:ek\\s+|meri\\s+)?(?:photo|foto|pic|tasveer|tasvir)\\s+(?:khincho|kheencho|khich lo|kheench lo|khinch do|nikalo|le lo|lelo)$", "take a photo"},
+            // Quiet modes: "meeting mein hoon", "focus mode on karo", "meeting khatam", "sone ja raha hoon"
+            {"^(?:main\\s+)?(?:meeting|class|exam)\\s+(?:mein|me|main)\\s+(?:hoon|hu|hun)$|^(?:meeting|focus|study|class)\\s+mode\\s+(?:on|chalu|shuru)\\s+(?:karo|kar do|kardo)$", "meeting mode for 1 hour"},
+            {"^(?:meeting|focus|study|class|bedtime|sleep)\\s+mode\\s+(?:off|band|bandh)\\s+(?:karo|kar do|kardo)$|^meeting\\s+(?:khatam|khatm|over)(?:\\s+(?:ho\\s+gayi|ho\\s+gaya|hui|hai))?$", "turn off do not disturb"},
+            {"^(?:bedtime|sleep)\\s+mode\\s+(?:on|chalu)\\s+(?:karo|kar do|kardo)$", "turn on do not disturb"},
+            {"^(?:main\\s+|mai\\s+)?(?:sone|so ne)\\s+(?:ja|jaa)\\s+(?:raha|rahi)\\s+(?:hoon|hu|hun)$", "good night"},
             {"^(?!(?:home|ghar|office|school|college|bahar|andar|upar|neeche|niche|peeche|aage|wahan|vahan|yahan|kitchen|room|bazaar|market|mandir)\\b)([a-z][a-z ]{1,20}?)\\s+(?:mein|me|main|pe|par|lo ki|loki)\\s+(?:jao|jaao|chalo|chale jao|vellu|vello|vellandi)$", "open $1", "jao|jaao|chalo|vel"},
             {"^(?!(?:note|message|msg|email|mail|reminder|naam|kuch|ye|yeh|wo|letter|ek)\\b)(.{1,40}?)\\s+(?:likho|likh do|type karo|type kar do|type cheyi|type chey)$", "type $1", "likh|type"},
             {"^(?:ye|yeh|ya)\\s+kya\\s+(?:hai|he)$|^idi\\s+(?:enti|emiti)$", "what is this"},
