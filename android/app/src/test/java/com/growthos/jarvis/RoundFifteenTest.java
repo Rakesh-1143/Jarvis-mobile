@@ -193,6 +193,7 @@ public class RoundFifteenTest {
             assertEquals(s, "WEATHER|", p(s).type.name() + "|" + p(s).target); // "batao" is not a city
         }
         assertEquals("tomorrow", p("kal ka mausam batao").message);
+        assertEquals("", p("weather kya hoga").target);
         assertEquals("delhi", p("delhi ka weather batao").target);
         assertEquals("mumbai", p("mumbai mein mausam kaisa hai").target);
         assertEquals("TIME", p("time cheppu").type.name());

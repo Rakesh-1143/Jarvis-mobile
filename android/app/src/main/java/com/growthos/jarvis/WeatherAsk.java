@@ -56,7 +56,9 @@ final class WeatherAsk {
             "send", "share", "type", "say", "speak", "write", "post", "add", "remove", "delete", "save", "note", "remind", "explain", "describe",
             // messages and languages, not places: "whatsapp mom weather tomorrow", "weather in hindi"
             "message", "msg", "sms", "whatsapp", "email", "mail", "ping", "ask", "reply", "forward", "translate", "meaning", "word", "words",
-            "hindi", "telugu", "tamil", "kannada", "malayalam", "marathi", "bengali", "gujarati", "urdu", "english", "space", "solar"));
+            "hindi", "telugu", "tamil", "kannada", "malayalam", "marathi", "bengali", "gujarati", "urdu", "english", "space", "solar",
+            // Hindi and Telugu asking words: "weather kya hoga", "weather entha" are not places
+            "batao", "bata", "bolo", "kaisa", "kaisi", "kya", "hai", "hoga", "hogi", "rahega", "rahegi", "sunao", "dikhao", "cheppu", "chepu", "ela", "undi", "entha"));
 
     /** The WEATHER command for an everyday weather question, else null. */
     static VoiceCommand parse(String text) {
