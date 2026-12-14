@@ -880,4 +880,22 @@ public class RoundFifteenTest {
         }
         for (String w : new String[]{"turn off driving mode", "driving mode off karo", "i'm done driving"}) assertEquals(w, "voice13:aloud_off", p(w).target);
     }
+
+    @Test public void flipForDoNotDisturbTurnsOnAndOffByVoiceAndByLayingThePhoneDown() {
+        for (String on : new String[]{"turn on flip for dnd", "enable flip to do not disturb", "flip for dnd on karo", "turn on face down for dnd"})
+            assertEquals(on, "moto14:flipdnd|on", p(on).target + "|" + p(on).message);
+        assertEquals("moto14:flipdnd|off", p("turn off flip for do not disturb").target + "|" + p("turn off flip for do not disturb").message);
+        assertEquals("moto14:flipdnd|off", p("flip for dnd band karo").target + "|" + p("flip for dnd band karo").message);
+        assertNull(FlipForDnd.parse("flip a coin"));
+        FlipForDnd.Flips f = new FlipForDnd.Flips();
+        assertEquals(0, f.feed(-9.6f, 0));
+        assertEquals(0, f.feed(-9.6f, 1500)); // turned over in the hand: not yet
+        assertEquals(1, f.feed(-9.7f, 2100)); // lying face down: Do Not Disturb on
+        assertEquals(0, f.feed(-9.7f, 5000)); // only once
+        assertEquals(0, f.feed(2f, 6000));
+        assertEquals(-1, f.feed(5f, 6800)); // picked up: off again
+        assertEquals(0, f.feed(9.8f, 9000));
+        FlipForDnd.Flips g = new FlipForDnd.Flips();
+        g.feed(-9.6f, 0); assertEquals(0, g.feed(-1f, 1900)); assertEquals(0, g.feed(-9.6f, 2100)); // lifted before 2 s: starts over
+    }
 }

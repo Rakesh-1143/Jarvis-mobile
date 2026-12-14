@@ -69,6 +69,8 @@ public class CoreCommandsOnPhoneTest {
         TwistCamera.set(ctx, true); // the twist watch starts and stops cleanly, or says the phone has no turning sensor
         TwistCamera.set(ctx, false);
         assertTrue(MotoGestures.words(WakeWordService.prefs(ctx)).contains("chop for torch is off"));
+        FlipForDnd.set(ctx, true); assertTrue(WakeWordService.prefs(ctx).getBoolean(FlipForDnd.KEY, false));
+        FlipForDnd.set(ctx, false); assertTrue(MotoGestures.words(WakeWordService.prefs(ctx)).contains("flip for do not disturb is off"));
         String next = Extras.nextAlarmClock(ctx); // the phone's next alarm, or none
         assertTrue(next == null || next.matches("\\d{1,2}:\\d{2} [ap]m"));
         assertTrue(PhoneActions.torchLevel(ctx, false).startsWith("Boss") || PhoneActions.torchLevel(ctx, false).startsWith("Torch"));

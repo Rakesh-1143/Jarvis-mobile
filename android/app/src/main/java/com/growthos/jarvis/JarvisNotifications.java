@@ -20,16 +20,17 @@ import java.util.regex.Pattern;
 public final class JarvisNotifications extends NotificationListenerService {
     private static volatile JarvisNotifications instance;
 
-    @Override public void onListenerConnected() { instance = this; ChopTorch.start(this); TwistCamera.start(this); }
+    @Override public void onListenerConnected() { instance = this; ChopTorch.start(this); TwistCamera.start(this); FlipForDnd.start(this); }
     @Override public void onListenerDisconnected() {
         if (instance == this) instance = null;
         ChopTorch.stop(this);
         TwistCamera.stop(this);
+        FlipForDnd.stop(this);
         // Android unbinds a listener now and then; without this, reading and call announcements stop silently.
         // Not when the user turned access off (then it stays off).
         if (isOn(this)) rebind(this);
     }
-    @Override public void onDestroy() { if (instance == this) instance = null; ChopTorch.stop(this); TwistCamera.stop(this); super.onDestroy(); }
+    @Override public void onDestroy() { if (instance == this) instance = null; ChopTorch.stop(this); TwistCamera.stop(this); FlipForDnd.stop(this); super.onDestroy(); }
 
     static boolean isOn(Context c) {
         String on = Settings.Secure.getString(c.getContentResolver(), "enabled_notification_listeners");

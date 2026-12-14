@@ -114,6 +114,7 @@ final class Moto14 {
         String[] numSend = ContactNumber.parseSend(t); if (numSend != null) return numSend; // "send ravi's number to amma"
         String[] num = ContactNumber.parse(t); if (num != null) return num; // "what's ravi's number", "ravi ka number batao"
         String[] flip = FlipToSilence.parse(t); if (flip != null) return flip; // "turn off flip to silence"
+        String[] flipDnd = FlipForDnd.parse(t); if (flipDnd != null) return flipDnd; // "turn on flip for dnd"
         String[] chop = ChopTorch.parse(t); if (chop != null) return chop; // "turn on chop for torch"
         String[] twist = TwistCamera.parse(t); if (twist != null) return twist; // "turn on twist for camera"
         String[] moves = MotoGestures.parse(t); if (moves != null) return moves; // "which gestures are on"
@@ -154,6 +155,7 @@ final class Moto14 {
         if (what.equals("caller")) { s.remember(heard, "who is calling"); s.say(callerWords(JarvisNotifications.ringingCaller()), done); return; }
         if (what.equals("gestures")) { s.remember(heard, "which gestures are on"); s.say(MotoGestures.words(WakeWordService.prefs(s)), done); return; }
         if (what.equals("twist")) { s.remember(heard, "twist for camera " + payload); s.say(TwistCamera.set(s, payload.equals("on")), done); return; }
+        if (what.equals("flipdnd")) { s.remember(heard, "flip for dnd " + payload); s.say(FlipForDnd.set(s, payload.equals("on")), done); return; }
         if (what.equals("chop")) { s.remember(heard, "chop for torch " + payload); s.say(ChopTorch.set(s, payload.equals("on")), done); return; }
         if (what.equals("lift")) { s.remember(heard, "pick up to stop ringing " + payload); s.say(FlipToSilence.setLift(s, payload.equals("on")), done); return; }
         if (what.equals("flip")) { s.remember(heard, "flip to silence " + payload); s.say(FlipToSilence.set(s, payload.equals("on")), done); return; }

@@ -23,7 +23,8 @@ final class MotoGestures {
         return "Boss, flip to silence is " + on(p.getBoolean(FlipToSilence.KEY, true))
                 + ", pick up to stop ringing is " + on(p.getBoolean(FlipToSilence.KEY_LIFT, true))
                 + ", chop for torch is " + on(p.getBoolean(ChopTorch.KEY, false))
-                + ", and twist for camera is " + on(p.getBoolean(TwistCamera.KEY, false))
+                + ", twist for camera is " + on(p.getBoolean(TwistCamera.KEY, false))
+                + ", and flip for do not disturb is " + on(p.getBoolean(FlipForDnd.KEY, false))
                 + ". Say turn on or turn off with the name.";
     }
 
