@@ -37,8 +37,25 @@ public final class AgentRules {
      */
     public static String appTask(String heard) {
         if (heard == null) return null;
-        Matcher m = APP_TASK.matcher(heard.toLowerCase(Locale.ROOT).replaceAll("[.!?,]+", " ").replaceAll("\\s+", " ").trim());
+        String t = heard.toLowerCase(Locale.ROOT).replaceAll("[.!?,]+", " ").replaceAll("\\s+", " ").trim();
+        String en = hindiTask(t);
+        Matcher m = APP_TASK.matcher(en != null ? en : t);
         return m.matches() ? m.group(1) : null;
+    }
+
+    /** Shopping and ride apps the agent can work in (also used by Hindi14 for "swiggy pe pizza order karo"). */
+    static final String SHOP_APPS = "uber|ola|rapido|blinkit|zepto|swiggy|instamart|zomato|bigbasket|amazon|flipkart|jiomart|dmart|myntra|meesho|bookmyshow|redbus|irctc|makemytrip";
+    private static final Pattern HINDI_TASK = Pattern.compile("^(" + SHOP_APPS + ")\\s+(?:pe|par|se|mein|me|lo|nundi|app se|app pe)\\s+(.{2,60}?)\\s+(order|book|mangwao|mangao|mangwa do|mangva do|mangwana hai|kharido|khareedo|buy)(?:\\s+(?:karo|kar do|kardo|karna hai|cheyi|chey|cheyyi|cheyandi))?$"
+            + "|^(.{2,60}?)\\s+(" + SHOP_APPS + ")\\s+(?:pe|par|se|lo|nundi)\\s+(order|book|mangwao|mangao|mangwa do|kharido|buy)(?:\\s+(?:karo|kar do|kardo|cheyi|chey))?$");
+
+    /** "swiggy pe pizza order karo", "pizza swiggy se mangwao", "zomato lo biryani order cheyi" in English: "order pizza on swiggy". */
+    static String hindiTask(String t) {
+        if (t == null || t.length() > 90 || !(t.contains("order") || t.contains("book") || t.contains("mang") || t.contains("kharid") || t.contains("khareed") || t.contains("buy"))) return null;
+        Matcher m = HINDI_TASK.matcher(t);
+        if (!m.matches()) return null;
+        String app = m.group(1) != null ? m.group(1) : m.group(5), item = m.group(1) != null ? m.group(2) : m.group(4), verb = m.group(1) != null ? m.group(3) : m.group(6);
+        item = item.replaceFirst("^(.+?)\\s+(?:ke liye|tak|ki|ku|varaku)\\s+(cab|taxi|auto|ride|bike|car)$", "a $2 to $1").replaceFirst("\\s+ke liye$", "").replaceFirst("^ek\\s+", "");
+        return (verb.equals("book") ? "book " : "order ") + item + " on " + app;
     }
 
     /** "start agent mode", "agent mode on", "agent mode chalu karo": the agent asks what to do (the words alone are no job). */

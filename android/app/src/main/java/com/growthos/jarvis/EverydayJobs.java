@@ -142,9 +142,10 @@ final class EverydayJobs {
             }
             case RIDE: {
                 String[][] apps = {{"uber", "com.ubercab"}, {"ola", "com.olacabs.customer"}, {"rapido", "com.rapido.passenger"}};
+                String[] named = rideApp(c.target, c.message); // "a cab to the airport on uber": Uber, to "the airport"
+                String want = named[0], dest = named[1];
                 String pick = null, pkg = null;
-                for (String[] a : apps) if ((c.target.isEmpty() || c.target.equals(a[0])) && installed(a[1])) { pick = a[0]; pkg = a[1]; break; }
-                String dest = c.message;
+                for (String[] a : apps) if ((want.isEmpty() || want.equals(a[0])) && installed(a[1])) { pick = a[0]; pkg = a[1]; break; }
                 Intent go;
                 if ("uber".equals(pick)) {
                     go = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://m.uber.com/ul/?action=setPickup&pickup=my_location"
@@ -154,11 +155,11 @@ final class EverydayJobs {
                 } else if (!dest.isEmpty()) { // no cab app: the route in Maps
                     go = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=" + android.net.Uri.encode(dest)));
                 } else go = null;
-                if (go == null) { s.say("Boss, " + (c.target.isEmpty() ? "no cab app" : c.target) + " isn't installed.", done); return; }
+                if (go == null) { s.say("Boss, " + (want.isEmpty() ? "no cab app" : want) + " isn't installed.", done); return; }
                 s.remember(heard, "ride " + (pick == null ? "maps" : pick) + " to " + dest);
                 AppOpener.open(s, go.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
                 String app = pick == null ? "Maps" : pick.substring(0, 1).toUpperCase(Locale.ROOT) + pick.substring(1);
-                s.say(pick == null ? "Boss, " + (c.target.isEmpty() ? "no cab app is" : c.target + " isn't") + " installed. Here's the route in Maps."
+                s.say(pick == null ? "Boss, " + (want.isEmpty() ? "no cab app is" : want + " isn't") + " installed. Here's the route in Maps."
                         : "Opening " + app + (dest.isEmpty() ? "" : " to " + dest) + ". " + ("uber".equals(pick) || dest.isEmpty() ? "" : "Say: type " + dest + " in the search bar. ") + "Check the fare and book it yourself, Boss.", done);
                 return;
             }
@@ -246,5 +247,15 @@ final class EverydayJobs {
     void sayNotRemembered(String what) {
         String thing = what.trim().replaceFirst("(?i)^(?:my|our)\\s+", "");
         s.say("Boss, you haven't told me your " + thing + " yet. Say: remember my " + thing + " is, and then it.", s::endInteraction);
+    }
+
+    private static final java.util.regex.Pattern RIDE_APP = java.util.regex.Pattern.compile("^(.*?)\\s*\\b(?:on|via|using|with|in|through|from)\\s+(uber|ola|rapido)(?:\\s+app)?$");
+
+    /** {app, destination}: the app named at the end of the destination ("airport on uber") wins when none was named. */
+    static String[] rideApp(String target, String message) {
+        String app = target == null ? "" : target, dest = message == null ? "" : message.trim();
+        java.util.regex.Matcher m = RIDE_APP.matcher(dest.toLowerCase(Locale.ROOT));
+        if (m.matches()) { if (app.isEmpty()) app = m.group(2); dest = dest.substring(0, m.group(1).length()).trim(); }
+        return new String[]{app, dest};
     }
 }

@@ -774,4 +774,20 @@ public class RoundFourteenMotoTest {
         assertEquals("ravi", p("whatsapp pe video call karo ravi ko").target);
         assertEquals("Boss, that's 100.", Calc.answer("25 times 4"));
     }
+
+    @Test
+    public void hindiShoppingAndRideJobsInPlainWords() {
+        assertEquals("order pizza on swiggy", AgentRules.appTask("swiggy pe pizza order karo"));
+        assertEquals("order pizza on swiggy", AgentRules.appTask("pizza swiggy se mangwao"));
+        assertEquals("book a cab to airport on uber", AgentRules.appTask("uber pe airport ke liye cab book karo"));
+        assertEquals("order biryani on zomato", AgentRules.appTask("zomato lo biryani order cheyi"));
+        assertEquals(null, AgentRules.hindiTask("swiggy kholo"));
+        assertEquals("pizza", p("swiggy pe pizza order karo").message);
+        assertEquals("RIDE", p("ola se station tak auto book karo").type.name());
+        String[] r = EverydayJobs.rideApp("", "the airport on uber");
+        assertEquals("uber", r[0]);
+        assertEquals("the airport", r[1]);
+        assertEquals("ola", EverydayJobs.rideApp("ola", "station")[0]);
+        assertEquals("the mall", EverydayJobs.rideApp("", "the mall")[1]);
+    }
 }

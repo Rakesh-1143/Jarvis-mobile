@@ -204,6 +204,8 @@ final class Hindi14 {
 
     static String rewrite(String t) {
         if (t == null || t.isEmpty()) return null;
+        String task = AgentRules.hindiTask(t); // "swiggy pe pizza order karo": "order pizza on swiggy"
+        if (task != null) return task;
         for (int i : RuleFirstChars.rulesFor(BY_FIRST, t)) {
             if (NEEDS[i] != null && !hasAny(t, NEEDS[i])) continue;
             Matcher m = PATTERNS[i].matcher(t);
