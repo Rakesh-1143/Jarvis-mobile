@@ -545,5 +545,9 @@ public class RoundFourteenMotoTest {
         assertEquals("flipkart", p("flipkart pe iphone search karo").target);
         assertEquals("petrol pump", p("maps mein petrol pump dhundo").message);
         assertEquals("play store", p("play store pe whatsapp dhundo").target);
+        VoiceCommand t = p("instagram lo virat search cheyi");
+        assertEquals("instagram", t.target);
+        assertEquals("virat", t.message);
+        assertEquals("amazon", p("amazon lo shoes vethuku").target);
     }
 }

@@ -204,6 +204,7 @@ final class Spoken {
             {"^navigate\\s+" + DO + "\\s+(.+?)\\s+" + TO + "$", "navigate to $1"},
             {"^youtube\\s+lo\\s+(.+?)\\s+(?:vetuku|vethuku|search\\s+" + DO + "|" + PUT + "|play\\s+" + DO + ")$", "play $1 on youtube"},
             {"^(spotify|youtube music|jiosaavn|saavn|gaana|wynk)\\s+lo\\s+(.+?)\\s+(?:" + PUT + "|play\\s+" + DO + "|vinipinchu)$", "play $2 on $1"},
+            {"^(amazon|flipkart|myntra|meesho|swiggy|zomato|instagram|maps|google maps|play store|playstore)\\s+lo\\s+(.+?)\\s+(?:vetuku|vethuku|search\\s+" + DO + ")$", "search $2 on $1"},
             {"^(.+?)\\s+(?:gurinchi\\s+)?(?:vetuku|vethuku|search\\s+" + DO + "|google\\s+" + DO + ")$", "search $1"},
             // Going back, home, stop listening
             {"^(?:venakki|venaki|back)(?:\\s+" + GO + ")?$", "go back"},
