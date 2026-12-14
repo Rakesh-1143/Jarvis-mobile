@@ -185,7 +185,20 @@ final class PeopleActions {
     }
 
     /** "call Ravi" or "call 98765 43210": confirms by voice, then calls (or opens the dialer without the permission). */
+    /** "call karo", "make a call", "call someone": no person was named, so Jarvis asks who. */
+    static boolean noOneNamed(String who) {
+        return who == null || who.trim().matches("(?i)(?:|call|calls|a call|someone|somebody|anyone|karo|kar do|kardo|lagao|laga do|lagado|cheyi|cheyyi|chey|cheyandi|do|please|now|abhi)");
+    }
+
     void callSomeone(String heard, String who) {
+        if (noOneNamed(who)) {
+            s.say("Who should I call, Boss?", () -> s.listen(r -> {
+                String name = r.isEmpty() || r.get(0) == null ? "" : r.get(0).trim().replaceFirst("(?i)^(?:call|to)\\s+", "").replaceFirst("(?i)\\s+(?:ko|ki|ku)(?:\\s+(?:call|phone)\\s+(?:karo|cheyi|lagao))?$", "").trim();
+                if (noOneNamed(name) || VoiceCommand.isNo(name) || VoiceCommand.parse(name).type == VoiceCommand.Type.CANCEL) { s.remember(heard, "call cancelled"); s.say("Okay Boss, not calling.", s::endInteraction); return; }
+                callSomeone(heard + " " + name, name);
+            }));
+            return;
+        }
         // "98765 43210", or said in words: "nine eight seven six five, double four three two one".
         String spoken = SpokenNumbers.phone(who);
         String name;
@@ -251,7 +264,7 @@ final class PeopleActions {
      */
     boolean unknownPerson(VoiceCommand c, List<String> guesses) {
         String who = c.target;
-        if (who == null || who.trim().isEmpty() || !Contacts.allowed(s)) return false;
+        if (noOneNamed(who) || !Contacts.allowed(s)) return false;
         if (who.replaceAll("[0-9+\\s-]", "").isEmpty()) return false;
         if (!GeminiClient.hasKey(s) || !GeminiClient.online(s)) return false;
         List<AppMatcher.App> people = Contacts.withNumbers(s);

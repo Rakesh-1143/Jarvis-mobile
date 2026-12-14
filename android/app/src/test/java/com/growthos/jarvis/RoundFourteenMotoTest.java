@@ -590,4 +590,15 @@ public class RoundFourteenMotoTest {
         assertEquals("ravi", chat.target);
         assertEquals("voice", p("ravi ko voice message bhejo").message);
     }
+
+    @Test public void aCallWithNoNameAsksWho() {
+        // "Make a call" used to add a calendar event called "Call".
+        for (String s : new String[]{"make a call", "i want to make a call", "call", "call karo", "call lagao"}) {
+            VoiceCommand c = p(s);
+            assertEquals(s, VoiceCommand.Type.CALL, c.type);
+            assertTrue(s, PeopleActions.noOneNamed(c.target));
+        }
+        assertFalse(PeopleActions.noOneNamed(p("call amma").target));
+        assertFalse(PeopleActions.noOneNamed(p("amma ko call karo").target));
+    }
 }
