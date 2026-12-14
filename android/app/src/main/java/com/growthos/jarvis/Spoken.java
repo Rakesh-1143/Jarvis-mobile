@@ -137,6 +137,7 @@ final class Spoken {
             {"^(?:ee\\s+)?screen\\s+(?:ni\\s+)?(.+?)\\s+" + TO + "\\s+" + SEND + "$", "send this screen to $1"},
             // Calls: "amma ki call cheyyi", "ravi ki video call chey"
             {"^(.+?)\\s+" + TO + "\\s+(?:whatsapp\\s+(?:lo\\s+)?)?video\\s+call\\s+" + DO + "$", "whatsapp video call $1"},
+            {"^(?:ee|aa)\\s+number\\s+(?:ki\\s+)?(?:call|phone|fone|kall)\\s+" + DO + "$", "call this number"},
             {"^(.+?)\\s+" + TO + "\\s+whatsapp\\s+(?:lo\\s+)?call\\s+" + DO + "$", "whatsapp call $1"},
             {"^(.+?)\\s+" + TO + "\\s+(?:call|phone|fone|kall)(?:\\s+" + DO + ")?$", "call $1"},
             {"^(.+?)\\s+" + TO + "\\s+(?:call|phone|fone|kall)\\s+" + DO + "\\s+(?:speaker|loudspeaker|loud speaker)\\s+(?:lo|mode lo|lo petti)$", "call $1"},
@@ -147,6 +148,7 @@ final class Spoken {
             // Sending things, not words: "idi ravi ki pampu", "ravi ki location pampu", "ravi ki 500 pampu" (never money), "ravi ki hi pampu"
             {"^(?!\\d)(.+?)\\s+" + TO + "\\s+(?:rs\\s*|₹\\s*)?(\\d[\\d,]*)\\s*(?:rupees|rs|rupayalu)?\\s+" + SEND_ONLY + "$", "send $2 to $1"},
             {"^(.+?)\\s+" + TO + "\\s+(?:dabbulu|dabbu|money|paisalu|paisa|amount)\\s+" + SEND_ONLY + "$", "send money to $1"},
+            {"^(?:ee|aa)\\s+number\\s+(?:ni\\s+)?(?:save|sev)\\s+" + DO + "$", "save this number"},
             {"^(?:ee|aa)\\s+link\\s+(.+?)\\s+" + TO + "\\s+" + SEND_ONLY + "$", "send this link to $1"},
             {"^(?:idi|adi|deenni|danni|daanni|ee photo|ee pic|ee screen|ee page|ee video|ee post)\\s+(.+?)\\s+" + TO + "\\s+" + SEND_ONLY + "$", "send this to $1"},
             {"^(?:naa\\s+)?(location|live location|voice message|voice note|sticker|document)\\s+(.+?)\\s+" + TO + "\\s+" + SEND_ONLY + "$", "send my $1 to $2"},

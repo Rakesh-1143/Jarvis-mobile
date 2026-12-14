@@ -865,4 +865,21 @@ public class RoundFourteenMotoTest {
         }
         assertEquals("youtube", p("youtube band karo").target);
     }
+
+    @Test
+    public void linksNumbersAndCopyPasteOnScreenInHindiAndTelugu() {
+        assertEquals("SHARE_LINK", p("is link ko ravi ko bhejo").type.name());
+        assertEquals("ravi", p("is link ko ravi ko bhejo").target);
+        for (String s : new String[] {"is number pe call karo", "ye number lagao", "ee number ki call cheyi"}) {
+            assertEquals(s, "CALL", p(s).type.name());
+            assertEquals(s, "this number", p(s).target);
+        }
+        assertEquals("ravi", p("ravi ki call cheyi").target);
+        for (String s : new String[] {"ye number save karo", "is number ko save kar lo", "ee number save cheyi"}) {
+            assertEquals(s, "save_number", p(s).target);
+        }
+        assertEquals("[copy this, open whatsapp, paste it]", MultiTask.parts("ye copy karke whatsapp mein paste karo").toString());
+        assertEquals("[copy this, open whatsapp, paste it]", MultiTask.parts("idi copy chesi whatsapp lo paste cheyi").toString());
+        assertEquals("[copy this, open whatsapp, paste it]", MultiTask.parts("copy this and paste it in whatsapp").toString());
+    }
 }

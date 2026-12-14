@@ -128,6 +128,11 @@ final class Hindi14 {
             {"^(?:ye|yeh|is|ish|ee)\\s+(?:photo|pic|picture|screenshot|image|foto)\\s+(?:ko\\s+)?([a-z][a-z ]{0,20}?)\\s+(?:ko|ki|ku)\\s+(?:bhejo|bhej do|send karo|pampu|share karo)$", "send this photo to $1", "photo|pic|picture|screenshot|image|foto"},
             {"^(?:tumne|aapne|tum ne|aap ne)\\s+kya\\s+(?:bola|kaha)(?:\\s+abhi)?$|^(?:kya|kya kaha|kya bola)\\s*(?:tumne|aapne)?$|^(?:nuvvu|meeru)\\s+(?:emi|em|emannavu)\\s*(?:annavu|annaru|cheppavu|chepparu)?$", "what did you say"},
             {"^(?:app|is app|ye app)\\s+se\\s+(?:bahar|baahar)\\s+(?:niklo|nikal jao|jao|aao)$", "close this app"},
+            // Things on screen: "is link ko ravi ko bhejo", "is number pe call karo", "ye number save karo"
+            {"^(?:is|iss|ye|yeh)\\s+(?:link|url)\\s+(?:ko\\s+)?([a-z][a-z ]{0,20}?)\\s+ko\\s+(?:bhejo|bhej do|send karo|share karo|bhejna)$", "send this link to $1"},
+            {"^(?:is|iss|ye|yeh)\\s+number\\s+(?:pe|par|ko)?\\s*(?:call|phone|fone)\\s+(?:karo|kar do|lagao|milao)$", "call this number"},
+            {"^(?:is|iss|ye|yeh)\\s+number\\s+(?:ko\\s+)?(?:lagao|milao|dial karo)$", "call this number"},
+            {"^(?:is|iss|ye|yeh)\\s+number\\s+(?:ko\\s+)?(?:save|sev|contact mein save)\\s+(?:karo|kar do|kar lo)$", "save this number"},
             {"^(?!(?:home|ghar|office|school|college|bahar|andar|upar|neeche|niche|peeche|aage|wahan|vahan|yahan|kitchen|room|bazaar|market|mandir)\\b)([a-z][a-z ]{1,20}?)\\s+(?:mein|me|main|pe|par|lo ki|loki)\\s+(?:jao|jaao|chalo|chale jao|vellu|vello|vellandi)$", "open $1", "jao|jaao|chalo|vel"},
             {"^(?!(?:note|message|msg|email|mail|reminder|naam|kuch|ye|yeh|wo|letter|ek)\\b)(.{1,40}?)\\s+(?:likho|likh do|type karo|type kar do|type cheyi|type chey)$", "type $1", "likh|type"},
             {"^(?:ye|yeh|ya)\\s+kya\\s+(?:hai|he)$|^idi\\s+(?:enti|emiti)$", "what is this"},

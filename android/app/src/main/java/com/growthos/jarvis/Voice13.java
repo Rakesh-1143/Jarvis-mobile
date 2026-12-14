@@ -170,6 +170,8 @@ final class Voice13 {
     // ---------- copy here, paste there ----------
 
     private static final Pattern COPY_PASTE = Pattern.compile("^(copy .+?)\\s+and\\s+(?:then\\s+)?paste(?:\\s+(?:it|this|that|them))?\\s+(?:in|into|on|to|inside|in to)\\s+(?:the\\s+|my\\s+)?(.+?)(?:\\s+app)?$");
+    /** Hindi and Telugu: "ye copy karke whatsapp mein paste karo", "idi copy chesi whatsapp lo paste cheyi". */
+    private static final Pattern COPY_PASTE_HI = Pattern.compile("^(?:ye|yeh|isko|is|iss|ee|idi|deenni)\\s+(?:text\\s+|message\\s+)?(?:ko\\s+)?copy\\s+(?:karke|kar ke|karo aur|kar|chesi)\\s+([a-z][a-z ]{0,20}?)\\s+(?:mein|me|main|pe|par|lo)\\s+paste\\s+(?:karo|kar do|cheyi|cheyyi|chey)$");
     private static final Pattern BOXY = Pattern.compile(".*\\b(?:box|bar|field|search|here|chat|message)$");
 
     /**
@@ -178,7 +180,10 @@ final class Voice13 {
      * words come back as they were.
      */
     static String copyPaste(String t) {
-        if (t == null || !t.startsWith("copy ")) return t;
+        if (t == null) return t;
+        Matcher h = t.contains(" paste ") ? COPY_PASTE_HI.matcher(t) : null;
+        if (h != null && h.matches()) t = "copy this and paste it in " + h.group(1);
+        if (!t.startsWith("copy ")) return t;
         Matcher m = COPY_PASTE.matcher(t);
         if (!m.matches()) return t;
         String place = m.group(2).trim();
