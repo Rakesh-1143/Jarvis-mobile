@@ -235,6 +235,9 @@ final class Hindi14 {
             {"^(?:maa\\s+|naa\\s+)?(?:intiki|imtiki|intike)\\s+(?:velle\\s+|vellali\\s+|vellataniki\\s+)?(?:dari|daari|route|way|navigate|navigation|map)(?:\\s+(?:chupinchu|chupinchandi|chupi|cheppu|cheyi|cheyyi|pettu|start cheyi))?$", "navigate to home", "intiki|imtiki|intike"},
             // "screenshot leke whatsapp pe bhejo", "screenshot teesi share cheyi": the screen's picture, then the share list.
             {"^screen ?shot\\s+(?:le kar|lekar|leke|le ke|lo aur|teesi|teesukoni|tesi)\\s+(?:(?:whatsapp|instagram|telegram)\\s+(?:pe|par|mein|lo)\\s+)?(?:bhejo|bhej do|share karo|share kar do|pampu|share cheyi|pettu)$", "share this screenshot", "screenshot|screen shot"},
+            // "last call kisne kiya", "chivari call evaridi": who called; "recent calls dikhao": the list of calls.
+            {"^(?:last|aakhri|pichla|pichhla)\\s+(?:call|phone)\\s+(?:kisne kiya|kisne kiya tha|kiska tha|kiska aaya tha|kaun tha)$|^(?:last|chivari|chivaru)\\s+(?:call|phone)\\s+(?:evaridi|evaru chesaru|evaru chesindi)$", "who called me", "kis|kaun|evar"},
+            {"^(?:recent calls|call log|call logs|call history)\\s+(?:dikhao|kholo|open karo|chupinchu|open cheyi)$", "open call log", "dikhao|kholo|open|chupinchu"},
             {"^(?!(?:home|ghar|office|school|college|bahar|andar|upar|neeche|niche|peeche|aage|wahan|vahan|yahan|kitchen|room|bazaar|market|mandir)\\b)([a-z][a-z ]{1,20}?)\\s+(?:mein|me|main|pe|par|lo ki|loki)\\s+(?:jao|jaao|chalo|chale jao|vellu|vello|vellandi)$", "open $1", "jao|jaao|chalo|vel"},
             {"^(?!(?:note|message|msg|email|mail|reminder|naam|kuch|ye|yeh|wo|letter|ek)\\b)(.{1,40}?)\\s+(?:likho|likh do|type karo|type kar do|type cheyi|type chey)$", "type $1", "likh|type"},
             {"^(?:ye|yeh|ya)\\s+kya\\s+(?:hai|he)$|^idi\\s+(?:enti|emiti)$", "what is this"},

@@ -703,4 +703,12 @@ public class RoundFifteenTest {
             assertEquals(w, VoiceCommand.Type.SHARE_SCREEN, p(w).type);
         assertEquals("ravi", p("take a screenshot and send it to ravi").target);
     }
+
+    @Test
+    public void whoCalledLastAndTheListOfRecentCalls() {
+        for (String w : new String[]{"who called me last", "last call kisne kiya", "last call kiska tha", "chivari call evaridi"})
+            assertEquals(w, VoiceCommand.Type.MISSED_CALLS, p(w).type);
+        assertEquals("call log", p("recent calls dikhao").target);
+        assertEquals("call log", p("call log open karo").target);
+    }
 }

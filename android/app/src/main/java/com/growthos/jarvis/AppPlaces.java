@@ -21,6 +21,7 @@ final class AppPlaces {
     private static final Pattern APP_INFO = Pattern.compile("^(?:the\\s+)?app\\s+(?:settings|info|details)\\s+(?:for|of)\\s+(.+)$|^(.+?)\\s+app\\s+(?:settings|info|details)$");
     private static final Pattern VIDEO_CAMERA = Pattern.compile("^(?:the\\s+)?(?:camera\\s+(?:in|on)\\s+video(?:\\s+mode)?|video\\s+camera|video\\s+recorder)$");
     private static final Pattern FRONT_CAMERA = Pattern.compile("^(?:the\\s+)?(?:front|selfie)\\s+camera$|^camera\\s+(?:in|on)\\s+(?:selfie|front)(?:\\s+mode)?$");
+    private static final Pattern CALL_LOG = Pattern.compile("^(?:the\\s+|my\\s+)?(?:call\\s+logs?|call\\s+history|calls?\\s+list|recent\\s+calls|recents)$");
     /** Words a place name never has: pressing them would do something, not go somewhere. */
     private static final Pattern NOT_A_PLACE = Pattern.compile("\\b(?:pay|send|delete|remove|uninstall|buy|order|call|post|block|report|log ?out|sign ?out|reset|clear|forward|share|install|update|accept|decline|confirm|transfer|withdraw)\\b|\\d");
     private static final List<String> FILLER = Arrays.asList("my", "the", "a", "all", "for", "of", "in", "on", "to", "and");
@@ -69,6 +70,10 @@ final class AppPlaces {
             direct = new Intent(android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)
                     .putExtra("android.intent.extras.CAMERA_FACING", 1).putExtra("android.intent.extras.LENS_FACING_FRONT", 1).putExtra("android.intent.extra.USE_FRONT_CAMERA", true);
             words = "Here's the camera, Boss. Tap the switch button if it isn't the front one.";
+        }
+        if (direct == null && CALL_LOG.matcher(t).matches()) { // the phone app's list of recent calls
+            direct = new Intent(Intent.ACTION_VIEW).setType(android.provider.CallLog.Calls.CONTENT_TYPE);
+            words = "Here are your recent calls, Boss.";
         }
         if (direct == null && (m = APP_INFO.matcher(t)).matches()) {
             AppMatcher.App app = AppMatcher.match(m.group(1) != null ? m.group(1) : m.group(2), apps);
