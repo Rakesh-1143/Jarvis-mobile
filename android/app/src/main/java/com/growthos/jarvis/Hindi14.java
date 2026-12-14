@@ -229,6 +229,8 @@ final class Hindi14 {
             {"^(?:youtube\\s+(?:pe\\s+|par\\s+|lo\\s+|ki\\s+|ke\\s+)?)?shorts\\s+(?:dikhao|dikha do|kholo|chalao|lagao|dekhni hai|dekhna hai|chupinchu|chupinchandi|open cheyi|open karo|pettu)$", "open youtube shorts", "shorts"},
             // "main kahan hoon", "nenu ekkada unnanu": where am I, on the map.
             {"^(?:abhi\\s+|ippudu\\s+)?(?:main|mai|hum)\\s+(?:abhi\\s+)?(?:kahan|kaha|kidhar)\\s+(?:hoon|hun|hu|hain|hai)(?:\\s+abhi)?$|^(?:ippudu\\s+)?(?:nenu|memu)\\s+(?:ippudu\\s+)?(?:ekkada|yekkada|ekada)\\s+(?:unnanu|unna|unnamu|unnam)$", "where am i", "kahan|kaha|kidhar|ekkada|yekkada|ekada"},
+            // "cab book karo", "auto pilu": the cab app opens (the fare is checked and booked by hand).
+            {"^(?:ek\\s+)?(?:cab|taxi|auto|gaadi)\\s+(?:book\\s+(?:karo|kar do|kardo|cheyi|chey|cheyyi|cheyandi)|bulao|bula do|mangao|pilu|pilavu|pilu chey)$", "book a cab", "book|bula|mangao|pilu|pilavu"},
             {"^(?!(?:home|ghar|office|school|college|bahar|andar|upar|neeche|niche|peeche|aage|wahan|vahan|yahan|kitchen|room|bazaar|market|mandir)\\b)([a-z][a-z ]{1,20}?)\\s+(?:mein|me|main|pe|par|lo ki|loki)\\s+(?:jao|jaao|chalo|chale jao|vellu|vello|vellandi)$", "open $1", "jao|jaao|chalo|vel"},
             {"^(?!(?:note|message|msg|email|mail|reminder|naam|kuch|ye|yeh|wo|letter|ek)\\b)(.{1,40}?)\\s+(?:likho|likh do|type karo|type kar do|type cheyi|type chey)$", "type $1", "likh|type"},
             {"^(?:ye|yeh|ya)\\s+kya\\s+(?:hai|he)$|^idi\\s+(?:enti|emiti)$", "what is this"},

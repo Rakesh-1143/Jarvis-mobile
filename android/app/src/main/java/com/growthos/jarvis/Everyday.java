@@ -42,7 +42,7 @@ final class Everyday {
     private static final Pattern CAL = Pattern.compile("^(?:add|create|schedule|set up|setup|put|make|book)\\s+(?:a\\s+|an\\s+)?(?:new\\s+)?" + EVENT + "(?:\\s+(.+?))?(?:\\s+(?:to|in|on) (?:my )?calendar)?$"
             + "|^(?:add|put)\\s+(.+?)\\s+(?:to|in|on)\\s+(?:my\\s+)?calendar$");
     private static final Pattern RIDE = Pattern.compile("^(?:book|get|call|order)\\s+(?:me\\s+)?(?:an?\\s+)?(uber|ola|rapido)(?:\\s+(?:cab|auto|bike|car|taxi|ride|moto))?(?:\\s+(?:to|for|till)\\s+(.+))?$"
-            + "|^(?:book|get|call|order)\\s+(?:me\\s+)?(?:a\\s+|an\\s+)?(?:cab|taxi|auto|ride)\\s+(?:to|for|till)\\s+(.+)$");
+            + "|^(?:book|get|call|order|i need|i want)\\s+(?:me\\s+)?(?:a\\s+|an\\s+)?(?:cab|taxi|auto|ride|auto rickshaw)(?:\\s+(?:to|for|till)\\s+(.+))?$");
     private static final String SHOPS = "(swiggy|zomato|amazon|flipkart|blinkit|zepto|instamart|swiggy instamart|bigbasket|big basket|myntra|meesho|ajio|nykaa|dominos|domino's|jiomart|dunzo)";
     private static final Pattern ORDER = Pattern.compile("^(?:order|buy|get|find)\\s+(?:me\\s+)?(?:some\\s+|a\\s+|an\\s+)?(.+?)\\s+(?:from|on|in|using|at)\\s+" + SHOPS + "$");
     private static final Pattern RECORDER = Pattern.compile("^(?:record|start recording)\\s+(?:audio|my voice|a voice (?:note|recording|memo)|voice|sound|a recording)$|^start (?:a )?(?:voice|audio) (?:recording|memo|note)$|^open (?:the )?(?:voice |sound |audio )?recorder$");

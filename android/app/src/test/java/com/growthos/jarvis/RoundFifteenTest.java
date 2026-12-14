@@ -635,4 +635,13 @@ public class RoundFifteenTest {
         assertTrue(PhoneStatus14.onOffWords("Location", false).contains("turn on location"));
         for (String w : new String[]{"main kahan hoon", "abhi main kahan hoon", "nenu ekkada unnanu", "ippudu nenu ekkada unnanu"}) assertEquals(w, VoiceCommand.Type.MAP_SEARCH, p(w).type);
     }
+
+    @Test
+    public void aCabWithNoPlaceSaidOpensTheCabApp() {
+        for (String w : new String[]{"book a cab", "book an auto", "get me a cab", "i need a cab", "cab book karo", "auto bulao", "auto pilu"}) {
+            assertEquals(w, VoiceCommand.Type.RIDE, p(w).type);
+            assertEquals(w, "", p(w).message);
+        }
+        assertEquals("airport", p("book a cab to airport").message);
+    }
 }
