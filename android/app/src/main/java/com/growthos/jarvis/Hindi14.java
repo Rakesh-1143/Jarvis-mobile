@@ -28,6 +28,8 @@ final class Hindi14 {
             {"^" + WHO + "\\s+(?:ka|ke|ki)\\s+(?:message|messages|msg|sandesh)\\s+(?:padho|padh do|sunao|suna do|batao|bata do|dikhao)$", "what did $1 say"},
             {"^" + WHO + "\\s+ko\\s+(?:bolo|bol do|bata do|batao|kaho|keh do|kah do)\\s+(?:ki\\s+)?(.+)$", "send a message to $1 saying $2"},
             {"^" + WHO + "\\s+ko\\s+whatsapp\\s+(?:pe\\s+|par\\s+|mein\\s+|me\\s+)?(?:message\\s+|msg\\s+)?(?:karo|kar do|kardo|bhejo|bhej do|bolo|bol do|batao|bata do|likho)\\s+(?:ki\\s+)?(.+)$", "send a whatsapp message to $1 saying $2"},
+            {"^" + WHO + "\\s+ko\\s+ek\\s+(?:message|msg)\\s+(?:bhejo|bhej do|bhejdo|send karo|send kar do|karo|kar do)$", "send a message to $1"},
+            {"^" + WHO + "\\s+ko\\s+(?:ek\\s+)?whatsapp(?:\\s+message|\\s+msg)?\\s+(?:karo|kar do|kardo|bhejo|bhej do|bhejdo)$", "send a whatsapp message to $1"},
             // "ravi ko hello bhejo", "amma ko good morning bhej do": the words are the message (never money, files or photos).
             {"^" + WHO + "\\s+ko\\s+(?:whatsapp\\s+(?:pe|par)\\s+)?(?!(?:ek\\s+)?(?:whatsapp\\s+)?(?:message|msg|sms|whatsapp)\\s+(?:bhejo|bhej do|bhejdo|send karo|send kar do)$)(?!\\d)(?!.*\\b(?:photo|photos|pic|pics|tasveer|file|files|video|videos|screenshot|location|paise|paisa|money|rupaye|rupees|rs|payment|otp|password|pin)\\b)(.{2,60}?)\\s+(?:bhejo|bhej do|bhejdo|send karo|send kar do)$", "send a message to $1 saying $2"},
             {"^" + WHO + "\\s+ko\\s+(?:meri\\s+|apni\\s+)?(?:location|lokeshan|live location)\\s+(?:bhejo|bhej do|send karo|send kar do|share karo)$", "send my location to $1"},
@@ -36,6 +38,7 @@ final class Hindi14 {
             {"^(?:peeche|piche|wapas|vapas|back)\\s+(?:jao|chalo|jaao)$", "go back"},
             {"^(?:sab|saare|sare|sabhi|all|anni)\\s+(?:apps?|applications?)\\s+(?:band|bandh|close|clear|muyyi|moosey|musey)(?:\\s+(?:karo|kar do|kardo|cheyi|cheyyi|chey))?$", "close all apps"},
             {"^(?:recent|recents|haal ke|pichle|ippati)\\s+apps?\\s+(?:dikhao|dikha do|kholo|chupinchu|chupi)$", "show recent apps"},
+            {"^(?:qr|q r|barcode)(?:\\s+code)?\\s+(?:scan|skan)\\s+(?:karo|kar do|kardo|cheyi|cheyyi|chey|cheyandi)$", "scan a qr code"},
             {"^screenshot\\s+(?:teesko|tisko|teeyi|tiyi|theeyi|teesuko|tesko|teeyandi)$", "take a screenshot"},
             {"^(?:home|home screen)\\s+(?:pe|par)?\\s*(?:jao|chalo|jaao)$", "go home"},
             {"^(?:neeche|niche)\\s+(?:scroll|scroll karo|karo|jao|kar do)$|^(?:neeche|niche)\\s+scroll\\s+(?:karo|kar do)$", "scroll down"},

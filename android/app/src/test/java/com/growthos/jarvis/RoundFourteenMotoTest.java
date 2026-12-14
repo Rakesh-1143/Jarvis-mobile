@@ -339,4 +339,19 @@ public class RoundFourteenMotoTest {
         assertEquals("", ReminderAbout.title(java.util.Arrays.asList("12:30", "Search")));
         assertEquals("this", p("remind me about this tomorrow").message);
     }
+
+    @Test public void moreEverydayWordings() {
+        VoiceCommand c = p("ravi ko ek message bhejo");
+        assertEquals(VoiceCommand.Type.SEND_MESSAGE, c.type);
+        assertEquals("ravi", c.target);
+        assertEquals("", c.message);
+        c = p("papa ko whatsapp karo");
+        assertEquals(VoiceCommand.Type.SEND_MESSAGE, c.type);
+        assertEquals("papa", c.target);
+        assertEquals("hello", p("ravi ko hello bhejo").message);
+        assertEquals(VoiceCommand.Type.READ_SCREEN, p("read this out").type);
+        assertEquals(VoiceCommand.Type.READ_SCREEN, p("read it out loud to me").type);
+        assertEquals(VoiceCommand.Type.OPEN_SCREEN, p("qr code scan karo").type);
+        assertEquals(VoiceCommand.Type.OPEN_SCREEN, p("qr scan cheyi").type);
+    }
 }
