@@ -520,4 +520,16 @@ public class RoundFifteenTest {
         assertEquals("week", p("is hafte kitna kharch hua").target);
         assertEquals("month", p("is mahine maine kitna kharch kiya").target);
     }
+
+    @Test
+    public void teluguWakeUpTimesLittleChangesAndWhatsAppCalls() {
+        assertEquals("up", p("konchem volume penchu").target);
+        assertEquals("BRIGHTNESS|down", p("screen brightness thagginchu").type.name() + "|" + p("screen brightness thagginchu").target);
+        assertEquals("ALARM|06:00", p("repu poddunna 6 ki lepu").type.name() + "|" + p("repu poddunna 6 ki lepu").target);
+        assertEquals("ALARM|22:00", p("ratri 10 ki nannu lepu").type.name() + "|" + p("ratri 10 ki nannu lepu").target);
+        assertEquals("WHATSAPP_CALL|amma|video", p("whatsapp lo amma ki video call").type.name() + "|" + p("whatsapp lo amma ki video call").target + "|" + p("whatsapp lo amma ki video call").message);
+        assertEquals("WHATSAPP_CALL|amma|voice", p("whatsapp lo amma ki call cheyi").type.name() + "|" + p("whatsapp lo amma ki call cheyi").target + "|" + p("whatsapp lo amma ki call cheyi").message);
+        assertEquals("WHATSAPP_CALL|ravi|video", p("whatsapp pe ravi ko video call karo").type.name() + "|" + p("whatsapp pe ravi ko video call karo").target + "|" + p("whatsapp pe ravi ko video call karo").message);
+        assertEquals("ravi|hi", p("whatsapp lo ravi ki hi pampu").target + "|" + p("whatsapp lo ravi ki hi pampu").message);
+    }
 }

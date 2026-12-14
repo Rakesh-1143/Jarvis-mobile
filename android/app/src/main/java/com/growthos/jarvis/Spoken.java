@@ -136,6 +136,9 @@ final class Spoken {
             {"^(?:screenshot|screen shot)\\s+(?:teesi|tisi|theesi|tiyyi)\\s+(.+?)\\s+" + TO + "\\s+" + SEND + "$", "send this screen to $1"},
             {"^(?:ee\\s+)?screen\\s+(?:ni\\s+)?(.+?)\\s+" + TO + "\\s+" + SEND + "$", "send this screen to $1"},
             // Calls: "amma ki call cheyyi", "ravi ki video call chey"
+            // WhatsApp calls said with "lo": "whatsapp lo amma ki video call", "whatsapp lo ravi ki call cheyi"
+            {"^(?:whatsapp|whats app)\\s+(?:lo|loki)\\s+(.+?)\\s+" + TO + "\\s+video\\s+(?:call|kall)(?:\\s+" + DO + ")?$", "video call $1 on whatsapp"},
+            {"^(?:whatsapp|whats app)\\s+(?:lo|loki)\\s+(.+?)\\s+" + TO + "\\s+(?:voice\\s+)?(?:call|kall)(?:\\s+" + DO + ")?$", "call $1 on whatsapp"},
             {"^(.+?)\\s+" + TO + "\\s+(?:whatsapp\\s+(?:lo\\s+)?)?video\\s+call\\s+" + DO + "$", "whatsapp video call $1"},
             {"^(?:malli|tirigi|thirigi|missed\\s+call\\s+ki|last\\s+number\\s+ki)\\s+(?:call|phone|fone|kall)\\s+" + DO + "$", "call back"},
             {"^(.+?)\\s+" + TO + "\\s+(?:malli|tirigi|thirigi)\\s+(?:call|phone|fone|kall)\\s+" + DO + "$", "call $1"},
@@ -171,10 +174,10 @@ final class Spoken {
             {"^(?:phone|screen|mobile|phone ni)\\s+lock\\s+" + DO + "$", "lock the phone"},
             // "phone silent cheyyi", "silent lo pettu", "vibrate mode lo pettu": the ringer (never a call to "silent")
             {"^(?:(?:phone|mobile)\\s+(?:ni\\s+)?)?(silent|vibrate|vibration|normal)\\s+(?:mode\\s+)?(?:(?:lo|loki|ki)\\s+)?(?:" + DO + "|" + PUT + ")$", "put the phone on $1"},
-            {"^(?:volume|sound)\\s+" + LITTLE + UP + "$", "volume up"},
-            {"^(?:brightness|velugu|screen velugu)\\s+" + LITTLE + UP + "$", "brightness up"},
-            {"^(?:brightness|velugu|screen velugu)\\s+" + LITTLE + DOWN + "$", "brightness down"},
-            {"^(?:volume|sound)\\s+" + LITTLE + DOWN + "$", "volume down"},
+            {"^(?:(?:konchem|koncham|konjam|inka|inkaa|chala|chaala)\\s+)?(?:phone\\s+|screen\\s+)?(?:volume|sound)\\s+" + LITTLE + UP + "$", "volume up"},
+            {"^(?:(?:konchem|koncham|konjam|inka|inkaa|chala|chaala)\\s+)?(?:phone\\s+|screen\\s+)?(?:brightness|velugu|screen velugu)\\s+" + LITTLE + UP + "$", "brightness up"},
+            {"^(?:(?:konchem|koncham|konjam|inka|inkaa|chala|chaala)\\s+)?(?:phone\\s+|screen\\s+)?(?:brightness|velugu|screen velugu)\\s+" + LITTLE + DOWN + "$", "brightness down"},
+            {"^(?:(?:konchem|koncham|konjam|inka|inkaa|chala|chaala)\\s+)?(?:phone\\s+|screen\\s+)?(?:volume|sound)\\s+" + LITTLE + DOWN + "$", "volume down"},
             {"^(?:volume|sound)\\s+(?:full|max|maximum)\\s+" + DO + "$", "volume max"},
             {"^(?:volume|sound)\\s+(?:off|mute)\\s+" + DO + "$", "mute"},
             // Open: "youtube terichu", "camera open cheyyi" (also handled by VoiceCommand)
@@ -239,6 +242,8 @@ final class Spoken {
             {"^(?:oka\\s+)?(?:ganta|gantalo)\\s*(?:tarvata|taruvata|tarwata|lo)?\\s+(?:gurtu cheyi|gurtu cheyyi|gurthu cheyi|gurtu chey)$", "remind me in 1 hour to reminder"},
             // "dagarlo hospital ekkada undi", "ikkada daggara petrol bunk": the nearest one on the map
             {"^(?:ikkada\\s+|naa\\s+)?(?:dagarlo|daggarlo|daggara|dhaggara|dagara|paksana|pakkana)\\s+(?!(?:em|emi|evaru|ekkada)\\b)([a-z][a-z ]{1,25}?)(?:\\s+(?:ekkada undi|ekkada unnayi|ekkada|chupinchu|undi|unda|kavali))?$", "nearest $1"},
+            // Waking up: "repu poddunna 6 ki lepu", "6 gantalaki nannu lepu"
+            {"^(?:repu\\s+)?(\\d{1,2}(?:[:.]\\d{2})?(?:\\s+(?:am|pm))?)\\s+(?:ki|ku)\\s+(?:nannu\\s+)?(?:lepu|lepandi|lepu ra)$", "set an alarm for $1"},
             // Alarms: "6 ki alarm pettu", "alarm pettu 6 ki", "poddunna 6 ki alarm pettu"
             {"^(\\d{1,2}(?:[:. ]\\d{2})?(?:\\s*(?:am|pm))?)\\s*(?:" + TO + "|gantalaki|gantalaku)?\\s+alarm\\s+" + PUT + "$", "set alarm for $1"},
             {"^(?:(?:repu|repo|udayam|poddunna|poddune)\\s+)*alarm\\s+" + PUT + "\\s+(\\d{1,2}(?:[:. ]\\d{2})?(?:\\s*(?:am|pm))?)\\s*(?:" + TO + "|gantalaki|gantalaku)?$", "set alarm for $1"},
@@ -327,7 +332,7 @@ final class Spoken {
     private static final Pattern O_CLOCK_TE = Pattern.compile("\\b(\\d{1,2}(?:[:. ]\\d{2})?)\\s+(?:gantalaki|gantalaku|gantaki)\\b");
     private static final Pattern SPACES = Pattern.compile("\\s+");
     private static final Pattern NAAKU = Pattern.compile("^(?:naaku|naku)\\s+(?=\\d)");
-    private static final Pattern WHATSAPP_LO = Pattern.compile("^(?:whatsapp|whats app)\\s+lo\\s+(?=.+?\\s+" + TO + "\\s+)");
+    private static final Pattern WHATSAPP_LO = Pattern.compile("^(?:whatsapp|whats app)\\s+lo\\s+(?=.+?\\s+" + TO + "\\s+)(?!.*\\b(?:call|kall)\\b)"); // a WhatsApp call keeps "whatsapp"
 
     static String telugu(String t) {
         if (t == null) return "";
