@@ -60,6 +60,8 @@ final class Phrasings {
             {"^do\\s+i\\s+have\\s+(?:a|any)\\s+(?:meeting|meetings)\\s+today$", "what's on my calendar today"},
             {"^snooze (?:it|that|this)$", "snooze"},
             {"^where did i park(?:\\s+it)?$", "what did i tell you about parked"},
+            {"^(?:turn on|switch on|enable)\\s+(?:the\\s+)?eye\\s+(?:comfort|protection|care)(?:\\s+mode)?$|^eye\\s+(?:comfort|protection|care)(?:\\s+mode)?\\s+(?:on|on karo|chalu karo|on cheyi)$", "turn on night light"},
+            {"^(?:turn off|switch off|disable)\\s+(?:the\\s+)?eye\\s+(?:comfort|protection|care)(?:\\s+mode)?$|^eye\\s+(?:comfort|protection|care)(?:\\s+mode)?\\s+(?:off|off karo|band karo|off cheyi)$", "turn off night light"},
             {"^(?:is|is my|is the)\\s+(?:phone|mobile|battery)\\s+(?:too\\s+|very\\s+)?(?:hot|warm|heating up|overheating)$|^(?:my\\s+)?(?:phone|mobile)\\s+is\\s+(?:too\\s+|very\\s+)?(?:hot|heating up|overheating)$|^why is my phone (?:so\\s+)?(?:hot|heating up)$|^(?:what's|what is)?\\s*(?:the\\s+|my\\s+)?(?:phone|battery|mobile)\\s+(?:temperature|temp|health)$|^how hot is (?:my|the) (?:phone|battery)$", "is my phone hot"},
             {"^(?:calculate\\s+|what(?:'s| is)\\s+)?(?:the\\s+|a\\s+)?tip\\s+(?:for|on)\\s+(?:rs\\.?\\s*)?(\\d+)(?:\\s+rupees)?$", "10 percent tip on $1"},
             {"^(?:turn on |switch on |start |enable |put on )?(?:the\\s+)?(?:meeting|focus|study|class)\\s+mode(?:\\s+on)?$|^(?:i'm|im|i am)\\s+(?:in a |in )(?:meeting|class|exam)(?:\\s+now)?$", "meeting mode for 1 hour"},

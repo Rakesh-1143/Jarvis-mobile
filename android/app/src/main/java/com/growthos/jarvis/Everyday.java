@@ -57,7 +57,7 @@ final class Everyday {
     /** "open my downloads", "open the last downloaded file". */
     private static final Pattern DOWNLOADS = Pattern.compile("^(?:open|show)(?: me)?\\s+(?:my\\s+|the\\s+)?(?:(?:last|latest|recent)\\s+)?(?:downloads|downloaded files?|download folder|downloads folder)$");
     private static final Pattern FONT = Pattern.compile("^(?:increase|decrease|change|reduce)\\s+(?:the\\s+)?(?:font|text)\\s+size$|^make (?:the )?(?:font|text) (?:bigger|smaller|larger)$|^(?:bigger|smaller|larger) (?:font|text)$");
-    private static final Pattern QR = Pattern.compile("^(?:scan|read)\\s+(?:a|the|this)\\s+(?:qr|qr code|barcode|bar code)$|^open (?:the )?(?:qr|qr code) scanner$|^qr (?:code )?scan(?:ner)?$");
+    private static final Pattern QR = Pattern.compile("^(?:scan|read)\\s+(?:(?:a|the|this|my)\\s+)?(?:qr|qr code|barcode|bar code)$|^open (?:the )?(?:qr|qr code) (?:scanner|reader)$|^qr (?:code )?scan(?:ner)?$");
     private static final Pattern LAST_PHOTO = Pattern.compile("^(?:show|open)\\s+(?:me\\s+)?(?:my\\s+)?(?:last|latest|recent|newest)\\s+(?:photo|photos|picture|pictures|pics|pic|screenshot)$");
     private static final Pattern WIFI = Pattern.compile("^connect\\s+(?:to\\s+)?(?:my\\s+|the\\s+)?(.+?)\\s+(?:wi-?fi|wifi|wi fi|network)$|^connect\\s+to\\s+(?:the\\s+)?(?:wi-?fi|wifi|wi fi)\\s+(?:network\\s+)?(?:called\\s+|named\\s+)?(.+)$");
     private static final Pattern BT = Pattern.compile("^connect\\s+(?:to\\s+)?(?:my\\s+|the\\s+)?(.+?)(?:\\s+(?:on|via|over|with)\\s+bluetooth)?$");

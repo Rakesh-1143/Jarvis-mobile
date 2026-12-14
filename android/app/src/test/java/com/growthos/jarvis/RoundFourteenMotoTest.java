@@ -990,4 +990,12 @@ public class RoundFourteenMotoTest {
         assertEquals("instagram|ravi", p("instagram pe ravi ki profile kholo").target + "|" + p("instagram pe ravi ki profile kholo").message);
         assertEquals("SEARCH", p("blinkit pe milk dikhao").type.name());
     }
+
+    @Test
+    public void qrScanWithoutAnArticleAndEyeComfortMode() {
+        for (String s : new String[] {"scan qr code", "scan barcode", "open qr code reader", "qr code scan karo"}) assertEquals(s, "qr", p(s).target);
+        assertEquals("on", p("eye comfort on karo").message);
+        assertEquals("night light", p("turn on eye protection mode").target);
+        assertEquals("off", p("eye comfort off").message);
+    }
 }
