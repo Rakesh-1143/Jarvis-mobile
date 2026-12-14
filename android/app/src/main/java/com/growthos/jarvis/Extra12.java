@@ -36,6 +36,13 @@ final class Extra12 {
     private static final Pattern TE_DATE_ON = Pattern.compile("^(?:(vachhe|vache|vacche|vachche|vachey|vachchey|next|coming|ee|e|ii|this) )?" + TE_DAY
             + "(?: (?:na|ki|nadu|naadu|roju))? (?:date|tedi|tedhi|thedi|thedhi|teedi) (?:entha|enta|enti|emiti|yenti|ento|entho|enni|enthi)$");
 
+    // "what date is tomorrow", "kal kaunsa din hai", "parso kya date hai", "repu e roju", "ellundi date enti".
+    private static final Pattern REL_DAY = Pattern.compile("^(?:what|which)(?:'s|s| is| will be)? (?:the )?(?:date|day)(?: of the week)?(?: is it| will it be| is| will be)? (tomorrow|the day after tomorrow|day after tomorrow)$"
+            + "|^(tomorrow|the day after tomorrow|day after tomorrow)(?:'s|s) date$"
+            + "|^(kal|parso|parson|parsoon) (?:ki |ka |ko )?(?:kya |kaunsa |kaun sa |konsa |kon sa |kaunsi |konsi )?(?:date|tarikh|tareekh|taarikh|din|day|vaar)(?: kya)? (?:hai|he|h|hoga|hogi|padega)(?: kya)?$"
+            + "|^(repu|repo|ellundi) (?:e|ye|emi|em|enti|yemi) (?:roju|vaaram|varam|day)(?: (?:undi|avutundi))?$"
+            + "|^(repu|repo|ellundi) (?:date|tedi|tedhi|thedi|thedhi|teedi) (?:entha|enta|enti|emiti|yenti|ento)$");
+
     private static final String CLOCK = "(\\d{1,2})(?:[:. ](\\d{2}))?"; // "5:30", "5.30", "5 30" (the dot is often gone by now)
     private static final Pattern EN_UNTIL = Pattern.compile("^(?:how many (?:hours|minutes|hours and minutes)|how long|how much(?: more)? time)(?: (?:is it|is there|are there|is left|are left|do i have|left|more|now))? (?:until|till|til|to|before) (?:it(?:'s| is) )?"
             + "(?:" + CLOCK + "(?: ?(am|pm|a m|p m|o'clock|o clock|oclock))?|(noon|midday|midnight))(?: (?:today|tonight|this evening|this morning))?$"
@@ -75,6 +82,9 @@ final class Extra12 {
             if (day == null) return null;
             boolean next = when != null && when.matches("next|coming|the coming|upcoming|agle|agla|aane wale|aane vale|aanewale|vachhe|vache|vacche|vachche|vachey|vachchey");
             return info("dateon", day + (next ? "|next" : "|this"));
+        }
+        if ((m = REL_DAY.matcher(t)).matches()) {
+            for (int g = 1; g <= m.groupCount(); g++) if (m.group(g) != null) return info("dateon", m.group(g).matches("tomorrow|kal|repu|repo") ? "+1" : "+2");
         }
         if ((m = EN_UNTIL.matcher(t)).matches() || (m = HI_UNTIL.matcher(t)).matches() || (m = TE_UNTIL.matcher(t)).matches()) {
             String clock = clock(m);
@@ -179,6 +189,10 @@ final class Extra12 {
 
     /** "Next Friday is 18 December, Boss." */
     static String dateOn(String payload, LocalDate today) {
+        if (payload.startsWith("+")) { // "Tomorrow is Tuesday, 15 December, Boss."
+            LocalDate d = today.plusDays(Integer.parseInt(payload.substring(1)));
+            return (payload.equals("+1") ? "Tomorrow" : "The day after tomorrow") + " is " + cap(d.getDayOfWeek().name()) + ", " + date(d, today) + ", Boss.";
+        }
         String[] p = payload.split("\\|");
         DayOfWeek want = DayOfWeek.valueOf(p[0]);
         boolean next = p.length > 1 && p[1].equals("next");

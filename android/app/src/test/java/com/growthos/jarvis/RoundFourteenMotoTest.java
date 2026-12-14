@@ -493,4 +493,24 @@ public class RoundFourteenMotoTest {
             assertEquals(s, "storage", v.target);
         }
     }
+
+    @Test public void tomorrowsDateAndEverydayHindi() {
+        for (String s : new String[]{"what date is tomorrow", "what day is it tomorrow", "kal kaunsa din hai", "kal ki date kya hai", "repu e roju"}) {
+            VoiceCommand c = p(s);
+            assertEquals(s, "extra12:dateon", c.target);
+            assertEquals(s, "+1", c.message);
+        }
+        assertEquals("+2", p("parso kya date hai").message);
+        assertEquals("+2", p("ellundi date enti").message);
+        java.time.LocalDate mon = java.time.LocalDate.of(2026, 12, 14);
+        assertEquals("Tomorrow is Tuesday, 15 December, Boss.", Extra12.dateOn("+1", mon));
+        assertEquals("The day after tomorrow is Friday, 1 January 2027, Boss.", Extra12.dateOn("+2", java.time.LocalDate.of(2026, 12, 30)));
+        // "kal kya din tha" is yesterday, which the date maths doesn't answer.
+        assertEquals(VoiceCommand.Type.UNKNOWN, p("kal kya din tha").type);
+        assertEquals("play", p("koi accha gaana chalao").target);
+        assertEquals(VoiceCommand.Type.NEWS, p("aaj ki khabar").type);
+        assertEquals(VoiceCommand.Type.NEWS, p("khabar sunao").type);
+        assertEquals("wifi", p("wifi connect karo").target);
+        assertEquals("bluetooth", p("bluetooth se connect karo").target);
+    }
 }
