@@ -226,4 +226,17 @@ public class RoundFifteenTest {
         assertEquals("bluetooth|off", p("bluetooth aapeyi").target + "|" + p("bluetooth aapeyi").message);
         assertEquals("DND", p("dnd pettu").type.name());
     }
+
+    @Test
+    public void wakeMeAndRemindMeAfterAWhileInTeluguAndHindi() {
+        assertEquals("TIMER|1800", p("30 nimishala tarvata nannu lepu").type.name() + "|" + p("30 nimishala tarvata nannu lepu").target);
+        assertEquals("3600", p("ganta tarvata lepu").target);
+        assertEquals("7200", p("2 gantala tarvata lepu").target);
+        assertEquals("3600", p("1 ghante baad uthana").target);
+        assertEquals("1800", p("aadhe ghante baad uthana").target);
+        assertEquals("1200", p("20 minute baad mujhe jaga dena").target);
+        assertEquals("REMINDER|+600", p("10 nimishala tarvata gurtu cheyi").type.name() + "|" + p("10 nimishala tarvata gurtu cheyi").target);
+        assertEquals("+3600", p("oka ganta tarvata gurtu cheyi").target);
+        assertEquals("pani gurinchi", p("10 nimishala tarvata pani gurinchi gurtu cheyi").message);
+    }
 }

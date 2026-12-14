@@ -39,7 +39,7 @@ final class Spoken {
     private static final String SECONDS = "(?:sekanlu|seconds?|secs?)";
 
     /** Strong Telugu words; "ki" or "lo" alone are not enough (they could be English names). */
-    private static final Pattern TELUGU = Pattern.compile("\\b(?:cheyyi|cheyi|chey|cheyyu|cheyandi|cheyyandi|pettu|pettandi|aapu|apu|aapandi|aapey|theeyi|teeyi|tiyyi|thiyyi|teesuko|teesko|unna|unnanu|avutundi|roju|gurtulu|munduki|munduku|dooram|duram|vachinda|vatavaranam|ayindi|padukuntunna|padukuntunnanu|nidrapotunna|"
+    private static final Pattern TELUGU = Pattern.compile("\\b(?:cheyyi|cheyi|chey|cheyyu|cheyandi|cheyyandi|pettu|pettandi|aapu|apu|aapandi|aapey|theeyi|teeyi|tiyyi|thiyyi|lepu|lepandi|tarvata|taruvata|teesuko|teesko|unna|unnanu|avutundi|roju|gurtulu|munduki|munduku|dooram|duram|vachinda|vatavaranam|ayindi|padukuntunna|padukuntunnanu|nidrapotunna|"
             + "chadhuvu|chaduvu|chadavu|chadivi|vinipinchu|pampu|pampandi|cheppu|penchu|pencu|thagginchu|tagginchu|vellu|vetuku|vethuku|entha|enta|ela|undi|vundi|"
             + "nimishalu|nimishala|gantalu|gantala|varsham|vatavaranam|dhanyavadalu|venakki|venaki|vinadam|vinatam|gurtu|chupinchu|choopinchu|"
             + "terichu|teruvu|ippudu|ivvala|ivala|poddunna|udayam|sayantram|saayantram|ratri|raatri|pata|paata|patalu|taruvati|taruvatha|"
@@ -225,6 +225,13 @@ final class Spoken {
             {"^(?:kotha|new)\\s+(?:mail|email|mails|emails)\\s+(?:vachinda|vachaya|vacchinda|unnaya)$", "any new emails"},
             {"^(?:ikkadi\\s+nundi|ikkada\\s+nundi|ikkadinunchi)\\s+(.+?)\\s+(?:entha|enta)\\s+(?:dooram|duram)$|^(.+?)\\s+(?:entha|enta)\\s+(?:dooram|duram)(?:\\s+undi)?$", "how far is $1$2"},
             {"^repu\\s+" + "(\\d{1,2}(?:[:. ]\\d{2})?(?:\\s*(?:am|pm))?)" + "\\s*(?:" + TO + ")?\\s+(.+?)\\s+calendar\\s+lo\\s+(?:" + PUT + "|add\\s+" + DO + ")$", "add $2 tomorrow at $1 to my calendar"},
+            // "30 nimishala tarvata nannu lepu", "oka ganta tarvata gurtu cheyi"
+            {"^(\\d{1,3})\\s+(?:nimishala|nimishalu|nimushala|nimishaala|minutes|minute|mins)\\s+(?:tarvata|taruvata|tarwata|lo)\\s+(?:nannu\\s+)?(?:lepu|lepandi|nidra lepu)$", "wake me in $1 minutes"},
+            {"^(\\d{1,2})\\s+(?:gantala|gantalu|gantalaku|hours|hour)\\s+(?:tarvata|taruvata|tarwata|lo)\\s+(?:nannu\\s+)?(?:lepu|lepandi|nidra lepu)$", "wake me in $1 hours"},
+            {"^(?:oka\\s+)?(?:ganta|gantalo)\\s*(?:tarvata|taruvata|tarwata|lo)?\\s+(?:nannu\\s+)?(?:lepu|lepandi|nidra lepu)$", "wake me in 1 hour"},
+            {"^(\\d{1,3})\\s+(?:nimishala|nimishalu|nimushala|nimishaala|minutes|minute|mins)\\s+(?:tarvata|taruvata|tarwata|lo)\\s+(?:gurtu cheyi|gurtu cheyyi|gurthu cheyi|gurtu chey)$", "remind me in $1 minutes to reminder"},
+            {"^(\\d{1,2})\\s+(?:gantala|gantalu|gantalaku|hours|hour)\\s+(?:tarvata|taruvata|tarwata|lo)\\s+(?:gurtu cheyi|gurtu cheyyi|gurthu cheyi|gurtu chey)$", "remind me in $1 hours to reminder"},
+            {"^(?:oka\\s+)?(?:ganta|gantalo)\\s*(?:tarvata|taruvata|tarwata|lo)?\\s+(?:gurtu cheyi|gurtu cheyyi|gurthu cheyi|gurtu chey)$", "remind me in 1 hour to reminder"},
             // Alarms: "6 ki alarm pettu", "alarm pettu 6 ki", "poddunna 6 ki alarm pettu"
             {"^(\\d{1,2}(?:[:. ]\\d{2})?(?:\\s*(?:am|pm))?)\\s*(?:" + TO + "|gantalaki|gantalaku)?\\s+alarm\\s+" + PUT + "$", "set alarm for $1"},
             {"^(?:(?:repu|repo|udayam|poddunna|poddune)\\s+)*alarm\\s+" + PUT + "\\s+(\\d{1,2}(?:[:. ]\\d{2})?(?:\\s*(?:am|pm))?)\\s*(?:" + TO + "|gantalaki|gantalaku)?$", "set alarm for $1"},
