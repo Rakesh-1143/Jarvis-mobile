@@ -141,4 +141,12 @@ public class RoundFifteenTest {
         assertEquals("night light", p("turn on eye protection mode").target);
         assertEquals("off", p("eye comfort off").message);
     }
+
+    @Test
+    public void dailyRemindersInHindiRepeatEveryDay() {
+        assertEquals("daily 21:00|dawai", p("roz raat 9 baje dawai yaad dilana").target + "|" + p("roz raat 9 baje dawai yaad dilana").message);
+        assertEquals("daily 07:00|walk", p("har din subah 7 baje walk ki yaad dilana").target + "|" + p("har din subah 7 baje walk ki yaad dilana").message);
+        assertEquals("daily 18:00|gym", p("rozana sham 6 baje gym ke liye yaad dilana").target + "|" + p("rozana sham 6 baje gym ke liye yaad dilana").message);
+        assertEquals("tomorrow 09:00", p("kal subah 9 baje meeting yaad dilana").target);
+    }
 }
