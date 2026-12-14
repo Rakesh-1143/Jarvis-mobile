@@ -787,7 +787,7 @@ final class CommandRunner {
                 // "call him" / "usko call karo" right after messaging or reading someone: that person (Jarvis still asks first).
                 if (c.target.matches("(?:him|her|them)") && s.recentPerson() != null) { s.people.callSomeone(heard, s.recentPerson()); return; }
                 if (!fromBrain && s.people.unknownPerson(c, guesses)) { brain(heard, guesses, apps); return; }
-                s.people.callSomeone(heard, c.target);
+                s.people.callSomeone(heard, c.target); SpeakerAfterCall.armIf(s, s.main, heard); // "call amma on speaker"
                 return;
             case SEARCH: {
                 // "search X" alone searches inside the app on screen (WhatsApp, Instagram, Claude, YouTube, Google...).

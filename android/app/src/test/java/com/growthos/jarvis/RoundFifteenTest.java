@@ -785,4 +785,14 @@ public class RoundFifteenTest {
         assertEquals("station", p("station tak auto bulao").message);
         assertEquals("airport", p("airport ke liye taxi mangao").message);
     }
+
+    @Test
+    public void aCallAskedOnSpeakerIsPlacedAndThenPutOnSpeaker() {
+        for (String w : new String[]{"amma ko speaker pe call karo", "amma ki speaker lo call cheyi", "speaker pe amma ko call karo", "call amma on speaker", "call amma and put it on speaker"}) {
+            assertEquals(w, VoiceCommand.Type.CALL, p(w).type);
+            assertEquals(w, "amma", p(w).target);
+            assertTrue(w, SpeakerAfterCall.asked(w));
+        }
+        for (String w : new String[]{"call amma", "amma ko call karo", "connect my bluetooth speaker", "speaker volume badhao"}) assertTrue(w, !SpeakerAfterCall.asked(w));
+    }
 }
