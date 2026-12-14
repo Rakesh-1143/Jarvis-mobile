@@ -842,4 +842,18 @@ public class RoundFourteenMotoTest {
         assertEquals("unmute", p("mic on karo").target);
         assertEquals("mute", p("mute the call").target);
     }
+
+    @Test
+    public void hindiMessageQuestionsPhotoSendingAndSayAgain() {
+        assertEquals("whatsapp", p("whatsapp messages padho").target);
+        assertEquals("ravi", p("ravi ne kya bola").target);
+        assertEquals("MESSAGES_FROM", p("mummy ne kya bheja").type.name());
+        assertEquals("READ_NOTIFICATIONS", p("kisi ka message aaya kya").type.name());
+        assertEquals("READ_NOTIFICATIONS", p("naku evaraina message chesara").type.name());
+        assertEquals("ravi", p("ye photo ravi ko bhejo").target);
+        assertEquals("SHARE_SCREEN", p("is screenshot ko ravi ko bhejo").type.name());
+        assertEquals("REPEAT", p("tumne kya bola").type.name());
+        assertEquals("REPEAT", p("nuvvu emi annavu").type.name());
+        assertEquals("fun:last_asked", p("maine kya bola").target);
+    }
 }

@@ -41,6 +41,8 @@ public class CoreCommandsOnPhoneTest {
         assertEquals("REMINDER +600 reminder", said("remind me in 10 minutes"));
         assertEquals("SEND_MESSAGE someone ", said("send a message"));
         assertEquals("TYPE  hello", said("hello likho"));
+        assertEquals("INFO moto14:busy " + BusyReply.DEFAULT, said("busy hoon bolo"));
+        assertEquals("INFO moto14:lang hi", said("speak in hindi"));
     }
 
     @Test public void thePhoneHasAnAppForEachJob() {
