@@ -26,6 +26,9 @@ final class Hindi14 {
             {"^(?:last|pichla|pichli)\\s+call\\s+(?:wapas|vapas|back)" + DO + "$|^(?:wapas|vapas)\\s+call" + DO + "$|^call\\s+back" + DO + "$", "call back"},
             {"^(?:kisne|kis ne)\\s+(?:call|phone)\\s+(?:kiya|kia)(?:\\s+tha)?$|^(?:kiska|kis ka)\\s+(?:call|phone)\\s+(?:aaya|aya)(?:\\s+tha)?$", "who called me"},
             {"^" + WHO + "\\s+(?:ka|ke|ki)\\s+(?:message|messages|msg|sandesh)\\s+(?:padho|padh do|sunao|suna do|batao|bata do|dikhao)$", "what did $1 say", "message|msg|sandesh"},
+            // "whatsapp pe ravi ka last message padho", "whatsapp lo ravi message chaduvu", "ravi ka last message padho"
+            {"^(?:(?:whatsapp|whats app)\\s+(?:pe|par|lo|mein|me)\\s+)?" + WHO + "\\s+(?:ka|ke|ki\\s+)?\\s*(?:last|latest|aakhri|naya|nayi|new|kotha|chivari)\\s+(?:message|messages|msg)\\s+(?:padho|padh do|sunao|suna do|batao|bata do|dikhao|chaduvu|chadhuvu|chadavu|cheppu|vinipinchu)$", "what did $1 say", "message|msg"},
+            {"^(?:whatsapp|whats app)\\s+(?:pe|par|lo|mein|me)\\s+" + WHO + "\\s+(?:ka|ke|ki\\s+)?\\s*(?:message|messages|msg)\\s+(?:padho|padh do|sunao|suna do|batao|bata do|dikhao|chaduvu|chadhuvu|chadavu|cheppu|vinipinchu)$", "what did $1 say", "message|msg"},
             {"^" + WHO + "\\s+ko\\s+(?:bolo|bol do|bata do|batao|kaho|keh do|kah do)\\s+(?:ki\\s+)?(.+)$", "send a message to $1 saying $2", " ko "},
             {"^" + WHO + "\\s+ko\\s+whatsapp\\s+(?:pe\\s+|par\\s+|mein\\s+|me\\s+)?(?:message\\s+|msg\\s+)?(?:karo|kar do|kardo|bhejo|bhej do|bolo|bol do|batao|bata do|likho)\\s+(?:ki\\s+)?(.+)$", "send a whatsapp message to $1 saying $2", " ko "},
             {"^" + WHO + "\\s+ko\\s+ek\\s+(?:message|msg)\\s+(?:bhejo|bhej do|bhejdo|send karo|send kar do|karo|kar do)$", "send a message to $1", " ko "},

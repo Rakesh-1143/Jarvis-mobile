@@ -411,4 +411,15 @@ public class RoundFifteenTest {
         assertEquals("moto14:flip", p("turn on flip to silence").target);
         assertEquals(null, FlipToSilence.parse("flip a coin"));
     }
+
+    @Test
+    public void readingSomeonesLastMessageIsNeverASend() {
+        for (String s : new String[] {"read ravi's last whatsapp message", "read my last message from ravi", "what did ravi say on whatsapp",
+                "ravi ka last message padho", "whatsapp pe ravi ka message padho", "whatsapp lo ravi message chaduvu", "whatsapp pe ravi ka last message padho"}) {
+            VoiceCommand v = p(s);
+            assertEquals(s, "MESSAGES_FROM|ravi", v.type.name() + "|" + v.target);
+        }
+        assertEquals("SEND_MESSAGE|ravi|hello", p("whatsapp ravi saying hello").type.name() + "|" + p("whatsapp ravi saying hello").target + "|" + p("whatsapp ravi saying hello").message);
+        assertEquals("ravi", p("whatsapp pe ravi ko message karo ki main late hoon").target);
+    }
 }

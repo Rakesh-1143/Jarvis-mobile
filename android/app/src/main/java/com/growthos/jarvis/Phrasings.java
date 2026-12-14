@@ -60,6 +60,9 @@ final class Phrasings {
             {"^do\\s+i\\s+have\\s+(?:a|any)\\s+(?:meeting|meetings)\\s+today$", "what's on my calendar today"},
             {"^snooze (?:it|that|this)$", "snooze"},
             {"^where did i park(?:\\s+it)?$", "what did i tell you about parked"},
+            {"^(?:read|check|show)\\s+(?:me\\s+)?(?!my\\b|the\\b|this\\b|that\\b)([a-z]+(?:\\s+[a-z]+)?)'s\\s+(?:last|latest|new|recent|unread)?\\s*(?:whatsapp\\s+)?(?:messages?|texts?|msgs?)$", "read messages from $1"},
+            {"^(?:read|check|show)\\s+(?:me\\s+)?(?:my|the)\\s+(?:last|latest|newest)\\s+(?:whatsapp\\s+)?(?:messages?|texts?|msgs?)\\s+from\\s+(.+)$", "read messages from $1"},
+            {"^what did\\s+([a-z]+(?:\\s+[a-z]+)?)\\s+(?:say|send|write)(?:\\s+me)?\\s+(?:on|in)\\s+whatsapp$", "what did $1 say"},
             {"^my\\s+(birthday|anniversary|wedding anniversary)\\s+is\\s+(?:on\\s+)?(\\d{1,2}(?:st|nd|rd|th)?\\s+(?:of\\s+)?[a-z]+|[a-z]+\\s+\\d{1,2}(?:st|nd|rd|th)?)$", "remember my $1 is $2"},
             {"^(?:clean|clear|delete|remove)\\s+(?:the\\s+|my\\s+|all\\s+)?junk(?:\\s+files)?$|^clean up my phone$", "open storage settings"},
             // Keep the screen awake (like a phone that stays on while you look at it): the longest timeout Android allows.

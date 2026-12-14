@@ -53,7 +53,7 @@ public final class VoiceCommand {
     private static final String SAYING = "(?:\\s*:\\s+|\\s*,?\\s*(?:by\\s+)?(?:saying|that says|say|says|that|telling|tell|as|with|message)\\s+)";
     // "send (a) (whatsapp) message to Ravi (by) saying hi", "send a whatsapp to Ravi saying hi", "message Ravi saying hi", "tell Ravi that hi"
     private static final Pattern SEND_TO = Pattern.compile("^(?:please\\s+)?(?:send|sent|write)\\s+(?:a\\s+)?(?:(?:whatsapp|whats app)(?:\\s+(?:message|msg|text|massage|messages))?|message|msg|text|massage|messages)\\s+(?:to|for)\\s+(.+?)(?:" + SAYING + "(.+))?$");
-    private static final Pattern VERB_TO = Pattern.compile("^(?:please\\s+)?(?:message|text|whatsapp|whats app|tell|ping)\\s+(?:to\\s+)?(.+?)" + SAYING + "(.+)$");
+    private static final Pattern VERB_TO = Pattern.compile("^(?:please\\s+)?(?:message|text|whatsapp|whats app|tell|ping)\\s+(?:to\\s+)?(?!(?:pe|par|lo|mein|pai)\\s)(.+?)" + SAYING + "(.+)$");
     private static final String IN_APP = "\\s+(?:in|on|from|at|using|inside)\\s+(?:the\\s+)?(.+?)(?:\\s+(?:app|application))?";
     // "search latest movies on YouTube", "play Leo songs on YouTube", "find pizza near me in maps"
     private static final Pattern SEARCH_IN = Pattern.compile("^(?:please\\s+)?(?:can you\\s+)?(?:search|search for|find|look up|look for|play|show me|show|watch)\\s+(?:for\\s+)?(.+?)" + IN_APP + "$");
