@@ -721,4 +721,19 @@ public class RoundFifteenTest {
         assertEquals("ravi kumar", p("ravi kumar last message enti").target);
         assertTrue(p("naa last message enti").type != VoiceCommand.Type.MESSAGES_FROM);
     }
+
+    @Test
+    public void aOneTimeTeluguReminderForTomorrowAndClearingAllRemindersInHindi() {
+        VoiceCommand c = p("repu 7 ki gym ki vellali ani gurtu cheyi");
+        assertEquals(VoiceCommand.Type.REMINDER_PLAN, c.type);
+        assertTrue(c.target, c.target.startsWith("tomorrow"));
+        assertEquals("gym ki vellali", c.message);
+        assertEquals("tomorrow 07:00", p("repu poddunna 7 am ki walk ani gurtu cheyi").target);
+        assertEquals("walk", p("repu poddunna 7 am ki walk ani gurtu cheyi").message);
+        assertEquals("tomorrow 21:00", p("repu raatri 9 ki amma ki call cheyali ani gurtu cheyi").target);
+        for (String w : new String[]{"saare reminders hatao", "sab reminders delete karo", "anni reminders teeseyi"}) {
+            assertEquals(w, VoiceCommand.Type.REMINDER_DELETE, p(w).type);
+            assertEquals(w, "all", p(w).message);
+        }
+    }
 }

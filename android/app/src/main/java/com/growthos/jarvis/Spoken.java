@@ -219,6 +219,8 @@ final class Spoken {
             // Every day: "roju raatri 9 ki mandulu ani gurtu cheyi", "prati roju 7 ki gurtu cheyi walk"
             {"^(?:prati\\s+|pratee\\s+)?roju\\s+(\\d{1,2}(?:[:. ]\\d{2})?(?:\\s*(?:am|pm))?)\\s*(?:" + TO + ")?\\s+(.+?)\\s+ani\\s+gurtu\\s+" + DO + "$", "remind me to $2 at $1 every day"},
             {"^(?:prati\\s+|pratee\\s+)?roju\\s+(\\d{1,2}(?:[:. ]\\d{2})?(?:\\s*(?:am|pm))?)\\s*(?:" + TO + ")?\\s+gurtu\\s+" + DO + "\\s+(.+)$", "remind me to $2 at $1 every day"},
+            // Once: "repu 7 ki gym ki vellali ani gurtu cheyi" ("repu raatri 9" is already "repu 9 pm" here)
+            {"^repu\\s+(\\d{1,2}(?:[:. ]\\d{2})?(?:\\s*(?:am|pm))?)\\s*(?:" + TO + ")?\\s+(.+?)\\s+ani\\s+gurtu\\s+" + DO + "$", "remind me tomorrow at $1 to $2"},
             {"^(?:naa\\s+)?(?:gurtulu|reminders)\\s+(?:chupinchu|choopinchu|cheppu)$", "show my reminders"},
             {"^(?:anni\\s+alarms?|alarms?\\s+anni)\\s+(?:teeseyi|teesey|tiseyi|teesi veyi|cancel\\s+" + DO + ")$", "cancel all alarms"},
             {"^(\\d{1,2}(?:[:. ]\\d{2})?(?:\\s*(?:am|pm))?)\\s*(?:" + TO + "|gantala)?\\s+alarm\\s+(?:teeseyi|teesey|tiseyi|teesi veyi|cancel\\s+" + DO + ")$", "cancel my alarm for $1"},
@@ -327,8 +329,8 @@ final class Spoken {
         for (int i = 0; i < TELUGU_NUMBERS.length; i++) TELUGU_NUMBER_WORDS[i] = Pattern.compile("\\b" + TELUGU_NUMBERS[i][0] + "\\b");
         for (int i = 0; i < TELUGU_ORDINALS.length; i++) TELUGU_ORDINAL_WORDS[i] = Pattern.compile("\\b(?:" + TELUGU_ORDINALS[i][0] + ")\\b");
     }
-    private static final Pattern MORNING_AT = Pattern.compile("\\b(?:poddunna|udayam|udhayam|morning)\\s+(\\d{1,2}(?:[:. ]\\d{2})?)\\b");
-    private static final Pattern EVENING_AT = Pattern.compile("\\b(?:sayantram|saayantram|sayankalam|ratri|raatri|evening|night)\\s+(\\d{1,2}(?:[:. ]\\d{2})?)\\b");
+    private static final Pattern MORNING_AT = Pattern.compile("\\b(?:poddunna|udayam|udhayam|morning)\\s+(\\d{1,2}(?:[:. ]\\d{2})?)\\b(?:\\s*(?:am|pm)\\b)?");
+    private static final Pattern EVENING_AT = Pattern.compile("\\b(?:sayantram|saayantram|sayankalam|ratri|raatri|evening|night)\\s+(\\d{1,2}(?:[:. ]\\d{2})?)\\b(?:\\s*(?:am|pm)\\b)?");
     private static final Pattern O_CLOCK_TE = Pattern.compile("\\b(\\d{1,2}(?:[:. ]\\d{2})?)\\s+(?:gantalaki|gantalaku|gantaki)\\b");
     private static final Pattern SPACES = Pattern.compile("\\s+");
     private static final Pattern NAAKU = Pattern.compile("^(?:naaku|naku)\\s+(?=\\d)");

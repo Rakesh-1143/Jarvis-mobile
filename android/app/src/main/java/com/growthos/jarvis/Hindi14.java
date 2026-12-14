@@ -20,6 +20,7 @@ final class Hindi14 {
             {"^(?:screen|phone|mobile)\\s+(?:ki\\s+)?(?:roshni|light|chamak)\\s+(?:kam karo|kam kar do|ghatao|ghata do)$", "decrease brightness"},
             {"^(?:ek\\s+)?video\\s+(?:record|recording|bana|banao|shoot)" + DO + "$", "record a video"},
             {"^(?:meri|mere|apni|apne)\\s+(?:photos?|tasveer|tasveerein|pics?|pictures?)\\s+(?:dikhao|dikha do|kholo)$", "show me my photos"},
+            {"^(?:saare|sare|sab|sabhi|saari)\\s+(?:reminders?)\\s+(?:hatao|hata do|mitao|mita do|delete\\s+karo|delete\\s+kar\\s+do|cancel\\s+karo)$|^(?:anni\\s+reminders|reminders\\s+anni)\\s+(?:teeseyi|teesey|tiseyi|delete\\s+cheyi)$", "delete all reminders"},
             {"^(?:mere|meri)\\s+(?:reminders?|yaad dilane wali baatein)\\s+(?:batao|bata do|dikhao|sunao|padho)$", "what are my reminders"},
             {"^(?:aaj|today)\\s+(?:meri|mere|ki)?\\s*(?:meetings?|events?)\\s+(?:kya|kaun si|kab)\\s+(?:hai|hain|he)$|^(?:aaj|today)\\s+(?:ki\\s+)?(?:meetings?|calendar)\\s+(?:batao|dikhao)$", "what's on my calendar today"},
             {"^kal\\s+(?:meri|mere|ki)?\\s*(?:meetings?|events?)\\s+(?:kya|kaun si|kab)\\s+(?:hai|hain|he)$|^kal\\s+(?:ki\\s+)?(?:meetings?|calendar)\\s+(?:batao|dikhao)$", "what's on my calendar tomorrow"},
