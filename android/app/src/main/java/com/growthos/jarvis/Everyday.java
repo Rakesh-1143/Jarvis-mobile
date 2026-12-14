@@ -68,7 +68,7 @@ final class Everyday {
             + "|^(?:send|transfer)\\s+(.+?)\\s+(?:rs\\.?\\s*|₹\\s*)?(\\d[\\d,]*)\\s*(?:rupees|rs|bucks|inr)$|^(?:send|transfer) money to (.+)$");
     private static final Pattern SEND_THIS = Pattern.compile("^(?:send|share|forward)\\s+(?:this|that|it|this photo|this picture|this pic|this image|this page|this screen|this post|this video|this screenshot|this message)\\s+(?:to|with)\\s+(.+?)(?:\\s+on whatsapp)?$");
     private static final Pattern SEND_LINK = Pattern.compile("^(?:send|share|forward)\\s+(?:this|the|that)\\s+(?:link|url|website)\\s+(?:to|with)\\s+(.+?)(?:\\s+on whatsapp)?$|^send\\s+(.+?)\\s+(?:this|the|that)\\s+(?:link|url)$");
-    private static final Pattern SEND_THING = Pattern.compile("^(?:send|share)\\s+(?:my\\s+|the\\s+|a\\s+|an\\s+)?(live location|current location|location|voice note|voice message|audio message|audio|sticker|gif|photo|picture|selfie|document|file|pdf|contact)\\s+(?:to|with)\\s+(.+?)(?:\\s+on whatsapp)?$");
+    private static final Pattern SEND_THING = Pattern.compile("^(?:send|share)\\s+(?:my\\s+|the\\s+|a\\s+|an\\s+)?(live location|current location|location|voice note|voice message|audio message|audio|sticker|gif|photo|photos|picture|pic|selfie|video|videos|document|file|pdf|contact)\\s+(?:to|with)\\s+(.+?)(?:\\s+on whatsapp)?$");
 
     /** {type, target, message} or null. */
     static String[] parse(String t) {

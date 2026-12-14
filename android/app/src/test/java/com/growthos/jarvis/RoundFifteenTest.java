@@ -828,4 +828,17 @@ public class RoundFifteenTest {
         }
         assertEquals("ram", p("ram kitni free hai").message);
     }
+
+    @Test
+    public void aPhotoOrVideoAskedForIsPickedInTheChatNotSentAsAWord() {
+        for (String w : new String[]{"ravi ki photo pampu", "ravi ki last photo pampu", "ravi ki video pampu", "ravi ko video bhejo", "send a video to ravi", "send ravi a photo"}) {
+            assertEquals(w, VoiceCommand.Type.OPEN_CHAT, p(w).type);
+            assertEquals(w, "ravi", p(w).target);
+            assertEquals(w, "photo", p(w).message);
+        }
+        assertEquals("document", p("ravi ki file pampu").message);
+        assertEquals("location", p("send amma my location").message);
+        assertEquals(VoiceCommand.Type.SHARE_SCREEN, p("ravi ki screenshot pampu").type);
+        assertEquals("photo baagundi", p("ravi ki photo baagundi ani pampu").message);
+    }
 }
