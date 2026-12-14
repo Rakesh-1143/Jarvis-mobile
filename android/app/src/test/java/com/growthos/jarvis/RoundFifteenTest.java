@@ -644,4 +644,18 @@ public class RoundFifteenTest {
         }
         assertEquals("airport", p("book a cab to airport").message);
     }
+
+    @Test
+    public void politeKarDenaIsTheSameJobAsKarDoButAMessagesWordsStay() {
+        assertEquals(VoiceCommand.Type.RINGER, p("silent kar dena").type);
+        assertEquals(VoiceCommand.Type.TORCH, p("torch on kar dena").type);
+        assertEquals(VoiceCommand.Type.CALL, p("ravi ko call kar dena").type);
+        assertEquals(VoiceCommand.Type.OPEN_APP, p("youtube khol dena").type);
+        assertEquals(VoiceCommand.Type.AUTOMATION_SAVE, p("10 baje silent kar dena").type);
+        VoiceCommand m = p("amma ko message kar dena ki main aa raha hoon");
+        assertEquals(VoiceCommand.Type.SEND_MESSAGE, m.type);
+        assertEquals("main aa raha hoon", m.message);
+        assertEquals("paise bhej dena", p("ravi ko bolo ki paise bhej dena").message);
+        assertEquals("call kar dena", p("send ravi a message saying call kar dena").message);
+    }
 }

@@ -56,6 +56,12 @@ final class HeardCleanup {
     private static final Pattern TOMORROW_EVENING = Pattern.compile(AS_TIME + HOUR_1_11 + "(?:\\s+(?:pm|p m))?\\s+tomorrow (?:evening|night)\\b");
     private static final Pattern CLOCK_JOB = Pattern.compile("\\b(?:alarm|wake me|remind me|reminder)\\b");
     private static final Pattern MESSAGE_JOB = Pattern.compile("\\b(?:message|msg|text|whatsapp|saying|tell|email|mail|sms)\\b");
+    /** "silent kar dena", "torch on kar dena" (the polite "please do it" form): the same job as "kar do". */
+    private static final Pattern POLITE_END = Pattern.compile("^(.*?\\b(?:kar|laga|bhej|chala|khol|utha|bula|mila|lagwa|dikha|baja|rok|hata))\\s+dena$");
+    /** A message's own words stay as said: "ravi ko bolo ki paise bhej dena" keeps "bhej dena". */
+    private static final Pattern SAID_WORDS = Pattern.compile("\\b(?:ki|ke|bolo|bol do|bolna|keh do|kehna|kaho|batao|bata do|bata dena)\\b");
+    /** "amma ko message kar dena ki …", "ravi ko call kar dena": only the verb after the name changes, never the words. */
+    private static final Pattern POLITE_TO = Pattern.compile("^(.{1,40}?\\s+(?:ko|ku)\\s+(?:message|msg|call|phone|whatsapp|sms)\\s+kar)\\s+dena(?=\\s+ki\\s|$)");
     private static final Pattern WHATS_APP = Pattern.compile("\\b(?:what'?s|whats)\\s+app\\b");
     // Compiled once (these used to be compiled again on every sentence); same patterns, same order.
     private static final Pattern LONE_DOT = Pattern.compile("(?<!\\w)\\.|\\.(?!\\w)");
@@ -104,6 +110,8 @@ final class HeardCleanup {
             t = TOMORROW_MORNING.matcher(t).replaceAll("$1 $2 am tomorrow");
             t = TOMORROW_EVENING.matcher(t).replaceAll("$1 $2 pm tomorrow");
         }
+        if (t.endsWith(" dena") && !SAID_WORDS.matcher(t).find() && !MESSAGE_JOB.matcher(t).find()) t = POLITE_END.matcher(t).replaceFirst("$1 do");
+        else if (t.contains(" dena")) t = POLITE_TO.matcher(t).replaceFirst("$1 do");
         t = WHATS_APP.matcher(t).replaceAll("whatsapp");
         t = Voice13.endCall(t); // "call cut karo", "phone kaat do", "call cut cheyi": hang up, never a call to "cut karo"
         return t;
