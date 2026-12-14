@@ -204,4 +204,16 @@ public class RoundFifteenTest {
         assertEquals("dir:office", p("ikkadi nundi office entha dooram").target);
         assertEquals("tomorrow 15:00|Meeting", p("repu 3 ki meeting calendar lo pettu").target + "|" + p("repu 3 ki meeting calendar lo pettu").message);
     }
+
+    @Test
+    public void brightnessAndVolumeLevelsInPlainHindiAndTelugu() {
+        assertEquals("BRIGHTNESS|set:50", p("brightness 50 percent karo").type.name() + "|" + p("brightness 50 percent karo").target);
+        assertEquals("set:30", p("brightness ko 30 pe karo").target);
+        assertEquals("set:50", p("brightness 50 cheyi").target);
+        assertEquals("max", p("brightness full cheyi").target);
+        assertEquals("VOLUME_SET|30", p("volume ko 30 pe karo").type.name() + "|" + p("volume ko 30 pe karo").target);
+        assertEquals("40", p("awaaz 40 karo").target);
+        assertEquals("up", p("screen bright karo").target);
+        assertEquals("down", p("screen dim karo").target);
+    }
 }
