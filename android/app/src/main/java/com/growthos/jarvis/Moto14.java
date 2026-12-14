@@ -43,12 +43,49 @@ final class Moto14 {
     static final String NEXT_MOVE_ASK = "Suggest the 2 or 3 most useful next steps I could take on this screen, most useful first, each in a few words. "
             + "Only steps that fit what is on the screen. Then say: just tell me which one.";
 
+    /** "is this a scam", "ye message fraud hai kya": a careful look at the message, call or page on the screen. */
+    private static final Pattern SCAM = Pattern.compile(LEAD + "(?:is (?:this|that|it) (?:a |an |)(?:scam|fraud|fake|real|genuine|safe|legit|spam)(?: message| link| call| site| website| page| email| mail| offer)?"
+            + "|is (?:this|that) (?:message|link|email|mail|site|website|page|offer|call|sms) (?:a |)(?:scam|fraud|fake|real|genuine|safe|legit|spam)"
+            + "|check (?:if |whether )?(?:this|that|it) is (?:a )?(?:scam|fraud|fake|safe)|scam check|check (?:this|that) for (?:a )?(?:scam|fraud)"
+            + "|(?:ye|yeh) (?:message |link |call |)(?:fraud|scam|fake|asli|sahi) (?:hai|he)(?: kya)?|kya (?:ye|yeh) (?:message |link |)(?:fraud|scam|fake|asli) (?:hai|he)"
+            + "|idi (?:scam|fraud|fake|nijama|nijamena)(?: aa| a|)?)(?: boss| jarvis| please)*$");
+    static final String SCAM_ASK = "Check the message, call screen or page on this screen for signs of a scam: urgency or threats, prizes, unknown links, "
+            + "a sender pretending to be a bank, courier or company, or a request for an OTP, PIN, password or money. Answer in 2 short sentences: "
+            + "first say likely safe, not sure, or likely a scam, then the main reason. If it asks for an OTP, PIN or money, tell me not to share or pay.";
+    /** "what should I reply", "kya jawab du": two short replies for the chat on the screen. */
+    private static final Pattern REPLY_IDEAS = Pattern.compile(LEAD + "(?:what should i (?:reply|say back|answer|write back)(?: to (?:this|him|her|them|this message))?|what do i (?:reply|say back)"
+            + "|suggest (?:a |some |)(?:reply|replies|answer)|help me (?:reply|answer|respond)(?: to (?:this|this message|him|her|them))?|give me (?:a |some )?reply ideas"
+            + "|kya reply karu|kya reply karun|kya jawab du|kya jawab doon|kya likhu|emi reply ivvali|emi cheppali|emi rayali)(?: boss| jarvis| please)*$");
+    static final String REPLY_IDEAS_ASK = "Read the latest message I got in this chat. Suggest 2 short replies I could send, in the same language and tone, "
+            + "numbered one and two. Say only the replies.";
+    /** "what does this mean", "iska matlab kya hai": the screen explained simply. */
+    private static final Pattern EXPLAIN = Pattern.compile(LEAD + "(?:what does (?:this|that|it) (?:mean|say)|explain (?:this|that|it|this message|this screen|this page|this to me)(?: to me)?(?: simply| in simple words)?"
+            + "|(?:ye|yeh|iska|is ka) (?:kya )?(?:matlab|meaning) (?:kya )?(?:hai|he)|(?:ye |yeh |)samjhao|idi ardham enti|deeni ardham enti|deeni meaning enti)(?: boss| jarvis| please)*$");
+    static final String EXPLAIN_ASK = "Explain simply what this message or screen means, in 2 or 3 short spoken sentences.";
+
     /** {"INFO", "moto14:...", payload}, a screen look for "what can I do here", or null. */
     /** One quick look first, so the many commands that are none of these skip the rules below (no slowdown). */
     private static final Pattern MAYBE = Pattern.compile("catch|miss|new|updat|remember|save|yaad|gurt|forget|delete|clear|remove|erase|next|do |do$|karu|karna|cheyali|kotta");
+    /** Cheap gate for the screen looks below: they are short and hold one of these words. */
+    private static final String[] LOOK_WORDS = {"scam", "fraud", "fake", "real", "safe", "legit", "spam", "genuine", "asli", "sahi", "nijam",
+            "reply", "answer", "respond", "back", "jawab", "likhu", "cheppali", "rayali", "mean", "explain", "matlab", "samjhao", "ardham"};
+
+    private static String[] screenLook(String t) {
+        if (t.length() > 48) return null;
+        boolean maybe = false;
+        for (String w : LOOK_WORDS) if (t.contains(w)) { maybe = true; break; }
+        if (!maybe) return null;
+        if (SCAM.matcher(t).matches()) return new String[]{"SCREEN_LOOK", SCAM_ASK, ""};
+        if (REPLY_IDEAS.matcher(t).matches()) return new String[]{"SCREEN_LOOK", REPLY_IDEAS_ASK, ""};
+        if (EXPLAIN.matcher(t).matches()) return new String[]{"SCREEN_LOOK", EXPLAIN_ASK, ""};
+        return null;
+    }
 
     static String[] parse(String t) {
-        if (t == null || t.isEmpty() || !MAYBE.matcher(t).find()) return null;
+        if (t == null || t.isEmpty()) return null;
+        String[] look = screenLook(t);
+        if (look != null) return look;
+        if (!MAYBE.matcher(t).find()) return null;
         if (CATCH_UP.matcher(t).matches()) return new String[]{"INFO", "moto14:catchup", ""};
         if (SAVE.matcher(t).matches()) return new String[]{"INFO", "moto14:save", ""};
         if (FORGET.matcher(t).matches()) return new String[]{"INFO", "moto14:forget", ""};

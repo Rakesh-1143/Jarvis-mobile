@@ -308,4 +308,22 @@ public class RoundFourteenMotoTest {
         assertEquals(null, AppPlaces.split("youtube", isApp));
         assertEquals("app info for whatsapp", VoiceCommand.parse("whatsapp app info").target);
     }
+
+    @Test public void scamCheckReplyIdeasAndExplainLookAtTheScreen() {
+        String[][] cases = {
+            {"is this a scam", Moto14.SCAM_ASK}, {"is this message real", Moto14.SCAM_ASK},
+            {"is this link safe", Moto14.SCAM_ASK}, {"ye message fraud hai kya", Moto14.SCAM_ASK},
+            {"idi scam aa", Moto14.SCAM_ASK},
+            {"what should i reply", Moto14.REPLY_IDEAS_ASK}, {"suggest a reply", Moto14.REPLY_IDEAS_ASK},
+            {"kya jawab du", Moto14.REPLY_IDEAS_ASK},
+            {"what does this mean", Moto14.EXPLAIN_ASK}, {"explain this", Moto14.EXPLAIN_ASK},
+            {"iska matlab kya hai", Moto14.EXPLAIN_ASK},
+        };
+        for (String[] k : cases) {
+            VoiceCommand c = p(k[0]);
+            assertEquals(k[0], VoiceCommand.Type.SCREEN_LOOK, c.type);
+            assertEquals(k[0], k[1], c.target);
+        }
+        assertEquals(VoiceCommand.Type.REPLY, p("reply saying i am on the way").type);
+    }
 }
