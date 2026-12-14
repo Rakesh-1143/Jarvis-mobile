@@ -326,4 +326,17 @@ public class RoundFourteenMotoTest {
         }
         assertEquals(VoiceCommand.Type.REPLY, p("reply saying i am on the way").type);
     }
+
+    @Test public void aReminderAboutThisSaysWhatWasOnScreen() {
+        for (String m : new String[]{"this", "reply to this", "watch this video", "check that link", "it"})
+            assertTrue(m, ReminderAbout.pointsAtScreen(m));
+        for (String m : new String[]{"call ravi", "pay the bill", "this is important", "reply to ravi"})
+            assertFalse(m, ReminderAbout.pointsAtScreen(m));
+        assertEquals("reply to this (in WhatsApp, Ravi)", ReminderAbout.with("reply to this", "WhatsApp", "Ravi"));
+        assertEquals("look at this (in YouTube)", ReminderAbout.with("this", "YouTube", ""));
+        assertEquals("this", ReminderAbout.with("this", null, "Ravi"));
+        assertEquals("Ravi", ReminderAbout.title(java.util.Arrays.asList("Navigate up", "Ravi", "online")));
+        assertEquals("", ReminderAbout.title(java.util.Arrays.asList("12:30", "Search")));
+        assertEquals("this", p("remind me about this tomorrow").message);
+    }
 }
