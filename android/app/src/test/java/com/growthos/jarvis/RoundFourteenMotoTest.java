@@ -110,6 +110,24 @@ public class RoundFourteenMotoTest {
         assertEquals(VoiceCommand.Type.READ_SCREEN, p("what is on the screen").type);
     }
 
+    @Test public void musicForAMood() {
+        String[][] cases = {{"play something relaxing", "relaxing music"}, {"play something for my workout", "workout music"}, {"play sad songs", "sad music"},
+                {"i'm feeling sad play something", "sad music"}, {"i am tired play some music", "relaxing music"}, {"play some focus music", "focus music"}};
+        for (String[] c : cases) {
+            VoiceCommand v = p(c[0]);
+            assertEquals(c[0], VoiceCommand.Type.SEARCH, v.type);
+            assertEquals(c[0], c[1], v.message);
+        }
+        assertEquals("arijit", p("play arijit songs").message); // a singer stays a singer
+    }
+
+    @Test public void summarizeMessages() {
+        VoiceCommand c = p("summarize my whatsapp chat with ravi");
+        assertEquals(VoiceCommand.Type.MESSAGES_FROM, c.type);
+        assertEquals("ravi", c.target);
+        assertEquals("moto14:catchup", p("summarize my notifications").target);
+    }
+
     @Test public void dictationReachesTheMessage() {
         assertEquals("meet at 6", p("send a message to ravi saying meet at 5 no 6").message);
         assertEquals("im on my way", p("whatsapp ravi im late scratch that im on my way").message);
