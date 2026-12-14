@@ -690,4 +690,17 @@ public class RoundFourteenMotoTest {
         assertEquals("motorola edge 50", PhoneStatus14.modelName("motorola", "motorola edge 50"));
         assertEquals("Samsung SM-A155F", PhoneStatus14.modelName("samsung", "SM-A155F"));
     }
+
+    @Test
+    public void hindiCalendarNotificationAndNoteQuestions() {
+        assertEquals("NOTIF_CLEAR", p("notification clear karo").type.name());
+        assertEquals("NOTIF_CLEAR", p("sab notification hata do").type.name());
+        assertEquals("MISSED_CALLS", p("kitne missed call hai").type.name());
+        assertEquals("MISSED_CALLS", p("how many missed calls").type.name());
+        assertEquals("today", p("aaj ka schedule batao").target);
+        assertEquals("today", p("do i have a meeting today").target);
+        assertEquals("tomorrow", p("kal ka plan kya hai").target);
+        assertEquals("kal bank jana hai", p("note likho kal bank jana hai").message);
+        assertEquals("moto14:catchup", p("kitne message aaye").target);
+    }
 }
