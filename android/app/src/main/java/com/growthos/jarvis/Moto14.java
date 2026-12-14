@@ -149,6 +149,7 @@ final class Moto14 {
         if (what.equals("lang")) { s.remember(heard, "answer language " + payload); s.say(AnswerLanguage.set(s, payload), done); return; }
         if (what.equals("torch")) { s.remember(heard, "torch " + payload); s.say(PhoneActions.torchLevel(s, payload.equals("high")), done); return; }
         if (what.equals("caller")) { s.remember(heard, "who is calling"); s.say(callerWords(JarvisNotifications.ringingCaller()), done); return; }
+        if (what.equals("lift")) { s.remember(heard, "pick up to stop ringing " + payload); s.say(FlipToSilence.setLift(s, payload.equals("on")), done); return; }
         if (what.equals("flip")) { s.remember(heard, "flip to silence " + payload); s.say(FlipToSilence.set(s, payload.equals("on")), done); return; }
         if (what.equals("catchup")) { s.remember(heard, "catch me up"); s.say(catchUp(s), done); return; }
         File f = new File(s.getFilesDir(), FILE);

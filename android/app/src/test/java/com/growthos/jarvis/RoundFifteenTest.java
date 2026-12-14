@@ -552,4 +552,20 @@ public class RoundFifteenTest {
         for (String s : new String[] {"sabko good morning bolo", "phone ko silent bolo", "ravi ko call karke bolo"})
             assertTrue(s, !p(s).type.name().equals("SEND_MESSAGE"));
     }
+
+    @Test
+    public void pickingUpARingingPhoneLyingFaceUpStopsTheRinging() {
+        assertEquals("moto14:lift", p("turn off pick up to stop ringing").target);
+        assertEquals("off", p("turn off pick up to stop ringing").message);
+        assertEquals("on", p("lift to silence on").message);
+        assertEquals("off", p("pick up to stop ringing off karo").message);
+        assertEquals(VoiceCommand.Type.CALL_CONTROL, p("pick up the call").type);
+        FlipToSilence.Lift l = new FlipToSilence.Lift();
+        assertTrue(!l.feed(0.1f, 0.2f, 9.8f) && !l.feed(0.1f, 0.1f, 9.8f) && !l.feed(0.0f, 0.2f, 9.7f)); // lying flat
+        assertTrue(!l.feed(0.5f, 5f, 6.5f)); // one tilted reading is not enough
+        assertTrue(l.feed(0.5f, 6f, 5.5f)); // picked up
+        assertTrue(!l.feed(0.5f, 6f, 5.5f)); // only once
+        FlipToSilence.Lift pocket = new FlipToSilence.Lift(); // never lay flat: walking around with it is not a pick-up
+        for (int i = 0; i < 10; i++) assertTrue(!pocket.feed(3f, 7f, 5f));
+    }
 }
