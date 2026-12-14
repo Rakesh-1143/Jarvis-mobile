@@ -11,7 +11,7 @@ import java.util.regex.Pattern;
 final class AskMissing {
     private AskMissing() {}
 
-    enum Kind { ALARM, TIMER, REMINDER, CANCEL_ALARM }
+    enum Kind { ALARM, TIMER, REMINDER, CANCEL_ALARM, LOCATION }
 
     private static final String END = "(?: (?:please|pls|plz|jarvis|boss|na|yaar|ji))*$";
     private static final Pattern ALARM = Pattern.compile("^(?:(?:please|jarvis|hey jarvis) )*(?:(?:can you |could you )?(?:set|put|create|make|add|start)(?: me)? (?:an? |the |my )?(?:new )?alarm|alarm (?:laga ?do|laga dena|lagao|laga dijiye|set karo|set kar do|lagana hai|pettu|pettandi|set cheyi|set cheyyi|set chey)|(?:ek )?alarm laga ?do|wake me(?: up)?|mujhe utha (?:dena|do))" + END);
@@ -25,6 +25,12 @@ final class AskMissing {
     private static final Pattern CANCEL_ALARM = Pattern.compile("^(?:(?:please|jarvis|hey jarvis) )*(?:(?:can you |could you )?(?:cancel|delete|remove|clear)(?: (?:the|my|that|an?))? alarm"
             + "|(?:mera |my |the )?alarm (?:cancel|delete|remove|hatao|hata do|hata dijiye|nikalo|nikal do|mitao|mita do|teeseyi|teesey|teeseyandi|teesesey|teeseyyi|cancel cheyyi|cancel chey|delete cheyyi|delete chey)"
             + "(?: (?:karo|kar do|kardo|kar dijiye|kijiye|cheyyi|chey|cheyandi))?)" + END);
+    /** "share my location", "location bhejo", "naa location pampu": nobody named, so Jarvis asks who gets it. */
+    private static final Pattern LOCATION = Pattern.compile("^(?:(?:please|jarvis|hey jarvis) )*(?:(?:can you |could you )?(?:share|send)(?: (?:my|the))?(?: (?:live|current))? location"
+            + "|(?:mera |meri |apna |apni |naa |na )?(?:live |current )?location (?:bhejo|bhej do|bhejdo|share karo|share kar do|send karo|pampu|pampandi|share cheyi|share chey|send cheyi))" + END);
+    /** An answer to "who?": one to three plain words, without "to", "with", "ko" or "ki". */
+    private static final Pattern WHO = Pattern.compile("^(?:(?:send it |share it |send |share )?(?:to|with) )?([a-z]+(?: [a-z]+){0,2}?)(?: (?:ko|ki|ku|kosam|ke saath|ke sath))?$");
+
     /** "this one", "the ringing one": the alarm that is ringing now, which "stop the alarm" turns off. */
     private static final Pattern RINGING = Pattern.compile("^(?:(?:this|that|the) (?:one|ringing one|ringing alarm|one ringing)|ringing one|(?:the one )?(?:that's |that is |which is )?ringing(?: now)?|stop it|yeh wala|ye wala|idi)$");
 
@@ -37,6 +43,7 @@ final class AskMissing {
         if (TIMER.matcher(t).matches()) return Kind.TIMER;
         if (REMINDER.matcher(t).matches()) return Kind.REMINDER;
         if (CANCEL_ALARM.matcher(t).matches()) return Kind.CANCEL_ALARM;
+        if (LOCATION.matcher(t).matches()) return Kind.LOCATION;
         return null;
     }
 
@@ -46,6 +53,7 @@ final class AskMissing {
             case ALARM: return "What time should I set the alarm for, Boss?";
             case TIMER: return "For how long, Boss?";
             case CANCEL_ALARM: return "Which alarm, Boss? Say the time.";
+            case LOCATION: return "Who should I send your location to, Boss?";
             default: return "When should I remind you, and what about?";
         }
     }
@@ -59,6 +67,10 @@ final class AskMissing {
         String a = clean(answer);
         if (a.isEmpty() || bare(a) != null) return null;
         if (k == Kind.CANCEL_ALARM) return cancelAlarm(a);
+        if (k == Kind.LOCATION) {
+            java.util.regex.Matcher m = WHO.matcher(a);
+            return m.matches() && !m.group(1).matches("(?:no|nahi|nobody|nothing|cancel|stop|leave it|rehne do|vaddu)(?: .*)?") ? "send my location to " + m.group(1) : null;
+        }
         // The owner said the whole thing again ("set an alarm for 6"): use it as it is.
         if (a.startsWith("set ") || a.startsWith("remind me") || a.startsWith("wake me")) return a;
         switch (k) {

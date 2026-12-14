@@ -907,4 +907,18 @@ public class RoundFifteenTest {
         assertEquals("DND|off", p("notifications on karo").type + "|" + p("notifications on karo").target);
         assertEquals("READ_NOTIFICATIONS", String.valueOf(p("read my notifications").type));
     }
+
+    @Test public void shareMyLocationWithNobodyNamedAsksWhoThenSendsIt() {
+        for (String x : new String[]{"share my location", "send my live location", "location bhejo", "mera location bhejo", "naa location pampu", "location share karo"}) {
+            assertEquals(x, VoiceCommand.Type.UNKNOWN, p(x).type);
+            assertEquals(x, AskMissing.Kind.LOCATION, AskMissing.bare(x));
+        }
+        assertEquals("send my location to ravi", AskMissing.complete(AskMissing.Kind.LOCATION, "Ravi"));
+        assertEquals("send my location to amma", AskMissing.complete(AskMissing.Kind.LOCATION, "amma ko"));
+        assertEquals("send my location to ravi kumar", AskMissing.complete(AskMissing.Kind.LOCATION, "to ravi kumar"));
+        assertNull(AskMissing.complete(AskMissing.Kind.LOCATION, "nobody"));
+        assertNull(AskMissing.complete(AskMissing.Kind.LOCATION, "i don't know who should get it"));
+        assertEquals("OPEN_CHAT|ravi|location", p("send my location to ravi").type + "|" + p("send my location to ravi").target + "|" + p("send my location to ravi").message);
+        assertNull(AskMissing.bare("share my location with ravi"));
+    }
 }
