@@ -759,4 +759,19 @@ public class RoundFourteenMotoTest {
         assertEquals("READ_NOTIFICATIONS", p("notification dikhao").type.name());
         assertEquals("NOTIF_CLEAR", p("sab notification hata do").type.name());
     }
+
+    @Test
+    public void hindiSumsCoinTossUmbrellaAndWhatsappCallOrder() {
+        assertEquals("25 times 4", p("25 guna 4 kitna hota hai").message);
+        assertEquals("100 plus 50", p("100 aur 50 kitna hota hai").message);
+        assertEquals("100 divided by 4", p("100 bata 4 kitna hai").message);
+        assertEquals("100 minus 30", p("100 minus 30").message);
+        assertEquals("CHANCE", p("sikka uchalo").type.name());
+        assertEquals("CHANCE", p("toss karo").type.name());
+        assertEquals("WEATHER", p("umbrella le jau kya").type.name());
+        assertEquals("WEATHER", p("should i take an umbrella").type.name());
+        assertEquals("video", p("whatsapp pe video call karo ravi ko").message);
+        assertEquals("ravi", p("whatsapp pe video call karo ravi ko").target);
+        assertEquals("Boss, that's 100.", Calc.answer("25 times 4"));
+    }
 }
