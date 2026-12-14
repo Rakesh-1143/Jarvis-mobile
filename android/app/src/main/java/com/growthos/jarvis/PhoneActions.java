@@ -9,6 +9,7 @@ import android.hardware.camera2.CameraManager;
 import android.media.AudioManager;
 import android.net.Uri;
 import android.os.BatteryManager;
+import android.os.Build;
 import android.provider.AlarmClock;
 import android.provider.Settings;
 import android.telecom.TelecomManager;
@@ -63,6 +64,26 @@ final class PhoneActions {
             return "Boss, this phone has no torch.";
         } catch (Exception e) { return "Boss, the torch is busy (the camera may be open)."; }
     }
+
+    /** "dim the torch" / "torch full karo": Android 13+ phones whose torch has brightness levels (many Motorola phones do). */
+    static String torchLevel(Context c, boolean bright) {
+        if (Build.VERSION.SDK_INT < 33) return torch(c, true).replace("Torch on, Boss.", "Boss, this phone can't change torch brightness, so I turned it on.");
+        CameraManager cm = (CameraManager) c.getSystemService(Context.CAMERA_SERVICE);
+        try {
+            for (String id : cm.getCameraIdList()) {
+                CameraCharacteristics ch = cm.getCameraCharacteristics(id);
+                if (!Boolean.TRUE.equals(ch.get(CameraCharacteristics.FLASH_INFO_AVAILABLE))) continue;
+                Integer max = ch.get(CameraCharacteristics.FLASH_INFO_STRENGTH_MAXIMUM_LEVEL);
+                if (max == null || max <= 1) { cm.setTorchMode(id, true); return "Boss, this phone's torch has one brightness, so I turned it on."; }
+                cm.turnOnTorchWithStrengthLevel(id, torchStep(max, bright));
+                return bright ? "Torch at full brightness, Boss." : "Torch dimmed, Boss.";
+            }
+            return "Boss, this phone has no torch.";
+        } catch (Exception e) { return "Boss, the torch is busy (the camera may be open)."; }
+    }
+
+    /** Full, or about a quarter of full (never 0, which Android refuses). */
+    static int torchStep(int max, boolean bright) { return bright ? max : Math.max(1, Math.round(max / 4f)); }
 
     static Intent alarm(int hour, int minute) {
         return new Intent(AlarmClock.ACTION_SET_ALARM).putExtra(AlarmClock.EXTRA_HOUR, hour).putExtra(AlarmClock.EXTRA_MINUTES, minute)

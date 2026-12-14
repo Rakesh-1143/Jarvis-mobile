@@ -744,4 +744,19 @@ public class RoundFourteenMotoTest {
         assertEquals("Boss, the phone isn't charging right now. Battery is at 30%.", PhoneStatus14.chargeTimeWords(false, 30, -1));
         assertEquals("Boss, the battery is already full.", PhoneStatus14.chargeTimeWords(true, 100, 0));
     }
+
+    @Test
+    public void torchBrightnessScreenOffAndNotificationWords() {
+        assertEquals("low", p("dim the torch").message);
+        assertEquals("low", p("torch thoda kam karo").message);
+        assertEquals("high", p("torch full karo").message);
+        assertEquals("high", p("make the flashlight brighter").message);
+        assertEquals("TORCH", p("turn on the torch").type.name());
+        assertEquals(10, PhoneActions.torchStep(10, true));
+        assertEquals(3, PhoneActions.torchStep(10, false));
+        assertEquals(1, PhoneActions.torchStep(2, false));
+        assertEquals("LOCK", p("screen band karo").type.name());
+        assertEquals("READ_NOTIFICATIONS", p("notification dikhao").type.name());
+        assertEquals("NOTIF_CLEAR", p("sab notification hata do").type.name());
+    }
 }

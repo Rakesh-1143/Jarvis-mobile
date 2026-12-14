@@ -100,10 +100,19 @@ final class Moto14 {
         return null;
     }
 
+    private static final Pattern TORCH_LOW = Pattern.compile("^(?:dim|lower)\\s+(?:the\\s+|my\\s+)?(?:torch|flashlight)$|^(?:make\\s+)?(?:the\\s+)?(?:torch|flashlight)\\s+(?:dimmer|a bit dimmer|less bright|softer|low|lower)$"
+            + "|^(?:dim|low|soft)\\s+(?:torch|flashlight)(?:\\s+(?:on|please))?$|^(?:torch|flashlight)\\s+(?:thoda\\s+|thodi\\s+)?(?:kam|dheema|dhima|halka|halki)\\s+(?:karo|kar do|kardo)$|^(?:torch|flashlight)\\s+(?:takkuva|thagginchu|takkuva cheyi)$");
+    private static final Pattern TORCH_HIGH = Pattern.compile("^(?:brighten|max)\\s+(?:the\\s+|my\\s+)?(?:torch|flashlight)$|^(?:make\\s+)?(?:the\\s+)?(?:torch|flashlight)\\s+(?:brighter|full brightness|full|max|maximum)$"
+            + "|^(?:bright|full|max)\\s+(?:torch|flashlight)(?:\\s+(?:on|please))?$|^(?:torch|flashlight)\\s+(?:full|tez|zyada|jyada|poori|puri)\\s+(?:karo|kar do|kardo)$|^(?:torch|flashlight)\\s+(?:ekkuva|ekkuva cheyi|full cheyi)$");
+
     static String[] parse(String t) {
         if (t == null || t.isEmpty()) return null;
         if (t.contains("alarm")) { String[] a = repeatingAlarm(t); if (a != null) return a; }
         String[] st = PhoneStatus14.parse(t); if (st != null) return st; // "am i on wifi", "how much ram is free", "which phone is this"
+        if (t.contains("torch") || t.contains("flashlight")) { // "dim the torch", "torch full karo" (Android 13+ phones with a dimmable torch)
+            if (TORCH_LOW.matcher(t).matches()) return new String[]{"INFO", "moto14:torch", "low"};
+            if (TORCH_HIGH.matcher(t).matches()) return new String[]{"INFO", "moto14:torch", "high"};
+        }
         String[] look = screenLook(t);
         if (look != null) return look;
         if (!MAYBE.matcher(t).find()) return null;
@@ -127,6 +136,7 @@ final class Moto14 {
     static void run(WakeWordService s, String heard, String target, String payload, Runnable done) {
         String what = target.substring(7);
         if (what.equals("status")) { s.remember(heard, "phone status " + payload); s.say(PhoneStatus14.answer(s, payload), done); return; }
+        if (what.equals("torch")) { s.remember(heard, "torch " + payload); s.say(PhoneActions.torchLevel(s, payload.equals("high")), done); return; }
         if (what.equals("caller")) { s.remember(heard, "who is calling"); s.say(callerWords(JarvisNotifications.ringingCaller()), done); return; }
         if (what.equals("catchup")) { s.remember(heard, "catch me up"); s.say(catchUp(s), done); return; }
         File f = new File(s.getFilesDir(), FILE);
