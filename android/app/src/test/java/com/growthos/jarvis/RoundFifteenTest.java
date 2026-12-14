@@ -339,4 +339,16 @@ public class RoundFifteenTest {
         assertEquals("[wifi on karo, after 1 hour turn off wifi]", MultiTask.parts("wifi on karo aur 1 ghante baad band karo").toString());
         assertEquals("[play music, after 30 minutes stop the music]", MultiTask.parts("play music and stop it after 30 minutes").toString());
     }
+
+    @Test
+    public void torchHeardAsTouchAndOtherMisheardCommandWords() {
+        assertEquals("TORCH|on", p("turn on the touch").type.name() + "|" + p("turn on the touch").target);
+        assertEquals("off", p("turn off touch light").target);
+        assertEquals("on", p("touch on karo").target);
+        assertEquals("bluetooth|on", p("blue tooth on").target + "|" + p("blue tooth on").message);
+        assertEquals("down", p("volume dawn").target);
+        assertEquals("down", p("brightness done").target);
+        assertEquals("spotify", p("open spot if i").target);
+        assertEquals("blue tooth is broken", p("send ravi a message saying blue tooth is broken").message); // a message keeps its words
+    }
 }
