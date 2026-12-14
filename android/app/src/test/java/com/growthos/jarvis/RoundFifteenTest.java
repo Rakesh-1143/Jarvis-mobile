@@ -276,4 +276,15 @@ public class RoundFifteenTest {
         assertEquals("MAP_SEARCH|hospital", p("dagarlo hospital ekkada undi").type.name() + "|" + p("dagarlo hospital ekkada undi").target);
         assertEquals("petrol bunk", p("ikkada daggara petrol bunk").target);
     }
+
+    @Test
+    public void sendingAContactsNumberToSomeoneSendsTheRealNumber() {
+        assertEquals("moto14:numsend|ravi|amma", p("send ravi's number to amma").target + "|" + p("send ravi's number to amma").message);
+        assertEquals("ravi|amma", p("share ravi's contact with amma").message);
+        assertEquals("ravi|amma", p("ravi ka number amma ko bhejo").message);
+        assertEquals("ravi|amma", p("ravi number amma ki pampu").message);
+        assertEquals("moto14:num", p("send ravi's number to me").target);
+        assertEquals("+91 98765 43210", ContactNumber.written("919876543210"));
+        assertEquals("98765 43210", ContactNumber.written("9876543210"));
+    }
 }
