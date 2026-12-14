@@ -468,6 +468,20 @@ public class RoundFourteenMotoTest {
         for (String[] k : cases) assertEquals(k[0], k[1], p(k[0]).type.name());
     }
 
+    @Test public void callsAnsweredAndAskedAboutInHindiAndTelugu() {
+        for (String s : new String[]{"phone uthao", "call uthao", "call utha lo", "call ethu"}) {
+            VoiceCommand c = p(s);
+            assertEquals(s, VoiceCommand.Type.CALL_CONTROL, c.type);
+            assertEquals(s, "answer", c.target);
+        }
+        for (String s : new String[]{"call kisne kiya tha", "koi call aaya tha"}) assertEquals(s, VoiceCommand.Type.MISSED_CALLS, p(s).type);
+        for (String s : new String[]{"message aaya kya", "koi message aaya", "whatsapp pe kya aaya"}) assertEquals(s, "moto14:catchup", p(s).target);
+        assertEquals("speaker_on", p("speaker pe daalo").target);
+        // After "Ravi is calling. Answer or reject?"
+        for (String s : new String[]{"uthao", "haan utha lo", "ethu"}) assertEquals(s, "answer", ListenPolicy.callReply(s));
+        for (String s : new String[]{"kaat do", "baad mein", "abhi nahi", "vaddu", "cut karo"}) assertEquals(s, "reject", ListenPolicy.callReply(s));
+    }
+
     @Test public void powerSavingAndFreeingSpace() {
         VoiceCommand c = p("turn on power saving");
         assertEquals(VoiceCommand.Type.TOGGLE, c.type);

@@ -114,8 +114,8 @@ final class ListenPolicy {
     }
 
     private static final String OK = "(?:(?:yes|yeah|yep|ok|okay|haan|ha|sure)\\s+)?";
-    private static final Pattern ANSWER = Pattern.compile("^" + OK + "(?:yes|yeah|yep|ok|okay|haan|ha|sure|answer|answer it|pick up|pick it up|pickup|accept|attend|lift|lift it|receive|take it|take the call|answer the call|connect)(?:\\s+(?:it|the call|please|boss))*$");
-    private static final Pattern REJECT = Pattern.compile("^(?:(?:no|nope|nah)\\s+)?(?:no|nope|nah|reject|reject it|decline|cut|cut it|cut the call|end|end it|hang up|ignore|ignore it|not now|busy|i am busy|i'm busy|nahi|don't answer|do not answer|later)(?:\\s+(?:it|the call|please|boss))*$");
+    private static final Pattern ANSWER = Pattern.compile("^" + OK + "(?:yes|yeah|yep|ok|okay|haan|ha|sure|answer|answer it|pick up|pick it up|pickup|accept|attend|lift|lift it|receive|take it|take the call|answer the call|connect|uthao|utha lo|utha do|uthalo|call uthao|phone uthao|receive karo|ethu|etthu|lift cheyi|matladu)(?:\\s+(?:it|the call|please|boss))*$");
+    private static final Pattern REJECT = Pattern.compile("^(?:(?:no|nope|nah)\\s+)?(?:no|nope|nah|reject|reject it|decline|cut|cut it|cut the call|end|end it|hang up|ignore|ignore it|not now|busy|i am busy|i'm busy|nahi|don't answer|do not answer|later|kaat do|kat do|kaato|cut karo|cut kar do|call kaat do|baad mein|baad me|abhi nahi|mat uthao|vaddu|cut cheyi|tarvata)(?:\\s+(?:it|the call|please|boss))*$");
 
     /** What the owner said after "Ravi is calling": "answer", "reject", or "" when unclear (then Jarvis does nothing). */
     static String callReply(String said) {

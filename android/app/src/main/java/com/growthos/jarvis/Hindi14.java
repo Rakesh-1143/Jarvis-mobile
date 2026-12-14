@@ -48,6 +48,11 @@ final class Hindi14 {
             {"^comments\\s+(?:kholo|khol do|dikhao|dikha do|open karo|chupinchu)$", "tap comments"},
             {"^(?:awaaz|awaz|aawaz|volume|sound)\\s+(?:bahut\\s+|bohot\\s+|thodi\\s+)?(?:kam|dheemi|dhimi|dheere|halki)\\s+(?:hai|he)$", "volume up"},
             {"^(?:awaaz|awaz|aawaz|volume|sound)\\s+(?:bahut\\s+|bohot\\s+|thodi\\s+)?(?:zyada|jyada|tez|tej|oonchi)\\s+(?:hai|he)$", "volume down"},
+            // "call uthao" answers the ringing call (it was read as "call uthao", a person).
+            {"^(?:phone|call|fone)\\s+(?:uthao|utha lo|utha do|uthalo|receive karo|pick karo|attend karo|lift karo|ethu|etthu|lift cheyi)$", "answer the call"},
+            {"^(?:call|phone)\\s+(?:kisne|kis ne)\\s+(?:kiya|kia)(?:\\s+tha)?$|^(?:koi|kisi ka)\\s+(?:call|phone)\\s+(?:aaya|aya)(?:\\s+tha)?(?:\\s+kya)?$", "who called me"},
+            {"^(?:koi\\s+)?(?:message|messages|msg|naya message)\\s+(?:aaya|aya|aaye|aye)(?:\\s+(?:hai|tha))?(?:\\s+kya)?$|^whatsapp\\s+(?:pe|par)\\s+(?:kya|koi message)\\s+(?:aaya|aya)(?:\\s+hai)?$", "catch me up"},
+            {"^speaker\\s+(?:pe|par)\\s+(?:daalo|dalo|daal do|karo|rakho)$|^speaker\\s+on\\s+(?:karo|kar do|cheyi)$", "turn on speaker"},
             // "phone garam ho raha hai" was read as "call garam ho raha hai".
             {"^(?:mera\\s+)?phone\\s+(?:bahut\\s+)?(?:garam|hot|heat)\\s+(?:ho raha hai|horaha hai|ho gaya hai|ho gaya|hai|he)$", "battery temperature"},
             {"^(?:mera\\s+)?phone\\s+(?:kahan|kaha|kidhar)\\s+(?:hai|he)$|^(?:mera\\s+)?phone\\s+(?:dhundo|dhoondo|dhund do|dhoondh do|find karo)$|^naa\\s+phone\\s+ekkada\\s+undi$", "find my phone"},
