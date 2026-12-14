@@ -416,4 +416,23 @@ public class RoundFourteenMotoTest {
         }
         assertEquals("previous", p("replay").target);
     }
+
+    @Test public void chatWordingsThatWereMisread() {
+        for (String s : new String[]{"reply to this message", "reply to the message"}) {
+            VoiceCommand c = p(s);
+            assertEquals(s, VoiceCommand.Type.REPLY, c.type);
+            assertEquals(s, "", c.message); // asks what to say; never sends the word "message"
+        }
+        for (String s : new String[]{"send my last photo to ravi", "share my last photo with ravi", "send the last screenshot to ravi"}) {
+            VoiceCommand c = p(s);
+            assertEquals(s, VoiceCommand.Type.OPEN_CHAT, c.type); // the chat with the photo picker, not the words as a text
+            assertEquals(s, "ravi", c.target);
+            assertEquals(s, "photo", c.message);
+        }
+        for (String s : new String[]{"read the last message from ravi", "read ravi's last message"}) {
+            VoiceCommand c = p(s);
+            assertEquals(s, VoiceCommand.Type.MESSAGES_FROM, c.type);
+            assertEquals(s, "ravi", c.target);
+        }
+    }
 }
