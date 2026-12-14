@@ -58,12 +58,18 @@ final class Hindi14 {
             {"^(?:volume|sound|sowndu)\\s+(?:thaggincu|tagginchu|thagginchu|takkuva cheyi|thaggu)$", "volume down"},
     };
     private static final Pattern[] PATTERNS = new Pattern[RULES.length];
-    static { for (int i = 0; i < RULES.length; i++) PATTERNS[i] = Pattern.compile(RULES[i][0]); }
+    /** Rules by first letter, so a command only tries the few rules that can match it (no slowdown). */
+    private static final int[][] BY_FIRST;
+    static {
+        String[] firsts = new String[RULES.length];
+        for (int i = 0; i < RULES.length; i++) { PATTERNS[i] = Pattern.compile(RULES[i][0]); firsts[i] = RuleFirstChars.of(RULES[i][0]); }
+        BY_FIRST = RuleFirstChars.index(firsts);
+    }
 
     /** The English command, or null when no rule fits. Expects lowercase, tidied words. */
     static String rewrite(String t) {
         if (t == null || t.isEmpty()) return null;
-        for (int i = 0; i < PATTERNS.length; i++) {
+        for (int i : RuleFirstChars.rulesFor(BY_FIRST, t)) {
             Matcher m = PATTERNS[i].matcher(t);
             if (m.matches()) return m.replaceFirst(RULES[i][1]).trim();
         }

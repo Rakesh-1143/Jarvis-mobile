@@ -44,8 +44,11 @@ final class Moto14 {
             + "Only steps that fit what is on the screen. Then say: just tell me which one.";
 
     /** {"INFO", "moto14:...", payload}, a screen look for "what can I do here", or null. */
+    /** One quick look first, so the many commands that are none of these skip the rules below (no slowdown). */
+    private static final Pattern MAYBE = Pattern.compile("catch|miss|new|updat|remember|save|yaad|gurt|forget|delete|clear|remove|erase|next|do |do$|karu|karna|cheyali|kotta");
+
     static String[] parse(String t) {
-        if (t == null || t.isEmpty()) return null;
+        if (t == null || t.isEmpty() || !MAYBE.matcher(t).find()) return null;
         if (CATCH_UP.matcher(t).matches()) return new String[]{"INFO", "moto14:catchup", ""};
         if (SAVE.matcher(t).matches()) return new String[]{"INFO", "moto14:save", ""};
         if (FORGET.matcher(t).matches()) return new String[]{"INFO", "moto14:forget", ""};
