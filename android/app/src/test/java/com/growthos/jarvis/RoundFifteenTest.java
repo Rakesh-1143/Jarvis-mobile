@@ -301,4 +301,13 @@ public class RoundFifteenTest {
         assertEquals("storage", p("phone ki safai karo").target);
         assertEquals("storage", p("memory full hai kya").target);
     }
+
+    @Test
+    public void callingASaidNumberOrOnSpeakerInHindiAndTelugu() {
+        assertEquals("CALL|9876543210", p("9876543210 pe call karo").type.name() + "|" + p("9876543210 pe call karo").target);
+        assertEquals("98765 43210", p("98765 43210 ko call karo").target);
+        assertEquals("9876543210", p("9876543210 ki call cheyi").target);
+        assertEquals("amma", p("speaker pe amma ko call karo").target);
+        assertEquals("amma", p("speaker lo amma ki call cheyi").target);
+    }
 }

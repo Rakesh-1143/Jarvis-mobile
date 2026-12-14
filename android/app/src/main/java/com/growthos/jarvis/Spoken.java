@@ -141,6 +141,7 @@ final class Spoken {
             {"^(.+?)\\s+" + TO + "\\s+(?:malli|tirigi|thirigi)\\s+(?:call|phone|fone|kall)\\s+" + DO + "$", "call $1"},
             {"^(?:ee|aa)\\s+number\\s+(?:ki\\s+)?(?:call|phone|fone|kall)\\s+" + DO + "$", "call this number"},
             {"^(.+?)\\s+" + TO + "\\s+whatsapp\\s+(?:lo\\s+)?call\\s+" + DO + "$", "whatsapp call $1"},
+            {"^(?:speaker|loudspeaker|loud speaker)\\s+(?:lo|mode lo)\\s+(.+?)\\s+" + TO + "\\s+(?:call|phone|fone|kall)\\s+" + DO + "$", "call $1"},
             {"^(.+?)\\s+" + TO + "\\s+(?:call|phone|fone|kall)(?:\\s+" + DO + ")?$", "call $1"},
             {"^(.+?)\\s+" + TO + "\\s+(?:call|phone|fone|kall)\\s+" + DO + "\\s+(?:speaker|loudspeaker|loud speaker)\\s+(?:lo|mode lo|lo petti)$", "call $1"},
             // Messages: "ravi ki hi ani message pampu", "ravi ki message pampu hi", "ravi ki message pampu"
