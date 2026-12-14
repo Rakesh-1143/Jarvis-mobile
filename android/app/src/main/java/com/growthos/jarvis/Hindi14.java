@@ -243,6 +243,12 @@ final class Hindi14 {
             {"^" + WHO + "\\s+(?:ka|ki|ke)\\s+(?:last\\s+|aakhri\\s+|latest\\s+|naya\\s+)?(?:message|msg)\\s+(?:kya|kya kya)\\s+(?:tha|hai|aaya|aaya tha|aaya hai)$", "what did $1 say", "message|msg"},
             {"^((?!(?:naa|na|nee|mee)\\b)[a-z]+(?:\\s+[a-z]+)??)\\s+(?:last|chivari)\\s+(?:message|msg)\\s+(?:enti|emiti|em undi)$", "what did $1 say", "message|msg"},
             {"^(?!(?:naa|na|nee|mee)\\b)" + WHO + "\\s+(?:message|msg)\\s+(?:enti|emiti|em undi)$", "what did $1 say", "message|msg"},
+            // "silent mode off karo", "ringer normal karo", "agli meeting kab hai", "ivala plan enti"
+            {"^(?:silent|silent\\s+mode|vibrate|vibrate\\s+mode)\\s+(?:off|band|hatao|hata\\s+do|teeseyi|tiseyi)(?:\\s+(?:karo|kar\\s+do|kardo|cheyi|chey|cheyyi))?$|^(?:ringer|phone|ringtone)\\s+normal\\s+(?:pe\\s+|lo\\s+)?(?:karo|kar\\s+do|kardo|cheyi|chey|pettu|rakho)$", "ringer normal"},
+            {"^(silent|vibrate)\\s+mode\\s+(?:on|chalu|start)\\s+(?:karo|kar\\s+do|kardo|cheyi|chey|cheyyi)$", "$1 mode on", "mode"},
+            {"^(?:meri\\s+|mera\\s+)?(?:agli|agla|next)\\s+meeting\\s+(?:kab|kitne\\s+baje)\\s+(?:hai|he)$|^(?:naa\\s+|na\\s+)?(?:next|tarvata)\\s+meeting\\s+(?:eppudu|enni\\s+gantalaki|ennintiki)(?:\\s+undi)?$", "what's my next meeting"},
+            {"^(?:ivala|ivvala|ee\\s+roju)\\s+(?:naa\\s+|na\\s+)?plan\\s+(?:enti|emiti|em\\s+undi|emundi)$", "what's on my calendar today"},
+            {"^(?:repu|repo)\\s+(?:naa\\s+|na\\s+)?plan\\s+(?:enti|emiti|em\\s+undi|emundi)$|^kal\\s+ka\\s+plan\\s+(?:batao|kya\\s+hai)$", "what's on my calendar tomorrow"},
             {"^(?!(?:home|ghar|office|school|college|bahar|andar|upar|neeche|niche|peeche|aage|wahan|vahan|yahan|kitchen|room|bazaar|market|mandir)\\b)([a-z][a-z ]{1,20}?)\\s+(?:mein|me|main|pe|par|lo ki|loki)\\s+(?:jao|jaao|chalo|chale jao|vellu|vello|vellandi)$", "open $1", "jao|jaao|chalo|vel"},
             {"^(?!(?:note|message|msg|email|mail|reminder|naam|kuch|ye|yeh|wo|letter|ek)\\b)(.{1,40}?)\\s+(?:likho|likh do|type karo|type kar do|type cheyi|type chey)$", "type $1", "likh|type"},
             {"^(?:ye|yeh|ya)\\s+kya\\s+(?:hai|he)$|^idi\\s+(?:enti|emiti)$", "what is this"},

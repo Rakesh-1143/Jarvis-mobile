@@ -736,4 +736,21 @@ public class RoundFifteenTest {
             assertEquals(w, "all", p(w).message);
         }
     }
+
+    @Test
+    public void silentModeOffAndTheNextMeetingInHindiAndTelugu() {
+        for (String w : new String[]{"silent mode off karo", "silent hatao", "vibrate mode off cheyi", "ringer normal karo"}) {
+            assertEquals(w, VoiceCommand.Type.RINGER, p(w).type);
+            assertEquals(w, "normal", p(w).target);
+        }
+        assertEquals("silent", p("silent mode on karo").target);
+        assertEquals("vibrate", p("vibrate mode on karo").target);
+        for (String w : new String[]{"agli meeting kab hai", "naa next meeting eppudu"}) {
+            assertEquals(w, VoiceCommand.Type.CALENDAR, p(w).type);
+            assertEquals(w, "next", p(w).target);
+        }
+        assertEquals("today", p("ivala plan enti").target);
+        assertEquals("tomorrow", p("repu plan enti").target);
+        assertEquals("tomorrow", p("kal ka plan batao").target);
+    }
 }
