@@ -439,6 +439,14 @@ public class RoundFourteenMotoTest {
         }
     }
 
+    @Test public void alarmsAndLoudness() {
+        assertEquals("all", p("cancel my alarms").target); // the Clock app asks before deleting them
+        assertEquals("all", p("delete all my alarms").target);
+        assertEquals("up", p("too quiet").target);
+        assertEquals("up", p("it's too low").target);
+        assertEquals("down", p("lower it").target);
+    }
+
     @Test public void powerSavingAndFreeingSpace() {
         VoiceCommand c = p("turn on power saving");
         assertEquals(VoiceCommand.Type.TOGGLE, c.type);
