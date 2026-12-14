@@ -186,4 +186,21 @@ public class RoundFifteenTest {
         assertEquals("MAIL|open:1", p("email padho").type.name() + "|" + p("email padho").target);
         assertEquals("WEATHER", p("do i need a jacket").type.name());
     }
+
+    @Test
+    public void weatherTimeCalendarAndDistanceInPlainHindiAndTelugu() {
+        for (String s : new String[] {"mausam batao", "aaj ka weather batao", "weather kaisa hai", "weather batao", "weather cheppu"}) {
+            assertEquals(s, "WEATHER|", p(s).type.name() + "|" + p(s).target); // "batao" is not a city
+        }
+        assertEquals("tomorrow", p("kal ka mausam batao").message);
+        assertEquals("delhi", p("delhi ka weather batao").target);
+        assertEquals("mumbai", p("mumbai mein mausam kaisa hai").target);
+        assertEquals("TIME", p("time cheppu").type.name());
+        assertEquals("DATE", p("date cheppu").type.name());
+        assertEquals("today", p("ivala na calendar lo emundi").target);
+        assertEquals("tomorrow", p("repu naku em pani undi").target);
+        assertEquals("list", p("kotha mail vachinda").target);
+        assertEquals("dir:office", p("ikkadi nundi office entha dooram").target);
+        assertEquals("tomorrow 15:00|Meeting", p("repu 3 ki meeting calendar lo pettu").target + "|" + p("repu 3 ki meeting calendar lo pettu").message);
+    }
 }

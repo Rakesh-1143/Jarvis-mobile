@@ -39,7 +39,7 @@ final class Spoken {
     private static final String SECONDS = "(?:sekanlu|seconds?|secs?)";
 
     /** Strong Telugu words; "ki" or "lo" alone are not enough (they could be English names). */
-    private static final Pattern TELUGU = Pattern.compile("\\b(?:cheyyi|cheyi|chey|cheyyu|cheyandi|cheyyandi|pettu|pettandi|aapu|apu|aapandi|aapey|theeyi|teeyi|tiyyi|thiyyi|teesuko|teesko|unna|unnanu|avutundi|roju|gurtulu|munduki|munduku|ayindi|padukuntunna|padukuntunnanu|nidrapotunna|"
+    private static final Pattern TELUGU = Pattern.compile("\\b(?:cheyyi|cheyi|chey|cheyyu|cheyandi|cheyyandi|pettu|pettandi|aapu|apu|aapandi|aapey|theeyi|teeyi|tiyyi|thiyyi|teesuko|teesko|unna|unnanu|avutundi|roju|gurtulu|munduki|munduku|dooram|duram|vachinda|vatavaranam|ayindi|padukuntunna|padukuntunnanu|nidrapotunna|"
             + "chadhuvu|chaduvu|chadavu|chadivi|vinipinchu|pampu|pampandi|cheppu|penchu|pencu|thagginchu|tagginchu|vellu|vetuku|vethuku|entha|enta|ela|undi|vundi|"
             + "nimishalu|nimishala|gantalu|gantala|varsham|vatavaranam|dhanyavadalu|venakki|venaki|vinadam|vinatam|gurtu|chupinchu|choopinchu|"
             + "terichu|teruvu|ippudu|ivvala|ivala|poddunna|udayam|sayantram|saayantram|ratri|raatri|pata|paata|patalu|taruvati|taruvatha|"
@@ -213,6 +213,15 @@ final class Spoken {
             {"^(\\d{1,2}(?:[:. ]\\d{2})?(?:\\s*(?:am|pm))?)\\s*(?:" + TO + "|gantala)?\\s+alarm\\s+(?:teeseyi|teesey|tiseyi|teesi veyi|cancel\\s+" + DO + ")$", "cancel my alarm for $1"},
             {"^(?:video|paata)\\s+(?:(?:\\d{1,3})\\s+(?:seconds?|secs?|sekanlu)\\s+)?(?:venakki|venaki|venukaki)(?:\\s+(?:tippu|jarupu|" + DO + "))?$|^(?:\\d{1,3})\\s+(?:seconds?|secs?|sekanlu)\\s+(?:venakki|venaki|venukaki)(?:\\s+(?:tippu|jarupu|" + DO + "))?$|^(?:venakki|venaki|venukaki)\\s+(?:tippu|jarupu)$", "rewind"},
             {"^(?:video|paata)\\s+(?:(?:\\d{1,3})\\s+(?:seconds?|secs?|sekanlu)\\s+)?(?:munduki|mundu ki|munduku)(?:\\s+(?:tippu|jarupu|" + DO + "))?$|^(?:\\d{1,3})\\s+(?:seconds?|secs?|sekanlu)\\s+(?:munduki|mundu ki|munduku)(?:\\s+(?:tippu|jarupu|" + DO + "))?$|^(?:munduki|mundu ki|munduku)\\s+(?:tippu|jarupu)$", "forward"},
+            {"^(?:ivala\\s+|ivvala\\s+)?(?:weather|vatavaranam|vaathavaranam)\\s+(?:cheppu|chepu|ela undi|chupinchu)$", "what's the weather"},
+            {"^(?:time|samayam|tym)\\s+(?:cheppu|chepu|entha)$", "what time is it"},
+            {"^(?:ivala\\s+|ivvala\\s+)?(?:date|tedi|thedi)\\s+(?:cheppu|chepu)$", "what's the date"},
+            {"^(?:oka\\s+)?joke\\s+(?:cheppu|chepu)$", "tell me a joke"},
+            {"^(?:ivala|ivvala|ee roju)\\s+(?:naa\\s+|na\\s+)?calendar\\s+lo\\s+(?:emundi|emi undi|em undi)$|^ivala\\s+(?:naaku\\s+|naku\\s+)?(?:em|emi)\\s+pani\\s+undi$", "what's on my calendar today"},
+            {"^repu\\s+(?:naa\\s+|na\\s+)?calendar\\s+lo\\s+(?:emundi|emi undi|em undi)$|^repu\\s+(?:naaku\\s+|naku\\s+)?(?:em|emi)\\s+pani\\s+undi$", "what's on my calendar tomorrow"},
+            {"^(?:kotha|new)\\s+(?:mail|email|mails|emails)\\s+(?:vachinda|vachaya|vacchinda|unnaya)$", "any new emails"},
+            {"^(?:ikkadi\\s+nundi|ikkada\\s+nundi|ikkadinunchi)\\s+(.+?)\\s+(?:entha|enta)\\s+(?:dooram|duram)$|^(.+?)\\s+(?:entha|enta)\\s+(?:dooram|duram)(?:\\s+undi)?$", "how far is $1$2"},
+            {"^repu\\s+" + "(\\d{1,2}(?:[:. ]\\d{2})?(?:\\s*(?:am|pm))?)" + "\\s*(?:" + TO + ")?\\s+(.+?)\\s+calendar\\s+lo\\s+(?:" + PUT + "|add\\s+" + DO + ")$", "add $2 tomorrow at $1 to my calendar"},
             // Alarms: "6 ki alarm pettu", "alarm pettu 6 ki", "poddunna 6 ki alarm pettu"
             {"^(\\d{1,2}(?:[:. ]\\d{2})?(?:\\s*(?:am|pm))?)\\s*(?:" + TO + "|gantalaki|gantalaku)?\\s+alarm\\s+" + PUT + "$", "set alarm for $1"},
             {"^(?:(?:repu|repo|udayam|poddunna|poddune)\\s+)*alarm\\s+" + PUT + "\\s+(\\d{1,2}(?:[:. ]\\d{2})?(?:\\s*(?:am|pm))?)\\s*(?:" + TO + "|gantalaki|gantalaku)?$", "set alarm for $1"},
