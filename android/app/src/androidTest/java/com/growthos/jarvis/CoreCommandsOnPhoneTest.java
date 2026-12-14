@@ -74,4 +74,18 @@ public class CoreCommandsOnPhoneTest {
         for (String s : all) assertNotNull(s, VoiceCommand.parse(s));
         assertTrue(true);
     }
+
+    @Test public void aOneTimeAutomationIsSavedOnTheAlarmAndCanBeRemoved() throws Exception {
+        Context ctx = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        org.json.JSONObject a = Automations.add(ctx, "once:in:3600", java.util.Collections.singletonList("turn off wifi"));
+        assertNotNull(a);
+        String id = a.getString("id");
+        assertTrue(a.getString("trigger").startsWith("once:"));
+        assertNotNull(Automations.find(ctx, id));
+        assertNotNull(AutomationStore.find(ctx, "auto-" + id));
+        assertTrue(Automations.describe(a.getString("trigger")).startsWith("once at "));
+        Automations.remove(ctx, id);
+        assertTrue(Automations.find(ctx, id) == null);
+        assertTrue(AutomationStore.find(ctx, "auto-" + id) == null);
+    }
 }
