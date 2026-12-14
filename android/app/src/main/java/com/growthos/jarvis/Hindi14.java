@@ -223,6 +223,7 @@ final class Hindi14 {
             {"^(?:chautha|chauthe|chauthi|naalugodi|nalugodi)(?:\\s+(?:wala|vala|wali|vali|wale))?\\s+(?:kholo|khol do|chalao|chala do|dabao|play karo|open karo|bajao|open cheyi|play cheyi|pettu|nokku)$", "open the fourth one", "chautha|chauthe|chauthi|naalugodi|nalugodi"},
             {"^(?:paanchva|panchva|paanchvi|aidodi)(?:\\s+(?:wala|vala|wali|vali|wale))?\\s+(?:kholo|khol do|chalao|chala do|dabao|play karo|open karo|bajao|open cheyi|play cheyi|pettu|nokku)$", "open the fifth one", "paanchva|panchva|paanchvi|aidodi"},
             {"^(?:search bar|search box|search)\\s+(?:mein|me|pe|par)\\s+(.+?)\\s+(?:likho|likh do|type karo|type kar do|daalo|dalo)$", "type $1 in the search bar", "search"},
+            {"^" + WHO + "\\s+ko\\s+(?!ki\\b|ke\\b|call\\b|phone\\b|fone\\b|video\\b)(.{2,80}?)\\s+(?:bolo|bol do|keh do|kah do|kehna|bolna)$", "send message to $1 saying $2", "bol|keh|kah"},
             {"^(?!(?:home|ghar|office|school|college|bahar|andar|upar|neeche|niche|peeche|aage|wahan|vahan|yahan|kitchen|room|bazaar|market|mandir)\\b)([a-z][a-z ]{1,20}?)\\s+(?:mein|me|main|pe|par|lo ki|loki)\\s+(?:jao|jaao|chalo|chale jao|vellu|vello|vellandi)$", "open $1", "jao|jaao|chalo|vel"},
             {"^(?!(?:note|message|msg|email|mail|reminder|naam|kuch|ye|yeh|wo|letter|ek)\\b)(.{1,40}?)\\s+(?:likho|likh do|type karo|type kar do|type cheyi|type chey)$", "type $1", "likh|type"},
             {"^(?:ye|yeh|ya)\\s+kya\\s+(?:hai|he)$|^idi\\s+(?:enti|emiti)$", "what is this"},

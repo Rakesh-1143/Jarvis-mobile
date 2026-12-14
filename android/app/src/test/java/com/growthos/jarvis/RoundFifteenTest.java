@@ -542,4 +542,14 @@ public class RoundFifteenTest {
         assertEquals("TYPE_IN|search|biryani", p("search bar mein biryani likho").type.name() + "|" + p("search bar mein biryani likho").target + "|" + p("search bar mein biryani likho").message);
         assertEquals("shoes", p("search mein shoes type karo").message);
     }
+
+    @Test
+    public void tellSomeoneAFewWordsWithBoloAtTheEnd() {
+        assertEquals("SEND_MESSAGE|ravi|hi", p("ravi ko hi bolo").type.name() + "|" + p("ravi ko hi bolo").target + "|" + p("ravi ko hi bolo").message);
+        assertEquals("good night", p("amma ko good night bol do").message);
+        assertEquals("ravi|hi", p("whatsapp pe ravi ko hi bolo").target + "|" + p("whatsapp pe ravi ko hi bolo").message);
+        assertEquals("main aa raha hoon", p("ravi ko bolo ki main aa raha hoon").message);
+        for (String s : new String[] {"sabko good morning bolo", "phone ko silent bolo", "ravi ko call karke bolo"})
+            assertTrue(s, !p(s).type.name().equals("SEND_MESSAGE"));
+    }
 }
