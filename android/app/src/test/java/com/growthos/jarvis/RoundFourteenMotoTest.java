@@ -931,4 +931,15 @@ public class RoundFourteenMotoTest {
             assertEquals(s, "daily12:night", p(s).target);
         }
     }
+
+    @Test
+    public void callingBackInHindiAndTelugu() {
+        for (String s : new String[] {"missed call wale ko call karo", "jisne abhi call kiya usko call karo", "last number pe call karo",
+                "dobara call karo", "wapas call karo", "malli call cheyi", "missed call ki call cheyi"}) {
+            assertEquals(s, "CALL_BACK", p(s).type.name());
+        }
+        assertEquals("ravi", p("ravi ko dobara call karo").target);
+        assertEquals("ravi", p("ravi ki malli call cheyi").target);
+        assertEquals("CALL", p("ravi ki malli call cheyi").type.name());
+    }
 }

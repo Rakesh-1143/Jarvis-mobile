@@ -146,6 +146,9 @@ final class Hindi14 {
             {"^(?:meeting|focus|study|class|bedtime|sleep)\\s+mode\\s+(?:off|band|bandh)\\s+(?:karo|kar do|kardo)$|^meeting\\s+(?:khatam|khatm|over)(?:\\s+(?:ho\\s+gayi|ho\\s+gaya|hui|hai))?$", "turn off do not disturb"},
             {"^(?:bedtime|sleep)\\s+mode\\s+(?:on|chalu)\\s+(?:karo|kar do|kardo)$", "turn on do not disturb"},
             {"^(?:main\\s+|mai\\s+)?(?:sone|so ne)\\s+(?:ja|jaa)\\s+(?:raha|rahi)\\s+(?:hoon|hu|hun)$", "good night"},
+            // Calling back: "missed call wale ko call karo", "dobara call karo", "ravi ko phir se call karo"
+            {"^(?:missed\\s+call\\s+wale|jisne\\s+(?:abhi\\s+)?(?:call|phone)\\s+kiya(?:\\s+tha)?|last\\s+caller|aakhri\\s+number|last\\s+number)\\s*(?:ko|pe|par|usko|use)?\\s*(?:wapas\\s+|vapas\\s+)?(?:call|phone)\\s+(?:karo|kar do|lagao|milao)$|^(?:dobara|phir se|fir se|wapas|vapas)\\s+(?:call|phone)\\s+(?:karo|kar do|lagao|milao)$", "call back"},
+            {"^([a-z][a-z ]{0,20}?)\\s+ko\\s+(?:dobara|phir se|fir se|wapas|vapas)\\s+(?:call|phone)\\s+(?:karo|kar do|lagao|milao)$", "call $1", "dobara|phir se|fir se|wapas|vapas"},
             {"^(?!(?:home|ghar|office|school|college|bahar|andar|upar|neeche|niche|peeche|aage|wahan|vahan|yahan|kitchen|room|bazaar|market|mandir)\\b)([a-z][a-z ]{1,20}?)\\s+(?:mein|me|main|pe|par|lo ki|loki)\\s+(?:jao|jaao|chalo|chale jao|vellu|vello|vellandi)$", "open $1", "jao|jaao|chalo|vel"},
             {"^(?!(?:note|message|msg|email|mail|reminder|naam|kuch|ye|yeh|wo|letter|ek)\\b)(.{1,40}?)\\s+(?:likho|likh do|type karo|type kar do|type cheyi|type chey)$", "type $1", "likh|type"},
             {"^(?:ye|yeh|ya)\\s+kya\\s+(?:hai|he)$|^idi\\s+(?:enti|emiti)$", "what is this"},

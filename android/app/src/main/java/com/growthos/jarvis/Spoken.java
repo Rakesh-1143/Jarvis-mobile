@@ -137,6 +137,8 @@ final class Spoken {
             {"^(?:ee\\s+)?screen\\s+(?:ni\\s+)?(.+?)\\s+" + TO + "\\s+" + SEND + "$", "send this screen to $1"},
             // Calls: "amma ki call cheyyi", "ravi ki video call chey"
             {"^(.+?)\\s+" + TO + "\\s+(?:whatsapp\\s+(?:lo\\s+)?)?video\\s+call\\s+" + DO + "$", "whatsapp video call $1"},
+            {"^(?:malli|tirigi|thirigi|missed\\s+call\\s+ki|last\\s+number\\s+ki)\\s+(?:call|phone|fone|kall)\\s+" + DO + "$", "call back"},
+            {"^(.+?)\\s+" + TO + "\\s+(?:malli|tirigi|thirigi)\\s+(?:call|phone|fone|kall)\\s+" + DO + "$", "call $1"},
             {"^(?:ee|aa)\\s+number\\s+(?:ki\\s+)?(?:call|phone|fone|kall)\\s+" + DO + "$", "call this number"},
             {"^(.+?)\\s+" + TO + "\\s+whatsapp\\s+(?:lo\\s+)?call\\s+" + DO + "$", "whatsapp call $1"},
             {"^(.+?)\\s+" + TO + "\\s+(?:call|phone|fone|kall)(?:\\s+" + DO + ")?$", "call $1"},
