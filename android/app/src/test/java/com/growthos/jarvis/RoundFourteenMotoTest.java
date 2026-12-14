@@ -121,6 +121,17 @@ public class RoundFourteenMotoTest {
         assertEquals("arijit", p("play arijit songs").message); // a singer stays a singer
     }
 
+    @Test public void everydayWordingsAnsweredOnThePhone() { // no trip to the AI for these
+        VoiceCommand g = p("search google for best phones under 20000");
+        assertEquals("google", g.target);
+        assertEquals("best phones under 20000", g.message);
+        assertEquals(VoiceCommand.Type.WEATHER, p("do i need an umbrella").type);
+        assertEquals("tomorrow", p("do i need an umbrella tomorrow").message);
+        assertEquals("subscribe", p("subscribe to this channel").target);
+        assertEquals("speaker_on", p("speaker on karo").target);
+        assertEquals("speaker_off", p("speaker band karo").target);
+    }
+
     @Test public void summarizeMessages() {
         VoiceCommand c = p("summarize my whatsapp chat with ravi");
         assertEquals(VoiceCommand.Type.MESSAGES_FROM, c.type);
