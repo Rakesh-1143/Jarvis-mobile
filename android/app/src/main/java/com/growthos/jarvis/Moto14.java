@@ -113,6 +113,7 @@ final class Moto14 {
         String[] gst = Gst.parse(t); if (gst != null) return gst; // "18% gst on 5000", "5900 including 18 gst"
         String[] numSend = ContactNumber.parseSend(t); if (numSend != null) return numSend; // "send ravi's number to amma"
         String[] num = ContactNumber.parse(t); if (num != null) return num; // "what's ravi's number", "ravi ka number batao"
+        String[] flip = FlipToSilence.parse(t); if (flip != null) return flip; // "turn off flip to silence"
         String[] st = PhoneStatus14.parse(t); if (st != null) return st; // "am i on wifi", "how much ram is free", "which phone is this"
         if (t.contains("torch") || t.contains("flashlight")) { // "dim the torch", "torch full karo" (Android 13+ phones with a dimmable torch)
             if (TORCH_LOW.matcher(t).matches()) return new String[]{"INFO", "moto14:torch", "low"};
@@ -148,6 +149,7 @@ final class Moto14 {
         if (what.equals("lang")) { s.remember(heard, "answer language " + payload); s.say(AnswerLanguage.set(s, payload), done); return; }
         if (what.equals("torch")) { s.remember(heard, "torch " + payload); s.say(PhoneActions.torchLevel(s, payload.equals("high")), done); return; }
         if (what.equals("caller")) { s.remember(heard, "who is calling"); s.say(callerWords(JarvisNotifications.ringingCaller()), done); return; }
+        if (what.equals("flip")) { s.remember(heard, "flip to silence " + payload); s.say(FlipToSilence.set(s, payload.equals("on")), done); return; }
         if (what.equals("catchup")) { s.remember(heard, "catch me up"); s.say(catchUp(s), done); return; }
         File f = new File(s.getFilesDir(), FILE);
         if (what.equals("forget")) {

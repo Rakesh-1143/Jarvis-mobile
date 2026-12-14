@@ -94,11 +94,12 @@ public final class JarvisNotifications extends NotificationListenerService {
             String title = x == null ? "" : String.valueOf(x.getCharSequence(Notification.EXTRA_TITLE, ""));
             String text = x == null ? "" : String.valueOf(x.getCharSequence(Notification.EXTRA_TEXT, ""));
             IncomingCalls.incoming(ListenPolicy.caller(title, text));
+            FlipToSilence.ringing(this); // turning the phone face down mutes the ringer
         } catch (Exception e) { ErrorLog.ignored("JarvisNotifications.onNotificationPosted", e); }
     }
 
     @Override public void onNotificationRemoved(StatusBarNotification n) {
-        if (n != null && n.getKey().equals(ringingKey)) ringingKey = null;
+        if (n != null && n.getKey().equals(ringingKey)) { ringingKey = null; FlipToSilence.stopped(this); }
     }
 
     /** A call that is ringing now (phone, WhatsApp, Telegram...), not one already going on. */

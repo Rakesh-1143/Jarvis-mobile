@@ -392,4 +392,23 @@ public class RoundFifteenTest {
         }
         assertEquals(null, Lessons.talk("mujhe cooking sikhao")); // asking to be taught is a question, not a lesson
     }
+
+    @Test
+    public void flippingTheRingingPhoneFaceDownSilencesIt() {
+        FlipToSilence.Watch w = new FlipToSilence.Watch();
+        assertEquals(false, w.feed(9.8f)); // face up on the table
+        assertEquals(false, w.feed(-9.6f));
+        assertEquals(false, w.feed(-9.7f));
+        assertEquals(true, w.feed(-9.7f)); // face down for three readings: silence
+        assertEquals(false, w.feed(-9.7f)); // only once
+        FlipToSilence.Watch already = new FlipToSilence.Watch();
+        for (int i = 0; i < 6; i++) assertEquals(false, already.feed(-9.7f)); // lying face down already: not a flip
+        FlipToSilence.Watch shaky = new FlipToSilence.Watch();
+        shaky.feed(5f); shaky.feed(-9f); shaky.feed(-9f); shaky.feed(-5f);
+        assertEquals(false, shaky.feed(-9f)); // a half turn starts the count again
+        assertEquals("INFO|moto14:flip|off", String.join("|", FlipToSilence.parse("turn off flip to silence")));
+        assertEquals("on", FlipToSilence.parse("flip to mute on karo")[2]);
+        assertEquals("moto14:flip", p("turn on flip to silence").target);
+        assertEquals(null, FlipToSilence.parse("flip a coin"));
+    }
 }
