@@ -189,6 +189,8 @@ final class Phrasings {
             Matcher m = PATTERNS[i].matcher(t);
             if (m.matches()) return m.replaceFirst(RULES[i][1]).trim();
         }
+        String hi = Hindi14.rewrite(t); // "meri photos dikhao", "kisne call kiya tha", "neeche scroll karo"
+        if (hi != null) return hi;
         return SaidInIndia.reminder(t); // "yaad dilana kal 10 baje meeting hai"
     }
 }

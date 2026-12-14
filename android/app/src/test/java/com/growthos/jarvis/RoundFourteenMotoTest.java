@@ -140,6 +140,25 @@ public class RoundFourteenMotoTest {
         assertEquals(VoiceCommand.Type.CLOSE_APP, p("instagram band karo").type);
     }
 
+    @Test public void everydayHindiAndTeluguAnsweredOnThePhone() {
+        String[][] cases = {
+                {"screen ki roshni badhao", "BRIGHTNESS", "up", ""}, {"video record karo", "VIDEO", null, null}, {"mere reminders batao", "REMINDER_LIST", null, null},
+                {"aaj meri meetings kya hai", "CALENDAR", "today", null}, {"last call wapas karo", "CALL_BACK", null, null}, {"kisne call kiya tha", "MISSED_CALLS", null, null},
+                {"ravi ka message padho", "MESSAGES_FROM", "ravi", null}, {"ravi ko bolo main late hoon", "SEND_MESSAGE", "ravi", "main late hoon"},
+                {"ravi ko location bhejo", "OPEN_CHAT", "ravi", "location"}, {"peeche jao", "BACK", null, null}, {"home pe jao", "HOME", null, null},
+                {"neeche scroll karo", "SCROLL", "down", null}, {"upar scroll karo", "SCROLL", "up", null}, {"100 ka 18 percent kitna hai", "CALCULATE", null, "18 percent of 100"},
+                {"paas mein petrol pump dikhao", "MAP_SEARCH", "petrol pump", null}, {"airport ke liye uber book karo", "RIDE", "uber", "airport"},
+                {"google pe search karo best phones", "SEARCH", "google", "best phones"}, {"meri notes padho", "READ_NOTES", null, null},
+                {"maine lunch pe 200 kharch kiye", "EXPENSE_ADD", "200", "lunch"}, {"aaj kitna kharch hua", "EXPENSE_TOTAL", "today", null},
+                {"brightness thaggincu", "BRIGHTNESS", "down", null}, {"volume thaggincu", "VOLUME", "down", null}};
+        for (String[] c : cases) {
+            VoiceCommand v = p(c[0]);
+            assertEquals(c[0], c[1], v.type.name());
+            if (c[2] != null) assertEquals(c[0], c[2], v.target);
+            if (c[3] != null && !c[3].isEmpty()) assertEquals(c[0], c[3], v.message);
+        }
+    }
+
     @Test public void summarizeMessages() {
         VoiceCommand c = p("summarize my whatsapp chat with ravi");
         assertEquals(VoiceCommand.Type.MESSAGES_FROM, c.type);
