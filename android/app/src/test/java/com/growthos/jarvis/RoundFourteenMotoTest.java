@@ -260,4 +260,26 @@ public class RoundFourteenMotoTest {
         assertTrue(VoiceCommand.stepTexts("call ravi do baar").isEmpty()); // only harmless steps repeat
         assertEquals("skip this song", ScreenControl.repeatSaidOtherwise("skip this song"));
     }
+
+    @Test public void hindiMessagesAndAppsAnsweredOnThePhone() {
+        String[][] cases = {
+                {"ravi ko whatsapp karo ki main aa raha hoon", "SEND_MESSAGE", "ravi", "main aa raha hoon"},
+                {"ravi ko whatsapp pe message karo ki main late hoon", "SEND_MESSAGE", "ravi", "main late hoon"},
+                {"ravi ko hello bhejo", "SEND_MESSAGE", "ravi", "hello"},
+                {"amma ko good morning bhej do", "SEND_MESSAGE", "amma", "good morning"},
+                {"sab apps band karo", "PHONE_ACTION", "close_all", ""},
+                {"recent apps dikhao", "RECENTS", "", ""},
+                {"screenshot teesko", "SCREENSHOT", "", ""},
+        };
+        for (String[] c : cases) {
+            VoiceCommand v = VoiceCommand.parse(c[0]);
+            assertEquals(c[0], c[1], v.type.name());
+            assertEquals(c[0], c[2], v.target);
+            assertEquals(c[0], c[3], v.message);
+        }
+        // Money, photos and a bare "message" are never sent as message words.
+        assertFalse(VoiceCommand.parse("ravi ko 500 rupaye bhejo").type == VoiceCommand.Type.SEND_MESSAGE);
+        assertFalse(VoiceCommand.parse("ravi ko photo bhejo").type == VoiceCommand.Type.SEND_MESSAGE);
+        assertEquals("", VoiceCommand.parse("amma ko whatsapp message bhejo").message);
+    }
 }
