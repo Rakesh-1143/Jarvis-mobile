@@ -570,4 +570,24 @@ public class RoundFourteenMotoTest {
             assertEquals(x[0], x[1], c.target);
         }
     }
+
+    @Test public void chatStepsInHindiAndTelugu() {
+        // "Reply karo" used to reply with the word "karo".
+        for (String s : new String[]{"reply karo", "reply cheyi"}) {
+            VoiceCommand c = p(s);
+            assertEquals(s, VoiceCommand.Type.REPLY, c.type);
+            assertEquals(s, "", c.message);
+        }
+        assertEquals("main aa raha hu", p("reply karo ki main aa raha hu").message);
+        assertEquals("ok", p("jawab do ok").message);
+        for (String s : new String[]{"send karo", "bhej do", "pampu"}) assertEquals(s, "send", p(s).target);
+        // "Copy karo" used to copy the word "karo".
+        assertEquals("copy", p("copy karo").target);
+        assertEquals("paste", p("paste karo").target);
+        assertEquals("select_all", p("sab select karo").target);
+        VoiceCommand chat = p("ravi ki chat kholo");
+        assertEquals(VoiceCommand.Type.OPEN_CHAT, chat.type);
+        assertEquals("ravi", chat.target);
+        assertEquals("voice", p("ravi ko voice message bhejo").message);
+    }
 }
