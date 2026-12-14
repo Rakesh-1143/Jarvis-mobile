@@ -35,6 +35,8 @@ final class FlipToSilence {
     /** Picked up: tilted so z drops below this for this many readings in a row. */
     static final float LIFTED_Z = 7.0f;
     static final int LIFTED_READINGS = 2;
+    /** ...with this much of gravity on the phone's sides (held, not lying on a vibrating table). */
+    static final float TILT_XY = 5.0f;
 
     private static final Pattern LIFT = Pattern.compile("^(?:(turn on|switch on|enable|start|turn off|switch off|disable|stop)\\s+(?:the\\s+)?)?"
             + "(?:pick ?up|lift) to (?:stop ringing|silence|silent|mute)(?:\\s+(?:calls|feature))?"
@@ -86,7 +88,8 @@ final class FlipToSilence {
             if (fired) return false;
             if (z > FLAT_Z && Math.abs(x) < FLAT_XY && Math.abs(y) < FLAT_XY) { if (++flat >= FLAT_READINGS) armed = true; lifted = 0; return false; }
             flat = 0;
-            if (armed && z < LIFTED_Z && z > DOWN_Z) { if (++lifted >= LIFTED_READINGS) { fired = true; return true; } return false; }
+            // Tilted: gravity has moved onto the phone's sides, not just a shake from the ringer's own vibration.
+            if (armed && z < LIFTED_Z && z > DOWN_Z && x * x + y * y > TILT_XY * TILT_XY) { if (++lifted >= LIFTED_READINGS) { fired = true; return true; } return false; }
             lifted = 0;
             return false;
         }

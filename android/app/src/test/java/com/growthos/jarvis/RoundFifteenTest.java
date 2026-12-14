@@ -565,6 +565,9 @@ public class RoundFifteenTest {
         assertTrue(!l.feed(0.5f, 5f, 6.5f)); // one tilted reading is not enough
         assertTrue(l.feed(0.5f, 6f, 5.5f)); // picked up
         assertTrue(!l.feed(0.5f, 6f, 5.5f)); // only once
+        FlipToSilence.Lift buzzing = new FlipToSilence.Lift(); // lying on a table, shaken by its own vibration: not a pick-up
+        assertTrue(!buzzing.feed(0f, 0f, 9.8f) && !buzzing.feed(0.2f, 0.1f, 9.8f) && !buzzing.feed(0f, 0.3f, 9.7f));
+        for (int i = 0; i < 10; i++) assertTrue(!buzzing.feed(i % 2 == 0 ? 1.4f : -1.2f, i % 2 == 0 ? 1.1f : -1.3f, i % 2 == 0 ? 6.5f : 12.5f));
         FlipToSilence.Lift pocket = new FlipToSilence.Lift(); // never lay flat: walking around with it is not a pick-up
         for (int i = 0; i < 10; i++) assertTrue(!pocket.feed(3f, 7f, 5f));
     }
