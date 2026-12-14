@@ -56,7 +56,26 @@ final class Hindi14 {
             {"^(?:reminder|gurthu|gurtu)\\s+(?:pettu|cheyi)\\s+(\\d+)\\s+(?:nimishallo|nimishala lo|minutes lo|nimishalaki)\\s+(.+)$", "remind me in $1 minutes to $2"},
             {"^note\\s+(?:rasko|raasko|raayi|rayi|raasuko|cheyi|cheyyi)\\s+(.+)$", "take a note $1"},
             {"^(?:volume|sound|sowndu)\\s+(?:thaggincu|tagginchu|thagginchu|takkuva cheyi|thaggu)$", "volume down"},
+            // "pehla video chalao", "doosri chat kholo", "rendo video open cheyi": the item by its place on the screen.
+            {"^(?:pehla|pehli|pehle|modati|modhati|mudati)\\s+(video|chat|song|link|result|photo|message|post|reel|item|email|mail)\\s+(?:chalao|chala do|kholo|khol do|play karo|lagao|laga do|dikhao|open karo|play cheyi|play cheyyi|open cheyi|open cheyyi|teruvu|teru)$", "open the first $1"},
+            {"^(?:open|play|show)\\s+(?:the\\s+)?(?:pehla|pehli|pehle|modati|modhati|mudati)\\s+(video|chat|song|link|result|photo|message|post|reel|item|email|mail)$", "open the first $1"},
+            {"^(?:doosra|dusra|doosri|dusri|doosre|rendo|rendava|rendava)\\s+(video|chat|song|link|result|photo|message|post|reel|item|email|mail)\\s+(?:chalao|chala do|kholo|khol do|play karo|lagao|laga do|dikhao|open karo|play cheyi|play cheyyi|open cheyi|open cheyyi|teruvu|teru)$", "open the second $1"},
+            {"^(?:open|play|show)\\s+(?:the\\s+)?(?:doosra|dusra|doosri|dusri|doosre|rendo|rendava|rendava)\\s+(video|chat|song|link|result|photo|message|post|reel|item|email|mail)$", "open the second $1"},
+            {"^(?:teesra|tisra|teesri|tisri|moodo|mudo|moodava)\\s+(video|chat|song|link|result|photo|message|post|reel|item|email|mail)\\s+(?:chalao|chala do|kholo|khol do|play karo|lagao|laga do|dikhao|open karo|play cheyi|play cheyyi|open cheyi|open cheyyi|teruvu|teru)$", "open the third $1"},
+            {"^(?:open|play|show)\\s+(?:the\\s+)?(?:teesra|tisra|teesri|tisri|moodo|mudo|moodava)\\s+(video|chat|song|link|result|photo|message|post|reel|item|email|mail)$", "open the third $1"},
+            {"^(?:pehla|pehli|pehle|modati)\\s+(?:gaana|gana|paata|pata)\\s+(?:chalao|chala do|lagao|laga do|bajao|play karo|play cheyi|play cheyyi|pettu)$", "open the first song"},
+            {"^(?:doosra|dusra|doosri|dusri|rendo)\\s+(?:gaana|gana|paata|pata)\\s+(?:chalao|chala do|lagao|laga do|bajao|play karo|play cheyi|play cheyyi|pettu)$", "open the second song"},
+            {"^(?:teesra|tisra|teesri|moodo)\\s+(?:gaana|gana|paata|pata)\\s+(?:chalao|chala do|lagao|laga do|bajao|play karo|play cheyi|play cheyyi|pettu)$", "open the third song"},
+            {"^dislike\\s+(?:this|the|ye|yeh)\\s+(?:video|post|reel|song)$|^(?:ye|yeh|is)\\s+(?:video|post|reel)\\s+(?:ko\\s+)?dislike\\s+(?:karo|kar do)$", "tap dislike"},
     };
+    /** Tapping by name: "like pe click karo", "send button dabao", "search meeda tap cheyi" (the screen's own words). Tried only when a tap word is said. */
+    private static final String[][] TAP_RULES = {
+            {"^(?:the\\s+)?([a-z0-9][a-z0-9 ]{0,28}?)\\s+(?:button\\s+|wale button\\s+|wala button\\s+|icon\\s+)?(?:pe|par|per)\\s+(?:click|tap|touch|press|klik)\\s+(?:karo|kar do|kardo|kijiye|karna|kar)$", "tap $1"},
+            {"^([a-z0-9][a-z0-9 ]{0,28}?)\\s+(?:button|wala button|wale button|ka button|icon)\\s+(?:dabao|daba do|dabado|dabaiye|dabana|press karo|press kar do|click karo|tap karo)$", "tap $1"},
+            {"^([a-z0-9][a-z0-9 ]{0,28}?)\\s+(?:button\\s+)?(?:meeda|mida|meda|pai|paina|pina)\\s+(?:click|tap|touch|press|nokku)\\s+(?:cheyi|cheyyi|chey|cheyandi|chesey)$", "tap $1"},
+    };
+    private static final Pattern[] TAP = new Pattern[TAP_RULES.length];
+    private static final String[] TAP_WORDS = {"click", "tap", "touch", "press", "klik", "daba", "nokku"};
     private static final Pattern[] PATTERNS = new Pattern[RULES.length];
     /** Rules by first letter, so a command only tries the few rules that can match it (no slowdown). */
     private static final int[][] BY_FIRST;
@@ -64,6 +83,7 @@ final class Hindi14 {
         String[] firsts = new String[RULES.length];
         for (int i = 0; i < RULES.length; i++) { PATTERNS[i] = Pattern.compile(RULES[i][0]); firsts[i] = RuleFirstChars.of(RULES[i][0]); }
         BY_FIRST = RuleFirstChars.index(firsts);
+        for (int i = 0; i < TAP_RULES.length; i++) TAP[i] = Pattern.compile(TAP_RULES[i][0]);
     }
 
     /** The English command, or null when no rule fits. Expects lowercase, tidied words. */
@@ -72,6 +92,11 @@ final class Hindi14 {
         for (int i : RuleFirstChars.rulesFor(BY_FIRST, t)) {
             Matcher m = PATTERNS[i].matcher(t);
             if (m.matches()) return m.replaceFirst(RULES[i][1]).trim();
+        }
+        for (String w : TAP_WORDS) {
+            if (!t.contains(w)) continue;
+            for (int i = 0; i < TAP.length; i++) { Matcher m = TAP[i].matcher(t); if (m.matches()) return m.replaceFirst(TAP_RULES[i][1]).trim(); }
+            return null;
         }
         return null;
     }

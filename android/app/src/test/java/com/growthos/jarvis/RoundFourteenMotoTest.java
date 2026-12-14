@@ -228,4 +228,21 @@ public class RoundFourteenMotoTest {
         }
         assertEquals("paste:search", VoiceCommand.parse("paste it in the search bar").target);
     }
+
+    @Test public void tappingByVoiceInHindiAndTelugu() {
+        String[][] cases = {
+                {"like pe click karo", "TAP", "like"}, {"subscribe button dabao", "TAP", "subscribe"}, {"next button pe tap karo", "TAP", "next"},
+                {"search meeda tap cheyi", "TAP", "search"}, {"ok pe click karo", "TAP", "ok"}, {"ok button dabao", "TAP", "ok"},
+                {"ok meeda click cheyi", "TAP", "ok"}, {"dislike this video", "TAP", "dislike"}, {"yeh video dislike karo", "TAP", "dislike"},
+                {"pehla video chalao", "PLAY_ITEM", "1"}, {"doosri chat kholo", "PLAY_ITEM", "2"}, {"rendo video open cheyi", "PLAY_ITEM", "2"},
+                {"pehla gaana chalao", "PLAY_ITEM", "1"},
+        };
+        for (String[] c : cases) {
+            VoiceCommand v = VoiceCommand.parse(c[0]);
+            assertEquals(c[0], c[1], v.type.name());
+            assertEquals(c[0], c[2], v.target);
+        }
+        // A polite "ok" before a command stays polite.
+        assertEquals(VoiceCommand.Type.TORCH, VoiceCommand.parse("ok turn on the torch").type);
+    }
 }

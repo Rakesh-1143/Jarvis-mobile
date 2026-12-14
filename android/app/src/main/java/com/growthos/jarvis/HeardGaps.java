@@ -88,6 +88,8 @@ final class HeardGaps {
     /** "type in the search box hotels near me" / "search box mein hotels near me type karo": the box named first. */
     private static final Pattern TYPE_BOX_FIRST = Pattern.compile(P + "(?:type|write|enter)\\s+in(?:to|side)?\\s+(?:the\\s+)?((?:\\S+\\s+){0,2}?)(box|bar|field)\\s+(?!and\\b|then\\b)(.+)$");
     private static final Pattern TYPE_BOX_HI = Pattern.compile(P + "((?:\\S+\\s+){0,2}?)(box|bar|field)\\s+(?:mein|me|main|lo)\\s+(.+?)\\s+(?:type|likho|likh|enter|tyep)\\s+(?:karo|kar do|kardo|do|dena|chey|cheyi|cheyyi)$");
+    /** "ok pe click karo", "ok button dabao", "ok meeda click cheyi": the OK button, not a polite "ok" before the words. */
+    private static final Pattern TAP_OK = Pattern.compile(P + "(?:ok|okay)\\s+(?:button\\s+)?(?:(?:pe|par|per|meeda|mida|pai)\\s+)?(?:click|tap|touch|press|dabao|daba do|nokku)(?:\\s+(?:karo|kar do|kardo|cheyi|cheyyi|chey))?$");
 
     /** The rewritten command, or the same words when no rule fits. Expects lowercase, tidied words. */
     static String fix(String t) {
@@ -95,6 +97,7 @@ final class HeardGaps {
         t = HALF_MINUTE.matcher(t).replaceFirst("$1$2 30 seconds").replace("for  30", "for 30");
         t = TYPE_BOX_FIRST.matcher(t).replaceFirst("$1type $4 in the $2$3");
         t = TYPE_BOX_HI.matcher(t).replaceFirst("$1type $4 in the $2$3");
+        t = TAP_OK.matcher(t).replaceFirst("$1tap ok");
         t = TIME_ALARM.matcher(t).replaceFirst("$1set an alarm for $2");
         t = BUZZ.matcher(t).replaceFirst("$1set a timer for $2");
         t = CALL_TOO.matcher(t).replaceFirst("$1$2");

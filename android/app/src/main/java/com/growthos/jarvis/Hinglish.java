@@ -290,7 +290,9 @@ final class Hinglish {
     /** English command for a Hinglish (or Telugu-time) sentence, or the sentence with only its times normalised. */
     static String english(String text) {
         String raw = text == null ? "" : SPACES.matcher(text.toLowerCase(Locale.ROOT)).replaceAll(" ").trim();
-        String r = apply(RAW, RAW_RULES, raw);
+        String r = Hindi14.rewrite(raw); // whole everyday sentences first: "pehla video chalao" is the first video, not an app
+        if (r != null) return r;
+        r = apply(RAW, RAW_RULES, raw);
         if (r != null) return r;
         String t = times(raw);
         r = apply(COMPILED, RULES, t);
