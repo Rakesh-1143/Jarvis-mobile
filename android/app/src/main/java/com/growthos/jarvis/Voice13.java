@@ -140,7 +140,7 @@ final class Voice13 {
     private static final Pattern END_CALL_SAID = Pattern.compile("^(?:hey jarvis |jarvis |please |)(?:(?:ye |yeh |is |ee |)(?:"
             + "(?:call|phone|kol) (?:cut|cut off|disconnect|end|kaato|katto)" + DO
             + "|(?:call|phone|kol) (?:kat|kaat|katt|khatam|khatm)" + DO1 // "call kat" alone may be a friend called Kat
-            + "|call (?:band|bandh|rakh|rakho)" + DO1
+            + "|(?:call|phone) (?:band|bandh|rakh|rakho)" + DO1 // "phone band karo": hang up
             + "|phone (?:rakh|rakho|neeche rakh)" + DO1
             + "))(?: please| jarvis| boss| na)*$");
 

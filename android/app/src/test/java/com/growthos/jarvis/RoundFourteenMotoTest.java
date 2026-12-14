@@ -130,6 +130,14 @@ public class RoundFourteenMotoTest {
         assertEquals("subscribe", p("subscribe to this channel").target);
         assertEquals("speaker_on", p("speaker on karo").target);
         assertEquals("speaker_off", p("speaker band karo").target);
+        // "... band karo" for things that are not apps
+        assertEquals("end", p("phone band karo").target);
+        assertEquals("pause", p("reel band karo").target);
+        assertEquals("skip", p("ad band karo").target);
+        assertEquals(VoiceCommand.Type.RINGER, p("ringtone band karo").type);
+        assertEquals("hide_keyboard", p("keyboard band karo").target);
+        assertEquals("battery saver", p("power saving band karo").target);
+        assertEquals(VoiceCommand.Type.CLOSE_APP, p("instagram band karo").type);
     }
 
     @Test public void summarizeMessages() {
