@@ -69,6 +69,21 @@ final class PhoneActions {
                 .putExtra(AlarmClock.EXTRA_MESSAGE, "Jarvis").putExtra(AlarmClock.EXTRA_SKIP_UI, true);
     }
 
+    /** A repeating alarm: "daily", "weekdays" or "weekends" (anything else rings once). */
+    static Intent alarm(int hour, int minute, String repeat) {
+        Intent i = alarm(hour, minute);
+        int[] days = "daily".equals(repeat) ? new int[]{1, 2, 3, 4, 5, 6, 7} : "weekdays".equals(repeat) ? new int[]{2, 3, 4, 5, 6} : "weekends".equals(repeat) ? new int[]{7, 1} : null;
+        if (days == null) return i;
+        java.util.ArrayList<Integer> list = new java.util.ArrayList<>(); // java.util.Calendar.SUNDAY is 1 ... SATURDAY is 7
+        for (int d : days) list.add(d);
+        return i.putExtra(AlarmClock.EXTRA_DAYS, list);
+    }
+
+    /** " every day", " on weekdays", " on weekends" or "" for {@link #alarm(int, int, String)}. */
+    static String repeatWords(String repeat) {
+        return "daily".equals(repeat) ? " every day" : "weekdays".equals(repeat) ? " on weekdays" : "weekends".equals(repeat) ? " on weekends" : "";
+    }
+
     static Intent timer(int seconds) {
         return new Intent(AlarmClock.ACTION_SET_TIMER).putExtra(AlarmClock.EXTRA_LENGTH, seconds)
                 .putExtra(AlarmClock.EXTRA_MESSAGE, "Jarvis").putExtra(AlarmClock.EXTRA_SKIP_UI, true);

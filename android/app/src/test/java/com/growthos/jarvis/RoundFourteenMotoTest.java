@@ -651,4 +651,27 @@ public class RoundFourteenMotoTest {
         }
         assertEquals("drink water", p("remind me in 10 minutes to drink water").message);
     }
+
+    @Test public void repeatingAlarms() {
+        for (String[] x : new String[][]{{"set an alarm for 6 every day", "06:00", "daily"}, {"set a weekday alarm for 7 am", "07:00", "weekdays"},
+                {"set an alarm for 6:30 am on weekdays", "06:30", "weekdays"}, {"alarm at 9 on weekends", "09:00", "weekends"},
+                {"wake me up at 6 every day", "06:00", "daily"}, {"har roz 6 baje alarm lagao", "06:00", "daily"}, {"roju 6 ki alarm pettu", "06:00", "daily"}}) {
+            VoiceCommand c = p(x[0]);
+            assertEquals(x[0], VoiceCommand.Type.ALARM, c.type);
+            assertEquals(x[0], x[1], c.target);
+            assertEquals(x[0], x[2], c.message);
+        }
+        assertEquals("", p("set an alarm for 6").message);
+        assertEquals(" every day", PhoneActions.repeatWords("daily"));
+        assertEquals("", PhoneActions.repeatWords(""));
+    }
+
+    @Test public void hindiRulesThatCanStartWithAnyWordStillMatch() {
+        // These rules are skipped unless the sentence has their key word; the key words must not lose a match.
+        assertEquals("hyderabad", p("hyderabad ki daari chupinchu").target);
+        assertEquals("ravi", p("ravi ko bolo main late hoon").target);
+        assertEquals("open chat with ravi", Hindi14.rewrite("ravi ki chat kholo"));
+        assertEquals("call amma", Hindi14.rewrite("amma ki call karo"));
+        assertEquals("how far is hyderabad", Hindi14.rewrite("hyderabad kitni door hai"));
+    }
 }

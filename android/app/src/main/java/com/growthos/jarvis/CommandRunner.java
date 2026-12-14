@@ -736,7 +736,7 @@ final class CommandRunner {
                 int h = Integer.parseInt(hm[0]), mi = Integer.parseInt(hm[1]);
                 String when = String.format(java.util.Locale.ENGLISH, "%d:%02d %s", h % 12 == 0 ? 12 : h % 12, mi, h < 12 ? "AM" : "PM");
                 s.remember(heard, "alarm " + when);
-                s.say("Alarm set for " + when + ", Boss.", () -> { AppOpener.open(s, PhoneActions.alarm(h, mi)); s.endInteraction(); });
+                s.say("Alarm set for " + when + PhoneActions.repeatWords(c.message) + ", Boss.", () -> { AppOpener.open(s, PhoneActions.alarm(h, mi, c.message)); s.endInteraction(); });
                 return;
             }
             case TIMER: {

@@ -25,18 +25,18 @@ final class Hindi14 {
             {"^kal\\s+(?:meri|mere|ki)?\\s*(?:meetings?|events?)\\s+(?:kya|kaun si|kab)\\s+(?:hai|hain|he)$|^kal\\s+(?:ki\\s+)?(?:meetings?|calendar)\\s+(?:batao|dikhao)$", "what's on my calendar tomorrow"},
             {"^(?:last|pichla|pichli)\\s+call\\s+(?:wapas|vapas|back)" + DO + "$|^(?:wapas|vapas)\\s+call" + DO + "$|^call\\s+back" + DO + "$", "call back"},
             {"^(?:kisne|kis ne)\\s+(?:call|phone)\\s+(?:kiya|kia)(?:\\s+tha)?$|^(?:kiska|kis ka)\\s+(?:call|phone)\\s+(?:aaya|aya)(?:\\s+tha)?$", "who called me"},
-            {"^" + WHO + "\\s+(?:ka|ke|ki)\\s+(?:message|messages|msg|sandesh)\\s+(?:padho|padh do|sunao|suna do|batao|bata do|dikhao)$", "what did $1 say"},
-            {"^" + WHO + "\\s+ko\\s+(?:bolo|bol do|bata do|batao|kaho|keh do|kah do)\\s+(?:ki\\s+)?(.+)$", "send a message to $1 saying $2"},
-            {"^" + WHO + "\\s+ko\\s+whatsapp\\s+(?:pe\\s+|par\\s+|mein\\s+|me\\s+)?(?:message\\s+|msg\\s+)?(?:karo|kar do|kardo|bhejo|bhej do|bolo|bol do|batao|bata do|likho)\\s+(?:ki\\s+)?(.+)$", "send a whatsapp message to $1 saying $2"},
-            {"^" + WHO + "\\s+ko\\s+ek\\s+(?:message|msg)\\s+(?:bhejo|bhej do|bhejdo|send karo|send kar do|karo|kar do)$", "send a message to $1"},
-            {"^" + WHO + "\\s+ko\\s+(?:ek\\s+)?whatsapp(?:\\s+message|\\s+msg)?\\s+(?:karo|kar do|kardo|bhejo|bhej do|bhejdo)$", "send a whatsapp message to $1"},
+            {"^" + WHO + "\\s+(?:ka|ke|ki)\\s+(?:message|messages|msg|sandesh)\\s+(?:padho|padh do|sunao|suna do|batao|bata do|dikhao)$", "what did $1 say", "message|msg|sandesh"},
+            {"^" + WHO + "\\s+ko\\s+(?:bolo|bol do|bata do|batao|kaho|keh do|kah do)\\s+(?:ki\\s+)?(.+)$", "send a message to $1 saying $2", " ko "},
+            {"^" + WHO + "\\s+ko\\s+whatsapp\\s+(?:pe\\s+|par\\s+|mein\\s+|me\\s+)?(?:message\\s+|msg\\s+)?(?:karo|kar do|kardo|bhejo|bhej do|bolo|bol do|batao|bata do|likho)\\s+(?:ki\\s+)?(.+)$", "send a whatsapp message to $1 saying $2", " ko "},
+            {"^" + WHO + "\\s+ko\\s+ek\\s+(?:message|msg)\\s+(?:bhejo|bhej do|bhejdo|send karo|send kar do|karo|kar do)$", "send a message to $1", " ko "},
+            {"^" + WHO + "\\s+ko\\s+(?:ek\\s+)?whatsapp(?:\\s+message|\\s+msg)?\\s+(?:karo|kar do|kardo|bhejo|bhej do|bhejdo)$", "send a whatsapp message to $1", " ko "},
             // "ravi ko hello bhejo", "amma ko good morning bhej do": the words are the message (never money, files or photos).
-            {"^" + WHO + "\\s+(?:ki|ku|ke)\\s+(?:call|phone)\\s+(?:karo|kar do|kardo|lagao|laga do|cheyi|cheyyi|chey)$", "call $1"},
-            {"^" + WHO + "\\s+(?:ki|ka|ke|tho)\\s+(?:chat|whatsapp chat)\\s+(?:kholo|khol do|open karo|open kar do|dikhao|open cheyi|terichu)$", "open chat with $1"},
-            {"^" + WHO + "\\s+ko\\s+(?:ek\\s+)?(?:voice message|voice note|audio message)\\s+(?:bhejo|bhej do|bhejdo|send karo)$", "send a voice message to $1"},
-            {"^" + WHO + "\\s+ko\\s+(?:ek\\s+|meri\\s+|meri\\s+last\\s+|last\\s+|ye\\s+|yeh\\s+)?(?:photo|pic|picture|tasveer|screenshot)\\s+(?:bhejo|bhej do|bhejdo|send karo|send kar do)$", "send a photo to $1"},
-            {"^" + WHO + "\\s+ko\\s+(?:whatsapp\\s+(?:pe|par)\\s+)?(?!(?:ek\\s+)?(?:whatsapp\\s+)?(?:message|msg|sms|whatsapp)\\s+(?:bhejo|bhej do|bhejdo|send karo|send kar do)$)(?!\\d)(?!.*\\b(?:photo|photos|pic|pics|tasveer|file|files|video|videos|screenshot|location|paise|paisa|money|rupaye|rupees|rs|payment|otp|password|pin)\\b)(.{2,60}?)\\s+(?:bhejo|bhej do|bhejdo|send karo|send kar do)$", "send a message to $1 saying $2"},
-            {"^" + WHO + "\\s+ko\\s+(?:meri\\s+|apni\\s+)?(?:location|lokeshan|live location)\\s+(?:bhejo|bhej do|send karo|send kar do|share karo)$", "send my location to $1"},
+            {"^" + WHO + "\\s+(?:ki|ku|ke)\\s+(?:call|phone)\\s+(?:karo|kar do|kardo|lagao|laga do|cheyi|cheyyi|chey)$", "call $1", "call|phone"},
+            {"^" + WHO + "\\s+(?:ki|ka|ke|tho)\\s+(?:chat|whatsapp chat)\\s+(?:kholo|khol do|open karo|open kar do|dikhao|open cheyi|terichu)$", "open chat with $1", "chat"},
+            {"^" + WHO + "\\s+ko\\s+(?:ek\\s+)?(?:voice message|voice note|audio message)\\s+(?:bhejo|bhej do|bhejdo|send karo)$", "send a voice message to $1", " ko "},
+            {"^" + WHO + "\\s+ko\\s+(?:ek\\s+|meri\\s+|meri\\s+last\\s+|last\\s+|ye\\s+|yeh\\s+)?(?:photo|pic|picture|tasveer|screenshot)\\s+(?:bhejo|bhej do|bhejdo|send karo|send kar do)$", "send a photo to $1", " ko "},
+            {"^" + WHO + "\\s+ko\\s+(?:whatsapp\\s+(?:pe|par)\\s+)?(?!(?:ek\\s+)?(?:whatsapp\\s+)?(?:message|msg|sms|whatsapp)\\s+(?:bhejo|bhej do|bhejdo|send karo|send kar do)$)(?!\\d)(?!.*\\b(?:photo|photos|pic|pics|tasveer|file|files|video|videos|screenshot|location|paise|paisa|money|rupaye|rupees|rs|payment|otp|password|pin)\\b)(.{2,60}?)\\s+(?:bhejo|bhej do|bhejdo|send karo|send kar do)$", "send a message to $1 saying $2", " ko "},
+            {"^" + WHO + "\\s+ko\\s+(?:meri\\s+|apni\\s+)?(?:location|lokeshan|live location)\\s+(?:bhejo|bhej do|send karo|send kar do|share karo)$", "send my location to $1", " ko "},
             {"^(\\d+)\\s+(?:second|seconds|sec)\\s+(?:aage|aage karo|aage kar do|forward karo|skip karo)$", "skip $1 seconds"},
             {"^(\\d+)\\s+(?:second|seconds|sec)\\s+(?:peeche|piche|peeche karo|piche karo|peeche kar do|rewind karo)$", "rewind $1 seconds"},
             {"^(?:peeche|piche|wapas|vapas|back)\\s+(?:jao|chalo|jaao)$", "go back"},
@@ -47,7 +47,7 @@ final class Hindi14 {
             {"^(?:meri|mera|apni|naa)\\s+(?:last|aakhri|latest|chivari)\\s+(?:photo|pic|picture|tasveer)\\s+(?:dikhao|dikha do|kholo|chupinchu|chupi)$|^(?:last|latest)\\s+(?:photo|pic)\\s+(?:dikhao|dikha do|kholo|chupinchu)$", "show my last photo"},
             // Facts to remember ("yaad rakho ki meri gaadi level 2 pe hai"); bare "yaad rakho" still saves the screen.
             {"^(?:yaad rakho|yaad rakhna|yaad rakh lo|yad rakho)\\s+(?:ki\\s+)?(?!(?:ye|yeh|isse|ise|isko|is screen ko|ye screen|is page ko)$)(\\S+\\s+.{3,})$", "remember that $1"},
-            {"^(?:gurtupettuko|gurthupettuko|gurtu pettuko|gurthu pettuko)\\s+(?!(?:idi|ee screen)$)(\\S+\\s+.{3,})$|^(.{6,}?)\\s+ani\\s+(?:gurtupettuko|gurthupettuko|gurtu pettuko|gurthu pettuko)$", "remember that $1$2"},
+            {"^(?:gurtupettuko|gurthupettuko|gurtu pettuko|gurthu pettuko)\\s+(?!(?:idi|ee screen)$)(\\S+\\s+.{3,})$|^(.{6,}?)\\s+ani\\s+(?:gurtupettuko|gurthupettuko|gurtu pettuko|gurthu pettuko)$", "remember that $1$2", "pettuko"},
             {"^(?:video|gaana|song)\\s+(?:shuru|starting|start)\\s+se\\s+(?:chalao|chala do|lagao|play karo|dikhao)$", "restart the video"},
             {"^comments\\s+(?:kholo|khol do|dikhao|dikha do|open karo|chupinchu)$", "tap comments"},
             {"^(?:awaaz|awaz|aawaz|volume|sound)\\s+(?:bahut\\s+|bohot\\s+|thodi\\s+)?(?:kam|dheemi|dhimi|dheere|halki)\\s+(?:hai|he)$", "volume up"},
@@ -78,8 +78,8 @@ final class Hindi14 {
             {"^(\\d+)\\s+(?:minute|minutes|minat|mins|min|nimishalu|nimishaalu)\\s+(?:ke liye|tak|varaku|ki)\\s+(?:dnd|do not disturb)(?:\\s+(?:on|mode))?\\s+(?:karo|kar do|kardo|pe daalo|par daalo|cheyi|pettu)$", "turn on do not disturb for $1 minutes"},
             {"^(?:tumhe|tujhe|aapko|apko)\\s+(?:mere\\s+baare\\s+(?:mein|me)\\s+)?kya\\s+(?:kya\\s+)?yaad\\s+(?:hai|he)$|^maine\\s+(?:tumhe\\s+|tujhe\\s+)?kya\\s+(?:kya\\s+)?yaad\\s+(?:rakhne|rakhne ko|rakhna)\\s+(?:ko\\s+)?(?:kaha|bola)\\s+tha$|^neeku\\s+(?:emi|em|enti|emaina)\\s+gurtundi$|^nenu\\s+(?:emi|em)\\s+gurtupettukomannanu$", "what do you remember"},
             {"^ghar\\s+(?:jaane|jane|pahunchne|pahuchne|pohochne)\\s+(?:mein|me|main)\\s+kitna\\s+(?:time|samay|der|waqt)\\s+(?:lagega|lagta hai|lagegi|lag jayega)$|^ghar\\s+(?:kitni|kitna)\\s+(?:door|dur)\\s+(?:hai|he)$|^intiki\\s+(?:entha|enta)\\s+(?:time|sepu|dooram|duram)(?:\\s+(?:padutundi|undi))?$", "how long to get home"},
-            {"^(?!(?:ghar|ye|yeh|ya|wo|woh|vo|voh|abhi|ab|aur|kya|kitna|kitni|aap|tum|main|mai|hum|phone|battery|wahan|vahan|yahan|usse|isse)\\b)([a-z][a-z ]{1,28}?)\\s+(?:jaane|jane|pahunchne|pahuchne|pohochne)\\s+(?:mein|me|main)\\s+kitna\\s+(?:time|samay|der|waqt)\\s+(?:lagega|lagta hai|lagegi|lag jayega)$", "how long to reach $1"},
-            {"^(?!(?:ghar|ye|yeh|ya|wo|woh|vo|voh|abhi|ab|aur|kya|kitna|kitni|aap|tum|main|mai|hum|phone|battery|wahan|vahan|yahan|usse|isse)\\b)([a-z][a-z ]{1,28}?)\\s+(?:kitni|kitna)\\s+(?:door|dur)\\s+(?:hai|he)$", "how far is $1"},
+            {"^(?!(?:ghar|ye|yeh|ya|wo|woh|vo|voh|abhi|ab|aur|kya|kitna|kitni|aap|tum|main|mai|hum|phone|battery|wahan|vahan|yahan|usse|isse)\\b)([a-z][a-z ]{1,28}?)\\s+(?:jaane|jane|pahunchne|pahuchne|pohochne)\\s+(?:mein|me|main)\\s+kitna\\s+(?:time|samay|der|waqt)\\s+(?:lagega|lagta hai|lagegi|lag jayega)$", "how long to reach $1", "kitna"},
+            {"^(?!(?:ghar|ye|yeh|ya|wo|woh|vo|voh|abhi|ab|aur|kya|kitna|kitni|aap|tum|main|mai|hum|phone|battery|wahan|vahan|yahan|usse|isse)\\b)([a-z][a-z ]{1,28}?)\\s+(?:kitni|kitna)\\s+(?:door|dur)\\s+(?:hai|he)$", "how far is $1", "door|dur"},
             {"^(?:video\\s+|gaana\\s+|song\\s+|isko\\s+|ise\\s+|deenini\\s+)?(pause|play|resume|skip|mute|unmute)\\s+(?:karo|kar do|kardo|kar dijiye|cheyi|cheyyi|chey|cheyandi)$", "$1"},
             {"^(?:video\\s+|is video\\s+|isko\\s+|ise\\s+|ye\\s+|yeh\\s+|ee video\\s+|deenini\\s+)?(?:ko\\s+)?(like|subscribe|share|save|full screen|fullscreen)\\s+(?:karo|kar do|kardo|kar dijiye|cheyi|cheyyi|chey|cheyandi)$", "tap $1"},
             {"^(?:reply|jawab|javab)\\s+(?:karo|kar do|kardo|kar dijiye|do|de do|dedo|likho|bhejo|cheyi|cheyyi|chey|ivvu)$", "reply"},
@@ -94,6 +94,8 @@ final class Hindi14 {
             {"^(?:mujhe\\s+)?(\\d{1,2}(?:[:. ]\\d{2})?)\\s+baje\\s+(?:yaad|yad)\\s+(?:dilana|dila dena|dilaana|dila do|dilao|dila dijiye|karana|kara dena)$|^(?:mujhe\\s+)?(?:yaad|yad)\\s+(?:dilana|dila dena|dilaana|dila do|dilao|dila dijiye|karana|kara dena)\\s+(\\d{1,2}(?:[:. ]\\d{2})?)\\s+baje$", "remind me at $1$2"},
             {"^(?:mujhe\\s+)?(\\d+)\\s+(?:minute|minat|mins|min)\\s+(?:baad|bad|mein|me)\\s+(?:yaad|yad)\\s+(?:dilana|dila dena|dilaana|dila do|dilao|dila dijiye|karana|kara dena)$", "remind me in $1 minutes to reminder"},
             {"^(?:mujhe\\s+)?(\\d+)\\s+(?:ghante|ghanta|gante)\\s+(?:baad|bad|mein|me)\\s+(?:yaad|yad)\\s+(?:dilana|dila dena|dilaana|dila do|dilao|dila dijiye|karana|kara dena)$", "remind me in $1 hours to reminder"},
+            {"^(?:har\\s+roz|har\\s+din|roz|rozana|roj|daily|everyday|roju|prati roju|rojuu)\\s+(?:subah\\s+|savere\\s+|udayam\\s+)(\\d{1,2}(?:[:. ]\\d{2})?)\\s+(?:baje|ki|ku)\\s+(?:ka\\s+|ki\\s+)?(?:alarm|alaram)\\s+(?:lagao|laga do|lagado|set karo|set kar do|rakho|pettu|petti|set cheyi)$", "set an alarm for $1 am every day"},
+            {"^(?:har\\s+roz|har\\s+din|roz|rozana|roj|daily|everyday|roju|prati roju|rojuu)\\s+(\\d{1,2}(?:[:. ]\\d{2})?)\\s+(?:baje|ki|ku)\\s+(?:ka\\s+|ki\\s+)?(?:alarm|alaram)\\s+(?:lagao|laga do|lagado|set karo|set kar do|rakho|pettu|petti|set cheyi)$", "set an alarm for $1 every day"},
             {"^(?:ye|yeh|ya)\\s+kya\\s+(?:hai|he)$|^idi\\s+(?:enti|emiti)$", "what is this"},
             {"^(?:ye\\s+|yeh\\s+)?(link|number|address|email|mail id|otp|code|text)\\s+copy\\s+(?:karo|kar do|kardo|kar lo|cheyi|cheyyi|chey)$", "copy the $1"},
             {"^(?:isko|ise|ye|yeh|idi|deenini)\\s+copy\\s+(?:karo|kar do|kardo|kar lo|cheyi|cheyyi|chey)$", "copy this"},
@@ -104,11 +106,11 @@ final class Hindi14 {
             {"^(?:upar|oopar)\\s+(?:scroll|scroll karo|karo|jao|kar do)$|^(?:upar|oopar)\\s+scroll\\s+(?:karo|kar do)$", "scroll up"},
             {"^(\\d+(?:\\.\\d+)?)\\s+(?:ka|ke|ki)\\s+(\\d+(?:\\.\\d+)?)\\s+(?:percent|pratishat|%)(?:\\s+(?:kitna|kitne|kya)\\s+(?:hai|hoga|he))?(?:\\s+batao)?$", "what is $2 percent of $1"},
             {"^(?:paas|pass|nazdeek|najdeek)\\s+(?:mein|me|main)\\s+(.+?)\\s+(?:dikhao|dikha do|batao|bata do|dhundo|dhoondo|khojo)$", "find $1 near me"},
-            {"^(.+?)\\s+(?:ke liye|tak|ko)\\s+(uber|ola|rapido)\\s+(?:book|bulao|mangao)" + DO + "$", "book an $2 to $1"},
+            {"^(.+?)\\s+(?:ke liye|tak|ko)\\s+(uber|ola|rapido)\\s+(?:book|bulao|mangao)" + DO + "$", "book an $2 to $1", "uber|ola|rapido"},
             {"^google\\s+(?:pe|par|mein|me)\\s+(?:search|dhundo|khojo)\\s+(?:karo|kar do)\\s+(.{3,})$", "search $1 on google"},
             {"^google\\s+(?:pe|par|mein|me)\\s+(.{3,}?)\\s+(?:search|dhundo|khojo)" + DO + "$", "search $1 on google"},
             {"^(?:meri|mere)\\s+notes?\\s+(?:padho|sunao|dikhao|batao)$", "read my notes"},
-            {"^(?:maine\\s+)?(.+?)\\s+(?:pe|par|mein|me)\\s+(\\d+)\\s+(?:rupaye\\s+|rupees\\s+|rs\\s+)?(?:kharch|kharche|kharcha|lagaye|lagaaye|diye)(?:\\s+(?:kiye|kiya|hue|hua|kar diye))?$", "i spent $2 on $1"},
+            {"^(?:maine\\s+)?(.+?)\\s+(?:pe|par|mein|me)\\s+(\\d+)\\s+(?:rupaye\\s+|rupees\\s+|rs\\s+)?(?:kharch|kharche|kharcha|lagaye|lagaaye|diye)(?:\\s+(?:kiye|kiya|hue|hua|kar diye))?$", "i spent $2 on $1", "kharch|lagaye|lagaaye|diye"},
             {"^(?:aaj|today)\\s+(?:kitna|kitne)\\s+(?:kharch|kharcha|paise)\\s+(?:hua|hue|lage|gaye|kiya|kiye)$", "how much did i spend today"},
             // Telugu
             {"^(?:brightness|screen light)\\s+(?:thaggincu|tagginchu|thagginchu|takkuva cheyi|thaggu)$", "decrease brightness"},
@@ -116,11 +118,11 @@ final class Hindi14 {
             {"^(?:time|tym|samayam)\\s+(?:enta|entha|yenta|yentha)(?:\\s+(?:ayindi|aindi|ayyindi))?$", "what's the time"},
             {"^repu\\s+(?:weather|vaatavaranam|vatavaranam)\\s+(?:ela|yela)\\s+(?:untundi|undi|untadi)$", "weather tomorrow"},
             {"^(?:missed\\s+calls?|miss\\s+calls?)\\s+(?:chupinchu|chupinchandi|cheppu|chudu)$|^(?:evaru|yevaru)\\s+(?:call|phone)\\s+(?:chesaru|chesindi|chesadu|chesaaru)$", "who called me"},
-            {"^" + WHO + "\\s+(?:message|messages|msg|msgs)\\s+(?:chaduvu|chadavu|chadivi vinipinchu|cheppu)$", "what did $1 say"},
+            {"^" + WHO + "\\s+(?:message|messages|msg|msgs)\\s+(?:chaduvu|chadavu|chadivi vinipinchu|cheppu)$", "what did $1 say", "msg|message"},
             {"^(amazon|flipkart|myntra|meesho|swiggy|zomato|instagram|youtube|spotify|maps|google maps|play store|playstore)\\s+(?:pe|par|mein|me|lo|lu)\\s+(.{2,}?)\\s+(?:search|dhundo|dhoondo|khojo|vethuku|vetuku)(?:\\s+(?:karo|kar do|kardo|cheyi|cheyyi))?$", "search $2 on $1"},
             {"^google\\s+(?:lo|lu)\\s+(?:search|vethuku|vetuku)\\s+(?:cheyi|cheyyi|chey)\\s+(.{3,})$", "search $1 on google"},
             {"^google\\s+(?:lo|lu)\\s+(.{3,}?)\\s+(?:search cheyi|search cheyyi|vethuku|vetuku)$", "search $1 on google"},
-            {"^(.+?)\\s+(?:ki|ku|varaku)\\s+(?:daari|dari|route|map)\\s+(?:chupinchu|chupinchandi|chupi)$", "navigate to $1"},
+            {"^(.+?)\\s+(?:ki|ku|varaku)\\s+(?:daari|dari|route|map)\\s+(?:chupinchu|chupinchandi|chupi)$", "navigate to $1", "daari|dari|route|map"},
             {"^(?:naa|na|nā)\\s+(?:reminders?)\\s+(?:chupinchu|cheppu|chudu)$", "what are my reminders"},
             {"^(?:reminder|gurthu|gurtu)\\s+(?:pettu|cheyi)\\s+(\\d+)\\s+(?:nimishallo|nimishala lo|minutes lo|nimishalaki)\\s+(.+)$", "remind me in $1 minutes to $2"},
             {"^note\\s+(?:rasko|raasko|raayi|rayi|raasuko|cheyi|cheyyi)\\s+(.+)$", "take a note $1"},
@@ -148,11 +150,21 @@ final class Hindi14 {
     private static final Pattern[] PATTERNS = new Pattern[RULES.length];
     /** Rules by first letter, so a command only tries the few rules that can match it (no slowdown). */
     private static final int[][] BY_FIRST;
+    /** Words a rule needs (its optional third part), checked before its regex: rules that can start with any word stay cheap. */
+    private static final String[][] NEEDS = new String[RULES.length][];
     static {
         String[] firsts = new String[RULES.length];
-        for (int i = 0; i < RULES.length; i++) { PATTERNS[i] = Pattern.compile(RULES[i][0]); firsts[i] = RuleFirstChars.of(RULES[i][0]); }
+        for (int i = 0; i < RULES.length; i++) {
+            PATTERNS[i] = Pattern.compile(RULES[i][0]); firsts[i] = RuleFirstChars.of(RULES[i][0]);
+            if (RULES[i].length > 2) NEEDS[i] = RULES[i][2].split("\\|");
+        }
         BY_FIRST = RuleFirstChars.index(firsts);
         for (int i = 0; i < TAP_RULES.length; i++) TAP[i] = Pattern.compile(TAP_RULES[i][0]);
+    }
+
+    private static boolean hasAny(String t, String[] words) {
+        for (String w : words) if (t.contains(w)) return true;
+        return false;
     }
 
     /** The English command, or null when no rule fits. Expects lowercase, tidied words. */
@@ -171,6 +183,7 @@ final class Hindi14 {
     static String rewrite(String t) {
         if (t == null || t.isEmpty()) return null;
         for (int i : RuleFirstChars.rulesFor(BY_FIRST, t)) {
+            if (NEEDS[i] != null && !hasAny(t, NEEDS[i])) continue;
             Matcher m = PATTERNS[i].matcher(t);
             if (m.matches()) return m.replaceFirst(RULES[i][1]).trim();
         }

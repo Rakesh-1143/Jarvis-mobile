@@ -68,6 +68,21 @@ final class Moto14 {
 
     /** {"INFO", "moto14:...", payload}, a screen look for "what can I do here", or null. */
     /** One quick look first, so the many commands that are none of these skip the rules below (no slowdown). */
+    // "set an alarm for 6 every day", "set a weekday alarm for 7 am", "alarm at 6:30 on weekdays".
+    private static final Pattern REPEAT_ALARM = Pattern.compile("^(?:please\\s+)?(?:(?:set|put|keep|make|create|add)\\s+(?:me\\s+)?(?:an?\\s+)?)?(?:(daily|everyday|every day|weekday|weekend|repeating)\\s+)?alarm\\s+(?:for|at)\\s+(\\d{1,2})(?:[:. ](\\d{2}))?\\s*(am|pm|a\\.m\\.|p\\.m\\.|in the morning|in the evening|at night)?"
+            + "(?:\\s+(every\\s*day|daily|each day|on weekdays|every weekday|weekdays|on weekends|every weekend|weekends|monday to friday|from monday to friday))?$");
+
+    /** {"ALARM", "06:00", "daily" | "weekdays" | "weekends"} for an alarm said to repeat, or null. */
+    static String[] repeatingAlarm(String t) {
+        Matcher m = REPEAT_ALARM.matcher(t);
+        if (!m.matches()) return null;
+        String said = (m.group(1) == null ? "" : m.group(1)) + " " + (m.group(5) == null ? "" : m.group(5));
+        String repeat = said.contains("weekday") || said.contains("friday") ? "weekdays" : said.contains("weekend") ? "weekends" : said.matches(".*\\b(?:day|daily|everyday|repeating)\\b.*") ? "daily" : null;
+        if (repeat == null) return null;
+        String clock = VoiceCommand.clock(m.group(2), m.group(3), m.group(4));
+        return clock == null ? null : new String[]{"ALARM", clock, repeat};
+    }
+
     private static final Pattern MAYBE = Pattern.compile("catch|miss|new|updat|remember|save|yaad|gurt|forget|delete|clear|remove|erase|next|do |do$|karu|karna|cheyali|kotta");
     /** Cheap gate for the screen looks below: they are short and hold one of these words. */
     private static final String[] LOOK_WORDS = {"scam", "fraud", "fake", "real", "safe", "legit", "spam", "genuine", "asli", "sahi", "nijam",
@@ -87,6 +102,7 @@ final class Moto14 {
 
     static String[] parse(String t) {
         if (t == null || t.isEmpty()) return null;
+        if (t.contains("alarm")) { String[] a = repeatingAlarm(t); if (a != null) return a; }
         String[] look = screenLook(t);
         if (look != null) return look;
         if (!MAYBE.matcher(t).find()) return null;
