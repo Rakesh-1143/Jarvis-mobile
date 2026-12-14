@@ -670,4 +670,12 @@ public class RoundFifteenTest {
         assertEquals("aa jao na", p("send ravi a message saying aa jao na").message);
         assertEquals("jaldi aao na", p("ravi ko bolo ki jaldi aao na").message);
     }
+
+    @Test
+    public void theWayHomeInTelugu() {
+        for (String w : new String[]{"intiki dari chupinchu", "intiki navigate cheyi", "intiki route", "maa intiki dari chupinchu"}) {
+            assertEquals(w, VoiceCommand.Type.NAVIGATE, p(w).type);
+            assertEquals(w, "home", p(w).target);
+        }
+    }
 }
