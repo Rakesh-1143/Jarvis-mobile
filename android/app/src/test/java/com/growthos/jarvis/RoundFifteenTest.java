@@ -600,4 +600,22 @@ public class RoundFifteenTest {
         ChopTorch.Chops held = new ChopTorch.Chops(); // one long shake is one chop
         assertTrue(!held.feed(30f, 0) && !held.feed(30f, 200) && !held.feed(30f, 400));
     }
+
+    @Test
+    public void twistTwiceForTheCameraIsOffUntilTurnedOnAndNeedsABackAndForthTwist() {
+        assertEquals("moto14:twist", p("turn on twist for camera").target);
+        assertEquals("on", p("twist twist camera on karo").message);
+        assertEquals("off", p("turn off quick capture").message);
+        assertEquals(VoiceCommand.Type.UNKNOWN, p("twist the cap").type);
+        TwistCamera.Twists t = new TwistCamera.Twists();
+        assertTrue(!t.feed(0.2f, 0) && !t.feed(7f, 100) && !t.feed(-1f, 200) && !t.feed(-7f, 300) && !t.feed(1f, 400));
+        assertTrue(t.feed(7.5f, 500)); // out, back, out: the camera opens
+        assertTrue(!t.feed(-1f, 600) && !t.feed(-7f, 700) && !t.feed(1f, 800) && !t.feed(7f, 900) && !t.feed(0f, 1000) && !t.feed(-7f, 1100)); // resting
+        TwistCamera.Twists sameWay = new TwistCamera.Twists(); // turning the same way again and again (spinning it) is not a twist
+        for (int i = 0; i < 10; i++) assertTrue(!sameWay.feed(i % 2 == 0 ? 7f : 0.5f, i * 100L));
+        TwistCamera.Twists slow = new TwistCamera.Twists(); // too slow: back and forth over seconds
+        assertTrue(!slow.feed(7f, 0) && !slow.feed(0f, 100) && !slow.feed(-7f, 900) && !slow.feed(0f, 1000) && !slow.feed(7f, 2500));
+        TwistCamera.Twists walk = new TwistCamera.Twists(); // walking turns the phone only gently
+        for (int i = 0; i < 40; i++) assertTrue(!walk.feed(i % 2 == 0 ? 3f : -3f, i * 150L));
+    }
 }

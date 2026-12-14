@@ -115,6 +115,7 @@ final class Moto14 {
         String[] num = ContactNumber.parse(t); if (num != null) return num; // "what's ravi's number", "ravi ka number batao"
         String[] flip = FlipToSilence.parse(t); if (flip != null) return flip; // "turn off flip to silence"
         String[] chop = ChopTorch.parse(t); if (chop != null) return chop; // "turn on chop for torch"
+        String[] twist = TwistCamera.parse(t); if (twist != null) return twist; // "turn on twist for camera"
         String[] st = PhoneStatus14.parse(t); if (st != null) return st; // "am i on wifi", "how much ram is free", "which phone is this"
         if (t.contains("torch") || t.contains("flashlight")) { // "dim the torch", "torch full karo" (Android 13+ phones with a dimmable torch)
             if (TORCH_LOW.matcher(t).matches()) return new String[]{"INFO", "moto14:torch", "low"};
@@ -150,6 +151,7 @@ final class Moto14 {
         if (what.equals("lang")) { s.remember(heard, "answer language " + payload); s.say(AnswerLanguage.set(s, payload), done); return; }
         if (what.equals("torch")) { s.remember(heard, "torch " + payload); s.say(PhoneActions.torchLevel(s, payload.equals("high")), done); return; }
         if (what.equals("caller")) { s.remember(heard, "who is calling"); s.say(callerWords(JarvisNotifications.ringingCaller()), done); return; }
+        if (what.equals("twist")) { s.remember(heard, "twist for camera " + payload); s.say(TwistCamera.set(s, payload.equals("on")), done); return; }
         if (what.equals("chop")) { s.remember(heard, "chop for torch " + payload); s.say(ChopTorch.set(s, payload.equals("on")), done); return; }
         if (what.equals("lift")) { s.remember(heard, "pick up to stop ringing " + payload); s.say(FlipToSilence.setLift(s, payload.equals("on")), done); return; }
         if (what.equals("flip")) { s.remember(heard, "flip to silence " + payload); s.say(FlipToSilence.set(s, payload.equals("on")), done); return; }

@@ -66,6 +66,8 @@ public class CoreCommandsOnPhoneTest {
         FlipToSilence.stopped(ctx);
         ChopTorch.set(ctx, true); // the chop watch starts and stops cleanly (no torch needed on a virtual phone)
         ChopTorch.set(ctx, false);
+        TwistCamera.set(ctx, true); // the twist watch starts and stops cleanly, or says the phone has no turning sensor
+        TwistCamera.set(ctx, false);
         assertTrue(PhoneActions.torchLevel(ctx, false).startsWith("Boss") || PhoneActions.torchLevel(ctx, false).startsWith("Torch"));
         PhoneActions.torch(ctx, false);
     }
