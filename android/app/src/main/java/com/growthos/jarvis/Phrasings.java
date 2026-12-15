@@ -321,6 +321,7 @@ final class Phrasings {
             {"^(?:naa|na|mera|meri)\\s+(?:phone|mobile)\\s+(?:heat|vedi|veadi)\\s+(?:avtundi|avutundi|ayyindi)$", "is my phone hot"},
             {"^(?:mute|silence)\\s+(?:everything|all|the phone|my phone)\\s+(?:until|till)\\s+(?:the\\s+)?morning$|^(?:silent|silent mode|do not disturb|dnd)\\s+(?:until|till)\\s+(?:the\\s+)?morning$", "turn on do not disturb until 7 am"},
             {"^(?:(?:put\\s+(?:my\\s+|the\\s+)?phone\\s+(?:on|in)\\s+)?silent(?:\\s+mode)?|(?:turn on\\s+)?(?:do not disturb|dnd))\\s+(?:for|during)\\s+(?:the|my|this)\\s+meeting$", "turn on do not disturb for 1 hour"},
+            {"^(?:what are your features|what features do you have|(?:list|tell me)(?: all)? your features|(?:show|tell) me what you can do|how (?:do|can|should) i use you|what do you know how to do)$", "what can you do"},
             {"^remind me\\s+(?:at|during|after)\\s+lunch(?:\\s*time)?\\s+to\\s+(.+)$", "remind me at 1 pm to $1"},
             {"^remind me\\s+(?:at|during|after)\\s+dinner(?:\\s*time)?\\s+to\\s+(.+)$", "remind me at 8 pm to $1"},
             {"^(?:send|share)\\s+(?:my\\s+)?eta\\s+(?:to|with)\\s+([a-z]+(?:\\s+[a-z]+)?)$|^(?:send|share)\\s+([a-z]+(?:\\s+[a-z]+)?)\\s+my\\s+eta$", "send my location to $1$2"},
