@@ -43,7 +43,9 @@ final class PhoneStatus14 {
     private static final Pattern SLOW = Pattern.compile("^is my phone slow$");
     private static final Pattern HEAT = Pattern.compile("^is my phone hot$");
     private static final Pattern CHARGE_TIME = Pattern.compile("^how long (?:until|till|before|for|will it take for) (?:the |my )?(?:phone |battery |it )?(?:is |to be |to get )?(?:fully charged|full|charged|charge fully)$|^when will (?:the|my) (?:phone|battery) be (?:fully )?(?:charged|full)$"
-            + "|^(?:full charge|poora charge|pura charge|battery full)\\s+(?:kab|kitni der mein)\\s+(?:hoga|ho jayega|hogi|ho jayegi)$|^(?:full charge|charge full|battery full)\\s+(?:eppudu|entha sepu lo)\\s+(?:avtundi|avutundi)$");
+            + "|^(?:full charge|poora charge|pura charge|battery full)\\s+(?:kab|kitni der mein)\\s+(?:hoga|ho jayega|hogi|ho jayegi)$|^(?:full charge|charge full|battery full)\\s+(?:eppudu|entha sepu lo)\\s+(?:avtundi|avutundi)$"
+            + "|^(?:how long|how much time|time) (?:to|till|until|left to|left for|left till|left until) (?:a |the )?(?:full charge|fully charged|full battery|100(?: percent|%)?)$"
+            + "|^(?:charge|charging|phone|battery)\\s+(?:kab tak|kitni der mein|kab)\\s+(?:hoga|hogi|ho jayega|ho jayegi|full hoga|full hogi|poora hoga)$");
 
     private static final String[] WORDS = {"wifi", "wi fi", "net", "data", "online", "connected", "ram", "memory", "android", "phone", "mobile", "model",
             "volume", "awaaz", "aawaz", "awaz", "ringer", "sound", "dnd", "disturb", "bright", "charge", "full", "bluetooth", "location", "gps"};

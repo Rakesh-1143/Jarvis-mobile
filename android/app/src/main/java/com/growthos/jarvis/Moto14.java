@@ -119,6 +119,7 @@ final class Moto14 {
         String[] chop = ChopTorch.parse(t); if (chop != null) return chop; // "turn on chop for torch"
         String[] twist = TwistCamera.parse(t); if (twist != null) return twist; // "turn on twist for camera"
         String[] moves = MotoGestures.parse(t); if (moves != null) return moves; // "which gestures are on"
+        String[] data = DataUsage.parse(t); if (data != null) return data; // "how much data have i used today", "aaj kitna data use hua"
         String[] use = AppUsage.parse(t); if (use != null) return use; // "how long have i used instagram today"
         String[] st = PhoneStatus14.parse(t); if (st != null) return st; // "am i on wifi", "how much ram is free", "which phone is this"
         if (t.contains("torch") || t.contains("flashlight")) { // "dim the torch", "torch full karo" (Android 13+ phones with a dimmable torch)
@@ -148,6 +149,7 @@ final class Moto14 {
     static void run(WakeWordService s, String heard, String target, String payload, Runnable done) {
         String what = target.substring(7);
         if (what.equals("status")) { s.remember(heard, "phone status " + payload); s.say(PhoneStatus14.answer(s, payload), done); return; }
+        if (what.equals("data")) { DataUsage.run(s, heard, payload, done); return; }
         if (what.equals("usage")) { AppUsage.run(s, heard, payload, done); return; }
         if (what.equals("joke")) { s.remember(heard, "a joke"); s.say(Jokes.next(), done); return; }
         if (what.equals("gst")) { s.remember(heard, "gst sum"); s.say(Gst.answer(payload), done); return; }

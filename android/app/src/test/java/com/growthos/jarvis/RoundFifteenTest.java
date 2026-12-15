@@ -437,8 +437,9 @@ public class RoundFifteenTest {
     public void switchingOffThePhoneIsNeverACallAndOtherEverydayPhoneWords() {
         for (String s : new String[] {"phone switch off karo", "phone off cheyi", "mobile switch off cheyi", "phone restart karo"})
             assertEquals(s, "PHONE_ACTION|power_menu", p(s).type.name() + "|" + p(s).target);
-        for (String s : new String[] {"how much data did i use", "data usage", "aaj kitna data use hua", "data entha use ayyindi"})
-            assertEquals(s, "SETTINGS|data usage", p(s).type.name() + "|" + p(s).target);
+        assertEquals("SETTINGS|data usage", p("data usage").type.name() + "|" + p("data usage").target); // the page; asking "how much" is now spoken (DataUsageTest)
+        for (String s : new String[] {"how much data did i use", "aaj kitna data use hua", "data entha use ayyindi"})
+            assertEquals(s, "INFO|moto14:data", p(s).type.name() + "|" + p(s).target);
         assertEquals("gallery", p("gallery mein last photo dikhao").target);
         assertEquals("gallery", p("chivari photo chupinchu").target);
         assertEquals("RINGER|normal", p("general mode pe daalo").type.name() + "|" + p("general mode pe daalo").target);

@@ -72,7 +72,7 @@ final class Phrasings {
             {"^(?:take|capture|grab)\\s+(?:a\\s+)?screen ?shot\\s+and\\s+(?:send|share)\\s+it(?:\\s+(?:on|via|in|through|to)\\s+(?:whatsapp|instagram|telegram|gmail|mail|email))?$", "share this screenshot"},
             {"^(?:am i|will i be)\\s+(?:free|busy)(?:\\s+(?:at|around|after|before)\\s+\\d{1,2}(?:[:. ]\\d{2})?\\s*(?:am|pm)?)?(?:\\s+today)?$|^(?:do i have|have i got)\\s+(?:any\\s+)?(?:meetings?|events?|plans?)(?:\\s+(?:at|around|after|before)\\s+\\d{1,2}(?:[:. ]\\d{2})?\\s*(?:am|pm)?)?(?:\\s+today)?$", "what's on my calendar today"},
             {"^(?:am i|will i be)\\s+(?:free|busy)(?:\\s+(?:at|around|after|before)\\s+\\d{1,2}(?:[:. ]\\d{2})?\\s*(?:am|pm)?)?\\s+tomorrow(?:\\s+(?:at|around|after|before)\\s+\\d{1,2}(?:[:. ]\\d{2})?\\s*(?:am|pm)?)?$|^(?:do i have|have i got)\\s+(?:any\\s+)?(?:meetings?|events?|plans?)\\s+tomorrow$", "what's on my calendar tomorrow"},
-            {"^how much (?:mobile\\s+)?data (?:did i|have i|i have|i've|i) (?:use|used)(?:\\s+(?:today|this month|so far))?$|^(?:show|check|open)?\\s*(?:my\\s+)?(?:mobile\\s+)?data usage$", "open data usage settings"},
+            {"^(?:show|check|open)?\\s*(?:my\\s+)?(?:mobile\\s+)?data usage$", "open data usage settings"},
             {"^(?:read|check|show)\\s+(?:me\\s+)?(?!my\\b|the\\b|this\\b|that\\b)([a-z]+(?:\\s+[a-z]+)?)'s\\s+(?:last|latest|new|recent|unread)?\\s*(?:whatsapp\\s+)?(?:messages?|texts?|msgs?)$", "read messages from $1"},
             {"^(?:read|check|show)\\s+(?:me\\s+)?(?:my|the)\\s+(?:last|latest|newest)\\s+(?:whatsapp\\s+)?(?:messages?|texts?|msgs?)\\s+from\\s+(.+)$", "read messages from $1"},
             {"^what did\\s+([a-z]+(?:\\s+[a-z]+)?)\\s+(?:say|send|write)(?:\\s+me)?\\s+(?:on|in)\\s+whatsapp$", "what did $1 say"},
