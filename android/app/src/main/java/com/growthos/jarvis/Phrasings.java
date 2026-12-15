@@ -318,6 +318,7 @@ final class Phrasings {
             {"^(?:play|show|watch|put|stream)\\s+(?!music\\b|song\\b|a song\\b)[a-z0-9' ]{2,40}\\s+on\\s+(?:the\\s+|my\\s+)?(?:tv|television|smart tv|big screen)$", "cast my screen to tv"},
             {"^(?:increase|raise|turn up|put|set)\\s+(?:the\\s+)?brightness\\s+(?:to\\s+)?(?:max|maximum|full|highest|100\\s*(?:percent|%)?)$", "brightness max"},
             {"^(?:turn|switch)\\s+(on|off)\\s+(?:the\\s+)?caption$", "turn $1 captions"},
+            {"^(?:do i have|have i got|is there|are there)\\s+(?:anything|something|any\\s+(?:meetings?|plans|events))(?:\\s+(?:planned|on|scheduled))?\\s+(today|tomorrow)$|^(?:am i|are we)\\s+(?:busy|free)\\s+(today|tomorrow)$", "what's on my calendar $1$2"},
             {"^who won\\s+(?:the\\s+|today's\\s+|yesterday's\\s+|last night's\\s+)?(cricket\\s+|ipl\\s+|india\\s+)?match\\s*(today|yesterday|last night)?$", "search for who won the $1match $2"},
             {"^(?:what(?:'s| is)\\s+(?:the\\s+)?)?(?:live\\s+)?score\\s+(?:of\\s+)?(?:the\\s+|today's\\s+)?(?:cricket\\s+|ipl\\s+|india\\s+)?match$|^(?:who is winning|who's winning)\\s+(?:the\\s+|today's\\s+)?(?:cricket\\s+|ipl\\s+|india\\s+)?match$|^(?:match|cricket)\\s+(?:ka\\s+)?score\\s+(?:kya|batao|cheppu|entha)\\s*(?:hai)?$", "search for cricket score today"},
             {"^(?:where(?:'s| is)\\s+my\\s+train|(?:live\\s+)?train\\s+(?:running\\s+)?status|(?:check\\s+)?(?:the\\s+)?running\\s+status\\s+of\\s+my\\s+train)$", "search for live train running status"},
