@@ -14,6 +14,16 @@ assert.deepEqual(send('whatsapp send 98765 43210 call me'), [{ to: '98765 43210'
 assert.equal(send('send an email to Ravi'), null, 'not WhatsApp');
 assert.equal(send('open whatsapp'), null, 'nothing to send');
 assert.equal(send('whatsapp send hi'), null, 'no recipient');
+// Round 4: separators after the name, "on whatsapp" in the middle, and a colon.
+assert.deepEqual(send('whatsapp ravi saying hello'), [{ to: 'ravi', message: 'hello' }]);
+assert.deepEqual(send("tell ravi on whatsapp that I'm late"), [{ to: 'ravi', message: "I'm late" }]);
+assert.deepEqual(send('send a whatsapp to ravi: running late'), [{ to: 'ravi', message: 'running late' }]);
+assert.deepEqual(send('send WhatsApp to 9876543210 saying I am on the way'), [{ to: '9876543210', message: 'I am on the way' }]);
+assert.deepEqual(send('send a whatsapp to ravi saying hello'), [{ to: 'ravi', message: 'hello' }]);
+assert.deepEqual(send('whatsapp ravi kumar: see you'), [{ to: 'ravi kumar', message: 'see you' }]);
+assert.deepEqual(send('send hello on whatsapp to ravi'), [{ to: 'ravi', message: 'hello' }], 'one candidate, no duplicate');
+assert.deepEqual(send('send whatsapp to thatcher saying hi'), [{ to: 'thatcher', message: 'hi' }], '"that" inside a name is not a separator');
+assert.equal(send('whatsapp ravi hello'), null, 'no separator and no verb: ask who and what');
 
 // Everyday tools and skills.
 assert.equal(R.detectEverydayTool('roll a dice'), 'dice');
@@ -50,3 +60,12 @@ for (const said of ['what time is it', 'weather in hyderabad', 'set a timer', 'r
   assert.equal(R.detectEverydayTool(said), backendTools.detectEverydayTool(said), `web and backend disagree on "${said}"`);
 }
 console.log('Web and backend tool detection match.');
+
+// A timer with a length is a clear request on its own ("set a timer for 5 minutes").
+assert.equal(R.isExplicitToolRequest('set a timer for 5 minutes', 'timer'), true);
+assert.equal(R.isExplicitToolRequest('timer for 2 minutes', 'timer'), true);
+assert.equal(R.isExplicitToolRequest('my old alarm clock is broken', 'timer'), false);
+// "message" or "reply" inside an ordinary sentence still reads as WhatsApp only as a whole word.
+assert.equal(R.detectSkill('summarize the main message of the gita'), 'whatsapp');
+assert.equal(R.detectSkill('messages are nice'), null, 'the word must match whole');
+console.log('Timer and WhatsApp keyword tests passed.');

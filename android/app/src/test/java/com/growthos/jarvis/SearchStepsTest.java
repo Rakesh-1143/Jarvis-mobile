@@ -28,7 +28,8 @@ public class SearchStepsTest {
         assertEquals(VoiceCommand.Type.MEDIA, VoiceCommand.parse("play some music").type);
         assertEquals(VoiceCommand.Type.UNKNOWN, VoiceCommand.parse("play a game").type);
         assertEquals(VoiceCommand.Type.UNKNOWN, VoiceCommand.parse("play chess with me").type);
-        assertEquals(VoiceCommand.Type.UNKNOWN, VoiceCommand.parse("play it again").type);
+        assertTrue(VoiceCommand.parse("play it again").type != VoiceCommand.Type.SEARCH); // repeats the song, never a search
+        assertEquals(VoiceCommand.parse("repeat this song").type, VoiceCommand.parse("play it again").type);
         assertEquals(VoiceCommand.Type.UNKNOWN, VoiceCommand.parse("play ludo").type);
         // Everyday speech in the room is not a song request.
         for (String t : new String[] {"put on your shoes", "put on a jacket", "play outside", "play with the dog", "play fair",

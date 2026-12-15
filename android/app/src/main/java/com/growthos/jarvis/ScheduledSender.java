@@ -65,23 +65,29 @@ final class ScheduledSender {
     // ---------- saving ----------
 
     /** Saves and schedules it. The result has "exact" = false when Android may run it a few minutes late. */
-    static JSONObject save(Context c, String to, String number, String pkg, String text, long at) throws Exception {
+    static JSONObject save(Context c, String to, String number, String pkg, String text, long at) throws Exception { return save(c, to, number, pkg, text, at, null); }
+
+    /** every: a {@link RepeatingMessages} spec ("daily 09:00") for a message that repeats, else null. */
+    static JSONObject save(Context c, String to, String number, String pkg, String text, long at, String every) throws Exception {
         long now = System.currentTimeMillis();
         JSONObject r = new JSONObject().put("id", "wa-" + now).put("kind", ScheduledMessages.KIND)
                 .put("text", "WhatsApp to " + to + ": " + text).put("to", to).put("number", number).put("pkg", pkg)
                 .put("message", text).put("at", at).put("repeat", "none").put("createdAt", now);
+        // "repeat" stays "none": AutomationStore's own daily/weekly stepping must not touch it; the next one is saved when it fires.
+        if (RepeatingMessages.isRepeat(every)) r.put("every", every).put("series", r.optString("id"));
         boolean exact = AutomationStore.put(c, r);
-        ScheduledLog.add(c, r.optString("id"), to, "scheduled for " + clock(at) + (exact ? " (exact alarm)" : " (alarms & reminders not allowed: may be a few minutes late)") + " · " + conditions(c));
+        ScheduledLog.add(c, r.optString("id"), to, "scheduled for " + clock(at) + (RepeatingMessages.isRepeat(every) ? ", repeating " + RepeatingMessages.describe(every) : "")
+                + (exact ? " (exact alarm)" : " (alarms & reminders not allowed: may be a few minutes late)") + " · " + conditions(c));
         return new JSONObject(r.toString()).put("exact", exact);
     }
 
-    /** Scheduled messages not sent yet, soonest first. */
+    /** Scheduled messages not sent yet, soonest first: also those whose time came (counting down, waiting for unlock). */
     static List<JSONObject> pending(Context c) {
-        List<JSONObject> out = new ArrayList<>();
+        List<JSONObject> out = new ArrayList<>(active.values());
         JSONArray a = AutomationStore.all(c);
         for (int i = 0; i < a.length(); i++) {
             JSONObject o = a.optJSONObject(i);
-            if (o != null && ScheduledMessages.KIND.equals(o.optString("kind"))) out.add(o);
+            if (o != null && ScheduledMessages.KIND.equals(o.optString("kind")) && !active.containsKey(o.optString("id"))) out.add(o);
         }
         out.sort((x, y) -> Long.compare(x.optLong("at"), y.optLong("at")));
         return out;
@@ -92,6 +98,7 @@ final class ScheduledSender {
         boolean found = AutomationStore.remove(c, id);
         JSONObject r = active.remove(id);
         if (r != null) found = true;
+        if (r != null && r.optBoolean("opened")) WhatsAppSender.cancelArm(r.optString("message")); // WhatsApp is opening: don't press Send
         if (forget(c, id)) found = true;
         waitingUnlock.remove(id);
         waitingForUnlock = !waitingUnlock.isEmpty();
@@ -107,8 +114,12 @@ final class ScheduledSender {
         String id = i.getStringExtra("id");
         if (id == null || !ACTION_CANCEL.equals(i.getAction())) return;
         JSONObject r = active.get(id);
-        cancel(c, id);
-        if (r != null) WakeWordService.announce("Okay Boss, the message to " + r.optString("to") + " is cancelled.");
+        // Its chat was opened and Send is no longer awaited: WhatsApp may already have sent it.
+        boolean mayHaveGone = r != null && r.optBoolean("opened") && !WhatsAppSender.armedFor(r.optString("message"));
+        cancel(c, id); // a repeating message: only this time, its next one is already saved
+        String again = RepeatingMessages.repeats(r) ? " It will still go " + RepeatingMessages.describe(r.optString("every")) + "." : "";
+        if (r != null) WakeWordService.announce(mayHaveGone ? "Boss, the message to " + r.optString("to") + " may already have been sent. Please check the chat." + again
+                : "Okay Boss, " + (again.isEmpty() ? "the" : "this time's") + " message to " + r.optString("to") + " is cancelled." + again);
     }
 
     /** For the "Unlock to send" screen. */
@@ -120,17 +131,30 @@ final class ScheduledSender {
     static void fire(Context c, JSONObject r) {
         Context app = c.getApplicationContext();
         String id = r.optString("id");
+        scheduleNext(app, r, System.currentTimeMillis()); // first, so the series survives even if Jarvis is stopped right now
         AutomationStore.remove(app, id);
         try { r.put("firedAt", System.currentTimeMillis()); } catch (Exception ex) { ErrorLog.ignored("ScheduledSender.fire", ex); }
         active.put(id, r);
         keep(app, r);
         log(app, r, "time came · " + conditions(app));
-        holdCpu(app);
+        holdCpu(app, r);
         // Always count down with Cancel: even with Jarvis control off, a reply through that person's notification
         // sends it by itself, so the owner must get the chance to stop it.
         notify(app, id, ScheduledMessages.heads(r.optString("to"), HEADS_SECONDS), "Tap Cancel to stop it.", true, null, true);
         if (DailyBriefing.quietToSpeak(app)) WakeWordService.announce("Boss, " + ScheduledMessages.heads(r.optString("to"), HEADS_SECONDS));
         main.postDelayed(() -> attempt(app, id, 0), HEADS_SECONDS * 1000L);
+    }
+
+    /**
+     * A repeating message: saves its next time now, before this one is sent, so a send that fails, is cancelled from the
+     * countdown, or is cut short when Android stops Jarvis never ends the series. Returns the next one, or null.
+     */
+    static JSONObject scheduleNext(Context c, JSONObject r, long now) {
+        JSONObject next = RepeatingMessages.following(r, now);
+        if (next == null) return null;
+        boolean exact = AutomationStore.put(c, next);
+        log(c, next, "repeating " + RepeatingMessages.describe(next.optString("every")) + ": next one saved for " + clock(next.optLong("at")) + (exact ? "" : " (may be a few minutes late)"));
+        return next;
     }
 
     /** A message whose time passed long ago while the phone was off (from {@link AutomationStore#rescheduleAll}). */
@@ -166,7 +190,7 @@ final class ScheduledSender {
             log(app, r, "Jarvis was restarted while sending: carrying on");
             // Check the lock and Jarvis control again: the phone may have been unlocked meanwhile (no unlock event will come).
             r.remove("waitUnlock");
-            holdCpu(app);
+            holdCpu(app, r);
             main.postDelayed(() -> attempt(app, id, 0), 3000);
         }
     }
@@ -325,7 +349,7 @@ final class ScheduledSender {
         waitingUnlock.clear();
         waitingForUnlock = false;
         stopUnlockWait(app);
-        holdCpu(app);
+        holdCpu(app, ids.size() == 1 ? active.get(ids.get(0)) : null); // the user just unlocked: Android usually allows it
         long now = System.currentTimeMillis();
         for (String w : ids) {
             JSONObject r = active.get(w);
@@ -424,6 +448,8 @@ final class ScheduledSender {
     private static void post(Context c, String id, Notification.Builder b) {
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null) return;
+        // Android 13+ drops a notification silently (no exception) when KALKI may not show notifications.
+        if (!nm.areNotificationsEnabled()) ScheduledLog.add(c, id, "", "notifications are turned off for KALKI, so the Cancel countdown and \"tap to send\" can't be shown");
         try { nm.notify(id.hashCode(), b.build()); }
         catch (SecurityException ex) { ErrorLog.ignored("ScheduledSender.notify", ex); ScheduledLog.add(c, id, "", "notifications are turned off for KALKI, so this step couldn't be shown"); }
     }
@@ -465,6 +491,8 @@ final class ScheduledSender {
         StringBuilder b = new StringBuilder();
         boolean on = WhatsAppSender.isOn(c), running = WhatsAppSender.running();
         b.append("control ").append(on ? (running ? "on" : "on but not running") : "off");
+        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm != null) b.append(", notifications ").append(nm.areNotificationsEnabled() ? "allowed" : "OFF");
         KeyguardManager km = (KeyguardManager) c.getSystemService(Context.KEYGUARD_SERVICE);
         if (km != null) b.append(", lock ").append(!km.isKeyguardLocked() ? "open" : km.isDeviceLocked() ? "PIN needed" : "no PIN needed");
         PowerManager pm = (PowerManager) c.getSystemService(Context.POWER_SERVICE);
@@ -484,8 +512,12 @@ final class ScheduledSender {
 
     // ---------- power ----------
 
-    /** Keeps the processor awake while sending (at most 3 minutes). */
-    private static synchronized void holdCpu(Context c) {
+    /**
+     * Keeps the processor awake and Jarvis running while sending (at most 3 minutes): the wake lock alone doesn't stop
+     * Android freezing Jarvis when "Hey Jarvis" is off, so {@link ScheduledSendService} keeps it in the foreground.
+     */
+    private static synchronized void holdCpu(Context c, JSONObject r) {
+        if (!ScheduledSendService.start(c) && r != null) log(c, r, "Android didn't let Jarvis stay open for this, so it may be paused before sending");
         PowerManager pm = (PowerManager) c.getSystemService(Context.POWER_SERVICE);
         if (pm == null) return;
         if (cpu == null) { cpu = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "kalki:whatsapp_later"); cpu.setReferenceCounted(false); }
@@ -494,6 +526,7 @@ final class ScheduledSender {
 
     private static synchronized void release() {
         try { if (cpu != null && cpu.isHeld()) cpu.release(); } catch (Exception ex) { ErrorLog.ignored("ScheduledSender.release", ex); }
+        ScheduledSendService.stop();
     }
 
     /** Turns the screen on for a short while, so WhatsApp can open. */
