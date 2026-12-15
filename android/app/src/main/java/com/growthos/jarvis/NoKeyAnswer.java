@@ -1,0 +1,73 @@
+package com.growthos.jarvis;
+
+import android.content.Intent;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * Words Jarvis doesn't know, with no AI key saved. "Who is Virat Kohli", "what is photosynthesis", "tell me about the
+ * Taj Mahal": the first lines of Wikipedia are spoken. Other questions open a Google search, as before; anything else
+ * gets the usual "I didn't understand". Only the subject is sent, to Wikipedia; nothing is kept.
+ */
+final class NoKeyAnswer {
+    private NoKeyAnswer() { }
+
+    private static final Pattern ASK = Pattern.compile("^(?:who|what)\\s+(?:is|was|are|were)\\s+(?:a\\s+|an\\s+|the\\s+)?(.{2,40}?)(?:\\s+exactly)?$"
+            + "|^(?:who(?:'s| s)|what(?:'s| s))\\s+(?:a\\s+|an\\s+|the\\s+)?(.{2,40})$|^tell\\s+me\\s+(?:something\\s+|a\\s+little\\s+|more\\s+)?about\\s+(?:a\\s+|an\\s+|the\\s+)?(.{2,40})$");
+    /** Questions about the user, the moment or a relation ("the capital of", "my name"): Wikipedia's first lines don't answer them. */
+    private static final Pattern NOT_SUBJECT = Pattern.compile(".*\\b(?:my|your|you|me|i|this|that|these|those|it|there|here|now|today|tonight|tomorrow|time|date|day|weather|news|happening|going|up|wrong|best|better|price|cost|rate|difference|between|of|in|on|for|with|to|from|vs|versus|and|or|how|why|when|where|which|calling|playing|next|last)\\b.*");
+
+    /** The subject to look up ("virat kohli"), or null. Plain Java (unit-tested). */
+    static String subject(String heard) {
+        if (heard == null) return null;
+        String t = heard.toLowerCase(java.util.Locale.ROOT).replaceAll("[?.!,]+", " ").replaceAll("\\s+", " ").trim();
+        Matcher m = ASK.matcher(t);
+        if (!m.matches()) return null;
+        String q = m.group(1) != null ? m.group(1) : m.group(2) != null ? m.group(2) : m.group(3);
+        q = q.trim();
+        if (q.length() < 2 || NOT_SUBJECT.matcher(q).matches() || q.split(" ").length > 5) return null;
+        return q;
+    }
+
+    /** The no-key path for a request Jarvis didn't understand. Main thread. */
+    static void handle(WakeWordService s, String heard) {
+        boolean ready = GeminiClient.online(s) && !s.phoneLocked();
+        String q = ready ? subject(heard) : null;
+        if (q != null) {
+            final int myTurn = s.turn;
+            s.updateNotification("Looking it up…", false);
+            new Thread(() -> {
+                String json = null;
+                try { json = Everyday.fetch("https://en.wikipedia.org/api/rest_v1/page/summary/" + java.net.URLEncoder.encode(FreeAnswers.title(q), "UTF-8").replace("+", "_")); }
+                catch (Exception e) { ErrorLog.ignored("NoKeyAnswer", e); }
+                String said = found(json) ? FreeAnswers.wikiWords(q, json) : null;
+                s.main.post(() -> {
+                    if (s.mode != WakeWordService.Mode.RESPONDING || myTurn != s.turn) return;
+                    if (said == null) { google(s, heard); return; }
+                    s.remember(heard, "answered from Wikipedia (no AI key)");
+                    s.say(said, s::endInteraction);
+                });
+            }, "jarvis-no-key-answer").start();
+            return;
+        }
+        if (ready && Everyday.isQuestion(heard)) { google(s, heard); return; }
+        s.remember(heard, "not a known command (no AI key)");
+        s.say("Boss, I didn't understand that. Save your Gemini or Claude key in KALKI so I can understand more.", s::endInteraction);
+    }
+
+    /** True when Wikipedia's answer is one clear page (not "not found" or a list of meanings). Plain Java (unit-tested). */
+    static boolean found(String json) {
+        if (json == null) return false;
+        try {
+            org.json.JSONObject o = new org.json.JSONObject(json);
+            return !o.optString("extract", "").trim().isEmpty() && !"disambiguation".equals(o.optString("type"));
+        } catch (Exception e) { return false; }
+    }
+
+    // No Gemini: a question is still looked up, like a person would.
+    private static void google(WakeWordService s, String heard) {
+        s.remember(heard, "looked up on Google (no AI key)");
+        AppOpener.open(s, new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://www.google.com/search?q=" + android.net.Uri.encode(heard))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        s.say("Here's what Google says, Boss. Save your Gemini or Claude key and I'll answer myself.", s::endInteraction);
+    }
+}
