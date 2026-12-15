@@ -29,9 +29,40 @@ final class NoKeyAnswer {
         return q;
     }
 
+    private static final String LANG = "(hindi|telugu|tamil|kannada|malayalam|marathi|bengali|bangla|gujarati|punjabi|urdu|odia|english|french|spanish|german|arabic|japanese|chinese|korean|russian|italian|portuguese)";
+    private static final Pattern TRANSLATE = Pattern.compile("^translate\\s+(.{1,80}?)\\s+(?:to|into|in)\\s+" + LANG + "$"
+            + "|^how\\s+(?:do\\s+(?:you|i|we)|to)\\s+say\\s+(.{1,80}?)\\s+in\\s+" + LANG + "$|^what(?:'s| is)\\s+(.{1,60}?)\\s+in\\s+" + LANG + "$");
+    private static final String[][] CODES = {{"hindi", "hi"}, {"telugu", "te"}, {"tamil", "ta"}, {"kannada", "kn"}, {"malayalam", "ml"}, {"marathi", "mr"},
+            {"bengali", "bn"}, {"bangla", "bn"}, {"gujarati", "gu"}, {"punjabi", "pa"}, {"urdu", "ur"}, {"odia", "or"}, {"english", "en"}, {"french", "fr"},
+            {"spanish", "es"}, {"german", "de"}, {"arabic", "ar"}, {"japanese", "ja"}, {"chinese", "zh-CN"}, {"korean", "ko"}, {"russian", "ru"},
+            {"italian", "it"}, {"portuguese", "pt"}};
+
+    /** Google Translate's address for "translate hello to hindi", or null. Plain Java (unit-tested). */
+    static String translateLink(String heard) {
+        if (heard == null) return null;
+        String t = heard.toLowerCase(java.util.Locale.ROOT).replaceAll("[?.!,]+", " ").replaceAll("\\s+", " ").trim();
+        Matcher m = TRANSLATE.matcher(t);
+        if (!m.matches()) return null;
+        String text = m.group(1) != null ? m.group(1) : m.group(3) != null ? m.group(3) : m.group(5);
+        String lang = m.group(2) != null ? m.group(2) : m.group(4) != null ? m.group(4) : m.group(6);
+        text = text.replaceAll("^[\"']|[\"']$", "").trim();
+        if (text.isEmpty() || text.matches("(?:this|that|it|the time|the weather)")) return null;
+        String code = "en";
+        for (String[] c : CODES) if (c[0].equals(lang)) code = c[1];
+        try { return "https://translate.google.com/?sl=auto&tl=" + code + "&op=translate&text=" + java.net.URLEncoder.encode(text, "UTF-8").replace("+", "%20"); }
+        catch (java.io.UnsupportedEncodingException e) { return null; }
+    }
+
     /** The no-key path for a request Jarvis didn't understand. Main thread. */
     static void handle(WakeWordService s, String heard) {
         boolean ready = GeminiClient.online(s) && !s.phoneLocked();
+        String tr = ready ? translateLink(heard) : null;
+        if (tr != null) { // "translate hello to hindi": Google Translate (its app opens the link where installed)
+            s.remember(heard, "opened Google Translate (no AI key)");
+            AppOpener.open(s, new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(tr)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            s.say("Here it is in Google Translate, Boss.", s::endInteraction);
+            return;
+        }
         String q = ready ? subject(heard) : null;
         if (q != null) {
             final int myTurn = s.turn;
