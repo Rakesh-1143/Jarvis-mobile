@@ -179,7 +179,7 @@ final class PhoneStatus14 {
                 for (java.net.InetAddress a : java.util.Collections.list(ni.getInetAddresses()))
                     if (a instanceof java.net.Inet4Address && !a.isLoopbackAddress()) return a.getHostAddress();
             }
-        } catch (Exception ignored) { }
+        } catch (Exception ignored) { /* no network list: treated as offline below */ }
         return null;
     }
 
