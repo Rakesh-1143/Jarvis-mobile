@@ -15,17 +15,74 @@ public final class AgentRules {
 
     /** "agent, open amazon and ...", "do this on screen: ...", "do it for me: ...". */
     private static final Pattern EXPLICIT = Pattern.compile("^(?:(?:hey\\s+)?(?:jarvis|kalki)\\s+)?(?:please\\s+)?"
-            + "(?:screen agent|agent|automate|do it for me|do this for me|do this on (?:the )?screen|on (?:the )?screen|step by step)\\s*(?:and\\s+|to\\s+)?(.+)$");
+            + "(?:screen agent|agent mode|agent|automate|do it for me|do this for me|do this on (?:the )?screen|on (?:the )?screen|step by step)\\s*(?:and\\s+|to\\s+)?(.+)$");
     /** Verbs of things done on a screen. Three or more in one sentence is a job for the agent. */
     private static final Pattern VERB = Pattern.compile("\\b(?:open|go to|search|find|tap|click|press|select|choose|pick|type|write|enter|scroll|swipe|play|add|like|subscribe|follow|turn on|turn off|switch on|switch off|enable|disable|book|fill|check|show|set|change|save|download)\\b");
     private static final Pattern THEN = Pattern.compile("\\b(?:then|after that|next)\\b");
+    /** "search shoes on myntra and add the first one to cart": two steps that end in a cart are a job for the agent. */
+    private static final Pattern CART = Pattern.compile("\\bto (?:the |my )?cart\\b");
     /** Words that only make sense on a screen (so "check weather, set alarm and turn on torch" stays a normal command). */
-    private static final Pattern SCREEN_WORD = Pattern.compile("\\b(?:tap|click|press|select|choose|pick|type|scroll|swipe|fill|add to cart|add it to|like (?:the|this|it)|subscribe|follow|the (?:first|second|third|top|last) (?:one|result|video|item|link|product|option))\\b");
+    private static final Pattern SCREEN_WORD = Pattern.compile("\\b(?:tap|click|press|select|choose|pick|type|scroll|swipe|fill|add to cart|add it to|to (?:the |my )?cart|like (?:the|this|it)|subscribe|follow|the (?:first|second|third|top|last|cheapest) (?:one|result|video|item|link|product|option)|the cheapest)\\b");
 
     /**
      * The goal to give the agent, or null when Jarvis's normal commands should handle the words.
      * "open YouTube and search songs" stays a normal command; three or more screen steps go to the agent.
      */
+    private static final Pattern APP_TASK = Pattern.compile("^(?:(?:hey\\s+)?(?:jarvis|kalki)\\s+)?(?:please\\s+|can you\\s+)*"
+            + "((?:order|reorder|book|buy|get me|get|add|schedule|find me|find a|find the cheapest|track|cancel|return|check) .{2,80}? (?:on|from|in|using|through|via|with) (?:the\\s+)?"
+            + "(?:uber|ola|rapido|blinkit|zepto|swiggy|swiggy instamart|instamart|zomato|bigbasket|big basket|amazon|flipkart|jiomart|dmart|myntra|meesho|bookmyshow|book my show|redbus|irctc|makemytrip|make my trip|dominos|domino's|pizza hut|kfc|mcdonalds|mcdonald's|nykaa|ajio|bigbasket|pharmeasy|1mg|tata 1mg|netmeds|apollo pharmacy|apollo 247)"
+            + "(?: app)?)(?:\\s+(?:please|for me|boss))*$");
+
+    /**
+     * "book a cab to the airport on Uber", "order milk and bread on Blinkit": a job inside a named app, for the agent when it
+     * can run (Jarvis control on and an AI key saved); otherwise Jarvis's usual commands handle the words. Null when not one.
+     */
+    public static String appTask(String heard) {
+        if (heard == null) return null;
+        String t = heard.toLowerCase(Locale.ROOT).replaceAll("[.!?,]+", " ").replaceAll("\\s+", " ").trim();
+        t = PLAIN.matcher(t).replaceFirst("").replaceFirst("^(?:a|an) (cab|taxi|auto|ride|bike) ", "get me a $1 ");
+        t = APP_FIRST.matcher(t).replaceFirst("$1 my $3 on $2"); // "track my amazon order" -> "track my order on amazon"
+        t = CART_OF.matcher(t).replaceFirst("add $1 to cart on $2"); // "add milk to my blinkit cart"
+        t = AppJobs.withApp(t); // "book a train ticket to chennai" -> "... on irctc"
+        String en = hindiTask(t);
+        Matcher m = APP_TASK.matcher(en != null ? en : t);
+        return m.matches() ? m.group(1) : null;
+    }
+
+    /** "track my amazon order", "cancel my flipkart order": the app named before the thing. */
+    private static final Pattern APP_FIRST = Pattern.compile("^(track|cancel|return|check|reorder) (?:my |the )?(" + "uber|ola|rapido|blinkit|zepto|swiggy|instamart|zomato|bigbasket|amazon|flipkart|jiomart|myntra|meesho|nykaa|ajio|dominos" + ") (orders?|ride|booking|delivery)$");
+    private static final Pattern CART_OF = Pattern.compile("^(?:add|put) (.{2,60}?) (?:to|in|into) (?:my |the )?(" + "blinkit|zepto|swiggy|instamart|zomato|bigbasket|amazon|flipkart|jiomart|myntra|meesho|nykaa|ajio" + ") (?:cart|basket)$");
+
+    /** Everyday ways to start the ask: "i want to order pizza on swiggy", "i need a cab to the airport on uber", "help me order food on zomato". */
+    private static final Pattern PLAIN = Pattern.compile("^(?:(?:hey\\s+)?(?:jarvis|kalki)\\s+)?(?:please\\s+)?(?:i (?:want|would like|'d like|wanna|need) to|i want|i need|i'd like|help me(?: to)?|mujhe|naaku|nenu)\\s+");
+
+    /** Shopping and ride apps the agent can work in (also used by Hindi14 for "swiggy pe pizza order karo"). */
+    static final String SHOP_APPS = "uber|ola|rapido|blinkit|zepto|swiggy|instamart|zomato|bigbasket|amazon|flipkart|jiomart|dmart|myntra|meesho|bookmyshow|redbus|irctc|makemytrip|dominos|nykaa|ajio";
+    private static final Pattern HINDI_TASK = Pattern.compile("^(" + SHOP_APPS + ")\\s+(?:pe|par|se|mein|me|lo|nundi|app se|app pe)\\s+(.{2,60}?)\\s+(order|book|mangwao|mangao|mangwa do|mangva do|mangwana hai|kharido|khareedo|buy)(?:\\s+(?:karo|kar do|kardo|karna hai|cheyi|chey|cheyyi|cheyandi))?$"
+            + "|^(.{2,60}?)\\s+(" + SHOP_APPS + ")\\s+(?:pe|par|se|lo|nundi)\\s+(order|book|mangwao|mangao|mangwa do|kharido|buy)(?:\\s+(?:karo|kar do|kardo|cheyi|chey))?$");
+
+    /** "swiggy pe pizza order karo", "pizza swiggy se mangwao", "zomato lo biryani order cheyi" in English: "order pizza on swiggy". */
+    private static final Pattern RIDE_GO = Pattern.compile("^(uber|ola|rapido)\\s+(?:se|lo|nundi|mein|me)\\s+(.{2,40}?)\\s+(?:ko\\s+|ki\\s+|ku\\s+|tak\\s+)?(?:jana hai|jaana hai|jana|jaana|chalo|chalna hai|vellali|vellaali|vellu|velthanu|pothanu|povali)$");
+
+    static String hindiTask(String t) {
+        if (t != null) { Matcher r = RIDE_GO.matcher(t); if (r.matches()) return "book a " + (r.group(1).equals("rapido") ? "ride" : "cab") + " to " + r.group(2) + " on " + r.group(1); }
+        if (t == null || t.length() > 90 || !(t.contains("order") || t.contains("book") || t.contains("mang") || t.contains("kharid") || t.contains("khareed") || t.contains("buy"))) return null;
+        Matcher m = HINDI_TASK.matcher(t);
+        if (!m.matches()) return null;
+        String app = m.group(1) != null ? m.group(1) : m.group(5), item = m.group(1) != null ? m.group(2) : m.group(4), verb = m.group(1) != null ? m.group(3) : m.group(6);
+        item = item.replaceFirst("^(.+?)\\s+(?:ke liye|tak|ki|ku|varaku)\\s+(cab|taxi|auto|ride|bike|car)$", "a $2 to $1").replaceFirst("\\s+ke liye$", "").replaceFirst("^ek\\s+", "");
+        return (verb.equals("book") ? "book " : "order ") + item + " on " + app;
+    }
+
+    /** "start agent mode", "agent mode on", "agent mode chalu karo": the agent asks what to do (the words alone are no job). */
+    private static final Pattern START_MODE = Pattern.compile("^(?:(?:hey\\s+)?(?:jarvis|kalki)\\s+)?(?:please\\s+)?(?:"
+            + "(?:start|open|turn on|switch on|use|enable|activate|go into|go to|enter|launch)\\s+(?:the\\s+)?(?:screen\\s+)?agent(?:\\s+mode)?"
+            + "|(?:screen\\s+)?agent(?:\\s+mode)?(?:\\s+(?:on|start|please|chalu karo|chalu kar do|on karo|on kar do|start karo|start cheyi|on cheyi|start chey|on chey))?)$");
+
+    public static boolean startsMode(String heard) {
+        return heard != null && START_MODE.matcher(heard.toLowerCase(Locale.ROOT).replaceAll("[.!?,]+", " ").replaceAll("\\s+", " ").trim()).matches();
+    }
+
     public static String goal(String heard) {
         if (heard == null) return null;
         String t = heard.toLowerCase(Locale.ROOT).replaceAll("[.!?]+", " ").replaceAll("\\s+", " ").trim();
@@ -35,7 +92,7 @@ public final class AgentRules {
         Matcher v = VERB.matcher(t);
         while (v.find()) verbs++;
         boolean screen = SCREEN_WORD.matcher(t).find();
-        if (screen && (verbs >= 3 || (verbs >= 2 && THEN.matcher(t).find()))) return t;
+        if (screen && (verbs >= 3 || (verbs >= 2 && (THEN.matcher(t).find() || CART.matcher(t).find())))) return t;
         return null;
     }
 
@@ -85,7 +142,7 @@ public final class AgentRules {
 
     /** Buttons whose tap sends, pays, buys, deletes, calls or can't be undone. Jarvis asks "Shall I?" first. */
     private static final Pattern SENSITIVE = Pattern.compile("(?i).*\\b(?:send|sent|post|publish|share|tweet|reply|submit|pay|payment|buy|purchase|order|place order|checkout|check out|proceed|book now|"
-            + "subscribe|donate|transfer|delete|remove|erase|clear all|clear data|uninstall|install|reset|format|factory|block|report|unfriend|unfollow|leave group|exit group|"
+            + "subscribe|donate|transfer|cancel|cancel order|return|refund|replace|delete|remove|erase|clear all|clear data|uninstall|install|reset|format|factory|block|report|unfriend|unfollow|leave group|exit group|"
             + "call|video call|confirm|accept|agree|allow|grant|sign out|log out|logout|sign in|log in|login|password|forward|archive|discard|deactivate)\\b.*");
 
     public static boolean sensitive(String label) { return label != null && SENSITIVE.matcher(label).matches(); }

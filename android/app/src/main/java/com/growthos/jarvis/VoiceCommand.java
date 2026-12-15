@@ -35,7 +35,7 @@ public final class VoiceCommand {
 
     /** A tap on whatever on screen carries these words (used after Jarvis scrolled to it). */
     static VoiceCommand tap(String target) { return new VoiceCommand(Type.TAP, target); }
-    VoiceCommand(Type type, String target, String message) { this.type = type; this.target = target; this.message = message; }
+    VoiceCommand(Type type, String target, String message) { this.type = type; this.target = target; this.message = type == Type.SEND_MESSAGE || type == Type.SMS || type == Type.SEND_LATER || type == Type.REPLY || type == Type.TYPE || type == Type.TYPE_IN ? Moto14.dictation(message) : message; } // no stutters or "5 no 6" in a message
     /**
      * Only a guess from loose wording ("play believer" taken as a song). Conversation mode and unsure wakes treat it
      * like an unknown sentence, because "play outside" said in the room is not meant for Jarvis.
@@ -53,7 +53,7 @@ public final class VoiceCommand {
     private static final String SAYING = "(?:\\s*:\\s+|\\s*,?\\s*(?:by\\s+)?(?:saying|that says|say|says|that|telling|tell|as|with|message)\\s+)";
     // "send (a) (whatsapp) message to Ravi (by) saying hi", "send a whatsapp to Ravi saying hi", "message Ravi saying hi", "tell Ravi that hi"
     private static final Pattern SEND_TO = Pattern.compile("^(?:please\\s+)?(?:send|sent|write)\\s+(?:a\\s+)?(?:(?:whatsapp|whats app)(?:\\s+(?:message|msg|text|massage|messages))?|message|msg|text|massage|messages)\\s+(?:to|for)\\s+(.+?)(?:" + SAYING + "(.+))?$");
-    private static final Pattern VERB_TO = Pattern.compile("^(?:please\\s+)?(?:message|text|whatsapp|whats app|tell|ping)\\s+(?:to\\s+)?(.+?)" + SAYING + "(.+)$");
+    private static final Pattern VERB_TO = Pattern.compile("^(?:please\\s+)?(?:message|text|whatsapp|whats app|tell|ping)\\s+(?:to\\s+)?(?!(?:pe|par|lo|mein|pai)\\s)(.+?)" + SAYING + "(.+)$");
     private static final String IN_APP = "\\s+(?:in|on|from|at|using|inside)\\s+(?:the\\s+)?(.+?)(?:\\s+(?:app|application))?";
     // "search latest movies on YouTube", "play Leo songs on YouTube", "find pizza near me in maps"
     private static final Pattern SEARCH_IN = Pattern.compile("^(?:please\\s+)?(?:can you\\s+)?(?:search|search for|find|look up|look for|play|show me|show|watch)\\s+(?:for\\s+)?(.+?)" + IN_APP + "$");
@@ -66,7 +66,7 @@ public final class VoiceCommand {
     // "search", "search something on WhatsApp": Jarvis asks what to search
     private static final Pattern SEARCH_ASK = Pattern.compile("^(?:search|search for|find|search something|do a search)(?:" + IN_APP + ")?$");
     private static final Pattern BARE_IN_APP = Pattern.compile("^(.+?)" + IN_APP + "$");
-    private static final String POLITE = "(?:please|pls|can you|could you|will you|would you|can u|i want to|i want you to|i need to|i would like to|just|boss|now|ok|okay)";
+    private static final String POLITE = "(?:please|pls|can you|could you|will you|would you|can u|i want to|i want you to|i need to|i would like to|just|boss|now|ok|okay)"; static final Pattern POLITE_START = Pattern.compile("^" + POLITE + "\\s+"), POLITE_START_COMMA = Pattern.compile("^" + POLITE + "\\s*,?\\s+");
     private static final Pattern OPEN_WHATSAPP_THEN = Pattern.compile("^(?:open|go to|launch|start)\\s+(?:whatsapp|whats app)\\s+(?:and\\s+|then\\s+|and then\\s+)?(.+)$");
     // after "open WhatsApp and": "find the name Ravi", "open Ravi chat", "go to chat with Ravi"
     private static final Pattern FIND_CHAT = Pattern.compile("^(?:find|search|search for|open|go to|look for|check)\\s+(?:the\\s+)?(?:name\\s+|contact\\s+|chat\\s+(?:with\\s+|of\\s+)?)?(.+?)(?:\\s+(?:chat|contact))?$");
@@ -76,7 +76,7 @@ public final class VoiceCommand {
     private static final Pattern SEND_WORDS = Pattern.compile("^(?:please\\s+)?send\\s+(.+?)\\s+to\\s+(.+)$");
 
     private static final Pattern OPEN = Pattern.compile("^(?:please\\s+)?(?:can you\\s+)?(?:open|launch|start|run|show)\\s+(?:up\\s+)?(.+?)(?:\\s+(?:app|application))?(?:\\s+please)?$");
-    private static final Pattern OPEN_SUFFIX = Pattern.compile("^(.+?)\\s+(?:open|kholo|open karo|open cheyyi|open chey)$");
+    private static final Pattern OPEN_SUFFIX = Pattern.compile("^(?!(?:is|are|was|will|when|kab|kya)\\s)(.+?)\\s+(?:open|kholo|open karo|open cheyyi|open chey)$"); // "is the bank open" is a question
     /** Switches the always-on listening off completely ("turn off Jarvis", "disable wake word"). */
     private static final Pattern STOP = Pattern.compile("^(?:turn off|switch off|disable|shut down)\\s+(?:the\\s+)?(?:listening|jarvis|kalki|wake word|hey jarvis|always on listening)$");
     /**
@@ -97,21 +97,21 @@ public final class VoiceCommand {
     /** "Turn off Jarvis": switch the always-on listening off completely. */
     public static boolean isTurnOff(String heard) {
         if (heard == null) return false;
-        String t = heard.toLowerCase(Locale.ROOT).replaceAll("[.!?,]+", " ").replaceAll("\\s+", " ").trim().replaceFirst("^(?:hey\\s+)?(?:jarvis|kalki)\\s+", "");
+        String t = VoicePatterns.WAKE_START.matcher(VoicePatterns.plain(heard)).replaceFirst("");
         return STOP.matcher(t).matches();
     }
 
     /** Like {@link #isEndSession} but also true when the stop phrase only ends the sentence ("... stop jarvis"). */
     public static boolean endsWithStop(String heard) {
         if (heard == null) return false;
-        String t = heard.toLowerCase(Locale.ROOT).replaceAll("[.!?,]+", " ").replaceAll("\\s+", " ").trim();
+        String t = VoicePatterns.plain(heard);
         return isEndSession(t) || ENDS_WITH_STOP.matcher(t).find();
     }
 
     /** "Stop Jarvis" and friends: end conversation mode (not the whole service). */
     public static boolean isEndSession(String heard) {
         if (heard == null) return false;
-        String t = heard.toLowerCase(Locale.ROOT).replaceAll("[.!?,]+", " ").replaceAll("\\s+", " ").trim();
+        String t = VoicePatterns.plain(heard);
         return END_SESSION.matcher(t).matches();
     }
     private static final Pattern SCROLL = Pattern.compile("^(?:scroll|swipe|go|move)\\s*(down|up|more|further|below|above|back up)?(?:\\s+(?:more|again|a bit|a little|a little bit|little|bit|slowly|please|the page|the list))*$|^(?:(?:go to |show )?(?:the )?next page|show more|more videos|more results)$");
@@ -131,24 +131,24 @@ public final class VoiceCommand {
     /** The sentence as a command for right now: "after 10 minutes" is not looked for (used inside {@link ScheduledMessages}). */
     static VoiceCommand parseNow(String text) { return parse(text, false); }
 
-    private static VoiceCommand parse(String text, boolean later) {
+    private static VoiceCommand parse(String text, boolean later) { try { return parseGuarded(text, later); } catch (NumberFormatException | ArithmeticException e) { ErrorLog.ignored("VoiceCommand.parse: number too long", e); return new VoiceCommand(Type.UNKNOWN, text == null ? "" : text.trim()); } } private static VoiceCommand parseGuarded(String text, boolean later) {
         // Punctuation goes, except a dot inside a number ("99.50 rupees", "6.30").
         String t = HeardCleanup.tidy(text); // also "p.m." → "pm", "um"/"uh" dropped, "ok jarvis" = "hey jarvis", "what's app" = whatsapp
         if (isEndSession(t)) return new VoiceCommand(Type.END_SESSION, "");
         if (isTurnOff(t)) return new VoiceCommand(Type.STOP_LISTENING, "");
-        t = t.replaceFirst("^(?:hey\\s+)?(?:jarvis|kalki)\\s+", "");
+        t = VoicePatterns.WAKE_START.matcher(t).replaceFirst("");
         // Polite starts: "can you", "please", "I want to", "boss" ...
-        String before;
-        do { before = t; t = t.replaceFirst("^" + POLITE + "\\s+", ""); } while (!t.equals(before));
+        t = VoicePatterns.stripRepeated(t, POLITE_START); // compiled once, not on every pass
+        // (the polite-start loop lives in VoicePatterns.stripRepeated)
         if (t.isEmpty()) return new VoiceCommand(Type.UNKNOWN, "");
         // "louder please", "what's the time right now", "call nanna for me": the ending adds nothing.
-        String trimmed = t.replaceFirst("(?:\\s+(?:please|pls|plz|boss|jarvis|kalki|right now|now|for me|thanks|thank you))+$", "");
+        String trimmed = VoicePatterns.EMPTY_ENDING.matcher(t).replaceFirst("");
         if (!trimmed.isEmpty() && !trimmed.equals(t) && !THANKS.matcher(t).matches()) t = trimmed;
         // Routines are read with their commas: "lights out, turn off the torch, mute and lock the phone".
-        String withCommas = text.toLowerCase(Locale.ROOT).replaceAll("[.!?]+", " ").replaceAll("\\s+", " ").trim()
-                .replaceFirst("^(?:hey\\s+)?(?:jarvis|kalki)\\s*,?\\s+", "");
-        do { before = withCommas; withCommas = withCommas.replaceFirst("^" + POLITE + "\\s*,?\\s+", ""); } while (!withCommas.equals(before));
-        VoiceCommand routine = routineDefinition(withCommas);
+        String withCommas = VoicePatterns.WAKE_START_COMMA.matcher(VoicePatterns.plainWithCommas(text))
+                .replaceFirst("");
+        withCommas = VoicePatterns.stripRepeated(withCommas, POLITE_START_COMMA);
+        VoiceCommand routine = routineDefinition(Hindi14.routineWords(withCommas));
         if (routine != null) return routine;
         // List items too: "add milk, eggs and bread to my shopping list" is three items.
         VoiceCommand items = list(withCommas);
@@ -190,9 +190,9 @@ public final class VoiceCommand {
         // Everyday wordings ("give amma a call", "take me to settings"): precise whole-sentence rules, used only when understood.
         VoiceCommand tomorrow = DeviceCommands.weatherTomorrow(t); // before the rewrites, one of which turns "rain tomorrow" into "today"
         if (tomorrow != null) return tomorrow;
-        String plain = Phrasings.rewrite(t), said = Spoken.numbers(t), plainSaid = Phrasings.rewrite(said);
+        String plain = Phrasings.rewrite(t), said = Spoken.numbers(t), plainSaid = said.equals(t) ? plain : Phrasings.rewrite(said); // same words: same answer
         if (!plain.equals(t)) { VoiceCommand p = parseText(plain); if (p.type != Type.UNKNOWN) return p; }
-        if (!plainSaid.equals(said)) { VoiceCommand p = parseText(plainSaid); if (p.type != Type.UNKNOWN) return p; } // "… for ten minutes to …"
+        if (!said.equals(t) && !plainSaid.equals(said)) { VoiceCommand p = parseText(plainSaid); if (p.type != Type.UNKNOWN) return p; } // "… for ten minutes to …"
         VoiceCommand v = parseText(Spoken.mixedLengths(t)); // "in 1 hour 30 minutes" is one length, not "1 hour" + words
         // "open/start …" is a catch-all, so "start a timer for two minutes" still deserves the number-word try.
         if (v.type != Type.UNKNOWN && v.type != Type.OPEN_APP) return v;
@@ -301,13 +301,13 @@ public final class VoiceCommand {
     public static List<String> stepTexts(String text) {
         List<String> out = new ArrayList<>();
         // "go back twice", "scroll down three times", "tap next 2 times": the same step again (at most 5).
-        String low = text == null ? "" : text.toLowerCase(Locale.ROOT).replaceAll("[.!?,]+", " ").replaceAll("\\s+", " ").trim();
+        String low = text == null ? "" : VoicePatterns.plain(text);
         // "type hello and send it", "type biryani in the search bar and press enter": typing swallows the rest otherwise.
         String[] then = ScreenControl.typeThen(low);
         if (then != null) { out.add(then[0]); out.add(then[1]); return out; }
         List<String> afterSearch = searchThen(text);
         if (afterSearch != null) return afterSearch;
-        if (ScreenControl.times(low) == 1 && Spoken.hasTelugu(low)) low = Spoken.repeatTelugu(low);
+        if (ScreenControl.times(low) == 1) low = Spoken.hasTelugu(low) ? Spoken.repeatTelugu(low) : ScreenControl.repeatSaidOtherwise(low); // "do baar peeche jao", "skip 3 songs"
         int n = ScreenControl.times(low);
         if (n > 1 && repeatable(parse(ScreenControl.once(low)))) {
             for (int i = 0; i < n; i++) out.add(ScreenControl.once(low));
@@ -315,14 +315,14 @@ public final class VoiceCommand {
         }
         VoiceCommand whole = parse(text);
         // "open gmail and turn on dnd" is not an app called "gmail and turn on dnd".
-        boolean openCatchAll = whole.type == Type.OPEN_APP && STEP_SPLIT.matcher(" " + whole.target + " ").find()
+        boolean openCatchAll = whole.type == Type.OPEN_APP && ChainSplit.JOIN.matcher(" " + whole.target + " ").find()
                 // "battery" anywhere in a sentence reads the battery level: "turn on battery saver and brightness 20" is two steps.
                 || whole.type == Type.BATTERY && STEP_SPLIT.matcher(" " + (text == null ? "" : text.toLowerCase(Locale.ROOT)) + " ").find();
         if (whole.type != Type.UNKNOWN && !openCatchAll) return out;
         // Keep commas: "set an alarm for 6, turn off the torch and lock the phone" has three parts.
-        String t = text == null ? "" : text.toLowerCase(Locale.ROOT).replaceAll("[.!?]+", " ").replaceAll("\\s+", " ").trim()
-                .replaceFirst("^(?:hey\\s+)?(?:jarvis|kalki)\\s*,?\\s+", "");
-        String[] parts = STEP_SPLIT.split(t);
+        String t = text == null ? "" : VoicePatterns.WAKE_START_COMMA.matcher(VoicePatterns.plainWithCommas(text))
+                .replaceFirst("");
+        String[] parts = ChainSplit.JOIN.split(t);
         if (parts.length < 2 || parts.length > 3) return out;
         for (String part : parts) {
             VoiceCommand c = parse(part);
@@ -345,7 +345,7 @@ public final class VoiceCommand {
 
     /** True when the sentence repeats a small move ("go back twice") or types then sends ("type hi and send it"), so it runs as several steps. */
     public static boolean runsAsSteps(String text) {
-        String low = text == null ? "" : text.toLowerCase(Locale.ROOT).replaceAll("[.!?,]+", " ").replaceAll("\\s+", " ").trim();
+        String low = text == null ? "" : VoicePatterns.plain(text);
         if (ScreenControl.times(low) == 1 && Spoken.hasTelugu(low)) low = Spoken.repeatTelugu(low);
         return (ScreenControl.times(low) > 1 || ScreenControl.typeThen(low) != null || searchThen(text) != null) && stepTexts(text).size() > 1;
     }
@@ -516,13 +516,13 @@ public final class VoiceCommand {
 
     /** The routine for this name and these action words, null when the words aren't all known commands, TEACH for "open Y" alone. */
     private static VoiceCommand routineWith(String rawName, String rawActions, boolean when) {
-        String name = rawName.replace(",", " ").replaceAll("\\s+", " ").trim();
+        String name = VoicePatterns.oneSpace(rawName.replace(",", " ")).trim();
         String actions = ROUTINE_GLUE.matcher(rawActions.replaceFirst("^[\\s,]+", "")).replaceFirst("").trim();
-        if (name.isEmpty() || actions.isEmpty() || name.length() > 30 || name.split(" ").length > 4) return null;
+        if (name.isEmpty() || actions.isEmpty() || name.length() > 30 || name.split(" ").length > 4 || when && actions.matches("(?:that means|it means|i mean|means|mean) .+")) return null; // "… i mean ravi" teaches
         List<String> parts = new ArrayList<>(stepTexts(actions));
         if (parts.isEmpty()) {
             if (!usableStep(parse(actions))) return null;
-            parts.add(actions.replace(",", " ").replaceAll("\\s+", " ").trim());
+            parts.add(VoicePatterns.oneSpace(actions.replace(",", " ")).trim());
         }
         if (parts.size() > MAX_ROUTINE_STEPS) return null;
         if (when && parts.size() == 1 && parse(parts.get(0)).type == Type.OPEN_APP) return new VoiceCommand(Type.TEACH, name);
@@ -618,10 +618,10 @@ public final class VoiceCommand {
     private static final Pattern NO = Pattern.compile("^(?:no|nope|nah|don't|do not|cancel|stop|wait|don't send|do not send|leave it|nahi)(?:\\s+.*)?$");
 
     /** A clear spoken yes. Anything unclear counts as no, so nothing is sent by mistake. */
-    public static boolean isYes(String text) { return YES.matcher(clean(text)).matches(); }
-    public static boolean isNo(String text) { return NO.matcher(clean(text)).matches(); }
+    public static boolean isYes(String text) { return YES.matcher(clean(text)).matches() || AnswerYesNo.ownYes(text); } // "bhej do", "avunu", "हाँ" too
+    public static boolean isNo(String text) { return NO.matcher(clean(text)).matches() || AnswerYesNo.ownNo(text); } // "vaddu", "rehne do" too
     private static String clean(String text) {
-        return text == null ? "" : text.toLowerCase(Locale.ROOT).replaceAll("[.!?,]+", " ").replaceAll("\\s+", " ").trim();
+        return text == null ? "" : VoicePatterns.plain(text);
     }
 
     // ---------- phone and screen commands ----------
@@ -639,7 +639,7 @@ public final class VoiceCommand {
     static final Pattern TORCH = Pattern.compile("^(?:turn|switch|put)\\s+(on|off)\\s+(?:the\\s+)?(?:torch|flashlight|flash light|flash|light)$|^(?:turn|switch)?\\s*(?:the\\s+)?(?:torch|flashlight|flash light|flash)\\s+(on|off)$");
     static final Pattern ALARM = Pattern.compile("^(?:set\\s+(?:an?\\s+|the\\s+)?alarm|wake me up|alarm)\\s+(?:for\\s+|at\\s+)?(?:tomorrow\\s+)?(?:at\\s+)?(\\d{1,2})(?:[:. ](\\d{2}))?\\s*(am|pm|a m|p m|in the morning|in the evening|at night)?(?:\\s+tomorrow)?$");
     static final Pattern TIMER = Pattern.compile("^(?:(?:set|start|put|keep)\\s+(?:an?\\s+|the\\s+)?)?timer\\s+(?:for\\s+)?(\\d+)\\s*(seconds?|secs?|minutes?|mins?|hours?|hrs?)$|^(?:(?:set|start|put|keep)\\s+(?:an?\\s+)?)?(\\d+)[\\s-]*(seconds?|secs?|minutes?|mins?|hours?|hrs?)\\s+timer$");
-    static final Pattern SETTINGS = Pattern.compile("^(?:open|show|go to)\\s+(?:the\\s+)?(wifi|wi-fi|wi fi|bluetooth|mobile data|data|hotspot|location|gps|display|brightness|sound|battery|apps|app|notification|notifications|storage|security|date and time|airplane mode|flight mode)\\s+settings?$|^(?:turn|switch)\\s+(?:on|off)\\s+(wifi|wi-fi|wi fi|bluetooth|mobile data|hotspot|location|gps|airplane mode|flight mode)$");
+    static final Pattern SETTINGS = Pattern.compile("^(?:open|show|go to)\\s+(?:the\\s+)?(wifi|wi-fi|wi fi|bluetooth|mobile data|data usage|data|hotspot|location|gps|display|brightness|sound|battery|apps|app|notification|notifications|storage|security|date and time|airplane mode|flight mode|about phone|developer options|developer)\\s+settings?$|^(?:turn|switch)\\s+(?:on|off)\\s+(wifi|wi-fi|wi fi|bluetooth|mobile data|hotspot|location|gps|airplane mode|flight mode)$");
     static final Pattern ASK_APP = Pattern.compile("^(?:ask|tell|message)\\s+(claude|cloud|chatgpt|chat gpt|gemini|meta ai|perplexity|copilot)\\s+(?:to\\s+|that\\s+|about\\s+)?(.+)$");
     static final Pattern TAP = Pattern.compile("^(?:tap|click|press|touch|hit)\\s+(?:on\\s+)?(?:the\\s+)?(.+?)(?:\\s+(?:button|icon|option|tab|link))?$");
     static final Pattern TYPE = Pattern.compile("^(?:type|enter)\\s+(.+)$");
@@ -821,7 +821,7 @@ public final class VoiceCommand {
      * on YouTube", "believer song pettu". Then Jarvis starts the first result instead of only showing the results.
      */
     static boolean wantsPlay(String heard) {
-        String t = heard == null ? "" : heard.toLowerCase(Locale.ROOT).replaceAll("[.!?,]+", " ").replaceAll("\\s+", " ").trim();
+        String t = heard == null ? "" : VoicePatterns.plain(heard);
         return WANTS_PLAY.matcher(t).matches();
     }
 

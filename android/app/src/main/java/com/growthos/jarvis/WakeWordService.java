@@ -67,8 +67,7 @@ public final class WakeWordService extends Service {
     /** Speaks a short note (for example "Message sent") if Jarvis is running. */
     static void announce(String text) {
         WakeWordService w = instance;
-        if (w == null) return;
-        w.main.post(() -> { if (w.ttsReady && w.tts != null && w.mode != Mode.RESPONDING) w.tts.speak(SayClean.clean(text), TextToSpeech.QUEUE_ADD, new Bundle(), "jarvis-note"); });
+        if (w != null) w.main.post(() -> WakeNote.speak(w, text, 0)); // there: w.tts.speak(SayClean.clean(text), ...) once the voice is ready and no command runs; never in a call
     }
     /**
      * True while the user is talking with Jarvis (a scheduled message waits for that to finish). Not while conversation
@@ -212,7 +211,7 @@ public final class WakeWordService extends Service {
     /** "Hello Boss!" once per unlock, only when it won't disturb: not in a call, not silent/vibrate, no music playing. */
     private final android.content.BroadcastReceiver unlockReceiver = new android.content.BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) {
-            if (Intent.ACTION_USER_PRESENT.equals(i.getAction())) { VoiceUnlock.unlocked(c); Automations.onUnlock(c); }
+            if (Intent.ACTION_USER_PRESENT.equals(i.getAction())) { VoiceUnlock.unlocked(c); Automations.onUnlock(c); RamSaver.awake(c, lowMemory); }
             if (!Intent.ACTION_USER_PRESENT.equals(i.getAction()) || !prefs(c).getBoolean(KEY_GREET, true)) return;
             long now = SystemClock.elapsedRealtime();
             if (now - lastGreetAt < 30_000L || mode == Mode.RESPONDING || !ttsReady || tts == null) return;
@@ -391,7 +390,7 @@ public final class WakeWordService extends Service {
                 if (asr == null) preroll.add(chunk); // the last ~3 s, for words said just before "Hey Jarvis"
                 if (stopEars.heard(this, chunk, asr == null && fastOn && bargeOn && mode == Mode.RESPONDING && speakingId != null, lastSpoken)) main.post(speech::stopWord);
                 // Free the big model on this thread, the only one that uses it, and only while no command is being heard.
-                if (lowMemory && asr == null && !asrWanted && mode == Mode.WAITING && FastEars.loaded()) { FastEars.release(); Log.i(TAG, "low memory: fast listening model released"); }
+                if (RamSaver.shouldFree(this, lowMemory, asr == null && !asrWanted && mode == Mode.WAITING && !musicOn)) RamSaver.free(); // screen off 2 min, idle 10 min or low memory: let the big models go
                 if (++soundChecks % 12 == 0) { // about once a second: what else is making sound or using the mic
                     audioMode = am == null ? ListenPolicy.MODE_NORMAL : am.getMode();
                     musicOn = am != null && am.isMusicActive();
@@ -414,7 +413,7 @@ public final class WakeWordService extends Service {
                     }
                 }
                 if (asr != null) {
-                    boolean end = asr.feed(chunk);
+                    boolean end = asr.feed(chunk, ears.shortAnswer);
                     if (owner != null && cmdLen + chunk.length <= cmd.length) { System.arraycopy(chunk, 0, cmd, cmdLen, chunk.length); cmdLen += chunk.length; }
                     String words = asr.text();
                     if (!words.equals(lastPartial)) { lastPartial = words; final String w = words; main.post(() -> ears.fastPartial(w)); }
@@ -451,7 +450,7 @@ public final class WakeWordService extends Service {
                 cpuNanos += t2 - t0;
                 stats.record(t1 - t0, t2 - t1, engine.lastSkipped, liveDb);
                 if (++chunks % MinuteStats.CHUNKS_PER_MINUTE == 0) { // about once a minute
-                    prefs(this).edit().putFloat(KEY_CPU, cpuNanos / 1e6f / chunks).apply();
+                    prefs(this).edit().putFloat(KEY_CPU, cpuNanos / 1e6f / chunks).apply(); main.post(() -> retries = 0); // the mic works again: a later busy spell starts counting afresh
                     engineInfo = engine.backend + String.format(Locale.US, " · %.0f%% silence skipped", engine.skippedShare() * 100);
                     Log.i(TAG, stats.line(engine.takeTimes(), engine.backgroundDb()));
                     stats.reset();
@@ -518,7 +517,7 @@ public final class WakeWordService extends Service {
     /** Once the old audio thread has really ended, starts a new one if Jarvis should still be listening. */
     private void restartAudioIfNeeded(Thread old, int tries) {
         if (stopping || audioThread != old || audioRetryPending) return; // stopped, a newer thread runs, or a timed retry is set
-        if (!ListenPolicy.micHears(audioMode(), WhatsAppSender.running())) return; // the thread left the mic for a call on purpose
+        if (mode == Mode.RESPONDING && !ListenPolicy.micHears(audioMode(), WhatsAppSender.running())) return; // left the mic for a call on purpose (waiting still restarts: it must be back when the call ends)
         if (old.isAlive() && tries < 40) { main.postDelayed(() -> restartAudioIfNeeded(old, tries + 1), 25); return; }
         if (mode == Mode.WAITING && power.powerReason() == null) {
             audioThread = new Thread(this::audioLoop, "jarvis-wake");
@@ -592,9 +591,10 @@ public final class WakeWordService extends Service {
                 if (asrWanted) { asrWanted = false; ears.fastFailed(); }
                 return;
             }
-            if (++retries > 5) { fail(why + " Gave up after 5 tries."); return; }
+            long wait = WakeMicRetry.delayMs(retries = WakeMicRetry.next(retries, why), why); // a busy mic (call, camera, voice note) is waited out, never given up on
+            if (wait < 0) { fail(why + " Gave up after " + WakeMicRetry.MAX_ERRORS + " tries."); return; }
             updateNotification(why, false);
-            main.postDelayed(this::startWaiting, 5000L * retries);
+            main.postDelayed(this::startWaiting, wait);
         });
     }
 
@@ -655,7 +655,7 @@ public final class WakeWordService extends Service {
         pending.clear();
         if (score >= 0) prefs(this).edit().putLong(KEY_LAST_WAKE, System.currentTimeMillis()).putFloat(KEY_LAST_SCORE, score).apply();
         updateNotification("Listening to your command…", false);
-        sound.duck(true);
+        MediaKeys.noteWake(this); sound.duck(true); // which app was playing, before its sound is lowered
         turn++;
         main.removeCallbacks(watchdog);
         main.postDelayed(watchdog, RESPONSE_WATCHDOG_MS);

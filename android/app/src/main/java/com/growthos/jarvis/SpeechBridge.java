@@ -57,10 +57,17 @@ final class SpeechBridge {
         partial = null;
         try { active = true; recognizer.startListening(i); }
         catch (Exception e) { active = false; emit("error", null, "audio-capture"); emit("end", null, null); }
+        warmVoice(); // after the mic is asked for, so listening isn't held up; the answer is then spoken the moment it comes
     }
 
     /** Must run on the UI thread. */
     void stop() { if (recognizer != null && active) { try { recognizer.stopListening(); } catch (Exception ex) { ErrorLog.ignored("SpeechBridge.start", ex); } } }
+
+    /** The language tag the voice is set to now (null = not set yet, e.g. a new engine). */
+    private String langNow;
+
+    /** Plain Java (unit-tested): is the voice already set to this language? */
+    static boolean sameLanguage(String now, String want) { return now != null && now.equalsIgnoreCase(want); }
 
     /** Id of the reply being spoken now; the end of an older, cut-off reply is not reported as this one's end. */
     private volatile String speakingId;
@@ -79,26 +86,40 @@ final class SpeechBridge {
         }
         if (tts == null) {
             pendingText = text; pendingLang = lang;
-            tts = new TextToSpeech(activity, status -> {
-                ttsReady = status == TextToSpeech.SUCCESS;
-                if (!ttsReady) { ttsFailed = true; pendingText = null; emit("tts-end", null, null); return; }
-                try {
-                    tts.setAudioAttributes(new android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_ASSISTANT)
-                            .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).build());
-                } catch (Exception ex) { ErrorLog.ignored("SpeechBridge.attributes", ex); }
-                tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
-                    @Override public void onStart(String id) { }
-                    @Override public void onDone(String id) { ended(id); }
-                    @Override public void onError(String id) { ended(id); }
-                    @Override public void onStop(String id, boolean interrupted) { ended(id); }
-                });
-                // The reply asked for while the voice was loading is spoken now, not dropped.
-                if (pendingText != null) { String t = pendingText; pendingText = null; say(t, pendingLang); }
-            });
+            loadVoice();
             return;
         }
         if (!ttsReady) { pendingText = text; pendingLang = lang; return; }
         say(text, lang);
+    }
+
+    /**
+     * Starts loading the phone voice (half a second to two seconds on most phones). Done when the mic starts, so the
+     * voice is ready by the time the answer comes, instead of the first answer waiting for it.
+     */
+    void warmVoice() {
+        if (tts == null && !ttsFailed) loadVoice();
+    }
+
+    private void loadVoice() {
+        langNow = null;
+        tts = new TextToSpeech(activity, status -> {
+            ttsReady = status == TextToSpeech.SUCCESS;
+            // Only a reply that was waiting gets its "tts-end"; a voice loaded early (warmVoice) has none.
+            if (!ttsReady) { ttsFailed = true; boolean waiting = pendingText != null; pendingText = null; if (waiting) emit("tts-end", null, null); return; }
+            try {
+                tts.setAudioAttributes(new android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_ASSISTANT)
+                        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).build());
+            } catch (Exception ex) { ErrorLog.ignored("SpeechBridge.attributes", ex); }
+            tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+                @Override public void onStart(String id) { }
+                @Override public void onDone(String id) { ended(id); }
+                @Override public void onError(String id) { ended(id); }
+                @Override public void onStop(String id, boolean interrupted) { ended(id); }
+            });
+            // The reply asked for while the voice was loading is spoken now, not dropped.
+            if (pendingText != null) { String t = pendingText; pendingText = null; say(t, pendingLang); }
+        });
     }
 
     void stopSpeaking() {
@@ -121,13 +142,20 @@ final class SpeechBridge {
         String said = SayClean.forScreenReply(text);
         if (said.isEmpty()) { emit("tts-end", null, null); return; }
         String tag = SayClean.voiceTag(said, lang);
-        int r = tts.setLanguage(Locale.forLanguageTag(tag));
-        if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) {
-            tts.setLanguage(new Locale("en", "IN"));
-            // An English voice can't read Hindi or Telugu letters: say why instead of reading out nothing.
-            String script = SayClean.scriptLanguage(said);
-            if (script != null) said = SayClean.noVoiceNote(script, true);
+        // Switching the voice's language can take a moment; it is skipped when the last reply used the same one.
+        if (!sameLanguage(langNow, tag)) {
+            int r = tts.setLanguage(Locale.forLanguageTag(tag));
+            langNow = tag;
+            if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) {
+                tts.setLanguage(new Locale("en", "IN"));
+                langNow = "en-IN";
+                // An English voice can't read Hindi or Telugu letters: say why instead of reading out nothing.
+                String script = SayClean.scriptLanguage(said);
+                if (script != null) said = SayClean.noVoiceNote(script, true);
+            }
         }
+        // The speed the owner chose by voice ("speak slower", "dheere bolo") is used in the app's chat too.
+        try { tts.setSpeechRate(WakeWordService.prefs(activity).getFloat(WakeWordService.KEY_RATE, 1.0f)); } catch (Exception ex) { ErrorLog.ignored("SpeechBridge.say", ex); }
         duck();
         String id = "kalki-reply-" + (++replies);
         speakingId = id;

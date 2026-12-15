@@ -27,6 +27,7 @@ final class Speech {
         if (s.tts != null) try { s.tts.stop(); } catch (Exception ex) { ErrorLog.ignored("Speech.stopTalking", ex); }
         s.speakingId = null;
         restoreEnglish();
+        endedAt = stoppedAt = SystemClock.elapsedRealtime();
         s.ownSoundUntil = SystemClock.elapsedRealtime() + WakeWordService.ECHO_TAIL_MS;
     }
 
@@ -61,8 +62,11 @@ final class Speech {
     private int generation;
     /** Language the phone voice is set to other than English ("hi", "te"), or null for English. */
     private String language;
-    /** How long a reply waits for the phone voice to finish loading (it takes a second or two after Jarvis starts). */
-    static final int READY_TRIES = 16, READY_STEP_MS = 250;
+    /**
+     * How long a reply waits for the phone voice to finish loading (it takes a second or two after Jarvis starts): up
+     * to 4 s in all, checked every 100 ms so the first reply starts at most a tenth of a second after the voice is ready.
+     */
+    static final int READY_TRIES = 40, READY_STEP_MS = 100;
 
     void phoneVoice(String text) { phoneVoice(text, ++generation, 0, s.afterSpeech); }
 
@@ -123,7 +127,13 @@ final class Speech {
 
     void ownSound(long ms) { long t = SystemClock.elapsedRealtime() + ms; if (s.ownSoundUntil < t) s.ownSoundUntil = t; }
 
+    /** When Jarvis last stopped speaking (elapsedRealtime), for telling its echo from the owner repeating it. */
+    volatile long endedAt;
+    /** When Jarvis was last told to stop talking ("stop", "chup", an interruption), for notes still waiting to be said. */
+    volatile long stoppedAt;
+
     void speechFinished() {
+        endedAt = SystemClock.elapsedRealtime();
         s.ownSoundUntil = SystemClock.elapsedRealtime() + WakeWordService.ECHO_TAIL_MS;
         Runnable r = s.afterSpeech; s.afterSpeech = null;
         if (r != null) r.run();
