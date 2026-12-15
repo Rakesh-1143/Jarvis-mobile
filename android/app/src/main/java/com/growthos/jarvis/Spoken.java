@@ -258,7 +258,7 @@ final class Spoken {
             {"^(?:repu\\s+)?(\\d{1,2}(?:[:.]\\d{2})?(?:\\s+(?:am|pm))?)\\s+(?:ki|ku)\\s+(?:nannu\\s+)?(?:lepu|lepandi|lepu ra)$", "set an alarm for $1"},
             // Alarms: "6 ki alarm pettu", "alarm pettu 6 ki", "poddunna 6 ki alarm pettu"
             {"^(\\d{1,2}(?:[:. ]\\d{2})?(?:\\s*(?:am|pm))?)\\s*(?:" + TO + "|gantalaki|gantalaku)?\\s+alarm\\s+" + PUT + "$", "set alarm for $1"},
-            {"^(?:(?:repu|repo|udayam|poddunna|poddune)\\s+)*alarm\\s+" + PUT + "\\s+(\\d{1,2}(?:[:. ]\\d{2})?(?:\\s*(?:am|pm))?)\\s*(?:" + TO + "|gantalaki|gantalaku)?$", "set alarm for $1"},
+            {"^(?:(?:repu|repo|udayam|poddunna|poddune)\\s+)*alarm\\s+" + PUT + "\\s+(?:(?:repu|repo|udayam|poddunna|poddune)\\s+)*(\\d{1,2}(?:[:. ]\\d{2})?(?:\\s*(?:am|pm))?)\\s*(?:" + TO + "|gantalaki|gantalaku)?$", "set alarm for $1"},
             {"^(?:(?:repu|repo|udayam|poddunna|poddune)\\s+)*alarm\\s+(\\d{1,2}(?:[:. ]\\d{2})?(?:\\s*(?:am|pm))?)\\s*(?:" + TO + "|gantalaki|gantalaku)?\\s+" + PUT + "$", "set alarm for $1"},
             // Timers: "5 nimishalu timer pettu", "timer pettu 10 nimishalu"
             {"^(\\d+)\\s*" + MINUTES + "\\s+(?:ki\\s+)?timer(?:\\s+" + PUT + ")?$", "set a timer for $1 minutes"},
