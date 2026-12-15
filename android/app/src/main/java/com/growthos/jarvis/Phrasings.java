@@ -55,6 +55,9 @@ final class Phrasings {
             {"^remind\\s+me\\s+(?:in|after)\\s+(\\d{1,4})\\s*(minutes?|mins?|hours?|hrs?)$", "remind me in $1 $2 to reminder"},
             {"^remind\\s+me\\s+(?:in|after)\\s+(?:an|one|a)\\s+hour$", "remind me in 1 hour to reminder"},
             {"^wake\\s+me\\s+(?:up\\s+)?(?:at|by)\\s+(\\d{1,2}(?:[:. ]\\d{2})?\\s*(?:am|pm)?)\\s+(every\\s*day|daily|on weekdays|every weekday|on weekends|every weekend)$", "set an alarm for $1 $2"},
+            // "reply to ravi's message saying ok": the person is ravi, not "ravi's message".
+            {"^reply\\s+to\\s+([a-z]+(?:\\s+[a-z]+)?)'s\\s+(?:last\\s+)?(?:whatsapp\\s+)?(?:message|msg|text)\\s+(?:saying|that|with)\\s+(.+)$", "reply to $1 saying $2"},
+            {"^reply\\s+to\\s+([a-z]+(?:\\s+[a-z]+)?)'s\\s+(?:last\\s+)?(?:whatsapp\\s+)?(?:message|msg|text)$", "reply to $1"},
             // "play music in the car", "play arijit songs on loop": where it plays is not an app to search in.
             {"^(play\\s+.+?)\\s+(?:in|on|through)\\s+(?:the\\s+|my\\s+)?(?:car|background|loop|repeat|speakers?|bluetooth speaker|bluetooth|room|bedroom|house|headphones|earphones|earbuds)$", "$1"},
             {"^how\\s+many\\s+(?:new\\s+)?(?:messages|notifications)\\s+(?:do i have|did i get|have i got)$", "catch me up"},
