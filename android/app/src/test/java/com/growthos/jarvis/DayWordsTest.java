@@ -16,6 +16,16 @@ public class DayWordsTest {
         assertEquals("QUIET_FOR|dnd|+60", said("silent mode for the meeting"));
     }
 
+    @Test public void scheduleSaidAnyWay() {
+        assertEquals("CALENDAR|tomorrow|", said("whats my schedule tomorrow"));
+        assertEquals("CALENDAR|today|", said("whats my plan today"));
+        assertEquals("CALENDAR|today|", said("ivala naa schedule enti"));
+        assertEquals("CALENDAR|tomorrow|", said("repu naa meetings enti"));
+        assertEquals("FIND_PHONE||", said("mera phone kho gaya"));
+        assertEquals("INFO|moto14:status|heat", said("naa phone heat avtundi"));
+        assertEquals("REMINDER_PLAN|tomorrow 10:00|meeting", said("yaad dilana kal 10 baje meeting hai"));
+    }
+
     @Test public void oneVerbTwoJobs() {
         assertEquals(Arrays.asList("set an alarm for 6", "set a timer for 10 minutes"), MultiTask.parts("set an alarm for 6 and a timer for 10 minutes"));
         assertEquals(Arrays.asList(), MultiTask.parts("add milk and a dozen eggs"));
