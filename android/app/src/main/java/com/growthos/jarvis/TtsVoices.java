@@ -29,9 +29,29 @@ final class TtsVoices {
         return out;
     }
 
+    /** The saved voice found last time, for this text-to-speech engine and name: listing every voice is slow. */
+    private android.speech.tts.Voice savedVoice;
+    private Object savedFor;
+    private String savedName;
+
+    /** May the voice found last time be used again (plain Java, unit-tested)? Same engine object and same saved name. */
+    static boolean reuse(Object engineThen, Object engineNow, String nameThen, String nameNow) {
+        return engineThen != null && engineThen == engineNow && nameThen != null && nameThen.equals(nameNow);
+    }
+
+    /**
+     * Runs after every Hindi or Telugu reply (the English voice comes back), so the voice is looked up once per engine
+     * and kept, instead of listing all the phone's voices each time before the next reply can start.
+     */
     void applySavedVoice() {
         String name = WakeWordService.prefs(s).getString(WakeWordService.KEY_VOICE, "");
         if (name.isEmpty()) return;
-        for (android.speech.tts.Voice v : jarvisVoices()) if (v.getName().equals(name)) { try { s.tts.setVoice(v); } catch (Exception ex) { ErrorLog.ignored("WakeWordService.applySavedVoice", ex); } return; }
+        android.speech.tts.Voice v = reuse(savedFor, s.tts, savedName, name) ? savedVoice : null;
+        if (v == null) {
+            for (android.speech.tts.Voice x : jarvisVoices()) if (x.getName().equals(name)) { v = x; break; }
+            if (v == null) return;
+            savedVoice = v; savedFor = s.tts; savedName = name;
+        }
+        try { if (s.tts.setVoice(v) != TextToSpeech.SUCCESS) savedFor = null; } catch (Exception ex) { savedFor = null; ErrorLog.ignored("WakeWordService.applySavedVoice", ex); }
     }
 }

@@ -108,7 +108,7 @@ final class Memory {
     static String recall(List<String> facts, String question) {
         List<String> want = new ArrayList<>();
         for (String w : words(question)) if (!STOP.contains(w) && !want.contains(w)) want.add(w);
-        if (want.isEmpty()) return null;
+        if (want.isEmpty()) return parked(facts, question);
         int need = want.size() <= 2 ? want.size() : (int) Math.ceil(want.size() * 2 / 3.0);
         String best = null; int bestScore = 0;
         for (String f : facts) {
@@ -118,6 +118,15 @@ final class Memory {
             if (score >= need && score >= bestScore) { best = f; bestScore = score; }
         }
         return best;
+    }
+
+    private static final Pattern PARK = Pattern.compile("(?i).*\\bpark(?:ed|ing)?\\b.*");
+
+    /** "where did I park" has only park words left: the newest fact about parking, or null. */
+    private static String parked(List<String> facts, String question) {
+        if (question == null || !PARK.matcher(question).matches()) return null;
+        for (int i = facts.size() - 1; i >= 0; i--) if (PARK.matcher(facts.get(i)).matches()) return facts.get(i);
+        return null;
     }
 
     /** Details people type into forms. Only these, so "type my name is Ravi" is still typed word for word. */

@@ -8,12 +8,38 @@ const { validTimeZone } = require('./everyday-tools');
 const wantsTomorrow = (text) => /\btomorrow\b|\brepu\b|రేపు/i.test(String(text));
 // Times of day and spans of days are when, not where: "weather at night", "rain in the afternoon", "for next week".
 const WHEN_WORDS = /(?:^|\s)(?:(?:in|at|for|during|over|by|on|through)\s+)?(?:(?:the|this|next|coming|tomorrow|today|rest of the)\s+)*(?:\d+\s+)?(?:week\s?ends?|weeks?|months?|mornings?|afternoons?|evenings?|nights?|noon|midnight|days?|hours?)(?=\s|$)/giu;
-/** "weather in Delhi tomorrow" -> "Delhi"; "weather for tomorrow in new york" -> "new york"; "weather in São Paulo" -> "São Paulo"; or ''. */
+// Words around "weather" that are not a place: "what's the weather like today", "Delhi weather forecast".
+const FILLER = new Set(('what whats how hows is are was will be it its the a an today todays tomorrow tomorrows tonight like forecast current '
+  + 'currently now right live local here there this outside tell me my show check give get please report update updates info details condition '
+  + 'conditions and of about in at for on to going rain weather temperature hey hi ok okay kalki jarvis do you know can could say').split(' '));
+// Words that show the sentence is about the weather itself, not a place: "why is the weather so bad", "is the weather nice".
+const NOT_PLACE = new Set(('why when where which who whose i im we you he she they us them our your his her their these those so very too '
+  + 'really much more less such same nice good bad great lovely terrible awful horrible beautiful perfect pleasant gloomy crazy weird hot cold '
+  + 'warm cool humid dry wet sunny rainy cloudy windy stormy snowy foggy love hate likes feel feels feeling looks looking look seems seem '
+  + 'not no any some all just also still even than then if but or because space app apps widget channel news map radar station alert alerts '
+  + 'search find open launch play set turn start stop call text send share note remind add message whatsapp email '
+  + 'city town area place location home village').split(' '));
+/** "Delhi weather" -> "Delhi"; "weather mumbai today" -> "mumbai": the words before "weather", or after it, without filler.
+ *  Words on both sides, or a word that can't be part of a place name, mean no place was said. */
+function placeAroundWeather(t) {
+  const parts = t.split(/(?:^|\s)(?:weather|temperature|varsham)(?=\s|$)/iu);
+  if (parts.length < 2) return '';
+  const plain = (w) => w.toLowerCase().replace(/'s$/, '').replace(/['.]/g, '');
+  const keep = (words) => words.split(/\s+/).filter((w) => /^\p{L}[\p{L}.'-]*$/u.test(w) && !FILLER.has(plain(w))).map((w) => w.replace(/'s$/i, ''));
+  const before = keep(parts[0]), after = keep(parts.slice(1).join(' '));
+  if (before.length && after.length) return '';
+  const words = before.length ? before : after;
+  if (!words.length || words.length > 4 || words.some((w) => NOT_PLACE.has(plain(w)))) return '';
+  const place = words.join(' ');
+  return place.length <= 60 ? place : '';
+}
+/** "weather in Delhi tomorrow" -> "Delhi"; "weather for tomorrow in new york" -> "new york"; "weather in São Paulo" -> "São Paulo";
+ *  "Delhi weather" -> "Delhi"; "weather mumbai" -> "mumbai"; or ''. */
 function weatherPlace(text) {
-  const t = ` ${String(text).replace(/[?.!,]+/g, ' ')} `.replace(/\bat the moment\b/gi, ' ').replace(WHEN_WORDS, ' ')
+  const t = ` ${String(text).replace(/[’‘]/g, "'").replace(/[?.!,]+/g, ' ')} `.replace(/\bat the moment\b/gi, ' ').replace(WHEN_WORDS, ' ')
     .replace(/(?:^|\s)(?:tomorrow|today|tonight|right now|now|please|repu|later|currently)(?=\s|$)/giu, ' ').replace(/\s+/g, ' ');
   const m = t.match(/(?:^|\s)(?:in|at|for)\s+(\p{L}[\p{L} .'-]{0,60})/iu);
-  return m ? m[1].replace(/^(?:(?:in|at|for)\s+)+/iu, '').replace(/\s+(?:in|at|for)$/iu, '').trim() : '';
+  return m ? m[1].replace(/^(?:(?:in|at|for)\s+)+/iu, '').replace(/\s+(?:in|at|for)$/iu, '').trim() : placeAroundWeather(t);
 }
 const cleanCity = (city) => (typeof city === 'string' && /^[\p{L}][\p{L} .'-]{0,59}$/u.test(city.trim()) ? city.trim() : '');
 function sentCoordinates(context) {

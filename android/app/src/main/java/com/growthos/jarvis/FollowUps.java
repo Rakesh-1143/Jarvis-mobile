@@ -35,6 +35,8 @@ final class FollowUps {
     private static final Pattern LEAD_IN = Pattern.compile("^(?:(?:nahi|nahin|kaadu|vaddu)\\s+)?(.+?)\\s+(?:kar do|karo|kardo|rakho|rakh do|ki marchu|ku marchu|ki maarchu|ki change cheyyi|ki pettu|ku pettu|marchu|maarchu)$");
     /** Only the leading "no/actually" with a bare value: "no 7", "actually 7:30 pm". */
     private static final Pattern BARE = Pattern.compile("^(?:no|nahi|nahin|kaadu|actually|sorry|oops)\\s+(?:i meant\\s+|at\\s+|for\\s+)?(.+)$");
+    /** A bare value with "instead" after it: "7 instead", "7:30 pm instead", "20 minutes instead", "at 8 instead". */
+    private static final Pattern INSTEAD = Pattern.compile("^(?:at\\s+|for\\s+)?(.+?)\\s+instead$");
 
     private static final Pattern CLOCK = Pattern.compile("^(\\d{1,2})(?:[:. ](\\d{2}))?\\s*(am|pm|a m|p m)?$");
     private static final Pattern LENGTH = Pattern.compile("^(\\d{1,4})\\s*(seconds?|secs?|minutes?|mins?|hours?|hrs?)$");
@@ -122,8 +124,9 @@ final class FollowUps {
         String v = m.matches() ? m.group(1) : null;
         if (v == null && (m = LEAD_IN.matcher(t)).matches()) v = m.group(1);
         if (v == null && (m = BARE.matcher(t)).matches()) v = m.group(1);
+        if (v == null && (m = INSTEAD.matcher(t)).matches()) v = m.group(1);
         if (v == null) return null;
-        v = v.replaceFirst("\\s+(?:o'clock|oclock|baje)$", "").trim();
+        v = v.replaceFirst("\\s+instead$", "").replaceFirst("\\s+(?:o'clock|oclock|baje)$", "").trim();
         return CLOCK.matcher(v).matches() || LENGTH.matcher(v).matches() || PERCENT.matcher(v).matches() ? v : null;
     }
 

@@ -34,7 +34,10 @@ final class Reminders {
     private static final Pattern ON_DAY = Pattern.compile("\\b(?:on\\s+|this\\s+|next\\s+|coming\\s+)?(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\\b(?:\\s+(morning|evening|night|afternoon))?");
     private static final Pattern DATE_DM = Pattern.compile("\\b(?:on\\s+)?(?:the\\s+)?(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?" + MONTH + "\\b");
     private static final Pattern DATE_MD = Pattern.compile("\\b(?:on\\s+)?" + MONTH + "\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b");
-    private static final Pattern TIME = Pattern.compile("\\b(?:at|by|around)\\s+(\\d{1,2})(?:[:. ](\\d{2}))?\\s*(am|pm|a m|p m|in the morning|in the evening|at night|o'?clock)?\\b|\\b(\\d{1,2})(?:[:. ](\\d{2}))?\\s*(am|pm|a m|p m)\\b");
+    private static final Pattern TIME = Pattern.compile("\\b(?:at|by|around)\\s+(\\d{1,2})(?:[:. ](\\d{2}))?\\s*(am|pm|a m|p m|in the morning|in the evening|at night|o'? ?clock)?\\b|\\b(\\d{1,2})(?:[:. ](\\d{2}))?\\s*(am|pm|a m|p m)\\b");
+
+    /** The message of a reminder said with a time but no task ("remind me at 5 pm"). */
+    static final String NO_TASK = "reminder";
 
     private static final Pattern DATE_TH = Pattern.compile("\\bon\\s+the\\s+(\\d{1,2})(?:st|nd|rd|th)\\b");
 
@@ -86,10 +89,11 @@ final class Reminders {
         } else if (part != null) {
             h = part.equals("morning") ? 8 : part.equals("afternoon") ? 14 : part.equals("evening") ? 18 : 21;
         }
-        String task = rest.trim().replaceFirst("^(?:to|about|that|i (?:have|need) to|i should)\\s+", "").replaceFirst("\\s+(?:please|boss)$", "").trim();
+        String task = rest.trim().replaceFirst("^and\\s+", "").replaceFirst("^(?:to|about|that|i (?:have|need) to|i should)\\s+", "").replaceFirst("\\s+(?:please|boss)$", "").trim();
         task = task.replaceFirst("^(?:to|about)\\s+", "").trim();
-        if (task.matches("(?:to|about|at)")) task = "";
-        if (task.isEmpty() && !allowEmpty) return null;
+        if (task.matches("(?:to|about|at|that)")) task = ""; // "remind me tomorrow at 5 to": a dangling word is no task
+        // "remind me tomorrow at 9 am" with no task: a plain "reminder" at that time (never the day words as the task).
+        if (task.isEmpty() && !allowEmpty) { if (!timed) return null; task = NO_TASK; }
         if (!timed && when.equals("tomorrow") && part == null) { h = 9; mi = 0; }
         if (dayTh > 0) { String d = dayOfMonth(dayTh, h, mi, System.currentTimeMillis()); if (d == null) return null; when = "date:" + d; }
         return new String[]{when + String.format(Locale.ROOT, " %02d:%02d", h, mi), task, bare ? "1" : ""};
@@ -117,6 +121,7 @@ final class Reminders {
 
     // ---------- later today: "remind me at 5 pm to call mom", "in 10 minutes", "after an hour", "tonight at 9", "tonight" ----------
     private static final Pattern IN_TIME = Pattern.compile("\\b(?:in|after)\\s+(?:about\\s+)?(\\d{1,4}|a|an|one)\\s*(minutes?|mins?|hours?|hrs?|seconds?|secs?)(?:\\s+from\\s+now)?\\b");
+    private static final Pattern HALF_TIME = Pattern.compile("\\b(in|after)\\s+(?:about\\s+)?((?:an|one|1) hour and a half|(?:\\d{1,3}|one|two|three|four|five|six|seven|eight|nine|ten) and a half (?:hours?|hrs?|minutes?|mins?)|\\d{1,3}\\.5 (?:hours?|hrs?|minutes?|mins?)|half (?:an|a) hour)\\b");
     private static final Pattern PART_TODAY = Pattern.compile("\\b(?:tonight|tonite|to night|this evening|this afternoon|this morning|in the evening|in the afternoon|in the morning|at night|in the night)\\b");
 
     /**
@@ -129,7 +134,14 @@ final class Reminders {
         if (t == null || !t.startsWith("remind me")) return null;
         String rest = " " + t.substring("remind me".length()).trim() + " ";
         String target = null, flag = "";
-        Matcher m = IN_TIME.matcher(rest);
+        Matcher m = HALF_TIME.matcher(rest);
+        // "in an hour and a half" is 90 minutes, never "in an hour" with the task "a half"; with no task it is a plain "reminder".
+        boolean half = m.find();
+        // "in 2.5 hours" is "2 and a half hours" (150 minutes).
+        if (half) rest = rest.substring(0, m.start()) + m.group(1) + " " + Spoken.numbers(m.group(2).replaceFirst("^(\\d{1,3})\\.5 ", "$1 and a half ")) + rest.substring(m.end());
+        // "remind me at 5 and 30": 5:30, never a reminder called "30".
+        else rest = rest.replaceFirst("\\bat (\\d{1,2}) and ([0-5]\\d)(?=\\s+(?:am|pm|a\\.m\\.|p\\.m\\.|to|about|that)\\b|\\s*$)", "at $1:$2");
+        m = IN_TIME.matcher(rest);
         if (m.find()) {
             int n = m.group(1).matches("\\d+") ? Integer.parseInt(m.group(1)) : 1;
             if (n < 1) return null;
@@ -138,7 +150,9 @@ final class Reminders {
         }
         String ap = null;
         int h = -1, mi = 0;
+        boolean clock = false;
         if (target == null && (m = TIME.matcher(rest)).find()) {
+            clock = true;
             boolean first = m.group(1) != null;
             h = Integer.parseInt(first ? m.group(1) : m.group(4));
             String mm = first ? m.group(2) : m.group(5);
@@ -163,10 +177,15 @@ final class Reminders {
             if (h > 23 || mi > 59) return null;
             target = String.format(Locale.ROOT, "%02d:%02d", h, mi);
         }
-        String task = rest.trim().replaceFirst("^(?:to|about|that|i (?:have|need) to|i should)\\s+", "")
+        String task = rest.trim().replaceFirst("^and\\s+", "").replaceFirst("^(?:to|about|that|i (?:have|need) to|i should)\\s+", "")
                 .replaceFirst("(?:\\s+(?:please|boss|today))+$", "").replaceFirst("^today\\s+", "").trim();
         task = task.replaceFirst("^(?:to|about)\\s+", "").trim();
-        if (task.isEmpty() || task.matches("(?:to|about|at|in|after)")) return null;
+        // "remind me at 5 to" / "at 5 pm about": a dangling word after a clock time is no task (a plain "reminder"), never one called "to".
+        if (clock && task.matches("(?:to|about|that)")) task = "";
+        if (task.matches("(?:to|about|at|in|after)")) return null;
+        if (task.equals("today")) task = ""; // "remind me at 5 pm today": "today" is the when, never the task
+        // "remind me at 5 pm" with no task: a plain "reminder" at 17:00 (not a 5 AM one called "pm"). Only for a clock time.
+        if (task.isEmpty()) { if (!clock && !half) return null; task = NO_TASK; }
         return new String[]{target, task, flag};
     }
 
@@ -240,6 +259,79 @@ final class Reminders {
         return new String[]{"", "at:" + c, ap == null && h >= 1 && h <= 12 ? "12h" : ""};
     }
 
+    // ---------- "stop the reminder", "dismiss the reminder", "snooze the reminder": the one that just rang ----------
+    private static final Pattern THIS_ONE = Pattern.compile("^(stop|dismiss|silence|mute|turn off|switch off|close|delete|cancel|remove|snooze)"
+            + "\\s+(?:the\\s+|my\\s+|this\\s+|that\\s+)?(reminders?)(?:\\s+(?:for\\s+)?(\\d{1,3})\\s*(?:minutes?|mins?))?$");
+
+    /**
+     * {target, message, flag} for REMINDER_DELETE about no reminder in particular: message "rang:dismiss" (stop, dismiss),
+     * "rang:quiet" ("stop reminders": only the one ringing, nothing is deleted),
+     * "rang:delete" (delete, cancel, remove) or "rang:snooze:MINUTES" (the notification's Snooze button length,
+     * unless said). Null for anything else. "Delete my reminders" (all of them) is {@link #deleteWhich}'s.
+     */
+    static String[] thisOne(String t) {
+        Matcher m = t == null ? null : THIS_ONE.matcher(t);
+        if (m == null || !m.matches()) return null;
+        String verb = m.group(1);
+        if (verb.equals("snooze")) {
+            int mins = m.group(3) == null ? (int) (ReminderReceiver.SNOOZE_MS / 60_000L) : Integer.parseInt(m.group(3));
+            return mins >= 1 && mins <= 120 ? new String[]{"", "rang:snooze:" + mins, ""} : null;
+        }
+        if (m.group(3) != null) return null;
+        boolean delete = verb.matches("delete|cancel|remove"), many = m.group(2).equals("reminders");
+        if (delete && many) return null; // all of them: deleteWhich asks first
+        // "stop reminders": silence the one ringing, never a delete (with none ringing, all are kept).
+        return new String[]{"", delete ? "rang:delete" : many ? "rang:quiet" : "rang:dismiss", ""};
+    }
+
+    /** A REMINDER_DELETE target that names no reminder: "the", "my", "this", "that", "it", "this one", nothing. */
+    static boolean vague(String target) {
+        return target == null || target.trim().replaceFirst("\\s*reminders?$", "").matches("(?:the|my|this|that|it|the one|this one|that one)?");
+    }
+
+    /** How long after it rang a reminder is still "the reminder" for stop, dismiss and snooze. */
+    static final long RANG_MS = 15 * 60_000L;
+
+    /** Index of the newest of these shown reminder notifications if it was posted in the last 15 minutes, else -1. */
+    static int justRang(long[] postedAt, long now) {
+        int best = -1;
+        for (int i = 0; postedAt != null && i < postedAt.length; i++)
+            if (postedAt[i] <= now && now - postedAt[i] <= RANG_MS && (best < 0 || postedAt[i] > postedAt[best])) best = i;
+        return best;
+    }
+
+    /** The reminder's words as its notification shows them, without the " (This was due ...)" late note. */
+    static String shownText(CharSequence shown) {
+        return shown == null ? "" : shown.toString().replaceFirst("\\s*\\(This was due .*\\)\\s*$", "").trim();
+    }
+
+    /**
+     * The reminder a vague "delete the reminder" most likely means when none just rang: the one due nearest to now within
+     * 15 minutes, else the only one. Null when it isn't clear (the caller asks which). Always asked about by name.
+     */
+    static JSONObject guess(List<JSONObject> reminders, long now) {
+        JSONObject best = null;
+        long bestGap = Long.MAX_VALUE;
+        for (JSONObject o : reminders) {
+            long gap = o == null ? Long.MAX_VALUE : Math.abs(o.optLong("at") - now);
+            if (gap <= RANG_MS && gap < bestGap) { best = o; bestGap = gap; }
+        }
+        return best != null ? best : reminders.size() == 1 ? reminders.get(0) : null;
+    }
+
+    /** "Boss, you have 3 reminders: call Ravi, today at 5:00 PM, … Which one should I delete?" (soonest first, up to 5). */
+    static String askWhich(List<JSONObject> reminders, long now) {
+        List<JSONObject> rs = new ArrayList<>(reminders);
+        rs.sort((x, y) -> Long.compare(x.optLong("at"), y.optLong("at")));
+        StringBuilder b = new StringBuilder("Boss, you have ").append(rs.size()).append(" reminders: ");
+        int n = Math.min(5, rs.size());
+        for (int i = 0; i < n; i++)
+            b.append(i == 0 ? "" : i == n - 1 && rs.size() <= 5 ? " and " : "; ").append(rs.get(i).optString("text")).append(", ")
+                    .append(when(rs.get(i).optLong("at"), rs.get(i).optString("repeat"), now));
+        if (rs.size() > 5) b.append("; and ").append(rs.size() - 5).append(" more");
+        return b.append(". Which one should I delete?").toString();
+    }
+
     /** True when a reminder that goes off at {@code at} is the one "at:HH:MM" names (either half of the day with flag "12h"). */
     static boolean atTime(long at, String which, String flag) {
         String hm = which == null || !which.startsWith("at:") ? null : VoiceCommand.hhmm(which.substring(3));
@@ -276,15 +368,41 @@ final class Reminders {
     /** True for a reminder that comes back (daily or weekly): deleting it by its time alone needs a yes. */
     static boolean repeating(JSONObject o) { return o != null && !"none".equals(o.optString("repeat", "none")); }
 
-    /** The reminder whose words were said ("call ravi") among {@code hits}, or null when none or several fit. */
+    /** The reminder whose words were said ("call ravi") among {@code hits}, or null when none or several fit, or the answer was "cancel". */
     static JSONObject pick(List<JSONObject> hits, List<String> said) {
+        String g = pickedBy(hits, said);
+        if (g == null) return null;
+        for (JSONObject o : hits) if (matches(o.optString("text"), g)) return o;
+        return null;
+    }
+
+    // An answer to "which one should I delete?" that deletes nothing, even when a reminder has the word ("stop by the shop").
+    private static final Pattern KEEP = Pattern.compile("^(?:no|nope|none|nothing|cancel|cancel it|keep|keep (?:it|them|all|them all|both)|stop|never ?mind|forget it|leave it|leave them|none of them|neither)$");
+
+    /** True when any heard version of the answer is "cancel", "keep them", "none", "no", "never mind", "stop". */
+    static boolean keepAnswer(List<String> said) {
+        if (said != null) for (String g : said) if (g != null && KEEP.matcher(g.toLowerCase(Locale.ROOT).replaceAll("[^a-z ]", " ").trim().replaceAll("\\s+", " ")).matches()) return true;
+        return false;
+    }
+
+    /** The heard version of the answer that names exactly one of {@code hits}, or null (none, several, or a keep answer). */
+    static String pickedBy(List<JSONObject> hits, List<String> said) {
+        if (said == null || keepAnswer(said)) return null;
         for (String g : said) {
             if (g == null || !hasWords(g)) continue;
-            JSONObject found = null; int n = 0;
-            for (JSONObject o : hits) if (matches(o.optString("text"), g)) { found = o; n++; }
-            if (n == 1) return found;
+            int n = 0;
+            for (JSONObject o : hits) if (matches(o.optString("text"), g)) n++;
+            if (n == 1) return g;
         }
         return null;
+    }
+
+    /** True when the answer named the reminder by a single word ("milk"): Jarvis names it and asks before deleting. */
+    static boolean oneWord(String said) {
+        int n = 0;
+        if (said != null) for (String w : said.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9 ]", " ").trim().split("\\s+"))
+            if (w.length() >= 3 && !w.matches("(?:the|my|about|for|reminder|reminders|one|that|this)")) n++;
+        return n <= 1;
     }
 
     /** Minutes under which a reminder rings as a Clock timer when exact alarms are not allowed (a KALKI alarm may come late). */
