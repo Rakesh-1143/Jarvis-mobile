@@ -18,6 +18,11 @@ final class PhonePages {
     private static final Pattern CHARGE = Pattern.compile("^(?:set\\s+(?:a\\s+|the\\s+)?|turn on\\s+(?:the\\s+)?)?(?:charge|charging|battery)\\s+(?:limit|protection|cap)(?:\\s+(?:to|at))?(?:\\s+\\d{2}\\s*(?:percent|%))?$"
             + "|^(?:stop|only)\\s+charg(?:e|ing)\\s+(?:at|to|up to)\\s+\\d{2}\\s*(?:percent|%)$|^(?:turn on\\s+)?(?:optimi[sz]ed|adaptive|smart)\\s+charging$");
     private static final Pattern LONG_SHOT = Pattern.compile("^(?:take|capture|grab)\\s+(?:a\\s+)?(?:long|scrolling|scroll|full page|full-page|full|extended)\\s+(?:screenshot|screen shot|ss)(?:\\s+of\\s+(?:this|the)\\s+(?:page|chat|screen))?$|^(?:long|scrolling) screenshot$|^(?:lamba|poora|pura|scrolling|long)\\s+screenshot\\s+(?:lo|le lo|lena|teeyi|tiyyi|teeyandi)$");
+    private static final Pattern MOTO = Pattern.compile(ON + "(attentive display|three finger screenshot|3 finger screenshot|power touch|fingerprint gestures?|edge lighting|game mode|gaming mode|game time|lift to wake|raise to wake|lift to check (?:the )?phone|pick up to wake|swipe to split|quick capture|fast flashlight)$"
+            + "|^keep the screen on while i(?:'m| am)? look(?:ing)? at it$");
+    private static final Pattern SOUND = Pattern.compile(ON + "(?:keyboard|typing|key|dial pad|dialpad|touch|screen lock|charging) (?:sounds?|tones?|clicks?|vibration)$");
+    private static final Pattern NETWORK = Pattern.compile("^(?:switch|change)\\s+(?:to\\s+)?(?:5g|4g|lte)(?:\\s+(?:network|mode))?$|^(?:turn|switch)\\s+(?:on|off)\\s+(?:5g|wifi calling|wi-fi calling|vo ?wifi|volte)$|^(?:switch|change)\\s+(?:the\\s+)?sim\\s+(?:for|used for)\\s+(?:mobile\\s+)?(?:data|calls)$|^(?:use|switch to)\\s+(?:sim|sim card)\\s+(?:1|2|one|two)\\s+for\\s+(?:mobile\\s+)?(?:data|calls)$|^(?:turn on|set up|manage)\\s+(?:dual sim|my sims?|sim cards?)$");
+    private static final Pattern SMART_LOCK = Pattern.compile(ON + "(?:smart lock|extend unlock|trusted places?|trusted devices?)$");
     private static final Pattern SECURE = Pattern.compile("^(?:is|how)\\s+(?:my\\s+)?(?:phone|mobile|device)\\s+(?:secure|safe|protected|up to date)$|^(?:check|run)\\s+(?:a\\s+)?(?:my\\s+)?(?:phone(?:'s)?\\s+)?security(?:\\s+(?:check|status))?$"
             + "|^(?:phone\\s+)?security (?:check|status)$|^(?:mera\\s+)?(?:phone|mobile)\\s+(?:safe|secure|surakshit)\\s+hai\\s*(?:kya|na)?$|^(?:naa\\s+)?phone\\s+(?:safe|secure)\\s*(?:ga)?\\s+(?:undha|unda|undi)$|^when was (?:my|the) (?:last )?security (?:update|patch)$|^(?:what(?:'s| is) (?:my|the) )?security patch(?: level| date)?$");
 
@@ -25,7 +30,10 @@ final class PhonePages {
     static String[] parse(String t) {
         if (t == null || t.length() > 70) return null;
         String which = AOD.matcher(t).matches() ? "aod" : ONE_HAND.matcher(t).matches() ? "onehand" : CAPTION.matcher(t).matches() ? "caption"
-                : CHARGE.matcher(t).matches() ? "charge" : LONG_SHOT.matcher(t).matches() ? "longshot" : SECURE.matcher(t).matches() ? "secure" : null;
+                : CHARGE.matcher(t).matches() ? "charge" : LONG_SHOT.matcher(t).matches() ? "longshot" : SECURE.matcher(t).matches() ? "secure"
+                : SOUND.matcher(t).matches() ? "sound" : NETWORK.matcher(t).matches() ? "network" : SMART_LOCK.matcher(t).matches() ? "smartlock" : null;
+        java.util.regex.Matcher m = MOTO.matcher(t);
+        if (which == null && m.matches()) which = "moto|" + (m.group(1) == null ? "attentive display" : m.group(1).replace("3 finger", "three finger").replace("gaming mode", "game mode"));
         return which == null ? null : new String[]{"INFO", "moto14:page", which};
     }
 
@@ -34,9 +42,13 @@ final class PhonePages {
         s.remember(heard, "phone page " + which);
         switch (which) {
             case "longshot": longShot(s, heard, done); return;
+            case "sound": open(s, android.provider.Settings.ACTION_SOUND_SETTINGS); s.say("Keyboard and touch sounds are on this Sound page, under Advanced or Other sounds, Boss.", done); return;
+            case "network": open(s, android.provider.Settings.ACTION_NETWORK_OPERATOR_SETTINGS); s.say("Boss, 5G, Wi-Fi calling and which SIM is used are on this mobile network page. Apps can't switch them by themselves.", done); return;
+            case "smartlock": open(s, android.provider.Settings.ACTION_SECURITY_SETTINGS); s.say("Boss, Smart Lock is in Security, often under More security settings or Extend Unlock. Keep it off if others can reach your phone.", done); return;
             case "secure": s.say(secureWords(screenLock(s), android.os.Build.VERSION.SECURITY_PATCH, android.os.Build.VERSION.RELEASE), done); return;
             default: break;
         }
+        if (which.startsWith("moto|")) { String feature = which.substring(5); s.say(motoWords(feature, openMoto(s)), done); return; }
         String action, words;
         switch (which) {
             case "aod": action = android.provider.Settings.ACTION_DISPLAY_SETTINGS; words = "Always-on display is on this Display page, under Lock screen on some phones, Boss. On a Motorola it's Peek display in the Moto app."; break;
@@ -64,6 +76,30 @@ final class PhonePages {
                 s.say(hit == null ? "Boss, I took a normal screenshot. This phone didn't show a Capture more button." : "Pick how far down to keep, then tap Save, Boss.", done);
             }, 1600);
         }, 400));
+    }
+
+    /** Opens the Moto app where it's installed, else Settings. True when the Moto app opened. */
+    private static boolean openMoto(WakeWordService s) {
+        for (String pkg : new String[]{"com.motorola.moto", "com.motorola.actions"}) {
+            Intent i = s.getPackageManager().getLaunchIntentForPackage(pkg);
+            if (i != null) { AppOpener.open(s, i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return true; }
+        }
+        open(s, android.provider.Settings.ACTION_SETTINGS);
+        return false;
+    }
+
+    private static void open(WakeWordService s, String action) {
+        Intent i = new Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        if (i.resolveActivity(s.getPackageManager()) == null) i = new Intent(android.provider.Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        AppOpener.open(s, i);
+    }
+
+    /** "Boss, Power touch is in the Moto app, under Gestures. Switch it on there." Plain Java (unit-tested). */
+    static String motoWords(String feature, boolean motoApp) {
+        String name = Character.toUpperCase(feature.charAt(0)) + feature.substring(1);
+        String where = feature.matches("attentive display|edge lighting|.*wake|lift to check.*") ? "Display" : feature.equals("game mode") ? "Play" : "Gestures";
+        if (motoApp) return "Boss, " + name + " is in the Moto app, under " + where + ". Switch it on there.";
+        return "Boss, " + name + " is a phone setting apps can't switch. Look for it in Settings, under " + (where.equals("Play") ? "Games or Gaming" : where.equals("Display") ? "Display" : "System, then Gestures") + ".";
     }
 
     private static boolean screenLock(WakeWordService s) {

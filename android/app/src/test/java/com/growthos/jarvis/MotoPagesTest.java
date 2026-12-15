@@ -1,0 +1,33 @@
+package com.growthos.jarvis;
+
+import static org.junit.Assert.assertEquals;
+
+import org.junit.Test;
+
+public class MotoPagesTest {
+    private static String p(String s) {
+        VoiceCommand v = VoiceCommand.parse(s);
+        return v.type + "|" + v.target + "|" + v.message;
+    }
+
+    @Test public void motorolaFeaturesGoToTheMotoApp() {
+        assertEquals("INFO|moto14:page|moto|attentive display", p("turn on attentive display"));
+        assertEquals("INFO|moto14:page|moto|attentive display", p("keep the screen on while i look at it"));
+        assertEquals("INFO|moto14:page|moto|power touch", p("turn on power touch"));
+        assertEquals("INFO|moto14:page|moto|game mode", p("turn on gaming mode"));
+        assertEquals("INFO|moto14:page|moto|three finger screenshot", p("turn on 3 finger screenshot"));
+        assertEquals("SCREENSHOT||", p("three finger screenshot"));
+        assertEquals("Boss, Power touch is in the Moto app, under Gestures. Switch it on there.", PhonePages.motoWords("power touch", true));
+        assertEquals("Boss, Attentive display is a phone setting apps can't switch. Look for it in Settings, under Display.", PhonePages.motoWords("attentive display", false));
+    }
+
+    @Test public void soundNetworkAndLockPages() {
+        assertEquals("INFO|moto14:page|sound", p("turn off keyboard sound"));
+        assertEquals("INFO|moto14:page|network", p("switch to 5g"));
+        assertEquals("INFO|moto14:page|network", p("switch sim for data"));
+        assertEquals("INFO|moto14:page|network", p("turn on wifi calling"));
+        assertEquals("INFO|moto14:page|smartlock", p("turn on smart lock"));
+        assertEquals("RINGER|vibrate|", p("make my phone vibrate only"));
+        assertEquals("OPEN_APP|google lens|", p("what is this plant"));
+    }
+}
