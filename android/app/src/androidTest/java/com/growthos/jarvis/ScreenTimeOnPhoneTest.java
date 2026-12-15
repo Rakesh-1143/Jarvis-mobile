@@ -52,4 +52,19 @@ public class ScreenTimeOnPhoneTest {
         assertTrue("reading today's app use took " + took + " ms", took < 2000);
         assertTrue("Settings was open for about 4 seconds but counted " + settings + " ms", settings != null && settings >= 1000);
     }
+
+    /** "Call an ambulance" and "check for updates": the pages Jarvis opens exist on a real phone and are understood there. */
+    @Test public void emergencyDialerAndUpdatePageOpen() throws Exception {
+        assertTrue(java.util.Arrays.toString(Moto14.parse("call an ambulance")), "108".equals(Moto14.parse("call an ambulance")[2]));
+        assertTrue("moto14:update".equals(Moto14.parse("check for updates")[1]));
+        Intent dial = new Intent(Intent.ACTION_DIAL, android.net.Uri.parse("tel:108"));
+        assertNotNull("no dialer for 108", dial.resolveActivity(ctx.getPackageManager()));
+        boolean update = new Intent(SystemUpdate.PAGE).resolveActivity(ctx.getPackageManager()) != null;
+        boolean about = new Intent(android.provider.Settings.ACTION_DEVICE_INFO_SETTINGS).resolveActivity(ctx.getPackageManager()) != null;
+        Log.i("JarvisPhoneTest", "system_update_page=" + update + " about_phone=" + about);
+        assertTrue("neither System update nor About phone opens", update || about);
+        ctx.startActivity(dial.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); // only the dialer with the number; nothing is called
+        SystemClock.sleep(1500);
+        shell("input keyevent KEYCODE_HOME");
+    }
 }
