@@ -29,7 +29,7 @@ public final class AgentRules {
      * "open YouTube and search songs" stays a normal command; three or more screen steps go to the agent.
      */
     private static final Pattern APP_TASK = Pattern.compile("^(?:(?:hey\\s+)?(?:jarvis|kalki)\\s+)?(?:please\\s+|can you\\s+)*"
-            + "((?:order|reorder|book|buy|get me|get|add|schedule|find me|find a|find the cheapest) .{2,80}? (?:on|from|in|using|through|via|with) (?:the\\s+)?"
+            + "((?:order|reorder|book|buy|get me|get|add|schedule|find me|find a|find the cheapest|track|cancel|return|check) .{2,80}? (?:on|from|in|using|through|via|with) (?:the\\s+)?"
             + "(?:uber|ola|rapido|blinkit|zepto|swiggy|swiggy instamart|instamart|zomato|bigbasket|big basket|amazon|flipkart|jiomart|dmart|myntra|meesho|bookmyshow|book my show|redbus|irctc|makemytrip|make my trip|dominos|domino's|pizza hut|kfc|mcdonalds|mcdonald's|nykaa|ajio|bigbasket)"
             + "(?: app)?)(?:\\s+(?:please|for me|boss))*$");
 
@@ -41,10 +41,16 @@ public final class AgentRules {
         if (heard == null) return null;
         String t = heard.toLowerCase(Locale.ROOT).replaceAll("[.!?,]+", " ").replaceAll("\\s+", " ").trim();
         t = PLAIN.matcher(t).replaceFirst("").replaceFirst("^(?:a|an) (cab|taxi|auto|ride|bike) ", "get me a $1 ");
+        t = APP_FIRST.matcher(t).replaceFirst("$1 my $3 on $2"); // "track my amazon order" -> "track my order on amazon"
+        t = CART_OF.matcher(t).replaceFirst("add $1 to cart on $2"); // "add milk to my blinkit cart"
         String en = hindiTask(t);
         Matcher m = APP_TASK.matcher(en != null ? en : t);
         return m.matches() ? m.group(1) : null;
     }
+
+    /** "track my amazon order", "cancel my flipkart order": the app named before the thing. */
+    private static final Pattern APP_FIRST = Pattern.compile("^(track|cancel|return|check|reorder) (?:my |the )?(" + "uber|ola|rapido|blinkit|zepto|swiggy|instamart|zomato|bigbasket|amazon|flipkart|jiomart|myntra|meesho|nykaa|ajio|dominos" + ") (orders?|ride|booking|delivery)$");
+    private static final Pattern CART_OF = Pattern.compile("^(?:add|put) (.{2,60}?) (?:to|in|into) (?:my |the )?(" + "blinkit|zepto|swiggy|instamart|zomato|bigbasket|amazon|flipkart|jiomart|myntra|meesho|nykaa|ajio" + ") (?:cart|basket)$");
 
     /** Everyday ways to start the ask: "i want to order pizza on swiggy", "i need a cab to the airport on uber", "help me order food on zomato". */
     private static final Pattern PLAIN = Pattern.compile("^(?:(?:hey\\s+)?(?:jarvis|kalki)\\s+)?(?:please\\s+)?(?:i (?:want|would like|'d like|wanna|need) to|i want|i need|i'd like|help me(?: to)?|mujhe|naaku|nenu)\\s+");
@@ -135,7 +141,7 @@ public final class AgentRules {
 
     /** Buttons whose tap sends, pays, buys, deletes, calls or can't be undone. Jarvis asks "Shall I?" first. */
     private static final Pattern SENSITIVE = Pattern.compile("(?i).*\\b(?:send|sent|post|publish|share|tweet|reply|submit|pay|payment|buy|purchase|order|place order|checkout|check out|proceed|book now|"
-            + "subscribe|donate|transfer|delete|remove|erase|clear all|clear data|uninstall|install|reset|format|factory|block|report|unfriend|unfollow|leave group|exit group|"
+            + "subscribe|donate|transfer|cancel|cancel order|return|refund|replace|delete|remove|erase|clear all|clear data|uninstall|install|reset|format|factory|block|report|unfriend|unfollow|leave group|exit group|"
             + "call|video call|confirm|accept|agree|allow|grant|sign out|log out|logout|sign in|log in|login|password|forward|archive|discard|deactivate)\\b.*");
 
     public static boolean sensitive(String label) { return label != null && SENSITIVE.matcher(label).matches(); }

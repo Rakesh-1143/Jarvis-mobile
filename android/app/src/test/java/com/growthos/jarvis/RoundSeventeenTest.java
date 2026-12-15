@@ -42,4 +42,18 @@ public class RoundSeventeenTest {
         assertEquals("RIDE|airport", p("mujhe airport jana hai cab book karo").type + "|" + p("mujhe airport jana hai cab book karo").message);
         assertEquals(VoiceCommand.Type.UNKNOWN, p("mujhe bahar jana hai").type);
     }
+
+    @Test public void orderJobsAndShoppingWords() {
+        assertEquals("track my order on amazon", AgentRules.appTask("track my amazon order"));
+        assertEquals("cancel my order on flipkart", AgentRules.appTask("cancel my flipkart order"));
+        assertEquals("add milk and bread to cart on blinkit", AgentRules.appTask("add milk and bread to my blinkit cart"));
+        assertEquals("reorder my last order on zomato", AgentRules.appTask("reorder my last order on zomato"));
+        assertEquals(true, AgentRules.sensitive("Cancel order"));
+        assertEquals(true, AgentRules.sensitive("Return item"));
+        assertEquals("VIDEO", p("open the camera in video mode").type.name());
+        assertEquals("youtube|workout music", p("make a playlist for my workout").target + "|" + p("make a playlist for my workout").message);
+        assertEquals("amazon|iphone 16", p("what's the price of iphone 16 on amazon").target + "|" + p("what's the price of iphone 16 on amazon").message);
+        assertEquals("iphone 16 price", p("compare prices of iphone 16").message);
+        assertEquals(VoiceCommand.Type.UNKNOWN, p("check the price of it").type);
+    }
 }
