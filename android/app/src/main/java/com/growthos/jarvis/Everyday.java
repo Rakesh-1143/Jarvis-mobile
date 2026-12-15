@@ -66,6 +66,19 @@ final class Everyday {
     // "send …" that is not a text message
     private static final Pattern MONEY = Pattern.compile("^(?:send|transfer|give)\\s+(?:rs\\.?\\s*|rupees\\s+|₹\\s*)?(\\d[\\d,]*)\\s*(?:rupees|rs|bucks|inr)?\\s+(?:to)\\s+(.+)$"
             + "|^(?:send|transfer)\\s+(.+?)\\s+(?:rs\\.?\\s*|₹\\s*)?(\\d[\\d,]*)\\s*(?:rupees|rs|bucks|inr)$|^(?:send|transfer) money to (.+)$");
+    /** Bills, recharges, bank balance and "send money": the owner does these in their UPI or bank app. */
+    private static final Pattern PAY = Pattern.compile("^(?:pay|clear)\\s+(?:my\\s+|the\\s+|this month'?s?\\s+)?(?:(electricity|current|power|light|water|gas|phone|mobile|postpaid|internet|wifi|wi-fi|broadband|dth|credit card|card|rent|maintenance)\\s+)?(?:bills?|dues?|emi)$"
+            + "|^(?:pay|clear)\\s+(?:my\\s+)?(rent|emi|credit card)$|^(?:do\\s+(?:a\\s+)?|make\\s+(?:a\\s+)?)?(recharge)(?:\\s+(?:my|the))?(?:\\s+(?:phone|mobile|number|sim|jio|airtel|vi|bsnl|dth|fastag|tata play))*(?:\\s+(?:for|with)\\s+\\d+)?$"
+            + "|^recharge\\s+(?:my\\s+|the\\s+)?(?:phone|mobile|number|sim|jio|airtel|vi|bsnl|dth|fastag|tata play)(?:\\s+(?:number|connection))?(?:\\s+(?:for|with)\\s+\\d+)?$"
+            + "|^(?:send|transfer|pay)\\s+(?:some\\s+)?money$|^(?:check|what(?:'s| is)|tell me|show)\\s+(?:my\\s+)?(?:bank\\s+|account\\s+|upi\\s+)?(balance)(?:\\s+in (?:my )?(?:bank|account))?$|^(?:my\\s+)?(bank balance)$");
+
+    /** What Jarvis says for {@link VoiceCommand.Type#MONEY}: it never pays, and never reads a bank balance. Plain Java (unit-tested). */
+    static String moneyWords(String target, String message) {
+        if ("balance".equals(message)) return "Boss, I never open bank or UPI apps. Check your balance in your bank app, Google Pay or PhonePe yourself.";
+        if ("bill".equals(message)) return "Boss, I never pay bills or recharges. Open Google Pay, PhonePe or Paytm and do it yourself; I can remind you later if you like.";
+        return "Boss, I never send money. Open Google Pay, PhonePe or Paytm and pay " + (target == null || target.isEmpty() ? "" : target + " ") + "yourself.";
+    }
+
     private static final Pattern SEND_THIS = Pattern.compile("^(?:send|share|forward)\\s+(?:this|that|it|this photo|this picture|this pic|this image|this page|this screen|this post|this video|this screenshot|this message)\\s+(?:to|with)\\s+(.+?)(?:\\s+on whatsapp)?$");
     private static final Pattern SEND_LINK = Pattern.compile("^(?:send|share|forward)\\s+(?:this|the|that)\\s+(?:link|url|website)\\s+(?:to|with)\\s+(.+?)(?:\\s+on whatsapp)?$|^send\\s+(.+?)\\s+(?:this|the|that)\\s+(?:link|url)$");
     private static final Pattern SEND_THING = Pattern.compile("^(?:send|share)\\s+(?:my\\s+|the\\s+|a\\s+|an\\s+)?(live location|current location|location|voice note|voice message|audio message|audio|sticker|gif|photo|photos|picture|pic|selfie|video|videos|document|file|pdf|contact)\\s+(?:to|with)\\s+(.+?)(?:\\s+on whatsapp)?$");
@@ -79,6 +92,7 @@ final class Everyday {
             String amount = m.group(1) != null ? m.group(1) : m.group(4) != null ? m.group(4) : "";
             return new String[]{"MONEY", who.trim(), amount};
         }
+        if ((m = PAY.matcher(t)).matches()) return new String[]{"MONEY", "", t.contains("balance") ? "balance" : t.contains("money") ? "" : "bill"};
         if ((m = SEND_LINK.matcher(t)).matches()) return new String[]{"SHARE_LINK", (m.group(1) != null ? m.group(1) : m.group(2)).trim(), ""};
         if ((m = SEND_THIS.matcher(t)).matches()) return new String[]{"SHARE_SCREEN", m.group(1).trim(), ""};
         if ((m = SEND_THING.matcher(t)).matches()) {

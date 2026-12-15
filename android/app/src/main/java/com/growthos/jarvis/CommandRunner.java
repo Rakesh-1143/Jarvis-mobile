@@ -242,7 +242,7 @@ final class CommandRunner {
             }
             case MONEY: {
                 s.remember(heard, "refused to send money");
-                s.say("Boss, I never send money. Open Google Pay, PhonePe or Paytm and pay " + (c.target.isEmpty() ? "" : c.target + " ") + "yourself.", s::endInteraction);
+                s.say(Everyday.moneyWords(c.target, c.message), s::endInteraction);
                 return;
             }
             case SHARE_LINK: {
