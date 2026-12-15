@@ -40,4 +40,12 @@ public class PlainWordsTest {
         assertEquals("MAP_SEARCH|dir:office|", p("i am leaving for work"));
         assertEquals("CALENDAR|today|", p("plan my day"));
     }
+
+    @Test public void silentForTheNightAndRecording() {
+        assertEquals("QUIET_FOR|silent|07:00", p("put my phone on silent for the night"));
+        assertEquals("QUIET_FOR|dnd|07:00", p("dnd for the night"));
+        assertEquals("WHATSAPP_CALL|dad|video", p("facetime dad"));
+        assertEquals("OPEN_SCREEN|recorder|", p("start recording"));
+        assertEquals("OPEN_SCREEN|screen_record|", p("start screen recording"));
+    }
 }
