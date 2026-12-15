@@ -312,7 +312,7 @@ final class Phrasings {
             {"^(?:find|show me|where(?:'s| is| are))\\s+(?:the\\s+|my\\s+)?(?:pdf|file|files|document|apk|download|downloads)(?:\\s+(?:i|that i)\\s+(?:just\\s+)?downloaded)?$", "open my downloads"},
             {"^(?:mujhe|mujhko|naaku|nenu)\\s+(?:padhai|padhna|focus|study|kaam|chaduvukovali|chadavali)\\s*(?:karni|karna|karne)?\\s*(?:hai|do|undi)?$", "turn on do not disturb for 1 hour"},
             {"^(?:screen|display|phone)\\s+(?:bahut|kaafi|chala|baaga)\\s+(?:dark|dim|andhera)\\s*(?:hai|undi|ga undi)?$", "brightness up"},
-            {"^(?:put|keep|make|turn)\\s+(?:my\\s+|the\\s+)?phone\\s+(?:on\\s+|to\\s+)?(silent|do not disturb|dnd)\\s+(?:for\\s+the\\s+night|for\\s+tonight|tonight|till\\s+(?:the\\s+)?morning|until\\s+(?:the\\s+)?morning|overnight)$|^(silent|do not disturb|dnd)\\s+(?:for\\s+the\\s+night|till\\s+morning|until\\s+morning|overnight)$", "$1$2 until 7 am"},
+            {"^(?:put|keep|make|turn)\\s+(?:my\\s+|the\\s+)?phone\\s+(?:on\\s+|to\\s+)?(silent|do not disturb|dnd)\\s+(?:for\\s+the\\s+night|till\\s+(?:the\\s+)?morning|until\\s+(?:the\\s+)?morning|overnight)$|^(silent|do not disturb|dnd)\\s+(?:for\\s+the\\s+night|till\\s+morning|until\\s+morning|overnight)$", "$1$2 until 7 am"},
             {"^facetime\\s+([a-z][a-z ]{1,25})$", "video call $1"},
             {"^start\\s+(?:a\\s+)?recording$|^record\\s+(?:my\\s+)?(?:voice|audio)$", "start audio recording"},
             {"^who won\\s+(?:the\\s+|today's\\s+|yesterday's\\s+|last night's\\s+)?(cricket\\s+|ipl\\s+|india\\s+)?match\\s*(today|yesterday|last night)?$", "search for who won the $1match $2"},
