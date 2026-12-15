@@ -23,6 +23,7 @@
     };
 
     function detectSkill(text) {
+        if (isNoteCommand(text)) return null; // "note buy milk" is a note, not a price lookup ("buy")
         return Object.entries(SKILL_REGISTRY)
             .find(([, skill]) => skill.keywords.test(text))?.[0] || null;
     }
@@ -33,6 +34,36 @@
             .replace(/\s+/g, " ").trim()
             .replace(/\s+(?:please|now)$/i, "").trim();
     }
+    // "note buy milk", "note: buy milk", "take a note buy milk", "notes: call the bank". The page has no notes of its own,
+    // so these go on to the normal flow (the AI, or the "add an AI key" answer) instead of a shopping search.
+    const NOTE_COMMAND = /^\s*(?:(?:hey|ok|okay)\s+)?(?:(?:jarvis|kalki)[,\s]+)?(?:please\s+)?(?:(?:take|make|add|write|save|create)\s+(?:a\s+|this\s+)?note(?:\s+down)?\b|note(?:\s+down)?\s+(?!\d+\b)\S|notes?\s*:)/i; // "note 13 pro price" is a phone
+    function isNoteCommand(text) { return NOTE_COMMAND.test(String(text || "")); }
+
+    // Links that work with no AI key and no server: "navigate to MG Road" / "directions to Charminar" open Google Maps
+    // directions, "play Believer on Spotify" opens Spotify's search. Only a command that starts this way, so chat such as
+    // "how do I navigate to a folder", "way to go", "directions for use" or "take me for a walk" stays chat. Returns { kind, target, url, label, message } or null.
+    const LEAD = "^\\s*(?:(?:hey|ok|okay)\\s+)?(?:(?:jarvis|kalki)[,\\s]+)?(?:please\\s+)?(?:(?:can|could|will)\\s+you\\s+)?";
+    const MAPS_COMMAND = new RegExp(`${LEAD}(?:navigate|take\\s+me|(?:(?:show|give|get)\\s+(?:me\\s+)?)?(?:the\\s+)?(?:directions|route)|(?:show|tell)\\s+me\\s+the\\s+way)\\s+to\\s+(.+)$`, "i");
+    const SPOTIFY_COMMAND = new RegExp(`${LEAD}(?:play|search(?:\\s+for)?|find)\\s+(.+?)\\s+(?:on|in|using|from)\\s+spotify$|${LEAD}search\\s+spotify\\s+for\\s+(.+)$`, "i");
+    const TIDY_TARGET = (t) => String(t || "").replace(/[\s.!?]+$/, "").replace(/\s+(?:please|now)$/i, "")
+        .replace(/\s+(?:on|in|using|with|via)\s+(?:google\s+)?maps?$/i, "").replace(/\s+/g, " ").trim();
+    function quickLink(text) {
+        const t = String(text || "").trim().replace(/[.!?]+$/, "");
+        if (!t || t.length > 120 || isNoteCommand(t)) return null;
+        let m = t.match(MAPS_COMMAND);
+        if (m) {
+            const target = TIDY_TARGET(m[1]);
+            if (!target || /^(?:me|here|there|it|this|that)$/i.test(target)) return null;
+            return { kind: "maps", target, label: "Open Google Maps", url: `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(target)}`,
+                message: `Opening directions to ${target} in Google Maps.` };
+        }
+        m = t.match(SPOTIFY_COMMAND);
+        const target = m ? TIDY_TARGET(m[1] || m[2]) : "";
+        if (!target) return null;
+        return { kind: "spotify", target, label: "Open Spotify", url: `https://open.spotify.com/search/${encodeURIComponent(target)}`,
+            message: `Opening Spotify search for "${target}". Tap the song to play it.` };
+    }
+
     // Each tool answers only a clear ask, so ordinary questions ("how much time does it take to boil an egg",
     // "tell me a funny story") go to the AI. Same rules as backend/everyday-tools.js (tests check they agree).
     const CURRENCY_WORDS = { dollar: "USD", dollars: "USD", usd: "USD", buck: "USD", bucks: "USD", rupee: "INR", rupees: "INR", rs: "INR", inr: "INR", euro: "EUR", euros: "EUR",
@@ -48,8 +79,8 @@
         return from && to && Number.isFinite(amount) && amount > 0 && amount < 1e12 ? { amount, from, to } : null;
     }
     const EVERYDAY_RULES = [
-        ["time", /\bwhat\s+time\s+is\s+it\b|\bwhat(?:'s|\s+is)\s+(?:the\s+)?(?:current\s+|local\s+)?time\b(?!\s+(?:difference|zone|complexity|travel))|\b(?:current|local)\s+time\b|^\s*(?:(?:the|tell\s+me\s+the)\s+)?time(?:\s+(?:now|right\s+now|please|(?:in|at)\s+[a-z][a-z .'-]*))?\s*[?.!]*$|\btell\s+(?:me\s+)?the\s+time\b|\btime\s+(?:is\s+it\s+)?now\b|\bsamayam\b|సమయం/i],
-        ["weather", /\b(?:weather|varsham)\b|వాతావరణం|\btemperature\s+(?:in|at|outside|today|now|right\s+now)\b|\b(?:current|today'?s|outside)\s+temperature\b/i],
+        ["time", /\bwhat\s+time\s+is\s+it\b|\bwhat(?:'s|\s+is)\s+(?:the\s+)?(?:current\s+|local\s+)?time\b(?!\s+(?:difference|zone|complexity|travel))|\b(?:current|local)\s+time\b|^\s*(?:(?:the|tell\s+me\s+the)\s+)?time(?:\s+(?:now|right\s+now|please|(?:in|at)\s+[a-z][a-z .'-]*))?\s*[?.!]*$|\btell\s+(?:me\s+)?the\s+time\b|\btime\s+(?:is\s+it\s+)?now\b|\bsamayam\b|సమయం|\btime\s+ent(?:h)?a\b|\bkitne\s+baje\b|టైం\s*ఎంత|టైమ్\s*ఎంత|कितने\s*बजे/i],
+        ["weather", /\b(?:weather|varsham|mausam|vathavaranam|vatavaranam)\b|వాతావరణం|मौसम|\btemperature\s+(?:in|at|outside|today|now|right\s+now)\b|\b(?:current|today'?s|outside)\s+temperature\b/i],
         ["timer", /\b(timer|alarm|countdown)\b/i],
         ["dice", /\b(?:roll|throw)\s+(?:a\s+|the\s+|two\s+|2\s+)?(?:dice|die)\b|\bdice\s+roll\b|^\s*(?:roll\s+)?dice\s*[?.!]*$|\b(?:flip|toss)\s+(?:a\s+|the\s+)?coin\b|\bcoin\s+(?:flip|toss)\b|\bheads\s+or\s+tails\b|నాణెం/i],
         ["joke", /\b(?:tell|give|say|crack|share)\s+(?:me\s+|us\s+)?(?:a\s+|another\s+|one\s+more\s+|some\s+)?(?:funny\s+|good\s+|short\s+|silly\s+)?jokes?\b|\bjoke\s+(?:please|cheppu)\b|^\s*(?:any\s+|a\s+)?jokes?\s*(?:please)?\s*[?.!]*$|\bmake\s+me\s+laugh\b/i],
@@ -78,6 +109,7 @@
             .replace(/\b(pampu|pampinch(u|andi)?|send\s+chey)\b/gi, "send")
             .replace(/\b(cheppu|chepp(u|andi)?|teliyajey)\b/gi, "tell me")
             .replace(/\b(latest)\s+AI\s+(news|vishayalu)\b/gi, "search latest AI news")
+            .replace(/(\d[\d,]*(?:\.\d+)?\s*[a-z]+)\s+(?:kitne|kitna|enni|entha)\s+(?:rupaye|rupaiye|rupees?|rupayalu)\b/gi, "$1 to rupees") // "100 dollar kitne rupaye"
             .replace(/\s+/g, " ").trim();
     }
 
@@ -259,7 +291,7 @@
     }
 
     const api = { SKILL_REGISTRY, detectSkill, normalizeVoiceStopPhrase, detectEverydayTool, parseCurrency, normalizeCommand, isExplicitAction, isExplicitToolRequest, parseWhatsAppSend, askWhatToSay, requestContext,
-        scheduleHint, looksLikePhoneAction, tryNativeCommand, voiceErrorKind, voiceStopMessage, aiErrorText, backendErrorText, isNetworkFailure, OFFLINE };
+        scheduleHint, looksLikePhoneAction, isNoteCommand, quickLink, tryNativeCommand, voiceErrorKind, voiceStopMessage, aiErrorText, backendErrorText, isNetworkFailure, OFFLINE };
     if (typeof module === "object" && module.exports) module.exports = api;
     else root.KalkiRouter = api;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -35,6 +35,7 @@ public class RoundFiveReviewTest {
 
     private static String[] plan(String typed, boolean contacts, List<AppMatcher.App> people) {
         VoiceCommand c = TypedCommands.allowed(typed);
+        if (c == null) return null; // e.g. "call ravi tomorrow" is now a reminder, which typed chat leaves to the chat
         assertEquals(typed, VoiceCommand.Type.CALL, c.type);
         return TypedCommands.callPlan(c.target, contacts, () -> people);
     }
@@ -55,8 +56,10 @@ public class RoundFiveReviewTest {
         assertEquals("9876543210", plan("call 9876543210", false, PEOPLE)[0]);
     }
 
-    @Test public void noContactsPermissionLeavesNamesToTheChat() {
-        assertNull(plan("call amma", false, PEOPLE));
+    @Test public void noContactsPermissionAsksForContactsForNames() {
+        // Round 7: a name typed before Contacts is allowed asks for Contacts (then runs again) instead of going to the AI.
+        assertArrayEquals(new String[]{null, TypedCommands.NEEDS_CONTACTS}, plan("call amma", false, PEOPLE));
+        assertNull(plan("call ravi tomorrow", false, PEOPLE));
         assertNull(plan("call ravi", true, Collections.emptyList()));
     }
 

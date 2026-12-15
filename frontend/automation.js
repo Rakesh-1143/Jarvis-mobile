@@ -108,10 +108,33 @@
         return "Your reminders:\n" + items.map((r, i) => `${i + 1}. ${r.text} — ${when(r.at)}${r.repeat !== "none" ? ` (${r.repeat})` : ""}`).join("\n")
             + '\nSay "delete reminder 1" to remove one.';
     }
+    // "Delete all reminders" only asks; the next message must be a yes before anything is removed.
+    const CONFIRM_MS = 2 * 60 * 1000;
+    let pendingDeleteAll = null; // { count, until }
+    const YES = /^(?:yes|yeah|yep|yup|sure|confirm|ok|okay|haan|han|do it|go ahead)(?:,?\s+(?:please|delete (?:them|all(?: of them)?)|do it))?$/i;
+    function handleConfirm(c) {
+        if (!pendingDeleteAll) return null;
+        const pending = pendingDeleteAll; pendingDeleteAll = null;
+        if (Date.now() > pending.until) return null;
+        if (YES.test(c)) { const n = removeAll(); return n ? `Deleted ${n} reminder${n === 1 ? "" : "s"}.` : "You had no reminders."; }
+        if (/^(?:no|nope|nah|cancel|stop|don't|do not|keep them|never ?mind)\b/i.test(c)) return "Okay, I kept all your reminders.";
+        return null; // Anything else cancels quietly and is handled as a normal message.
+    }
+    function handleStop(c) {
+        if (!/^stop\s+(?:all\s+)?(?:my\s+)?(?:the\s+|this\s+|that\s+)?(?:reminders?|routines?|automations?)(?:\s+(?:number\s+)?\d+)?$/i.test(c)) return null;
+        return native()
+            ? 'Nothing was deleted. To silence a reminder that is showing, tap "Done" or "Snooze 10 min" on its notification. To remove reminders, say "delete reminder 1" or "delete all reminders".'
+            : 'Nothing was deleted. Close the reminder notification to dismiss it. To remove reminders, say "delete reminder 1" or "delete all reminders".';
+    }
     function handleRemove(c) {
-        let m = c.match(/^(?:cancel|delete|remove|clear|stop)\s+(?:all\s+)?(?:my\s+)?(?:the\s+)?(?:reminders|routines|automations)$/i);
-        if (m) { const n = removeAll(); return n ? `Deleted ${n} reminder${n === 1 ? "" : "s"}.` : "You had no reminders."; }
-        m = c.match(/^(?:cancel|delete|remove|stop)\s+(?:the\s+)?(?:reminder|routine|automation)\s+(?:number\s+)?(\d+)$/i);
+        let m = c.match(/^(?:cancel|delete|remove|clear)\s+(?:all\s+)?(?:of\s+)?(?:my\s+)?(?:the\s+)?(?:reminders|routines|automations)$/i);
+        if (m) {
+            const count = list().length;
+            if (!count) return "You have no reminders.";
+            pendingDeleteAll = { count, until: Date.now() + CONFIRM_MS };
+            return `Delete all ${count} reminder${count === 1 ? "" : "s"}? Say "yes" to delete, or "no" to keep them.`;
+        }
+        m = c.match(/^(?:cancel|delete|remove)\s+(?:the\s+)?(?:reminder|routine|automation)\s+(?:number\s+)?(\d+)$/i);
         if (!m) return null;
         const items = list(); const r = items[Number(m[1]) - 1];
         if (!r) return `There is no reminder number ${m[1]}. You have ${items.length}.`;
@@ -193,11 +216,12 @@
         return reply;
     }
 
-    const HANDLERS = [handleList, handleRemove, handleShowAlarms, handleTorch, handlePanel, handleTimer, handleAlarm, handleReminder];
+    const HANDLERS = [handleConfirm, handleList, handleStop, handleRemove, handleShowAlarms, handleTorch, handlePanel, handleTimer, handleAlarm, handleReminder];
     /** Returns a reply string when the text is an automation command, otherwise null. */
     function handle(text) {
         const c = clean(text);
-        if (!c || c.length > 300) return null;
+        // Any message, even an empty or a very long one, ends a waiting "delete all" question, so a later "yes" can't delete.
+        if (!c || c.length > 300) { pendingDeleteAll = null; return null; }
         for (const h of HANDLERS) {
             try { const reply = h(c); if (reply) return reply; } catch (error) { console.error("KALKI automation error:", error); return "Sorry, that automation failed. Nothing was changed."; }
         }

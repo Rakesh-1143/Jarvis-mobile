@@ -117,7 +117,7 @@ const { startServer } = require('./helpers/start-server.cjs');
   }
   const ok = await submit('me@example.com', 'JARVIS-ABC', { status: 200, body: { ok: true, message: 'Activated. The key has been used up.' } });
   assert.deepEqual(ok.sent, [{ url: 'https://jarvis-backend-s5xl.onrender.com/api/access/activate', body: { email: 'me@example.com', key: 'JARVIS-ABC' } }]);
-  assert.match(ok.status.textContent, /^Activated\. The key has been used up\. Your beta access for me@example\.com is on\.$/);
+  assert.match(ok.status.textContent, /^Activated\. The key has been used up\. me@example\.com is now marked as approved on the beta list\.$/);
   assert.equal(ok.status.className, 'activate-status ok');
   assert.equal(ok.form.key.value, '', 'a used key is cleared');
   assert.equal(ok.button.disabled, false);

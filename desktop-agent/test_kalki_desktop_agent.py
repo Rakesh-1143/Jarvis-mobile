@@ -1,4 +1,5 @@
 import io
+import socket
 import time
 import unittest
 from types import SimpleNamespace
@@ -134,7 +135,11 @@ class LocalAgentProtocolTests(unittest.TestCase):
             agent.Handler._pair(self.handler, {"code": "99999999"})
             self.assertEqual(self.handler.responses[-1][0], 401)
         agent.Handler._pair(self.handler, {"code": "01234567"})
-        self.assertEqual(self.handler.responses[-1][0], 410)
+        status, data = self.handler.responses[-1]
+        self.assertEqual(status, 429)
+        self.assertEqual(data["message"], "Too many wrong codes. Restart the agent for a new code.")
+        self.assertNotIn("expired", data["message"])
+        self.assertIsNone(self.handler.state.session_token)
 
     def test_expired_pairing_code_is_rejected(self):
         self.handler.state.code_expires_at = time.monotonic() - 1
@@ -190,6 +195,84 @@ class LocalAgentProtocolTests(unittest.TestCase):
         agent.console_loop(self.handler.state, io.StringIO("n\nhelp\n"), out)
         self.assertIn(self.handler.state.pair_code, out.getvalue())
         self.assertIn("Ctrl+C", out.getvalue())
+
+
+class NoTerminalHintTests(unittest.TestCase):
+    """Started without a terminal (a service, a shortcut, input redirected), "type n" can't work."""
+
+    def setUp(self):
+        self.handler = HandlerHarness()
+        self.handler.server.agent_state.interactive = False
+
+    def test_expired_code_says_restart(self):
+        self.handler.state.code_expires_at = time.monotonic() - 1
+        agent.Handler._pair(self.handler, {"code": "01234567"})
+        status, data = self.handler.responses[-1]
+        self.assertEqual(status, 410)
+        self.assertIn("Restart the agent for a new code.", data["message"])
+        self.assertNotIn("type n", data["message"])
+
+    def test_already_paired_says_restart(self):
+        agent.Handler._pair(self.handler, {"code": "01234567"})
+        agent.Handler._pair(self.handler, {"code": "01234567"})
+        status, data = self.handler.responses[-1]
+        self.assertEqual(status, 409)
+        self.assertIn("Restart the agent", data["message"])
+        self.assertNotIn("type n", data["message"])
+
+    def test_hint_follows_the_terminal(self):
+        self.assertIn("type n", agent.new_code_hint(True))
+        self.assertEqual(agent.new_code_hint(False), "Restart the agent for a new code.")
+        self.assertTrue(agent.AgentState().interactive)
+
+    def test_main_without_terminal_prints_restart_hint(self):
+        fake_server = SimpleNamespace(serve_forever=lambda: (_ for _ in ()).throw(KeyboardInterrupt()), server_close=lambda: None)
+        out = io.StringIO()
+        with patch.object(agent, "start_server", return_value=fake_server), patch.object(agent.sys, "stdin", io.StringIO("")), \
+                patch.object(agent.sys, "stdout", out), patch.object(agent.threading, "Thread") as thread:
+            agent.main()
+        self.assertIn("restart the agent for a new code", out.getvalue())
+        self.assertNotIn("Type n", out.getvalue())
+        thread.assert_not_called()
+
+
+class PortInUseTests(unittest.TestCase):
+    def test_second_copy_exits_with_a_clear_message(self):
+        taken = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        try:
+            taken.bind(("127.0.0.1", 0))
+            taken.listen(1)
+            port = taken.getsockname()[1]
+            err, out = io.StringIO(), io.StringIO()
+            with patch.object(agent, "PORT", port), patch.object(agent.sys, "stderr", err), patch.object(agent.sys, "stdout", out):
+                with self.assertRaises(SystemExit) as stop:
+                    agent.main()
+        finally:
+            taken.close()
+        self.assertNotEqual(stop.exception.code, 0)
+        self.assertIn(f"KALKI desktop agent is already running on port {port} (or the port is in use)", err.getvalue())
+        self.assertNotIn("Traceback", err.getvalue())
+        self.assertNotIn("listening", out.getvalue())
+
+    def test_second_agent_cannot_share_the_port(self):
+        # Never SO_REUSEPORT: with it, two copies of the agent could both listen on the same port.
+        first = agent.start_server(agent.AgentState(), port=0)
+        try:
+            self.assertFalse(first.allow_reuse_port)
+            with self.assertRaises(OSError):
+                agent.start_server(agent.AgentState(), port=first.server_address[1]).server_close()
+        finally:
+            first.server_close()
+
+    def test_any_bind_error_is_reported_not_raised(self):
+        err = io.StringIO()
+        with patch.object(agent, "ThreadingHTTPServer", side_effect=OSError(98, "Address already in use")), \
+                patch.object(agent.sys, "stderr", err), patch("builtins.print", wraps=print):
+            with self.assertRaises(SystemExit) as stop:
+                agent.main()
+        self.assertEqual(stop.exception.code, 1)
+        self.assertIn(f"already running on port {agent.PORT}", err.getvalue())
+        self.assertIn("Address already in use", err.getvalue())
 
 
 if __name__ == "__main__":
