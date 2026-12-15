@@ -117,8 +117,12 @@ final class Memory {
             for (String w : want) if (have.contains(w)) score++;
             if (score >= need && score >= bestScore) { best = f; bestScore = score; }
         }
+        // "where is my car" with only "I parked at level 2" saved: the parking fact answers it.
+        if (best == null && VEHICLES.containsAll(want)) return parked(facts, "parked");
         return best;
     }
+
+    private static final java.util.Set<String> VEHICLES = new java.util.HashSet<>(java.util.Arrays.asList("car", "bike", "scooty", "scooter", "vehicle", "gaadi", "gadi"));
 
     private static final Pattern PARK = Pattern.compile("(?i).*\\bpark(?:ed|ing)?\\b.*");
 

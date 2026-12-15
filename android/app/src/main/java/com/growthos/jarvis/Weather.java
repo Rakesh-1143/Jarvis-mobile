@@ -116,7 +116,7 @@ final class Weather {
     }
 
     /** {name, latitude, longitude} for a city, from memory or the geocoder. */
-    private static String[] place(String city) throws Exception {
+    static String[] place(String city) throws Exception {
         String key = city == null ? "" : city.trim().toLowerCase(Locale.ROOT);
         String[] known = PLACES.get(key);
         if (known != null) return known;
@@ -145,7 +145,7 @@ final class Weather {
         return e instanceof IOException;
     }
 
-    private static JSONObject getWithRetry(String url) throws Exception {
+    static JSONObject getWithRetry(String url) throws Exception {
         try { return get(url); }
         catch (Exception e) {
             if (!retryable(e)) throw e;

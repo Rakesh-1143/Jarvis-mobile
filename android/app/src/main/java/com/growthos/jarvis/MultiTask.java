@@ -44,6 +44,17 @@ final class MultiTask {
     private static final Pattern STARTS_JOB = Pattern.compile("^(?:" + VERBS + "|brightness|volume|torch|flashlight|wifi|bluetooth|dnd|silent)\\b");
 
     /** The words of each job (2 to 6), or an empty list when the sentence is one job. */
+    private static final String SWITCH = "(?:wifi|wi-fi|bluetooth|mobile data|data|hotspot|torch|flashlight|location|gps|nfc|dnd|do not disturb|airplane mode|dark mode|battery saver)";
+    private static final Pattern SWITCH_LIST = Pattern.compile("^(?:(?:turn|switch)\\s+(?:on|off)|enable|disable)\\s+" + SWITCH + "(?:\\s+" + SWITCH + ")+\\s+(?:and|aur|mariyu)\\s+" + SWITCH + "$"
+            + "|^" + SWITCH + "(?:\\s+" + SWITCH + ")+\\s+(?:and|aur|mariyu)\\s+" + SWITCH + "\\s+(?:on|off)(?:\\s+(?:karo|kar do|cheyi|cheyyi|chey))?$");
+    private static final Pattern NEXT_SWITCH = Pattern.compile("\\b(" + SWITCH + ")\\s+(?=" + SWITCH + "\\b)");
+
+    /** "turn off wifi bluetooth and data" (said with no comma) gets its missing "and"s; anything else stays as it is. */
+    static String listedSwitches(String t) {
+        if (!SWITCH_LIST.matcher(t).matches()) return t;
+        return NEXT_SWITCH.matcher(t).replaceAll("$1 and ");
+    }
+
     static List<String> parts(String text) {
         List<String> none = new ArrayList<>();
         if (text == null) return none;
@@ -54,9 +65,12 @@ final class MultiTask {
         VoiceCommand whole = VoiceCommand.parse(t);
         if (whole.type == VoiceCommand.Type.SEND_MESSAGE) { List<String> two = messageThen(t); if (two != null) return two; }
         if (WHOLE.contains(whole.type)) return none;
+        // "open swiggy and order biryani", "open the calculator and add 25 and 30": one job in that app, not "open" + "open order biryani".
+        if ((whole.type == VoiceCommand.Type.CALCULATE || whole.type == VoiceCommand.Type.SEARCH) && t.startsWith("open ") && !Phrasings.rewrite(t).equals(t)) return none;
         // English "and / then / ,", Hindi "aur / phir", Telugu "chesi / tarvata": each joining word is kept for the
         // words that go back together ("ravi ko message karo ki main aa raha hoon aur khana lao" stays as said).
         // "wifi aur bluetooth on karo", "turn wifi and bluetooth off": the on/off said once is for every switch.
+        t = listedSwitches(t); // "turn off wifi bluetooth and data": "wifi and bluetooth and data"
         List<String> raw = ChainSplit.split(ChainSplit.shareTail(t));
         if (raw.size() < 3) return none;
         List<String> out = new ArrayList<>();
@@ -92,7 +106,9 @@ final class MultiTask {
                 String[] there = inMusicApp(part, kinds.get(kinds.size() - 1), true);
                 if (there != null) { part = there[0]; c = read(part); }
             }
-            if (c.type == VoiceCommand.Type.UNKNOWN && verb != null && part.split(" ").length <= 3 && !STARTS_VERB.matcher(part).find()) {
+            // "set an alarm for 6 and a timer for 10 minutes": the verb said once is for both ("a"/"an" starts the second one).
+            int words = part.split(" ").length;
+            if (c.type == VoiceCommand.Type.UNKNOWN && verb != null && (words <= 3 || words <= 6 && part.matches("(?:a|an|another)\\s+\\S.*")) && !STARTS_VERB.matcher(part).find()) {
                 VoiceCommand borrowed = read(verb + " " + part);
                 if (borrowed.type != VoiceCommand.Type.UNKNOWN) { part = verb + " " + part; c = borrowed; }
             }

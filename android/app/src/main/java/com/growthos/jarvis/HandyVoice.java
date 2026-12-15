@@ -53,12 +53,13 @@ final class HandyVoice {
 
     // ---------- reminders every few hours ----------
     private static final String N = "(\\d{1,3}|an?|one|ek|do|teen|char|chaar|half an?|aadhe|aadha)?";
-    private static final String UNIT = "(hours?|hrs?|minutes?|mins?|ghante|ghanta|ghanton|minat|gantaku|gantalaku|gantala ki|ganta ki|nimishalaku|nimishaniki)";
+    private static final String UNIT = "(hours?|hrs?|minutes?|mins?|ghante|ghanta|ghanton|minat|gantaku|gantalaku|gantala ki|ganta ki|nimishalaku|nimishaniki|ganta|gantalu)";
     private static final Pattern EVERY = Pattern.compile("^remind me\\s+(?:to\\s+)?(.+?)\\s+every\\s+" + N + "\\s*" + UNIT + "$"
             + "|^remind me\\s+every\\s+" + N + "\\s*" + UNIT + "\\s+(?:to\\s+)?(.+)$"
             + "|^every\\s+" + N + "\\s*" + UNIT + "\\s+remind me\\s+(?:to\\s+)?(.+)$"
             + "|^(?:har|prathi|prati)\\s+" + N + "\\s*" + UNIT + "\\s+(?:mujhe\\s+|muje\\s+|naaku\\s+|naku\\s+)?(.+?)\\s+(?:(?:ki|ka|ke)\\s+)?"
-            + "(?:yaad dilana|yaad dila dena|yaad dilao|yaad dila do|remind karna|remind karo|remind kar dena|gurtu cheyyi|gurthu cheyyi|gurtu chey|gurthu chey|remind cheyyi)$");
+            + "(?:yaad dilana|yaad dila dena|yaad dilao|yaad dila do|remind karna|remind karo|remind kar dena|gurtu cheyyi|gurthu cheyyi|gurtu chey|gurthu chey|remind cheyyi)$"
+            + "|^(?:har|prathi|prati)\\s+" + N + "\\s*" + UNIT + "\\s+(?:mujhe\\s+|muje\\s+|naaku\\s+|naku\\s+)?(?:yaad dilana|yaad dila dena|yaad dilao|remind karna|remind karo|gurtu cheyyi|gurthu cheyyi)\\s+(?:ki\\s+|ke\\s+)?(.+)$");
 
     /** {type, target, message} for {@link Everyday#parse}, or null. */
     static String[] parse(String t) {
@@ -125,7 +126,7 @@ final class HandyVoice {
 
     /** "paani peene" stays; a leading "to" or "ki" is dropped. */
     private static String cleanTask(String task) {
-        return task.trim().replaceFirst("^(?:to|ki|ke|ka)\\s+", "").replaceFirst("\\s+(?:ki|ka|ke)$", "").trim();
+        return task.trim().replaceFirst("^(?:to|ki|ke|ka|mein|me|main|lo)\\s+", "").replaceFirst("\\s+(?:ki|ka|ke|ani)$", "").trim();
     }
 
     /** What Jarvis says for an INFO target starting "handy:". */

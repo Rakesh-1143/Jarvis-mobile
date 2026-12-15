@@ -31,9 +31,10 @@ final class Mail {
             + "\\s+(?:e-?mail|mail|one in (?:my )?(?:inbox|gmail))(?:\\s+(?:fully|in full|completely|full))?$"
             + "|^(?:open|read|go (?:in)?to)\\s+(?:the\\s+)?(?:e-?mail|mail)\\s+(?:number\\s+|no\\s+)?" + ORD + "$"
             + "|^what does (?:the|my)\\s+" + ORD + "\\s+(?:e-?mail|mail) say$");
-    private static final Pattern FROM = Pattern.compile("^(?:open|read|go (?:in)?to|show|show me|check|what does)\\s+(?:the\\s+|my\\s+)?(?:latest\\s+|last\\s+|new\\s+|recent\\s+)?(?:e-?mail|mail)\\s+(?:from|by|sent by|of)\\s+(.+?)(?:\\s+(?:fully|in full|completely|say|says))?$"
+    private static final Pattern FROM = Pattern.compile("^(?:open|read|go (?:in)?to|show|show me|check|what does)\\s+(?:the\\s+|my\\s+)?(?:latest\\s+|last\\s+|new\\s+|recent\\s+)?(?:e-?mails?|mails?)\\s+(?:from|by|sent by|of)\\s+(.+?)(?:\\s+(?:fully|in full|completely|say|says))?$"
             + "|^(?:open|read)\\s+(?:the\\s+|my\\s+)?(?:latest\\s+|last\\s+|new\\s+)?(.+?)(?:'s)?\\s+(?:e-?mail|mail)$"
-            + "|^what did (.+?)\\s+(?:e-?mail|mail)(?:\\s+me)?$");
+            + "|^what did (.+?)\\s+(?:e-?mail|mail)(?:\\s+me)?$"
+            + "|^(?:any|do i have any|did i get any|have i got any|got any)?\\s*(?:new\\s+)?(?:e-?mails?|mails?)\\s+from\\s+(.+?)(?:\\s+today)?$|^(?:did|has)\\s+(.+?)\\s+(?:e-?mailed|mailed|e-?mail|mail|written to|write to|replied to)\\s+me(?:\\s+today)?$");
     private static final Pattern READ_OPEN = Pattern.compile("^(?:read|read out|read me)\\s+(?:this|the|that)\\s+(?:full\\s+|whole\\s+|entire\\s+|complete\\s+)?(?:e-?mail|mail)(?:\\s+(?:fully|in full|completely|to me))?$"
             + "|^read (?:the )?(?:full|whole|entire|complete) (?:e-?mail|mail)$|^what does (?:this|that) (?:e-?mail|mail) say$");
     /** Words that are not a sender in "read the X mail". */
@@ -56,7 +57,9 @@ final class Mail {
         }
         m = FROM.matcher(t);
         if (m.matches()) {
-            String who = (m.group(1) != null ? m.group(1) : m.group(2) != null ? m.group(2) : m.group(3)).trim();
+            String who = null;
+            for (int g = 1; g <= 5 && who == null; g++) who = m.group(g);
+            who = who.trim();
             if (!who.isEmpty() && !NOT_SENDER.matcher(who).matches() && who.split(" ").length <= 4) return new VoiceCommand(VoiceCommand.Type.MAIL, "from:" + who);
         }
         return null;

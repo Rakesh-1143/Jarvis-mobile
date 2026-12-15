@@ -18,6 +18,20 @@ final class VoicePatterns {
     /** The same, allowing a comma: "jarvis, turn on the torch". */
     static final Pattern WAKE_START_COMMA = Pattern.compile("^(?:hey\\s+)?(?:jarvis|kalki)\\s*,?\\s+");
     /** Endings that add nothing: "louder please", "call nanna for me". "call me boss (please)" keeps its "boss" (the name asked for). */
+    /** Sentences whose last words are a message's own: "… saying i'm coming now", "reply to ravi saying thanks", "tell ravi thank you". */
+    private static final Pattern KEEP_ENDING = Pattern.compile("\\bsaying\\s+\\S|^(?:send|tell|text|message|whatsapp|reply|sms)\\b.*\\b(?:thanks|thank you)$"
+            + "|^(?:tell|text|whatsapp|message|sms|send(?:\\s+an?)?(?:\\s+(?:message|text|whatsapp))?(?:\\s+to)?)\\s+[a-z]+(?:\\s+[a-z]+)?\\s+(?:i|i'm|im|i'll|ill|i am|i will|we|we're|we'll|call me|reached|on my way|coming|running)\\s+\\S");
+    private static final Pattern WAKE_ENDING = Pattern.compile("(?:\\s+(?:jarvis|kalki))+$");
+
+    /** "louder please" → "louder", unless the ending is a message's own words (then only a trailing "jarvis" goes). */
+    static String withoutEmptyEnding(String t, Pattern thanks) {
+        String trimmed = EMPTY_ENDING.matcher(t).replaceFirst("");
+        if (trimmed.isEmpty() || trimmed.equals(t) || thanks.matcher(t).matches()) return t;
+        if (!KEEP_ENDING.matcher(t).find()) return trimmed;
+        String light = WAKE_ENDING.matcher(t).replaceFirst("");
+        return light.isEmpty() ? t : light;
+    }
+
     static final Pattern EMPTY_ENDING = Pattern.compile("(?!(?<=^call me) boss\\b)(?:\\s+(?:please|pls|plz|boss|jarvis|kalki|right now|now|for me|thanks|thank you))+$");
 
     /** Lower case, . ! ? and commas become spaces, runs of spaces become one, trimmed (same as the old replaceAll chain). */

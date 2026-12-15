@@ -113,11 +113,16 @@ final class Moto14 {
             + "|^(?:bright|full|max)\\s+(?:torch|flashlight)(?:\\s+(?:on|please))?$|^(?:torch|flashlight)\\s+(?:full|tez|zyada|jyada|poori|puri)\\s+(?:karo|kar do|kardo)$|^(?:torch|flashlight)\\s+(?:ekkuva|ekkuva cheyi|full cheyi)$");
 
     static String[] parse(String t) {
+        String[] care = CareLine.parse(t); if (care != null) return care; // "i want to die": kind words and the 14416 line, before anything else
         if (t == null || t.isEmpty()) return null;
         if (t.contains("alarm")) { String[] a = repeatingAlarm(t); if (a != null) return a; }
         String[] sos = EmergencyDial.parse(t); if (sos != null) return sos; // "call an ambulance", "police ko call karo": the dialer at once
         String[] busy = BusyReply.parse(t); if (busy != null) return busy; // "reject and send a message", "busy hoon bolo"
         String[] lang = AnswerLanguage.parse(t); if (lang != null) return lang; // "speak in hindi", "telugu lo matladu"
+        String[] nt = NoTrade.parse(t); if (nt != null) return nt; // "buy 10 reliance shares": refused, the step stays yours
+        String[] cb = CallBits.parse(t); if (cb != null) return cb; // "block the last caller", "record this call", "how long has my phone been on"
+        String[] md = MonthDays.parse(t); if (md != null) return md; // "how many days in february"
+        String[] fq = FactsAndQuotes.parse(t); if (fq != null) return fq; // "tell me a fun fact", "quote of the day" (no internet needed)
         String[] joke = Jokes.parse(t); if (joke != null) return joke; // "tell me a joke", "ek joke sunao" (no internet needed)
         String[] free = FreeAnswers.parse(t); if (free != null) return free; // "meaning of serendipity", "100 dollars in rupees", "bitcoin price", "generate a password"
         String[] gst = Gst.parse(t); if (gst != null) return gst; // "18% gst on 5000", "5900 including 18 gst"
@@ -130,6 +135,22 @@ final class Moto14 {
         String[] moves = MotoGestures.parse(t); if (moves != null) return moves; // "which gestures are on"
         String[] upd = SystemUpdate.parse(t); if (upd != null) return upd; // "check for updates", "is there a software update"
         String[] appUpd = AppUpdate.parse(t); if (appUpd != null) return appUpd; // "update whatsapp", "update my apps"
+        String[] timed = TimedPhoto.parse(t); if (timed != null) return timed; // "take a selfie in 3 seconds"
+        String[] cook = CookTimer.parse(t); if (cook != null) return cook; // "set a timer for pasta", "maggi timer"
+        String[] monthly = MonthlyReminder.parse(t); if (monthly != null) return monthly; // "remind me on the 1st of every month"
+        String[] news = NewFeatures.parse(t); if (news != null) return news; // "what's new in jarvis"
+        String[] fix = FixIt.parse(t); if (fix != null) return fix; // "wifi is not working", "my internet is slow"
+        String[] secret = SecretShare.parse(t); if (secret != null) return secret; // "send ravi the otp": never
+        String[] ann = CallAnnounce.parse(t); if (ann != null) return ann; // "announce calls", "stop announcing calls"
+        String[] later = TimeLater.parse(t); if (later != null) return later; // "what time will it be in 3 hours"
+        String[] water = WaterLog.parse(t); if (water != null) return water; // "i drank a glass of water"
+        String[] move = ReminderMove.parse(t); if (move != null) return move; // "move my 5 pm reminder to 6"
+        String[] shop = Groceries.parse(t); if (shop != null) return shop; // "order groceries", "sabzi mangao"
+        String[] food = FoodOrder.parse(t); if (food != null) return food; // "order biryani", "khana order karo"
+        String[] fest = Festivals.parse(t); if (fest != null) return fest; // "how many days until diwali", "holi kab hai"
+        String[] sky = SkyInfo.parse(t); if (sky != null) return sky; // "what time is sunset", "air quality", "weather this week"
+        String[] page = PhonePages.parse(t); if (page != null) return page; // "always on display", "long screenshot", "is my phone secure"
+        String[] place = PlaceReminder.parse(t); if (place != null) return place; // "remind me to call ravi when i reach home"
         String[] song = SongSearch.parse(t); if (song != null) return song; // "identify this song", "shazam this", "ye gaana pehchano"
         String[] data = DataUsage.parse(t); if (data != null) return data; // "how much data have i used today", "aaj kitna data use hua"
         String[] use = AppUsage.parse(t); if (use != null) return use; // "how long have i used instagram today"
@@ -163,11 +184,40 @@ final class Moto14 {
         if (what.equals("status")) { s.remember(heard, "phone status " + payload); s.say(PhoneStatus14.answer(s, payload), done); return; }
         if (what.equals("free")) { FreeAnswers.run(s, heard, payload, done); return; }
         if (what.equals("sos")) { EmergencyDial.run(s, heard, payload, done); return; }
+        if (what.equals("care")) { CareLine.run(s, heard, done); return; }
         if (what.equals("appupdate")) { AppUpdate.run(s, heard, payload, done); return; }
         if (what.equals("update")) { SystemUpdate.run(s, heard, done); return; }
+        if (what.equals("timedphoto")) { TimedPhoto.run(s, heard, payload, done); return; }
         if (what.equals("song")) { SongSearch.run(s, heard, done); return; }
+        if (what.equals("monthly")) { s.remember(heard, "monthly reminder: not yet"); s.say(MonthlyReminder.words(payload), done); return; }
+        if (what.equals("newfeatures")) { s.remember(heard, "what's new"); s.say(NewFeatures.WORDS, done); return; }
+        if (what.equals("fix")) { FixIt.run(s, heard, payload, done); return; }
+        if (what.equals("food")) { FoodOrder.run(s, heard, payload, done); return; }
+        if (what.equals("grocery")) { Groceries.run(s, heard, payload, done); return; }
+        if (what.equals("remmove")) { ReminderMove.run(s, heard, payload, done); return; }
+        if (what.equals("nosecret")) { s.remember(heard, "refused to send a secret"); s.say(SecretShare.WORDS, done); return; }
+        if (what.equals("callannounce")) { boolean on = "on".equals(payload); WakeWordService.prefs(s).edit().putBoolean(IncomingCalls.KEY_ANNOUNCE, on).apply(); s.remember(heard, "call announcements " + payload); s.say(CallAnnounce.words(on), done); return; }
+        if (what.equals("later")) { s.remember(heard, "time later"); s.say(TimeLater.words(Integer.parseInt(payload), java.time.LocalDateTime.now()), done); return; }
+        if (what.equals("water")) { WaterLog.run(s, payload, w -> { s.remember(heard, "water log"); s.say(w, done); }); return; }
+        if (what.equals("fest")) { s.remember(heard, "days until " + payload); s.say(Festivals.words(payload, System.currentTimeMillis()), done); return; }
+        if (what.equals("sky")) { SkyInfo.run(s, heard, payload, done); return; }
+        if (what.equals("page")) { PhonePages.run(s, heard, payload, done); return; }
+        if (what.equals("place")) { s.remember(heard, "place reminder: needs a time"); s.say(PlaceReminder.words(payload), done); return; }
         if (what.equals("data")) { DataUsage.run(s, heard, payload, done); return; }
         if (what.equals("usage")) { AppUsage.run(s, heard, payload, done); return; }
+        if (what.equals("notrade")) { s.remember(heard, "refused a trade or bet"); s.say(NoTrade.WORDS, done); return; }
+        if (what.equals("callrecord")) { s.remember(heard, "call recording"); s.say(CallBits.RECORD_WORDS, done); return; }
+        if (what.equals("uptime")) { s.remember(heard, "phone uptime"); s.say(CallBits.uptime(android.os.SystemClock.elapsedRealtime()), done); return; }
+        if (what.equals("blocked")) {
+            android.content.Intent page = CallBits.blockedPage(s);
+            s.remember(heard, "blocked numbers");
+            if (page == null) { s.say("Boss, I couldn't find the blocked numbers page. Open your phone app, then its settings, then Blocked numbers.", done); return; }
+            s.say("Opening your blocked numbers, Boss. Only your phone app can block or unblock a number, so the tap is yours.", () -> { AppOpener.open(s, page); done.run(); });
+            return;
+        }
+        if (what.equals("monthdays")) { s.say(MonthDays.words(payload, java.time.LocalDate.now().getYear()), done); return; }
+        if (what.equals("fact")) { s.remember(heard, "a fun fact"); s.say(FactsAndQuotes.fact(), done); return; }
+        if (what.equals("quote")) { s.remember(heard, "a quote"); s.say(FactsAndQuotes.quote(), done); return; }
         if (what.equals("joke")) { s.remember(heard, "a joke"); s.say(Jokes.next(), done); return; }
         if (what.equals("gst")) { s.remember(heard, "gst sum"); s.say(Gst.answer(payload), done); return; }
         if (what.equals("numsend")) { ContactNumber.send(s, heard, payload, done); return; }

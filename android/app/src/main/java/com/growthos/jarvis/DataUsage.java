@@ -24,12 +24,18 @@ final class DataUsage {
             + "|^(?:what(?:'s| is) )?(?:my\\s+)?(?:mobile\\s+)?data usage" + WHEN.replace("(today", "(?:for\\s+)?(today") + "$"
             + "|^(?:what(?:'s| is) )?(?:my\\s+)?(?:mobile\\s+)?data (?:used|use)" + WHEN + "$"
             + "|^(aaj|is mahine|ivvala|ee roju)?\\s*(?:kitna\\s+)?(?:mobile\\s+|net\\s+|internet\\s+)?data\\s+(?:kitna|entha|enta)?\\s*(?:use|kharch|kharcha|vaadanu|vadanu)\\s*(?:hua|ho gaya|hua hai|kiya|ayyindi|aindi|chesanu)?$");
+    /** "how much data is left", "check my data balance", "kitna data bacha hai": the plan's balance is only in the network's app. */
+    private static final Pattern LEFT = Pattern.compile("^(?:how much (?:mobile\\s+)?data (?:is |do i have )?(?:left|remaining|balance)(?: today)?|(?:check |what(?:'s| is) |tell me )?(?:my\\s+)?(?:mobile\\s+)?data (?:balance|left|remaining)"
+            + "|(?:mera\\s+)?(?:kitna\\s+)?data\\s+(?:kitna\\s+)?(?:bacha|baki|baaki)(?:\\s+hai)?|(?:naa\\s+)?data\\s+(?:entha|enta)\\s+(?:undi|migilindi|migindi))$");
+    static final String LEFT_TIP = " For what's left on your plan, open your network's app, like MyJio, Airtel Thanks or Vi.";
+
     /** "my data usage" alone is the data usage page, as before. */
     private static final Pattern PAGE = Pattern.compile("^(?:show|check|open)\\s+.*|^(?:my\\s+)?(?:mobile\\s+)?data usage$");
 
     /** {"INFO", "moto14:data", "today" | "month"}, or null. */
     static String[] parse(String t) {
         if (t == null || !t.contains("data") && !t.contains("internet")) return null;
+        if (LEFT.matcher(t).matches()) return new String[]{"INFO", "moto14:data", "left"};
         java.util.regex.Matcher m = ASK.matcher(t);
         if (!m.matches() || PAGE.matcher(t).matches()) return null;
         String when = "";
@@ -44,11 +50,11 @@ final class DataUsage {
         if (used == null) {
             s.remember(heard, "data usage page");
             AppOpener.open(s, new Intent(Build.VERSION.SDK_INT >= 28 ? Settings.ACTION_DATA_USAGE_SETTINGS : Settings.ACTION_DATA_ROAMING_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-            s.say(Build.VERSION.SDK_INT >= 29 ? "Here's your data usage, Boss. To have me say it, turn on usage access for Jarvis in Settings." : "Here's your data usage, Boss.", done);
+            s.say((Build.VERSION.SDK_INT >= 29 ? "Here's your data usage, Boss. To have me say it, turn on usage access for Jarvis in Settings." : "Here's your data usage, Boss.") + (when.equals("left") ? LEFT_TIP : ""), done);
             return;
         }
         s.remember(heard, "data used " + when);
-        s.say(words(used[0], used[1], month), done);
+        s.say(words(used[0], used[1], month) + (when.equals("left") ? LEFT_TIP : ""), done);
     }
 
     /** {mobile bytes, Wi-Fi bytes} since midnight or the 1st of the month, or null when the phone won't say. */

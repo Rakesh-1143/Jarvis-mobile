@@ -109,6 +109,7 @@ final class FunVoice {
             String a = null, b = null;
             for (int g = 1; g <= 5; g += 2) if (m.group(g) != null) { a = m.group(g); b = m.group(g + 1); }
             if (a == null) return info("fun:number:1-100");
+            if (a.length() > 15 || b.length() > 15) return null; // too long to be a real range
             long x = Long.parseLong(a), y = Long.parseLong(b);
             if (x > y) { long z = x; x = y; y = z; }
             return y - x <= 1_000_000_000L ? info("fun:number:" + x + "-" + y) : null;

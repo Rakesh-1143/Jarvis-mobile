@@ -34,6 +34,7 @@ final class Contacts {
     static List<AppMatcher.App> withNumbers(Context c) {
         if (!allowed(c)) { CACHE.clear(); return new ArrayList<>(); }
         watch(c);
+        AppMatcher.remembered = Memory.all(c);
         return CACHE.get(watching ? WATCHED_CACHE_MS : CACHE_MS, () -> read(c));
     }
 

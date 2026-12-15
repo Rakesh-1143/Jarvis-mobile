@@ -17,8 +17,8 @@ final class ClockTimes {
     static final String CLOCK = "clock", WEEKDAY = "weekday", ZONE = "zone";
     private ClockTimes() { }
 
-    /** True for the repeats this handles ("daily", "weekly"). */
-    static boolean repeats(String repeat) { return "daily".equals(repeat) || "weekly".equals(repeat); }
+    /** True for the repeats this handles ("daily", "weekly", and "every:60" from {@link Intervals}). */
+    static boolean repeats(String repeat) { return "daily".equals(repeat) || "weekly".equals(repeat) || Intervals.minutes(repeat) > 0; }
 
     static boolean repeats(JSONObject r) { return r != null && repeats(r.optString("repeat", "none")); }
 
@@ -69,7 +69,7 @@ final class ClockTimes {
      * item whose caller gave only the first time, or one saved before clock times were kept. Returns true if it added them.
      */
     static boolean ensure(JSONObject r, TimeZone tz) {
-        if (!repeats(r)) return false;
+        if (!repeats(r) || Intervals.minutes(r.optString("repeat")) > 0) return false; // an interval has no clock time
         boolean weekly = "weekly".equals(r.optString("repeat"));
         int wd = r.optInt(WEEKDAY, 0);
         if (validClock(r.optString(CLOCK, null)) && (!weekly || wd >= 1 && wd <= 7)) return false;
@@ -96,6 +96,8 @@ final class ClockTimes {
     /** The item's next time strictly after `after`, from its clock time in the zone; -1 when it doesn't repeat. */
     static long nextFor(JSONObject r, long after, TimeZone tz) {
         if (!repeats(r)) return -1;
+        int every = Intervals.minutes(r.optString("repeat"));
+        if (every > 0) return Intervals.next(after, every, tz);
         ensure(r, tz);
         String clock = r.optString(CLOCK, null);
         if (!validClock(clock)) return -1;
@@ -109,7 +111,7 @@ final class ClockTimes {
      * wrong (the app update's reschedule gives such items their clock time while the zone is still the old one).
      */
     static long retimed(JSONObject r, long now, TimeZone tz) {
-        if (!repeats(r) || !validClock(r.optString(CLOCK, null))) return -1;
+        if (!repeats(r) || !validClock(r.optString(CLOCK, null))) return -1; // an interval has no clock time: it stays
         long old = r.optLong("at", 0);
         if (old <= now) return -1; // due or firing: it moves on when it fires
         long at = -1;

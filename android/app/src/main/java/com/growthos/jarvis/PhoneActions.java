@@ -122,6 +122,7 @@ final class PhoneActions {
             case "mobile data": case "data": a = Settings.ACTION_DATA_ROAMING_SETTINGS; break;
             case "data usage": a = android.os.Build.VERSION.SDK_INT >= 28 ? Settings.ACTION_DATA_USAGE_SETTINGS : Settings.ACTION_DATA_ROAMING_SETTINGS; break;
             case "hotspot": a = Settings.ACTION_WIRELESS_SETTINGS; break;
+            case "sim": case "sim card": a = Settings.ACTION_WIRELESS_SETTINGS; break; // the SIM cards sit on Network & internet (Connections on Samsung)
             case "location": case "gps": a = Settings.ACTION_LOCATION_SOURCE_SETTINGS; break;
             case "display": case "brightness": a = Settings.ACTION_DISPLAY_SETTINGS; break;
             case "sound": a = Settings.ACTION_SOUND_SETTINGS; break;
@@ -181,7 +182,7 @@ final class PhoneActions {
 
     /** Turn-by-turn directions in Google Maps (or any maps app). */
     static Intent navigate(String place) {
-        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=" + Uri.encode(place)));
+        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(TravelMode.uri(place))); // "by bus": the public transport route
         return i;
     }
 

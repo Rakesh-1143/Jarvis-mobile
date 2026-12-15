@@ -261,10 +261,17 @@ final class ScheduledMessages {
      * "send a message to Ravi saying I'll come in 10 minutes" is sent now. A time after the words counts only with
      * "after" and short words ("…saying hi after 10 minutes"), or when the sentence starts with "schedule".
      */
+    private static final Pattern TIME_THEN_WORDS = Pattern.compile("^(send\\s+(?:a\\s+)?(?:whatsapp\\s+)?(?:message|msg|text)\\s+to|message|text|whatsapp)\\s+([a-z]+(?:\\s+[a-z]+)??)\\s+"
+            + "((?:tomorrow\\s+|today\\s+|tonight\\s+)?at\\s+\\d{1,2}(?:[:.]\\d{2})?\\s*(?:am|pm)(?:\\s+(?:tomorrow|today|tonight))?)\\s+(?!saying\\b|that\\b|with\\b)([a-z].{1,120})$");
+
     static String[] parse(String t) {
         if (t == null || t.isEmpty()) return null;
+        if (t.contains("midnight") || t.contains("noon") || t.contains("midday")) // "at midnight" is 12 am, "at noon" 12 pm
+            t = t.replaceAll("\\bat (?:12 )?midnight\\b", "at 12 am").replaceAll("\\bat (?:12 )?(?:noon|midday)\\b", "at 12 pm");
         String[] repeat = RepeatingMessages.parse(t); // "every day at 9 send good morning to amma"
         if (repeat != null) return repeat;
+        Matcher said = TIME_THEN_WORDS.matcher(t); // "text dad at 12 am happy birthday": the words after the time are the message
+        if (said.matches()) t = said.group(1) + " " + said.group(2) + " " + said.group(3) + " saying " + said.group(4);
         boolean explicit = false;
         Matcher sm = SCHEDULE.matcher(t);
         if (sm.matches()) { t = ("send " + sm.group(1) + " " + sm.group(2)).replaceAll("\\s+", " ").trim(); explicit = true; }

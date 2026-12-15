@@ -28,7 +28,9 @@ final class PhoneStatus14 {
             + "|^(?:is|am i)\\s+(?:my\\s+)?(?:phone\\s+)?(?:connected|online)(?:\\s+to\\s+(?:the\\s+)?(wifi|internet))?$|^(?:what|which)\\s+(?:network|connection)\\s+am i on$"
             + "|^(?:net|internet|wifi|data)\\s+(?:chal raha hai|chalu hai|on hai|connected hai)(?:\\s+kya)?$|^(?:kya\\s+)?(?:net|internet|wifi)\\s+(?:hai|chal raha hai)(?:\\s+kya)?$"
             + "|^(?:net|internet|wifi|data)\\s+(?:unda|undaa|vastunda|on lo unda|connect ayyinda)$");
-    private static final Pattern RAM = Pattern.compile("^(?:how much|how much free)\\s+(?:ram|memory)\\s+(?:is\\s+)?(?:free|left|available|is free|do i have)$|^(?:how much|what's my|what is my)\\s+(?:free\\s+)?ram$|^(?:ram|memory)\\s+(?:kitni|kitna)\\s+(?:free|khali|bachi)\\s+(?:hai|he)$|^ram\\s+entha\\s+free\\s+undi$");
+    private static final Pattern RAM = Pattern.compile("^(?:how much|how much free)\\s+(?:ram|memory)\\s+(?:is\\s+)?(?:free|left|available|is free|do i have)$|^(?:how much|what's my|what is my)\\s+(?:free\\s+)?ram$|^(?:ram|memory)\\s+(?:kitni|kitna)\\s+(?:free|khali|bachi)\\s+(?:hai|he)$|^ram\\s+entha\\s+free\\s+undi$"
+            + "|^how much (?:ram|memory) (?:does|is in) (?:my|this) (?:phone|mobile)(?: have)?$|^(?:phone|mobile) (?:mein|me) (?:kitni|kitna) ram hai$");
+    private static final Pattern IP = Pattern.compile("^(?:what's|what is|show|show me|tell me)\\s+(?:my\\s+)?(?:phone's\\s+)?ip(?:\\s+address)?$|^(?:mera\\s+)?ip\\s+address\\s+(?:kya hai|batao|dikhao)$|^naa\\s+ip\\s+address\\s+enti$");
     private static final Pattern VERSION = Pattern.compile("^(?:what|which)\\s+(?:android\\s+)?version\\s+(?:of android\\s+)?(?:is this|is my phone|am i on|do i have|is it)$|^(?:what|which)\\s+android\\s+(?:version\\s+)?(?:is this|am i on|do i have|is my phone on)$|^android\\s+version\\s+(?:kya|kaunsa|konsa)\\s+hai$");
     private static final Pattern MODEL = Pattern.compile("^(?:which|what)\\s+(?:phone|mobile|model)\\s+(?:is this|do i have|am i using)$|^(?:what's|what is)\\s+my\\s+(?:phone|phone model|mobile)$|^(?:ye|yeh)\\s+(?:kaunsa|konsa)\\s+(?:phone|mobile)\\s+hai$");
 
@@ -40,7 +42,7 @@ final class PhoneStatus14 {
             + "|^bluetooth\\s+(?:on\\s+lo\\s+)?(?:unda|undaa|undha)$");
     private static final Pattern LOC = Pattern.compile("^(?:is|is my|is the)\\s+(?:location|gps)(?:\\s+services?)?\\s+(?:on|turned on|enabled|switched on)$|^(?:kya\\s+)?(?:location|gps)\\s+(?:on hai|chalu hai|on he)(?:\\s+kya)?$"
             + "|^(?:location|gps)\\s+(?:on\\s+lo\\s+)?(?:unda|undaa|undha)$");
-    private static final Pattern SLOW = Pattern.compile("^is my phone slow$");
+    private static final Pattern SLOW = Pattern.compile("^is my phone slow$|^(?:clear|clean|empty|free)(?:\\s+up)?\\s+(?:my\\s+|the\\s+|phone\\s+)?(?:ram|phone memory|memory)(?:\\s+(?:now|please))?$");
     private static final Pattern HEAT = Pattern.compile("^is my phone hot$");
     private static final Pattern CHARGE_TIME = Pattern.compile("^how long (?:until|till|before|for|will it take for) (?:the |my )?(?:phone |battery |it )?(?:is |to be |to get )?(?:fully charged|full|charged|charge fully)$|^when will (?:the|my) (?:phone|battery) be (?:fully )?(?:charged|full)$"
             + "|^(?:full charge|poora charge|pura charge|battery full)\\s+(?:kab|kitni der mein)\\s+(?:hoga|ho jayega|hogi|ho jayegi)$|^(?:full charge|charge full|battery full)\\s+(?:eppudu|entha sepu lo)\\s+(?:avtundi|avutundi)$"
@@ -48,7 +50,7 @@ final class PhoneStatus14 {
             + "|^(?:charge|charging|phone|battery)\\s+(?:kab tak|kitni der mein|kab)\\s+(?:hoga|hogi|ho jayega|ho jayegi|full hoga|full hogi|poora hoga)$");
 
     private static final String[] WORDS = {"wifi", "wi fi", "net", "data", "online", "connected", "ram", "memory", "android", "phone", "mobile", "model",
-            "volume", "awaaz", "aawaz", "awaz", "ringer", "sound", "dnd", "disturb", "bright", "charge", "full", "bluetooth", "location", "gps"};
+            "volume", "awaaz", "aawaz", "awaz", "ringer", "sound", "dnd", "disturb", "bright", "charge", "full", "bluetooth", "location", "gps", "ip"};
 
     /** {"INFO", "moto14:status", "net" | "ram" | "version" | "model" | "sound" | "dnd" | "brightness" | "chargetime"}, or null. */
     static String[] parse(String t) {
@@ -58,6 +60,7 @@ final class PhoneStatus14 {
         if (!maybe) return null;
         if (NET.matcher(t).matches()) return info("net");
         if (RAM.matcher(t).matches()) return info("ram");
+        if (IP.matcher(t).matches()) return info("ip");
         if (VERSION.matcher(t).matches()) return info("version");
         if (MODEL.matcher(t).matches()) return info("model");
         if (SOUND.matcher(t).matches()) return info("sound");
@@ -90,6 +93,7 @@ final class PhoneStatus14 {
                         : Settings.Secure.getInt(c.getContentResolver(), Settings.Secure.LOCATION_MODE, 0) != 0;
                 return onOffWords("Location", on);
             }
+            case "ip": return ipWords(localIp());
             case "version": return "Boss, this phone runs Android " + Build.VERSION.RELEASE + ".";
             case "model": return "Boss, this is a " + modelName(Build.MANUFACTURER, Build.MODEL) + ".";
             case "sound": {
@@ -165,6 +169,23 @@ final class PhoneStatus14 {
         if (ringerMode == AudioManager.RINGER_MODE_SILENT) return "Boss, the phone is on silent. Media volume is " + mediaPct + "%.";
         if (ringerMode == AudioManager.RINGER_MODE_VIBRATE) return "Boss, the phone is on vibrate. Media volume is " + mediaPct + "%.";
         return "Boss, the ringer is at " + ringPct + "% and media volume is " + mediaPct + "%.";
+    }
+
+    /** The phone's own IPv4 address on the network it's on (not the public one), or null when offline. */
+    private static String localIp() {
+        try {
+            for (java.net.NetworkInterface ni : java.util.Collections.list(java.net.NetworkInterface.getNetworkInterfaces())) {
+                if (!ni.isUp() || ni.isLoopback()) continue;
+                for (java.net.InetAddress a : java.util.Collections.list(ni.getInetAddresses()))
+                    if (a instanceof java.net.Inet4Address && !a.isLoopbackAddress()) return a.getHostAddress();
+            }
+        } catch (Exception ignored) { /* no network list: treated as offline below */ }
+        return null;
+    }
+
+    static String ipWords(String ip) {
+        return ip == null ? "Boss, you're not on a network right now, so the phone has no IP address."
+                : "Boss, your phone's address on this network is " + ip + ". That's the local address, not the public one.";
     }
 
     static String dndWords(boolean on) { return on ? "Boss, Do Not Disturb is on." : "Boss, Do Not Disturb is off."; }

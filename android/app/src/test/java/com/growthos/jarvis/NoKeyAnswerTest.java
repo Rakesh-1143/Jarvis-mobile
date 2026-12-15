@@ -29,4 +29,13 @@ public class NoKeyAnswerTest {
         assertFalse(NoKeyAnswer.found(null));
         assertFalse(NoKeyAnswer.found("not json"));
     }
+
+    @Test public void translateOpensGoogleTranslate() {
+        assertEquals("https://translate.google.com/?sl=auto&tl=hi&op=translate&text=hello", NoKeyAnswer.translateLink("translate hello to hindi"));
+        assertEquals("https://translate.google.com/?sl=auto&tl=te&op=translate&text=thank%20you", NoKeyAnswer.translateLink("How do you say thank you in Telugu?"));
+        assertEquals("https://translate.google.com/?sl=auto&tl=fr&op=translate&text=good%20morning", NoKeyAnswer.translateLink("what is good morning in french"));
+        assertNull(NoKeyAnswer.translateLink("what is the time in london"));
+        assertNull(NoKeyAnswer.translateLink("translate this"));
+        assertNull(NoKeyAnswer.subject("translate hello to hindi"));
+    }
 }

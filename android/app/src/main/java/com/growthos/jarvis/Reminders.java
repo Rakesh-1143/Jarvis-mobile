@@ -505,6 +505,7 @@ final class Reminders {
         Calendar c = Calendar.getInstance(); c.setTimeInMillis(at);
         Calendar n = Calendar.getInstance(); n.setTimeInMillis(now);
         String time = "at " + DailyBriefing.spokenTime(c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE));
+        if (Intervals.minutes(repeat) > 0) return Intervals.name(Intervals.minutes(repeat)) + ", next " + when(at, "none", now);
         if ("daily".equals(repeat)) return "every day " + time;
         String day = DAYS[(c.get(Calendar.DAY_OF_WEEK) + 5) % 7];
         if ("weekly".equals(repeat)) return "every " + cap(day) + " " + time;

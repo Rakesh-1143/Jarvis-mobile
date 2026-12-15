@@ -9,6 +9,7 @@ final class Daily12Jobs {
 
     static void run(WakeWordService s, String heard, String target, Runnable done) {
         String what = target.substring(8);
+        if (what.equals("here")) { s.say(Daily12.HERE_ANSWER, done); return; }
         if (what.equals("examples")) { s.remember(heard, "examples"); s.say(Daily12.EXAMPLES_ANSWER, done); return; }
         long at = nextAlarm(s), now = System.currentTimeMillis();
         if (what.equals("night")) { s.remember(heard, "good night"); s.say(Daily12.night(at, now), done); return; }

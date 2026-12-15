@@ -85,7 +85,7 @@ final class Spoken {
             {"^(?:ee|aa)\\s+(?:e-?mail|mail)\\s+(?:motham\\s+|full\\s+|anthaa\\s+)?" + READ + "$", "read this mail"},
             {"^(first|second|third|fourth|fifth|okati|modati|rendo|rendu|moodo|mudo|nalugo|aido)\\s+(?:e-?mail|mail)\\s+(?:open\\s+" + DO + "|terichu|teruvu|open|" + READ + ")$", "open the $1 mail"},
             {"^(.+?)\\s+(?:nundi|nunchi|di|dhi)\\s+(?:vachina\\s+)?(?:e-?mail|mail)\\s+(?:open\\s+" + DO + "|terichu|teruvu|open|" + READ + ")$", "open the mail from $1"},
-            {"^(.+?)\\s+" + TO + "\\s+(uber|ola|rapido)\\s+(?:book\\s+" + DO + "|pilu|pilavu)$", "book an $2 to $1"},
+            {"^(?:(?:naaku|naku|maaku|maku)\\s+)?(.+?)\\s+" + TO + "\\s+(uber|ola|rapido)\\s+(?:book\\s+" + DO + "|pilu|pilavu)$", "book an $2 to $1"},
             {"^(.+?)\\s+" + TO + "\\s+(?:cab|taxi|auto)\\s+(?:book\\s+" + DO + "|pilu|pilavu)$", "book a cab to $1"},
             {"^(swiggy|zomato|amazon|flipkart|blinkit|zepto|instamart|bigbasket|myntra)\\s+lo\\s+(.+?)\\s+(?:order\\s+" + DO + "|konu|konali|order)$", "order $2 from $1"},
             {"^(.+?)\\s+wi-?fi\\s+(?:ki\\s+)?connect\\s+" + DO + "$", "connect to $1 wifi"},
@@ -170,6 +170,7 @@ final class Spoken {
             {"^(?!\\d)(.+?)\\s+" + TO + "\\s+(?:idi|deenni|danni|ee message|ee photo)\\s+(?:" + SEND_ONLY + "|forward\\s+" + DO + ")$", "send this to $1"},
             {"^(?!\\d)(.+?)\\s+" + TO + "\\s+([a-z]+)\\s+(?:number|contact)\\s+" + SEND_ONLY + "$", "send $2's number to $1"},
             {"^(?!\\d)(.+?)\\s+" + TO + "\\s+(?:ee\\s+|idi\\s+)?screenshot\\s+(?:teesi\\s+)?" + SEND_ONLY + "$", "send this screenshot to $1"},
+            {"^(?!\\d)(.+?)\\s+" + TO + "\\s+(?:whatsapp|whats app|msg|text)\\s+" + SEND_ONLY + "$", "send message to $1"}, // "ravi ki whatsapp pampu": no words yet, Jarvis asks
             {"^(?!\\d)(.+?)\\s+" + TO + "\\s+(?:whatsapp\\s+(?:lo|loki)\\s+)?(.+?)(?:\\s+ani)?\\s+" + SEND_ONLY + "$", "send message to $1 saying $2"},
             {"^(?!\\d)(.+?)\\s+" + TO + "\\s+(?:whatsapp\\s+(?:lo|loki)\\s+)?(.+?)\\s+ani\\s+(?:cheppu|chepu|cheppandi)$", "send message to $1 saying $2"},
             // Reminders: "medicine veskovali ani 9 ki gurtu cheyyi" (remind me … at 9)
@@ -258,7 +259,7 @@ final class Spoken {
             {"^(?:repu\\s+)?(\\d{1,2}(?:[:.]\\d{2})?(?:\\s+(?:am|pm))?)\\s+(?:ki|ku)\\s+(?:nannu\\s+)?(?:lepu|lepandi|lepu ra)$", "set an alarm for $1"},
             // Alarms: "6 ki alarm pettu", "alarm pettu 6 ki", "poddunna 6 ki alarm pettu"
             {"^(\\d{1,2}(?:[:. ]\\d{2})?(?:\\s*(?:am|pm))?)\\s*(?:" + TO + "|gantalaki|gantalaku)?\\s+alarm\\s+" + PUT + "$", "set alarm for $1"},
-            {"^(?:(?:repu|repo|udayam|poddunna|poddune)\\s+)*alarm\\s+" + PUT + "\\s+(\\d{1,2}(?:[:. ]\\d{2})?(?:\\s*(?:am|pm))?)\\s*(?:" + TO + "|gantalaki|gantalaku)?$", "set alarm for $1"},
+            {"^(?:(?:repu|repo|udayam|poddunna|poddune)\\s+)*alarm\\s+" + PUT + "\\s+(?:(?:repu|repo|udayam|poddunna|poddune)\\s+)*(\\d{1,2}(?:[:. ]\\d{2})?(?:\\s*(?:am|pm))?)\\s*(?:" + TO + "|gantalaki|gantalaku)?$", "set alarm for $1"},
             {"^(?:(?:repu|repo|udayam|poddunna|poddune)\\s+)*alarm\\s+(\\d{1,2}(?:[:. ]\\d{2})?(?:\\s*(?:am|pm))?)\\s*(?:" + TO + "|gantalaki|gantalaku)?\\s+" + PUT + "$", "set alarm for $1"},
             // Timers: "5 nimishalu timer pettu", "timer pettu 10 nimishalu"
             {"^(\\d+)\\s*" + MINUTES + "\\s+(?:ki\\s+)?timer(?:\\s+" + PUT + ")?$", "set a timer for $1 minutes"},
@@ -347,7 +348,7 @@ final class Spoken {
     private static final Pattern WHATSAPP_LO = Pattern.compile("^(?:whatsapp|whats app)\\s+lo\\s+(?=.+?\\s+" + TO + "\\s+)(?!.*\\b(?:call|kall)\\b)"); // a WhatsApp call keeps "whatsapp"
 
     /** Family words heard joined to "ki" ("to"): "ammaki", "nannaki", "akkaki", "tammudiki", "chelliki". */
-    private static final Pattern KIN_KI = Pattern.compile("\\b(amma|nanna|akka|anna|chelli|thatha|tatayya|ammamma|nanamma|bava|mama|atta|babai|pinni|vadina|maridi|bammardi)ki\\b");
+    private static final Pattern KIN_KI = Pattern.compile("\\b(amma|nanna|akka|anna|chelli|thatha|tatayya|ammamma|nanamma|bava|mama|atta|babai|pinni|vadina|maridi|bammardi)k[iu]\\b");
 
     static String telugu(String t) {
         if (t == null) return "";

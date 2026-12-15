@@ -77,6 +77,8 @@ final class Hindi14 {
             {"^koi\\s+(?:accha|acha|achha|badhiya|mast|bhi)\\s+(?:gaana|gana|song|music)\\s+(?:chalao|chala do|bajao|baja do|lagao|laga do|sunao)$|^(?:edaina|emaina)\\s+(?:paata|pata|song)\\s+(?:pettu|vinipinchu|play cheyi)$", "play something"},
             {"^(?:aaj\\s+ki\\s+)?(?:khabar|khabarein|khabren|samachar|news)\\s+(?:sunao|suna do|batao|bata do|padho)$|^aaj\\s+ki\\s+(?:khabar|khabarein|samachar|news)$|^(?:vaarthalu|varthalu|news)\\s+(?:cheppu|vinipinchu|chaduvu)$", "tell me the news"},
             {"^(wifi|wi fi|bluetooth)\\s+(?:se\\s+)?(?:connect|jod)\\s+(?:karo|kar do|kardo|cheyi|cheyyi)$", "open $1 settings"},
+            {"^(?:ek\\s+|koi\\s+)?(?:fun\\s+|interesting\\s+)?fact\\s+(?:sunao|suna do|batao|bata do)$", "tell me a fun fact"},
+            {"^(?:ek\\s+|koi\\s+)?(?:motivational\\s+|achha\\s+|accha\\s+)?(?:quote|thought|suvichar)\\s+(?:sunao|suna do|batao|bata do)$", "tell me a quote"},
             {"^(?:ek\\s+|koi\\s+)?(?:joke|chutkula|chutkule)\\s+(?:sunao|suna do|batao|bata do|cheppu)$", "tell me a joke"},
             {"^(?:ek\\s+|meri\\s+ek\\s+)?(?:photo|foto|pic|picture|tasveer)\\s+(?:kheecho|kheencho|khicho|khinch lo|kheench lo|kheench do|khich lo|le lo|lo|click karo|teesko|tiyi|teeyi)$", "take a photo"},
             {"^(?:ek\\s+)?selfie\\s+(?:le lo|kheecho|khicho|click karo|teesko|tiyi|teeyi)$", "take a selfie"},
@@ -277,6 +279,7 @@ final class Hindi14 {
             {"^(?:saare\\s+|sab\\s+|anni\\s+)?(?:notification|notifications|notifs?)\\s+(?:on|chalu|wapas\\s+on)(?:\\s+(?:karo|kar\\s+do|kardo|cheyi|chey|cheyyi))?$|^turn\\s+on\\s+(?:all\\s+)?(?:my\\s+)?notifications$", "turn off do not disturb", "notif"},
             // "ravi ko ye message bhejo ki aa jao", "ravi ki ee message pampu aa jao ani": the words after it are the message
             {"^" + WHO + "\\s+(?:ko|ku)\\s+(?:ye|yeh|ek|ik|is|ee|ii|oka)\\s+(?:message|msg|whatsapp|text)\\s+(?:bhejo|bhej\\s+do|bhejdo|send\\s+karo|karo|kar\\s+do)\\s+(?:ki|ke|that)\\s+(.+)$", "message $1 saying $2", "message|msg|whatsapp|text"},
+            {"^([a-z]+(?:\\s+[a-z]+)?)\\s+(?:ki|ku)\\s+(?:whatsapp|whats app|msg|text)\\s+(?:cheyi|cheyyi|chey)$", "send message to $1", "whatsapp|msg|text"},
             {"^([a-z]+(?:\\s+[a-z]+)?)\\s+(?:ki|ku)\\s+(?:ee|ii|oka|ye)\\s+(?:message|msg|whatsapp|text)\\s+(?:pampu|pampandi|pampinchu|send\\s+cheyi)\\s+(.+?)\\s+ani$", "message $1 saying $2", "message|msg|whatsapp|text"},
             // "cricket score batao", "dollar ka rate kya hai", "sone ka bhav", "petrol rate entha": live numbers come from a Google search
             {"^(?:aaj\\s+ka\\s+|ivala\\s+|today'?s\\s+|the\\s+|current\\s+|latest\\s+)?(?:(cricket score|match score|ipl score|live score|dollar rate|usd rate|gold rate|gold price|silver rate|silver price|petrol price|petrol rate|diesel price|diesel rate|sensex|nifty))(?:\\s+(?:today|now|abhi|ippudu))?\\s+(?:kya\\s+hai|kitna\\s+hai|batao|bata\\s+do|enti|entha|cheppu|ela\\s+undi)$|^(?:what'?s|what\\s+is|tell\\s+me)\\s+(?:the\\s+|today'?s\\s+|current\\s+|latest\\s+)?(?:(cricket score|match score|ipl score|live score|dollar rate|usd rate|gold rate|gold price|silver rate|silver price|petrol price|petrol rate|diesel price|diesel rate|sensex|nifty))(?:\\s+(?:today|now|right\\s+now))?$", "google $1$2 today", "score|rate|price|sensex|nifty"},
@@ -317,7 +320,7 @@ final class Hindi14 {
             {"^(?:upar|oopar)\\s+(?:scroll|scroll karo|karo|jao|kar do)$|^(?:upar|oopar)\\s+scroll\\s+(?:karo|kar do)$", "scroll up"},
             {"^(\\d+(?:\\.\\d+)?)\\s+(?:ka|ke|ki)\\s+(\\d+(?:\\.\\d+)?)\\s+(?:percent|pratishat|%)(?:\\s+(?:kitna|kitne|kya)\\s+(?:hai|hoga|he))?(?:\\s+batao)?$", "what is $2 percent of $1"},
             {"^(?:paas|pass|nazdeek|najdeek)\\s+(?:mein|me|main)\\s+(.+?)\\s+(?:dikhao|dikha do|batao|bata do|dhundo|dhoondo|khojo)$", "find $1 near me"},
-            {"^(.+?)\\s+(?:ke liye|tak|ko)\\s+(uber|ola|rapido)\\s+(?:book|bulao|mangao)" + DO + "$", "book an $2 to $1", "uber|ola|rapido"},
+            {"^(?:(?:mujhe|mereko|hume|humein)\\s+)?(.+?)\\s+(?:ke liye|tak|ko)\\s+(uber|ola|rapido)\\s+(?:book|bulao|mangao)" + DO + "$", "book an $2 to $1", "uber|ola|rapido"},
             {"^google\\s+(?:pe|par|mein|me)\\s+(?:search|dhundo|khojo)\\s+(?:karo|kar do)\\s+(.{3,})$", "search $1 on google"},
             {"^google\\s+(?:pe|par|mein|me)\\s+(.{3,}?)\\s+(?:search|dhundo|khojo)" + DO + "$", "search $1 on google"},
             {"^(?:meri|mere)\\s+notes?\\s+(?:padho|sunao|dikhao|batao)$", "read my notes"},

@@ -112,4 +112,23 @@ public class CoreCommandsOnPhoneTest {
         Automations.remove(ctx, id);
         assertTrue(Automations.find(ctx, id) == null);
     }
+
+    @Test public void anHourlyReminderStepsOnAndSurvivesARestart() throws Exception {
+        Context ctx = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        long now = System.currentTimeMillis();
+        String id = "test-every-" + now;
+        long first = Intervals.next(now, 60, java.util.TimeZone.getDefault());
+        AutomationStore.put(ctx, new org.json.JSONObject().put("id", id).put("text", "drink water").put("at", first).put("repeat", "every:60").put("createdAt", now));
+        org.json.JSONObject saved = AutomationStore.find(ctx, id);
+        assertNotNull(saved);
+        assertEquals("every:60", saved.getString("repeat"));
+        AutomationStore.afterFire(ctx, id); // as when it rings: it stays and moves on, never removed
+        org.json.JSONObject after = AutomationStore.find(ctx, id);
+        assertNotNull(after);
+        assertTrue(after.getLong("at") > first);
+        AutomationStore.rescheduleAll(ctx); // as after a restart: still there
+        assertNotNull(AutomationStore.find(ctx, id));
+        AutomationStore.remove(ctx, id);
+        assertTrue(AutomationStore.find(ctx, id) == null);
+    }
 }

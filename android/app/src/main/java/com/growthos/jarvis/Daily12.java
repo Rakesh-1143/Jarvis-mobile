@@ -48,6 +48,11 @@ final class Daily12 {
             + "|^(?:tum\\s+|aap\\s+|jarvis\\s+)?kya\\s+(?:kya\\s+)?(?:kar sakte ho|kar sakta hai|kar sakti ho|kar sakte hain|karte ho|kar lete ho)$"
             + "|^(?:nuvvu\\s+|meeru\\s+|jarvis\\s+)?(?:emi|em|emem|emi emi|enti|yemi|yem)\\s+(?:cheyagalavu|cheyyagalavu|cheyagalaru|cheyyagalaru|chestavu|chestav|chestaru)$");
 
+    /** "are you there", "can you hear me", "sun rahe ho", "vintunnava": a quick yes, with no network. */
+    private static final Pattern HERE = Pattern.compile("^(?:are you (?:there|listening|awake|with me)|you there|(?:can you )?hear me(?: now)?|do you hear me|are you hearing me"
+            + "|(?:kya\\s+)?(?:tum|aap)?\\s*(?:sun rahe ho|sun rahi ho|sun raha hai|sun rahe hain)(?:\\s+kya)?|(?:jarvis\\s+)?(?:hai kya|ho kya)"
+            + "|(?:nenu\\s+)?(?:vintunnava|vintunnara|vinipistunda|vinpistunda|unnava|unnara))$");
+
     /** {type, target, message} for {@link Everyday#parse}, or null. */
     static String[] parse(String t) {
         if (t == null || t.isEmpty()) return null;
@@ -57,6 +62,7 @@ final class Daily12 {
         if (ALARM_IN.matcher(t).matches()) return new String[]{"INFO", "daily12:alarm_in", ""};
         if ((t.contains("sleep") || t.contains("neend") || t.contains("nidra") || t.contains("padukovachu")) && SLEEP.matcher(t).matches()) return new String[]{"INFO", "daily12:sleep", ""};
         if (EXAMPLES.matcher(t).matches()) return new String[]{"INFO", "daily12:examples", ""};
+        if (HERE.matcher(t).matches()) return new String[]{"INFO", "daily12:here", ""};
         return null;
     }
 
@@ -69,6 +75,8 @@ final class Daily12 {
         String h = heard == null ? "" : heard.toLowerCase(Locale.ROOT);
         return !h.matches(".*\\b(?:jarvis|kalki)\\b.*");
     }
+
+    static final String HERE_ANSWER = "Yes Boss, I'm here and listening.";
 
     /** Six things to try, round 12 ones among them. */
     static final String EXAMPLES_ANSWER = "Boss, try these: start a stopwatch. Count down from 10. Set a pasta timer for 15 minutes. "
