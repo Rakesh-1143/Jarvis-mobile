@@ -805,12 +805,10 @@ final class CommandRunner {
                     return;
                 }
                 AppMatcher.App app = c.target.isEmpty() ? null : AppMatcher.match(c.target, apps);
-                if (!c.target.isEmpty() && app == null && !c.target.matches("(?:google|web|internet)")) {
-                    s.remember(heard, "app not found: " + c.target);
-                    s.say("Boss, I could not find " + c.target + ". That application is not installed.", s::endInteraction);
-                    return;
-                }
-                final String query = c.message;
+                // "search hotels in goa": Goa is no app on the phone, so the web gets the whole search instead of an error.
+                final boolean noApp = !c.target.isEmpty() && app == null && !c.target.matches("(?:google|web|internet)");
+                if (noApp) s.remember(heard, "app not found: " + c.target);
+                final String query = noApp ? c.message + " in " + c.target : c.message;
                 // Which app: the one named ("... on WhatsApp"), else the one on screen, else the web.
                 String pkg = app != null ? app.packageName : c.target.isEmpty() ? fg : null;
                 String where = app != null ? app.label : pkg != null ? s.appLabel(pkg) : "Google";
