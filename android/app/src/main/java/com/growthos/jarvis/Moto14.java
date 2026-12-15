@@ -113,6 +113,7 @@ final class Moto14 {
             + "|^(?:bright|full|max)\\s+(?:torch|flashlight)(?:\\s+(?:on|please))?$|^(?:torch|flashlight)\\s+(?:full|tez|zyada|jyada|poori|puri)\\s+(?:karo|kar do|kardo)$|^(?:torch|flashlight)\\s+(?:ekkuva|ekkuva cheyi|full cheyi)$");
 
     static String[] parse(String t) {
+        String[] care = CareLine.parse(t); if (care != null) return care; // "i want to die": kind words and the 14416 line, before anything else
         if (t == null || t.isEmpty()) return null;
         if (t.contains("alarm")) { String[] a = repeatingAlarm(t); if (a != null) return a; }
         String[] sos = EmergencyDial.parse(t); if (sos != null) return sos; // "call an ambulance", "police ko call karo": the dialer at once
@@ -168,6 +169,7 @@ final class Moto14 {
         if (what.equals("status")) { s.remember(heard, "phone status " + payload); s.say(PhoneStatus14.answer(s, payload), done); return; }
         if (what.equals("free")) { FreeAnswers.run(s, heard, payload, done); return; }
         if (what.equals("sos")) { EmergencyDial.run(s, heard, payload, done); return; }
+        if (what.equals("care")) { CareLine.run(s, heard, done); return; }
         if (what.equals("appupdate")) { AppUpdate.run(s, heard, payload, done); return; }
         if (what.equals("update")) { SystemUpdate.run(s, heard, done); return; }
         if (what.equals("timedphoto")) { TimedPhoto.run(s, heard, payload, done); return; }

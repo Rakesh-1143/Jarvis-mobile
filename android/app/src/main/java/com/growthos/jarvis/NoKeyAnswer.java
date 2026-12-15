@@ -53,9 +53,29 @@ final class NoKeyAnswer {
         catch (java.io.UnsupportedEncodingException e) { return null; }
     }
 
+    private static final String[][] MOODS = {
+            {"^i(?:'m| am)\\s+(?:so\\s+|very\\s+|really\\s+)?bored$|^i\\s+have\\s+nothing\\s+to\\s+do$", "Let's fix that, Boss. Say: tell me a joke, or play some music, or open YouTube."},
+            {"^i(?:'m| am)\\s+(?:so\\s+|very\\s+|really\\s+)?(?:hungry|starving)$", "Say: order biryani on Swiggy, or find restaurants near me, Boss."},
+            {"^i\\s+(?:can't|cannot|cant)\\s+sleep$|^i\\s+have\\s+insomnia$|^(?:i(?:'m| am)\\s+)?not\\s+(?:able|getting)\\s+to\\s+sleep$", "Try slow breathing, Boss: in for four, out for six, and keep the screen away. Say: play rain sounds, and I'll put them on."},
+            {"^i(?:'m| am)\\s+(?:feeling\\s+)?(?:so\\s+|very\\s+|really\\s+|a\\s+bit\\s+)?(?:sad|low|down|lonely|upset|depressed)$|^i\\s+feel\\s+(?:so\\s+|very\\s+|really\\s+)?(?:sad|low|down|lonely|upset)$", "I'm sorry you're feeling low, Boss. Talking to someone you trust often helps; say call and their name. Or say: play some calm music."},
+            {"^i(?:'m| am)\\s+(?:feeling\\s+)?(?:so\\s+|very\\s+|really\\s+|a\\s+bit\\s+)?(?:stressed|anxious|tense|worried|overwhelmed)(?:\\s+out)?$", "Let's slow down a minute, Boss. Breathe in for four, hold for four, out for six. Say: play relaxing music, if that helps."},
+            {"^i\\s+have\\s+(?:a\\s+)?(?:headache|head ache)$|^my\\s+head\\s+(?:hurts|is paining)$", "Sorry, Boss. Some water and a break from the screen can help. If it's bad or keeps coming back, please see a doctor."},
+            {"^i(?:'m| am)\\s+(?:home|back|back home)$", "Welcome back, Boss."},
+            {"^i(?:'m| am)\\s+(?:at\\s+the\\s+gym|working\\s+out|going\\s+for\\s+a\\s+(?:run|walk))$", "Have a good one, Boss. Say: start a stopwatch, or play workout music."}};
+
+    /** A short, kind answer for how the user feels ("i'm bored", "i can't sleep") when there's no AI key, or null. Plain Java (unit-tested). */
+    static String mood(String heard) {
+        if (heard == null) return null;
+        String t = heard.toLowerCase(java.util.Locale.ROOT).replaceAll("[?.!,]+", " ").replaceAll("\\s+", " ").trim();
+        for (String[] m : MOODS) if (t.matches(m[0])) return m[1];
+        return null;
+    }
+
     /** The no-key path for a request Jarvis didn't understand. Main thread. */
     static void handle(WakeWordService s, String heard) {
         boolean ready = GeminiClient.online(s) && !s.phoneLocked();
+        String feel = mood(heard);
+        if (feel != null) { s.remember(heard, "mood answer (no AI key)"); s.say(feel, s::endInteraction); return; }
         String tr = ready ? translateLink(heard) : null;
         if (tr != null) { // "translate hello to hindi": Google Translate (its app opens the link where installed)
             s.remember(heard, "opened Google Translate (no AI key)");
