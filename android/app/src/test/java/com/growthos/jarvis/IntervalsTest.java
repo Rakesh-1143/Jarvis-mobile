@@ -58,4 +58,13 @@ public class IntervalsTest {
         assertEquals(VoiceCommand.Type.REMINDER_DELETE, c.type);
         assertEquals("drink water", c.target);
     }
+
+    @Test public void hindiAndTelugu() {
+        for (String[] t : new String[][]{{"har ek ghante mein paani peene ki yaad dilana", "handy:every:1 hour", "paani peene"},
+                {"har do ghante yaad dilana paani peena", "handy:every:2 hours", "paani peena"},
+                {"prathi ganta neellu tagali ani gurtu cheyyi", "handy:every:1 hour", "neellu tagali"}}) {
+            VoiceCommand c = VoiceCommand.parse(t[0]);
+            assertEquals(t[0], t[1] + "|" + t[2], c.target + "|" + c.message);
+        }
+    }
 }
