@@ -427,6 +427,7 @@ final class Phrasings {
             {"^(?:what(?:'s| is) (?:the )?)?(?:share|stock) price (?:of )?([a-z][a-z .&]+)$|^(?:what(?:'s| is) )?([a-z][a-z .&]+?) (?:share|stock) price(?: today)?$", "google $1$2 share price"},
             {"^(?:what is today special|what(?:'s| is) special (?:about )?today|what day is today special|is today a special day)$", "google what is special about today"},
             {"^(?:aaj ka |today'?s |what is today'?s )?(?:panchang|panchangam|tithi)(?: today| aaj| batao)?$|^what is the date today in (?:the )?(?:hindi|hindu|telugu) calendar$|^ivala tithi enti$", "google today's panchang"},
+            {"^pay ([a-z]+(?: [a-z]+)?) (?:rs |rupees )?(\\d+)(?: rupees| rs)? (?:on|using|via|through|with|by) (?:phonepe|phone pe|gpay|g pay|google pay|paytm|upi|bhim)$", "send $2 rupees to $1"},
             {"^(?:what are your features|what features do you have|(?:list|tell me)(?: all)? your features|(?:show|tell) me what you can do|how (?:do|can|should) i use you|what do you know how to do)$", "what can you do"},
             {"^remind me\\s+(?:at|during|after)\\s+lunch(?:\\s*time)?\\s+to\\s+(.+)$", "remind me at 1 pm to $1"},
             {"^remind me\\s+(?:at|during|after)\\s+dinner(?:\\s*time)?\\s+to\\s+(.+)$", "remind me at 8 pm to $1"},

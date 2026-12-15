@@ -119,6 +119,7 @@ final class Moto14 {
         String[] sos = EmergencyDial.parse(t); if (sos != null) return sos; // "call an ambulance", "police ko call karo": the dialer at once
         String[] busy = BusyReply.parse(t); if (busy != null) return busy; // "reject and send a message", "busy hoon bolo"
         String[] lang = AnswerLanguage.parse(t); if (lang != null) return lang; // "speak in hindi", "telugu lo matladu"
+        String[] nt = NoTrade.parse(t); if (nt != null) return nt; // "buy 10 reliance shares": refused, the step stays yours
         String[] cb = CallBits.parse(t); if (cb != null) return cb; // "block the last caller", "record this call", "how long has my phone been on"
         String[] md = MonthDays.parse(t); if (md != null) return md; // "how many days in february"
         String[] fq = FactsAndQuotes.parse(t); if (fq != null) return fq; // "tell me a fun fact", "quote of the day" (no internet needed)
@@ -204,6 +205,7 @@ final class Moto14 {
         if (what.equals("place")) { s.remember(heard, "place reminder: needs a time"); s.say(PlaceReminder.words(payload), done); return; }
         if (what.equals("data")) { DataUsage.run(s, heard, payload, done); return; }
         if (what.equals("usage")) { AppUsage.run(s, heard, payload, done); return; }
+        if (what.equals("notrade")) { s.remember(heard, "refused a trade or bet"); s.say(NoTrade.WORDS, done); return; }
         if (what.equals("callrecord")) { s.remember(heard, "call recording"); s.say(CallBits.RECORD_WORDS, done); return; }
         if (what.equals("uptime")) { s.remember(heard, "phone uptime"); s.say(CallBits.uptime(android.os.SystemClock.elapsedRealtime()), done); return; }
         if (what.equals("blocked")) {
