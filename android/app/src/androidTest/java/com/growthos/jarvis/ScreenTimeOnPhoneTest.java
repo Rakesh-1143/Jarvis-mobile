@@ -67,4 +67,18 @@ public class ScreenTimeOnPhoneTest {
         SystemClock.sleep(1500);
         shell("input keyevent KEYCODE_HOME");
     }
+
+    @Test public void settingsPagesForPhoneFeaturesOpen() throws Exception {
+        assertTrue("moto14:page".equals(Moto14.parse("is my phone secure")[1]));
+        String[] actions = {android.provider.Settings.ACTION_DISPLAY_SETTINGS, android.provider.Settings.ACTION_CAPTIONING_SETTINGS,
+                Intent.ACTION_POWER_USAGE_SUMMARY, android.provider.Settings.ACTION_SETTINGS};
+        for (String a : actions) Log.i("JarvisPhoneTest", a + " opens=" + (new Intent(a).resolveActivity(ctx.getPackageManager()) != null));
+        assertNotNull("Settings doesn't open", new Intent(android.provider.Settings.ACTION_SETTINGS).resolveActivity(ctx.getPackageManager()));
+        String words = PhonePages.secureWords(true, android.os.Build.VERSION.SECURITY_PATCH, android.os.Build.VERSION.RELEASE);
+        Log.i("JarvisPhoneTest", "security: " + words);
+        assertTrue(words, words.startsWith("Boss, your screen lock is on"));
+        ctx.startActivity(new Intent(android.provider.Settings.ACTION_CAPTIONING_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        SystemClock.sleep(1500);
+        shell("input keyevent KEYCODE_HOME");
+    }
 }
