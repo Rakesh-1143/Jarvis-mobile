@@ -85,7 +85,7 @@ final class Spoken {
             {"^(?:ee|aa)\\s+(?:e-?mail|mail)\\s+(?:motham\\s+|full\\s+|anthaa\\s+)?" + READ + "$", "read this mail"},
             {"^(first|second|third|fourth|fifth|okati|modati|rendo|rendu|moodo|mudo|nalugo|aido)\\s+(?:e-?mail|mail)\\s+(?:open\\s+" + DO + "|terichu|teruvu|open|" + READ + ")$", "open the $1 mail"},
             {"^(.+?)\\s+(?:nundi|nunchi|di|dhi)\\s+(?:vachina\\s+)?(?:e-?mail|mail)\\s+(?:open\\s+" + DO + "|terichu|teruvu|open|" + READ + ")$", "open the mail from $1"},
-            {"^(.+?)\\s+" + TO + "\\s+(uber|ola|rapido)\\s+(?:book\\s+" + DO + "|pilu|pilavu)$", "book an $2 to $1"},
+            {"^(?:(?:naaku|naku|maaku|maku)\\s+)?(.+?)\\s+" + TO + "\\s+(uber|ola|rapido)\\s+(?:book\\s+" + DO + "|pilu|pilavu)$", "book an $2 to $1"},
             {"^(.+?)\\s+" + TO + "\\s+(?:cab|taxi|auto)\\s+(?:book\\s+" + DO + "|pilu|pilavu)$", "book a cab to $1"},
             {"^(swiggy|zomato|amazon|flipkart|blinkit|zepto|instamart|bigbasket|myntra)\\s+lo\\s+(.+?)\\s+(?:order\\s+" + DO + "|konu|konali|order)$", "order $2 from $1"},
             {"^(.+?)\\s+wi-?fi\\s+(?:ki\\s+)?connect\\s+" + DO + "$", "connect to $1 wifi"},

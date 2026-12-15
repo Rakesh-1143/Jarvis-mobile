@@ -318,7 +318,7 @@ final class Hindi14 {
             {"^(?:upar|oopar)\\s+(?:scroll|scroll karo|karo|jao|kar do)$|^(?:upar|oopar)\\s+scroll\\s+(?:karo|kar do)$", "scroll up"},
             {"^(\\d+(?:\\.\\d+)?)\\s+(?:ka|ke|ki)\\s+(\\d+(?:\\.\\d+)?)\\s+(?:percent|pratishat|%)(?:\\s+(?:kitna|kitne|kya)\\s+(?:hai|hoga|he))?(?:\\s+batao)?$", "what is $2 percent of $1"},
             {"^(?:paas|pass|nazdeek|najdeek)\\s+(?:mein|me|main)\\s+(.+?)\\s+(?:dikhao|dikha do|batao|bata do|dhundo|dhoondo|khojo)$", "find $1 near me"},
-            {"^(.+?)\\s+(?:ke liye|tak|ko)\\s+(uber|ola|rapido)\\s+(?:book|bulao|mangao)" + DO + "$", "book an $2 to $1", "uber|ola|rapido"},
+            {"^(?:(?:mujhe|mereko|hume|humein)\\s+)?(.+?)\\s+(?:ke liye|tak|ko)\\s+(uber|ola|rapido)\\s+(?:book|bulao|mangao)" + DO + "$", "book an $2 to $1", "uber|ola|rapido"},
             {"^google\\s+(?:pe|par|mein|me)\\s+(?:search|dhundo|khojo)\\s+(?:karo|kar do)\\s+(.{3,})$", "search $1 on google"},
             {"^google\\s+(?:pe|par|mein|me)\\s+(.{3,}?)\\s+(?:search|dhundo|khojo)" + DO + "$", "search $1 on google"},
             {"^(?:meri|mere)\\s+notes?\\s+(?:padho|sunao|dikhao|batao)$", "read my notes"},
