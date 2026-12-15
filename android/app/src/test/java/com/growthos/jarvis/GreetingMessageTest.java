@@ -22,4 +22,12 @@ public class GreetingMessageTest {
         assertEquals("SEND_MESSAGE|ravi|", said("send ravi a message"));
         assertEquals("SEND_MESSAGE|ravi|good night", said("send good night to ravi"));
     }
+
+    @Test public void hindiTeluguAndGroups() {
+        assertEquals("SEND_MESSAGE|ravi|happy birthday", said("ravi ko happy birthday wish karo"));
+        assertEquals("SEND_MESSAGE|ravi|happy birthday", said("ravi ki happy birthday cheppu"));
+        assertEquals("SEND_MESSAGE|family group|good morning", said("family group mein good morning bhejo"));
+        assertEquals("SEND_MESSAGE|the family group|hi", said("send hi to everyone in the family group"));
+        assertEquals("SEND_MESSAGE|ravi|\u2764\ufe0f", said("send a heart to ravi"));
+    }
 }
