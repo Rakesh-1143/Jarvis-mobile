@@ -133,6 +133,7 @@ final class Moto14 {
         String[] appUpd = AppUpdate.parse(t); if (appUpd != null) return appUpd; // "update whatsapp", "update my apps"
         String[] timed = TimedPhoto.parse(t); if (timed != null) return timed; // "take a selfie in 3 seconds"
         String[] cook = CookTimer.parse(t); if (cook != null) return cook; // "set a timer for pasta", "maggi timer"
+        String[] news = NewFeatures.parse(t); if (news != null) return news; // "what's new in jarvis"
         String[] fix = FixIt.parse(t); if (fix != null) return fix; // "wifi is not working", "my internet is slow"
         String[] food = FoodOrder.parse(t); if (food != null) return food; // "order biryani", "khana order karo"
         String[] fest = Festivals.parse(t); if (fest != null) return fest; // "how many days until diwali", "holi kab hai"
@@ -177,6 +178,7 @@ final class Moto14 {
         if (what.equals("update")) { SystemUpdate.run(s, heard, done); return; }
         if (what.equals("timedphoto")) { TimedPhoto.run(s, heard, payload, done); return; }
         if (what.equals("song")) { SongSearch.run(s, heard, done); return; }
+        if (what.equals("newfeatures")) { s.remember(heard, "what's new"); s.say(NewFeatures.WORDS, done); return; }
         if (what.equals("fix")) { FixIt.run(s, heard, payload, done); return; }
         if (what.equals("food")) { FoodOrder.run(s, heard, payload, done); return; }
         if (what.equals("fest")) { s.remember(heard, "days until " + payload); s.say(Festivals.words(payload, System.currentTimeMillis()), done); return; }
