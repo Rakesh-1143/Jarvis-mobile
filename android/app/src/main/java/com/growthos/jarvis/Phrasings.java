@@ -72,6 +72,7 @@ final class Phrasings {
             {"^ask\\s+(?!google|jarvis|kalki|gemini|chatgpt|chat gpt|claude|cloud|meta ai|perplexity|copilot|grok|deepseek|siri|alexa|me\\b|him\\b|her\\b|them\\b|us\\b)([a-z]+(?:\\s+[a-z]+)?)\\s+(when|where|what time|why|how long)\\s+(?:he|she|they)(?:'s|\\s+is|'re|\\s+are)\\s+(.+)$", "message $1 saying $2 are you $3"},
             {"^ask\\s+(?!google|jarvis|kalki|gemini|chatgpt|chat gpt|claude|cloud|meta ai|perplexity|copilot|grok|deepseek|siri|alexa|me\\b|him\\b|her\\b|them\\b|us\\b)([a-z]+(?:\\s+[a-z]+)?)\\s+(what|where|when|how)\\s+to\\s+(.+)$", "message $1 saying $2 should i $3"},
             {"^ask\\s+(?!google|jarvis|kalki|gemini|chatgpt|chat gpt|claude|cloud|meta ai|perplexity|copilot|grok|deepseek|siri|alexa|me\\b|him\\b|her\\b|them\\b|us\\b)([a-z]+(?:\\s+[a-z]+)?)\\s+to\\s+(.+)$", "message $1 saying please $2"},
+            {"^(?:take|make|start|do)\\s+(?:a\\s+)?screen\\s+(?:recording|record|video)$|^(?:screen\\s+recording)\\s+(?:start\\s+karo|chalu\\s+karo|on\\s+karo|start\\s+cheyi)$", "record the screen"},
             // "show me my day", "how does my day look": the day's briefing.
             {"^(?:show|tell)\\s+(?:me\\s+)?my\\s+day$|^how\\s+does\\s+my\\s+day\\s+look(?:\\s+like)?(?:\\s+today)?$|^how(?:'s| is)\\s+my\\s+day\\s+looking$", "what's my day look like"},
             // "show me my calendar", "show me my missed calls": the same as "show my ...", not an app called "me my calendar".
