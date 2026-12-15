@@ -186,4 +186,31 @@ public final class AgentRules {
         String s = t == null ? "" : t.toLowerCase(Locale.ROOT).replaceAll("[.!?,]+", " ").replaceAll("\\s+", " ").trim();
         return s.replaceFirst("^(?:hey\\s+)?(?:jarvis|kalki)\\s+", "").replaceFirst("^(?:please|can you|ok|okay)\\s+", "");
     }
+
+    // ---------- what the Stop button shows while a job runs ----------
+
+    /**
+     * The short line on the Stop button while the agent works, so the owner can watch each step: "Step 3: tapping Search".
+     * Typed words are shown only as "typing", because they may be private. Never more than about 40 characters.
+     */
+    public static String caption(int step, String action, String label, String direction) {
+        String a = action == null ? "" : action.trim().toLowerCase(Locale.ROOT);
+        String l = label == null ? "" : redact(label.replaceAll("\\s+", " ").trim());
+        if (l.length() > 22) l = l.substring(0, 21).trim() + "…";
+        String what;
+        switch (a) {
+            case "tap": what = l.isEmpty() ? "tapping" : "tapping " + l; break;
+            case "long_press": what = l.isEmpty() ? "pressing and holding" : "holding " + l; break;
+            case "type": what = "typing"; break;
+            case "scroll": what = "scrolling " + (direction != null && direction.matches("down|up|left|right") ? direction : "down"); break;
+            case "back": what = "going back"; break;
+            case "home": what = "going home"; break;
+            case "open_app": what = l.isEmpty() ? "opening an app" : "opening " + l; break;
+            case "wait": what = "waiting for the screen"; break;
+            case "ask": what = "asking you"; break;
+            case "done": what = "done"; break;
+            default: what = "looking at the screen";
+        }
+        return step <= 0 ? what.substring(0, 1).toUpperCase(Locale.ROOT) + what.substring(1) : "Step " + step + ": " + what;
+    }
 }

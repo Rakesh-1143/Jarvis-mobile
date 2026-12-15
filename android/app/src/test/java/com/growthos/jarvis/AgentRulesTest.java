@@ -75,4 +75,15 @@ public class AgentRulesTest {
         assertTrue(AgentRules.isStop("hey jarvis stop now"));
         assertFalse(AgentRules.isStop("stop listening"));
     }
+
+    @Test public void stopButtonShowsEachStep() {
+        assertEquals("Step 3: tapping Search", AgentRules.caption(3, "tap", "Search", ""));
+        assertEquals("Step 1: opening Amazon", AgentRules.caption(1, "open_app", "Amazon", ""));
+        assertEquals("Step 2: scrolling down", AgentRules.caption(2, "scroll", "", "sideways"));
+        assertEquals("Step 4: typing", AgentRules.caption(4, "type", "my secret words", ""));
+        assertEquals("Looking at the screen", AgentRules.caption(0, "", "", ""));
+        assertEquals("Step 5: tapping Call [number]", AgentRules.caption(5, "tap", "Call 98765 43210", ""));
+        assertTrue(AgentRules.caption(6, "tap", "A very long button label that goes on and on", "").length() <= 40);
+        assertEquals("Step 7: asking you", AgentRules.caption(7, "ask", "", ""));
+    }
 }

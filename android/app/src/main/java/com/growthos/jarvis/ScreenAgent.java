@@ -459,6 +459,7 @@ final class ScreenAgent implements VoiceBus.Handler {
 
     private static void next(Job j) {
         if (!alive(j)) return;
+        caption(AgentRules.caption(0, "", "", ""));
         if (locked(WhatsAppSender.service())) { finish(j, "Boss, the phone is locked, so I stopped."); return; }
         if (j.chain != null) { chainNext(j); return; }
         if (j.steps >= MAX_STEPS || SystemClock.elapsedRealtime() - j.startedAt > MAX_MS) {
@@ -552,6 +553,8 @@ final class ScreenAgent implements VoiceBus.Handler {
         if (say.length() > 300) say = say.substring(0, 300);
         AccessibilityNodeInfo node = id >= 1 && id <= snap.nodes.size() ? snap.nodes.get(id - 1) : null;
         String label = node == null ? "" : snap.labels.get(id - 1);
+        caption(AgentRules.caption(j.steps, action, action.equals("open_app") ? text : label, dir));
+        if (node != null && (action.equals("tap") || action.equals("long_press"))) highlight(node);
         switch (action) {
             case "done": learn(j, true); finish(j, say.isEmpty() ? "Done, Boss." : say); return;
             case "fail": learn(j, false); finish(j, say.isEmpty() ? "Boss, I couldn't do that." : say); return;
@@ -799,6 +802,44 @@ final class ScreenAgent implements VoiceBus.Handler {
         lp.gravity = Gravity.START | Gravity.CENTER_VERTICAL;
         lp.x = (int) (4 * dp);
         try { wm(s).addView(t, lp); pill = t; } catch (Exception ex) { ErrorLog.ignored("ScreenAgent.showPill", ex); }
+    }
+
+    /** Puts the current step on the Stop button, so the owner can watch what Jarvis is doing. */
+    private static void caption(String what) {
+        main.post(() -> { View v = pill; if (v instanceof TextView) ((TextView) v).setText("■ Stop KALKI\n" + what); });
+    }
+
+    private static View mark;
+
+    /** A green outline, for under a second, around the button Jarvis is about to tap. Touches pass through it. */
+    private static void highlight(AccessibilityNodeInfo node) {
+        WhatsAppSender s = WhatsAppSender.service();
+        if (s == null) return;
+        Rect r = new Rect();
+        node.getBoundsInScreen(r);
+        if (r.width() <= 0 || r.height() <= 0) return;
+        main.post(() -> {
+            removeMark();
+            float dp = s.getResources().getDisplayMetrics().density;
+            View box = new View(s);
+            GradientDrawable bg = new GradientDrawable();
+            bg.setColor(0x2200C853);
+            bg.setStroke((int) (3 * dp), 0xFF00C853);
+            bg.setCornerRadius(8 * dp);
+            box.setBackground(bg);
+            WindowManager.LayoutParams lp = overlayParams(r.width(), r.height(), WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE);
+            lp.x = r.left;
+            lp.y = r.top;
+            try { wm(s).addView(box, lp); mark = box; } catch (Exception ex) { ErrorLog.ignored("ScreenAgent.highlight", ex); }
+            main.postDelayed(ScreenAgent::removeMark, 900);
+        });
+    }
+
+    private static void removeMark() {
+        View v = mark;
+        mark = null;
+        WhatsAppSender s = WhatsAppSender.service();
+        if (v != null && s != null) try { wm(s).removeView(v); } catch (Exception ex) { ErrorLog.ignored("ScreenAgent.removeMark", ex); }
     }
 
     private static void hidePill() {
