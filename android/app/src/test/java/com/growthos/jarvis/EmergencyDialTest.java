@@ -59,4 +59,15 @@ public class EmergencyDialTest {
         assertEquals("ALARM|07:00|", w("do me a favour and set an alarm for 7"));
         assertEquals("CALL|amma|", w("do me a favor and call amma"));
     }
+
+    @Test public void askSomeoneSomething() {
+        String[][] c = {{"ask ravi if he's coming", "ravi|are you coming"}, {"ask amma if she can pick me up", "amma|can you pick me up"},
+                {"ask ravi if he wants tea", "ravi|do you want tea"}, {"ask ravi if he has the keys", "ravi|do you have the keys"},
+                {"ask amma if she has eaten", "amma|have you eaten"}, {"ask ravi what time he's coming", "ravi|what time are you coming"},
+                {"ask amma what to buy", "amma|what should i buy"}, {"ask ravi kumar to send the file", "ravi kumar|please send the file"}};
+        for (String[] x : c) assertEquals(x[0], "SEND_MESSAGE|" + x[1], w(x[0]));
+        assertEquals("ASK_APP|claude|write a poem", w("ask cloud to write a poem"));
+        assertEquals("ASK_APP|chatgpt|write a poem", w("ask chatgpt to write a poem"));
+        assertEquals(VoiceCommand.Type.UNKNOWN, VoiceCommand.parse("ask me later").type);
+    }
 }
