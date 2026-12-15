@@ -78,14 +78,17 @@ final class VoiceUnlock {
         try { KeyStore ks = KeyStore.getInstance("AndroidKeyStore"); ks.load(null); ks.deleteEntry(ALIAS); } catch (Exception ex) { ErrorLog.ignored("VoiceUnlock.clearSecret", ex); }
     }
 
-    /** True if any of the recognizer's guesses is the secret password. */
+    /** How many of the recognizer's guesses may be the password: the lower ones are often far off, so more would be easier to fool. */
+    static final int SECRET_GUESSES = 3;
+
+    /** True if one of the recognizer's top guesses is the secret password. */
     static boolean checkSecret(Context c, List<String> guesses) {
         SharedPreferences p = prefs(c);
         String salt = p.getString(KEY_SALT, null), want = p.getString(KEY_HASH, null);
         if (salt == null || want == null) return false;
         try {
             byte[] s = unb64(salt), w = unb64(want);
-            for (String g : guesses) {
+            for (String g : guesses.subList(0, Math.min(SECRET_GUESSES, guesses.size()))) {
                 if (g == null) continue;
                 String n = stripPreamble(normalize(g));
                 if (!n.isEmpty() && MessageDigest.isEqual(hash(n, s), w)) return true;

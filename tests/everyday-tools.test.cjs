@@ -28,3 +28,14 @@ assert.equal(T.detectEverydayTool('play believer on youtube'), 'youtubeSearch');
 assert.match(T.runLocalTool('youtubeSearch', 'play believer on youtube').url, /search_query=believer$/);
 assert.match(T.runLocalTool('youtubeSearch', 'youtube song kesariya').url, /search_query=kesariya$/);
 console.log('everyday tools explicit-request tests passed');
+
+// "set a timer for 5 minutes" runs, the same as "start a timer for 5 minutes".
+assert.equal(T.explicit('set a timer for 5 minutes', 'timer'), true);
+assert.equal(T.explicit('my old alarm clock is broken', 'timer'), false);
+
+// The interaction brain answers questions instead of asking "who should I message?".
+const brain = require('../backend/interaction-brain.js');
+assert.equal(brain.clarificationFor('How do I send money abroad safely'), null);
+assert.equal(brain.clarificationFor('Can you send me a recipe for biryani'), null);
+assert.equal(brain.clarificationFor('send a message').code, 'MISSING_RECIPIENT');
+console.log('timer and question tests passed');

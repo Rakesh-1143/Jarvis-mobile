@@ -10,6 +10,7 @@ Say *"after 10 minutes send a WhatsApp message to Ravi saying hi"* and Jarvis se
 | Clock time | "at 5 pm send a message to Ravi saying happy birthday", "tonight at 9 send good night to Amma", "tomorrow at 9 am message Ravi saying all the best", "tomorrow morning send good morning to Amma", "at 5:30 …" (the next 5:30, morning or evening) |
 | Telugu | "10 nimishala tarvata ravi ki hi ani message pampu", "ara ganta tarvata …", "2 gantala tarvata …", "sayantram 5 gantalaki …", "repu udayam 9 ki amma ki good morning ani message pampu" |
 | Explicit | "schedule a WhatsApp message to Ravi saying I'll call you at 5 pm" (with "schedule", a time at the end always means *when*) |
+| Repeating | "every day at 9 send good morning to Amma", "send good morning to Amma every day at 9 am", "every Monday at 10 send the report reminder to Ravi", "every weekday at 8 message Ravi saying leaving home", "every weekend at 10 …", "prati roju 9 ki amma ki good morning ani message pampu" |
 | Manage | "list my scheduled messages", "do I have any pending messages", "scheduled messages chupinchu", "cancel the message to Ravi", "ravi ki message pampoddu", "cancel all scheduled messages" |
 
 A time **inside the words** stays part of the message and is sent now as usual: *"send a message to Ravi saying I'll come in 10 minutes"*.
@@ -22,10 +23,26 @@ A time **inside the words** stays part of the message and is sent now as usual: 
 4. **Sending** (`ScheduledSender`).
    - A heads-up notification *"Sending your WhatsApp message to Ravi in 10 seconds"* with **Cancel**, and Jarvis says it (never the words, others may hear).
    - In a call or talking to Jarvis: waits and retries every 30 seconds.
-   - Screen off: turns it on. Lock screen without a PIN, or kept open by Smart Lock: dismissed. **Locked with a PIN or fingerprint**: Android does not let any app open WhatsApp there, so Jarvis shows *"Unlock to send to Ravi"* and sends right after you unlock (up to 30 minutes, then "tap to send").
+   - Screen off: turns it on. Lock screen without a PIN, or kept open by Smart Lock: dismissed. **Locked with a PIN or fingerprint**: see "Sending while the phone is locked" below.
    - Opens the WhatsApp chat with the words typed; Jarvis control (accessibility) presses Send only when the message box holds exactly those words (the same safety as voice messages).
    - Result: a "Sent to Ravi" notification, or "Not sent to Ravi: tap to send" which opens the chat with the words ready. A phone that was locked goes back to the home screen and locks again.
-5. **Failures handled**: WhatsApp not installed; Jarvis control off (a tap-to-send notification instead); contact not found or ambiguous (asked at setup time); a payment app opened (Jarvis control turns itself off as before, the message falls back to tap-to-send); phone locked; phone off at that time.
+5. **Failures handled**: WhatsApp not installed; Jarvis control off (sent as a reply to that person's WhatsApp notification when there is one, after the same 10-second Cancel countdown; otherwise a tap-to-send notification); contact not found or ambiguous (asked at setup time); a payment app opened (Jarvis control turns itself off as before, the message falls back to tap-to-send); phone locked; phone off at that time.
+
+## Sending while the phone is locked
+
+Android lets no app open WhatsApp behind a PIN, pattern or fingerprint lock, and Jarvis never stores or types your PIN for this. So when a message is due on a locked phone, Jarvis tries, in order:
+
+1. **Reply from the lock screen**: if that person has a WhatsApp notification on the phone (a one-to-one chat whose title is exactly the contact's name, never a group), the message is sent through its Reply box, with nothing unlocked. Needs notification access.
+2. **Unlock to send**: the screen turns on with "Send WhatsApp message to Ravi?" over the lock screen (full-screen notification). One fingerprint touch, or "Unlock and send", and it goes at once. The words are not shown on the lock screen.
+3. **On your next unlock**, up to 30 minutes later; after that it becomes "Not sent: tap to send", never a surprise late message.
+
+For no touch at all, let Smart Lock (or Extend Unlock) keep the phone unlocked when safe: trusted devices (watch, earbuds), trusted places, or on-body detection where the phone has it. Then Jarvis sends by itself.
+
+## When it doesn't send
+
+Jarvis setup → **Scheduled WhatsApp messages** shows every requirement (WhatsApp, Jarvis control on *and running*, alarms & reminders, battery unrestricted, notification access, full-screen notifications, screen lock) and a step-by-step log of the last messages (time came, the lock and control state, which step was taken, sent or the exact reason it wasn't). "Copy this log" puts it on the clipboard; it is also in `adb logcat -s KalkiWaLater`. The words of messages are never logged.
+
+A message whose time came is kept on disk until it is sent or reported, so if Android stops Jarvis in the middle (common on Motorola), it carries on when Jarvis control reconnects or the phone restarts.
 
 ## For it to work fully by itself
 
@@ -33,6 +50,15 @@ A time **inside the words** stays part of the message and is sent now as usual: 
 - Allow **Alarms & reminders** for Jarvis, and set battery to **Unrestricted** (already asked by Jarvis setup).
 - To send while the phone is in your pocket and locked, the phone must not need a PIN at that moment (no PIN, or Smart Lock "on-body detection"). Otherwise it is sent the moment you unlock.
 
+## Repeating messages
+
+*"Every day at 9 send good morning to Amma"* sends it every day, each time exactly like a one-time message: the contact must be exactly one person (Jarvis asks otherwise), it is read back (*"Boss, every day at 9:00 AM I'll send good morning to Amma on WhatsApp, starting tomorrow at 9:00 AM. Okay?"*) and saved only after a clear yes, never from the lock screen, and every time it fires there is the 10-second countdown with **Cancel**.
+
+- **Repeats**: every day (also "every morning", "daily", "prati roju"), every Monday … Sunday, every weekday (Monday to Friday) and every weekend. "At 9" with no AM/PM means 9 AM, "at 5" means 5 PM (7 to 11 are mornings); a day part decides it ("every night at 10"). No time: 9 AM, or the day part's time.
+- **Each time** (`RepeatingMessages`, plain Java, unit-tested): the message is sent once, and the next time is saved the moment it fires, before sending. So a send that fails, is cancelled from the countdown ("this time's message is cancelled; it will still go every day at 9 AM") or is cut short by Android never ends the series.
+- **Phone off**: a repeat missed by at most 15 minutes is still sent; an older one gives one "Not sent: tap to send" notification and then waits for its next time. Never a burst of catch-up sends.
+- **List and cancel**: "list my scheduled messages" says *"To Amma, every day at 9:00 AM (next: tomorrow at 9:00 AM): good morning."* "Cancel the good morning message to Amma", "stop the daily message to Amma", "stop sending good morning to Amma" or "cancel the message to Amma" stop the whole series (including one counting down right now). A repeating message counts as one of the 20 that can wait.
+
 ## Not in this version
 
-Repeating messages ("every day at 9 send good morning to Amma"), groups, and messages to numbers that aren't contacts.
+Groups, and messages to numbers that aren't contacts.

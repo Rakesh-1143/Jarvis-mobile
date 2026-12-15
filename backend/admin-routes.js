@@ -25,7 +25,7 @@ const KNOWN_ADMIN_PATHS = new Set(['/api/admin/status', '/api/admin/audit-log', 
   '/api/admin/logout', '/api/admin/logout-all', '/api/admin/privacy/export', '/api/admin/privacy/delete', '/api/admin/activation-keys',
   '/api/whatsapp/policy', '/api/whatsapp/bridge/audit']);
 
-function createAdminRoutes({ authorized, json, readBody, statusRows = async () => ({}), onFlagsChanged = () => {} }) {
+function createAdminRoutes({ authorized, isOwner = authorized, json, readBody, statusRows = async () => ({}), onFlagsChanged = () => {} }) {
   const auditLog = [];
   let flags = { ...FLAG_DEFAULTS };
   const audit = (event, details = {}) => { auditLog.unshift({ event, at: new Date().toISOString(), ...details }); auditLog.length = Math.min(auditLog.length, 200); };
@@ -55,7 +55,13 @@ function createAdminRoutes({ authorized, json, readBody, statusRows = async () =
     if (p.startsWith('/api/beta/') || p === '/api/entitlements/status') await ACCESS.ready;
 
     // ---------- public, read-only or pending-only ----------
-    if (m === 'GET' && (p === '/api/beta/access' || p === '/api/entitlements/status')) return json(res, 200, { ok: true, entitlement: safeEntitlement(ACCESS.userId(req)) }), true;
+    // The full record (email, beta status, plan) only for the owner or admin; anyone else learns only whether access
+    // is active, so the route can't be used to look up other people's accounts.
+    if (m === 'GET' && (p === '/api/beta/access' || p === '/api/entitlements/status')) {
+      const entitlement = safeEntitlement(ACCESS.userId(req));
+      const full = Boolean(req.headers.authorization || req.headers['x-jarvis-key']) && isOwner(req);
+      return json(res, 200, { ok: true, entitlement: full ? entitlement : { active: Boolean(entitlement.active) } }), true;
+    }
     if (m === 'POST' && p === '/api/beta/access') {
       const body = await readBody(req);
       const email = String(body.email || '').trim().toLowerCase();
@@ -113,7 +119,8 @@ function createAdminRoutes({ authorized, json, readBody, statusRows = async () =
     }
     const userMatch = p.match(/^\/api\/admin\/users\/([^/]+)$/);
     if (m === 'PATCH' && userMatch) {
-      const id = decodeURIComponent(userMatch[1]);
+      let id;
+      try { id = decodeURIComponent(userMatch[1]); } catch { return json(res, 400, { ok: false, message: 'The user id in the address is not valid.' }), true; }
       if (!userExists(id)) return json(res, 404, { ok: false, message: 'User not found.' }), true;
       const body = await readBody(req);
       const patch = {};

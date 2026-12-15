@@ -139,6 +139,13 @@ public class SpokenCommandsTest {
             {"set a timer for twenty minutes", "TIMER", "1200", "*"},
             {"set a timer for an hour and a half", "TIMER", "5400", "*"},
             {"start a timer for a couple of minutes", "TIMER", "120", "*"},
+            // Mixed lengths fold into one unit
+            {"set a timer for 1 hour 30 minutes", "TIMER", "5400", "*"},
+            {"set a timer for one hour and thirty minutes", "TIMER", "5400", "*"},
+            {"timer for 2 hours 15 mins", "TIMER", "8100", "*"},
+            {"set a timer for 2 minutes 30 seconds", "TIMER", "150", "*"},
+            {"start a timer for two minutes and thirty seconds", "TIMER", "150", "*"},
+            {"timer for 1 min 5 secs", "TIMER", "65", "*"},
             {"set a 5-minute timer", "TIMER", "300", "*"},
             {"remind me to stretch in fifteen minutes", "REMINDER", "+900", "stretch"},
             {"remind me to call dad at eight thirty pm", "REMINDER", "20:30", "call dad"},

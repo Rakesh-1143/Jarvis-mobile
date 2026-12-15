@@ -108,7 +108,8 @@ final class FastEars {
             String why = "no internet";
             boolean ok = false;
             for (String base : BASES) {
-                why = fetch(base + f[0], out, before, total);
+                final long done = before;
+                why = fetch(base + f[0], out, got -> progress = (int) ((done + got) * 100 / total));
                 if (why == null && out.length() == size && f[2].equals(sha256(out))) { ok = true; break; }
                 if (why == null) why = "file check failed";
                 out.delete();
@@ -123,7 +124,8 @@ final class FastEars {
         return null;
     }
 
-    private static String fetch(String url, File out, long before, long total) {
+    /** Downloads url into out (https only, also after redirects); got hears the bytes so far. Null when done, else why not. */
+    static String fetch(String url, File out, java.util.function.LongConsumer got) {
         HttpURLConnection h = null;
         try {
             for (int hop = 0; hop < 5; hop++) {
@@ -143,12 +145,12 @@ final class FastEars {
                 if (code != 200) return "HTTP " + code;
                 try (InputStream in = h.getInputStream(); FileOutputStream o = new FileOutputStream(out)) {
                     byte[] b = new byte[65536];
-                    long got = 0;
+                    long sofar = 0;
                     int n;
                     while ((n = in.read(b)) > 0) {
                         o.write(b, 0, n);
-                        got += n;
-                        progress = (int) ((before + got) * 100 / total);
+                        sofar += n;
+                        got.accept(sofar);
                     }
                 }
                 return null;
@@ -241,6 +243,11 @@ final class FastEars {
         /** Words of earlier parts that ended while priming (older talk, kept only for the wake check). */
         private String earlier = "";
         private long fed;
+        /** 80 ms chunks of pause already allowed after a sentence that stops mid-way ("call ..."), and its words. */
+        private int danglingChunks;
+        private String danglingText = "";
+        /** 80 ms chunks in which the words heard have not changed. */
+        private int stableChunks;
 
         Session(OnlineRecognizer r) {
             this.r = r;
@@ -254,7 +261,7 @@ final class FastEars {
             s.acceptWaveform(buf, SAMPLE_RATE);
             fed += pcm.length;
             while (r.isReady(s)) r.decode(s);
-            text = clean(r.getResult(s).getText());
+            text = WakePhrase.misheardNameAtStart(clean(r.getResult(s).getText())); // "hey travis ..." -> "hey jarvis ..."
             return r.isEndpoint(s);
         }
 
@@ -272,11 +279,30 @@ final class FastEars {
         }
 
         /** Feeds 80 ms of audio. Returns true when the command has ended (pause after words, or nothing said). */
-        boolean feed(short[] pcm) {
+        boolean feed(short[] pcm) { return feed(pcm, false, false); }
+
+        /**
+         * The same; shortAnswer = Jarvis just asked a yes/no question, so a clear "yes"/"haan"/"vaddu" followed by a short
+         * pause ends the listen without waiting the full 0.8 s ({@link ShortAnswer}).
+         */
+        boolean feed(short[] pcm, boolean shortAnswer) { return feed(pcm, shortAnswer, true); }
+
+        /** commandListen = Jarvis's own command listen (not interrupt listening), where a clear closed command ends early. */
+        private boolean feed(short[] pcm, boolean shortAnswer, boolean commandListen) {
+            String before = text;
             boolean end = decode(pcm);
+            stableChunks = text.equals(before) ? stableChunks + 1 : 0;
+            if (!end && ShortAnswer.endEarly(shortAnswer, text, stableChunks)) return true;
+            if (!end && commandListen && !shortAnswer && ClearCommand.endEarly(text, stableChunks)) return true; // "turn on the torch": nothing more comes
             // "Hey Jarvis" ... (pause, waiting for the beep) ... "open camera": the pause after the wake phrase
-            // alone is not the end of the command.
-            if (end && "".equals(WakePhrase.command(text))) { restart(); return false; }
+            // alone is not the end of the command; nor is a misheard "hey travis" / "hey service" alone.
+            if (end && "".equals(WakePhrase.afterSoftWake(text))) { restart(); return false; }
+            // "call ... amma": people pause before a name or number. A sentence that stops on such a word gets a little
+            // more time (about 1.2 s) before it counts as finished; it still ends then, so nothing hangs.
+            if (end) {
+                if (!text.equals(danglingText)) { danglingText = text; danglingChunks = 0; }
+                if (ListenRecovery.dangling(text) && danglingChunks < ListenRecovery.DANGLING_EXTRA_CHUNKS) { danglingChunks++; return false; }
+            }
             return end;
         }
 

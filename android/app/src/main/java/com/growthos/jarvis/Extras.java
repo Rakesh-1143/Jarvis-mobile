@@ -31,6 +31,13 @@ final class Extras {
         return d == 0 ? "today" : d == 1 ? "tomorrow" : "on " + new SimpleDateFormat("EEEE d MMMM", Locale.ENGLISH).format(new Date(t));
     }
 
+    /** The next alarm's time as "6:30 am", or null when there is none. */
+    static String nextAlarmClock(Context c) {
+        AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+        AlarmManager.AlarmClockInfo a = am == null ? null : am.getNextAlarmClock();
+        return a == null ? null : clock(a.getTriggerTime()).toLowerCase(Locale.ROOT);
+    }
+
     /** Next alarm from the clock app, as Android reports it. */
     static String nextAlarm(Context c) {
         AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
@@ -127,6 +134,11 @@ final class Extras {
     /** Missed calls in the last 24 hours, newest first: {name or number, number}. Null without permission. */
     static List<String[]> missedCalls(Context c) {
         return calls(c, CallLog.Calls.TYPE + "=" + CallLog.Calls.MISSED_TYPE + " AND " + CallLog.Calls.DATE + ">" + (System.currentTimeMillis() - 24L * 3600 * 1000), 10);
+    }
+
+    /** Missed calls from the last 24 hours that the phone still shows as new (not yet looked at). Null without permission. */
+    static List<String[]> newMissedCalls(Context c) {
+        return calls(c, CallLog.Calls.TYPE + "=" + CallLog.Calls.MISSED_TYPE + " AND " + CallLog.Calls.NEW + "=1 AND " + CallLog.Calls.DATE + ">" + (System.currentTimeMillis() - 24L * 3600 * 1000), 10);
     }
 
     /** The most recent incoming or missed call: {name or number, number}, or null. */

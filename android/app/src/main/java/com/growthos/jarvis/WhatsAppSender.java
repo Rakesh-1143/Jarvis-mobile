@@ -56,6 +56,9 @@ public final class WhatsAppSender extends AccessibilityService {
         ScreenAgent.attach();
         // Switched back on: remove the "turned off for your payment app" note.
         try { ((android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE)).cancel(PAY_NOTIFICATION_ID); } catch (Exception ex) { ErrorLog.ignored("WhatsAppSender.onServiceConnected", ex); }
+        // Android restarted Jarvis in the middle of sending a scheduled WhatsApp message: carry on (or say it wasn't sent).
+        Context app = getApplicationContext();
+        main.post(() -> ScheduledSender.resume(app));
     }
     @Override public boolean onUnbind(android.content.Intent i) { if (instance == this) { ScreenAgent.detach(); instance = null; } return super.onUnbind(i); }
     @Override public void onDestroy() { if (instance == this) { ScreenAgent.detach(); instance = null; } super.onDestroy(); }
@@ -79,10 +82,18 @@ public final class WhatsAppSender extends AccessibilityService {
     static boolean payApp(CharSequence pkg) { return pkg != null && pkg.length() > 0 && PAY_APP.matcher(pkg).matches(); }
 
     private static final String PAY_CHANNEL = "jarvis_control";
+    private static final String CONTROL_PREFS = "jarvis_control", KEY_PAY_OFF_AT = "pay_off_at";
+
+    /** How long ago Jarvis control switched itself off for a payment app, or -1 if it never did. */
+    static long payOffAgo(Context c) {
+        long at = c.getSharedPreferences(CONTROL_PREFS, Context.MODE_PRIVATE).getLong(KEY_PAY_OFF_AT, 0L);
+        return at <= 0 ? -1 : System.currentTimeMillis() - at;
+    }
     private static final int PAY_NOTIFICATION_ID = 4107;
 
     /** A payment app came to the front: stop all pending actions and switch Jarvis control off. */
     private void payAppOpened(CharSequence pkg) {
+        getSharedPreferences(CONTROL_PREFS, MODE_PRIVATE).edit().putLong(KEY_PAY_OFF_AT, System.currentTimeMillis()).apply();
         giveUp();
         pendingCall = null;
         updateEvents();
@@ -854,6 +865,17 @@ public final class WhatsAppSender extends AccessibilityService {
 
     private static void disarm() { pendingText = null; pendingPkg = null; main.removeCallbacks(expire); updateEvents(); }
 
+    /** A scheduled message was cancelled while its chat was opening: don't press Send for it. True when that stopped it. */
+    static boolean cancelArm(String text) {
+        if (text == null || pendingText == null || !text.trim().equals(pendingText)) return false;
+        pendingDone = null;
+        disarm();
+        return true;
+    }
+
+    /** True while Jarvis control is still waiting to press Send for these words. */
+    static boolean armedFor(String text) { String t = pendingText; return t != null && text != null && text.trim().equals(t); }
+
     /** Stops waiting to press Send, and says so to whoever waits for the result. */
     private static void giveUp() { disarm(); done(false); }
 
@@ -870,6 +892,8 @@ public final class WhatsAppSender extends AccessibilityService {
     }
 
     @Override public void onAccessibilityEvent(AccessibilityEvent e) {
+        // A scheduled message waits for the phone to be unlocked: the first screen after unlocking is the moment.
+        if (ScheduledSender.waitingForUnlock && e != null && e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) ScheduledSender.checkUnlocked(getApplicationContext());
         if (e != null && e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) ScreenAgent.windowChanged(e.getPackageName(), e.getClassName());
         if (e != null && e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && payApp(e.getPackageName())) {
             payAppOpened(e.getPackageName());

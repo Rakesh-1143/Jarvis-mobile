@@ -36,9 +36,10 @@ public final class AutomationBridge {
             if (id == null || !id.matches("[A-Za-z0-9_-]{1,64}")) return "{\"ok\":false,\"error\":\"bad id\"}";
             long at = (long) atMillis, now = System.currentTimeMillis();
             if (at <= now && "none".equals(r)) return "{\"ok\":false,\"error\":\"time is in the past\"}";
-            long step = "weekly".equals(r) ? 7L * 86400000L : 86400000L;
-            while (at <= now) at += step; // Repeating routine: start from the next time.
             JSONObject o = new JSONObject().put("id", id).put("text", t).put("at", at).put("repeat", r).put("createdAt", now);
+            // Repeating routine: keep the clock time (and weekday) of the time given, and start from its next time.
+            ClockTimes.ensure(o, java.util.TimeZone.getDefault());
+            if (at <= now) o.put("at", ClockTimes.nextFor(o, now, java.util.TimeZone.getDefault()));
             boolean exact = AutomationStore.put(activity, o);
             askNotificationPermission();
             return new JSONObject().put("ok", true).put("exact", exact).toString();
@@ -46,11 +47,13 @@ public final class AutomationBridge {
     }
     @JavascriptInterface public String listReminders() {
         if (!ok()) return "[]";
-        return AutomationStore.all(activity).toString();
+        return AutomationStore.reminders(activity).toString(); // not scheduled messages, quiet time or automations
     }
     @JavascriptInterface public boolean removeReminder(String id) {
         if (!ok()) return false;
-        return id != null && AutomationStore.remove(activity, id);
+        if (id == null) return false;
+        JSONObject o = AutomationStore.find(activity, id);
+        return o != null && (AutomationStore.isReminder(o) || DailyBriefing.KIND.equals(o.optString("kind"))) && AutomationStore.remove(activity, id);
     }
     @JavascriptInterface public int removeAllReminders() {
         if (!ok()) return 0;

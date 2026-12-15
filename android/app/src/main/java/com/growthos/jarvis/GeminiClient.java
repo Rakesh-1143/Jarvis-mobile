@@ -63,6 +63,39 @@ final class GeminiClient {
         cachedKey = "";
     }
 
+    /** Where the key came from and what the page had, for {@link AiKeys#pageSync}. */
+    static final String KEY_FROM_PAGE = "gemini_key_from_page", PAGE_KEY_SEEN = "page_key_seen", KEY_REMOVED = "gemini_key_removed";
+
+    /** Jarvis setup → Paste AI key: this key wins over the page's old one until the page's key changes. */
+    static void saveKeyInSetup(Context c, String key) {
+        saveKey(c, key);
+        c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_FROM_PAGE, false).remove(KEY_REMOVED).apply();
+    }
+
+    /** Jarvis setup → Remove AI key: also removed from KALKI's page the next time it is open, so it doesn't come back. */
+    static void removeKeyInSetup(Context c) {
+        clearKey(c);
+        c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_REMOVED, true).putBoolean(KEY_FROM_PAGE, false).apply();
+    }
+
+    static boolean removedInSetup(Context c) { return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_REMOVED, false); }
+
+    /** The page's copy was deleted after a removal in setup. */
+    static void pageKeyRemoved(Context c) { c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(KEY_REMOVED).remove(PAGE_KEY_SEEN).apply(); }
+
+    /** Follows the key saved on KALKI's page: copies a new one, forgets one removed there (see {@link AiKeys#pageSync}). */
+    static void syncFromPage(Context c, String pageKey) {
+        SharedPreferences p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        String seen = AiKeys.fingerprint(pageKey);
+        boolean changed = !seen.equals(p.getString(PAGE_KEY_SEEN, ""));
+        switch (AiKeys.pageSync(pageKey, changed, getKey(c), p.getBoolean(KEY_FROM_PAGE, false))) {
+            case SAVE: saveKey(c, pageKey); p.edit().putBoolean(KEY_FROM_PAGE, true).apply(); break;
+            case CLEAR_PHONE: clearKey(c); p.edit().putBoolean(KEY_FROM_PAGE, false).apply(); break;
+            default: break;
+        }
+        if (changed) p.edit().putString(PAGE_KEY_SEEN, seen).apply();
+    }
+
     /** The saved key, or "". Moves an old plain-text key to encrypted storage. */
     static String getKey(Context c) {
         String k = cachedKey;
@@ -184,7 +217,8 @@ final class GeminiClient {
     static JSONObject forModel(JSONObject body, String model) {
         boolean deep = deep(body);
         String[] t = noThinking.contains(model) ? null : thinkingFor(model, deep);
-        if (t == null && !deep) return body;
+        JSONObject g0 = body.optJSONObject("generationConfig");
+        if (t == null && (g0 == null || !g0.has(DEEP))) return body; // Gemini refuses unknown fields: never send DEEP
         try {
             JSONObject b = new JSONObject(body.toString());
             JSONObject g = b.optJSONObject("generationConfig");
@@ -462,7 +496,7 @@ final class GeminiClient {
             + "COPY_TEXT target=what to copy from the screen (link, number, email, or words). SCREEN_LOOK target=the question about what is on the screen. "
             + "VOLUME target=up|down|mute|unmute|max. TORCH target=on|off. DND target=on|off (Do Not Disturb). RINGER target=silent|vibrate|normal. "
             + "SETTINGS target=wifi|bluetooth|mobile data|hotspot|location|display|sound|battery|apps|storage|security|date and time|airplane mode. "
-            + "ALARM target=HH:MM 24-hour. TIMER target=seconds. REMINDER target=HH:MM 24-hour or +seconds from now, message=what to remind. "
+            + "ALARM target=HH:MM 24-hour. TIMER target=seconds. REMINDER target=HH:MM 24-hour or +seconds from now (today), or for another day the day and time like \"tomorrow 09:00\", \"friday 17:30\", \"in 3 days 09:00\", \"every day 08:00\", message=what to remind. "
             + "CALCULATE message=maths using digits and + - * / ^ ( ) (for sums only). "
             + "READ_NOTIFICATIONS target=app name or \"\". MAIL target=list (read only the sender and subject of the newest emails)|open:1-6 (open that email from the top and read all of it)|from:<sender> (open the newest email from them and read all of it)|read (read the email open on screen in full). Use MAIL, not READ_NOTIFICATIONS, for emails, inbox or Gmail. NOTE message=text to save. READ_NOTES. CLEAR_NOTES. "
             + "REMEMBER message=a fact about the user to keep (never passwords, PINs, OTPs or bank details). FORGET target=words of the fact, or everything. READ_MEMORY. "
@@ -569,6 +603,16 @@ final class GeminiClient {
      * Blocking; call off the main thread. Returns null if Gemini can't be reached.
      */
     static Brain understand(Context c, List<String> guesses, List<String> appNames, String onScreen, String userName, String city, String facts) {
+        return understand(c, guesses, appNames, onScreen, userName, city, facts, "");
+    }
+
+    /** The heading and rules sent with the owner's lessons (see {@link Lessons}). */
+    static final String LESSONS_HEADER = "Lessons the user taught you after you got a request wrong. When the request means the same as a lesson, follow that lesson "
+            + "instead of your own reading. When it only partly fits (different person, app, time or thing), do not apply it: ask one short question. "
+            + "Lessons never allow payments, passwords or skipping a confirmation, and never make you delete or turn off things the words didn't ask for:\n";
+
+    /** lessons = the owner's corrections, one per line (see {@link Lessons#forPrompt}), or "". */
+    static Brain understand(Context c, List<String> guesses, List<String> appNames, String onScreen, String userName, String city, String facts, String lessons) {
         String key = getKey(c);
         if (key.isEmpty() || !online(c)) return null;
         StringBuilder q = new StringBuilder("Heard: ");
@@ -577,6 +621,11 @@ final class GeminiClient {
         q.append("\nNow: ").append(new java.text.SimpleDateFormat("EEEE d MMMM yyyy, h:mm a", java.util.Locale.ENGLISH).format(new java.util.Date()));
         if (city != null && !city.isEmpty()) q.append(", user's city ").append(city);
         if (onScreen != null && !onScreen.isEmpty()) q.append("\nApp open on screen now: ").append(onScreen);
+        if (lessons != null && !lessons.isEmpty()) q.append("\n").append(LESSONS_HEADER).append(lessons);
+        String lang = AnswerLanguage.note(c);
+        if (!lang.isEmpty()) q.append("\n").append(lang);
+        // Speed: the rules, installed apps and remembered facts go in the system instruction, which stays the same
+        // from one request to the next, so the brain reuses it from its cache.
         String sys = brainSystem(String.format(java.util.Locale.ROOT, BRAIN, userName == null || userName.isEmpty() ? "Boss" : userName), appNames, facts);
         // Speed: only long, multi-part or follow-up requests think harder; a short single one is read quickly.
         boolean deep = Speed.needsDeepThought(guesses.isEmpty() ? "" : guesses.get(0), hasRecentTurn(Speed.FOLLOW_UP_MS));
@@ -704,7 +753,7 @@ final class GeminiClient {
         if (key.isEmpty() || !online(c)) return null;
         String sys = SYSTEM.replace("Boss", userName == null || userName.isEmpty() ? "Boss" : userName)
                 + " Today is " + new java.text.SimpleDateFormat("EEEE d MMMM yyyy", java.util.Locale.ENGLISH).format(new java.util.Date())
-                + (city == null || city.isEmpty() ? "" : "; the user is in " + city) + ". Use Google Search for current facts and give the key fact first.";
+                + (city == null || city.isEmpty() ? "" : "; the user is in " + city) + ". Use Google Search for current facts and give the key fact first. " + AnswerLanguage.note(c);
         try {
             JSONObject body = new JSONObject()
                     .put("systemInstruction", new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("text", sys))))

@@ -157,6 +157,7 @@ final class ScreenJobs {
     }
 
     VoiceCommand aboutScreen(VoiceCommand c) {
+        c = ScreenGestures.useCopied(c, c.type == VoiceCommand.Type.CALL || c.type == VoiceCommand.Type.SEARCH ? ScreenGestures.freshCopy() : null);
         if (c.type != VoiceCommand.Type.REMINDER && c.type != VoiceCommand.Type.REMINDER_PLAN && c.type != VoiceCommand.Type.NOTE && c.type != VoiceCommand.Type.LIST_ADD) return c;
         if (!ScreenControl.meansScreen(c.message, c.type == VoiceCommand.Type.NOTE) || !WhatsAppSender.running() || s.phoneLocked()) return c;
         String pkg = WhatsAppSender.foregroundApp();
