@@ -19,7 +19,7 @@ final class Phrasings {
     /** The same words, for the start of a longer name ("message ravi kumar I'm late"). */
     private static final String NOT_NAME_WORD = NOT_NAME.substring(0, NOT_NAME.length() - 1) + "\\b";
     /** A name of one to three words said before the message: "ravi", "ravi kumar", "mom and dad" (shortest that fits). */
-    private static final String NAME = "((?!" + NOT_NAME_WORD + "|the\\b|a\\b|my\\b|your\\b)[a-z]+(?:\\s+(?!" + NOT_NAME_WORD + "|(?:i|i'm|im|i'll|ill|i've|we|we're|we'll|my|our|reached|coming|running|on|ring|saying|to)\\b)[a-z]+){0,2}?)";
+    private static final String NAME = "((?!" + NOT_NAME_WORD + "|the\\b|a\\b|my\\b|your\\b)[a-z]+(?:\\s+(?!" + NOT_NAME_WORD + "|(?:i|i'm|im|i'll|ill|i've|we|we're|we'll|my|our|reached|coming|running|on|ring|saying|to|when|whenever|once|if|after|before|as)\\b)[a-z]+){0,2}?)";
     /** How a message said without "saying" starts: "I'm late", "reached home", "call me". */
     private static final String MSG = "((?:i|i'm|im|i'll|ill|i am|i've|we|we're|we'll|my|our|reached|coming|running|on my way)\\b.*|(?:call|ring)\\s+me\\b.*)";
     /** A time after "give a call to ravi": a reminder to call, never a call now. */
@@ -299,6 +299,8 @@ final class Phrasings {
             {"^(?:where(?:'s| is)\\s+my\\s+train|(?:live\\s+)?train\\s+(?:running\\s+)?status|(?:check\\s+)?(?:the\\s+)?running\\s+status\\s+of\\s+my\\s+train)$", "search for live train running status"},
             {"^(?:meditate|let's meditate|i want to meditate|start (?:a\\s+)?meditation)\\s+for\\s+(\\d{1,2})\\s*(?:minutes?|mins?)$", "set a timer for $1 minutes"},
             {"^(?:read|say|tell me)\\s+(?:the|that)\\s+(?:message|last message|last thing|answer)\\s+again$", "repeat that"},
+            {"^remind\\s+me\\s+(?:before\\s+i\\s+(?:sleep|go\\s+to\\s+(?:bed|sleep))|before\\s+(?:bed|bedtime|sleeping)|at\\s+bedtime)\\s+to\\s+(.+)$|^remind\\s+me\\s+to\\s+(.+?)\\s+(?:before\\s+i\\s+(?:sleep|go\\s+to\\s+(?:bed|sleep))|before\\s+(?:bed|bedtime|sleeping)|at\\s+bedtime)$", "remind me at 10 pm to $1$2"},
+            {"^add\\s+(\\d{1,6})\\s*(?:rupees?|rs\\.?|inr)?\\s+(?:for|on|towards)\\s+(?!my\\b)([a-z][a-z ]{1,30})$|^(?:i\\s+)?paid\\s+(\\d{1,6})\\s*(?:rupees?|rs\\.?)?\\s+(?:for|on)\\s+([a-z][a-z ]{1,30})$", "i spent $1$3 on $2$4"},
             {"^(?:make|take|write|add)\\s+a\\s+note\\s+to\\s+(?!my\\b|the\\b|list\\b)(.+)$", "take a note $1"}};
     private static final Pattern[] PATTERNS = new Pattern[RULES.length];
     static { for (int i = 0; i < RULES.length; i++) PATTERNS[i] = Pattern.compile(RULES[i][0]); }
