@@ -19,7 +19,8 @@ final class VoicePatterns {
     static final Pattern WAKE_START_COMMA = Pattern.compile("^(?:hey\\s+)?(?:jarvis|kalki)\\s*,?\\s+");
     /** Endings that add nothing: "louder please", "call nanna for me". "call me boss (please)" keeps its "boss" (the name asked for). */
     /** Sentences whose last words are a message's own: "… saying i'm coming now", "reply to ravi saying thanks", "tell ravi thank you". */
-    private static final Pattern KEEP_ENDING = Pattern.compile("\\bsaying\\s+\\S|^(?:send|tell|text|message|whatsapp|reply|sms)\\b.*\\b(?:thanks|thank you)$");
+    private static final Pattern KEEP_ENDING = Pattern.compile("\\bsaying\\s+\\S|^(?:send|tell|text|message|whatsapp|reply|sms)\\b.*\\b(?:thanks|thank you)$"
+            + "|^(?:tell|text|whatsapp|message|sms|send(?:\\s+an?)?(?:\\s+(?:message|text|whatsapp))?(?:\\s+to)?)\\s+[a-z]+(?:\\s+[a-z]+)?\\s+(?:i|i'm|im|i'll|ill|i am|i will|we|we're|we'll|call me|reached|on my way|coming|running)\\s+\\S");
     private static final Pattern WAKE_ENDING = Pattern.compile("(?:\\s+(?:jarvis|kalki))+$");
 
     /** "louder please" → "louder", unless the ending is a message's own words (then only a trailing "jarvis" goes). */

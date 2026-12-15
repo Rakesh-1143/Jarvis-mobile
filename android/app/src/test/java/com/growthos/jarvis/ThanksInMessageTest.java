@@ -16,6 +16,13 @@ public class ThanksInMessageTest {
         assertEquals("SEND_MESSAGE|ravi|i am coming now", said("send ravi a message saying i am coming now"));
     }
 
+    @Test public void nowInAMessageStays() {
+        assertEquals("SEND_MESSAGE|ravi|i'm coming now", said("tell ravi i'm coming now"));
+        assertEquals("SEND_MESSAGE|ravi|i will call you now", said("send a message to ravi i will call you now"));
+        assertEquals("SEND_MESSAGE|ravi|", said("send message to ravi now"));
+        assertEquals("SEND_MESSAGE|ravi|i'm coming", said("tell ravi i'm coming jarvis"));
+    }
+
     @Test public void politeEndingsStillGo() {
         assertEquals("VOLUME|up|", said("louder please"));
         assertEquals("TOGGLE|wifi|on", said("turn on wifi thanks"));
