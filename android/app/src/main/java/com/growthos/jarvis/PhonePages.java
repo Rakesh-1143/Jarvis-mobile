@@ -23,6 +23,7 @@ final class PhonePages {
     private static final Pattern SOUND = Pattern.compile(ON + "(?:keyboard|typing|key|dial pad|dialpad|touch|screen lock|charging) (?:sounds?|tones?|clicks?|vibration)$");
     private static final Pattern NETWORK = Pattern.compile("^(?:switch|change)\\s+(?:to\\s+)?(?:5g|4g|lte)(?:\\s+(?:network|mode))?$|^(?:turn|switch)\\s+(?:on|off)\\s+(?:5g|wifi calling|wi-fi calling|vo ?wifi|volte)$|^(?:switch|change)\\s+(?:the\\s+)?sim\\s+(?:for|used for)\\s+(?:mobile\\s+)?(?:data|calls)$|^(?:use|switch to)\\s+(?:sim|sim card)\\s+(?:1|2|one|two)\\s+for\\s+(?:mobile\\s+)?(?:data|calls)$|^(?:turn on|set up|manage)\\s+(?:dual sim|my sims?|sim cards?)$");
     private static final Pattern CALLS = Pattern.compile("^(?:silence|block|mute|stop)\\s+(?:all\\s+)?(?:unknown|spam|private|hidden)\\s+(?:callers?|calls|numbers?)$|^(?:turn on\\s+)?(?:caller id and spam|spam (?:call )?(?:protection|filter)|silence unknown callers)$|^(?:unknown|spam)\\s+(?:calls?|numbers?)\\s+(?:ko\\s+)?(?:silent|block|band)\\s+(?:karo|kar do|cheyyi)$");
+    private static final Pattern BEDTIME = Pattern.compile("^(?:set|change|schedule|plan)\\s+(?:a\\s+|my\\s+|the\\s+)?bedtime(?:\\s+(?:schedule|mode|routine|hours))?$|^bedtime\\s+(?:schedule|settings|routine)$|^(?:set up|schedule)\\s+(?:the\\s+)?bedtime mode$");
     private static final Pattern SMART_LOCK = Pattern.compile(ON + "(?:smart lock|extend unlock|trusted places?|trusted devices?)$");
     private static final Pattern SECURE = Pattern.compile("^(?:is|how)\\s+(?:my\\s+)?(?:phone|mobile|device)\\s+(?:secure|safe|protected|up to date)$|^(?:check|run)\\s+(?:a\\s+)?(?:my\\s+)?(?:phone(?:'s)?\\s+)?security(?:\\s+(?:check|status))?$"
             + "|^(?:phone\\s+)?security (?:check|status)$|^(?:mera\\s+)?(?:phone|mobile)\\s+(?:safe|secure|surakshit)\\s+hai\\s*(?:kya|na)?$|^(?:naa\\s+)?phone\\s+(?:safe|secure)\\s*(?:ga)?\\s+(?:undha|unda|undi)$|^when was (?:my|the) (?:last )?security (?:update|patch)$|^(?:what(?:'s| is) (?:my|the) )?security patch(?: level| date)?$");
@@ -32,7 +33,7 @@ final class PhonePages {
         if (t == null || t.length() > 70) return null;
         String which = AOD.matcher(t).matches() ? "aod" : ONE_HAND.matcher(t).matches() ? "onehand" : CAPTION.matcher(t).matches() ? "caption"
                 : CHARGE.matcher(t).matches() ? "charge" : LONG_SHOT.matcher(t).matches() ? "longshot" : SECURE.matcher(t).matches() ? "secure"
-                : SOUND.matcher(t).matches() ? "sound" : NETWORK.matcher(t).matches() ? "network" : SMART_LOCK.matcher(t).matches() ? "smartlock" : CALLS.matcher(t).matches() ? "calls" : null;
+                : SOUND.matcher(t).matches() ? "sound" : NETWORK.matcher(t).matches() ? "network" : SMART_LOCK.matcher(t).matches() ? "smartlock" : CALLS.matcher(t).matches() ? "calls" : BEDTIME.matcher(t).matches() ? "bedtime" : null;
         java.util.regex.Matcher m = MOTO.matcher(t);
         if (which == null && m.matches()) which = "moto|" + (m.group(1) == null ? "attentive display" : m.group(1).replace("3 finger", "three finger").replace("gaming mode", "game mode"));
         return which == null ? null : new String[]{"INFO", "moto14:page", which};
@@ -46,6 +47,12 @@ final class PhonePages {
             case "sound": open(s, android.provider.Settings.ACTION_SOUND_SETTINGS); s.say("Keyboard and touch sounds are on this Sound page, under Advanced or Other sounds, Boss.", done); return;
             case "network": open(s, android.provider.Settings.ACTION_NETWORK_OPERATOR_SETTINGS); s.say("Boss, 5G, Wi-Fi calling and which SIM is used are on this mobile network page. Apps can't switch them by themselves.", done); return;
             case "smartlock": open(s, android.provider.Settings.ACTION_SECURITY_SETTINGS); s.say("Boss, Smart Lock is in Security, often under More security settings or Extend Unlock. Keep it off if others can reach your phone.", done); return;
+            case "bedtime": {
+                Intent w = s.getPackageManager().getLaunchIntentForPackage("com.google.android.apps.wellbeing");
+                if (w != null) AppOpener.open(s, w.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); else open(s, android.provider.Settings.ACTION_SETTINGS);
+                s.say("Boss, a bedtime schedule is set in Digital Wellbeing, under Bedtime mode. For tonight only, say: turn on bedtime mode.", done);
+                return;
+            }
             case "calls": open(s, android.telecom.TelecomManager.ACTION_SHOW_CALL_SETTINGS); s.say("Boss, unknown and spam calls are handled in your phone app's settings, under Caller ID and spam or Blocked numbers. Switch it on there.", done); return;
             case "secure": s.say(secureWords(screenLock(s), android.os.Build.VERSION.SECURITY_PATCH, android.os.Build.VERSION.RELEASE), done); return;
             default: break;

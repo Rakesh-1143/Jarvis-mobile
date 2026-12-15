@@ -27,6 +27,8 @@ public class MotoPagesTest {
         assertEquals("INFO|moto14:page|network", p("switch sim for data"));
         assertEquals("INFO|moto14:page|network", p("turn on wifi calling"));
         assertEquals("INFO|moto14:page|smartlock", p("turn on smart lock"));
+        assertEquals("INFO|moto14:page|bedtime", p("set a bedtime"));
+        assertEquals("DND|on|", p("turn on bedtime mode"));
         assertEquals("RINGER|vibrate|", p("make my phone vibrate only"));
         assertEquals("OPEN_APP|google lens|", p("what is this plant"));
     }
