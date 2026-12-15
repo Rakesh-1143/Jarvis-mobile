@@ -301,6 +301,9 @@ final class Phrasings {
             {"^(?:read|say|tell me)\\s+(?:the|that)\\s+(?:message|last message|last thing|answer)\\s+again$", "repeat that"},
             {"^remind\\s+me\\s+(?:before\\s+i\\s+(?:sleep|go\\s+to\\s+(?:bed|sleep))|before\\s+(?:bed|bedtime|sleeping)|at\\s+bedtime)\\s+to\\s+(.+)$|^remind\\s+me\\s+to\\s+(.+?)\\s+(?:before\\s+i\\s+(?:sleep|go\\s+to\\s+(?:bed|sleep))|before\\s+(?:bed|bedtime|sleeping)|at\\s+bedtime)$", "remind me at 10 pm to $1$2"},
             {"^add\\s+(\\d{1,6})\\s*(?:rupees?|rs\\.?|inr)?\\s+(?:for|on|towards)\\s+(?!my\\b)([a-z][a-z ]{1,30})$|^(?:i\\s+)?paid\\s+(\\d{1,6})\\s*(?:rupees?|rs\\.?)?\\s+(?:for|on)\\s+([a-z][a-z ]{1,30})$", "i spent $1$3 on $2$4"},
+            // English asks for the short-video feeds (Hindi14 already has "reels dikhao"): AppPlaces opens the feed itself.
+            {"^(?:open|show|play|start|watch|go to)\\s+(?:me\\s+)?(?:the\\s+|some\\s+)?(?:instagram\\s+|insta\\s+)?reels(?:\\s+(?:on|in)\\s+(?:instagram|insta))?$|^(?:open\\s+)?(?:instagram|insta)\\s+and\\s+(?:show|open|play|watch|start)\\s+(?:me\\s+)?reels$|^(?:instagram|insta)\\s+kholo\\s+aur\\s+reels\\s+(?:dikhao|chalao|kholo)$", "open instagram reels"},
+            {"^(?:open|show|play|start|watch|go to)\\s+(?:me\\s+)?(?:the\\s+|some\\s+)?(?:youtube\\s+)?shorts(?:\\s+(?:on|in)\\s+youtube)?$|^(?:open\\s+)?youtube\\s+and\\s+(?:show|open|play|watch|start)\\s+(?:me\\s+)?shorts$", "open youtube shorts"},
             {"^(?:make|take|write|add)\\s+a\\s+note\\s+to\\s+(?!my\\b|the\\b|list\\b)(.+)$", "take a note $1"}};
     private static final Pattern[] PATTERNS = new Pattern[RULES.length];
     static { for (int i = 0; i < RULES.length; i++) PATTERNS[i] = Pattern.compile(RULES[i][0]); }

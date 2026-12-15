@@ -28,4 +28,11 @@ public class OpenAndDoTest {
         assertEquals("TIMER|300|", parse("meditate for 5 minutes"));
         assertEquals("RECALL|car|", parse("where is my car"));
     }
+
+    @Test public void reelsAndShortsOpenTheFeed() {
+        assertEquals("OPEN_APP|instagram reels|", parse("show me reels"));
+        assertEquals("OPEN_APP|instagram reels|", parse("instagram kholo aur reels dikhao"));
+        assertEquals("OPEN_APP|youtube shorts|", parse("play shorts"));
+        assertEquals("OPEN_APP|instagram|", parse("open instagram"));
+    }
 }
