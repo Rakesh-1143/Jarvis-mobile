@@ -170,6 +170,7 @@ final class Spoken {
             {"^(?!\\d)(.+?)\\s+" + TO + "\\s+(?:idi|deenni|danni|ee message|ee photo)\\s+(?:" + SEND_ONLY + "|forward\\s+" + DO + ")$", "send this to $1"},
             {"^(?!\\d)(.+?)\\s+" + TO + "\\s+([a-z]+)\\s+(?:number|contact)\\s+" + SEND_ONLY + "$", "send $2's number to $1"},
             {"^(?!\\d)(.+?)\\s+" + TO + "\\s+(?:ee\\s+|idi\\s+)?screenshot\\s+(?:teesi\\s+)?" + SEND_ONLY + "$", "send this screenshot to $1"},
+            {"^(?!\\d)(.+?)\\s+" + TO + "\\s+(?:whatsapp|whats app|msg|text)\\s+" + SEND_ONLY + "$", "send message to $1"}, // "ravi ki whatsapp pampu": no words yet, Jarvis asks
             {"^(?!\\d)(.+?)\\s+" + TO + "\\s+(?:whatsapp\\s+(?:lo|loki)\\s+)?(.+?)(?:\\s+ani)?\\s+" + SEND_ONLY + "$", "send message to $1 saying $2"},
             {"^(?!\\d)(.+?)\\s+" + TO + "\\s+(?:whatsapp\\s+(?:lo|loki)\\s+)?(.+?)\\s+ani\\s+(?:cheppu|chepu|cheppandi)$", "send message to $1 saying $2"},
             // Reminders: "medicine veskovali ani 9 ki gurtu cheyyi" (remind me … at 9)
@@ -347,7 +348,7 @@ final class Spoken {
     private static final Pattern WHATSAPP_LO = Pattern.compile("^(?:whatsapp|whats app)\\s+lo\\s+(?=.+?\\s+" + TO + "\\s+)(?!.*\\b(?:call|kall)\\b)"); // a WhatsApp call keeps "whatsapp"
 
     /** Family words heard joined to "ki" ("to"): "ammaki", "nannaki", "akkaki", "tammudiki", "chelliki". */
-    private static final Pattern KIN_KI = Pattern.compile("\\b(amma|nanna|akka|anna|chelli|thatha|tatayya|ammamma|nanamma|bava|mama|atta|babai|pinni|vadina|maridi|bammardi)ki\\b");
+    private static final Pattern KIN_KI = Pattern.compile("\\b(amma|nanna|akka|anna|chelli|thatha|tatayya|ammamma|nanamma|bava|mama|atta|babai|pinni|vadina|maridi|bammardi)k[iu]\\b");
 
     static String telugu(String t) {
         if (t == null) return "";
