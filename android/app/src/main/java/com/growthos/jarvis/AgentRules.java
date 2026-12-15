@@ -30,7 +30,7 @@ public final class AgentRules {
      */
     private static final Pattern APP_TASK = Pattern.compile("^(?:(?:hey\\s+)?(?:jarvis|kalki)\\s+)?(?:please\\s+|can you\\s+)*"
             + "((?:order|reorder|book|buy|get me|get|add|schedule|find me|find a|find the cheapest|track|cancel|return|check) .{2,80}? (?:on|from|in|using|through|via|with) (?:the\\s+)?"
-            + "(?:uber|ola|rapido|blinkit|zepto|swiggy|swiggy instamart|instamart|zomato|bigbasket|big basket|amazon|flipkart|jiomart|dmart|myntra|meesho|bookmyshow|book my show|redbus|irctc|makemytrip|make my trip|dominos|domino's|pizza hut|kfc|mcdonalds|mcdonald's|nykaa|ajio|bigbasket)"
+            + "(?:uber|ola|rapido|blinkit|zepto|swiggy|swiggy instamart|instamart|zomato|bigbasket|big basket|amazon|flipkart|jiomart|dmart|myntra|meesho|bookmyshow|book my show|redbus|irctc|makemytrip|make my trip|dominos|domino's|pizza hut|kfc|mcdonalds|mcdonald's|nykaa|ajio|bigbasket|pharmeasy|1mg|tata 1mg|netmeds|apollo pharmacy|apollo 247)"
             + "(?: app)?)(?:\\s+(?:please|for me|boss))*$");
 
     /**
@@ -43,6 +43,7 @@ public final class AgentRules {
         t = PLAIN.matcher(t).replaceFirst("").replaceFirst("^(?:a|an) (cab|taxi|auto|ride|bike) ", "get me a $1 ");
         t = APP_FIRST.matcher(t).replaceFirst("$1 my $3 on $2"); // "track my amazon order" -> "track my order on amazon"
         t = CART_OF.matcher(t).replaceFirst("add $1 to cart on $2"); // "add milk to my blinkit cart"
+        t = AppJobs.withApp(t); // "book a train ticket to chennai" -> "... on irctc"
         String en = hindiTask(t);
         Matcher m = APP_TASK.matcher(en != null ? en : t);
         return m.matches() ? m.group(1) : null;

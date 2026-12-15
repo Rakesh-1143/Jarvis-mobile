@@ -178,6 +178,11 @@ final class Conversation {
                 c = steps.get(0);
             }
         }
+        // "book a train ticket to chennai", "reorder my last order on swiggy" with agent mode off: open the app for the job.
+        if (c.type == VoiceCommand.Type.UNKNOWN && (!s.softWake || s.sessionListen || s.softWakeHadName)) {
+            String jobApp = AppJobs.app(text);
+            if (jobApp != null) { c = new VoiceCommand(VoiceCommand.Type.OPEN_APP, jobApp); s.remember(text, "opened " + jobApp + " for the job"); }
+        }
         // A loose guess ("play outside" read as a song) only counts after a clear "Hey Jarvis".
         if (c.loose && (s.sessionListen || s.softWake && !s.softWakeHadName)) { c = new VoiceCommand(VoiceCommand.Type.UNKNOWN, text); s.pending.clear(); }
         // A half-confirmed wake whose sentence has no name at the start and no known command is most likely the TV
