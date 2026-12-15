@@ -19,8 +19,10 @@ public final class AgentRules {
     /** Verbs of things done on a screen. Three or more in one sentence is a job for the agent. */
     private static final Pattern VERB = Pattern.compile("\\b(?:open|go to|search|find|tap|click|press|select|choose|pick|type|write|enter|scroll|swipe|play|add|like|subscribe|follow|turn on|turn off|switch on|switch off|enable|disable|book|fill|check|show|set|change|save|download)\\b");
     private static final Pattern THEN = Pattern.compile("\\b(?:then|after that|next)\\b");
+    /** "search shoes on myntra and add the first one to cart": two steps that end in a cart are a job for the agent. */
+    private static final Pattern CART = Pattern.compile("\\bto (?:the |my )?cart\\b");
     /** Words that only make sense on a screen (so "check weather, set alarm and turn on torch" stays a normal command). */
-    private static final Pattern SCREEN_WORD = Pattern.compile("\\b(?:tap|click|press|select|choose|pick|type|scroll|swipe|fill|add to cart|add it to|like (?:the|this|it)|subscribe|follow|the (?:first|second|third|top|last) (?:one|result|video|item|link|product|option))\\b");
+    private static final Pattern SCREEN_WORD = Pattern.compile("\\b(?:tap|click|press|select|choose|pick|type|scroll|swipe|fill|add to cart|add it to|to (?:the |my )?cart|like (?:the|this|it)|subscribe|follow|the (?:first|second|third|top|last|cheapest) (?:one|result|video|item|link|product|option)|the cheapest)\\b");
 
     /**
      * The goal to give the agent, or null when Jarvis's normal commands should handle the words.
@@ -28,7 +30,7 @@ public final class AgentRules {
      */
     private static final Pattern APP_TASK = Pattern.compile("^(?:(?:hey\\s+)?(?:jarvis|kalki)\\s+)?(?:please\\s+|can you\\s+)*"
             + "((?:order|reorder|book|buy|get me|get|add|schedule|find me|find a|find the cheapest) .{2,80}? (?:on|from|in|using|through|via|with) (?:the\\s+)?"
-            + "(?:uber|ola|rapido|blinkit|zepto|swiggy|swiggy instamart|instamart|zomato|bigbasket|big basket|amazon|flipkart|jiomart|dmart|myntra|meesho|bookmyshow|book my show|redbus|irctc|makemytrip|make my trip)"
+            + "(?:uber|ola|rapido|blinkit|zepto|swiggy|swiggy instamart|instamart|zomato|bigbasket|big basket|amazon|flipkart|jiomart|dmart|myntra|meesho|bookmyshow|book my show|redbus|irctc|makemytrip|make my trip|dominos|domino's|pizza hut|kfc|mcdonalds|mcdonald's|nykaa|ajio|bigbasket)"
             + "(?: app)?)(?:\\s+(?:please|for me|boss))*$");
 
     /**
@@ -38,18 +40,25 @@ public final class AgentRules {
     public static String appTask(String heard) {
         if (heard == null) return null;
         String t = heard.toLowerCase(Locale.ROOT).replaceAll("[.!?,]+", " ").replaceAll("\\s+", " ").trim();
+        t = PLAIN.matcher(t).replaceFirst("").replaceFirst("^(?:a|an) (cab|taxi|auto|ride|bike) ", "get me a $1 ");
         String en = hindiTask(t);
         Matcher m = APP_TASK.matcher(en != null ? en : t);
         return m.matches() ? m.group(1) : null;
     }
 
+    /** Everyday ways to start the ask: "i want to order pizza on swiggy", "i need a cab to the airport on uber", "help me order food on zomato". */
+    private static final Pattern PLAIN = Pattern.compile("^(?:(?:hey\\s+)?(?:jarvis|kalki)\\s+)?(?:please\\s+)?(?:i (?:want|would like|'d like|wanna|need) to|i want|i need|i'd like|help me(?: to)?|mujhe|naaku|nenu)\\s+");
+
     /** Shopping and ride apps the agent can work in (also used by Hindi14 for "swiggy pe pizza order karo"). */
-    static final String SHOP_APPS = "uber|ola|rapido|blinkit|zepto|swiggy|instamart|zomato|bigbasket|amazon|flipkart|jiomart|dmart|myntra|meesho|bookmyshow|redbus|irctc|makemytrip";
+    static final String SHOP_APPS = "uber|ola|rapido|blinkit|zepto|swiggy|instamart|zomato|bigbasket|amazon|flipkart|jiomart|dmart|myntra|meesho|bookmyshow|redbus|irctc|makemytrip|dominos|nykaa|ajio";
     private static final Pattern HINDI_TASK = Pattern.compile("^(" + SHOP_APPS + ")\\s+(?:pe|par|se|mein|me|lo|nundi|app se|app pe)\\s+(.{2,60}?)\\s+(order|book|mangwao|mangao|mangwa do|mangva do|mangwana hai|kharido|khareedo|buy)(?:\\s+(?:karo|kar do|kardo|karna hai|cheyi|chey|cheyyi|cheyandi))?$"
             + "|^(.{2,60}?)\\s+(" + SHOP_APPS + ")\\s+(?:pe|par|se|lo|nundi)\\s+(order|book|mangwao|mangao|mangwa do|kharido|buy)(?:\\s+(?:karo|kar do|kardo|cheyi|chey))?$");
 
     /** "swiggy pe pizza order karo", "pizza swiggy se mangwao", "zomato lo biryani order cheyi" in English: "order pizza on swiggy". */
+    private static final Pattern RIDE_GO = Pattern.compile("^(uber|ola|rapido)\\s+(?:se|lo|nundi|mein|me)\\s+(.{2,40}?)\\s+(?:ko\\s+|ki\\s+|ku\\s+|tak\\s+)?(?:jana hai|jaana hai|jana|jaana|chalo|chalna hai|vellali|vellaali|vellu|velthanu|pothanu|povali)$");
+
     static String hindiTask(String t) {
+        if (t != null) { Matcher r = RIDE_GO.matcher(t); if (r.matches()) return "book a " + (r.group(1).equals("rapido") ? "ride" : "cab") + " to " + r.group(2) + " on " + r.group(1); }
         if (t == null || t.length() > 90 || !(t.contains("order") || t.contains("book") || t.contains("mang") || t.contains("kharid") || t.contains("khareed") || t.contains("buy"))) return null;
         Matcher m = HINDI_TASK.matcher(t);
         if (!m.matches()) return null;
@@ -76,7 +85,7 @@ public final class AgentRules {
         Matcher v = VERB.matcher(t);
         while (v.find()) verbs++;
         boolean screen = SCREEN_WORD.matcher(t).find();
-        if (screen && (verbs >= 3 || (verbs >= 2 && THEN.matcher(t).find()))) return t;
+        if (screen && (verbs >= 3 || (verbs >= 2 && (THEN.matcher(t).find() || CART.matcher(t).find())))) return t;
         return null;
     }
 

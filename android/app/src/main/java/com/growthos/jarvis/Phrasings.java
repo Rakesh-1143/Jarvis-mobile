@@ -248,6 +248,13 @@ final class Phrasings {
             {"^(?:send\\s+(?:an?\\s+)?)?(?:message|msg|text)\\s+(?:to\\s+)?" + NAME + "\\s+" + MSG + "$", "send message to $1 saying $2"},
             {"^(?:send\\s+(?:a\\s+)?)?(?:whatsapp|whats app|message|msg|text)\\s+to\\s+((?!" + NOT_NAME_WORD + ")[a-z]+\\s+(?!" + NOT_NAME_WORD + ")[a-z]+)$", "send message to $1"},
             {"^(?:send\\s+(?:an?\\s+)?)?sms\\s+(?:to\\s+)?" + NAME + "\\s+" + MSG + "$", "send sms to $1 saying $2"},
+            // Plain wishes: "i want to listen to some music", "i wanna hear arijit singh", "mujhe station jana hai"
+            {"^(?:i\\s+(?:want|wanna|would like|'d like)\\s+(?:to\\s+)?)?(?:hear|read|listen\\s+to|know|get)\\s+(?:the\\s+|today's\\s+|the\\s+latest\\s+|some\\s+)?(?:news|headlines)$", "what's the news"},
+            {"^(?:i\\s+(?:want|wanna|would like|'d like)\\s+(?:to\\s+)?)?(?:listen\\s+to|hear)\\s+(?:some\\s+|a\\s+few\\s+|good\\s+)?(?:music|songs?)$", "play music"},
+            {"^(?:i\\s+(?:want|wanna|would like|'d like)\\s+(?:to\\s+)?)?(?:listen\\s+to|hear)\\s+(?!(?:me|this|that|him|her|it|them|you|us|the\\s+news|news|what|my|the\\s+message|messages?|the\\s+call|calls?)\\b)(?:some\\s+)?(.{2,40}?)(?:\\s+(?:songs?|music))?$", "play $1 songs"},
+            {"^ghar\\s+le\\s+chalo$|^mujhe\\s+ghar\\s+(?:jana|jaana)\\s+hai$|^(?:naaku|nenu)\\s+intiki\\s+(?:vellali|vellaali)$", "navigate to home"},
+            {"^mujhe\\s+(.{2,30}?)\\s+(?:jana|jaana)\\s+hai\\s+(?:ek\\s+)?(?:cab|taxi|auto|gaadi)\\s+(?:book\\s+karo|book\\s+kar\\s+do|bulao|mangao)$", "book a cab to $1"},
+            {"^mujhe\\s+(?!kuch\\b|bahar\\b|kahin\\b)(.{2,30}?)\\s+(?:jana|jaana)\\s+hai$", "navigate to $1"},
             {"^(?:make|take|write|add)\\s+a\\s+note\\s+to\\s+(?!my\\b|the\\b|list\\b)(.+)$", "take a note $1"}};
     private static final Pattern[] PATTERNS = new Pattern[RULES.length];
     static { for (int i = 0; i < RULES.length; i++) PATTERNS[i] = Pattern.compile(RULES[i][0]); }
