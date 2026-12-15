@@ -15,6 +15,10 @@ import java.util.regex.Pattern;
  * "whether", "the day after tomorrow") is left alone, so the AI answers it. Plain Java (unit-tested).
  */
 final class WeatherAsk {
+    /** Compiled once (these were compiled again for every sentence). */
+    private static final Pattern PUNCT = Pattern.compile("[?!.,]+"), SPACES = Pattern.compile("\\s+");
+    private static final Pattern ABOUT_WEATHER = Pattern.compile(".*\\b(?:weather|forecast|rain|raining|rainy)\\b.*");
+    private static final Pattern CITY_WORDS = Pattern.compile("[a-z]+(?: [a-z]+){0,2}");
     private WeatherAsk() { }
 
     private static final String ASK = "(?:(?:what(?:'s|s| is| will be)|how(?:'s|s| is| will be)|tell me|check|show me|give me|get me)\\s+)?";
@@ -52,13 +56,15 @@ final class WeatherAsk {
             "send", "share", "type", "say", "speak", "write", "post", "add", "remove", "delete", "save", "note", "remind", "explain", "describe",
             // messages and languages, not places: "whatsapp mom weather tomorrow", "weather in hindi"
             "message", "msg", "sms", "whatsapp", "email", "mail", "ping", "ask", "reply", "forward", "translate", "meaning", "word", "words",
-            "hindi", "telugu", "tamil", "kannada", "malayalam", "marathi", "bengali", "gujarati", "urdu", "english", "space", "solar"));
+            "hindi", "telugu", "tamil", "kannada", "malayalam", "marathi", "bengali", "gujarati", "urdu", "english", "space", "solar",
+            // Hindi and Telugu asking words: "weather kya hoga", "weather entha" are not places
+            "batao", "bata", "bolo", "kaisa", "kaisi", "kya", "hai", "hoga", "hogi", "rahega", "rahegi", "sunao", "dikhao", "cheppu", "chepu", "ela", "undi", "entha"));
 
     /** The WEATHER command for an everyday weather question, else null. */
     static VoiceCommand parse(String text) {
         if (text == null) return null;
-        String t = text.toLowerCase(Locale.ROOT).replace('’', '\'').replaceAll("[?!.,]+", " ").replaceAll("\\s+", " ").trim();
-        if (t.isEmpty() || t.length() > 80 || !t.matches(".*\\b(?:weather|forecast|rain|raining|rainy)\\b.*")) return null;
+        String t = SPACES.matcher(PUNCT.matcher(text.toLowerCase(Locale.ROOT).replace('’', '\'')).replaceAll(" ")).replaceAll(" ").trim();
+        if (t.isEmpty() || t.length() > 80 || !ABOUT_WEATHER.matcher(t).matches()) return null;
         if (OTHER_DAY.matcher(t).find()) return null;
         boolean tomorrow = false;
         Matcher d = DAY.matcher(t);
@@ -68,7 +74,7 @@ final class WeatherAsk {
             d.appendReplacement(b, " ");
         }
         d.appendTail(b);
-        String q = b.toString().replaceAll("\\s+", " ").trim();
+        String q = SPACES.matcher(b.toString()).replaceAll(" ").trim();
         if (q.isEmpty()) return null;
         String city = cityOf(q);
         if (city == null) return null;
@@ -91,7 +97,7 @@ final class WeatherAsk {
     /** "new delhi" → "new delhi"; null for words that can't be a place ("the storm", "i love rainy"). */
     static String place(String words) {
         String c = words.trim().replaceFirst("\\s+(?:city|town)$", "");
-        if (c.isEmpty() || !c.matches("[a-z]+(?: [a-z]+){0,2}")) return null;
+        if (c.isEmpty() || !CITY_WORDS.matcher(c).matches()) return null;
         for (String w : c.split(" ")) if (NOT_CITY.contains(w)) return null;
         return c;
     }

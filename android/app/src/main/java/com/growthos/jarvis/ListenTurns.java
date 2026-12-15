@@ -21,6 +21,7 @@ final class ListenTurns {
         s.fastHandler = handler; s.fastAttempt = attempt; s.fastQuiet = quiet; s.fastTurn = s.turn;
         // Listening that starts the moment a yes/no question ends is its answer (a later "Hey Jarvis" is a new command).
         answersQuestion = !quiet && AnswerYesNo.yesNoQuestion(s.lastSpoken) && SystemClock.elapsedRealtime() - s.speech.endedAt < 1000;
+        shortAnswer = answersQuestion;
         WakeWordService.state = "Listening to your command";
         s.updateNotification("Listening…", false);
         VoiceBus.state("Listening");
@@ -34,6 +35,11 @@ final class ListenTurns {
     private int reaskedTurn = -1;
     /** This listen started right as a yes/no question ended. */
     private boolean answersQuestion;
+    /**
+     * A short yes/no answer is expected now, so a clear "yes"/"haan"/"vaddu" ends the listen after a short pause instead
+     * of the normal end-of-command silence ({@link ShortAnswer}). Read by the audio thread and {@link PhoneRecognizer}.
+     */
+    volatile boolean shortAnswer;
     /** Jarvis's own voice comes back through the mic only this soon after a reply ends. */
     static final long ECHO_WINDOW_MS = 2000;
 
@@ -76,6 +82,7 @@ final class ListenTurns {
     void fastResult(String words, float voice, float need) {
         java.util.function.Consumer<List<String>> h = s.fastHandler;
         s.fastHandler = null;
+        shortAnswer = false;
         if (h == null || s.mode != WakeWordService.Mode.RESPONDING || s.stopping || s.fastTurn != s.turn) return;
         final int attempt = s.fastAttempt;
         final boolean quiet = s.fastQuiet;
@@ -98,7 +105,7 @@ final class ListenTurns {
             if (quiet) { s.talk.quietMiss(); return; }
             s.remember("", "fast listening heard nothing" + (attempt < 1 ? ", listening again" : ""));
             final boolean wasQuestion = answersQuestion; // the answer to "Send it?" is still an answer when asked again
-            if (attempt < 1) s.say("Sorry Boss, please say that again.", () -> { listenFast(h, attempt + 1, false); answersQuestion = wasQuestion; });
+            if (attempt < 1) s.say("Sorry Boss, please say that again.", () -> { listenFast(h, attempt + 1, false); answersQuestion = wasQuestion; shortAnswer = wasQuestion; });
             else s.say("Sorry Boss, I didn't catch that.", s::endInteraction);
             return;
         }
@@ -108,7 +115,7 @@ final class ListenTurns {
                 && VoiceCommand.parse(words).type == VoiceCommand.Type.UNKNOWN && words.trim().split("\\s+").length <= 4) {
             reaskedTurn = s.turn;
             s.remember(words, "unclear answer to a yes/no question, asking once more");
-            s.say("Sorry Boss, was that a yes or a no?", () -> { listenFast(h, attempt, false); answersQuestion = true; });
+            s.say("Sorry Boss, was that a yes or a no?", () -> { listenFast(h, attempt, false); answersQuestion = true; shortAnswer = true; });
             return;
         }
         VoiceBus.heard(words);
@@ -135,9 +142,12 @@ final class ListenTurns {
         java.util.function.Consumer<List<String>> h = s.fastHandler;
         s.fastHandler = null;
         s.fastOn = false;
+        boolean wasShort = shortAnswer;
+        shortAnswer = false;
         if (h == null || s.mode != WakeWordService.Mode.RESPONDING || s.stopping || s.fastTurn != s.turn) return;
         s.remember("", "fast listening unavailable, using the phone recognizer");
         listenGoogle(h, s.fastAttempt, s.fastQuiet);
+        shortAnswer = wasShort; // the phone's recognizer hears the same answer
     }
 
     void beep() {
@@ -150,6 +160,7 @@ final class ListenTurns {
 
     /** The phone's recognizer (Google app). It needs the microphone, so the audio thread lets go first. */
     void listenGoogle(java.util.function.Consumer<List<String>> handler, int attempt, boolean quiet) {
+        shortAnswer = !quiet && AnswerYesNo.yesNoQuestion(s.lastSpoken) && SystemClock.elapsedRealtime() - s.speech.endedAt < 1000;
         s.main.removeCallbacks(s.watchdog);
         s.main.postDelayed(s.watchdog, WakeWordService.RESPONSE_WATCHDOG_MS);
         s.micForRecognizer = true;

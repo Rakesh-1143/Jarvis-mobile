@@ -120,7 +120,7 @@ final class PlanCheck {
         // "fifteen" and "fifty" sound alike: when the recognizer's guesses disagree on such a number, ask which.
         if (ask == null) {
             int[] pair = soundAlike(guesses);
-            if (pair != null) for (VoiceCommand c : v.run) if (usesNumber(c.type)) { ask = doubtQuestion(pair); v.asked.add(c); break; }
+            if (pair != null) for (VoiceCommand c : v.run) if (usesNumber(c)) { ask = doubtQuestion(pair); v.asked.add(c); break; }
             if (ask != null) v.run.removeAll(v.asked);
         }
         if (ask != null) { v.ask = ask; v.confirm = null; return v; }
@@ -226,6 +226,19 @@ final class PlanCheck {
 
     /** True when a wrong number in this command would do the wrong thing (a timer, an alarm, a volume, an amount ...). */
     static boolean usesNumber(VoiceCommand.Type t) { return t != null && NUMBERED.contains(t); }
+
+    /** Same, for a whole command: a named timer ("set a pasta timer for 15 minutes", an INFO fun:timer) counts too. */
+    static boolean usesNumber(VoiceCommand c) { return c != null && (usesNumber(c.type) || FunVoice.usesNumber(c)); }
+
+    /**
+     * The 15-or-50 doubt for a request done on the phone: the first command and the steps queued after it
+     * ("turn on wifi and set a pasta timer for 15 minutes"), so a timer later in a chain is asked like a timer alone.
+     */
+    static int[] chainDoubt(VoiceCommand first, java.util.Collection<VoiceCommand> rest, List<String> guesses) {
+        boolean numbered = usesNumber(first);
+        if (rest != null) for (VoiceCommand c : rest) numbered |= usesNumber(c);
+        return numbered ? soundAlike(guesses) : null;
+    }
 
     /**
      * {15, 50} when one recognizer guess says 15 (or "fifteen") and another says 50 for the same request; null when the

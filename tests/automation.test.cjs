@@ -33,8 +33,9 @@ say("remind me tomorrow at 8 pm to pay the electricity bill");
 assert.equal(store[2].text, "pay the electricity bill"); assert.equal(new Date(store[2].at).getHours(), 20);
 
 assert.match(say("remind me"), /When should I remind you/);
-assert.match(say("show my reminders"), /1\. drink water/);
-assert.match(say("delete reminder 1"), /drink water/); assert.equal(store.length, 2);
+// The list is in time order, so where "drink water" sits depends on the clock (just before 7 am the daily one comes first).
+const listed = say("show my reminders").match(/(\d)\. drink water/); assert.ok(listed);
+assert.match(say("delete reminder " + listed[1]), /drink water/); assert.equal(store.length, 2);
 // "Delete all" and "stop" never remove anything without a yes.
 assert.match(say("stop reminders"), /Nothing was deleted/); assert.equal(store.length, 2);
 assert.match(say("stop reminder 1"), /Nothing was deleted/); assert.equal(store.length, 2);

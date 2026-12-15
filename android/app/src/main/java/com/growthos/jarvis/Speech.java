@@ -62,8 +62,11 @@ final class Speech {
     private int generation;
     /** Language the phone voice is set to other than English ("hi", "te"), or null for English. */
     private String language;
-    /** How long a reply waits for the phone voice to finish loading (it takes a second or two after Jarvis starts). */
-    static final int READY_TRIES = 16, READY_STEP_MS = 250;
+    /**
+     * How long a reply waits for the phone voice to finish loading (it takes a second or two after Jarvis starts): up
+     * to 4 s in all, checked every 100 ms so the first reply starts at most a tenth of a second after the voice is ready.
+     */
+    static final int READY_TRIES = 40, READY_STEP_MS = 100;
 
     void phoneVoice(String text) { phoneVoice(text, ++generation, 0, s.afterSpeech); }
 
