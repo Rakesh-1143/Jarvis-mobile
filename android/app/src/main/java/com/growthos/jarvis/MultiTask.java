@@ -94,7 +94,9 @@ final class MultiTask {
                 String[] there = inMusicApp(part, kinds.get(kinds.size() - 1), true);
                 if (there != null) { part = there[0]; c = read(part); }
             }
-            if (c.type == VoiceCommand.Type.UNKNOWN && verb != null && part.split(" ").length <= 3 && !STARTS_VERB.matcher(part).find()) {
+            // "set an alarm for 6 and a timer for 10 minutes": the verb said once is for both ("a"/"an" starts the second one).
+            int words = part.split(" ").length;
+            if (c.type == VoiceCommand.Type.UNKNOWN && verb != null && (words <= 3 || words <= 6 && part.matches("(?:a|an|another)\\s+\\S.*")) && !STARTS_VERB.matcher(part).find()) {
                 VoiceCommand borrowed = read(verb + " " + part);
                 if (borrowed.type != VoiceCommand.Type.UNKNOWN) { part = verb + " " + part; c = borrowed; }
             }
