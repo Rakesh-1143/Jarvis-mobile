@@ -367,6 +367,8 @@ final class Phrasings {
             {"^(?:what(?:'s| is)(?: trending| hot)(?: today| now| right now)?|what is everyone talking about|trending (?:now|today|topics))$", "trending news"},
             {"^what(?:'s| is) ([a-z]{2,20}?)(?:'s|s) (birthday|anniversary|wedding day)$", "when is $1's $2"},
             {"^(?:put|keep) (?:the |this )?call on hold$|^hold (?:the |this )?call$|^call hold (?:karo|kar do|cheyyi)$", "tap hold"},
+            {"^(?:describe|explain) (?:this|the) (?:picture|photo|image|pic|screen|screenshot)$|^what(?:'s| is) in (?:this|the) (?:picture|photo|image|pic)$", "what am i looking at"},
+            {"^(?:open |use |start )?split screen with [a-z ]{2,30}$", "split screen"},
             {"^(?:what are your features|what features do you have|(?:list|tell me)(?: all)? your features|(?:show|tell) me what you can do|how (?:do|can|should) i use you|what do you know how to do)$", "what can you do"},
             {"^remind me\\s+(?:at|during|after)\\s+lunch(?:\\s*time)?\\s+to\\s+(.+)$", "remind me at 1 pm to $1"},
             {"^remind me\\s+(?:at|during|after)\\s+dinner(?:\\s*time)?\\s+to\\s+(.+)$", "remind me at 8 pm to $1"},
