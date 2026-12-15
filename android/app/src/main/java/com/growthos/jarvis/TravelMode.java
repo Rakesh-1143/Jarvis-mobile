@@ -34,7 +34,8 @@ final class TravelMode {
     /** The address to open for the route. */
     static String uri(String place) {
         String[] p = split(place);
-        String q = android.net.Uri.encode(p[0]);
+        String q;
+        try { q = java.net.URLEncoder.encode(p[0], "UTF-8").replace("+", "%20"); } catch (java.io.UnsupportedEncodingException e) { q = p[0]; } // plain Java: same in tests and on the phone
         if ("transit".equals(p[1])) return "https://www.google.com/maps/dir/?api=1&travelmode=transit&destination=" + q;
         return "google.navigation:q=" + q + (p[1].isEmpty() ? "" : "&mode=" + p[1]);
     }
