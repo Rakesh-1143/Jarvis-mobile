@@ -395,6 +395,7 @@ final class Phrasings {
             {"^(?:uninstall|delete|remove)\\s+(?:the\\s+)?(?!(?:the|this|that|it|its|my|all|every)\\b)([a-z][a-z ]{1,25}?)\\s+app$|^uninstall\\s+(?:the\\s+)?(?!(?:the|this|that|it|its|my|all|every)\\b)([a-z][a-z ]{1,25})$|^(?:clear|delete)\\s+(?:the\\s+)?(?!(?:the|this|that|it|its|my|all|every)\\b)([a-z][a-z ]{1,25}?)\\s+(?:cache|app cache|data|app data)$|^how much (?:storage|space|memory) (?:does|is) (?!(?:the|this|that|it|its|my|all|every)\\b)([a-z][a-z ]{1,25}?) (?:use|using|take|taking)$", "open app info for $1$2$3$4"},
             {"^(?:set|add|put)\\s+(?:a\\s+)?(?:screen time|time|app|daily)\\s+limit\\s+(?:for|on)\\s+[a-z ]{2,25}$|^limit\\s+(?:my\\s+)?[a-z]{2,20}\\s+(?:time|usage)$", "how much screen time today"},
             {"^(?:is my (?:photo |phone )?backup (?:on|working|done)|(?:are|is) my photos backed up|check my backup)$", "backup my photos"},
+            {"^how many weeks (?:until|till|to|left (?:until|till|for)) (.+)$", "how many days until $1"},
             {"^(?:what are your features|what features do you have|(?:list|tell me)(?: all)? your features|(?:show|tell) me what you can do|how (?:do|can|should) i use you|what do you know how to do)$", "what can you do"},
             {"^remind me\\s+(?:at|during|after)\\s+lunch(?:\\s*time)?\\s+to\\s+(.+)$", "remind me at 1 pm to $1"},
             {"^remind me\\s+(?:at|during|after)\\s+dinner(?:\\s*time)?\\s+to\\s+(.+)$", "remind me at 8 pm to $1"},
