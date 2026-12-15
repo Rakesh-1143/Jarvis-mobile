@@ -26,6 +26,13 @@ public class DayWordsTest {
         assertEquals("REMINDER_PLAN|tomorrow 10:00|meeting", said("yaad dilana kal 10 baje meeting hai"));
     }
 
+    @Test public void whatsWithoutApostrophe() {
+        assertEquals("NEXT_ALARM||", said("whats my next alarm"));
+        assertEquals("INFO|now_playing|", said("whats playing"));
+        assertEquals("SEND_MESSAGE|ravi|hi", said("whats app ravi hi"));
+        assertEquals("OPEN_APP|whatsapp|", said("open whats app"));
+    }
+
     @Test public void oneVerbTwoJobs() {
         assertEquals(Arrays.asList("set an alarm for 6", "set a timer for 10 minutes"), MultiTask.parts("set an alarm for 6 and a timer for 10 minutes"));
         assertEquals(Arrays.asList(), MultiTask.parts("add milk and a dozen eggs"));

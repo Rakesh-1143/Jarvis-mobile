@@ -82,6 +82,8 @@ final class HeardCleanup {
     private static final Pattern TOMORROW_NIGHT_AT = Pattern.compile("\\btomorrow (?:evening|night) at " + HOUR_1_11 + "\\b(?!\\s*(?:am|pm|a m|p m))");
 
     /** Lowercase, tidied words of what was heard ("" for null). */
+    private static final java.util.regex.Pattern WHATS = java.util.regex.Pattern.compile("^whats\\b(?!\\s+app)");
+
     static String tidy(String text) {
         if (text == null) return "";
         String t = text.toLowerCase(Locale.ROOT);
@@ -92,6 +94,7 @@ final class HeardCleanup {
         t = WAKE_TWICE.matcher(t).replaceFirst("$1");
         t = OK_GOOGLE.matcher(t).replaceFirst("");
         t = LEAD_FILLER.matcher(t).replaceFirst("$1");
+        t = WHATS.matcher(WHATS_APP.matcher(t).replaceAll("whatsapp")).replaceFirst("what's"); // "whats app ravi hi" is WhatsApp; "whats my next alarm" is "what's"
         t = HearMisheard.fix(t);
         t = HeardGaps.fix(t);
         java.util.regex.Matcher bare = CONNECT_BARE.matcher(t);
