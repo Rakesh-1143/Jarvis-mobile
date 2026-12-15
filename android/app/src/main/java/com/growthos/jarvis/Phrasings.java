@@ -337,6 +337,7 @@ final class Phrasings {
             {"^(?:show|open)\\s+(?:me\\s+)?(?:my\\s+|the\\s+)?(?:last\\s+|latest\\s+|recent\\s+)?screenshots?$", "show my last photo"},
             {"^(?:my|the)\\s+(?:car|bike|scooty|scooter|vehicle|gaadi)\\s+is\\s+parked\\s+((?:at|in|on|near|outside|behind)\\s+.{1,40})$", "remember i parked $1"},
             {"^(?:find my (?:car|bike|scooty|scooter|vehicle)|where(?:'s| is)\\s+my\\s+(?:car|bike|scooty|scooter|vehicle)\\s+parked|where did i (?:leave|keep) (?:my|the) (?:car|bike|scooty|scooter)|where is my parking)$", "what did i tell you about parked"},
+            {"^(?:cancel|delete|remove|move|reschedule|shift|postpone|change|edit)\\s+(?:my\\s+|the\\s+|tomorrow's\\s+|today's\\s+)?(?:[0-9: ]{1,6}\\s*(?:am|pm|o'clock)?\\s+)?(?:meeting|event|appointment|calendar event)(?:\\s+(?:with|about)\\s+[a-z ]{2,30})?(?:\\s+(?:to|till|until)\\s+.{1,20})?$", "open calendar"},
             {"^(?:what are your features|what features do you have|(?:list|tell me)(?: all)? your features|(?:show|tell) me what you can do|how (?:do|can|should) i use you|what do you know how to do)$", "what can you do"},
             {"^remind me\\s+(?:at|during|after)\\s+lunch(?:\\s*time)?\\s+to\\s+(.+)$", "remind me at 1 pm to $1"},
             {"^remind me\\s+(?:at|during|after)\\s+dinner(?:\\s*time)?\\s+to\\s+(.+)$", "remind me at 8 pm to $1"},
