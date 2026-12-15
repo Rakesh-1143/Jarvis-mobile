@@ -111,6 +111,7 @@ final class Moto14 {
         String[] busy = BusyReply.parse(t); if (busy != null) return busy; // "reject and send a message", "busy hoon bolo"
         String[] lang = AnswerLanguage.parse(t); if (lang != null) return lang; // "speak in hindi", "telugu lo matladu"
         String[] joke = Jokes.parse(t); if (joke != null) return joke; // "tell me a joke", "ek joke sunao" (no internet needed)
+        String[] free = FreeAnswers.parse(t); if (free != null) return free; // "meaning of serendipity", "100 dollars in rupees", "bitcoin price", "generate a password"
         String[] gst = Gst.parse(t); if (gst != null) return gst; // "18% gst on 5000", "5900 including 18 gst"
         String[] numSend = ContactNumber.parseSend(t); if (numSend != null) return numSend; // "send ravi's number to amma"
         String[] num = ContactNumber.parse(t); if (num != null) return num; // "what's ravi's number", "ravi ka number batao"
@@ -149,6 +150,7 @@ final class Moto14 {
     static void run(WakeWordService s, String heard, String target, String payload, Runnable done) {
         String what = target.substring(7);
         if (what.equals("status")) { s.remember(heard, "phone status " + payload); s.say(PhoneStatus14.answer(s, payload), done); return; }
+        if (what.equals("free")) { FreeAnswers.run(s, heard, payload, done); return; }
         if (what.equals("data")) { DataUsage.run(s, heard, payload, done); return; }
         if (what.equals("usage")) { AppUsage.run(s, heard, payload, done); return; }
         if (what.equals("joke")) { s.remember(heard, "a joke"); s.say(Jokes.next(), done); return; }
