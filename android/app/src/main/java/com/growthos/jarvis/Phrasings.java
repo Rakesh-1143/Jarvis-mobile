@@ -309,6 +309,7 @@ final class Phrasings {
             {"^(?:plan|organi[sz]e)\\s+my\\s+day$|^what(?:'s| is)\\s+my\\s+plan\\s+(?:for\\s+)?today$", "what's on my calendar today"},
             {"^(?:call|return|ring)\\s+(?:back\\s+)?(?:my\\s+|the\\s+)?(?:last\\s+)?missed\\s+call(?:er)?(?:\\s+back)?$|^call\\s+back\\s+(?:the\\s+|my\\s+)?(?:last\\s+)?missed\\s+call(?:er)?$", "call back"},
             {"^what\\s+(?:should|shall|do)\\s+i\\s+wear(?:\\s+(today|tomorrow))?$", "what's the weather $1"},
+            {"^(?:i\\s+(?:lost|can't find|cant find|cannot find)\\s+my\\s+(?:phone|mobile)|my\\s+(?:phone|mobile)\\s+(?:is|got|was)\\s+(?:lost|missing)|where is my (?:phone|mobile))$", "find my phone"},
             {"^(?:find|show me|where(?:'s| is| are))\\s+(?:the\\s+|my\\s+)?(?:pdf|file|files|document|apk|download|downloads)(?:\\s+(?:i|that i)\\s+(?:just\\s+)?downloaded)?$", "open my downloads"},
             {"^(?:mujhe|mujhko|naaku|nenu)\\s+(?:padhai|padhna|focus|study|kaam|chaduvukovali|chadavali)\\s*(?:karni|karna|karne)?\\s*(?:hai|do|undi)?$", "turn on do not disturb for 1 hour"},
             {"^(?:screen|display|phone)\\s+(?:bahut|kaafi|chala|baaga)\\s+(?:dark|dim|andhera)\\s*(?:hai|undi|ga undi)?$", "brightness up"},
