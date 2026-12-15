@@ -72,10 +72,17 @@ final class Moto14 {
     private static final Pattern REPEAT_ALARM = Pattern.compile("^(?:please\\s+)?(?:(?:set|put|keep|make|create|add)\\s+(?:me\\s+)?(?:an?\\s+)?)?(?:(daily|everyday|every day|weekday|weekend|repeating)\\s+)?alarm\\s+(?:for|at)\\s+(\\d{1,2})(?:[:. ](\\d{2}))?\\s*(am|pm|a\\.m\\.|p\\.m\\.|in the morning|in the evening|at night)?"
             + "(?:\\s+(every\\s*day|daily|each day|on weekdays|every weekday|weekdays|on weekends|every weekend|weekends|monday to friday|from monday to friday))?$");
 
+    private static final Pattern REPEAT_FIRST = Pattern.compile("^(?:please\\s+)?(?:(?:set|put|keep|make|create|add)\\s+(?:me\\s+)?(?:an?\\s+)?)?(?:repeating\\s+)?alarm\\s+(?:for\\s+|on\\s+)?"
+            + "(every\\s*day|daily|each day|weekdays|every weekday|weekends|every weekend|monday to friday)\\s+(?:at\\s+)?(\\d{1,2}(?:[:. ]\\d{2})?(?:\\s*(?:am|pm|in the morning|in the evening|at night))?)$");
+
     /** {"ALARM", "06:00", "daily" | "weekdays" | "weekends"} for an alarm said to repeat, or null. */
     static String[] repeatingAlarm(String t) {
         Matcher m = REPEAT_ALARM.matcher(t);
-        if (!m.matches()) return null;
+        if (!m.matches()) {
+            // "set an alarm for weekdays at 6", "alarm every day at 7 am": the repeat said before the time.
+            Matcher f = REPEAT_FIRST.matcher(t);
+            if (!f.matches() || !(m = REPEAT_ALARM.matcher("alarm at " + f.group(2) + " " + f.group(1))).matches()) return null;
+        }
         String said = (m.group(1) == null ? "" : m.group(1)) + " " + (m.group(5) == null ? "" : m.group(5));
         String repeat = said.contains("weekday") || said.contains("friday") ? "weekdays" : said.contains("weekend") ? "weekends" : said.matches(".*\\b(?:day|daily|everyday|repeating)\\b.*") ? "daily" : null;
         if (repeat == null) return null;
@@ -120,6 +127,7 @@ final class Moto14 {
         String[] chop = ChopTorch.parse(t); if (chop != null) return chop; // "turn on chop for torch"
         String[] twist = TwistCamera.parse(t); if (twist != null) return twist; // "turn on twist for camera"
         String[] moves = MotoGestures.parse(t); if (moves != null) return moves; // "which gestures are on"
+        String[] song = SongSearch.parse(t); if (song != null) return song; // "identify this song", "shazam this", "ye gaana pehchano"
         String[] data = DataUsage.parse(t); if (data != null) return data; // "how much data have i used today", "aaj kitna data use hua"
         String[] use = AppUsage.parse(t); if (use != null) return use; // "how long have i used instagram today"
         String[] st = PhoneStatus14.parse(t); if (st != null) return st; // "am i on wifi", "how much ram is free", "which phone is this"
@@ -151,6 +159,7 @@ final class Moto14 {
         String what = target.substring(7);
         if (what.equals("status")) { s.remember(heard, "phone status " + payload); s.say(PhoneStatus14.answer(s, payload), done); return; }
         if (what.equals("free")) { FreeAnswers.run(s, heard, payload, done); return; }
+        if (what.equals("song")) { SongSearch.run(s, heard, done); return; }
         if (what.equals("data")) { DataUsage.run(s, heard, payload, done); return; }
         if (what.equals("usage")) { AppUsage.run(s, heard, payload, done); return; }
         if (what.equals("joke")) { s.remember(heard, "a joke"); s.say(Jokes.next(), done); return; }
