@@ -53,6 +53,9 @@ final class TypedCommands {
     }
 
     static String run(Context c, String text, Consumer<Intent> starter) {
+        // "agent: order milk on blinkit" typed: the screen agent does it, the same as when spoken (questions get a Yes/No card)
+        String agent = AgentRules.typedGoal(text) == null ? null : AgentTyped.start(text);
+        if (agent != null) return handled(agent);
         VoiceCommand cmd = allowed(text);
         if (cmd == null) return notHandled();
         // A page calling again and again (a loop, a bad script) gets one phone action a second at most.

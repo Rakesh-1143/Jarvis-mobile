@@ -213,4 +213,38 @@ public final class AgentRules {
         }
         return step <= 0 ? what.substring(0, 1).toUpperCase(Locale.ROOT) + what.substring(1) : "Step " + step + ": " + what;
     }
+
+    // ---------- changing direction mid-job, and pointing at a button ----------
+
+    private static final Pattern GO_ON = Pattern.compile("^(?:carry on|continue|go on|keep going|resume|go ahead|you can continue|chalo|chalo aage|aage badho|continue karo|jari rakho|kanisagu|cheyyi)(?: please| boss| jarvis)*$");
+    private static final Pattern NEW_WAY = Pattern.compile("^(?:actually|instead|no|nahi|nahin|wait|also|and also|make it|change it to|change that to|not that|use|choose|pick|select|try|rather|but)\\b[ ,]*(.{2,120})$");
+
+    /**
+     * What the owner said after interrupting a running job with "Hey Jarvis": "" to carry on as before, the new direction
+     * ("actually search for red shoes") to carry on that way, or null when the words are a new command, not about the job.
+     */
+    public static String redirect(String heard) {
+        String t = clean(heard);
+        if (t.isEmpty() || isStop(t)) return null;
+        if (GO_ON.matcher(t).matches()) return "";
+        return NEW_WAY.matcher(t).matches() ? t : null;
+    }
+
+    private static final Pattern POINT = Pattern.compile("^(?:where(?:'s| is)|show me|point (?:to|at)|highlight|circle)\\s+(?:the\\s+)?(.{2,40}?)\\s+(?:button|icon|option|tab|link|box|switch|toggle)(?:\\s+on (?:the |this )?screen)?$"
+            + "|^(?:where(?:'s| is)|show me|point (?:to|at)|highlight|circle)\\s+(?:the\\s+)?(.{2,40}?)\\s+on (?:the |this )?screen$"
+            + "|^(.{2,40}?)\\s+(?:button|icon|option)\\s+(?:kahan|kaha|kidhar|ekkada)\\s*(?:hai|he|undi)?$");
+
+    /** "where is the search button", "show me the settings icon", "share button kahan hai": the label to circle, or null. */
+    public static String pointAt(String heard) {
+        Matcher m = POINT.matcher(clean(heard));
+        if (!m.matches()) return null;
+        for (int g = 1; g <= 3; g++) if (m.group(g) != null) return m.group(g).trim();
+        return null;
+    }
+
+    /** A job typed on Jarvis's page ("agent: order milk on blinkit"): the goal, or null. Pure words only; the caller checks the phone. */
+    public static String typedGoal(String typed) {
+        String g = goal(typed);
+        return g != null ? g : appTask(typed);
+    }
 }

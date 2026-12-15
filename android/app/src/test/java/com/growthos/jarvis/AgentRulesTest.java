@@ -86,4 +86,33 @@ public class AgentRulesTest {
         assertTrue(AgentRules.caption(6, "tap", "A very long button label that goes on and on", "").length() <= 40);
         assertEquals("Step 7: asking you", AgentRules.caption(7, "ask", "", ""));
     }
+
+    @Test public void changeDirectionMidJob() {
+        assertEquals("", AgentRules.redirect("carry on"));
+        assertEquals("", AgentRules.redirect("hey jarvis continue"));
+        assertEquals("", AgentRules.redirect("aage badho"));
+        assertEquals("actually search for red shoes", AgentRules.redirect("Actually, search for red shoes."));
+        assertEquals("no the second one", AgentRules.redirect("no, the second one"));
+        assertEquals("instead open flipkart", AgentRules.redirect("instead open flipkart"));
+        assertNull(AgentRules.redirect("stop"));
+        assertNull(AgentRules.redirect("no"));
+        assertNull(AgentRules.redirect("what time is it"));
+        assertNull(AgentRules.redirect("open youtube"));
+    }
+
+    @Test public void pointAtAButtonWithoutTapping() {
+        assertEquals("search", AgentRules.pointAt("where is the search button"));
+        assertEquals("settings", AgentRules.pointAt("show me the settings icon"));
+        assertEquals("dark mode", AgentRules.pointAt("where is dark mode on this screen"));
+        assertEquals("share", AgentRules.pointAt("share button kahan hai"));
+        assertNull(AgentRules.pointAt("where is my phone"));
+        assertNull(AgentRules.pointAt("show me the weather"));
+    }
+
+    @Test public void typedJobsGoToTheAgent() {
+        assertEquals("order milk on blinkit", AgentRules.typedGoal("order milk on blinkit"));
+        assertEquals("open amazon and add shoes to cart", AgentRules.typedGoal("agent: open amazon and add shoes to cart"));
+        assertNull(AgentRules.typedGoal("call amma"));
+        assertNull(AgentRules.typedGoal("set an alarm for 6"));
+    }
 }
