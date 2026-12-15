@@ -29,6 +29,7 @@ final class FreeAnswers {
             + "|^(?:what(?:'s| is) )?(?:the |today's )?(dollar|euro|pound|dirham|yen|riyal) (?:rate|price)(?: today| now| in rupees| in india)?$|^(?:aaj )?(dollar|euro|pound|dirham) ka rate (?:kya hai|batao|kitna hai)$");
     private static final Pattern COIN = Pattern.compile("^(?:what(?:'s| is) )?(?:the )?(?:current |today's |live )?(bitcoin|ethereum|btc|eth)(?: price| rate| value)?(?: today| now| in rupees| in india)?$|^(?:aaj )?(bitcoin|ethereum) (?:ka )?(?:price|rate) (?:kya hai|batao|kitna hai)$");
     private static final Pattern PASSWORD = Pattern.compile("^(?:generate|make|create|give|suggest)(?: me)? (?:a |an )?(?:new |random |strong |secure |good |safe )*password(?: for me)?(?: of| with)?(?: (\\d{1,2})(?: characters| letters| chars)?)?$|^(?:strong|random|new) password(?: please)?$");
+    private static final Pattern WIKI = Pattern.compile("^(?:search |look up |check |open )?(?:on )?wikipedia (?:for |about |on )?(.{2,50})$|^(?:what does |what do )?wikipedia (?:say|says) about (.{2,50})$|^(?!(?:open|start|launch|go to|show)\\b)(.{2,50}?) (?:on |in |from )?wikipedia$");
     private static final Pattern MOTIVATE = Pattern.compile("^(?:motivate me|inspire me|(?:give|tell|say)(?: me)? (?:a |some |one )?(?:motivational|inspirational|motivating|positive) (?:quote|line|thought|words)s?|(?:a )?motivational quote|(?:aaj ka )?thought of the day|kuch motivational (?:bolo|sunao))$");
 
     /** {"INFO", "moto14:free", kind|detail} or null. */
@@ -56,6 +57,10 @@ final class FreeAnswers {
         }
         if (t.contains("password") && (m = PASSWORD.matcher(t)).matches()) return info("password|" + (m.group(1) == null ? "16" : m.group(1)));
         if (MOTIVATE.matcher(t).matches()) return info("motivate|");
+        if (t.contains("wikipedia") && (m = WIKI.matcher(t)).matches()) {
+            String q = (m.group(1) != null ? m.group(1) : m.group(2) != null ? m.group(2) : m.group(3)).replaceFirst("^(?:search(?: for)?|look up|check|tell me about|who is|what is|what are|who was)\\s+", "").trim();
+            return q.isEmpty() || q.equals("wikipedia") ? null : info("wiki|" + q);
+        }
         return null;
     }
 
@@ -120,6 +125,7 @@ final class FreeAnswers {
             switch (p[0]) {
                 case "meaning": return meaningWords(p[1], Everyday.fetch("https://api.dictionaryapi.dev/api/v2/entries/en/" + java.net.URLEncoder.encode(p[1], "UTF-8")));
                 case "money": return moneyWords(p[1], p[2], p[3], Everyday.fetch("https://api.frankfurter.app/latest?amount=" + p[1] + "&from=" + p[2] + "&to=" + p[3]));
+                case "wiki": return wikiWords(p[1], Everyday.fetch("https://en.wikipedia.org/api/rest_v1/page/summary/" + java.net.URLEncoder.encode(title(p[1]), "UTF-8").replace("+", "_")));
                 default: return coinWords(p[1], Everyday.fetch("https://api.coingecko.com/api/v3/simple/price?ids=" + p[1] + "&vs_currencies=inr"));
             }
         } catch (Exception e) {
@@ -163,6 +169,28 @@ final class FreeAnswers {
             return "Boss, " + (coin.equals("bitcoin") ? "Bitcoin" : "Ethereum") + " is about " + money(v, "INR") + " rupees right now, from CoinGecko.";
         } catch (Exception e) {
             return "Boss, the price service isn't answering right now.";
+        }
+    }
+
+    /** "virat kohli" -> "Virat_Kohli" for Wikipedia's address. Pure. */
+    static String title(String q) {
+        StringBuilder b = new StringBuilder();
+        for (String w : q.trim().split("\\s+")) { if (b.length() > 0) b.append(' '); b.append(Character.toUpperCase(w.charAt(0))).append(w.substring(1)); }
+        return b.toString();
+    }
+
+    /** Pure: the first two sentences of Wikipedia's summary. */
+    static String wikiWords(String q, String json) {
+        try {
+            if (json == null) return "Boss, I couldn't find " + q + " on Wikipedia.";
+            JSONObject o = new JSONObject(json);
+            String x = o.optString("extract", "").trim();
+            if (x.isEmpty() || "disambiguation".equals(o.optString("type"))) return "Boss, Wikipedia has more than one " + q + ". Say a little more, like the full name.";
+            String[] parts = x.split("(?<=[.!?])\\s+");
+            String two = parts.length > 1 && (parts[0].length() + parts[1].length()) < 400 ? parts[0] + " " + parts[1] : parts[0];
+            return "Boss, from Wikipedia: " + two;
+        } catch (Exception e) {
+            return "Boss, I couldn't find " + q + " on Wikipedia.";
         }
     }
 

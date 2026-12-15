@@ -56,4 +56,15 @@ public class FreeAnswersTest {
         }
         assertTrue(FreeAnswers.nextQuote().length() > 10);
     }
+
+    @Test public void wikipediaSummaries() {
+        assertArrayEquals(f("wiki|virat kohli"), FreeAnswers.parse("search wikipedia for virat kohli"));
+        assertArrayEquals(f("wiki|taj mahal"), FreeAnswers.parse("tell me about taj mahal on wikipedia"));
+        assertNull(FreeAnswers.parse("open wikipedia"));
+        assertEquals("Virat Kohli", FreeAnswers.title("virat kohli"));
+        assertEquals("Boss, from Wikipedia: The Taj Mahal is a mausoleum in Agra. It was built by Shah Jahan.",
+                FreeAnswers.wikiWords("taj mahal", "{\"type\":\"standard\",\"extract\":\"The Taj Mahal is a mausoleum in Agra. It was built by Shah Jahan. It is white.\"}"));
+        assertTrue(FreeAnswers.wikiWords("mercury", "{\"type\":\"disambiguation\",\"extract\":\"Mercury may refer to:\"}").contains("more than one"));
+        assertEquals("Boss, I couldn't find zzq on Wikipedia.", FreeAnswers.wikiWords("zzq", null));
+    }
 }
