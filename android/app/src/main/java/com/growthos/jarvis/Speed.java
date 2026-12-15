@@ -126,28 +126,42 @@ final class Speed {
      * Starts the web search now, on a second thread, when the words are a question that clearly needs the internet
      * ("who won the match today"), so it runs beside the brain instead of after it. Null when it isn't one.
      */
-    static Future<String> searchEarly(Context c, String heard, String name, String city) {
-        if (!likelyLive(heard)) return null;
-        try { return AI.submit(() -> GeminiClient.askLive(c, heard, name, city)); }
-        catch (Exception e) { ErrorLog.ignored("Speed.searchEarly", e); return null; }
+    static LiveText searchEarly(Context c, String heard, String name, String city) {
+        return likelyLive(heard) ? startLive(c, heard, name, city) : null;
+    }
+
+    /** Starts a streamed web answer on a background thread; null if it couldn't start. */
+    static LiveText startLive(Context c, String heard, String name, String city) {
+        LiveText answer = new LiveText();
+        try { AI.submit(() -> GeminiClient.askLiveStream(c, heard, name, city, answer)); return answer; }
+        catch (Exception e) { ErrorLog.ignored("Speed.startLive", e); return null; }
     }
 
     /**
-     * The web answer to speak, or null. The early search (if any) is used only when the brain agrees the question is
+     * The web answer to speak, or null. It is returned as soon as its first sentence has arrived, and the rest keeps
+     * streaming in while Jarvis speaks. The early search (if any) is used only when the brain agrees the question is
      * live, or when the brain couldn't answer at all; otherwise it is cancelled. When the brain says live but no search
      * was started, it is done now (searching runs first, so the user can be told). Blocking; call off the main thread.
      */
-    static String liveAnswer(Context c, GeminiClient.Brain brain, Future<String> early, String heard, String name, String city, Runnable searching) {
+    static LiveText liveAnswer(Context c, GeminiClient.Brain brain, LiveText early, String heard, String name, String city, Runnable searching) {
         if (brain != null && brain.actions.isEmpty() && brain.live) {
-            String got = early != null ? result(early, 25000) : null;
-            if (got != null) return got;
+            if (started(early)) return early;
             // No early search, or it failed: search now (once more), so a live question still gets its answer.
             if (searching != null) searching.run();
-            return GeminiClient.askLive(c, heard, name, city);
+            LiveText now = startLive(c, heard, name, city);
+            return started(now) ? now : null;
         }
-        if (brain == null) return result(early, 25000); // the brain couldn't answer, the web search still can
-        if (early != null) early.cancel(true); // the brain found a job to do, or knew the answer: the search isn't needed
+        if (brain == null) return started(early) ? early : null; // the brain couldn't answer, the web search still can
+        if (early != null) early.cancel(); // the brain found a job to do, or knew the answer: the search isn't needed
         return null;
+    }
+
+    /** Waits for the answer's first sentence; cancels it if none comes. */
+    private static boolean started(LiveText answer) {
+        if (answer == null) return false;
+        if (answer.awaitStart(25000)) return true;
+        answer.cancel();
+        return false;
     }
 
     // ---- Think only as long as needed ----

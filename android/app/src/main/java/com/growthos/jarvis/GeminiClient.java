@@ -736,18 +736,95 @@ final class GeminiClient {
     static String askLive(Context c, String question, String userName, String city) {
         String key = getKey(c);
         if (key.isEmpty() || !online(c)) return null;
+        try {
+            String text = generate(c, liveBody(c, question, userName, city), 20000, 18000, t -> !clean(t).isEmpty(), null);
+            return text == null ? null : clean(text);
+        } catch (Exception e) { return null; }
+    }
+
+    private static JSONObject liveBody(Context c, String question, String userName, String city) throws Exception {
         String sys = SYSTEM.replace("Boss", userName == null || userName.isEmpty() ? "Boss" : userName)
                 + " Today is " + new java.text.SimpleDateFormat("EEEE d MMMM yyyy", java.util.Locale.ENGLISH).format(new java.util.Date())
                 + (city == null || city.isEmpty() ? "" : "; the user is in " + city) + ". Use Google Search for current facts and give the key fact first. " + AnswerLanguage.note(c);
+        return new JSONObject()
+                .put("systemInstruction", new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("text", sys))))
+                .put("contents", new JSONArray().put(turn("user", question)))
+                .put("tools", new JSONArray().put(new JSONObject().put("google_search", new JSONObject())))
+                .put("generationConfig", new JSONObject().put("maxOutputTokens", 1024));
+    }
+
+    /**
+     * The same web answer, streamed into out as Gemini writes it, so the voice can start on the first sentence while
+     * the rest is still coming. With a Claude key, or when streaming fails before any words arrive, the whole answer
+     * is fetched the usual way ({@link #askLive}) and added in one go. out is always finished. Blocking.
+     */
+    static void askLiveStream(Context c, String question, String userName, String city, LiveText out) {
         try {
-            JSONObject body = new JSONObject()
-                    .put("systemInstruction", new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("text", sys))))
-                    .put("contents", new JSONArray().put(turn("user", question)))
-                    .put("tools", new JSONArray().put(new JSONObject().put("google_search", new JSONObject())))
-                    .put("generationConfig", new JSONObject().put("maxOutputTokens", 1024));
-            String text = generate(c, body, 20000, 18000, t -> !clean(t).isEmpty(), null);
-            return text == null ? null : clean(text);
-        } catch (Exception e) { return null; }
+            String key = getKey(c);
+            if (key.isEmpty() || !online(c)) return;
+            if (!ClaudeClient.isClaudeKey(key) && stream(key, liveBody(c, question, userName, city), out)) return;
+            if (out.cancelled() || !out.isEmpty()) return; // stopped, or part of the answer already arrived
+            String all = askLive(c, question, userName, city);
+            if (all != null) out.add(all);
+        } catch (Exception e) {
+            ErrorLog.ignored("GeminiClient.askLiveStream", e);
+        } finally {
+            out.finish();
+        }
+    }
+
+    /** One streamed request (server-sent events) to the first usable model. True when any words arrived. */
+    private static boolean stream(String key, JSONObject body, LiveText out) {
+        String model = null;
+        long now = android.os.SystemClock.elapsedRealtime();
+        for (String m : modelOrder()) {
+            Long cool = coolUntil.get(m);
+            if (!missing.contains(m) && (cool == null || cool <= now)) { model = m; break; }
+        }
+        if (model == null) return false;
+        HttpURLConnection h = null;
+        boolean got = false, failed = true;
+        try {
+            h = (HttpURLConnection) new URL("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":streamGenerateContent?alt=sse").openConnection();
+            h.setConnectTimeout(8000); h.setReadTimeout(20000);
+            h.setRequestMethod("POST"); h.setDoOutput(true);
+            h.setRequestProperty("Content-Type", "application/json");
+            h.setRequestProperty("x-goog-api-key", key);
+            try (OutputStream o = h.getOutputStream()) { o.write(forModel(body, model).toString().getBytes(StandardCharsets.UTF_8)); }
+            if (h.getResponseCode() != 200) return false; // the usual call sorts out limits, missing models and key problems
+            try (java.io.BufferedReader in = new java.io.BufferedReader(new java.io.InputStreamReader(h.getInputStream(), StandardCharsets.UTF_8))) {
+                for (String line; (line = in.readLine()) != null; ) {
+                    if (out.cancelled()) return true;
+                    if (!line.startsWith("data:")) continue;
+                    String piece = streamedText(line.substring(5).trim());
+                    if (!piece.isEmpty()) { out.add(piece); got = true; }
+                }
+            }
+            Speed.lastNetAt = android.os.SystemClock.elapsedRealtime();
+            if (got) worked(model);
+            failed = false;
+        } catch (Exception e) {
+            ErrorLog.ignored("GeminiClient.stream", e);
+        } finally {
+            if (h != null && (failed || out.cancelled())) h.disconnect();
+        }
+        return got;
+    }
+
+    /** The answer words in one streamed event (thoughts left out), or "". */
+    static String streamedText(String json) {
+        try {
+            JSONArray cands = new JSONObject(json).optJSONArray("candidates");
+            JSONObject content = cands == null || cands.length() == 0 ? null : cands.getJSONObject(0).optJSONObject("content");
+            JSONArray parts = content == null ? null : content.optJSONArray("parts");
+            if (parts == null) return "";
+            StringBuilder b = new StringBuilder();
+            for (int i = 0; i < parts.length(); i++) {
+                JSONObject part = parts.optJSONObject(i);
+                if (part != null && !part.optBoolean("thought", false)) b.append(part.optString("text", ""));
+            }
+            return b.toString();
+        } catch (Exception e) { return ""; }
     }
 
     private static JSONObject turn(String role, String text) throws Exception {

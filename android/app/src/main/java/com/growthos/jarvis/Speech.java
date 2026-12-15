@@ -93,6 +93,52 @@ final class Speech {
         for (int k = 0; k < parts.size(); k++) s.tts.speak(parts.get(k), k == 0 ? TextToSpeech.QUEUE_FLUSH : TextToSpeech.QUEUE_ADD, new Bundle(), base + k);
     }
 
+    /**
+     * Speaks a web answer that is still arriving ({@link LiveText}): each sentence is said as soon as it is complete, so
+     * the first words start before the AI has finished writing. "My voice", quiet runs and a voice that isn't ready
+     * yet wait for the whole answer and say it the usual way. Only the end of the whole answer continues the conversation.
+     */
+    void live(LiveText answer, Runnable then) {
+        int turn = s.turn;
+        if (s.quietRun || MyVoice.on(s) || !s.ttsReady || s.tts == null || ListenPolicy.inCall(PhoneSound.mode(s))) {
+            Speed.AI.execute(() -> {
+                while (answer.next(20000) != null) { /* wait for the whole answer */ }
+                String all = answer.text();
+                s.main.post(() -> {
+                    if (s.mode != WakeWordService.Mode.RESPONDING || turn != s.turn) return; // interrupted meanwhile
+                    s.say(all, then);
+                });
+            });
+            return;
+        }
+        s.afterSpeech = then;
+        ownSound(60_000); // until speechFinished()
+        if (s.mode == WakeWordService.Mode.RESPONDING) { VoiceBus.state("Speaking"); s.ensureMic(); } // so "Hey Jarvis" can interrupt
+        int gen = ++generation;
+        String base = "jarvis-live-" + SystemClock.elapsedRealtime() + "-";
+        s.speakingId = base + "end"; // only the short silence queued after the last sentence ends the turn
+        String name = WakeWordService.prefs(s).getString(WakeWordService.KEY_NAME, "Boss");
+        try { s.tts.setSpeechRate(WakeWordService.prefs(s).getFloat(WakeWordService.KEY_RATE, 1.0f)); } catch (Exception ex) { ErrorLog.ignored("Speech.live", ex); }
+        Speed.AI.execute(() -> {
+            int[] k = {0};
+            for (String piece; (piece = answer.next(20000)) != null; ) {
+                final String p = "Boss".equals(name) ? piece : piece.replace("Boss", name);
+                s.main.post(() -> {
+                    if (gen != generation || s.afterSpeech != then) { answer.cancel(); return; } // stopped, or something newer is being said
+                    for (String part : SpeechText.parts(useLanguage(SayClean.forVoiceOnly(p))))
+                        s.tts.speak(part, k[0] == 0 ? TextToSpeech.QUEUE_FLUSH : TextToSpeech.QUEUE_ADD, new Bundle(), base + k[0]++);
+                });
+            }
+            s.main.post(() -> {
+                if (gen != generation || s.afterSpeech != then) return;
+                String all = answer.text();
+                s.lastSpoken = all;
+                GeminiClient.noteSpoken(all);
+                s.tts.playSilentUtterance(1, k[0] == 0 ? TextToSpeech.QUEUE_FLUSH : TextToSpeech.QUEUE_ADD, base + "end");
+            });
+        });
+    }
+
     /** Sets the phone voice's language for the script the text is written in; returns what to say. */
     private String useLanguage(String said) {
         String want = SayClean.scriptLanguage(said);

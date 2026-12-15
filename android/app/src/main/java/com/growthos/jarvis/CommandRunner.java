@@ -924,16 +924,15 @@ final class CommandRunner {
                 lessonFacts = s.phoneLocked() ? "" : Lessons.forCheck(s, guesses); // only the lesson for these words vouches for names and numbers
         final int myTurn = s.turn;
         VoiceBus.state("Thinking");
-        final java.util.concurrent.Future<String> early = Speed.searchEarly(s, heard, name, city); // a clear live question: search beside the brain
+        final LiveText early = Speed.searchEarly(s, heard, name, city); // a clear live question: search beside the brain
         s.ensureMic(); // "Hey Jarvis" can interrupt while waiting for Gemini
         new Thread(() -> {
             GeminiClient.Brain r = GeminiClient.understand(s, guesses, names, screenApp, name, city, facts, lessons);
-            String live = null;
-            live = Speed.liveAnswer(s, r, early, heard, name, city, () -> s.main.post(() -> s.updateNotification("Searching the web…", false)));
-            final String liveAnswer = live;
+            // A web answer comes back once its first sentence is in; the rest streams while Jarvis speaks.
+            final LiveText liveAnswer = Speed.liveAnswer(s, r, early, heard, name, city, () -> s.main.post(() -> s.updateNotification("Searching the web…", false)));
             s.main.post(() -> {
-                if (s.mode != WakeWordService.Mode.RESPONDING || myTurn != s.turn) return; // interrupted by a new command
-                if (r == null && liveAnswer != null) { s.remember(heard, "answered (live, brain unavailable)"); s.say(liveAnswer, () -> s.followUp(appList)); return; }
+                if (s.mode != WakeWordService.Mode.RESPONDING || myTurn != s.turn) { if (liveAnswer != null) liveAnswer.cancel(); return; } // interrupted by a new command
+                if (r == null && liveAnswer != null) { s.remember(heard, "answered (live, brain unavailable)"); s.speech.live(liveAnswer, () -> s.followUp(appList)); return; }
                 if (r == null) { s.remember(heard, "brain unavailable: " + GeminiClient.lastProblem); s.say(GeminiClient.problemText(), s::endInteraction); return; }
                 List<VoiceCommand> steps = new ArrayList<>();
                 int invalid = 0;
@@ -948,9 +947,11 @@ final class CommandRunner {
                     plans.clarify(heard, guesses, appList, r.question);
                     return;
                 }
+                if (steps.isEmpty() && liveAnswer != null) { s.remember(heard, "answered (live)"); s.speech.live(liveAnswer, () -> s.followUp(appList)); return; }
+                if (liveAnswer != null) liveAnswer.cancel();
                 if (steps.isEmpty()) {
-                    String ans = liveAnswer != null ? liveAnswer : r.answer;
-                    s.remember(heard, liveAnswer != null ? "answered (live)" : "answered");
+                    String ans = r.answer;
+                    s.remember(heard, "answered");
                     GeminiClient.noteSpoken(ans);
                     if (ans.isEmpty()) { s.say(invalid > 0 ? "Sorry Boss, I couldn't do that. Please say it another way." : "Sorry Boss, I didn't understand that.", s::endInteraction); return; }
                     s.say(ans, () -> s.followUp(appList));
