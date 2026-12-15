@@ -295,6 +295,9 @@ final class Phrasings {
             // "open X and do Y" that is one job in X ("open the calculator and add 25 and 30", "open swiggy and order biryani"); MultiTask keeps it whole.
             {"^open\\s+(?:the\\s+)?(?:calculator|calc)\\s+(?:app\\s+)?and\\s+((?:add|calculate|multiply|divide|subtract)\\b.+|(?:what(?:'s| is)\\s+)?\\d.+)$", "$1"},
             {"^open\\s+(swiggy|zomato|zepto|blinkit|instamart|bigbasket|big basket|amazon|flipkart|myntra|meesho|nykaa|ajio|jiomart|dmart)\\s+(?:app\\s+)?and\\s+(?:order|buy|get|search(?:\\s+for)?|find|look\\s+for)\\s+(?:some\\s+|a\\s+|an\\s+)?(.+)$", "order $2 on $1"},
+            {"^(?:what(?:'s| is)\\s+)?(?:the\\s+|today's\\s+)?(gold|silver)\\s+(?:rate|price)(?:\\s+(?:today|now))?(?:\\s+in\\s+([a-z ]{2,20}))?(?:\\s+today)?$", "search for $1 rate today $2"},
+            {"^(?:where(?:'s| is)\\s+my\\s+train|(?:live\\s+)?train\\s+(?:running\\s+)?status|(?:check\\s+)?(?:the\\s+)?running\\s+status\\s+of\\s+my\\s+train)$", "search for live train running status"},
+            {"^(?:meditate|let's meditate|i want to meditate|start (?:a\\s+)?meditation)\\s+for\\s+(\\d{1,2})\\s*(?:minutes?|mins?)$", "set a timer for $1 minutes"},
             {"^(?:make|take|write|add)\\s+a\\s+note\\s+to\\s+(?!my\\b|the\\b|list\\b)(.+)$", "take a note $1"}};
     private static final Pattern[] PATTERNS = new Pattern[RULES.length];
     static { for (int i = 0; i < RULES.length; i++) PATTERNS[i] = Pattern.compile(RULES[i][0]); }

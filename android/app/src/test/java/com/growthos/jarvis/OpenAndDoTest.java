@@ -21,4 +21,11 @@ public class OpenAndDoTest {
         assertEquals(Arrays.asList("open settings", "tap wifi"), MultiTask.parts("open settings and tap wifi"));
         assertEquals(Arrays.asList("open whatsapp", "message ravi hi"), MultiTask.parts("open whatsapp and message ravi hi"));
     }
+
+    @Test public void everydayLookupsHaveAPlace() {
+        assertEquals("SEARCH||gold rate today", parse("gold rate today"));
+        assertEquals("SEARCH||live train running status", parse("where is my train"));
+        assertEquals("TIMER|300|", parse("meditate for 5 minutes"));
+        assertEquals("RECALL|car|", parse("where is my car"));
+    }
 }
