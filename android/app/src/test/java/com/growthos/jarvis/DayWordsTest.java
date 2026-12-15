@@ -47,6 +47,11 @@ public class DayWordsTest {
         assertEquals("REMINDER_LIST||", said("what reminders do i have today"));
     }
 
+    @Test public void routineFromNowOn() {
+        assertEquals("ROUTINE_SAVE|bye|turn off wifi", said("from now on when i say bye turn off wifi"));
+        assertEquals("ROUTINE_SAVE|good night|turn on dnd", said("from now on, when i say good night, turn on dnd"));
+    }
+
     @Test public void oneVerbTwoJobs() {
         assertEquals(Arrays.asList("set an alarm for 6", "set a timer for 10 minutes"), MultiTask.parts("set an alarm for 6 and a timer for 10 minutes"));
         assertEquals(Arrays.asList(), MultiTask.parts("add milk and a dozen eggs"));

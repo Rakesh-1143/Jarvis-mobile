@@ -373,7 +373,7 @@ public final class VoiceCommand {
     }
 
     // ---------- routines: "when I say good night, turn on do not disturb and set an alarm for 6 am" ----------
-    private static final Pattern ROUTINE_WHEN = Pattern.compile("^(?:when(?:ever)?|if)\\s+i\\s+say\\s+(.+)$");
+    private static final Pattern ROUTINE_WHEN = Pattern.compile("^(?:(?:from now on|hereafter|from today),?\\s+)?(?:when(?:ever)?|if)\\s+i\\s+say\\s+(.+)$");
     private static final Pattern ROUTINE_NEW = Pattern.compile("^(?:create|make|add|save|set up|setup|new)\\s+(?:a\\s+)?(?:new\\s+)?routine\\s+(?:called\\s+|named\\s+|for\\s+)?(.+)$");
     private static final Pattern ROUTINE_GLUE = Pattern.compile("^(?:(?:then|you should|please|do|just|that|to|which|it should|and it should|with|should|you)\\s+)+");
     static final Pattern ROUTINE_LIST_P = Pattern.compile("^(?:what are|list|show|tell me|read)\\s+(?:all\\s+)?(?:of\\s+)?(?:my\\s+|the\\s+)?routines$|^(?:my|all) routines$|^which routines do i have$");
