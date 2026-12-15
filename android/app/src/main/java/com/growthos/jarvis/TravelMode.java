@@ -1,0 +1,41 @@
+package com.growthos.jarvis;
+
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * "Directions to MG Road by bus", "take me to the park walking", "navigate to office on bike": the place and how to go.
+ * Bus, metro and train open Google Maps' public transport route; walking, cycling, two-wheeler and car start that kind
+ * of navigation. Plain Java (unit-tested).
+ */
+final class TravelMode {
+    private TravelMode() { }
+
+    private static final Pattern MODE = Pattern.compile("^(.+?)\\s+(?:(?:by|on|via|using|in)\\s+(?:a\\s+|the\\s+)?)?(bus|metro|train|local train|mmts|transit|public transport|walk|walking|foot|on foot|bicycle|cycle|bike|scooty|scooter|two wheeler|car|auto)$");
+
+    /** {place, mode}: mode is "transit", "w" (walk), "b" (bicycle), "l" (two-wheeler), "d" (car) or "" when none was said. */
+    static String[] split(String place) {
+        if (place == null) return new String[]{"", ""};
+        Matcher m = MODE.matcher(place.trim().toLowerCase(java.util.Locale.ROOT));
+        if (!m.matches() || m.group(1).length() < 2) return new String[]{place.trim(), ""};
+        String how = m.group(2), mode;
+        switch (how) {
+            case "bus": case "metro": case "train": case "local train": case "mmts": case "transit": case "public transport": mode = "transit"; break;
+            case "walk": case "walking": case "foot": case "on foot": mode = "w"; break;
+            case "bicycle": case "cycle": mode = "b"; break;
+            case "bike": case "scooty": case "scooter": case "two wheeler": mode = "l"; break;
+            default: mode = "d";
+        }
+        // "the bus stop", "the metro": a place, not how to go
+        if (m.group(1).matches("(?:the|nearest|a)") ) return new String[]{place.trim(), ""};
+        return new String[]{m.group(1), mode};
+    }
+
+    /** The address to open for the route. */
+    static String uri(String place) {
+        String[] p = split(place);
+        String q = android.net.Uri.encode(p[0]);
+        if ("transit".equals(p[1])) return "https://www.google.com/maps/dir/?api=1&travelmode=transit&destination=" + q;
+        return "google.navigation:q=" + q + (p[1].isEmpty() ? "" : "&mode=" + p[1]);
+    }
+}

@@ -181,7 +181,7 @@ final class PhoneActions {
 
     /** Turn-by-turn directions in Google Maps (or any maps app). */
     static Intent navigate(String place) {
-        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=" + Uri.encode(place)));
+        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(TravelMode.uri(place))); // "by bus": the public transport route
         return i;
     }
 

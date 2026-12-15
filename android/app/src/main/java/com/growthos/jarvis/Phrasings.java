@@ -383,6 +383,7 @@ final class Phrasings {
             {"^(?:turn on|turn off|enable|disable)\\s+(?:adaptive battery|adaptive charging)$", "open battery settings"},
             {"^(?:set|make|keep)\\s+(?:a\\s+|this\\s+|my\\s+)?(?:song|music|tune)\\s+(?:as|my)\\s+(?:my\\s+)?ringtone$|^ringtone (?:badlo|badal do|maarchu)$", "change my ringtone"},
             {"^announce (?:my |new |incoming )?(?:messages|whatsapp messages|texts)$", "turn on message announcements"},
+            {"^(?:find|locate|search for)\\s+(?:a\\s+|an\\s+|the\\s+(?:nearest\\s+)?)?(charging station|ev charger|ev charging station|petrol pump|petrol bunk|gas station|atm|hospital|pharmacy|medical shop|chemist|police station|bus stop|metro station|public toilet|washroom)$", "find $1 near me"},
             {"^(?:what are your features|what features do you have|(?:list|tell me)(?: all)? your features|(?:show|tell) me what you can do|how (?:do|can|should) i use you|what do you know how to do)$", "what can you do"},
             {"^remind me\\s+(?:at|during|after)\\s+lunch(?:\\s*time)?\\s+to\\s+(.+)$", "remind me at 1 pm to $1"},
             {"^remind me\\s+(?:at|during|after)\\s+dinner(?:\\s*time)?\\s+to\\s+(.+)$", "remind me at 8 pm to $1"},
