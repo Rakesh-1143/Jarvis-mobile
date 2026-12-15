@@ -662,7 +662,7 @@ final class CommandRunner {
                 try { Notes.add(s, c.message); s.remember(heard, "note saved"); s.say("Noted, Boss.", s::endInteraction); }
                 catch (Exception e) { s.remember(heard, "note failed: " + e); s.say("Boss, I couldn't save the note.", s::endInteraction); }
                 return;
-            case READ_NOTES: s.remember(heard, "read notes"); s.say(Notes.speak(s, 5), s::endInteraction); return;
+            case READ_NOTES: s.remember(heard, "read notes"); s.say("last".equals(c.target) ? Notes.last(s) : Notes.speak(s, 5), s::endInteraction); return;
             case CLEAR_NOTES:
                 s.say("Delete all your notes, Boss?", () -> s.listen(r -> {
                     boolean yes = false; for (String g : r) if (g != null && VoiceCommand.isYes(g)) { yes = true; break; }

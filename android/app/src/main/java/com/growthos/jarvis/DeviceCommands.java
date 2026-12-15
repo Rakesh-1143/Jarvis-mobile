@@ -9,6 +9,11 @@ import java.util.regex.Pattern;
  * timers, torch, calls, notifications, screen and system actions. Pure Java, covered by the unit tests.
  */
 final class DeviceCommands {
+    private static final Pattern LAST_NOTE = Pattern.compile("^(?:please\\s+)?(?:read|tell me|show me|show|what(?:'s| is| was))\\s+(?:me\\s+)?(?:my\\s+|the\\s+)?(?:last|latest|newest|most recent|recent)\\s+note$"
+            + "|^(?:my\\s+)?(?:last|latest)\\s+note$|^what\\s+was\\s+(?:my|the)\\s+last\\s+(?:thing\\s+i\\s+noted|note)$|^(?:aakhri|last)\\s+note\\s+(?:padho|sunao|batao|chaduvu)$");
+    private static final Pattern ALL_NOTES = Pattern.compile("^what\\s+(?:did|have)\\s+i\\s+(?:note|noted|write|written|jot|jotted)\\s+down$|^what(?:'s| is)\\s+in\\s+my\\s+notes$"
+            + "|^(?:read|show|tell)\\s+(?:me\\s+)?all\\s+(?:of\\s+)?(?:my\\s+|the\\s+)?notes$|^(?:mere|meri|na)\\s+notes?\\s+(?:padho|sunao|batao|chaduvu|cheppu)$");
+
     /** "phone kab tak chalega", "phone ki safai karo", "phone garam hai": a question about the phone, never a call. */
     private static final java.util.regex.Pattern NOT_A_CALLEE = java.util.regex.Pattern.compile(
             "^(?:ki|ka|ke|kab|kya|kyu|kyun|kaise|kitna|kitni|kitne|mein|garam|slow|hang|band|ni|ela|enduku|entha|bahut|bohot|itna|chal|chalu|safai|kharab|kaam|switch|swich|off|restart|reboot)(?:\\s|$)");
@@ -199,6 +204,10 @@ final class DeviceCommands {
             return new VoiceCommand(VoiceCommand.Type.REMINDER, "+" + VoiceCommand.seconds(m.group(4), m.group(5)), task.matches("(?:to|about|that)") ? Reminders.NO_TASK : task);
         }
         if (VoiceCommand.READ_NOTES.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.READ_NOTES, "");
+        if (t.contains("note")) { // "read my last note", "what did i note down", "what's in my notes"
+            if (LAST_NOTE.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.READ_NOTES, "last");
+            if (ALL_NOTES.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.READ_NOTES, "");
+        }
         if (VoiceCommand.CLEAR_NOTES.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.CLEAR_NOTES, "");
         m = VoiceCommand.NOTE.matcher(t);
         if (m.matches()) {

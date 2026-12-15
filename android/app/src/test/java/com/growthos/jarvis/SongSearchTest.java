@@ -47,4 +47,14 @@ public class SongSearchTest {
         assertEquals("SEARCH|youtube|arijit", w("play arijit songs in the car"));
         assertEquals("SEARCH|spotify|music", w("play music on spotify"));
     }
+
+    @Test public void readsTheLastNoteOrAll() {
+        for (String x : new String[]{"read my last note", "what was my last note", "my last note", "read my latest note", "aakhri note sunao"})
+            assertEquals(x, "READ_NOTES|last|", w(x));
+        for (String x : new String[]{"what did i note down", "what's in my notes", "read all my notes", "mere notes padho", "read my notes"})
+            assertEquals(x, "READ_NOTES||", w(x));
+        assertEquals("NOTE||buy milk", w("note down buy milk"));
+        assertEquals("Boss, your last note, from 15 Dec, 9:10 AM, says: buy milk.", Notes.lastWords(new String[]{"15 Dec, 9:10 AM", "buy milk "}));
+        assertEquals("Boss, you have no notes.", Notes.lastWords(null));
+    }
 }
