@@ -17,9 +17,9 @@ final class PhonePages {
     private static final Pattern CAPTION = Pattern.compile(ON + "(?:live caption|live captions|live subtitles)$");
     private static final Pattern CHARGE = Pattern.compile("^(?:set\\s+(?:a\\s+|the\\s+)?|turn on\\s+(?:the\\s+)?)?(?:charge|charging|battery)\\s+(?:limit|protection|cap)(?:\\s+(?:to|at))?(?:\\s+\\d{2}\\s*(?:percent|%))?$"
             + "|^(?:stop|only)\\s+charg(?:e|ing)\\s+(?:at|to|up to)\\s+\\d{2}\\s*(?:percent|%)$|^(?:turn on\\s+)?(?:optimi[sz]ed|adaptive|smart)\\s+charging$");
-    private static final Pattern LONG_SHOT = Pattern.compile("^(?:take|capture|grab)\\s+(?:a\\s+)?(?:long|scrolling|scroll|full page|full-page|full|extended)\\s+(?:screenshot|screen shot|ss)(?:\\s+of\\s+(?:this|the)\\s+(?:page|chat|screen))?$|^(?:long|scrolling) screenshot$");
+    private static final Pattern LONG_SHOT = Pattern.compile("^(?:take|capture|grab)\\s+(?:a\\s+)?(?:long|scrolling|scroll|full page|full-page|full|extended)\\s+(?:screenshot|screen shot|ss)(?:\\s+of\\s+(?:this|the)\\s+(?:page|chat|screen))?$|^(?:long|scrolling) screenshot$|^(?:lamba|poora|pura|scrolling|long)\\s+screenshot\\s+(?:lo|le lo|lena|teeyi|tiyyi|teeyandi)$");
     private static final Pattern SECURE = Pattern.compile("^(?:is|how)\\s+(?:my\\s+)?(?:phone|mobile|device)\\s+(?:secure|safe|protected|up to date)$|^(?:check|run)\\s+(?:a\\s+)?(?:my\\s+)?(?:phone(?:'s)?\\s+)?security(?:\\s+(?:check|status))?$"
-            + "|^(?:phone\\s+)?security (?:check|status)$|^when was (?:my|the) (?:last )?security (?:update|patch)$|^(?:what(?:'s| is) (?:my|the) )?security patch(?: level| date)?$");
+            + "|^(?:phone\\s+)?security (?:check|status)$|^(?:mera\\s+)?(?:phone|mobile)\\s+(?:safe|secure|surakshit)\\s+hai\\s*(?:kya|na)?$|^(?:naa\\s+)?phone\\s+(?:safe|secure)\\s*(?:ga)?\\s+(?:undha|unda|undi)$|^when was (?:my|the) (?:last )?security (?:update|patch)$|^(?:what(?:'s| is) (?:my|the) )?security patch(?: level| date)?$");
 
     /** {"INFO", "moto14:page", which}, or null. Plain Java (unit-tested). */
     static String[] parse(String t) {

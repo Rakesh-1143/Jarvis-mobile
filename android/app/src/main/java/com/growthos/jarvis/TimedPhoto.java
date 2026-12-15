@@ -14,7 +14,8 @@ final class TimedPhoto {
     private static final String NUM = "(\\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|fifteen|twenty|thirty)";
     private static final Pattern ASK = Pattern.compile("^(?:please\\s+)?(?:take|click|capture|snap|shoot)\\s+(?:a\\s+|my\\s+|the\\s+|one\\s+)?(photo|picture|pic|selfie|snap|group photo)\\s+(?:in|after)\\s+" + NUM + "\\s*(?:seconds?|secs?)$"
             + "|^(?:take\\s+(?:a\\s+)?)?(photo|picture|selfie)\\s+with\\s+(?:a\\s+)?(?:" + NUM + "\\s*(?:seconds?|secs?)\\s+)?timer$"
-            + "|^(?:" + NUM + "\\s*(?:seconds?|secs?)\\s+(?:mein|me|lo)\\s+)(photo|selfie|pic)\\s+(?:lo|le lo|kheencho|khicho|teeyi|tiyyi)$");
+            + "|^(?:" + NUM + "\\s*(?:seconds?|secs?)\\s+(?:mein|me|lo)\\s+)(photo|selfie|pic)\\s+(?:lo|le lo|kheencho|khicho|teeyi|tiyyi)$"
+            + "|^(photo|selfie|pic)\\s+(?:lo|le lo|kheencho|khicho|teeyi|tiyyi)\\s+(?:in|after)\\s+" + NUM + "\\s*(?:seconds?|secs?)$");
     private static final String[] WORDS = {"one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"};
 
     /** "open the front camera", "switch to the selfie camera": the camera opens facing you and nothing is pressed. */
@@ -26,7 +27,7 @@ final class TimedPhoto {
         if (t == null || t.length() > 60 || !(t.contains("second") || t.contains("sec") || t.contains("timer"))) return null;
         Matcher m = ASK.matcher(t);
         if (!m.matches()) return null;
-        String kind = first(m, 1, 3, 6), n = first(m, 2, 4, 5);
+        String kind = first(m, 1, 3, 6, 7), n = first(m, 2, 4, 5, 8);
         int secs = n == null ? 3 : number(n);
         if (secs < 1 || secs > 30) return null;
         return new String[]{"INFO", "moto14:timedphoto", (kind.equals("selfie") ? "selfie" : "photo") + "|" + secs};

@@ -17,19 +17,22 @@ final class SkyInfo {
     private static final String CITY = "(?:\\s+(?:in|at|for)\\s+([a-z][a-z ]{1,30}?))?";
     private static final String WHEN = "(?:\\s+(today|tomorrow|tonight|this evening))?";
     private static final Pattern SUN = Pattern.compile("^(?:what time is|when is|when's|what's the time of|what is the time of|tell me the)?\\s*(?:the\\s+)?(sunset|sunrise)(?:\\s+time)?" + WHEN + CITY + WHEN + "$"
-            + "|^(?:what time does|when does|when will)\\s+the\\s+sun\\s+(set|rise|come up|go down)" + WHEN + CITY + WHEN + "$");
+            + "|^(?:what time does|when does|when will)\\s+the\\s+sun\\s+(set|rise|come up|go down)" + WHEN + CITY + WHEN + "$"
+            + "|^(?:aaj\\s+)?(?:suraj|sooraj|surya)\\s+kab\\s+(dhalega|doobega|dubega|dhalta hai|niklega|ugega|nikalta hai)(?:\\s+aaj)?$|^(?:aaj\\s+)?(sunset|sunrise)\\s+(?:kab|kitne baje|eppudu|enni gantalaki)\\s*(?:hai|hoga|ho|undi)?$");
     private static final Pattern AIR = Pattern.compile("^(?:what(?:'s| is)|how(?:'s| is)|check|tell me|show me)?\\s*(?:the\\s+)?(?:air quality(?:\\s+index)?|aqi|air pollution|pollution(?:\\s+level)?)(?:\\s+(?:today|now|right now|level))?" + CITY + "(?:\\s+(?:today|now))?$"
-            + "|^is the air (?:quality )?(?:good|bad|clean|safe|okay|ok)(?:\\s+(?:today|now|outside))?" + CITY + "$");
-    private static final Pattern WEEK = Pattern.compile("^(?:what(?:'s| is|'ll be| will be)\\s+|how(?:'s| is| will be)\\s+)?(?:the\\s+)?(?:weather|forecast)(?:\\s+(?:like|forecast|going to be|gonna be))?\\s+(?:for\\s+|this\\s+|for the\\s+|over the\\s+|on the\\s+|next\\s+)?(week|weekend|next 7 days|next seven days|coming week|next few days|coming days)" + CITY + "$"
+            + "|^is the air (?:quality )?(?:good|bad|clean|safe|okay|ok)(?:\\s+(?:today|now|outside))?" + CITY + "$"
+            + "|^(?:aaj\\s+)?(?:hawa|havaa|hava)\\s+(?:kaisi|kitni saaf|kitni kharab)\\s+hai$|^(?:aaj\\s+)?(?:pollution|aqi|pradushan)\\s+(?:kitna|kaisa|entha|ela)\\s*(?:hai|undi)?$");
+    private static final Pattern WEEK = Pattern.compile("^(?:what(?:'s| is|'ll be| will be)\\s+|how(?:'s| is| will be)\\s+)?(?:the\\s+)?(?:weather|forecast)(?:\\s+(?:like|forecast|going to be|gonna be))?\\s+(?:for\\s+|this\\s+|for the\\s+|over the\\s+|on the\\s+|in the\\s+|in\\s+|next\\s+)?(week|weekend|next 7 days|next seven days|coming week|next few days|coming days)" + CITY + "$"
             + "|^(?:weekly|7 day|seven day|this week's|weekend) (?:weather|forecast)" + CITY + "$"
-            + "|^(?:will it|is it going to|is it gonna)\\s+rain\\s+(?:this|over the|on the|next)\\s+(week|weekend)" + CITY + "$");
+            + "|^(?:will it|is it going to|is it gonna)\\s+rain\\s+(?:this|over the|on the|next)\\s+(week|weekend)" + CITY + "$"
+            + "|^(?:is|iss)\\s+(?:hafte|hafta)\\s+(?:ka|ki)\\s+(?:mausam|weather)(?:\\s+(?:kaisa|kaise)\\s+(?:hai|rahega))?$|^hafte\\s+bhar\\s+ka\\s+mausam$|^(?:ee|ee\\s+)?vaaram\\s+(?:weather|vatavaranam)(?:\\s+(?:ela|yela)\\s+(?:undi|untundi))?$");
 
     /** {"INFO", "moto14:sky", "sunset|0|city", "aqi||city", "week||city", "weekend||city"}, or null. Plain Java (unit-tested). */
     static String[] parse(String t) {
         if (t == null || t.length() > 70) return null;
         Matcher m = SUN.matcher(t);
         if (m.matches()) {
-            String word = m.group(1) != null ? m.group(1) : m.group(5);
+            String word = m.group(1) != null ? m.group(1) : m.group(5) != null ? m.group(5) : m.group(9) != null ? (m.group(9).matches("dhal.*|doob.*|dub.*") ? "set" : "rise") : m.group(10);
             boolean set = word.equals("sunset") || word.equals("set") || word.equals("go down");
             String when = first(m, 2, 4, 6, 8);
             return out((set ? "sunset" : "sunrise") + "|" + ("tomorrow".equals(when) ? 1 : 0), first(m, 3, 7));

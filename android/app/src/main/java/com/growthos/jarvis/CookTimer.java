@@ -26,7 +26,7 @@ final class CookTimer {
     }
     private static final Pattern ASK = Pattern.compile("^(?:please\\s+)?(?:set|start|put|keep|make)?\\s*(?:a\\s+|the\\s+|my\\s+)?(?:kitchen\\s+|cooking\\s+)?timer\\s+(?:for|on)\\s+(?:the\\s+|my\\s+|some\\s+)?" + FOOD + "$"
             + "|^(?:please\\s+)?(?:set|start|put|keep)?\\s*(?:a\\s+|the\\s+|my\\s+)?" + FOOD + "\\s+timer$"
-            + "|^" + FOOD + "\\s+(?:ka|ke liye|kosam)\\s+timer(?:\\s+(?:lagao|laga do|set karo|pettu))?$");
+            + "|^" + FOOD + "\\s+(?:(?:ubalne|ubaalne|banane|pakane|udakabettadaniki)\\s+)?(?:ka|ke liye|kosam|ki)\\s+timer(?:\\s+(?:lagao|laga do|set karo|pettu))?$");
 
     /** {"TIMER", seconds, ""} for a food timer, or null. Plain Java (unit-tested). */
     static String[] parse(String t) {
