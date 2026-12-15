@@ -397,6 +397,7 @@ final class Phrasings {
             {"^(?:is my (?:photo |phone )?backup (?:on|working|done)|(?:are|is) my photos backed up|check my backup)$", "backup my photos"},
             {"^how many weeks (?:until|till|to|left (?:until|till|for)) (.+)$", "how many days until $1"},
             {"^(?:switch|change|move)(?: my)?(?: (?:mobile )?data| calls)? to sim (?:1|2|one|two)$|^(?:use|set) sim (?:1|2|one|two)(?: for (?:data|mobile data|calls))?$|^(?:change|set) (?:the |my )?default sim$|^(?:sim|sim card) settings$|^dual sim settings$", "open sim settings"},
+            {"^(?:turn on|turn off|enable|disable|set) (?:fast charging|adaptive charging|battery protection|charging limit(?: to \\d+(?: percent)?)?|optimi[sz]ed charging)$", "open battery settings"},
             {"^(?:what are your features|what features do you have|(?:list|tell me)(?: all)? your features|(?:show|tell) me what you can do|how (?:do|can|should) i use you|what do you know how to do)$", "what can you do"},
             {"^remind me\\s+(?:at|during|after)\\s+lunch(?:\\s*time)?\\s+to\\s+(.+)$", "remind me at 1 pm to $1"},
             {"^remind me\\s+(?:at|during|after)\\s+dinner(?:\\s*time)?\\s+to\\s+(.+)$", "remind me at 8 pm to $1"},
