@@ -27,4 +27,15 @@ public class LocalFormsFourteenTest {
         assertEquals("INFO|moto14:page|secure", p("mera phone safe hai kya"));
         assertEquals("INFO|moto14:page|longshot", p("lamba screenshot lo"));
     }
+
+    @Test public void troubleFoodFestivalsAndFocusInHindiAndTelugu() {
+        assertEquals("INFO|moto14:fix|internet", p("internet slow hai"));
+        assertEquals("INFO|moto14:fix|bluetooth", p("bluetooth connect nahi ho raha"));
+        assertEquals("INFO|moto14:fix|charging", p("phone charge nahi ho raha"));
+        assertEquals("INFO|moto14:food|food", p("khana mangao"));
+        assertEquals("INFO|moto14:fest|Diwali", p("diwali kitne din baad hai"));
+        assertEquals("QUIET_FOR|dnd|+60", p("mujhe padhai karni hai"));
+        assertEquals("BRIGHTNESS|up|", p("screen bahut dark hai"));
+        assertEquals("INFO|moto14:page|calls", p("unknown numbers block karo"));
+    }
 }

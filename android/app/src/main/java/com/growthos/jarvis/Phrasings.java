@@ -310,6 +310,8 @@ final class Phrasings {
             {"^(?:call|return|ring)\\s+(?:back\\s+)?(?:my\\s+|the\\s+)?(?:last\\s+)?missed\\s+call(?:er)?(?:\\s+back)?$|^call\\s+back\\s+(?:the\\s+|my\\s+)?(?:last\\s+)?missed\\s+call(?:er)?$", "call back"},
             {"^what\\s+(?:should|shall|do)\\s+i\\s+wear(?:\\s+(today|tomorrow))?$", "what's the weather $1"},
             {"^(?:find|show me|where(?:'s| is| are))\\s+(?:the\\s+|my\\s+)?(?:pdf|file|files|document|apk|download|downloads)(?:\\s+(?:i|that i)\\s+(?:just\\s+)?downloaded)?$", "open my downloads"},
+            {"^(?:mujhe|mujhko|naaku|nenu)\\s+(?:padhai|padhna|focus|study|kaam|chaduvukovali|chadavali)\\s*(?:karni|karna|karne)?\\s*(?:hai|do|undi)?$", "turn on do not disturb for 1 hour"},
+            {"^(?:screen|display|phone)\\s+(?:bahut|kaafi|chala|baaga)\\s+(?:dark|dim|andhera)\\s*(?:hai|undi|ga undi)?$", "brightness up"},
             {"^who won\\s+(?:the\\s+|today's\\s+|yesterday's\\s+|last night's\\s+)?(cricket\\s+|ipl\\s+|india\\s+)?match\\s*(today|yesterday|last night)?$", "search for who won the $1match $2"},
             {"^(?:what(?:'s| is)\\s+(?:the\\s+)?)?(?:live\\s+)?score\\s+(?:of\\s+)?(?:the\\s+|today's\\s+)?(?:cricket\\s+|ipl\\s+|india\\s+)?match$|^(?:who is winning|who's winning)\\s+(?:the\\s+|today's\\s+)?(?:cricket\\s+|ipl\\s+|india\\s+)?match$|^(?:match|cricket)\\s+(?:ka\\s+)?score\\s+(?:kya|batao|cheppu|entha)\\s*(?:hai)?$", "search for cricket score today"},
             {"^(?:where(?:'s| is)\\s+my\\s+train|(?:live\\s+)?train\\s+(?:running\\s+)?status|(?:check\\s+)?(?:the\\s+)?running\\s+status\\s+of\\s+my\\s+train)$", "search for live train running status"},

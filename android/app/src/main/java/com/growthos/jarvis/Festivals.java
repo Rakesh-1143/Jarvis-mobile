@@ -37,7 +37,7 @@ final class Festivals {
     }
     private static final Pattern ASK = Pattern.compile("^(?:how many|how much)\\s+(?:more\\s+)?days\\s+(?:are\\s+)?(?:there\\s+)?(?:left\\s+)?(?:until|till|til|to|for|before|left for|left until)\\s+(?:the\\s+|this\\s+|next\\s+)?" + NAMES + "(?:\\s+festival)?$"
             + "|^(?:when(?:'s|s| is)|what date is|which date is|what day is|on which date is|when do we celebrate|when will be)\\s+(?:the\\s+|this\\s+|this year's\\s+|next\\s+)?" + NAMES + "(?:\\s+(?:festival|this year|in 2027|2027))?$"
-            + "|^" + NAMES + "\\s+(?:kab|kitne din mein|kis din|ki date kya|ki tareekh kya|eppudu|ki inka enni rojulu|ki enni rojulu)\\s*(?:hai|ho|padega|aayega|undi|unnayi)?$"
+            + "|^" + NAMES + "\\s+(?:kab|kitne din mein|kitne din baad|kitne din me|kis din|ki date kya|ki tareekh kya|eppudu|ki inka enni rojulu|ki enni rojulu)\\s*(?:hai|ho|padega|aayega|undi|unnayi)?$"
             + "|^" + NAMES + "\\s+(?:date|kab hai|ki date)$|^(?:days|how long)\\s+(?:left\\s+|is it\\s+)?(?:until|till|to|for)\\s+" + NAMES + "$");
 
     /** {"INFO", "moto14:fest", spoken name}, or null. Plain Java (unit-tested). */

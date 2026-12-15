@@ -15,12 +15,12 @@ import java.util.regex.Pattern;
 final class FixIt {
     private FixIt() { }
 
-    private static final String BROKEN = "\\s+(?:is\\s+|are\\s+)?(?:not working|isn't working|is not working|not connecting|isn't connecting|won't connect|wont connect|keeps disconnecting|keep disconnecting|keeps dropping|keep dropping|stopped working|is down|is off|is very slow|is so slow|is too slow|is slow|slow|not coming|nahi chal raha|kaam nahi kar raha|pani cheyyatledu|raavadam ledu|work avvatledu)(?:\\s+(?:today|now|again))?$";
+    private static final String BROKEN = "\\s+(?:is\\s+|are\\s+)?(?:not working|isn't working|is not working|not connecting|isn't connecting|won't connect|wont connect|keeps disconnecting|keep disconnecting|keeps dropping|keep dropping|stopped working|is down|is off|is very slow|is so slow|is too slow|is slow|slow|slow hai|bahut slow hai|not coming|nahi chal raha|connect nahi ho raha|nahi aa raha|band hai|kaam nahi kar raha|pani cheyyatledu|raavadam ledu|work avvatledu)(?:\\s+(?:today|now|again))?$";
     private static final Pattern WIFI = Pattern.compile("^(?:my\\s+|the\\s+)?(?:wifi|wi-fi|wi fi)(?:\\s+connection)?" + BROKEN + "|^(?:i\\s+)?can(?:'t|t| not|not)\\s+(?:connect\\s+to|join|open)\\s+(?:the\\s+|my\\s+)?wifi(?:\\s+settings)?$");
     private static final Pattern NET = Pattern.compile("^(?:my\\s+|the\\s+)?(?:internet|net|network|connection|signal)" + BROKEN + "|^(?:there(?:'s| is)\\s+)?no\\s+(?:internet|network|signal)(?:\\s+connection)?$|^(?:why is|why's)\\s+(?:my\\s+|the\\s+)?(?:internet|net)\\s+(?:so\\s+)?slow$");
     private static final Pattern BT = Pattern.compile("^(?:my\\s+|the\\s+)?(?:bluetooth|earbuds|earphones|headphones|buds|airpods|speaker|watch)" + BROKEN + "|^(?:i\\s+)?can(?:'t|t| not|not)\\s+connect\\s+(?:my\\s+)?(?:bluetooth|earbuds|earphones|headphones|buds|speaker|watch)$");
     private static final Pattern DATA = Pattern.compile("^(?:my\\s+|the\\s+)?(?:mobile data|data|4g|5g|hotspot)" + BROKEN);
-    private static final Pattern CHARGE = Pattern.compile("^(?:my\\s+)?(?:phone|mobile|battery)\\s+(?:is\\s+)?(?:not charging|isn't charging|won't charge|charging (?:very |so )?slow(?:ly)?|is charging slowly|charges slowly)$");
+    private static final Pattern CHARGE = Pattern.compile("^(?:my\\s+)?(?:phone|mobile|battery)\\s+(?:is\\s+)?(?:not charging|isn't charging|won't charge|charging (?:very |so )?slow(?:ly)?|is charging slowly|charges slowly|charge nahi ho raha|charge nahi hota|charge avvatledu|charge kaavadam ledu)$");
 
     /** {"INFO", "moto14:fix", "wifi|internet|bluetooth|data|charging"}, or null. Plain Java (unit-tested). */
     static String[] parse(String t) {
