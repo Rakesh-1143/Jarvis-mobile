@@ -39,6 +39,15 @@ final class Notes {
 
     static synchronized void clear(Context c) { file(c).delete(); }
 
+    /** "Read my last note": the newest note and when it was made. */
+    static String last(Context c) { List<String[]> n = all(c); return lastWords(n.isEmpty() ? null : n.get(0)); }
+
+    /** Words for the newest note {when, text}, or for none. Plain Java (unit-tested). */
+    static String lastWords(String[] note) {
+        if (note == null) return "Boss, you have no notes.";
+        return "Boss, your last note, from " + note[0] + ", says: " + note[1].trim() + ".";
+    }
+
     static String speak(Context c, int max) {
         List<String[]> n = all(c);
         if (n.isEmpty()) return "Boss, you have no notes.";

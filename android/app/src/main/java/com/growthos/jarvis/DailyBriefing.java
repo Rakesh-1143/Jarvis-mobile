@@ -51,7 +51,8 @@ final class DailyBriefing {
     static boolean set(Context c, int hour, int minute) throws Exception {
         long now = System.currentTimeMillis();
         JSONObject r = new JSONObject().put("id", ID).put("text", "Daily briefing at " + spokenTime(hour, minute))
-                .put("at", nextAt(now, hour, minute)).put("repeat", "daily").put("kind", KIND).put("createdAt", now);
+                .put("at", nextAt(now, hour, minute)).put("repeat", "daily").put("kind", KIND).put("createdAt", now)
+                .put(ClockTimes.CLOCK, String.format(Locale.ROOT, "%02d:%02d", hour, minute)); // stays at this clock time after travel
         return AutomationStore.put(c, r);
     }
 
@@ -72,9 +73,9 @@ final class DailyBriefing {
         String base = Extras.briefing(c, name);
         if (!GeminiClient.online(c)) return base;
         String city = WakeWordService.prefs(c).getString(WakeWordService.KEY_CITY, "Hyderabad");
-        final String[] weather = {null};
+        final String[] weather = new String[1]; // nowOrNull: a failed lookup is left out, not read out as an apology
         final List<String> heads = new java.util.concurrent.CopyOnWriteArrayList<>();
-        Thread t = new Thread(() -> weather[0] = Weather.now(city), "kalki-briefing-weather");
+        Thread t = new Thread(() -> weather[0] = Weather.nowOrNull(city), "kalki-briefing-weather");
         Thread n = new Thread(() -> heads.addAll(Everyday.headlines(Everyday.fetch(Everyday.newsUrl("")), 3)), "kalki-briefing-news");
         t.start(); n.start();
         t.join(WEATHER_WAIT_MS); // a slow network must not hold up the briefing

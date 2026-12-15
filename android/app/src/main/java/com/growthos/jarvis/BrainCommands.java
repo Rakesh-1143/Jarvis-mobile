@@ -14,6 +14,17 @@ final class BrainCommands {
      * an unknown action or a bad value, so the brain can only pick actions Jarvis already allows.
      * UNKNOWN from the brain is also refused (null): the caller speaks the brain's answer instead.
      */
+    /**
+     * A REMINDER whose target names a day ("tomorrow 09:00", "friday 17:30", "in 3 days 08:00", "every day 08:00",
+     * "25 december"): saved as a dated reminder, like "remind me tomorrow at 9 to …". Null when it isn't a day.
+     */
+    static VoiceCommand dated(String when, String what) {
+        if (when.isEmpty() || when.startsWith("remind") || what.matches("(?i)(?:to|about)\\b.*")) return null;
+        String w = when.replaceAll("(?<!at |by )\\b(\\d{1,2}[:.]\\d{2})\\b", "at $1");
+        String[] plan = Reminders.parse("remind me " + w + " to " + what);
+        return plan == null || !plan[1].equalsIgnoreCase(what) ? null : new VoiceCommand(VoiceCommand.Type.REMINDER_PLAN, plan[0], what);
+    }
+
     public static VoiceCommand fromBrain(String action, String target, String message) {
         if (action == null) return null;
         VoiceCommand.Type type;
@@ -87,7 +98,7 @@ final class BrainCommands {
                 if (m.isEmpty()) return null;
                 if (tl.startsWith("+")) { int s = VoiceCommand.number(tl.substring(1)); return s >= 1 && s <= 86400 ? new VoiceCommand(type, "+" + s, m) : null; }
                 String c = VoiceCommand.hhmm(tl);
-                return c == null ? null : new VoiceCommand(type, c, m);
+                return c != null ? new VoiceCommand(type, c, m) : dated(tl, m);
             }
             case PHOTO:
                 return new VoiceCommand(type, tl.equals("selfie") ? "selfie" : "photo");

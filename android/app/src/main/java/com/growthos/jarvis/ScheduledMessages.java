@@ -1,6 +1,7 @@
 package com.growthos.jarvis;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Calendar;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -8,6 +9,7 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import org.json.JSONObject;
 
 /**
  * WhatsApp messages sent later, by themselves: "after 10 minutes send a WhatsApp message to Ravi saying hi",
@@ -20,6 +22,7 @@ import java.util.regex.Pattern;
  *   "today 17:00"     5 PM (tomorrow if 5 PM has passed)
  *   "today~ 05:00"    "at 5": 5 AM or 5 PM, whichever comes first
  *   "tomorrow 09:00"  "tomorrow~ 05:00" (tomorrow at 5: 5 PM; 7 to 11 are mornings)
+ * Repeating ones ("every day at 9 …", spec "daily 09:00") are read by {@link RepeatingMessages}.
  */
 final class ScheduledMessages {
     private ScheduledMessages() { }
@@ -88,11 +91,35 @@ final class ScheduledMessages {
     static String digits(String t) {
         String s = Spoken.numbers(t == null ? "" : t).trim();
         // Only before a time word, so the message itself keeps its words ("oka sari" stays).
-        for (String[] n : NUMS) s = s.replaceAll("\\b" + n[0] + "(?=\\s+(?:nimish|nimush|ganta|minute|min\\b|mins\\b|hour))", n[1]);
-        s = s.replaceAll("\\b(after|in)\\s+(?:an|a)\\s+(hour|minute)\\b", "$1 1 $2")
-             .replaceAll("\\bhalf\\s+(?:gantala|ganta|gantalu)\\b", "30 nimishala");
-        return s.replaceAll("\\s+", " ").trim();
+        Matcher m = NUM_BEFORE_TIME.matcher(s);
+        if (m.find()) {
+            StringBuffer b = new StringBuffer();
+            do { m.appendReplacement(b, numWord(m.group(1))); } while (m.find());
+            m.appendTail(b);
+            s = b.toString();
+        }
+        s = AFTER_AN_HOUR.matcher(s).replaceAll("$1 1 $2");
+        s = HALF_GANTA.matcher(s).replaceAll("30 nimishala");
+        return SPACES.matcher(s).replaceAll(" ").trim();
     }
+
+    // Compiled once: digits() runs for every utterance that is checked for a scheduled message.
+    // One pass for all the number words: what they become (digits, "half") is never a number or time word itself.
+    private static final Pattern NUM_BEFORE_TIME = Pattern.compile("\\b(" + numAlternatives() + ")(?=\\s+(?:nimish|nimush|ganta|minute|min\\b|mins\\b|hour))");
+
+    private static String numAlternatives() {
+        StringBuilder b = new StringBuilder();
+        for (String[] n : NUMS) b.append(b.length() == 0 ? "" : "|").append(n[0]);
+        return b.toString();
+    }
+
+    private static String numWord(String w) {
+        for (String[] n : NUMS) if (n[0].equals(w)) return n[1];
+        return w;
+    }
+    private static final Pattern AFTER_AN_HOUR = Pattern.compile("\\b(after|in)\\s+(?:an|a)\\s+(hour|minute)\\b");
+    private static final Pattern HALF_GANTA = Pattern.compile("\\bhalf\\s+(?:gantala|ganta|gantalu)\\b");
+    private static final Pattern SPACES = Pattern.compile("\\s+");
 
     /** The first time in the sentence (start, end, or right before "saying"), or null. t is lower-case. */
     static Found find(String t) {
@@ -177,6 +204,7 @@ final class ScheduledMessages {
 
     /** When a spec happens, in millis, counted from now. */
     static long at(String spec, long now) {
+        if (RepeatingMessages.isRepeat(spec)) return RepeatingMessages.first(spec, now);
         String[] p = spec.split(" ");
         if (p[0].equals("in")) return now + Long.parseLong(p[1]) * 1000L;
         String[] hm = p[1].split(":");
@@ -210,6 +238,7 @@ final class ScheduledMessages {
     /** "in 10 minutes", "in 2 hours and 5 minutes", "today at 5:00 PM", "tomorrow at 9:00 AM". */
     static String describe(long at, long now) {
         long min = Math.round((at - now) / 60_000.0);
+        if (min <= 0) return "due now, waiting to be sent"; // its time came: counting down, or waiting for you to unlock
         if (min < 60) return "in " + min + (min == 1 ? " minute" : " minutes");
         if (min < 180) {
             String hours = "in " + (min / 60) + (min / 60 == 1 ? " hour" : " hours");
@@ -234,6 +263,8 @@ final class ScheduledMessages {
      */
     static String[] parse(String t) {
         if (t == null || t.isEmpty()) return null;
+        String[] repeat = RepeatingMessages.parse(t); // "every day at 9 send good morning to amma"
+        if (repeat != null) return repeat;
         boolean explicit = false;
         Matcher sm = SCHEDULE.matcher(t);
         if (sm.matches()) { t = ("send " + sm.group(1) + " " + sm.group(2)).replaceAll("\\s+", " ").trim(); explicit = true; }
@@ -250,7 +281,7 @@ final class ScheduledMessages {
                 if (!shortHi) return null;
             }
         }
-        if (inner.target.matches(".*\\d+\\s*(?:minutes?|mins?|hours?|pm|am)\\b.*")) return null; // a time left in the name
+        if (inner.target.matches(".*\\d+\\s*(?:minutes?|mins?|hours?|pm|am)\\b.*") || RepeatingMessages.mentionsRepeat(inner.target)) return null; // a time left in the name
         return new String[]{f.spec, inner.target, inner.message};
     }
 
@@ -264,15 +295,113 @@ final class ScheduledMessages {
             + "|^(.+?)\\s+(?:ki|ku)\\s+(?:scheduled\\s+)?(?:message|msg)\\s+(?:cancel\\s+(?:cheyyi|cheyi|chey|cheyandi)|pampoddu|pampakandi|pampaku)$");
     private static final Pattern CANCEL_ONE = Pattern.compile("^(?:cancel|delete|remove|stop)\\s+(?:the\\s+|my\\s+|that\\s+)?(?:scheduled|pending|later)\\s+(?:whatsapp\\s+)?(?:message|msg|text)$|^don't send (?:the|that) (?:whatsapp )?message$");
 
+    /** "cancel the good morning message to Amma", "stop the daily message to Amma", "stop sending good morning to Amma". */
+    private static final Pattern CANCEL_WORDS = Pattern.compile("^(?:cancel|delete|remove|stop|don't send|do not send|dont send)\\s+(?:the\\s+|my\\s+|that\\s+)?(.+?)\\s+(?:whatsapp\\s+)?(?:message|msg|text|messages)\\s+(?:to|for)\\s+(.+?)$"
+            + "|^stop\\s+sending\\s+(?:the\\s+)?(.+?)\\s+(?:messages?\\s+)?to\\s+(.+?)$");
+    private static final String KIND_WORDS = "\\b(?:scheduled|pending|later|daily|weekly|repeating|recurring|everyday|every day|every week|whatsapp|whats app)\\b";
+
     static boolean isList(String t) { return LIST_P.matcher(t).matches(); }
+
+    /**
+     * The words that pick which message to cancel ("good morning" in "cancel the good morning message to Amma"), or ""
+     * when none were said ("cancel the daily message to Amma").
+     */
+    static String cancelWords(String t) {
+        if (t == null || CANCEL_TO.matcher(t).matches()) return "";
+        Matcher m = CANCEL_WORDS.matcher(t);
+        if (!m.matches()) return "";
+        String w = m.group(1) != null ? m.group(1) : m.group(3);
+        return w.replaceAll(KIND_WORDS, " ").replaceAll("\\bsending\\b", " ").replaceAll("\\s+", " ").trim();
+    }
+
+    private static final Pattern PICK_CLOCK = Pattern.compile("\\b(?:at\\s+)?(\\d{1,2})(?:[:.](\\d{2}))?\\s*(am|pm|a m|p m|o'?clock)?(?=\\s|$)");
+    private static final Pattern PICK_DAY = Pattern.compile("\\b(?:on\\s+|every\\s+)?(monday|tuesday|wednesday|thursday|friday|saturday|sunday)s?\\b");
+    private static final Pattern PICK_KIND = Pattern.compile("\\b(?:every\\s+|on\\s+)?(weekdays?|weekends?|daily|every\\s*day)\\b");
+    private static final Pattern PICK_PART = Pattern.compile("(?<!good )\\b(?:in\\s+the\\s+|at\\s+|every\\s+)?(morning|afternoon|evening|night)\\b");
+
+    /**
+     * Which of one person's waiting messages "cancel the 9 am / Monday / weekday / good morning message to Ravi"
+     * means. A time, weekday or kind is matched against when each one is sent, other words against its text. When
+     * nothing matches but the person has only one, that one; empty when nothing matches among several. No usable
+     * words at all ("stop sending messages to Ravi") means all of them.
+     */
+    static List<JSONObject> pick(List<JSONObject> theirs, String words) {
+        String w = words == null ? "" : words.toLowerCase(Locale.ROOT).replaceAll("\\bsending\\b", " ").trim();
+        int hour = -1, minute = -1, day = 0;
+        String ampm = "", kind = null, part = null;
+        Matcher m = PICK_CLOCK.matcher(w);
+        if (m.find() && Integer.parseInt(m.group(1)) <= 23) {
+            hour = Integer.parseInt(m.group(1));
+            minute = m.group(2) == null ? -1 : Integer.parseInt(m.group(2));
+            ampm = m.group(3) == null ? "" : m.group(3).replace(" ", "");
+            w = w.substring(0, m.start()) + " " + w.substring(m.end());
+        }
+        if ((m = PICK_DAY.matcher(w)).find()) { day = Arrays.asList(Reminders.DAYS).indexOf(m.group(1)) + 1; w = m.replaceAll(" "); }
+        if ((m = PICK_KIND.matcher(w)).find()) { String k = m.group(1); kind = k.startsWith("weekday") ? "weekdays" : k.startsWith("weekend") ? "weekends" : "daily"; w = m.replaceAll(" "); }
+        if ((m = PICK_PART.matcher(w)).find()) { part = m.group(1); w = m.replaceAll(" "); }
+        String text = w.replaceAll("\\b(?:every|o'?clock)\\b", " ").replaceAll("\\s+", " ").trim();
+        boolean useText = Reminders.hasWords(text), useWhen = hour >= 0 || day > 0 || kind != null || part != null;
+        if (!useText && !useWhen) return new ArrayList<>(theirs);
+        List<JSONObject> out = new ArrayList<>();
+        for (JSONObject o : theirs) {
+            if (useText && !Reminders.matches(o.optString("message"), text)) continue;
+            if (useWhen && !sentAt(o, hour, minute, ampm, day, kind, part)) continue;
+            out.add(o);
+        }
+        if (hour >= 0 && minute < 0 && out.size() > 1) { // "the 9 message" with 9:00 and 9:30: the one on the hour
+            List<JSONObject> onHour = new ArrayList<>();
+            for (JSONObject o : out) if (sentAt(o, hour, 0, ampm, day, kind, part)) onHour.add(o);
+            if (!onHour.isEmpty()) out = onHour;
+        }
+        if (day > 0 && out.size() > 1) { // "the Monday message" with an every-Monday one and a weekday one: every Monday
+            List<JSONObject> thatDay = new ArrayList<>();
+            for (JSONObject o : out) if (!o.optString("every", "").matches("week(?:day|end)s .*")) thatDay.add(o);
+            if (!thatDay.isEmpty()) out = thatDay;
+        }
+        // "the meet at 5 message": the time may be part of the words.
+        if (out.isEmpty() && words != null) for (JSONObject o : theirs) if (Reminders.matches(o.optString("message"), words)) out.add(o);
+        if (out.isEmpty() && theirs.size() == 1) out.add(theirs.get(0));
+        return out;
+    }
+
+    /** True when a saved message is sent at that hour (-1: any), on that weekday (0: any), of that kind and day part. */
+    private static boolean sentAt(JSONObject o, int hour, int minute, String ampm, int day, String kind, String part) {
+        String every = o.optString("every", "");
+        boolean repeat = RepeatingMessages.isRepeat(every);
+        Calendar c = Calendar.getInstance();
+        c.setTimeInMillis(o.optLong("at"));
+        int h = c.get(Calendar.HOUR_OF_DAY), mi = c.get(Calendar.MINUTE), dow = (c.get(Calendar.DAY_OF_WEEK) + 5) % 7 + 1;
+        if (repeat) { String[] hm = every.split(" ")[1].split(":"); h = Integer.parseInt(hm[0]); mi = Integer.parseInt(hm[1]); }
+        if (hour >= 0) {
+            boolean pm = ampm.startsWith("p"), am = ampm.startsWith("a");
+            int want = pm && hour < 12 ? hour + 12 : am && hour == 12 ? 0 : hour;
+            if ((am || pm || hour > 12 || hour == 0) ? h != want : h % 12 != hour % 12) return false;
+            if (minute >= 0 && mi != minute) return false;
+        }
+        if (kind != null && !every.startsWith(kind)) return false;
+        if (day > 0) {
+            boolean ok = repeat ? every.startsWith("weekly:" + day + " ") || (every.startsWith("weekdays") && day <= 5) || (every.startsWith("weekends") && day >= 6)
+                    : dow == day;
+            if (!ok) return false;
+        }
+        if (part != null && hour < 0) {
+            boolean ok = part.equals("morning") ? h >= 4 && h < 12 : part.equals("afternoon") ? h >= 12 && h < 17 : part.equals("evening") ? h >= 17 && h < 21 : h >= 20 || h < 4;
+            if (!ok) return false;
+        }
+        return true;
+    }
 
     /** "all", "" (the only one), the person's name, or null when it isn't about scheduled messages. */
     static String cancelTarget(String t) {
         if (CANCEL_ALL.matcher(t).matches()) return "all";
         if (CANCEL_ONE.matcher(t).matches()) return "";
         Matcher m = CANCEL_TO.matcher(t);
-        if (!m.matches()) return null;
-        String who = (m.group(1) != null ? m.group(1) : m.group(2)).replaceFirst("\\s+(?:on|in)\\s+whatsapp$", "").trim();
+        String who;
+        if (m.matches()) who = m.group(1) != null ? m.group(1) : m.group(2);
+        else if ((m = CANCEL_WORDS.matcher(t)).matches() && !(m.group(1) != null ? m.group(1) : m.group(3)).matches("(?:last|previous|latest|sent|voice|old|new|unread)\\b.*"))
+            who = m.group(2) != null ? m.group(2) : m.group(4);
+        else return null;
+        who = who.replaceFirst("\\s+(?:on|in)\\s+whatsapp$", "").replaceFirst("\\s+(?:every\\s*day|daily|every week|weekly)$", "").trim();
         return who.isEmpty() ? null : who;
     }
 
@@ -342,4 +471,52 @@ final class ScheduledMessages {
 
     /** The notification / spoken line before sending: "Sending your WhatsApp message to Ravi in 10 seconds." (no words, others may hear) */
     static String heads(String to, int seconds) { return "Sending your WhatsApp message to " + to + " in " + seconds + " seconds."; }
+
+    /** How long a message whose time came may still be sent after the phone is unlocked or Jarvis restarts. */
+    static final long UNLOCK_WAIT_MS = 30 * 60_000L;
+
+    /** Its time came more than 30 minutes ago: don't send it by surprise now, offer "tap to send" instead. */
+    static boolean tooLate(long firedAt, long now) { return firedAt > 0 && now - firedAt > UNLOCK_WAIT_MS; }
+
+    /**
+     * Whether a WhatsApp notification's chat id (its shortcut id, tag or key, which hold "919876543210@s.whatsapp.net"
+     * for a one-to-one chat) is this phone number: TRUE or FALSE, or null when none of them holds a chat id. Two
+     * contacts with the same name must never get each other's message, so a different number always loses.
+     */
+    static Boolean sameNumber(String number, String... ids) {
+        String want = number == null ? "" : number.replaceAll("\\D", "");
+        if (want.length() < 7) return null;
+        for (String id : ids) {
+            if (id == null) continue;
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d{7,15})@(?:s\\.whatsapp\\.net|c\\.us)").matcher(id);
+            if (!m.find()) continue;
+            String got = m.group(1);
+            int n = Math.min(10, Math.min(got.length(), want.length()));
+            return got.substring(got.length() - n).equals(want.substring(want.length() - n));
+        }
+        return null;
+    }
+
+    /**
+     * Whether a WhatsApp notification title is the one-to-one chat with this contact: "Ravi Kumar" or
+     * "Ravi Kumar (3 messages)" for "Ravi Kumar", ignoring case. Never a near match: a reply must go to the exact person.
+     */
+    static boolean sameChat(String title, String name) {
+        if (title == null || name == null) return false;
+        String t = title.replaceFirst("\\s*\\(\\d+\\s+(?:new\\s+)?messages?\\)\\s*$", "").trim();
+        String n = name.trim();
+        return !n.isEmpty() && t.equalsIgnoreCase(n);
+    }
+
+    /**
+     * Why Jarvis control can't press Send, in words for the "Not sent" notification. on: switched on in Android's
+     * accessibility settings; running: Android has it connected now; payOffAgoMs: how long ago it switched itself off
+     * for a payment app (negative: never).
+     */
+    static String controlProblem(boolean on, boolean running, long payOffAgoMs) {
+        if (on && running) return null;
+        if (on) return "Jarvis control is switched on, but Android stopped it, so I couldn't press Send. In Settings → Accessibility turn Jarvis control off and on again, and set KALKI's battery to Unrestricted.";
+        if (payOffAgoMs >= 0 && payOffAgoMs < 7L * 24 * 60 * 60_000L) return "Jarvis control switched itself off when you opened a payment app, so I couldn't press Send. Turn it on again in Jarvis setup.";
+        return "Jarvis control is off, so I couldn't press Send. Turn it on in Jarvis setup so scheduled messages go out by themselves.";
+    }
 }

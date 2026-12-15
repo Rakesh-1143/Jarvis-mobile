@@ -8,7 +8,6 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
-import android.content.pm.ResolveInfo;
 import android.content.pm.ServiceInfo;
 import android.media.AudioAttributes;
 import android.media.AudioFormat;
@@ -44,9 +43,6 @@ import java.util.Locale;
  */
 public final class WakeWordService extends Service {
     private static final String TAG = "JarvisWake";
-    // Kept for MainActivity's old receiver; no longer sent.
-    public static final String ACTION_COMMAND = "com.growthos.jarvis.WAKE_COMMAND";
-    public static final String EXTRA_COMMAND = "command";
     public static final String ACTION_STOP = "com.growthos.jarvis.STOP_WAKE";
     public static final String ACTION_PAUSE = "com.growthos.jarvis.PAUSE_WAKE";
     public static final String ACTION_RESUME = "com.growthos.jarvis.RESUME_WAKE";
@@ -71,11 +67,13 @@ public final class WakeWordService extends Service {
     /** Speaks a short note (for example "Message sent") if Jarvis is running. */
     static void announce(String text) {
         WakeWordService w = instance;
-        if (w == null) return;
-        w.main.post(() -> { if (w.ttsReady && w.tts != null && w.mode != Mode.RESPONDING) w.tts.speak(text, TextToSpeech.QUEUE_ADD, new Bundle(), "jarvis-note"); });
+        if (w != null) w.main.post(() -> WakeNote.speak(w, text, 0)); // there: w.tts.speak(SayClean.clean(text), ...) once the voice is ready and no command runs; never in a call
     }
-    /** True while the user is talking with Jarvis (a scheduled message waits for that to finish). */
-    static boolean talking() { WakeWordService w = instance; return w != null && running && w.mode == Mode.RESPONDING; }
+    /**
+     * True while the user is talking with Jarvis (a scheduled message waits for that to finish). Not while conversation
+     * mode only waits for the next command (up to 10 minutes). Main thread.
+     */
+    static boolean talking() { WakeWordService w = instance; return w != null && running && w.mode == Mode.RESPONDING && !(w.sessionListen && (w.fastHandler != null || w.recognizer != null)); }
     static volatile String state = "Off";
     /** Live values for the setup screen (same process; nothing is stored). */
     static volatile float liveDb = -120f, liveScore, bestScore, liveMatch, bestMatch;
@@ -110,6 +108,10 @@ public final class WakeWordService extends Service {
     volatile boolean fastOn;
     /** Saying "Hey Jarvis" while Jarvis talks or thinks stops it and takes a new command. */
     private volatile boolean bargeOn = true;
+    /** Voice ID: the owner's voiceprints when it is set up and on, else null (then every voice counts). */
+    volatile SpeakerCheck.Profile owner;
+    /** Noisy place mode: noise filter always on, and only a voice clearly louder than the room wakes Jarvis. */
+    volatile boolean noisyOn;
     /** The audio thread should start a fast listening session now. */
     volatile boolean asrWanted;
     /** The phone's (Google) recognizer needs the microphone: the audio thread lets go of it. */
@@ -152,12 +154,12 @@ public final class WakeWordService extends Service {
     final MailJobs mail = new MailJobs(this);
     final ListenTurns ears = new ListenTurns(this);
     final Conversation talk = new Conversation(this);
+    final LessonCommands lessons = new LessonCommands(this);
     final PowerWatch power = new PowerWatch(this);
     final ServiceNotice notices = new ServiceNotice(this);
     final Speech speech = new Speech(this);
-
+    private final InterruptEars stopEars = new InterruptEars(); // a bare "stop" / "bas" / "chup" over Jarvis's voice (audio thread only)
     public static SharedPreferences prefs(Context c) { return c.getSharedPreferences(PREFS, MODE_PRIVATE); }
-
     public static boolean isEnabled(Context c) { return prefs(c).getBoolean(KEY_ENABLED, false); }
 
     /** Turns always-on listening on or off and starts or stops the service. */
@@ -209,7 +211,7 @@ public final class WakeWordService extends Service {
     /** "Hello Boss!" once per unlock, only when it won't disturb: not in a call, not silent/vibrate, no music playing. */
     private final android.content.BroadcastReceiver unlockReceiver = new android.content.BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) {
-            if (Intent.ACTION_USER_PRESENT.equals(i.getAction())) { VoiceUnlock.unlocked(c); Automations.onUnlock(c); }
+            if (Intent.ACTION_USER_PRESENT.equals(i.getAction())) { VoiceUnlock.unlocked(c); Automations.onUnlock(c); RamSaver.awake(c, lowMemory); }
             if (!Intent.ACTION_USER_PRESENT.equals(i.getAction()) || !prefs(c).getBoolean(KEY_GREET, true)) return;
             long now = SystemClock.elapsedRealtime();
             if (now - lastGreetAt < 30_000L || mode == Mode.RESPONDING || !ttsReady || tts == null) return;
@@ -227,6 +229,8 @@ public final class WakeWordService extends Service {
         instance = this;
         MyVoice.warmUp(this);
         FastEars.warmUp(this);
+        // A scheduled WhatsApp message interrupted when Android killed the app: carry on (Jarvis control may be off).
+        try { ScheduledSender.resume(this); } catch (Exception ex) { ErrorLog.ignored("WakeWordService.resume", ex); }
         try { registerReceiver(unlockReceiver, new android.content.IntentFilter(Intent.ACTION_USER_PRESENT)); } catch (Exception ex) { ErrorLog.ignored("WakeWordService.onCreate", ex); }
         try {
             android.content.IntentFilter f = new android.content.IntentFilter();
@@ -358,6 +362,9 @@ public final class WakeWordService extends Service {
         AudioFilters filters = new AudioFilters(rec.getAudioSessionId());
         FastEars.Session asr = null;
         String lastPartial = "";
+        // The command's own sound, for the voice ID check (only while voice ID is on). At most 10 s.
+        short[] cmd = new short[FastEars.SAMPLE_RATE * 10];
+        int cmdLen = 0;
         long callChecks = 0, soundChecks = 0;
         boolean musicOn = false;
         int audioMode = ListenPolicy.MODE_NORMAL;
@@ -381,20 +388,22 @@ public final class WakeWordService extends Service {
                 if (n < 0) { retryLater("Microphone stopped (" + n + "). Trying again."); return; }
                 if (n != chunk.length) continue;
                 if (asr == null) preroll.add(chunk); // the last ~3 s, for words said just before "Hey Jarvis"
+                if (stopEars.heard(this, chunk, asr == null && fastOn && bargeOn && mode == Mode.RESPONDING && speakingId != null, lastSpoken)) main.post(speech::stopWord);
                 // Free the big model on this thread, the only one that uses it, and only while no command is being heard.
-                if (lowMemory && asr == null && !asrWanted && mode == Mode.WAITING && FastEars.loaded()) { FastEars.release(); Log.i(TAG, "low memory: fast listening model released"); }
+                if (RamSaver.shouldFree(this, lowMemory, asr == null && !asrWanted && mode == Mode.WAITING && !musicOn)) RamSaver.free(); // screen off 2 min, idle 10 min or low memory: let the big models go
                 if (++soundChecks % 12 == 0) { // about once a second: what else is making sound or using the mic
                     audioMode = am == null ? ListenPolicy.MODE_NORMAL : am.getMode();
                     musicOn = am != null && am.isMusicActive();
                     sound.noteSilenced(rec);
                 }
-                filters.set(ListenPolicy.filters(mode == Mode.RESPONDING, musicOn, audioMode));
+                filters.set(ListenPolicy.filters(mode == Mode.RESPONDING, musicOn, audioMode, noisyOn));
                 // ----- fast listening: words appear while you speak; ends after a short pause -----
                 if (asr == null && asrWanted && !stopping && mode == Mode.RESPONDING) {
                     com.k2fsa.sherpa.onnx.OnlineRecognizer r = FastEars.recognizer(this);
                     if (r == null) { asrWanted = false; main.post(ears::fastFailed); continue; }
                     asr = new FastEars.Session(r);
                     lastPartial = "";
+                    cmdLen = 0;
                     if (primeWithPreroll) {
                         // The newest chunk is already part of the pre-roll, so it is not fed twice.
                         preroll.replay(asr::prime);
@@ -404,7 +413,8 @@ public final class WakeWordService extends Service {
                     }
                 }
                 if (asr != null) {
-                    boolean end = asr.feed(chunk);
+                    boolean end = asr.feed(chunk, ears.shortAnswer);
+                    if (owner != null && cmdLen + chunk.length <= cmd.length) { System.arraycopy(chunk, 0, cmd, cmdLen, chunk.length); cmdLen += chunk.length; }
                     String words = asr.text();
                     if (!words.equals(lastPartial)) { lastPartial = words; final String w = words; main.post(() -> ears.fastPartial(w)); }
                     boolean cancelled = !asrWanted || stopping || mode != Mode.RESPONDING;
@@ -415,7 +425,15 @@ public final class WakeWordService extends Service {
                         preroll.clear(); // that sound was used; never prime a later command with it
                         engine.reset(); // forget the old "Hey Jarvis" so it doesn't fire again
                         gate.quietFrom(SystemClock.elapsedRealtime());
-                        if (!cancelled) { final String w = words; main.post(() -> ears.fastResult(w)); }
+                        if (!cancelled) {
+                            // Voice ID: was this command the owner's? (NaN = not checked: voice ID off, or too little sound.)
+                            SpeakerCheck.Profile p = owner;
+                            final float need = p == null ? 0f : OwnerVoice.needed(p, cmd, cmdLen, engine.backgroundDb());
+                            final float voice = p == null || words.isEmpty() ? Float.NaN : OwnerVoice.commandScore(this, p, cmd, cmdLen, need);
+                            final String w = words;
+                            main.post(() -> ears.fastResult(w, voice, need));
+                        }
+                        cmdLen = 0;
                     }
                     continue;
                 }
@@ -432,7 +450,7 @@ public final class WakeWordService extends Service {
                 cpuNanos += t2 - t0;
                 stats.record(t1 - t0, t2 - t1, engine.lastSkipped, liveDb);
                 if (++chunks % MinuteStats.CHUNKS_PER_MINUTE == 0) { // about once a minute
-                    prefs(this).edit().putFloat(KEY_CPU, cpuNanos / 1e6f / chunks).apply();
+                    prefs(this).edit().putFloat(KEY_CPU, cpuNanos / 1e6f / chunks).apply(); main.post(() -> retries = 0); // the mic works again: a later busy spell starts counting afresh
                     engineInfo = engine.backend + String.format(Locale.US, " · %.0f%% silence skipped", engine.skippedShare() * 100);
                     Log.i(TAG, stats.line(engine.takeTimes(), engine.backgroundDb()));
                     stats.reset();
@@ -450,6 +468,17 @@ public final class WakeWordService extends Service {
                     if (confirmed == null) continue;
                     gate.confirmed(now);
                 } else if (verdict != WakeGate.Verdict.WAKE) continue;
+                // Voice ID and noisy place mode: others' or far-off "Hey Jarvis" is ignored; over Jarvis's voice it only hushes it.
+                String turnedAway = owner == null && !noisyOn ? null : OwnerVoice.wakeGate(this, owner, noisyOn, preroll.tail(OwnerVoice.WAKE_CHECK_CHUNKS), engine.backgroundDb());
+                ListenPolicy.WakeAction action = ListenPolicy.afterVoiceCheck(turnedAway == null, mode == Mode.RESPONDING && (speakingId != null || echo), bargeOn);
+                if (action != ListenPolicy.WakeAction.WAKE) {
+                    Log.i(TAG, (action == ListenPolicy.WakeAction.HUSH ? "unverified wake over my voice, only hushing: " : "wake ignored: ") + turnedAway);
+                    gate.quietFrom(now);
+                    engine.reset();
+                    if (confirmed != null) confirmed.close();
+                    if (action == ListenPolicy.WakeAction.HUSH) main.post(speech::hush);
+                    continue;
+                }
                 Log.i(TAG, String.format(Locale.US, "wake: model score %.2f, voice match %.2f, loudness %.0f dBFS", score, match, liveDb));
                 score = Math.max(score, Math.min(1f, match));
                 if (ListenPolicy.mayWake(audioMode, WhatsAppSender.running())) {
@@ -472,7 +501,7 @@ public final class WakeWordService extends Service {
             Log.w(TAG, "audio loop", t);
             retryLater("Listening error. Trying again.");
         } finally {
-            if (asr != null) { asr.close(); asrWanted = false; main.post(ears::fastFailed); }
+            if (asr != null) { asr.close(); asrWanted = false; main.post(ears::fastFailed); } stopEars.close();
             try { rec.stop(); } catch (Exception ex) { ErrorLog.ignored("WakeWordService.audioLoop", ex); }
             filters.release();
             rec.release();
@@ -488,7 +517,7 @@ public final class WakeWordService extends Service {
     /** Once the old audio thread has really ended, starts a new one if Jarvis should still be listening. */
     private void restartAudioIfNeeded(Thread old, int tries) {
         if (stopping || audioThread != old || audioRetryPending) return; // stopped, a newer thread runs, or a timed retry is set
-        if (!ListenPolicy.micHears(audioMode(), WhatsAppSender.running())) return; // the thread left the mic for a call on purpose
+        if (mode == Mode.RESPONDING && !ListenPolicy.micHears(audioMode(), WhatsAppSender.running())) return; // left the mic for a call on purpose (waiting still restarts: it must be back when the call ends)
         if (old.isAlive() && tries < 40) { main.postDelayed(() -> restartAudioIfNeeded(old, tries + 1), 25); return; }
         if (mode == Mode.WAITING && power.powerReason() == null) {
             audioThread = new Thread(this::audioLoop, "jarvis-wake");
@@ -540,10 +569,13 @@ public final class WakeWordService extends Service {
         main.postDelayed(() -> whenMicFree(r, tries + 1), 25);
     }
 
-    private void refreshVoiceSettings() {
+    void refreshVoiceSettings() {
         fastOn = FastEars.on(this);
         if (fastOn && !FastEars.loaded() && !lowMemory) FastEars.warmUp(this);
         bargeOn = prefs(this).getBoolean(KEY_BARGE, true);
+        noisyOn = OwnerVoice.noisy(this);
+        owner = OwnerVoice.profile(this);
+        if (owner != null && !lowMemory) OwnerVoice.warmUp(this);
     }
 
     /** Battery and loudness numbers, logged once a minute. Audio thread only. */
@@ -559,9 +591,10 @@ public final class WakeWordService extends Service {
                 if (asrWanted) { asrWanted = false; ears.fastFailed(); }
                 return;
             }
-            if (++retries > 5) { fail(why + " Gave up after 5 tries."); return; }
+            long wait = WakeMicRetry.delayMs(retries = WakeMicRetry.next(retries, why), why); // a busy mic (call, camera, voice note) is waited out, never given up on
+            if (wait < 0) { fail(why + " Gave up after " + WakeMicRetry.MAX_ERRORS + " tries."); return; }
             updateNotification(why, false);
-            main.postDelayed(this::startWaiting, 5000L * retries);
+            main.postDelayed(this::startWaiting, wait);
         });
     }
 
@@ -622,11 +655,12 @@ public final class WakeWordService extends Service {
         pending.clear();
         if (score >= 0) prefs(this).edit().putLong(KEY_LAST_WAKE, System.currentTimeMillis()).putFloat(KEY_LAST_SCORE, score).apply();
         updateNotification("Listening to your command…", false);
-        sound.duck(true);
+        MediaKeys.noteWake(this); sound.duck(true); // which app was playing, before its sound is lowered
         turn++;
         main.removeCallbacks(watchdog);
         main.postDelayed(watchdog, RESPONSE_WATCHDOG_MS);
         refreshVoiceSettings();
+        Speed.warmUp(this); // while the user speaks: app list, AI key and the AI's connection get ready on a background thread
         if (fastOn) { ears.listenFast(talk::handleCommand, 0, false); return; } // a short beep instead of "Yes Boss?"
         // A short beep, then listen at once. Saying "Yes Boss?" first kept the mic closed for ~3.6 s on a moto g31
         // (cold text-to-speech), so "Hey Jarvis, what time is it" said in one breath was lost.
@@ -754,7 +788,7 @@ public final class WakeWordService extends Service {
                 talk.handleCommand(again);
                 return;
             }
-            if (t.isEmpty() || t.matches("(?:no|nothing|no thanks|no thank you|thanks|thank you|ok|okay|that's all|thats all|done|bye|stop|cancel)(?: jarvis| boss)?")) {
+            if (ListenRecovery.endsFollowUp(t)) { // "never mind", "that's all, thanks", "cancel"
                 followUps = 0;
                 if (t.startsWith("thank")) say("You're welcome, Boss.", this::endInteraction); else endInteraction();
                 return;
@@ -784,7 +818,11 @@ public final class WakeWordService extends Service {
         return said.isEmpty() || said.split(" ").length > 3 ? null : said;
     }
 
+    /** What Jarvis last did, as written to its log ("opened Spotify", "understood as …"), for lessons. */
+    String lastResult = "";
+
     void remember(String heard, String result) {
+        if (result != null && heard != null && !heard.isEmpty() && !secretListen) lastResult = result; // diagnostics ("speech miss") aren't what Jarvis did
         if (heard != null && !heard.isEmpty() && Learning.isMiss(result)) Learning.miss(this, heard);
         SharedPreferences p = prefs(this);
         String line = new java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT).format(new java.util.Date())
@@ -801,39 +839,14 @@ public final class WakeWordService extends Service {
     /** True while listening for the spoken password: the recognizer prefers offline, and the words are never logged. */
     boolean secretListen;
 
-    /** Apps with an icon in the app drawer. */
     boolean phoneLocked() {
         android.app.KeyguardManager km = (android.app.KeyguardManager) getSystemService(KEYGUARD_SERVICE);
         return km != null && km.isKeyguardLocked() && km.isKeyguardSecure();
     }
 
-    List<AppMatcher.App> launcherApps() { return launcherApps(this); }
-
-    private static List<AppMatcher.App> appCache;
-    private static long appCacheAt;
-    private static final long APP_CACHE_MS = 2 * 60 * 1000;
-
-    /** Installed apps with a launcher icon. Cached for 2 minutes: reading every label is slow on a busy phone. */
-    static synchronized List<AppMatcher.App> launcherApps(Context c) {
-        Learning.load(c); // learned app names, before anyone matches a name
-        long now = SystemClock.elapsedRealtime();
-        if (appCache != null && now - appCacheAt < APP_CACHE_MS) return appCache;
-        appCache = java.util.Collections.unmodifiableList(loadLauncherApps(c));
-        appCacheAt = now;
-        return appCache;
-    }
-
-    private static List<AppMatcher.App> loadLauncherApps(Context c) {
-        PackageManager pm = c.getPackageManager();
-        Intent i = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
-        List<AppMatcher.App> apps = new ArrayList<>();
-        for (ResolveInfo r : pm.queryIntentActivities(i, 0)) {
-            if (r.activityInfo == null || !r.activityInfo.enabled) continue;
-            CharSequence label = r.loadLabel(pm);
-            if (label != null) apps.add(new AppMatcher.App(label.toString(), r.activityInfo.packageName));
-        }
-        return apps;
-    }
+    /** Apps with an icon in the app drawer (cached; see LauncherApps). */
+    List<AppMatcher.App> launcherApps() { return LauncherApps.get(this); }
+    static List<AppMatcher.App> launcherApps(Context c) { return LauncherApps.get(c); }
 
     String appLabel(String pkg) {
         try { return getPackageManager().getApplicationLabel(getPackageManager().getApplicationInfo(pkg, 0)).toString(); }
@@ -860,7 +873,7 @@ public final class WakeWordService extends Service {
     static final String KEY_NAME = "user_name", KEY_RATE = "speech_rate", KEY_VOICE = "tts_voice";
 
     /** Last thing Jarvis said, for "repeat that". */
-    String lastSpoken = "";
+    volatile String lastSpoken = "";
 
     void say(String text, Runnable then) {
         // An automation running while speaking would disturb (silent, in a call, music): do the steps without talking.
@@ -947,7 +960,7 @@ public final class WakeWordService extends Service {
         if (engine != null && audioStopped) { engine.close(); engine = null; }
         if (tts != null) { tts.stop(); tts.shutdown(); tts = null; }
         if (beeper != null) { try { beeper.release(); } catch (Throwable ex) { ErrorLog.ignored("WakeWordService.onDestroy", ex); } beeper = null; }
-        if (audioStopped) FastEars.release();
+        if (audioStopped) { FastEars.release(); OwnerVoice.release(); }
         super.onDestroy();
     }
 

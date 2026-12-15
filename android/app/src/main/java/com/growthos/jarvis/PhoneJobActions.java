@@ -28,13 +28,32 @@ final class PhoneJobActions {
     /** Also used when someone says "message Ravi" and WhatsApp isn't installed. */
     void sms(String heard, String who, String words) {
         String number, name;
+        String spoken = SpokenNumbers.phone(who, 5);
         if (PhoneJobs.isNumber(who)) { number = PhoneJobs.digits(who); name = who; }
+        else if (spoken != null) { number = spoken; name = SpokenNumbers.spaced(spoken); }
         else {
             if (!Contacts.allowed(s)) { s.remember(heard, "contacts permission needed"); s.say("Boss, please allow contacts in Jarvis setup, then ask me again.", s::endInteraction); return; }
-            AppMatcher.App p = AppMatcher.matchName(who, Contacts.withNumbers(s));
+            java.util.List<AppMatcher.App> people = Contacts.withNumbers(s);
+            final java.util.List<AppMatcher.App> choices = SmsContactPick.choices(who, people);
+            if (!choices.isEmpty()) { // "text rajesh" with Rakesh and Ramesh Babu: ask, as calls and WhatsApp do
+                java.util.List<String> labels = new java.util.ArrayList<>();
+                for (AppMatcher.App a : choices) labels.add(a.label);
+                s.remember(heard, "sms: several contacts fit " + who + ": " + labels);
+                s.say(AppMatcher.whichOne(who, choices), () -> s.listen(r -> {
+                    AppMatcher.App p = SmsContactPick.picked(r, choices);
+                    if (p == null) { s.remember(heard, "no contact picked"); s.say("Okay Boss, no text.", s::endInteraction); return; }
+                    withWords(heard, p.packageName, p.label, words);
+                }));
+                return;
+            }
+            AppMatcher.App p = AppMatcher.matchName(who, people);
             if (p == null) { s.remember(heard, "sms: no contact " + who); s.say("Boss, I couldn't find " + who + " in your contacts.", s::endInteraction); return; }
             number = p.packageName; name = p.label;
         }
+        withWords(heard, number, name, words);
+    }
+
+    private void withWords(String heard, String number, String name, String words) {
         if (words.isEmpty()) { // "send an sms to Ravi": ask for the words
             s.say("What should I say to " + name + ", Boss?", () -> s.listen(r -> {
                 String said = r.isEmpty() || r.get(0) == null ? "" : r.get(0).trim();

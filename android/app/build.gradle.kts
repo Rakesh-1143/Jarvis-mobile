@@ -18,6 +18,8 @@ android {
         targetSdk = 35
         versionCode = appVersionCode
         versionName = "0.7.$appVersionCode"
+        // Tests on a real or virtual phone (src/androidTest): .github/workflows/android-phone-tests.yml runs them on an emulator.
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Moto G31 and almost every phone since 2017 is 64-bit (arm64). Shipping only that halves the
         // APK (the 32-bit copy of the speech engines alone was ~26 MB). For an old 32-bit phone, build
         // with -PJARVIS_ABIS=arm64-v8a,armeabi-v7a.
@@ -67,6 +69,10 @@ android {
         // sherpa-onnx uses the onnxruntime from onnxruntime-android (CI removes its own copy).
         jniLibs { pickFirsts += listOf("**/libonnxruntime.so") }
     }
+    // Plain-Java tests may load a class that keeps an Android object in a static field (WhatsAppSender's
+    // Handler). Off the phone Android's classes are empty stubs; this makes them return 0/null instead of
+    // throwing, so the safety rules in those classes can be tested.
+    testOptions { unitTests.isReturnDefaultValues = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -83,4 +89,8 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     // Real org.json for plain-Java tests (Android's copy is only stubs off the phone).
     testImplementation("org.json:json:20240303")
+    // Only in the test app that runs on the (virtual) phone; nothing here goes into Jarvis itself.
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    androidTestImplementation("junit:junit:4.13.2")
 }

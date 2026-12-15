@@ -25,7 +25,10 @@ final class SpeechBridge {
     private boolean active;
     private TextToSpeech tts;
     private boolean ttsReady;
+    private volatile boolean ttsFailed;
     private String pendingText, pendingLang;
+    /** The last partial words of the current listen. */
+    private String partial;
 
     SpeechBridge(Activity activity, Sink sink) { this.activity = activity; this.sink = sink; }
 
@@ -46,45 +49,143 @@ final class SpeechBridge {
         i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, l);
         i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
         i.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, activity.getPackageName());
+        // Partial words are kept: on a moto g31 the final result sometimes came back empty although words were heard.
+        i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
+        // The phone's own engine heard commands that Google's online one returned empty (see PhoneRecognizer).
+        i.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true);
+        PhoneRecognizer.silence(i);
+        partial = null;
         try { active = true; recognizer.startListening(i); }
         catch (Exception e) { active = false; emit("error", null, "audio-capture"); emit("end", null, null); }
+        warmVoice(); // after the mic is asked for, so listening isn't held up; the answer is then spoken the moment it comes
     }
 
     /** Must run on the UI thread. */
     void stop() { if (recognizer != null && active) { try { recognizer.stopListening(); } catch (Exception ex) { ErrorLog.ignored("SpeechBridge.start", ex); } } }
 
+    /** The language tag the voice is set to now (null = not set yet, e.g. a new engine). */
+    private String langNow;
+
+    /** Plain Java (unit-tested): is the voice already set to this language? */
+    static boolean sameLanguage(String now, String want) { return now != null && now.equalsIgnoreCase(want); }
+
+    /** Id of the reply being spoken now; the end of an older, cut-off reply is not reported as this one's end. */
+    private volatile String speakingId;
+    private int replies;
+    private android.media.AudioFocusRequest focus;
+
     /** Speaks text with Android TextToSpeech; sends {type:"tts-end"} when done. */
     void speak(String text, String lang) {
         if (text == null || text.trim().isEmpty()) { emit("tts-end", null, null); return; }
+        if (ttsFailed) {
+            // The engine failed to load last time: try a fresh one, instead of this reply waiting forever for a voice
+            // that never becomes ready (the page would never get "tts-end").
+            ttsFailed = false; ttsReady = false;
+            TextToSpeech dead = tts; tts = null;
+            if (dead != null) { try { dead.shutdown(); } catch (Exception ex) { ErrorLog.ignored("SpeechBridge.initFailed", ex); } }
+        }
         if (tts == null) {
             pendingText = text; pendingLang = lang;
-            tts = new TextToSpeech(activity, status -> {
-                ttsReady = status == TextToSpeech.SUCCESS;
-                if (!ttsReady) { pendingText = null; emit("tts-end", null, null); return; }
-                tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
-                    @Override public void onStart(String id) { }
-                    @Override public void onDone(String id) { emit("tts-end", null, null); }
-                    @Override public void onError(String id) { emit("tts-end", null, null); }
-                    @Override public void onStop(String id, boolean interrupted) { emit("tts-end", null, null); }
-                });
-                if (pendingText != null) { String t = pendingText; pendingText = null; say(t, pendingLang); }
-            });
+            loadVoice();
             return;
         }
         if (!ttsReady) { pendingText = text; pendingLang = lang; return; }
         say(text, lang);
     }
 
-    void stopSpeaking() { pendingText = null; if (tts != null && ttsReady) tts.stop(); }
-
-    private void say(String text, String lang) {
-        Locale locale = Locale.forLanguageTag(lang == null || lang.trim().isEmpty() ? "en-IN" : lang.trim());
-        int r = tts.setLanguage(locale);
-        if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) tts.setLanguage(new Locale("en", "IN"));
-        tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "kalki-reply");
+    /**
+     * Starts loading the phone voice (half a second to two seconds on most phones). Done when the mic starts, so the
+     * voice is ready by the time the answer comes, instead of the first answer waiting for it.
+     */
+    void warmVoice() {
+        if (tts == null && !ttsFailed) loadVoice();
     }
 
-    void destroy() { if (tts != null) { tts.stop(); tts.shutdown(); tts = null; } active = false; if (recognizer != null) { try { recognizer.destroy(); } catch (Exception ex) { ErrorLog.ignored("SpeechBridge.say", ex); } recognizer = null; } }
+    private void loadVoice() {
+        langNow = null;
+        tts = new TextToSpeech(activity, status -> {
+            ttsReady = status == TextToSpeech.SUCCESS;
+            // Only a reply that was waiting gets its "tts-end"; a voice loaded early (warmVoice) has none.
+            if (!ttsReady) { ttsFailed = true; boolean waiting = pendingText != null; pendingText = null; if (waiting) emit("tts-end", null, null); return; }
+            try {
+                tts.setAudioAttributes(new android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_ASSISTANT)
+                        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).build());
+            } catch (Exception ex) { ErrorLog.ignored("SpeechBridge.attributes", ex); }
+            tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+                @Override public void onStart(String id) { }
+                @Override public void onDone(String id) { ended(id); }
+                @Override public void onError(String id) { ended(id); }
+                @Override public void onStop(String id, boolean interrupted) { ended(id); }
+            });
+            // The reply asked for while the voice was loading is spoken now, not dropped.
+            if (pendingText != null) { String t = pendingText; pendingText = null; say(t, pendingLang); }
+        });
+    }
+
+    void stopSpeaking() {
+        pendingText = null;
+        if (tts != null && ttsReady) tts.stop();
+        unduck();
+    }
+
+    private void ended(String id) {
+        if (id == null || !id.equals(speakingId)) return; // an older reply that a newer one replaced
+        speakingId = null;
+        unduck();
+        emit("tts-end", null, null);
+    }
+
+    private void say(String text, String lang) {
+        // Never talk over a phone or video call.
+        if (ListenPolicy.inCall(PhoneSound.mode(activity))) { emit("tts-end", null, null); return; }
+        // The chat shows the whole answer: speak a clean, short version (no markdown, emoji or links).
+        String said = SayClean.forScreenReply(text);
+        if (said.isEmpty()) { emit("tts-end", null, null); return; }
+        String tag = SayClean.voiceTag(said, lang);
+        // Switching the voice's language can take a moment; it is skipped when the last reply used the same one.
+        if (!sameLanguage(langNow, tag)) {
+            int r = tts.setLanguage(Locale.forLanguageTag(tag));
+            langNow = tag;
+            if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) {
+                tts.setLanguage(new Locale("en", "IN"));
+                langNow = "en-IN";
+                // An English voice can't read Hindi or Telugu letters: say why instead of reading out nothing.
+                String script = SayClean.scriptLanguage(said);
+                if (script != null) said = SayClean.noVoiceNote(script, true);
+            }
+        }
+        // The speed the owner chose by voice ("speak slower", "dheere bolo") is used in the app's chat too.
+        try { tts.setSpeechRate(WakeWordService.prefs(activity).getFloat(WakeWordService.KEY_RATE, 1.0f)); } catch (Exception ex) { ErrorLog.ignored("SpeechBridge.say", ex); }
+        duck();
+        String id = "kalki-reply-" + (++replies);
+        speakingId = id;
+        if (tts.speak(said, TextToSpeech.QUEUE_FLUSH, null, id) != TextToSpeech.SUCCESS) ended(id);
+    }
+
+    /** Lowers music while Jarvis speaks; given back in unduck(). */
+    private synchronized void duck() {
+        try {
+            android.media.AudioManager am = (android.media.AudioManager) activity.getSystemService(android.content.Context.AUDIO_SERVICE);
+            if (am == null || focus != null) return;
+            android.media.AudioFocusRequest f = new android.media.AudioFocusRequest.Builder(android.media.AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+                    .setAudioAttributes(new android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_ASSISTANT)
+                            .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).build())
+                    .setOnAudioFocusChangeListener(change -> { }).build();
+            if (am.requestAudioFocus(f) == android.media.AudioManager.AUDIOFOCUS_REQUEST_GRANTED) focus = f;
+        } catch (Exception ex) { ErrorLog.ignored("SpeechBridge.duck", ex); }
+    }
+
+    private synchronized void unduck() {
+        android.media.AudioFocusRequest f = focus;
+        focus = null;
+        if (f == null) return;
+        try {
+            android.media.AudioManager am = (android.media.AudioManager) activity.getSystemService(android.content.Context.AUDIO_SERVICE);
+            if (am != null) am.abandonAudioFocusRequest(f);
+        } catch (Exception ex) { ErrorLog.ignored("SpeechBridge.unduck", ex); }
+    }
+
+    void destroy() { unduck(); if (tts != null) { tts.stop(); tts.shutdown(); tts = null; } active = false; if (recognizer != null) { try { recognizer.destroy(); } catch (Exception ex) { ErrorLog.ignored("SpeechBridge.say", ex); } recognizer = null; } }
 
     private void emit(String type, String text, String error) {
         try {
@@ -115,17 +216,25 @@ final class SpeechBridge {
             active = false;
             ArrayList<String> list = b == null ? null : b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
             String text = list == null || list.isEmpty() || list.get(0) == null ? "" : list.get(0).trim();
+            if (text.isEmpty() && partial != null) text = partial;
+            partial = null;
             if (!text.isEmpty()) emit("result", text, null);
             emit("end", null, null);
         }
         @Override public void onError(int e) {
             boolean wasActive = active; active = false;
             if (e == SpeechRecognizer.ERROR_CLIENT && !wasActive) return; // our own cancel/stop
+            String heard = partial; partial = null;
+            // "No speech" although words came in as partial results: use them.
+            if (heard != null && (e == SpeechRecognizer.ERROR_NO_MATCH || e == SpeechRecognizer.ERROR_SPEECH_TIMEOUT)) { emit("result", heard, null); emit("end", null, null); return; }
             emit("error", null, errorCode(e)); emit("end", null, null);
         }
         @Override public void onBeginningOfSpeech() { }
         @Override public void onEndOfSpeech() { }
-        @Override public void onPartialResults(Bundle b) { }
+        @Override public void onPartialResults(Bundle b) {
+            ArrayList<String> p = b == null ? null : b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+            if (p != null && !p.isEmpty() && p.get(0) != null && !p.get(0).trim().isEmpty()) partial = p.get(0).trim();
+        }
         @Override public void onBufferReceived(byte[] b) { }
         @Override public void onEvent(int t, Bundle b) { }
         @Override public void onRmsChanged(float r) { }

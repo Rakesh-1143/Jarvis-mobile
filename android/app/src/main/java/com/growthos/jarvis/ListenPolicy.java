@@ -41,10 +41,33 @@ final class ListenPolicy {
     /**
      * Echo canceller and noise filter. Off while quietly waiting (on some phones they bend the sound enough that the
      * wake model stops firing), but on whenever the phone itself makes sound that would drown the voice: Jarvis
-     * talking, music or a video playing, a ringtone, or a call.
+     * talking, music or a video playing, a ringtone, or a call. In noisy place mode the owner chose to keep the noise
+     * filter on all the time: the room's noise is the bigger problem there.
      */
-    static boolean filters(boolean jarvisTalkingOrListening, boolean musicActive, int audioMode) {
-        return jarvisTalkingOrListening || musicActive || audioMode != MODE_NORMAL;
+    static boolean filters(boolean jarvisTalkingOrListening, boolean musicActive, int audioMode, boolean noisyPlace) {
+        // Not for music or a video while waiting: the phone's filters can't remove another app's sound from this kind
+        // of mic, but they do bend the voice enough that "Hey Jarvis" was missed over a playing video (Moto G31).
+        return noisyPlace || jarvisTalkingOrListening || audioMode != MODE_NORMAL;
+    }
+
+    /**
+     * May conversation mode take commands without "Hey Jarvis"? Not when voice ID is on but fast listening is off: the
+     * Google recognizer doesn't give its sound to apps, so the command's voice can't be checked, and anyone talking
+     * would be obeyed. Then every command needs its own (checked) "Hey Jarvis".
+     */
+    static boolean conversationWithoutWake(boolean voiceIdOn, boolean fastListening) { return !voiceIdOn || fastListening; }
+
+    /** What a "Hey Jarvis" does after the voice ID / noisy place check. */
+    enum WakeAction { WAKE, HUSH, IGNORE }
+
+    /**
+     * passed = the voice ID / noisy place check let it through (or is off). A "Hey Jarvis" that failed while Jarvis was
+     * talking can't be judged fairly (Jarvis's own voice is in the clip), so it only stops Jarvis talking (HUSH): the
+     * owner can always interrupt, but someone else can never give a command that way. Otherwise a failed check is ignored.
+     */
+    static WakeAction afterVoiceCheck(boolean passed, boolean jarvisTalking, boolean bargeInOn) {
+        if (passed) return WakeAction.WAKE;
+        return jarvisTalking && bargeInOn ? WakeAction.HUSH : WakeAction.IGNORE;
     }
 
     /** Lower music and videos while Jarvis listens or talks, so the command is heard and the reply is clear. */
@@ -91,8 +114,8 @@ final class ListenPolicy {
     }
 
     private static final String OK = "(?:(?:yes|yeah|yep|ok|okay|haan|ha|sure)\\s+)?";
-    private static final Pattern ANSWER = Pattern.compile("^" + OK + "(?:yes|yeah|yep|ok|okay|haan|ha|sure|answer|answer it|pick up|pick it up|pickup|accept|attend|lift|lift it|receive|take it|take the call|answer the call|connect)(?:\\s+(?:it|the call|please|boss))*$");
-    private static final Pattern REJECT = Pattern.compile("^(?:(?:no|nope|nah)\\s+)?(?:no|nope|nah|reject|reject it|decline|cut|cut it|cut the call|end|end it|hang up|ignore|ignore it|not now|busy|i am busy|i'm busy|nahi|don't answer|do not answer|later)(?:\\s+(?:it|the call|please|boss))*$");
+    private static final Pattern ANSWER = Pattern.compile("^" + OK + "(?:yes|yeah|yep|ok|okay|haan|ha|sure|answer|answer it|pick up|pick it up|pickup|accept|attend|lift|lift it|receive|take it|take the call|answer the call|connect|uthao|utha lo|utha do|uthalo|call uthao|phone uthao|receive karo|ethu|etthu|lift cheyi|matladu)(?:\\s+(?:it|the call|please|boss))*$");
+    private static final Pattern REJECT = Pattern.compile("^(?:(?:no|nope|nah)\\s+)?(?:no|nope|nah|reject|reject it|decline|cut|cut it|cut the call|end|end it|hang up|ignore|ignore it|not now|busy|i am busy|i'm busy|nahi|don't answer|do not answer|later|kaat do|kat do|kaato|cut karo|cut kar do|call kaat do|baad mein|baad me|abhi nahi|mat uthao|vaddu|cut cheyi|tarvata)(?:\\s+(?:it|the call|please|boss))*$");
 
     /** What the owner said after "Ravi is calling": "answer", "reject", or "" when unclear (then Jarvis does nothing). */
     static String callReply(String said) {
