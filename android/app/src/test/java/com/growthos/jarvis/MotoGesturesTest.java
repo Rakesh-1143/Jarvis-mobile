@@ -31,6 +31,17 @@ public class MotoGesturesTest {
         assertEquals("Boss, Family space is in the Moto app. Open it from the list there.", PhonePages.motoWords("family space", true));
     }
 
+    @Test public void soundAndDisplayPages() {
+        assertEquals("dolby", page("turn on dolby atmos"));
+        assertEquals("dolby", page("open equalizer"));
+        assertEquals("display", page("set refresh rate to 120"));
+        assertEquals("display", page("turn on 120hz"));
+        assertEquals("display", page("change screen timeout"));
+        assertEquals("SCREEN_TIMEOUT", page("set screen timeout to 2 minutes"));
+        assertEquals("OPEN_SCREEN", page("set a new ringtone"));
+        assertEquals("ring", page("turn on vibration for calls"));
+    }
+
     @Test public void words() {
         assertEquals("Boss, Peek display is in the Moto app, under Display. Switch it on there.", PhonePages.motoWords("peek display", true));
         assertTrue(PhonePages.motoWords("gesture navigation", false).contains("System navigation"));
