@@ -26,7 +26,7 @@ final class MonthlyReminder {
     /** Plain Java (unit-tested). */
     static String words(String payload) {
         String[] p = payload.split("\\|", -1);
-        String day = p[0].isEmpty() ? "1" : p[0], task = p.length > 1 && !p[1].isEmpty() ? p[1] : "pay the bill";
+        String day = p[0].matches("[1-9]|[12][0-9]|3[01]") ? p[0] : "1", task = p.length > 1 && !p[1].isEmpty() ? p[1] : "pay the bill";
         return "Boss, I can't repeat a reminder every month yet, only every day or every week. I can set the next one: say, remind me on the "
                 + day + suffix(Integer.parseInt(day)) + " to " + task + ".";
     }

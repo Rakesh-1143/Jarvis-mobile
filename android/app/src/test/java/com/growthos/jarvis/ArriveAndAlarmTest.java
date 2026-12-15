@@ -22,4 +22,12 @@ public class ArriveAndAlarmTest {
     @Test public void aHugeNumberRangeIsNotAGame() {
         assertNull(FunVoice.parse("pick a number between 1 and 99999999999999999999"));
     }
+
+    @Test public void aTimerHasToFitTheClock() {
+        assertEquals(VoiceCommand.Type.UNKNOWN, VoiceCommand.parse("set a timer for 0 minutes").type);
+        assertEquals(VoiceCommand.Type.UNKNOWN, VoiceCommand.parse("set a timer for 100 hours").type);
+        assertEquals("300", VoiceCommand.parse("set a timer for 5 minutes").target);
+        assertEquals("Boss, I can't repeat a reminder every month yet, only every day or every week. I can set the next one: say, remind me on the 1st to pay.",
+                MonthlyReminder.words("0|pay"));
+    }
 }

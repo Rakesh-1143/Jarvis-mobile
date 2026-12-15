@@ -281,8 +281,8 @@ final class DeviceCommands {
         if (m.matches()) {
             int n = Integer.parseInt(m.group(1) != null ? m.group(1) : m.group(3));
             String u = m.group(2) != null ? m.group(2) : m.group(4);
-            int secs = u.startsWith("h") ? n * 3600 : u.startsWith("m") ? n * 60 : n;
-            return new VoiceCommand(VoiceCommand.Type.TIMER, String.valueOf(secs));
+            long secs = u.startsWith("h") ? n * 3600L : u.startsWith("m") ? n * 60L : n;
+            return secs > 0 && secs <= 359_999 ? new VoiceCommand(VoiceCommand.Type.TIMER, String.valueOf(secs)) : null; // a clock timer holds up to 99:59:59
         }
         m = VoiceCommand.SETTINGS.matcher(t);
         if (m.matches()) return new VoiceCommand(VoiceCommand.Type.SETTINGS, (m.group(1) != null ? m.group(1) : m.group(2)).replace("wi-fi", "wifi").replace("wi fi", "wifi"));
