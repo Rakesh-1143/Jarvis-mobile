@@ -131,6 +131,7 @@ final class Moto14 {
         String[] upd = SystemUpdate.parse(t); if (upd != null) return upd; // "check for updates", "is there a software update"
         String[] appUpd = AppUpdate.parse(t); if (appUpd != null) return appUpd; // "update whatsapp", "update my apps"
         String[] timed = TimedPhoto.parse(t); if (timed != null) return timed; // "take a selfie in 3 seconds"
+        String[] cook = CookTimer.parse(t); if (cook != null) return cook; // "set a timer for pasta", "maggi timer"
         String[] song = SongSearch.parse(t); if (song != null) return song; // "identify this song", "shazam this", "ye gaana pehchano"
         String[] data = DataUsage.parse(t); if (data != null) return data; // "how much data have i used today", "aaj kitna data use hua"
         String[] use = AppUsage.parse(t); if (use != null) return use; // "how long have i used instagram today"

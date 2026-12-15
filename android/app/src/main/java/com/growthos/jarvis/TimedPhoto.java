@@ -17,8 +17,12 @@ final class TimedPhoto {
             + "|^(?:" + NUM + "\\s*(?:seconds?|secs?)\\s+(?:mein|me|lo)\\s+)(photo|selfie|pic)\\s+(?:lo|le lo|kheencho|khicho|teeyi|tiyyi)$");
     private static final String[] WORDS = {"one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"};
 
-    /** {"INFO", "moto14:timedphoto", "selfie|3" or "photo|10"}, or null. Plain Java (unit-tested). */
+    /** "open the front camera", "switch to the selfie camera": the camera opens facing you and nothing is pressed. */
+    private static final Pattern FRONT = Pattern.compile("^(?:open|switch to|turn on|start|use|flip to|change to)\\s+(?:the\\s+)?(?:front|selfie)\\s+(?:camera|cam)$|^(?:flip|switch|turn) (?:the )?camera(?: around)?$|^selfie (?:camera|mode)$");
+
+    /** {"INFO", "moto14:timedphoto", "selfie|3" or "photo|10"; "selfie|0" only opens the front camera}, or null. Plain Java (unit-tested). */
     static String[] parse(String t) {
+        if (t != null && t.length() < 40 && FRONT.matcher(t).matches()) return new String[]{"INFO", "moto14:timedphoto", "selfie|0"};
         if (t == null || t.length() > 60 || !(t.contains("second") || t.contains("sec") || t.contains("timer"))) return null;
         Matcher m = ASK.matcher(t);
         if (!m.matches()) return null;
@@ -41,6 +45,11 @@ final class TimedPhoto {
         String[] p = what.split("\\|");
         final boolean selfie = p[0].equals("selfie");
         final int secs = Integer.parseInt(p[1]);
+        if (secs == 0) { // just open the camera facing you
+            s.remember(heard, "front camera");
+            s.say("Opening the front camera, Boss.", () -> { AppOpener.open(s, PhoneActions.camera(true)); done.run(); });
+            return;
+        }
         final boolean press = WhatsAppSender.running();
         s.remember(heard, (selfie ? "selfie" : "photo") + " in " + secs + " s");
         android.content.Intent cam = PhoneActions.camera(selfie).putExtra("android.intent.extra.TIMER_DURATION_SECONDS", secs);

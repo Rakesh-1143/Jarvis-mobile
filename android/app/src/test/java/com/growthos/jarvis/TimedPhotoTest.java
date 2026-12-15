@@ -29,4 +29,11 @@ public class TimedPhotoTest {
             assertEquals(x, "OPEN_SCREEN|screen_record", v.type + "|" + v.target);
         }
     }
+
+    @Test public void frontCameraOpensWithoutTakingAPhoto() {
+        for (String x : new String[]{"open front camera", "switch to the selfie camera", "flip the camera"}) {
+            VoiceCommand v = VoiceCommand.parse(x);
+            assertEquals(x, "INFO|moto14:timedphoto|selfie|0", v.type + "|" + v.target + "|" + v.message);
+        }
+    }
 }
