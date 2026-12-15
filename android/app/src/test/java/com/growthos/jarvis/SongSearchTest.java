@@ -40,4 +40,11 @@ public class SongSearchTest {
         assertEquals("ALARM|06:00|weekdays", w("set alarm for 6 am every weekday"));
         assertEquals("ALARM|06:00|", w("set an alarm for 6"));
     }
+
+    @Test public void whereMusicPlaysIsNotAnApp() {
+        for (String x : new String[]{"play music in the car", "play songs in my room", "play music on loop", "play music on speaker"})
+            assertEquals(x, "MEDIA|play|", w(x));
+        assertEquals("SEARCH|youtube|arijit", w("play arijit songs in the car"));
+        assertEquals("SEARCH|spotify|music", w("play music on spotify"));
+    }
 }
