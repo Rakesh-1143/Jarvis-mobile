@@ -133,6 +133,7 @@ final class Moto14 {
         String[] timed = TimedPhoto.parse(t); if (timed != null) return timed; // "take a selfie in 3 seconds"
         String[] cook = CookTimer.parse(t); if (cook != null) return cook; // "set a timer for pasta", "maggi timer"
         String[] sky = SkyInfo.parse(t); if (sky != null) return sky; // "what time is sunset", "air quality", "weather this week"
+        String[] page = PhonePages.parse(t); if (page != null) return page; // "always on display", "long screenshot", "is my phone secure"
         String[] song = SongSearch.parse(t); if (song != null) return song; // "identify this song", "shazam this", "ye gaana pehchano"
         String[] data = DataUsage.parse(t); if (data != null) return data; // "how much data have i used today", "aaj kitna data use hua"
         String[] use = AppUsage.parse(t); if (use != null) return use; // "how long have i used instagram today"
@@ -171,6 +172,7 @@ final class Moto14 {
         if (what.equals("timedphoto")) { TimedPhoto.run(s, heard, payload, done); return; }
         if (what.equals("song")) { SongSearch.run(s, heard, done); return; }
         if (what.equals("sky")) { SkyInfo.run(s, heard, payload, done); return; }
+        if (what.equals("page")) { PhonePages.run(s, heard, payload, done); return; }
         if (what.equals("data")) { DataUsage.run(s, heard, payload, done); return; }
         if (what.equals("usage")) { AppUsage.run(s, heard, payload, done); return; }
         if (what.equals("joke")) { s.remember(heard, "a joke"); s.say(Jokes.next(), done); return; }
