@@ -35,14 +35,14 @@ final class Everyday {
     // "take me to the nearest …" stays navigation and "search for … near me" a web search (as before).
     private static final Pattern NEAREST = Pattern.compile("^(?:find|show me|where is|where's|locate)?\\s*(?:the\\s+|a\\s+|an\\s+)?(?:nearest|closest|nearby)\\s+(.+)$"
             + "|^(?:find|show me|any|are there any|is there an?)?\\s*(?:a\\s+|an\\s+|the\\s+|some\\s+)?(?!search\\b)(.+?)\\s+(?:near me|nearby|around me|close to me|near here|around here)$");
-    private static final Pattern HOW_FAR = Pattern.compile("^(?:how far is it(?: from here)? to|how far is|how far away is|what(?:'s| is) the distance to|distance to|how long (?:will it take )?to (?:get to|reach|go to|drive to)|how long to)\\s+(.+?)(?:\\s+from here)?$");
+    private static final Pattern HOW_FAR = Pattern.compile("^(?:how far is it(?: from here)? to|how far is|how far away is|what(?:'s| is) the distance to|distance to|how long (?:will it take |would it take |does it take )?to (?:get to|reach|go to|drive to|(?:get|go)(?: back)?(?=\\s+home(?:\\s+from here)?$))|how long to)\\s+(.+?)(?:\\s+from here)?$");
     private static final Pattern NEWS = Pattern.compile("^(?:what(?:'s|s| is) (?:in )?the |tell me the |read (?:me )?the |give me the |any |play the |read |the )?(?:latest |top |today's |todays |breaking |current |morning )?(?:news|headlines|news headlines)(?: today| now| please| for today)?$"
             + "|^(?:what(?:'s|s| is) the |any |latest |read the |tell me the )?(?:latest )?news (?:about|on|from|in|regarding) (.+)$|^(?:latest |today's )?([a-z]+(?: [a-z]+)?) news(?: today| headlines)?$");
     private static final String EVENT = "(meeting|event|appointment|calendar event|call|interview|class|session)";
     private static final Pattern CAL = Pattern.compile("^(?:add|create|schedule|set up|setup|put|make|book)\\s+(?:a\\s+|an\\s+)?(?:new\\s+)?" + EVENT + "(?:\\s+(.+?))?(?:\\s+(?:to|in|on) (?:my )?calendar)?$"
             + "|^(?:add|put)\\s+(.+?)\\s+(?:to|in|on)\\s+(?:my\\s+)?calendar$");
     private static final Pattern RIDE = Pattern.compile("^(?:book|get|call|order)\\s+(?:me\\s+)?(?:an?\\s+)?(uber|ola|rapido)(?:\\s+(?:cab|auto|bike|car|taxi|ride|moto))?(?:\\s+(?:to|for|till)\\s+(.+))?$"
-            + "|^(?:book|get|call|order)\\s+(?:me\\s+)?(?:a\\s+|an\\s+)?(?:cab|taxi|auto|ride)\\s+(?:to|for|till)\\s+(.+)$");
+            + "|^(?:book|get|call|order|i need|i want)\\s+(?:me\\s+)?(?:a\\s+|an\\s+)?(?:cab|taxi|auto|ride|auto rickshaw)(?:\\s+(?:to|for|till)\\s+(.+))?$");
     private static final String SHOPS = "(swiggy|zomato|amazon|flipkart|blinkit|zepto|instamart|swiggy instamart|bigbasket|big basket|myntra|meesho|ajio|nykaa|dominos|domino's|jiomart|dunzo)";
     private static final Pattern ORDER = Pattern.compile("^(?:order|buy|get|find)\\s+(?:me\\s+)?(?:some\\s+|a\\s+|an\\s+)?(.+?)\\s+(?:from|on|in|using|at)\\s+" + SHOPS + "$");
     private static final Pattern RECORDER = Pattern.compile("^(?:record|start recording)\\s+(?:audio|my voice|a voice (?:note|recording|memo)|voice|sound|a recording)$|^start (?:a )?(?:voice|audio) (?:recording|memo|note)$|^open (?:the )?(?:voice |sound |audio )?recorder$");
@@ -51,8 +51,13 @@ final class Everyday {
     private static final Pattern APP_NOTIF = Pattern.compile("^(?:(?:turn|switch|shut)\\s+off|stop|mute|disable|block)\\s+(?:the\\s+|my\\s+)?(\\S.*?)\\s+(?:app\\s+)?notifications?$"
             + "|^(\\S.*?)\\s+(?:app\\s+)?(?:ke\\s+|ki\\s+)?notifications?\\s+(?:band|bandh|off|mute)\\s+(?:karo|kar do|kardo|karna)$");
     private static final Pattern RINGTONE = Pattern.compile("^(?:change|set)\\s+(?:my\\s+|the\\s+)?(?:ringtone|ring tone|notification sound|notification tone|alarm sound|alarm tone)$");
+    /** "show my screen time", "how much time did I spend on my phone today": the Digital Wellbeing page. */
+    private static final Pattern SCREEN_TIME = Pattern.compile("^(?:show|open|check)(?: me)?\\s+(?:my\\s+)?(?:screen time|phone usage|app usage|digital wellbeing)(?:\\s+today)?$"
+            + "|^how much (?:screen time|time (?:did i spend|have i spent|i spent) on (?:my |the )?phone)(?: today)?(?: do i have| have i used)?$|^(?:my\\s+)?screen time(?:\\s+today)?$");
+    /** "open my downloads", "open the last downloaded file". */
+    private static final Pattern DOWNLOADS = Pattern.compile("^(?:open|show)(?: me)?\\s+(?:my\\s+|the\\s+)?(?:(?:last|latest|recent)\\s+)?(?:downloads|downloaded files?|download folder|downloads folder)$");
     private static final Pattern FONT = Pattern.compile("^(?:increase|decrease|change|reduce)\\s+(?:the\\s+)?(?:font|text)\\s+size$|^make (?:the )?(?:font|text) (?:bigger|smaller|larger)$|^(?:bigger|smaller|larger) (?:font|text)$");
-    private static final Pattern QR = Pattern.compile("^(?:scan|read)\\s+(?:a|the|this)\\s+(?:qr|qr code|barcode|bar code)$|^open (?:the )?(?:qr|qr code) scanner$|^qr (?:code )?scan(?:ner)?$");
+    private static final Pattern QR = Pattern.compile("^(?:scan|read)\\s+(?:(?:a|the|this|my)\\s+)?(?:qr|qr code|barcode|bar code)$|^open (?:the )?(?:qr|qr code) (?:scanner|reader)$|^qr (?:code )?scan(?:ner)?$");
     private static final Pattern LAST_PHOTO = Pattern.compile("^(?:show|open)\\s+(?:me\\s+)?(?:my\\s+)?(?:last|latest|recent|newest)\\s+(?:photo|photos|picture|pictures|pics|pic|screenshot)$");
     private static final Pattern WIFI = Pattern.compile("^connect\\s+(?:to\\s+)?(?:my\\s+|the\\s+)?(.+?)\\s+(?:wi-?fi|wifi|wi fi|network)$|^connect\\s+to\\s+(?:the\\s+)?(?:wi-?fi|wifi|wi fi)\\s+(?:network\\s+)?(?:called\\s+|named\\s+)?(.+)$");
     private static final Pattern BT = Pattern.compile("^connect\\s+(?:to\\s+)?(?:my\\s+|the\\s+)?(.+?)(?:\\s+(?:on|via|over|with)\\s+bluetooth)?$");
@@ -63,11 +68,12 @@ final class Everyday {
             + "|^(?:send|transfer)\\s+(.+?)\\s+(?:rs\\.?\\s*|₹\\s*)?(\\d[\\d,]*)\\s*(?:rupees|rs|bucks|inr)$|^(?:send|transfer) money to (.+)$");
     private static final Pattern SEND_THIS = Pattern.compile("^(?:send|share|forward)\\s+(?:this|that|it|this photo|this picture|this pic|this image|this page|this screen|this post|this video|this screenshot|this message)\\s+(?:to|with)\\s+(.+?)(?:\\s+on whatsapp)?$");
     private static final Pattern SEND_LINK = Pattern.compile("^(?:send|share|forward)\\s+(?:this|the|that)\\s+(?:link|url|website)\\s+(?:to|with)\\s+(.+?)(?:\\s+on whatsapp)?$|^send\\s+(.+?)\\s+(?:this|the|that)\\s+(?:link|url)$");
-    private static final Pattern SEND_THING = Pattern.compile("^(?:send|share)\\s+(?:my\\s+|the\\s+|a\\s+|an\\s+)?(live location|current location|location|voice note|voice message|audio message|audio|sticker|gif|photo|picture|selfie|document|file|pdf|contact)\\s+(?:to|with)\\s+(.+?)(?:\\s+on whatsapp)?$");
+    private static final Pattern SEND_THING = Pattern.compile("^(?:send|share)\\s+(?:my\\s+|the\\s+|a\\s+|an\\s+)?(live location|current location|location|voice note|voice message|audio message|audio|sticker|gif|photo|photos|picture|pic|selfie|video|videos|document|file|pdf|contact)\\s+(?:to|with)\\s+(.+?)(?:\\s+on whatsapp)?$");
 
     /** {type, target, message} or null. */
     static String[] parse(String t) {
         Matcher m;
+        String[] emoji = EmojiSend.parse(t); if (emoji != null) return emoji; // "send ravi a heart emoji"
         if ((m = MONEY.matcher(t)).matches()) {
             String who = m.group(2) != null ? m.group(2) : m.group(3) != null ? m.group(3) : m.group(5);
             String amount = m.group(1) != null ? m.group(1) : m.group(4) != null ? m.group(4) : "";
@@ -81,6 +87,16 @@ final class Everyday {
                     : kind.matches("document|file|pdf") ? "document" : kind.equals("contact") ? "contact" : "photo";
             return new String[]{"OPEN_CHAT", m.group(2).trim(), hint};
         }
+        String[] m14 = Moto14.parse(t); if (m14 != null) return m14; // "catch me up", "remember this", "what did i save about the hotel"
+        String[] r13 = Voice13.parse(t); if (r13 != null) return r13; // "read my messages aloud", "stop reading messages", "emi for 5 lakh at 9 percent for 3 years"
+        String[] fun = FunVoice.parse(t); // stopwatch, countdown, "what did I ask last", "pick a number between 1 and 10"
+        if (fun != null) return fun;
+        String[] more = MoreAnswers.parse(t); // tip, split a bill, age, days since, days left, world time/conversions in Hindi and Telugu
+        if (more != null) return more;
+        String[] handy = HandyVoice.parse(t); if (handy != null) return handy; // Hindi/Telugu shopping list, "light on karo", "pause the timer", "every 2 hours"
+        String[] daily = Daily12.parse(t); if (daily != null) return daily; // "good night jarvis", "shubh ratri", "alarm kitne baje hai", "give me some examples"
+        String[] extra = Extra12.parse(t); if (extra != null) return extra; // "what date is next friday", "6 baje mein kitna time hai", "what day was 15 august 1947", "is 2028 a leap year"
+        String[] talk = Talk12.parse(t); if (talk != null) return talk; // "abhi kitne baje hain", "ivvala e vaaram", "say that slower"
         if (STORAGE.matcher(t).matches()) return new String[]{"INFO", "storage", ""};
         if (TIMER_LEFT.matcher(t).matches()) return new String[]{"INFO", "timer_left", ""};
         if (REPEAT_ONE.matcher(t).matches()) return new String[]{"INFO", "repeat_song:one", ""};
@@ -97,7 +113,9 @@ final class Everyday {
             return new String[]{"EMAIL", who == null ? "" : who.trim(), body == null ? "" : body.trim()};
         }
         if (READ_MAIL.matcher(t).matches()) return new String[]{"READ_NOTIFICATIONS", "gmail", ""};
-        if ((m = HOW_FAR.matcher(t)).matches()) return new String[]{"MAP_SEARCH", "dir:" + m.group(1).trim(), ""};
+        // "how long to go" / "how long to get there" name no place, and "how long does it take to get ready / a passport" is
+        // no trip: left for the fallbacks. A bare "get" / "go" is a route only to home ("how long to get home").
+        if ((m = HOW_FAR.matcher(t)).matches() && !m.group(1).trim().matches("(?:go|get|reach|there|it|this|that|here|back|(?:get|go|be|become)\\s.*)")) return new String[]{"MAP_SEARCH", "dir:" + m.group(1).trim(), ""};
         if ((m = NEAREST.matcher(t)).matches()) {
             String what = (m.group(1) != null ? m.group(1) : m.group(2)).trim();
             if (!what.isEmpty() && what.split(" ").length <= 5 && !what.matches("(?:me|my .*|it|this|that|you)")) return new String[]{"MAP_SEARCH", what, ""};
@@ -125,6 +143,8 @@ final class Everyday {
         }
         if (RINGTONE.matcher(t).matches()) return new String[]{"OPEN_SCREEN", "sound", ""};
         if (FONT.matcher(t).matches()) return new String[]{"OPEN_SCREEN", "font", ""};
+        if (SCREEN_TIME.matcher(t).matches()) return new String[]{"OPEN_SCREEN", "screen_time", ""};
+        if (DOWNLOADS.matcher(t).matches()) return new String[]{"OPEN_SCREEN", "downloads", ""};
         if (QR.matcher(t).matches()) return new String[]{"OPEN_SCREEN", "qr", ""};
         if (LAST_PHOTO.matcher(t).matches()) return new String[]{"OPEN_SCREEN", "gallery", ""};
         if ((m = WIFI.matcher(t)).matches()) {

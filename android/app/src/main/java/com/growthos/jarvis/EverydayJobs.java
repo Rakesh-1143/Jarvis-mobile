@@ -13,6 +13,38 @@ final class EverydayJobs {
 
     EverydayJobs(WakeWordService s) { this.s = s; }
 
+    static final String ROUND12_SORRY = "Sorry Boss, I couldn't work that out.";
+
+    /** "fun:...", "handy:...", "daily12:...", "extra12:...", "more:...": the round 12 answers (null: no). */
+    static boolean isRound12(String target) {
+        return target != null && (target.startsWith("fun:") || target.startsWith("handy:") || target.startsWith("daily12:")
+                || target.startsWith("extra12:") || target.startsWith("more:") || target.startsWith("voice13:") || target.startsWith("moto14:"));
+    }
+
+    /**
+     * The round 12 answers (stopwatch, countdown, named timer, good night, next alarm, dates, tip/split...). They run on the
+     * main thread, so a payload one of them can't read (a number too big, a missing part) says sorry instead of stopping
+     * Jarvis. A missing message counts as empty. False when the target is none of these.
+     */
+    private boolean round12(String heard, VoiceCommand c, Runnable done) {
+        String t = c.target, msg = c.message == null ? "" : c.message;
+        if (!isRound12(t)) return false;
+        try {
+            if (t.startsWith("fun:")) FunVoiceJobs.run(s, heard, t, msg, done);
+            else if (t.startsWith("handy:")) { s.remember(heard, t.substring(6)); s.say(HandyVoice.answer(c.target, c.message), done); }
+            else if (t.startsWith("daily12:")) Daily12Jobs.run(s, heard, t, done);
+            else if (t.startsWith("voice13:")) Voice13.run(s, heard, t, msg, done);
+            else if (t.startsWith("moto14:")) Moto14.run(s, heard, t, msg, done);
+            else if (t.startsWith("extra12:")) { s.remember(heard, t.substring(8)); s.say(Extra12.answer(t, msg, java.time.LocalDateTime.now()), done); }
+            else { s.remember(heard, t.substring(5)); s.say(MoreAnswers.answer(t, heard, java.time.LocalDate.now()), done); }
+        } catch (RuntimeException ex) {
+            ErrorLog.ignored("EverydayJobs.round12", ex);
+            s.remember(heard, "answer failed: " + t);
+            s.say(ROUND12_SORRY, done);
+        }
+        return true;
+    }
+
     /** Everyday jobs: storage, e-mail, places, how far, news, calendar, cabs, recorder/wallpaper/QR screens, Wi-Fi/Bluetooth. */
     void everyday(String heard, VoiceCommand c) {
         final int myTurn = s.turn;
@@ -20,6 +52,8 @@ final class EverydayJobs {
         switch (c.type) {
             case INFO: {
                 if (c.target.equals("timer_left")) { timerLeft(heard); return; }
+                if (Talk12.run(s, heard, c, done)) return; // "say that slower": slow down and say it again
+                if (round12(heard, c, done)) return;
                 if (c.target.equals("now_playing")) { s.remember(heard, "now playing"); s.say(NowPlaying.tell(s), done); return; }
                 if (c.target.startsWith("shuffle:") || c.target.startsWith("repeat_song:")) {
                     String r = c.target.startsWith("shuffle:") ? NewMediaShuffle.shuffle(s, !c.target.endsWith(":off"), c.target.endsWith(":play"))
@@ -108,9 +142,10 @@ final class EverydayJobs {
             }
             case RIDE: {
                 String[][] apps = {{"uber", "com.ubercab"}, {"ola", "com.olacabs.customer"}, {"rapido", "com.rapido.passenger"}};
+                String[] named = rideApp(c.target, c.message); // "a cab to the airport on uber": Uber, to "the airport"
+                String want = named[0], dest = named[1];
                 String pick = null, pkg = null;
-                for (String[] a : apps) if ((c.target.isEmpty() || c.target.equals(a[0])) && installed(a[1])) { pick = a[0]; pkg = a[1]; break; }
-                String dest = c.message;
+                for (String[] a : apps) if ((want.isEmpty() || want.equals(a[0])) && installed(a[1])) { pick = a[0]; pkg = a[1]; break; }
                 Intent go;
                 if ("uber".equals(pick)) {
                     go = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://m.uber.com/ul/?action=setPickup&pickup=my_location"
@@ -120,11 +155,11 @@ final class EverydayJobs {
                 } else if (!dest.isEmpty()) { // no cab app: the route in Maps
                     go = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=" + android.net.Uri.encode(dest)));
                 } else go = null;
-                if (go == null) { s.say("Boss, " + (c.target.isEmpty() ? "no cab app" : c.target) + " isn't installed.", done); return; }
+                if (go == null) { s.say("Boss, " + (want.isEmpty() ? "no cab app" : want) + " isn't installed.", done); return; }
                 s.remember(heard, "ride " + (pick == null ? "maps" : pick) + " to " + dest);
                 AppOpener.open(s, go.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
                 String app = pick == null ? "Maps" : pick.substring(0, 1).toUpperCase(Locale.ROOT) + pick.substring(1);
-                s.say(pick == null ? "Boss, " + (c.target.isEmpty() ? "no cab app is" : c.target + " isn't") + " installed. Here's the route in Maps."
+                s.say(pick == null ? "Boss, " + (want.isEmpty() ? "no cab app is" : want + " isn't") + " installed. Here's the route in Maps."
                         : "Opening " + app + (dest.isEmpty() ? "" : " to " + dest) + ". " + ("uber".equals(pick) || dest.isEmpty() ? "" : "Say: type " + dest + " in the search bar. ") + "Check the fare and book it yourself, Boss.", done);
                 return;
             }
@@ -139,6 +174,14 @@ final class EverydayJobs {
                     case "wallpaper": i = Intent.createChooser(new Intent(Intent.ACTION_SET_WALLPAPER), "Set wallpaper"); words = "Pick a wallpaper, Boss."; break;
                     case "sound": i = new Intent(android.provider.Settings.ACTION_SOUND_SETTINGS); words = "Ringtones are here, Boss."; break;
                     case "font": i = new Intent(android.provider.Settings.ACTION_DISPLAY_SETTINGS); words = "Font size is on this Display page, Boss."; break;
+                    case "downloads": i = new Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS); words = "Here are your downloads, Boss."; break;
+                    case "screen_time": {
+                        // Digital Wellbeing's own page where the phone has it; else Settings, where it is listed.
+                        i = new Intent(Intent.ACTION_MAIN).setClassName("com.google.android.apps.wellbeing", "com.google.android.apps.wellbeing.settings.TopLevelSettingsActivity");
+                        if (i.resolveActivity(s.getPackageManager()) == null) { i = new Intent(android.provider.Settings.ACTION_SETTINGS); words = "Screen time is under Digital Wellbeing in Settings, Boss."; }
+                        else words = "Here's your screen time, Boss.";
+                        break;
+                    }
                     case "qr": {
                         AppMatcher.App lens = AppMatcher.match("google lens", s.launcherApps());
                         i = lens != null ? s.getPackageManager().getLaunchIntentForPackage(lens.packageName) : new Intent(android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA);
@@ -204,5 +247,15 @@ final class EverydayJobs {
     void sayNotRemembered(String what) {
         String thing = what.trim().replaceFirst("(?i)^(?:my|our)\\s+", "");
         s.say("Boss, you haven't told me your " + thing + " yet. Say: remember my " + thing + " is, and then it.", s::endInteraction);
+    }
+
+    private static final java.util.regex.Pattern RIDE_APP = java.util.regex.Pattern.compile("^(.*?)\\s*\\b(?:on|via|using|with|in|through|from)\\s+(uber|ola|rapido)(?:\\s+app)?$");
+
+    /** {app, destination}: the app named at the end of the destination ("airport on uber") wins when none was named. */
+    static String[] rideApp(String target, String message) {
+        String app = target == null ? "" : target, dest = message == null ? "" : message.trim();
+        java.util.regex.Matcher m = RIDE_APP.matcher(dest.toLowerCase(Locale.ROOT));
+        if (m.matches()) { if (app.isEmpty()) app = m.group(2); dest = dest.substring(0, m.group(1).length()).trim(); }
+        return new String[]{app, dest};
     }
 }

@@ -382,6 +382,31 @@ final class ScreenControl {
         return w.startsWith("twice") || w.startsWith("two") || w.startsWith("2") ? 2 : w.startsWith("thrice") || w.startsWith("three") || w.startsWith("3") ? 3 : w.startsWith("four") || w.startsWith("4") ? 4 : 5;
     }
 
+    private static final String HI_N = "(do|teen|tin|char|chaar|paanch|panch|[2-5])";
+    private static final Pattern SKIP_N = Pattern.compile("^(?:skip|next|play the next)\\s+([2-5]|two|three|four|five)\\s+(?:songs|videos|tracks|reels|shorts)$");
+    private static final Pattern HI_BEFORE = Pattern.compile("^" + HI_N + "\\s+(?:baar|bar|dafa|dafaa)\\s+(.+)$");
+    private static final Pattern HI_AFTER = Pattern.compile("^(.+?)\\s+" + HI_N + "\\s+(?:baar|bar|dafa|dafaa)(?:\\s+(?:karo|kar do|kardo))?$");
+
+    /** "skip 3 songs" = "next song 3 times"; Hindi "do baar peeche jao" / "volume up teen baar" = "… 2/3 times"; else unchanged. */
+    static String repeatSaidOtherwise(String t) {
+        if (t == null || !(t.contains("baar") || t.contains("bar") || t.contains("dafa") || t.startsWith("skip") || t.startsWith("next") || t.startsWith("play the next"))) return t;
+        Matcher m;
+        if ((m = SKIP_N.matcher(t)).matches()) return "next song " + digit(m.group(1)) + " times";
+        if ((m = HI_BEFORE.matcher(t)).matches()) return m.group(2) + " " + digit(m.group(1)) + " times";
+        if ((m = HI_AFTER.matcher(t)).matches()) return m.group(1) + " " + digit(m.group(2)) + " times";
+        return t;
+    }
+
+    private static String digit(String n) {
+        switch (n) {
+            case "two": case "do": return "2";
+            case "three": case "teen": case "tin": return "3";
+            case "four": case "char": case "chaar": return "4";
+            case "five": case "paanch": case "panch": return "5";
+            default: return n;
+        }
+    }
+
     /** The sentence without its "twice"/"N times" (or itself). */
     static String once(String t) {
         Matcher m = REPEAT.matcher(t);

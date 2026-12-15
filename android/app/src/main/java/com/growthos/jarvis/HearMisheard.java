@@ -39,6 +39,10 @@ final class HearMisheard {
     private static final Pattern RING_UP = Pattern.compile(P + "(?:ring\\s+up|phone\\s+up)\\s+(?!(?:me|him|her|them)\\b)(?=\\S)");
     private static final Pattern SHOOT = Pattern.compile(P + "(?:shoot|ping|fire\\s+off|drop)\\s+(?:a\\s+|an\\s+)?(?:quick\\s+)?(?:whatsapp\\s+)?(message|msg|text)\\s+to\\s+");
     private static final Pattern MESSAGE_WORDS = Pattern.compile("\\b(?:message|msg|text|whatsapp|saying|tell|email|mail|sms|note|write)\\b");
+    /** "volume dawn" (down); "turn on the touch" / "touch light off" (torch, often heard as touch). */
+    private static final Pattern DOWN = Pattern.compile(P + "((?:turn\\s+(?:the\\s+)?)?(?:volume|brightness|sound))\\s+(?:dawn|done|town|don)$");
+    private static final Pattern TOUCH = Pattern.compile(P + "((?:turn|switch)\\s+(?:on|off)\\s+(?:the\\s+|my\\s+)?)touch(?:\\s+light)?$");
+    private static final Pattern TOUCH_LAST = Pattern.compile(P + "(?:the\\s+)?touch(?:\\s+light)?\\s+(on|off|on karo|off karo|band karo|jalao|bujhao|on cheyi|off cheyi)$");
     private static final Pattern MSG = Pattern.compile(P + "msg\\s+(?=\\S+(?:\\s+\\S+)?\\s+saying\\b)");
 
     /** The command words put right; anything else unchanged. Expects the lowercase, tidied words. */
@@ -58,8 +62,12 @@ final class HearMisheard {
         t = RING_UP.matcher(t).replaceFirst("$1call ");
         t = SHOOT.matcher(t).replaceFirst("$1send a message to ");
         t = MSG.matcher(t).replaceFirst("$1message ");
+        t = DOWN.matcher(t).replaceFirst("$1$2 down");
+        t = TOUCH.matcher(t).replaceFirst("$1$2torch");
+        t = TOUCH_LAST.matcher(t).replaceFirst("$1torch $2");
         if (!MESSAGE_WORDS.matcher(t).find()) // a message's own words stay as said ("see you tmrw")
-            t = t.replaceAll("\\b(?:tmrw|tmrrw|tmrow|tmr|2moro|2morrow|2mrw)\\b", "tomorrow").replaceAll("\\btonite\\b", "tonight");
+            t = t.replaceAll("\\b(?:tmrw|tmrrw|tmrow|tmr|2moro|2morrow|2mrw)\\b", "tomorrow").replaceAll("\\btonite\\b", "tonight")
+                    .replaceAll("\\bblue tooth\\b", "bluetooth").replaceAll("\\bspot if (?:i|y)\\b", "spotify");
         t = CALL_KO.matcher(t).replaceFirst("$1call $2");
         t = MESSAGE_TO.matcher(t).replaceFirst("$1$2 to $3 saying");
         return t;
