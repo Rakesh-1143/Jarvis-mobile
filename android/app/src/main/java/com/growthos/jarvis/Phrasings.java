@@ -298,6 +298,7 @@ final class Phrasings {
             {"^(?:what(?:'s| is)\\s+)?(?:the\\s+|today's\\s+)?(gold|silver)\\s+(?:rate|price)(?:\\s+(?:today|now))?(?:\\s+in\\s+([a-z ]{2,20}))?(?:\\s+today)?$", "search for $1 rate today $2"},
             {"^(?:where(?:'s| is)\\s+my\\s+train|(?:live\\s+)?train\\s+(?:running\\s+)?status|(?:check\\s+)?(?:the\\s+)?running\\s+status\\s+of\\s+my\\s+train)$", "search for live train running status"},
             {"^(?:meditate|let's meditate|i want to meditate|start (?:a\\s+)?meditation)\\s+for\\s+(\\d{1,2})\\s*(?:minutes?|mins?)$", "set a timer for $1 minutes"},
+            {"^(?:read|say|tell me)\\s+(?:the|that)\\s+(?:message|last message|last thing|answer)\\s+again$", "repeat that"},
             {"^(?:make|take|write|add)\\s+a\\s+note\\s+to\\s+(?!my\\b|the\\b|list\\b)(.+)$", "take a note $1"}};
     private static final Pattern[] PATTERNS = new Pattern[RULES.length];
     static { for (int i = 0; i < RULES.length; i++) PATTERNS[i] = Pattern.compile(RULES[i][0]); }
