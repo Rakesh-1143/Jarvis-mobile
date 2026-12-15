@@ -606,6 +606,8 @@ final class GeminiClient {
         if (onScreen != null && !onScreen.isEmpty()) q.append("\nApp open on screen now: ").append(onScreen);
         if (facts != null && !facts.isEmpty()) q.append("\nFacts the user asked you to remember:\n").append(facts);
         if (lessons != null && !lessons.isEmpty()) q.append("\n").append(LESSONS_HEADER).append(lessons);
+        String lang = AnswerLanguage.note(c);
+        if (!lang.isEmpty()) q.append("\n").append(lang);
         q.append("\nInstalled apps: ");
         int a = 0;
         for (String name : appNames) { if (a++ > 0) q.append(", "); q.append(name); if (a >= 250) break; }
@@ -736,7 +738,7 @@ final class GeminiClient {
         if (key.isEmpty() || !online(c)) return null;
         String sys = SYSTEM.replace("Boss", userName == null || userName.isEmpty() ? "Boss" : userName)
                 + " Today is " + new java.text.SimpleDateFormat("EEEE d MMMM yyyy", java.util.Locale.ENGLISH).format(new java.util.Date())
-                + (city == null || city.isEmpty() ? "" : "; the user is in " + city) + ". Use Google Search for current facts and give the key fact first.";
+                + (city == null || city.isEmpty() ? "" : "; the user is in " + city) + ". Use Google Search for current facts and give the key fact first. " + AnswerLanguage.note(c);
         try {
             JSONObject body = new JSONObject()
                     .put("systemInstruction", new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("text", sys))))

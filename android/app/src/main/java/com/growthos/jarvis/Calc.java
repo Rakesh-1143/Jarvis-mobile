@@ -3,6 +3,7 @@ package com.growthos.jarvis;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.Locale;
+import java.util.regex.Pattern;
 
 /**
  * Offline calculator for spoken maths: "25 times 4", "15 percent of 2000", "square root of 144",
@@ -35,7 +36,7 @@ final class Calc {
     static String toExpression(String spoken) {
         if (spoken == null) return null;
         String t = " " + spoken.toLowerCase(Locale.ROOT).replace(",", "").replace("×", "*").replace("÷", "/").replace("−", "-") + " ";
-        t = t.replaceAll("\\s+", " ");
+        t = SPACES.matcher(t).replaceAll(" ");
         String[][] words = {
                 {" square root of ", " r "}, {" root of ", " r "}, {" squared ", " ^2 "}, {" cubed ", " ^3 "},
                 {" to the power of ", " ^ "}, {" to the power ", " ^ "}, {" power ", " ^ "},
@@ -45,12 +46,19 @@ final class Calc {
                 {" plus ", " + "}, {" add ", " + "}, {" and ", " + "}, {" minus ", " - "}, {" less ", " - "},
                 {" point ", " . "}, {" open bracket ", " ( "}, {" close bracket ", " ) "}};
         for (String[] w : words) t = t.replace(w[0], w[1]);
-        t = t.replaceAll("(\\d) \\. (\\d)", "$1.$2").trim();
-        if (!t.matches("[0-9.+\\-*/^()r% of\\s]+") || !t.matches(".*\\d.*")) return null;
+        t = SPACED_POINT.matcher(t).replaceAll("$1.$2").trim();
+        if (!ONLY_MATHS.matcher(t).matches() || !HAS_DIGIT.matcher(t).matches()) return null;
         // Must contain an operator: a lone number is not a sum.
-        if (!t.matches(".*(?:[+*/^r]|%of|\\d\\s*-|\\)\\s*-).*")) return null;
-        return t.replaceAll("\\s+", "");
+        if (!HAS_OPERATOR.matcher(t).matches()) return null;
+        return SPACES.matcher(t).replaceAll("");
     }
+
+    // Compiled once: toExpression() runs for every utterance that might be a sum.
+    private static final Pattern SPACES = Pattern.compile("\\s+");
+    private static final Pattern SPACED_POINT = Pattern.compile("(\\d) \\. (\\d)");
+    private static final Pattern ONLY_MATHS = Pattern.compile("[0-9.+\\-*/^()r% of\\s]+");
+    private static final Pattern HAS_DIGIT = Pattern.compile(".*\\d.*");
+    private static final Pattern HAS_OPERATOR = Pattern.compile(".*(?:[+*/^r]|%of|\\d\\s*-|\\)\\s*-).*");
 
     static String format(double v) {
         if (Math.abs(v - Math.rint(v)) < 1e-9 && Math.abs(v) < 1e15) return String.valueOf((long) Math.rint(v));

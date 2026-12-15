@@ -34,7 +34,10 @@ final class Reminders {
     private static final Pattern ON_DAY = Pattern.compile("\\b(?:on\\s+|this\\s+|next\\s+|coming\\s+)?(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\\b(?:\\s+(morning|evening|night|afternoon))?");
     private static final Pattern DATE_DM = Pattern.compile("\\b(?:on\\s+)?(?:the\\s+)?(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?" + MONTH + "\\b");
     private static final Pattern DATE_MD = Pattern.compile("\\b(?:on\\s+)?" + MONTH + "\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b");
-    private static final Pattern TIME = Pattern.compile("\\b(?:at|by|around)\\s+(\\d{1,2})(?:[:. ](\\d{2}))?\\s*(am|pm|a m|p m|in the morning|in the evening|at night|o'?clock)?\\b|\\b(\\d{1,2})(?:[:. ](\\d{2}))?\\s*(am|pm|a m|p m)\\b");
+    private static final Pattern TIME = Pattern.compile("\\b(?:at|by|around)\\s+(\\d{1,2})(?:[:. ](\\d{2}))?\\s*(am|pm|a m|p m|in the morning|in the evening|at night|o'? ?clock)?\\b|\\b(\\d{1,2})(?:[:. ](\\d{2}))?\\s*(am|pm|a m|p m)\\b");
+
+    /** The message of a reminder said with a time but no task ("remind me at 5 pm"). */
+    static final String NO_TASK = "reminder";
 
     private static final Pattern DATE_TH = Pattern.compile("\\bon\\s+the\\s+(\\d{1,2})(?:st|nd|rd|th)\\b");
 
@@ -86,10 +89,11 @@ final class Reminders {
         } else if (part != null) {
             h = part.equals("morning") ? 8 : part.equals("afternoon") ? 14 : part.equals("evening") ? 18 : 21;
         }
-        String task = rest.trim().replaceFirst("^(?:to|about|that|i (?:have|need) to|i should)\\s+", "").replaceFirst("\\s+(?:please|boss)$", "").trim();
+        String task = rest.trim().replaceFirst("^and\\s+", "").replaceFirst("^(?:to|about|that|i (?:have|need) to|i should)\\s+", "").replaceFirst("\\s+(?:please|boss)$", "").trim();
         task = task.replaceFirst("^(?:to|about)\\s+", "").trim();
-        if (task.matches("(?:to|about|at)")) task = "";
-        if (task.isEmpty() && !allowEmpty) return null;
+        if (task.matches("(?:to|about|at|that)")) task = ""; // "remind me tomorrow at 5 to": a dangling word is no task
+        // "remind me tomorrow at 9 am" with no task: a plain "reminder" at that time (never the day words as the task).
+        if (task.isEmpty() && !allowEmpty) { if (!timed) return null; task = NO_TASK; }
         if (!timed && when.equals("tomorrow") && part == null) { h = 9; mi = 0; }
         if (dayTh > 0) { String d = dayOfMonth(dayTh, h, mi, System.currentTimeMillis()); if (d == null) return null; when = "date:" + d; }
         return new String[]{when + String.format(Locale.ROOT, " %02d:%02d", h, mi), task, bare ? "1" : ""};
@@ -117,6 +121,7 @@ final class Reminders {
 
     // ---------- later today: "remind me at 5 pm to call mom", "in 10 minutes", "after an hour", "tonight at 9", "tonight" ----------
     private static final Pattern IN_TIME = Pattern.compile("\\b(?:in|after)\\s+(?:about\\s+)?(\\d{1,4}|a|an|one)\\s*(minutes?|mins?|hours?|hrs?|seconds?|secs?)(?:\\s+from\\s+now)?\\b");
+    private static final Pattern HALF_TIME = Pattern.compile("\\b(in|after)\\s+(?:about\\s+)?((?:an|one|1) hour and a half|(?:\\d{1,3}|one|two|three|four|five|six|seven|eight|nine|ten) and a half (?:hours?|hrs?|minutes?|mins?)|\\d{1,3}\\.5 (?:hours?|hrs?|minutes?|mins?)|half (?:an|a) hour)\\b");
     private static final Pattern PART_TODAY = Pattern.compile("\\b(?:tonight|tonite|to night|this evening|this afternoon|this morning|in the evening|in the afternoon|in the morning|at night|in the night)\\b");
 
     /**
@@ -129,7 +134,14 @@ final class Reminders {
         if (t == null || !t.startsWith("remind me")) return null;
         String rest = " " + t.substring("remind me".length()).trim() + " ";
         String target = null, flag = "";
-        Matcher m = IN_TIME.matcher(rest);
+        Matcher m = HALF_TIME.matcher(rest);
+        // "in an hour and a half" is 90 minutes, never "in an hour" with the task "a half"; with no task it is a plain "reminder".
+        boolean half = m.find();
+        // "in 2.5 hours" is "2 and a half hours" (150 minutes).
+        if (half) rest = rest.substring(0, m.start()) + m.group(1) + " " + Spoken.numbers(m.group(2).replaceFirst("^(\\d{1,3})\\.5 ", "$1 and a half ")) + rest.substring(m.end());
+        // "remind me at 5 and 30": 5:30, never a reminder called "30".
+        else rest = rest.replaceFirst("\\bat (\\d{1,2}) and ([0-5]\\d)(?=\\s+(?:am|pm|a\\.m\\.|p\\.m\\.|to|about|that)\\b|\\s*$)", "at $1:$2");
+        m = IN_TIME.matcher(rest);
         if (m.find()) {
             int n = m.group(1).matches("\\d+") ? Integer.parseInt(m.group(1)) : 1;
             if (n < 1) return null;
@@ -138,7 +150,9 @@ final class Reminders {
         }
         String ap = null;
         int h = -1, mi = 0;
+        boolean clock = false;
         if (target == null && (m = TIME.matcher(rest)).find()) {
+            clock = true;
             boolean first = m.group(1) != null;
             h = Integer.parseInt(first ? m.group(1) : m.group(4));
             String mm = first ? m.group(2) : m.group(5);
@@ -163,10 +177,15 @@ final class Reminders {
             if (h > 23 || mi > 59) return null;
             target = String.format(Locale.ROOT, "%02d:%02d", h, mi);
         }
-        String task = rest.trim().replaceFirst("^(?:to|about|that|i (?:have|need) to|i should)\\s+", "")
+        String task = rest.trim().replaceFirst("^and\\s+", "").replaceFirst("^(?:to|about|that|i (?:have|need) to|i should)\\s+", "")
                 .replaceFirst("(?:\\s+(?:please|boss|today))+$", "").replaceFirst("^today\\s+", "").trim();
         task = task.replaceFirst("^(?:to|about)\\s+", "").trim();
-        if (task.isEmpty() || task.matches("(?:to|about|at|in|after)")) return null;
+        // "remind me at 5 to" / "at 5 pm about": a dangling word after a clock time is no task (a plain "reminder"), never one called "to".
+        if (clock && task.matches("(?:to|about|that)")) task = "";
+        if (task.matches("(?:to|about|at|in|after)")) return null;
+        if (task.equals("today")) task = ""; // "remind me at 5 pm today": "today" is the when, never the task
+        // "remind me at 5 pm" with no task: a plain "reminder" at 17:00 (not a 5 AM one called "pm"). Only for a clock time.
+        if (task.isEmpty()) { if (!clock && !half) return null; task = NO_TASK; }
         return new String[]{target, task, flag};
     }
 

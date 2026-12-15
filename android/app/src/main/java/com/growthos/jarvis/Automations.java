@@ -38,6 +38,19 @@ final class Automations {
     private static final Pattern DAILY = Pattern.compile("^(?:every\\s*day|daily|each day|every (morning|evening|night|afternoon))\\s+at\\s+" + TIME + GLUE
             + "|^at\\s+" + TIME + "\\s+(?:every\\s*day|daily|each day)" + GLUE);
     private static final Pattern WEEKLY = Pattern.compile("^(?:every|each|on)\\s+" + DAY + "s?\\s+at\\s+" + TIME + GLUE);
+    /** Once, a while from now: "in 30 minutes, stop the music", "turn off the torch after 5 minutes",
+     *  "10 minute baad wifi band karo", "10 nimishala tarvata torch aapu". Trigger "once:in:SECONDS" until saved. */
+    private static final String WAIT_UNIT = "(minutes?|mins?|min|hours?|hrs?|hr|ghante|ghanta|ghanton|nimishala|nimishalu|gantala|gantalu)";
+    private static final Pattern ONCE_FIRST = Pattern.compile("^(?:in|after)\\s+(\\d{1,3})\\s*" + WAIT_UNIT + "\\s*,?\\s*(?:then\\s+|please\\s+)*(.+)$"
+            + "|^(\\d{1,3})\\s*" + WAIT_UNIT + "\\s+(?:baad|ke baad|mein|tarvata|taruvata)\\s*,?\\s+(.+)$");
+    /** A music sleep timer: "sleep timer 20 minutes", "set a sleep timer for an hour" stop the music then. */
+    private static final Pattern SLEEP = Pattern.compile("^(?:set\\s+|start\\s+|put\\s+on\\s+)?(?:a\\s+|the\\s+)?(?:music\\s+)?sleep\\s+timer\\s+(?:for\\s+|of\\s+)?(\\d{1,3})\\s*" + WAIT_UNIT + "$");
+    private static final Pattern ONCE_LAST = Pattern.compile("^(.+?)\\s+(?:in|after)\\s+(\\d{1,3})\\s*" + WAIT_UNIT + "$");
+    /** Once at a clock time: "at 10 pm, turn on silent", "lock the phone at 11", "raat 10 baje dnd on karo". Trigger "once:at:HH:MM"
+     *  ("once:at:HH:MM:either" when no am/pm was said: the sooner of the two) until saved. */
+    private static final Pattern ONCE_AT_FIRST = Pattern.compile("^(?:at|by)\\s+" + TIME + "\\s*,?\\s*(?:then\\s+|please\\s+|today\\s+)*(.+)$");
+    private static final Pattern ONCE_AT_LAST = Pattern.compile("^(.+?)\\s+at\\s+" + TIME + "(?:\\s+today)?$");
+    private static final Pattern ONCE_AT_SAID = Pattern.compile("^(?:aaj\\s+|ivvala\\s+)?(?:(raat|rat|subah|shaam|sham|dopahar|rathri|ratri|poddunna|podduna|sayantram|madhyanam)\\s+)?(\\d{1,2})(?:[:. ](\\d{2}))?\\s*(?:baje|bajkar|gantalaki|gantaki|gantalaku)\\s*,?\\s+(.+)$");
     private static final String WHEN = "^when(?:ever)?\\s+";
     private static final Pattern CHARGER_ON = Pattern.compile(WHEN + "(?:i\\s+(?:plug in|connect|attach|put on)\\s+(?:the\\s+|my\\s+)?charger|i\\s+put\\s+(?:my\\s+|the\\s+)?phone\\s+(?:on|to)\\s+charg(?:e|ing)|i\\s+start\\s+charging|(?:my\\s+|the\\s+)?phone\\s+(?:is|starts)\\s+charging|charging\\s+starts)" + GLUE);
     private static final Pattern CHARGER_OFF = Pattern.compile(WHEN + "(?:i\\s+(?:unplug|remove|disconnect|take off)\\s+(?:the\\s+|my\\s+)?(?:charger|phone from (?:the\\s+)?charger)|(?:my\\s+|the\\s+)?phone\\s+stops\\s+charging|charging\\s+stops)" + GLUE);
@@ -78,9 +91,91 @@ final class Automations {
             if (n < 1 || n > 95) return null;
             trigger = "battery_below:" + n; actions = m.group(2);
         }
-        if (trigger == null) return null;
+        if (trigger == null) {
+            String[] w = onceIn(s);
+            String[] at = w == null ? onceAt(s) : null;
+            if (w == null && at == null) return null;
+            List<String> steps = steps(w != null ? w[1] : at[1]);
+            for (String st : steps) if (!onceOk(VoiceCommand.parse(st))) return null;
+            return steps.isEmpty() ? null : new String[]{w != null ? "once:in:" + w[0] : "once:at:" + at[0], String.join(" | ", steps)};
+        }
         List<String> steps = steps(actions);
         return steps.isEmpty() ? null : new String[]{trigger, String.join(" | ", steps)};
+    }
+
+    /** {seconds, actions} for "in 30 minutes, stop the music", or null. One minute to one day. */
+    static String[] onceIn(String s) {
+        if (s.matches("^(?:lock|turn off) (?:the )?screen after .*")) return null; // the screen timeout setting
+        Matcher m;
+        String n, unit, act;
+        if ((m = SLEEP.matcher(s)).matches()) { n = m.group(1); unit = m.group(2); act = "stop the music"; }
+        else if ((m = ONCE_FIRST.matcher(s)).matches()) { boolean first = m.group(1) != null; n = first ? m.group(1) : m.group(4); unit = first ? m.group(2) : m.group(5); act = first ? m.group(3) : m.group(6); }
+        else if ((m = ONCE_LAST.matcher(s)).matches()) { act = m.group(1); n = m.group(2); unit = m.group(3); }
+        else return null;
+        long secs = Long.parseLong(n) * (unit.startsWith("h") || unit.startsWith("g") ? 3600 : 60);
+        return secs < 60 || secs > 24 * 3600 ? null : new String[]{String.valueOf(secs), act};
+    }
+
+    /** {"HH:MM" or "HH:MM:either", actions} for "at 10 pm turn on silent" or "raat 10 baje dnd on karo", or null. */
+    static String[] onceAt(String s) {
+        Matcher m = ONCE_AT_FIRST.matcher(s);
+        String h, mm, ap, act;
+        if (m.matches()) { h = m.group(1); mm = m.group(2); ap = m.group(3); act = m.group(4); }
+        else if ((m = ONCE_AT_LAST.matcher(s)).matches()) { act = m.group(1); h = m.group(2); mm = m.group(3); ap = m.group(4); }
+        else if ((m = ONCE_AT_SAID.matcher(s)).matches()) {
+            String part = m.group(1);
+            ap = part == null ? null : part.matches("subah|poddunna|podduna") ? "am" : part.matches("dopahar|madhyanam") ? (Integer.parseInt(m.group(2)) == 12 ? "pm" : Integer.parseInt(m.group(2)) < 6 ? "pm" : "am") : "pm";
+            h = m.group(2); mm = m.group(3); act = m.group(4);
+        } else return null;
+        String c = VoiceCommand.clock(h, mm, ap);
+        if (c == null || act.trim().isEmpty()) return null;
+        int hh = Integer.parseInt(h);
+        boolean either = (ap == null || ap.isEmpty()) && hh >= 1 && hh <= 11;
+        return new String[]{c + (either ? ":either" : ""), act};
+    }
+
+    /** When a "once:at:" automation runs next, from now. */
+    static long atTime(String spec, long now) {
+        String[] p = spec.split(":");
+        long a = Reminders.next("daily " + p[0] + ":" + p[1], now)[0];
+        if (p.length < 3) return a;
+        long b = Reminders.next("daily " + String.format(Locale.ROOT, "%02d", Integer.parseInt(p[0]) + 12) + ":" + p[1], now)[0];
+        return Math.min(a, b);
+    }
+
+    private static final Pattern OFF_LATER = Pattern.compile("^(?:(?:after|in)\\s+)?(\\d{1,3})\\s*" + WAIT_UNIT + "\\s+(?:baad|ke baad|mein|tarvata|taruvata)?\\s*"
+            + "(?:turn it off|switch it off|stop it|band karo|band kar do|band kardo|off karo|off kar do|aapu|aapeyi|apu|off cheyi|off chey|aapandi)$"
+            + "|^(?:turn it off|switch it off|stop it|band karo|band kar do|off karo)\\s+(?:after|in)\\s+(\\d{1,3})\\s*" + WAIT_UNIT + "$");
+
+    /** "torch on karo aur 5 minute baad band karo": the second part said in full ("after 5 minutes turn off torch"), or null. */
+    static String offLater(String part, VoiceCommand before) {
+        if (before == null) return null;
+        Matcher m = OFF_LATER.matcher(part);
+        if (!m.matches()) return null;
+        String n = m.group(1) != null ? m.group(1) : m.group(3), unit = m.group(1) != null ? m.group(2) : m.group(4);
+        String plain = (unit.startsWith("h") || unit.startsWith("g") ? "hour" : "minute") + (n.equals("1") ? "" : "s");
+        String what;
+        switch (before.type) {
+            case TORCH: what = "turn off the torch"; break;
+            case TOGGLE: what = before.target.isEmpty() ? null : "turn off " + before.target; break;
+            case DND: what = "turn off do not disturb"; break;
+            case MEDIA: what = "stop the music"; break;
+            default: what = null;
+        }
+        return what == null ? null : "after " + n + " " + plain + " " + what;
+    }
+
+    /** What may run once later by itself: settings, sound, torch, music, closing or opening an app. */
+    private static boolean onceOk(VoiceCommand v) {
+        switch (v.type) {
+            case DND: case RINGER: case VOLUME: case VOLUME_SET: case BRIGHTNESS: case ROTATE: case SCREEN_TIMEOUT: case TORCH: case MEDIA:
+            case TOGGLE: case LOCK: case HOME: case STREAM_VOLUME: case OPEN_APP:
+                return true;
+            case CLOSE_APP:
+                return !v.target.isEmpty() && !v.target.matches(".*\\d.*");
+            default:
+                return false;
+        }
     }
 
     private static String clock(String h, String m, String ap, String part) {
@@ -117,6 +212,9 @@ final class Automations {
 
     /** "every day at 10:00 PM", "when you plug in the charger", … */
     static String describe(String trigger) {
+        if (trigger.startsWith("once:in:")) { long m = Long.parseLong(trigger.substring(8)) / 60; return m % 60 == 0 ? "in " + (m / 60) + (m == 60 ? " hour" : " hours") : "in " + m + (m == 1 ? " minute" : " minutes"); }
+        if (trigger.startsWith("once:at:")) return "at " + new java.text.SimpleDateFormat("h:mm a", Locale.US).format(new java.util.Date(atTime(trigger.substring(8), System.currentTimeMillis())));
+        if (trigger.startsWith("once:")) return "once at " + new java.text.SimpleDateFormat("h:mm a", Locale.US).format(new java.util.Date(Long.parseLong(trigger.substring(5))));
         if (trigger.startsWith("time:")) {
             String spec = trigger.substring(5);
             return Reminders.describe(spec.startsWith("weekly:") ? spec : spec.replaceFirst("^daily", "daily"));
@@ -192,9 +290,15 @@ final class Automations {
         List<JSONObject> list = all(c);
         if (list.size() >= MAX) return null;
         String id = "a" + System.currentTimeMillis();
+        if (trigger.startsWith("once:in:")) trigger = "once:" + (System.currentTimeMillis() + Long.parseLong(trigger.substring(8)) * 1000L);
+        else if (trigger.startsWith("once:at:")) trigger = "once:" + atTime(trigger.substring(8), System.currentTimeMillis());
         JSONObject o = new JSONObject().put("id", id).put("trigger", trigger).put("steps", new JSONArray(steps)).put("createdAt", System.currentTimeMillis());
         list.add(o);
         write(c, list);
+        if (trigger.startsWith("once:")) {
+            AutomationStore.put(c, new JSONObject().put("id", "auto-" + id).put("text", "Automation " + describe(trigger)).put("at", Long.parseLong(trigger.substring(5)))
+                    .put("repeat", "none").put("kind", KIND).put("ref", id).put("createdAt", System.currentTimeMillis()));
+        }
         if (trigger.startsWith("time:")) {
             long[] next = Reminders.next(trigger.substring(5).replaceFirst("^daily", "daily"), System.currentTimeMillis());
             AutomationStore.put(c, new JSONObject().put("id", "auto-" + id).put("text", "Automation " + describe(trigger)).put("at", next[0])
@@ -254,7 +358,9 @@ final class Automations {
         Long last = lastRun.get(id);
         if (last != null && now - last < 60_000L) return;
         lastRun.put(id, now);
-        if (!WakeWordService.runAutomation(c, a)) tapToRun(c, a);
+        boolean ran = WakeWordService.runAutomation(c, a);
+        if (!ran) tapToRun(c, a);
+        else if (a.optString("trigger").startsWith("once:")) remove(c, id); // done: a one-time automation is not kept
     }
 
     /** Hey Jarvis is off, so nothing can run by itself: one tap runs it. */

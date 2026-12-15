@@ -20,14 +20,17 @@ import java.util.regex.Pattern;
 public final class JarvisNotifications extends NotificationListenerService {
     private static volatile JarvisNotifications instance;
 
-    @Override public void onListenerConnected() { instance = this; }
+    @Override public void onListenerConnected() { instance = this; ChopTorch.start(this); TwistCamera.start(this); FlipForDnd.start(this); }
     @Override public void onListenerDisconnected() {
         if (instance == this) instance = null;
+        ChopTorch.stop(this);
+        TwistCamera.stop(this);
+        FlipForDnd.stop(this);
         // Android unbinds a listener now and then; without this, reading and call announcements stop silently.
         // Not when the user turned access off (then it stays off).
         if (isOn(this)) rebind(this);
     }
-    @Override public void onDestroy() { if (instance == this) instance = null; super.onDestroy(); }
+    @Override public void onDestroy() { if (instance == this) instance = null; ChopTorch.stop(this); TwistCamera.stop(this); FlipForDnd.stop(this); super.onDestroy(); }
 
     static boolean isOn(Context c) {
         String on = Settings.Secure.getString(c.getContentResolver(), "enabled_notification_listeners");
@@ -85,6 +88,7 @@ public final class JarvisNotifications extends NotificationListenerService {
 
     @Override public void onNotificationPosted(StatusBarNotification n) {
         try {
+            Voice13.posted(n); // "read my messages aloud": a new WhatsApp / SMS message is read out
             if (!incoming(n)) return;
             if (n.getKey().equals(ringingKey) && System.currentTimeMillis() - ringingAt < 60000) return; // updated, same call
             ringingKey = n.getKey();
@@ -93,11 +97,12 @@ public final class JarvisNotifications extends NotificationListenerService {
             String title = x == null ? "" : String.valueOf(x.getCharSequence(Notification.EXTRA_TITLE, ""));
             String text = x == null ? "" : String.valueOf(x.getCharSequence(Notification.EXTRA_TEXT, ""));
             IncomingCalls.incoming(ListenPolicy.caller(title, text));
+            FlipToSilence.ringing(this); // turning the phone face down mutes the ringer
         } catch (Exception e) { ErrorLog.ignored("JarvisNotifications.onNotificationPosted", e); }
     }
 
     @Override public void onNotificationRemoved(StatusBarNotification n) {
-        if (n != null && n.getKey().equals(ringingKey)) ringingKey = null;
+        if (n != null && n.getKey().equals(ringingKey)) { ringingKey = null; FlipToSilence.stopped(this); }
     }
 
     /** A call that is ringing now (phone, WhatsApp, Telegram...), not one already going on. */
@@ -110,6 +115,20 @@ public final class JarvisNotifications extends NotificationListenerService {
             return x.getInt(Notification.EXTRA_CALL_TYPE) == Notification.CallStyle.CALL_TYPE_INCOMING;
         if (no.actions != null) for (Notification.Action a : no.actions) if (a != null && ListenPolicy.callButton("answer", String.valueOf(a.title))) return true;
         return no.fullScreenIntent != null;
+    }
+
+    /** Who the ringing call is from (words to say), or null when no call is ringing. */
+    static String ringingCaller() {
+        JarvisNotifications s = instance;
+        String key = ringingKey;
+        if (s == null || key == null) return null;
+        try {
+            StatusBarNotification[] all = s.getActiveNotifications(new String[]{key});
+            if (all == null || all.length == 0) return null;
+            Bundle x = all[0].getNotification().extras;
+            return ListenPolicy.caller(x == null ? "" : String.valueOf(x.getCharSequence(Notification.EXTRA_TITLE, "")),
+                    x == null ? "" : String.valueOf(x.getCharSequence(Notification.EXTRA_TEXT, "")));
+        } catch (Exception e) { ErrorLog.ignored("JarvisNotifications.ringingCaller", e); return null; }
     }
 
     /** True when the ringing call's notification has answer/reject buttons Jarvis can press. */
@@ -142,8 +161,10 @@ public final class JarvisNotifications extends NotificationListenerService {
         catch (Exception e) { return false; }
     }
 
-    private static final Pattern SECRET = Pattern.compile("(?is).*(\\botp\\b|one[- ]time|verification code|security code|login code|passcode|password|pin\\b|\\bcvv\\b|"
-            + "debited|credited|a/c|acct|account no|upi|transaction|txn|balance|bank|card ending|\\bcode\\b.*\\d{4,}|\\d{4,8}\\s+is your).*");
+    // Whole words only, so "spin", "Cupid", "riverbank" and "work-life balance" are still read; a balance counts
+    // when an amount in rupees follows it ("Available balance is Rs 2,000").
+    private static final Pattern SECRET = Pattern.compile("(?is).*(\\botp\\b|one[- ]time|verification code|security code|login code|passcode|password|\\bpin\\b|\\bcvv\\b|"
+            + "\\bdebited\\b|\\bcredited\\b|\\ba/c\\b|\\bacct\\b|account no|\\bupi\\b|\\btransaction|\\btxn\\b|\\bbal(?:ance)?\\b[^.]{0,30}?(?:rs\\.?|inr|\u20b9)\\s*\\d|\\bbank\\b|card ending|\\bcode\\b.*\\d{4,}|\\d{4,8}\\s+is your).*");
 
     /** True for codes, passwords and bank messages: Jarvis never reads these aloud or opens them. */
     static boolean secret(CharSequence titleAndText) { return titleAndText != null && SECRET.matcher(titleAndText).matches(); }
@@ -284,6 +305,41 @@ public final class JarvisNotifications extends NotificationListenerService {
             for (android.app.RemoteInput r : in) if (r.getAllowFreeFormInput()) return a;
         }
         return null;
+    }
+
+    /**
+     * For "catch me up": one {app, who, count} per notification that waits (not ongoing, not a group summary, not a call),
+     * newest first, at most 30. Returns how many private ones were skipped, or -1 when reading notifications is off.
+     */
+    static int unseen(Context c, List<String[]> out) {
+        JarvisNotifications s = instance;
+        if (s == null) return -1;
+        StatusBarNotification[] all;
+        try { all = s.getActiveNotifications(); } catch (Exception e) { return -1; }
+        if (all == null) return 0;
+        java.util.Arrays.sort(all, (a, b) -> Long.compare(b.getPostTime(), a.getPostTime()));
+        PackageManager pm = c.getPackageManager();
+        int hidden = 0;
+        for (StatusBarNotification n : all) {
+            if (out.size() >= 30) break;
+            String pkg = n.getPackageName();
+            if (pkg.equals(c.getPackageName()) || pkg.equals("android") || pkg.equals("com.android.systemui")) continue;
+            Notification no = n.getNotification();
+            if ((no.flags & Notification.FLAG_ONGOING_EVENT) != 0 || (no.flags & Notification.FLAG_GROUP_SUMMARY) != 0) continue;
+            if (Notification.CATEGORY_CALL.equals(no.category) || "missed_call".equals(no.category)) continue; // calls come from call history
+            Bundle x = no.extras;
+            String title = x == null ? "" : String.valueOf(x.getCharSequence(Notification.EXTRA_TITLE, ""));
+            String text = x == null ? "" : String.valueOf(x.getCharSequence(Notification.EXTRA_TEXT, ""));
+            if (title.isEmpty() && text.isEmpty()) continue;
+            if (WhatsAppSender.blocked(pkg) || SECRET.matcher(title + " " + text).matches()) { hidden++; continue; }
+            CharSequence chat = x == null ? null : x.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE);
+            String who = (chat != null && chat.length() > 0 ? chat.toString() : title).replaceAll("\\s*\\(\\d+[^)]*\\)", "").trim();
+            android.os.Parcelable[] msgs = x == null ? null : x.getParcelableArray(Notification.EXTRA_MESSAGES);
+            String label;
+            try { label = pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString(); } catch (Exception e) { label = pkg; }
+            out.add(new String[]{label, who.length() > 40 ? who.substring(0, 40) : who, String.valueOf(msgs == null || msgs.length == 0 ? 1 : msgs.length)});
+        }
+        return hidden;
     }
 
     /** Words to speak for the newest notifications, optionally only from one app (by name). */
