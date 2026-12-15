@@ -41,6 +41,12 @@ public class DayWordsTest {
         assertEquals("VOLUME|up|", said("turn the music up a bit"));
     }
 
+    @Test public void weatherAndReminderWords() {
+        assertEquals("WEATHER||", said("read me the weather"));
+        assertEquals("AUTOMATION_SAVE|time:daily 07:00|read me the weather", said("every morning at 7 read me the weather"));
+        assertEquals("REMINDER_LIST||", said("what reminders do i have today"));
+    }
+
     @Test public void oneVerbTwoJobs() {
         assertEquals(Arrays.asList("set an alarm for 6", "set a timer for 10 minutes"), MultiTask.parts("set an alarm for 6 and a timer for 10 minutes"));
         assertEquals(Arrays.asList(), MultiTask.parts("add milk and a dozen eggs"));

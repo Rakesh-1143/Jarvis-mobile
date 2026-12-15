@@ -329,6 +329,8 @@ final class Phrasings {
             {"^reply\\s+to\\s+(?:this|that|the|his|her|their)(?:\\s+(?:last|latest|new))?\\s+(?:message|msg|text|chat)\\s+(?:saying|with|that)\\s+(.+)$", "reply saying $1"},
             {"^copy\\s+(?:this|that|the|all the|all of the|all this)\\s+(?:text|message|words)$", "copy"},
             {"^(?:send|tell|text|message|whatsapp)\\s+((?!(?:me|him|her|us|them|to|a)\\b)[a-z]+(?:\\s+(?!saying\\b)[a-z]+)?)\\s+(thanks|thank you(?:\\s+so much)?|thanks a lot)$", "send message to $1 saying $2"},
+            {"^(?:read|say|give)\\s+(?:me\\s+)?(?:the\\s+)?(?:weather|weather report|forecast)(?:\\s+(?:today|for today))?$", "what's the weather today"},
+            {"^(?:what|which)\\s+reminders\\s+(?:do i have|have i got|are there|are set)(?:\\s+(?:today|for today|now|set))?$|^do i have any reminders(?:\\s+today)?$", "show my reminders"},
             {"^which\\s+day\\s+is\\s+([a-z][a-z' ]{2,30})$", "what day is $1"},
             {"^(?:i\\s+(?:lost|can't find|cant find|cannot find)\\s+my\\s+(?:phone|mobile)|my\\s+(?:phone|mobile)\\s+(?:is|got|was)\\s+(?:lost|missing)|where is my (?:phone|mobile))$", "find my phone"},
             {"^(?:find|show me|where(?:'s| is| are))\\s+(?:the\\s+|my\\s+)?(?:pdf|file|files|document|apk|download|downloads)(?:\\s+(?:i|that i)\\s+(?:just\\s+)?downloaded)?$", "open my downloads"},
