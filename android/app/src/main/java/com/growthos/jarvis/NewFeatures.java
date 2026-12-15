@@ -9,9 +9,9 @@ final class NewFeatures {
     private static final Pattern ASK = Pattern.compile("^(?:what(?:'s| is)\\s+new\\s+in(?:\\s+(?:jarvis|the app|this app|this version))?|what(?:'s| is)\\s+new\\s+with\\s+(?:jarvis|the app|this app)|what(?:'s| are)\\s+(?:your|the)\\s+(?:new|latest)\\s+features"
             + "|(?:any\\s+|show me\\s+(?:the\\s+)?|tell me\\s+(?:the\\s+)?)?new features|what can you do now|what(?:'s| is) new in this update|(?:jarvis\\s+)?(?:mein|me)\\s+naya kya hai|kotha features enti|emi kotha)$");
 
-    static final String WORDS = "Boss, here's what's new. Say: take a selfie in 3 seconds, maggi timer, when is sunset, air quality, weather this weekend, "
-            + "how many days until Diwali, order biryani, wifi is not working, help me focus, silence unknown callers, turn on power touch, "
-            + "translate thank you to Hindi, or text Dad at midnight happy birthday. Hindi and Telugu work too, like holi kab hai.";
+    static final String WORDS = "Boss, here's what's new. Say: remind me to drink water every hour, order groceries, how much data is left, "
+            + "take a selfie in 3 seconds, when is sunset, how many days until Diwali, order biryani, wifi is not working, help me focus, "
+            + "turn on power touch, or text Dad at midnight happy birthday. Hindi and Telugu work too, like sabzi mangao or holi kab hai.";
 
     /** {"INFO", "moto14:newfeatures", ""}, or null. Plain Java (unit-tested). */
     static String[] parse(String t) {
