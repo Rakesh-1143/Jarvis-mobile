@@ -33,6 +33,14 @@ public class DayWordsTest {
         assertEquals("OPEN_APP|whatsapp|", said("open whats app"));
     }
 
+    @Test public void callsAndSound() {
+        assertEquals("OPEN_CHAT|ravi|location", said("send my eta to ravi"));
+        assertEquals("OPEN_CHAT|amma|location", said("share my eta with amma"));
+        assertEquals("INFO|moto14:caller|", said("read the caller name"));
+        assertEquals("VOLUME|up|", said("play it louder"));
+        assertEquals("VOLUME|up|", said("turn the music up a bit"));
+    }
+
     @Test public void oneVerbTwoJobs() {
         assertEquals(Arrays.asList("set an alarm for 6", "set a timer for 10 minutes"), MultiTask.parts("set an alarm for 6 and a timer for 10 minutes"));
         assertEquals(Arrays.asList(), MultiTask.parts("add milk and a dozen eggs"));
