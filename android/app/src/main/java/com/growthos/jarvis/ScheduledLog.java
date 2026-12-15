@@ -26,7 +26,8 @@ final class ScheduledLog {
 
     /** One step for the message with this id, for example "fired" or "not sent: Jarvis control is off". */
     static synchronized void add(Context c, String id, String to, String what) {
-        try { Log.i(TAG, id + " (" + to + "): " + what); } catch (Throwable stubOnly) { /* JVM unit tests */ }
+        // Android's shared system log never gets the contact's name (other tools and bug reports can read it); the in-app log keeps it.
+        try { Log.i(TAG, id + ": " + what); } catch (Throwable stubOnly) { /* JVM unit tests */ }
         if (c == null) return;
         try {
             SharedPreferences p = c.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);

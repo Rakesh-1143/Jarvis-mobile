@@ -26,8 +26,12 @@ public final class JarvisVoiceInteractionService extends VoiceInteractionService
         super.onReady();
         instance = this;
         getSharedPreferences(PREFS, MODE_PRIVATE).edit().putLong(KEY_READY_AT, System.currentTimeMillis()).apply();
-        // After a restart or update, bring listening back if the user had it on. Android may refuse; that is fine.
-        if (WakeWordService.isEnabled(this) && !WakeWordService.running) WakeWordService.start(this, null);
+        // After a restart or update, bring listening back if the user had it on. If Android refuses (or the microphone
+        // permission is gone), say so with a tap-to-resume notification instead of staying silently off.
+        if (WakeWordService.isEnabled(this) && !WakeWordService.running && !WakeWordService.start(this, null)) {
+            try { KeepAlive.showResume(this, "KALKI couldn't start listening after the phone restarted"); }
+            catch (Exception ex) { ErrorLog.ignored("JarvisVoiceInteractionService.onReady", ex); }
+        }
     }
 
     @Override public void onShutdown() { instance = null; super.onShutdown(); }
