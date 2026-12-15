@@ -89,7 +89,7 @@ public class EverydayTest {
             {"what's on my calendar today", "CALENDAR"},
             {"do i have any meetings tomorrow", "CALENDAR"},
             {"good morning jarvis", "BRIEFING"},
-            {"what did i miss", "READ_NOTIFICATIONS"},
+            {"what did i miss", "INFO"}, // catch me up: one summary of missed calls and messages
             {"any missed calls", "MISSED_CALLS"},
             {"who called me today", "MISSED_CALLS"},
             {"read my whatsapp messages", "READ_NOTIFICATIONS"},

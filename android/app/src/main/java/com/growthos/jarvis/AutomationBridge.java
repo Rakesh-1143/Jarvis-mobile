@@ -36,9 +36,10 @@ public final class AutomationBridge {
             if (id == null || !id.matches("[A-Za-z0-9_-]{1,64}")) return "{\"ok\":false,\"error\":\"bad id\"}";
             long at = (long) atMillis, now = System.currentTimeMillis();
             if (at <= now && "none".equals(r)) return "{\"ok\":false,\"error\":\"time is in the past\"}";
-            long step = "weekly".equals(r) ? 7L * 86400000L : 86400000L;
-            while (at <= now) at += step; // Repeating routine: start from the next time.
             JSONObject o = new JSONObject().put("id", id).put("text", t).put("at", at).put("repeat", r).put("createdAt", now);
+            // Repeating routine: keep the clock time (and weekday) of the time given, and start from its next time.
+            ClockTimes.ensure(o, java.util.TimeZone.getDefault());
+            if (at <= now) o.put("at", ClockTimes.nextFor(o, now, java.util.TimeZone.getDefault()));
             boolean exact = AutomationStore.put(activity, o);
             askNotificationPermission();
             return new JSONObject().put("ok", true).put("exact", exact).toString();

@@ -35,6 +35,8 @@ final class FollowUps {
     private static final Pattern LEAD_IN = Pattern.compile("^(?:(?:nahi|nahin|kaadu|vaddu)\\s+)?(.+?)\\s+(?:kar do|karo|kardo|rakho|rakh do|ki marchu|ku marchu|ki maarchu|ki change cheyyi|ki pettu|ku pettu|marchu|maarchu)$");
     /** Only the leading "no/actually" with a bare value: "no 7", "actually 7:30 pm". */
     private static final Pattern BARE = Pattern.compile("^(?:no|nahi|nahin|kaadu|actually|sorry|oops)\\s+(?:i meant\\s+|at\\s+|for\\s+)?(.+)$");
+    /** A bare value with "instead" after it: "7 instead", "7:30 pm instead", "20 minutes instead", "at 8 instead". */
+    private static final Pattern INSTEAD = Pattern.compile("^(?:at\\s+|for\\s+)?(.+?)\\s+instead$");
 
     private static final Pattern CLOCK = Pattern.compile("^(\\d{1,2})(?:[:. ](\\d{2}))?\\s*(am|pm|a m|p m)?$");
     private static final Pattern LENGTH = Pattern.compile("^(\\d{1,4})\\s*(seconds?|secs?|minutes?|mins?|hours?|hrs?)$");
@@ -71,7 +73,11 @@ final class FollowUps {
                 else target = last.target.matches("\\d{2}:\\d{2}") ? clock(value, last.target) : clock(value, null);
                 if (target == null || target.equals(last.target)) return null;
                 out.add(new VoiceCommand(VoiceCommand.Type.REMINDER_DELETE, last.message));
-                out.add(new VoiceCommand(VoiceCommand.Type.REMINDER, target, last.message));
+                VoiceCommand moved = new VoiceCommand(VoiceCommand.Type.REMINDER, target, last.message);
+                // "remind me at 3" then "make it 4": still the next 4 o'clock (flag "12h"), not 4 AM; "make it 4 pm" is 4 PM.
+                Matcher said = CLOCK.matcher(value);
+                if (secs <= 0 && said.matches() && said.group(3) == null) moved.when = last.when;
+                out.add(moved);
                 return out;
             }
             case VOLUME_SET: {
@@ -118,8 +124,9 @@ final class FollowUps {
         String v = m.matches() ? m.group(1) : null;
         if (v == null && (m = LEAD_IN.matcher(t)).matches()) v = m.group(1);
         if (v == null && (m = BARE.matcher(t)).matches()) v = m.group(1);
+        if (v == null && (m = INSTEAD.matcher(t)).matches()) v = m.group(1);
         if (v == null) return null;
-        v = v.replaceFirst("\\s+(?:o'clock|oclock|baje)$", "").trim();
+        v = v.replaceFirst("\\s+instead$", "").replaceFirst("\\s+(?:o'clock|oclock|baje)$", "").trim();
         return CLOCK.matcher(v).matches() || LENGTH.matcher(v).matches() || PERCENT.matcher(v).matches() ? v : null;
     }
 

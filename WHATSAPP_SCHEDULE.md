@@ -10,6 +10,7 @@ Say *"after 10 minutes send a WhatsApp message to Ravi saying hi"* and Jarvis se
 | Clock time | "at 5 pm send a message to Ravi saying happy birthday", "tonight at 9 send good night to Amma", "tomorrow at 9 am message Ravi saying all the best", "tomorrow morning send good morning to Amma", "at 5:30 …" (the next 5:30, morning or evening) |
 | Telugu | "10 nimishala tarvata ravi ki hi ani message pampu", "ara ganta tarvata …", "2 gantala tarvata …", "sayantram 5 gantalaki …", "repu udayam 9 ki amma ki good morning ani message pampu" |
 | Explicit | "schedule a WhatsApp message to Ravi saying I'll call you at 5 pm" (with "schedule", a time at the end always means *when*) |
+| Repeating | "every day at 9 send good morning to Amma", "send good morning to Amma every day at 9 am", "every Monday at 10 send the report reminder to Ravi", "every weekday at 8 message Ravi saying leaving home", "every weekend at 10 …", "prati roju 9 ki amma ki good morning ani message pampu" |
 | Manage | "list my scheduled messages", "do I have any pending messages", "scheduled messages chupinchu", "cancel the message to Ravi", "ravi ki message pampoddu", "cancel all scheduled messages" |
 
 A time **inside the words** stays part of the message and is sent now as usual: *"send a message to Ravi saying I'll come in 10 minutes"*.
@@ -49,6 +50,15 @@ A message whose time came is kept on disk until it is sent or reported, so if An
 - Allow **Alarms & reminders** for Jarvis, and set battery to **Unrestricted** (already asked by Jarvis setup).
 - To send while the phone is in your pocket and locked, the phone must not need a PIN at that moment (no PIN, or Smart Lock "on-body detection"). Otherwise it is sent the moment you unlock.
 
+## Repeating messages
+
+*"Every day at 9 send good morning to Amma"* sends it every day, each time exactly like a one-time message: the contact must be exactly one person (Jarvis asks otherwise), it is read back (*"Boss, every day at 9:00 AM I'll send good morning to Amma on WhatsApp, starting tomorrow at 9:00 AM. Okay?"*) and saved only after a clear yes, never from the lock screen, and every time it fires there is the 10-second countdown with **Cancel**.
+
+- **Repeats**: every day (also "every morning", "daily", "prati roju"), every Monday … Sunday, every weekday (Monday to Friday) and every weekend. "At 9" with no AM/PM means 9 AM, "at 5" means 5 PM (7 to 11 are mornings); a day part decides it ("every night at 10"). No time: 9 AM, or the day part's time.
+- **Each time** (`RepeatingMessages`, plain Java, unit-tested): the message is sent once, and the next time is saved the moment it fires, before sending. So a send that fails, is cancelled from the countdown ("this time's message is cancelled; it will still go every day at 9 AM") or is cut short by Android never ends the series.
+- **Phone off**: a repeat missed by at most 15 minutes is still sent; an older one gives one "Not sent: tap to send" notification and then waits for its next time. Never a burst of catch-up sends.
+- **List and cancel**: "list my scheduled messages" says *"To Amma, every day at 9:00 AM (next: tomorrow at 9:00 AM): good morning."* "Cancel the good morning message to Amma", "stop the daily message to Amma", "stop sending good morning to Amma" or "cancel the message to Amma" stop the whole series (including one counting down right now). A repeating message counts as one of the 20 that can wait.
+
 ## Not in this version
 
-Repeating messages ("every day at 9 send good morning to Amma"), groups, and messages to numbers that aren't contacts.
+Groups, and messages to numbers that aren't contacts.

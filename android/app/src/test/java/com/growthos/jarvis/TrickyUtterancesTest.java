@@ -111,7 +111,7 @@ public class TrickyUtterancesTest {
             // Words that look like commands but are not: must not do anything by themselves
             {"the weather is nice today", "UNKNOWN", "*", "*"},
             {"i love my mom", "UNKNOWN", "*", "*"},
-            {"my phone is slow", "UNKNOWN", "*", "*"},
+            {"my phone is slow", "INFO", "moto14:status", "slow"}, // only answers (how much memory is free); closes nothing
             {"the band played well", "UNKNOWN", "*", "*"},
             {"i will do it tomorrow", "UNKNOWN", "*", "*"},
             {"make it 7", "UNKNOWN", "*", "*"},

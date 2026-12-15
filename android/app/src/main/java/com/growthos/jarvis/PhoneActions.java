@@ -9,6 +9,7 @@ import android.hardware.camera2.CameraManager;
 import android.media.AudioManager;
 import android.net.Uri;
 import android.os.BatteryManager;
+import android.os.Build;
 import android.provider.AlarmClock;
 import android.provider.Settings;
 import android.telecom.TelecomManager;
@@ -64,9 +65,44 @@ final class PhoneActions {
         } catch (Exception e) { return "Boss, the torch is busy (the camera may be open)."; }
     }
 
+    /** "dim the torch" / "torch full karo": Android 13+ phones whose torch has brightness levels (many Motorola phones do). */
+    static String torchLevel(Context c, boolean bright) {
+        if (Build.VERSION.SDK_INT < 33) return torch(c, true).replace("Torch on, Boss.", "Boss, this phone can't change torch brightness, so I turned it on.");
+        CameraManager cm = (CameraManager) c.getSystemService(Context.CAMERA_SERVICE);
+        try {
+            for (String id : cm.getCameraIdList()) {
+                CameraCharacteristics ch = cm.getCameraCharacteristics(id);
+                if (!Boolean.TRUE.equals(ch.get(CameraCharacteristics.FLASH_INFO_AVAILABLE))) continue;
+                Integer max = ch.get(CameraCharacteristics.FLASH_INFO_STRENGTH_MAXIMUM_LEVEL);
+                if (max == null || max <= 1) { cm.setTorchMode(id, true); return "Boss, this phone's torch has one brightness, so I turned it on."; }
+                cm.turnOnTorchWithStrengthLevel(id, torchStep(max, bright));
+                return bright ? "Torch at full brightness, Boss." : "Torch dimmed, Boss.";
+            }
+            return "Boss, this phone has no torch.";
+        } catch (Exception e) { return "Boss, the torch is busy (the camera may be open)."; }
+    }
+
+    /** Full, or about a quarter of full (never 0, which Android refuses). */
+    static int torchStep(int max, boolean bright) { return bright ? max : Math.max(1, Math.round(max / 4f)); }
+
     static Intent alarm(int hour, int minute) {
         return new Intent(AlarmClock.ACTION_SET_ALARM).putExtra(AlarmClock.EXTRA_HOUR, hour).putExtra(AlarmClock.EXTRA_MINUTES, minute)
                 .putExtra(AlarmClock.EXTRA_MESSAGE, "Jarvis").putExtra(AlarmClock.EXTRA_SKIP_UI, true);
+    }
+
+    /** A repeating alarm: "daily", "weekdays" or "weekends" (anything else rings once). */
+    static Intent alarm(int hour, int minute, String repeat) {
+        Intent i = alarm(hour, minute);
+        int[] days = "daily".equals(repeat) ? new int[]{1, 2, 3, 4, 5, 6, 7} : "weekdays".equals(repeat) ? new int[]{2, 3, 4, 5, 6} : "weekends".equals(repeat) ? new int[]{7, 1} : null;
+        if (days == null) return i;
+        java.util.ArrayList<Integer> list = new java.util.ArrayList<>(); // java.util.Calendar.SUNDAY is 1 ... SATURDAY is 7
+        for (int d : days) list.add(d);
+        return i.putExtra(AlarmClock.EXTRA_DAYS, list);
+    }
+
+    /** " every day", " on weekdays", " on weekends" or "" for {@link #alarm(int, int, String)}. */
+    static String repeatWords(String repeat) {
+        return "daily".equals(repeat) ? " every day" : "weekdays".equals(repeat) ? " on weekdays" : "weekends".equals(repeat) ? " on weekends" : "";
     }
 
     static Intent timer(int seconds) {
@@ -84,6 +120,7 @@ final class PhoneActions {
             case "wifi": a = Settings.ACTION_WIFI_SETTINGS; break;
             case "bluetooth": a = Settings.ACTION_BLUETOOTH_SETTINGS; break;
             case "mobile data": case "data": a = Settings.ACTION_DATA_ROAMING_SETTINGS; break;
+            case "data usage": a = android.os.Build.VERSION.SDK_INT >= 28 ? Settings.ACTION_DATA_USAGE_SETTINGS : Settings.ACTION_DATA_ROAMING_SETTINGS; break;
             case "hotspot": a = Settings.ACTION_WIRELESS_SETTINGS; break;
             case "location": case "gps": a = Settings.ACTION_LOCATION_SOURCE_SETTINGS; break;
             case "display": case "brightness": a = Settings.ACTION_DISPLAY_SETTINGS; break;
@@ -94,6 +131,8 @@ final class PhoneActions {
             case "security": a = Settings.ACTION_SECURITY_SETTINGS; break;
             case "date and time": a = Settings.ACTION_DATE_SETTINGS; break;
             case "airplane mode": case "flight mode": a = Settings.ACTION_AIRPLANE_MODE_SETTINGS; break;
+            case "about phone": a = Settings.ACTION_DEVICE_INFO_SETTINGS; break;
+            case "developer options": case "developer": a = Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS; break;
             default: a = Settings.ACTION_SETTINGS;
         }
         return new Intent(a);
@@ -105,8 +144,26 @@ final class PhoneActions {
 
     /** Places the call when allowed, else opens the dialer with the number. */
     static Intent call(Context c, String digits) {
-        Uri tel = Uri.parse("tel:" + (digits.length() > 10 && !digits.startsWith("+") ? "+" + digits : digits));
-        return new Intent(canCall(c) ? Intent.ACTION_CALL : Intent.ACTION_DIAL, tel);
+        return new Intent(canCall(c) ? Intent.ACTION_CALL : Intent.ACTION_DIAL, Uri.parse("tel:" + dialString(digits)));
+    }
+
+    /**
+     * What to dial for a stored or spoken number. Contacts keep numbers as digits with the country code but no "+"
+     * ("919876543210"), so those get their "+" back. A number dialled within India stays as it is: a leading 0 (STD
+     * code, or 00 for abroad), a toll-free 1800/1860 number, or 10 digits or fewer. Any other 11 to 15 digits that start
+     * with 2 to 9 can only be a country code and number (no Indian number has that shape). An 11-digit 1800/1860 number
+     * is Indian toll-free; any other 11 to 15 digits starting with 1 is a US or Canada number and gets its "+".
+     * Plain Java (unit-tested).
+     */
+    static String dialString(String number) {
+        if (number == null) return "";
+        String n = number.trim();
+        if (n.startsWith("+")) return n;
+        String d = n.replaceAll("[^0-9]", "");
+        if (d.isEmpty() || !d.equals(n.replaceAll("[\\s()-]", ""))) return n; // star codes like *123# dial as said
+        if (d.length() <= 10 || d.startsWith("0")) return d;
+        if (d.length() == 11 && (d.startsWith("1800") || d.startsWith("1860"))) return d;
+        return d.length() <= 15 ? "+" + d : d;
     }
 
     /** answer, reject, end. Needs the "phone calls" permission. */

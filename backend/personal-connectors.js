@@ -14,7 +14,15 @@ const INTENTS = {
   notionRead: /\bread\b.*\bnotion\b/i,
   notionSearch: /\b(?:search|find|look up|show|list|my|latest|recent)\b.*\bnotion\b|\bnotion\b.*\b(?:notes|pages)\b/i
 };
+// "how do I use telegram to share files", "is notion free": a question about the app, for the AI to answer.
+// A question about your own messages or notes ("do I have any new telegram messages?") is still a command.
+const QUESTION = /^\s*(?:how|what|what's|whats|why|when|where|which|who|is|are|does|do|did|can|could|should|will|would|explain)\b/i;
+const ABOUT_THE_APP = /^\s*(?:how(?!\s+many)|why|explain)\b/i;
+const YOURS = /\b(?:my|any|new|unread|latest|recent)\b/i;
+const isQuestionAboutApp = (text) => QUESTION.test(text) && (ABOUT_THE_APP.test(text) || !YOURS.test(text));
 function detect(text = '') {
+  text = String(text || '');
+  if (isQuestionAboutApp(text)) return null;
   // Read before send: "check my telegram messages" must never become a send.
   if (INTENTS.telegramRead.test(text) && !/\b(?:send|saying|tell)\b/i.test(text)) return 'telegramRead';
   return ['telegramSend', 'notionCreate', 'notionRead', 'notionSearch'].find((k) => INTENTS[k].test(text)) || null;
@@ -56,12 +64,20 @@ function parseNote(text) {
   const t = text.replace(/\s+/g, ' ').trim();
   const titled = t.match(/\b(?:titled|called|named)\s+(.+?)\s+(?:saying|with|that says|:)\s+(.+)$/i);
   if (titled) return { title: trimEnd(titled[1]), content: trimEnd(titled[2]) };
-  const m = t.match(/\b(?:saying|that says|about|:)\s+(.+)$/i) || t.match(/\bnotion\b(?:\s+(?:note|page))?\s+(?!saying\b)(.+)$/i);
+  // "add buy milk to notion", "note down call the bank in notion", "save my packing list in notion"
+  const into = t.match(/^(?:please\s+)?(?:add|save|note\s+down|jot\s+down|write\s+down|write|put|keep)\s+(.+?)\s+(?:to|in|into|on)\s+(?:my\s+)?notion(?:\s+(?:notes?|pages?))?\s*[.!]?$/i);
+  const m = t.match(/\b(?:saying|that says|:)\s+(.+)$/i)
+    || (into && [into[0], into[1].replace(/^(?:a\s+)?(?:new\s+)?(?:note|page)\s+(?:about|on|saying|that)\s+/i, '')])
+    || t.match(/\babout\s+(.+)$/i) || t.match(/\bnotion\b(?:\s+(?:note|page))?\s+(?!saying\b)(.+)$/i);
   const content = trimEnd(m?.[1] || '');
   const words = content.split(/\s+/);
   return { title: words.slice(0, 8).join(' ') + (words.length > 8 ? '…' : ''), content };
 }
 function parseQuery(text) {
+  // "find groceries in notion", "search for trip ideas in my notion", "look up recipes on notion"
+  const inNotion = text.match(/\b(?:find|search(?:\s+for)?|look\s+(?:up|for))\s+(.+?)\s+(?:in|on|from)\s+(?:my\s+)?notion\b/i);
+  if (inNotion) return trimEnd(inNotion[1].replace(/^(?:my\s+)?(?:notes?|pages?)\s+(?:about|on|for|called|titled|named)\s+/i, ''))
+    .replace(/^(?:my\s+)?(?:notes?|pages?)$/i, '');
   const m = text.match(/\b(?:for|about|on|called|titled|named)\s+(.+?)(?:\s+(?:in|on|from)\s+(?:my\s+)?notion)?$/i)
     || text.match(/\bnotion(?:\s+(?:notes?|pages?)\b)?\s*(?:for|about)?\s*(.+)$/i);
   const q = trimEnd(m?.[1] || '').replace(/\b(?:my\s+)?notion\b/i, '').replace(/^(?:notes?|pages?)$/i, '').trim();
@@ -92,10 +108,14 @@ async function handle(body, personalKey) {
     if (intent === 'telegramSend') {
       const { to, message } = parseSend(text);
       if (!message) return { executed: false, skill, speak: true, message: 'What should I say? Try: send Telegram to Ravi saying I will be late.' };
+      // A name made only of emoji or symbols cleans to "": ask for a name instead of guessing (never the owner).
+      if (!TELEGRAM.clean(to)) return { executed: false, skill, speak: true, message: `I couldn’t tell who to send it to. Say a name, for example: send Telegram to Ravi saying ${message}. Nothing was sent.` };
       const r = await TELEGRAM.findRecipient(to);
       if (!r) return { executed: false, skill, speak: true, message: /^(me|myself)$/i.test(to)
         ? 'I don’t know your Telegram chat yet. Add TELEGRAM_CHAT_ID on the server. Nothing was sent.'
         : `I can’t find ${to} on Telegram. Ask ${to} to open your Jarvis bot and press Start, then try again. Nothing was sent.` };
+      if (r.ambiguous) return { executed: false, skill, speak: true, ambiguous: true, options: r.options,
+        message: `I know more than one ${to} on Telegram: ${r.options.join(', ')}. Which one? Say it with their @username, for example: send Telegram to @username saying ${message}. Nothing was sent.` };
       const confirmId = crypto.randomBytes(16).toString('hex');
       PENDING.set(confirmId, { chatId: r.id, label: r.label, text: message.slice(0, 4000), expires: Date.now() + CONFIRM_MS });
       for (const [id, p] of PENDING) if (p.expires < Date.now()) PENDING.delete(id);
@@ -109,8 +129,8 @@ async function handle(body, personalKey) {
     }
     if (intent === 'notionRead') {
       const q = parseQuery(text);
-      if (!q) return { executed: false, skill, speak: true, message: 'Which note? Try: read my Notion note about groceries.' };
-      return await NOTION.readNote(q);
+      // "read my notion notes": no particular note was named, so list the latest ones.
+      return q ? await NOTION.readNote(q) : await NOTION.searchNotes('');
     }
     return await NOTION.searchNotes(parseQuery(text));
   } catch (error) {

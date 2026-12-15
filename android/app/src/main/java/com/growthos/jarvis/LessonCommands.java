@@ -3,6 +3,7 @@ package com.growthos.jarvis;
 import android.os.SystemClock;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * The voice side of {@link Lessons}, for {@link Conversation}: teaching ("that was wrong, do it like this …",
@@ -114,6 +115,17 @@ final class LessonCommands {
 
     /** "Remember, when I say X, do Y": learns without a mistake first. */
     private void teach(String heard, String when, String right) {
+        if (when.isEmpty()) {
+            // "let me teach you something": the lesson itself comes next, in the usual words.
+            s.say("Sure Boss, teach me. Say: when I say, the words, it means, and what to do.", () -> s.listen(r -> {
+                String w = first(r);
+                String lw = w.toLowerCase(Locale.ROOT);
+                Lessons.Talk t = Lessons.talk(lw.startsWith("when") || lw.startsWith("if ") ? "remember " + w : w); // "when I say X do Y" alone is a lesson here
+                if (t == null || t.ask != Lessons.Ask.TEACH || t.about.isEmpty()) { s.remember(heard, "lesson cancelled"); s.say("Okay Boss.", s::endInteraction); return; }
+                teach(heard + " -> " + w, t.about, t.right);
+            }));
+            return;
+        }
         if (right.isEmpty()) {
             s.say("What should I do when you say " + when + ", Boss?", () -> s.listen(r -> {
                 String w = first(r);

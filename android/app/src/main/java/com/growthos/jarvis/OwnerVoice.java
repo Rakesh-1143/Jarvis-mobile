@@ -37,7 +37,7 @@ final class OwnerVoice {
     };
 
     private static final Object lock = new Object();
-    private static SpeakerEmbeddingExtractor extractor;
+    private static volatile SpeakerEmbeddingExtractor extractor;
     private static volatile boolean loadFailed, downloading;
     static volatile int progress;
     static volatile String lastError;
@@ -128,6 +128,8 @@ final class OwnerVoice {
         final Context app = c.getApplicationContext();
         new Thread(() -> extractor(app), "jarvis-owner-voice-load").start();
     }
+
+    static boolean loaded() { return extractor != null; }
 
     static void release() {
         synchronized (lock) {

@@ -56,7 +56,7 @@ const jsonResponse = (data, status = 200) => ({ ok: status >= 200 && status < 30
   assert.equal(next, 'ok');
   assert.equal(urls.length, 2);
   let calls = 0;
-  await assert.rejects(ask({ apiKey: KEY, contents: [], system: 's', models: ['m1', 'm2'], fetchImpl: async () => { calls++; return jsonResponse({ error: { message: 'API key not valid' } }, 400); } }), /API key not valid/);
+  await assert.rejects(ask({ apiKey: KEY, contents: [], system: 's', models: ['m1', 'm2'], fetchImpl: async () => { calls++; return jsonResponse({ error: { message: 'API key not valid' } }, 400); } }), /Your Gemini key isn't working\. Paste a new key in Settings\./);
   assert.equal(calls, 1);
 
   // A model that refuses the thinking setting is asked again without it.
@@ -90,7 +90,17 @@ const jsonResponse = (data, status = 200) => ({ ok: status >= 200 && status < 30
   assert.equal(streamCalls, 1);
   assert.match(cut, /^Once upon … \(the reply was cut off\)$/);
 
-  await assert.rejects(ask({ apiKey: '', contents: [], system: 's' }), /API key/);
+  await assert.rejects(ask({ apiKey: '', contents: [], system: 's' }), /^Error: No AI key is set\. Add your Gemini or Claude key in Settings\.$/);
+
+  // No connection: fetch rejects with a TypeError. The reply says so in plain English, and the next model isn't tried.
+  let offlineCalls = 0;
+  const noNet = async () => { offlineCalls++; throw new TypeError('Failed to fetch'); };
+  await assert.rejects(ask({ apiKey: KEY, contents: [], system: 's', models: ['m1', 'm2'], fetchImpl: noNet }), /^Error: You’re offline\. Check your connection and try again\.$/);
+  assert.equal(offlineCalls, 1);
+  await assert.rejects(ask({ apiKey: 'sk-ant-test-not-real', contents: [], system: 's', fetchImpl: noNet }), /You’re offline/);
+  // No Telugu-English left in the error texts.
+  const chatSource = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'frontend', 'gemini-chat.js'), 'utf8');
+  assert.doesNotMatch(chatSource, /nundi|raledu|cheyyaledu/);
 
   // Bring your own Claude key: an "sk-ant-" key goes to Anthropic with Claude-shaped turns.
   const CLAUDE_KEY = 'sk-ant-test-not-real';

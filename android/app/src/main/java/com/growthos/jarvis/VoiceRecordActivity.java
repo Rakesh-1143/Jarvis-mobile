@@ -158,7 +158,13 @@ public final class VoiceRecordActivity extends Activity {
         int min = AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
         AudioRecord rec;
         try { rec = new AudioRecord(MediaRecorder.AudioSource.MIC, RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, Math.max(min, RATE)); }
-        catch (Exception e) { ui.post(() -> { recording = false; recordButton.setText("Record"); status.setText("Microphone is busy. Close other apps using it and try again."); }); return; }
+        catch (Exception e) { rec = null; }
+        // A busy or refused microphone gives an uninitialized recorder (no exception): say so, not "too quiet".
+        if (rec == null || rec.getState() != AudioRecord.STATE_INITIALIZED) {
+            if (rec != null) rec.release();
+            ui.post(() -> { recording = false; recordButton.setText("Record"); status.setText("Microphone is busy. Close other apps using it and try again."); status.setTextColor(BAD); });
+            return;
+        }
         short[] buf = new short[RATE / 10];
         ShortArray all = new ShortArray();
         try {

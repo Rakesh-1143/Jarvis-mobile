@@ -45,7 +45,7 @@ document.addEventListener("DOMContentLoaded", () => {
     let voiceConversationActive = false;
     let voiceTurnPending = false;
     let recognitionStarting = false;
-    let voiceRestartTimer = null;
+    let voiceRestartTimer = null, voiceNetErrors = 0; // network/busy recognizer errors in a row
     const API_KEY_STORAGE = "jarvis_api_key";
     const BACKEND_HEALTH_URL = "https://jarvis-backend-s5xl.onrender.com/api/health";
     const BACKEND_COMMAND_URL = "https://jarvis-backend-s5xl.onrender.com/api/command";
@@ -62,15 +62,13 @@ document.addEventListener("DOMContentLoaded", () => {
         // The personal key (Connectors → Personal key) unlocks owner-only answers such as Gmail and Calendar.
         let personalKey = "";
         try { personalKey = localStorage.getItem("kalki.personalKey") || ""; } catch (_) { /* storage blocked: public tools still work */ }
-        const response = await fetch(BACKEND_COMMAND_URL, {
+        const response = await (window.KalkiBackend ? window.KalkiBackend.fetch : fetch)(BACKEND_COMMAND_URL, {
             method: "POST",
             headers: { "Content-Type": "application/json", "X-Jarvis-Key": personalKey },
-            body: JSON.stringify({ text })
+            body: JSON.stringify({ text, ...(window.KalkiRouter.requestContext?.(conversationPreferences()) || {}) })
         });
         const data = await response.json().catch(() => ({}));
-        if (!response.ok || !data.ok) {
-            throw new Error(data.message || "Backend command bridge unavailable.");
-        }
+        if (!response.ok || !data.ok) throw Object.assign(new Error(data.message || "Backend command bridge unavailable."), { status: response.status, fromServer: Boolean(data.message) });
         return data.result || {};
     }
 
@@ -218,6 +216,16 @@ document.addEventListener("DOMContentLoaded", () => {
         }, 180);
     }
 
+    // The AI's instructions come from Settings (name, language, style) on this device; the server's analysis only adds hints.
+    function systemPrompt(prefs, interaction) {
+        const name = String(prefs.name || "").trim().slice(0, 60);
+        const language = { english: "Always answer in English.", telugu: "Always answer in Telugu (తెలుగు script).", teluglish: "Always answer in Teluglish: Telugu words written in English letters, mixed naturally with English." }[prefs.language]
+            || "Answer in the language the user writes in; use Telugu/Teluglish naturally when the user does.";
+        const style = (prefs.style || interaction?.guidance?.style) === "detailed" ? "Give a helpful, complete explanation." : "Keep replies short and direct, like a friend talking.";
+        const extra = interaction?.guidance?.tone && (!prefs.language || prefs.language === "auto") ? ` ${interaction.guidance.tone}` : "";
+        return `You are KALKI, a warm personal assistant who speaks naturally like a helpful friend, not a robotic list generator. ${name ? `The user's name is ${name}; call them ${name} now and then.` : ""} ${language} ${style}${extra} Acknowledge statements, show empathy for emotions, ${prefs.followUps === false ? "do not ask follow-up questions unless the request cannot be answered," : "ask at most one relevant follow-up when useful,"} and offer one sensible next step. Never invent calendar, task, weather, connector, or memory facts. Never claim durable memory beyond the conversation supplied. External actions remain explicit and confirmation-gated; do not send, schedule, or act in the background.`;
+    }
+
     // Gemini reply for the chat (frontend/gemini-chat.js). onPartial gets the text so far while it streams in.
     async function askGemini(interaction = null, onPartial = null) {
         const contents = readMemory()
@@ -230,8 +238,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (file && contents.length && contents[contents.length - 1].role === "user") {
             contents[contents.length - 1].parts.push({ inlineData: { mimeType: file.mimeType, data: file.data } });
         }
-        const system = `You are KALKI, a warm personal assistant who speaks naturally like a helpful friend, not a robotic list generator. Acknowledge statements, show empathy for emotions, ask at most one relevant follow-up when useful, clarify incomplete requests, and offer one sensible next step. Use Telugu/Teluglish naturally when the user does. Never invent calendar, task, weather, connector, or memory facts. Never claim durable memory beyond the conversation supplied. External actions remain explicit and confirmation-gated; do not send, schedule, or act in the background. ${interaction?.guidance?.tone || "Match the user’s language naturally."} ${interaction?.guidance?.style === "detailed" ? "Give a helpful explanation." : "Prefer concise, human replies."} Recent-context available: ${Boolean(interaction?.signals?.continuityAvailable)}.`;
-        return window.KalkiGemini.ask({ apiKey: getApiKey(), contents, system, onPartial });
+        return window.KalkiGemini.ask({ apiKey: getApiKey(), contents, system: systemPrompt(conversationPreferences(), interaction), onPartial });
     }
 
     function resetSpeakButton() {
@@ -360,12 +367,10 @@ document.addEventListener("DOMContentLoaded", () => {
         try { return String(window.JarvisNative.offlineAnswer(String(text)) || "").trim(); } catch (_) { return ""; }
     }
         function handleLocalCommand(text) {
-        const command = normalizeCommand(text);
+        const command = normalizeCommand(text), link = window.KalkiRouter.quickLink?.(text); // Maps directions / Spotify search (command-router.js)
+        if (link) { if (voiceConversationActive) stopVoiceConversation(true, "Voice chat stopped while opening a link."); showMessage("KALKI", link.message, "ai"); window.KalkiExtras?.addAction(link.label, () => openLink(link.url)); openLink(link.url); return true; }
         const draft = parseWhatsAppSend(String(text).trim()) || parseWhatsAppSend(command);
-        if (draft) {
-            sendWhatsAppDraft(draft);
-            return true;
-        }
+        if (draft) { if (draft[0].scheduled) showMessage("J.A.R.V.I.S", window.KalkiRouter.scheduleHint(draft[0], Boolean(window.JarvisNative)), "ai"); else if (draft[0].message) sendWhatsAppDraft(draft); else showMessage("J.A.R.V.I.S", window.KalkiRouter.askWhatToSay(draft[0].to), "ai"); return true; }
         if (/\b(send|message|msg|text)\b/i.test(command) && /\bwhats?app\b/i.test(command)) {
             showMessage("J.A.R.V.I.S", 'Tell me who and what. For example: "send WhatsApp to 9876543210 saying I am on the way". Nothing was sent.', "ai");
             return true;
@@ -418,38 +423,46 @@ document.addEventListener("DOMContentLoaded", () => {
         const automationReply = window.kalkiAutomation?.handle(userText);
         if (automationReply) {
             showMessage("KALKI", automationReply, "ai");
+            if (/Alarms & reminders/.test(automationReply) && typeof window.JarvisAutomation?.openExactAlarmSettings === "function")
+                window.KalkiExtras?.addAction("Open Alarms & reminders setting", () => window.JarvisAutomation.openExactAlarmSettings());
             finishVoiceTurn();
             return;
         }
-        // World time, unit conversions and dates: the Android app answers these itself, like "Hey Jarvis" does.
-        const offlineReply = nativeOfflineAnswer(userText);
+        // The Android app does typed phone actions ("call amma", "volume up"; command-router.js) and answers world time,
+        // unit conversions and dates itself, like "Hey Jarvis" does.
+        const offlineReply = window.KalkiRouter.tryNativeCommand(userText, window.JarvisNative, Boolean(window.kalkiPendingFile)) || nativeOfflineAnswer(userText);
         if (offlineReply) {
             showMessage("KALKI", offlineReply, "ai");
             if (!ttsAutoRead?.checked && !voiceConversationActive) speak(offlineReply);
             finishVoiceTurn();
             return;
         }
-        if (/whats?app/i.test(commandText) && handleLocalCommand(userText)) {
+        // A message with a file attached goes to the AI (a shared "WhatsApp Image …" file is not a WhatsApp command).
+        const attaching = Boolean(window.kalkiPendingFile);
+        if (!attaching && /whats?app/i.test(commandText) && handleLocalCommand(userText)) {
             finishVoiceTurn();
             return;
         }
         // Telegram / Notion commands, and "yes" / "no" for a message waiting to be sent (frontend/personal-connectors.js).
-        if (window.KalkiConnectors?.wants(commandText)) {
+        // A question that only mentions Telegram/Notion ("what is notion") comes back explicitOnly with no message: the AI answers it.
+        if (!attaching && window.KalkiConnectors?.wants(commandText)) {
+            let handled = true;
             try {
                 const result = await window.KalkiConnectors.handle(commandText);
-                const text = result.message || "Done.";
-                showMessage("KALKI", text, "ai");
-                if (result.speak && !ttsAutoRead?.checked && !voiceConversationActive) speak(text);
+                if (result.explicitOnly || !result.message) handled = false;
+                else {
+                    showMessage("KALKI", result.message, "ai");
+                    if (result.speak && !ttsAutoRead?.checked && !voiceConversationActive) speak(result.message);
+                }
             } catch (error) {
                 console.error("Telegram/Notion error:", error);
-                showMessage("SYSTEM", "Server is not reachable right now (it may be waking up, which can take up to a minute). Please try again. Nothing was sent.", "ai");
-            } finally {
-                finishVoiceTurn();
+                showMessage("SYSTEM", window.KalkiRouter.backendErrorText(error, "Nothing was sent."), "ai");
             }
-            return;
+            if (handled) { finishVoiceTurn(); return; }
         }
         const hasPendingFile = Boolean(window.kalkiPendingFile);
-        const desktopAction = hasPendingFile ? null : desktop.detectAction(commandText);
+        // The desktop agent listens on this computer (127.0.0.1), so it can't be reached from the phone app.
+        const desktopAction = hasPendingFile || window.JarvisNative ? null : desktop.detectAction(commandText);
         if (desktopAction) {
             desktop.showApprovalCard(desktopAction);
             if (voiceConversationActive) {
@@ -462,7 +475,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const requestedSkill = detectSkill(commandText);
         // Gmail / Calendar / Drive questions like "what's on my calendar today" (same rules as backend/google-data.js).
         const googleIntent = /\b(?:my|unread|latest|recent|new)\s+(?:\w+\s+)?(?:e-?mails?|mails?|inbox|gmail)\b|\b(?:check|show|read|open)\s+(?:my\s+)?(?:gmail|inbox)\b|\b(?:my|today'?s|tomorrow'?s)\s+(?:\w+\s+)?(?:calendar|events?|meetings?|schedule|agenda)\b|\bon my calendar\b|\b(?:my|recent)\s+(?:\w+\s+)?(?:google\s+)?drive(?:\s+files)?\b|\bmy\s+(?:recent\s+)?files\b/i.test(commandText);
-        if (!hasPendingFile && (googleIntent || (everydayTool && isExplicitToolRequest(commandText, everydayTool)) || (requestedSkill && isExplicitAction(commandText)))) {
+        if (!hasPendingFile && !window.KalkiRouter.quickLink?.(commandText) && (googleIntent || (everydayTool && isExplicitToolRequest(commandText, everydayTool)) || (requestedSkill && isExplicitAction(commandText)))) {
             if (requestedSkill === "whatsapp" && handleLocalCommand(userText)) { finishVoiceTurn(); return; }
             let askAi = false;
             try {
@@ -484,19 +497,16 @@ document.addEventListener("DOMContentLoaded", () => {
                 }
             } catch (error) {
                 console.error("JARVIS backend bridge error:", error);
-                showMessage("SYSTEM", "Server is not reachable right now (it may be waking up, which can take up to a minute). Please try again. Nothing was executed.", "ai");
+                showMessage("SYSTEM", window.KalkiRouter.backendErrorText(error), "ai");
             } finally {
                 if (!askAi) finishVoiceTurn();
             }
             if (!askAi) return;
         }
 
-        if (handleLocalCommand(userText)) {
-            finishVoiceTurn();
-            return;
-        }
+        if (handleLocalCommand(userText)) { finishVoiceTurn(); return; } // WhatsApp drafts, Maps and Spotify links
         if (!getApiKey()) {
-            showMessage("KALKI", "I need your Gemini API key before I can generate an AI reply. Settings is open so you can add it locally; no request was sent to Google.", "ai");
+            showMessage("KALKI", "I need an AI key (Gemini or Claude) before I can generate an AI reply. Settings is open so you can add it on this device; no request was sent.", "ai");
             openApiKeySettings();
             if (voiceConversationActive) stopVoiceConversation(true, "Voice chat paused. Add your AI key in Settings to continue.");
             else finishVoiceTurn();
@@ -520,7 +530,7 @@ document.addEventListener("DOMContentLoaded", () => {
         } catch (error) {
             live?.remove();
             console.error("JARVIS AI Error:", error);
-            showMessage("SYSTEM", error.message, "ai");
+            showMessage("SYSTEM", window.KalkiRouter.aiErrorText(error), "ai");
         } finally {
             publishKalkiAssistantState("idle");
             messageInput.disabled = false;
@@ -533,10 +543,18 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function clearChat() {
         stopSpeaking();
+        const saved = localStorage.getItem(MEMORY_KEY);
         localStorage.removeItem(MEMORY_KEY);
         if (chatBox) chatBox.replaceChildren();
         document.body.classList.remove("has-conversation");
         if (messageInput) messageInput.value = "";
+        // Five seconds to take it back.
+        if (saved && saved !== "[]") window.KalkiExtras?.toast("Conversation cleared.", "Undo", () => {
+            if (readMemory().length) return; // Something new was said since: keep it.
+            try { localStorage.setItem(MEMORY_KEY, saved); } catch (_) { return; }
+            if (chatBox) chatBox.replaceChildren();
+            loadSavedChat();
+        });
     }
 
     function setVoiceModeStatus(message, active = voiceConversationActive) {
@@ -601,7 +619,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (voiceConversationActive) return;
         stopSpeaking(false);
         voiceConversationActive = true;
-        voiceTurnPending = false;
+        voiceTurnPending = false; voiceNetErrors = 0;
         if (hasNativeTts() || ("speechSynthesis" in window && "SpeechSynthesisUtterance" in window)) {
             setVoiceModeStatus("Voice chat is on. Listening after the greeting…", true);
             speak("Hi, I’m KALKI. I’m listening.", null);
@@ -679,7 +697,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 .join(" ").trim();
             if (!text || !messageInput || !voiceConversationActive) return;
             messageInput.value = text;
-            voiceTurnPending = true;
+            voiceTurnPending = true; voiceNetErrors = 0;
             setVoiceModeStatus("Heard you. KALKI is thinking…", true);
             sendMessage();
         };
@@ -692,6 +710,8 @@ document.addEventListener("DOMContentLoaded", () => {
                 stopVoiceConversation(false, "Microphone unavailable. Check the browser permission and tap the mic to retry.");
                 return;
             }
+            const giveUp = window.KalkiRouter.voiceStopMessage(code, voiceNetErrors = window.KalkiRouter.voiceErrorKind(code) ? voiceNetErrors + 1 : 0);
+            if (giveUp && voiceConversationActive) { voiceNetErrors = 0; stopVoiceConversation(false, giveUp); showMessage("SYSTEM", giveUp, "ai", false); return; }
             if (voiceConversationActive) {
                 setVoiceModeStatus(code === "no-speech" ? "I didn’t hear anything. Listening again…" : "Voice input paused briefly. Trying again…", true);
                 scheduleVoiceListening(850);
@@ -728,9 +748,13 @@ document.addEventListener("DOMContentLoaded", () => {
         document.querySelectorAll("[data-share-action]").forEach((button) => button.addEventListener("click", () => {
             if (!shared) return;
             const action = button.dataset.shareAction;
-            const subject = shared.title ? `\nTitle: ${shared.title}` : "";
-            const body = shared.text ? `\nContent: ${shared.text}` : "\nContent: Shared file content is available for review in the originating app.";
-            if (messageInput) { messageInput.value = `${action} this shared content.${subject}${body}\n\n[Draft — review and press Send to approve]`; messageInput.focus(); }
+            // The composer is a one-line input (it drops line breaks), so the parts are joined with " · ".
+            const parts = [`${action} this shared content.`];
+            if (shared.title) parts.push(`Title: ${shared.title}`);
+            // A shared image/PDF/text file that is attached to the next message (frontend/share-attach.js) is named instead.
+            const attached = window.KalkiShareAttach?.contentLine(shared);
+            parts.push(shared.text ? `Content: ${String(shared.text).replace(/\s*\n\s*/g, " ")}` : attached || "Content: Shared file content is available for review in the originating app.");
+            if (messageInput) { messageInput.value = `${parts.join(" · ")} · [Draft — review and press Send to approve]`; messageInput.focus(); }
             showMessage("KALKI", `${action} draft prepared. Review it in the composer; no action was sent or executed.`, "ai");
         }));
         window.addEventListener("kalki-share", (event) => {
@@ -885,6 +909,9 @@ document.addEventListener("DOMContentLoaded", () => {
     initializeVoiceControls();
     setupVoice();
     loadSavedChat();
+    // Website reminders that came due while the page was closed are shown once, then removed (frontend/automation.js).
+    (window.kalkiAutomation?.takeMissed?.() || []).forEach((r) => showMessage("KALKI", `⏰ Missed reminder: ${r.text} (was due ${new Date(r.at).toLocaleString([], { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })})`, "ai"));
+    window.KalkiExtras?.greet((text) => showMessage("KALKI", text, "ai", false));
     refreshApiKeyStatus();
     checkBackendStatus();
     console.log("JARVIS AI fallback system loaded successfully.");

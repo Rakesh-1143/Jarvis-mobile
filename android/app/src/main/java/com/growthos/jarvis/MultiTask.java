@@ -32,6 +32,9 @@ final class MultiTask {
 
     /** "turn on wifi and bluetooth": the second job borrows the first one's verb. */
     private static final Pattern VERB = Pattern.compile("^(turn on|turn off|switch on|switch off|open|close|call|increase|decrease|play|search|set)\\b");
+    /** A verb alone, with nothing to act on: "play" from "play | phir | se ud chala". */
+    private static final Pattern BARE_VERB = Pattern.compile("^(?:play|open|launch|call|dial|ring|search|find|send|message|text|whatsapp|set|start"
+            + "|turn on|turn off|switch on|switch off|turn|switch|put|show|remind|add|chalao|lagao|karo|kar do)$");
     private static final Pattern TO_ME = Pattern.compile("^(?:me|us|myself)\\b.*");
     /** How a new job starts. After a job with the user's own words, anything else is still those words. */
     private static final String VERBS = "turn|switch|open|launch|close|call|dial|ring|set|play|search|find|send|message|text|whatsapp|"
@@ -46,24 +49,49 @@ final class MultiTask {
         if (text == null) return none;
         String t = text.toLowerCase(Locale.ROOT).replaceAll("[.!?]+", " ").replaceAll("\\s+", " ").trim()
                 .replaceFirst("^(?:hey\\s+|ok\\s+|okay\\s+)?(?:jarvis|kalki)\\s*,?\\s+", "");
+        t = Voice13.copyPaste(t);
+        t = Voice13.moveAlarm(t); // "move my 6 am alarm to 7": delete it, then set the new one // "copy this and paste it in whatsapp": copy, open WhatsApp, paste
         VoiceCommand whole = VoiceCommand.parse(t);
+        if (whole.type == VoiceCommand.Type.SEND_MESSAGE) { List<String> two = messageThen(t); if (two != null) return two; }
         if (WHOLE.contains(whole.type)) return none;
-        String[] raw = VoiceCommand.STEP_SPLIT.split(t);
-        if (raw.length < 2) return none;
+        // English "and / then / ,", Hindi "aur / phir", Telugu "chesi / tarvata": each joining word is kept for the
+        // words that go back together ("ravi ko message karo ki main aa raha hoon aur khana lao" stays as said).
+        // "wifi aur bluetooth on karo", "turn wifi and bluetooth off": the on/off said once is for every switch.
+        List<String> raw = ChainSplit.split(ChainSplit.shareTail(t));
+        if (raw.size() < 3) return none;
         List<String> out = new ArrayList<>();
         List<VoiceCommand> kinds = new ArrayList<>();
         String verb = null;
-        for (String r : raw) {
-            String part = r.trim();
+        for (int i = 0; i < raw.size(); i += 2) {
+            String part = raw.get(i).trim();
+            String sep = i == 0 ? " and " : raw.get(i - 1);
             if (part.isEmpty()) continue;
             // "send hi to ravi saying let's meet and have lunch", "search tom and jerry on youtube": still the same job.
             if (!kinds.isEmpty() && FREE_TEXT.contains(kinds.get(kinds.size() - 1).type) && !STARTS_JOB.matcher(part).find()) {
                 int last = out.size() - 1;
-                out.set(last, out.get(last) + " and " + part);
+                out.set(last, ChainSplit.join(out.get(last), sep, part));
                 kinds.set(kinds.size() - 1, read(out.get(last)));
                 continue;
             }
+            String later = Automations.offLater(part, kinds.isEmpty() ? null : kinds.get(kinds.size() - 1)); // "… aur 5 minute baad band karo"
+            if (later != null) part = later;
             VoiceCommand c = read(part);
+            // "amma ki call chesi ravi ki hi ani pampu": "chesi" ("having done") carries the first job's verb "cheyi".
+            if (c.type == VoiceCommand.Type.UNKNOWN && i + 1 < raw.size() && raw.get(i + 1).trim().matches("chesi|chesaka|chesi tarvata")) {
+                VoiceCommand done = read(part + " cheyi");
+                if (done.type != VoiceCommand.Type.UNKNOWN) { part = part + " cheyi"; c = done; }
+            }
+            // "spotify kholo aur arijit ke gaane lagao": songs asked for right after opening a music app play there, not on YouTube.
+            if (c.type == VoiceCommand.Type.SEARCH && c.loose && !kinds.isEmpty()) {
+                String[] there = inMusicApp(part, kinds.get(kinds.size() - 1));
+                if (there != null) { part = there[0]; c = read(part); }
+            }
+            // "youtube kholo aur kesariya chalao", "youtube open chesi kesariya pettu": the song plays in the app just opened
+            // (never "open an app called kesariya").
+            if ((c.type == VoiceCommand.Type.UNKNOWN || c.type == VoiceCommand.Type.OPEN_APP) && !kinds.isEmpty() && PLAY_IT.matcher(part).matches()) {
+                String[] there = inMusicApp(part, kinds.get(kinds.size() - 1), true);
+                if (there != null) { part = there[0]; c = read(part); }
+            }
             if (c.type == VoiceCommand.Type.UNKNOWN && verb != null && part.split(" ").length <= 3 && !STARTS_VERB.matcher(part).find()) {
                 VoiceCommand borrowed = read(verb + " " + part);
                 if (borrowed.type != VoiceCommand.Type.UNKNOWN) { part = verb + " " + part; c = borrowed; }
@@ -71,9 +99,12 @@ final class MultiTask {
             // Still unknown right after a job with the user's own words: it is part of those words.
             if (c.type == VoiceCommand.Type.UNKNOWN && !kinds.isEmpty() && FREE_TEXT.contains(kinds.get(kinds.size() - 1).type)) {
                 int last = out.size() - 1;
-                out.set(last, out.get(last) + " and " + part);
+                out.set(last, ChainSplit.join(out.get(last), sep, part));
                 continue;
             }
+            // "play phir se ud chala", "play fir se", "play aur ek gaana": a verb left with nothing to act on means the joining
+            // word was part of a name or a song, not a second job: the sentence is one job.
+            if (BARE_VERB.matcher(part).matches()) return none;
             Matcher v = VERB.matcher(part);
             if (v.find()) verb = v.group(1);
             out.add(part);
@@ -83,6 +114,45 @@ final class MultiTask {
         for (VoiceCommand k : kinds) if (k.type != VoiceCommand.Type.UNKNOWN) known++;
         if (out.size() < 2 || out.size() > MAX || known < 2) return none;
         return out;
+    }
+
+    /** "ravi ko message karo ki main late hoon aur phir amma ko call karo": a job said after "then", ending in its own verb. */
+    private static final Pattern THEN_JOB = Pattern.compile("^(.+?)\\s+(?:aur phir|aur fir|aur uske baad|uske baad|and then|tarvata|taruvatha|aa tarvata)\\s+"
+            + "(.+?\\s+(?:karo|kar do|kardo|cheyi|cheyyi|chey|lagao|laga do|kholo|chalao|pettu|open cheyi|call cheyi))$");
+    private static final java.util.EnumSet<VoiceCommand.Type> THEN_OK = java.util.EnumSet.of(VoiceCommand.Type.CALL, VoiceCommand.Type.OPEN_APP,
+            VoiceCommand.Type.TOGGLE, VoiceCommand.Type.TORCH, VoiceCommand.Type.ALARM, VoiceCommand.Type.TIMER, VoiceCommand.Type.VOLUME, VoiceCommand.Type.RINGER, VoiceCommand.Type.MEDIA);
+
+    /** {the message, the job after it}, when the words after "then" are a plain phone job; else null (all one message). */
+    static List<String> messageThen(String t) {
+        Matcher m = THEN_JOB.matcher(t);
+        if (!m.matches()) return null;
+        VoiceCommand job = read(m.group(2)), msg = read(m.group(1));
+        if (!THEN_OK.contains(job.type) || job.loose || msg.type != VoiceCommand.Type.SEND_MESSAGE || msg.message == null || msg.message.isEmpty()) return null;
+        List<String> out = new ArrayList<>();
+        out.add(m.group(1));
+        out.add(m.group(2));
+        return out;
+    }
+
+    private static final Pattern MUSIC_APP = Pattern.compile("^(?:spotify|jiosaavn|saavn|gaana|wynk|wynk music|youtube music|yt music|amazon music|apple music)$");
+
+    /** {the words, said in that app} when the step before opened a music app and these words play there; else null. */
+    static String[] inMusicApp(String part, VoiceCommand before) { return inMusicApp(part, before, false); }
+
+    private static final Pattern PLAY_IT = Pattern.compile("^.+\\s+(?:chalao|chala do|chalado|lagao|laga do|bajao|baja do|pettu|pettandi|play karo|play kar do|play cheyi|vinipinchu|vinipinchandi)$");
+
+    /** youTubeToo: the step before may also have opened YouTube ("youtube kholo aur kesariya chalao"). */
+    static String[] inMusicApp(String part, VoiceCommand before, boolean youTubeToo) {
+        if (before == null || before.type != VoiceCommand.Type.OPEN_APP) return null;
+        if (!MUSIC_APP.matcher(before.target).matches() && !(youTubeToo && before.target.equals("youtube"))) return null;
+        String app = before.target;
+        String[] tries = part.matches("^(?:play|search|find|put on)\\b.*") ? new String[]{part + " on " + app}
+                : new String[]{app + " pe " + part, app + " lo " + part};
+        for (String w : tries) {
+            VoiceCommand c = VoiceCommand.parse(w);
+            if (c.type == VoiceCommand.Type.SEARCH && app.equals(c.target) && !c.loose) return new String[]{w};
+        }
+        return null;
     }
 
     /** One part, with "call me later" / "message us" read as not a job of its own. */

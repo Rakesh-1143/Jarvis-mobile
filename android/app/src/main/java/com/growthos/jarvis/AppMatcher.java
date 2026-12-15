@@ -10,15 +10,25 @@ import java.util.Map;
 public final class AppMatcher {
     public static final class App {
         public final String label, packageName;
-        public App(String label, String packageName) { this.label = label; this.packageName = packageName; }
+        /** Contacts only: the kind of number ("mobile", "work", "home", "work mobile", "main", "other"; "" when unknown). */
+        public final String kind;
+        /** Contacts only: the number the owner set as default for this person. */
+        public final boolean primary;
+        /** Contacts only: the name in Latin letters when it is saved in another script ("amma" for अम्मा), else null. */
+        public final String latin;
+        public App(String label, String packageName) { this(label, packageName, "", false, null); }
+        public App(String label, String packageName, String kind, boolean primary, String latin) {
+            this.label = label; this.packageName = packageName; this.kind = kind == null ? "" : kind; this.primary = primary;
+            this.latin = latin == null || latin.isEmpty() ? null : latin;
+        }
     }
 
     /** Spoken words -> common app name. Only used when no installed app matches the words directly. */
     private static final Map<String, String[]> ALIASES = new HashMap<>();
     static {
-        alias("whatsapp", "whatsapp", "whats app", "what's app", "what sap", "watsapp", "whatsup");
+        alias("whatsapp", "whatsapp", "whats app", "what's app", "what sap", "watsapp", "whatsup", "wats app", "watts app", "whats", "what's", "wats", "watts", "whatapp", "what app");
         alias("youtube", "youtube", "you tube", "yt", "videos", "video app");
-        alias("chrome", "chrome", "google chrome", "browser", "internet");
+        alias("chrome", "chrome", "google chrome", "browser", "internet", "chrome browser");
         alias("play store", "play store", "playstore", "google play", "app store");
         alias("maps", "maps", "google maps", "map");
         alias("gallery", "gallery", "photos", "google photos", "pictures");
@@ -38,6 +48,11 @@ public final class AppMatcher {
         alias("chatgpt", "chatgpt", "chat gpt", "chat gbt", "chat gpd");
         alias("yt music", "youtube music", "you tube music", "yt music");
         alias("prime video", "amazon prime", "prime video", "amazon prime video", "prime");
+        // Google Pay is labelled "Google Pay" on some phones and "GPay" on others: try both names.
+        ALIASES.put(norm("g pay"), new String[]{"google pay", "gpay"});
+        ALIASES.put(norm("gpay"), new String[]{"google pay", "gpay"});
+        ALIASES.put(norm("google pay"), new String[]{"google pay", "gpay"});
+        ALIASES.put(norm("tez"), new String[]{"google pay", "gpay"});
     }
     /** Spoken words -> package, learned from use (see Learning). Checked first: the owner's own words win. */
     static volatile Map<String, String> learned = java.util.Collections.emptyMap();
@@ -47,8 +62,30 @@ public final class AppMatcher {
     /** Lowercase, no accents, no punctuation, single spaces. */
     public static String norm(String s) {
         if (s == null) return "";
-        String n = Normalizer.normalize(s, Normalizer.Form.NFD).replaceAll("\\p{M}+", "");
-        return n.toLowerCase(Locale.ROOT).replace("'", "").replaceAll("[^a-z0-9]+", " ").trim();
+        // Matching a name scores every app and contact label several times per command: remembered results and
+        // ready-made patterns keep that from compiling thousands of regular expressions before Jarvis can answer.
+        String done = Norms.DONE.get(s);
+        if (done != null) return done;
+        String n = ascii(s) ? s : Norms.MARKS.matcher(Normalizer.normalize(s, Normalizer.Form.NFD)).replaceAll("");
+        String out = Norms.NOT_WORD.matcher(n.toLowerCase(Locale.ROOT).replace("'", "")).replaceAll(" ").trim();
+        if (Norms.DONE.size() >= NORMED_MAX) Norms.DONE.clear();
+        Norms.DONE.put(s, out);
+        return out;
+    }
+
+    /** In their own class so they are ready when the name list above (built at class load) calls norm(). */
+    private static final class Norms {
+        static final java.util.regex.Pattern MARKS = java.util.regex.Pattern.compile("\\p{M}+");
+        static final java.util.regex.Pattern NOT_WORD = java.util.regex.Pattern.compile("[^a-z0-9]+");
+        /** Labels and spoken words already normalised (bounded: cleared when full). */
+        static final java.util.Map<String, String> DONE = new java.util.concurrent.ConcurrentHashMap<>();
+    }
+    static final int NORMED_MAX = 5000;
+
+    /** Plain ASCII text has no accents for the Unicode decomposition to take off. */
+    private static boolean ascii(String s) {
+        for (int i = 0; i < s.length(); i++) if (s.charAt(i) > 0x7f) return false;
+        return true;
     }
 
     private static String compact(String s) { return norm(s).replace(" ", ""); }
@@ -59,10 +96,13 @@ public final class AppMatcher {
         if (q.isEmpty()) return null;
         String pkg = learned.get(q);
         if (pkg != null) for (App a : apps) if (a.packageName.equals(pkg)) return a;
-        App best = find(q, apps);
-        if (best != null) return best;
         String[] alias = ALIASES.get(q);
-        if (alias != null && (best = find(alias[0], apps)) != null) return best;
+        App best;
+        // A short nickname means its usual app first: "yt" is YouTube, not "YT Music".
+        if (alias != null && q.length() <= 3 && (best = findAny(alias, apps)) != null) return best;
+        best = find(q, apps);
+        if (best != null) return best;
+        if (alias != null && (best = findAny(alias, apps)) != null) return best;
         // Second tries: "my jio" (MyJio: "my" is part of the name), "zee five" (ZEE5),
         // "google keep" / "microsoft teams" (labels often leave the company out: "Keep Notes", "Teams").
         String full = norm(spoken).replaceFirst("\\s+(app|application)$", "");
@@ -71,8 +111,19 @@ public final class AppMatcher {
             if (t.isEmpty() || t.equals(q)) continue;
             if ((best = find(t, apps)) != null) return best;
             alias = ALIASES.get(t);
-            if (alias != null && (best = find(alias[0], apps)) != null) return best;
+            if (alias != null && (best = findAny(alias, apps)) != null) return best;
         }
+        return null;
+    }
+
+    /** Is this a common app name Jarvis knows ("youtube", "insta", "g pay")? For wordings like "go to youtube". */
+    static boolean isKnownApp(String spoken) {
+        String q = norm(spoken);
+        return !q.isEmpty() && (ALIASES.containsKey(q) || learned.containsKey(q));
+    }
+
+    private static App findAny(String[] names, List<App> apps) {
+        for (String n : names) { App a = find(n, apps); if (a != null) return a; }
         return null;
     }
 
@@ -101,7 +152,7 @@ public final class AppMatcher {
             if (!java.util.Arrays.asList(group).contains(q)) continue;
             for (String word : group)
                 for (App p : people)
-                    if ((" " + norm(p.label) + " ").contains(" " + word + " ")) return p;
+                    if ((" " + norm(p.label) + " ").contains(" " + word + " ") || p.latin != null && (" " + norm(p.latin) + " ").contains(" " + word + " ")) return p;
         }
         return null;
     }
@@ -130,8 +181,61 @@ public final class AppMatcher {
         return false;
     }
 
-    /** Best match for a person's name (no app aliases), or null. */
+    /**
+     * Best match for a person's name (no app aliases), or null. "amma mobile", "ravi's work number": the person's number
+     * of that kind; otherwise the number set as default, then a mobile number, then the first one saved.
+     */
     public static App matchName(String spoken, List<App> people) {
+        String[] k = splitKind(spoken);
+        App whole = matchPlain(spoken, people);
+        // A contact really saved as "Priya Office" keeps its own entry.
+        if (k == null || whole != null && scoreApp(cleanName(spoken), whole) == 100) return whole == null ? null : bestNumber(whole, people, "");
+        App a = matchPlain(k[0], people);
+        return a != null ? bestNumber(a, people, k[1]) : whole == null ? null : bestNumber(whole, people, "");
+    }
+
+    private static final java.util.regex.Pattern KIND = java.util.regex.Pattern.compile(
+            "^(.+?)\\s+(?:(?:on|at)\\s+(?:his|her|their|the)\\s+)?(mobile|cell|cellphone|cell phone|work|office|home|landline)(?:\\s+(?:number|no|phone))?$");
+
+    /** "amma mobile" / "ravi's office number" → {"amma", "mobile"}, {"ravi", "work"}; null when no kind is named. */
+    static String[] splitKind(String spoken) {
+        if (spoken == null) return null;
+        String t = norm(spoken.replaceAll("(?i)(\\p{L})['\u2019]s\\b", "$1"));
+        java.util.regex.Matcher m = KIND.matcher(t);
+        if (!m.matches() || m.group(1).trim().matches("(?:my|the|his|her|their|to|call)?")) return null;
+        String w = m.group(2);
+        return new String[]{m.group(1).trim(), w.startsWith("cell") || w.equals("mobile") ? "mobile" : w.equals("office") || w.equals("work") ? "work" : "home"};
+    }
+
+    /**
+     * Among the numbers saved for the same person as {@code a}: the one of the kind asked for, else the default number,
+     * else a mobile number, else {@code a} itself (the first one saved).
+     */
+    static App bestNumber(App a, List<App> people, String kind) {
+        App best = a; int bestRank = rank(a, kind);
+        String who = person(a);
+        for (App p : people) if (p != a && person(p).equals(who) && rank(p, kind) > bestRank) { best = p; bestRank = rank(p, kind); }
+        return best;
+    }
+
+    private static int rank(App p, String kind) {
+        return (!kind.isEmpty() && p.kind.contains(kind) ? 8 : 0) + (p.primary ? 4 : 0) + ("mobile".equals(p.kind) ? 2 : p.kind.contains("mobile") ? 1 : 0);
+    }
+
+    /** One person's entries share this (any script; "Suresh" and "suresh" are one person). */
+    private static String person(App a) { return a.label == null ? "" : a.label.trim().toLowerCase(Locale.ROOT); }
+
+    private static String cleanName(String spoken) {
+        return norm(spoken).replaceFirst("^(the|my|to|tu|two|too)\\s+", "").replaceFirst("\\s+(garu|gaaru|ji|sir)$", "");
+    }
+
+    /** How well q names this entry, by its label or by its Latin spelling. */
+    private static int scoreApp(String q, App a) {
+        int s = score(q, a.label);
+        return a.latin == null || s == 100 ? s : Math.max(s, score(q, a.latin));
+    }
+
+    private static App matchPlain(String spoken, List<App> people) {
         String q = norm(spoken).replaceFirst("^(the|my|to|tu|two|too)\\s+", "").replaceFirst("\\s+(garu|gaaru|ji|sir)$", "");
         if (q.isEmpty()) return null;
         App a = find(q, people);
@@ -153,7 +257,7 @@ public final class AppMatcher {
     private static App find(String q, List<App> apps) {
         App best = null; int bestScore = 0;
         for (App a : apps) {
-            int score = score(q, a.label);
+            int score = scoreApp(q, a);
             // Prefer shorter labels on ties ("Maps" over "Maps Go").
             if (score > bestScore || score == bestScore && score > 0 && best != null && a.label.length() < best.label.length()) { best = a; bestScore = score; }
         }
@@ -182,26 +286,81 @@ public final class AppMatcher {
     public static List<App> sameNameChoices(String spoken, List<App> people) {
         List<App> out = new java.util.ArrayList<>();
         if (spoken == null || people == null) return out;
-        String q = norm(spoken).replaceFirst("^(the|my|to|tu|two|too)\\s+", "").replaceFirst("\\s+(garu|gaaru|ji|sir)$", "");
+        String q = cleanName(spoken), kind = "";
+        String[] k = splitKind(spoken);
+        if (k != null) {
+            boolean exact = false;
+            for (App a : people) exact |= scoreApp(q, a) == 100;
+            if (!exact) { q = cleanName(k[0]); kind = k[1]; }
+        }
         if (q.isEmpty() || isRelation(q)) return out;
         int best = 0;
-        for (App a : people) best = Math.max(best, score(q, a.label));
+        for (App a : people) best = Math.max(best, scoreApp(q, a));
         if (best == 0 || best == 100) return out;
         java.util.Set<String> seen = new java.util.HashSet<>();
         for (App a : people) {
-            // The same person saved twice (two numbers, one name) is no real choice.
-            if (score(q, a.label) == best && seen.add(norm(a.label))) out.add(a);
+            // The same person saved twice (two numbers, one name) is no real choice: offer their best number once.
+            if (scoreApp(q, a) == best && seen.add(person(a))) out.add(bestNumber(a, people, kind));
         }
-        if (out.size() < 2) { out.clear(); return out; }
+        if (out.size() < 2) {
+            out.clear();
+            return best < FUZZY ? closeChoices(q, kind, people) : out;
+        }
         out.sort((x, y) -> Integer.compare(x.label.length(), y.label.length()));
         return out.size() > 3 ? new java.util.ArrayList<>(out.subList(0, 3)) : out;
     }
 
+    /** Scores below this only mean "spelled or sounding a bit like it" (no exact, prefix or whole-word match). */
+    static final int FUZZY = 65;
+    /** Two misheard-name guesses this close in how they sound are a coin toss: ask rather than ring the wrong person. */
+    static final double CLOSE_GAP = 0.05;
+
+    /**
+     * No contact really has the spoken name, only names that sound a bit like it, and two or more sound about as
+     * close: "call rajesh" with Rakesh and Ramesh Babu saved gives both (best first), so Jarvis asks "did you mean"
+     * instead of calling Rakesh. Empty when one is clearly closer: that one goes straight through.
+     */
+    private static List<App> closeChoices(String q, String kind, List<App> people) {
+        java.util.Map<String, App> byPerson = new java.util.LinkedHashMap<>();
+        java.util.Map<String, Double> how = new java.util.HashMap<>();
+        for (App a : people) {
+            if (scoreApp(q, a) == 0) continue;
+            double c = NameSuggest.closeness(q, a.label);
+            if (a.latin != null) c = Math.max(c, NameSuggest.closeness(q, a.latin));
+            String who = person(a);
+            if (c > 0 && (!how.containsKey(who) || how.get(who) < c)) { how.put(who, c); byPerson.put(who, a); }
+        }
+        List<App> out = new java.util.ArrayList<>();
+        if (how.size() < 2) return out;
+        double top = java.util.Collections.max(how.values());
+        List<String> keys = new java.util.ArrayList<>(how.keySet());
+        keys.sort((x, y) -> Double.compare(how.get(y), how.get(x)));
+        for (String k : keys) if (top - how.get(k) < CLOSE_GAP && out.size() < 3) out.add(bestNumber(byPerson.get(k), people, kind));
+        if (out.size() < 2) out.clear();
+        return out;
+    }
+
     /** "Boss, I have 2 contacts called Ravi: Ravi Kumar or Ravi Teja? Say the name, or first or second." */
     static String whichOne(String spoken, List<App> choices) {
+        if (!choices.isEmpty() && notNamed(spoken, choices)) {
+            // Only look-alikes ("rajesh": Rakesh or Ramesh Babu): saying "2 contacts called rajesh" would be wrong.
+            List<String> labels = new java.util.ArrayList<>();
+            for (App a : choices) labels.add(a.label);
+            return NameSuggest.ask(spoken.trim(), labels);
+        }
         StringBuilder b = new StringBuilder("Boss, I have ").append(choices.size()).append(" contacts called ").append(spoken.trim()).append(": ");
         for (int i = 0; i < choices.size(); i++) b.append(i == 0 ? "" : i == choices.size() - 1 ? " or " : ", ").append(choices.get(i).label);
         return b.append("? Say the name, or say ").append(choices.size() == 2 ? "first or second." : "first, second or third.").toString();
+    }
+
+    /** True when none of the choices really carries the spoken name (each only spelled or sounding like it). */
+    static boolean notNamed(String spoken, List<App> choices) {
+        if (spoken == null) return false;
+        String q = cleanName(spoken);
+        String[] k = splitKind(spoken);
+        String q2 = k == null ? q : cleanName(k[0]);
+        for (App a : choices) if (scoreApp(q, a) >= FUZZY || scoreApp(q2, a) >= FUZZY) return false;
+        return true;
     }
 
     /**
