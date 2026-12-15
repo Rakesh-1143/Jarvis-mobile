@@ -892,5 +892,7 @@ public class RoundFifteenTest {
         assertTrue(PhoneStatus14.ipWords("192.168.1.7").contains("192.168.1.7"));
         assertTrue(PhoneStatus14.ipWords(null).contains("not on a network"));
         assertEquals(VoiceCommand.Type.UNKNOWN, p("ship my order").type);
+        for (String w : new String[]{"phone ko vibrate pe dalo", "vibrate pe dalo"}) assertEquals(w, VoiceCommand.Type.RINGER, p(w).type);
+        for (String w : new String[]{"mute media", "mute the media volume"}) assertEquals(w, VoiceCommand.Type.VOLUME_SET, p(w).type);
     }
 }
