@@ -77,6 +77,8 @@ final class Hindi14 {
             {"^koi\\s+(?:accha|acha|achha|badhiya|mast|bhi)\\s+(?:gaana|gana|song|music)\\s+(?:chalao|chala do|bajao|baja do|lagao|laga do|sunao)$|^(?:edaina|emaina)\\s+(?:paata|pata|song)\\s+(?:pettu|vinipinchu|play cheyi)$", "play something"},
             {"^(?:aaj\\s+ki\\s+)?(?:khabar|khabarein|khabren|samachar|news)\\s+(?:sunao|suna do|batao|bata do|padho)$|^aaj\\s+ki\\s+(?:khabar|khabarein|samachar|news)$|^(?:vaarthalu|varthalu|news)\\s+(?:cheppu|vinipinchu|chaduvu)$", "tell me the news"},
             {"^(wifi|wi fi|bluetooth)\\s+(?:se\\s+)?(?:connect|jod)\\s+(?:karo|kar do|kardo|cheyi|cheyyi)$", "open $1 settings"},
+            {"^(?:ek\\s+|koi\\s+)?(?:fun\\s+|interesting\\s+)?fact\\s+(?:sunao|suna do|batao|bata do)$", "tell me a fun fact"},
+            {"^(?:ek\\s+|koi\\s+)?(?:motivational\\s+|achha\\s+|accha\\s+)?(?:quote|thought|suvichar)\\s+(?:sunao|suna do|batao|bata do)$", "tell me a quote"},
             {"^(?:ek\\s+|koi\\s+)?(?:joke|chutkula|chutkule)\\s+(?:sunao|suna do|batao|bata do|cheppu)$", "tell me a joke"},
             {"^(?:ek\\s+|meri\\s+ek\\s+)?(?:photo|foto|pic|picture|tasveer)\\s+(?:kheecho|kheencho|khicho|khinch lo|kheench lo|kheench do|khich lo|le lo|lo|click karo|teesko|tiyi|teeyi)$", "take a photo"},
             {"^(?:ek\\s+)?selfie\\s+(?:le lo|kheecho|khicho|click karo|teesko|tiyi|teeyi)$", "take a selfie"},

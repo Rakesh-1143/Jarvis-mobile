@@ -119,6 +119,7 @@ final class Moto14 {
         String[] sos = EmergencyDial.parse(t); if (sos != null) return sos; // "call an ambulance", "police ko call karo": the dialer at once
         String[] busy = BusyReply.parse(t); if (busy != null) return busy; // "reject and send a message", "busy hoon bolo"
         String[] lang = AnswerLanguage.parse(t); if (lang != null) return lang; // "speak in hindi", "telugu lo matladu"
+        String[] fq = FactsAndQuotes.parse(t); if (fq != null) return fq; // "tell me a fun fact", "quote of the day" (no internet needed)
         String[] joke = Jokes.parse(t); if (joke != null) return joke; // "tell me a joke", "ek joke sunao" (no internet needed)
         String[] free = FreeAnswers.parse(t); if (free != null) return free; // "meaning of serendipity", "100 dollars in rupees", "bitcoin price", "generate a password"
         String[] gst = Gst.parse(t); if (gst != null) return gst; // "18% gst on 5000", "5900 including 18 gst"
@@ -201,6 +202,8 @@ final class Moto14 {
         if (what.equals("place")) { s.remember(heard, "place reminder: needs a time"); s.say(PlaceReminder.words(payload), done); return; }
         if (what.equals("data")) { DataUsage.run(s, heard, payload, done); return; }
         if (what.equals("usage")) { AppUsage.run(s, heard, payload, done); return; }
+        if (what.equals("fact")) { s.remember(heard, "a fun fact"); s.say(FactsAndQuotes.fact(), done); return; }
+        if (what.equals("quote")) { s.remember(heard, "a quote"); s.say(FactsAndQuotes.quote(), done); return; }
         if (what.equals("joke")) { s.remember(heard, "a joke"); s.say(Jokes.next(), done); return; }
         if (what.equals("gst")) { s.remember(heard, "gst sum"); s.say(Gst.answer(payload), done); return; }
         if (what.equals("numsend")) { ContactNumber.send(s, heard, payload, done); return; }
