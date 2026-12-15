@@ -320,6 +320,8 @@ final class Phrasings {
             {"^(?:turn|switch)\\s+(on|off)\\s+(?:the\\s+)?caption$", "turn $1 captions"},
             {"^(?:do i have|have i got|is there|are there)\\s+(?:anything|something|any\\s+(?:meetings?|plans|events))(?:\\s+(?:planned|on|scheduled))?\\s+(today|tomorrow)$|^(?:am i|are we)\\s+(?:busy|free)\\s+(today|tomorrow)$", "what's on my calendar $1$2"},
             {"^(?:post|put|add|upload)\\s+(?:a\\s+|my\\s+)?(?:new\\s+)?(?:whatsapp\\s+)?status(?:\\s+(?:on|in)\\s+whatsapp)?$|^(?:check|see|show|view|watch)\\s+(?:my\\s+|the\\s+)?(?:whatsapp\\s+status(?:es)?|status(?:es)?\\s+(?:on|in)\\s+whatsapp)$", "open whatsapp status"},
+            {"^my\\s+(?!name\\b)([a-z]+(?:'s)?(?:\\s+[a-z]+(?:'s)?)?)\\s+(name|birthday|anniversary|blood group|favou?rite colou?r|favou?rite food)\\s+is\\s+([a-z0-9 ]{2,40})$", "remember that my $1 $2 is $3"},
+            {"^(?:from now on|henceforth|always|you can|you should)\\s*,?\\s+call me\\s+([a-z ]{2,20})$", "call me $1"},
             {"^who won\\s+(?:the\\s+|today's\\s+|yesterday's\\s+|last night's\\s+)?(cricket\\s+|ipl\\s+|india\\s+)?match\\s*(today|yesterday|last night)?$", "search for who won the $1match $2"},
             {"^(?:what(?:'s| is)\\s+(?:the\\s+)?)?(?:live\\s+)?score\\s+(?:of\\s+)?(?:the\\s+|today's\\s+)?(?:cricket\\s+|ipl\\s+|india\\s+)?match$|^(?:who is winning|who's winning)\\s+(?:the\\s+|today's\\s+)?(?:cricket\\s+|ipl\\s+|india\\s+)?match$|^(?:match|cricket)\\s+(?:ka\\s+)?score\\s+(?:kya|batao|cheppu|entha)\\s*(?:hai)?$", "search for cricket score today"},
             {"^(?:where(?:'s| is)\\s+my\\s+train|(?:live\\s+)?train\\s+(?:running\\s+)?status|(?:check\\s+)?(?:the\\s+)?running\\s+status\\s+of\\s+my\\s+train)$", "search for live train running status"},

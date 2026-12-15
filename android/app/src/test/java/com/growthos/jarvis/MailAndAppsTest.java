@@ -23,4 +23,11 @@ public class MailAndAppsTest {
         assertEquals("OPEN_APP|whatsapp status|", p("post a status on whatsapp"));
         assertEquals("OPEN_APP|whatsapp status|", p("check my whatsapp status"));
     }
+
+    @Test public void factsAboutPeopleAndWhatToCallMe() {
+        assertEquals("REMEMBER||my wife's name is priya", p("my wife's name is priya"));
+        assertEquals("REMEMBER||my mom's birthday is 5 march", p("my mom's birthday is 5 march"));
+        assertEquals("SET_NAME|ali|", p("my name is ali"));
+        assertEquals("SET_NAME|sir|", p("from now on call me sir"));
+    }
 }
