@@ -83,7 +83,7 @@ public final class ReminderReceiver extends BroadcastReceiver {
         int notif = id.hashCode();
         Notification n = new Notification.Builder(c, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_popup_reminder)
-            .setContentTitle("none".equals(repeat) ? "KALKI reminder" : "KALKI routine (" + repeat + ")")
+            .setContentTitle("none".equals(repeat) ? "KALKI reminder" : "KALKI routine (" + (Intervals.minutes(repeat) > 0 ? Intervals.name(Intervals.minutes(repeat)) : repeat) + ")")
             .setContentText(text + late).setStyle(new Notification.BigTextStyle().bigText(text + late))
             .setCategory(Notification.CATEGORY_REMINDER).setAutoCancel(true).setContentIntent(tap)
             .addAction(new Notification.Action.Builder(null, "Snooze 10 min", buttonIntent(c, ACTION_SNOOZE, id, text, notif)).build())

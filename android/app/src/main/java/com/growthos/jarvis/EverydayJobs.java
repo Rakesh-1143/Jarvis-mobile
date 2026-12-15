@@ -31,6 +31,7 @@ final class EverydayJobs {
         if (!isRound12(t)) return false;
         try {
             if (t.startsWith("fun:")) FunVoiceJobs.run(s, heard, t, msg, done);
+            else if (t.startsWith("handy:every:") && Intervals.save(s, heard, t.substring(12), msg, done)) { /* saved and said */ }
             else if (t.startsWith("handy:")) { s.remember(heard, t.substring(6)); s.say(HandyVoice.answer(c.target, c.message), done); }
             else if (t.startsWith("daily12:")) Daily12Jobs.run(s, heard, t, done);
             else if (t.startsWith("voice13:")) Voice13.run(s, heard, t, msg, done);
