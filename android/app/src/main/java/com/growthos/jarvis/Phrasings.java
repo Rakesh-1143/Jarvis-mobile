@@ -292,6 +292,9 @@ final class Phrasings {
             {"^ghar\\s+le\\s+chalo$|^mujhe\\s+ghar\\s+(?:jana|jaana)\\s+hai$|^(?:naaku|nenu)\\s+intiki\\s+(?:vellali|vellaali)$", "navigate to home"},
             {"^mujhe\\s+(.{2,30}?)\\s+(?:jana|jaana)\\s+hai\\s+(?:ek\\s+)?(?:cab|taxi|auto|gaadi)\\s+(?:book\\s+karo|book\\s+kar\\s+do|bulao|mangao)$", "book a cab to $1"},
             {"^mujhe\\s+(?!kuch\\b|bahar\\b|kahin\\b)(.{2,30}?)\\s+(?:jana|jaana)\\s+hai$", "navigate to $1"},
+            // "open X and do Y" that is one job in X ("open the calculator and add 25 and 30", "open swiggy and order biryani"); MultiTask keeps it whole.
+            {"^open\\s+(?:the\\s+)?(?:calculator|calc)\\s+(?:app\\s+)?and\\s+((?:add|calculate|multiply|divide|subtract)\\b.+|(?:what(?:'s| is)\\s+)?\\d.+)$", "$1"},
+            {"^open\\s+(swiggy|zomato|zepto|blinkit|instamart|bigbasket|big basket|amazon|flipkart|myntra|meesho|nykaa|ajio|jiomart|dmart)\\s+(?:app\\s+)?and\\s+(?:order|buy|get|search(?:\\s+for)?|find|look\\s+for)\\s+(?:some\\s+|a\\s+|an\\s+)?(.+)$", "order $2 on $1"},
             {"^(?:make|take|write|add)\\s+a\\s+note\\s+to\\s+(?!my\\b|the\\b|list\\b)(.+)$", "take a note $1"}};
     private static final Pattern[] PATTERNS = new Pattern[RULES.length];
     static { for (int i = 0; i < RULES.length; i++) PATTERNS[i] = Pattern.compile(RULES[i][0]); }
