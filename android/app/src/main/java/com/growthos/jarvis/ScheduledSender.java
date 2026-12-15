@@ -65,13 +65,19 @@ final class ScheduledSender {
     // ---------- saving ----------
 
     /** Saves and schedules it. The result has "exact" = false when Android may run it a few minutes late. */
-    static JSONObject save(Context c, String to, String number, String pkg, String text, long at) throws Exception {
+    static JSONObject save(Context c, String to, String number, String pkg, String text, long at) throws Exception { return save(c, to, number, pkg, text, at, null); }
+
+    /** every: a {@link RepeatingMessages} spec ("daily 09:00") for a message that repeats, else null. */
+    static JSONObject save(Context c, String to, String number, String pkg, String text, long at, String every) throws Exception {
         long now = System.currentTimeMillis();
         JSONObject r = new JSONObject().put("id", "wa-" + now).put("kind", ScheduledMessages.KIND)
                 .put("text", "WhatsApp to " + to + ": " + text).put("to", to).put("number", number).put("pkg", pkg)
                 .put("message", text).put("at", at).put("repeat", "none").put("createdAt", now);
+        // "repeat" stays "none": AutomationStore's own daily/weekly stepping must not touch it; the next one is saved when it fires.
+        if (RepeatingMessages.isRepeat(every)) r.put("every", every).put("series", r.optString("id"));
         boolean exact = AutomationStore.put(c, r);
-        ScheduledLog.add(c, r.optString("id"), to, "scheduled for " + clock(at) + (exact ? " (exact alarm)" : " (alarms & reminders not allowed: may be a few minutes late)") + " · " + conditions(c));
+        ScheduledLog.add(c, r.optString("id"), to, "scheduled for " + clock(at) + (RepeatingMessages.isRepeat(every) ? ", repeating " + RepeatingMessages.describe(every) : "")
+                + (exact ? " (exact alarm)" : " (alarms & reminders not allowed: may be a few minutes late)") + " · " + conditions(c));
         return new JSONObject(r.toString()).put("exact", exact);
     }
 
@@ -110,9 +116,10 @@ final class ScheduledSender {
         JSONObject r = active.get(id);
         // Its chat was opened and Send is no longer awaited: WhatsApp may already have sent it.
         boolean mayHaveGone = r != null && r.optBoolean("opened") && !WhatsAppSender.armedFor(r.optString("message"));
-        cancel(c, id);
-        if (r != null) WakeWordService.announce(mayHaveGone ? "Boss, the message to " + r.optString("to") + " may already have been sent. Please check the chat."
-                : "Okay Boss, the message to " + r.optString("to") + " is cancelled.");
+        cancel(c, id); // a repeating message: only this time, its next one is already saved
+        String again = RepeatingMessages.repeats(r) ? " It will still go " + RepeatingMessages.describe(r.optString("every")) + "." : "";
+        if (r != null) WakeWordService.announce(mayHaveGone ? "Boss, the message to " + r.optString("to") + " may already have been sent. Please check the chat." + again
+                : "Okay Boss, " + (again.isEmpty() ? "the" : "this time's") + " message to " + r.optString("to") + " is cancelled." + again);
     }
 
     /** For the "Unlock to send" screen. */
@@ -124,6 +131,7 @@ final class ScheduledSender {
     static void fire(Context c, JSONObject r) {
         Context app = c.getApplicationContext();
         String id = r.optString("id");
+        scheduleNext(app, r, System.currentTimeMillis()); // first, so the series survives even if Jarvis is stopped right now
         AutomationStore.remove(app, id);
         try { r.put("firedAt", System.currentTimeMillis()); } catch (Exception ex) { ErrorLog.ignored("ScheduledSender.fire", ex); }
         active.put(id, r);
@@ -135,6 +143,18 @@ final class ScheduledSender {
         notify(app, id, ScheduledMessages.heads(r.optString("to"), HEADS_SECONDS), "Tap Cancel to stop it.", true, null, true);
         if (DailyBriefing.quietToSpeak(app)) WakeWordService.announce("Boss, " + ScheduledMessages.heads(r.optString("to"), HEADS_SECONDS));
         main.postDelayed(() -> attempt(app, id, 0), HEADS_SECONDS * 1000L);
+    }
+
+    /**
+     * A repeating message: saves its next time now, before this one is sent, so a send that fails, is cancelled from the
+     * countdown, or is cut short when Android stops Jarvis never ends the series. Returns the next one, or null.
+     */
+    static JSONObject scheduleNext(Context c, JSONObject r, long now) {
+        JSONObject next = RepeatingMessages.following(r, now);
+        if (next == null) return null;
+        boolean exact = AutomationStore.put(c, next);
+        log(c, next, "repeating " + RepeatingMessages.describe(next.optString("every")) + ": next one saved for " + clock(next.optLong("at")) + (exact ? "" : " (may be a few minutes late)"));
+        return next;
     }
 
     /** A message whose time passed long ago while the phone was off (from {@link AutomationStore#rescheduleAll}). */

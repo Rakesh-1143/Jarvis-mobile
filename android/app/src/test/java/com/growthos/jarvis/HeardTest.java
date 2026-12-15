@@ -1,9 +1,7 @@
 package com.growthos.jarvis;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
-import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -18,7 +16,7 @@ public class HeardTest {
                 "remain me to drink water in 10 minutes", "set a time for 5 minutes", "col amma",
         };
         for (String h : heard) {
-            assertEquals(h, VoiceCommand.Type.UNKNOWN, type(h));
+            // main already understands some of these as heard ("turn on the touch"); either way the fixed words must work
             assertNotEquals(h + " -> " + Heard.fix(h), VoiceCommand.Type.UNKNOWN, type(Heard.fix(h)));
         }
     }
@@ -37,27 +35,5 @@ public class HeardTest {
         assertEquals("play coldplay", Heard.fix("play coldplay"));
         assertEquals("i remain calm", Heard.fix("I remain calm"));
         assertEquals("open calculator", Heard.fix("open calculator"));
-    }
-
-    @Test public void sentencesThatNeedMoreWait() {
-        assertTrue(Heard.unfinished("call"));
-        assertTrue(Heard.unfinished("hey jarvis call"));
-        assertTrue(Heard.unfinished("send a message to"));
-        assertTrue(Heard.unfinished("set an alarm for"));
-        assertTrue(Heard.unfinished("message ravi saying"));
-        assertTrue(Heard.unfinished("ravi ko"));
-        assertTrue(Heard.unfinished("open"));
-    }
-
-    @Test public void finishedSentencesEndAtThePause() {
-        assertFalse(Heard.unfinished("call ravi"));
-        assertFalse(Heard.unfinished("turn on the torch"));
-        assertFalse(Heard.unfinished("set an alarm for 6 am"));
-        assertFalse(Heard.unfinished("stop"));
-        assertFalse(Heard.unfinished("hey jarvis"));
-        assertFalse(Heard.unfinished(""));
-        assertFalse(Heard.unfinished(null));
-        assertFalse(Heard.unfinished("turn wifi on"));
-        assertFalse(Heard.unfinished("turn the torch off"));
     }
 }

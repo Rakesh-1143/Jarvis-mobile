@@ -30,7 +30,7 @@ final class PhoneRecognizer {
     void startRecognizer(java.util.function.Consumer<List<String>> handler, int attempt, boolean quiet, int pick) {
         VoiceBus.state("Listening");
         s.micForRecognizer = true; // keep the audio thread off the mic, also when trying the next recognizer
-        final List<ComponentName> choices = JarvisRecognitionService.delegates(s);
+        final List<ComponentName> choices = QuickRecognizers.get(s, SystemClock.elapsedRealtime()); // kept a minute: the mic opens sooner
         final ComponentName delegate = pick < choices.size() ? choices.get(pick) : null;
         try {
             s.recognizer = delegate != null ? SpeechRecognizer.createSpeechRecognizer(s, delegate) : SpeechRecognizer.createSpeechRecognizer(s);
@@ -45,23 +45,36 @@ final class PhoneRecognizer {
         final long startedAt = SystemClock.elapsedRealtime();
         final boolean[] began = {false};
         final boolean[] ready = {false};
+        final int[] lastError = {-1}; // why the last recognizer failed, so the final words say what to fix
         // The last partial words. On a moto g31 Google's final result sometimes came back empty (NO_SPEECH) although the
         // phone had transcribed the command; then the partial words are the best we have.
         final String[] partial = {null};
         final boolean more = delegate != null; // Android's default is the last thing to try
+        // Right after "Send it, Boss?": a clear "yes"/"haan"/"vaddu" whose words stop changing for a moment is the whole
+        // answer, so listening stops then instead of waiting the 1-1.5 s end-of-command silence (ShortAnswer).
+        final boolean shortAnswer = s.ears.shortAnswer;
+        final Runnable[] earlyEnd = {null};
+        // Right after Jarvis's own open question ("What should the message say?") the answer is free words, not a command:
+        // "go home" there is a message that may go on after a breath, so a clear command does not end that listen early.
+        final boolean commandEnds = clearCommandMayEnd(s.lastSpoken, SystemClock.elapsedRealtime() - s.speech.endedAt);
         final Runnable tryNext = () -> {
             s.remember("", "speech recognizer " + (delegate == null ? "default" : delegate.getPackageName()) + " did not start" + (more ? ", trying the next one" : ""));
             s.ears.releaseRecognizer();
             if (more && s.mode == WakeWordService.Mode.RESPONDING && myTurn == s.turn && !s.stopping) startRecognizer(handler, attempt, quiet, pick + 1);
-            else if (quiet) s.talk.quietMiss();
-            else s.say("Sorry Boss, I couldn't listen just now.", s::endInteraction);
+            else if (quiet) { QuickRecognizers.forget(); s.talk.quietMiss(); }
+            else { QuickRecognizers.forget(); s.say(errorWords(lastError[0], FastEars.installed(s)), s::endInteraction); }
         };
         s.notReady = () -> { if (s.recognizer == mine && !ready[0]) tryNext.run(); };
         s.recognizer.setRecognitionListener(new RecognitionListener() {
             @Override public void onResults(Bundle b) {
-                ArrayList<String> r = b == null ? null : b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                cancelEarlyEnd(); // the listen is over: a pending early end has nothing left to stop
+                // A late answer from a recognizer that was already given up on (timed out, or replaced by the next one)
+                // must not run a command after Jarvis moved on, nor close the recognizer that is listening now.
+                if (s.recognizer != mine) { s.remember("", "late result from an old speech recognizer ignored"); return; }
+                // Blank and repeated guesses dropped; a guess that heard "hey jarvis" plus the command goes first.
+                ArrayList<String> r = ListenRecovery.tidyGuesses(b == null ? null : b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION));
                 s.ears.releaseRecognizer();
-                if ((r == null || r.isEmpty() || r.get(0) == null || r.get(0).trim().isEmpty()) && partial[0] != null) {
+                if (r.isEmpty() && partial[0] != null) {
                     s.remember("", "empty final result, using the partial words");
                     r = new ArrayList<>(); r.add(partial[0]);
                 }
@@ -69,6 +82,8 @@ final class PhoneRecognizer {
                 handler.accept(r == null ? new ArrayList<>() : r);
             }
             @Override public void onError(int e) {
+                cancelEarlyEnd();
+                if (s.recognizer != mine) return; // an old recognizer's error (already released or replaced): not ours
                 boolean miss = e == SpeechRecognizer.ERROR_NO_MATCH || e == SpeechRecognizer.ERROR_SPEECH_TIMEOUT;
                 if (miss && partial[0] != null && s.recognizer == mine) { // "no speech" although words came in as partial results
                     String words = partial[0];
@@ -80,9 +95,9 @@ final class PhoneRecognizer {
                     return;
                 }
                 // Failed before it ever listened (not connected, busy, client error): another recognizer may work.
-                if (!ready[0] && !miss && e != SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS && e != SpeechRecognizer.ERROR_NETWORK
-                        && e != SpeechRecognizer.ERROR_NETWORK_TIMEOUT && e != SpeechRecognizer.ERROR_SERVER && s.recognizer == mine) {
+                if (!ready[0] && !miss && e != SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS && !ListenRecovery.offline(e)) {
                     s.remember("", "speech error " + e + " (" + speechError(e) + ") before listening");
+                    lastError[0] = e;
                     tryNext.run();
                     return;
                 }
@@ -90,7 +105,7 @@ final class PhoneRecognizer {
                 // A quiet (conversation-mode) listen never speaks: background noise or a dropped network must not make
                 // Jarvis talk over the room again and again. No internet ends conversation mode instead of retrying.
                 if (quiet) {
-                    boolean offline = e == SpeechRecognizer.ERROR_NETWORK || e == SpeechRecognizer.ERROR_NETWORK_TIMEOUT || e == SpeechRecognizer.ERROR_SERVER;
+                    boolean offline = ListenRecovery.offline(e);
                     s.remember("", "quiet listen: speech " + (miss ? "miss " : "error ") + e + (offline ? ", conversation mode ended" : ""));
                     if (offline) s.session.end();
                     s.talk.quietMiss();
@@ -103,11 +118,17 @@ final class PhoneRecognizer {
                     else { final int myTurn = s.turn; s.main.postDelayed(() -> { if (s.mode == WakeWordService.Mode.RESPONDING && myTurn == s.turn && s.recognizer == null && !s.stopping) startRecognizer(handler, attempt + 1, quiet); }, 400); }
                     return;
                 }
-                String msg = e == SpeechRecognizer.ERROR_NETWORK || e == SpeechRecognizer.ERROR_NETWORK_TIMEOUT || e == SpeechRecognizer.ERROR_SERVER
-                        ? "Boss, internet is unavailable. I can still perform offline actions once speech works offline."
-                        : e == SpeechRecognizer.ERROR_NO_MATCH || e == SpeechRecognizer.ERROR_SPEECH_TIMEOUT ? "Sorry Boss, I didn't catch that." : "Sorry Boss, I couldn't listen just now.";
+                // Busy, client error or an audio glitch after it was listening: usually gone a moment later, so try
+                // again quietly, waiting longer each time (never a tight loop), before saying anything.
+                long wait = ListenRecovery.glitchRetryDelay(e, attempt);
+                if (wait >= 0) {
+                    s.remember("", "speech error " + e + " (" + speechError(e) + "), trying again in " + wait + " ms");
+                    final int turnNow = s.turn;
+                    s.main.postDelayed(() -> { if (s.mode == WakeWordService.Mode.RESPONDING && turnNow == s.turn && s.recognizer == null && !s.stopping) startRecognizer(handler, attempt + 1, quiet); }, wait);
+                    return;
+                }
                 s.remember("", "speech error " + e + " (" + speechError(e) + ")");
-                s.say(msg, s::endInteraction);
+                s.say(errorWords(e, FastEars.installed(s)), s::endInteraction);
             }
             @Override public void onReadyForSpeech(Bundle b) { started(); }
             @Override public void onBeginningOfSpeech() { began[0] = true; started(); }
@@ -116,6 +137,7 @@ final class PhoneRecognizer {
                 ready[0] = true;
                 s.main.removeCallbacks(s.notReady);
                 JarvisRecognitionService.worked(delegate);
+                QuickRecognizers.worked(delegate);
             }
             @Override public void onRmsChanged(float v) { }
             @Override public void onBufferReceived(byte[] b) { }
@@ -123,6 +145,28 @@ final class PhoneRecognizer {
             @Override public void onPartialResults(Bundle b) {
                 ArrayList<String> p = b == null ? null : b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
                 if (p != null && !p.isEmpty() && p.get(0) != null && !p.get(0).trim().isEmpty()) { partial[0] = p.get(0).trim(); s.updateNotification("Heard: " + p.get(0), false); VoiceBus.partial(p.get(0)); }
+                endSoon(partial[0]);
+            }
+            /**
+             * A clear short yes/no (after Jarvis's question) that stays the same for ShortAnswer.PARTIAL_STABLE_MS, or a clear
+             * closed command ("turn on the torch") that stays the same for ClearCommand.PARTIAL_STABLE_MS, ends the listen
+             * without the full end silence; new words wait again.
+             */
+            private void endSoon(String words) {
+                cancelEarlyEnd();
+                boolean clear = (shortAnswer || commandEnds) && (shortAnswer ? ShortAnswer.complete(words) : ClearCommand.complete(words));
+                if (!clear) return;
+                earlyEnd[0] = () -> {
+                    if (s.recognizer != mine || !words.equals(partial[0])) return;
+                    s.remember("", (shortAnswer ? "short answer \"" : "clear command \"") + words + "\" heard, ending the listen early");
+                    try { mine.stopListening(); } catch (Exception ex) { ErrorLog.ignored("PhoneRecognizer.endSoon", ex); }
+                };
+                s.main.postDelayed(earlyEnd[0], shortAnswer ? ShortAnswer.PARTIAL_STABLE_MS : ClearCommand.PARTIAL_STABLE_MS);
+            }
+            /** Drops a posted early end (new words came, or the listen already ended), so no old one fires later. */
+            private void cancelEarlyEnd() {
+                if (earlyEnd[0] != null) s.main.removeCallbacks(earlyEnd[0]);
+                earlyEnd[0] = null;
             }
             @Override public void onEvent(int t, Bundle b) { }
         });
@@ -145,6 +189,18 @@ final class PhoneRecognizer {
         s.main.postDelayed(s.commandTimeout, WakeWordService.COMMAND_TIMEOUT_MS);
     }
 
+    /** How soon after Jarvis's question ends a listen counts as its answer. */
+    static final long ANSWER_WINDOW_MS = 3000;
+
+    /**
+     * Whether a clear closed command ("turn on the torch") may end this listen early: not when it is the answer to a
+     * question Jarvis has just asked (lastSpoken ending in "?", sinceSpokenMs ago), where any words are the answer.
+     */
+    static boolean clearCommandMayEnd(String lastSpoken, long sinceSpokenMs) {
+        boolean asked = lastSpoken != null && lastSpoken.trim().endsWith("?");
+        return !(asked && sinceSpokenMs >= 0 && sinceSpokenMs < ANSWER_WINDOW_MS);
+    }
+
     /** Alternatives asked from the recognizer. */
     static final int MAX_GUESSES = 5;
     /** Silence that ends a command. People pause before a name or number ("call ... Ravi"), so not much shorter. */
@@ -158,11 +214,34 @@ final class PhoneRecognizer {
         i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, (long) MAYBE_END_SILENCE_MS);
     }
 
+    /**
+     * What Jarvis says when the phone's recognizer fails (fast listening is off whenever this recognizer runs), so each
+     * error says what to do. No internet points to the "Fast listening (on the phone, no internet)" part of Jarvis setup,
+     * by its button: "Use fast listening" when the model is on the phone, else "Download fast listening".
+     * fastDownloaded: the fast listening model is on the phone (then it only needs turning on).
+     */
+    static String errorWords(int e, boolean fastDownloaded) {
+        switch (e) {
+            case SpeechRecognizer.ERROR_NETWORK: case SpeechRecognizer.ERROR_NETWORK_TIMEOUT: case SpeechRecognizer.ERROR_SERVER:
+            case ListenRecovery.ERROR_SERVER_DISCONNECTED: case ListenRecovery.ERROR_TOO_MANY_REQUESTS:
+                return fastDownloaded ? "Boss, there's no internet. To hear you offline, tap Use fast listening in Jarvis setup."
+                        : "Boss, there's no internet. To hear you offline, tap Download fast listening in Jarvis setup when you're on Wi-Fi.";
+            case SpeechRecognizer.ERROR_NO_MATCH: case SpeechRecognizer.ERROR_SPEECH_TIMEOUT: return "Sorry Boss, I didn't catch that.";
+            case SpeechRecognizer.ERROR_RECOGNIZER_BUSY: case SpeechRecognizer.ERROR_AUDIO: return "Boss, the microphone is busy with another app.";
+            case SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS: return "Boss, I need microphone permission. Open Jarvis setup to allow it.";
+            case ListenRecovery.ERROR_LANGUAGE_NOT_SUPPORTED: case ListenRecovery.ERROR_LANGUAGE_UNAVAILABLE:
+                return "Boss, the phone's speech recognizer has no English language pack. Download it in the Google app's voice settings, or turn on fast listening in Jarvis setup.";
+            default: return "Sorry Boss, I couldn't listen just now.";
+        }
+    }
+
     static String speechError(int e) {
         switch (e) {
             case SpeechRecognizer.ERROR_NO_MATCH: return "no words recognized";
             case SpeechRecognizer.ERROR_SPEECH_TIMEOUT: return "no speech heard";
-            case SpeechRecognizer.ERROR_NETWORK: case SpeechRecognizer.ERROR_NETWORK_TIMEOUT: case SpeechRecognizer.ERROR_SERVER: return "network";
+            case SpeechRecognizer.ERROR_NETWORK: case SpeechRecognizer.ERROR_NETWORK_TIMEOUT: case SpeechRecognizer.ERROR_SERVER:
+            case ListenRecovery.ERROR_SERVER_DISCONNECTED: case ListenRecovery.ERROR_TOO_MANY_REQUESTS: return "network";
+            case ListenRecovery.ERROR_LANGUAGE_NOT_SUPPORTED: case ListenRecovery.ERROR_LANGUAGE_UNAVAILABLE: return "language pack missing";
             case SpeechRecognizer.ERROR_AUDIO: return "microphone busy or audio error";
             case SpeechRecognizer.ERROR_RECOGNIZER_BUSY: return "recognizer busy";
             case SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS: return "permission";

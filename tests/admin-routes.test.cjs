@@ -49,7 +49,16 @@ const { startServer } = require('./helpers/start-server.cjs');
 
     // Beta access: public check never creates users; a request stays pending until an admin approves.
     const anon = await call('GET', '/api/beta/access', undefined, { 'X-Kalki-User-Id': 'stranger@example.com' });
-    assert.deepEqual([anon.body.entitlement.betaStatus, anon.body.entitlement.active], ['pending', false]);
+    assert.deepEqual(anon.body.entitlement, { active: false });
+    // Someone else's record: only whether access is active, never their email or status.
+    const peek = await call('GET', '/api/beta/access', undefined, { 'X-Kalki-User-Id': 'ravi@example.com' });
+    assert.deepEqual(peek.body.entitlement, { active: true });
+    assert.doesNotMatch(JSON.stringify(peek.body), /ravi@example\.com|approved/);
+    // The admin (server token) sees the full record.
+    const full = await call('GET', '/api/beta/access', undefined, { Authorization: `Bearer ${token}`, 'X-Kalki-User-Id': 'ravi@example.com' });
+    assert.deepEqual([full.body.entitlement.email, full.body.entitlement.betaStatus], ['ravi@example.com', 'approved']);
+    // A malformed user id in the address is a 400, not a server error.
+    assert.equal((await call('PATCH', '/api/admin/users/%E0%A4', { betaStatus: 'approved' })).status, 400);
     assert.equal((await call('GET', '/api/admin/users')).body.users.length, 1);
     const req = await call('POST', '/api/beta/access', { email: 'asha@example.com' }, { 'Content-Type': 'application/json' });
     assert.deepEqual([req.status, req.body.status], [200, 'pending']);

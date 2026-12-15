@@ -12,10 +12,14 @@ import org.json.JSONObject;
 /** Shows the reminder notification when its alarm fires. */
 public final class ReminderReceiver extends BroadcastReceiver {
     static final String CHANNEL = "kalki_reminders";
+    /** The reminder notification's buttons. */
+    static final String ACTION_SNOOZE = "com.growthos.jarvis.reminder.SNOOZE", ACTION_DONE = "com.growthos.jarvis.reminder.DONE";
+    static final long SNOOZE_MS = 10 * 60 * 1000L;
 
     @Override public void onReceive(Context c, Intent intent) {
         String action = intent.getAction();
         if (ScheduledSender.ACTION_CANCEL.equals(action)) { ScheduledSender.onAction(c, intent); return; }
+        if (ACTION_SNOOZE.equals(action) || ACTION_DONE.equals(action)) { button(c, intent); return; }
         if (!AutomationStore.ACTION_FIRE.equals(action)) return;
         String id = intent.getStringExtra("id"); if (id == null) return;
         JSONObject r = AutomationStore.find(c, id); if (r == null) return;
@@ -40,7 +44,7 @@ public final class ReminderReceiver extends BroadcastReceiver {
         String text = r.optString("text", "Reminder");
         long dueAt = r.optLong("dueAt", 0);
         String late = dueAt > 0 ? lateNote(dueAt, System.currentTimeMillis()) : "";
-        notify(c, id, text + late, r.optString("repeat", "none"));
+        notify(c, id, text, late, r.optString("repeat", "none"));
         AutomationStore.afterFire(c, id);
         // Also say it when Jarvis is listening and it won't disturb (not in a call, not on silent or vibrate).
         if (WakeWordService.running && DailyBriefing.quietToSpeak(c)) WakeWordService.announce("Boss, reminder: " + text + "." + late);
@@ -71,16 +75,44 @@ public final class ReminderReceiver extends BroadcastReceiver {
         try { nm.notify(Quiet.ID.hashCode(), n); } catch (SecurityException ex) { ErrorLog.ignored("ReminderReceiver.quietOver", ex); }
     }
 
-    private static void notify(Context c, String id, String text, String repeat) {
+    private static void notify(Context c, String id, String text, String late, String repeat) {
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE); if (nm == null) return;
         nm.createNotificationChannel(new NotificationChannel(CHANNEL, "KALKI reminders", NotificationManager.IMPORTANCE_HIGH));
         Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent tap = PendingIntent.getActivity(c, 0, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        int notif = id.hashCode();
         Notification n = new Notification.Builder(c, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_popup_reminder)
             .setContentTitle("none".equals(repeat) ? "KALKI reminder" : "KALKI routine (" + repeat + ")")
-            .setContentText(text).setStyle(new Notification.BigTextStyle().bigText(text))
-            .setCategory(Notification.CATEGORY_REMINDER).setAutoCancel(true).setContentIntent(tap).build();
-        try { nm.notify(id.hashCode(), n); } catch (SecurityException ex) { ErrorLog.ignored("ReminderReceiver.notify", ex); /* Notifications are turned off. */ }
+            .setContentText(text + late).setStyle(new Notification.BigTextStyle().bigText(text + late))
+            .setCategory(Notification.CATEGORY_REMINDER).setAutoCancel(true).setContentIntent(tap)
+            .addAction(new Notification.Action.Builder(null, "Snooze 10 min", buttonIntent(c, ACTION_SNOOZE, id, text, notif)).build())
+            .addAction(new Notification.Action.Builder(null, "Done", buttonIntent(c, ACTION_DONE, id, text, notif)).build())
+            .build();
+        try { nm.notify(notif, n); } catch (SecurityException ex) { ErrorLog.ignored("ReminderReceiver.notify", ex); /* Notifications are turned off. */ }
+    }
+
+    /** An explicit broadcast back to this receiver, one per reminder and button. */
+    private static PendingIntent buttonIntent(Context c, String action, String id, String text, int notif) {
+        Intent i = new Intent(c, ReminderReceiver.class).setAction(action).setData(android.net.Uri.parse("kalki-reminder-button://" + android.net.Uri.encode(id)))
+                .putExtra("id", id).putExtra("text", text).putExtra("notif", notif);
+        return PendingIntent.getBroadcast(c, (id + "#" + action).hashCode(), i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    /** Snooze: the same reminder again in 10 minutes, once (a repeating reminder keeps its own times). Done: just closes it. */
+    private static void button(Context c, Intent i) {
+        String id = i.getStringExtra("id");
+        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm != null) nm.cancel(i.getIntExtra("notif", id == null ? 0 : id.hashCode()));
+        if (id == null || !ACTION_SNOOZE.equals(i.getAction())) return;
+        try { AutomationStore.put(c, snoozed(id, i.getStringExtra("text"), System.currentTimeMillis())); }
+        catch (Exception ex) { ErrorLog.ignored("ReminderReceiver.button", ex); }
+    }
+
+    /** The one-time reminder a snooze saves. Its id is fixed per reminder, so snoozing twice moves it instead of adding another. */
+    static JSONObject snoozed(String id, String text, long now) throws org.json.JSONException {
+        String base = id.startsWith("snooze-") ? id.substring(7) : id;
+        return new JSONObject().put("id", "snooze-" + base).put("text", text == null || text.trim().isEmpty() ? "Reminder" : text)
+                .put("at", now + SNOOZE_MS).put("repeat", "none").put("createdAt", now);
     }
 }

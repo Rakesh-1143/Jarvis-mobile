@@ -36,8 +36,11 @@ final class Weather {
     private static final Map<String, String[]> PLACES = new ConcurrentHashMap<>();
 
     /** What to say about the weather now; never null. */
-    static String now(String city) {
-        try { return report(city); }
+    static String now(String city) { return now(city, false); }
+
+    /** What to say about the weather now, or tomorrow's forecast ("weather tomorrow", "will it rain tomorrow"); never null. */
+    static String now(String city, boolean tomorrow) {
+        try { return tomorrow ? tomorrowSentence(fetch(city)) : report(city); }
         catch (UnknownCity e) { return "Boss, I couldn't find " + city + "."; }
         catch (Exception e) { ErrorLog.ignored("Weather.now", e); return failureWords(e); }
     }
@@ -63,10 +66,42 @@ final class Weather {
     }
 
     private static String report(String city) throws Exception {
+        Object[] f = fetch(city);
+        return sentence((String) f[0], (JSONObject) f[1]);
+    }
+
+    /** {place name, forecast} with today and tomorrow (forecast_days=2: index 0 is today, 1 tomorrow). */
+    private static Object[] fetch(String city) throws Exception {
         String[] place = place(city);
         JSONObject w = getWithRetry("https://api.open-meteo.com/v1/forecast?latitude=" + place[1] + "&longitude=" + place[2]
-                + "&current=temperature_2m,apparent_temperature,weather_code,relative_humidity_2m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=1");
-        return sentence(place[0], w);
+                + "&current=temperature_2m,apparent_temperature,weather_code,relative_humidity_2m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=2");
+        return new Object[]{place[0], w};
+    }
+
+    private static String tomorrowSentence(Object[] f) throws Exception { return tomorrow((String) f[0], (JSONObject) f[1]); }
+
+    /** "Boss, tomorrow in Hyderabad looks partly cloudy, with a high of 31 and a low of 19, and a 40 percent chance of rain." */
+    static String tomorrow(String name, JSONObject w) throws Exception {
+        JSONObject d = w.getJSONObject("daily");
+        JSONArray max = d.getJSONArray("temperature_2m_max"), min = d.getJSONArray("temperature_2m_min");
+        if (max.length() < 2 || max.isNull(1) || min.length() < 2 || min.isNull(1)) throw new IOException("no forecast for tomorrow");
+        JSONArray codes = d.optJSONArray("weather_code"), rainDays = d.optJSONArray("precipitation_probability_max");
+        int code = codes == null || codes.length() < 2 || codes.isNull(1) ? -1 : codes.optInt(1, -1);
+        int rain = rainDays == null || rainDays.length() < 2 || rainDays.isNull(1) ? -1 : rainDays.optInt(1, -1);
+        String sky = code < 0 ? "" : " looks " + forecastWord(code) + ",";
+        return "Boss, tomorrow in " + name + sky + " with a high of " + Math.round(max.getDouble(1)) + " and a low of " + Math.round(min.getDouble(1))
+                + (rain >= 0 ? ", and a " + rain + " percent chance of rain." : ".");
+    }
+
+    /** {@link #describe} for a day ahead: "rainy" rather than "raining". */
+    private static String forecastWord(int code) {
+        String w = describe(code);
+        switch (w) {
+            case "drizzling": return "drizzly";
+            case "raining": return "rainy";
+            case "snowing": return "snowy";
+            default: return w;
+        }
     }
 
     /** "Boss, in Hyderabad it's 27 degrees and clear. Today's high is 31 and low 19, with a 10 percent chance of rain." */

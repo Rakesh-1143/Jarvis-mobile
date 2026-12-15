@@ -9,9 +9,7 @@ import java.util.regex.Pattern;
  * {@link #fix} is only tried when the sentence as heard was not understood, so a sentence that already worked never
  * changes meaning. The fixes come from what the on-phone engine and Google write for Indian English: "massage Ravi",
  * "remain me to", "turn on the touch", "why fi", "blue tooth", "col Ravi".
- *
- * {@link #unfinished} tells fast listening not to end the command at a pause right after a word that needs more
- * ("call ... Ravi", "set an alarm for ... 6", "send a message to ... mom"). Plain Java, unit-tested.
+ * Plain Java, unit-tested. (Waiting at a pause after "call" now lives in ListenRecovery on main.)
  */
 final class Heard {
     private Heard() { }
@@ -63,27 +61,4 @@ final class Heard {
         m.appendTail(b);
         return b.toString();
     }
-
-    /** Words that are never the last word of a whole command: something must follow. */
-    private static final Pattern DANGLING = Pattern.compile(
-            "(?:^|\\s)(?:call|dial|phone|ring|message|text|whatsapp|tell|email|mail|sms|to|for|at|with|from|and|saying|that|says|say|"
-            + "about|of|the|a|an|my|set|open|play|search|find|remind me|alarm for|timer for|ko|ki|ku)$");
-
-    /**
-     * True when the words so far stop where a command can't end ("call", "send a message to", "set an alarm for"),
-     * so a short pause is the speaker thinking of the name or number. Never for an empty or one-word "stop"-like text.
-     */
-    static boolean unfinished(String words) {
-        if (words == null) return false;
-        String t = words.toLowerCase(Locale.ROOT).replaceAll("[.!?,]+", " ").replaceAll("\\s+", " ").trim();
-        if (t.isEmpty()) return false;
-        // The wake phrase alone is handled by the caller; "hey jarvis open" still waits.
-        String cmd = WakePhrase.command(t);
-        if (cmd != null) t = cmd;
-        if (t.isEmpty()) return false;
-        return DANGLING.matcher(t).find();
-    }
-
-    /** Extra time fast listening waits after a pause when the sentence is {@link #unfinished}. */
-    static final long UNFINISHED_GRACE_MS = 1200;
 }

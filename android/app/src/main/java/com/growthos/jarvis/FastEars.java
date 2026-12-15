@@ -243,6 +243,11 @@ final class FastEars {
         /** Words of earlier parts that ended while priming (older talk, kept only for the wake check). */
         private String earlier = "";
         private long fed;
+        /** 80 ms chunks of pause already allowed after a sentence that stops mid-way ("call ..."), and its words. */
+        private int danglingChunks;
+        private String danglingText = "";
+        /** 80 ms chunks in which the words heard have not changed. */
+        private int stableChunks;
 
         Session(OnlineRecognizer r) {
             this.r = r;
@@ -256,7 +261,7 @@ final class FastEars {
             s.acceptWaveform(buf, SAMPLE_RATE);
             fed += pcm.length;
             while (r.isReady(s)) r.decode(s);
-            text = clean(r.getResult(s).getText());
+            text = WakePhrase.misheardNameAtStart(clean(r.getResult(s).getText())); // "hey travis ..." -> "hey jarvis ..."
             return r.isEndpoint(s);
         }
 
@@ -274,27 +279,31 @@ final class FastEars {
         }
 
         /** Feeds 80 ms of audio. Returns true when the command has ended (pause after words, or nothing said). */
-        boolean feed(short[] pcm) {
-            boolean end = decode(pcm);
-            // "Hey Jarvis" ... (pause, waiting for the beep) ... "open camera": the pause after the wake phrase
-            // alone is not the end of the command.
-            if (end && "".equals(WakePhrase.command(text))) { restart(); return false; }
-            return holdIfUnfinished(end);
-        }
-
-        /** Words when the last pause began over a sentence that wasn't finished, and when (ms of sound). */
-        private String heldText;
-        private long heldAt;
+        boolean feed(short[] pcm) { return feed(pcm, false, false); }
 
         /**
-         * "call ... Ravi", "set an alarm for ... 6": a pause right after a word that needs more is the speaker thinking,
-         * so wait up to {@link Heard#UNFINISHED_GRACE_MS} longer before ending. New words start the check again.
+         * The same; shortAnswer = Jarvis just asked a yes/no question, so a clear "yes"/"haan"/"vaddu" followed by a short
+         * pause ends the listen without waiting the full 0.8 s ({@link ShortAnswer}).
          */
-        private boolean holdIfUnfinished(boolean end) {
-            if (!end) { if (heldText != null && !heldText.equals(text)) heldText = null; return false; }
-            if (!Heard.unfinished(text)) { heldText = null; return true; }
-            if (heldText == null || !heldText.equals(text)) { heldText = text; heldAt = millis(); return false; }
-            return millis() - heldAt >= Heard.UNFINISHED_GRACE_MS;
+        boolean feed(short[] pcm, boolean shortAnswer) { return feed(pcm, shortAnswer, true); }
+
+        /** commandListen = Jarvis's own command listen (not interrupt listening), where a clear closed command ends early. */
+        private boolean feed(short[] pcm, boolean shortAnswer, boolean commandListen) {
+            String before = text;
+            boolean end = decode(pcm);
+            stableChunks = text.equals(before) ? stableChunks + 1 : 0;
+            if (!end && ShortAnswer.endEarly(shortAnswer, text, stableChunks)) return true;
+            if (!end && commandListen && !shortAnswer && ClearCommand.endEarly(text, stableChunks)) return true; // "turn on the torch": nothing more comes
+            // "Hey Jarvis" ... (pause, waiting for the beep) ... "open camera": the pause after the wake phrase
+            // alone is not the end of the command; nor is a misheard "hey travis" / "hey service" alone.
+            if (end && "".equals(WakePhrase.afterSoftWake(text))) { restart(); return false; }
+            // "call ... amma": people pause before a name or number. A sentence that stops on such a word gets a little
+            // more time (about 1.2 s) before it counts as finished; it still ends then, so nothing hangs.
+            if (end) {
+                if (!text.equals(danglingText)) { danglingText = text; danglingChunks = 0; }
+                if (ListenRecovery.dangling(text) && danglingChunks < ListenRecovery.DANGLING_EXTRA_CHUNKS) { danglingChunks++; return false; }
+            }
+            return end;
         }
 
         /** Words heard so far, lower case. */
