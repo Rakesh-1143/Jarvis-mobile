@@ -96,6 +96,10 @@ sleep 3
 run_tests TapOnPhoneTest
 adb shell input keyevent KEYCODE_HOME
 
+echo "== Screen time for one app and data used today (usage access allowed by the test) =="
+run_tests ScreenTimeOnPhoneTest
+adb shell input keyevent KEYCODE_HOME
+
 echo "== Speech model memory, and that it is let go when idle =="
 run_tests MemoryOnPhoneTest
 LEFT=$(awk -F= '/fast_ears_ram_after_free_kb/{print $2}' "$OUT/numbers.txt" | tail -1)
