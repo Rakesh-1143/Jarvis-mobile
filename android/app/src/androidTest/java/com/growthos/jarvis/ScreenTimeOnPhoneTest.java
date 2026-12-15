@@ -77,7 +77,9 @@ public class ScreenTimeOnPhoneTest {
         String words = PhonePages.secureWords(true, android.os.Build.VERSION.SECURITY_PATCH, android.os.Build.VERSION.RELEASE);
         Log.i("JarvisPhoneTest", "security: " + words);
         assertTrue(words, words.startsWith("Boss, your screen lock is on"));
-        ctx.startActivity(new Intent(android.provider.Settings.ACTION_CAPTIONING_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        Intent captions = new Intent(android.provider.Settings.ACTION_CAPTIONING_SETTINGS);
+        if (captions.resolveActivity(ctx.getPackageManager()) == null) captions = new Intent(android.provider.Settings.ACTION_SETTINGS);
+        ctx.startActivity(captions.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         SystemClock.sleep(1500);
         shell("input keyevent KEYCODE_HOME");
     }
