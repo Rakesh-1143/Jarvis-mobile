@@ -392,7 +392,7 @@ public final class VoiceCommand {
     private static final Pattern EXPENSE_UNDO_P = Pattern.compile("^(?:delete|remove|undo|cancel|erase)\\s+(?:the\\s+|my\\s+)?last\\s+(?:expense|spending|entry)$");
 
     // ---------- recall: "where are my keys", "what's my wife's name", "when is amma's birthday" ----------
-    static final Pattern RECALL_P = Pattern.compile("^(?:where(?:'s|s| is| are| was| were)|where did i (?:put|keep|leave|park)|where have i (?:put|kept|left|parked))\\s+(?:my|the)\\s+(.+)$"
+    static final Pattern RECALL_P = Pattern.compile("^(?:where(?:'s|s| is| are| was| were)|where did i (?:put|keep|leave|park)|where have i (?:put|kept|left|parked))\\s+(?:my|the)\\s+(?!(?:" + AgentRules.SHOP_APPS + ")\\s+(?:orders?|delivery|parcel|package)(?:\\s+now)?$)(.+)$"
             + "|^(?:what(?:'s|s| is| are| was)|who(?:'s|s| is| are)|which is)\\s+my\\s+(.+)$"
             + "|^when(?:'s|s| is| was)\\s+(?:my\\s+)?(.+?\\s+(?:birthday|anniversary|wedding day|exam|appointment|due date))$"
             + "|^(?:what did i tell you about|do you remember|what do you know about)\\s+(?:my\\s+|the\\s+)?(.+)$");

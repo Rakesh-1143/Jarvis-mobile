@@ -346,6 +346,8 @@ final class Phrasings {
             {"^(send|whatsapp)\\s+((?!(?:me|him|her|them|us|a|an|the|my)\\b)[a-z]+(?:\\s+[a-z]+)?)\\s+(?:a|an)\\s+(thumbs up|thumb up|heart|red heart|smiley|smile|kiss|namaste|clap|rose|fire|party popper|laughing face|heart eyes|wink)$", "$1 $2 a $3 emoji"},
             {"^(?:i'?m|i am)\\s+(?:out of|done with|finished with)\\s+(?:the\\s+|my\\s+)?(?:meeting|call|class)$|^(?:i'?m|i am)\\s+free(?:\\s+now)?$|^(?:my\\s+|the\\s+)?meeting\\s+(?:is\\s+)?(?:done|finished|ended)$", "turn off do not disturb"},
             {"^(?:i'?m|i am)\\s+(?:awake|up)(?:\\s+now)?$|^i\\s+(?:just\\s+)?woke\\s+up$", "good morning"},
+            {"^where(?:'s| is)\\s+my\\s+(swiggy|zomato|amazon|flipkart|blinkit|zepto|instamart|bigbasket|myntra|meesho|jiomart|nykaa|ajio)\\s+(?:order|orders|delivery|parcel|package)(?:\\s+now)?$", "open $1"},
+            {"^(?:what(?:'s| is| are)|which (?:movies|films) are)\\s+(?:playing|running|showing|on)\\s+(?:in|at)\\s+(?:the\\s+)?(?:theatres?|theaters?|cinemas?|cinema halls?)(?:\\s+(?:today|now|this week|near me))?$|^what (?:movies|films) are (?:playing|running|showing)(?:\\s+(?:today|now|this week|near me))?$|^(?:new|latest) (?:movies|films) in (?:theatres?|theaters?)(?:\\s+(?:today|now|this week))?$", "google movies in theatres today"},
             {"^(?:what are your features|what features do you have|(?:list|tell me)(?: all)? your features|(?:show|tell) me what you can do|how (?:do|can|should) i use you|what do you know how to do)$", "what can you do"},
             {"^remind me\\s+(?:at|during|after)\\s+lunch(?:\\s*time)?\\s+to\\s+(.+)$", "remind me at 1 pm to $1"},
             {"^remind me\\s+(?:at|during|after)\\s+dinner(?:\\s*time)?\\s+to\\s+(.+)$", "remind me at 8 pm to $1"},
