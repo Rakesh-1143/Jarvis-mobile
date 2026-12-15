@@ -43,7 +43,7 @@ final class AppUsage {
     /** {"INFO", "moto14:usage", app ("" = the most used apps)}, or null. */
     static String[] parse(String t) {
         if (t == null) return null;
-        if (TOP.matcher(t).matches()) return new String[]{"INFO", "moto14:usage", ""};
+        if ((t.contains("most") || t.contains("top") || t.contains("time go") || t.contains("sabse")) && TOP.matcher(t).matches()) return new String[]{"INFO", "moto14:usage", ""};
         if (!(t.contains("how") || t.contains("time") || t.contains("usage") || t.contains("kitn") || t.contains("entha") || t.contains("enni"))) return null;
         Matcher m = ONE.matcher(t);
         if (!m.matches()) return null;

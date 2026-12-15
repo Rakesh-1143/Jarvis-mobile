@@ -190,9 +190,9 @@ public final class VoiceCommand {
         // Everyday wordings ("give amma a call", "take me to settings"): precise whole-sentence rules, used only when understood.
         VoiceCommand tomorrow = DeviceCommands.weatherTomorrow(t); // before the rewrites, one of which turns "rain tomorrow" into "today"
         if (tomorrow != null) return tomorrow;
-        String plain = Phrasings.rewrite(t), said = Spoken.numbers(t), plainSaid = Phrasings.rewrite(said);
+        String plain = Phrasings.rewrite(t), said = Spoken.numbers(t), plainSaid = said.equals(t) ? plain : Phrasings.rewrite(said); // same words: same answer
         if (!plain.equals(t)) { VoiceCommand p = parseText(plain); if (p.type != Type.UNKNOWN) return p; }
-        if (!plainSaid.equals(said)) { VoiceCommand p = parseText(plainSaid); if (p.type != Type.UNKNOWN) return p; } // "… for ten minutes to …"
+        if (!said.equals(t) && !plainSaid.equals(said)) { VoiceCommand p = parseText(plainSaid); if (p.type != Type.UNKNOWN) return p; } // "… for ten minutes to …"
         VoiceCommand v = parseText(Spoken.mixedLengths(t)); // "in 1 hour 30 minutes" is one length, not "1 hour" + words
         // "open/start …" is a catch-all, so "start a timer for two minutes" still deserves the number-word try.
         if (v.type != Type.UNKNOWN && v.type != Type.OPEN_APP) return v;
