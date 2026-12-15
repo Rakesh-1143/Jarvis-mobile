@@ -267,7 +267,7 @@ public class VoiceCommandTest {
         is("check notifications from instagram", VoiceCommand.Type.READ_NOTIFICATIONS, "instagram");
         is("do i have any new messages", VoiceCommand.Type.READ_NOTIFICATIONS, "");
         assertEquals(VoiceCommand.Type.UNKNOWN, VoiceCommand.parse("who is the prime minister of india").type);
-        assertEquals(VoiceCommand.Type.UNKNOWN, VoiceCommand.parse("tell me a joke").type);
+        assertEquals("moto14:joke", VoiceCommand.parse("tell me a joke").target); // told at once from a built-in list, no internet wait
         assertEquals(VoiceCommand.Type.NOTIFICATIONS, VoiceCommand.parse("open notifications").type);
         assertEquals("hello world", GeminiClient.clean("**hello** _world_"));
     }

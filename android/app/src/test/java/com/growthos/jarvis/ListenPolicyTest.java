@@ -39,7 +39,7 @@ public class ListenPolicyTest {
 
     @Test public void echoFilterOnWheneverThePhoneMakesSound() {
         assertFalse(ListenPolicy.filters(false, false, NORMAL, false)); // quiet waiting: raw mic (better wake scores)
-        assertTrue(ListenPolicy.filters(false, true, NORMAL, false));   // music or a video playing
+        assertFalse(ListenPolicy.filters(false, true, NORMAL, false));  // music or a video while waiting: raw mic (filters bent the voice)
         assertTrue(ListenPolicy.filters(true, false, NORMAL, false));   // Jarvis talking or listening
         assertTrue(ListenPolicy.filters(false, false, RING, false));
         assertTrue(ListenPolicy.filters(false, false, CALL, false));

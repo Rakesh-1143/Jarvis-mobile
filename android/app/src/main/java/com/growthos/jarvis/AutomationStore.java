@@ -7,6 +7,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.Build;
+import java.util.TimeZone;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -33,8 +34,13 @@ final class AutomationStore {
         return null;
     }
 
-    /** Adds or replaces a routine, then schedules it. Returns true if the alarm is exact. */
+    /**
+     * Adds or replaces a routine, then schedules it. Returns true if the alarm is exact. A daily or weekly one gets its
+     * local clock time (and weekday) from its first time here when the caller gave none, so its later times keep that
+     * clock time across daylight-saving changes and travel (see {@link ClockTimes}).
+     */
     static synchronized boolean put(Context c, JSONObject r) {
+        ClockTimes.stamp(r, TimeZone.getDefault());
         JSONArray a = all(c), out = new JSONArray();
         String id = r.optString("id");
         for (int i = 0; i < a.length(); i++) { JSONObject o = a.optJSONObject(i); if (o != null && !id.equals(o.optString("id"))) out.put(o); }
@@ -78,22 +84,25 @@ final class AutomationStore {
     /** Called after a reminder fires: repeat ones move to their next time, one-time ones are deleted. */
     static synchronized void afterFire(Context c, String id) {
         JSONObject r = find(c, id); if (r == null) return;
-        long step = stepFor(r.optString("repeat", "none"));
-        if (step <= 0) { remove(c, id); return; }
-        long at = r.optLong("at"), now = System.currentTimeMillis();
-        while (at <= now) at += step;
+        if (!ClockTimes.repeats(r)) { remove(c, id); return; }
+        long now = System.currentTimeMillis();
+        // Its clock time in the zone the phone is in now; never this same time again, even if it fired a little early.
+        long at = ClockTimes.nextFor(r, Math.max(now, r.optLong("at")), TimeZone.getDefault());
+        if (at <= 0) { remove(c, id); return; }
         try { r.put("at", at); } catch (Exception ex) { ErrorLog.ignored("AutomationStore.afterFire", ex); }
         put(c, r);
     }
 
     /** After a reboot or app update Android forgets alarms, so set them again. */
     static synchronized void rescheduleAll(Context c) {
-        JSONArray a = all(c), keep = new JSONArray(); long now = System.currentTimeMillis();
+        JSONArray a = all(c), keep = new JSONArray(); long now = System.currentTimeMillis(); TimeZone tz = TimeZone.getDefault();
         for (int i = 0; i < a.length(); i++) {
             JSONObject r = a.optJSONObject(i); if (r == null) continue;
-            long step = stepFor(r.optString("repeat", "none")), at = r.optLong("at");
+            boolean repeats = ClockTimes.repeats(r); long at = r.optLong("at");
+            // Saved before clock times were kept: its clock time comes from its saved time, read in the phone's zone now.
+            if (repeats) ClockTimes.ensure(r, tz);
             // Quiet time that ended while the phone was off: turn the sound back on now, never leave it silent.
-            if (at <= now && step <= 0 && Quiet.KIND.equals(r.optString("kind"))) { try { r.put("at", now + 5000); } catch (Exception ex) { ErrorLog.ignored("AutomationStore.rescheduleAll", ex); } keep.put(r); continue; }
+            if (at <= now && !repeats && Quiet.KIND.equals(r.optString("kind"))) { try { r.put("at", now + 5000); } catch (Exception ex) { ErrorLog.ignored("AutomationStore.rescheduleAll", ex); } keep.put(r); continue; }
             // A WhatsApp message due while the phone was off: send it if it is only a little late, else say it wasn't sent
             // (a repeating one then waits for its next time, so there's never a burst of late sends).
             if (at <= now && ScheduledMessages.KIND.equals(r.optString("kind"))) {
@@ -107,9 +116,15 @@ final class AutomationStore {
             }
             // A one-time reminder that came due while the phone was off: show it now, marked late, instead of losing it.
             if (deliverLate(r, now)) { try { if (!r.has("dueAt")) r.put("dueAt", at); r.put("at", now + 5000 + 1000L * keep.length()); } catch (Exception ex) { ErrorLog.ignored("AutomationStore.rescheduleAll", ex); } keep.put(r); continue; }
-            if (at <= now && step <= 0) continue; // Missed long ago (or not a plain reminder): drop it.
-            while (at <= now) at += step;
-            try { r.put("at", at); } catch (Exception ex) { ErrorLog.ignored("AutomationStore.rescheduleAll", ex); }
+            if (at <= now && !repeats) continue; // Missed long ago (or not a plain reminder): drop it.
+            if (at <= now) {
+                at = ClockTimes.nextFor(r, now, tz);
+                if (at <= 0) continue;
+                ClockTimes.place(r, at, tz);
+            } else if (repeats) {
+                long moved = ClockTimes.retimed(r, now, tz); // the time zone changed while the phone was off
+                if (moved > 0) ClockTimes.place(r, moved, tz);
+            }
             keep.put(r);
         }
         save(c, keep);
@@ -117,16 +132,18 @@ final class AutomationStore {
     }
 
     /**
-     * After the phone's time zone changes (travel): each repeating WhatsApp message keeps its clock time in the new zone
-     * ("every day at 9" is 9 AM where the phone is now). Its id stays, so the new alarm replaces the old one. Returns how
-     * many moved. Plain reminders keep their time: they save no clock time to work it out again.
+     * After the phone's time zone changes (travel): each repeating WhatsApp message, daily or weekly reminder, the daily
+     * briefing and each time-triggered automation keeps its clock time in the new zone ("every day at 9" is 9 AM where
+     * the phone is now). Its id stays, so the new alarm replaces the old one. Returns how many moved.
      */
     static synchronized int retimeRepeats(Context c) {
-        JSONArray a = all(c); long now = System.currentTimeMillis();
+        JSONArray a = all(c); long now = System.currentTimeMillis(); TimeZone tz = TimeZone.getDefault();
         java.util.List<JSONObject> moved = new java.util.ArrayList<>();
         for (int i = 0; i < a.length(); i++) {
-            JSONObject r = a.optJSONObject(i); long at = RepeatingMessages.retimed(r, now);
+            JSONObject r = a.optJSONObject(i); if (r == null) continue;
+            long at = ClockTimes.repeats(r) ? ClockTimes.retimed(r, now, tz) : RepeatingMessages.retimed(r, now);
             if (at <= 0) continue;
+            if (ClockTimes.repeats(r)) { ClockTimes.place(r, at, tz); moved.add(r); continue; }
             try { r.put("at", at); moved.add(r); } catch (Exception ex) { ErrorLog.ignored("AutomationStore.retimeRepeats", ex); }
         }
         if (moved.isEmpty()) return 0;
@@ -143,18 +160,13 @@ final class AutomationStore {
      * or restarting, at most a day ago. Automations, quiet time, briefings and WhatsApp messages have their own rules.
      */
     static boolean deliverLate(JSONObject r, long now) {
-        if (r == null || !r.optString("kind", "").isEmpty() || stepFor(r.optString("repeat", "none")) > 0) return false;
+        if (r == null || !r.optString("kind", "").isEmpty() || ClockTimes.repeats(r)) return false;
         long at = r.optLong("at", 0), due = r.optLong("dueAt", at); // restarted again before it showed: still the first due time
         return at > 0 && at <= now && due > 0 && now - due <= LATE_LIMIT_MS;
     }
 
     static boolean canExact(Context c) { return Build.VERSION.SDK_INT < 31 || alarms(c).canScheduleExactAlarms(); }
 
-    private static long stepFor(String repeat) {
-        if ("daily".equals(repeat)) return DAY;
-        if ("weekly".equals(repeat)) return 7 * DAY;
-        return 0;
-    }
     private static AlarmManager alarms(Context c) { return (AlarmManager) c.getSystemService(Context.ALARM_SERVICE); }
     private static PendingIntent pending(Context c, String id) {
         Intent i = new Intent(c, ReminderReceiver.class).setAction(ACTION_FIRE).setData(Uri.parse("kalki-reminder://" + Uri.encode(id))).putExtra("id", id);

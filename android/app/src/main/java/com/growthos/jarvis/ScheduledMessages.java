@@ -91,11 +91,35 @@ final class ScheduledMessages {
     static String digits(String t) {
         String s = Spoken.numbers(t == null ? "" : t).trim();
         // Only before a time word, so the message itself keeps its words ("oka sari" stays).
-        for (String[] n : NUMS) s = s.replaceAll("\\b" + n[0] + "(?=\\s+(?:nimish|nimush|ganta|minute|min\\b|mins\\b|hour))", n[1]);
-        s = s.replaceAll("\\b(after|in)\\s+(?:an|a)\\s+(hour|minute)\\b", "$1 1 $2")
-             .replaceAll("\\bhalf\\s+(?:gantala|ganta|gantalu)\\b", "30 nimishala");
-        return s.replaceAll("\\s+", " ").trim();
+        Matcher m = NUM_BEFORE_TIME.matcher(s);
+        if (m.find()) {
+            StringBuffer b = new StringBuffer();
+            do { m.appendReplacement(b, numWord(m.group(1))); } while (m.find());
+            m.appendTail(b);
+            s = b.toString();
+        }
+        s = AFTER_AN_HOUR.matcher(s).replaceAll("$1 1 $2");
+        s = HALF_GANTA.matcher(s).replaceAll("30 nimishala");
+        return SPACES.matcher(s).replaceAll(" ").trim();
     }
+
+    // Compiled once: digits() runs for every utterance that is checked for a scheduled message.
+    // One pass for all the number words: what they become (digits, "half") is never a number or time word itself.
+    private static final Pattern NUM_BEFORE_TIME = Pattern.compile("\\b(" + numAlternatives() + ")(?=\\s+(?:nimish|nimush|ganta|minute|min\\b|mins\\b|hour))");
+
+    private static String numAlternatives() {
+        StringBuilder b = new StringBuilder();
+        for (String[] n : NUMS) b.append(b.length() == 0 ? "" : "|").append(n[0]);
+        return b.toString();
+    }
+
+    private static String numWord(String w) {
+        for (String[] n : NUMS) if (n[0].equals(w)) return n[1];
+        return w;
+    }
+    private static final Pattern AFTER_AN_HOUR = Pattern.compile("\\b(after|in)\\s+(?:an|a)\\s+(hour|minute)\\b");
+    private static final Pattern HALF_GANTA = Pattern.compile("\\bhalf\\s+(?:gantala|ganta|gantalu)\\b");
+    private static final Pattern SPACES = Pattern.compile("\\s+");
 
     /** The first time in the sentence (start, end, or right before "saying"), or null. t is lower-case. */
     static Found find(String t) {
