@@ -136,6 +136,7 @@ final class Moto14 {
         String[] monthly = MonthlyReminder.parse(t); if (monthly != null) return monthly; // "remind me on the 1st of every month"
         String[] news = NewFeatures.parse(t); if (news != null) return news; // "what's new in jarvis"
         String[] fix = FixIt.parse(t); if (fix != null) return fix; // "wifi is not working", "my internet is slow"
+        String[] move = ReminderMove.parse(t); if (move != null) return move; // "move my 5 pm reminder to 6"
         String[] shop = Groceries.parse(t); if (shop != null) return shop; // "order groceries", "sabzi mangao"
         String[] food = FoodOrder.parse(t); if (food != null) return food; // "order biryani", "khana order karo"
         String[] fest = Festivals.parse(t); if (fest != null) return fest; // "how many days until diwali", "holi kab hai"
@@ -185,6 +186,7 @@ final class Moto14 {
         if (what.equals("fix")) { FixIt.run(s, heard, payload, done); return; }
         if (what.equals("food")) { FoodOrder.run(s, heard, payload, done); return; }
         if (what.equals("grocery")) { Groceries.run(s, heard, payload, done); return; }
+        if (what.equals("remmove")) { ReminderMove.run(s, heard, payload, done); return; }
         if (what.equals("fest")) { s.remember(heard, "days until " + payload); s.say(Festivals.words(payload, System.currentTimeMillis()), done); return; }
         if (what.equals("sky")) { SkyInfo.run(s, heard, payload, done); return; }
         if (what.equals("page")) { PhonePages.run(s, heard, payload, done); return; }
