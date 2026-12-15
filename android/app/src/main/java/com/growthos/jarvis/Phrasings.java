@@ -335,6 +335,8 @@ final class Phrasings {
             {"^(?:stop|don't|do not|no more)\\s+(?:reminding|remind)\\s+me\\s+(?:to|about)\\s+(.{2,40})$", "delete my $1 reminder"},
             {"^search\\s+(?:my\\s+|the\\s+)?(?:photos|gallery|pictures|pics)\\s+for\\s+(.{2,30})$|^(?:show|find|open)\\s+(?:me\\s+)?(?:my\\s+|the\\s+)?(?:photos|pictures|pics)\\s+(?:of|from|with)\\s+(?:the\\s+|my\\s+)?(.{2,30})$", "search for $1$2 on google photos"},
             {"^(?:show|open)\\s+(?:me\\s+)?(?:my\\s+|the\\s+)?(?:last\\s+|latest\\s+|recent\\s+)?screenshots?$", "show my last photo"},
+            {"^(?:my|the)\\s+(?:car|bike|scooty|scooter|vehicle|gaadi)\\s+is\\s+parked\\s+((?:at|in|on|near|outside|behind)\\s+.{1,40})$", "remember i parked $1"},
+            {"^(?:find my (?:car|bike|scooty|scooter|vehicle)|where(?:'s| is)\\s+my\\s+(?:car|bike|scooty|scooter|vehicle)\\s+parked|where did i (?:leave|keep) (?:my|the) (?:car|bike|scooty|scooter)|where is my parking)$", "what did i tell you about parked"},
             {"^(?:what are your features|what features do you have|(?:list|tell me)(?: all)? your features|(?:show|tell) me what you can do|how (?:do|can|should) i use you|what do you know how to do)$", "what can you do"},
             {"^remind me\\s+(?:at|during|after)\\s+lunch(?:\\s*time)?\\s+to\\s+(.+)$", "remind me at 1 pm to $1"},
             {"^remind me\\s+(?:at|during|after)\\s+dinner(?:\\s*time)?\\s+to\\s+(.+)$", "remind me at 8 pm to $1"},
