@@ -23,4 +23,11 @@ public class PhoneSwitchWordsTest {
         assertEquals("TOGGLE|dark mode|on", said("turn on dark mode"));
         assertEquals("TOGGLE|battery saver|on", said("turn on power saving mode"));
     }
+
+    @Test public void musicVolume() {
+        assertEquals("VOLUME|up|", said("increase the volume of music"));
+        assertEquals("VOLUME|up|", said("music louder"));
+        assertEquals("VOLUME|down|", said("turn down the music"));
+        assertEquals("VOLUME|down|", said("lower the music"));
+    }
 }
