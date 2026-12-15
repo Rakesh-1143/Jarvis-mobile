@@ -43,7 +43,7 @@ public final class AppMatcher {
         alias("instagram", "instagram", "insta");
         alias("facebook", "facebook", "fb");
         alias("clock", "clock", "alarm", "alarms");
-        alias("files", "files", "file manager", "files by google");
+        alias("files", "files", "file manager", "files by google", "my files", "recent files", "my recent files", "my documents", "documents");
         alias("claude", "claude", "cloud", "claud", "clawed", "cloude", "clod", "claude ai", "cloud ai");
         alias("chatgpt", "chatgpt", "chat gpt", "chat gbt", "chat gpd");
         alias("yt music", "youtube music", "you tube music", "yt music");

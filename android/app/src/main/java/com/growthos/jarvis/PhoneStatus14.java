@@ -40,7 +40,7 @@ final class PhoneStatus14 {
             + "|^bluetooth\\s+(?:on\\s+lo\\s+)?(?:unda|undaa|undha)$");
     private static final Pattern LOC = Pattern.compile("^(?:is|is my|is the)\\s+(?:location|gps)(?:\\s+services?)?\\s+(?:on|turned on|enabled|switched on)$|^(?:kya\\s+)?(?:location|gps)\\s+(?:on hai|chalu hai|on he)(?:\\s+kya)?$"
             + "|^(?:location|gps)\\s+(?:on\\s+lo\\s+)?(?:unda|undaa|undha)$");
-    private static final Pattern SLOW = Pattern.compile("^is my phone slow$");
+    private static final Pattern SLOW = Pattern.compile("^is my phone slow$|^(?:clear|clean|empty|free)(?:\\s+up)?\\s+(?:my\\s+|the\\s+|phone\\s+)?(?:ram|phone memory|memory)(?:\\s+(?:now|please))?$");
     private static final Pattern HEAT = Pattern.compile("^is my phone hot$");
     private static final Pattern CHARGE_TIME = Pattern.compile("^how long (?:until|till|before|for|will it take for) (?:the |my )?(?:phone |battery |it )?(?:is |to be |to get )?(?:fully charged|full|charged|charge fully)$|^when will (?:the|my) (?:phone|battery) be (?:fully )?(?:charged|full)$"
             + "|^(?:full charge|poora charge|pura charge|battery full)\\s+(?:kab|kitni der mein)\\s+(?:hoga|ho jayega|hogi|ho jayegi)$|^(?:full charge|charge full|battery full)\\s+(?:eppudu|entha sepu lo)\\s+(?:avtundi|avutundi)$"
