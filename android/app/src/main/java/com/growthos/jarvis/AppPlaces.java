@@ -30,6 +30,11 @@ final class AppPlaces {
     private static final String[][] LINKS = {
             {"youtube shorts", "https://www.youtube.com/shorts", "com.google.android.youtube"},
             {"instagram reels", "https://www.instagram.com/reels/", "com.instagram.android"},
+            {"youtube subscriptions", "https://www.youtube.com/feed/subscriptions", "com.google.android.youtube"},
+            {"youtube history", "https://www.youtube.com/feed/history", "com.google.android.youtube"},
+            {"youtube watch later", "https://www.youtube.com/playlist?list=WL", "com.google.android.youtube"},
+            {"instagram dms", "https://www.instagram.com/direct/inbox/", "com.instagram.android"},
+            {"instagram messages", "https://www.instagram.com/direct/inbox/", "com.instagram.android"},
     };
 
     /**
