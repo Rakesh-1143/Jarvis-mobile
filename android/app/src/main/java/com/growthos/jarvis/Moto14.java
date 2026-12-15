@@ -136,6 +136,7 @@ final class Moto14 {
         String[] monthly = MonthlyReminder.parse(t); if (monthly != null) return monthly; // "remind me on the 1st of every month"
         String[] news = NewFeatures.parse(t); if (news != null) return news; // "what's new in jarvis"
         String[] fix = FixIt.parse(t); if (fix != null) return fix; // "wifi is not working", "my internet is slow"
+        String[] ann = CallAnnounce.parse(t); if (ann != null) return ann; // "announce calls", "stop announcing calls"
         String[] later = TimeLater.parse(t); if (later != null) return later; // "what time will it be in 3 hours"
         String[] water = WaterLog.parse(t); if (water != null) return water; // "i drank a glass of water"
         String[] move = ReminderMove.parse(t); if (move != null) return move; // "move my 5 pm reminder to 6"
@@ -189,6 +190,7 @@ final class Moto14 {
         if (what.equals("food")) { FoodOrder.run(s, heard, payload, done); return; }
         if (what.equals("grocery")) { Groceries.run(s, heard, payload, done); return; }
         if (what.equals("remmove")) { ReminderMove.run(s, heard, payload, done); return; }
+        if (what.equals("callannounce")) { boolean on = "on".equals(payload); WakeWordService.prefs(s).edit().putBoolean(IncomingCalls.KEY_ANNOUNCE, on).apply(); s.remember(heard, "call announcements " + payload); s.say(CallAnnounce.words(on), done); return; }
         if (what.equals("later")) { s.remember(heard, "time later"); s.say(TimeLater.words(Integer.parseInt(payload), java.time.LocalDateTime.now()), done); return; }
         if (what.equals("water")) { WaterLog.run(s, payload, w -> { s.remember(heard, "water log"); s.say(w, done); }); return; }
         if (what.equals("fest")) { s.remember(heard, "days until " + payload); s.say(Festivals.words(payload, System.currentTimeMillis()), done); return; }
