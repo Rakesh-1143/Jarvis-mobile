@@ -389,6 +389,7 @@ final class Phrasings {
             {"^(?:search|look in|check)\\s+(?:my\\s+)?(?:email|emails|mail|mails|gmail|inbox)\\s+for\\s+(.{2,40})$|^(?:find|search for)\\s+(.{2,40}?)\\s+in\\s+my\\s+(?:email|emails|mail|mails|inbox)$", "search for $1$2 in gmail"},
             {"^(?:find|show|show me|get|open)\\s+(?:my\\s+|the\\s+)?(?:latest\\s+)?(?:emails?|mails?)\\s+from\\s+(.{2,30})$", "emails from $1"},
             {"^(?:scan and pay|scan to pay|scan (?:a |the )?qr (?:code )?(?:and|to) pay|qr scan karo|qr scan cheyyi)$", "scan this qr code"},
+            {"^(?:send|share|give)\\s+my\\s+(?:phone\\s+|mobile\\s+|contact\\s+)?(?:number|contact|contact card|contact details)\\s+(?:to|with)\\s+([a-z]{2,20}(?: [a-z]{2,20})?)$|^(?:mera|meri)\\s+(?:number|contact)\\s+([a-z]{2,20})\\s+ko\\s+(?:bhejo|bhej do|send karo)$|^na\\s+number\\s+([a-z]{2,20})\\s+ki\\s+(?:pampu|pampinchu|send cheyyi)$", "share my contact with $1$2$3"},
             {"^(?:what are your features|what features do you have|(?:list|tell me)(?: all)? your features|(?:show|tell) me what you can do|how (?:do|can|should) i use you|what do you know how to do)$", "what can you do"},
             {"^remind me\\s+(?:at|during|after)\\s+lunch(?:\\s*time)?\\s+to\\s+(.+)$", "remind me at 1 pm to $1"},
             {"^remind me\\s+(?:at|during|after)\\s+dinner(?:\\s*time)?\\s+to\\s+(.+)$", "remind me at 8 pm to $1"},
