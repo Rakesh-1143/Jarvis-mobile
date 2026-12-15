@@ -47,4 +47,16 @@ public class EmergencyDialTest {
         assertNull(SystemUpdate.parse("any updates from ravi"));
         assertEquals("Here's system update, Boss. Tap check for update.", SystemUpdate.words(true));
     }
+
+    @Test public void plainIWantToAsks() {
+        assertEquals("WEATHER||", w("i want to know the weather"));
+        assertEquals("OPEN_APP|photos|", w("i want to see my photos"));
+        assertEquals("NAVIGATE|the airport|", w("i need directions to the airport"));
+        assertEquals("TIMER|600|", w("i need a timer for 10 minutes"));
+        assertEquals("ALARM|06:00|", w("i need an alarm for 6 am"));
+        assertEquals("OPEN_APP|youtube|", w("i want to watch youtube"));
+        assertEquals("OPEN_APP|netflix|", w("i wanna watch netflix"));
+        assertEquals("ALARM|07:00|", w("do me a favour and set an alarm for 7"));
+        assertEquals("CALL|amma|", w("do me a favor and call amma"));
+    }
 }

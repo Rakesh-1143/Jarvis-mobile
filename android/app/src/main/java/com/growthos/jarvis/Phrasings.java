@@ -55,6 +55,14 @@ final class Phrasings {
             {"^remind\\s+me\\s+(?:in|after)\\s+(\\d{1,4})\\s*(minutes?|mins?|hours?|hrs?)$", "remind me in $1 $2 to reminder"},
             {"^remind\\s+me\\s+(?:in|after)\\s+(?:an|one|a)\\s+hour$", "remind me in 1 hour to reminder"},
             {"^wake\\s+me\\s+(?:up\\s+)?(?:at|by)\\s+(\\d{1,2}(?:[:. ]\\d{2})?\\s*(?:am|pm)?)\\s+(every\\s*day|daily|on weekdays|every weekday|on weekends|every weekend)$", "set an alarm for $1 $2"},
+            // Plain "I want to ..." asks: "i want to know the weather", "i want to see my photos", "i need a timer for 10 minutes".
+            {"^(?:i\\s+(?:want|need|would like|'d like|wanna)\\s+to\\s+)?(?:know|check|hear)\\s+(?:the\\s+|today's\\s+)?weather(?:\\s+(today|tomorrow))?$", "what's the weather $1"},
+            {"^(?:i\\s+(?:want|need|would like|'d like|wanna)\\s+to\\s+)?(?:see|look at|view)\\s+(?:my|the)\\s+(?:photos|pictures|pics|gallery)$", "open photos"},
+            {"^i\\s+(?:need|want)\\s+(?:the\\s+)?directions?\\s+to\\s+(.+)$", "directions to $1"},
+            {"^i\\s+(?:need|want)\\s+(?:a\\s+)?timer\\s+for\\s+(.+)$", "set a timer for $1"},
+            {"^i\\s+(?:need|want)\\s+(?:an?\\s+)?alarm\\s+(?:for|at)\\s+(.+)$", "set an alarm for $1"},
+            {"^(?:i\\s+(?:want|need|would like|'d like|wanna)\\s+to\\s+|i\\s+wanna\\s+)?watch\\s+(youtube|netflix|hotstar|jiohotstar|prime video|jiocinema|zee5|sonyliv|mx player)$", "open $1"},
+            {"^(?:please\\s+)?(?:do\\s+me\\s+a\\s+favou?r|quick\\s+one)\\s+(?:and\\s+)?(.{3,})$", "$1"},
             // "show me my day", "how does my day look": the day's briefing.
             {"^(?:show|tell)\\s+(?:me\\s+)?my\\s+day$|^how\\s+does\\s+my\\s+day\\s+look(?:\\s+like)?(?:\\s+today)?$|^how(?:'s| is)\\s+my\\s+day\\s+looking$", "what's my day look like"},
             // "show me my calendar", "show me my missed calls": the same as "show my ...", not an app called "me my calendar".
