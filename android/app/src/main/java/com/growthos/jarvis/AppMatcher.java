@@ -31,7 +31,7 @@ public final class AppMatcher {
         alias("chrome", "chrome", "google chrome", "browser", "internet", "chrome browser");
         alias("play store", "play store", "playstore", "google play", "app store");
         alias("maps", "maps", "google maps", "map");
-        alias("gallery", "gallery", "photos", "google photos", "pictures");
+        alias("gallery", "gallery", "photos", "google photos", "pictures", "screenshots", "my screenshots", "screenshot folder");
         alias("photos", "photos", "gallery", "pictures");
         alias("phone", "phone", "dialer", "dial pad", "calls");
         alias("messages", "messages", "message", "sms", "texts");
