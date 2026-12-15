@@ -50,7 +50,7 @@ final class ScheduledMessageCommands {
 
         // "Ravi" with Ravi Kumar and Ravi Teja in the contacts: ask, never guess who gets the message.
         List<String> same = ScheduledMessages.sameName(c.target, labels);
-        if (same.size() >= 2) { choose(heard, c, people, same, ScheduledMessages.askWhich(c.target, same)); return; }
+        if (same.size() >= 2) { choose(heard, c, people, same, whichQuestion(c.target, same, people)); return; }
         AppMatcher.App who = AppMatcher.matchName(c.target, people);
         VoiceCommand used = c;
         for (int i = 0; who == null && guesses != null && i < guesses.size(); i++) { // another guess may have the name right
@@ -64,6 +64,16 @@ final class ScheduledMessageCommands {
             return;
         }
         words(heard, used.message.isEmpty() ? c : used, who, pkg);
+    }
+
+    /**
+     * "Which Ravi: Ravi Kumar or Ravi Teja?" only when the choices really carry the name; look-alikes ("rajesh":
+     * Rakesh or Ramesh Babu) get "I couldn't find rajesh. Did you mean ...?" instead.
+     */
+    static String whichQuestion(String target, List<String> options, List<AppMatcher.App> people) {
+        List<AppMatcher.App> picked = new ArrayList<>();
+        for (String o : options) for (AppMatcher.App a : people) if (a.label.equals(o)) { picked.add(a); break; }
+        return !picked.isEmpty() && AppMatcher.notNamed(target, picked) ? NameSuggest.ask(target.trim(), options) : ScheduledMessages.askWhich(target, options);
     }
 
     /** Asks which contact, then goes on with the one picked. */

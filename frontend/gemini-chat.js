@@ -198,6 +198,31 @@
         return "";
     }
 
+    // Google's error text (and its links) is never shown: each failure gets a plain message, like the Claude ones above.
+    const GEMINI_KEY_BAD = "Your Gemini key isn't working. Paste a new key in Settings.";
+    const GEMINI_DAILY = "Your Gemini key has used up today's free requests. They reset at midnight Pacific time, or you can turn on billing for the key in Google AI Studio.";
+    const GEMINI_MINUTE = "Gemini is getting too many requests from your key. Wait a minute and try again.";
+    const GEMINI_LIMIT = "Your Gemini key has reached its usage limit. Wait a minute and try again; if it keeps happening, today's free requests may be used up.";
+    const GEMINI_BUSY = "Gemini is busy right now. Please try again shortly.";
+    /** A friendly message for a Gemini error: status is the HTTP status (0 for an error inside a stream), error Google's error object. */
+    function geminiErrorText(status, error) {
+        let text = String(error?.message || "");
+        try { if (error?.details) text += " " + JSON.stringify(error.details); } catch (_) { text += " (details unreadable)"; }
+        text = text.replace(/https?:\/\/\S+/g, " "); // Links (for example to "rate-limits" docs) say nothing about this error.
+        const quota = status === 429 || (!status && /quota|resource.?exhausted|rate.?limit|too many requests/i.test(text));
+        if (quota) {
+            if (/per ?day|PerDay|daily/i.test(text)) return GEMINI_DAILY;
+            if (/per ?minute|PerMinute|retry in \d|retryDelay/i.test(text)) return GEMINI_MINUTE;
+            return GEMINI_LIMIT;
+        }
+        if (status === 401 || status === 403 || ((status === 400 || !status) && /api[ _-]?key|permission|unauthenticated|unregistered caller/i.test(text))) return GEMINI_KEY_BAD;
+        if (/location is not supported|not (?:supported|available) in your (?:country|region)/i.test(text)) return "Gemini isn't available for your key in your region.";
+        if (status >= 500 || /overload|unavailable|high demand|busy|temporar/i.test(text)) return GEMINI_BUSY;
+        if (status === 400) return "Gemini could not answer that message. Try rewording it, or send it without the file.";
+        if (status === 404 || /not found|deprecated/i.test(text)) return "The Gemini models this app uses aren't available right now. Please try again later.";
+        return status ? `Gemini could not answer (error ${status}). Please try again shortly.` : "Gemini's reply failed. Please try again.";
+    }
+
     /**
      * Asks Gemini (or Claude, for an "sk-ant-" key) for a chat reply. options: { apiKey, contents, system, onPartial, fetchImpl, models, stallMs }.
      * Streams when onPartial is given and the browser supports it. Resolves with the full reply text.
@@ -208,7 +233,7 @@
         if (problem) throw new Error(problem);
         const streaming = typeof onPartial === "function" && (stream ?? canStream(fetchImpl));
         if (isClaudeKey(apiKey)) return askClaude({ apiKey, contents, system, onPartial, fetchImpl, streaming, stallMs });
-        let lastError = "AI connection failed.";
+        let lastError = GEMINI_BUSY;
         for (const model of models) {
             const abort = typeof AbortController === "function" ? new AbortController() : null;
             let timer = null;
@@ -240,10 +265,13 @@
                     lastError = "The AI sent an empty reply. Please try again.";
                     continue;
                 }
-                lastError = error?.error?.message || `AI connection failed (${response.status}).`;
-                if (!TEMPORARY.test(lastError)) break;
+                lastError = geminiErrorText(response.status, error?.error);
+                // Whether the next model may help is judged from Google's own words, which are never shown.
+                if (response.status === 401 || response.status === 403 || lastError === GEMINI_KEY_BAD
+                    || (!TEMPORARY.test(String(error?.error?.message || "").replace(/https?:\/\/\S+/g, " ")) && response.status < 500)) break;
             } catch (e) {
-                lastError = abort?.signal.aborted ? "AI reply timed out." : networkError(e).message;
+                const net = networkError(e);
+                lastError = abort?.signal.aborted ? "AI reply timed out." : net.message === OFFLINE ? OFFLINE : geminiErrorText(0, { message: e?.message });
                 if (lastError === OFFLINE) break; // No connection: trying the next model would fail the same way.
             } finally {
                 clearTimeout(timer);
@@ -252,7 +280,7 @@
         throw new Error(lastError);
     }
 
-    const api = { ask, attachmentProblem, sseParser, textOf, thinkingFor, MODEL_NAMES, isClaudeKey, claudeMessages, claudeDelta, CLAUDE_MODEL };
+    const api = { ask, geminiErrorText, attachmentProblem, sseParser, textOf, thinkingFor, MODEL_NAMES, isClaudeKey, claudeMessages, claudeDelta, CLAUDE_MODEL };
     if (typeof module === "object" && module.exports) module.exports = api;
     else root.KalkiGemini = api;
 })(typeof window !== "undefined" ? window : globalThis);

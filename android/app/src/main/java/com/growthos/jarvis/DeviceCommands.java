@@ -9,6 +9,18 @@ import java.util.regex.Pattern;
  * timers, torch, calls, notifications, screen and system actions. Pure Java, covered by the unit tests.
  */
 final class DeviceCommands {
+    private static final Pattern LAST_NOTE = Pattern.compile("^(?:please\\s+)?(?:read|tell me|show me|show|what(?:'s| is| was))\\s+(?:me\\s+)?(?:my\\s+|the\\s+)?(?:last|latest|newest|most recent|recent)\\s+note$"
+            + "|^(?:my\\s+)?(?:last|latest)\\s+note$|^what\\s+was\\s+(?:my|the)\\s+last\\s+(?:thing\\s+i\\s+noted|note)$|^(?:aakhri|last)\\s+note\\s+(?:padho|sunao|batao|chaduvu)$");
+    private static final Pattern ALL_NOTES = Pattern.compile("^what\\s+(?:did|have)\\s+i\\s+(?:note|noted|write|written|jot|jotted)\\s+down$|^what(?:'s| is)\\s+in\\s+my\\s+notes$"
+            + "|^(?:read|show|tell)\\s+(?:me\\s+)?all\\s+(?:of\\s+)?(?:my\\s+|the\\s+)?notes$|^(?:mere|meri|na)\\s+notes?\\s+(?:padho|sunao|batao|chaduvu|cheppu)$");
+
+    /** "phone kab tak chalega", "phone ki safai karo", "phone garam hai": a question about the phone, never a call. */
+    private static final java.util.regex.Pattern NOT_A_CALLEE = java.util.regex.Pattern.compile(
+            "^(?:ki|ka|ke|kab|kya|kyu|kyun|kaise|kitna|kitni|kitne|mein|garam|slow|hang|band|ni|ela|enduku|entha|bahut|bohot|itna|chal|chalu|safai|kharab|kaam|switch|swich|off|restart|reboot)(?:\\s|$)");
+    /** "phone ko update karo", "phone charging lo undha", "phone speaker pe daalo": a sentence about the phone, not "phone Ravi". */
+    private static final java.util.regex.Pattern PHONE_NOT_NAME = java.util.regex.Pattern.compile(
+            "(?:^|\\s)(?:karo|kar do|kardo|kar|cheyi|chey|cheyyi|cheyandi|undha|unda|undi|daalo|dalo|rakho|hai|ho|raha|rahi|pe|par|ko|lo|update|charging|charge|speaker|silent|lock|vibrate)(?:\\s|$)");
+
     private DeviceCommands() { }
 
     /** "set an alarm in 1 hour", "wake me up in 30 minutes", "alarm for 20 minutes from now". */
@@ -23,7 +35,11 @@ final class DeviceCommands {
     /** WEATHER with message "tomorrow" (target = city or ""), or null. */
     static VoiceCommand weatherTomorrow(String t) {
         Matcher m = WEATHER_TOMORROW.matcher(t);
-        if (!m.matches()) return null;
+        if (!m.matches()) {
+            // "is it going to rain in pune tomorrow", "delhi weather tomorrow": other wordings of tomorrow's forecast.
+            VoiceCommand ask = WeatherAsk.parse(t);
+            return ask != null && "tomorrow".equals(ask.message) ? ask : null;
+        }
         String city = null;
         for (int g = 1; g <= m.groupCount() && city == null; g++) city = m.group(g);
         return new VoiceCommand(VoiceCommand.Type.WEATHER, city == null ? "" : city.trim(), "tomorrow");
@@ -68,6 +84,9 @@ final class DeviceCommands {
         // "silent for 2 hours", "don't disturb me until 6 pm": before plain DND / ringer, which have no end time.
         String[] quiet = Quiet.parse(t);
         if (quiet != null) return new VoiceCommand(VoiceCommand.Type.QUIET_FOR, quiet[0], quiet[1]);
+        // Everyday wordings the rules below miss or misread ("call back the last caller", "phone ko silent karo").
+        VoiceCommand everyday = SpokenEveryday.parse(t);
+        if (everyday != null) return everyday;
         VoiceCommand rep = VoiceCommand.reply(t);
         if (rep != null) return rep;
         // Alarms, notifications, screens, each volume, "where is my phone", text boxes.
@@ -76,6 +95,8 @@ final class DeviceCommands {
         // The screen like a person: type in a named box, press enter, scroll to the top, zoom, copy what's shown, look at it.
         String[] scr = ScreenControl.parse(t);
         if (scr != null) return new VoiceCommand(VoiceCommand.Type.valueOf(scr[0]), scr[1], scr[2]);
+        VoiceCommand vol = SpokenDevice.parse(t);
+        if (vol != null) return vol;
         // Phone settings Jarvis changes itself, and switches it flips with Jarvis control.
         String[] dc = DeviceControl.parse(t);
         if (dc != null) return new VoiceCommand(VoiceCommand.Type.valueOf(dc[0]), dc[1]);
@@ -179,16 +200,29 @@ final class DeviceCommands {
         m = VoiceCommand.REMIND_IN.matcher(t);
         if (m.matches()) {
             if (m.group(1) != null) return new VoiceCommand(VoiceCommand.Type.REMINDER, "+" + VoiceCommand.seconds(m.group(2), m.group(3)), m.group(1).trim());
-            return new VoiceCommand(VoiceCommand.Type.REMINDER, "+" + VoiceCommand.seconds(m.group(4), m.group(5)), m.group(6).trim());
+            String task = m.group(6).trim(); // "remind me in 10 minutes to": a dangling word is no task (a plain "reminder")
+            return new VoiceCommand(VoiceCommand.Type.REMINDER, "+" + VoiceCommand.seconds(m.group(4), m.group(5)), task.matches("(?:to|about|that)") ? Reminders.NO_TASK : task);
         }
         if (VoiceCommand.READ_NOTES.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.READ_NOTES, "");
+        if (t.contains("note")) { // "read my last note", "what did i note down", "what's in my notes"
+            if (LAST_NOTE.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.READ_NOTES, "last");
+            if (ALL_NOTES.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.READ_NOTES, "");
+        }
         if (VoiceCommand.CLEAR_NOTES.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.CLEAR_NOTES, "");
         m = VoiceCommand.NOTE.matcher(t);
-        if (m.matches()) return new VoiceCommand(VoiceCommand.Type.NOTE, "", (m.group(1) != null ? m.group(1) : m.group(2)).trim());
+        if (m.matches()) {
+            String words = (m.group(1) != null ? m.group(1) : m.group(2)).trim();
+            if (AskMissing.bare(t) == AskMissing.Kind.NOTE) return new VoiceCommand(VoiceCommand.Type.UNKNOWN, t); // "note banao": asks what to write
+            return new VoiceCommand(VoiceCommand.Type.NOTE, "", words);
+        }
         m = VoiceCommand.NAVIGATE.matcher(t);
         if (m.matches()) return new VoiceCommand(VoiceCommand.Type.NAVIGATE, (m.group(1) != null ? m.group(1) : m.group(2)).trim());
         VoiceCommand tomorrow = weatherTomorrow(t);
         if (tomorrow != null) return tomorrow;
+        // "delhi weather", "weather mumbai", "how's the weather today", "is it raining in pune": everyday wordings,
+        // first so "will it rain in chennai today" asks about chennai, not "chennai today".
+        VoiceCommand ask = WeatherAsk.parse(t);
+        if (ask != null) return ask;
         m = VoiceCommand.WEATHER.matcher(t);
         if (m.matches()) { String city = m.group(1) != null ? m.group(1) : m.group(2); return new VoiceCommand(VoiceCommand.Type.WEATHER, city == null ? "" : city.trim()); }
         if (VoiceCommand.FEELS.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.WEATHER, "");
@@ -264,7 +298,8 @@ final class DeviceCommands {
         m = VoiceCommand.TAP.matcher(t);
         if (m.matches()) return new VoiceCommand(VoiceCommand.Type.TAP, m.group(1).trim());
         m = VoiceCommand.CALL.matcher(t);
-        if (m.matches() && !m.group(1).matches("(?:me|back|later)")) {
+        if (m.matches() && !m.group(1).matches("(?:me|back|later)") && !NOT_A_CALLEE.matcher(m.group(1)).find()
+                && !(t.startsWith("phone ") && PHONE_NOT_NAME.matcher(m.group(1)).find())) {
             String who = m.group(1).trim();
             // "call ravi in whatsapp" said some other way: a WhatsApp call only, never also a phone call.
             java.util.regex.Matcher wa = VoiceCommand.WA_WORD.matcher(who);

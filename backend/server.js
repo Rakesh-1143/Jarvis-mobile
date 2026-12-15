@@ -14,6 +14,7 @@ const PERSONAL = require('./personal-connectors');
 const TELEGRAM = require('./telegram');
 const DIGEST = require('./morning-digest');
 const { weatherAnswer } = require('./weather-tool');
+const { wikipediaAnswer } = require('./wikipedia-tool');
 const RELIABILITY = require('./reliability');
 const { createAdminRoutes } = require('./admin-routes');
 const { createSafeCache } = require('./safe-cache');
@@ -209,7 +210,7 @@ async function fetchLiveTool(tool, text, context = {}) {
       if(r.unsupported) return {executed:false,tool,needsAI:true,message:`I don’t have a reference rate for ${r.unsupported}. No value was invented.`};
       return {executed:true,tool,message:`${shown(amount)} ${from} = ${shown(r.value)} ${to} (Frankfurter reference rate${r.date?` for ${r.date}`:''}${r.pegged.length?`; ${r.pegged.join(' and ')} at its fixed US dollar rate`:''}).`,source:'Frankfurter'};
     }
-    if (tool === 'wikipedia') { const q=extractAfter(text,[/(?:wikipedia|wiki)\s+(?:search\s+)?(?:for\s+)?(.+)/i]); if(!q) return {executed:false,tool,message:'Please tell me what to search on Wikipedia.'}; const r=await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(q.replace(/ /g,'_'))}`); if(r.status===404) return {executed:false,tool,notFound:true,message:`I couldn’t find a Wikipedia page called “${q}”. Try a different spelling or a shorter name.`}; if(!r.ok) throw new Error('page unavailable'); const d=await r.json(); return {executed:true,tool,message:d.extract?`${d.title}: ${d.extract}`:'Wikipedia page found, but its summary is unavailable.',url:d.content_urls?.desktop?.page||`https://en.wikipedia.org/wiki/${encodeURIComponent(q)}`,source:'Wikipedia'}; }
+    if (tool === 'wikipedia') return await wikipediaAnswer(text);
     if (tool === 'weather') return await weatherAnswer(text, context);
     if (tool === 'techNews') {
       // Hacker News public API: free, no API key.
@@ -446,7 +447,10 @@ async function handleRequest(req,res) {
     if(req.method==='POST'&&url.pathname==='/api/command') return json(res,200,{ok:true,result:await routeCommand(await readBody(req),{personalKey:req.headers['x-jarvis-key'],isOwner:()=>isOwner(req)})});
     const directSkillRoutes = {'/api/skills/day-organizer':'dayOrganizer','/api/skills/stay-in-touch':'stayInTouch','/api/skills/whatsapp-audio':'whatsappAudioTranscription','/api/skills/unavailable-time-reply-drafts':'unavailableTimeReplyDrafts'};
     if(req.method==='POST'&&directSkillRoutes[url.pathname]) {
-      const skill=directSkillRoutes[url.pathname]; const body=await readBody(req); const text=String(body.text||body.command||'').trim();
+      const skill=directSkillRoutes[url.pathname]; const body=await readBody(req);
+      // Same 1000-character rule as /api/command's other free-text routes; the text is refused, never cut and acted on.
+      if(tooLong(body.text)||tooLong(body.command)) return json(res,400,TOO_LONG);
+      const text=String(body.text||body.command||'').trim();
       if(!text || !isExplicitAction(text)) return json(res,200,{ok:true,result:{executed:false,skill,explicitOnly:true,reason:'An explicit action is required. Nothing was executed.'}});
       return json(res,200,{ok:true,result:skill==='dayOrganizer'?await dayOrganizer(()=>isOwner(req)):handleSkill(skill)});
     }

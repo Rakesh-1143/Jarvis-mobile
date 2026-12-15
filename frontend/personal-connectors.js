@@ -2,10 +2,16 @@
 // The personal key is stored only on this phone (localStorage). Real Telegram/Notion secrets stay on the server.
 (() => {
     const COMMAND_URL = "https://jarvis-backend-s5xl.onrender.com/api/command";
+    const STATUS_URL = "https://jarvis-backend-s5xl.onrender.com/api/google/status";
     const KEY_STORAGE = "kalki.personalKey";
-    const INTENT = /\b(telegram|notion)\b/i;
-    const YES = /^(yes|yeah|yep|yes please|ok|okay|sure|send|send it|confirm|go ahead|haan|ha|avunu|sare|పంపు|అవును|సరే)[\s.!]*$/i;
-    const NO = /^(no|nope|cancel|stop|don'?t( send)?|do not send|vaddu|వద్దు|ఆపు)[\s.!]*$/i;
+    // A command names Telegram or Notion with an action verb close by ("send telegram to ravi", "search notion for
+    // groceries", "tell amma on telegram that..."). A question about them ("how does telegram work") goes to the AI.
+    const VERB = "(?:send|message|post|add|save|note|find|search|read|show|list|check|create|write|tell|pampu|bhejo|bhej)";
+    const INTENT = new RegExp(`\\b${VERB}\\b(?:\\W+\\w+){0,5}?\\W+(?:telegram|notion)\\b|\\b(?:telegram|notion)\\b(?:\\W+\\w+){0,3}?\\W+${VERB}\\b`, "i");
+    const QUESTION = /^\s*(?:how|what|why|is|does|can\s+you\s+explain)\b/i;
+    const YES = /^(yes|yeah|yep|yes please|ok|okay|sure|send|send it|confirm|go ahead|haan|ha|avunu|sare|theek hai|bhejo|bhej do|pampu|పంపు|అవును|సరే|హా|హాన్|हाँ|हां|ठीक है)[\s.!।]*$/i;
+    const NO = /^(no|nope|cancel|stop|don'?t( send)?|do not send|vaddu|kaadu|nahi|nahin|mat bhejo|mat karo|వద్దు|ఆపు|కాదు|नहीं|मत|मत भेजो|मत करो)[\s.!।]*$/i;
+    const isCommand = (t) => INTENT.test(t) && !QUESTION.test(t);
     let pending = null; // { id, expires }
 
     const getKey = () => { try { return localStorage.getItem(KEY_STORAGE) || ""; } catch (_) { return ""; } };
@@ -29,7 +35,7 @@
         // True when this text is a Telegram/Notion command, or a yes/no answer to a waiting message.
         wants(text) {
             const t = String(text || "").trim();
-            return (isPending() && (YES.test(t) || NO.test(t))) || INTENT.test(t);
+            return (isPending() && (YES.test(t) || NO.test(t))) || isCommand(t);
         },
         async handle(text) {
             const t = String(text || "").trim();
@@ -61,9 +67,22 @@
     const input = box.querySelector("#kalki-personal-key");
     const status = box.querySelector("#kalki-personal-key-status");
     status.textContent = getKey() ? "Key saved ✓" : "No key yet";
-    box.querySelector("#kalki-personal-key-save").addEventListener("click", () => {
+    // The key is saved, then checked with the server the same way commands send it (X-Jarvis-Key).
+    async function checkKey(v) {
+        try {
+            const r = await (window.KalkiBackend ? window.KalkiBackend.fetch : fetch)(STATUS_URL, { cache: "no-store", headers: { "X-Jarvis-Key": v } });
+            if (r.status === 401 || r.status === 403) return "That key was rejected. Check it matches JARVIS_PERSONAL_KEY on Render.";
+            return r.ok ? "Key saved ✓" : "Saved, but couldn't check it now.";
+        } catch (error) {
+            console.warn("Personal key check failed:", error && error.message);
+            return "Saved, but couldn't check it now.";
+        }
+    }
+    box.querySelector("#kalki-personal-key-save").addEventListener("click", async () => {
         const v = input.value.trim();
         setKey(v); input.value = "";
-        status.textContent = v ? "Key saved ✓" : "Key removed";
+        if (!v) { status.textContent = "Key removed"; return; }
+        status.textContent = "Checking key…";
+        status.textContent = await checkKey(v);
     });
 })();

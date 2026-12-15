@@ -19,9 +19,12 @@ final class Lists {
     private static final String FILE = "lists.json";
     private Lists() { }
 
-    /** "grocery" and "shopping" are the same list; so are "todo", "to do" and "tasks". */
+    /** "grocery" and "shopping" are the same list; so are "todo", "to do" and "tasks". "the"/"my"/no name is shopping. */
     static String canonical(String name) {
         String n = name == null ? "" : name.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9 ]", " ").replaceAll("\\s+", " ").trim();
+        n = n.replaceFirst("^(?:my|the|our|a)\\s+(?=\\S)", "");
+        // "add milk to the list" / "to my list": no name said, so the shopping list (not a list called "the").
+        if (n.matches("(?:|the|my|a|our|this|that|your)")) return "shopping";
         if (n.matches("(?:shopping|grocery|groceries|grocery shopping|kirana|market|vegetable|vegetables)")) return "shopping";
         if (n.matches("(?:to do|todo|to-do|task|tasks|things to do|work)")) return "to-do";
         return n;
@@ -110,9 +113,9 @@ final class Lists {
             for (java.util.Iterator<String> it = o.keys(); it.hasNext(); ) {
                 String k = it.next();
                 JSONArray a = o.getJSONArray(k);
-                List<String> l = new ArrayList<>();
-                for (int i = 0; i < a.length(); i++) l.add(a.getString(i));
-                out.put(k, l);
+                // Lists saved before round 12 as "the" / "my" ("add milk to the list") now read as the shopping list.
+                List<String> l = out.computeIfAbsent(k.matches("(?:the|my|a|our|this|that|your)") ? "shopping" : k, x -> new ArrayList<>());
+                for (int i = 0; i < a.length(); i++) if (!contains(l, a.getString(i))) l.add(a.getString(i));
             }
         } catch (Exception ex) { ErrorLog.ignored("Lists.load", ex); /* unreadable: start fresh */ }
         return out;

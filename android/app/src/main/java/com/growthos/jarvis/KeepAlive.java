@@ -88,7 +88,8 @@ public final class KeepAlive extends BroadcastReceiver {
         PendingIntent pi = alarm(c, why);
         // An exact alarm also lets Android start the service from the background (Android 12+ rule).
         try {
-            if (AutomationStore.canExact(c)) { am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi); return; }
+            // Listening already runs: the routine check needn't be exact, so Android can batch it with other wake-ups (battery).
+            if (AutomationStore.canExact(c) && !WakeWordService.running) { am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi); return; }
         } catch (SecurityException ex) { ErrorLog.ignored("KeepAlive.schedule", ex); /* exact alarms were turned off */ }
         am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
     }
