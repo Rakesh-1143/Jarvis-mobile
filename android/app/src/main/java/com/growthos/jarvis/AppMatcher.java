@@ -146,6 +146,28 @@ public final class AppMatcher {
             {"mavayya", "babai", "uncle"}, {"atta", "attayya", "pinni", "peddamma", "aunty", "auntie", "aunt"},
             {"dr", "doctor"}, {"boss", "manager", "sir"}};
 
+    /** Facts the user asked Jarvis to remember, kept fresh by Contacts; only "my wife's name is Priya" style lines are used. */
+    static volatile List<String> remembered = java.util.Collections.emptyList();
+    private static final java.util.regex.Pattern NAMED = java.util.regex.Pattern.compile("^(?:my|our)\\s+(.+?)(?:'s|s)?\\s+name\\s+is\\s+([\\p{L} .]{2,40})$");
+
+    /** "call my wife" with no contact saved as wife: the name the user told Jarvis to remember, matched exactly enough. */
+    private static App byRemembered(String q, List<App> people) {
+        if (!isRelation(q)) return null;
+        for (String[] group : RELATIONS) {
+            if (!java.util.Arrays.asList(group).contains(q)) continue;
+            for (String fact : remembered) {
+                java.util.regex.Matcher m = NAMED.matcher(norm(fact));
+                if (!m.matches()) continue;
+                String rel = m.group(1).trim();
+                if (!java.util.Arrays.asList(group).contains(rel) && !java.util.Arrays.asList(group).contains(rel + "s")) continue;
+                String name = m.group(2).trim();
+                App a = find(name, people);
+                if (a != null && scoreApp(name, a) >= 80) return a;
+            }
+        }
+        return null;
+    }
+
     /** Contact saved under a family word that means what was said, or null. Whole words only, never fuzzy. */
     private static App byRelation(String q, List<App> people) {
         for (String[] group : RELATIONS) {
@@ -241,6 +263,8 @@ public final class AppMatcher {
         App a = find(q, people);
         if (a != null) return a;
         a = byRelation(q, people);
+        if (a != null) return a;
+        a = byRemembered(q, people);
         if (a != null) return a;
         // Speech engines add stray words ("tu moulali ence"): try the longest run of words that names someone.
         String[] w = q.split(" ");
