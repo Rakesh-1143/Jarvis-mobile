@@ -365,6 +365,8 @@ final class Phrasings {
             {"^(?:what are )?(?:the )?(?:today's |top |latest )?headlines(?: today| now)?$", "read the news"},
             {"^(?:what(?:'s| is) this song|which song is (?:this|playing)|what song is playing|is song ka naam kya hai|ye kaunsa gaana hai|ee pata peru enti)$", "what song is this"},
             {"^(?:what(?:'s| is)(?: trending| hot)(?: today| now| right now)?|what is everyone talking about|trending (?:now|today|topics))$", "trending news"},
+            {"^what(?:'s| is) ([a-z]{2,20}?)(?:'s|s) (birthday|anniversary|wedding day)$", "when is $1's $2"},
+            {"^(?:put|keep) (?:the |this )?call on hold$|^hold (?:the |this )?call$|^call hold (?:karo|kar do|cheyyi)$", "tap hold"},
             {"^(?:what are your features|what features do you have|(?:list|tell me)(?: all)? your features|(?:show|tell) me what you can do|how (?:do|can|should) i use you|what do you know how to do)$", "what can you do"},
             {"^remind me\\s+(?:at|during|after)\\s+lunch(?:\\s*time)?\\s+to\\s+(.+)$", "remind me at 1 pm to $1"},
             {"^remind me\\s+(?:at|during|after)\\s+dinner(?:\\s*time)?\\s+to\\s+(.+)$", "remind me at 8 pm to $1"},
