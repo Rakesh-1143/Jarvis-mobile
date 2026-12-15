@@ -343,6 +343,7 @@ final class Phrasings {
             {"^(?:ivala|ivvala|ee roju|ippudu|eeroju)?\\s*varsham\\s+(?:padutunda|padtunda|paduthunda|padutundaa|vastunda|vasthunda|kurustunda|untunda)(?:\\s+ivala)?$", "will it rain today"},
             {"^(?:repu)\\s+varsham\\s+(?:padutunda|padtunda|paduthunda|padutundaa|vastunda|vasthunda|kurustunda|untunda)$|^varsham\\s+repu\\s+(?:padutunda|padtunda|paduthunda|padutundaa|vastunda|vasthunda|kurustunda|untunda)$", "will it rain tomorrow"},
             {"^(?:what(?:'s| is)\\s+(?:the\\s+)?)?(?:uv|u v)\\s+index(?:\\s+(?:today|now|outside))?$", "google uv index today"},
+            {"^(send|whatsapp)\\s+((?!(?:me|him|her|them|us|a|an|the|my)\\b)[a-z]+(?:\\s+[a-z]+)?)\\s+(?:a|an)\\s+(thumbs up|thumb up|heart|red heart|smiley|smile|kiss|namaste|clap|rose|fire|party popper|laughing face|heart eyes|wink)$", "$1 $2 a $3 emoji"},
             {"^(?:what are your features|what features do you have|(?:list|tell me)(?: all)? your features|(?:show|tell) me what you can do|how (?:do|can|should) i use you|what do you know how to do)$", "what can you do"},
             {"^remind me\\s+(?:at|during|after)\\s+lunch(?:\\s*time)?\\s+to\\s+(.+)$", "remind me at 1 pm to $1"},
             {"^remind me\\s+(?:at|during|after)\\s+dinner(?:\\s*time)?\\s+to\\s+(.+)$", "remind me at 8 pm to $1"},
