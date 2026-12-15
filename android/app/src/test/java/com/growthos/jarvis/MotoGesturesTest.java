@@ -25,6 +25,12 @@ public class MotoGesturesTest {
         assertEquals("charge", page("stop charging at 80"));
     }
 
+    @Test public void motoAppParts() {
+        assertEquals("moto|family space", page("open family space"));
+        assertEquals("moto|moto secure", page("turn on moto secure"));
+        assertEquals("Boss, Family space is in the Moto app. Open it from the list there.", PhonePages.motoWords("family space", true));
+    }
+
     @Test public void words() {
         assertEquals("Boss, Peek display is in the Moto app, under Display. Switch it on there.", PhonePages.motoWords("peek display", true));
         assertTrue(PhonePages.motoWords("gesture navigation", false).contains("System navigation"));
