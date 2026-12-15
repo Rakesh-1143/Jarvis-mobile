@@ -52,21 +52,23 @@ final class OrganizerCommands {
         switch (c.type) {
             case REMINDER: { // later today ("at 5 pm", "in 10 minutes", "tonight"): a KALKI reminder too, so it can be listed and cancelled
                 long now = System.currentTimeMillis(), at = Reminders.todayAt(c.target, c.when, now);
+                final String what = ScreenReminder.words(s, c.message); // "remind me about this": names what is on the screen
                 if (at < 0) { s.remember(heard, "reminder time unclear: " + c.target); s.say("Boss, I didn't catch when to remind you.", s::endInteraction); return; }
                 if (Reminders.useClockTimer(at, now, AutomationStore.canExact(s))) { // soon, and a KALKI alarm may come late: the Clock app's timer is on time
                     final int secs = (int) Math.max(1, (at - now + 999) / 1000);
-                    s.remember(heard, "reminder as a timer in " + Reminders.length(secs) + ": " + c.message);
-                    s.say("Okay Boss, I'll remind you " + Reminders.sayToday(c.target, c.when, at, now) + " to " + c.message + ".",
-                            () -> { AppOpener.open(s, PhoneActions.timer(secs).putExtra(android.provider.AlarmClock.EXTRA_MESSAGE, c.message)); s.endInteraction(); });
+                    s.remember(heard, "reminder as a timer in " + Reminders.length(secs) + ": " + what);
+                    s.say("Okay Boss, I'll remind you " + Reminders.sayToday(c.target, c.when, at, now) + " to " + what + ".",
+                            () -> { AppOpener.open(s, PhoneActions.timer(secs).putExtra(android.provider.AlarmClock.EXTRA_MESSAGE, what)); s.endInteraction(); });
                     return;
                 }
-                save(heard, c.message, at, 0, c.target, "I'll remind you " + Reminders.sayToday(c.target, c.when, at, now) + " to " + c.message + ".");
+                save(heard, what, at, 0, c.target, "I'll remind you " + Reminders.sayToday(c.target, c.when, at, now) + " to " + what + ".");
                 return;
             }
             case REMINDER_PLAN: {
                 long now = System.currentTimeMillis();
                 long[] next = Reminders.next(c.target, now);
-                save(heard, c.message, next[0], next[1], c.target, "I'll remind you to " + c.message + " " + Reminders.describe(c.target) + ".");
+                String what = ScreenReminder.words(s, c.message);
+                save(heard, what, next[0], next[1], c.target, "I'll remind you to " + what + " " + Reminders.describe(c.target) + ".");
                 return;
             }
             case REMINDER_LIST: {
