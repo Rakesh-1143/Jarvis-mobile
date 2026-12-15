@@ -32,4 +32,16 @@ public class MotoPagesTest {
         assertEquals("RINGER|vibrate|", p("make my phone vibrate only"));
         assertEquals("OPEN_APP|google lens|", p("what is this plant"));
     }
+
+    @Test public void castAndAccessibility() {
+        assertEquals("INFO|moto14:page|cast", p("cast my screen to tv"));
+        assertEquals("INFO|moto14:page|cast", p("connect to tv"));
+        assertEquals("INFO|moto14:page|cast", p("turn on ready for"));
+        assertEquals("INFO|moto14:page|cast", p("play youtube on tv"));
+        assertEquals("SHARE_SCREEN||", p("share my screen"));
+        assertEquals("SHARE_SCREEN|ravi|", p("share this screen with ravi"));
+        assertEquals("INFO|moto14:page|access", p("turn on talkback"));
+        assertEquals("INFO|moto14:page|access", p("color inversion"));
+        assertEquals("BRIGHTNESS|max|", p("increase the brightness to max"));
+    }
 }

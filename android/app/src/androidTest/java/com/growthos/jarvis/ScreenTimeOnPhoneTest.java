@@ -74,7 +74,8 @@ public class ScreenTimeOnPhoneTest {
                 Intent.ACTION_POWER_USAGE_SUMMARY, android.provider.Settings.ACTION_SETTINGS, android.provider.Settings.ACTION_SOUND_SETTINGS,
                 android.provider.Settings.ACTION_NETWORK_OPERATOR_SETTINGS, android.provider.Settings.ACTION_SECURITY_SETTINGS,
                 android.provider.Settings.ACTION_WIFI_SETTINGS, android.provider.Settings.ACTION_BLUETOOTH_SETTINGS,
-                android.provider.Settings.ACTION_DATA_ROAMING_SETTINGS, android.provider.Settings.ACTION_WIRELESS_SETTINGS};
+                android.provider.Settings.ACTION_DATA_ROAMING_SETTINGS, android.provider.Settings.ACTION_WIRELESS_SETTINGS,
+                android.provider.Settings.ACTION_CAST_SETTINGS, android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS};
         for (String a : actions) Log.i("JarvisPhoneTest", a + " opens=" + (new Intent(a).resolveActivity(ctx.getPackageManager()) != null));
         assertNotNull("Settings doesn't open", new Intent(android.provider.Settings.ACTION_SETTINGS).resolveActivity(ctx.getPackageManager()));
         String words = PhonePages.secureWords(true, android.os.Build.VERSION.SECURITY_PATCH, android.os.Build.VERSION.RELEASE);

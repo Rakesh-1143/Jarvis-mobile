@@ -24,6 +24,10 @@ final class PhonePages {
     private static final Pattern NETWORK = Pattern.compile("^(?:switch|change)\\s+(?:to\\s+)?(?:5g|4g|lte)(?:\\s+(?:network|mode))?$|^(?:turn|switch)\\s+(?:on|off)\\s+(?:5g|wifi calling|wi-fi calling|vo ?wifi|volte)$|^(?:switch|change)\\s+(?:the\\s+)?sim\\s+(?:for|used for)\\s+(?:mobile\\s+)?(?:data|calls)$|^(?:use|switch to)\\s+(?:sim|sim card)\\s+(?:1|2|one|two)\\s+for\\s+(?:mobile\\s+)?(?:data|calls)$|^(?:turn on|set up|manage)\\s+(?:dual sim|my sims?|sim cards?)$");
     private static final Pattern CALLS = Pattern.compile("^(?:silence|block|mute|stop)\\s+(?:all\\s+)?(?:unknown|spam|private|hidden)\\s+(?:callers?|calls|numbers?)$|^(?:turn on\\s+)?(?:caller id and spam|spam (?:call )?(?:protection|filter)|silence unknown callers)$|^(?:unknown|spam)\\s+(?:calls?|numbers?)\\s+(?:ko\\s+)?(?:silent|block|band)\\s+(?:karo|kar do|cheyyi)$");
     private static final Pattern BEDTIME = Pattern.compile("^(?:set|change|schedule|plan)\\s+(?:a\\s+|my\\s+|the\\s+)?bedtime(?:\\s+(?:schedule|mode|routine|hours))?$|^bedtime\\s+(?:schedule|settings|routine)$|^(?:set up|schedule)\\s+(?:the\\s+)?bedtime mode$");
+    private static final Pattern CAST = Pattern.compile("^(?:cast|mirror|project)\\s+(?:my\\s+|the\\s+|this\\s+)?(?:phone\\s+|mobile\\s+)?screen(?:\\s+(?:to|on)\\s+(?:the\\s+|my\\s+)?(?:tv|television|smart tv|laptop|pc|computer))?$|^(?:share|show)\\s+(?:my\\s+|the\\s+|this\\s+)?(?:phone\\s+|mobile\\s+)?screen\\s+(?:to|on)\\s+(?:the\\s+|my\\s+)?(?:tv|television|smart tv|laptop|pc|computer)$|^(?:turn on\\s+|start\\s+|open\\s+)?(?:screen mirroring|screen cast|screencast|smart view|cast)$"
+            + "|^connect\\s+(?:my\\s+)?(?:phone\\s+|mobile\\s+)?to\\s+(?:the\\s+|my\\s+)?(?:tv|television|smart tv|laptop|pc|computer)$|^connect\\s+(?:my\\s+)?(?:phone|mobile)\\s+(?:to|with)\\s+(?:the\\s+|my\\s+)?(?:tv|television|laptop|pc|computer)$"
+            + "|^(?:turn on\\s+|open\\s+|start\\s+)?(?:ready for|smart connect|moto ready for)$");
+    private static final Pattern ACCESS = Pattern.compile(ON + "(?:talkback|talk back|screen reader|magnification|magnifier|colou?r inversion|invert colou?rs|colou?r correction|mono audio|hearing aids?|select to speak|switch access|accessibility(?:\\s+settings)?|high contrast text)$");
     private static final Pattern SMART_LOCK = Pattern.compile(ON + "(?:smart lock|extend unlock|trusted places?|trusted devices?)$");
     private static final Pattern SECURE = Pattern.compile("^(?:is|how)\\s+(?:my\\s+)?(?:phone|mobile|device)\\s+(?:secure|safe|protected|up to date)$|^(?:check|run)\\s+(?:a\\s+)?(?:my\\s+)?(?:phone(?:'s)?\\s+)?security(?:\\s+(?:check|status))?$"
             + "|^(?:phone\\s+)?security (?:check|status)$|^(?:mera\\s+)?(?:phone|mobile)\\s+(?:safe|secure|surakshit)\\s+hai\\s*(?:kya|na)?$|^(?:naa\\s+)?phone\\s+(?:safe|secure)\\s*(?:ga)?\\s+(?:undha|unda|undi)$|^when was (?:my|the) (?:last )?security (?:update|patch)$|^(?:what(?:'s| is) (?:my|the) )?security patch(?: level| date)?$");
@@ -33,7 +37,7 @@ final class PhonePages {
         if (t == null || t.length() > 70) return null;
         String which = AOD.matcher(t).matches() ? "aod" : ONE_HAND.matcher(t).matches() ? "onehand" : CAPTION.matcher(t).matches() ? "caption"
                 : CHARGE.matcher(t).matches() ? "charge" : LONG_SHOT.matcher(t).matches() ? "longshot" : SECURE.matcher(t).matches() ? "secure"
-                : SOUND.matcher(t).matches() ? "sound" : NETWORK.matcher(t).matches() ? "network" : SMART_LOCK.matcher(t).matches() ? "smartlock" : CALLS.matcher(t).matches() ? "calls" : BEDTIME.matcher(t).matches() ? "bedtime" : null;
+                : SOUND.matcher(t).matches() ? "sound" : NETWORK.matcher(t).matches() ? "network" : SMART_LOCK.matcher(t).matches() ? "smartlock" : CALLS.matcher(t).matches() ? "calls" : BEDTIME.matcher(t).matches() ? "bedtime" : CAST.matcher(t).matches() ? "cast" : ACCESS.matcher(t).matches() ? "access" : null;
         java.util.regex.Matcher m = MOTO.matcher(t);
         if (which == null && m.matches()) which = "moto|" + (m.group(1) == null ? "attentive display" : m.group(1).replace("3 finger", "three finger").replace("gaming mode", "game mode"));
         return which == null ? null : new String[]{"INFO", "moto14:page", which};
@@ -53,6 +57,14 @@ final class PhonePages {
                 s.say("Boss, a bedtime schedule is set in Digital Wellbeing, under Bedtime mode. For tonight only, say: turn on bedtime mode.", done);
                 return;
             }
+            case "cast": {
+                Intent rf = s.getPackageManager().getLaunchIntentForPackage("com.motorola.mobiledesktop");
+                if (rf != null) { AppOpener.open(s, rf.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); s.say("Boss, Smart Connect is open. Pick your TV or PC there.", done); return; }
+                open(s, android.provider.Settings.ACTION_CAST_SETTINGS);
+                s.say("Boss, pick your TV here to show your screen on it. The TV needs to be on the same Wi-Fi. In YouTube, the cast button works too.", done);
+                return;
+            }
+            case "access": open(s, android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS); s.say("Boss, that's on this Accessibility page. Apps can't switch it for you, so tap it there.", done); return;
             case "calls": open(s, android.telecom.TelecomManager.ACTION_SHOW_CALL_SETTINGS); s.say("Boss, unknown and spam calls are handled in your phone app's settings, under Caller ID and spam or Blocked numbers. Switch it on there.", done); return;
             case "secure": s.say(secureWords(screenLock(s), android.os.Build.VERSION.SECURITY_PATCH, android.os.Build.VERSION.RELEASE), done); return;
             default: break;
