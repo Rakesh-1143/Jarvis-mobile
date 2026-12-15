@@ -390,6 +390,8 @@ final class Phrasings {
             {"^(?:find|show|show me|get|open)\\s+(?:my\\s+|the\\s+)?(?:latest\\s+)?(?:emails?|mails?)\\s+from\\s+(.{2,30})$", "emails from $1"},
             {"^(?:scan and pay|scan to pay|scan (?:a |the )?qr (?:code )?(?:and|to) pay|qr scan karo|qr scan cheyyi)$", "scan this qr code"},
             {"^(?:send|share|give)\\s+my\\s+(?:phone\\s+|mobile\\s+|contact\\s+)?(?:number|contact|contact card|contact details)\\s+(?:to|with)\\s+([a-z]{2,20}(?: [a-z]{2,20})?)$|^(?:mera|meri)\\s+(?:number|contact)\\s+([a-z]{2,20})\\s+ko\\s+(?:bhejo|bhej do|send karo)$|^na\\s+number\\s+([a-z]{2,20})\\s+ki\\s+(?:pampu|pampinchu|send cheyyi)$", "share my contact with $1$2$3"},
+            {"^tell (?!me\\b|jarvis\\b|google\\b|siri\\b|alexa\\b|us\\b|everyone\\b)([a-z]{2,20}) to ((?:come|bring|call|pick|get|buy|send|wait|check|reach|leave|take|start|stop|eat|sleep|drink|charge|book|pay|keep|be|meet|join|watch|go)\\b.{0,60})$", "message $1 saying please $2"},
+            {"^(?:send|share)\\s+(?:([a-z]{2,20})\\s+)?my\\s+(?:upi id|upi|email id|email address|email|address|home address|bank details|account number|pan|pan number|aadhaar|aadhar|aadhaar number)(?:\\s+(?:to|with)\\s+([a-z]{2,20}))?$", "open $1$2's chat"},
             {"^(?:what are your features|what features do you have|(?:list|tell me)(?: all)? your features|(?:show|tell) me what you can do|how (?:do|can|should) i use you|what do you know how to do)$", "what can you do"},
             {"^remind me\\s+(?:at|during|after)\\s+lunch(?:\\s*time)?\\s+to\\s+(.+)$", "remind me at 1 pm to $1"},
             {"^remind me\\s+(?:at|during|after)\\s+dinner(?:\\s*time)?\\s+to\\s+(.+)$", "remind me at 8 pm to $1"},
