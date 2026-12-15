@@ -43,6 +43,8 @@ final class Automations {
     private static final String WAIT_UNIT = "(minutes?|mins?|min|hours?|hrs?|hr|ghante|ghanta|ghanton|nimishala|nimishalu|gantala|gantalu)";
     private static final Pattern ONCE_FIRST = Pattern.compile("^(?:in|after)\\s+(\\d{1,3})\\s*" + WAIT_UNIT + "\\s*,?\\s*(?:then\\s+|please\\s+)*(.+)$"
             + "|^(\\d{1,3})\\s*" + WAIT_UNIT + "\\s+(?:baad|ke baad|mein|tarvata|taruvata)\\s*,?\\s+(.+)$");
+    /** A music sleep timer: "sleep timer 20 minutes", "set a sleep timer for an hour" stop the music then. */
+    private static final Pattern SLEEP = Pattern.compile("^(?:set\\s+|start\\s+|put\\s+on\\s+)?(?:a\\s+|the\\s+)?(?:music\\s+)?sleep\\s+timer\\s+(?:for\\s+|of\\s+)?(\\d{1,3})\\s*" + WAIT_UNIT + "$");
     private static final Pattern ONCE_LAST = Pattern.compile("^(.+?)\\s+(?:in|after)\\s+(\\d{1,3})\\s*" + WAIT_UNIT + "$");
     /** Once at a clock time: "at 10 pm, turn on silent", "lock the phone at 11", "raat 10 baje dnd on karo". Trigger "once:at:HH:MM"
      *  ("once:at:HH:MM:either" when no am/pm was said: the sooner of the two) until saved. */
@@ -104,9 +106,10 @@ final class Automations {
     /** {seconds, actions} for "in 30 minutes, stop the music", or null. One minute to one day. */
     static String[] onceIn(String s) {
         if (s.matches("^(?:lock|turn off) (?:the )?screen after .*")) return null; // the screen timeout setting
-        Matcher m = ONCE_FIRST.matcher(s);
+        Matcher m;
         String n, unit, act;
-        if (m.matches()) { boolean first = m.group(1) != null; n = first ? m.group(1) : m.group(4); unit = first ? m.group(2) : m.group(5); act = first ? m.group(3) : m.group(6); }
+        if ((m = SLEEP.matcher(s)).matches()) { n = m.group(1); unit = m.group(2); act = "stop the music"; }
+        else if ((m = ONCE_FIRST.matcher(s)).matches()) { boolean first = m.group(1) != null; n = first ? m.group(1) : m.group(4); unit = first ? m.group(2) : m.group(5); act = first ? m.group(3) : m.group(6); }
         else if ((m = ONCE_LAST.matcher(s)).matches()) { act = m.group(1); n = m.group(2); unit = m.group(3); }
         else return null;
         long secs = Long.parseLong(n) * (unit.startsWith("h") || unit.startsWith("g") ? 3600 : 60);

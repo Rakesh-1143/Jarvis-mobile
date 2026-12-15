@@ -1,0 +1,55 @@
+package com.growthos.jarvis;
+
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+
+import android.content.Context;
+import android.content.Intent;
+import android.os.ParcelFileDescriptor;
+import android.os.SystemClock;
+import android.util.Log;
+
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+
+import java.io.FileInputStream;
+import java.util.Map;
+
+import org.junit.Test;
+import org.junit.runner.RunWith;
+
+/** "How long have I used Settings today": with usage access on, Jarvis reads today's app use from the phone, fast. */
+@RunWith(AndroidJUnit4.class)
+public class ScreenTimeOnPhoneTest {
+    private final Context ctx = InstrumentationRegistry.getInstrumentation().getTargetContext();
+
+    private static void shell(String cmd) throws Exception {
+        ParcelFileDescriptor pfd = InstrumentationRegistry.getInstrumentation().getUiAutomation().executeShellCommand(cmd);
+        try (FileInputStream in = new FileInputStream(pfd.getFileDescriptor())) { while (in.read() != -1) { } }
+        pfd.close();
+    }
+
+    @Test public void countsTodaysUseOfAnApp() throws Exception {
+        shell("appops set " + ctx.getPackageName() + " GET_USAGE_STATS allow");
+        long end = SystemClock.elapsedRealtime() + 5000;
+        while (!AppUsage.allowed(ctx) && SystemClock.elapsedRealtime() < end) SystemClock.sleep(200);
+        assertTrue("usage access is still off after allowing it", AppUsage.allowed(ctx));
+
+        ctx.startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        SystemClock.sleep(4000);
+        shell("input keyevent KEYCODE_HOME");
+        SystemClock.sleep(1500);
+
+        long t0 = SystemClock.elapsedRealtime();
+        Map<String, Long> used = AppUsage.today(ctx);
+        long took = SystemClock.elapsedRealtime() - t0;
+        assertNotNull(used);
+        Long settings = used.get("com.android.settings");
+        Log.i("JarvisPhoneTest", "screen_time_apps=" + used.size() + " settings_ms=" + settings + " took_ms=" + took);
+        android.os.Bundle b = new android.os.Bundle();
+        b.putString("jarvis-perf", "screen_time_ms=" + took);
+        InstrumentationRegistry.getInstrumentation().sendStatus(0, b);
+        assertTrue("reading today's app use took " + took + " ms", took < 2000);
+        assertTrue("Settings was open for about 4 seconds but counted " + settings + " ms", settings != null && settings >= 1000);
+    }
+}
