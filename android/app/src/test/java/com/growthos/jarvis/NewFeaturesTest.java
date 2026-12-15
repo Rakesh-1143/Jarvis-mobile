@@ -17,7 +17,7 @@ public class NewFeaturesTest {
         for (String ex : new String[]{"take a selfie in 3 seconds", "maggi timer", "when is sunset", "air quality", "weather this weekend",
                 "how many days until diwali", "order biryani", "wifi is not working", "help me focus", "silence unknown callers", "turn on power touch",
                 "text dad at midnight happy birthday", "holi kab hai", "remind me to drink water every hour", "order groceries",
-                "how much data is left", "sabzi mangao"}) {
+                "how much data is left", "sabzi mangao", "i drank a glass of water", "move my 5 pm reminder to 6", "where is my swiggy order"}) {
             assertTrue(ex, VoiceCommand.parse(ex).type != VoiceCommand.Type.UNKNOWN);
         }
     }
