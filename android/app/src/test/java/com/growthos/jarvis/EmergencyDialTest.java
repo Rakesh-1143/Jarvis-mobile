@@ -29,4 +29,22 @@ public class EmergencyDialTest {
         assertEquals("SEND_MESSAGE|ravi kumar|i'll call you back", w("reply to ravi kumar's message saying i'll call you back"));
         assertEquals("SEND_MESSAGE|ravi|yes", w("reply to ravi's whatsapp message saying yes"));
     }
+
+    @Test public void showMeMyThings() {
+        assertEquals("BRIEFING||", w("show me my day"));
+        assertEquals("BRIEFING||", w("how does my day look"));
+        assertEquals("CALENDAR|today|", w("show me my calendar"));
+        assertEquals("MISSED_CALLS||", w("show me my missed calls"));
+        assertEquals("RECENTS||", w("show me my recent apps"));
+        assertEquals("OPEN_APP|contacts|", w("show me my contacts"));
+        assertEquals("SETTINGS|data usage|", w("show me my data usage"));
+    }
+
+    @Test public void systemUpdatePage() {
+        for (String x : new String[]{"check for updates", "check for system update", "update my phone", "is there a software update", "system update"})
+            assertEquals(x, "INFO|moto14:update|", w(x));
+        assertNull(SystemUpdate.parse("update whatsapp"));
+        assertNull(SystemUpdate.parse("any updates from ravi"));
+        assertEquals("Here's system update, Boss. Tap check for update.", SystemUpdate.words(true));
+    }
 }

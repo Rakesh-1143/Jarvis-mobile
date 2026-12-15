@@ -55,6 +55,13 @@ final class Phrasings {
             {"^remind\\s+me\\s+(?:in|after)\\s+(\\d{1,4})\\s*(minutes?|mins?|hours?|hrs?)$", "remind me in $1 $2 to reminder"},
             {"^remind\\s+me\\s+(?:in|after)\\s+(?:an|one|a)\\s+hour$", "remind me in 1 hour to reminder"},
             {"^wake\\s+me\\s+(?:up\\s+)?(?:at|by)\\s+(\\d{1,2}(?:[:. ]\\d{2})?\\s*(?:am|pm)?)\\s+(every\\s*day|daily|on weekdays|every weekday|on weekends|every weekend)$", "set an alarm for $1 $2"},
+            // "show me my day", "how does my day look": the day's briefing.
+            {"^(?:show|tell)\\s+(?:me\\s+)?my\\s+day$|^how\\s+does\\s+my\\s+day\\s+look(?:\\s+like)?(?:\\s+today)?$|^how(?:'s| is)\\s+my\\s+day\\s+looking$", "what's my day look like"},
+            // "show me my calendar", "show me my missed calls": the same as "show my ...", not an app called "me my calendar".
+            {"^show\\s+me\\s+my\\s+(calendar|schedule|agenda|messages|missed calls|call history|call log|wifi password)$", "show my $1"},
+            {"^show\\s+(?:me\\s+)?(?:my\\s+)?(screenshots|contacts|files)$", "open $1"},
+            {"^show\\s+(?:me\\s+)?my\\s+recent\\s+apps$", "show recent apps"},
+            {"^show\\s+me\\s+my\\s+data\\s+usage$", "open data usage settings"},
             // "reply to ravi's message saying ok": the person is ravi, not "ravi's message".
             {"^reply\\s+to\\s+([a-z]+(?:\\s+[a-z]+)?)'s\\s+(?:last\\s+)?(?:whatsapp\\s+)?(?:message|msg|text)\\s+(?:saying|that|with)\\s+(.+)$", "reply to $1 saying $2"},
             {"^reply\\s+to\\s+([a-z]+(?:\\s+[a-z]+)?)'s\\s+(?:last\\s+)?(?:whatsapp\\s+)?(?:message|msg|text)$", "reply to $1"},
