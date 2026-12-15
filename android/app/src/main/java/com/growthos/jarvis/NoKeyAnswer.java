@@ -61,6 +61,9 @@ final class NoKeyAnswer {
             {"^i(?:'m| am)\\s+(?:feeling\\s+)?(?:so\\s+|very\\s+|really\\s+|a\\s+bit\\s+)?(?:stressed|anxious|tense|worried|overwhelmed)(?:\\s+out)?$", "Let's slow down a minute, Boss. Breathe in for four, hold for four, out for six. Say: play relaxing music, if that helps."},
             {"^i\\s+have\\s+(?:a\\s+)?(?:headache|head ache)$|^my\\s+head\\s+(?:hurts|is paining)$", "Sorry, Boss. Some water and a break from the screen can help. If it's bad or keeps coming back, please see a doctor."},
             {"^i(?:'m| am)\\s+(?:home|back|back home)$", "Welcome back, Boss."},
+            {"^(?:hi |hey |hello )?(?:jarvis )?how are you(?: doing| today)?(?: jarvis)?$|^(?:kaise ho|kya haal hai|ela unnav|ela unnavu)(?: jarvis)?$", "I'm good and ready, Boss. What should I do?"},
+            {"^(?:what(?:'s| is) your name|who are you|what are you)$", "I'm Jarvis, your voice assistant on this phone, Boss. Say: what can you do."},
+            {"^(?:you(?:'re| are) (?:awesome|amazing|the best|great|smart)|good job|well done|nice work|great job)(?: jarvis)?$", "Thank you, Boss."},
             {"^i(?:'m| am)\\s+(?:at\\s+the\\s+gym|working\\s+out|going\\s+for\\s+a\\s+(?:run|walk))$", "Have a good one, Boss. Say: start a stopwatch, or play workout music."}};
 
     /** A short, kind answer for how the user feels ("i'm bored", "i can't sleep") when there's no AI key, or null. Plain Java (unit-tested). */

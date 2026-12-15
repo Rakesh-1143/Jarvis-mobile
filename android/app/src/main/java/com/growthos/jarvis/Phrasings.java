@@ -378,6 +378,7 @@ final class Phrasings {
             {"^(?:is (?:today|tomorrow) a (?:holiday|bank holiday|public holiday)|(?:next|upcoming) (?:long weekend|holiday|bank holiday|public holiday)s?|when is the next (?:long weekend|holiday|bank holiday|full moon|new moon|amavasya|purnima|eclipse))$", "google $0"},
             {"^open (youtube|youtube music|spotify|jiosaavn|gaana|wynk|amazon music|apple music) play (.{2,50})$", "play $2 on $1"},
             {"^open (youtube|amazon|flipkart|zomato|swiggy|google|instagram|myntra|spotify|maps|google maps) (?:search|search for|find|look for) (.{2,50})$", "search for $2 on $1"},
+            {"^(?:speak|talk) (?:more )?slowly$", "speak slower"},
             {"^(?:what are your features|what features do you have|(?:list|tell me)(?: all)? your features|(?:show|tell) me what you can do|how (?:do|can|should) i use you|what do you know how to do)$", "what can you do"},
             {"^remind me\\s+(?:at|during|after)\\s+lunch(?:\\s*time)?\\s+to\\s+(.+)$", "remind me at 1 pm to $1"},
             {"^remind me\\s+(?:at|during|after)\\s+dinner(?:\\s*time)?\\s+to\\s+(.+)$", "remind me at 8 pm to $1"},
