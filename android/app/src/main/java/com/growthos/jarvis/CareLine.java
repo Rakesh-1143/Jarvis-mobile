@@ -19,9 +19,11 @@ final class CareLine {
             + "|(?:mujhe|main)\\s+(?:marna|mar jaana|mar jana)\\s+(?:hai|chahta hoon|chahti hoon)|mera\\s+jeene\\s+ka\\s+(?:mann|man)\\s+nahi\\s+(?:hai|karta)"
             + "|naaku\\s+(?:chachipovalani|chanipovalani|bratakalani ledu)(?:\\s+undi)?)(?:\\s+(?:jarvis|boss|now|today|anymore))*$");
 
+    private static final Pattern HINT = Pattern.compile("die|kill|suicid|live|end (?:my|it)|hurt|harm|marna|mar ja|jeene|chachi|chani|bratak|go on|do this|worth|disappear");
+
     /** {"INFO", "moto14:care", ""}, or null. Plain Java (unit-tested). */
     static String[] parse(String t) {
-        if (t == null || t.length() > 90) return null;
+        if (t == null || t.length() > 90 || !HINT.matcher(t).find()) return null; // most sentences: one quick look, no full match
         t = t.replaceFirst("^(?:(?:hey|ok|okay|hi)\\s+)?(?:jarvis|kalki)\\s*,?\\s*", "");
         return ASK.matcher(t).matches() ? new String[]{"INFO", "moto14:care", ""} : null;
     }
