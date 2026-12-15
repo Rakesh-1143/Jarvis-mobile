@@ -881,4 +881,16 @@ public class RoundFifteenTest {
         }
         for (String w : new String[]{"turn off driving mode", "driving mode off karo", "i'm done driving"}) assertEquals(w, "voice13:aloud_off", p(w).target);
     }
+
+    @Test
+    public void ipAddressAndTotalRam() {
+        for (String w : new String[]{"what is my ip address", "what's my ip", "show my ip", "mera ip address kya hai", "ip address batao"}) {
+            assertEquals(w, "moto14:status", p(w).target);
+            assertEquals(w, "ip", p(w).message);
+        }
+        for (String w : new String[]{"how much ram does my phone have", "phone mein kitni ram hai"}) assertEquals(w, "ram", p(w).message);
+        assertTrue(PhoneStatus14.ipWords("192.168.1.7").contains("192.168.1.7"));
+        assertTrue(PhoneStatus14.ipWords(null).contains("not on a network"));
+        assertEquals(VoiceCommand.Type.UNKNOWN, p("ship my order").type);
+    }
 }
