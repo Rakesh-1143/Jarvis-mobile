@@ -376,6 +376,8 @@ final class Phrasings {
             {"^(?:add|log|note|save)\\s+(?:an?\\s+)?(?:rs\\.?\\s*)?(\\d{1,7})\\s*(?:rupees?|rs|bucks)?\\s+(?:for\\s+|on\\s+)?([a-z ]{2,30}?)\\s+(?:expense|spend|spending)$|^(?:add|log)\\s+(?:an?\\s+)?expense(?:\\s+of)?\\s+(?:rs\\.?\\s*)?(\\d{1,7})\\s*(?:rupees?|rs)?\\s+(?:for|on)\\s+([a-z ]{2,30})$", "i spent $1$3 on $2$4"},
             {"^(?:countdown|count down) (?:to|till|until) (.{3,30})$", "how many days until $1"},
             {"^(?:is (?:today|tomorrow) a (?:holiday|bank holiday|public holiday)|(?:next|upcoming) (?:long weekend|holiday|bank holiday|public holiday)s?|when is the next (?:long weekend|holiday|bank holiday|full moon|new moon|amavasya|purnima|eclipse))$", "google $0"},
+            {"^open (youtube|youtube music|spotify|jiosaavn|gaana|wynk|amazon music|apple music) play (.{2,50})$", "play $2 on $1"},
+            {"^open (youtube|amazon|flipkart|zomato|swiggy|google|instagram|myntra|spotify|maps|google maps) (?:search|search for|find|look for) (.{2,50})$", "search for $2 on $1"},
             {"^(?:what are your features|what features do you have|(?:list|tell me)(?: all)? your features|(?:show|tell) me what you can do|how (?:do|can|should) i use you|what do you know how to do)$", "what can you do"},
             {"^remind me\\s+(?:at|during|after)\\s+lunch(?:\\s*time)?\\s+to\\s+(.+)$", "remind me at 1 pm to $1"},
             {"^remind me\\s+(?:at|during|after)\\s+dinner(?:\\s*time)?\\s+to\\s+(.+)$", "remind me at 8 pm to $1"},
