@@ -8,7 +8,8 @@ package com.growthos.jarvis;
  *   <li>While Jarvis's own voice may still be in the mic ("echo"), only a clear score of {@link #ECHO_THRESHOLD} counts,
  *       so Jarvis doesn't wake itself after every reply.</li>
  *   <li>Two-stage wake: a softer score from {@link #CANDIDATE_THRESHOLD} up is only a candidate; the caller checks it
- *       with the speech engine and reports a match through {@link #confirmed(long)}.</li>
+ *       with the speech engine and reports a match through {@link #confirmed(long)}. A clearly rising score is
+ *       checked again sooner, so a check made halfway through the word doesn't hide its peak.</li>
  *   <li>After a wake, nothing fires again for {@link #COOLDOWN_MS}.</li>
  * </ul>
  * Used by the audio thread only (not thread-safe).
@@ -24,6 +25,14 @@ final class WakeGate {
     static final float CANDIDATE_THRESHOLD = 0.25f;
     /** At most one speech-engine check per this many ms (each takes 0.2-0.5 s of CPU). */
     static final long CANDIDATE_GAP_MS = 1500;
+    /**
+     * The score climbs over several chunks while "Jarvis" is said, so the first check (at 0.25) often runs before the
+     * word is finished and the speech engine hears only "hey jar". A score this much higher than the one checked may
+     * be checked again after {@link #RECHECK_MS}, so the peak of the same "Hey Jarvis" is not ignored. Each recheck
+     * needs a further rise, so there are at most two or three before the score wakes Jarvis by itself.
+     */
+    static final float RECHECK_RISE = 0.1f;
+    static final long RECHECK_MS = 240;
     /** No second wake within this time of the last one (or of the end of a command). */
     static final long COOLDOWN_MS = 2000;
 
@@ -31,6 +40,7 @@ final class WakeGate {
     /** False when the user trained another phrase: then only the personal voice match counts. */
     private final boolean useBase;
     private long lastTriggerAt = Long.MIN_VALUE / 2, lastCandidateAt = Long.MIN_VALUE / 2;
+    private float lastCandidateScore;
 
     WakeGate(float threshold, boolean useBase) {
         this.threshold = threshold;
@@ -51,11 +61,17 @@ final class WakeGate {
             return Verdict.WAKE;
         }
         if (useBase && !echo && canCheck && score >= CANDIDATE_THRESHOLD
-                && now - lastCandidateAt > CANDIDATE_GAP_MS && !coolingDown(now)) {
+                && mayCheck(score, now) && !coolingDown(now)) {
             lastCandidateAt = now;
+            lastCandidateScore = score;
             return Verdict.CHECK;
         }
         return Verdict.NONE;
+    }
+
+    private boolean mayCheck(float score, long now) {
+        long since = now - lastCandidateAt;
+        return since > CANDIDATE_GAP_MS || since >= RECHECK_MS && score >= lastCandidateScore + RECHECK_RISE;
     }
 
     /** The speech engine heard the name after a {@link Verdict#CHECK} made at {@code checkedAt}: that is the wake. */

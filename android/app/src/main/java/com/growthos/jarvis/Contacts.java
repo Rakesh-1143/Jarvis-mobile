@@ -23,21 +23,30 @@ final class Contacts {
         return c.checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED;
     }
 
-    /** Read once and kept briefly: one command can look up contacts several times, and reading
-     *  thousands of contacts from Android each time made calls and messages slower to start. */
-    private static final long CACHE_MS = 2 * 60 * 1000L;
-    private static volatile List<AppMatcher.App> cached;
-    private static volatile long cachedAt;
+    /** Read once and kept: one command can look up contacts several times, and reading thousands of contacts
+     *  from Android each time made calls and messages slower to start. While Android tells us about contact
+     *  changes the list is kept 10 minutes (a new contact clears it at once); without that, 2 minutes. */
+    static final long CACHE_MS = 2 * 60 * 1000L, WATCHED_CACHE_MS = 10 * 60 * 1000L;
+    private static final QuickContactsCache<AppMatcher.App> CACHE = new QuickContactsCache<>(android.os.SystemClock::elapsedRealtime);
+    private static volatile boolean watching;
 
     /** Contacts with a phone number. The App "packageName" field holds the number (digits with country code). */
     static List<AppMatcher.App> withNumbers(Context c) {
-        if (!allowed(c)) { cached = null; return new ArrayList<>(); }
-        List<AppMatcher.App> hit = cached;
-        if (hit != null && android.os.SystemClock.elapsedRealtime() - cachedAt < CACHE_MS) return hit;
-        List<AppMatcher.App> fresh = java.util.Collections.unmodifiableList(read(c));
-        cached = fresh;
-        cachedAt = android.os.SystemClock.elapsedRealtime();
-        return fresh;
+        if (!allowed(c)) { CACHE.clear(); return new ArrayList<>(); }
+        watch(c);
+        return CACHE.get(watching ? WATCHED_CACHE_MS : CACHE_MS, () -> read(c));
+    }
+
+    /** Asks Android to tell us when any contact is added, edited or removed, so the cached list is read again. */
+    private static synchronized void watch(Context c) {
+        if (watching) return;
+        try {
+            Context app = c.getApplicationContext() != null ? c.getApplicationContext() : c;
+            app.getContentResolver().registerContentObserver(ContactsContract.AUTHORITY_URI, true, new android.database.ContentObserver(null) {
+                @Override public void onChange(boolean selfChange) { CACHE.invalidate(); }
+            });
+            watching = true;
+        } catch (RuntimeException ex) { ErrorLog.ignored("Contacts.watch", ex); }
     }
 
     private static List<AppMatcher.App> read(Context c) {

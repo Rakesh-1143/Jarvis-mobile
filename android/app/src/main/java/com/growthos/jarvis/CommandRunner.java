@@ -228,7 +228,7 @@ final class CommandRunner {
                 else s.endInteraction();
                 return;
             }
-            case SHARE_SCREEN: {
+            case SHARE_SCREEN: { String copied = ScreenGestures.copiedFor(heard); if (copied != null) { if (copied.isEmpty()) s.say("Boss, copy something first, like: copy the link.", s::endInteraction); else execute(heard, VoiceCommand.message(c.target, copied), guesses, apps, true); return; } // "copy the link and send it to Ravi"
                 if (!WhatsAppSender.running()) { s.remember(heard, "share screen: Jarvis control is off"); s.say(WakeWordService.CONTROL_OFF, s::endInteraction); return; }
                 if (s.phoneLocked()) { s.say("Boss, please unlock your phone first.", s::endInteraction); return; }
                 if (Build.VERSION.SDK_INT < 30) { s.say("Boss, sending the screen needs Android 11 or newer.", s::endInteraction); return; }
@@ -266,7 +266,7 @@ final class CommandRunner {
                 return;
             }
             case ALARM_CONTROL: {
-                s.remember(heard, "alarm " + c.target);
+                TimerLeft.remember(s, heard, "alarm " + c.target); // "stop the timer" also forgets the kept timer line
                 AppOpener.open(s, SystemControl.alarmIntent(c.target).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); // first: a ringing alarm stops at once
                 s.say(SystemControl.alarmWords(c.target), s::endInteraction);
                 return;
@@ -455,7 +455,7 @@ final class CommandRunner {
                 return;
             }
             case OPEN_APP: {
-                AppMatcher.App app = AppMatcher.match(c.target, apps);
+                AppMatcher.App app = AppMatcher.match(c.target, apps); if (app == null && AppPlaces.open(s, heard, c.target, apps)) return; // "open youtube shorts", "whatsapp status"
                 if (app == null && !fromBrain && GeminiClient.hasKey(s) && GeminiClient.online(s)) { brain(heard, guesses, apps); return; }
                 if (app == null) { s.remember(heard, "app not found: " + c.target); s.say("Boss, I could not find " + c.target + ". That application is not installed.", s::endInteraction); return; }
                 Intent launch = s.getPackageManager().getLaunchIntentForPackage(app.packageName);
@@ -519,18 +519,11 @@ final class CommandRunner {
                 return;
             }
             case MEDIA: {
-                int key = "pause".equals(c.target) ? android.view.KeyEvent.KEYCODE_MEDIA_PAUSE : "next".equals(c.target) ? android.view.KeyEvent.KEYCODE_MEDIA_NEXT
-                        : "previous".equals(c.target) ? android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS : "forward".equals(c.target) ? android.view.KeyEvent.KEYCODE_MEDIA_FAST_FORWARD
-                        : "rewind".equals(c.target) ? android.view.KeyEvent.KEYCODE_MEDIA_REWIND : android.view.KeyEvent.KEYCODE_MEDIA_PLAY;
                 s.remember(heard, "media " + c.target);
-                // After Jarvis finishes speaking, so the video's sound focus is back.
-                s.main.postDelayed(() -> {
-                    AudioManager am = (AudioManager) s.getSystemService(android.content.Context.AUDIO_SERVICE);
-                    if (am != null) {
-                        am.dispatchMediaKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, key));
-                        am.dispatchMediaKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, key));
-                    }
-                }, 300);
+                // After Jarvis gives the sound back; the playing app's own media session, whatever the app (MediaKeys).
+                final String what = c.target;
+                s.main.postDelayed(() -> MediaKeys.send(s, what), 300);
+                // (pause is checked again at 0.8 s and 2 s: some apps start again by themselves)
                 s.endInteraction();
                 return;
             }
@@ -613,7 +606,7 @@ final class CommandRunner {
                         + "Automate it: every day at 10 PM, turn on do not disturb. Or: when I plug in the charger, set volume to 30 percent. "
                         + "And: stop the alarm, snooze, clear all notifications, close all apps, ring volume 50 percent, select all, copy, paste, or where is my phone. "
                         + "Say do it again, undo that, or turn it off, and I'll know what you mean. "
-                        + "On any screen: type hello in the search bar, press enter, scroll to the top, scroll down to Ravi, open the second chat, swipe left, go back twice, read the whole page, type hello and send it, long press a message, double tap, refresh, share this, close this popup, paste it in the search bar, delete the last word, open Ravi's chat, send this screen to Ravi, open the message from Amma, which app is this, skip 10 seconds, what time is it in London, what's the news, find a petrol pump near me, book an Uber to the airport, connect my earbuds, copy the link, summarize this page, or ask what am I looking at. "
+                        + "On any screen: type hello in the search bar, press enter, scroll to the top, scroll down to Ravi, open the second chat, swipe left, go back twice, read the whole page, type hello and send it, long press a message, double tap, refresh, share this, close this popup, paste it in the search bar, delete the last word, open Ravi's chat, send this screen to Ravi, open the message from Amma, which app is this, skip 10 seconds, what time is it in London, what's the news, find a petrol pump near me, book an Uber to the airport, connect my earbuds, copy the link, summarize this page, what did I miss, remember this, what did I save about the hotel, what can I do here, or ask what am I looking at. "
                         + "For bigger jobs just say them, like: open Amazon, search shoes and add the first one to cart. "
                         + "To finish setting me up, say: what do you still need. "
                         + "Ask, any messages from Ravi, then say, reply saying I'm coming. Say, silent for 2 hours, and I'll turn the sound back on by myself. "
@@ -669,7 +662,7 @@ final class CommandRunner {
                 try { Notes.add(s, c.message); s.remember(heard, "note saved"); s.say("Noted, Boss.", s::endInteraction); }
                 catch (Exception e) { s.remember(heard, "note failed: " + e); s.say("Boss, I couldn't save the note.", s::endInteraction); }
                 return;
-            case READ_NOTES: s.remember(heard, "read notes"); s.say(Notes.speak(s, 5), s::endInteraction); return;
+            case READ_NOTES: s.remember(heard, "read notes"); s.say("last".equals(c.target) ? Notes.last(s) : Notes.speak(s, 5), s::endInteraction); return;
             case CLEAR_NOTES:
                 s.say("Delete all your notes, Boss?", () -> s.listen(r -> {
                     boolean yes = false; for (String g : r) if (g != null && VoiceCommand.isYes(g)) { yes = true; break; }
@@ -743,13 +736,13 @@ final class CommandRunner {
                 int h = Integer.parseInt(hm[0]), mi = Integer.parseInt(hm[1]);
                 String when = String.format(java.util.Locale.ENGLISH, "%d:%02d %s", h % 12 == 0 ? 12 : h % 12, mi, h < 12 ? "AM" : "PM");
                 s.remember(heard, "alarm " + when);
-                s.say("Alarm set for " + when + ", Boss.", () -> { AppOpener.open(s, PhoneActions.alarm(h, mi)); s.endInteraction(); });
+                s.say("Alarm set for " + when + PhoneActions.repeatWords(c.message) + ", Boss.", () -> { AppOpener.open(s, PhoneActions.alarm(h, mi, c.message)); s.endInteraction(); });
                 return;
             }
             case TIMER: {
                 int secs = Integer.parseInt(c.target);
                 String len = secs % 3600 == 0 ? secs / 3600 + " hour" + (secs == 3600 ? "" : "s") : secs % 60 == 0 ? secs / 60 + " minute" + (secs == 60 ? "" : "s") : secs + " seconds";
-                s.remember(heard, "timer " + len);
+                TimerLeft.remember(s, heard, "timer " + len); // logs it and keeps the line for "time left"
                 s.say("Timer for " + len + ", Boss.", () -> { AppOpener.open(s, PhoneActions.timer(secs)); s.endInteraction(); });
                 return;
             }
@@ -794,7 +787,7 @@ final class CommandRunner {
                 // "call him" / "usko call karo" right after messaging or reading someone: that person (Jarvis still asks first).
                 if (c.target.matches("(?:him|her|them)") && s.recentPerson() != null) { s.people.callSomeone(heard, s.recentPerson()); return; }
                 if (!fromBrain && s.people.unknownPerson(c, guesses)) { brain(heard, guesses, apps); return; }
-                s.people.callSomeone(heard, c.target);
+                s.people.callSomeone(heard, c.target); SpeakerAfterCall.armIf(s, s.main, heard); // "call amma on speaker"
                 return;
             case SEARCH: {
                 // "search X" alone searches inside the app on screen (WhatsApp, Instagram, Claude, YouTube, Google...).
@@ -912,16 +905,7 @@ final class CommandRunner {
 
     /** secondTry = the AI already asked its one question for this request, so it doesn't ask again. */
     void brain(String heard, List<String> guesses, List<AppMatcher.App> apps, final boolean secondTry) {
-        if (!GeminiClient.hasKey(s)) {
-            // No Gemini: a question is still looked up, like a person would.
-            if (Everyday.isQuestion(heard) && GeminiClient.online(s) && !s.phoneLocked()) {
-                s.remember(heard, "looked up on Google (no AI key)");
-                AppOpener.open(s, new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://www.google.com/search?q=" + android.net.Uri.encode(heard))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-                s.say("Here's what Google says, Boss. Save your Gemini or Claude key and I'll answer myself.", s::endInteraction);
-                return;
-            }
-            s.remember(heard, "not a known command (no AI key)"); s.say("Boss, I didn't understand that. Save your Gemini or Claude key in KALKI so I can understand more.", s::endInteraction); return;
-        }
+        if (!GeminiClient.hasKey(s)) { NoKeyAnswer.handle(s, heard); return; } // "who is virat kohli": Wikipedia; other questions: Google
         if (!GeminiClient.online(s)) { s.remember(heard, "not a known command (offline)"); s.say("Boss, internet is unavailable. I can still perform offline actions.", s::endInteraction); return; }
         s.updateNotification("Thinking…", false);
         s.main.removeCallbacks(s.watchdog);

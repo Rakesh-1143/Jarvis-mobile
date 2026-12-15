@@ -309,7 +309,53 @@ final class ScreenGestures {
         android.content.ClipboardManager cb = (android.content.ClipboardManager) s.getSystemService(Context.CLIPBOARD_SERVICE);
         if (cb == null) return null;
         cb.setPrimaryClip(android.content.ClipData.newPlainText("KALKI", hit));
+        lastCopied = hit;
+        lastCopiedAt = android.os.SystemClock.elapsedRealtime();
         return hit;
+    }
+
+    /** What Jarvis copied last, kept in memory only, for a couple of minutes ("copy the link and send it to Ravi"). */
+    private static String lastCopied;
+    private static long lastCopiedAt;
+    static final long COPY_FRESH_MS = 120_000;
+
+    /**
+     * For "send it to Ravi": the text Jarvis just copied (then it is sent, not a screenshot), "" when the words ask for
+     * something copied but nothing is ("send the copied text to Ravi"), or null for the usual screenshot.
+     */
+    static String copiedFor(String heard) {
+        String h = heard == null ? "" : heard.toLowerCase(java.util.Locale.ROOT);
+        if (h.matches(".*\\b(?:screen|screenshot|screen shot|page)\\b.*")) return null;
+        boolean asks = h.matches(".*\\b(?:copied|paste)\\b.*");
+        return copiedText(asks, lastCopied, android.os.SystemClock.elapsedRealtime() - lastCopiedAt);
+    }
+
+    /** The text copied in the last 2 minutes, or null. */
+    static String freshCopy() { return copiedText(false, lastCopied, android.os.SystemClock.elapsedRealtime() - lastCopiedAt); }
+
+    private static final java.util.regex.Pattern CALL_IT = java.util.regex.Pattern.compile("^(?:it|that|this|(?:the copied|copied) (?:number|phone number|mobile number)|what i copied)$");
+    private static final java.util.regex.Pattern USE_IT = java.util.regex.Pattern.compile("^(?:open |search |find |look up )?(?:it|that|this|what i copied|(?:the )?copied (?:text|link|address|word|words|name|thing)|the (?:link|address))$");
+
+    /**
+     * "copy the number and call it", "copy the address and open it in maps", "search the copied text": "it" is what
+     * was just copied (in the last 2 minutes). Calls only a real phone number. The command itself when nothing fits.
+     */
+    static VoiceCommand useCopied(VoiceCommand c, String copied) {
+        if (c == null || copied == null || copied.trim().isEmpty()) return c;
+        String t = c.target == null ? "" : c.target.trim().toLowerCase(java.util.Locale.ROOT);
+        String m = c.message == null ? "" : c.message.trim().toLowerCase(java.util.Locale.ROOT);
+        if (c.type == VoiceCommand.Type.CALL && CALL_IT.matcher(t).matches()) {
+            String digits = copied.replaceAll("[^0-9+]", "");
+            return digits.replace("+", "").length() >= 6 && digits.length() <= 16 && copied.matches("[0-9+()\\-\\s.]+") ? new VoiceCommand(c.type, digits) : c;
+        }
+        if (c.type == VoiceCommand.Type.SEARCH && USE_IT.matcher(m).matches()) return new VoiceCommand(c.type, c.target, copied.trim());
+        return c;
+    }
+
+    /** Pure part of copiedFor, for tests. */
+    static String copiedText(boolean asksForCopy, String copied, long ageMs) {
+        if (copied != null && ageMs >= 0 && ageMs < COPY_FRESH_MS) return copied;
+        return asksForCopy ? "" : null;
     }
 
     static void collectAllText(AccessibilityNodeInfo n, List<String> out, int depth) {
