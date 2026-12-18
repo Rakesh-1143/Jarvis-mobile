@@ -537,8 +537,15 @@ final class ScreenAgent implements VoiceBus.Handler {
         final String prompt = prompt(j, snap);
         final Context c = WhatsAppSender.service();
         // Sight: a screenshot goes with the step, so Jarvis also sees icons, pictures and buttons without labels.
-        if (c != null && seeing(c)) { ScreenGestures.screenshot(jpeg -> ask(j, snap, prompt, c, jpeg)); return; }
+        if (c != null && seeing(c)) { ScreenGestures.screenshot(marks(snap), jpeg -> ask(j, snap, prompt, c, jpeg)); return; }
         ask(j, snap, prompt, c, null);
+    }
+
+    /** Each element's place on screen, so its number can be drawn on the screenshot (ScreenMarks). */
+    private static List<Rect> marks(Snapshot snap) {
+        List<Rect> out = new ArrayList<>();
+        for (AccessibilityNodeInfo n : snap.nodes) { Rect r = new Rect(); n.getBoundsInScreen(r); out.add(r); }
+        return out;
     }
 
     /** Owner's choice (setup screen); on by default. Never used in money/password apps or with a password box on screen. */
@@ -548,7 +555,7 @@ final class ScreenAgent implements VoiceBus.Handler {
     private static void ask(Job j, Snapshot snap, String prompt, Context c, byte[] jpeg) {
         if (!alive(j)) return;
         new Thread(() -> {
-            String r = c == null ? null : GeminiClient.agentStep(c, SYSTEM, prompt + (jpeg == null ? "" : "\n(A screenshot of this screen is attached.)"), jpeg, ms -> main.post(() -> {
+            String r = c == null ? null : GeminiClient.agentStep(c, SYSTEM, prompt + (jpeg == null ? "" : "\n(A screenshot of this screen is attached. Each listed element's number is drawn in a small dark box at its top-left corner.)"), jpeg, ms -> main.post(() -> {
                 if (!alive(j)) return;
                 j.turn.working(); // keeps the turn open while we wait
                 if (!j.waitSaid) { j.waitSaid = true; j.turn.sayThen("The AI is busy, Boss. Waiting a few seconds.", () -> { }); }
@@ -561,7 +568,8 @@ final class ScreenAgent implements VoiceBus.Handler {
             + "Each turn you get the job, the steps done so far, and the current screen as numbered elements "
             + "like [3] button \"Search\" @(50%,8%) (x and y position on screen). Reply with ONE JSON object only:\n"
             + "{\"action\":\"tap|long_press|type|scroll|back|home|open_app|wait|ask|done|fail\",\"id\":0,\"x\":0,\"y\":0,\"text\":\"\",\"direction\":\"\",\"enter\":false,\"sensitive\":false,\"say\":\"\"}\n"
-            + "- tap / long_press: id = the element. If a screenshot is attached and what you need has no element in the list "
+            + "- tap / long_press: id = the element. On a screenshot, an icon or button with no words still carries its number in a dark box: use that id. "
+            + "If what you need has no number at all "
             + "(an icon, picture or unlabeled button), use id 0 with x and y = its centre in percent of the screen width and height. type: id = the text box, text = what to type, enter = true to press the keyboard's search/go key. "
             + "scroll: direction = down|up|left|right, id = the list or 0. open_app: text = app name. wait: the screen is still loading.\n"
             + "- ask: you need the owner to choose or tell you something; say = one short question. "
