@@ -284,6 +284,9 @@ final class ScreenAgent implements VoiceBus.Handler {
 
     private static volatile Job job;
 
+    /** True while a screen job runs (EarlyOpen leaves the screen alone then). */
+    static boolean busy() { return job != null; }
+
     /** Starts a spoken screen job. Called by the voice pipeline (and by the brain's SCREEN_TASK). */
     static void start(String goal, VoiceBus.Turn turn) {
         WhatsAppSender s = WhatsAppSender.service();
@@ -501,7 +504,7 @@ final class ScreenAgent implements VoiceBus.Handler {
             }
             case BACK: WhatsAppSender.back(); later(j, 1200); return;
             case HOME: WhatsAppSender.global(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME); later(j, 1200); return;
-            case WAIT: later(j, 1500); return;
+            case WAIT: main.postDelayed(() -> next(j), 1500); return;
             case READ: {
                 String seen = WhatsAppSender.readScreen();
                 finish(j, seen == null ? "Boss, I don't read this app." : seen.isEmpty() ? "Boss, I see no text on the screen." : seen);
@@ -534,8 +537,15 @@ final class ScreenAgent implements VoiceBus.Handler {
         final String prompt = prompt(j, snap);
         final Context c = WhatsAppSender.service();
         // Sight: a screenshot goes with the step, so Jarvis also sees icons, pictures and buttons without labels.
-        if (c != null && seeing(c)) { ScreenGestures.screenshot(jpeg -> ask(j, snap, prompt, c, jpeg)); return; }
+        if (c != null && seeing(c)) { ScreenGestures.screenshot(marks(snap), jpeg -> ask(j, snap, prompt, c, jpeg)); return; }
         ask(j, snap, prompt, c, null);
+    }
+
+    /** Each element's place on screen, so its number can be drawn on the screenshot (ScreenMarks). */
+    private static List<Rect> marks(Snapshot snap) {
+        List<Rect> out = new ArrayList<>();
+        for (AccessibilityNodeInfo n : snap.nodes) { Rect r = new Rect(); n.getBoundsInScreen(r); out.add(r); }
+        return out;
     }
 
     /** Owner's choice (setup screen); on by default. Never used in money/password apps or with a password box on screen. */
@@ -545,7 +555,7 @@ final class ScreenAgent implements VoiceBus.Handler {
     private static void ask(Job j, Snapshot snap, String prompt, Context c, byte[] jpeg) {
         if (!alive(j)) return;
         new Thread(() -> {
-            String r = c == null ? null : GeminiClient.agentStep(c, SYSTEM, prompt + (jpeg == null ? "" : "\n(A screenshot of this screen is attached.)"), jpeg, ms -> main.post(() -> {
+            String r = c == null ? null : GeminiClient.agentStep(c, SYSTEM, prompt + (jpeg == null ? "" : "\n(A screenshot of this screen is attached. Each listed element's number is drawn in a small dark box at its top-left corner.)"), jpeg, ms -> main.post(() -> {
                 if (!alive(j)) return;
                 j.turn.working(); // keeps the turn open while we wait
                 if (!j.waitSaid) { j.waitSaid = true; j.turn.sayThen("The AI is busy, Boss. Waiting a few seconds.", () -> { }); }
@@ -558,7 +568,8 @@ final class ScreenAgent implements VoiceBus.Handler {
             + "Each turn you get the job, the steps done so far, and the current screen as numbered elements "
             + "like [3] button \"Search\" @(50%,8%) (x and y position on screen). Reply with ONE JSON object only:\n"
             + "{\"action\":\"tap|long_press|type|scroll|back|home|open_app|wait|ask|done|fail\",\"id\":0,\"x\":0,\"y\":0,\"text\":\"\",\"direction\":\"\",\"enter\":false,\"sensitive\":false,\"say\":\"\"}\n"
-            + "- tap / long_press: id = the element. If a screenshot is attached and what you need has no element in the list "
+            + "- tap / long_press: id = the element. On a screenshot, an icon or button with no words still carries its number in a dark box: use that id. "
+            + "If what you need has no number at all "
             + "(an icon, picture or unlabeled button), use id 0 with x and y = its centre in percent of the screen width and height. type: id = the text box, text = what to type, enter = true to press the keyboard's search/go key. "
             + "scroll: direction = down|up|left|right, id = the list or 0. open_app: text = app name. wait: the screen is still loading.\n"
             + "- ask: you need the owner to choose or tell you something; say = one short question. "
@@ -686,7 +697,7 @@ final class ScreenAgent implements VoiceBus.Handler {
                 later(j, 2500);
                 return;
             }
-            case "wait": j.log.add("Waited for the screen"); later(j, 1500); return;
+            case "wait": j.log.add("Waited for the screen"); main.postDelayed(() -> next(j), 1500); return;
             default: {
                 j.log.add("Unknown action \"" + action + "\" (use only the listed actions)");
                 if (++j.badReplies >= 3) { finish(j, "Boss, I got confused, so I stopped."); return; }
@@ -710,7 +721,8 @@ final class ScreenAgent implements VoiceBus.Handler {
         main.postDelayed(() -> waitForApp(j, pkg, deadline), 400);
     }
 
-    private static void later(Job j, long ms) { main.postDelayed(() -> next(j), ms); }
+    /** Goes on once the screen stops changing; ms is the longest wait (ScreenSettle). */
+    private static void later(Job j, long ms) { ScreenSettle.then(main, ms, () -> next(j)); }
 
     /** Asks "Shall I?" and runs the step only after a spoken yes. Anything else stops the job. */
     private static void confirm(Job j, String question, Runnable go) {
@@ -832,6 +844,7 @@ final class ScreenAgent implements VoiceBus.Handler {
     /** A small red "Stop" button on the left edge while a job runs. Tapping it stops the job at once. */
     private static void showPill(Job j) {
         hidePill();
+        ScreenSettle.watch(true);
         WhatsAppSender s = WhatsAppSender.service();
         if (s == null) return;
         float dp = s.getResources().getDisplayMetrics().density;
@@ -899,6 +912,7 @@ final class ScreenAgent implements VoiceBus.Handler {
     }
 
     private static void hidePill() {
+        ScreenSettle.watch(false);
         View v = pill;
         pill = null;
         WhatsAppSender s = WhatsAppSender.service();

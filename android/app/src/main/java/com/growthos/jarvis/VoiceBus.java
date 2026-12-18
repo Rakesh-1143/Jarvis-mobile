@@ -97,7 +97,9 @@ public final class VoiceBus {
         return false;
     }
 
-    static void partial(String text) { for (Listener l : listeners) try { l.onPartial(text); } catch (Throwable ex) { ErrorLog.ignored("VoiceBus.dispatch", ex); } }
+    static void partial(String text) {
+        try { EarlyOpen.heard(text); } catch (Throwable ex) { ErrorLog.ignored("VoiceBus.earlyOpen", ex); }
+        for (Listener l : listeners) try { l.onPartial(text); } catch (Throwable ex) { ErrorLog.ignored("VoiceBus.dispatch", ex); } }
     static void heard(String text) { for (Listener l : listeners) try { l.onHeard(text); } catch (Throwable ex) { ErrorLog.ignored("VoiceBus.dispatch", ex); } }
     static void state(String s) { for (Listener l : listeners) try { l.onState(s); } catch (Throwable ex) { ErrorLog.ignored("VoiceBus.dispatch", ex); } }
 }
