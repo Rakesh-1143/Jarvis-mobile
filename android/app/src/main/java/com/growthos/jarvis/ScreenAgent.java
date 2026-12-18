@@ -284,6 +284,9 @@ final class ScreenAgent implements VoiceBus.Handler {
 
     private static volatile Job job;
 
+    /** True while a screen job runs (EarlyOpen leaves the screen alone then). */
+    static boolean busy() { return job != null; }
+
     /** Starts a spoken screen job. Called by the voice pipeline (and by the brain's SCREEN_TASK). */
     static void start(String goal, VoiceBus.Turn turn) {
         WhatsAppSender s = WhatsAppSender.service();
