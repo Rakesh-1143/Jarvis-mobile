@@ -501,7 +501,7 @@ final class ScreenAgent implements VoiceBus.Handler {
             }
             case BACK: WhatsAppSender.back(); later(j, 1200); return;
             case HOME: WhatsAppSender.global(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME); later(j, 1200); return;
-            case WAIT: later(j, 1500); return;
+            case WAIT: main.postDelayed(() -> next(j), 1500); return;
             case READ: {
                 String seen = WhatsAppSender.readScreen();
                 finish(j, seen == null ? "Boss, I don't read this app." : seen.isEmpty() ? "Boss, I see no text on the screen." : seen);
@@ -686,7 +686,7 @@ final class ScreenAgent implements VoiceBus.Handler {
                 later(j, 2500);
                 return;
             }
-            case "wait": j.log.add("Waited for the screen"); later(j, 1500); return;
+            case "wait": j.log.add("Waited for the screen"); main.postDelayed(() -> next(j), 1500); return;
             default: {
                 j.log.add("Unknown action \"" + action + "\" (use only the listed actions)");
                 if (++j.badReplies >= 3) { finish(j, "Boss, I got confused, so I stopped."); return; }
@@ -710,7 +710,8 @@ final class ScreenAgent implements VoiceBus.Handler {
         main.postDelayed(() -> waitForApp(j, pkg, deadline), 400);
     }
 
-    private static void later(Job j, long ms) { main.postDelayed(() -> next(j), ms); }
+    /** Goes on once the screen stops changing; ms is the longest wait (ScreenSettle). */
+    private static void later(Job j, long ms) { ScreenSettle.then(main, ms, () -> next(j)); }
 
     /** Asks "Shall I?" and runs the step only after a spoken yes. Anything else stops the job. */
     private static void confirm(Job j, String question, Runnable go) {
@@ -832,6 +833,7 @@ final class ScreenAgent implements VoiceBus.Handler {
     /** A small red "Stop" button on the left edge while a job runs. Tapping it stops the job at once. */
     private static void showPill(Job j) {
         hidePill();
+        ScreenSettle.watch(true);
         WhatsAppSender s = WhatsAppSender.service();
         if (s == null) return;
         float dp = s.getResources().getDisplayMetrics().density;
@@ -899,6 +901,7 @@ final class ScreenAgent implements VoiceBus.Handler {
     }
 
     private static void hidePill() {
+        ScreenSettle.watch(false);
         View v = pill;
         pill = null;
         WhatsAppSender s = WhatsAppSender.service();
