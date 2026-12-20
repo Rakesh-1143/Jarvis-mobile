@@ -278,11 +278,16 @@ final class ScreenAgent implements VoiceBus.Handler {
         int index;
         String lastScreen = "";
         boolean waitSaid; // told the user once that Gemini's free limit made us wait
+        final List<JSONObject> planned = new ArrayList<>(); // steps planned on planSnap (AgentQueue)
+        Snapshot planSnap;
         volatile boolean cancelled;
         Job(String goal, VoiceBus.Turn turn) { this.goal = goal; this.turn = turn; }
     }
 
     private static volatile Job job;
+
+    /** True while a screen job runs (EarlyOpen leaves the screen alone then). */
+    static boolean busy() { return job != null; }
 
     /** Starts a spoken screen job. Called by the voice pipeline (and by the brain's SCREEN_TASK). */
     static void start(String goal, VoiceBus.Turn turn) {
@@ -501,7 +506,7 @@ final class ScreenAgent implements VoiceBus.Handler {
             }
             case BACK: WhatsAppSender.back(); later(j, 1200); return;
             case HOME: WhatsAppSender.global(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME); later(j, 1200); return;
-            case WAIT: later(j, 1500); return;
+            case WAIT: main.postDelayed(() -> next(j), 1500); return;
             case READ: {
                 String seen = WhatsAppSender.readScreen();
                 finish(j, seen == null ? "Boss, I don't read this app." : seen.isEmpty() ? "Boss, I see no text on the screen." : seen);
@@ -521,6 +526,7 @@ final class ScreenAgent implements VoiceBus.Handler {
             finish(j, "Boss, I stopped after " + j.steps + " steps. Please check the screen.");
             return;
         }
+        if (!j.planned.isEmpty() && runPlanned(j)) return;
         AccessibilityNodeInfo root = WhatsAppSender.controlRoot();
         if (root == null) {
             finish(j, WhatsAppSender.service() == null ? "Boss, Jarvis control turned off, so I stopped." : "Boss, I don't control this app, so I stopped.");
@@ -534,8 +540,15 @@ final class ScreenAgent implements VoiceBus.Handler {
         final String prompt = prompt(j, snap);
         final Context c = WhatsAppSender.service();
         // Sight: a screenshot goes with the step, so Jarvis also sees icons, pictures and buttons without labels.
-        if (c != null && seeing(c)) { ScreenGestures.screenshot(jpeg -> ask(j, snap, prompt, c, jpeg)); return; }
+        if (c != null && seeing(c)) { ScreenGestures.screenshot(marks(snap), jpeg -> ask(j, snap, prompt, c, jpeg)); return; }
         ask(j, snap, prompt, c, null);
+    }
+
+    /** Each element's place on screen, so its number can be drawn on the screenshot (ScreenMarks). */
+    private static List<Rect> marks(Snapshot snap) {
+        List<Rect> out = new ArrayList<>();
+        for (AccessibilityNodeInfo n : snap.nodes) { Rect r = new Rect(); n.getBoundsInScreen(r); out.add(r); }
+        return out;
     }
 
     /** Owner's choice (setup screen); on by default. Never used in money/password apps or with a password box on screen. */
@@ -545,7 +558,7 @@ final class ScreenAgent implements VoiceBus.Handler {
     private static void ask(Job j, Snapshot snap, String prompt, Context c, byte[] jpeg) {
         if (!alive(j)) return;
         new Thread(() -> {
-            String r = c == null ? null : GeminiClient.agentStep(c, SYSTEM, prompt + (jpeg == null ? "" : "\n(A screenshot of this screen is attached.)"), jpeg, ms -> main.post(() -> {
+            String r = c == null ? null : GeminiClient.agentStep(c, SYSTEM, prompt + (jpeg == null ? "" : "\n(A screenshot of this screen is attached. Each listed element's number is drawn in a small dark box at its top-left corner.)"), jpeg, ms -> main.post(() -> {
                 if (!alive(j)) return;
                 j.turn.working(); // keeps the turn open while we wait
                 if (!j.waitSaid) { j.waitSaid = true; j.turn.sayThen("The AI is busy, Boss. Waiting a few seconds.", () -> { }); }
@@ -558,7 +571,8 @@ final class ScreenAgent implements VoiceBus.Handler {
             + "Each turn you get the job, the steps done so far, and the current screen as numbered elements "
             + "like [3] button \"Search\" @(50%,8%) (x and y position on screen). Reply with ONE JSON object only:\n"
             + "{\"action\":\"tap|long_press|type|scroll|back|home|open_app|wait|ask|done|fail\",\"id\":0,\"x\":0,\"y\":0,\"text\":\"\",\"direction\":\"\",\"enter\":false,\"sensitive\":false,\"say\":\"\"}\n"
-            + "- tap / long_press: id = the element. If a screenshot is attached and what you need has no element in the list "
+            + "- tap / long_press: id = the element. On a screenshot, an icon or button with no words still carries its number in a dark box: use that id. "
+            + "If what you need has no number at all "
             + "(an icon, picture or unlabeled button), use id 0 with x and y = its centre in percent of the screen width and height. type: id = the text box, text = what to type, enter = true to press the keyboard's search/go key. "
             + "scroll: direction = down|up|left|right, id = the list or 0. open_app: text = app name. wait: the screen is still loading.\n"
             + "- ask: you need the owner to choose or tell you something; say = one short question. "
@@ -566,7 +580,8 @@ final class ScreenAgent implements VoiceBus.Handler {
             + "fail: it can't be done; say = why, briefly.\n"
             + "- sensitive = true when the step sends, posts, shares, pays, buys, orders, books, deletes, calls, installs, "
             + "changes an account, privacy or security setting, or cannot be undone. The owner will be asked first.\n"
-            + "- One step per reply. Prefer the most direct path. If an element isn't visible, scroll to find it. Don't repeat a step that didn't work; try another way.\n"
+            + "- One step per reply. Only when the next 1 or 2 steps are certain from this same screen (like tap the search box, then type), "
+            + "add \"then\":[{...},{...}] with them (tap, type, scroll or back only, same element numbers, never sensitive). Prefer the most direct path. If an element isn't visible, scroll to find it. Don't repeat a step that didn't work; try another way.\n"
             + "- Never act in banking, UPI, payment, wallet or password apps. Never type passwords, OTPs, PINs, card or account numbers; "
             + "if the job needs them, use fail and tell the owner to do that part. [number] and [email] mean hidden text.\n"
             + "- \"(Then the owner said: ...)\" in the job is the owner changing direction midway: follow the newest words.\n"
@@ -585,7 +600,9 @@ final class ScreenAgent implements VoiceBus.Handler {
         return b.toString();
     }
 
-    private static void act(Job j, Snapshot snap, String reply) {
+    private static void act(Job j, Snapshot snap, String reply) { act(j, snap, reply, false); }
+
+    private static void act(Job j, Snapshot snap, String reply, boolean fromPlan) {
         if (!alive(j)) return;
         if (reply == null) { geminiFailed(j); return; }
         JSONObject o;
@@ -598,6 +615,7 @@ final class ScreenAgent implements VoiceBus.Handler {
             return;
         }
         j.steps++;
+        if (!fromPlan) { j.planned.clear(); j.planned.addAll(AgentQueue.planned(o)); j.planSnap = snap; }
         String action = o.optString("action", "").trim().toLowerCase(Locale.ROOT);
         int id = o.optInt("id", 0);
         String text = o.optString("text", "").trim();
@@ -627,9 +645,10 @@ final class ScreenAgent implements VoiceBus.Handler {
                 double px = o.optDouble("x", 0), py = o.optDouble("y", 0);
                 if (node == null && action.equals("tap") && px > 0 && px < 100 && py > 0 && py < 100) { // seen in the screenshot, no label
                     Runnable at = () -> {
+                        int fp = ScreenSettle.fingerprint(WhatsAppSender.controlRoot());
                         boolean ok = ScreenGestures.tapAt((float) px, (float) py);
                         j.log.add("Tapped the screen at (" + Math.round(px) + "%," + Math.round(py) + "%)" + (ok ? "" : " (failed)"));
-                        later(j, 1500);
+                        laterChecked(j, 1500, ok ? fp : 0);
                     };
                     if (sensitive) confirm(j, "I'm about to tap that. Shall I, Boss?", at); else at.run();
                     return;
@@ -637,9 +656,23 @@ final class ScreenAgent implements VoiceBus.Handler {
                 if (node == null) { j.log.add(action + " " + id + ": no such element"); later(j, 200); return; }
                 final boolean hold = action.equals("long_press");
                 Runnable go = () -> {
-                    boolean ok = node.refresh() && (hold ? WhatsAppSender.longPressNode(node) : WhatsAppSender.clickNode(node));
+                    if (!alive(j)) return;
+                    Rect r0 = new Rect(), r1 = new Rect();
+                    node.getBoundsInScreen(r0);
+                    CharSequence t0 = node.getText(), d0 = node.getContentDescription();
+                    boolean there = node.refresh();
+                    if (there) node.getBoundsInScreen(r1);
+                    if (!there || !StepCheck.sameTarget(node.isVisibleToUser(), new int[] {r0.left, r0.top, r0.right, r0.bottom},
+                            new int[] {r1.left, r1.top, r1.right, r1.bottom}, t0, node.getText(), d0, node.getContentDescription())) {
+                        j.log.add("[" + id + "] \"" + label + "\" moved or changed before the tap, so I did not tap it; look again");
+                        j.planned.clear();
+                        later(j, 200);
+                        return;
+                    }
+                    int fp = ScreenSettle.fingerprint(WhatsAppSender.controlRoot());
+                    boolean ok = hold ? WhatsAppSender.longPressNode(node) : WhatsAppSender.clickNode(node);
                     j.log.add((hold ? "Long-pressed " : "Tapped ") + "[" + id + "] \"" + label + "\"" + (ok ? "" : " (failed)"));
-                    later(j, 1500);
+                    laterChecked(j, 1500, ok ? fp : 0);
                 };
                 if (sensitive || AgentRules.sensitive(label)) confirm(j, "I'm about to " + (hold ? "press and hold " : "tap ") + (label.isEmpty() ? "that" : label) + ". Shall I, Boss?", go);
                 else go.run();
@@ -654,7 +687,7 @@ final class ScreenAgent implements VoiceBus.Handler {
                 final AccessibilityNodeInfo target = box;
                 final String words = text.length() > 200 ? text.substring(0, 200) : text;
                 Runnable go = () -> {
-                    boolean ok = target.refresh() && ScreenGestures.typeInto(target, words, enter);
+                    boolean ok = target.refresh() && target.isVisibleToUser() && !target.isPassword() && ScreenGestures.typeInto(target, words, enter);
                     j.log.add("Typed \"" + words + "\"" + (enter ? " and pressed enter" : "") + (ok ? "" : " (failed)"));
                     later(j, enter ? 1800 : 900);
                 };
@@ -686,7 +719,7 @@ final class ScreenAgent implements VoiceBus.Handler {
                 later(j, 2500);
                 return;
             }
-            case "wait": j.log.add("Waited for the screen"); later(j, 1500); return;
+            case "wait": j.log.add("Waited for the screen"); main.postDelayed(() -> next(j), 1500); return;
             default: {
                 j.log.add("Unknown action \"" + action + "\" (use only the listed actions)");
                 if (++j.badReplies >= 3) { finish(j, "Boss, I got confused, so I stopped."); return; }
@@ -710,7 +743,29 @@ final class ScreenAgent implements VoiceBus.Handler {
         main.postDelayed(() -> waitForApp(j, pkg, deadline), 400);
     }
 
-    private static void later(Job j, long ms) { main.postDelayed(() -> next(j), ms); }
+    /** Runs the next step the AI planned on the same screen; false (plan dropped) when it should look again first. */
+    private static boolean runPlanned(Job j) {
+        JSONObject step = j.planned.remove(0);
+        Snapshot snap = j.planSnap;
+        int id = step.optInt("id", 0);
+        String label = snap != null && id >= 1 && id <= snap.labels.size() ? snap.labels.get(id - 1) : "";
+        String last = j.log.isEmpty() ? "" : j.log.get(j.log.size() - 1);
+        if (snap == null || !AgentQueue.lastStepOk(last) || !AgentQueue.mayRun(step, label) || locked(WhatsAppSender.service())) { j.planned.clear(); return false; }
+        act(j, snap, step.toString(), true);
+        return true;
+    }
+
+    /** Like later, and notes for the next step when the tap left the screen exactly as it was (StepCheck). */
+    private static void laterChecked(Job j, long ms, int fpBefore) {
+        ScreenSettle.then(main, ms, () -> {
+            String note = StepCheck.afterTap(fpBefore, ScreenSettle.fingerprint(WhatsAppSender.controlRoot()));
+            if (note != null && alive(j)) j.log.add(note);
+            next(j);
+        });
+    }
+
+    /** Goes on once the screen stops changing; ms is the longest wait (ScreenSettle). */
+    private static void later(Job j, long ms) { ScreenSettle.then(main, ms, () -> next(j)); }
 
     /** Asks "Shall I?" and runs the step only after a spoken yes. Anything else stops the job. */
     private static void confirm(Job j, String question, Runnable go) {
@@ -830,8 +885,22 @@ final class ScreenAgent implements VoiceBus.Handler {
     private static View pill;
 
     /** A small red "Stop" button on the left edge while a job runs. Tapping it stops the job at once. */
+    /** The Stop button, and two quick Volume Down presses (VolumeStop): ends the job at once. */
+    private static void stop(Job j) {
+        j.cancelled = true;
+        if (job == j) job = null;
+        hidePill();
+        j.turn.done(); // a typed job's question card goes too
+        VoiceBus.interrupt(); // stops speaking and listening at once
+        main.postDelayed(() -> VoiceBus.speak("Stopped, Boss."), 400);
+    }
+
+    /** Stops the running screen job, if any (called by the volume key). */
+    static void stopNow() { main.post(() -> { Job j = job; if (j != null) stop(j); }); }
+
     private static void showPill(Job j) {
         hidePill();
+        ScreenSettle.watch(true);
         WhatsAppSender s = WhatsAppSender.service();
         if (s == null) return;
         float dp = s.getResources().getDisplayMetrics().density;
@@ -846,14 +915,7 @@ final class ScreenAgent implements VoiceBus.Handler {
         bg.setCornerRadius(20 * dp);
         t.setBackground(bg);
         t.setContentDescription("Stop KALKI");
-        t.setOnClickListener(v -> {
-            j.cancelled = true;
-            if (job == j) job = null;
-            hidePill();
-            j.turn.done(); // a typed job's question card goes too
-            VoiceBus.interrupt(); // stops speaking and listening at once
-            main.postDelayed(() -> VoiceBus.speak("Stopped, Boss."), 400);
-        });
+        t.setOnClickListener(v -> stop(j));
         WindowManager.LayoutParams lp = overlayParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT, 0);
         lp.gravity = Gravity.START | Gravity.CENTER_VERTICAL;
         lp.x = (int) (4 * dp);
@@ -899,6 +961,7 @@ final class ScreenAgent implements VoiceBus.Handler {
     }
 
     private static void hidePill() {
+        ScreenSettle.watch(false);
         View v = pill;
         pill = null;
         WhatsAppSender s = WhatsAppSender.service();

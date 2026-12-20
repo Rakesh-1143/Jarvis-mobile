@@ -385,13 +385,16 @@ final class ScreenGestures {
      * A small JPEG of the screen for Gemini to look at (Android 11+). Calls done with null when not possible:
      * older Android, Jarvis control off, a money/password app, or a password box on screen.
      */
-    static void screenshot(java.util.function.Consumer<byte[]> done) { capture(done, 540, 60); }
+    static void screenshot(java.util.function.Consumer<byte[]> done) { capture(done, 540, 60, null); }
+
+    /** The same small screenshot with each element's number drawn on it (ScreenMarks); marks are screen bounds. */
+    static void screenshot(List<android.graphics.Rect> marks, java.util.function.Consumer<byte[]> done) { capture(done, 540, 60, marks); }
 
     /** A full-size, clear screenshot for sending to someone. Same rules: never money or password apps, never a password box. */
-    static void screenshotFull(java.util.function.Consumer<byte[]> done) { capture(done, 0, 88); }
+    static void screenshotFull(java.util.function.Consumer<byte[]> done) { capture(done, 0, 88, null); }
 
     /** width 0 = keep the screen's size. */
-    static void capture(java.util.function.Consumer<byte[]> done, int width, int quality) {
+    static void capture(java.util.function.Consumer<byte[]> done, int width, int quality, List<android.graphics.Rect> marks) {
         WhatsAppSender s = WhatsAppSender.instance;
         if (s == null || android.os.Build.VERSION.SDK_INT < 30 || s.appRoot() == null || passwordOnScreen()) { done.accept(null); return; }
         try {
@@ -404,9 +407,11 @@ final class ScreenGestures {
                             android.graphics.Bitmap soft = hw.copy(android.graphics.Bitmap.Config.ARGB_8888, false);
                             android.graphics.Bitmap small = width <= 0 || width >= soft.getWidth() ? soft
                                     : android.graphics.Bitmap.createScaledBitmap(soft, width, Math.round(soft.getHeight() * ((float) width / soft.getWidth())), true);
+                            android.graphics.Bitmap marked = ScreenMarks.draw(small, marks, (float) small.getWidth() / soft.getWidth());
                             java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
-                            small.compress(android.graphics.Bitmap.CompressFormat.JPEG, quality, out);
+                            marked.compress(android.graphics.Bitmap.CompressFormat.JPEG, quality, out);
                             jpeg = out.toByteArray();
+                            if (marked != small) marked.recycle();
                             hw.recycle(); if (small != soft) small.recycle(); soft.recycle();
                         }
                         r.getHardwareBuffer().close();
