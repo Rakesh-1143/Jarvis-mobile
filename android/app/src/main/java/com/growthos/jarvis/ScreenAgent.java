@@ -18,6 +18,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import org.json.JSONObject;
+import com.growthos.jarvis.AgentScreen.Snapshot;
+import static com.growthos.jarvis.AgentScreen.labelOf;
+import static com.growthos.jarvis.AgentScreen.snapshot;
 
 /**
  * Jarvis's screen agent. Plugs into the voice pipeline (VoiceBus) while Jarvis control is on.
@@ -41,7 +44,7 @@ import org.json.JSONObject;
 final class ScreenAgent implements VoiceBus.Handler {
     private static final ScreenAgent INSTANCE = new ScreenAgent();
     private static final Handler main = new Handler(Looper.getMainLooper());
-    private static final int MAX_STEPS = 15, MAX_ELEMENTS = 80, MAX_NUMBERS = 60;
+    private static final int MAX_NUMBERS = 60;
     private static final long MAX_MS = 6 * 60 * 1000L, NUMBERS_MS = 2 * 60 * 1000L;
 
     private ScreenAgent() { }
@@ -280,6 +283,7 @@ final class ScreenAgent implements VoiceBus.Handler {
         boolean waitSaid; // told the user once that Gemini's free limit made us wait
         final List<JSONObject> planned = new ArrayList<>(); // steps planned on planSnap (AgentQueue)
         Snapshot planSnap;
+        int looks; // fresh looks at the screen so far (a streamed plan joins only the look it was made for)
         volatile boolean cancelled;
         Job(String goal, VoiceBus.Turn turn) { this.goal = goal; this.turn = turn; }
     }
@@ -469,14 +473,21 @@ final class ScreenAgent implements VoiceBus.Handler {
                     return;
                 }
                 j.retry = 0;
-                AccessibilityNodeInfo node = snap.nodes.get(i);
-                String label = snap.labels.get(i);
-                Runnable go = () -> {
-                    if (!(node.refresh() && WhatsAppSender.clickNode(node))) { finish(j, "Boss, I couldn't tap " + st.arg + "."); return; }
-                    later(j, 1500);
-                };
-                if (ScreenSteps.risky(label) || AgentRules.sensitive(label) || ScreenSteps.risky(st.arg)) confirm(j, "Tap " + (label.isEmpty() ? st.arg : label) + ", Boss?", go);
-                else go.run();
+                int other = snap.tie(st.arg, i);
+                if (other >= 0) { // two equally good matches: ask, don't guess (TwoMatches)
+                    Rect ri = new Rect(), ro = new Rect();
+                    snap.nodes.get(i).getBoundsInScreen(ri); snap.nodes.get(other).getBoundsInScreen(ro);
+                    final int upper = ri.top <= ro.top ? i : other, lower = upper == i ? other : i;
+                    j.turn.ask(TwoMatches.question(snap.labels.get(i)), ans -> {
+                        if (!alive(j)) return;
+                        int k = AgentRules.isStop(ans) ? -1 : TwoMatches.choice(ans);
+                        if (k < 0) { finish(j, "Okay Boss, I left it."); return; }
+                        int pick = k == 0 ? upper : lower;
+                        chainTap(j, snap.nodes.get(pick), snap.labels.get(pick), st.arg);
+                    });
+                    return;
+                }
+                chainTap(j, snap.nodes.get(i), snap.labels.get(i), st.arg);
                 return;
             }
             case TYPE: {
@@ -521,7 +532,7 @@ final class ScreenAgent implements VoiceBus.Handler {
         caption(AgentRules.caption(0, "", "", ""));
         if (locked(WhatsAppSender.service())) { finish(j, "Boss, the phone is locked, so I stopped."); return; }
         if (j.chain != null) { chainNext(j); return; }
-        if (j.steps >= MAX_STEPS || SystemClock.elapsedRealtime() - j.startedAt > MAX_MS) {
+        if (j.steps >= AgentSettings.maxSteps(WhatsAppSender.service()) || SystemClock.elapsedRealtime() - j.startedAt > MAX_MS) {
             learn(j, false);
             finish(j, "Boss, I stopped after " + j.steps + " steps. Please check the screen.");
             return;
@@ -533,6 +544,7 @@ final class ScreenAgent implements VoiceBus.Handler {
             return;
         }
         final Snapshot snap = snapshot(root);
+        j.looks++;
         if (snap.text.equals(j.lastScreen)) j.same++; else j.same = 0;
         j.lastScreen = snap.text;
         if (j.same >= 3) { learn(j, false); finish(j, "Boss, the screen is not changing, so I stopped. Please check it."); return; }
@@ -542,6 +554,20 @@ final class ScreenAgent implements VoiceBus.Handler {
         // Sight: a screenshot goes with the step, so Jarvis also sees icons, pictures and buttons without labels.
         if (c != null && seeing(c)) { ScreenGestures.screenshot(marks(snap), jpeg -> ask(j, snap, prompt, c, jpeg)); return; }
         ask(j, snap, prompt, c, null);
+    }
+
+    /** The tappable element at (or within a finger's width of) a spot in percent, or -1 (TapSnap). */
+    private static int snapTo(Snapshot snap, double px, double py) {
+        WhatsAppSender s = WhatsAppSender.service();
+        if (s == null || snap.screen.isEmpty()) return -1;
+        List<int[]> rects = new ArrayList<>();
+        for (AccessibilityNodeInfo n : snap.nodes) {
+            if (!(n.isClickable() || n.isLongClickable() || n.isCheckable() || n.isEditable())) { rects.add(null); continue; }
+            Rect r = new Rect(); n.getBoundsInScreen(r);
+            rects.add(new int[] {r.left, r.top, r.right, r.bottom});
+        }
+        int slack = Math.round(28 * s.getResources().getDisplayMetrics().density);
+        return TapSnap.nearest(TapSnap.toPixel(px, snap.screen.left, snap.screen.width()), TapSnap.toPixel(py, snap.screen.top, snap.screen.height()), rects, slack);
     }
 
     /** Each element's place on screen, so its number can be drawn on the screenshot (ScreenMarks). */
@@ -557,8 +583,14 @@ final class ScreenAgent implements VoiceBus.Handler {
 
     private static void ask(Job j, Snapshot snap, String prompt, Context c, byte[] jpeg) {
         if (!alive(j)) return;
+        final int looks = j.looks;
+        final String text = prompt + (jpeg == null ? "" : "\n(A screenshot of this screen is attached. Each listed element's number is drawn in a small dark box at its top-left corner.)");
         new Thread(() -> {
-            String r = c == null ? null : GeminiClient.agentStep(c, SYSTEM, prompt + (jpeg == null ? "" : "\n(A screenshot of this screen is attached. Each listed element's number is drawn in a small dark box at its top-left corner.)"), jpeg, ms -> main.post(() -> {
+            // Faster replies: the first step starts while the rest of the reply is still arriving (AgentStream).
+            final boolean[] early = {false};
+            String full = c == null ? null : GeminiClient.agentStepStream(c, SYSTEM, text, jpeg, first -> { early[0] = true; main.post(() -> act(j, snap, first)); });
+            if (early[0]) { final String all = full; main.post(() -> joinPlan(j, snap, all, looks)); return; }
+            String r = full != null ? full : c == null ? null : GeminiClient.agentStep(c, SYSTEM, text, jpeg, ms -> main.post(() -> {
                 if (!alive(j)) return;
                 j.turn.working(); // keeps the turn open while we wait
                 if (!j.waitSaid) { j.waitSaid = true; j.turn.sayThen("The AI is busy, Boss. Waiting a few seconds.", () -> { }); }
@@ -567,21 +599,30 @@ final class ScreenAgent implements VoiceBus.Handler {
         }, "jarvis-agent").start();
     }
 
+    /** The steps a streamed reply planned, added once it has fully arrived, if Jarvis hasn't looked again since. */
+    private static void joinPlan(Job j, Snapshot snap, String all, int looks) {
+        if (!alive(j) || j.looks != looks || j.planSnap != snap || !j.planned.isEmpty() || all == null) return;
+        try {
+            int a = all.indexOf('{'), e = all.lastIndexOf('}');
+            j.planned.addAll(AgentQueue.planned(new JSONObject(all.substring(a, e + 1))));
+        } catch (Exception ex) { ErrorLog.ignored("ScreenAgent.joinPlan", ex); }
+    }
+
     private static final String SYSTEM = "You operate an Android phone for its owner, who gives you a job by voice or by typing. "
             + "Each turn you get the job, the steps done so far, and the current screen as numbered elements "
             + "like [3] button \"Search\" @(50%,8%) (x and y position on screen). Reply with ONE JSON object only:\n"
-            + "{\"action\":\"tap|long_press|type|scroll|back|home|open_app|wait|ask|done|fail\",\"id\":0,\"x\":0,\"y\":0,\"text\":\"\",\"direction\":\"\",\"enter\":false,\"sensitive\":false,\"say\":\"\"}\n"
+            + "{\"action\":\"tap|long_press|type|scroll|back|home|open_app|wait|show|ask|done|fail\",\"id\":0,\"x\":0,\"y\":0,\"text\":\"\",\"direction\":\"\",\"enter\":false,\"sensitive\":false,\"say\":\"\"}\n"
             + "- tap / long_press: id = the element. On a screenshot, an icon or button with no words still carries its number in a dark box: use that id. "
             + "If what you need has no number at all "
             + "(an icon, picture or unlabeled button), use id 0 with x and y = its centre in percent of the screen width and height. type: id = the text box, text = what to type, enter = true to press the keyboard's search/go key. "
-            + "scroll: direction = down|up|left|right, id = the list or 0. open_app: text = app name. wait: the screen is still loading.\n"
+            + "scroll: direction = down|up|left|right, id = the list or 0. open_app: text = app name. wait: the screen is still loading. show: draw a box around element id with a short label in text, to point something out to the owner without tapping.\n"
             + "- ask: you need the owner to choose or tell you something; say = one short question. "
             + "done: the job is finished; say = a short spoken result (if the owner wanted information, say it in one or two sentences). "
             + "fail: it can't be done; say = why, briefly.\n"
             + "- sensitive = true when the step sends, posts, shares, pays, buys, orders, books, deletes, calls, installs, "
             + "changes an account, privacy or security setting, or cannot be undone. The owner will be asked first.\n"
             + "- One step per reply. Only when the next 1 or 2 steps are certain from this same screen (like tap the search box, then type), "
-            + "add \"then\":[{...},{...}] with them (tap, type, scroll or back only, same element numbers, never sensitive). Prefer the most direct path. If an element isn't visible, scroll to find it. Don't repeat a step that didn't work; try another way.\n"
+            + "add \"then\":[{...},{...}] with them (tap, type, scroll or back only, same element numbers, never sensitive), written last in the object. Prefer the most direct path. If an element isn't visible, scroll to find it. Don't repeat a step that didn't work; try another way.\n"
             + "- Never act in banking, UPI, payment, wallet or password apps. Never type passwords, OTPs, PINs, card or account numbers; "
             + "if the job needs them, use fail and tell the owner to do that part. [number] and [email] mean hidden text.\n"
             + "- \"(Then the owner said: ...)\" in the job is the owner changing direction midway: follow the newest words.\n"
@@ -591,7 +632,8 @@ final class ScreenAgent implements VoiceBus.Handler {
     private static String prompt(Job j, Snapshot s) {
         StringBuilder b = new StringBuilder("Job: ").append(j.goal).append('\n');
         if (j.hint != null) b.append("Tip from earlier: ").append(j.hint).append('\n');
-        b.append("Step ").append(j.steps + 1).append(" of at most ").append(MAX_STEPS).append('\n');
+        b.append(AgentSettings.promptLine(AgentSettings.rules(WhatsAppSender.service())));
+        b.append("Step ").append(j.steps + 1).append(" of at most ").append(AgentSettings.maxSteps(WhatsAppSender.service())).append('\n');
         if (!j.log.isEmpty()) {
             b.append("Done so far:\n");
             for (int i = Math.max(0, j.log.size() - 10); i < j.log.size(); i++) b.append("- ").append(j.log.get(i)).append('\n');
@@ -643,7 +685,9 @@ final class ScreenAgent implements VoiceBus.Handler {
             }
             case "tap": case "long_press": {
                 double px = o.optDouble("x", 0), py = o.optDouble("y", 0);
-                if (node == null && action.equals("tap") && px > 0 && px < 100 && py > 0 && py < 100) { // seen in the screenshot, no label
+                boolean spot = node == null && action.equals("tap") && px > 0 && px < 100 && py > 0 && py < 100; // seen in the screenshot
+                int snapped = spot ? snapTo(snap, px, py) : -1;
+                if (spot && snapped < 0) {
                     Runnable at = () -> {
                         int fp = ScreenSettle.fingerprint(WhatsAppSender.controlRoot());
                         boolean ok = ScreenGestures.tapAt((float) px, (float) py);
@@ -653,29 +697,40 @@ final class ScreenAgent implements VoiceBus.Handler {
                     if (sensitive) confirm(j, "I'm about to tap that. Shall I, Boss?", at); else at.run();
                     return;
                 }
-                if (node == null) { j.log.add(action + " " + id + ": no such element"); later(j, 200); return; }
+                final AccessibilityNodeInfo tn = snapped >= 0 ? snap.nodes.get(snapped) : node;
+                final String tl = snapped >= 0 ? snap.labels.get(snapped) : label;
+                final int tid = snapped >= 0 ? snapped + 1 : id;
+                if (tn == null) { j.log.add(action + " " + id + ": no such element"); later(j, 200); return; }
                 final boolean hold = action.equals("long_press");
                 Runnable go = () -> {
                     if (!alive(j)) return;
                     Rect r0 = new Rect(), r1 = new Rect();
-                    node.getBoundsInScreen(r0);
-                    CharSequence t0 = node.getText(), d0 = node.getContentDescription();
-                    boolean there = node.refresh();
-                    if (there) node.getBoundsInScreen(r1);
-                    if (!there || !StepCheck.sameTarget(node.isVisibleToUser(), new int[] {r0.left, r0.top, r0.right, r0.bottom},
-                            new int[] {r1.left, r1.top, r1.right, r1.bottom}, t0, node.getText(), d0, node.getContentDescription())) {
-                        j.log.add("[" + id + "] \"" + label + "\" moved or changed before the tap, so I did not tap it; look again");
+                    tn.getBoundsInScreen(r0);
+                    CharSequence t0 = tn.getText(), d0 = tn.getContentDescription();
+                    boolean there = tn.refresh();
+                    if (there) tn.getBoundsInScreen(r1);
+                    if (!there || !StepCheck.sameTarget(tn.isVisibleToUser(), new int[] {r0.left, r0.top, r0.right, r0.bottom},
+                            new int[] {r1.left, r1.top, r1.right, r1.bottom}, t0, tn.getText(), d0, tn.getContentDescription())) {
+                        j.log.add("[" + tid + "] \"" + tl + "\" moved or changed before the tap, so I did not tap it; look again");
                         j.planned.clear();
                         later(j, 200);
                         return;
                     }
                     int fp = ScreenSettle.fingerprint(WhatsAppSender.controlRoot());
-                    boolean ok = hold ? WhatsAppSender.longPressNode(node) : WhatsAppSender.clickNode(node);
-                    j.log.add((hold ? "Long-pressed " : "Tapped ") + "[" + id + "] \"" + label + "\"" + (ok ? "" : " (failed)"));
+                    boolean ok = hold ? WhatsAppSender.longPressNode(tn) : WhatsAppSender.clickNode(tn);
+                    j.log.add((hold ? "Long-pressed " : "Tapped ") + "[" + tid + "] \"" + tl + "\"" + (ok ? "" : " (failed)"));
                     laterChecked(j, 1500, ok ? fp : 0);
                 };
-                if (sensitive || AgentRules.sensitive(label)) confirm(j, "I'm about to " + (hold ? "press and hold " : "tap ") + (label.isEmpty() ? "that" : label) + ". Shall I, Boss?", go);
+                if (sensitive || AgentRules.sensitive(tl)) confirm(j, "I'm about to " + (hold ? "press and hold " : "tap ") + (tl.isEmpty() ? "that" : tl) + ". Shall I, Boss?", go);
                 else go.run();
+                return;
+            }
+            case "show": {
+                if (node == null) { j.log.add("show " + id + ": no such element"); later(j, 200); return; }
+                Rect r = new Rect(); node.getBoundsInScreen(r);
+                ScreenInk.show(r, text.isEmpty() ? label : text);
+                j.log.add("Showed the owner [" + id + "] \"" + label + "\"");
+                main.postDelayed(() -> next(j), 1200);
                 return;
             }
             case "type": {
@@ -728,6 +783,16 @@ final class ScreenAgent implements VoiceBus.Handler {
         }
     }
 
+    /** Taps an offline chain's button, asking first when it looks risky. */
+    private static void chainTap(Job j, AccessibilityNodeInfo node, String label, String asked) {
+        Runnable go = () -> {
+            if (!(node.refresh() && WhatsAppSender.clickNode(node))) { finish(j, "Boss, I couldn't tap " + asked + "."); return; }
+            later(j, 1500);
+        };
+        if (ScreenSteps.risky(label) || AgentRules.sensitive(label) || ScreenSteps.risky(asked)) confirm(j, "Tap " + (label.isEmpty() ? asked : label) + ", Boss?", go);
+        else go.run();
+    }
+
     /** Waits until the opened app is in front (up to the deadline), then lets its first screen load before the next step. */
     private static void waitForApp(Job j, String pkg, long deadline) {
         if (!alive(j)) return;
@@ -774,110 +839,6 @@ final class ScreenAgent implements VoiceBus.Handler {
             if (VoiceCommand.isYes(ans)) { go.run(); return; }
             finish(j, "Okay Boss, I didn't do it. Stopped.");
         });
-    }
-
-    // ---------- reading the screen ----------
-
-    /** The screen as numbered elements, plus the nodes they stand for. */
-    private static final class Snapshot {
-        final List<AccessibilityNodeInfo> nodes = new ArrayList<>();
-        final List<String> labels = new ArrayList<>();
-        String text = "";
-
-        int find(String spoken) {
-            String q = AppMatcher.norm(spoken);
-            int best = -1, bestScore = 0;
-            for (int i = 0; i < labels.size(); i++) {
-                String l = AppMatcher.norm(labels.get(i));
-                if (l.isEmpty()) continue;
-                int sc = l.equals(q) ? 100 : l.startsWith(q) ? 80 : (" " + l + " ").contains(" " + q + " ") ? 60
-                        : AppMatcher.similarity(l.replace(" ", ""), q.replace(" ", "")) >= 0.8 ? 50 : 0;
-                if (sc > bestScore) { bestScore = sc; best = i; }
-            }
-            return best;
-        }
-
-        AccessibilityNodeInfo firstBox() {
-            for (AccessibilityNodeInfo n : nodes) if (n.isEditable() && !n.isPassword()) return n;
-            return null;
-        }
-    }
-
-    private static Snapshot snapshot(AccessibilityNodeInfo root) {
-        Snapshot s = new Snapshot();
-        if (root == null) return s;
-        Rect screen = new Rect();
-        root.getBoundsInScreen(screen);
-        StringBuilder b = new StringBuilder();
-        WhatsAppSender svc = WhatsAppSender.service();
-        String pkg = root.getPackageName() == null ? "" : root.getPackageName().toString();
-        String app = pkg;
-        try { if (svc != null) app = svc.getPackageManager().getApplicationLabel(svc.getPackageManager().getApplicationInfo(pkg, 0)).toString(); } catch (Exception ex) { ErrorLog.ignored("ScreenAgent.snapshot", ex); }
-        b.append("App: ").append(app).append('\n');
-        walk(root, s, b, screen, false, 0);
-        if (s.nodes.isEmpty()) b.append("(nothing readable on screen)\n");
-        s.text = b.toString();
-        return s;
-    }
-
-    private static void walk(AccessibilityNodeInfo n, Snapshot s, StringBuilder b, Rect screen, boolean insideTap, int depth) {
-        if (n == null || depth > 40 || s.nodes.size() >= MAX_ELEMENTS) return;
-        if (!n.isVisibleToUser()) return;
-        boolean tap = n.isClickable() || n.isLongClickable();
-        String kind = null, label = "";
-        if (n.isPassword()) { kind = "password box"; }
-        else if (n.isEditable()) {
-            kind = "text box";
-            CharSequence hint = android.os.Build.VERSION.SDK_INT >= 26 ? n.getHintText() : null;
-            String now = n.getText() == null || (android.os.Build.VERSION.SDK_INT >= 26 && n.isShowingHintText()) ? "" : n.getText().toString();
-            label = now.isEmpty() ? (hint == null ? labelOf(n) : "hint: " + hint) : now;
-        } else if (n.isCheckable()) { kind = "switch " + (n.isChecked() ? "on" : "off"); label = labelOrChildren(n); }
-        else if (tap) { kind = "button"; label = labelOrChildren(n); }
-        else if (n.isScrollable()) { kind = "list"; label = labelOf(n); }
-        else if (!insideTap && n.getText() != null && n.getText().toString().trim().length() > 0) { kind = "text"; label = n.getText().toString(); }
-        if (kind != null) {
-            Rect r = new Rect(); n.getBoundsInScreen(r);
-            if (r.width() > 4 && r.height() > 4) {
-                label = AgentRules.redact(label.replaceAll("\\s+", " ").trim());
-                if (label.length() > 80) label = label.substring(0, 80) + "…";
-                s.nodes.add(n);
-                s.labels.add(label);
-                int x = screen.width() <= 0 ? 0 : Math.round(100f * (r.centerX() - screen.left) / screen.width());
-                int y = screen.height() <= 0 ? 0 : Math.round(100f * (r.centerY() - screen.top) / screen.height());
-                b.append('[').append(s.nodes.size()).append("] ").append(kind);
-                if (!label.isEmpty()) b.append(" \"").append(label.replace("\"", "'")).append('"');
-                if (n.isSelected()) b.append(" (selected)");
-                if (!n.isEnabled()) b.append(" (disabled)");
-                b.append(" @(").append(x).append("%,").append(y).append("%)\n");
-            }
-        }
-        boolean inside = insideTap || (tap && kind != null);
-        for (int i = 0; i < n.getChildCount(); i++) walk(n.getChild(i), s, b, screen, inside, depth + 1);
-    }
-
-    private static String labelOf(AccessibilityNodeInfo n) {
-        CharSequence t = n.getText() != null && n.getText().length() > 0 ? n.getText() : n.getContentDescription();
-        return t == null ? "" : t.toString();
-    }
-
-    /** A button's own label, or the text inside it ("Ravi, Hi there, 9:41"). */
-    private static String labelOrChildren(AccessibilityNodeInfo n) {
-        String own = labelOf(n);
-        if (!own.isEmpty()) return own;
-        StringBuilder b = new StringBuilder();
-        childText(n, b, 0);
-        return b.toString();
-    }
-
-    private static void childText(AccessibilityNodeInfo n, StringBuilder b, int depth) {
-        if (n == null || depth > 6 || b.length() > 80) return;
-        for (int i = 0; i < n.getChildCount(); i++) {
-            AccessibilityNodeInfo c = n.getChild(i);
-            if (c == null || c.isPassword()) continue;
-            String l = labelOf(c).trim();
-            if (!l.isEmpty()) b.append(b.length() > 0 ? ", " : "").append(l);
-            childText(c, b, depth + 1);
-        }
     }
 
     // ---------- Stop button ----------

@@ -688,6 +688,33 @@ final class GeminiClient {
         } catch (Exception e) { lastProblem = Problem.BUSY; return null; }
     }
 
+    /**
+     * A screen step streamed (AgentStream): early gets the first step as soon as it is complete, while the planned
+     * steps still arrive. Returns the whole reply, or null when streaming isn't possible (Claude key, offline, error)
+     * and early was not called; the caller then asks the usual way.
+     */
+    static String agentStepStream(Context c, String system, String prompt, byte[] jpeg, java.util.function.Consumer<String> early) {
+        String key = getKey(c);
+        if (key.isEmpty() || ClaudeClient.isClaudeKey(key) || !online(c)) return null;
+        try {
+            JSONObject body = new JSONObject()
+                    .put("systemInstruction", new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("text", system))))
+                    .put("contents", new JSONArray().put(jpeg == null ? turn("user", prompt) : withImage(prompt, jpeg)))
+                    .put("generationConfig", new JSONObject().put("maxOutputTokens", 512).put("temperature", 0.1).put("responseMimeType", "application/json"));
+            final boolean[] fired = {false};
+            LiveText out = new LiveText() {
+                @Override synchronized void add(String chunk) {
+                    super.add(chunk);
+                    if (fired[0]) return;
+                    String first = AgentStream.firstStep(text());
+                    if (first != null) { fired[0] = true; early.accept(first); }
+                }
+            };
+            boolean got = stream(key, body, out);
+            return got || fired[0] ? out.text() : null;
+        } catch (Exception e) { return null; }
+    }
+
     private static JSONObject withImage(String text, byte[] jpeg) throws Exception {
         return new JSONObject().put("role", "user").put("parts", new JSONArray()
                 .put(new JSONObject().put("text", text))

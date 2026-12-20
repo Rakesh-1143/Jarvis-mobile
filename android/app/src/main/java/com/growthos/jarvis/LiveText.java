@@ -5,7 +5,7 @@ package com.growthos.jarvis;
  * the words as they come; the voice takes whole sentences with {@link #next}, so Jarvis can start speaking the first
  * sentence of a long web answer while the rest is still being written. Thread-safe.
  */
-final class LiveText {
+class LiveText { // not final: the screen agent watches pieces as they arrive (GeminiClient.agentStepStream)
     /** A piece with no sentence end yet is handed out anyway once it is this long, so speech never waits on one long sentence. */
     static final int LONGEST_PIECE = 300;
 
