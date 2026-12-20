@@ -638,9 +638,10 @@ final class ScreenAgent implements VoiceBus.Handler {
                 double px = o.optDouble("x", 0), py = o.optDouble("y", 0);
                 if (node == null && action.equals("tap") && px > 0 && px < 100 && py > 0 && py < 100) { // seen in the screenshot, no label
                     Runnable at = () -> {
+                        int fp = ScreenSettle.fingerprint(WhatsAppSender.controlRoot());
                         boolean ok = ScreenGestures.tapAt((float) px, (float) py);
                         j.log.add("Tapped the screen at (" + Math.round(px) + "%," + Math.round(py) + "%)" + (ok ? "" : " (failed)"));
-                        later(j, 1500);
+                        laterChecked(j, 1500, ok ? fp : 0);
                     };
                     if (sensitive) confirm(j, "I'm about to tap that. Shall I, Boss?", at); else at.run();
                     return;
@@ -648,9 +649,22 @@ final class ScreenAgent implements VoiceBus.Handler {
                 if (node == null) { j.log.add(action + " " + id + ": no such element"); later(j, 200); return; }
                 final boolean hold = action.equals("long_press");
                 Runnable go = () -> {
-                    boolean ok = node.refresh() && (hold ? WhatsAppSender.longPressNode(node) : WhatsAppSender.clickNode(node));
+                    if (!alive(j)) return;
+                    Rect r0 = new Rect(), r1 = new Rect();
+                    node.getBoundsInScreen(r0);
+                    CharSequence t0 = node.getText(), d0 = node.getContentDescription();
+                    boolean there = node.refresh();
+                    if (there) node.getBoundsInScreen(r1);
+                    if (!there || !StepCheck.sameTarget(node.isVisibleToUser(), new int[] {r0.left, r0.top, r0.right, r0.bottom},
+                            new int[] {r1.left, r1.top, r1.right, r1.bottom}, t0, node.getText(), d0, node.getContentDescription())) {
+                        j.log.add("[" + id + "] \"" + label + "\" moved or changed before the tap, so I did not tap it; look again");
+                        later(j, 200);
+                        return;
+                    }
+                    int fp = ScreenSettle.fingerprint(WhatsAppSender.controlRoot());
+                    boolean ok = hold ? WhatsAppSender.longPressNode(node) : WhatsAppSender.clickNode(node);
                     j.log.add((hold ? "Long-pressed " : "Tapped ") + "[" + id + "] \"" + label + "\"" + (ok ? "" : " (failed)"));
-                    later(j, 1500);
+                    laterChecked(j, 1500, ok ? fp : 0);
                 };
                 if (sensitive || AgentRules.sensitive(label)) confirm(j, "I'm about to " + (hold ? "press and hold " : "tap ") + (label.isEmpty() ? "that" : label) + ". Shall I, Boss?", go);
                 else go.run();
@@ -719,6 +733,15 @@ final class ScreenAgent implements VoiceBus.Handler {
         }
         j.turn.working();
         main.postDelayed(() -> waitForApp(j, pkg, deadline), 400);
+    }
+
+    /** Like later, and notes for the next step when the tap left the screen exactly as it was (StepCheck). */
+    private static void laterChecked(Job j, long ms, int fpBefore) {
+        ScreenSettle.then(main, ms, () -> {
+            String note = StepCheck.afterTap(fpBefore, ScreenSettle.fingerprint(WhatsAppSender.controlRoot()));
+            if (note != null && alive(j)) j.log.add(note);
+            next(j);
+        });
     }
 
     /** Goes on once the screen stops changing; ms is the longest wait (ScreenSettle). */
