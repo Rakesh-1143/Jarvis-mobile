@@ -6,7 +6,9 @@ import org.json.JSONObject;
 import org.junit.Test;
 
 public class AgentQueueTest {
-    private static JSONObject j(String s) { return new JSONObject(s); }
+    private static JSONObject j(String s) {
+        try { return new JSONObject(s); } catch (Exception e) { throw new AssertionError(e); }
+    }
 
     @Test public void plainStepsCanBePlannedAhead() {
         List<JSONObject> p = AgentQueue.planned(j("{\"action\":\"tap\",\"id\":3,\"then\":[{\"action\":\"type\",\"id\":3,\"text\":\"shoes\",\"enter\":true}]}"));
