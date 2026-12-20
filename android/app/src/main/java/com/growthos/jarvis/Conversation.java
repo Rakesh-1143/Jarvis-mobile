@@ -42,6 +42,18 @@ final class Conversation {
         String text = guesses.isEmpty() || guesses.get(0) == null ? "" : guesses.get(0);
         // "Chup", "khamosh", "bas bas": be quiet now, silently (not "Okay Boss", and never sent to the AI).
         if (ReplyHush.isHush(text)) { s.remember(text, "told to be quiet: stopped"); s.speech.stopTalking(); s.turn++; s.endInteraction(); return; }
+        // Live mode (LiveMode): "start live mode" / "stop live mode"; while on, Jarvis keeps listening without the wake word.
+        Boolean live = LiveMode.command(text);
+        if (live != null) {
+            LiveMode.set(live);
+            s.remember(text, live ? "live mode on" : "live mode off");
+            if (live) {
+                s.session.start(SystemClock.elapsedRealtime());
+                s.say("Live mode on, Boss. Ask me anything about your screen. Say stop live mode, or tap the live button, to end it.", () -> s.followUp(s.launcherApps()));
+            } else s.say("Live mode off, Boss.", s::endInteraction);
+            return;
+        }
+        if (LiveMode.isOn() && !text.isEmpty()) LiveMode.touch();
         // A command restarts the 10 minutes; in conversation mode only once it is known not to be background talk.
         if (!text.isEmpty() && !s.sessionListen) s.session.touch(SystemClock.elapsedRealtime());
         // Lessons the owner taught: "that was wrong, do it like this …", "remember, when I say X, do Y", "forget lesson 2",
@@ -101,6 +113,8 @@ final class Conversation {
             if (rest != null) { text = rest; c = VoiceCommand.parse(rest); }
             else if (Follow12.again(text)) c = new VoiceCommand(VoiceCommand.Type.AGAIN, "");
         }
+        // Live mode: a question that is no command is answered with the screen in view (text, and a screenshot if allowed).
+        if (meant && LiveMode.asksScreen(LiveMode.isOn(), c.type == VoiceCommand.Type.UNKNOWN, text)) c = new VoiceCommand(VoiceCommand.Type.SCREEN_LOOK, text);
         // A bare "set an alarm" / "set a timer" / "remind me": ask for the time instead of sending it to the AI.
         final AskMissing.Kind missing = c.type == VoiceCommand.Type.UNKNOWN && meant ? AskMissing.bare(text) : null;
         if (missing != null) { askMissing(text, missing); return; }

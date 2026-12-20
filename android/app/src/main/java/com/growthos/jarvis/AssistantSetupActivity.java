@@ -340,6 +340,18 @@ public final class AssistantSetupActivity extends Activity {
         row("Jarvis sees the screen", !sender ? "Needs Jarvis control" : sees ? "On · during screen jobs and \"what am I looking at\", a screenshot goes to Gemini (never in money or password apps, never with a password box on screen)"
                 : "Off · Jarvis reads only the text on the screen", sender ? (Boolean) sees : null);
         if (sender) button(sees ? "Don't send screenshots" : "Let Jarvis see the screen", v -> { sp.edit().putBoolean(ScreenAgent.KEY_VISION, !sees).apply(); render(); });
+        if (sender) {
+            int steps = AgentSettings.maxSteps(this);
+            String rules = AgentSettings.rules(this);
+            row("Screen jobs", "Up to " + steps + " steps per job · " + (rules.isEmpty() ? "no instructions of your own" : "your instructions: " + rules)
+                    + " · press Volume Down twice to stop a job", null);
+            button("Steps per job: " + steps + " (tap to change)", v -> { sp.edit().putInt(AgentSettings.KEY_STEPS, AgentSettings.nextSteps(steps)).apply(); render(); });
+            button(rules.isEmpty() ? "Add instructions for screen jobs" : "Change instructions for screen jobs", v -> askAgentRules(rules));
+            boolean live = LiveMode.isOn();
+            row("Live mode", live ? "On · Jarvis listens without the wake word and answers about your screen; ends after 90 seconds of quiet"
+                    : "Off · say \"start live mode\" or tap below; your voice goes to speech recognition and each question, with the screen, to your AI", live);
+            button(live ? "Stop live mode" : "Start live mode", v -> { LiveMode.set(!live); render(); });
+        }
         row("Wi-Fi, Bluetooth, hotspot, airplane mode by voice", sender ? "Jarvis taps the switch for you (only inside Settings)" : "Needs Jarvis control (below); until then Jarvis opens the page", sender);
         voiceUnlockSection(sender);
         row("Background listening service", WakeWordService.running ? "Running" : "Not running", null);
@@ -680,6 +692,24 @@ public final class AssistantSetupActivity extends Activity {
                     String err = !p1.equals(p2) ? "The two PINs are different." : VoiceUnlock.useSecret(this, word.getText().toString(), p1);
                     word.setText(""); pin.setText(""); pin2.setText("");
                     Toast.makeText(this, err == null ? "Voice unlock is on. Say \"Hey Jarvis, unlock my phone\"." : err, Toast.LENGTH_LONG).show();
+                    render();
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    /** The owner's standing instructions for screen jobs (AgentSettings); they never outrank the safety rules. */
+    private void askAgentRules(String now) {
+        android.widget.EditText box = new android.widget.EditText(this);
+        box.setHint("For example: prefer YouTube Music for songs; always use dark mode");
+        box.setText(now);
+        box.setPadding(dp(16), dp(12), dp(16), dp(12));
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("Instructions for screen jobs")
+                .setMessage("Jarvis follows these during screen jobs. Safety rules still win: money apps stay off, and sending, paying or deleting still asks you first.")
+                .setView(box)
+                .setPositiveButton("Save", (d, w) -> {
+                    WakeWordService.prefs(this).edit().putString(AgentSettings.KEY_RULES, AgentSettings.cleanRules(box.getText().toString())).apply();
                     render();
                 })
                 .setNegativeButton("Cancel", null)

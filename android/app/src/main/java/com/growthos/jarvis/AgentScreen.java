@@ -17,6 +17,7 @@ final class AgentScreen {
         final List<AccessibilityNodeInfo> nodes = new ArrayList<>();
         final List<String> labels = new ArrayList<>();
         String text = "";
+        final Rect screen = new Rect(); // the whole screen, for spots given in percent
 
         int find(String spoken) {
             String q = AppMatcher.norm(spoken);
@@ -31,6 +32,15 @@ final class AgentScreen {
             return best;
         }
 
+        /** Another element that fits the words exactly as well as best (same score), or -1. */
+        int tie(String spoken, int best) {
+            if (best < 0) return -1;
+            String q = AppMatcher.norm(spoken), b = AppMatcher.norm(labels.get(best));
+            if (!b.equals(q)) return -1; // only exact equals count as a tie: "Like" and "Like"
+            for (int i = 0; i < labels.size(); i++) if (i != best && AppMatcher.norm(labels.get(i)).equals(q)) return i;
+            return -1;
+        }
+
         AccessibilityNodeInfo firstBox() {
             for (AccessibilityNodeInfo n : nodes) if (n.isEditable() && !n.isPassword()) return n;
             return null;
@@ -40,7 +50,7 @@ final class AgentScreen {
     static Snapshot snapshot(AccessibilityNodeInfo root) {
         Snapshot s = new Snapshot();
         if (root == null) return s;
-        Rect screen = new Rect();
+        Rect screen = s.screen;
         root.getBoundsInScreen(screen);
         StringBuilder b = new StringBuilder();
         WhatsAppSender svc = WhatsAppSender.service();
