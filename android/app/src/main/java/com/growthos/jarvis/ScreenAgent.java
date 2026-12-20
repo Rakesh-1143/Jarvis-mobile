@@ -278,6 +278,8 @@ final class ScreenAgent implements VoiceBus.Handler {
         int index;
         String lastScreen = "";
         boolean waitSaid; // told the user once that Gemini's free limit made us wait
+        final List<JSONObject> planned = new ArrayList<>(); // steps planned on planSnap (AgentQueue)
+        Snapshot planSnap;
         volatile boolean cancelled;
         Job(String goal, VoiceBus.Turn turn) { this.goal = goal; this.turn = turn; }
     }
@@ -524,6 +526,7 @@ final class ScreenAgent implements VoiceBus.Handler {
             finish(j, "Boss, I stopped after " + j.steps + " steps. Please check the screen.");
             return;
         }
+        if (!j.planned.isEmpty() && runPlanned(j)) return;
         AccessibilityNodeInfo root = WhatsAppSender.controlRoot();
         if (root == null) {
             finish(j, WhatsAppSender.service() == null ? "Boss, Jarvis control turned off, so I stopped." : "Boss, I don't control this app, so I stopped.");
@@ -577,7 +580,8 @@ final class ScreenAgent implements VoiceBus.Handler {
             + "fail: it can't be done; say = why, briefly.\n"
             + "- sensitive = true when the step sends, posts, shares, pays, buys, orders, books, deletes, calls, installs, "
             + "changes an account, privacy or security setting, or cannot be undone. The owner will be asked first.\n"
-            + "- One step per reply. Prefer the most direct path. If an element isn't visible, scroll to find it. Don't repeat a step that didn't work; try another way.\n"
+            + "- One step per reply. Only when the next 1 or 2 steps are certain from this same screen (like tap the search box, then type), "
+            + "add \"then\":[{...},{...}] with them (tap, type, scroll or back only, same element numbers, never sensitive). Prefer the most direct path. If an element isn't visible, scroll to find it. Don't repeat a step that didn't work; try another way.\n"
             + "- Never act in banking, UPI, payment, wallet or password apps. Never type passwords, OTPs, PINs, card or account numbers; "
             + "if the job needs them, use fail and tell the owner to do that part. [number] and [email] mean hidden text.\n"
             + "- \"(Then the owner said: ...)\" in the job is the owner changing direction midway: follow the newest words.\n"
@@ -596,7 +600,9 @@ final class ScreenAgent implements VoiceBus.Handler {
         return b.toString();
     }
 
-    private static void act(Job j, Snapshot snap, String reply) {
+    private static void act(Job j, Snapshot snap, String reply) { act(j, snap, reply, false); }
+
+    private static void act(Job j, Snapshot snap, String reply, boolean fromPlan) {
         if (!alive(j)) return;
         if (reply == null) { geminiFailed(j); return; }
         JSONObject o;
@@ -609,6 +615,7 @@ final class ScreenAgent implements VoiceBus.Handler {
             return;
         }
         j.steps++;
+        if (!fromPlan) { j.planned.clear(); j.planned.addAll(AgentQueue.planned(o)); j.planSnap = snap; }
         String action = o.optString("action", "").trim().toLowerCase(Locale.ROOT);
         int id = o.optInt("id", 0);
         String text = o.optString("text", "").trim();
@@ -658,6 +665,7 @@ final class ScreenAgent implements VoiceBus.Handler {
                     if (!there || !StepCheck.sameTarget(node.isVisibleToUser(), new int[] {r0.left, r0.top, r0.right, r0.bottom},
                             new int[] {r1.left, r1.top, r1.right, r1.bottom}, t0, node.getText(), d0, node.getContentDescription())) {
                         j.log.add("[" + id + "] \"" + label + "\" moved or changed before the tap, so I did not tap it; look again");
+                        j.planned.clear();
                         later(j, 200);
                         return;
                     }
@@ -679,7 +687,7 @@ final class ScreenAgent implements VoiceBus.Handler {
                 final AccessibilityNodeInfo target = box;
                 final String words = text.length() > 200 ? text.substring(0, 200) : text;
                 Runnable go = () -> {
-                    boolean ok = target.refresh() && ScreenGestures.typeInto(target, words, enter);
+                    boolean ok = target.refresh() && target.isVisibleToUser() && !target.isPassword() && ScreenGestures.typeInto(target, words, enter);
                     j.log.add("Typed \"" + words + "\"" + (enter ? " and pressed enter" : "") + (ok ? "" : " (failed)"));
                     later(j, enter ? 1800 : 900);
                 };
@@ -733,6 +741,18 @@ final class ScreenAgent implements VoiceBus.Handler {
         }
         j.turn.working();
         main.postDelayed(() -> waitForApp(j, pkg, deadline), 400);
+    }
+
+    /** Runs the next step the AI planned on the same screen; false (plan dropped) when it should look again first. */
+    private static boolean runPlanned(Job j) {
+        JSONObject step = j.planned.remove(0);
+        Snapshot snap = j.planSnap;
+        int id = step.optInt("id", 0);
+        String label = snap != null && id >= 1 && id <= snap.labels.size() ? snap.labels.get(id - 1) : "";
+        String last = j.log.isEmpty() ? "" : j.log.get(j.log.size() - 1);
+        if (snap == null || !AgentQueue.lastStepOk(last) || !AgentQueue.mayRun(step, label) || locked(WhatsAppSender.service())) { j.planned.clear(); return false; }
+        act(j, snap, step.toString(), true);
+        return true;
     }
 
     /** Like later, and notes for the next step when the tap left the screen exactly as it was (StepCheck). */
