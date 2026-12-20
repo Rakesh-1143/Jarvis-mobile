@@ -942,5 +942,13 @@ public final class WhatsAppSender extends AccessibilityService {
         return null;
     }
 
+    /** Two quick Volume Down presses stop a running screen job (VolumeStop). Keys are never swallowed or stored. */
+    @Override protected boolean onKeyEvent(android.view.KeyEvent e) {
+        if (e == null || e.getKeyCode() != android.view.KeyEvent.KEYCODE_VOLUME_DOWN || e.getAction() != android.view.KeyEvent.ACTION_DOWN
+                || e.getRepeatCount() > 0 || !ScreenAgent.busy()) return false;
+        if (VolumeStop.press(SystemClock.elapsedRealtime())) ScreenAgent.stopNow();
+        return false; // the volume still goes down as usual
+    }
+
     @Override public void onInterrupt() { }
 }

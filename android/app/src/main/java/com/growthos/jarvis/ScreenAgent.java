@@ -842,6 +842,19 @@ final class ScreenAgent implements VoiceBus.Handler {
     private static View pill;
 
     /** A small red "Stop" button on the left edge while a job runs. Tapping it stops the job at once. */
+    /** The Stop button, and two quick Volume Down presses (VolumeStop): ends the job at once. */
+    private static void stop(Job j) {
+        j.cancelled = true;
+        if (job == j) job = null;
+        hidePill();
+        j.turn.done(); // a typed job's question card goes too
+        VoiceBus.interrupt(); // stops speaking and listening at once
+        main.postDelayed(() -> VoiceBus.speak("Stopped, Boss."), 400);
+    }
+
+    /** Stops the running screen job, if any (called by the volume key). */
+    static void stopNow() { main.post(() -> { Job j = job; if (j != null) stop(j); }); }
+
     private static void showPill(Job j) {
         hidePill();
         ScreenSettle.watch(true);
@@ -859,14 +872,7 @@ final class ScreenAgent implements VoiceBus.Handler {
         bg.setCornerRadius(20 * dp);
         t.setBackground(bg);
         t.setContentDescription("Stop KALKI");
-        t.setOnClickListener(v -> {
-            j.cancelled = true;
-            if (job == j) job = null;
-            hidePill();
-            j.turn.done(); // a typed job's question card goes too
-            VoiceBus.interrupt(); // stops speaking and listening at once
-            main.postDelayed(() -> VoiceBus.speak("Stopped, Boss."), 400);
-        });
+        t.setOnClickListener(v -> stop(j));
         WindowManager.LayoutParams lp = overlayParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT, 0);
         lp.gravity = Gravity.START | Gravity.CENTER_VERTICAL;
         lp.x = (int) (4 * dp);
