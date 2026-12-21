@@ -409,11 +409,12 @@ final class ScreenGestures {
         return out;
     }
 
-    /** True when a money or password app is anywhere on screen, in front or beside the app Jarvis controls. */
+    /** True when a money or password app (or such a website) is anywhere on screen, in front or beside the app Jarvis controls. */
     static boolean offLimitsOnScreen(WhatsAppSender s) {
         List<CharSequence> pkgs = new ArrayList<>();
-        for (AccessibilityNodeInfo r : appRoots(s)) pkgs.add(r.getPackageName());
-        return anyBlocked(pkgs, WhatsAppSender::blocked);
+        List<AccessibilityNodeInfo> roots = appRoots(s);
+        for (AccessibilityNodeInfo r : roots) pkgs.add(r.getPackageName());
+        return anyBlocked(pkgs, WhatsAppSender::blocked) || WebGuard.anyOffLimits(roots); // or a bank/payment website in a browser
     }
 
     /** True when any of these packages is off-limits (blocked = WhatsAppSender.blocked; an unknown package counts). Pure. */

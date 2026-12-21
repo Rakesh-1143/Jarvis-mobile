@@ -485,7 +485,7 @@ final class ScreenAgent implements VoiceBus.Handler {
         if (s == null) { finish(j, "Boss, Jarvis control turned off, so I stopped."); return; }
         j.turn.working();
         boolean needsScreen = st.kind != ScreenSteps.Kind.OPEN && st.kind != ScreenSteps.Kind.HOME && st.kind != ScreenSteps.Kind.BACK && st.kind != ScreenSteps.Kind.WAIT;
-        if (needsScreen && WhatsAppSender.controlRoot() == null) { finish(j, "Boss, I don't control this app, so I stopped."); return; }
+        if (needsScreen && WhatsAppSender.controlRoot() == null) { finish(j, WebGuard.why("Boss, I don't control this app, so I stopped.")); return; }
         switch (st.kind) {
             case OPEN: {
                 AppMatcher.App app = AppMatcher.match(st.arg, WakeWordService.launcherApps(s));
@@ -600,7 +600,7 @@ final class ScreenAgent implements VoiceBus.Handler {
         if (!j.planned.isEmpty() && runPlanned(j)) return;
         AccessibilityNodeInfo root = WhatsAppSender.controlRoot();
         if (root == null) {
-            finish(j, WhatsAppSender.service() == null ? "Boss, Jarvis control turned off, so I stopped." : "Boss, I don't control this app, so I stopped.");
+            finish(j, WhatsAppSender.service() == null ? "Boss, Jarvis control turned off, so I stopped." : WebGuard.why("Boss, I don't control this app, so I stopped."));
             return;
         }
         final Snapshot snap = snapshot(root);

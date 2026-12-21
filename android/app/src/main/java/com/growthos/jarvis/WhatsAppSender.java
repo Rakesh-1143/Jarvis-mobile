@@ -132,12 +132,12 @@ public final class WhatsAppSender extends AccessibilityService {
         // "search" act on the app the user is looking at, not on Jarvis.
         String self = getPackageName();
         AccessibilityNodeInfo r = getRootInActiveWindow(), own = null;
-        if (r != null && allowedPkg(r.getPackageName())) { if (!self.contentEquals(r.getPackageName())) return r; own = r; }
+        if (r != null && allowedPkg(r.getPackageName()) && !WebGuard.offLimits(r)) { if (!self.contentEquals(r.getPackageName())) return r; own = r; }
         try {
             for (android.view.accessibility.AccessibilityWindowInfo w : getWindows()) {
                 if (w.getType() != android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION) continue;
                 AccessibilityNodeInfo wr = w.getRoot();
-                if (wr == null || !allowedPkg(wr.getPackageName())) continue;
+                if (wr == null || !allowedPkg(wr.getPackageName()) || WebGuard.offLimits(wr)) continue; // a money app, or a bank/payment website
                 if (!self.contentEquals(wr.getPackageName())) return wr;
                 if (own == null) own = wr;
             }
