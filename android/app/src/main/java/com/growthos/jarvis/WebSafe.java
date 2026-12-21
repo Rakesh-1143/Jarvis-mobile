@@ -137,6 +137,7 @@ final class WebSafe {
             if ((h.equals(site) || h.endsWith("." + site)) && (slash < 0 || p.startsWith(s.substring(slash)))) return true;
             if (slash < 0 && (h.startsWith(site + ".") || h.contains("." + site + "."))) return true; // "paypal.com.evil.io"
         }
+        if (h.endsWith(".sbi")) return true; // ".sbi" is State Bank of India's own top-level domain ("yonobusiness.sbi")
         // The name before an "@" is shown first and fools people ("hdfcbank.com@evil.io"): it counts too.
         return BRAND.matcher(a).find() || WORD.matcher(a).find();
     }
@@ -181,6 +182,28 @@ final class WebSafe {
         if (!box || pageWords == null) return false;
         return CARD_PAGE.matcher(pageWords).find() && CARD_PAGE_TOO.matcher(pageWords).find() || OTP_PAGE.matcher(pageWords).find();
     }
+
+    /**
+     * The whole decision for one browser window. barNow: the address bar's text read just now (null when hidden or not
+     * found); remembered: the last bar text this browser showed in the past two minutes (null if none); the rest come
+     * from the page's text boxes and words. A remembered bank address still blocks (the bar hides while a bank page
+     * scrolls), but a remembered ordinary address proves nothing about the page now on screen, so whenever no address
+     * can be read right now the page's own words are checked for strong banking words too. An ordinary page with no
+     * such words and no card/OTP/payment form stays usable even when its address can't be read.
+     */
+    static boolean offLimitsPage(String barNow, String remembered, boolean cardOrOtpBox, boolean passwordBox, boolean box, String pageWords) {
+        String bar = barNow != null ? barNow : remembered;
+        if (bar != null && offLimitsBar(bar)) return true;
+        if (cardOrOtpBox || paymentPassword(passwordBox, pageWords) || formPage(box, pageWords)) return true;
+        boolean addressNow = barNow != null && host(barNow) != null;
+        return !addressNow && offLimitsTitle(pageWords);
+    }
+
+    /**
+     * When reading the window failed: off-limits only if this browser was just showing a money or password site. Every
+     * ordinary page must not be blocked because one accessibility read threw.
+     */
+    static boolean offLimitsUnread(String remembered) { return remembered != null && offLimitsBar(remembered); }
 
     /** What Jarvis says when it stops on such a page. */
     static final String STOP = "Boss, this is a bank, payment or password website, so I stopped. Please do that part yourself.";
