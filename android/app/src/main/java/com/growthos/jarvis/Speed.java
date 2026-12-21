@@ -62,7 +62,7 @@ final class Speed {
                     WakeWordService.launcherApps(app); // reading every app label is slow on a busy phone; the brain needs them
                     String key = GeminiClient.getKey(app); // unlocking the key with the Keystore takes a moment the first time
                     if (!shouldWarm(SystemClock.elapsedRealtime(), lastNetAt, !key.isEmpty(), GeminiClient.online(app))) return;
-                    open(key);
+                    open(app, key);
                 } catch (Throwable t) { ErrorLog.ignored("Speed.warmUp", t); }
             });
         } catch (Exception e) { ErrorLog.ignored("Speed.warmUp", e); }
@@ -74,14 +74,25 @@ final class Speed {
                 : "https://generativelanguage.googleapis.com/v1beta/models/" + geminiModel;
     }
 
-    private static void open(String key) {
-        boolean claude = ClaudeClient.isClaudeKey(key);
+    /** The same for the picked service; the OpenAI-compatible ones list their models (free) at base/models. */
+    static String warmUrl(AiProvider.Choice ch, String geminiModel) {
+        switch (ch.provider.kind) {
+            case CLAUDE: return "https://api.anthropic.com/v1/models/" + ch.model;
+            case OPENAI: return ch.base() + "/models";
+            default: return warmUrl(false, geminiModel);
+        }
+    }
+
+    private static void open(Context c, String key) {
+        AiProvider.Choice ch = AiProvider.current(c);
         HttpURLConnection h = null;
         boolean ok = false;
         try {
-            h = (HttpURLConnection) new URL(warmUrl(claude, GeminiClient.firstModel())).openConnection();
+            h = (HttpURLConnection) new URL(warmUrl(ch, GeminiClient.firstModel())).openConnection();
             h.setConnectTimeout(8000); h.setReadTimeout(8000);
-            if (claude) { h.setRequestProperty("x-api-key", key); h.setRequestProperty("anthropic-version", "2023-06-01"); }
+            // Each key goes only to its own service's address (warmUrl is built from the same choice).
+            if (ch.provider.kind == AiProvider.Kind.CLAUDE) { h.setRequestProperty("x-api-key", key); h.setRequestProperty("anthropic-version", "2023-06-01"); }
+            else if (ch.provider.kind == AiProvider.Kind.OPENAI) h.setRequestProperty("Authorization", "Bearer " + key);
             else h.setRequestProperty("x-goog-api-key", key);
             int code = h.getResponseCode();
             drain(code >= 400 ? h.getErrorStream() : h.getInputStream());

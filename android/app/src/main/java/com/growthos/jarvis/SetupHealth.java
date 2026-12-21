@@ -117,7 +117,7 @@ final class SetupHealth {
             case "contacts": return "Android asks to let KALKI see your contacts. Tap \"Allow\".";
             case "phone": return "Android asks about calls, maybe twice. Tap \"Allow\" each time.";
             case "post": return "Android asks to let KALKI show notifications. Tap \"Allow\".";
-            case "gemini": return "Paste your own Gemini key (free at aistudio.google.com) or Claude key. It stays on this phone.";
+            case "gemini": return "Pick your AI (Gemini is free at aistudio.google.com; ChatGPT, Claude, Grok, Groq, DeepSeek, Mistral and OpenRouter work too) and paste its key. It stays on this phone.";
             default: return "Allow it on the page that opens, then come back.";
         }
     }

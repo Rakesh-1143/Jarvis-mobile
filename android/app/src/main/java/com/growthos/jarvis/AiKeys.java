@@ -2,25 +2,38 @@ package com.growthos.jarvis;
 
 import java.util.regex.Pattern;
 
-/** Shape check for a pasted AI key (never contacts Google or Anthropic). Plain Java, unit-tested. */
+/** Shape check for a pasted AI key (never contacts any AI service). Plain Java, unit-tested. */
 final class AiKeys {
     private static final Pattern GEMINI = Pattern.compile("^(?:AIza[A-Za-z0-9_-]{20,96}|AQ\\.[A-Za-z0-9_-]{20,96})$");
     private static final Pattern CLAUDE = Pattern.compile("^sk-ant-[A-Za-z0-9_-]{20,200}$");
+    /** Other services' keys: letters, digits and - _ . only (xai-…, gsk_…, sk-or-…, sk-…, Mistral's plain keys). */
+    private static final Pattern OTHER = Pattern.compile("^[A-Za-z0-9][A-Za-z0-9_.-]{19,299}$");
 
     private AiKeys() {}
 
     static boolean looksValid(String key) {
         String k = key == null ? "" : key.trim();
-        return GEMINI.matcher(k).matches() || CLAUDE.matcher(k).matches();
+        if (GEMINI.matcher(k).matches() || CLAUDE.matcher(k).matches()) return true;
+        if (k.startsWith("sk-ant-") || k.startsWith("AIza")) return false; // those services' keys have their own exact shape
+        return OTHER.matcher(k).matches();
     }
 
     /** Why the pasted text can't be a key, or null when it looks like one. */
     static String problem(String key) {
         String k = key == null ? "" : key.trim();
         if (k.isEmpty()) return "Paste your key first. Nothing was saved.";
-        if (k.startsWith("sk-ant-admin")) return "That is an Anthropic admin key. Use a normal API key (sk-ant-api…). Nothing was saved.";
-        if (!looksValid(k)) return "That doesn't look like a Gemini key (AIza…) or a Claude key (sk-ant-…). Nothing was saved.";
+        if (k.startsWith("sk-ant-admin") || k.startsWith("sk-admin-")) return "That is an admin key. Use a normal API key. Nothing was saved.";
+        if (!looksValid(k)) return "That doesn't look like an AI key (for example AIza… for Gemini, sk-ant-… for Claude, sk-… for ChatGPT, xai-… for Grok). Nothing was saved.";
         return null;
+    }
+
+    /** The same for a key pasted for this service: a key that clearly belongs to another service is refused. */
+    static String problem(String key, AiProvider p) {
+        String why = problem(key);
+        if (why != null || p == null || AiProvider.fits(key, p)) return why;
+        AiProvider other = AiProvider.strongDetect(key);
+        if (other != null) return "That looks like a " + other.label + " key, not a " + p.label + " key. Pick " + other.label + " instead. Nothing was saved.";
+        return p.label + " keys look like " + p.keyHint + ". Nothing was saved.";
     }
 
     /** What to do so the phone's key follows the key saved on KALKI's page (see MainActivity.syncAiKey). */

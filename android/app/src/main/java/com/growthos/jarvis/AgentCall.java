@@ -37,7 +37,7 @@ final class AgentCall {
         try { body = body(system, prompt, jpeg); } catch (Exception e) { GeminiClient.lastProblem = GeminiClient.Problem.BUSY; return null; }
         String key = GeminiClient.getKey(c);
         String last = null;
-        if (!key.isEmpty() && !ClaudeClient.isClaudeKey(key) && GeminiClient.online(c)) {
+        if (!key.isEmpty() && GeminiClient.online(c)) { // every service streams: Gemini, Claude and the OpenAI-compatible ones
             final boolean[] fired = {false};
             LiveText out = new LiveText() {
                 @Override synchronized void add(String chunk) {
@@ -47,10 +47,10 @@ final class AgentCall {
                     if (first != null) { fired[0] = true; early.accept(first); }
                 }
             };
-            GeminiClient.Streamed s = GeminiClient.streamCall(key, body, out, jpeg == null ? STREAM_READ_MS : STREAM_READ_SHOT_MS);
+            GeminiClient.Streamed s = AiRoute.stream(c, key, body, out, jpeg == null ? STREAM_READ_MS : STREAM_READ_SHOT_MS);
             String text = out.text();
             if (fired[0] || (s.got && complete(text))) return text;
-            if (tryOtherFirst(s.code)) last = s.model;
+            if (tryOtherFirst(s.code) && AiProvider.currentProvider(c) == AiProvider.GEMINI) last = s.model;
         }
         return GeminiClient.generate(c, body, jpeg == null ? 20000 : 25000, jpeg == null ? 40000 : 45000, AgentCall::complete, onWait, last);
     }

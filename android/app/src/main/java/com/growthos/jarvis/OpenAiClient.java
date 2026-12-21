@@ -1,0 +1,369 @@
+package com.growthos.jarvis;
+
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.Locale;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/**
+ * One client for every service that speaks the OpenAI chat-completions format: OpenAI (ChatGPT), xAI Grok,
+ * OpenRouter, Groq, DeepSeek, Mistral and any OpenAI-compatible address. The Gemini-shaped requests Jarvis builds are
+ * translated here (like ClaudeClient does), so the brain, the screen agent, "what am I looking at" and live answers
+ * work with whichever service the owner picked. The key is sent only to that service's address, as a Bearer token.
+ * Streaming (stream=true, server-sent events) lets the screen agent act on the first step while the reply arrives.
+ * The translation and the stream reading are plain Java and unit-tested.
+ */
+final class OpenAiClient {
+    private OpenAiClient() { }
+
+    /** Request settings a service refused once (e.g. "temperature" on a reasoning model): left out from then on. */
+    private static final Set<String> refused = ConcurrentHashMap.newKeySet();
+    /** Models that refused pictures: asked with the screen's text only from then on. */
+    private static final Set<String> blind = ConcurrentHashMap.newKeySet();
+
+    static final String NO_IMAGE_NOTE = "(A screenshot was taken, but this model can't see pictures: use the screen text.)";
+    static final String NO_SEARCH_NOTE = "You can't search the web: if the answer needs facts newer than what you know, say so in one short sentence.";
+
+    /** Options for one request. */
+    static final class Opts {
+        AiProvider provider = AiProvider.OPENAI;
+        String model = "";
+        boolean images = true, stream;
+        Set<String> drop = java.util.Collections.emptySet();
+    }
+
+    /**
+     * The chat-completions request for a Gemini generateContent request: system instruction (with a JSON-only note
+     * when JSON was asked for), turns ("model" becomes "assistant"), pictures as data URLs (or a note when the model
+     * can't see them), the reply length (with room for thinking) and the temperature.
+     */
+    static JSONObject fromGemini(JSONObject g, Opts o) throws Exception {
+        JSONObject out = new JSONObject().put("model", o.model);
+        StringBuilder sys = new StringBuilder();
+        JSONObject si = g.optJSONObject("systemInstruction");
+        JSONArray sp = si == null ? null : si.optJSONArray("parts");
+        if (sp != null) for (int i = 0; i < sp.length(); i++) add(sys, sp.getJSONObject(i).optString("text", ""));
+        JSONObject cfg = g.optJSONObject("generationConfig");
+        if (cfg != null && "application/json".equals(cfg.optString("responseMimeType"))) add(sys, "Reply with only the JSON object: no other words and no code fences.");
+        if (wantsSearch(g)) add(sys, NO_SEARCH_NOTE);
+
+        JSONArray messages = new JSONArray();
+        if (sys.length() > 0) messages.put(new JSONObject().put("role", "system").put("content", sys.toString()));
+        JSONArray contents = g.optJSONArray("contents");
+        String lastRole = null;
+        JSONArray lastParts = null;
+        for (int i = 0; contents != null && i < contents.length(); i++) {
+            JSONObject turn = contents.getJSONObject(i);
+            String role = "model".equals(turn.optString("role")) ? "assistant" : "user";
+            JSONArray parts = parts(turn.optJSONArray("parts"), o.images && !"assistant".equals(role), o.provider == AiProvider.MISTRAL);
+            if (parts.length() == 0) continue;
+            if (role.equals(lastRole)) { for (int b = 0; b < parts.length(); b++) lastParts.put(parts.get(b)); continue; }
+            messages.put(new JSONObject().put("role", role).put("content", parts));
+            lastRole = role;
+            lastParts = parts;
+        }
+        // Some services refuse a conversation that ends with the assistant: the reply is always the next turn.
+        if ("assistant".equals(lastRole)) messages.remove(messages.length() - 1);
+        for (int i = 0; i < messages.length(); i++) simplify(messages.getJSONObject(i));
+        out.put("messages", messages);
+
+        int visible = cfg == null ? 1024 : cfg.optInt("maxOutputTokens", 1024);
+        // Newer models think before answering, and thinking counts toward the limit: leave room above the reply.
+        int room = Math.max(2048, visible * 3);
+        boolean openai = o.provider == AiProvider.OPENAI;
+        String lengthField = (openai && !o.drop.contains("max_completion_tokens")) || o.drop.contains("max_tokens") ? "max_completion_tokens" : "max_tokens";
+        out.put(lengthField, room);
+        if (openai && !o.drop.contains("reasoning_effort")) out.put("reasoning_effort", GeminiClient.deep(g) ? "medium" : "low"); // a voice reply must be quick
+        if (!openai && cfg != null && cfg.has("temperature") && !o.drop.contains("temperature")) out.put("temperature", cfg.optDouble("temperature", 0.3));
+        if (o.stream) out.put("stream", true);
+        return out;
+    }
+
+    private static void add(StringBuilder b, String t) { if (t != null && !t.isEmpty()) b.append(b.length() > 0 ? "\n" : "").append(t); }
+
+    static boolean wantsSearch(JSONObject g) {
+        JSONArray tools = g.optJSONArray("tools");
+        for (int i = 0; tools != null && i < tools.length(); i++) {
+            JSONObject t = tools.optJSONObject(i);
+            if (t != null && (t.has("google_search") || t.has("googleSearch"))) return true;
+        }
+        return false;
+    }
+
+    private static JSONArray parts(JSONArray parts, boolean images, boolean plainUrl) throws Exception {
+        JSONArray out = new JSONArray();
+        boolean noted = false;
+        for (int i = 0; parts != null && i < parts.length(); i++) {
+            JSONObject p = parts.getJSONObject(i);
+            if (p.optBoolean("thought", false)) continue;
+            if (p.has("text")) { String t = p.optString("text", ""); if (!t.isEmpty()) out.put(new JSONObject().put("type", "text").put("text", t)); continue; }
+            JSONObject data = p.optJSONObject("inlineData");
+            if (data == null) data = p.optJSONObject("inline_data");
+            if (data == null) continue;
+            String mime = data.optString("mimeType", data.optString("mime_type", ""));
+            if (images && mime.startsWith("image/")) {
+                String url = "data:" + mime + ";base64," + data.optString("data", "");
+                // Mistral takes the picture's address as a plain string; the others as {"url": ...}.
+                out.put(new JSONObject().put("type", "image_url").put("image_url", plainUrl ? url : new JSONObject().put("url", url)));
+            } else if (!noted) {
+                out.put(new JSONObject().put("type", "text").put("text", NO_IMAGE_NOTE));
+                noted = true;
+            }
+        }
+        return out;
+    }
+
+    /** A turn of text only is sent as one plain string, which every compatible service takes. */
+    private static void simplify(JSONObject msg) throws Exception {
+        Object c = msg.get("content");
+        if (!(c instanceof JSONArray)) return;
+        JSONArray a = (JSONArray) c;
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < a.length(); i++) {
+            JSONObject part = a.getJSONObject(i);
+            if (!"text".equals(part.optString("type"))) return;
+            add(b, part.optString("text", ""));
+        }
+        msg.put("content", b.toString());
+    }
+
+    /** The reply's text. Throws when refused or empty. */
+    static String replyText(JSONObject r) throws Exception {
+        JSONObject msg = r.getJSONArray("choices").getJSONObject(0).getJSONObject("message");
+        String refusal = msg.optString("refusal", "");
+        if (!refusal.isEmpty() && !"null".equals(refusal)) throw new Exception("refused");
+        String text = textOf(msg.opt("content"));
+        if (text.trim().isEmpty()) throw new Exception("empty");
+        return text;
+    }
+
+    /** Content as a string, or as a list of parts (Mistral can send parts; thinking parts are skipped). */
+    private static String textOf(Object c) {
+        if (c instanceof String) return (String) c;
+        if (!(c instanceof JSONArray)) return "";
+        JSONArray a = (JSONArray) c;
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < a.length(); i++) {
+            JSONObject p = a.optJSONObject(i);
+            if (p != null && "text".equals(p.optString("type", "text"))) b.append(p.optString("text", ""));
+        }
+        return b.toString();
+    }
+
+    /** The answer words in one streamed event ("data: {...}" without "data:"), or "" (thinking, the end marker, errors). */
+    static String streamedText(String data) {
+        if (data == null || data.isEmpty() || data.equals("[DONE]")) return "";
+        try {
+            JSONArray ch = new JSONObject(data).optJSONArray("choices");
+            JSONObject first = ch == null || ch.length() == 0 ? null : ch.optJSONObject(0);
+            JSONObject delta = first == null ? null : first.optJSONObject("delta");
+            return delta == null ? "" : textOf(delta.opt("content"));
+        } catch (Exception e) { return ""; }
+    }
+
+    /** True when a streamed event is an error the service sent after the stream began. */
+    static boolean streamedError(String data) {
+        if (data == null || !data.startsWith("{")) return false;
+        try { return new JSONObject(data).has("error"); } catch (Exception e) { return false; }
+    }
+
+    /** Which problem an error reply means (null = try again). */
+    static GeminiClient.Problem problemFor(int code, String body) {
+        String b = body == null ? "" : body.toLowerCase(Locale.ROOT);
+        if (b.contains("insufficient_quota") || b.contains("insufficient balance") || b.contains("credit") || code == 402) return GeminiClient.Problem.NO_CREDIT;
+        if (code == 401 || code == 403 || b.contains("invalid_api_key") || b.contains("incorrect api key") || b.contains("invalid api key")) return GeminiClient.Problem.BAD_KEY;
+        if (code == 429) return b.contains("per day") || b.contains("tokens per day") || b.contains("requests per day") || b.contains("(rpd)") || b.contains("(tpd)") ? GeminiClient.Problem.DAILY_LIMIT : GeminiClient.Problem.RATE_LIMIT;
+        if (modelMissing(code, b)) return GeminiClient.Problem.NO_MODEL;
+        if (code == -2) return GeminiClient.Problem.TIMEOUT;
+        if (code == 400 || code == 422) return GeminiClient.Problem.EMPTY; // a request the service won't take: retrying won't help
+        return null; // 500, 502, 503 busy, network hiccup
+    }
+
+    static boolean modelMissing(int code, String lowerBody) {
+        return code == 404 || lowerBody.contains("model_not_found") || lowerBody.contains("does not exist") || lowerBody.contains("invalid model")
+                || lowerBody.contains("no endpoints found") || lowerBody.contains("unknown model") || lowerBody.contains("model not found");
+    }
+
+    /** A request setting this 400 reply complains about, which can be left out and asked again, or null. */
+    static String refusedSetting(int code, String body) {
+        if (code != 400 && code != 422) return null;
+        String b = body == null ? "" : body.toLowerCase(Locale.ROOT);
+        if (!(b.contains("unsupported") || b.contains("not supported") || b.contains("unrecognized") || b.contains("unknown") || b.contains("extra") || b.contains("invalid"))) return null;
+        String found = null;
+        int at = Integer.MAX_VALUE;
+        // "'max_tokens' is not supported. Use 'max_completion_tokens' instead": the setting named first is the refused one.
+        for (String s : new String[]{"max_completion_tokens", "max_tokens", "reasoning_effort", "temperature"}) {
+            int i = b.indexOf(s);
+            if (i >= 0 && i < at) { at = i; found = s; }
+        }
+        return found;
+    }
+
+    /** True when a 400 reply says the model can't take pictures. */
+    static boolean refusedImages(int code, String body) {
+        if (code != 400 && code != 422) return false;
+        String b = body == null ? "" : body.toLowerCase(Locale.ROOT);
+        return b.contains("image") || b.contains("vision") || b.contains("multimodal") || b.contains("image_url");
+    }
+
+    /** The models to try: the chosen one, then the service's default (when the chosen one doesn't exist). */
+    static String[] models(AiProvider p, String chosen) {
+        String d = p.defaultModel();
+        if (chosen == null || chosen.isEmpty()) return d.isEmpty() ? new String[0] : new String[]{d};
+        return d.isEmpty() || d.equals(chosen) ? new String[]{chosen} : new String[]{chosen, d};
+    }
+
+    private static Opts opts(AiProvider.Choice ch, String model, boolean stream) {
+        Opts o = new Opts();
+        o.provider = ch.provider;
+        o.model = model;
+        o.images = AiProvider.seesImages(ch.provider, model) && !blind.contains(ch.provider + "/" + model);
+        o.stream = stream;
+        java.util.HashSet<String> drop = new java.util.HashSet<>();
+        for (String s : refused) if (s.startsWith(ch.provider + "/" + model + "/")) drop.add(s.substring(s.lastIndexOf('/') + 1));
+        o.drop = drop;
+        return o;
+    }
+
+    /** Learns from a 400 reply; true when the same request should simply be asked again (now without the refused part). */
+    private static boolean adapt(AiProvider.Choice ch, String model, int code, String body, boolean hadImages) {
+        String s = refusedSetting(code, body);
+        if (s != null && refused.add(ch.provider + "/" + model + "/" + s)) return true;
+        if (hadImages && refusedImages(code, body)) { blind.add(ch.provider + "/" + model); return true; }
+        return false;
+    }
+
+    static final class Reply { int code = -1; String body = ""; long retryAfterMs = -1; }
+
+    private static HttpURLConnection open(AiProvider.Choice ch, String key, JSONObject body, int readMs) throws Exception {
+        HttpURLConnection h = (HttpURLConnection) new URL(ch.base() + "/chat/completions").openConnection();
+        h.setConnectTimeout(8000); h.setReadTimeout(readMs);
+        h.setRequestMethod("POST"); h.setDoOutput(true);
+        h.setRequestProperty("Content-Type", "application/json");
+        h.setRequestProperty("Authorization", "Bearer " + key);
+        if (body.optBoolean("stream", false)) h.setRequestProperty("Accept", "text/event-stream");
+        try (OutputStream o = h.getOutputStream()) { o.write(body.toString().getBytes(StandardCharsets.UTF_8)); }
+        return h;
+    }
+
+    private static Reply post(AiProvider.Choice ch, String key, JSONObject body, int readMs) {
+        Reply r = new Reply();
+        HttpURLConnection h = null;
+        try {
+            h = open(ch, key, body, readMs);
+            r.code = h.getResponseCode();
+            String ra = h.getHeaderField("retry-after");
+            if (ra != null) { try { r.retryAfterMs = (long) (Double.parseDouble(ra.trim()) * 1000); } catch (NumberFormatException ignored) { /* an HTTP date: use our own wait */ } }
+            r.body = read(r.code >= 400 ? h.getErrorStream() : h.getInputStream());
+            Speed.lastNetAt = android.os.SystemClock.elapsedRealtime();
+        } catch (java.net.SocketTimeoutException e) {
+            r.code = -2;
+        } catch (Exception e) {
+            r.code = -1;
+        } finally {
+            // A reply read to the end keeps the connection open for the next request; only a failed one is dropped.
+            if (h != null && r.code < 0) h.disconnect();
+        }
+        return r;
+    }
+
+    /**
+     * Sends a Gemini-shaped request, retrying busy and rate-limited replies within budgetMs and trying the service's
+     * default model when the chosen one doesn't exist. Returns text that passes check, or null with
+     * GeminiClient.lastProblem set. Blocking; never call on the main thread.
+     */
+    static String generate(AiProvider.Choice ch, String key, JSONObject gemini, int readMs, long budgetMs, GeminiClient.Check check, GeminiClient.WaitListener onWait) {
+        long deadline = android.os.SystemClock.elapsedRealtime() + budgetMs;
+        GeminiClient.Problem worst = GeminiClient.Problem.BUSY;
+        String[] ms = models(ch.provider, ch.model);
+        int mi = 0, fixes = 0;
+        for (int attempt = 0; attempt < 3 && mi < ms.length; attempt++) {
+            long now = android.os.SystemClock.elapsedRealtime();
+            if (now > deadline - 1500) break;
+            String model = ms[mi];
+            Opts o = opts(ch, model, false);
+            JSONObject body;
+            try { body = fromGemini(gemini, o); } catch (Exception e) { GeminiClient.lastProblem = GeminiClient.Problem.EMPTY; return null; }
+            Reply r = post(ch, key, body, (int) Math.max(4000, Math.min(readMs, deadline - now)));
+            if (r.code == 200) {
+                try {
+                    String text = replyText(new JSONObject(r.body));
+                    if (check == null || check.ok(text)) { GeminiClient.lastProblem = GeminiClient.Problem.NONE; return text; }
+                } catch (Exception ex) { ErrorLog.ignored("OpenAiClient.generate", ex); }
+                worst = GeminiClient.Problem.EMPTY;
+                continue;
+            }
+            if (fixes < 4 && adapt(ch, model, r.code, r.body, o.images)) { fixes++; attempt--; continue; }
+            GeminiClient.Problem p = problemFor(r.code, r.body);
+            if (p == GeminiClient.Problem.NO_MODEL && mi + 1 < ms.length) { mi++; attempt--; continue; }
+            if (p != null && p != GeminiClient.Problem.RATE_LIMIT && p != GeminiClient.Problem.TIMEOUT) { GeminiClient.lastProblem = p; return null; }
+            if (p != null) worst = p;
+            long wait = r.retryAfterMs > 0 ? r.retryAfterMs : 1500L * (attempt + 1);
+            now = android.os.SystemClock.elapsedRealtime();
+            if (now + wait > deadline - 3000) break;
+            if (onWait != null && wait >= 3000) onWait.waiting(wait);
+            try { Thread.sleep(wait); } catch (InterruptedException e) { break; }
+        }
+        GeminiClient.lastProblem = worst;
+        return null;
+    }
+
+    /**
+     * One streamed request (stream=true): the words go into out as they arrive. A refused request is read to the end
+     * and what it taught is remembered (a setting or pictures the model doesn't take), so the usual call that follows
+     * doesn't repeat it. Never finishes out; the caller does.
+     */
+    static GeminiClient.Streamed stream(AiProvider.Choice ch, String key, JSONObject gemini, LiveText out, int readMs) {
+        GeminiClient.Streamed res = new GeminiClient.Streamed();
+        res.model = ch.model.isEmpty() ? ch.provider.defaultModel() : ch.model;
+        HttpURLConnection h = null;
+        boolean failed = true;
+        try {
+            Opts o = opts(ch, res.model, true);
+            h = open(ch, key, fromGemini(gemini, o), readMs);
+            res.code = h.getResponseCode();
+            if (res.code != 200) {
+                adapt(ch, res.model, res.code, read(h.getErrorStream()), o.images);
+                failed = false;
+                return res;
+            }
+            try (java.io.BufferedReader in = new java.io.BufferedReader(new java.io.InputStreamReader(h.getInputStream(), StandardCharsets.UTF_8))) {
+                for (String line; (line = in.readLine()) != null; ) {
+                    if (out.cancelled()) { res.got = true; return res; }
+                    if (!line.startsWith("data:")) continue; // comments (": keep-alive") and event names
+                    String data = line.substring(5).trim();
+                    if (data.equals("[DONE]")) break;
+                    if (streamedError(data)) { res.code = 500; break; }
+                    String piece = streamedText(data);
+                    if (!piece.isEmpty()) { out.add(piece); res.got = true; }
+                }
+            }
+            Speed.lastNetAt = android.os.SystemClock.elapsedRealtime();
+            failed = false;
+        } catch (java.net.SocketTimeoutException e) {
+            res.code = -2;
+        } catch (Exception e) {
+            res.code = -1;
+            ErrorLog.ignored("OpenAiClient.stream", e);
+        } finally {
+            if (h != null && (failed || out.cancelled())) h.disconnect();
+        }
+        return res;
+    }
+
+    private static String read(InputStream in) throws Exception {
+        if (in == null) return "";
+        ByteArrayOutputStream b = new ByteArrayOutputStream();
+        byte[] buf = new byte[4096]; int n;
+        while ((n = in.read(buf)) > 0) b.write(buf, 0, n);
+        in.close();
+        return b.toString("UTF-8");
+    }
+}

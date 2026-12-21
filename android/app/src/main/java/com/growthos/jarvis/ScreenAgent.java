@@ -316,7 +316,7 @@ final class ScreenAgent implements VoiceBus.Handler {
         if (!GeminiClient.hasKey(s) || !GeminiClient.online(s)) {
             List<ScreenSteps.Step> steps = guide ? null : ScreenSteps.parse(goal);
             if (steps != null) { runChain(goal, steps, turn); return; }
-            turn.say(!GeminiClient.hasKey(s) ? "Boss, for jobs with many steps I need your Gemini or Claude key. You can still say show numbers."
+            turn.say(!GeminiClient.hasKey(s) ? "Boss, for jobs with many steps I need your AI key (Gemini, ChatGPT, Claude, Grok or another). You can still say show numbers."
                     : "Boss, internet is unavailable. You can still say show numbers.");
             return;
         }

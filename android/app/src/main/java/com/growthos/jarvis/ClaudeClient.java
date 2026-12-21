@@ -31,8 +31,11 @@ final class ClaudeClient {
      * The Claude Messages request for a Gemini generateContent request: system instruction, turns ("model" becomes
      * "assistant"), images and PDFs, the reply length, JSON-only replies and Google Search (as Claude's web search).
      */
-    static JSONObject fromGemini(JSONObject g, boolean withFallbacks) throws Exception {
-        JSONObject out = new JSONObject().put("model", MODEL);
+    static JSONObject fromGemini(JSONObject g, boolean withFallbacks) throws Exception { return fromGemini(g, withFallbacks, MODEL); }
+
+    /** The same for the model the owner picked (Opus, Sonnet or Haiku). */
+    static JSONObject fromGemini(JSONObject g, boolean withFallbacks, String model) throws Exception {
+        JSONObject out = new JSONObject().put("model", model == null || model.isEmpty() ? MODEL : model);
         StringBuilder sys = new StringBuilder();
         JSONObject si = g.optJSONObject("systemInstruction");
         JSONArray sp = si == null ? null : si.optJSONArray("parts");
@@ -77,9 +80,12 @@ final class ClaudeClient {
         // Speed: Claude keeps the read start of the request (rules, apps, earlier turns) for a few minutes, so the next
         // request in a conversation starts answering sooner. Too short a request is simply not cached.
         out.put("cache_control", new JSONObject().put("type", "ephemeral"));
-        if (withFallbacks) out.put("fallbacks", "default");
+        if (withFallbacks && hasFallbacks(out.getString("model"))) out.put("fallbacks", "default");
         return out;
     }
+
+    /** Haiku has no server-side fallback model for refused requests. */
+    static boolean hasFallbacks(String model) { return model != null && !model.contains("haiku"); }
 
     private static JSONArray blocks(JSONArray parts) throws Exception {
         JSONArray out = new JSONArray();
@@ -125,18 +131,23 @@ final class ClaudeClient {
 
     private static final class Reply { int code = -1; String body = ""; long retryAfterMs = -1; }
 
+    private static HttpURLConnection open(String key, JSONObject body, boolean beta, int readMs) throws Exception {
+        HttpURLConnection h = (HttpURLConnection) new URL(URL_MESSAGES).openConnection();
+        h.setConnectTimeout(8000); h.setReadTimeout(readMs);
+        h.setRequestMethod("POST"); h.setDoOutput(true);
+        h.setRequestProperty("Content-Type", "application/json");
+        h.setRequestProperty("x-api-key", key);
+        h.setRequestProperty("anthropic-version", "2023-06-01");
+        if (beta) h.setRequestProperty("anthropic-beta", FALLBACK_BETA);
+        try (OutputStream o = h.getOutputStream()) { o.write(body.toString().getBytes(StandardCharsets.UTF_8)); }
+        return h;
+    }
+
     private static Reply post(String key, JSONObject body, boolean beta, int readMs) {
         Reply r = new Reply();
         HttpURLConnection h = null;
         try {
-            h = (HttpURLConnection) new URL(URL_MESSAGES).openConnection();
-            h.setConnectTimeout(8000); h.setReadTimeout(readMs);
-            h.setRequestMethod("POST"); h.setDoOutput(true);
-            h.setRequestProperty("Content-Type", "application/json");
-            h.setRequestProperty("x-api-key", key);
-            h.setRequestProperty("anthropic-version", "2023-06-01");
-            if (beta) h.setRequestProperty("anthropic-beta", FALLBACK_BETA);
-            try (OutputStream o = h.getOutputStream()) { o.write(body.toString().getBytes(StandardCharsets.UTF_8)); }
+            h = open(key, body, beta, readMs);
             r.code = h.getResponseCode();
             String ra = h.getHeaderField("retry-after");
             if (ra != null) { try { r.retryAfterMs = (long) (Double.parseDouble(ra.trim()) * 1000); } catch (NumberFormatException ignored) { /* an HTTP date instead of seconds: use our own wait */ } }
@@ -160,14 +171,20 @@ final class ClaudeClient {
      * that passes check, or null with GeminiClient.lastProblem set. Blocking; never call on the main thread.
      */
     static String generate(String key, JSONObject gemini, int readMs, long budgetMs, GeminiClient.Check check, GeminiClient.WaitListener onWait) {
+        return generate(MODEL, key, gemini, readMs, budgetMs, check, onWait);
+    }
+
+    /** The same with the model the owner picked; when Anthropic doesn't know that model, the default is asked instead. */
+    static String generate(String model, String key, JSONObject gemini, int readMs, long budgetMs, GeminiClient.Check check, GeminiClient.WaitListener onWait) {
+        if (model == null || model.isEmpty()) model = MODEL;
         long deadline = android.os.SystemClock.elapsedRealtime() + budgetMs;
         GeminiClient.Problem worst = GeminiClient.Problem.BUSY;
         for (int attempt = 0; attempt < 3; attempt++) {
             long now = android.os.SystemClock.elapsedRealtime();
             if (now > deadline - 1500) break;
-            boolean beta = !noFallbacks;
+            boolean beta = !noFallbacks && hasFallbacks(model);
             JSONObject body;
-            try { body = fromGemini(gemini, beta); } catch (Exception e) { GeminiClient.lastProblem = GeminiClient.Problem.EMPTY; return null; }
+            try { body = fromGemini(gemini, beta, model); } catch (Exception e) { GeminiClient.lastProblem = GeminiClient.Problem.EMPTY; return null; }
             Reply r = post(key, body, beta, (int) Math.max(4000, Math.min(readMs, deadline - now)));
             if (r.code == 400 && beta && r.body.toLowerCase(Locale.ROOT).contains("fallback")) {
                 noFallbacks = true; // this account can't use fallbacks: ask again without them
@@ -183,6 +200,7 @@ final class ClaudeClient {
                 continue;
             }
             GeminiClient.Problem p = problemFor(r.code, r.body);
+            if (p == GeminiClient.Problem.NO_MODEL && !model.equals(MODEL)) { model = MODEL; attempt--; continue; }
             if (p != null && p != GeminiClient.Problem.RATE_LIMIT && p != GeminiClient.Problem.TIMEOUT) { GeminiClient.lastProblem = p; return null; }
             if (p != null) worst = p;
             long wait = r.retryAfterMs > 0 ? r.retryAfterMs : 1500L * (attempt + 1);
@@ -193,6 +211,63 @@ final class ClaudeClient {
         }
         GeminiClient.lastProblem = worst;
         return null;
+    }
+
+    /** The answer words in one streamed event (thinking and web search left out), or "". */
+    static String streamedText(String json) {
+        try {
+            JSONObject e = new JSONObject(json);
+            if (!"content_block_delta".equals(e.optString("type"))) return "";
+            JSONObject d = e.optJSONObject("delta");
+            return d != null && "text_delta".equals(d.optString("type")) ? d.optString("text", "") : "";
+        } catch (Exception ex) { return ""; }
+    }
+
+    /** True when a streamed event ends the reply badly: an error (overloaded) or a refusal. */
+    static boolean streamedFailure(String json) {
+        try {
+            JSONObject e = new JSONObject(json);
+            if ("error".equals(e.optString("type"))) return true;
+            JSONObject d = e.optJSONObject("delta");
+            return "message_delta".equals(e.optString("type")) && d != null && "refusal".equals(d.optString("stop_reason"));
+        } catch (Exception ex) { return false; }
+    }
+
+    /**
+     * One streamed request (Messages API with stream=true, server-sent events): the answer words go into out as they
+     * arrive, so the screen agent can start on the first step and the voice on the first sentence. Asked without
+     * server-side fallbacks; a refused or broken stream is asked again the usual way. Never finishes out.
+     */
+    static GeminiClient.Streamed stream(String model, String key, JSONObject gemini, LiveText out, int readMs) {
+        GeminiClient.Streamed res = new GeminiClient.Streamed();
+        res.model = model == null || model.isEmpty() ? MODEL : model;
+        HttpURLConnection h = null;
+        boolean failed = true;
+        try {
+            h = open(key, fromGemini(gemini, false, res.model).put("stream", true), false, readMs);
+            res.code = h.getResponseCode();
+            if (res.code != 200) { read(h.getErrorStream()); failed = false; return res; }
+            try (java.io.BufferedReader in = new java.io.BufferedReader(new java.io.InputStreamReader(h.getInputStream(), StandardCharsets.UTF_8))) {
+                for (String line; (line = in.readLine()) != null; ) {
+                    if (out.cancelled()) { res.got = true; return res; }
+                    if (!line.startsWith("data:")) continue; // "event: ..." names and blank lines
+                    String data = line.substring(5).trim();
+                    if (streamedFailure(data)) { res.code = 529; break; }
+                    String piece = streamedText(data);
+                    if (!piece.isEmpty()) { out.add(piece); res.got = true; }
+                }
+            }
+            Speed.lastNetAt = android.os.SystemClock.elapsedRealtime();
+            failed = false;
+        } catch (java.net.SocketTimeoutException e) {
+            res.code = -2;
+        } catch (Exception e) {
+            res.code = -1;
+            ErrorLog.ignored("ClaudeClient.stream", e);
+        } finally {
+            if (h != null && (failed || out.cancelled())) h.disconnect();
+        }
+        return res;
     }
 
     private static String read(InputStream in) throws Exception {
