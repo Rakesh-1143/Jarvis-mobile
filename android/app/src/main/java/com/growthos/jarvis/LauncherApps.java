@@ -66,6 +66,7 @@ final class LauncherApps {
         if (r == Refresh.FULL) { labels = new HashMap<>(); changed = null; fullAt = now; }
         int seqNow = currentSequence(pm); // read before the list: a change made while reading is seen next time
         cache = Collections.unmodifiableList(load(pm, changed));
+        SearchPlace.installed = cache; // "search X in Y": Y is the app only when it is one
         sequence = seqNow;
         cacheAt = now;
         return cache;

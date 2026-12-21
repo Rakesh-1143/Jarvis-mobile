@@ -131,7 +131,7 @@ public final class VoiceCommand {
     /** The sentence as a command for right now: "after 10 minutes" is not looked for (used inside {@link ScheduledMessages}). */
     static VoiceCommand parseNow(String text) { return parse(text, false); }
 
-    private static VoiceCommand parse(String text, boolean later) { try { return Reword4.fix(text, Reword3.fix(text, Understand.fix(text, parseGuarded(text, later)))); } catch (NumberFormatException | ArithmeticException e) { ErrorLog.ignored("VoiceCommand.parse: number too long", e); return new VoiceCommand(Type.UNKNOWN, text == null ? "" : text.trim()); } } private static VoiceCommand parseGuarded(String text, boolean later) {
+    private static VoiceCommand parse(String text, boolean later) { if (HindiScript.has(text)) return HindiScript.ownWords(text, parse(HindiScript.latin(text), later)); try { return Reword5.fix(text, Reword4.fix(text, Reword3.fix(text, Understand.fix(text, parseGuarded(text, later))))); } catch (NumberFormatException | ArithmeticException e) { ErrorLog.ignored("VoiceCommand.parse: number too long", e); return new VoiceCommand(Type.UNKNOWN, text == null ? "" : text.trim()); } } private static VoiceCommand parseGuarded(String text, boolean later) {
         // Punctuation goes, except a dot inside a number ("99.50 rupees", "6.30").
         String t = HeardCleanup.tidy(text); if (CareLine.parse(t) != null) return new VoiceCommand(Type.INFO, "moto14:care", ""); // first: "i want to die" must never become "die" or "kill" = close an app
         if (isEndSession(t)) return new VoiceCommand(Type.END_SESSION, "");
@@ -298,7 +298,7 @@ public final class VoiceCommand {
     }
 
     /** The words of each step (see {@link #steps}), or an empty list. */
-    public static List<String> stepTexts(String text) {
+    public static List<String> stepTexts(String text) { if (HindiScript.has(text)) return HindiScript.originals(text, stepTexts(HindiScript.latin(text)));
         List<String> out = new ArrayList<>();
         // "go back twice", "scroll down three times", "tap next 2 times": the same step again (at most 5).
         String low = text == null ? "" : VoicePatterns.plain(text);
@@ -344,7 +344,7 @@ public final class VoiceCommand {
     }
 
     /** True when the sentence repeats a small move ("go back twice") or types then sends ("type hi and send it"), so it runs as several steps. */
-    public static boolean runsAsSteps(String text) {
+    public static boolean runsAsSteps(String text) { if (HindiScript.has(text)) return runsAsSteps(HindiScript.latin(text));
         String low = text == null ? "" : VoicePatterns.plain(text);
         if (ScreenControl.times(low) == 1 && Spoken.hasTelugu(low)) low = Spoken.repeatTelugu(low);
         return (ScreenControl.times(low) > 1 || ScreenControl.typeThen(low) != null || searchThen(text) != null || parse(text).type == Type.BATTERY) && stepTexts(text).size() > 1; // "turn on hotspot and then tell me the battery"
@@ -570,7 +570,7 @@ public final class VoiceCommand {
             Matcher a = SEARCH_ASK.matcher(t);
             if (a.matches()) return search(a.group(1) == null ? "" : a.group(1), "");
             a = SEARCH_IN.matcher(t);
-            if (a.matches()) return search(a.group(2), a.group(1));
+            if (a.matches()) return SearchPlace.search(t, a.start(1));
         }
         String w = t.replaceFirst("\\s+(?:on|in|through|via|using)\\s+(?:whatsapp|whats app)$", "");
         // "open WhatsApp (and) send message to Ravi saying hi" -> "send message to Ravi saying hi"
@@ -595,7 +595,7 @@ public final class VoiceCommand {
         m = SEARCH_ASK.matcher(w);
         if (m.matches()) return search(m.group(1) == null ? "" : m.group(1), "");
         m = SEARCH_IN.matcher(w);
-        if (m.matches()) return search(m.group(2), m.group(1));
+        if (m.matches()) return SearchPlace.search(w, m.start(1));
         m = OPEN_AND_SEARCH.matcher(w);
         if (m.matches() && m.group(1).split(" ").length <= 3) return search(m.group(1), m.group(2));
         m = SEARCH_WEB.matcher(w);
