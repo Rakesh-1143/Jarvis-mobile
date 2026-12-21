@@ -295,7 +295,7 @@ public final class WakeWordService extends Service {
         }
         if (ACTION_LISTEN_NOW.equals(action)) {
             commandOnly = !isEnabled(this);
-            if (mode != Mode.RESPONDING) onWake(-1f);
+            if (mode != Mode.RESPONDING && MicBusy.atStart(audioMode(), sound.silenced(), FastEars.on(this), WhatsAppSender.running())) MicBusy.tell(this, () -> { if (commandOnly && !isEnabled(this)) stopSelf(); }); else if (mode != Mode.RESPONDING) onWake(-1f); // another app has the mic: say so
             return START_NOT_STICKY;
         }
         if (!isEnabled(this)) { stopSelf(); return START_NOT_STICKY; }
@@ -494,7 +494,7 @@ public final class WakeWordService extends Service {
                         primeWithPreroll = fastOn; // "stop Jarvis" / "Hey Jarvis, stop" said over Jarvis's voice
                         main.post(() -> bargeIn(s));
                     }
-                }
+                } else if (mode == Mode.WAITING) main.post(() -> MicBusy.toast(this)); // heard in a call that only fast listening with control can take
                 if (confirmed != null && asr != confirmed) confirmed.close();
             }
         } catch (Throwable t) {

@@ -19,6 +19,7 @@ final class ScreenJobs {
         final int myTurn = s.turn;
         switch (c.type) {
             case TYPE_IN: {
+                if (c.target.startsWith(TypeSend.MARK)) { typeSend(c, myTurn); return; }
                 final boolean enter = c.target.endsWith("!");
                 final String field = c.target.replace("!", "");
                 final String text = s.everydayJobs.mine(c.message);
@@ -156,6 +157,26 @@ final class ScreenJobs {
     static String nothingToSee(boolean picture, String screenText) {
         if (picture || screenText != null && !screenText.trim().isEmpty()) return null;
         return "Boss, I can't see this screen: there's no text on it I can read, and no picture of it I can look at.";
+    }
+
+    /** "click on the text box and send hi": types into the box on screen, then taps send when the owner's words said send. */
+    private void typeSend(VoiceCommand c, int myTurn) {
+        final String text = s.everydayJobs.mine(c.message);
+        if (text == null) { s.everydayJobs.sayNotRemembered(c.message); return; }
+        TypeSend.run(text, c.target.endsWith(":bottom"), c.target.startsWith(TypeSend.MARK + "send"),
+                () -> s.mode == WakeWordService.Mode.RESPONDING && myTurn == s.turn, r -> {
+                    s.remember("", "type and send: " + r);
+                    switch (r) {
+                        case "typed": s.endInteraction(); return;
+                        case "sent": s.say("Sent, Boss.", s::endInteraction); return;
+                        case "none": s.say("I can't find a text box here, Boss.", s::endInteraction); return;
+                        case "password": s.say("Boss, I don't type into password or code boxes.", s::endInteraction); return;
+                        case "secret": s.say("Boss, I don't type codes, PINs or card numbers.", s::endInteraction); return;
+                        case "nosend": s.say("I typed it, Boss, but I can't find the send button.", s::endInteraction); return;
+                        case "blocked": s.say("Boss, I don't touch this app.", s::endInteraction); return;
+                        default: s.say("Boss, this box didn't take my typing.", s::endInteraction);
+                    }
+                });
     }
 
     void typed(String r, boolean enter) {

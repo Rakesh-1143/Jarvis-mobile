@@ -167,6 +167,7 @@ public final class VoiceCommand {
             String[] sl = ScheduledMessages.parse(t);
             if (sl != null) { VoiceCommand v = new VoiceCommand(Type.SEND_LATER, sl[1], sl[2]); v.when = sl[0]; return v; }
         }
+        String[] typeSend = TypeSend.parse(t); if (typeSend != null) return new VoiceCommand(Type.TYPE_IN, TypeSend.target(typeSend), typeSend[0]); // "click on the text box and send hi", "type hi and send"
         // Telugu-English first, so the English rules can't misread it ("phone lock cheyyi" is not a call).
         if (Spoken.hasTelugu(t)) {
             String en = Spoken.telugu(t);
@@ -302,8 +303,7 @@ public final class VoiceCommand {
         List<String> out = new ArrayList<>();
         // "go back twice", "scroll down three times", "tap next 2 times": the same step again (at most 5).
         String low = text == null ? "" : VoicePatterns.plain(text);
-        // "type hello and send it", "type biryani in the search bar and press enter": typing swallows the rest otherwise.
-        String[] then = ScreenControl.typeThen(low);
+        String[] then = TypeSend.parse(low) != null ? null : ScreenControl.typeThen(low); // "type biryani in the search bar and press enter": typing swallows the rest otherwise ("type hi and send" is one step: TypeSend)
         if (then != null) { out.add(then[0]); out.add(then[1]); return out; }
         List<String> afterSearch = searchThen(text);
         if (afterSearch != null) return afterSearch;

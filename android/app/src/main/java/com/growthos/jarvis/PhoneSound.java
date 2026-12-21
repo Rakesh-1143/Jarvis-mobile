@@ -46,6 +46,9 @@ final class PhoneSound {
         } catch (Exception ex) { ErrorLog.ignored("PhoneSound.duck", ex); duckRequest = null; }
     }
 
+    /** True while Android gives Jarvis's recording only silence because another app has the mic. */
+    boolean silenced() { return silenced; }
+
     /** Audio thread, when a new recording starts. */
     void resetSilenced() { silenced = false; }
 
