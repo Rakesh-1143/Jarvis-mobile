@@ -62,6 +62,7 @@ final class PhoneRecognizer {
             s.ears.releaseRecognizer();
             if (more && s.mode == WakeWordService.Mode.RESPONDING && myTurn == s.turn && !s.stopping) startRecognizer(handler, attempt, quiet, pick + 1);
             else if (quiet) { QuickRecognizers.forget(); s.talk.quietMiss(); }
+            else if (MicBusy.busyError(lastError[0], s.audioMode())) { QuickRecognizers.forget(); MicBusy.tell(s, s::endInteraction); }
             else { QuickRecognizers.forget(); s.say(errorWords(lastError[0], FastEars.installed(s)), s::endInteraction); }
         };
         s.notReady = () -> { if (s.recognizer == mine && !ready[0]) tryNext.run(); };
@@ -128,6 +129,7 @@ final class PhoneRecognizer {
                     return;
                 }
                 s.remember("", "speech error " + e + " (" + speechError(e) + ")");
+                if (MicBusy.busyError(e, s.audioMode())) { MicBusy.tell(s, s::endInteraction); return; }
                 s.say(errorWords(e, FastEars.installed(s)), s::endInteraction);
             }
             @Override public void onReadyForSpeech(Bundle b) { started(); }

@@ -242,7 +242,7 @@ public final class WakeWordService extends Service {
             AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
             if (am != null) { headsetSince = SystemClock.elapsedRealtime(); am.registerAudioDeviceCallback(headsetCallback, main); }
         } catch (Exception ex) { ErrorLog.ignored("WakeWordService.onCreate", ex); }
-        notices.createChannel();
+        notices.createChannel(); AiVoice.sessionStarted(this); // the first reply names the AI key in use
         if (!goForeground(notices.notification("Starting…", false))) {
             // Usually Android refusing the microphone in the background: ask for one tap instead of failing silently.
             if (isEnabled(this)) { KeepAlive.showResume(this, "Android did not let it start in the background"); KeepAlive.failed(this, null); }
@@ -295,7 +295,7 @@ public final class WakeWordService extends Service {
         }
         if (ACTION_LISTEN_NOW.equals(action)) {
             commandOnly = !isEnabled(this);
-            if (mode != Mode.RESPONDING) onWake(-1f);
+            if (mode != Mode.RESPONDING && MicBusy.atStart(audioMode(), sound.silenced(), FastEars.on(this), WhatsAppSender.running())) MicBusy.tell(this, () -> { if (commandOnly && !isEnabled(this)) stopSelf(); }); else if (mode != Mode.RESPONDING) onWake(-1f); // another app has the mic: say so
             return START_NOT_STICKY;
         }
         if (!isEnabled(this)) { stopSelf(); return START_NOT_STICKY; }
@@ -494,7 +494,7 @@ public final class WakeWordService extends Service {
                         primeWithPreroll = fastOn; // "stop Jarvis" / "Hey Jarvis, stop" said over Jarvis's voice
                         main.post(() -> bargeIn(s));
                     }
-                }
+                } else if (mode == Mode.WAITING) main.post(() -> MicBusy.toast(this)); // heard in a call that only fast listening with control can take
                 if (confirmed != null && asr != confirmed) confirmed.close();
             }
         } catch (Throwable t) {
@@ -882,7 +882,7 @@ public final class WakeWordService extends Service {
         speech.ownSound(60_000); // until speechFinished() (a long answer is cut off by then anyway)
         if (mode == Mode.RESPONDING) { VoiceBus.state("Speaking"); ensureMic(); } // so "Hey Jarvis" can interrupt
         if (text != null && !text.isEmpty() && !text.equals(lastSpoken) && !text.startsWith("Boss, I haven't said")) lastSpoken = text;
-        GeminiClient.noteSpoken(text);
+        GeminiClient.noteSpoken(text); if (text != null && !text.isEmpty()) text = AiVoice.withNote(text); // "Using your Gemini key." once, or a key that failed
         String name = prefs(this).getString(KEY_NAME, "Boss");
         if (text != null && !"Boss".equals(name)) text = text.replace("Boss", name);
         if (text != null && MyVoice.on(this)) {

@@ -281,6 +281,7 @@ public final class WhatsAppSender extends AccessibilityService {
         if (n == null) return null;
         String label = label(n);
         if (label.isEmpty()) label = AppMatcher.norm(spoken);
+        if (n.isEditable()) n.performAction(AccessibilityNodeInfo.ACTION_FOCUS); // a tapped text box gets the typing focus
         return click(s, n) ? label : null;
     }
 
@@ -311,6 +312,10 @@ public final class WhatsAppSender extends AccessibilityService {
         if (bestScore[0] >= 100) return best[0];
         String[] wp = ScreenControl.place(q);
         String words = wp[0], place = wp[1];
+        if (ScreenControl.textBox(words)) { // "click on the text area at the bottom": the typing box there (no words of its own)
+            AccessibilityNodeInfo box = editableIn(root, place, w, h, 0, place.contains("bottom"));
+            if (box != null) return box;
+        }
         String[] icon = ScreenControl.icon(words);
         if (!place.isEmpty() || icon != null) {
             String[] qs;
@@ -322,10 +327,8 @@ public final class WhatsAppSender extends AccessibilityService {
             if (b2[0] != null && s2[0] >= bestScore[0]) return b2[0];
             if (best[0] != null) return best[0];
             if (b2[0] != null) return b2[0];
-            if (icon != null) {
-                String corner = place.isEmpty() ? icon[icon.length - 1] : place.contains("-") ? place : place + "-" + icon[icon.length - 1].replaceAll(".*-", "");
-                return cornerButton(root, corner, w, h);
-            }
+            String corner = IconWords.fallbackCorner(icon, words, place); // "" = no safe guess by place
+            if (!corner.isEmpty()) return cornerButton(root, corner, w, h);
         }
         return best[0];
     }
@@ -367,15 +370,14 @@ public final class WhatsAppSender extends AccessibilityService {
     static AccessibilityNodeInfo cornerButton(AccessibilityNodeInfo root, String corner, float w, float h) {
         List<AccessibilityNodeInfo> all = new ArrayList<>();
         collectButtons(root, all, w, h, 0);
-        float cx = corner.contains("right") ? w : corner.contains("left") ? 0 : w / 2f, cy = corner.contains("bottom") ? h : 0;
-        AccessibilityNodeInfo best = null; double bestD = Double.MAX_VALUE;
-        for (AccessibilityNodeInfo b : all) {
-            Rect r = new Rect(); b.getBoundsInScreen(r);
-            if (!ScreenControl.inPlace(corner, r.centerX(), r.centerY(), w, h)) continue;
-            double d = Math.hypot(r.centerX() - cx, r.centerY() - cy);
-            if (d < bestD) { bestD = d; best = b; }
+        int[][] boxes = new int[all.size()][]; boolean[] iconOnly = new boolean[all.size()];
+        for (int i = 0; i < all.size(); i++) {
+            Rect r = new Rect(); all.get(i).getBoundsInScreen(r);
+            boxes[i] = new int[]{r.left, r.top, r.right, r.bottom};
+            iconOnly[i] = all.get(i).getText() == null || all.get(i).getText().length() == 0; // a picture, not a "Chats" tab
         }
-        return best;
+        int i = IconWords.pickCorner(corner, boxes, iconOnly, w, h);
+        return i < 0 ? null : all.get(i);
     }
 
     private static void collectButtons(AccessibilityNodeInfo n, List<AccessibilityNodeInfo> out, float w, float h, int depth) {
@@ -403,6 +405,18 @@ public final class WhatsAppSender extends AccessibilityService {
         b.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, now);
         box.performAction(AccessibilityNodeInfo.ACTION_FOCUS);
         return box.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b) ? "ok" : "failed";
+    }
+
+    /** A visible text box (never a password box) inside the place; the lowest one when {@code last}. */
+    private static AccessibilityNodeInfo editableIn(AccessibilityNodeInfo n, String place, float w, float h, int depth, boolean last) {
+        if (n == null || depth > 40) return null;
+        AccessibilityNodeInfo found = null;
+        if (n.isEditable() && n.isVisibleToUser() && !n.isPassword()) {
+            Rect r = new Rect(); n.getBoundsInScreen(r);
+            if (ScreenControl.inPlace(place, r.centerX(), r.centerY(), w, h)) { if (!last) return n; found = n; }
+        }
+        for (int i = 0; i < n.getChildCount(); i++) { AccessibilityNodeInfo c = editableIn(n.getChild(i), place, w, h, depth + 1, last); if (c != null) { if (!last) return c; found = c; } }
+        return found;
     }
 
     static AccessibilityNodeInfo firstEditable(AccessibilityNodeInfo n, int depth) {

@@ -457,7 +457,8 @@ final class CommandRunner {
             case OPEN_APP: {
                 AppMatcher.App app = AppMatcher.match(c.target, apps); if (app == null && AppPlaces.open(s, heard, c.target, apps)) return;
                 if (app == null) app = AppMatcher.tolerant(c.target, apps); // "open settigns", "open ola cabs": a speech slip, one clear app (never a money app) // "open youtube shorts", "whatsapp status"
-                if (app == null && !fromBrain && GeminiClient.hasKey(s) && GeminiClient.online(s)) { brain(heard, guesses, apps); return; }
+                // "open cloud" with no Claude installed: say so, never let the AI pick (and learn) a sound-alike like the Clock.
+                if (app == null && !fromBrain && !AppMatcher.aliasMissing(c.target, apps) && GeminiClient.hasKey(s) && GeminiClient.online(s)) { brain(heard, guesses, apps); return; }
                 if (app == null) { s.remember(heard, "app not found: " + c.target); s.say("Boss, I could not find " + c.target + ". That application is not installed.", s::endInteraction); return; }
                 Intent launch = s.getPackageManager().getLaunchIntentForPackage(app.packageName);
                 if (launch == null) { s.remember(heard, app.label + " cannot be opened"); s.say("Boss, " + app.label + " cannot be opened.", s::endInteraction); return; }

@@ -97,6 +97,10 @@ final class Conversation {
                 if (gc.type == VoiceCommand.Type.OPEN_APP && AppMatcher.match(gc.target, apps) != null) { c = gc; text = g; break; }
                 if (c.type == VoiceCommand.Type.UNKNOWN && gc.type != VoiceCommand.Type.UNKNOWN) { c = gc; text = g; }
             }
+            // "open Claude" heard as "open clock" first and "open claude" next: ask which, never open the Clock unasked.
+            AppChoice.Decision pick = meant && c.type == VoiceCommand.Type.OPEN_APP ? AppChoice.decide(top, guesses, apps) : null;
+            if (pick != null && pick.open != null) c = new VoiceCommand(VoiceCommand.Type.OPEN_APP, pick.open.label);
+            else if (pick != null && pick.ask()) { askApp(text, pick, apps, false); return; }
         }
         // "kya bola" / "malli cheppu" (say it again), "dheere bolo" / "jaldi bolo" (speed, remembered), and "message her too"
         // right after calling Amma ("too" must never be sent as the message). In conversation mode a bare "kya bola" may be
@@ -264,6 +268,27 @@ final class Conversation {
             List<String> one = new ArrayList<>();
             one.add(pick);
             handleCommand(one);
+        }));
+    }
+
+    /** "Claude or Clock, Boss?": opens the one named and remembers it for these words; anything unclear is asked once more. */
+    private void askApp(String text, AppChoice.Decision pick, List<AppMatcher.App> apps, boolean again) {
+        s.remember(text, "unsure which app: " + pick.first.label + " or " + pick.second.label);
+        s.pending.clear();
+        s.softWake = false;
+        s.session.touch(SystemClock.elapsedRealtime());
+        s.say(AppChoice.question(pick.first, pick.second, again), () -> s.listen(r -> {
+            AppMatcher.App chosen = AppChoice.answer(r, pick.first, pick.second);
+            String said = r.isEmpty() ? null : r.get(0);
+            boolean heard = said != null && !said.trim().isEmpty();
+            boolean stop = heard && (AnswerYesNo.read(said) == AnswerYesNo.Answer.NO || ListenRecovery.endsFollowUp(said));
+            if (chosen == null && heard && !stop && !again) { askApp(text, pick, apps, true); return; }
+            if (chosen == null) { s.remember(text, "app not picked"); s.say("Okay Boss.", s::endInteraction); return; }
+            boolean kept = Learning.learnApp(s, pick.key, chosen);
+            s.remember(text, "picked " + chosen.label + (kept ? "; remembered for \"" + pick.key + "\"" : ""));
+            List<String> one = new ArrayList<>();
+            one.add(text);
+            s.commands.execute(text, new VoiceCommand(VoiceCommand.Type.OPEN_APP, chosen.label), one, apps, false);
         }));
     }
 

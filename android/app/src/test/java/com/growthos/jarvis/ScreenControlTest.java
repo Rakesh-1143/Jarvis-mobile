@@ -112,7 +112,7 @@ public class ScreenControlTest {
         assertEquals("TAP [skip]", said("skip the ad"));
         assertEquals("TAP [allow]", said("allow"));
         assertEquals("TAP [not now]", said("not now"));
-        assertEquals("TAP [more options]", said("open the menu"));
+        assertEquals("TAP [menu]", said("open the menu")); // the hamburger; "open more options" is the three dots
         assertEquals("TAP [mute]", said("mute this video"));
         assertEquals("TAP [full screen]", said("go full screen"));
 
@@ -274,9 +274,10 @@ public class ScreenControlTest {
         assertEquals("that rains will cover Telangana by June 10.", ScreenControl.unread(second, done));
         assertEquals("", ScreenControl.unread(second, done));
 
-        assertEquals(Arrays.asList("type hello", "send it"), VoiceCommand.stepTexts("type hello and send it"));
+        org.junit.Assert.assertTrue(VoiceCommand.stepTexts("type hello and send it").isEmpty()); // one step now: types, then taps send (TypeSend)
+        assertEquals(VoiceCommand.Type.TYPE_IN, VoiceCommand.parse("type hello and send it").type);
         assertEquals(Arrays.asList("type biryani in the search bar", "press enter"), VoiceCommand.stepTexts("type biryani in the search bar and press enter"));
-        assertEquals(true, VoiceCommand.runsAsSteps("type hello and send it"));
+        assertEquals(false, VoiceCommand.runsAsSteps("type hello and send it"));
         assertEquals("TAP [send]", said("send it"));
         assertEquals("TYPE [] [bread and butter]", said("type bread and butter")); // "and" inside what to type stays
     }
