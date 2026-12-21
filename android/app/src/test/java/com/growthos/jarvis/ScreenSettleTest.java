@@ -55,4 +55,44 @@ public class ScreenSettleTest {
         assertEquals(ScreenSettle.CHECK, ScreenSettle.decide(first, T, lastEvent, 1500));
         assertTrue(first + ScreenSettle.POLL_MS < T + 1500);
     }
+
+    @Test public void jarvisOwnOverlaysDontCountAsScreenChanges() {
+        String own = "com.growthos.jarvis";
+        assertFalse(ScreenSettle.counts("com.growthos.jarvis", own)); // the Stop button's caption, the green tap outline
+        assertTrue(ScreenSettle.counts("com.google.android.youtube", own));
+        assertTrue(ScreenSettle.counts(null, own)); // unknown source: counts, to be safe
+        assertTrue(ScreenSettle.counts("com.growthos.jarvis", "")); // own package not known yet: everything counts
+    }
+
+    @Test public void busyScreenGoesOnOnceItHoldsStillAfterATapChangedIt() {
+        int before = 111, after = 222;
+        assertTrue(ScreenSettle.busySettled(before, after, ScreenSettle.BUSY_STABLE_MS));
+        assertFalse(ScreenSettle.busySettled(before, after, ScreenSettle.BUSY_STABLE_MS - 1)); // not still long enough
+        assertFalse(ScreenSettle.busySettled(before, before, 5_000)); // the tap changed nothing: wait as before
+        assertFalse(ScreenSettle.busySettled(0, after, 5_000)); // no fingerprint from before the tap
+        assertFalse(ScreenSettle.busySettled(before, 0, 5_000)); // no screen now
+        // Still well before the old 1.5 second pause for a tap.
+        assertTrue(ScreenSettle.MIN_MS + ScreenSettle.BUSY_STABLE_MS + ScreenSettle.POLL_MS < 1500);
+    }
+
+    @Test public void appLaunchWaitsForTheAppItselfPastItsSplashScreen() {
+        String yt = "com.google.android.youtube";
+        assertEquals(ScreenSettle.WAIT, ScreenSettle.launch("com.android.launcher3", yt, 40, 300, 3000)); // still the launcher
+        assertEquals(ScreenSettle.WAIT, ScreenSettle.launch(null, yt, 0, 300, 3000));
+        assertEquals(ScreenSettle.WAIT, ScreenSettle.launch(yt, yt, 2, 600, 3000)); // a logo on a blank screen
+        assertEquals(ScreenSettle.CHECK, ScreenSettle.launch(yt, yt, ScreenSettle.SPLASH_NODES, 900, 3000)); // real screen: settle now
+        assertEquals(ScreenSettle.GO, ScreenSettle.launch("com.android.launcher3", yt, 40, 3000, 3000)); // never longer than this
+        assertEquals(ScreenSettle.GO, ScreenSettle.launch(yt, yt, 1, 3200, 3000));
+    }
+
+    @Test public void aWaitGoesOnOnlyWhenTheScreenReallyChanged() {
+        assertTrue(ScreenSettle.changedSince(10, 20));
+        assertFalse(ScreenSettle.changedSince(10, 10));
+        assertFalse(ScreenSettle.changedSince(0, 20)); // the AI's screen isn't known: wait the full time
+        assertFalse(ScreenSettle.changedSince(10, 0)); // no screen now
+    }
+
+    @Test public void countStopsAtTheLimit() {
+        assertEquals(0, ScreenSettle.count(null, 5));
+    }
 }

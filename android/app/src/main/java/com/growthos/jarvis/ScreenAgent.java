@@ -284,6 +284,7 @@ final class ScreenAgent implements VoiceBus.Handler {
         final List<JSONObject> planned = new ArrayList<>(); // steps planned on planSnap (AgentQueue)
         Snapshot planSnap;
         int looks; // fresh looks at the screen so far (a streamed plan joins only the look it was made for)
+        int seenFp; // the screen's fingerprint at the last look (ScreenSettle)
         volatile boolean cancelled;
         Job(String goal, VoiceBus.Turn turn) { this.goal = goal; this.turn = turn; }
     }
@@ -544,6 +545,7 @@ final class ScreenAgent implements VoiceBus.Handler {
             return;
         }
         final Snapshot snap = snapshot(root);
+        j.seenFp = ScreenSettle.fingerprint(root); // what the AI sees (a "wait" goes on once this changes)
         j.looks++;
         if (snap.text.equals(j.lastScreen)) j.same++; else j.same = 0;
         j.lastScreen = snap.text;
@@ -776,10 +778,10 @@ final class ScreenAgent implements VoiceBus.Handler {
                 if (launch == null) { j.log.add("open_app \"" + app.label + "\": cannot be opened"); later(j, 200); return; }
                 AppOpener.open(s, launch);
                 j.log.add("Opened " + app.label);
-                later(j, 2500);
+                ScreenSettle.afterLaunch(main, app.packageName, 3000, 1500, () -> next(j));
                 return;
             }
-            case "wait": j.log.add("Waited for the screen"); main.postDelayed(() -> next(j), 1500); return;
+            case "wait": j.log.add("Waited for the screen"); ScreenSettle.afterChange(main, j.seenFp, 2500, () -> next(j)); return;
             default: {
                 j.log.add("Unknown action \"" + action + "\" (use only the listed actions)");
                 if (++j.badReplies >= 3) { finish(j, "Boss, I got confused, so I stopped."); return; }
@@ -810,7 +812,7 @@ final class ScreenAgent implements VoiceBus.Handler {
             return;
         }
         j.turn.working();
-        main.postDelayed(() -> waitForApp(j, pkg, deadline), 400);
+        main.postDelayed(() -> waitForApp(j, pkg, deadline), 150);
     }
 
     /** Runs the next step the AI planned on the same screen; false (plan dropped) when it should look again first. */
@@ -832,8 +834,8 @@ final class ScreenAgent implements VoiceBus.Handler {
 
     /** Like later, and notes for the next step when the tap left the screen exactly as it was (StepCheck). */
     private static void laterChecked(Job j, long ms, int fpBefore) {
-        ScreenSettle.then(main, ms, () -> {
-            String note = StepCheck.afterTap(fpBefore, ScreenSettle.fingerprint(WhatsAppSender.controlRoot()));
+        ScreenSettle.then(main, ms, fpBefore, fpAfter -> {
+            String note = StepCheck.afterTap(fpBefore, fpAfter);
             if (note != null && alive(j)) j.log.add(note);
             next(j);
         });
