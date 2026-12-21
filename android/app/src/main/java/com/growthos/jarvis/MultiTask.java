@@ -111,7 +111,7 @@ final class MultiTask {
             }
             // "set an alarm for 6 and a timer for 10 minutes": the verb said once is for both ("a"/"an" starts the second one).
             int words = part.split(" ").length;
-            if (c.type == VoiceCommand.Type.UNKNOWN && verb != null && (words <= 3 || words <= 6 && part.matches("(?:a|an|another)\\s+\\S.*")) && !STARTS_VERB.matcher(part).find()) {
+            if ((c.type == VoiceCommand.Type.UNKNOWN || Reword6.bareSwitch(part)) && verb != null && (words <= 3 || words <= 6 && part.matches("(?:a|an|another)\\s+\\S.*")) && !STARTS_VERB.matcher(part).find()) {
                 VoiceCommand borrowed = read(verb + " " + part);
                 if (borrowed.type != VoiceCommand.Type.UNKNOWN) { part = verb + " " + part; c = borrowed; }
             }

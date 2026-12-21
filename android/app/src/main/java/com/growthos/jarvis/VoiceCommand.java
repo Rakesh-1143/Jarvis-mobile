@@ -131,7 +131,7 @@ public final class VoiceCommand {
     /** The sentence as a command for right now: "after 10 minutes" is not looked for (used inside {@link ScheduledMessages}). */
     static VoiceCommand parseNow(String text) { return parse(text, false); }
 
-    private static VoiceCommand parse(String text, boolean later) { if (HindiScript.has(text)) return HindiScript.ownWords(text, parse(HindiScript.latin(text), later)); try { return Reword5.fix(text, Reword4.fix(text, Reword3.fix(text, Understand.fix(text, parseGuarded(text, later))))); } catch (NumberFormatException | ArithmeticException e) { ErrorLog.ignored("VoiceCommand.parse: number too long", e); return new VoiceCommand(Type.UNKNOWN, text == null ? "" : text.trim()); } } private static VoiceCommand parseGuarded(String text, boolean later) {
+    private static VoiceCommand parse(String text, boolean later) { if (HindiScript.has(text)) return HindiScript.ownWords(text, parse(HindiScript.latin(text), later)); try { return Reword6.fix(text, Reword5.fix(text, Reword4.fix(text, Reword3.fix(text, Understand.fix(text, parseGuarded(text, later)))))); } catch (NumberFormatException | ArithmeticException e) { ErrorLog.ignored("VoiceCommand.parse: number too long", e); return new VoiceCommand(Type.UNKNOWN, text == null ? "" : text.trim()); } } private static VoiceCommand parseGuarded(String text, boolean later) {
         // Punctuation goes, except a dot inside a number ("99.50 rupees", "6.30").
         String t = HeardCleanup.tidy(text); if (CareLine.parse(t) != null) return new VoiceCommand(Type.INFO, "moto14:care", ""); // first: "i want to die" must never become "die" or "kill" = close an app
         if (isEndSession(t)) return new VoiceCommand(Type.END_SESSION, "");
@@ -251,7 +251,7 @@ public final class VoiceCommand {
         return out;
     }
 
-    static final Pattern STEP_SPLIT = Pattern.compile("\\s*,\\s*(?:and then\\s+|and after that\\s+|and\\s+|then\\s+|after that\\s+)?|\\s+(?:and then|and also|and|then|after that|also|tarvata|taruvata)\\s+");
+    static final Pattern STEP_SPLIT = Pattern.compile("\\s*,\\s*(?:and then\\s+|and after that\\s+|and\\s+|then\\s+|after that\\s+)?|\\s+(?:and then|and after that|and also|and|then|after that|also|tarvata|taruvata)\\s+");
     static final Pattern PRONOUN = Pattern.compile("^(?:him|her|them|it|that|this|there)$");
 
     /**
@@ -326,7 +326,7 @@ public final class VoiceCommand {
         if (parts.length < 2 || parts.length > 3) return out;
         for (String part : parts) {
             VoiceCommand c = parse(part);
-            if (!usableStep(c)) return new ArrayList<>();
+            if (!usableStep(c) || Reword6.bareSwitch(part)) return new ArrayList<>(); // "… and airplane mode": the verb before it is shared (MultiTask)
             out.add(part.trim());
         }
         return out;
