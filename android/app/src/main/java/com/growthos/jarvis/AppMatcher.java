@@ -36,9 +36,9 @@ public final class AppMatcher {
         alias("phone", "phone", "dialer", "dial pad", "calls");
         alias("messages", "messages", "message", "sms", "texts");
         alias("contacts", "contacts", "contact");
-        alias("calculator", "calculator", "calc");
+        alias("calculator", "calculator", "calc", "calci", "calcy", "calculater");
         alias("camera", "camera");
-        alias("settings", "settings", "setting");
+        alias("settings", "settings", "setting", "phone settings", "mobile settings", "system settings", "phone setting", "mobile setting");
         alias("gmail", "gmail", "g mail", "email", "mail");
         alias("instagram", "instagram", "insta");
         alias("facebook", "facebook", "fb");
@@ -101,6 +101,12 @@ public final class AppMatcher {
         // A short nickname means its usual app first: "yt" is YouTube, not "YT Music".
         if (alias != null && q.length() <= 3 && (best = findAny(alias, apps)) != null) return best;
         best = find(q, apps);
+        // A known nickname beats a name that only sounds a bit like it: "calci" is the Calculator, not the Clock.
+        // (Never for a money or password app: those are found exactly as before.)
+        if (best != null && alias != null && scoreApp(q, best) < FUZZY) {
+            App named = exactAlias(alias, apps);
+            if (named != null && !offLimits(named)) return named;
+        }
         if (best != null) return best;
         if (alias != null && (best = findAny(alias, apps)) != null) return best;
         // Second tries: "my jio" (MyJio: "my" is part of the name), "zee five" (ZEE5),
@@ -113,6 +119,73 @@ public final class AppMatcher {
             alias = ALIASES.get(t);
             if (alias != null && (best = findAny(alias, apps)) != null) return best;
         }
+        return null;
+    }
+
+    /**
+     * The app for words the owner said to open one: {@link #match}, and when that finds nothing, {@link #tolerant}.
+     * Used where a spoken or typed "open ..." picks the app; other callers keep the exact look-up.
+     */
+    public static App matchSpoken(String spoken, List<App> apps) {
+        App a = match(spoken, apps);
+        return a != null ? a : tolerant(spoken, apps);
+    }
+
+    /** Words that only describe the app after its name: "ola cabs", "spotify music", "chrome browser". */
+    private static final java.util.regex.Pattern DESCRIBES = java.util.regex.Pattern.compile("\\s+(?:cabs?|taxi|music|songs?|browser|messenger|shopping|online|india|lite|application|app)$");
+    /**
+     * Money and password apps, by label or package (as {@code WhatsAppSender.blocked} and {@code payApp} keep them
+     * off-limits), and words that ask for one: a tolerant guess never lands on one, never starts from one.
+     */
+    private static final java.util.regex.Pattern OFF_LIMITS = java.util.regex.Pattern.compile("(?i).*(?:bank|upi|pay|(?:phone|fone|g|google)\\s*pe\\b|paisa|paytm|phonepe|wallet|mobikwik|freecharge|bhim|npci"
+            + "|dreamplug|\\bcred\\b|yono|sbi|hdfc|icici|axis|kotak|zerodha|kite|groww|upstox|angel|trading|finance|loan|insurance|money|cash|credit|debit|card"
+            + "|authenticator|password|passcode|keepass|bitwarden|1password|lastpass|vault|wallet).*");
+
+    static boolean offLimits(App a) { return a == null || OFF_LIMITS.matcher(a.label).matches() || OFF_LIMITS.matcher(a.packageName).matches(); }
+
+    /**
+     * Speech slips the exact look-up misses, or null: a describing word after the name ("ola cabs" = Ola), a misheard
+     * "google" before it ("goggle maps" = Maps), or one installed app clearly closest in spelling or sound, a letter or two
+     * off ("settigns", "fone"). Only when exactly one app is clearly best; never a money or password app, and nothing at
+     * all for words about money or passwords ("phone pay", "g pay" are found by {@link #match} exactly as before).
+     */
+    static App tolerant(String spoken, List<App> apps) {
+        String q = norm(spoken).replaceFirst("^(the|my)\\s+", "").replaceFirst("\\s+(app|application)$", "");
+        if (q.isEmpty() || apps == null || OFF_LIMITS.matcher(q).matches()) return null;
+        String[] w = q.split(" ");
+        java.util.List<String> tries = new java.util.ArrayList<>();
+        String shorter = DESCRIBES.matcher(q).replaceFirst("");
+        if (!shorter.equals(q) && !shorter.isEmpty()) tries.add(shorter);
+        if (w.length >= 2 && !w[0].equals("google") && similarity(w[0], "google") >= 0.66) {
+            String rest = q.substring(w[0].length() + 1);
+            tries.add("google " + rest);
+            tries.add(rest);
+        }
+        for (String t : tries) {
+            App a = match(t, apps);
+            if (a != null && !offLimits(a)) return a;
+        }
+        return closest(q, apps);
+    }
+
+    /** The one app whose name is clearly closest in spelling or sound (a letter or two off), or null. */
+    private static App closest(String q, List<App> apps) {
+        String cq = q.replace(" ", "");
+        if (cq.length() < 4) return null;
+        App best = null;
+        double top = 0, second = 0;
+        for (App a : apps) {
+            if (offLimits(a)) continue;
+            String cl = compact(a.label);
+            double sim = Math.max(similarity(cq, cl), similarity(NameSuggest.sound(cq), NameSuggest.sound(cl)));
+            if (sim > top) { second = top; top = sim; best = a; } else if (sim > second) second = sim;
+        }
+        return best != null && top >= 0.75 && top - second >= 0.1 ? best : null;
+    }
+
+    /** An installed app whose label really is one of these names (no fuzzy guess), or null. */
+    private static App exactAlias(String[] names, List<App> apps) {
+        for (String n : names) for (App a : apps) if (scoreApp(n, a) >= 80) return a;
         return null;
     }
 
@@ -275,7 +348,38 @@ public final class AppMatcher {
                 a = find(part, people);
                 if (a != null) return a;
             }
-        return null;
+        // Last: a one-word name heard with a speech slip ("rahool" for Rahul, "puja" for Pooja), only when one person
+        // is clearly closest; two about as close are asked about by sameNameChoices instead.
+        List<App> bySound = soundChoices(q, people);
+        return bySound.size() == 1 ? bySound.get(0) : null;
+    }
+
+    /** How close a one-word name must sound to a contact to count as that contact, and how far ahead of the next. */
+    static final double SOUND_MIN = 0.85, SOUND_GAP = 0.1;
+
+    /**
+     * Contacts (one entry per person) whose name, folded to how it sounds in Indian English ({@link NameSuggest#sound}),
+     * is within {@link #SOUND_GAP} of the closest, which must reach {@link #SOUND_MIN}; best first, at most 3. Empty when
+     * nobody is that close or the words are more than one word. Only for names nothing else matched.
+     */
+    static List<App> soundChoices(String q, List<App> people) {
+        List<App> out = new java.util.ArrayList<>();
+        if (q == null || people == null || q.contains(" ") || q.length() < 4 || isRelation(q)) return out;
+        java.util.Map<String, App> byPerson = new java.util.LinkedHashMap<>();
+        java.util.Map<String, Double> how = new java.util.HashMap<>();
+        for (App a : people) {
+            double c = NameSuggest.closeness(q, a.label);
+            if (a.latin != null) c = Math.max(c, NameSuggest.closeness(q, a.latin));
+            String who = person(a);
+            if (c > 0 && (!how.containsKey(who) || how.get(who) < c)) { how.put(who, c); byPerson.put(who, a); }
+        }
+        if (how.isEmpty()) return out;
+        double top = java.util.Collections.max(how.values());
+        if (top < SOUND_MIN) return out;
+        List<String> keys = new java.util.ArrayList<>(how.keySet());
+        keys.sort((x, y) -> Double.compare(how.get(y), how.get(x)));
+        for (String k : keys) if (top - how.get(k) < SOUND_GAP && out.size() < 3) out.add(bestNumber(byPerson.get(k), people, ""));
+        return out;
     }
 
     private static App find(String q, List<App> apps) {
@@ -320,7 +424,11 @@ public final class AppMatcher {
         if (q.isEmpty() || isRelation(q)) return out;
         int best = 0;
         for (App a : people) best = Math.max(best, scoreApp(q, a));
-        if (best == 0 || best == 100) return out;
+        if (best == 0) { // nothing spelled like it: two names that sound about as close ("ravee": Ravi Kumar or Ravi Teja) are asked about
+            List<App> bySound = soundChoices(q, people);
+            return bySound.size() >= 2 ? bySound : out;
+        }
+        if (best == 100) return out;
         java.util.Set<String> seen = new java.util.HashSet<>();
         for (App a : people) {
             // The same person saved twice (two numbers, one name) is no real choice: offer their best number once.
