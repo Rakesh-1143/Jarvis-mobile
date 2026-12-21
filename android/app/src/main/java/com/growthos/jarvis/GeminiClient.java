@@ -146,12 +146,18 @@ final class GeminiClient {
     /** Index in MODELS of the last model that answered; tried first next time (saves a slow failed call). */
     private static volatile int preferred = 0;
 
-    private static String[] modelOrder() {
-        String[] ms = MODELS;
+    private static String[] modelOrder() { return order(MODELS, preferred, null); }
+
+    /**
+     * The models in the order to try: the preferred one first, the others as listed, and last (a model that just
+     * failed as busy or too slow, or null) moved to the end, so a retry starts with a different model. Plain Java.
+     */
+    static String[] order(String[] ms, int preferred, String last) {
         String[] out = new String[ms.length];
-        int p = Math.min(preferred, ms.length - 1);
-        out[0] = ms[p];
-        for (int i = 0, j = 1; i < ms.length; i++) if (i != p) out[j++] = ms[i];
+        int p = Math.min(preferred, ms.length - 1), j = 0;
+        if (!ms[p].equals(last)) out[j++] = ms[p];
+        for (int i = 0; i < ms.length; i++) if (i != p && !ms[i].equals(last)) out[j++] = ms[i];
+        for (int i = 0; i < ms.length && j < out.length; i++) if (ms[i].equals(last)) out[j++] = ms[i];
         return out;
     }
 
@@ -320,6 +326,11 @@ final class GeminiClient {
      * Blocking; never call on the main thread.
      */
     static String generate(Context c, JSONObject body, int readMs, long budgetMs, Check check, WaitListener onWait) {
+        return generate(c, body, readMs, budgetMs, check, onWait, null);
+    }
+
+    /** The same, trying model last (a model that was just busy or too slow; null = the usual order). */
+    static String generate(Context c, JSONObject body, int readMs, long budgetMs, Check check, WaitListener onWait, String last) {
         String key = getKey(c);
         if (key.isEmpty()) { lastProblem = Problem.NO_KEY; return null; }
         if (!online(c)) { lastProblem = Problem.OFFLINE; return null; }
@@ -330,7 +341,7 @@ final class GeminiClient {
         boolean refreshed = false;
         for (int round = 0; round < 4; round++) {
             boolean triedAny = false;
-            for (String model : modelOrder()) {
+            for (String model : order(MODELS, preferred, last)) {
                 if (missing.contains(model)) continue;
                 long now = android.os.SystemClock.elapsedRealtime();
                 Long cool = coolUntil.get(model);
@@ -354,11 +365,8 @@ final class GeminiClient {
                 if (keyProblem(r.code, r.body)) { lastProblem = Problem.BAD_KEY; return null; }
                 if (modelMissing(r.code, r.body)) { missing.add(model); continue; }
                 if (r.code == 429) {
-                    boolean daily = dailyLimit(r.body);
-                    long wait = daily ? 60 * 60 * 1000L : retryDelayMs(r.body);
-                    if (wait < 0) wait = 15000;
-                    coolUntil.put(model, android.os.SystemClock.elapsedRealtime() + wait);
-                    worst = limitProblem(worst, daily);
+                    coolUntil.put(model, android.os.SystemClock.elapsedRealtime() + coolMs(r.body));
+                    worst = limitProblem(worst, dailyLimit(r.body));
                     continue;
                 }
                 if (r.code == -2) { if (worst == Problem.BUSY) worst = Problem.TIMEOUT; continue; }
@@ -382,6 +390,22 @@ final class GeminiClient {
         }
         lastProblem = worst;
         return null;
+    }
+
+    /** How long a model's free limit stays full after a 429 reply with this body. */
+    static long coolMs(String body) {
+        long wait = dailyLimit(body) ? 60 * 60 * 1000L : retryDelayMs(body);
+        return wait < 0 ? 15000 : wait;
+    }
+
+    /**
+     * What a failed streamed call teaches the usual call, so it doesn't send the same doomed request again: a full
+     * free limit (429), a model Google doesn't have (404), a model that refuses the thinking setting.
+     */
+    private static void learn(String model, int code, String body) {
+        if (code == 429) coolUntil.put(model, android.os.SystemClock.elapsedRealtime() + coolMs(body));
+        else if (modelMissing(code, body)) missing.add(model);
+        else if (code == 400 && body != null && body.toLowerCase(java.util.Locale.ROOT).contains("thinking")) noThinking.add(model);
     }
 
     /** A per-minute limit is told before a daily one, because it clears soon. */
@@ -658,64 +682,7 @@ final class GeminiClient {
         } catch (Exception e) { return null; }
     }
 
-    /**
-     * One step of the screen agent: sends the agent's rules and the current (redacted) screen, returns
-     * Gemini's JSON text or null. Only used while the user's own spoken screen job runs; see ScreenAgent.
-     * Blocking; call off the main thread.
-     */
-    static String agentStep(Context c, String system, String prompt) { return agentStep(c, system, prompt, null); }
-
-    /** Same, and tells onWait when it has to wait for Gemini's free limit (up to about 40 seconds in all). */
-    static String agentStep(Context c, String system, String prompt, WaitListener onWait) {
-        try {
-            JSONObject body = new JSONObject()
-                    .put("systemInstruction", new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("text", system))))
-                    .put("contents", new JSONArray().put(turn("user", prompt)))
-                    .put("generationConfig", new JSONObject().put("maxOutputTokens", 512).put("temperature", 0.1).put("responseMimeType", "application/json"));
-            return generate(c, body, 20000, 40000, t -> t.indexOf('{') >= 0, onWait);
-        } catch (Exception e) { lastProblem = Problem.BUSY; return null; }
-    }
-
-    /** A screen step with a screenshot attached (null jpeg = text only). */
-    static String agentStep(Context c, String system, String prompt, byte[] jpeg, WaitListener onWait) {
-        if (jpeg == null) return agentStep(c, system, prompt, onWait);
-        try {
-            JSONObject body = new JSONObject()
-                    .put("systemInstruction", new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("text", system))))
-                    .put("contents", new JSONArray().put(withImage(prompt, jpeg)))
-                    .put("generationConfig", new JSONObject().put("maxOutputTokens", 512).put("temperature", 0.1).put("responseMimeType", "application/json"));
-            return generate(c, body, 25000, 45000, t -> t.indexOf('{') >= 0, onWait);
-        } catch (Exception e) { lastProblem = Problem.BUSY; return null; }
-    }
-
-    /**
-     * A screen step streamed (AgentStream): early gets the first step as soon as it is complete, while the planned
-     * steps still arrive. Returns the whole reply, or null when streaming isn't possible (Claude key, offline, error)
-     * and early was not called; the caller then asks the usual way.
-     */
-    static String agentStepStream(Context c, String system, String prompt, byte[] jpeg, java.util.function.Consumer<String> early) {
-        String key = getKey(c);
-        if (key.isEmpty() || ClaudeClient.isClaudeKey(key) || !online(c)) return null;
-        try {
-            JSONObject body = new JSONObject()
-                    .put("systemInstruction", new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("text", system))))
-                    .put("contents", new JSONArray().put(jpeg == null ? turn("user", prompt) : withImage(prompt, jpeg)))
-                    .put("generationConfig", new JSONObject().put("maxOutputTokens", 512).put("temperature", 0.1).put("responseMimeType", "application/json"));
-            final boolean[] fired = {false};
-            LiveText out = new LiveText() {
-                @Override synchronized void add(String chunk) {
-                    super.add(chunk);
-                    if (fired[0]) return;
-                    String first = AgentStream.firstStep(text());
-                    if (first != null) { fired[0] = true; early.accept(first); }
-                }
-            };
-            boolean got = stream(key, body, out);
-            return got || fired[0] ? out.text() : null;
-        } catch (Exception e) { return null; }
-    }
-
-    private static JSONObject withImage(String text, byte[] jpeg) throws Exception {
+    static JSONObject withImage(String text, byte[] jpeg) throws Exception {
         return new JSONObject().put("role", "user").put("parts", new JSONArray()
                 .put(new JSONObject().put("text", text))
                 .put(new JSONObject().put("inlineData", new JSONObject().put("mimeType", "image/jpeg").put("data", java.util.Base64.getEncoder().encodeToString(jpeg)))));
@@ -816,41 +783,58 @@ final class GeminiClient {
     }
 
     /** One streamed request (server-sent events) to the first usable model. True when any words arrived. */
-    private static boolean stream(String key, JSONObject body, LiveText out) {
-        String model = null;
+    private static boolean stream(String key, JSONObject body, LiveText out) { return streamCall(key, body, out, 20000).got; }
+
+    /** How a streamed call went: words arrived (got), the HTTP code (-1 failed, -2 too slow) and the model asked. */
+    static final class Streamed { boolean got; int code = -1; String model; }
+
+    /**
+     * One streamed request. A refused one (free limit full, unknown model, thinking setting) is read to the end, so
+     * the connection stays open for the usual call, and what it said is remembered, so that call skips it.
+     */
+    static Streamed streamCall(String key, JSONObject body, LiveText out, int readMs) {
+        Streamed res = new Streamed();
         long now = android.os.SystemClock.elapsedRealtime();
         for (String m : modelOrder()) {
             Long cool = coolUntil.get(m);
-            if (!missing.contains(m) && (cool == null || cool <= now)) { model = m; break; }
+            if (!missing.contains(m) && (cool == null || cool <= now)) { res.model = m; break; }
         }
-        if (model == null) return false;
+        if (res.model == null) return res;
         HttpURLConnection h = null;
-        boolean got = false, failed = true;
+        boolean failed = true;
         try {
-            h = (HttpURLConnection) new URL("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":streamGenerateContent?alt=sse").openConnection();
-            h.setConnectTimeout(8000); h.setReadTimeout(20000);
+            h = (HttpURLConnection) new URL("https://generativelanguage.googleapis.com/v1beta/models/" + res.model + ":streamGenerateContent?alt=sse").openConnection();
+            h.setConnectTimeout(8000); h.setReadTimeout(readMs);
             h.setRequestMethod("POST"); h.setDoOutput(true);
             h.setRequestProperty("Content-Type", "application/json");
             h.setRequestProperty("x-goog-api-key", key);
-            try (OutputStream o = h.getOutputStream()) { o.write(forModel(body, model).toString().getBytes(StandardCharsets.UTF_8)); }
-            if (h.getResponseCode() != 200) return false; // the usual call sorts out limits, missing models and key problems
+            try (OutputStream o = h.getOutputStream()) { o.write(forModel(body, res.model).toString().getBytes(StandardCharsets.UTF_8)); }
+            res.code = h.getResponseCode();
+            if (res.code != 200) { // the usual call sorts out what is left (key problems, busy models)
+                learn(res.model, res.code, read(h.getErrorStream()));
+                failed = false;
+                return res;
+            }
             try (java.io.BufferedReader in = new java.io.BufferedReader(new java.io.InputStreamReader(h.getInputStream(), StandardCharsets.UTF_8))) {
                 for (String line; (line = in.readLine()) != null; ) {
-                    if (out.cancelled()) return true;
+                    if (out.cancelled()) { res.got = true; return res; }
                     if (!line.startsWith("data:")) continue;
                     String piece = streamedText(line.substring(5).trim());
-                    if (!piece.isEmpty()) { out.add(piece); got = true; }
+                    if (!piece.isEmpty()) { out.add(piece); res.got = true; }
                 }
             }
             Speed.lastNetAt = android.os.SystemClock.elapsedRealtime();
-            if (got) worked(model);
+            if (res.got) worked(res.model);
             failed = false;
+        } catch (java.net.SocketTimeoutException e) {
+            res.code = -2;
         } catch (Exception e) {
+            res.code = -1;
             ErrorLog.ignored("GeminiClient.stream", e);
         } finally {
             if (h != null && (failed || out.cancelled())) h.disconnect();
         }
-        return got;
+        return res;
     }
 
     /** The answer words in one streamed event (thoughts left out), or "". */
@@ -869,7 +853,7 @@ final class GeminiClient {
         } catch (Exception e) { return ""; }
     }
 
-    private static JSONObject turn(String role, String text) throws Exception {
+    static JSONObject turn(String role, String text) throws Exception {
         return new JSONObject().put("role", role).put("parts", new JSONArray().put(new JSONObject().put("text", text)));
     }
 

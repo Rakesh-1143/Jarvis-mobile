@@ -595,13 +595,12 @@ final class ScreenAgent implements VoiceBus.Handler {
         new Thread(() -> {
             // Faster replies: the first step starts while the rest of the reply is still arriving (AgentStream).
             final boolean[] early = {false};
-            String full = c == null ? null : GeminiClient.agentStepStream(c, SYSTEM, text, jpeg, first -> { early[0] = true; main.post(() -> act(j, snap, first)); });
-            if (early[0]) { final String all = full; main.post(() -> joinPlan(j, snap, all, looks)); return; }
-            String r = full != null ? full : c == null ? null : GeminiClient.agentStep(c, SYSTEM, text, jpeg, ms -> main.post(() -> {
+            String r = c == null ? null : AgentCall.step(c, SYSTEM, text, jpeg, first -> { early[0] = true; main.post(() -> act(j, snap, first)); }, ms -> main.post(() -> {
                 if (!alive(j)) return;
                 j.turn.working(); // keeps the turn open while we wait
                 if (!j.waitSaid) { j.waitSaid = true; j.turn.sayThen("The AI is busy, Boss. Waiting a few seconds.", () -> { }); }
             }));
+            if (early[0]) { main.post(() -> joinPlan(j, snap, r, looks)); return; }
             main.post(() -> act(j, snap, r));
         }, "jarvis-agent").start();
     }
