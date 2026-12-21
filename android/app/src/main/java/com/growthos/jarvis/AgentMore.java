@@ -37,6 +37,7 @@ final class AgentMore {
     static boolean act(String action, JSONObject o, boolean sensitive, Host h, android.view.accessibility.AccessibilityNodeInfo node) {
         if ("swipe".equals(action)) { swipe(o, sensitive, h); return true; }
         if ("open_url".equals(action)) { openUrl(o.optString("text", ""), h); return true; }
+        if ("find".equals(action)) { AgentFind.run(o, h); return true; } // scroll until the element shows
         return AgentClip.act(action, o, sensitive, h, node);
     }
 
