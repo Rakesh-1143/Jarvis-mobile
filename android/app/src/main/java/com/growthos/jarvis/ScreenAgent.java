@@ -334,7 +334,7 @@ final class ScreenAgent implements VoiceBus.Handler {
         job = j;
         showPill(j);
         tick(j);
-        startWhileSpeaking(j, guide ? "Okay Boss, I'll point, you tap." : dry ? "Dry run, Boss. I'll only plan." : "On it, Boss.");
+        startWhileSpeaking(j, AgentModes.opening(s, guide, dry)); // the first job ever also says what goes to the AI
     }
 
     /** The first look and AI request start during the opening words (SpeechHold); 3 s at most if their end isn't heard. */
@@ -455,7 +455,7 @@ final class ScreenAgent implements VoiceBus.Handler {
         if (j.turn.active()) j.turn.say(say);
     }
 
-    /** Keeps the ended job in the history and today's usage (AgentHistory). */
+    /** The ended job goes in the history and today's usage (AgentHistory). */
     private static void record(Job j, String say, String kind) { AgentHistory.record(WhatsAppSender.service(), j.goal, j.steps, j.looks, j.startedAt, j.log, say, kind); }
 
     /** Runs simple steps one by one on the phone, without Gemini. */
@@ -586,8 +586,7 @@ final class ScreenAgent implements VoiceBus.Handler {
         if (!alive(j)) return;
         caption(AgentRules.caption(0, "", "", ""));
         if (locked(WhatsAppSender.service())) { finish(j, "Boss, the phone is locked, so I stopped."); return; }
-        String keepOut = AgentPrivacy.refuse(WhatsAppSender.service(), WhatsAppSender.controlRoot()); // private mode, excluded apps
-        if (keepOut != null) { finish(j, keepOut); return; }
+        String keepOut = AgentPrivacy.refuse(WhatsAppSender.service(), WhatsAppSender.controlRoot()); if (keepOut != null) { finish(j, keepOut); return; } // private mode
         if (j.chain != null) { chainNext(j); return; }
         if (j.steps >= AgentSettings.maxSteps(WhatsAppSender.service()) || SystemClock.elapsedRealtime() - j.startedAt > MAX_MS) {
             learn(j, false);

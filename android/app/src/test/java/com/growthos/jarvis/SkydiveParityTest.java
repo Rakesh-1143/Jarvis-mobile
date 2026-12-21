@@ -218,6 +218,8 @@ public class SkydiveParityTest {
         assertTrue(AgentClip.copiedThisJob(notes)); // the copy note stays, so paste still works
         AgentClip.addNote(notes, AgentClip.COPIED + "new");
         assertEquals(1, notes.stream().filter(n -> n.startsWith(AgentClip.COPIED)).count());
+        assertTrue(GuideMode.ownerDoes("paste")); // in guide mode the owner pastes, Jarvis points
+        assertFalse(GuideMode.ownerDoes("note"));
         assertTrue(AgentClip.promptLines(notes).startsWith("Your notes for this job:\n- "));
         assertEquals("", AgentClip.promptLines(new ArrayList<>()));
         assertNull(AgentClip.copyRefusal("Flat 4, Baker Street, London 560001"));

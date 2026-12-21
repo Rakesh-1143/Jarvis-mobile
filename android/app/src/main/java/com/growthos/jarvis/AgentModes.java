@@ -141,6 +141,18 @@ final class AgentModes {
 
     // ---------- what leaves the phone ----------
 
+    static final String KEY_TOLD = "agent_data_notice";
+    static final String NOTICE = " This is your first screen job, so you know: I send the screen's text, and sometimes a screenshot, to your AI service. "
+            + "Passwords are never read. Ask what do you send to the AI to hear more.";
+
+    /** The words a job starts with; the very first job also says what goes to the AI (Freefall's consent notice), once. */
+    static String opening(Context c, boolean guide, boolean dry) {
+        String say = guide ? "Okay Boss, I'll point, you tap." : dry ? "Dry run, Boss. I'll only plan." : "On it, Boss.";
+        if (c == null || WakeWordService.prefs(c).getBoolean(KEY_TOLD, false)) return say;
+        WakeWordService.prefs(c).edit().putBoolean(KEY_TOLD, true).apply();
+        return say + NOTICE;
+    }
+
     static final String SENT = "Boss, for a screen job I send your job, the screen's text and, when needed, a screenshot to your AI service with your own key. "
             + "Long numbers and e-mail addresses are hidden first, password boxes are never read, and money and password apps are never seen. "
             + "Nothing from the screen is saved, except a short list of the steps in my job history on this phone. "

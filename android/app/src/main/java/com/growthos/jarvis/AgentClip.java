@@ -49,6 +49,7 @@ final class AgentClip {
     }
 
     private static void copy(AccessibilityNodeInfo node, AgentMore.Host h) {
+        if (node != null) node.refresh();
         CharSequence t = node == null ? null : node.getText() != null ? node.getText() : node.getContentDescription();
         String text = t == null ? "" : t.toString().trim();
         String why = node == null ? "no such element" : node.isPassword() ? "a password box is never copied" : copyRefusal(text);
