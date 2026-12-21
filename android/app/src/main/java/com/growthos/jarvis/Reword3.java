@@ -80,20 +80,26 @@ final class Reword3 {
         boolean catchAll = c.type == VoiceCommand.Type.UNKNOWN || c.type == VoiceCommand.Type.OPEN_APP || c.type == VoiceCommand.Type.CAL_ADD;
         boolean fillerInTarget = !catchAll && fillerIn(c);
         if (!catchAll && !fillerInTarget) return c;
-        String plain = unfill(t);
+        String plain = unfill(t), lead = unlead(t);
+        String both = plain != null && !plain.equals(lead) ? plain : null; // filler dropped at the end too
+        // Words cut from the end ("na", "please", "abhi") may be a message's or a name's own: such a command is only taken
+        // from the sentence with its end as said ("message ravi saying aaja na" keeps "aaja na").
+        boolean cut = both != null && TAIL.matcher(lead == null ? t : lead).find();
         BUSY.set(true);
         try {
             if (catchAll) {
                 // A wording read wrongly, said as it is or without its filler: only these may replace an app or a calendar entry.
-                for (String w : new String[]{t, plain}) {
+                for (String w : new String[]{t, lead, both}) {
                     VoiceCommand v = known(rule(w));
-                    if (v != null) return v;
+                    if (v != null && !(cut && w == both && Understand.keepsWords(v.type))) return v;
                 }
                 if (c.type != VoiceCommand.Type.UNKNOWN && !(c.type == VoiceCommand.Type.OPEN_APP && fillerIn(c))) return c;
                 // Nothing understood it (or "open youtube na" kept the "na"): a mishearing fixed, the filler dropped.
                 String heard = Heard.fix(t);
-                for (String w : new String[]{heard.equals(t) ? null : heard, plain, plain == null ? null : Heard.fix(plain)}) {
-                    VoiceCommand v = known(w);
+                String[] words = {heard.equals(t) ? null : heard, lead, lead == null ? null : Heard.fix(lead), both, both == null ? null : Heard.fix(both)};
+                for (int i = 0; i < words.length; i++) {
+                    VoiceCommand v = known(words[i]);
+                    if (v != null && cut && i >= 3 && Understand.keepsWords(v.type)) continue;
                     if (v != null && (c.type == VoiceCommand.Type.UNKNOWN || v.type == c.type)) return v;
                 }
                 return c;
@@ -101,7 +107,10 @@ final class Reword3 {
             // "call rahul yaar", "bhai rahul ko message bhejo ...": the same kind of command, without the filler in the name.
             VoiceCommand v = known(plain);
             if (v == null) v = known(rule(plain));
-            return v != null && v.type == c.type ? v : c;
+            if (v == null || v.type != c.type) return c;
+            // Only the name loses its filler: a message's own words stay as the parser read them ("... kal milte hain na").
+            if (c.type == VoiceCommand.Type.SEND_MESSAGE || c.type == VoiceCommand.Type.SMS) return keep(c, new VoiceCommand(c.type, v.target, c.message));
+            return v;
         } finally {
             BUSY.set(false);
         }
@@ -115,6 +124,17 @@ final class Reword3 {
             before = s;
             s = LEAD.matcher(s).replaceFirst("");
             s = TAIL.matcher(s).replaceFirst("");
+        } while (!s.equals(before) && !s.isEmpty());
+        return s.isEmpty() || s.equals(t) ? null : s;
+    }
+
+    /** Only the filler words before the command dropped (the end, where a message's words are, stays), or null. */
+    static String unlead(String t) {
+        if (t == null) return null;
+        String s = t, before;
+        do {
+            before = s;
+            s = LEAD.matcher(s).replaceFirst("");
         } while (!s.equals(before) && !s.isEmpty());
         return s.isEmpty() || s.equals(t) ? null : s;
     }

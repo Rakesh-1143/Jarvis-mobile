@@ -57,30 +57,51 @@ final class Understand {
         t = VoicePatterns.stripRepeated(t, VoiceCommand.POLITE_START);
         String r = Reword.wrong(t);
         if (r == null) r = Reword2.wrong(t);
-        java.util.List<String> tries = new java.util.ArrayList<>(8);
-        if (r != null) tries.add(r);
+        java.util.List<String> tries = new java.util.ArrayList<>(12);
+        java.util.List<Boolean> cutEnd = new java.util.ArrayList<>(12);
+        if (r != null) { tries.add(r); cutEnd.add(false); }
         else if (c.type == VoiceCommand.Type.UNKNOWN) {
-            // The wording itself, then a common mishearing fixed ("turn on mobile date"), then the filler around the
-            // command dropped ("can you please just quickly turn on the wifi for me"): each also said in known words.
-            String heard = Heard.fix(t), plain = Reword2.unfill(heard);
-            for (String w : new String[]{t, heard.equals(t) ? null : heard, plain}) {
+            // The wording itself, then a common mishearing fixed ("turn on mobile date"), then the polite words before the
+            // command dropped, then the filler at both ends dropped ("can you please just quickly turn on the wifi for me"):
+            // each also said in known words.
+            String heard = Heard.fix(t), lead = Reword2.unlead(heard), plain = Reword2.unfill(heard);
+            boolean cut = Reword2.cutsTail(heard);
+            String[] words = {t, heard.equals(t) ? null : heard, lead, plain == null || plain.equals(lead) ? null : plain};
+            for (int i = 0; i < words.length; i++) {
+                String w = words[i];
                 if (w == null) continue;
-                if (w != t) tries.add(w);
-                tries.add(Reword.unknown(w));
-                tries.add(Reword2.unknown(w));
+                boolean ends = i == 3 && cut;
+                for (String x : new String[]{w == t ? null : w, Reword.unknown(w), Reword2.unknown(w)}) { tries.add(x); cutEnd.add(ends); }
             }
         }
         if (tries.isEmpty()) return null;
         BUSY.set(true);
         try {
-            for (String w : tries) {
+            for (int i = 0; i < tries.size(); i++) {
+                String w = tries.get(i);
                 if (w == null) continue;
                 VoiceCommand v = VoiceCommand.parse(w);
-                if (v.type != VoiceCommand.Type.UNKNOWN) return v;
+                // Words cut from the end ("now", "thanks", "for me") may be a message's, a name's or a search's own words.
+                if (v.type != VoiceCommand.Type.UNKNOWN && !(cutEnd.get(i) && keepsWords(v.type))) return v;
             }
             return null;
         } finally {
             BUSY.set(false);
+        }
+    }
+
+    /**
+     * Commands that carry the owner's own words (a message, typed text, a note, a search) or a person's name: filler
+     * dropped from the end of the sentence must not change them, so such a command is only taken from a rewording that
+     * kept the end as said. Pure.
+     */
+    static boolean keepsWords(VoiceCommand.Type t) {
+        switch (t) {
+            case SEND_MESSAGE: case SMS: case SEND_LATER: case REPLY: case TYPE: case TYPE_IN: case NOTE: case EMAIL: case MAIL:
+            case REMEMBER: case REMINDER: case CAL_ADD: case LIST_ADD: case SEARCH: case CALL: case WHATSAPP_CALL: case OPEN_CHAT:
+                return true;
+            default:
+                return false;
         }
     }
 

@@ -168,7 +168,7 @@ final class ScreenGestures {
     /** Taps a point given in percent of the screen (for things with no label, seen in a screenshot). */
     static boolean tapAt(float xPct, float yPct) {
         WhatsAppSender s = WhatsAppSender.instance;
-        if (s == null || s.appRoot() == null) return false; // never in money or password apps
+        if (s == null || s.appRoot() == null || offLimitsOnScreen(s)) return false; // never over money or password apps (the tap lands on whatever is there)
         int[] size = screenSize(s);
         float x = Math.max(1, Math.min(size[0] - 1, size[0] * xPct / 100f)), y = Math.max(1, Math.min(size[1] - 1, size[1] * yPct / 100f));
         Path p = new Path(); p.moveTo(x, y);
@@ -383,11 +383,48 @@ final class ScreenGestures {
         for (int i = 0; i < n.getChildCount(); i++) collectAllText(n.getChild(i), out, depth + 1);
     }
 
-    /** True when a password box is on screen (then no screenshot leaves the phone). */
+    /** True when a password box is in any app window on screen (then no screenshot leaves the phone). */
     static boolean passwordOnScreen() {
         WhatsAppSender s = WhatsAppSender.instance;
-        AccessibilityNodeInfo root = s == null ? null : s.appRoot();
-        return root != null && hasPassword(root, 0);
+        if (s == null) return false;
+        for (AccessibilityNodeInfo r : appRoots(s)) if (hasPassword(r, 0)) return true;
+        return false;
+    }
+
+    /**
+     * The window in front and every other app window on screen (split screen, a pop-up over another app). A screenshot
+     * or a tap at a point covers all of them, not only the one appRoot() picked.
+     */
+    static List<AccessibilityNodeInfo> appRoots(WhatsAppSender s) {
+        List<AccessibilityNodeInfo> out = new ArrayList<>();
+        AccessibilityNodeInfo a = s.getRootInActiveWindow();
+        if (a != null) out.add(a);
+        try {
+            for (android.view.accessibility.AccessibilityWindowInfo w : s.getWindows()) {
+                if (w.getType() != android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION) continue;
+                AccessibilityNodeInfo r = w.getRoot();
+                if (r != null) out.add(r);
+            }
+        } catch (Exception ex) { ErrorLog.ignored("ScreenGestures.appRoots", ex); }
+        return out;
+    }
+
+    /** True when a money or password app is anywhere on screen, in front or beside the app Jarvis controls. */
+    static boolean offLimitsOnScreen(WhatsAppSender s) {
+        List<CharSequence> pkgs = new ArrayList<>();
+        for (AccessibilityNodeInfo r : appRoots(s)) pkgs.add(r.getPackageName());
+        return anyBlocked(pkgs, WhatsAppSender::blocked);
+    }
+
+    /** True when any of these packages is off-limits (blocked = WhatsAppSender.blocked; an unknown package counts). Pure. */
+    static boolean anyBlocked(List<? extends CharSequence> pkgs, java.util.function.Predicate<CharSequence> blocked) {
+        for (CharSequence p : pkgs) if (blocked.test(p)) return true;
+        return false;
+    }
+
+    /** True when a screenshot may be taken now: something Jarvis controls is shown, and no money/password app or password box. */
+    static boolean shotAllowed(WhatsAppSender s) {
+        return s != null && s.appRoot() != null && !offLimitsOnScreen(s) && !passwordOnScreen();
     }
 
     static boolean hasPassword(AccessibilityNodeInfo n, int depth) {
@@ -415,13 +452,16 @@ final class ScreenGestures {
      */
     static void capture(java.util.function.Consumer<byte[]> done, int width, int quality, List<android.graphics.Rect> marks) {
         WhatsAppSender s = WhatsAppSender.instance;
-        if (s == null || android.os.Build.VERSION.SDK_INT < 30 || s.appRoot() == null || passwordOnScreen()) { done.accept(null); return; }
+        if (android.os.Build.VERSION.SDK_INT < 30 || !shotAllowed(s)) { done.accept(null); return; }
         final java.util.concurrent.Executor main = s.getMainExecutor();
         try {
             s.takeScreenshot(android.view.Display.DEFAULT_DISPLAY, ShotWork.executor(), new AccessibilityService.TakeScreenshotCallback() {
                 @Override public void onSuccess(AccessibilityService.ScreenshotResult r) {
-                    final byte[] jpeg = toJpeg(r, width, quality, marks);
-                    main.execute(() -> done.accept(jpeg));
+                    byte[] jpeg;
+                    try { jpeg = toJpeg(r, width, quality, marks); } catch (Throwable t) { jpeg = null; ErrorLog.ignored("ScreenGestures.capture", t); } // out of memory: still answer
+                    final byte[] shot = jpeg;
+                    // The screen may have changed while the picture was made: a money app or password box now on screen keeps it here.
+                    main.execute(() -> done.accept(ShotWork.deliver(shot, () -> shotAllowed(WhatsAppSender.instance))));
                 }
                 @Override public void onFailure(int errorCode) { main.execute(() -> done.accept(null)); }
             });
@@ -446,7 +486,7 @@ final class ScreenGestures {
             if (small != soft) small.recycle();
             soft.recycle();
             return jpeg;
-        } catch (Exception ex) {
+        } catch (Exception | OutOfMemoryError ex) {
             ErrorLog.ignored("WhatsAppSender.capture", ex);
             return null;
         } finally {
