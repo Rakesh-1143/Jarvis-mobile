@@ -193,6 +193,9 @@ public final class AppMatcher {
     static App tolerant(String spoken, List<App> apps) {
         String q = norm(spoken).replaceFirst("^(the|my)\\s+", "").replaceFirst("\\s+(app|application)$", "");
         if (q.isEmpty() || apps == null || OFF_LIMITS.matcher(q).matches()) return null;
+        // A name Jarvis knows for one app ("cloud" = Claude) that match() didn't find is not installed: never guess
+        // another app that only looks like the word ("cloud" opened the Clock).
+        if (ALIASES.containsKey(q)) return null;
         String[] w = q.split(" ");
         java.util.List<String> tries = new java.util.ArrayList<>();
         String shorter = DESCRIBES.matcher(q).replaceFirst("");

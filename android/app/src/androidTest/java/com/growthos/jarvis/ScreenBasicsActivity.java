@@ -1,0 +1,78 @@
+package com.growthos.jarvis;
+
+import android.app.Activity;
+import android.os.Bundle;
+import android.view.Gravity;
+import android.view.Menu;
+import android.view.MenuItem;
+import android.widget.EditText;
+import android.widget.ImageButton;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toolbar;
+
+/**
+ * Test app only: a screen like a chat app's. A toolbar with icon-only buttons (the hamburger "Open navigation drawer"
+ * or "Navigate up", a search icon and the platform's own three-dots "More options"), a long list, and at the bottom a
+ * text box with a send icon. What was pressed, sent or scrolled is written on the screen, so the test (in another
+ * process) reads it back through Android's accessibility tree.
+ */
+public class ScreenBasicsActivity extends Activity {
+    private TextView status, scrolled;
+    private int clicks;
+
+    private void show(String what) { clicks++; status.setText("Clicked: " + what + " #" + clicks); }
+
+    @Override protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        boolean up = getIntent().getBooleanExtra("up", false);
+        float dp = getResources().getDisplayMetrics().density;
+        LinearLayout page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+
+        Toolbar bar = new Toolbar(this);
+        bar.setTitle("Inbox");
+        bar.setNavigationIcon(up ? android.R.drawable.ic_menu_revert : android.R.drawable.ic_menu_sort_by_size);
+        bar.setNavigationContentDescription(up ? "Navigate up" : "Open navigation drawer");
+        bar.setNavigationOnClickListener(v -> show(up ? "Navigate up" : "Open navigation drawer"));
+        Menu m = bar.getMenu();
+        m.add(0, 1, 0, "Search").setIcon(android.R.drawable.ic_menu_search).setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
+        m.add(0, 2, 1, "Help and feedback").setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER); // only behind the three dots
+        bar.setOnMenuItemClickListener(i -> { show(String.valueOf(i.getTitle())); return true; });
+        page.addView(bar, new LinearLayout.LayoutParams(-1, (int) (56 * dp)));
+
+        status = new TextView(this);
+        status.setText("Clicked: nothing");
+        scrolled = new TextView(this);
+        scrolled.setText("At the top");
+        page.addView(status);
+        page.addView(scrolled);
+
+        ScrollView list = new ScrollView(this);
+        LinearLayout rows = new LinearLayout(this);
+        rows.setOrientation(LinearLayout.VERTICAL);
+        for (int i = 1; i <= 80; i++) {
+            TextView r = new TextView(this);
+            r.setText("Chat row " + i);
+            r.setPadding((int) (16 * dp), (int) (14 * dp), 0, (int) (14 * dp));
+            rows.addView(r);
+        }
+        list.addView(rows);
+        list.setOnScrollChangeListener((v, x, y, ox, oy) -> scrolled.setText(y == 0 ? "At the top" : "Scrolled down"));
+        page.addView(list, new LinearLayout.LayoutParams(-1, 0, 1f));
+
+        LinearLayout bottom = new LinearLayout(this);
+        bottom.setGravity(Gravity.CENTER_VERTICAL);
+        EditText box = new EditText(this);
+        box.setHint("Message");
+        ImageButton send = new ImageButton(this);
+        send.setImageResource(android.R.drawable.ic_menu_send);
+        send.setContentDescription("Send");
+        send.setOnClickListener(v -> { status.setText("Sent: " + box.getText()); box.setText(""); });
+        bottom.addView(box, new LinearLayout.LayoutParams(0, -2, 1f));
+        bottom.addView(send, new LinearLayout.LayoutParams((int) (48 * dp), (int) (48 * dp)));
+        page.addView(bottom);
+        setContentView(page);
+    }
+}

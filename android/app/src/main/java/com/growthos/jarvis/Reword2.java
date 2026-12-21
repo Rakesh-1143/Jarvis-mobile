@@ -47,8 +47,8 @@ final class Reword2 {
             {"^(?:open|launch|start)\\s+(?:gee|g|ji|jee|g-)\\s*mail(?:\\s+app)?$", "open gmail"},
             // "send what's up message to ravi saying hi": WhatsApp misheard before "message"
             {"^send\\s+(?:a\\s+|an\\s+)?(?:what'?s\\s+up|whats\\s+up|what\\s+sup|watts\\s+app|wats\\s+app)\\s+(?:message|msg|text)\\s+(.+)$", "send a whatsapp message $1"},
-            // "open the three dots menu" is the menu button, not an app
-            {"^(?:open|tap|click|press|hit)\\s+(?:on\\s+)?(?:the\\s+)?(?:three|3|teen)\\s+(?:dots?|dot\\s+menu|dotted|lines)(?:\\s+(?:menu|button|icon|option))?$|^(?:open|tap|click)\\s+(?:on\\s+)?(?:the\\s+)?(?:overflow|kebab|dots)\\s+menu$", "open more options"},
+            // "open the three dots menu" is the menu button, not an app ("three lines" is the hamburger menu: left to the tap code)
+            {"^(?:open|tap|click|press|hit)\\s+(?:on\\s+)?(?:the\\s+)?(?:three|3|teen)\\s+(?:dots?|dot\\s+menu|dotted)(?:\\s+(?:menu|button|icon|option))?$|^(?:open|tap|click)\\s+(?:on\\s+)?(?:the\\s+)?(?:overflow|kebab|dots)\\s+menu$", "open more options"},
             // "press the first one" is the first item, not a button called "first one"
             {"^press\\s+(?:on\\s+)?(?:the\\s+)?" + NTH + "\\s+" + ITEM + "$", "tap the $1 $2"},
             // "forget it" is "never mind", not a memory called "it"

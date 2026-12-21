@@ -281,6 +281,7 @@ public final class WhatsAppSender extends AccessibilityService {
         if (n == null) return null;
         String label = label(n);
         if (label.isEmpty()) label = AppMatcher.norm(spoken);
+        if (n.isEditable()) n.performAction(AccessibilityNodeInfo.ACTION_FOCUS); // a tapped text box gets the typing focus
         return click(s, n) ? label : null;
     }
 
@@ -311,6 +312,10 @@ public final class WhatsAppSender extends AccessibilityService {
         if (bestScore[0] >= 100) return best[0];
         String[] wp = ScreenControl.place(q);
         String words = wp[0], place = wp[1];
+        if (ScreenControl.textBox(words)) { // "click on the text area at the bottom": the typing box there (no words of its own)
+            AccessibilityNodeInfo box = editableIn(root, place, w, h, 0, place.contains("bottom"));
+            if (box != null) return box;
+        }
         String[] icon = ScreenControl.icon(words);
         if (!place.isEmpty() || icon != null) {
             String[] qs;
@@ -400,6 +405,18 @@ public final class WhatsAppSender extends AccessibilityService {
         b.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, now);
         box.performAction(AccessibilityNodeInfo.ACTION_FOCUS);
         return box.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b) ? "ok" : "failed";
+    }
+
+    /** A visible text box (never a password box) inside the place; the lowest one when {@code last}. */
+    private static AccessibilityNodeInfo editableIn(AccessibilityNodeInfo n, String place, float w, float h, int depth, boolean last) {
+        if (n == null || depth > 40) return null;
+        AccessibilityNodeInfo found = null;
+        if (n.isEditable() && n.isVisibleToUser() && !n.isPassword()) {
+            Rect r = new Rect(); n.getBoundsInScreen(r);
+            if (ScreenControl.inPlace(place, r.centerX(), r.centerY(), w, h)) { if (!last) return n; found = n; }
+        }
+        for (int i = 0; i < n.getChildCount(); i++) { AccessibilityNodeInfo c = editableIn(n.getChild(i), place, w, h, depth + 1, last); if (c != null) { if (!last) return c; found = c; } }
+        return found;
     }
 
     static AccessibilityNodeInfo firstEditable(AccessibilityNodeInfo n, int depth) {
