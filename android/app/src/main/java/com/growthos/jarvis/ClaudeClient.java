@@ -35,6 +35,14 @@ final class ClaudeClient {
 
     /** The same for the model the owner picked (Opus, Sonnet or Haiku). */
     static JSONObject fromGemini(JSONObject g, boolean withFallbacks, String model) throws Exception {
+        return fromGemini(g, withFallbacks, model, java.util.Collections.emptySet());
+    }
+
+    /**
+     * The same, leaving out the parts in drop that Anthropic refused before for this model or account: "search" (web
+     * search turned off by the organization's admin, or a model without it), "effort" (an older model typed in).
+     */
+    static JSONObject fromGemini(JSONObject g, boolean withFallbacks, String model, java.util.Set<String> drop) throws Exception {
         JSONObject out = new JSONObject().put("model", model == null || model.isEmpty() ? MODEL : model);
         StringBuilder sys = new StringBuilder();
         JSONObject si = g.optJSONObject("systemInstruction");
@@ -67,10 +75,10 @@ final class ClaudeClient {
         int visible = cfg == null ? 1024 : cfg.optInt("maxOutputTokens", 1024);
         out.put("max_tokens", Math.max(2048, visible * 3));
         // A voice reply must be quick: low effort keeps thinking short. Reading what a request means thinks a bit more.
-        out.put("output_config", new JSONObject().put("effort", GeminiClient.deep(g) ? "medium" : "low"));
+        if (!drop.contains("effort")) out.put("output_config", new JSONObject().put("effort", GeminiClient.deep(g) ? "medium" : "low"));
 
         JSONArray tools = g.optJSONArray("tools");
-        for (int i = 0; tools != null && i < tools.length(); i++) {
+        for (int i = 0; tools != null && !drop.contains("search") && i < tools.length(); i++) {
             JSONObject t = tools.optJSONObject(i);
             if (t != null && (t.has("google_search") || t.has("googleSearch"))) {
                 out.put("tools", new JSONArray().put(new JSONObject().put("type", "web_search_20260318").put("name", "web_search").put("max_uses", 3)));
@@ -104,16 +112,29 @@ final class ClaudeClient {
         return out;
     }
 
-    /** The reply's text blocks joined (web search results and thinking are skipped). Throws when refused or empty. */
+    /**
+     * The reply's text blocks joined (web search results and thinking are skipped). After a web search only the text
+     * that follows the last results is the answer: the line before it ("I'll search for that") is not spoken.
+     * Throws when refused or empty.
+     */
     static String replyText(JSONObject r) throws Exception {
         if ("refusal".equals(r.optString("stop_reason"))) throw new Exception("refused");
         JSONArray content = r.getJSONArray("content");
+        int from = 0;
+        for (int i = 0; i < content.length(); i++) if ("web_search_tool_result".equals(content.getJSONObject(i).optString("type"))) from = i + 1;
+        String after = joinText(content, from);
+        if (from > 0 && !after.trim().isEmpty()) return after;
+        String all = joinText(content, 0);
+        if (all.trim().isEmpty()) throw new Exception("empty");
+        return all;
+    }
+
+    private static String joinText(JSONArray content, int from) throws Exception {
         StringBuilder b = new StringBuilder();
-        for (int i = 0; i < content.length(); i++) {
+        for (int i = from; i < content.length(); i++) {
             JSONObject block = content.getJSONObject(i);
             if ("text".equals(block.optString("type"))) b.append(block.optString("text", ""));
         }
-        if (b.toString().trim().isEmpty()) throw new Exception("empty");
         return b.toString();
     }
 
@@ -129,11 +150,30 @@ final class ClaudeClient {
         return null; // 500, 529 overloaded, network hiccup
     }
 
+    /** Request parts Anthropic refused for a model ("model/search", "model/effort"): left out from then on. */
+    private static final java.util.Set<String> refused = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /** Which part of the request a 400 reply refuses, so it can be asked again without it: "search", "effort" or null. */
+    static String refusedPart(int code, String body) {
+        if (code != 400) return null;
+        String b = body == null ? "" : body.toLowerCase(Locale.ROOT);
+        if (b.contains("web search") || b.contains("web_search")) return "search";
+        if (b.contains("effort") || b.contains("output_config")) return "effort";
+        return null;
+    }
+
+    private static java.util.Set<String> dropFor(String model) {
+        java.util.Set<String> d = new java.util.HashSet<>();
+        for (String s : refused) if (s.startsWith(model + "/")) d.add(s.substring(model.length() + 1));
+        return d;
+    }
+
     private static final class Reply { int code = -1; String body = ""; long retryAfterMs = -1; }
 
     private static HttpURLConnection open(String key, JSONObject body, boolean beta, int readMs) throws Exception {
         HttpURLConnection h = (HttpURLConnection) new URL(URL_MESSAGES).openConnection();
         h.setConnectTimeout(8000); h.setReadTimeout(readMs);
+        h.setInstanceFollowRedirects(false); // the key goes only to api.anthropic.com, never on to wherever a reply points
         h.setRequestMethod("POST"); h.setDoOutput(true);
         h.setRequestProperty("Content-Type", "application/json");
         h.setRequestProperty("x-api-key", key);
@@ -179,18 +219,21 @@ final class ClaudeClient {
         if (model == null || model.isEmpty()) model = MODEL;
         long deadline = android.os.SystemClock.elapsedRealtime() + budgetMs;
         GeminiClient.Problem worst = GeminiClient.Problem.BUSY;
+        int fixes = 0;
         for (int attempt = 0; attempt < 3; attempt++) {
             long now = android.os.SystemClock.elapsedRealtime();
             if (now > deadline - 1500) break;
             boolean beta = !noFallbacks && hasFallbacks(model);
             JSONObject body;
-            try { body = fromGemini(gemini, beta, model); } catch (Exception e) { GeminiClient.lastProblem = GeminiClient.Problem.EMPTY; return null; }
+            try { body = fromGemini(gemini, beta, model, dropFor(model)); } catch (Exception e) { GeminiClient.lastProblem = GeminiClient.Problem.EMPTY; return null; }
             Reply r = post(key, body, beta, (int) Math.max(4000, Math.min(readMs, deadline - now)));
             if (r.code == 400 && beta && r.body.toLowerCase(Locale.ROOT).contains("fallback")) {
                 noFallbacks = true; // this account can't use fallbacks: ask again without them
                 attempt--;
                 continue;
             }
+            String part = refusedPart(r.code, r.body);
+            if (part != null && fixes < 2 && refused.add(model + "/" + part)) { fixes++; attempt--; continue; } // ask again without it
             if (r.code == 200) {
                 try {
                     String text = replyText(new JSONObject(r.body));
@@ -223,6 +266,39 @@ final class ClaudeClient {
         } catch (Exception ex) { return ""; }
     }
 
+    /**
+     * The answer words of a streamed reply that may search the web. Claude often says a line before it searches ("I'll
+     * look that up"), which is not the answer: with search on, words are held until the search results arrive (and
+     * dropped when a search starts); after results they pass straight through, and a reply that never searched is
+     * given whole at the end (rest). Without search every word passes at once. Plain Java, unit-tested.
+     */
+    static final class AfterSearch {
+        private final boolean search;
+        private boolean searched;
+        private final StringBuilder held = new StringBuilder();
+
+        AfterSearch(boolean search) { this.search = search; }
+
+        String feed(String json) {
+            String piece = streamedText(json);
+            if (!search || searched) return piece;
+            if (piece.isEmpty() && json.contains("content_block_start")) {
+                try {
+                    JSONObject e = new JSONObject(json);
+                    JSONObject block = e.optJSONObject("content_block");
+                    String type = block == null ? "" : block.optString("type");
+                    if ("server_tool_use".equals(type)) held.setLength(0);
+                    else if ("web_search_tool_result".equals(type)) { held.setLength(0); searched = true; }
+                } catch (Exception ex) { return ""; }
+            }
+            held.append(piece);
+            return "";
+        }
+
+        /** Words still held when the reply ends (a reply that didn't search). */
+        String rest() { String r = held.toString(); held.setLength(0); return r; }
+    }
+
     /** True when a streamed event ends the reply badly: an error (overloaded) or a refusal. */
     static boolean streamedFailure(String json) {
         try {
@@ -244,19 +320,30 @@ final class ClaudeClient {
         HttpURLConnection h = null;
         boolean failed = true;
         try {
-            h = open(key, fromGemini(gemini, false, res.model).put("stream", true), false, readMs);
+            JSONObject body = fromGemini(gemini, false, res.model, dropFor(res.model)).put("stream", true);
+            h = open(key, body, false, readMs);
             res.code = h.getResponseCode();
-            if (res.code != 200) { read(h.getErrorStream()); failed = false; return res; }
+            if (res.code != 200) {
+                // Read to the end (the connection stays open); a refused part is left out of the usual call that follows.
+                String part = refusedPart(res.code, read(h.getErrorStream()));
+                if (part != null) refused.add(res.model + "/" + part);
+                failed = false;
+                return res;
+            }
+            AfterSearch hold = new AfterSearch(body.has("tools"));
+            boolean broke = false;
             try (java.io.BufferedReader in = new java.io.BufferedReader(new java.io.InputStreamReader(h.getInputStream(), StandardCharsets.UTF_8))) {
                 for (String line; (line = in.readLine()) != null; ) {
                     if (out.cancelled()) { res.got = true; return res; }
                     if (!line.startsWith("data:")) continue; // "event: ..." names and blank lines
                     String data = line.substring(5).trim();
-                    if (streamedFailure(data)) { res.code = 529; break; }
-                    String piece = streamedText(data);
+                    if (streamedFailure(data)) { res.code = 529; broke = true; break; }
+                    String piece = hold.feed(data);
                     if (!piece.isEmpty()) { out.add(piece); res.got = true; }
                 }
             }
+            String rest = broke ? "" : hold.rest();
+            if (!rest.isEmpty()) { out.add(rest); res.got = true; }
             Speed.lastNetAt = android.os.SystemClock.elapsedRealtime();
             failed = false;
         } catch (java.net.SocketTimeoutException e) {

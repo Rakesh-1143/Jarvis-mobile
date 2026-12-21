@@ -23,6 +23,7 @@ final class JobNotice {
     private static final int ID = 47021;
     private static final String INTERNAL = "com.growthos.jarvis.permission.INTERNAL"; // signature permission Jarvis already has
     private static boolean registered;
+    private static volatile Context shownBy; // so the notification still goes when Jarvis control was turned off mid-job
 
     /** The notification's line: the job, shortened, with long numbers hidden (it can show on the lock screen). */
     static String text(String goal) {
@@ -35,6 +36,7 @@ final class JobNotice {
         if (c == null) return;
         try {
             Context app = c.getApplicationContext();
+            shownBy = app;
             register(app);
             NotificationManager nm = (NotificationManager) app.getSystemService(Context.NOTIFICATION_SERVICE);
             if (nm == null) return;
@@ -52,9 +54,10 @@ final class JobNotice {
     }
 
     static void hide(Context c) {
-        if (c == null) return;
+        Context app = c != null ? c.getApplicationContext() : shownBy;
+        if (app == null) return;
         try {
-            NotificationManager nm = (NotificationManager) c.getApplicationContext().getSystemService(Context.NOTIFICATION_SERVICE);
+            NotificationManager nm = (NotificationManager) app.getSystemService(Context.NOTIFICATION_SERVICE);
             if (nm != null) nm.cancel(ID);
         } catch (Exception ex) { ErrorLog.ignored("JobNotice.hide", ex); }
     }

@@ -251,7 +251,7 @@ public final class VoiceCommand {
         return out;
     }
 
-    static final Pattern STEP_SPLIT = Pattern.compile("\\s*,\\s*(?:and then\\s+|and\\s+|then\\s+)?|\\s+(?:and then|and also|and|then|after that|also|tarvata|taruvata)\\s+");
+    static final Pattern STEP_SPLIT = Pattern.compile("\\s*,\\s*(?:and then\\s+|and after that\\s+|and\\s+|then\\s+|after that\\s+)?|\\s+(?:and then|and also|and|then|after that|also|tarvata|taruvata)\\s+");
     static final Pattern PRONOUN = Pattern.compile("^(?:him|her|them|it|that|this|there)$");
 
     /**
@@ -322,7 +322,7 @@ public final class VoiceCommand {
         // Keep commas: "set an alarm for 6, turn off the torch and lock the phone" has three parts.
         String t = text == null ? "" : VoicePatterns.WAKE_START_COMMA.matcher(VoicePatterns.plainWithCommas(text))
                 .replaceFirst("");
-        String[] parts = ChainSplit.JOIN.split(t);
+        String[] parts = ChainSplit.JOIN.split(ChainSplit.dropFirst(t)); // "first turn on wifi then open youtube"
         if (parts.length < 2 || parts.length > 3) return out;
         for (String part : parts) {
             VoiceCommand c = parse(part);
@@ -347,7 +347,7 @@ public final class VoiceCommand {
     public static boolean runsAsSteps(String text) {
         String low = text == null ? "" : VoicePatterns.plain(text);
         if (ScreenControl.times(low) == 1 && Spoken.hasTelugu(low)) low = Spoken.repeatTelugu(low);
-        return (ScreenControl.times(low) > 1 || ScreenControl.typeThen(low) != null || searchThen(text) != null) && stepTexts(text).size() > 1;
+        return (ScreenControl.times(low) > 1 || ScreenControl.typeThen(low) != null || searchThen(text) != null || parse(text).type == Type.BATTERY) && stepTexts(text).size() > 1; // "turn on hotspot and then tell me the battery"
     }
 
     /** Actions an automation may run with nobody there to say "yes": settings, media, information, opening apps. */

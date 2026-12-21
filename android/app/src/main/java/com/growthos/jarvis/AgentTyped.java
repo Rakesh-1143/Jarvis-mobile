@@ -63,6 +63,7 @@ final class AgentTyped {
         @Override public void say(String text) {
             if (!active) return;
             active = false;
+            forget();
             closeCard();
             VoiceBus.speak(text);
         }
@@ -81,7 +82,7 @@ final class AgentTyped {
             VoiceBus.speak(text);
             main.post(() -> showCard(text));
             final long at = askedAt;
-            main.postDelayed(() -> { if (pending != null && askedAt == at) say("No answer, Boss, so I stopped."); }, ANSWER_MS);
+            main.postDelayed(() -> { if (pending != null && askedAt == at) { forget(); say("No answer, Boss, so I stopped."); } }, ANSWER_MS);
         }
 
         void reply(String words) {
@@ -92,7 +93,10 @@ final class AgentTyped {
             if (a != null && active) a.accept(words == null ? "" : words);
         }
 
-        @Override public void done() { active = false; pending = null; closeCard(); }
+        @Override public void done() { active = false; forget(); closeCard(); }
+
+        /** No question waits any more: the next "Hey Jarvis ..." is a new command, not an answer to this turn. */
+        private void forget() { pending = null; if (waiting == this) waiting = null; }
         @Override public boolean active() { return active; }
 
         private void showCard(String question) {

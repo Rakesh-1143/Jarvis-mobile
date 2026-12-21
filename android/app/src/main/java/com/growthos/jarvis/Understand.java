@@ -28,6 +28,7 @@ final class Understand {
         String t = text.toLowerCase(Locale.ROOT).replaceAll("[.!?,]+", " ").replaceAll("\\s+", " ").trim();
         VoiceCommand again = reworded(text, c);
         if (again != null) return again;
+        if (agentWords(c, t)) return new VoiceCommand(VoiceCommand.Type.UNKNOWN, t);
         c = tidied(c, t);
         // A message that kept the app's name: "ravi ko whatsapp pe hello bolo".
         if (c.type == VoiceCommand.Type.SEND_MESSAGE && c.message != null) {
@@ -55,15 +56,42 @@ final class Understand {
         String t = VoicePatterns.WAKE_START.matcher(HeardCleanup.tidy(text)).replaceFirst("");
         t = VoicePatterns.stripRepeated(t, VoiceCommand.POLITE_START);
         String r = Reword.wrong(t);
-        if (r == null && c.type == VoiceCommand.Type.UNKNOWN) r = Reword.unknown(t);
-        if (r == null) return null;
+        if (r == null) r = Reword2.wrong(t);
+        java.util.List<String> tries = new java.util.ArrayList<>(8);
+        if (r != null) tries.add(r);
+        else if (c.type == VoiceCommand.Type.UNKNOWN) {
+            // The wording itself, then a common mishearing fixed ("turn on mobile date"), then the filler around the
+            // command dropped ("can you please just quickly turn on the wifi for me"): each also said in known words.
+            String heard = Heard.fix(t), plain = Reword2.unfill(heard);
+            for (String w : new String[]{t, heard.equals(t) ? null : heard, plain}) {
+                if (w == null) continue;
+                if (w != t) tries.add(w);
+                tries.add(Reword.unknown(w));
+                tries.add(Reword2.unknown(w));
+            }
+        }
+        if (tries.isEmpty()) return null;
         BUSY.set(true);
         try {
-            VoiceCommand v = VoiceCommand.parse(r);
-            return v.type == VoiceCommand.Type.UNKNOWN ? null : v;
+            for (String w : tries) {
+                if (w == null) continue;
+                VoiceCommand v = VoiceCommand.parse(w);
+                if (v.type != VoiceCommand.Type.UNKNOWN) return v;
+            }
+            return null;
         } finally {
             BUSY.set(false);
         }
+    }
+
+    /**
+     * "run the last job again", "show my job history", "start agent mode", "start live mode": screen-agent words (handled
+     * by the agent when Jarvis control is on, live mode before any parsing) must never open or close an app called "the
+     * last job again" or "live mode", or forget a memory.
+     */
+    private static boolean agentWords(VoiceCommand c, String t) {
+        if (c.type != VoiceCommand.Type.OPEN_APP && c.type != VoiceCommand.Type.FORGET && c.type != VoiceCommand.Type.CLOSE_APP) return false;
+        return AgentExtras.parse(t) != null || AgentRules.startsMode(t) || LiveMode.command(t) != null; // "start live mode", "live mode band karo"
     }
 
     private static final Pattern CALL_TAIL = Pattern.compile("^(.+?)\\s+(?:again|back|once more|one more time|now|right now|immediately|quickly|urgently)$");

@@ -20,6 +20,7 @@ final class ScreenInk {
     static final long SHOW_MS = 4000;
     private static final Handler main = new Handler(Looper.getMainLooper());
     private static View ink, livePill;
+    private static final Runnable expire = ScreenInk::clear;
 
     private ScreenInk() { }
 
@@ -36,7 +37,8 @@ final class ScreenInk {
             WindowManager.LayoutParams lp = ScreenAgent.overlayParams(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
                     WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE);
             try { ScreenAgent.wm(s).addView(v, lp); ink = v; } catch (Exception ex) { ErrorLog.ignored("ScreenInk.show", ex); }
-            main.postDelayed(ScreenInk::clear, SHOW_MS);
+            main.removeCallbacks(expire); // an older box's timer must not take this one away early (guide mode redraws)
+            main.postDelayed(expire, SHOW_MS);
         });
     }
 

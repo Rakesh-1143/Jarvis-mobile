@@ -18,6 +18,11 @@ final class ChainSplit {
     static final Pattern JOIN = Pattern.compile(VoiceCommand.STEP_SPLIT.pattern()
             + "|\\s+(?:aur phir|aur fir|aur uske baad|uske baad|uske bad|phir|fir|aur|chesi tarvata|chesaka|chesi|mariyu)\\s+");
 
+    private static final Pattern FIRST = Pattern.compile("^(?:first|firstly|first of all|pehle|pahle|sabse pehle|mundu|modata|modhata)\\s*,?\\s+");
+
+    /** "first turn on wifi then open youtube", "pehle wifi on karo phir youtube kholo": "first" only orders the steps. */
+    static String dropFirst(String t) { return t == null ? "" : FIRST.matcher(t).replaceFirst(""); }
+
     /** The parts (index 0, 2, 4 ...) and the joining words between them (index 1, 3 ...), exactly as said. */
     static List<String> split(String text) {
         List<String> out = new ArrayList<>();

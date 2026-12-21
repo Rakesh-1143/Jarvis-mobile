@@ -37,6 +37,8 @@ final class OpenAiClient {
         String model = "";
         boolean images = true, stream;
         Set<String> drop = java.util.Collections.emptySet();
+        /** The most reply tokens this model takes (learned from a refused request), or 0 = no known cap. */
+        int cap;
     }
 
     /**
@@ -77,9 +79,11 @@ final class OpenAiClient {
         int visible = cfg == null ? 1024 : cfg.optInt("maxOutputTokens", 1024);
         // Newer models think before answering, and thinking counts toward the limit: leave room above the reply.
         int room = Math.max(2048, visible * 3);
+        if (o.cap > 0) room = Math.min(room, o.cap);
         boolean openai = o.provider == AiProvider.OPENAI;
         String lengthField = (openai && !o.drop.contains("max_completion_tokens")) || o.drop.contains("max_tokens") ? "max_completion_tokens" : "max_tokens";
-        out.put(lengthField, room);
+        // Both length settings refused: the service's own limit applies.
+        if (!(o.drop.contains("max_tokens") && o.drop.contains("max_completion_tokens"))) out.put(lengthField, room);
         if (openai && !o.drop.contains("reasoning_effort")) out.put("reasoning_effort", GeminiClient.deep(g) ? "medium" : "low"); // a voice reply must be quick
         if (!openai && cfg != null && cfg.has("temperature") && !o.drop.contains("temperature")) out.put("temperature", cfg.optDouble("temperature", 0.3));
         if (o.stream) out.put("stream", true);
@@ -206,12 +210,37 @@ final class OpenAiClient {
         return found;
     }
 
-    /** True when a 400 reply says the model can't take pictures. */
+    /**
+     * True when a refused request says the model can't take pictures: a 400 that names pictures, or OpenRouter's 404
+     * "No endpoints found that support image input" for a text-only model.
+     */
     static boolean refusedImages(int code, String body) {
-        if (code != 400 && code != 422) return false;
         String b = body == null ? "" : body.toLowerCase(Locale.ROOT);
+        if (code == 404) return b.contains("image input") || b.contains("support image");
+        if (code != 400 && code != 422) return false;
         return b.contains("image") || b.contains("vision") || b.contains("multimodal") || b.contains("image_url");
     }
+
+    private static final java.util.regex.Pattern LIMIT = java.util.regex.Pattern.compile(
+            "(?:<=|less than or equal to|at most|can only afford|maximum value for `?max_[a-z_]*`? is|range of max_[a-z_]* is \\[1, ?|\\[1, ?)\\s*`?(\\d{3,7})");
+
+    /**
+     * The reply length a 400 reply says this model allows at most ("`max_tokens` must be less than or equal to
+     * `8192`", "the valid range of max_tokens is [1, 8192]", "supports at most 16384 completion tokens"), or
+     * OpenRouter's 402 "requires more credits, or fewer max_tokens ... can only afford 3000", or -1. Asking for more
+     * than that is refused every time, so the next request asks for that much. Plain Java.
+     */
+    static int lengthLimit(int code, String body) {
+        if (code != 400 && code != 422 && code != 402) return -1;
+        String b = body == null ? "" : body.toLowerCase(Locale.ROOT);
+        if (!(b.contains("max_tokens") || b.contains("max_completion_tokens") || b.contains("completion tokens"))) return -1;
+        java.util.regex.Matcher m = LIMIT.matcher(b);
+        if (!m.find()) return -1;
+        try { int n = Integer.parseInt(m.group(1)); return n >= 256 ? n : -1; } catch (NumberFormatException e) { return -1; }
+    }
+
+    /** Learned reply-length caps, per service and model. */
+    private static final java.util.Map<String, Integer> caps = new ConcurrentHashMap<>();
 
     /** The models to try: the chosen one, then the service's default (when the chosen one doesn't exist). */
     static String[] models(AiProvider p, String chosen) {
@@ -229,11 +258,18 @@ final class OpenAiClient {
         java.util.HashSet<String> drop = new java.util.HashSet<>();
         for (String s : refused) if (s.startsWith(ch.provider + "/" + model + "/")) drop.add(s.substring(s.lastIndexOf('/') + 1));
         o.drop = drop;
+        Integer cap = caps.get(ch.provider + "/" + model);
+        o.cap = cap == null ? 0 : cap;
         return o;
     }
 
     /** Learns from a 400 reply; true when the same request should simply be asked again (now without the refused part). */
     private static boolean adapt(AiProvider.Choice ch, String model, int code, String body, boolean hadImages) {
+        int limit = lengthLimit(code, body);
+        if (limit > 0) {
+            Integer was = caps.put(ch.provider + "/" + model, limit);
+            if (was == null || was > limit) return true; // ask again for no more than that
+        }
         String s = refusedSetting(code, body);
         if (s != null && refused.add(ch.provider + "/" + model + "/" + s)) return true;
         if (hadImages && refusedImages(code, body)) { blind.add(ch.provider + "/" + model); return true; }
@@ -245,6 +281,7 @@ final class OpenAiClient {
     private static HttpURLConnection open(AiProvider.Choice ch, String key, JSONObject body, int readMs) throws Exception {
         HttpURLConnection h = (HttpURLConnection) new URL(ch.base() + "/chat/completions").openConnection();
         h.setConnectTimeout(8000); h.setReadTimeout(readMs);
+        h.setInstanceFollowRedirects(false); // the key goes only to this address, never on to wherever a reply points
         h.setRequestMethod("POST"); h.setDoOutput(true);
         h.setRequestProperty("Content-Type", "application/json");
         h.setRequestProperty("Authorization", "Bearer " + key);

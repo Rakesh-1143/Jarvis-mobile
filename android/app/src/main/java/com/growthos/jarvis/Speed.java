@@ -90,6 +90,7 @@ final class Speed {
         try {
             h = (HttpURLConnection) new URL(warmUrl(ch, GeminiClient.firstModel())).openConnection();
             h.setConnectTimeout(8000); h.setReadTimeout(8000);
+            h.setInstanceFollowRedirects(false); // the key never follows a redirect to another address
             // Each key goes only to its own service's address (warmUrl is built from the same choice).
             if (ch.provider.kind == AiProvider.Kind.CLAUDE) { h.setRequestProperty("x-api-key", key); h.setRequestProperty("anthropic-version", "2023-06-01"); }
             else if (ch.provider.kind == AiProvider.Kind.OPENAI) h.setRequestProperty("Authorization", "Bearer " + key);

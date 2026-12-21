@@ -134,15 +134,21 @@ enum AiProvider {
         String base() { return provider == CUSTOM ? baseUrl : provider.baseUrl; }
     }
 
-    private static volatile Choice cached;
-    private static volatile String cachedFor;
+    /** The choice and the key it was worked out for, kept together so a reader never pairs one key's choice with another key. */
+    private static final class Cached {
+        final Choice choice; final String forKey;
+        Cached(Choice choice, String forKey) { this.choice = choice; this.forKey = forKey; }
+    }
+
+    private static volatile Cached cached;
 
     /** The choice for the saved key. Cheap after the first call. */
     static Choice current(Context c) {
         String key = GeminiClient.getKey(c);
         String fp = AiKeys.fingerprint(key);
-        Choice ch = cached;
-        if (ch != null && fp.equals(cachedFor)) return ch;
+        Cached was = cached;
+        if (was != null && fp.equals(was.forKey)) return was.choice;
+        Choice ch;
         SharedPreferences p = c.getSharedPreferences(GeminiClient.PREFS, Context.MODE_PRIVATE);
         AiProvider saved = byId(p.getString(PREF_PROVIDER, ""));
         boolean forThis = !fp.isEmpty() && fp.equals(p.getString(PREF_FOR, ""));
@@ -152,8 +158,7 @@ enum AiProvider {
         String model = p.getString(PREF_MODEL + prov.name(), "");
         if (model.isEmpty()) model = prov.defaultModel();
         ch = new Choice(prov, model, base);
-        cached = ch;
-        cachedFor = fp;
+        cached = new Cached(ch, fp);
         return ch;
     }
 

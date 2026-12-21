@@ -70,9 +70,11 @@ public class ClaudeClientTest {
     @Test public void readsReplies() throws Exception {
         JSONObject r = new JSONObject().put("stop_reason", "end_turn").put("content", new JSONArray()
                 .put(new JSONObject().put("type", "thinking").put("thinking", ""))
-                .put(new JSONObject().put("type", "text").put("text", "It is "))
+                .put(new JSONObject().put("type", "text").put("text", "Let me check. "))
                 .put(new JSONObject().put("type", "web_search_tool_result"))
+                .put(new JSONObject().put("type", "text").put("text", "It is "))
                 .put(new JSONObject().put("type", "text").put("text", "sunny.")));
+        // The line before the search is not the answer and is not spoken.
         assertEquals("It is sunny.", ClaudeClient.replyText(r));
         JSONObject refused = new JSONObject().put("stop_reason", "refusal").put("content", new JSONArray());
         try { ClaudeClient.replyText(refused); fail(); } catch (Exception expected) { /* refused replies must throw */ }
