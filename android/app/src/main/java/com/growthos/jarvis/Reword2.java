@@ -105,12 +105,50 @@ final class Reword2 {
     private static final Pattern LEAD = Pattern.compile("^(?:hey|hi|hello|arey|arre|are|bhai|bhaiya|yaar|yar|jarvis|kalki|ok|okay|so|um|umm|uh|hmm|well|listen|please|pls|kindly|just|quickly|quick|jaldi\\s+se|jaldi|zara|jara|ek\\s+baar"
             + "|can\\s+you|could\\s+you|would\\s+you|will\\s+you|can\\s+u|would\\s+you\\s+mind|mind|do\\s+me\\s+a\\s+(?:favour|favor)\\s+and|go\\s+ahead\\s+and|let'?s|lets"
             + "|i\\s+need\\s+you\\s+to|i\\s+want\\s+you\\s+to|i\\s+think\\s+you\\s+should|i'?d\\s+like\\s+you\\s+to|i\\s+would\\s+like\\s+you\\s+to|you\\s+should|right\\s+now"
-            + "|i'?d\\s+like\\s+to\\s+know|i\\s+would\\s+like\\s+to\\s+know|i\\s+want\\s+to\\s+know|i\\s+wanna\\s+know)\\s*,?\\s+");
-    private static final Pattern TAIL = Pattern.compile("\\s+(?:for\\s+me|please|pls|quickly|real\\s+quick|right\\s+now|now|na|naa|yaar|yar|bhai|thanks|thank\\s+you|fast|jaldi|asap|immediately|right\\s+away|boss)$");
+            + "|i'?d\\s+like\\s+to\\s+know|i\\s+would\\s+like\\s+to\\s+know|i\\s+want\\s+to\\s+know|i\\s+wanna\\s+know)\\s*,?\\s+"
+            + "(?!(?:ko|ku|se|ka|ki|ke|ne)\\b)"); // "bhai ko call karo": a person, not filler
+    /** Not "bhai": "ravi bhai" is how people save names ("call bhai" must not become "call"). */
+    private static final Pattern TAIL = Pattern.compile("\\s+(?:for\\s+me|please|pls|quickly|real\\s+quick|right\\s+now|now|na|naa|yaar|yar|thanks|thank\\s+you|fast|jaldi|asap|immediately|right\\s+away|boss)$");
     /** "would you mind turning on the torch": the -ing form after "mind". */
     private static final Pattern ING = Pattern.compile("^(turn|switch|set|open|clos|play|call|tak|lock|mut|start|stopp|read|send)ing\\s+");
     /** "a timer for like five minutes": "like" before an amount says nothing. */
     private static final Pattern LIKE = Pattern.compile("\\b(for|in|at|to)\\s+like\\s+");
+
+    /**
+     * Only the polite words before the command dropped ("hey can you message ravi saying i'm coming now"), and "-ing"
+     * after "mind": the end of the sentence, where a message's words, a name or a search are, stays as said. Null when
+     * nothing changed.
+     */
+    static String unlead(String t) {
+        if (t == null || t.isEmpty()) return null;
+        String s = t, before;
+        do {
+            before = s;
+            s = LEAD.matcher(s).replaceFirst("");
+        } while (!s.equals(before) && !s.isEmpty());
+        s = ing(s).trim();
+        return s.isEmpty() || s.equals(t) ? null : s;
+    }
+
+    /** True when {@link #unfill} drops words at the end ("now", "for me", "thanks"), which may be a message's own words. */
+    static boolean cutsTail(String t) {
+        if (t == null || t.isEmpty()) return false;
+        String s = t, before;
+        do {
+            before = s;
+            s = LEAD.matcher(s).replaceFirst("");
+            if (TAIL.matcher(s).find()) return true;
+        } while (!s.equals(before) && !s.isEmpty());
+        return false;
+    }
+
+    private static String ing(String s) {
+        Matcher ing = ING.matcher(s);
+        if (!ing.find()) return s;
+        String stem = ing.group(1);
+        String verb = stem.equals("clos") || stem.equals("tak") || stem.equals("mut") ? stem + "e" : stem.equals("stopp") ? "stop" : stem;
+        return verb + " " + s.substring(ing.end());
+    }
 
     /** The sentence without the polite and filler words around the command, or null when there were none. */
     static String unfill(String t) {
@@ -121,12 +159,7 @@ final class Reword2 {
             s = LEAD.matcher(s).replaceFirst("");
             s = TAIL.matcher(s).replaceFirst("");
         } while (!s.equals(before) && !s.isEmpty());
-        Matcher ing = ING.matcher(s);
-        if (ing.find()) {
-            String stem = ing.group(1);
-            String verb = stem.equals("clos") || stem.equals("tak") || stem.equals("mut") ? stem + "e" : stem.equals("stopp") ? "stop" : stem;
-            s = verb + " " + s.substring(ing.end());
-        }
+        s = ing(s);
         s = LIKE.matcher(s).replaceAll("$1 ").trim();
         return s.isEmpty() || s.equals(t) ? null : s;
     }
