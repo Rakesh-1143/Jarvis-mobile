@@ -86,6 +86,8 @@ public class AiReviewFixesTest {
         assertEquals(16384, OpenAiClient.lengthLimit(400, "max_tokens is too large: 12288. This model supports at most 16384 completion tokens, whereas you provided 12288."));
         assertEquals(-1, OpenAiClient.lengthLimit(400, "Unsupported parameter: 'max_tokens' is not supported with this model. Use 'max_completion_tokens' instead."));
         assertEquals(-1, OpenAiClient.lengthLimit(429, "max_tokens <= 8192"));
+        assertEquals(3000, OpenAiClient.lengthLimit(402, "{\"error\":{\"message\":\"This request requires more credits, or fewer max_tokens. You requested up to 12288 tokens, but can only afford 3000. To increase, visit https://openrouter.ai/settings/credits\",\"code\":402}}"));
+        assertEquals("too little left to answer: out of credit", -1, OpenAiClient.lengthLimit(402, "requires more credits, or fewer max_tokens. You requested up to 2048 tokens, but can only afford 12."));
     }
 
     @Test public void cappedLengthIsSentAndBothRefusedMeansNone() throws Exception {

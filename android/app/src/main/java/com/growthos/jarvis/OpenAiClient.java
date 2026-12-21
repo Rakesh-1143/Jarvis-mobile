@@ -222,15 +222,16 @@ final class OpenAiClient {
     }
 
     private static final java.util.regex.Pattern LIMIT = java.util.regex.Pattern.compile(
-            "(?:<=|less than or equal to|at most|maximum value for `?max_[a-z_]*`? is|range of max_[a-z_]* is \\[1, ?|\\[1, ?)\\s*`?(\\d{3,7})");
+            "(?:<=|less than or equal to|at most|can only afford|maximum value for `?max_[a-z_]*`? is|range of max_[a-z_]* is \\[1, ?|\\[1, ?)\\s*`?(\\d{3,7})");
 
     /**
      * The reply length a 400 reply says this model allows at most ("`max_tokens` must be less than or equal to
-     * `8192`", "the valid range of max_tokens is [1, 8192]", "supports at most 16384 completion tokens"), or -1.
-     * Asking for more than that is refused every time, so the next request asks for that much. Plain Java.
+     * `8192`", "the valid range of max_tokens is [1, 8192]", "supports at most 16384 completion tokens"), or
+     * OpenRouter's 402 "requires more credits, or fewer max_tokens ... can only afford 3000", or -1. Asking for more
+     * than that is refused every time, so the next request asks for that much. Plain Java.
      */
     static int lengthLimit(int code, String body) {
-        if (code != 400 && code != 422) return -1;
+        if (code != 400 && code != 422 && code != 402) return -1;
         String b = body == null ? "" : body.toLowerCase(Locale.ROOT);
         if (!(b.contains("max_tokens") || b.contains("max_completion_tokens") || b.contains("completion tokens"))) return -1;
         java.util.regex.Matcher m = LIMIT.matcher(b);
