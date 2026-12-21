@@ -409,33 +409,48 @@ final class ScreenGestures {
     /** A full-size, clear screenshot for sending to someone. Same rules: never money or password apps, never a password box. */
     static void screenshotFull(java.util.function.Consumer<byte[]> done) { capture(done, 0, 88, null); }
 
-    /** width 0 = keep the screen's size. */
+    /**
+     * width 0 = keep the screen's size (long side capped at ShotWork.MAX_FULL_SIDE). The copy, scaling, marks and
+     * JPEG compression run on ShotWork's background thread; done is always called back on the main thread.
+     */
     static void capture(java.util.function.Consumer<byte[]> done, int width, int quality, List<android.graphics.Rect> marks) {
         WhatsAppSender s = WhatsAppSender.instance;
         if (s == null || android.os.Build.VERSION.SDK_INT < 30 || s.appRoot() == null || passwordOnScreen()) { done.accept(null); return; }
+        final java.util.concurrent.Executor main = s.getMainExecutor();
         try {
-            s.takeScreenshot(android.view.Display.DEFAULT_DISPLAY, s.getMainExecutor(), new AccessibilityService.TakeScreenshotCallback() {
+            s.takeScreenshot(android.view.Display.DEFAULT_DISPLAY, ShotWork.executor(), new AccessibilityService.TakeScreenshotCallback() {
                 @Override public void onSuccess(AccessibilityService.ScreenshotResult r) {
-                    byte[] jpeg = null;
-                    try {
-                        android.graphics.Bitmap hw = android.graphics.Bitmap.wrapHardwareBuffer(r.getHardwareBuffer(), r.getColorSpace());
-                        if (hw != null) {
-                            android.graphics.Bitmap soft = hw.copy(android.graphics.Bitmap.Config.ARGB_8888, false);
-                            android.graphics.Bitmap small = width <= 0 || width >= soft.getWidth() ? soft
-                                    : android.graphics.Bitmap.createScaledBitmap(soft, width, Math.round(soft.getHeight() * ((float) width / soft.getWidth())), true);
-                            android.graphics.Bitmap marked = ScreenMarks.draw(small, marks, (float) small.getWidth() / soft.getWidth());
-                            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
-                            marked.compress(android.graphics.Bitmap.CompressFormat.JPEG, quality, out);
-                            jpeg = out.toByteArray();
-                            if (marked != small) marked.recycle();
-                            hw.recycle(); if (small != soft) small.recycle(); soft.recycle();
-                        }
-                        r.getHardwareBuffer().close();
-                    } catch (Exception ex) { ErrorLog.ignored("WhatsAppSender.capture", ex); }
-                    done.accept(jpeg);
+                    final byte[] jpeg = toJpeg(r, width, quality, marks);
+                    main.execute(() -> done.accept(jpeg));
                 }
-                @Override public void onFailure(int errorCode) { done.accept(null); }
+                @Override public void onFailure(int errorCode) { main.execute(() -> done.accept(null)); }
             });
         } catch (Exception e) { done.accept(null); }
+    }
+
+    /** The screenshot as a JPEG, or null. Runs on ShotWork's thread; always frees the screen buffer. */
+    private static byte[] toJpeg(AccessibilityService.ScreenshotResult r, int width, int quality, List<android.graphics.Rect> marks) {
+        android.hardware.HardwareBuffer hb = r.getHardwareBuffer();
+        try {
+            android.graphics.Bitmap hw = android.graphics.Bitmap.wrapHardwareBuffer(hb, r.getColorSpace());
+            if (hw == null) return null;
+            android.graphics.Bitmap soft = hw.copy(android.graphics.Bitmap.Config.ARGB_8888, false);
+            hw.recycle();
+            if (soft == null) return null;
+            int[] size = ShotWork.scaledSize(soft.getWidth(), soft.getHeight(), width, width <= 0 ? ShotWork.MAX_FULL_SIDE : 0);
+            android.graphics.Bitmap small = size[0] == soft.getWidth() && size[1] == soft.getHeight() ? soft
+                    : android.graphics.Bitmap.createScaledBitmap(soft, size[0], size[1], true);
+            android.graphics.Bitmap marked = ScreenMarks.draw(small, marks, (float) small.getWidth() / soft.getWidth());
+            byte[] jpeg = ShotWork.jpeg(marked, quality);
+            if (marked != small) marked.recycle();
+            if (small != soft) small.recycle();
+            soft.recycle();
+            return jpeg;
+        } catch (Exception ex) {
+            ErrorLog.ignored("WhatsAppSender.capture", ex);
+            return null;
+        } finally {
+            try { hb.close(); } catch (Exception ex) { ErrorLog.ignored("WhatsAppSender.capture.close", ex); }
+        }
     }
 }
