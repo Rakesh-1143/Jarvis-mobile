@@ -343,6 +343,11 @@ final class ScreenControl {
         return null;
     }
 
+    private static final Pattern TEXT_BOX = Pattern.compile("(?:the\\s+)?(?:(?:text|typing|type|message|chat|input|comment|reply|writing)\\s*(?:box|area|field|bar|space)|input|textbox|text)");
+
+    /** "the text box", "text area", "message field": the box to type in, whatever its hint says (it often has no words). */
+    static boolean textBox(String words) { return TEXT_BOX.matcher(AppMatcher.norm(words)).matches(); }
+
     /** True when a point (x, y) on a w×h screen is in the place: "top" = top fifth, "bottom" = bottom fifth, "left"/"right" = outer third. */
     static boolean inPlace(String place, float x, float y, float w, float h) {
         if (place == null || place.isEmpty() || w <= 0 || h <= 0) return true;

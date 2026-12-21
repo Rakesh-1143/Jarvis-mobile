@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Test app only (never part of Jarvis): a small screen with icon-only buttons that ScreenBasicsOnPhoneTest drives. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <activity
+            android:name="com.growthos.jarvis.ScreenBasicsActivity"
+            android:exported="true"
+            android:label="Screen basics"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar" />
+    </application>
+</manifest>
