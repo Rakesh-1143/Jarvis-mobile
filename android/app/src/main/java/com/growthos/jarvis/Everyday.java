@@ -66,8 +66,27 @@ final class Everyday {
     // "send …" that is not a text message
     private static final Pattern MONEY = Pattern.compile("^(?:send|transfer|give)\\s+(?:rs\\.?\\s*|rupees\\s+|₹\\s*)?(\\d[\\d,]*)\\s*(?:rupees|rs|bucks|inr)?\\s+(?:to)\\s+(.+)$"
             + "|^(?:send|transfer)\\s+(.+?)\\s+(?:rs\\.?\\s*|₹\\s*)?(\\d[\\d,]*)\\s*(?:rupees|rs|bucks|inr)$|^(?:send|transfer) money to (.+)$");
-    /** "send a message to papa saying i sent 1,500 rupees": a message about money is a message, never a payment. */
-    private static final Pattern ABOUT_MONEY = Pattern.compile("^(?:send|transfer)\\s+(?:an?\\s+)?(?:whatsapp\\s+)?(?:message|msg|text|massage|sms|note|reply)\\b|^send\\s+.*?\\s(?:saying|that)\\s.*\\d");
+    /**
+     * "send a message to papa saying i sent 1,500 rupees": a message about money is a message, never a payment. The
+     * words before "saying" hold no amount: "send 500 rupees to rahul saying thanks for 2 tickets" is a payment.
+     */
+    private static final Pattern ABOUT_MONEY = Pattern.compile("^(?:send|transfer)\\s+(?:an?\\s+)?(?:whatsapp\\s+)?(?:message|msg|text|massage|sms|note|reply)\\b|^send\\s+[^\\d₹]*?\\s(?:saying|that)\\s.*\\d");
+    private static final String NUM_WORD = "(?:a|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|twenty five|thirty|forty|fifty|sixty|seventy|eighty|ninety)";
+    private static final String SCALE = "(?:hundred|thousand|lakhs?|lacs?|crores?)";
+    /** An amount said in words or with a scale: "2 thousand", "1 lakh", "5k", "five hundred", "fifty rupees". */
+    private static final String SPOKEN = "(?:rs\\.?\\s*|rupees\\s+|₹\\s*)?(\\d[\\d,]*(?:\\.\\d+)?\\s*(?:k|" + SCALE + ")|(?:" + NUM_WORD + "\\s+)*" + SCALE + "(?:\\s+(?:and\\s+)?(?:" + NUM_WORD + "|" + SCALE + "))*"
+            + "|" + NUM_WORD + "(?=\\s*(?:rupees|rs|bucks)\\b))\\s*(?:rupees|rs|bucks|inr)?";
+    private static final String DIGITS = "(?:rs\\.?\\s*|rupees\\s+|₹\\s*)?(\\d[\\d,]*(?:\\.\\d+)?)\\s*(?:rupees|rs|bucks|inr)?";
+    private static final String WALLET = "(?:gpay|g pay|google pay|phonepe|phone pe|paytm|upi|bhim)";
+    /**
+     * Payments said other ways, all refused: "send 2 thousand rupees to rahul", "pay 500 to rahul", "pay rahul 500",
+     * "gpay 500 to rahul". Each is {amount, who} or {who, amount} by its group order below.
+     */
+    private static final Pattern MONEY_SAID = Pattern.compile("^(?:send|transfer|give)\\s+" + SPOKEN + "\\s+to\\s+(.+)$"
+            + "|^(?:pay|" + WALLET + ")\\s+" + DIGITS + "\\s+to\\s+(.+)$"
+            + "|^(?:pay|transfer|" + WALLET + ")\\s+(?!the\\b|my\\b|for\\b|bill|pin\\b|mpin\\b)([a-z']+(?:\\s+[a-z']+)?)\\s+" + DIGITS + "$");
+    /** Words after the person in a refused payment ("rahul on gpay", "papa saying happy birthday"): not part of the name. */
+    private static final Pattern AFTER_WHO = Pattern.compile("\\s+(?:saying|that|for|on|via|through|using|with)\\s.*$");
     /** Bills, recharges, bank balance and "send money": the owner does these in their UPI or bank app. */
     private static final Pattern PAY = Pattern.compile("^(?:pay|clear)\\s+(?:my\\s+|the\\s+|this month'?s?\\s+)?(?:(electricity|current|power|light|water|gas|phone|mobile|postpaid|internet|wifi|wi-fi|broadband|dth|credit card|card|rent|maintenance)\\s+)?(?:bills?|dues?|emi)$"
             + "|^(?:pay|clear)\\s+(?:my\\s+)?(rent|emi|credit card)$|^(?:do\\s+(?:a\\s+)?|make\\s+(?:a\\s+)?)?(recharge)(?:\\s+(?:my|the))?(?:\\s+(?:phone|mobile|number|sim|jio|airtel|vi|bsnl|dth|fastag|tata play))*(?:\\s+(?:for|with)\\s+\\d+)?$"
@@ -92,7 +111,12 @@ final class Everyday {
         if ((m = MONEY.matcher(t)).matches() && !ABOUT_MONEY.matcher(t).find()) {
             String who = m.group(2) != null ? m.group(2) : m.group(3) != null ? m.group(3) : m.group(5);
             String amount = m.group(1) != null ? m.group(1) : m.group(4) != null ? m.group(4) : "";
-            return new String[]{"MONEY", who.trim(), amount};
+            return new String[]{"MONEY", AFTER_WHO.matcher(who.trim()).replaceFirst(""), amount};
+        }
+        if ((m = MONEY_SAID.matcher(t)).matches()) {
+            String who = m.group(2) != null ? m.group(2) : m.group(4) != null ? m.group(4) : m.group(5);
+            String amount = m.group(1) != null ? m.group(1) : m.group(3) != null ? m.group(3) : m.group(6);
+            return new String[]{"MONEY", AFTER_WHO.matcher(who.trim()).replaceFirst(""), amount.trim()};
         }
         if ((m = PAY.matcher(t)).matches()) return new String[]{"MONEY", "", t.contains("balance") ? "balance" : t.contains("money") ? "" : "bill"};
         if ((m = SEND_LINK.matcher(t)).matches()) return new String[]{"SHARE_LINK", (m.group(1) != null ? m.group(1) : m.group(2)).trim(), ""};

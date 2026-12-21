@@ -151,7 +151,7 @@ final class AgentScreen {
             if (now.trim().equals(hint)) now = "";
             String purpose = hint.isEmpty() ? boxPurpose(n) : hint;
             if (purpose.isEmpty()) purpose = unnamedBox(n, r, w);
-            if (ScreenReading.secretBox(purpose)) { label = purpose; if (!now.trim().isEmpty()) states.add("filled"); } // an OTP, PIN or card box: never its contents
+            if (ScreenReading.secretBox(purpose) || ScreenReading.codeCell(now, n.getMaxTextLength())) { label = purpose.isEmpty() ? "code box" : purpose; if (!now.trim().isEmpty()) states.add("filled"); } // an OTP, PIN or card box: never its contents
             else if (now.trim().isEmpty()) label = hint.isEmpty() ? purpose : "hint: " + hint;
             else { label = now; if (!purpose.isEmpty()) states.add("hint: " + clean(purpose, 30)); }
             if (n.isFocused()) states.add("typing here");
