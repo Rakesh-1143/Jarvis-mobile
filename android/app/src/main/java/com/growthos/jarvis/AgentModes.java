@@ -70,6 +70,7 @@ final class AgentModes {
             case "long_press": return l.isEmpty() ? "press and hold there" : "press and hold " + l;
             case "type": return t.isEmpty() ? "type in the box" : "type " + AgentHistory.cut(AgentRules.redact(t), 60);
             case "scroll": return "scroll " + (o.optString("direction", "down").matches("up|left|right") ? o.optString("direction") : "down");
+            case "find": return t.isEmpty() ? "scroll to look for it" : "scroll to find " + AgentFind.words(t);
             case "swipe": return "swipe on the screen";
             case "back": return "go back";
             case "home": return "go to the home screen";

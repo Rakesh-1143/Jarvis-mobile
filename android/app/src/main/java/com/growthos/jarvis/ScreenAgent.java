@@ -662,7 +662,7 @@ final class ScreenAgent implements VoiceBus.Handler {
     static final String SYSTEM = "You operate an Android phone for its owner, who gives you a job by voice or by typing. "
             + "Each turn you get the job, the steps done so far, and the current screen as numbered elements "
             + "like [3] button \"Search\" @(50%,8%) (x and y position on screen). Reply with ONE JSON object only, like {\"action\":\"tap\",\"id\":3,\"sensitive\":false}\n"
-            + "- action: tap|long_press|type|scroll|swipe|back|home|open_app|open_url|wait|show|note|copy|paste|ask|hand_to_user|done|fail. "
+            + "- action: tap|long_press|type|scroll|find|swipe|back|home|open_app|open_url|wait|show|note|copy|paste|ask|hand_to_user|done|fail. "
             + "Write only the fields the action uses (id, x, y, text, direction, enter, say), and always sensitive (true or false), before \"then\".\n"
             + "- tap / long_press: id = the element. On an attached screenshot, each element's number is drawn in a small dark box at its top-left corner "
             + "(icons and buttons with no words too): use that id. "
@@ -722,7 +722,7 @@ final class ScreenAgent implements VoiceBus.Handler {
         caption(AgentRules.caption(j.steps, action, action.equals("open_app") ? text : label, dir));
         if (j.dry) { AgentModes.dryStep(j, o, label, say); return; } // plan only: say it, tap nothing
         if (j.guide && GuideMode.ownerDoes(action)) { j.planned.clear(); GuideMode.step(j, node, label, o, say); return; } // point; the owner taps
-        String loop = j.loops.see(j.seenFp, o, label); if (loop != null) { learn(j, false); finish(j, loop); return; } // AgentLoop
+        String loop = j.loops.see(j.seenFp, o, label, fromPlan); if (loop != null) { learn(j, false); finish(j, loop); return; } // AgentLoop
         if (node != null && (action.equals("tap") || action.equals("long_press"))) AgentMark.show(node, 900);
         switch (action) {
             case "done": learn(j, true); finish(j, say.isEmpty() ? "Done, Boss." : say); return;
@@ -774,7 +774,7 @@ final class ScreenAgent implements VoiceBus.Handler {
                     int fp = ScreenSettle.fingerprint(WhatsAppSender.controlRoot());
                     boolean ok = hold ? WhatsAppSender.longPressNode(tn) : WhatsAppSender.clickNode(tn);
                     j.log.add((hold ? "Long-pressed " : "Tapped ") + "[" + tid + "] \"" + tl + "\"" + (ok ? "" : " (failed)"));
-                    TapRetry.check(main, 1500, ok ? fp : 0, hold || sensitive || AgentRules.sensitive(tl) ? null : tn, () -> alive(j), note -> { if (note != null && alive(j)) j.log.add(note); next(j); });
+                    TapRetry.check(main, 1500, ok ? fp : 0, hold || sensitive || AgentRules.sensitive(tl) || !TapRetry.repeatSafe(tl) ? null : tn, () -> alive(j), note -> { if (note != null && alive(j)) j.log.add(note); next(j); });
                 };
                 if (sensitive || AgentRules.sensitive(tl)) confirm(j, "I'm about to " + (hold ? "press and hold " : "tap ") + (tl.isEmpty() ? "that" : tl) + ". Shall I, Boss?", go);
                 else go.run();

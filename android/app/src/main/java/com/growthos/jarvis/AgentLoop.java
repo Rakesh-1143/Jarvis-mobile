@@ -42,7 +42,16 @@ final class AgentLoop {
     }
 
     /** Notes a step about to run on screen fp; returns the spoken reason to stop, or null to go on. */
-    String see(int fp, JSONObject o, String label) {
+    String see(int fp, JSONObject o, String label) { return see(fp, o, label, false); }
+
+    /**
+     * The same; planned = a step the AI planned ahead in "then" (AgentQueue). Those are not counted: they all carry the
+     * fingerprint of the one look they were planned on, not of the screen they run on, so "scroll, then scroll, scroll"
+     * or "back, then back, back" would read as the same step three times on one screen and stop a job that was fine.
+     * (At most two run per look, and each stops when the step before it failed.)
+     */
+    String see(int fp, JSONObject o, String label, boolean planned) {
+        if (planned) return null;
         String action = o == null ? "" : o.optString("action", "").trim().toLowerCase(Locale.ROOT);
         if (fp == 0 || !counts(action)) return null;
         if (screens.isEmpty() || screens.get(screens.size() - 1) != fp) { // the same screen twice in a row is one visit
