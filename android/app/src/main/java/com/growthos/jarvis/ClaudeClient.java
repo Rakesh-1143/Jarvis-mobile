@@ -230,6 +230,7 @@ final class ClaudeClient {
         long deadline = android.os.SystemClock.elapsedRealtime() + budgetMs;
         GeminiClient.Problem worst = GeminiClient.Problem.BUSY;
         int fixes = 0;
+        boolean fellBack = false;
         for (int attempt = 0; attempt < 3; attempt++) {
             long now = android.os.SystemClock.elapsedRealtime();
             if (now > deadline - 1500) break;
@@ -254,6 +255,8 @@ final class ClaudeClient {
             }
             GeminiClient.Problem p = problemFor(r.code, r.body);
             if (p == GeminiClient.Problem.NO_MODEL && !model.equals(MODEL)) { model = MODEL; attempt--; continue; }
+            // Too many requests, too slow or overloaded (529): the default model is asked once, at once, instead of waiting.
+            if (!fellBack && !model.equals(MODEL) && AiRoute.fallsBack(p, r.code)) { fellBack = true; model = MODEL; if (p != null) worst = p; continue; }
             if (p != null && p != GeminiClient.Problem.RATE_LIMIT && p != GeminiClient.Problem.TIMEOUT) { GeminiClient.lastProblem = p; return null; }
             if (p != null) worst = p;
             long wait = r.retryAfterMs > 0 ? r.retryAfterMs : 1500L * (attempt + 1);

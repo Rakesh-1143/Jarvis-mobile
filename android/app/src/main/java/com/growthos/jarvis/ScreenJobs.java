@@ -142,7 +142,7 @@ final class ScreenJobs {
                         s.say(ans == null ? GeminiClient.problemText() : ans, () -> s.followUp(s.launcherApps()));
                     });
                 }, "jarvis-look").start();
-                if (ScreenAgent.seeing(s)) ScreenGestures.screenshot(withShot); else withShot.accept(null);
+                if (ScreenAgent.seeing(s) && AiRoute.seesImages(s)) ScreenGestures.screenshot(withShot); else withShot.accept(null); // a text-only model: no screenshot to wait for
             }
         }
     }

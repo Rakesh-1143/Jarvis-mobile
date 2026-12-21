@@ -12,6 +12,8 @@ import java.util.Locale;
  * and is kept in plain settings; the key itself stays Keystore-encrypted in GeminiClient.
  *
  * Model names come from each service's public model list (December 2026); the owner can also type any other name.
+ * xAI's documentation now gives api.grok.com as its API address; api.x.ai, the address it used before, is kept as
+ * xAI's second address (see {@link #GROK_OTHER_BASE}).
  */
 enum AiProvider {
     GEMINI("Gemini", "Google Gemini", Kind.GEMINI, "https://generativelanguage.googleapis.com/v1beta", "AIza…", "aistudio.google.com/app/apikey",
@@ -20,7 +22,7 @@ enum AiProvider {
             ClaudeClient.MODEL, "claude-sonnet-5-5", "claude-haiku-5-5"),
     OPENAI("ChatGPT", "OpenAI (ChatGPT)", Kind.OPENAI, "https://api.openai.com/v1", "sk-…", "platform.openai.com/api-keys",
             "gpt-6-luna", "gpt-6.1-terra", "gpt-6.2-sol", "gpt-6.3-astra", "gpt-5.4-mini"),
-    GROK("Grok", "xAI Grok", Kind.OPENAI, "https://api.x.ai/v1", "xai-…", "console.x.ai → API keys",
+    GROK("Grok", "xAI Grok", Kind.OPENAI, "https://api.grok.com/v1", "xai-…", "console.x.ai → API keys",
             "grok-4.7", "grok-4.6"),
     OPENROUTER("OpenRouter", "OpenRouter (many models, one key)", Kind.OPENAI, "https://openrouter.ai/api/v1", "sk-or-…", "openrouter.ai/keys",
             "openai/gpt-6-luna", "anthropic/claude-sonnet-5.5", "anthropic/claude-haiku-5.5", "x-ai/grok-4.7", "deepseek/deepseek-v4.1-flash"),
@@ -53,15 +55,38 @@ enum AiProvider {
 
     String defaultModel() { return models.length == 0 ? "" : models[0]; }
 
+    /** xAI's earlier API address, still xAI's own: used when api.grok.com can't be reached or points elsewhere. */
+    static final String GROK_OTHER_BASE = "https://api.x.ai/v1";
+    /** True after api.grok.com couldn't be reached (and api.x.ai is used); flips back the same way. */
+    private static volatile boolean grokOther;
+
+    /** Switches Grok to xAI's other address (both are xAI's own, so the key never leaves xAI). */
+    static void useOtherGrokAddress() { grokOther = !grokOther; }
+
+    /** Where the key may go, for the setup screen ("api.grok.com or api.x.ai (both xAI's)"). */
+    static String keyHosts(AiProvider p, String host) { return p == GROK ? "api.grok.com or api.x.ai (both xAI's own)" : host; }
+
     /** False when the model can't take pictures, so the screenshot is left out and only the screen's text is sent. */
     static boolean seesImages(AiProvider p, String model) {
         String m = model == null ? "" : model.toLowerCase(Locale.ROOT);
+        if (p.kind == Kind.OPENAI && p != GROQ && p != DEEPSEEK && textOnly(m.substring(m.lastIndexOf('/') + 1))) return false;
         switch (p) {
             case GROQ: return m.contains("llama-4") || m.contains("vision") || m.contains("scout") || m.contains("maverick");
             case DEEPSEEK: return !m.contains("pro") && !m.contains("reasoner") && !m.equals("deepseek-chat");
             case MISTRAL: return !m.contains("codestral") && !m.contains("ministral-3b");
             default: return true;
         }
+    }
+
+    /**
+     * Models served through the OpenAI format that are known to take text only, whichever service hosts them
+     * (OpenRouter, an own address, OpenAI's older small reasoners, Grok's code model). Plain Java.
+     */
+    static boolean textOnly(String bareModel) {
+        String m = bareModel == null ? "" : bareModel.toLowerCase(Locale.ROOT);
+        for (String t : new String[]{"gpt-oss", "gpt-3.5", "o1-mini", "o3-mini", "grok-3", "grok-code", "llama-3", "qwq", "deepseek-r1",
+                "deepseek-chat", "deepseek-reasoner", "deepseek-v3", "deepseek-v4-pro", "mixtral", "codestral"}) if (m.startsWith(t)) return true;
+        return false;
     }
 
     /** Can this service search the web for live answers itself (Gemini's Google Search, Claude's web search)? */
@@ -131,7 +156,7 @@ enum AiProvider {
         final String model, baseUrl;
         Choice(AiProvider provider, String model, String baseUrl) { this.provider = provider; this.model = model; this.baseUrl = baseUrl; }
         /** Where requests go: the service's address, or the owner's own (CUSTOM). */
-        String base() { return provider == CUSTOM ? baseUrl : provider.baseUrl; }
+        String base() { return provider == CUSTOM ? baseUrl : provider == GROK && grokOther ? GROK_OTHER_BASE : provider.baseUrl; }
     }
 
     /** The choice and the key it was worked out for, kept together so a reader never pairs one key's choice with another key. */
