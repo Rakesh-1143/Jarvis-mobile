@@ -285,6 +285,7 @@ final class ScreenAgent implements VoiceBus.Handler {
         Snapshot planSnap;
         int looks; // fresh looks at the screen so far (a streamed plan joins only the look it was made for)
         int seenFp; // the screen's fingerprint at the last look (ScreenSettle)
+        final SpeechHold hold = new SpeechHold(); // AI replies wait while the opening words are said
         volatile boolean cancelled;
         Job(String goal, VoiceBus.Turn turn) { this.goal = goal; this.turn = turn; }
     }
@@ -314,8 +315,18 @@ final class ScreenAgent implements VoiceBus.Handler {
         job = j;
         showPill(j);
         tick(j);
-        turn.sayThen("On it, Boss.", () -> next(j));
+        startWhileSpeaking(j, "On it, Boss.");
     }
+
+    /** The first look and AI request start during the opening words (SpeechHold); 3 s at most if their end isn't heard. */
+    private static void startWhileSpeaking(Job j, String say) {
+        j.hold.hold();
+        j.turn.sayThen(say, j.hold::release);
+        main.postDelayed(j.hold::release, 3000);
+        next(j);
+    }
+
+    private static void onMain(Job j, Runnable r) { main.post(() -> j.hold.run(r)); }
 
     /** Remembers how a Gemini job went, so the next similar job starts with a tip. Never for jobs the owner stopped. */
     private static void learn(Job j, boolean ok) {
@@ -390,7 +401,8 @@ final class ScreenAgent implements VoiceBus.Handler {
         job = j;
         showPill(j);
         tick(j);
-        turn.sayThen(r.isEmpty() ? "Carrying on, Boss." : "Okay Boss, changing that.", () -> next(j));
+        String said = r.isEmpty() ? "Carrying on, Boss." : "Okay Boss, changing that.";
+        if (j.chain == null) startWhileSpeaking(j, said); else turn.sayThen(said, () -> next(j));
         return true;
     }
 
@@ -595,13 +607,13 @@ final class ScreenAgent implements VoiceBus.Handler {
         new Thread(() -> {
             // Faster replies: the first step starts while the rest of the reply is still arriving (AgentStream).
             final boolean[] early = {false};
-            String r = c == null ? null : AgentCall.step(c, SYSTEM, text, jpeg, first -> { early[0] = true; main.post(() -> act(j, snap, first)); }, ms -> main.post(() -> {
+            String r = c == null ? null : AgentCall.step(c, SYSTEM, text, jpeg, first -> { early[0] = true; onMain(j, () -> act(j, snap, first)); }, ms -> main.post(() -> {
                 if (!alive(j)) return;
                 j.turn.working(); // keeps the turn open while we wait
                 if (!j.waitSaid) { j.waitSaid = true; j.turn.sayThen("The AI is busy, Boss. Waiting a few seconds.", () -> { }); }
             }));
-            if (early[0]) { main.post(() -> joinPlan(j, snap, r, looks)); return; }
-            main.post(() -> act(j, snap, r));
+            if (early[0]) { onMain(j, () -> joinPlan(j, snap, r, looks)); return; }
+            onMain(j, () -> act(j, snap, r));
         }, "jarvis-agent").start();
     }
 
