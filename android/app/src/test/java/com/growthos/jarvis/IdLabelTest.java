@@ -10,6 +10,8 @@ public class IdLabelTest {
         assertEquals("more options", IdLabel.from("com.whatsapp:id/iv_more_options"));
         assertEquals("send", IdLabel.from("com.whatsapp:id/send"));
         assertEquals("action bar back", IdLabel.from("action_bar_back_button"));
+        assertEquals("email", IdLabel.from("com.app:id/et_email")); // a text box with no hint
+        assertEquals("phone", IdLabel.from("com.app:id/input_phone_field"));
     }
 
     @Test public void meaninglessNamesGiveNothing() {
