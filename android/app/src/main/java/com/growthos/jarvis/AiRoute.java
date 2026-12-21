@@ -28,7 +28,10 @@ final class AiRoute {
         switch (ch.provider.kind) {
             case CLAUDE: return ClaudeClient.stream(ch.model, key, body, out, readMs);
             case OPENAI: return OpenAiClient.stream(ch, key, body, out, readMs);
-            default: return GeminiClient.streamCall(key, body, out, readMs);
+            default:
+                // The Gemini model picked in setup is asked first here too, as in GeminiClient.generate.
+                GeminiClient.pinModel(c.getSharedPreferences(GeminiClient.PREFS, Context.MODE_PRIVATE).getString(AiProvider.PREF_MODEL + "GEMINI", ""));
+                return GeminiClient.streamCall(key, body, out, readMs);
         }
     }
 }
