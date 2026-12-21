@@ -59,7 +59,9 @@ final class MultiTask {
         List<String> none = new ArrayList<>();
         if (text == null) return none;
         String t = text.toLowerCase(Locale.ROOT).replaceAll("[.!?]+", " ").replaceAll("\\s+", " ").trim()
-                .replaceFirst("^(?:hey\\s+|ok\\s+|okay\\s+)?(?:jarvis|kalki)\\s*,?\\s+", "");
+                .replaceFirst("^(?:hey\\s+|ok\\s+|okay\\s+)?(?:jarvis|kalki)\\s*,?\\s+", "")
+                // "turn on wifi and bluetooth both", "wifi aur bluetooth dono on karo": "both" adds nothing
+                .replaceFirst("\\s+(?:both|both of them|dono|donon|dono ko|rendu|rendoo)(?=\\s+(?:on|off|band|chalu|bandh)\\b|$)", "");
         t = Voice13.copyPaste(t);
         t = Voice13.moveAlarm(t); // "move my 6 am alarm to 7": delete it, then set the new one // "copy this and paste it in whatsapp": copy, open WhatsApp, paste
         VoiceCommand whole = VoiceCommand.parse(t);
