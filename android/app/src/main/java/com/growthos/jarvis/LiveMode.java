@@ -35,7 +35,11 @@ final class LiveMode {
     }
 
     /** Something was said or answered in live mode: the idle time starts again. */
-    static void touch() { lastAt = SystemClock.elapsedRealtime(); }
+    static void touch() {
+        lastAt = SystemClock.elapsedRealtime();
+        WakeWordService w = WakeWordService.running();
+        if (w != null) w.session.touch(lastAt); // conversation listening lasts as long as live mode
+    }
 
     private static android.os.Handler main; // made on first use (unit tests have no main looper)
     private static final Runnable idleCheck = new Runnable() {
@@ -52,12 +56,17 @@ final class LiveMode {
         on = want;
         lastAt = SystemClock.elapsedRealtime();
         if (was != want) ScreenInk.live(want);
+        if (was && !want) handler().post(() -> { // stopping live mode also stops listening without the wake word
+            WakeWordService w = WakeWordService.running();
+            if (w != null) w.session.end();
+        });
         handler().removeCallbacks(idleCheck);
         if (want) handler().postDelayed(idleCheck, 15_000); // ends live mode (and its pill) after IDLE_MS of quiet
     }
 
     /** Live mode answers a question about the screen when the words are no command and worth answering. */
     static boolean asksScreen(boolean liveOn, boolean unknownCommand, String text) {
-        return liveOn && unknownCommand && text != null && text.trim().split("\\s+").length >= 2;
+        // Same bar as conversation mode, so the TV or a short "okay" isn't answered.
+        return liveOn && unknownCommand && ActiveSession.worthAnswering(text, false);
     }
 }

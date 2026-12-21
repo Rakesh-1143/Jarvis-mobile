@@ -169,10 +169,26 @@ final class ScreenGestures {
     static boolean tapAt(float xPct, float yPct) {
         WhatsAppSender s = WhatsAppSender.instance;
         if (s == null || s.appRoot() == null) return false; // never in money or password apps
-        android.util.DisplayMetrics dm = s.getResources().getDisplayMetrics();
-        float x = Math.max(1, Math.min(dm.widthPixels - 1, dm.widthPixels * xPct / 100f)), y = Math.max(1, Math.min(dm.heightPixels - 1, dm.heightPixels * yPct / 100f));
+        int[] size = screenSize(s);
+        float x = Math.max(1, Math.min(size[0] - 1, size[0] * xPct / 100f)), y = Math.max(1, Math.min(size[1] - 1, size[1] * yPct / 100f));
         Path p = new Path(); p.moveTo(x, y);
         return s.dispatchGesture(new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(p, 0, 60)).build(), null, null);
+    }
+
+    /**
+     * The whole display in pixels, status and navigation bars included: the space a screenshot covers, so a spot the
+     * AI gives in percent of the screenshot lands in the same place. (getDisplayMetrics() leaves the bars out on many
+     * phones, which put taps too high.)
+     */
+    @SuppressWarnings("deprecation")
+    static int[] screenSize(android.content.Context c) {
+        android.util.DisplayMetrics dm = new android.util.DisplayMetrics();
+        try {
+            android.view.WindowManager wm = (android.view.WindowManager) c.getSystemService(android.content.Context.WINDOW_SERVICE);
+            wm.getDefaultDisplay().getRealMetrics(dm);
+        } catch (Exception ex) { ErrorLog.ignored("ScreenGestures.screenSize", ex); }
+        if (dm.widthPixels <= 0 || dm.heightPixels <= 0) dm = c.getResources().getDisplayMetrics();
+        return new int[] {dm.widthPixels, dm.heightPixels};
     }
 
     /** Two-finger pinch in the middle of the app: zoom in (fingers apart) or out (together). */

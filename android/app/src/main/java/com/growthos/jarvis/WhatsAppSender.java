@@ -942,6 +942,17 @@ public final class WhatsAppSender extends AccessibilityService {
         return null;
     }
 
+    /**
+     * True when Android lets Jarvis control see key presses, needed for the Volume Down stop. After updating from an
+     * older Jarvis, Android may only allow it once Jarvis control is turned off and on again.
+     */
+    static boolean keysAllowed() {
+        WhatsAppSender s = instance;
+        android.accessibilityservice.AccessibilityServiceInfo i = s == null ? null : s.getServiceInfo();
+        return i != null && (i.getCapabilities() & android.accessibilityservice.AccessibilityServiceInfo.CAPABILITY_CAN_REQUEST_FILTER_KEY_EVENTS) != 0
+                && (i.flags & android.accessibilityservice.AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS) != 0;
+    }
+
     /** Two quick Volume Down presses stop a running screen job (VolumeStop). Keys are never swallowed or stored. */
     @Override protected boolean onKeyEvent(android.view.KeyEvent e) {
         if (e == null || e.getKeyCode() != android.view.KeyEvent.KEYCODE_VOLUME_DOWN || e.getAction() != android.view.KeyEvent.ACTION_DOWN
