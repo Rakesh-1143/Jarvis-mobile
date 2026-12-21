@@ -106,7 +106,7 @@ final class NoKeyAnswer {
         }
         if (ready && Everyday.isQuestion(heard)) { google(s, heard); return; }
         s.remember(heard, "not a known command (no AI key)");
-        s.say("Boss, I didn't understand that. Save your Gemini or Claude key in KALKI so I can understand more.", s::endInteraction);
+        s.say("Boss, I didn't understand that. Save your AI key (Gemini, ChatGPT, Claude, Grok or another) in Jarvis setup so I can understand more.", s::endInteraction);
     }
 
     /** True when Wikipedia's answer is one clear page (not "not found" or a list of meanings). Plain Java (unit-tested). */
@@ -122,6 +122,6 @@ final class NoKeyAnswer {
     private static void google(WakeWordService s, String heard) {
         s.remember(heard, "looked up on Google (no AI key)");
         AppOpener.open(s, new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://www.google.com/search?q=" + android.net.Uri.encode(heard))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-        s.say("Here's what Google says, Boss. Save your Gemini or Claude key and I'll answer myself.", s::endInteraction);
+        s.say("Here's what Google says, Boss. Save your AI key and I'll answer myself.", s::endInteraction);
     }
 }

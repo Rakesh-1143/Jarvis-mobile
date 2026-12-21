@@ -293,10 +293,14 @@ public final class AssistantSetupActivity extends Activity {
         row("\"Hello Boss!\" when you unlock", greet ? "On · skipped during calls, silent mode and music" : "Off", null);
         button(greet ? "Turn off unlock greeting" : "Turn on unlock greeting", v -> { sp.edit().putBoolean(WakeWordService.KEY_GREET, !greet).apply(); render(); });
         boolean ai = GeminiClient.hasKey(this);
-        String who = GeminiClient.provider(this);
-        row("AI key (your own Gemini or Claude key)", ai ? who + " · saved encrypted on this phone; only your words (and a screenshot for screen jobs) go to " + who
-                : "No key yet · paste your own Gemini or Claude key so Jarvis understands anything you say. You pay your AI provider directly; KALKI never sees the key.", ai);
-        button(ai ? "Change AI key" : "Paste AI key", v -> askForKey());
+        AiProvider.Choice aiChoice = ai ? AiProvider.current(this) : null;
+        row("AI service and key (your own: Gemini, ChatGPT, Claude, Grok, OpenRouter, Groq, DeepSeek, Mistral or another)", ai
+                ? aiChoice.provider.title + " · model " + (aiChoice.provider == AiProvider.GEMINI && aiChoice.model.equals(aiChoice.provider.defaultModel()) ? "automatic (newest Flash first)" : aiChoice.model)
+                        + " · key saved encrypted on this phone; only your words (and a screenshot for screen jobs) go to " + AiProvider.host(aiChoice)
+                : "No key yet · pick an AI and paste your own key so Jarvis understands anything you say. You pay your AI provider directly; KALKI never sees the key.", ai);
+        button(ai ? "Change AI service" : "Choose AI and paste key", v -> AiSetupDialogs.chooseService(this, this::render));
+        if (ai) button("Change " + aiChoice.provider.label + " model", v -> AiSetupDialogs.chooseModel(this, aiChoice.provider, this::render));
+        if (ai) button("Change " + aiChoice.provider.label + " key", v -> AiSetupDialogs.askKey(this, aiChoice.provider, this::render));
         if (ai) button("Remove AI key", v -> { GeminiClient.removeKeyInSetup(this); Toast.makeText(this, "AI key removed from this phone", Toast.LENGTH_SHORT).show(); render(); });
         boolean notif = JarvisNotifications.isOn(this);
         row("Read notifications aloud", notif ? "On · never reads OTPs, codes or bank messages" : "Off", notif);
@@ -315,7 +319,7 @@ public final class AssistantSetupActivity extends Activity {
         row("Call history (for \"missed calls\", \"call back\")", callLog ? "Allowed · read on the phone only" : "Not allowed", callLog);
         if (!callLog) button("Allow call history", v -> requestPermissions(new String[]{Manifest.permission.READ_CALL_LOG}, CONTACTS_REQUEST + 3));
         int factCount = Memory.all(this).size();
-        row("Things Jarvis remembers about you", factCount == 0 ? "Nothing yet · say \"remember that …\"" : factCount + " · say \"what do you remember\" or \"forget …\"; kept on the phone, shared with Gemini only to understand you", null);
+        row("Things Jarvis remembers about you", factCount == 0 ? "Nothing yet · say \"remember that …\"" : factCount + " · say \"what do you remember\" or \"forget …\"; kept on the phone, shared with your AI service only to understand you", null);
         int[] learned = Learning.counts(this);
         row("What Jarvis learned by itself", learned[0] + learned[1] + learned[2] == 0 ? "Nothing yet · it learns app names you correct (\"wrong app\", \"I meant …\") and screen jobs that worked"
                 : learned[0] + " app names · " + learned[1] + " screen jobs · " + learned[2] + " commands it couldn't do · say \"what have you learned\"; kept on the phone", null);
@@ -461,7 +465,7 @@ public final class AssistantSetupActivity extends Activity {
             case "phone": requestPermissions(new String[]{Manifest.permission.CALL_PHONE, Manifest.permission.ANSWER_PHONE_CALLS}, CONTACTS_REQUEST + 1); return;
             case "post": if (Build.VERSION.SDK_INT >= 33) requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, CONTACTS_REQUEST + 4); return;
             case "gemini":
-                askForKey();
+                AiSetupDialogs.chooseService(this, this::render);
                 return;
             default: {
                 Intent i = Readiness.fix(this, key);
@@ -716,28 +720,6 @@ public final class AssistantSetupActivity extends Activity {
                 .setView(box)
                 .setPositiveButton("Save", (d, w) -> {
                     WakeWordService.prefs(this).edit().putString(AgentSettings.KEY_RULES, AgentSettings.cleanRules(box.getText().toString())).apply();
-                    render();
-                })
-                .setNegativeButton("Cancel", null)
-                .show();
-    }
-
-    /** A box to paste a Gemini (AIza…) or Claude (sk-ant-…) key; saved encrypted with the Android Keystore. */
-    private void askForKey() {
-        android.widget.EditText box = new android.widget.EditText(this);
-        box.setHint("AIza… (Gemini) or sk-ant-… (Claude)");
-        box.setSingleLine(true);
-        box.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        box.setPadding(dp(16), dp(12), dp(16), dp(12));
-        new android.app.AlertDialog.Builder(this)
-                .setTitle("Your AI key")
-                .setMessage("Free Gemini key: aistudio.google.com/app/apikey\nClaude key: console.anthropic.com → API keys\n\nThe key stays on this phone and is sent only to Google or Anthropic.")
-                .setView(box)
-                .setPositiveButton("Save", (d, w) -> {
-                    String why = AiKeys.problem(box.getText().toString());
-                    if (why != null) { Toast.makeText(this, why, Toast.LENGTH_LONG).show(); return; }
-                    GeminiClient.saveKeyInSetup(this, box.getText().toString().trim());
-                    Toast.makeText(this, GeminiClient.provider(this) + " key saved on this phone", Toast.LENGTH_SHORT).show();
                     render();
                 })
                 .setNegativeButton("Cancel", null)
