@@ -41,7 +41,7 @@ final class GuideMode {
 
     /** The steps the owner does themselves in guide mode; ask, show, wait, done and fail run as usual. */
     static boolean ownerDoes(String action) {
-        return action != null && action.matches("tap|long_press|type|scroll|swipe|back|home|open_app|open_url");
+        return action != null && action.matches("tap|long_press|type|scroll|swipe|back|home|open_app|open_url|paste");
     }
 
     /** What Jarvis says for a step: the AI's own words when it gave some, otherwise one built from the step. */

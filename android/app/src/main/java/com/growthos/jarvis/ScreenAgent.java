@@ -63,6 +63,8 @@ final class ScreenAgent implements VoiceBus.Handler {
     @Override public boolean onCommand(String heard, List<String> guesses, VoiceBus.Turn turn) {
         if (AgentTyped.answer(heard)) { turn.done(); return true; } // "Hey Jarvis, yes" to a typed job's question
         if (changeDirection(heard, turn)) return true;
+        AgentExtras.Result x = AgentExtras.handle(WhatsAppSender.service(), heard); // history, run again, dry run, app notes, private mode
+        if (x != null) { if (x.goal == null) turn.say(x.say); else start(x.goal, turn, false, x.dry); return true; }
         if (WhatsAppSender.controlRoot() == null) return false; // a money app or nothing Jarvis may control
         if (AgentRules.showNumbers(heard)) { numbersRound(turn, 0); return true; }
         if (AgentRules.hideNumbers(heard)) { hideNumbers(); turn.done(); return true; }
@@ -85,7 +87,7 @@ final class ScreenAgent implements VoiceBus.Handler {
             return true;
         }
         String guide = GuideMode.goal(heard); // "show me how to turn on dark mode": point at each step, the owner taps
-        if (guide != null) { start(guide, turn, true); return true; }
+        if (guide != null) { start(guide, turn, true, false); return true; }
         String spot = AgentRules.pointAt(heard); // "where is the share button": circle it, tap nothing
         if (spot != null) {
             Snapshot s = snapshot(WhatsAppSender.controlRoot());
@@ -289,7 +291,8 @@ final class ScreenAgent implements VoiceBus.Handler {
         int seenFp; // the screen's fingerprint at the last look (ScreenSettle)
         final SpeechHold hold = new SpeechHold(); // AI replies wait while the opening words are said
         volatile boolean cancelled;
-        boolean guide; // guide mode: the owner does each step while Jarvis points (GuideMode)
+        boolean guide, dry; // guide mode: the owner does each step while Jarvis points (GuideMode); dry run: plan only (AgentModes)
+        final List<String> notes = new ArrayList<>(); // the job's scratchpad (AgentClip)
         Job(String goal, VoiceBus.Turn turn) { this.goal = goal; this.turn = turn; }
         @Override public boolean alive() { return ScreenAgent.alive(this); }
         @Override public String goal() { return goal; }
@@ -299,6 +302,7 @@ final class ScreenAgent implements VoiceBus.Handler {
         @Override public void confirm(String q, Runnable go) { ScreenAgent.confirm(this, q, go); }
         @Override public void working() { turn.working(); }
         @Override public void sayThen(String text, Runnable then) { turn.sayThen(text, then); }
+        @Override public List<String> notes() { return notes; }
     }
 
     private static volatile Job job;
@@ -307,14 +311,14 @@ final class ScreenAgent implements VoiceBus.Handler {
     static boolean busy() { return job != null; }
 
     /** Starts a spoken screen job. Called by the voice pipeline (and by the brain's SCREEN_TASK). */
-    static void start(String goal, VoiceBus.Turn turn) { start(goal, turn, false); }
+    static void start(String goal, VoiceBus.Turn turn) { start(goal, turn, false, false); }
 
-    private static void start(String goal, VoiceBus.Turn turn, boolean guide) {
+    static void start(String goal, VoiceBus.Turn turn, boolean guide, boolean dry) {
         WhatsAppSender s = WhatsAppSender.service();
         if (s == null) { turn.say("Boss, turn on Jarvis control in Jarvis setup first."); return; }
         if (locked(s)) { turn.say("Boss, please unlock your phone first."); return; }
         if (!GeminiClient.hasKey(s) || !GeminiClient.online(s)) {
-            List<ScreenSteps.Step> steps = guide ? null : ScreenSteps.parse(goal);
+            List<ScreenSteps.Step> steps = guide || dry ? null : ScreenSteps.parse(goal);
             if (steps != null) { runChain(goal, steps, turn); return; }
             turn.say(!GeminiClient.hasKey(s) ? "Boss, for jobs with many steps I need your AI key (Gemini, ChatGPT, Claude, Grok or another). You can still say show numbers."
                     : "Boss, internet is unavailable. You can still say show numbers.");
@@ -323,13 +327,14 @@ final class ScreenAgent implements VoiceBus.Handler {
         Job old = job;
         if (old != null) old.cancelled = true;
         hideNumbers();
-        Job j = new Job(goal, turn);
+        Job j = new Job(dry ? AgentModes.DRY_TAG + goal : goal, turn);
         j.hint = Learning.jobHint(s, goal);
         j.guide = guide;
+        j.dry = dry;
         job = j;
         showPill(j);
         tick(j);
-        startWhileSpeaking(j, guide ? "Okay Boss, I'll point, you tap." : "On it, Boss.");
+        startWhileSpeaking(j, AgentModes.opening(s, guide, dry)); // the first job ever also says what goes to the AI
     }
 
     /** The first look and AI request start during the opening words (SpeechHold); 3 s at most if their end isn't heard. */
@@ -344,7 +349,7 @@ final class ScreenAgent implements VoiceBus.Handler {
 
     /** Remembers how a Gemini job went, so the next similar job starts with a tip. Never for jobs the owner stopped. */
     private static void learn(Job j, boolean ok) {
-        if (j.chain != null || j.steps == 0) return;
+        if (j.chain != null || j.steps == 0 || j.dry) return;
         Context c = WhatsAppSender.service();
         if (c != null) Learning.learnJob(c, j.goal, ok, j.log);
     }
@@ -371,7 +376,7 @@ final class ScreenAgent implements VoiceBus.Handler {
 
     private static boolean alive(Job j) {
         if (job == j && !j.cancelled && j.turn.active()) return true;
-        if (job == j) { job = null; hidePill(); if (!j.cancelled) pause(j); }
+        if (job == j) { job = null; hidePill(); if (!j.cancelled) { pause(j); record(j, "", AgentHistory.PAUSED); } }
         return false;
     }
 
@@ -393,6 +398,7 @@ final class ScreenAgent implements VoiceBus.Handler {
         if (live != null && !live.cancelled && !live.turn.active()) { job = null; main.post(ScreenAgent::hidePill); pause(live); live = null; }
         if (live != null && !live.cancelled && live.turn instanceof AgentTyped.Turn) { // a typed job keeps running while the owner talks
             if (AgentRules.isStop(heard)) { finish(live, "Okay Boss, stopped."); turn.done(); return true; }
+            if (AgentModes.asksStatus(heard)) { turn.say(AgentModes.status(live.goal, live.steps, live.log)); return true; }
             String r = AgentRules.redirect(heard);
             if (r == null) return false;
             if (!r.isEmpty()) live.goal = live.goal + " (Then the owner said: " + r + ")";
@@ -402,6 +408,7 @@ final class ScreenAgent implements VoiceBus.Handler {
         Job p = paused;
         if (p == null || SystemClock.elapsedRealtime() - pausedAt > pauseMs) return false;
         if (AgentRules.isStop(heard)) { paused = null; HandOff.hide(); turn.say("Okay Boss, stopped."); return true; }
+        if (AgentModes.asksStatus(heard)) { paused = null; turn.sayThen(AgentModes.status(p.goal, p.steps, p.log), () -> resume(p, "", turn)); return true; }
         String r = HandOff.showing() && HandOff.finished(heard) ? "" : AgentRules.redirect(heard);
         if (r == null) return false;
         paused = null;
@@ -419,6 +426,8 @@ final class ScreenAgent implements VoiceBus.Handler {
         j.chain = p.chain;
         j.index = p.index;
         j.guide = p.guide;
+        j.dry = p.dry;
+        j.notes.addAll(p.notes);
         job = j;
         showPill(j);
         tick(j);
@@ -439,11 +448,15 @@ final class ScreenAgent implements VoiceBus.Handler {
     private static void tick(Job j) { if (alive(j)) main.postDelayed(() -> tick(j), 1000); }
 
     private static void finish(Job j, String say) {
+        if (!j.cancelled) record(j, say, null);
         j.cancelled = true;
         if (job == j) job = null;
         hidePill();
         if (j.turn.active()) j.turn.say(say);
     }
+
+    /** The ended job goes in the history and today's usage (AgentHistory). */
+    private static void record(Job j, String say, String kind) { AgentHistory.record(WhatsAppSender.service(), j.goal, j.steps, j.looks, j.startedAt, j.log, say, kind); }
 
     /** Runs simple steps one by one on the phone, without Gemini. */
     private static void runChain(String heard, List<ScreenSteps.Step> steps, VoiceBus.Turn turn) {
@@ -573,6 +586,7 @@ final class ScreenAgent implements VoiceBus.Handler {
         if (!alive(j)) return;
         caption(AgentRules.caption(0, "", "", ""));
         if (locked(WhatsAppSender.service())) { finish(j, "Boss, the phone is locked, so I stopped."); return; }
+        String keepOut = AgentPrivacy.refuse(WhatsAppSender.service(), WhatsAppSender.controlRoot()); if (keepOut != null) { finish(j, keepOut); return; } // private mode
         if (j.chain != null) { chainNext(j); return; }
         if (j.steps >= AgentSettings.maxSteps(WhatsAppSender.service()) || SystemClock.elapsedRealtime() - j.startedAt > MAX_MS) {
             learn(j, false);
@@ -597,6 +611,7 @@ final class ScreenAgent implements VoiceBus.Handler {
         // Sight: a screenshot goes with the step, so Jarvis also sees icons, pictures and buttons without labels.
         String last = j.log.isEmpty() ? "" : j.log.get(j.log.size() - 1);
         if (c != null && seeing(c) && AgentVision.needsShot(snap.unlabeled, snap.nodes.size(), snap.opaque, AgentQueue.lastStepOk(last), j.same, j.goal)) {
+            AgentHistory.shot(c);
             ScreenGestures.screenshot(marks(snap), jpeg -> ask(j, snap, prompt, c, jpeg));
             return;
         }
@@ -658,11 +673,12 @@ final class ScreenAgent implements VoiceBus.Handler {
     private static final String SYSTEM = "You operate an Android phone for its owner, who gives you a job by voice or by typing. "
             + "Each turn you get the job, the steps done so far, and the current screen as numbered elements "
             + "like [3] button \"Search\" @(50%,8%) (x and y position on screen). Reply with ONE JSON object only:\n"
-            + "{\"action\":\"tap|long_press|type|scroll|swipe|back|home|open_app|open_url|wait|show|ask|hand_to_user|done|fail\",\"id\":0,\"x\":0,\"y\":0,\"text\":\"\",\"direction\":\"\",\"enter\":false,\"sensitive\":false,\"say\":\"\"}\n"
+            + "{\"action\":\"tap|long_press|type|scroll|swipe|back|home|open_app|open_url|wait|show|note|copy|paste|ask|hand_to_user|done|fail\",\"id\":0,\"x\":0,\"y\":0,\"text\":\"\",\"direction\":\"\",\"enter\":false,\"sensitive\":false,\"say\":\"\"}\n"
             + "- tap / long_press: id = the element. On a screenshot, an icon or button with no words still carries its number in a dark box: use that id. "
             + "If what you need has no number at all "
             + "(an icon, picture or unlabeled button), use id 0 with x and y = its centre in percent of the screen width and height. type: id = the text box, text = what to type, enter = true to press the keyboard's search/go key. "
             + "scroll: direction = down|up|left|right, id = the list or 0. open_app: text = app name. wait: the screen is still loading. show: draw a box around element id with a short label in text, to point something out to the owner without tapping.\n"
+            + AgentClip.PROMPT
             + "- swipe: drag from x,y to \"x2\",\"y2\" (percent), for sliders, carousels, swipe to dismiss; \"ms\" = how long (slow drags 1000+). open_url: text = a full https link the owner's job calls for.\n"
             + "- ask: you need the owner to choose or tell you something; say = one short question. "
             + "done: the job is finished; say = a short spoken result (if the owner wanted information, say it in one or two sentences). "
@@ -682,6 +698,7 @@ final class ScreenAgent implements VoiceBus.Handler {
         if (j.hint != null) b.append("Tip from earlier: ").append(j.hint).append('\n');
         b.append(AgentSettings.promptLine(AgentSettings.rules(WhatsAppSender.service())));
         if (j.guide) b.append(GuideMode.PROMPT);
+        b.append(AgentExtras.prompt(WhatsAppSender.service(), s.nodes.isEmpty() ? null : s.nodes.get(0).getPackageName(), j.notes, j.dry));
         b.append("Step ").append(j.steps + 1).append(" of at most ").append(AgentSettings.maxSteps(WhatsAppSender.service())).append('\n');
         if (!j.log.isEmpty()) {
             b.append("Done so far:\n");
@@ -705,6 +722,7 @@ final class ScreenAgent implements VoiceBus.Handler {
             next(j);
             return;
         }
+        if (AgentModes.review(j, o, snap.labels, j.guide || j.dry, () -> act(j, snap, AgentModes.markReviewed(o), fromPlan))) return; // "review every step"
         j.steps++;
         if (!fromPlan) { j.planned.clear(); j.planned.addAll(AgentQueue.planned(o)); j.planSnap = snap; }
         String action = o.optString("action", "").trim().toLowerCase(Locale.ROOT);
@@ -719,6 +737,7 @@ final class ScreenAgent implements VoiceBus.Handler {
         String label = node == null ? "" : snap.labels.get(id - 1);
         caption(AgentRules.caption(j.steps, action, action.equals("open_app") ? text : label, dir));
         if (node != null && (action.equals("tap") || action.equals("long_press"))) AgentMark.show(node, 900);
+        if (j.dry) { AgentModes.dryStep(j, o, label, say); return; } // plan only: say it, tap nothing
         if (j.guide && GuideMode.ownerDoes(action)) { j.planned.clear(); GuideMode.step(j, node, label, o, say); return; } // point; the owner taps
         switch (action) {
             case "done": learn(j, true); finish(j, say.isEmpty() ? "Done, Boss." : say); return;
@@ -827,7 +846,7 @@ final class ScreenAgent implements VoiceBus.Handler {
             }
             case "wait": j.log.add("Waited for the screen"); ScreenSettle.afterChange(main, j.seenFp, 2500, () -> next(j)); return;
             default: {
-                if (AgentMore.act(action, o, sensitive, j)) return; // swipe, open_url
+                if (AgentMore.act(action, o, sensitive, j, node)) return; // swipe, open_url, note, copy, paste
                 j.log.add("Unknown action \"" + action + "\" (use only the listed actions)");
                 if (++j.badReplies >= 3) { finish(j, "Boss, I got confused, so I stopped."); return; }
                 later(j, 200);
@@ -902,9 +921,9 @@ final class ScreenAgent implements VoiceBus.Handler {
 
     private static View pill;
 
-    /** A small red "Stop" button on the left edge while a job runs. Tapping it stops the job at once. */
     /** The Stop button, and two quick Volume Down presses (VolumeStop): ends the job at once. */
     private static void stop(Job j) {
+        if (!j.cancelled) record(j, "", AgentHistory.STOPPED);
         j.cancelled = true;
         if (job == j) job = null;
         hidePill();

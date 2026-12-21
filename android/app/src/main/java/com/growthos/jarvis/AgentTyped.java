@@ -35,6 +35,15 @@ final class AgentTyped {
         return "On it, Boss. Watch the screen. Tap Stop, or say Hey Jarvis stop, to end it.";
     }
 
+    /** Starts a job that was asked for in other words (run the last job again, dry run): the words to show back. */
+    static String startJob(String goal, boolean dry) {
+        WhatsAppSender s = WhatsAppSender.service();
+        if (s == null || !ScreenAgent.ready(s)) return "Boss, turn on Jarvis control and add your AI key first.";
+        Turn t = new Turn();
+        main.post(() -> ScreenAgent.start(goal, t, false, dry));
+        return dry ? "Dry run, Boss. I'll look at the screen and tell you my plan." : "On it, Boss. Watch the screen. Tap Stop, or say Hey Jarvis stop, to end it.";
+    }
+
     /** A spoken answer ("Hey Jarvis, yes") to a typed job's open question. True when it was taken. */
     static boolean answer(String heard) {
         Turn t = Turn.waiting;

@@ -29,13 +29,15 @@ final class AgentMore {
         void confirm(String question, Runnable go);
         void working();
         void sayThen(String text, Runnable then);
+        /** The job's scratchpad (AgentClip): notes the agent keeps for later steps. */
+        java.util.List<String> notes();
     }
 
-    /** Runs swipe or open_url; false for any other action (the caller logs it as unknown). */
-    static boolean act(String action, JSONObject o, boolean sensitive, Host h) {
+    /** Runs swipe, open_url, or note/copy/paste (AgentClip); false for any other action (the caller logs it as unknown). */
+    static boolean act(String action, JSONObject o, boolean sensitive, Host h, android.view.accessibility.AccessibilityNodeInfo node) {
         if ("swipe".equals(action)) { swipe(o, sensitive, h); return true; }
         if ("open_url".equals(action)) { openUrl(o.optString("text", ""), h); return true; }
-        return false;
+        return AgentClip.act(action, o, sensitive, h, node);
     }
 
     // ---------- swipe ----------
