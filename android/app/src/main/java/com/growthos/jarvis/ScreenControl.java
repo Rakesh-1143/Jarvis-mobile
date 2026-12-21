@@ -262,7 +262,7 @@ final class ScreenControl {
             case 5: return "skip";
             case 6: return said.matches("allow it|allow access") ? "allow" : said.equals("do not allow") ? "don't allow" : said.equals("accept cookies") ? "accept" : said.equals("not") ? "not now" : said;
             case 7: return "full screen";
-            case 8: return "more options";
+            case 8: return said.contains("more options") ? "more options" : "menu"; // "open the menu" = the hamburger, not three dots
             case 9: return "close tab";
             default: return said; // mute / unmute
         }
@@ -326,22 +326,11 @@ final class ScreenControl {
         return new String[]{words, v.isEmpty() ? h : h.isEmpty() ? v : v + "-" + h};
     }
 
-    private static final Pattern MENU = Pattern.compile("(?:the\\s+)?(?:(?:two|three|2|3)\\s+(?:lines?|line icon|bars?|stripes?)|hamburger(?: menu)?|(?:side\\s*|main\\s+|navigation\\s+|nav\\s+)?menu(?: button| icon)?|side\\s*bar|drawer|navigation)");
-    private static final Pattern MORE = Pattern.compile("(?:the\\s+)?(?:(?:three|3)\\s+dots?|dots|more|more options|options|kebab(?: menu)?|overflow(?: menu)?)");
-    private static final Pattern BACK_ICON = Pattern.compile("(?:the\\s+)?(?:back|back arrow|back button|arrow|left arrow|go back arrow)");
-
     /**
-     * Icons with no words on them, said the way people see them: {labels apps give them..., corner}.
+     * Icons with no words on them, said the way people see them: {labels apps give them..., corner} (IconWords).
      * "two lines"/"menu" → menu labels, top-left; "three dots" → more options, top-right; "back arrow" → navigate up, top-left. Null otherwise.
      */
-    static String[] icon(String words) {
-        String w = AppMatcher.norm(words);
-        if (MENU.matcher(w).matches()) return new String[]{"menu", "open menu", "main menu", "navigation menu", "open navigation drawer", "open drawer", "drawer", "navigation drawer",
-                "open sidebar", "sidebar", "side menu", "toggle sidebar", "show sidebar", "hamburger", "top-left"};
-        if (MORE.matcher(w).matches()) return new String[]{"more options", "more", "options", "menu", "more actions", "overflow", "top-right"};
-        if (BACK_ICON.matcher(w).matches()) return new String[]{"navigate up", "back", "go back", "up", "close", "top-left"};
-        return null;
-    }
+    static String[] icon(String words) { return IconWords.icon(words); }
 
     /** True when a point (x, y) on a w×h screen is in the place: "top" = top fifth, "bottom" = bottom fifth, "left"/"right" = outer third. */
     static boolean inPlace(String place, float x, float y, float w, float h) {

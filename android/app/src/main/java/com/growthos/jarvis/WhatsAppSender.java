@@ -322,10 +322,8 @@ public final class WhatsAppSender extends AccessibilityService {
             if (b2[0] != null && s2[0] >= bestScore[0]) return b2[0];
             if (best[0] != null) return best[0];
             if (b2[0] != null) return b2[0];
-            if (icon != null) {
-                String corner = place.isEmpty() ? icon[icon.length - 1] : place.contains("-") ? place : place + "-" + icon[icon.length - 1].replaceAll(".*-", "");
-                return cornerButton(root, corner, w, h);
-            }
+            String corner = IconWords.fallbackCorner(icon, words, place); // "" = no safe guess by place
+            if (!corner.isEmpty()) return cornerButton(root, corner, w, h);
         }
         return best[0];
     }
@@ -367,15 +365,14 @@ public final class WhatsAppSender extends AccessibilityService {
     static AccessibilityNodeInfo cornerButton(AccessibilityNodeInfo root, String corner, float w, float h) {
         List<AccessibilityNodeInfo> all = new ArrayList<>();
         collectButtons(root, all, w, h, 0);
-        float cx = corner.contains("right") ? w : corner.contains("left") ? 0 : w / 2f, cy = corner.contains("bottom") ? h : 0;
-        AccessibilityNodeInfo best = null; double bestD = Double.MAX_VALUE;
-        for (AccessibilityNodeInfo b : all) {
-            Rect r = new Rect(); b.getBoundsInScreen(r);
-            if (!ScreenControl.inPlace(corner, r.centerX(), r.centerY(), w, h)) continue;
-            double d = Math.hypot(r.centerX() - cx, r.centerY() - cy);
-            if (d < bestD) { bestD = d; best = b; }
+        int[][] boxes = new int[all.size()][]; boolean[] iconOnly = new boolean[all.size()];
+        for (int i = 0; i < all.size(); i++) {
+            Rect r = new Rect(); all.get(i).getBoundsInScreen(r);
+            boxes[i] = new int[]{r.left, r.top, r.right, r.bottom};
+            iconOnly[i] = all.get(i).getText() == null || all.get(i).getText().length() == 0; // a picture, not a "Chats" tab
         }
-        return best;
+        int i = IconWords.pickCorner(corner, boxes, iconOnly, w, h);
+        return i < 0 ? null : all.get(i);
     }
 
     private static void collectButtons(AccessibilityNodeInfo n, List<AccessibilityNodeInfo> out, float w, float h, int depth) {

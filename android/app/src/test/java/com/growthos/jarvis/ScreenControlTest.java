@@ -112,7 +112,7 @@ public class ScreenControlTest {
         assertEquals("TAP [skip]", said("skip the ad"));
         assertEquals("TAP [allow]", said("allow"));
         assertEquals("TAP [not now]", said("not now"));
-        assertEquals("TAP [more options]", said("open the menu"));
+        assertEquals("TAP [menu]", said("open the menu")); // the hamburger; "open more options" is the three dots
         assertEquals("TAP [mute]", said("mute this video"));
         assertEquals("TAP [full screen]", said("go full screen"));
 

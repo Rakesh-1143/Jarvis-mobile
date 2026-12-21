@@ -531,7 +531,7 @@ public final class VoiceCommand {
 
     /** Parses an already lower-cased, cleaned sentence. */
     private static VoiceCommand parseText(String t) {
-        VoiceCommand daily = dailyBriefing(t);
+        String icon = IconWords.tapPhrase(t); if (icon != null) return tap(icon); VoiceCommand daily = dailyBriefing(t); // icon: "on top there are three lines, can you click on it"
         if (daily != null) return daily;
         if (isEndSession(t)) return new VoiceCommand(Type.END_SESSION, "");
         if (STOP.matcher(t).matches()) return new VoiceCommand(Type.STOP_LISTENING, "");
