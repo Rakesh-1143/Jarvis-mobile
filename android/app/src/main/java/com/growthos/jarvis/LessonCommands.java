@@ -17,6 +17,8 @@ final class LessonCommands {
     private long lastRequestAt;
     /** A request the owner said "no" to using a half-matching lesson for: handled once without lessons. */
     private String lessonSkip;
+    /** A request the owner just said "yes, do the same" to after a past mistake: handled once without asking again. */
+    private String doubtSkip;
 
     LessonCommands(WakeWordService s) { this.s = s; }
 
@@ -28,6 +30,7 @@ final class LessonCommands {
     boolean command(String text, List<String> guesses, boolean background) {
         Lessons.Talk t = Lessons.talk(text);
         if (t == null) {
+            if (!background && saidNoToLastAction(text)) return true;
             if (!background && text != null && !text.trim().isEmpty() && !AgentRules.saysSecret(text)) { lastRequest = text.trim(); lastRequestAt = SystemClock.elapsedRealtime(); }
             return false;
         }
@@ -51,6 +54,53 @@ final class LessonCommands {
     }
 
     /**
+     * A bare "no" / "not that" right after Jarvis did something: noted as a mistake (Learning), and Jarvis asks what it
+     * should have done; the answer becomes a lesson and is done now. True when handled.
+     */
+    private boolean saidNoToLastAction(String text) {
+        if (!Learning.saysThatWasWrong(text) || lastRequest.isEmpty() || SystemClock.elapsedRealtime() - lastRequestAt > Learning.DOUBT_MS) return false;
+        if (!Learning.doubtWorthy(s.lastStep) || s.lastResult == null || s.lastResult.isEmpty() || s.phoneLocked()) return false;
+        final String when = lastRequest, wrong = s.lastResult;
+        lastRequest = ""; // this "no" was about it; a second "no" is not another mistake
+        Learning.doubt(s, when, wrong);
+        s.remember(text, "noted as a mistake: " + when);
+        s.say("Sorry Boss. What should I have done?", () -> s.listen(r -> {
+            String w = meant(first(r));
+            if (w.isEmpty()) { s.remember(text, "mistake noted, no lesson"); s.say("Okay Boss. Next time you say that, I'll check with you first.", s::endInteraction); return; }
+            learn(text + " -> " + w, when, wrong, w, true);
+        }));
+        return true;
+    }
+
+    /** Before repeating something the owner said "no" to: asks first. True when it asked (the answer is handled). */
+    private boolean checkPastMistake(String text, List<String> guesses) {
+        if (text.equals(doubtSkip)) { doubtSkip = null; return false; }
+        final Learning.Doubt d = Learning.doubtFor(s, text);
+        if (d == null) return false;
+        final List<String> heard = guesses.isEmpty() ? Collections.singletonList(text) : guesses;
+        s.remember(text, "said no to this before; asking");
+        s.say("Boss, last time you said no when I " + Learning.whatIDid(d.what) + ". Should I do the same?", () -> s.listen(r -> {
+            if (yes(r)) { Learning.clearDoubt(s, text); doubtSkip = text; s.talk.handleCommand(heard); return; }
+            String w = meant(first(r));
+            if (!w.isEmpty()) { learn(text + " -> " + w, text, d.what, w, true); return; } // "no, play Believer": that's the lesson
+            if (first(r).isEmpty() || VoiceCommand.parse(first(r)).type == VoiceCommand.Type.CANCEL) { s.remember(text, "not done (past mistake)"); s.say("Okay Boss, I won't.", s::endInteraction); return; }
+            s.say("What should I do instead, Boss?", () -> s.listen(r2 -> {
+                String a = meant(first(r2));
+                if (a.isEmpty()) { s.remember(text, "not done (past mistake)"); s.say("Okay Boss, I won't.", s::endInteraction); return; }
+                learn(text + " -> " + a, text, d.what, a, true);
+            }));
+        }));
+        return true;
+    }
+
+    /** What the owner says they meant: "no, play Believer" → "play Believer"; "" for a plain no, cancel or nothing. */
+    private static String meant(String w) {
+        String m = w == null ? "" : w.replaceFirst("(?i)^(?:no+|nope|not that|kadu|kaadu)[,.!\\s]+", "").trim();
+        if (m.isEmpty() || Learning.saysThatWasWrong(m) || VoiceCommand.isNo(m) || VoiceCommand.parse(m).type == VoiceCommand.Type.CANCEL) return "";
+        return m;
+    }
+
+    /**
      * Uses a lesson for these words: the same words run it (risky steps read back first), similar words ask first.
      * True when a lesson took over the request. exactOnly: only a lesson for these very words (background talk).
      */
@@ -59,7 +109,7 @@ final class LessonCommands {
         if (text.equals(lessonSkip)) { lessonSkip = null; return false; } // the owner said no to the lesson just now
         if (s.phoneLocked()) return false; // lessons are private: never read back or replayed on a locked phone
         Lessons.Match m = Lessons.match(s, guesses.isEmpty() ? Collections.singletonList(text) : guesses);
-        if (m == null) return false;
+        if (m == null) return !exactOnly && checkPastMistake(text, guesses); // background talk never gets a question
         if (m.fit == Lessons.Fit.EXACT) { use(text, guesses, m.lesson); return true; }
         if (exactOnly) return false;
         // Only similar: a routine with that exact name wins, otherwise ask before using the lesson.
@@ -141,6 +191,7 @@ final class LessonCommands {
         Lessons.Taught t = Lessons.teach(s, when, wrong, right);
         if (t.refused != null) { s.remember(heard, "lesson refused"); s.say(t.refused, s::endInteraction); return; }
         s.remember(heard, (t.replaced ? "lesson changed: " : "lesson learned: ") + t.lesson.when + " = " + t.lesson.describe());
+        Learning.clearDoubt(s, when); // a lesson now says what to do for these words
         final Lessons.Lesson l = t.lesson;
         if (!doItNow) { s.say(Lessons.confirm(t), s::endInteraction); return; }
         // Said in one sentence, then done the right way now (a risky step still asks).
