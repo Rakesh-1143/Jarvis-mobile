@@ -14,7 +14,7 @@ import android.view.accessibility.AccessibilityNodeInfo;
  * before. Only a timestamp is kept from events, and money apps give no screen (controlRoot is null there).
  */
 final class ScreenSettle {
-    static final long MIN_MS = 250, QUIET_MS = 450, POLL_MS = 150;
+    static final long MIN_MS = 200, QUIET_MS = 400, POLL_MS = 120; // two matching looks still confirm the screen stopped
     /** Below this, a pause is an error retry or "go on now", not a wait for the screen. */
     static final long SETTLE_FROM_MS = 500;
     static final int WAIT = 0, CHECK = 1, GO = 2;

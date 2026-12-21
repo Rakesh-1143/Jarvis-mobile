@@ -96,6 +96,11 @@ final class AgentScreen {
         if (kind != null) {
             Rect r = new Rect(); n.getBoundsInScreen(r);
             if (r.width() > 4 && r.height() > 4) {
+                // An icon with no words: its developer name, if it says something ("search", "more options").
+                if (label.trim().isEmpty() && (kind.equals("button") || kind.startsWith("switch"))) {
+                    String hint = IdLabel.from(n.getViewIdResourceName());
+                    if (!hint.isEmpty()) label = "icon: " + hint;
+                }
                 label = AgentRules.redact(label.replaceAll("\\s+", " ").trim());
                 if (label.length() > 80) label = label.substring(0, 80) + "…";
                 s.nodes.add(n);
