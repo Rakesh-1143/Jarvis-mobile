@@ -18,7 +18,7 @@ final class ScreenReader {
 
     /** What is on screen as sentences to speak; null when the app is off-limits, "" when nothing can be read. */
     static String read(AccessibilityNodeInfo root) {
-        if (root == null || WhatsAppSender.blocked(root.getPackageName())) return null;
+        if (root == null || WhatsAppSender.blocked(root.getPackageName()) || WebGuard.offLimits(root)) return null;
         Rect win = new Rect();
         root.getBoundsInScreen(win);
         Walk w = new Walk(new int[] {win.left, win.top, win.right, win.bottom});

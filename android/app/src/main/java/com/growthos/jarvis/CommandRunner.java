@@ -254,7 +254,7 @@ final class CommandRunner {
             case TYPE_IN: case SCREEN_CMD: case COPY_TEXT: case SCREEN_LOOK: {
                 if (!WhatsAppSender.running()) { s.remember(heard, c.type + ": Jarvis control is off"); s.say(WakeWordService.CONTROL_OFF, s::endInteraction); return; }
                 if (s.phoneLocked()) { s.say("Boss, please unlock your phone first.", s::endInteraction); return; }
-                if (WhatsAppSender.controlRoot() == null) { s.remember(heard, c.type + ": app not allowed"); s.say("Boss, I don't touch this app.", s::endInteraction); return; }
+                if (WhatsAppSender.controlRoot() == null) { s.remember(heard, c.type + ": app not allowed"); s.say(WebGuard.why("Boss, I don't touch this app."), s::endInteraction); return; }
                 s.remember(heard, c.type + " " + c.target);
                 final List<AppMatcher.App> appsNow = apps;
                 s.screens.screenJob(c, what -> execute(heard, VoiceCommand.tap(what), guesses, appsNow, false));
@@ -589,7 +589,7 @@ final class CommandRunner {
                 if (!WhatsAppSender.running()) { s.remember(heard, "Jarvis control is off"); s.say(WakeWordService.CONTROL_OFF, s::endInteraction); return; }
                 String seen = WhatsAppSender.readScreen();
                 s.remember(heard, seen == null ? "read: app not allowed" : "read screen");
-                s.say(seen == null ? "Boss, I don't read this app." : seen.isEmpty() ? "Boss, I see no text on the screen." : seen, s::endInteraction);
+                s.say(seen == null ? WebGuard.why("Boss, I don't read this app.") : seen.isEmpty() ? "Boss, I see no text on the screen." : seen, s::endInteraction);
                 return;
             }
             case HELP:
