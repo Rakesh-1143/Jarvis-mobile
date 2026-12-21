@@ -90,12 +90,53 @@ public final class AppMatcher {
 
     private static String compact(String s) { return norm(s).replace(" ", ""); }
 
+    /** The spoken app words as {@link #match} looks them up: no "the"/"my" before, no "app" after. */
+    static String key(String spoken) {
+        return norm(spoken).replaceFirst("^(the|my)\\s+", "").replaceFirst("\\s+(app|application)$", "");
+    }
+
     /** Best match, or null when nothing is close enough. */
     public static App match(String spoken, List<App> apps) {
-        String q = norm(spoken).replaceFirst("^(the|my)\\s+", "").replaceFirst("\\s+(app|application)$", "");
+        String q = key(spoken);
         if (q.isEmpty()) return null;
         String pkg = learned.get(q);
         if (pkg != null) for (App a : apps) if (a.packageName.equals(pkg)) return a;
+        App a = matchWords(q, spoken, apps);
+        // "open cloud" with no Claude installed: never the Clock picked only because it sounds a bit like it.
+        return wrongForAlias(q, a) ? null : a;
+    }
+
+    /**
+     * The words are a known nickname of one app ("cloud" = Claude), and this app is not that app and was found only by
+     * a sound-alike or spelling score (no exact, prefix or whole-word match): it must not be opened for these words.
+     */
+    static boolean wrongForAlias(String q, App a) {
+        String[] alias = q == null ? null : ALIASES.get(q);
+        if (alias == null || a == null || scoreApp(q, a) >= FUZZY) return false;
+        for (String n : alias) if (scoreApp(n, a) >= FUZZY) return false;
+        return true;
+    }
+
+    /** Known nickname whose app is not installed ("cloud" with no Claude): Jarvis says it's not installed, no guessing. */
+    static boolean aliasMissing(String spoken, List<App> apps) {
+        String q = key(spoken);
+        String[] alias = ALIASES.get(q);
+        if (alias == null || apps == null || learned.containsKey(q)) return false;
+        for (String n : alias) for (App a : apps) if (scoreApp(n, a) >= FUZZY) return false;
+        return true;
+    }
+
+    /** These words really name this app: learned, an exact/prefix/whole-word match, or a nickname of it (no sound-alike). */
+    static boolean names(String spoken, App a) {
+        String q = key(spoken);
+        if (a == null || q.isEmpty()) return false;
+        if (a.packageName.equals(learned.get(q)) || scoreApp(q, a) >= FUZZY) return true;
+        String[] alias = ALIASES.get(q);
+        if (alias != null) for (String n : alias) if (scoreApp(n, a) >= FUZZY) return true;
+        return false;
+    }
+
+    private static App matchWords(String q, String spoken, List<App> apps) {
         String[] alias = ALIASES.get(q);
         App best;
         // A short nickname means its usual app first: "yt" is YouTube, not "YT Music".
@@ -163,9 +204,10 @@ public final class AppMatcher {
         }
         for (String t : tries) {
             App a = match(t, apps);
-            if (a != null && !offLimits(a)) return a;
+            if (a != null && !offLimits(a) && !wrongForAlias(q, a)) return a;
         }
-        return closest(q, apps);
+        App a = closest(q, apps);
+        return wrongForAlias(q, a) ? null : a;
     }
 
     /** The one app whose name is clearly closest in spelling or sound (a letter or two off), or null. */
