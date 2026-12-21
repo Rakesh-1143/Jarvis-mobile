@@ -154,11 +154,14 @@ final class Conversation {
             }
         }
         // "message Amma I'm coming", "tell Ravi I'll be late": the contacts say where the name ends.
-        if (c.type == VoiceCommand.Type.UNKNOWN && Contacts.allowed(s)) {
-            List<String[]> splits = Everyday.messageSplits(text.toLowerCase(Locale.ROOT));
+        // "send whatsapp message to ravi hello how are you": no "saying", so the name ran into the words; the contacts split them.
+        boolean runOn = c.type == VoiceCommand.Type.SEND_MESSAGE && c.message.isEmpty() && c.target.trim().contains(" ");
+        if ((c.type == VoiceCommand.Type.UNKNOWN || runOn) && Contacts.allowed(s)) {
+            List<String[]> splits = Everyday.messageSplits(runOn ? "message " + c.target.trim().toLowerCase(Locale.ROOT) : text.toLowerCase(Locale.ROOT));
             String[] pick = null;
+            List<AppMatcher.App> contacts = splits.isEmpty() ? null : Contacts.withNumbers(s);
+            if (runOn && contacts != null && AppMatcher.matchName(c.target, contacts) != null) splits.clear(); // "ravi kumar" is a saved name
             if (!splits.isEmpty()) {
-                List<AppMatcher.App> contacts = Contacts.withNumbers(s);
                 // A contact's full name said exactly wins ("ravi kumar"); otherwise the shortest name that matches,
                 // so no word of the message is lost ("ravi" + "i'm coming", not "ravi i'm" + "coming").
                 outer:

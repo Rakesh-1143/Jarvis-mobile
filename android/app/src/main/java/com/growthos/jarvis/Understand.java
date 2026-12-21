@@ -15,14 +15,20 @@ import java.util.regex.Pattern;
  */
 final class Understand {
     private static final Pattern MSG_APP = Pattern.compile("^(?:on\\s+)?(?:whatsapp|sms|message|msg)\\s+(?:pe|par|pai|se|mein|me|lo|par se)\\s+(.+)$");
-    private static final Pattern STREAM = Pattern.compile("^(?:please\\s+)?(?:set\\s+|make\\s+|turn\\s+)?(?:the\\s+|my\\s+)?(media|music|video|ring|ringer|ringtone|notification|notifications|alarm|call|in[- ]call)"
+    private static final Pattern STREAM = Pattern.compile("^(?:please\\s+)?(?:set\\s+|make\\s+|turn\\s+)?(?:the\\s+|my\\s+)?(media|music|video|ring|ringer|ringtone|notification|notifications|alarm(?=\\s+(?:volume|sound|tone)\\b)|call(?=\\s+(?:volume|sound)\\b)|in[- ]call)"
             + "(?:\\s+(?:volume|sound|tone))?(?:\\s+(?:to|at|ko))?\\s+(full|max|maximum|zero|0|mute|off|low|\\d{1,3})(?:\\s*(?:percent|%))?(?:\\s+(?:karo|kar do|kardo|cheyi|please))?$");
 
     private Understand() { }
 
+    /** Set while a reworded sentence is read, so a rewording is never reworded again. */
+    private static final ThreadLocal<Boolean> BUSY = ThreadLocal.withInitial(() -> false);
+
     static VoiceCommand fix(String text, VoiceCommand c) {
         if (c == null || text == null) return c;
         String t = text.toLowerCase(Locale.ROOT).replaceAll("[.!?,]+", " ").replaceAll("\\s+", " ").trim();
+        VoiceCommand again = reworded(text, c);
+        if (again != null) return again;
+        c = tidied(c, t);
         // A message that kept the app's name: "ravi ko whatsapp pe hello bolo".
         if (c.type == VoiceCommand.Type.SEND_MESSAGE && c.message != null) {
             Matcher m = MSG_APP.matcher(c.message.trim().toLowerCase(Locale.ROOT));
@@ -31,9 +37,97 @@ final class Understand {
         if (c.type == VoiceCommand.Type.UNKNOWN) {
             Matcher s = STREAM.matcher(t);
             if (s.matches()) return stream(s.group(1), s.group(2));
+            // "download instagram": an app, so the Play Store (never "download this photo")
+            Matcher d = DOWNLOAD.matcher(t);
+            if (d.matches() && AppMatcher.isKnownApp(d.group(1))) return new VoiceCommand(VoiceCommand.Type.SEARCH, "play store", d.group(1));
+            VoiceCommand weekly = weeklyAlarm(VoicePatterns.stripRepeated(VoicePatterns.WAKE_START.matcher(HeardCleanup.tidy(text)).replaceFirst(""), VoiceCommand.POLITE_START));
+            if (weekly != null) return weekly;
         }
         return c;
     }
+
+    /**
+     * The sentence said again in words the parser knows ({@link Reword}): only when nothing understood it, or for the few
+     * wordings it is known to read wrongly. Null when there is nothing better.
+     */
+    private static VoiceCommand reworded(String text, VoiceCommand c) {
+        if (BUSY.get()) return null;
+        String t = VoicePatterns.WAKE_START.matcher(HeardCleanup.tidy(text)).replaceFirst("");
+        t = VoicePatterns.stripRepeated(t, VoiceCommand.POLITE_START);
+        String r = Reword.wrong(t);
+        if (r == null && c.type == VoiceCommand.Type.UNKNOWN) r = Reword.unknown(t);
+        if (r == null) return null;
+        BUSY.set(true);
+        try {
+            VoiceCommand v = VoiceCommand.parse(r);
+            return v.type == VoiceCommand.Type.UNKNOWN ? null : v;
+        } finally {
+            BUSY.set(false);
+        }
+    }
+
+    private static final Pattern CALL_TAIL = Pattern.compile("^(.+?)\\s+(?:again|back|once more|one more time|now|right now|immediately|quickly|urgently)$");
+    private static final Pattern DOWNLOAD = Pattern.compile("^(?:please\\s+)?download\\s+(?:the\\s+)?([a-z][a-z0-9 ]{1,25}?)(?:\\s+app)?$");
+    private static final Pattern TOLD_TO = Pattern.compile("^(?:him|her|them)\\s+to\\s+(.+)$");
+    private static final Pattern FROM_HERE = Pattern.compile("^from\\s+(?:home|here|my location|my current location|current location|my place)\\s+to\\s+(.+)$");
+    private static final Pattern SONG_KIND = Pattern.compile("^(?:hindi|telugu|tamil|kannada|malayalam|marathi|bengali|punjabi|gujarati|english|bollywood|tollywood|latest|new|romantic|sad|party|devotional|love|dance|workout|gym|wedding|90s|80s|retro|melody|folk|trending)$");
+
+    /** Words that don't belong in a target: "call ravi again" calls "ravi", "telling him to call me" sends "please call me". */
+    private static VoiceCommand tidied(VoiceCommand c, String t) {
+        Matcher m;
+        switch (c.type) {
+            case CALL: case WHATSAPP_CALL:
+                if ((m = CALL_TAIL.matcher(c.target)).matches() && !c.target.matches("\\d[\\d ]*.*")) return keep(c, new VoiceCommand(c.type, m.group(1), c.message));
+                return c;
+            case SEND_MESSAGE:
+                if ((m = TOLD_TO.matcher(c.message.trim())).matches()) return keep(c, new VoiceCommand(c.type, c.target, "please " + m.group(1)));
+                return c;
+            case NAVIGATE:
+                if ((m = FROM_HERE.matcher(c.target)).matches()) return keep(c, new VoiceCommand(c.type, m.group(1), c.message));
+                if (c.target.matches("(?:inti|intiki|illu|maa inti|naa inti)")) return keep(c, new VoiceCommand(c.type, "home", c.message));
+                return c;
+            case MAP_SEARCH: // "nearest atm kahan hai", "yahan se station kitna door hai"; "how far is the moon" is no trip
+                if (c.target.matches("dir:(?:the\\s+)?(?:moon|sun|mars|venus|jupiter|saturn|stars?|space|pluto|mercury|neptune|uranus)")) return new VoiceCommand(VoiceCommand.Type.UNKNOWN, t);
+                String place = c.target.replaceFirst("\\s+(?:kahan|kaha|kidhar|kithe|ekkada)(?:\\s+(?:hai|he|undi|unnadi))?$", "").replaceFirst("^dir:(?:yahan|idhar|ikkada)\\s+(?:se|nundi)\\s+", "dir:");
+                return place.equals(c.target) || place.isEmpty() || place.equals("dir:") ? c : keep(c, new VoiceCommand(c.type, place, c.message));
+            case SEARCH:
+                // "play hindi songs" searches "hindi songs", not the word "hindi"
+                if (c.loose && "youtube".equals(c.target) && SONG_KIND.matcher(c.message).matches()) return keep(c, VoiceCommand.withMessage(c, c.message + " songs"));
+                return c;
+            default: return c;
+        }
+    }
+
+    private static final String DAY = "(sunday|monday|tuesday|wednesday|thursday|friday|saturday)s?";
+    private static final String TIME = "(\\d{1,2})(?:[:. ](\\d{2}))?\\s*(am|pm|a m|p m|in the morning|in the evening|at night)?";
+    private static final String SET = "^(?:(?:set|put|create|make|add|keep)\\s+(?:me\\s+)?(?:an?\\s+|the\\s+|my\\s+)?)?(?:repeating\\s+|weekly\\s+)?alarm\\s+";
+    // "set an alarm for 7 am every monday", "alarm at 6 on sundays", "set an alarm for every monday at 8 am"
+    private static final Pattern WEEKLY_AFTER = Pattern.compile(SET + "(?:for|at)\\s+" + TIME + "\\s+(?:every|each|on)\\s+" + DAY + "$");
+    private static final Pattern WEEKLY_FIRST = Pattern.compile(SET + "(?:for\\s+|on\\s+)?(?:every|each)\\s+" + DAY + "\\s+(?:at\\s+)?" + TIME + "$");
+    private static final Pattern PLURAL_DAY = Pattern.compile(SET + "(?:for\\s+|on\\s+)?" + DAY + "\\s+(?:at\\s+)?" + TIME + "$");
+
+    /**
+     * An alarm said to ring every week on one day: ALARM "07:00" with "weekly:2" (every Monday). "on monday" alone is the
+     * next Monday only, which the clock app can't be asked for, so only "every monday" / "on mondays" count.
+     */
+    static VoiceCommand weeklyAlarm(String t) {
+        Matcher m = WEEKLY_AFTER.matcher(t);
+        String day, h, mi, ap;
+        if (m.matches()) {
+            if (!t.matches(".*\\b(?:every|each)\\b.*") && !t.endsWith("s")) return null; // "on monday": once, not every week
+            h = m.group(1); mi = m.group(2); ap = m.group(3); day = m.group(4);
+        } else if ((m = WEEKLY_FIRST.matcher(t)).matches()) {
+            day = m.group(1); h = m.group(2); mi = m.group(3); ap = m.group(4);
+        } else if ((m = PLURAL_DAY.matcher(t)).matches() && t.matches(".*days\\b.*")) {
+            day = m.group(1); h = m.group(2); mi = m.group(3); ap = m.group(4);
+        } else return null;
+        String clock = VoiceCommand.clock(h, mi, ap == null ? null : ap.replace("a m", "am").replace("p m", "pm"));
+        if (clock == null) return null;
+        int n = java.util.Arrays.asList("sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday").indexOf(day) + 1;
+        return new VoiceCommand(VoiceCommand.Type.ALARM, clock, "weekly:" + n);
+    }
+
+    private static VoiceCommand keep(VoiceCommand old, VoiceCommand v) { v.loose = old.loose; v.askBrain = old.askBrain; v.when = old.when; return v; }
 
     private static VoiceCommand stream(String which, String level) {
         String w = which.replace("-", " ");
