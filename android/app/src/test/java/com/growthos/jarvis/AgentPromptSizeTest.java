@@ -192,7 +192,7 @@ public class AgentPromptSizeTest {
         assertTrue(s.contains("show|note|copy|paste|ask|hand_to_user|done|fail"));
     }
 
-    @Test public void aShortReplyWithoutEmptyFieldsIsStillActedOnEarly() {
+    @Test public void aShortReplyWithoutEmptyFieldsIsStillActedOnEarly() throws Exception {
         String r = "{\"action\":\"tap\",\"id\":3,\"sensitive\":false,\"then\":[{\"action\":\"type\",\"id\":3,\"text\":\"milk\",\"sensitive\":false}]}";
         String first = AgentStream.firstStep(r);
         assertTrue(AgentQueue.earlyOk(first));
