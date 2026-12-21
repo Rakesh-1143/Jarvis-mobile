@@ -66,7 +66,7 @@ final class TypedCommands {
             switch (cmd.type) {
                 case CALL: return call(c, cmd.target, starter);
                 case OPEN_APP: {
-                    AppMatcher.App app = AppMatcher.match(cmd.target, LauncherApps.get(c));
+                    AppMatcher.App app = AppMatcher.matchSpoken(cmd.target, LauncherApps.get(c));
                     if (app != null && sensitiveApp(app.packageName)) return handled("Open that app yourself, Boss.");
                     Intent launch = app == null ? null : c.getPackageManager().getLaunchIntentForPackage(app.packageName);
                     if (launch == null) return notHandled(); // not an app on this phone: the chat answers

@@ -28,16 +28,29 @@ final class Reword3 {
      * Words said before a command that add nothing ("bhai", "yaar", "arre"); never before "ko"/"se" ("bhai ko call karo" is a
      * person). Not "haan": "haan call karo" answers a question.
      */
-    private static final Pattern LEAD = Pattern.compile("^(?:bhai|bhaiya|bhaiyya|yaar|yar|yr|arre|arey|arrey|abe|oye|oi|acha|accha|achha|achcha|suno|sunno|dekho|ek\\s+kaam\\s+karo|bro|dude)"
-            + "\\s*,?\\s+(?!(?:ko|ku|se|ka|ki|ke|ne|ka|kaa)\\b)");
+    private static final Pattern LEAD = Pattern.compile("^(?:bhai|bhaiya|bhaiyya|yaar|yar|yr|arre|arey|arrey|abe|oye|oi|acha|accha|achha|achcha|suno|sunno|dekho|ek\\s+kaam\\s+karo|bro|dude"
+            + "|" + Reword3.HEY + ")\\s*,?\\s+(?!(?:ko|ku|se|ka|ki|ke|ne|ka|kaa)\\b)");
+    /**
+     * English words said to get attention before a command ("hey", "listen", "look", "so", "um"): never the app, the
+     * search or the person. Not "listen to" or "look for/at/up" (those are the command), not before "no"/"yes", and only
+     * as the first word.
+     */
+    static final String HEY = "(?:hey|hi|hello|oh|so|um|umm|uh|uhh|hmm|hm|well|listen(?!\\s+(?:to|kar|karo)\\b)|look(?!\\s+(?:for|at|up|into|after|like)\\b))"
+            + "(?!\\s*,?\\s+(?:no|nope|yes|yeah|nahi|haan|god|wow)\\b)"; // "oh no", "oh yes" are answers, not filler before a command
     /**
      * Words said after a command that add nothing ("na", "yaar", "jaldi"). Not "ji", "bhai" or "didi": "papa ji" and
      * "rahul bhai" are how people save names.
      */
     private static final Pattern TAIL = Pattern.compile("\\s+(?:na|naa|yaar|yar|yr|re|bro|jaldi|jaldi\\s+se|jaldi\\s+karo|zara|abhi|please|pls|plz|ok|okay)$");
     /** The same words as whole words at either end of a name or a search. */
-    private static final Pattern IN_TARGET = Pattern.compile("^(?:bhai|bhaiya|yaar|yar|arre|arey|abe|oye|acha|accha|achha|suno|dekho|bro)\\s+\\S.*"
+    private static final Pattern IN_TARGET = Pattern.compile("^(?:bhai|bhaiya|yaar|yar|arre|arey|abe|oye|acha|accha|achha|suno|dekho|bro|hey|listen|hmm|um|uh)\\s+\\S.*"
             + "|.*\\S\\s+(?:na|naa|yaar|yar|yr|re|bro|jaldi|zara|abhi|please|pls|plz)$");
+    /**
+     * A search's app that is only the words said before the command: "hey search kesariya" read "hey" as the app,
+     * "bhai search ipl score" read "bhai", "hey can you search kesariya" read "hey can you".
+     */
+    private static final Pattern LEAD_AS_APP = Pattern.compile("^(?:(?:bhai|bhaiya|bhaiyya|yaar|yar|yr|arre|arey|arrey|abe|oye|oi|acha|accha|achha|achcha|suno|sunno|dekho|bro|dude"
+            + "|hey|hi|hello|oh|so|um|umm|uh|uhh|hmm|hm|well|listen|look|ok|okay|can you|could you|please|just)(?:\\s+|$))+$");
 
     private static final String[][] RULES = {
             // "make call to office" was a calendar entry called "Call to office"
@@ -158,7 +171,7 @@ final class Reword3 {
             case CALL: case WHATSAPP_CALL: case OPEN_APP: case CLOSE_APP: case NAVIGATE: case SEND_MESSAGE: case SMS:
                 return IN_TARGET.matcher(c.target.trim()).matches();
             case SEARCH:
-                return IN_TARGET.matcher(c.message.trim()).matches();
+                return IN_TARGET.matcher(c.message.trim()).matches() || !c.target.trim().isEmpty() && LEAD_AS_APP.matcher(c.target.trim()).matches();
             default:
                 return false;
         }
