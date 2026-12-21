@@ -114,6 +114,7 @@ final class ScreenAgent implements VoiceBus.Handler {
         if (goal == null) goal = ScreenSteps.goal(heard);
         if (goal == null && svc != null && ready(svc)) goal = AgentRules.appTask(heard); // "order milk on blinkit": the agent does it
         if (goal != null) { start(goal, turn); return true; }
+        if (svc != null && ready(svc) && OpenThen.run(svc, heard, turn)) return true; // "open instagram and go to my profile": the rest is the job
         return false;
     }
 
@@ -293,6 +294,7 @@ final class ScreenAgent implements VoiceBus.Handler {
         volatile boolean cancelled;
         boolean guide, dry; // guide mode: the owner does each step while Jarvis points (GuideMode); dry run: plan only (AgentModes)
         final List<String> notes = new ArrayList<>(); // the job's scratchpad (AgentClip)
+        final AgentLoop loops = new AgentLoop(); // the same step, or the same two screens, over and over
         Job(String goal, VoiceBus.Turn turn) { this.goal = goal; this.turn = turn; }
         @Override public boolean alive() { return ScreenAgent.alive(this); }
         @Override public String goal() { return goal; }
@@ -665,7 +667,7 @@ final class ScreenAgent implements VoiceBus.Handler {
             + "If what you need has no number at all "
             + "(an icon, picture or unlabeled button), use id 0 with x and y = its centre in percent of the screen width and height. type: id = the text box, text = what to type, enter = true to press the keyboard's search/go key. "
             + "scroll: direction = down|up|left|right, id = the list or 0. open_app: text = app name. wait: the screen is still loading. show: draw a box around element id with a short label in text, to point something out to the owner without tapping.\n"
-            + AgentClip.PROMPT
+            + AgentClip.PROMPT + AgentFind.PROMPT
             + "- swipe: drag from x,y to \"x2\",\"y2\" (percent), for sliders, carousels, swipe to dismiss; \"ms\" = how long (slow drags 1000+). open_url: text = a full https link the owner's job calls for.\n"
             + "- ask: you need the owner to choose or tell you something; say = one short question. "
             + "done: the job is finished; say = a short spoken result (if the owner wanted information, say it in one or two sentences). "
@@ -725,6 +727,7 @@ final class ScreenAgent implements VoiceBus.Handler {
         caption(AgentRules.caption(j.steps, action, action.equals("open_app") ? text : label, dir));
         if (j.dry) { AgentModes.dryStep(j, o, label, say); return; } // plan only: say it, tap nothing
         if (j.guide && GuideMode.ownerDoes(action)) { j.planned.clear(); GuideMode.step(j, node, label, o, say); return; } // point; the owner taps
+        String loop = j.loops.see(j.seenFp, o, label); if (loop != null) { learn(j, false); finish(j, loop); return; } // AgentLoop
         if (node != null && (action.equals("tap") || action.equals("long_press"))) AgentMark.show(node, 900);
         switch (action) {
             case "done": learn(j, true); finish(j, say.isEmpty() ? "Done, Boss." : say); return;
@@ -757,7 +760,7 @@ final class ScreenAgent implements VoiceBus.Handler {
                 final AccessibilityNodeInfo tn = snapped >= 0 ? snap.nodes.get(snapped) : node;
                 final String tl = snapped >= 0 ? snap.labels.get(snapped) : label;
                 final int tid = snapped >= 0 ? snapped + 1 : id;
-                if (tn == null) { j.log.add(action + " " + id + ": no such element"); later(j, 200); return; }
+                if (tn == null) { if (!text.isEmpty()) { AgentFind.run(text, dir, j); return; } j.log.add(action + " " + id + ": no such element"); later(j, 200); return; } // not on screen: scroll to find it
                 final boolean hold = action.equals("long_press");
                 Runnable go = () -> {
                     if (!alive(j)) return;
@@ -776,7 +779,7 @@ final class ScreenAgent implements VoiceBus.Handler {
                     int fp = ScreenSettle.fingerprint(WhatsAppSender.controlRoot());
                     boolean ok = hold ? WhatsAppSender.longPressNode(tn) : WhatsAppSender.clickNode(tn);
                     j.log.add((hold ? "Long-pressed " : "Tapped ") + "[" + tid + "] \"" + tl + "\"" + (ok ? "" : " (failed)"));
-                    laterChecked(j, 1500, ok ? fp : 0);
+                    TapRetry.check(main, 1500, ok ? fp : 0, hold || sensitive || AgentRules.sensitive(tl) ? null : tn, () -> alive(j), note -> { if (note != null && alive(j)) j.log.add(note); next(j); });
                 };
                 if (sensitive || AgentRules.sensitive(tl)) confirm(j, "I'm about to " + (hold ? "press and hold " : "tap ") + (tl.isEmpty() ? "that" : tl) + ". Shall I, Boss?", go);
                 else go.run();
