@@ -20,7 +20,7 @@ final class Reword {
 
     private static final String[][] UNKNOWN = {
             // timers said the Hindi way without a verb: "2 minute ka timer", "aadha ghanta ka timer", "do minute ka timer"
-            {"^(\\d{1,3})\\s+" + MINS + "\\s+(?:ka|ki|ke)\\s+timer" + DO + "$", "set a timer for $1 minutes"},
+            {"^(\\d{1,3})\\s+" + MINS + "\\s+(?:ka|ki|ke|ke\\s+liye)\\s+timer" + DO + "$", "set a timer for $1 minutes"},
             {"^(\\d{1,3})\\s+(?:second|seconds|sec|secs|sekand)\\s+(?:ka|ki|ke)\\s+timer" + DO + "$", "set a timer for $1 seconds"},
             {"^do\\s+" + MINS + "\\s+(?:ka|ki|ke)\\s+timer" + DO + "$", "set a timer for 2 minutes"},
             {"^(?:aadha|aadhe|adha|adhe|half)\\s+(?:ghanta|ghante|ganta|gante|hour)\\s+(?:ka|ki|ke)\\s+timer" + DO + "$", "set a timer for 30 minutes"},
@@ -71,6 +71,30 @@ final class Reword {
             {"^power\\s+off(?:\\s+(?:the|my)\\s+phone)?$|^shut\\s+down\\s+(?:the\\s+|my\\s+)?phone$", "switch off the phone"},
             {"^(?:set\\s+)?(?:an?\\s+)?alarm\\s+(?:for\\s+|at\\s+)?([1-9]|1[0-2])([0-5]\\d)(\\s*(?:am|pm))?$", "set an alarm for $1:$2$3"},
             {"^find\\s+me\\s+(?:a\\s+|an\\s+|some\\s+)?(?:good\\s+|nice\\s+|best\\s+|cheap\\s+)?(restaurant|hotel|cafe|coffee shop|hospital|pharmacy|atm|petrol pump|gas station|salon|gym|park|mall|dhaba)s?(?:\\s+nearby|\\s+near\\s+me)?$", "find $1 near me"},
+            // more Hindi: "ravi ko ek call lagao", "ravi se pucho kab aa raha hai", "alarm 6 baje ka", "kitna baja", "pizza mangwao"
+            {"^([a-z]+(?:\\s+[a-z]+)?)\\s+ko\\s+ek\\s+((?:call|phone|message|msg|video call)\\s+.+)$", "$1 ko $2"},
+            {"^" + WHO + "\\s+se\\s+(?:pucho|poocho|puchho|puchiye|puch\\s+lo|pooch\\s+lo|puchna)\\s+(?:ki\\s+)?(.+)$", "message $1 saying $2"},
+            {"^alarm\\s+(\\d{1,2}(?:[:.]\\d{2})?)\\s+baje\\s+(?:ka|ki|wala)$", "$1 baje ka alarm laga do"},
+            {"^(repu|ivala|eroju|udayam|sayantram|repu\\s+udayam)\\s+(\\d{1,2}(?:[:.]\\d{2})?)\\s+ki\\s+alarm$", "$1 $2 ki alarm pettu"},
+            {"^(?:kitna|kitne)\\s+(?:baja|baje)(?:\\s+(?:hai|hain|he))?$", "what time is it"},
+            {"^(?:baarish|barish)\\s+(?:hogi|aayegi|ayegi)\\s+(?:kya\\s+)?kal(?:\\s+kya)?$|^kal\\s+(?:baarish|barish)\\s+(?:hogi|aayegi|ayegi)(?:\\s+kya)?$", "will it rain tomorrow"},
+            {"^(.+?)\\s+(?:mangwao|mangwa\\s+do|mangva\\s+do|mangvao|mangwana\\s+hai)$", "$1 mangao"},
+            {"^(?:mera|aaj\\s+ka|mera\\s+aaj\\s+ka)\\s+din\\s+kaisa\\s+(?:hai|rahega|he)$|^aaj\\s+(?:mere|mera)\\s+kya\\s+(?:kaam|plan|schedule)\\s+(?:hain|hai|he)$", "what's my day look like"},
+            {"^(?:calendar|schedule)\\s+(?:dikhao|kholo|batao|dikha\\s+do|chupinchu)$", "show my calendar"},
+            // more Telugu: "volume taggiinchu", "sound peddadi cheyyi", "photo teeyandi", "home screen ki vellu", "eroju date enti"
+            {"^(?:volume|sound|saundu)\\s+(?:taggiinchu|tagginchu|taggincu|thaggiinchu|taggu|thaggu|takkuva\\s+cheyyi|takkuva\\s+cheyi)$", "volume down"},
+            {"^(?:volume|sound|saundu)\\s+(?:peddadi|pedda|ekkuva)\\s+(?:cheyyi|cheyi|chey)$", "volume up"},
+            {"^(?:photo|foto|pic)\\s+(?:teeyandi|tiyyandi|teeyyi|tiyyi|teeyu)$", "take a photo"},
+            {"^home\\s+(?:screen\\s+)?(?:ki|ku)\\s+(?:vellu|vello|vellandi|velli)$", "go home"},
+            {"^(?:ee\\s*roju|eroju|eeroju|ivala|ivvala|ivaala)\\s+(?:date|tedi|tareeku|tariku)\\s+(?:enti|entha|emiti|enta)$", "what's the date"},
+            {"^(?:ivala\\s+|eroju\\s+|ee\\s+roju\\s+)?(?:vaanalu|vaana|varsham)\\s+(?:padathaya|padutunda|padthunda|padtunda|vastunda|vasthunda|padutundaa)$", "will it rain today"},
+            {"^repu\\s+(?:vaanalu|vaana|varsham)\\s+(?:padathaya|padutunda|padthunda|padtunda|vastunda|vasthunda)$", "will it rain tomorrow"},
+            {"^(?:go\\s+to\\s+)?(?:the\\s+)?(?:previous|last)\\s+page$", "scroll up"},
+            {"^what(?:'s|\\s+is)\\s+(?:the\\s+|my\\s+)?(?:wifi|wi-fi|wi fi)\\s+password$|^(?:tell\\s+me\\s+)?(?:the\\s+)?(?:wifi|wi-fi)\\s+password$", "show wifi password"},
+            {"^(?:is\\s+there\\s+)?(?:any\\s+)?traffic\\s+on\\s+(?:the\\s+|my\\s+)?way\\s+to\\s+(.+)$", "traffic to $1"},
+            {"^did\\s+" + WHO + "\\s+call(?:\\s+me)?(?:\\s+today)?$|^(?:any\\s+)?missed\\s+calls?\\s+from\\s+[a-z ]+$|^[a-z]+(?:\\s+[a-z]+)?\\s+ka\\s+(?:call|phone)\\s+(?:aaya|aya)\\s+tha(?:\\s+kya)?$", "missed calls"},
+            {"^kal\\s+(?:ki|ke|ka)\\s+(?:meeting|meetings|events?|schedule|plan|program)(?:\\s+(?:batao|dikhao|kya\\s+hai|kya\\s+hain))?$", "what's on my calendar tomorrow"},
+            {"^aaj\\s+(?:ki|ke|ka)\\s+(?:meeting|meetings|events?|schedule|program)(?:\\s+(?:batao|dikhao|kya\\s+hai|kya\\s+hain))?$", "what's on my calendar today"},
             {"^wake\\s+me\\s+(?:up\\s+)?early\\s+(tomorrow\\s+.+|at\\s+.+)$", "wake me up $1"},
     };
 
@@ -82,6 +106,12 @@ final class Reword {
             {"^send\\s+(?:a\\s+|an\\s+)?(?:message|msg|text)\\s+(?:on|in|via|through|using)\\s+(?:whatsapp|whats app)\\s+to\\s+(.+)$", "send a whatsapp message to $1"},
             // "take me to bluetooth settings" is a settings page, not a place on the map
             {"^(?:take\\s+me|go)\\s+to\\s+(?:the\\s+)?(.+?\\s+settings)$", "open $1"},
+            // "reply to the notification saying ok": a reply, not a message to someone called "the notification"
+            {"^reply\\s+to\\s+(?:the|this|that)\\s+(?:notification|message|msg|chat|text)\\s+(?:saying|with|that)\\s+(.+)$", "reply saying $1"},
+            // "koi aur gaana chalao": another song, not a search for "koi aur"
+            {"^(?:koi\\s+aur|ek\\s+aur|aur\\s+ek|koi\\s+dusra|koi\\s+doosra)\\s+(?:gaana|gana|song)\\s+(?:chalao|lagao|bajao|sunao|chala\\s+do|laga\\s+do)$", "next song"},
+            // "call cheyyi amma ki": the verb came before the name
+            {"^call\\s+(?:cheyyi|cheyi|chey|cheyandi|karo|kar\\s+do|lagao)\\s+([a-z]+(?:\\s+[a-z]+)?)\\s+(?:ki|ku|ko)$", "call $1"},
             // "open whatsapp chat of amma"
             {"^(?:open|show)\\s+(?:the\\s+)?(?:whatsapp|whats app)\\s+chat\\s+(?:of|for)\\s+(.+)$", "open chat with $1"},
     };

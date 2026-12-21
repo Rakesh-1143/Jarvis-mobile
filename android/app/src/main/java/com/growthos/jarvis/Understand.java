@@ -28,7 +28,7 @@ final class Understand {
         String t = text.toLowerCase(Locale.ROOT).replaceAll("[.!?,]+", " ").replaceAll("\\s+", " ").trim();
         VoiceCommand again = reworded(text, c);
         if (again != null) return again;
-        c = tidied(c);
+        c = tidied(c, t);
         // A message that kept the app's name: "ravi ko whatsapp pe hello bolo".
         if (c.type == VoiceCommand.Type.SEND_MESSAGE && c.message != null) {
             Matcher m = MSG_APP.matcher(c.message.trim().toLowerCase(Locale.ROOT));
@@ -37,6 +37,9 @@ final class Understand {
         if (c.type == VoiceCommand.Type.UNKNOWN) {
             Matcher s = STREAM.matcher(t);
             if (s.matches()) return stream(s.group(1), s.group(2));
+            // "download instagram": an app, so the Play Store (never "download this photo")
+            Matcher d = DOWNLOAD.matcher(t);
+            if (d.matches() && AppMatcher.isKnownApp(d.group(1))) return new VoiceCommand(VoiceCommand.Type.SEARCH, "play store", d.group(1));
             VoiceCommand weekly = weeklyAlarm(VoicePatterns.stripRepeated(VoicePatterns.WAKE_START.matcher(HeardCleanup.tidy(text)).replaceFirst(""), VoiceCommand.POLITE_START));
             if (weekly != null) return weekly;
         }
@@ -64,12 +67,13 @@ final class Understand {
     }
 
     private static final Pattern CALL_TAIL = Pattern.compile("^(.+?)\\s+(?:again|back|once more|one more time|now|right now|immediately|quickly|urgently)$");
+    private static final Pattern DOWNLOAD = Pattern.compile("^(?:please\\s+)?download\\s+(?:the\\s+)?([a-z][a-z0-9 ]{1,25}?)(?:\\s+app)?$");
     private static final Pattern TOLD_TO = Pattern.compile("^(?:him|her|them)\\s+to\\s+(.+)$");
     private static final Pattern FROM_HERE = Pattern.compile("^from\\s+(?:home|here|my location|my current location|current location|my place)\\s+to\\s+(.+)$");
     private static final Pattern SONG_KIND = Pattern.compile("^(?:hindi|telugu|tamil|kannada|malayalam|marathi|bengali|punjabi|gujarati|english|bollywood|tollywood|latest|new|romantic|sad|party|devotional|love|dance|workout|gym|wedding|90s|80s|retro|melody|folk|trending)$");
 
     /** Words that don't belong in a target: "call ravi again" calls "ravi", "telling him to call me" sends "please call me". */
-    private static VoiceCommand tidied(VoiceCommand c) {
+    private static VoiceCommand tidied(VoiceCommand c, String t) {
         Matcher m;
         switch (c.type) {
             case CALL: case WHATSAPP_CALL:
@@ -82,6 +86,10 @@ final class Understand {
                 if ((m = FROM_HERE.matcher(c.target)).matches()) return keep(c, new VoiceCommand(c.type, m.group(1), c.message));
                 if (c.target.matches("(?:inti|intiki|illu|maa inti|naa inti)")) return keep(c, new VoiceCommand(c.type, "home", c.message));
                 return c;
+            case MAP_SEARCH: // "nearest atm kahan hai", "yahan se station kitna door hai"; "how far is the moon" is no trip
+                if (c.target.matches("dir:(?:the\\s+)?(?:moon|sun|mars|venus|jupiter|saturn|stars?|space|pluto|mercury|neptune|uranus)")) return new VoiceCommand(VoiceCommand.Type.UNKNOWN, t);
+                String place = c.target.replaceFirst("\\s+(?:kahan|kaha|kidhar|kithe|ekkada)(?:\\s+(?:hai|he|undi|unnadi))?$", "").replaceFirst("^dir:(?:yahan|idhar|ikkada)\\s+(?:se|nundi)\\s+", "dir:");
+                return place.equals(c.target) || place.isEmpty() || place.equals("dir:") ? c : keep(c, new VoiceCommand(c.type, place, c.message));
             case SEARCH:
                 // "play hindi songs" searches "hindi songs", not the word "hindi"
                 if (c.loose && "youtube".equals(c.target) && SONG_KIND.matcher(c.message).matches()) return keep(c, VoiceCommand.withMessage(c, c.message + " songs"));

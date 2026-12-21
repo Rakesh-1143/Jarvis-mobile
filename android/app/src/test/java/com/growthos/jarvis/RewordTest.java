@@ -146,6 +146,51 @@ public class RewordTest {
         assertEquals("ALARM|05:00|", p("wake me up early tomorrow at 5"));
     }
 
+    @Test public void moreHindi() {
+        assertEquals("CALL|ravi|", p("ravi ko ek call lagao"));
+        assertEquals("SEND_MESSAGE|ravi|kab aa raha hai", p("ravi se pucho kab aa raha hai"));
+        assertEquals("ALARM|06:00|", p("alarm 6 baje ka"));
+        assertEquals("TIMER|300|", p("5 minute ke liye timer"));
+        assertEquals("WEATHER||tomorrow", p("baarish hogi kya kal"));
+        assertEquals("TIME||", p("kitna baja"));
+        assertEquals("MEDIA|next|", p("koi aur gaana chalao"));
+        assertEquals("INFO|moto14:food|pizza", p("pizza mangwao"));
+        assertEquals("BRIEFING||", p("mera din kaisa hai"));
+        assertEquals("CALENDAR|today|", p("calendar dikhao"));
+        assertEquals("MAP_SEARCH|atm|", p("nearest atm kahan hai"));
+        assertEquals("MAP_SEARCH|dir:station|", p("yahan se station kitna door hai"));
+    }
+
+    @Test public void moreTelugu() {
+        assertEquals("CALL|amma|", p("call cheyyi amma ki"));
+        assertEquals("VOLUME|down|", p("volume taggiinchu"));
+        assertEquals("VOLUME|up|", p("sound peddadi cheyyi"));
+        assertEquals("ALARM|07:00|", p("repu 7 ki alarm"));
+        assertEquals("PHOTO|photo|", p("photo teeyandi"));
+        assertEquals("HOME||", p("home screen ki vellu"));
+        assertEquals("DATE||", p("eroju date enti"));
+        assertEquals("WEATHER||", p("vaanalu padathaya"));
+    }
+
+    @Test public void screenAndPhoneExtras() {
+        assertEquals("SCROLL|up|", p("go to the previous page"));
+        assertEquals("REPLY||ok", p("reply to the notification saying ok"));
+        assertEquals("SETTINGS|wifi|", p("what's the wifi password"));
+        assertEquals("SEARCH|play store|instagram", p("download instagram"));
+        assertEquals("MAP_SEARCH|dir:office|", p("any traffic on the way to office"));
+        assertNotEquals(VoiceCommand.Type.SEARCH, VoiceCommand.parse("download the video").type); // no app: not the Play Store
+        assertEquals(VoiceCommand.Type.UNKNOWN, VoiceCommand.parse("play at 2x speed").type); // no song called "at 2x speed"
+        assertEquals("SEARCH|youtube|at my worst", p("play at my worst")); // a song that starts with "at"
+        assertEquals(VoiceCommand.Type.UNKNOWN, VoiceCommand.parse("how far is the moon").type); // a question, not a trip
+    }
+
+    @Test public void callsAndMeetingsAskedAbout() {
+        assertEquals("MISSED_CALLS||", p("did ravi call me"));
+        assertEquals("MISSED_CALLS||", p("ravi ka call aaya tha kya"));
+        assertEquals("CALENDAR|tomorrow|", p("kal ki meeting"));
+        assertEquals("CALENDAR|today|", p("aaj ki meetings"));
+    }
+
     @Test public void questionsStillGoToTheBrain() {
         assertEquals(VoiceCommand.Type.UNKNOWN, VoiceCommand.parse("who is the prime minister of india").type);
         assertEquals(VoiceCommand.Type.UNKNOWN, VoiceCommand.parse("what is the capital of france").type);
