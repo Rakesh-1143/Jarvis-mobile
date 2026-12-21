@@ -60,8 +60,12 @@ enum AiProvider {
     /** True after api.grok.com couldn't be reached (and api.x.ai is used); flips back the same way. */
     private static volatile boolean grokOther;
 
-    /** Switches Grok to xAI's other address (both are xAI's own, so the key never leaves xAI). */
-    static void useOtherGrokAddress() { grokOther = !grokOther; }
+    /**
+     * Moves Grok off the address that just failed, to xAI's other one (both are xAI's own, so the key never leaves
+     * xAI). Named by the address that failed rather than flipped, so two requests failing at once both move to the
+     * other address instead of flipping it back to the one that failed.
+     */
+    static void leaveGrokAddress(String failed) { grokOther = !GROK_OTHER_BASE.equals(failed); }
 
     /** Where the key may go, for the setup screen ("api.grok.com or api.x.ai (both xAI's)"). */
     static String keyHosts(AiProvider p, String host) { return p == GROK ? "api.grok.com or api.x.ai (both xAI's own)" : host; }

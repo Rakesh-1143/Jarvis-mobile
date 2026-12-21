@@ -136,7 +136,8 @@ final class ScreenJobs {
                 final String question = c.target;
                 final String text = ScreenControl.maskForAi(WhatsAppSender.readScreen());
                 java.util.function.Consumer<byte[]> withShot = jpeg -> new Thread(() -> {
-                    String ans = GeminiClient.look(s, question, jpeg, text);
+                    String blind = nothingToSee(jpeg != null && AiRoute.seesImages(s), text);
+                    String ans = blind != null ? blind : GeminiClient.look(s, question, jpeg, text);
                     s.main.post(() -> {
                         if (s.mode != WakeWordService.Mode.RESPONDING || myTurn != s.turn) return;
                         s.say(ans == null ? GeminiClient.problemText() : ans, () -> s.followUp(s.launcherApps()));
@@ -145,6 +146,16 @@ final class ScreenJobs {
                 if (ScreenAgent.seeing(s) && AiRoute.seesImages(s)) ScreenGestures.screenshot(withShot); else withShot.accept(null); // a text-only model: no screenshot to wait for
             }
         }
+    }
+
+    /**
+     * What to say when the AI would get neither a picture nor any text of the screen (a text-only model, or no
+     * screenshot, on a screen with no readable text): asked anyway, it could only guess. Null when there is something
+     * to look at. Plain Java.
+     */
+    static String nothingToSee(boolean picture, String screenText) {
+        if (picture || screenText != null && !screenText.trim().isEmpty()) return null;
+        return "Boss, I can't see this screen: there's no text on it I can read, and no picture of it I can look at.";
     }
 
     void typed(String r, boolean enter) {

@@ -60,22 +60,26 @@ final class ReminderWhen {
         }
         String when = a.replaceFirst("^remind me\\s+", "").replaceFirst("\\s+(?:please|pls|boss|jarvis)$", "").trim();
         if (when.isEmpty()) return null;
-        String at = when.matches("\\d.*") ? "at " + when : when;
+        // Another command ("call mom at 5", "open youtube", "set an alarm"): not an answer to "when?". Nothing is set,
+        // and its words never end up in the reminder ("buy milk call mom").
+        if (AskMissing.bare(when) != null || VoiceCommand.parse(when).type != VoiceCommand.Type.UNKNOWN) return null;
+        // "10 minutes", "an hour", "half an hour": from now.
+        String at = DURATION.matcher(when).matches() ? "in " + when : when.matches("\\d.*") ? "at " + when : when;
         String conn = what[0].matches("to|about|that") ? what[0] : "to";
         String[] english = {"remind me " + when + " " + conn + " " + task, "remind me " + at + " " + conn + " " + task, "remind me " + conn + " " + task + " " + when};
         String[] hindi = {when + " " + task + " yaad dilana", when + " yaad dilana ki " + task};
         boolean hi = what[0].equals("ki") || what[0].isEmpty();
         String[][] order = hi ? new String[][]{hindi, english} : new String[][]{english, hindi};
-        String fallback = null;
+        // Only a reminder of exactly the owner's words: a wording that adds to them or cuts them sets nothing.
         for (String[] list : order)
             for (String cmd : list) {
                 VoiceCommand c = VoiceCommand.parse(cmd);
-                if (!isReminder(c) || c.message.trim().isEmpty()) continue;
-                if (c.message.trim().equals(task)) return cmd;
-                if (fallback == null && c.message.trim().startsWith(task.split(" ")[0])) fallback = cmd;
+                if (isReminder(c) && c.message.trim().equals(task)) return cmd;
             }
-        return fallback;
+        return null;
     }
+
+    private static final Pattern DURATION = Pattern.compile("^(?:\\d+|an?|one|half an?|a half)\\s+(?:minutes?|mins?|hours?|hrs?)$");
 
     private static boolean isReminder(VoiceCommand c) {
         return c.type == VoiceCommand.Type.REMINDER || c.type == VoiceCommand.Type.REMINDER_PLAN;
