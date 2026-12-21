@@ -188,6 +188,15 @@ public final class AgentRules {
         return s.replaceFirst("^(?:hey\\s+)?(?:jarvis|kalki)\\s+", "").replaceFirst("^(?:please|can you|ok|okay)\\s+", "");
     }
 
+    /**
+     * Whether a blind screen tap (the fallback when a node can't be clicked) is safe: something Jarvis may control is
+     * on screen (controlRoot()), and neither the node's app nor the app in front is a money or password app
+     * (WhatsAppSender.blocked(), the same check). Pure.
+     */
+    static boolean tapSafe(boolean nodeOffLimits, boolean frontOffLimits, boolean controllable) {
+        return controllable && !nodeOffLimits && !frontOffLimits;
+    }
+
     // ---------- what the Stop button shows while a job runs ----------
 
     /**

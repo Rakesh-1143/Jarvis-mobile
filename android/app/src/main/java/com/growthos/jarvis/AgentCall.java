@@ -14,7 +14,8 @@ import org.json.JSONObject;
  *  - The request (with its screenshot) is built once for both tries.
  *  - The usual try doesn't repeat what the stream just learned: a model whose free limit is full or that Google
  *    doesn't have is skipped, and a model that was busy or too slow is tried last instead of first.
- *  - A broken or cut-off reply is never acted on: it is asked again at once, instead of a whole new look.
+ *  - A broken or cut-off reply is never acted on: it is asked again at once, instead of a whole new look. A stream
+ *    cut off before any step with an action is streamed once more first (AgentCall.restream), then asked the usual way.
  *  - Room for the reply: the thinking that newer models do counts toward the reply length, and a cut-off reply
  *    would cost a whole extra step.
  * Only used while the owner's own screen job runs; see ScreenAgent. Blocking; call off the main thread.
@@ -39,18 +40,21 @@ final class AgentCall {
         String last = null;
         if (!key.isEmpty() && GeminiClient.online(c)) { // every service streams: Gemini, Claude and the OpenAI-compatible ones
             final boolean[] fired = {false};
-            LiveText out = new LiveText() {
-                @Override synchronized void add(String chunk) {
-                    super.add(chunk);
-                    if (fired[0]) return;
-                    String first = AgentStream.firstStep(text());
-                    if (first != null) { fired[0] = true; early.accept(first); }
-                }
-            };
-            GeminiClient.Streamed s = AiRoute.stream(c, key, body, out, jpeg == null ? STREAM_READ_MS : STREAM_READ_SHOT_MS);
-            String text = out.text();
-            if (fired[0] || (s.got && complete(text))) return text;
-            if (tryOtherFirst(s.code) && AiProvider.currentProvider(c) == AiProvider.GEMINI) last = s.model;
+            for (int attempt = 0; attempt < 2; attempt++) {
+                LiveText out = new LiveText() {
+                    @Override synchronized void add(String chunk) {
+                        super.add(chunk);
+                        if (fired[0]) return;
+                        String first = AgentStream.firstStep(text());
+                        if (first != null) { fired[0] = true; early.accept(first); }
+                    }
+                };
+                GeminiClient.Streamed s = AiRoute.stream(c, key, body, out, jpeg == null ? STREAM_READ_MS : STREAM_READ_SHOT_MS);
+                String text = out.text();
+                if (fired[0] || (s.got && usable(text))) return text;
+                if (tryOtherFirst(s.code) && AiProvider.currentProvider(c) == AiProvider.GEMINI) last = s.model;
+                if (!restream(attempt, s.got, s.code, text)) break;
+            }
         }
         return GeminiClient.generate(c, body, jpeg == null ? 20000 : 25000, jpeg == null ? 40000 : 45000, AgentCall::complete, onWait, last);
     }
@@ -69,6 +73,21 @@ final class AgentCall {
         int a = reply.indexOf('{'), e = reply.lastIndexOf('}');
         if (a < 0 || e <= a) return false;
         try { new JSONObject(reply.substring(a, e + 1)); return true; } catch (Exception ex) { return false; }
+    }
+
+    /** True when the reply holds a whole JSON object with an action to take. */
+    static boolean usable(String reply) {
+        if (!complete(reply)) return false;
+        try { return !new JSONObject(reply.substring(reply.indexOf('{'), reply.lastIndexOf('}') + 1)).optString("action", "").trim().isEmpty(); } catch (Exception ex) { return false; }
+    }
+
+    /**
+     * Whether a streamed reply that was cut off (words arrived, but no whole step with an action) is streamed once
+     * more, so the early first step still works on the second try. Only once, and not after a busy or too-slow
+     * stream, which the usual way handles by starting with another model.
+     */
+    static boolean restream(int attempt, boolean got, int code, String text) {
+        return attempt == 0 && got && !tryOtherFirst(code) && !usable(text);
     }
 
     /** After a stream that failed this way (busy server, too slow), the usual try starts with another model. */
