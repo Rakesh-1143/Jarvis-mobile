@@ -118,6 +118,7 @@ final class Moto14 {
         if (t.contains("alarm")) { String[] a = repeatingAlarm(t); if (a != null) return a; }
         String[] sos = EmergencyDial.parse(t); if (sos != null) return sos; // "call an ambulance", "police ko call karo": the dialer at once
         String[] busy = BusyReply.parse(t); if (busy != null) return busy; // "reject and send a message", "busy hoon bolo"
+        String[] ai = AiVoice.parse(t); if (ai != null) return ai; // "which model are you using", "switch to claude", "gemini use karo"
         String[] lang = AnswerLanguage.parse(t); if (lang != null) return lang; // "speak in hindi", "telugu lo matladu"
         String[] nt = NoTrade.parse(t); if (nt != null) return nt; // "buy 10 reliance shares": refused, the step stays yours
         String[] cb = CallBits.parse(t); if (cb != null) return cb; // "block the last caller", "record this call", "how long has my phone been on"
@@ -183,6 +184,7 @@ final class Moto14 {
         String what = target.substring(7);
         if (what.equals("status")) { s.remember(heard, "phone status " + payload); s.say(PhoneStatus14.answer(s, payload), done); return; }
         if (what.equals("free")) { FreeAnswers.run(s, heard, payload, done); return; }
+        if (what.equals("ai")) { AiVoice.run(s, heard, payload, done); return; }
         if (what.equals("sos")) { EmergencyDial.run(s, heard, payload, done); return; }
         if (what.equals("care")) { CareLine.run(s, heard, done); return; }
         if (what.equals("appupdate")) { AppUpdate.run(s, heard, payload, done); return; }

@@ -88,6 +88,22 @@ final class GeminiClient {
         try { return enc.isEmpty() ? "" : decrypt(enc); } catch (Exception e) { return ""; }
     }
 
+    /** True when a key is saved for this service (nothing is decrypted). */
+    static boolean hasKeyFor(Context c, AiProvider p) {
+        return !c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_ENC + "_" + p.name(), "").isEmpty();
+    }
+
+    /**
+     * Keys saved before each service kept its own (or copied from KALKI's page): the key in use is also kept under its
+     * own service, encrypted the same way, so switching to another key and back needs no new paste.
+     */
+    static void keepActiveKeySlot(Context c) {
+        String active = getKey(c);
+        if (active.isEmpty()) return;
+        AiProvider p = AiProvider.currentProvider(c);
+        if (!active.equals(keyFor(c, p))) rememberKeyFor(c, p, active);
+    }
+
     /** Jarvis setup → Remove AI key: also removed from KALKI's page the next time it is open, so it doesn't come back. */
     static void removeKeyInSetup(Context c) {
         SharedPreferences.Editor e = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit();
@@ -303,13 +319,13 @@ final class GeminiClient {
         switch (p) {
             case NO_KEY: return "Boss, I need your AI key. Paste a key from Gemini, ChatGPT, Claude, Grok or another AI in Jarvis setup, under AI key.";
             case OFFLINE: return "Boss, internet is unavailable.";
-            case BAD_KEY: return "Boss, your " + ai + " key was refused. Please paste a new key in KALKI settings.";
+            case BAD_KEY: return "Boss, your " + ai + " key isn't working: it was refused. Check it in Jarvis setup under AI service.";
             case RATE_LIMIT: return claude ? "Boss, Claude is getting too many requests from your key. Try again in a minute." : "Boss, Gemini's free limit is full for a minute.";
             case DAILY_LIMIT: return claude ? otherProblemText(p, ai) : "Boss, Gemini's free limit for today is used up. It resets tomorrow, or you can paste another key.";
             case TIMEOUT: return "Boss, " + ai + " is too slow right now.";
             case NO_MODEL: return "Boss, " + ai + " has no model for this key right now.";
             case EMPTY: return "Boss, " + ai + " gave no answer.";
-            case NO_CREDIT: return "Boss, your Claude account is out of credit. Add credit in the Anthropic console, or paste another key.";
+            case NO_CREDIT: return "Boss, your Claude key isn't working: the account is out of credit. Add credit, or check it in Jarvis setup under AI service.";
             default: return "Boss, I couldn't reach " + ai + " right now.";
         }
     }
@@ -319,13 +335,13 @@ final class GeminiClient {
         switch (p) {
             case NO_KEY: return problemText(p, AiProvider.GEMINI);
             case OFFLINE: return "Boss, internet is unavailable.";
-            case BAD_KEY: return "Boss, your " + ai + " key was refused. Please paste a new key in Jarvis setup.";
+            case BAD_KEY: return "Boss, your " + ai + " key isn't working: it was refused. Check it in Jarvis setup under AI service.";
             case RATE_LIMIT: return "Boss, " + ai + " is getting too many requests from your key. Try again in a minute.";
             case DAILY_LIMIT: return "Boss, your " + ai + " limit for today is used up. Try again tomorrow, or paste another key.";
             case TIMEOUT: return "Boss, " + ai + " is too slow right now.";
             case NO_MODEL: return "Boss, " + ai + " doesn't have the model picked in Jarvis setup. Pick another model there.";
             case EMPTY: return "Boss, " + ai + " gave no answer.";
-            case NO_CREDIT: return "Boss, your " + ai + " account is out of credit. Add credit with " + ai + ", or paste another key.";
+            case NO_CREDIT: return "Boss, your " + ai + " key isn't working: the account is out of credit. Add credit, or check it in Jarvis setup under AI service.";
             default: return "Boss, I couldn't reach " + ai + " right now.";
         }
     }
@@ -402,6 +418,16 @@ final class GeminiClient {
         if (key.isEmpty()) { lastProblem = Problem.NO_KEY; return null; }
         if (!online(c)) { lastProblem = Problem.OFFLINE; return null; }
         AiProvider.Choice ch = AiProvider.current(c);
+        long started = android.os.SystemClock.elapsedRealtime();
+        String r = generateWith(c, key, ch, body, readMs, budgetMs, check, onWait, last);
+        if (r != null || !AiVoice.tryOther(lastProblem)) return r;
+        // The key itself failed (refused, no credit, limits): ask once with another saved key, and say so (AiVoice).
+        long left = budgetMs - (android.os.SystemClock.elapsedRealtime() - started);
+        return AiVoice.tryBackup(c, ch.provider, lastProblem, body, readMs, Math.max(8000, left), check, onWait);
+    }
+
+    /** One service's attempt (its own key, sent only to its own address); see {@link #generate}. */
+    static String generateWith(Context c, String key, AiProvider.Choice ch, JSONObject body, int readMs, long budgetMs, Check check, WaitListener onWait, String last) {
         lastProvider = ch.provider;
         if (ch.provider != AiProvider.GEMINI) return AiRoute.generateOther(ch, key, body, readMs, budgetMs, check, onWait);
         pinModel(c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(AiProvider.PREF_MODEL + "GEMINI", ""));

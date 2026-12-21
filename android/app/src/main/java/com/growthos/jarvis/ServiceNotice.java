@@ -22,10 +22,17 @@ final class ServiceNotice {
         return new Notification.Builder(s, WakeWordService.CHANNEL).setSmallIcon(R.drawable.kalki_logo)
                 .setContentTitle(paused ? "Jarvis is paused" : "Jarvis is on")
                 .setContentText(text)
+                .setSubText(aiLabel())
                 .setContentIntent(open)
                 .setOngoing(true).setCategory(Notification.CATEGORY_SERVICE).setOnlyAlertOnce(true)
                 .addAction(new Notification.Action.Builder(null, paused ? "Resume" : "Pause 30 min", toggle).build())
                 .addAction(new Notification.Action.Builder(null, "Stop", stop).build()).build();
+    }
+
+    /** "AI: Gemini (your key)", or nothing without a key. */
+    private String aiLabel() {
+        try { return GeminiClient.hasKey(s) ? AiVoice.label(AiProvider.currentProvider(s)) : null; }
+        catch (RuntimeException e) { ErrorLog.ignored("ServiceNotice.aiLabel", e); return null; }
     }
 
     void createChannel() {
