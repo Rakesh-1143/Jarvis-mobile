@@ -96,6 +96,23 @@ Everything below is understood on the phone itself: fast, and it works offline. 
 
 Private things (notes, memory, spending, lists, reminders, routines, messages, calendar) are refused while the phone is locked.
 
+## Screen jobs (the screen agent)
+
+Say "agent ..." or a job with several steps ("open amazon, search shoes and open the first one"). Jarvis reads the screen, asks the AI for one step at a time and does it.
+
+- **Waits for the screen, not the clock:** each step goes on as soon as the screen stops changing (never slower than the old fixed pause).
+- **Opens the app mid-sentence:** "open youtube and ..." opens YouTube while you're still speaking. It only opens the app; nothing is tapped early.
+- **Sees icons:** when buttons have no words, a small screenshot goes with the step, each element's number drawn on it. Screens fully described by text go without one (faster). Turn screenshots off in setup with "Don't send screenshots".
+- **Checks each tap:** the button must still be where it was, saying the same, right before the tap (also after you say yes); a tap that changed nothing makes Jarvis try another way. A tap on a screenshot spot snaps to the button there.
+- **Asks between equals:** two "Like" buttons? Jarvis asks "the first one or the second one?".
+- **Points things out:** the AI can draw a labelled box over an element to show you, without tapping.
+- **Faster:** obvious next steps (tap the search box, then type) come in one AI reply; with a Gemini key the first step starts while the reply is still arriving.
+- **Stop any time:** the red Stop button, "Hey Jarvis", or press **Volume Down twice** quickly. (After updating, Android may need Jarvis control turned off and on once for the volume stop; setup says so.)
+- **Your settings:** steps per job (10/15/25/40) and your own instructions for screen jobs, in setup.
+- **Live mode:** say "start live mode" (or the setup button). Jarvis listens without the wake word and answers questions about the screen; a LIVE button shows while it's on. Tap it, say "stop live mode", or stay quiet for 90 seconds to end it.
+
+Never in banking, UPI, wallet or password apps; sending, paying, deleting and other risky steps always ask first.
+
 ## How Jarvis avoids mistakes
 
 - **The AI's plan is checked before anything happens** (`PlanCheck`). Every time, length of time, percent, amount and

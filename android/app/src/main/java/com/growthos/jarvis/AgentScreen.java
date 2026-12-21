@@ -18,6 +18,7 @@ final class AgentScreen {
         final List<String> labels = new ArrayList<>();
         String text = "";
         final Rect screen = new Rect(); // the whole screen, for spots given in percent
+        int unlabeled; // buttons with no words (icons), which only a screenshot shows
 
         int find(String spoken) {
             String q = AppMatcher.norm(spoken);
@@ -86,6 +87,7 @@ final class AgentScreen {
                 if (label.length() > 80) label = label.substring(0, 80) + "…";
                 s.nodes.add(n);
                 s.labels.add(label);
+                if (label.isEmpty() && kind.equals("button")) s.unlabeled++;
                 int x = screen.width() <= 0 ? 0 : Math.round(100f * (r.centerX() - screen.left) / screen.width());
                 int y = screen.height() <= 0 ? 0 : Math.round(100f * (r.centerY() - screen.top) / screen.height());
                 b.append('[').append(s.nodes.size()).append("] ").append(kind);

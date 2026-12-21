@@ -343,14 +343,20 @@ public final class AssistantSetupActivity extends Activity {
         if (sender) {
             int steps = AgentSettings.maxSteps(this);
             String rules = AgentSettings.rules(this);
+            boolean keys = WhatsAppSender.keysAllowed();
             row("Screen jobs", "Up to " + steps + " steps per job · " + (rules.isEmpty() ? "no instructions of your own" : "your instructions: " + rules)
-                    + " · press Volume Down twice to stop a job", null);
+                    + (keys ? " · press Volume Down twice to stop a job" : " · to stop jobs with Volume Down twice, turn Jarvis control off and on once (Android asks after an update)"), keys);
             button("Steps per job: " + steps + " (tap to change)", v -> { sp.edit().putInt(AgentSettings.KEY_STEPS, AgentSettings.nextSteps(steps)).apply(); render(); });
             button(rules.isEmpty() ? "Add instructions for screen jobs" : "Change instructions for screen jobs", v -> askAgentRules(rules));
             boolean live = LiveMode.isOn();
             row("Live mode", live ? "On · Jarvis listens without the wake word and answers about your screen; ends after 90 seconds of quiet"
                     : "Off · say \"start live mode\" or tap below; your voice goes to speech recognition and each question, with the screen, to your AI", live);
-            button(live ? "Stop live mode" : "Start live mode", v -> { LiveMode.set(!live); render(); });
+            button(live ? "Stop live mode" : "Start live mode", v -> {
+                LiveMode.set(!live);
+                // Starting: Jarvis begins listening at once (as after "Hey Jarvis") and keeps listening while live mode is on.
+                if (!live) try { startActivity(new Intent(this, TalkActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception ex) { ErrorLog.ignored("AssistantSetupActivity.live", ex); }
+                render();
+            });
         }
         row("Wi-Fi, Bluetooth, hotspot, airplane mode by voice", sender ? "Jarvis taps the switch for you (only inside Settings)" : "Needs Jarvis control (below); until then Jarvis opens the page", sender);
         voiceUnlockSection(sender);

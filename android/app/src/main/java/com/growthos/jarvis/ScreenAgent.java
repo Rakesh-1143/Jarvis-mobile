@@ -552,7 +552,11 @@ final class ScreenAgent implements VoiceBus.Handler {
         final String prompt = prompt(j, snap);
         final Context c = WhatsAppSender.service();
         // Sight: a screenshot goes with the step, so Jarvis also sees icons, pictures and buttons without labels.
-        if (c != null && seeing(c)) { ScreenGestures.screenshot(marks(snap), jpeg -> ask(j, snap, prompt, c, jpeg)); return; }
+        String last = j.log.isEmpty() ? "" : j.log.get(j.log.size() - 1);
+        if (c != null && seeing(c) && AgentVision.needsShot(snap.unlabeled, snap.nodes.size(), AgentQueue.lastStepOk(last), j.same, j.goal)) {
+            ScreenGestures.screenshot(marks(snap), jpeg -> ask(j, snap, prompt, c, jpeg));
+            return;
+        }
         ask(j, snap, prompt, c, null);
     }
 
@@ -567,7 +571,8 @@ final class ScreenAgent implements VoiceBus.Handler {
             rects.add(new int[] {r.left, r.top, r.right, r.bottom});
         }
         int slack = Math.round(28 * s.getResources().getDisplayMetrics().density);
-        return TapSnap.nearest(TapSnap.toPixel(px, snap.screen.left, snap.screen.width()), TapSnap.toPixel(py, snap.screen.top, snap.screen.height()), rects, slack);
+        return TapSnap.nearest(TapSnap.toPixel(px, snap.screen.left, snap.screen.width()), TapSnap.toPixel(py, snap.screen.top, snap.screen.height()), rects, slack,
+                TapSnap.maxButtonArea(snap.screen.width(), snap.screen.height()));
     }
 
     /** Each element's place on screen, so its number can be drawn on the screenshot (ScreenMarks). */
