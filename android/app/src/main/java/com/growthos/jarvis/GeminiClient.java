@@ -56,6 +56,7 @@ final class GeminiClient {
         missing.clear();
         MODELS = DEFAULT_MODELS;
         preferred = 0;
+        pinned = ""; // the picked Gemini model goes first again
         discoveredAt = 0;
     }
 
@@ -484,7 +485,7 @@ final class GeminiClient {
             h.setRequestProperty("x-goog-api-key", key);
             if (h.getResponseCode() != 200) return;
             List<String> found = pickModels(new JSONObject(read(h.getInputStream())));
-            if (!found.isEmpty()) { MODELS = found.toArray(new String[0]); preferred = 0; missing.clear(); }
+            if (!found.isEmpty()) { MODELS = found.toArray(new String[0]); preferred = 0; pinned = ""; missing.clear(); }
         } catch (Exception ex) { ErrorLog.ignored("GeminiClient.refreshModels", ex);
         } finally { if (h != null) h.disconnect(); }
     }
