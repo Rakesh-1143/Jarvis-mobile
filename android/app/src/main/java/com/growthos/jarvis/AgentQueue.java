@@ -43,6 +43,19 @@ final class AgentQueue {
                 || l.contains("moved or changed") || l.equals(StepCheck.NO_CHANGE) || l.contains("cannot"));
     }
 
+    /**
+     * A streamed reply's first step is acted on early only when it already says whether it is sensitive (the model may
+     * write "sensitive" after "then"; acting before seeing it could skip the "Shall I?"). Otherwise the whole reply is awaited.
+     */
+    static boolean earlyOk(String first) {
+        try {
+            JSONObject o = new JSONObject(first);
+            return o.has("sensitive") && !o.optString("action", "").trim().isEmpty();
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     /** A planned step runs only when its target's words don't look like send, pay, delete and so on. */
     static boolean mayRun(JSONObject step, String targetLabel) {
         return step != null && !step.optBoolean("sensitive", false) && !AgentRules.sensitive(targetLabel == null ? "" : targetLabel);

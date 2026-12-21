@@ -115,9 +115,14 @@ final class AgentModes {
         if (!reviewed(action) || o.optBoolean("sensitive")) return false;
         int id = o.optInt("id", 0);
         String label = labels != null && id >= 1 && id <= labels.size() ? labels.get(id - 1) : "";
-        if (AgentRules.sensitive(label)) return false; // the usual "Shall I?" comes instead
+        if (askedAnyway(action, label)) return false; // the usual "Shall I?" comes instead
         h.confirm("Next, I'll " + describe(o, AgentRules.redact(label)) + ". Okay, Boss?", go);
         return true;
+    }
+
+    /** True when the step's own "Shall I?" will come anyway: only a tap or press on a send, pay, delete button checks its label. */
+    static boolean askedAnyway(String action, String label) {
+        return ("tap".equals(action) || "long_press".equals(action)) && AgentRules.sensitive(label);
     }
 
     /** The step marked as reviewed, so it isn't asked about twice. */

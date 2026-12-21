@@ -45,4 +45,56 @@ final class TapSnap {
 
     /** Percent of the screen (0-100) to a pixel inside the screen span [start, start + size). */
     static int toPixel(double percent, int start, int size) { return start + (int) Math.round(percent / 100.0 * size); }
+
+    /**
+     * True when the listed element under a spot (the smallest one holding it, any size, tappable or not) reads like
+     * send, pay, delete and the like: a tap there that didn't snap to a button still asks first.
+     */
+    static boolean riskyAt(int x, int y, List<int[]> rects, List<String> labels) {
+        int i = nearest(x, y, rects, 0);
+        return i >= 0 && labels != null && i < labels.size() && AgentRules.sensitive(labels.get(i));
+    }
+
+    /** True when any listed element holding the spot (any size) reads like send, pay, delete: for drags ("slide to pay"). */
+    static boolean anyRiskyAt(int x, int y, List<int[]> rects, List<String> labels) {
+        for (int i = 0; rects != null && labels != null && i < rects.size() && i < labels.size(); i++) {
+            int[] r = rects.get(i);
+            if (r != null && x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3] && AgentRules.sensitive(labels.get(i))) return true;
+        }
+        return false;
+    }
+
+    // ---------- on the phone ----------
+
+    /** The tappable element of the screen at (or within a finger's width of) a spot in percent, or -1. */
+    static int snap(AgentScreen.Snapshot snap, double px, double py) {
+        WhatsAppSender s = WhatsAppSender.service();
+        if (s == null) return -1;
+        int[] size = ScreenGestures.screenSize(s); // the screenshot's space, which the AI's percent refers to
+        List<int[]> rects = new java.util.ArrayList<>();
+        for (android.view.accessibility.AccessibilityNodeInfo n : snap.nodes) {
+            if (!(n.isClickable() || n.isLongClickable() || n.isCheckable() || n.isEditable())) { rects.add(null); continue; }
+            android.graphics.Rect r = new android.graphics.Rect(); n.getBoundsInScreen(r);
+            rects.add(new int[] {r.left, r.top, r.right, r.bottom});
+        }
+        int slack = Math.round(28 * s.getResources().getDisplayMetrics().density);
+        return nearest(toPixel(px, 0, size[0]), toPixel(py, 0, size[1]), rects, slack, maxButtonArea(size[0], size[1]));
+    }
+
+    /** riskyAt for a spot in percent on this snapshot. Without Jarvis control (no screen size) it counts as risky. */
+    static boolean risky(AgentScreen.Snapshot snap, double px, double py) {
+        WhatsAppSender s = WhatsAppSender.service();
+        if (s == null) return true;
+        int[] size = ScreenGestures.screenSize(s);
+        return riskyAt(toPixel(px, 0, size[0]), toPixel(py, 0, size[1]), snap.rects, snap.labels);
+    }
+
+    /** True when a drag starts or ends on an element that reads like send, pay, confirm (asks first). Unknown screen: risky. */
+    static boolean riskyDrag(AgentScreen.Snapshot snap, double x, double y, double x2, double y2) {
+        WhatsAppSender s = WhatsAppSender.service();
+        if (s == null) return true;
+        int[] size = ScreenGestures.screenSize(s);
+        return anyRiskyAt(toPixel(x, 0, size[0]), toPixel(y, 0, size[1]), snap.rects, snap.labels)
+                || anyRiskyAt(toPixel(x2, 0, size[0]), toPixel(y2, 0, size[1]), snap.rects, snap.labels);
+    }
 }
