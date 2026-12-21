@@ -277,7 +277,9 @@ final class Everyday {
     /** {name, words} splits to try, longest name first (at most 3 words of name). Empty when it isn't that kind of sentence. */
     static List<String[]> messageSplits(String t) {
         List<String[]> out = new ArrayList<>();
-        Matcher m = NAME_THEN_TEXT.matcher(t == null ? "" : t.trim());
+        // "jarvis message to amit bring milk", "please text papa i'm coming": the name and the polite start are no part of it.
+        String said = t == null ? "" : VoicePatterns.stripRepeated(VoicePatterns.WAKE_START.matcher(t.trim()).replaceFirst(""), VoiceCommand.POLITE_START);
+        Matcher m = NAME_THEN_TEXT.matcher(said);
         if (!m.matches()) return out;
         // "tell ravi good morning on whatsapp", "send whatsapp message to ravi hello": the app and "message to" are no part of it.
         String rest = SPLIT_APP_END.matcher(SPLIT_LEAD.matcher(m.group(1)).replaceFirst("")).replaceFirst("");
