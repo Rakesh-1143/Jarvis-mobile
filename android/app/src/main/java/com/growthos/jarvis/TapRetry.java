@@ -54,6 +54,14 @@ final class TapRetry {
     /** True when a second press of this button can't undo or double the first (see TWICE_HARMS). */
     static boolean repeatSafe(String label) { return label == null || !TWICE_HARMS.matcher(label).matches(); }
 
+    /**
+     * May the larger button around the element be clicked instead? Not when it asks first (send, pay, delete), is a switch,
+     * or is itself a button a second press undoes or doubles ("Like", "Follow", "Add to cart" around an icon).
+     */
+    static boolean parentSafe(String parentLabel, boolean checkable) {
+        return !checkable && !AgentRules.sensitive(parentLabel == null ? "" : parentLabel) && repeatSafe(parentLabel);
+    }
+
     /** Before the retry, one late look: a screen that changed after all means the first tap worked (slow app or server). */
     static final long LATE_MS = 600;
 
@@ -103,7 +111,7 @@ final class TapRetry {
         AccessibilityNodeInfo parent = upperClickable(node);
         Rect pr = new Rect();
         if (parent != null) parent.getBoundsInScreen(pr);
-        boolean parentOk = parent != null && !AgentRules.sensitive(WhatsAppSender.label(parent)) && !parent.isCheckable()
+        boolean parentOk = parent != null && parentSafe(WhatsAppSender.label(parent), parent.isCheckable())
                 && smallEnough(pr.width(), pr.height(), size[0], size[1]); // a row or card, not the whole screen
         int how = plan(true, checkableUp(node), node.isEditable(), onScreen, parentOk);
         if (how == CENTRE && ScreenGestures.tapAt(percent(r.centerX(), size[0]), percent(r.centerY(), size[1]))) return CENTRE;

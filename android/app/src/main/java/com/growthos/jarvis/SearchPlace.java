@@ -54,11 +54,20 @@ final class SearchPlace {
         return APPS.matcher(w).matches() || AppMatcher.isKnownApp(w);
     }
 
-    /** Are these words an app's name, said after this preposition? */
+    /**
+     * Are these words an app's name, said after this preposition? After "in" / "at" / "from" an installed app counts only
+     * when the words are its whole name: app names are matched loosely, and "weather in delhi" must not search inside
+     * "Delhi Metro Rail", nor "songs in hindi" inside "Hindi Keyboard".
+     */
     static boolean isApp(String words, String prep) {
         if (known(words)) return true;
+        boolean place = prep.equals("in") || prep.equals("at") || prep.equals("from");
         List<AppMatcher.App> apps = installed;
-        if (apps != null) return AppMatcher.match(words, apps) != null;
-        return !prep.equals("in") && !prep.equals("at") && !prep.equals("from");
+        if (apps == null) return !place;
+        AppMatcher.App a = AppMatcher.match(words, apps);
+        return a != null && (!place || squash(a.label).equals(squash(words)));
     }
+
+    /** A name in lower case without spaces or marks: "Jio Cinema" and "JioCinema" are the same name. */
+    private static String squash(String s) { return AppMatcher.norm(s).replaceAll("[^\\p{L}\\p{N}]", ""); }
 }
