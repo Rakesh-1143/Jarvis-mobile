@@ -71,6 +71,7 @@ final class Hinglish {
     private static final Pattern[] NIGHT = dayPartPatterns("(?:raat|rat|night|ratri|raatri|rathri)");
     private static final Pattern ENGLISH_PART = Pattern.compile("\\b" + CLOCK + " (?:in the |at )(morning|afternoon|evening|night)\\b|\\btonight (?:at )?" + CLOCK + "\\b");
     private static final Pattern BAJE = Pattern.compile("\\b(\\d{1,2}(?::\\d{2})?) (?:baje|bajey)\\b");
+    private static final Pattern DAY_AFTER = Pattern.compile("\\b(?:parso|parson|parsoon|parsho)\\b(?=.*\\b(?:\\d|am|pm|alarm|remind|reminder|yaad|meeting)\\b)");
     private static final Pattern TOMORROW = Pattern.compile("\\b(?:repu|kal|kaal)\\b(?=.*\\b(?:\\d|am|pm|alarm|remind|reminder|yaad|briefing|meeting)\\b)");
     private static final Pattern TODAY = Pattern.compile("\\b(?:aaj|ivvala|ivala|ee roju)\\b(?=.*\\b(?:\\d|am|pm|alarm|remind|reminder|yaad)\\b)");
 
@@ -138,6 +139,7 @@ final class Hinglish {
         m.appendTail(b); t = b.toString();
         t = BAJE.matcher(t).replaceAll("$1");
         // Days: "kal" with a time or an alarm word is tomorrow (a command is never about yesterday).
+        t = DAY_AFTER.matcher(t).replaceAll("day after tomorrow"); // "parso 4 baje ..." is the day after tomorrow, never two days ago
         t = TOMORROW.matcher(t).replaceAll("tomorrow");
         t = TODAY.matcher(t).replaceAll("today");
         return SPACES.matcher(t).replaceAll(" ").trim();
@@ -219,7 +221,7 @@ final class Hinglish {
             {"^(in\\s+\\d+\\s+(?:minutes|hours|seconds))\\s+(?:mujhe\\s+|muje\\s+)?(.+?)\\s+(?:ki\\s+|ka\\s+|ke\\s+)?" + REMIND + "$", "remind me $1 to $2"},
             // "5 minute baad yaad dilana paani peena": what to remember after the verb
             {"^(in\\s+\\d+\\s+(?:minutes|hours|seconds))\\s+(?:mujhe\\s+|muje\\s+)?" + REMIND + "\\s+(?:ki\\s+|ke\\s+)?(.+)$", "remind me $1 to $2"},
-            {"^(tomorrow\\s+|today\\s+)?(\\d{1,2}(?::\\d{2})?\\s*(?:am|pm)?)\\s+(?:mujhe\\s+|muje\\s+)?(.+?)\\s+(?:ki\\s+|ka\\s+|ke\\s+)?" + REMIND + "$", "remind me $1at $2 to $3"},
+            {"^(day after tomorrow\\s+|tomorrow\\s+|today\\s+)?(\\d{1,2}(?::\\d{2})?\\s*(?:am|pm)?)\\s+(?:mujhe\\s+|muje\\s+)?(.+?)\\s+(?:ki\\s+|ka\\s+|ke\\s+)?" + REMIND + "$", "remind me $1at $2 to $3"},
             {"^(?:mujhe\\s+|muje\\s+)?(.+?)\\s+(?:ki\\s+|ka\\s+|ke\\s+)?" + REMIND + "\\s+(in\\s+\\d+\\s+(?:minutes|hours|seconds))$", "remind me $2 to $1"},
             {"^(?:mujhe\\s+|muje\\s+)?(tomorrow\\s+|today\\s+)?(\\d{1,2}(?::\\d{2})?\\s*(?:am|pm)?)\\s+(?:mujhe\\s+|muje\\s+)?(?:utha dena|utha do|uthana|jaga dena|jaga do|jagana)$", "wake me up at $2 $1"},
             // Switches
