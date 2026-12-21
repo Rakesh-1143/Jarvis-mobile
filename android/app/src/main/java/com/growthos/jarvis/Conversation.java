@@ -280,7 +280,7 @@ final class Conversation {
             String said = r.isEmpty() ? null : r.get(0);
             String cmd = said == null ? null : WakePhrase.command(said); // "Hey Jarvis, 6 30" answers too
             if (cmd != null && !cmd.isEmpty()) said = cmd;
-            String whole = ListenRecovery.endsFollowUp(said) ? null : AskMissing.complete(kind, said);
+            String whole = ListenRecovery.endsFollowUp(said) ? null : AskMissing.complete(kind, text, said);
             // "hmm", half a word: asked once more. "Never mind", "nahi", silence: ends.
             boolean unclear = said != null && !said.trim().isEmpty() && !ListenRecovery.endsFollowUp(said) && AnswerYesNo.read(said) != AnswerYesNo.Answer.NO
                     && VoiceCommand.parse(said).type == VoiceCommand.Type.UNKNOWN && AskMissing.bare(said) == null;

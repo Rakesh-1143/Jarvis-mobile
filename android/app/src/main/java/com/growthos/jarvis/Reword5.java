@@ -71,11 +71,7 @@ final class Reword5 {
     /** What {@link VoiceCommand#parse} made of {@code text} ({@code c}), made better when a Hindi wording above was read wrongly. */
     static VoiceCommand fix(String text, VoiceCommand c) {
         if (c == null || text == null || BUSY.get()) return c;
-        if (TO_SOMEONE.contains(c.type)) {
-            Matcher my = MY.matcher(c.target.trim());
-            if (my.find() && !c.target.trim().contains(" ko ")) return withTarget(c, c.target.trim().substring(my.end()));
-            return c;
-        }
+        if (TO_SOMEONE.contains(c.type)) return person(c);
         if (c.type != VoiceCommand.Type.UNKNOWN) return c;
         String t = VoicePatterns.stripRepeated(VoicePatterns.WAKE_START.matcher(HeardCleanup.tidy(text)).replaceFirst(""), VoiceCommand.POLITE_START);
         if (t.isEmpty()) return c;
@@ -83,18 +79,27 @@ final class Reword5 {
         try {
             String r = rule(t);
             VoiceCommand v = known(r);
-            if (v != null) return v;
+            if (v != null) return person(v);
             Matcher e = EMPTY_END.matcher(t);
             if (e.matches()) {
                 String shorter = e.group(1);
                 v = known(shorter);
                 if (v == null) v = known(rule(shorter));
-                if (v != null && !KEEP_END.contains(v.type) && v.type != VoiceCommand.Type.OPEN_APP) return v;
+                // "mere papa ko phone karo abhi": the shorter sentence was read while BUSY, so "mere" is taken off here
+                if (v != null && !KEEP_END.contains(v.type) && v.type != VoiceCommand.Type.OPEN_APP) return person(v);
             }
             return c;
         } finally {
             BUSY.set(false);
         }
+    }
+
+    /** A call or message to "mere papa" goes to "papa"; anything else as it is. */
+    private static VoiceCommand person(VoiceCommand c) {
+        if (!TO_SOMEONE.contains(c.type)) return c;
+        Matcher my = MY.matcher(c.target.trim());
+        if (my.find() && !c.target.trim().contains(" ko ")) return withTarget(c, c.target.trim().substring(my.end()));
+        return c;
     }
 
     private static VoiceCommand withTarget(VoiceCommand c, String target) {

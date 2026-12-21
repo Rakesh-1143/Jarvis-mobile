@@ -80,7 +80,7 @@ public class AiProvidersTest {
         assertNull(AiProvider.cleanBaseUrl("https://localhost/v1"));
         assertNull(AiProvider.cleanBaseUrl(""));
         assertEquals("api.example.com", AiProvider.host(new AiProvider.Choice(AiProvider.CUSTOM, "m", "https://api.example.com/v1")));
-        assertEquals("api.x.ai", AiProvider.host(new AiProvider.Choice(AiProvider.GROK, "grok-4.7", "")));
+        assertEquals("api.grok.com", AiProvider.host(new AiProvider.Choice(AiProvider.GROK, "grok-4.7", "")));
         assertEquals("api.groq.com", AiSetupDialogs.hostOf(AiProvider.GROQ.baseUrl));
         assertEquals("wxyz", AiSetupDialogs.tail("xai-abcdefghwxyz"));
         assertEquals("short keys show nothing", "", AiSetupDialogs.tail("abc"));
@@ -117,7 +117,8 @@ public class AiProvidersTest {
         assertEquals("assistant", m.getJSONObject(2).getString("role"));
         assertEquals("Heard: play believer", m.getJSONObject(3).getString("content"));
         assertEquals(0.2, c.getDouble("temperature"), 1e-9);
-        assertEquals(3072, c.getInt("max_tokens"));
+        assertEquals("Grok 4.7 thinks: more room, and a medium effort for a request read deeply", 4096, c.getInt("max_tokens"));
+        assertEquals("medium", c.getString("reasoning_effort"));
         assertFalse(c.has("stream"));
         assertFalse("Jarvis's own markers never go out", c.toString().contains(GeminiClient.DEEP));
     }
@@ -235,7 +236,7 @@ public class AiProvidersTest {
     }
 
     @Test public void warmUpGoesToThePickedService() {
-        assertEquals("https://api.x.ai/v1/models", Speed.warmUrl(new AiProvider.Choice(AiProvider.GROK, "grok-4.7", ""), "g"));
+        assertEquals("https://api.grok.com/v1/models", Speed.warmUrl(new AiProvider.Choice(AiProvider.GROK, "grok-4.7", ""), "g"));
         assertEquals("https://api.anthropic.com/v1/models/claude-haiku-5-5", Speed.warmUrl(new AiProvider.Choice(AiProvider.CLAUDE, "claude-haiku-5-5", ""), "g"));
         assertEquals("https://api.example.com/v1/models", Speed.warmUrl(new AiProvider.Choice(AiProvider.CUSTOM, "m", "https://api.example.com/v1"), "g"));
         assertTrue(Speed.warmUrl(new AiProvider.Choice(AiProvider.GEMINI, "", ""), "gemini-3.6-flash").endsWith("/gemini-3.6-flash"));

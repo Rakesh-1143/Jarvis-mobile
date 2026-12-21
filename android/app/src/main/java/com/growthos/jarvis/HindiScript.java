@@ -19,7 +19,7 @@ final class HindiScript {
 
     /** Command words the owner says, as the parser spells them. */
     private static final Map<String, String> WORDS = new HashMap<>();
-    private static void w(String latin, String... deva) { for (String d : deva) WORDS.put(d, latin); }
+    private static void w(String latin, String... deva) { for (String d : deva) WORDS.put(java.text.Normalizer.normalize(d, java.text.Normalizer.Form.NFC), latin); }
     static {
         // English words written in Devanagari
         w("call", "कॉल", "काल", "कोल"); w("phone", "फोन", "फ़ोन"); w("message", "मैसेज", "मेसेज", "मेसिज"); w("msg", "एमएसजी");
@@ -84,33 +84,61 @@ final class HindiScript {
     /** The words in Latin letters (the same words when there is no Devanagari). */
     static String latin(String s) {
         if (!has(s)) return s;
-        String[] words = tokens(s);
         StringBuilder b = new StringBuilder();
-        for (String w : words) b.append(b.length() == 0 ? "" : " ").append(word(w));
+        for (int[] w : spans(s)) b.append(b.length() == 0 ? "" : " ").append(word(s.substring(w[0], w[1])));
         return b.toString();
     }
 
-    /** Words split at spaces, with the danda and punctuation as spaces. */
-    private static String[] tokens(String s) {
-        return s.replaceAll("[।॥,!?]", " ").trim().split("\\s+");
+    private static boolean devaDigit(char ch) { return ch >= '\u0966' && ch <= '\u096F'; }
+
+    /** A Devanagari letter, sign or vowel mark (not a digit, not the danda). */
+    private static boolean devaLetter(char ch) { return deva(ch) && !devaDigit(ch) && ch != '\u0964' && ch != '\u0965'; }
+
+    /** A digit (either script) or a letter of another script, like the "5" in "5बजे" or the "wifi" in "wifiबंद". */
+    private static boolean plain(char ch) { return devaDigit(ch) || !deva(ch) && Character.isLetterOrDigit(ch); }
+
+    /** Characters that show nothing (zero-width joiners, soft hyphen): some keyboards put them inside Hindi words. */
+    private static boolean invisible(char ch) { return ch == '\u200B' || ch == '\u200C' || ch == '\u200D' || ch == '\u2060' || ch == '\uFEFF' || ch == '\u00AD'; }
+
+    /**
+     * Where each word starts and ends: words are split at spaces, the danda and , ! ?, and where a Devanagari letter
+     * meets a digit or a Latin letter ("५बजे" is "५" and "बजे", so the time stays before "baje"). Whatever lies between
+     * the words of one span of a message (a comma in "1,500") is kept by {@link #original}.
+     */
+    private static java.util.List<int[]> spans(String s) {
+        java.util.List<int[]> out = new java.util.ArrayList<>();
+        int start = -1;
+        char prev = 0;
+        for (int i = 0; i < s.length(); i++) {
+            char ch = s.charAt(i);
+            if (Character.isWhitespace(ch) || Character.isSpaceChar(ch) || ch == '\u0964' || ch == '\u0965' || ch == ',' || ch == '!' || ch == '?') {
+                if (start >= 0) out.add(new int[]{start, i});
+                start = -1;
+                continue;
+            }
+            if (start < 0) start = i;
+            else if (devaLetter(prev) && plain(ch) || plain(prev) && devaLetter(ch)) { out.add(new int[]{start, i}); start = i; }
+            prev = ch;
+        }
+        if (start >= 0) out.add(new int[]{start, s.length()});
+        return out;
     }
 
     /**
      * {@code latinWords}, a part of {@link #latin}(said), in the words the owner said them: "main late hoon" from "पापा को
-     * बोलो मैं लेट हूँ" is "मैं लेट हूँ". The Latin words when they can't be found word for word.
+     * बोलो मैं लेट हूँ" is "मैं लेट हूँ", exactly as said between its first and last word ("1,500" stays "1,500"). The
+     * Latin words when they can't be found word for word.
      */
     static String original(String said, String latinWords) {
         if (!has(said) || latinWords == null || latinWords.trim().isEmpty()) return latinWords;
-        String[] orig = tokens(said), lat = new String[orig.length];
-        for (int i = 0; i < orig.length; i++) lat[i] = word(orig[i]).toLowerCase(java.util.Locale.ROOT);
+        java.util.List<int[]> sp = spans(said);
+        String[] lat = new String[sp.size()];
+        for (int i = 0; i < lat.length; i++) lat[i] = word(said.substring(sp.get(i)[0], sp.get(i)[1])).toLowerCase(java.util.Locale.ROOT);
         String[] want = latinWords.trim().toLowerCase(java.util.Locale.ROOT).split("\\s+");
-        for (int start = orig.length - want.length; start >= 0; start--) {
+        for (int start = lat.length - want.length; start >= 0; start--) {
             boolean same = true;
             for (int k = 0; k < want.length && same; k++) same = lat[start + k].equals(want[k]);
-            if (!same) continue;
-            StringBuilder b = new StringBuilder();
-            for (int k = 0; k < want.length; k++) b.append(k == 0 ? "" : " ").append(orig[start + k]);
-            return b.toString();
+            if (same) return said.substring(sp.get(start)[0], sp.get(start + want.length - 1)[1]);
         }
         return latinWords;
     }
@@ -141,15 +169,28 @@ final class HindiScript {
     /** One word: from the list, else letter by letter; a Latin word or a number stays as it is. */
     static String word(String w) {
         if (!has(w)) return w;
-        String known = WORDS.get(w);
+        StringBuilder clean = new StringBuilder();
+        for (int i = 0; i < w.length(); i++) if (!invisible(w.charAt(i))) clean.append(w.charAt(i));
+        // One form for letters with a dot below ("ज़" as one character or as "ज" and a dot), as in the word list.
+        String n = java.text.Normalizer.normalize(clean, java.text.Normalizer.Form.NFC);
+        String known = WORDS.get(n);
         if (known != null) return known;
-        StringBuilder digits = new StringBuilder();
-        for (int i = 0; i < w.length(); i++) {
-            char ch = w.charAt(i);
-            digits.append(ch >= '०' && ch <= '९' ? (char) ('0' + (ch - '०')) : ch);
+        StringBuilder d = new StringBuilder();
+        for (int i = 0; i < n.length(); i++) {
+            char ch = n.charAt(i);
+            d.append(devaDigit(ch) ? (char) ('0' + (ch - '\u0966')) : ch);
         }
-        String d = digits.toString();
-        return has(d) ? spell(d) : d;
+        // Letter by letter, each Devanagari part where it stands ("बाय-बाय" is "bay-bay", never "baybay-").
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < d.length(); ) {
+            int j = i;
+            boolean dv = deva(d.charAt(i));
+            while (j < d.length() && deva(d.charAt(j)) == dv) j++;
+            String part = d.substring(i, j);
+            b.append(dv ? spell(part) : part);
+            i = j;
+        }
+        return b.toString();
     }
 
     private static final String[] CONS = new String[0x80];

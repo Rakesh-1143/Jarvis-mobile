@@ -11,12 +11,13 @@ import java.util.regex.Pattern;
 final class AskMissing {
     private AskMissing() {}
 
-    enum Kind { ALARM, TIMER, REMINDER, CANCEL_ALARM, LOCATION, NOTE, PLACE }
+    /** REMINDER_WHEN: what to be reminded of was said ("remind me to buy milk"), only the time is missing. */
+    enum Kind { ALARM, TIMER, REMINDER, CANCEL_ALARM, LOCATION, NOTE, PLACE, REMINDER_WHEN }
 
     private static final String END = "(?: (?:please|pls|plz|jarvis|boss|na|yaar|ji))*$";
-    private static final Pattern ALARM = Pattern.compile("^(?:(?:please|jarvis|hey jarvis) )*(?:(?:can you |could you )?(?:set|put|create|make|add|start)(?: me)? (?:an? |the |my )?(?:new )?alarm|alarm (?:laga ?do|laga dena|lagao|laga dijiye|set karo|set kar do|lagana hai|pettu|pettandi|set cheyi|set cheyyi|set chey)|(?:ek )?alarm laga ?do|wake me(?: up)?|mujhe utha (?:dena|do))" + END);
-    private static final Pattern TIMER = Pattern.compile("^(?:(?:please|jarvis|hey jarvis) )*(?:(?:can you |could you )?(?:set|put|create|make|add|start)(?: me)? (?:an? |the |my )?(?:new )?timer|timer (?:set karo|set kar do|laga ?do|laga dena|lagao|chalu karo|start karo|lagana hai|pettu|pettandi|set cheyi|set chey|start cheyi)|(?:ek )?timer laga ?do)" + END);
-    private static final Pattern REMINDER = Pattern.compile("^(?:(?:please|jarvis|hey jarvis) )*(?:remind me|(?:can you |could you )?(?:set|create|make|add)(?: me)? (?:an? |the |my )?(?:new )?reminder|reminder (?:set karo|set kar do|laga ?do|laga dena|lagao|pettu|set cheyi)|yaad dila ?(?:dena|do)|(?:naaku )?gurtu (?:cheyi|cheyyi|chey|cheyandi))" + END);
+    private static final Pattern ALARM = Pattern.compile("^(?:(?:please|jarvis|hey jarvis) )*(?:(?:can you |could you )?(?:set|put|create|make|add|start)(?: me)? (?:an? |the |my )?(?:new )?alarm|alarm (?:laga ?do|laga dena|lagao|laga dijiye|set karo|set kar do|lagana hai|pettu|pettandi|set cheyi|set cheyyi|set chey)|(?:ek )?alarm laga ?do|wake me(?: up)?|mujhe utha (?:dena|do)|(?:i need|i want) (?:an? )?alarm|i want to set an alarm|(?:mujhe |muje )?(?:ek )?alarm (?:lagana hai|set karna hai|chahiye))(?: for(?: me)?)?" + END);
+    private static final Pattern TIMER = Pattern.compile("^(?:(?:please|jarvis|hey jarvis) )*(?:(?:can you |could you )?(?:set|put|create|make|add|start)(?: me)? (?:an? |the |my )?(?:new )?(?:countdown )?timer|timer (?:set karo|set kar do|laga ?do|laga dena|lagao|chalu karo|start karo|lagana hai|pettu|pettandi|set cheyi|set chey|start cheyi)|(?:ek )?timer laga ?do|(?:i need|i want) (?:an? )?timer|i want to set a timer|(?:mujhe |muje )?(?:ek )?timer (?:set karna hai|chahiye))(?: for(?: me)?)?" + END);
+    private static final Pattern REMINDER = Pattern.compile("^(?:(?:please|jarvis|hey jarvis) )*(?:remind me|(?:can you |could you )?(?:set|create|make|add)(?: me)? (?:an? |the |my )?(?:new )?reminder|reminder (?:set karo|set kar do|laga ?do|laga dena|lagao|pettu|set cheyi)|(?:mujhe |muje )?yaad dila ?(?:dena|do)|(?:naaku )?gurtu (?:cheyi|cheyyi|chey|cheyandi))(?: (?:to|about|for|of|that|for me))?" + END);
 
     /**
      * "cancel the alarm", "delete my alarm", "alarm cancel karo", "alarm hatao", "alarm teeseyi": which alarm is not said,
@@ -37,6 +38,12 @@ final class AskMissing {
             + "|(?:show|give|tell)(?: me)? (?:the )?(?:way|route|directions|rasta|raasta)|(?:get|find)(?: me)? (?:the )?(?:directions|route)|directions|navigation|take me there|navigate there|lead the way"
             + "|(?:navigation|directions) (?:start karo|start kar do|chalu karo|chalu kar do|shuru karo|on karo)|(?:rasta|raasta) (?:dikhao|dikha do|batao|bata do)))" + END);
 
+    /** No to "what should I write?": the note is not taken ("nahin", "mat likho", "kuch nahi", "chhodo"). */
+    private static final String NOTE_NO = "(?:no|nahi|nahin|nai|nope|nothing|kuch nahi|kuchh nahi|kuch bhi nahi|cancel|stop|rehne do|chhodo|chodo|jane do|jaane do"
+            + "|mat likho|mat karo|vaddu|leave it|forget it|never mind|nevermind)(?: (?:yaar|boss|jarvis|please))?";
+    /** Nobody, said other ways, after "who should get your location?". */
+    private static final String NO_ONE = "(?:none|no one|noone|nobody|koi nahi|koi bhi nahi|kisi ko nahi|kisi ko bhi nahi|kisi ko mat|kisiko nahi|evariki vaddu|evariki ledu)(?: .*)?";
+
     /** An answer to "who?": one to three plain words, without "to", "with", "ko" or "ki". */
     private static final Pattern WHO = Pattern.compile("^(?:(?:send it |share it |send |share )?(?:to|with) )?([a-z]+(?: [a-z]+){0,2}?)(?: (?:ko|ki|ku|kosam|ke saath|ke sath))?$");
 
@@ -55,8 +62,12 @@ final class AskMissing {
         if (LOCATION.matcher(t).matches()) return Kind.LOCATION;
         if (NOTE.matcher(t).matches()) return Kind.NOTE;
         if (PLACE.matcher(t).matches()) return Kind.PLACE;
+        if (what(t) != null) return Kind.REMINDER_WHEN;
         return null;
     }
+
+    /** {connecting word, what to be reminded of} for a reminder said without its time, or null (see {@link ReminderWhen}). */
+    static String[] what(String t) { return ReminderWhen.what(t); }
 
     /** What Jarvis asks for the missing part. */
     static String question(Kind k) {
@@ -67,6 +78,7 @@ final class AskMissing {
             case LOCATION: return "Who should I send your location to, Boss?";
             case NOTE: return "What should I write in the note, Boss?";
             case PLACE: return "Where to, Boss?";
+            case REMINDER_WHEN: return "When should I remind you, Boss?";
             default: return "When should I remind you, and what about?";
         }
     }
@@ -75,16 +87,26 @@ final class AskMissing {
      * The whole command made from the bare one and the owner's answer: "6 30 am" after an alarm gives
      * "set an alarm for 6 30 am". Null when the answer is empty or itself another bare command (no second question).
      */
-    static String complete(Kind k, String answer) {
+    static String complete(Kind k, String answer) { return complete(k, null, answer); }
+
+    /**
+     * As {@link #complete(Kind, String)}; {@code heard} is the bare command itself, which a reminder that only lacks
+     * its time ("remind me to buy milk") needs: "at 5 pm" then gives "remind me at 5 pm to buy milk".
+     */
+    static String complete(Kind k, String heard, String answer) {
+        if (k == Kind.REMINDER_WHEN) return ReminderWhen.complete(heard == null ? null : what(clean(heard)), answer == null ? null : clean(answer));
         if (k == null || answer == null) return null;
         String a = clean(answer);
         if (a.isEmpty() || bare(a) != null) return null;
         if (k == Kind.CANCEL_ALARM) return cancelAlarm(a);
         if (k == Kind.PLACE) return place(a);
-        if (k == Kind.NOTE) return a.matches("(?:no|nahi|nothing|cancel|stop|rehne do|vaddu|leave it)") ? null : "take a note " + a.replaceFirst("^(?:write|likho|note) ", "");
+        if (k == Kind.NOTE) return a.matches(NOTE_NO) ? null : "take a note " + a.replaceFirst("^(?:write|likho|note) ", "");
         if (k == Kind.LOCATION) {
+            // "nahin", "mat bhejo", "koi nahi", "wait", "call rahul": a no or another command, never a person to send it to.
             java.util.regex.Matcher m = WHO.matcher(a);
-            return m.matches() && !m.group(1).matches("(?:no|nahi|nobody|nothing|cancel|stop|leave it|rehne do|vaddu)(?: .*)?") ? "send my location to " + m.group(1) : null;
+            if (!m.matches() || m.group(1).matches("(?:no|nahi|nobody|nothing|cancel|stop|leave it|rehne do|vaddu)(?: .*)?") || a.matches(NO_ONE)) return null;
+            if (AnswerYesNo.read(a) == AnswerYesNo.Answer.NO || VoiceCommand.parse(a).type != VoiceCommand.Type.UNKNOWN) return null;
+            return "send my location to " + m.group(1);
         }
         // The owner said the whole thing again ("set an alarm for 6"): use it as it is.
         if (a.startsWith("set ") || a.startsWith("remind me") || a.startsWith("wake me")) return a;
