@@ -412,17 +412,14 @@ public final class WhatsAppSender extends AccessibilityService {
         return null;
     }
 
-    /** Short spoken summary of the visible text on screen (no password boxes). */
+    /**
+     * What is on screen, to say aloud: top to bottom by rows, a list row as one sentence, navigation bars and repeats
+     * skipped, password/OTP boxes never read (ScreenReader). Null when no app Jarvis may read is on screen.
+     */
     static String readScreen() {
         WhatsAppSender s = instance;
         if (s == null) return null;
-        AccessibilityNodeInfo root = s.appRoot();
-        if (root == null) return null;
-        List<String> out = new ArrayList<>();
-        collectText(root, out, 0);
-        StringBuilder b = new StringBuilder();
-        for (String t : out) { if (b.length() + t.length() > 600) break; b.append(t).append(". "); }
-        return b.toString().trim();
+        return ScreenReader.read(s.appRoot());
     }
 
     private static void collectText(AccessibilityNodeInfo n, List<String> out, int depth) {

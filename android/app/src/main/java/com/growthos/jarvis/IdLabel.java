@@ -16,7 +16,8 @@ import java.util.Set;
 final class IdLabel {
     private static final Set<String> FILLER = new HashSet<>(Arrays.asList(
             "btn", "button", "iv", "img", "image", "imageview", "view", "layout", "container", "wrapper", "holder", "root", "id",
-            "ib", "imagebutton", "fab", "tv", "txt", "text", "textview", "ic", "item", "widget", "frame", "content", "main", "custom"));
+            "ib", "imagebutton", "fab", "tv", "txt", "text", "textview", "ic", "item", "widget", "frame", "content", "main", "custom",
+            "et", "edt", "edittext", "input", "field"));
 
     private IdLabel() { }
 
