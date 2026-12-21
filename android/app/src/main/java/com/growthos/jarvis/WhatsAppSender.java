@@ -565,6 +565,9 @@ public final class WhatsAppSender extends AccessibilityService {
         AccessibilityNodeInfo t = n;
         while (t != null && !t.isClickable()) t = t.getParent();
         if (t != null && t.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true;
+        AccessibilityNodeInfo front = s.getRootInActiveWindow(); // a blind tap lands on whatever app is in front
+        CharSequence nodePkg = n.getPackageName();
+        if (!AgentRules.tapSafe(nodePkg != null && blocked(nodePkg), front != null && blocked(front.getPackageName()), s.appRoot() != null)) return false; // never over a money or password app
         Rect r = new Rect(); n.getBoundsInScreen(r);
         if (r.isEmpty()) return false;
         Path p = new Path(); p.moveTo(r.centerX(), r.centerY());

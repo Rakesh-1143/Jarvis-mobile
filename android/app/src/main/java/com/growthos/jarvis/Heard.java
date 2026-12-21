@@ -36,7 +36,8 @@ final class Heard {
             {"spotty fy|spot ify", "spotify"},
             // timers and alarms
             {"set a time for|set the time for|set timer of|set a timer of", "set a timer for"},
-            {"a lamb|alarum", "alarm"},
+            {"a lamb|alarum|allarm|alaram|alaarm|aalarm|allaram", "alarm"},
+            {"(?:remainder|remainders|reminer|remindar)(?!\\s+(?:of|when|after|is|left|in\\s+division))", "reminder"}, // "the remainder of 10 by 3" stays maths
             {"minits|minuts|mints", "minutes"},
     };
     private static final Pattern[] PATTERNS = new Pattern[FIXES.length];
