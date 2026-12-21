@@ -296,7 +296,7 @@ public final class AssistantSetupActivity extends Activity {
         AiProvider.Choice aiChoice = ai ? AiProvider.current(this) : null;
         row("AI service and key (your own: Gemini, ChatGPT, Claude, Grok, OpenRouter, Groq, DeepSeek, Mistral or another)", ai
                 ? aiChoice.provider.title + " · model " + (aiChoice.provider == AiProvider.GEMINI && aiChoice.model.equals(aiChoice.provider.defaultModel()) ? "automatic (newest Flash first)" : aiChoice.model)
-                        + " · key saved encrypted on this phone; only your words (and a screenshot for screen jobs) go to " + AiProvider.host(aiChoice)
+                        + " · key saved encrypted on this phone; only your words (and a screenshot for screen jobs) go to " + AiProvider.keyHosts(aiChoice.provider, AiProvider.host(aiChoice))
                 : "No key yet · pick an AI and paste your own key so Jarvis understands anything you say. You pay your AI provider directly; KALKI never sees the key.", ai);
         button(ai ? "Change AI service" : "Choose AI and paste key", v -> AiSetupDialogs.chooseService(this, this::render));
         if (ai) button("Change " + aiChoice.provider.label + " model", v -> AiSetupDialogs.chooseModel(this, aiChoice.provider, this::render));

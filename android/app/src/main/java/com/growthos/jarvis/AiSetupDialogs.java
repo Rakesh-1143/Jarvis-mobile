@@ -88,7 +88,7 @@ final class AiSetupDialogs {
         EditText box = box(a, p.keyHint, true);
         String where = p == AiProvider.CUSTOM && newBase != null ? newBase : p == AiProvider.CUSTOM ? a.getSharedPreferences(GeminiClient.PREFS, Activity.MODE_PRIVATE).getString(AiProvider.PREF_BASE, "") : p.baseUrl;
         new AlertDialog.Builder(a).setTitle("Your " + p.label + " key")
-                .setMessage("Get a key: " + p.keyWhere + "\n\nThe key stays on this phone, encrypted, and is sent only to " + hostOf(where) + "."
+                .setMessage("Get a key: " + p.keyWhere + "\n\nThe key stays on this phone, encrypted, and is sent only to " + AiProvider.keyHosts(p, hostOf(where)) + "."
                         + (canKeep ? "\n\nLeave empty to use your saved " + p.label + " key (…" + tail(saved) + ")." : ""))
                 .setView(box)
                 .setPositiveButton("Save", (d, w) -> {

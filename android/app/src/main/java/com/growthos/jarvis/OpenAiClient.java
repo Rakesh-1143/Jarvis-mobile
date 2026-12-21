@@ -77,17 +77,88 @@ final class OpenAiClient {
         out.put("messages", messages);
 
         int visible = cfg == null ? 1024 : cfg.optInt("maxOutputTokens", 1024);
-        // Newer models think before answering, and thinking counts toward the limit: leave room above the reply.
-        int room = Math.max(2048, visible * 3);
+        Think think = think(o.provider, o.model);
+        boolean deep = GeminiClient.deep(g);
+        // Newer models think before answering, and thinking counts toward the limit: leave room above the reply, more
+        // for a model that always thinks (a reply cut off while thinking has no words at all). A cap costs no time.
+        int room = think == Think.NONE ? Math.max(2048, visible * 3) : Math.max(4096, visible * 4);
         if (o.cap > 0) room = Math.min(room, o.cap);
-        boolean openai = o.provider == AiProvider.OPENAI;
-        String lengthField = (openai && !o.drop.contains("max_completion_tokens")) || o.drop.contains("max_tokens") ? "max_completion_tokens" : "max_tokens";
+        // OpenAI's own service and its reasoning models elsewhere (an own address such as Azure) take only
+        // max_completion_tokens; every other service takes max_tokens.
+        boolean newField = o.provider == AiProvider.OPENAI || think == Think.OPENAI;
+        String lengthField = (newField && !o.drop.contains("max_completion_tokens")) || o.drop.contains("max_tokens") ? "max_completion_tokens" : "max_tokens";
         // Both length settings refused: the service's own limit applies.
         if (!(o.drop.contains("max_tokens") && o.drop.contains("max_completion_tokens"))) out.put(lengthField, room);
-        if (openai && !o.drop.contains("reasoning_effort")) out.put("reasoning_effort", GeminiClient.deep(g) ? "medium" : "low"); // a voice reply must be quick
-        if (!openai && cfg != null && cfg.has("temperature") && !o.drop.contains("temperature")) out.put("temperature", cfg.optDouble("temperature", 0.3));
+        // A voice reply must be quick: models that think get the lowest effort that still reads requests well.
+        String effort = effort(think, o.provider, o.model, deep);
+        if (think == Think.ROUTER && !o.drop.contains("reasoning")) out.put("reasoning", new JSONObject().put("effort", effort));
+        else if (effort != null && !o.drop.contains("reasoning_effort")) out.put("reasoning_effort", effort);
+        // OpenAI's reasoning models refuse any temperature but the default.
+        if (think != Think.OPENAI && cfg != null && cfg.has("temperature") && !o.drop.contains("temperature")) out.put("temperature", cfg.optDouble("temperature", 0.3));
         if (o.stream) out.put("stream", true);
         return out;
+    }
+
+    /**
+     * How a model thinks, which decides the request's settings. OPENAI: OpenAI's reasoning models (o-series, gpt-5 and
+     * newer; also on an own address): max_completion_tokens and reasoning_effort, no temperature. EFFORT: thinks by
+     * default and takes reasoning_effort (Grok 4.5 and newer, which think at "high" unless told; DeepSeek, which thinks
+     * at "high" unless told; gpt-oss on Groq). ROUTER: OpenRouter's own "reasoning" setting, which it passes to models
+     * that think and ignores for the rest. NONE: none of these. Plain Java.
+     */
+    enum Think { NONE, OPENAI, EFFORT, ROUTER }
+
+    static Think think(AiProvider p, String model) {
+        String m = bare(model);
+        switch (p) {
+            case OPENAI: case CUSTOM: return openAiReasoner(m) ? Think.OPENAI : Think.NONE;
+            case GROK: return grokThinks(m) ? Think.EFFORT : Think.NONE;
+            case DEEPSEEK: return m.startsWith("deepseek-chat") ? Think.NONE : Think.EFFORT; // deepseek-chat: the old name for not thinking
+            case GROQ: return m.startsWith("gpt-oss") ? Think.EFFORT : Think.NONE;
+            case OPENROUTER: return Think.ROUTER;
+            default: return Think.NONE;
+        }
+    }
+
+    /** The model's own name, without a service's "vendor/" part, in lower case. */
+    static String bare(String model) {
+        String m = model == null ? "" : model.trim().toLowerCase(Locale.ROOT);
+        return m.substring(m.lastIndexOf('/') + 1);
+    }
+
+    private static final java.util.regex.Pattern GPT = java.util.regex.Pattern.compile("gpt-(\\d+).*");
+    private static final java.util.regex.Pattern GROK = java.util.regex.Pattern.compile("grok-(\\d+)(?:\\.(\\d+))?");
+
+    /** OpenAI's reasoning models: o1, o3, o4-mini, …, and gpt-5 and newer (not the "-chat" ones, which don't reason). */
+    static boolean openAiReasoner(String bare) {
+        if (bare.matches("o\\d+.*")) return true;
+        java.util.regex.Matcher m = GPT.matcher(bare);
+        if (!m.matches() || bare.contains("-chat")) return false;
+        try { return Integer.parseInt(m.group(1)) >= 5; } catch (NumberFormatException e) { return false; }
+    }
+
+    /** Grok models that take reasoning_effort: grok-3-mini, and grok-4.5 and newer ("grok-4.7", "grok-5"). */
+    static boolean grokThinks(String bare) {
+        if (bare.startsWith("grok-3-mini")) return true;
+        java.util.regex.Matcher m = GROK.matcher(bare);
+        if (!m.lookingAt()) return false;
+        // "grok-4-0709" and "grok-4-1-fast" (dashes, older) count as 4.0.
+        try {
+            int major = Integer.parseInt(m.group(1)), minor = m.group(2) == null ? 0 : Integer.parseInt(m.group(2));
+            return major > 4 || (major == 4 && minor >= 5);
+        } catch (NumberFormatException e) { return false; }
+    }
+
+    /** The effort to ask for, in each service's own words, or null to send none. */
+    static String effort(Think think, AiProvider p, String model, boolean deep) {
+        switch (think) {
+            case OPENAI: case ROUTER: return deep ? "medium" : "low";
+            case EFFORT:
+                if (p == AiProvider.DEEPSEEK) return deep ? "high" : "low"; // DeepSeek takes low, high or max
+                if (bare(model).startsWith("grok-3-mini")) return deep ? "high" : "low"; // grok-3-mini takes low or high
+                return deep ? "medium" : "low";
+            default: return null;
+        }
     }
 
     private static void add(StringBuilder b, String t) { if (t != null && !t.isEmpty()) b.append(b.length() > 0 ? "\n" : "").append(t); }
@@ -200,15 +271,27 @@ final class OpenAiClient {
         if (code != 400 && code != 422) return null;
         String b = body == null ? "" : body.toLowerCase(Locale.ROOT);
         if (!(b.contains("unsupported") || b.contains("not supported") || b.contains("unrecognized") || b.contains("unknown") || b.contains("extra") || b.contains("invalid"))) return null;
+        // "'max_tokens' is not supported. Use 'max_completion_tokens' instead": the setting named first is the refused one.
+        // A setting in quotes counts first ("Argument not supported: `reasoning_effort`"), so a plain word in the
+        // message ("reasoning models don't take 'temperature'") isn't taken for the setting; "reasoning" (OpenRouter's
+        // own setting) counts only in quotes, as the word alone is common in these messages.
         String found = null;
         int at = Integer.MAX_VALUE;
-        // "'max_tokens' is not supported. Use 'max_completion_tokens' instead": the setting named first is the refused one.
-        for (String s : new String[]{"max_completion_tokens", "max_tokens", "reasoning_effort", "temperature"}) {
+        for (String s : SETTINGS) {
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("['\"`]" + s + "['\"`\\\\]").matcher(b);
+            if (m.find() && m.start() < at) { at = m.start(); found = s; }
+        }
+        if (found != null) return found;
+        for (String s : SETTINGS) {
+            if (s.equals("reasoning")) continue;
             int i = b.indexOf(s);
             if (i >= 0 && i < at) { at = i; found = s; }
         }
         return found;
     }
+
+    /** Request settings that can be left out when refused; a longer name before one it contains, which wins a tie. */
+    private static final String[] SETTINGS = {"max_completion_tokens", "max_tokens", "reasoning_effort", "reasoning", "temperature"};
 
     /**
      * True when a refused request says the model can't take pictures: a 400 that names pictures, or OpenRouter's 404
@@ -282,7 +365,22 @@ final class OpenAiClient {
         return false;
     }
 
-    static final class Reply { int code = -1; String body = ""; long retryAfterMs = -1; }
+    static final class Reply { int code = -1; String body = ""; long retryAfterMs = -1; boolean unreachable; }
+
+    /** One id for this run of the app, so xAI sends a conversation's requests to the server that has its start cached. */
+    private static final String GROK_CONVERSATION = java.util.UUID.randomUUID().toString();
+
+    /**
+     * True when Grok's address should be switched to xAI's other one (api.grok.com and api.x.ai are both xAI's): the
+     * host couldn't be found or reached, or it answered with a redirect, which is never followed with the key. Plain Java.
+     */
+    static boolean otherGrokAddress(AiProvider p, int code, boolean unreachable) {
+        return p == AiProvider.GROK && (unreachable || (code >= 300 && code < 400) || code == 421);
+    }
+
+    private static boolean unreachable(Exception e) {
+        return e instanceof java.net.UnknownHostException || e instanceof java.net.ConnectException || e instanceof java.net.NoRouteToHostException;
+    }
 
     private static HttpURLConnection open(AiProvider.Choice ch, String key, JSONObject body, int readMs) throws Exception {
         HttpURLConnection h = (HttpURLConnection) new URL(ch.base() + "/chat/completions").openConnection();
@@ -292,6 +390,7 @@ final class OpenAiClient {
         h.setRequestProperty("Content-Type", "application/json");
         h.setRequestProperty("Authorization", "Bearer " + key);
         if (body.optBoolean("stream", false)) h.setRequestProperty("Accept", "text/event-stream");
+        if (ch.provider == AiProvider.GROK) h.setRequestProperty("x-grok-conv-id", GROK_CONVERSATION); // a random id, nothing about the owner
         try (OutputStream o = h.getOutputStream()) { o.write(body.toString().getBytes(StandardCharsets.UTF_8)); }
         return h;
     }
@@ -310,6 +409,7 @@ final class OpenAiClient {
             r.code = -2;
         } catch (Exception e) {
             r.code = -1;
+            r.unreachable = unreachable(e);
         } finally {
             // A reply read to the end keeps the connection open for the next request; only a failed one is dropped.
             if (h != null && r.code < 0) h.disconnect();
@@ -327,6 +427,7 @@ final class OpenAiClient {
         GeminiClient.Problem worst = GeminiClient.Problem.BUSY;
         String[] ms = models(ch.provider, ch.model);
         int mi = 0, fixes = 0;
+        boolean fellBack = false, moved = false;
         for (int attempt = 0; attempt < 3 && mi < ms.length; attempt++) {
             long now = android.os.SystemClock.elapsedRealtime();
             if (now > deadline - 1500) break;
@@ -343,9 +444,12 @@ final class OpenAiClient {
                 worst = GeminiClient.Problem.EMPTY;
                 continue;
             }
+            if (!moved && otherGrokAddress(ch.provider, r.code, r.unreachable)) { moved = true; AiProvider.useOtherGrokAddress(); attempt--; continue; }
             if (fixes < 4 && adapt(ch, model, r.code, r.body, o.images)) { fixes++; attempt--; continue; }
             GeminiClient.Problem p = problemFor(r.code, r.body);
             if (p == GeminiClient.Problem.NO_MODEL && mi + 1 < ms.length) { mi++; attempt--; continue; }
+            // Too many requests, too slow or busy: the service's other model is asked once, at once, instead of waiting.
+            if (!fellBack && mi + 1 < ms.length && AiRoute.fallsBack(p, r.code)) { fellBack = true; mi++; if (p != null) worst = p; continue; }
             if (p != null && p != GeminiClient.Problem.RATE_LIMIT && p != GeminiClient.Problem.TIMEOUT) { GeminiClient.lastProblem = p; return null; }
             if (p != null) worst = p;
             long wait = r.retryAfterMs > 0 ? r.retryAfterMs : 1500L * (attempt + 1);
@@ -366,37 +470,49 @@ final class OpenAiClient {
     static GeminiClient.Streamed stream(AiProvider.Choice ch, String key, JSONObject gemini, LiveText out, int readMs) {
         GeminiClient.Streamed res = new GeminiClient.Streamed();
         res.model = ch.model.isEmpty() ? ch.provider.defaultModel() : ch.model;
-        HttpURLConnection h = null;
-        boolean failed = true;
-        try {
-            Opts o = opts(ch, res.model, true);
-            h = open(ch, key, fromGemini(gemini, o), readMs);
-            res.code = h.getResponseCode();
-            if (res.code != 200) {
-                adapt(ch, res.model, res.code, read(h.getErrorStream()), o.images);
+        // A request refused for a setting or a picture the model doesn't take (or Grok's address moved) is streamed
+        // once more without it, so the screen agent's early first step still works on this step.
+        for (int tries = 0; tries < 2; tries++) {
+            HttpURLConnection h = null;
+            boolean failed = true, again = false;
+            res.code = -1;
+            try {
+                Opts o = opts(ch, res.model, true);
+                h = open(ch, key, fromGemini(gemini, o), readMs);
+                res.code = h.getResponseCode();
+                if (res.code != 200) {
+                    String err = read(h.getErrorStream());
+                    failed = false;
+                    if (otherGrokAddress(ch.provider, res.code, false)) { AiProvider.useOtherGrokAddress(); again = true; }
+                    else again = adapt(ch, res.model, res.code, err, o.images);
+                    if (again && tries == 0 && !out.cancelled()) continue;
+                    return res;
+                }
+                try (java.io.BufferedReader in = new java.io.BufferedReader(new java.io.InputStreamReader(h.getInputStream(), StandardCharsets.UTF_8))) {
+                    for (String line; (line = in.readLine()) != null; ) {
+                        if (out.cancelled()) { res.got = true; return res; }
+                        if (!line.startsWith("data:")) continue; // comments (": keep-alive") and event names
+                        String data = line.substring(5).trim();
+                        if (data.equals("[DONE]")) break;
+                        if (streamedError(data)) { res.code = 500; break; }
+                        String piece = streamedText(data);
+                        if (!piece.isEmpty()) { out.add(piece); res.got = true; }
+                    }
+                }
+                Speed.lastNetAt = android.os.SystemClock.elapsedRealtime();
                 failed = false;
                 return res;
+            } catch (java.net.SocketTimeoutException e) {
+                res.code = -2;
+                return res;
+            } catch (Exception e) {
+                res.code = -1;
+                ErrorLog.ignored("OpenAiClient.stream", e);
+                if (tries == 0 && otherGrokAddress(ch.provider, -1, unreachable(e))) { AiProvider.useOtherGrokAddress(); continue; }
+                return res;
+            } finally {
+                if (h != null && (failed || out.cancelled())) h.disconnect();
             }
-            try (java.io.BufferedReader in = new java.io.BufferedReader(new java.io.InputStreamReader(h.getInputStream(), StandardCharsets.UTF_8))) {
-                for (String line; (line = in.readLine()) != null; ) {
-                    if (out.cancelled()) { res.got = true; return res; }
-                    if (!line.startsWith("data:")) continue; // comments (": keep-alive") and event names
-                    String data = line.substring(5).trim();
-                    if (data.equals("[DONE]")) break;
-                    if (streamedError(data)) { res.code = 500; break; }
-                    String piece = streamedText(data);
-                    if (!piece.isEmpty()) { out.add(piece); res.got = true; }
-                }
-            }
-            Speed.lastNetAt = android.os.SystemClock.elapsedRealtime();
-            failed = false;
-        } catch (java.net.SocketTimeoutException e) {
-            res.code = -2;
-        } catch (Exception e) {
-            res.code = -1;
-            ErrorLog.ignored("OpenAiClient.stream", e);
-        } finally {
-            if (h != null && (failed || out.cancelled())) h.disconnect();
         }
         return res;
     }

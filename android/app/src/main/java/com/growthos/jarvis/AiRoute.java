@@ -18,6 +18,17 @@ final class AiRoute {
     }
 
     /**
+     * True when a failed request is worth asking once of the service's other model (the fallback: its default when the
+     * owner picked another one), at once rather than after a wait: too many requests or the day's limit (each model has
+     * its own), too slow, or the server busy. A refused key, no credit or a request the service won't take fail the
+     * same on any model; a lost connection is the phone's, not the model's. Plain Java.
+     */
+    static boolean fallsBack(GeminiClient.Problem p, int code) {
+        if (p == null) return code >= 500;
+        return p == GeminiClient.Problem.RATE_LIMIT || p == GeminiClient.Problem.DAILY_LIMIT || p == GeminiClient.Problem.TIMEOUT;
+    }
+
+    /**
      * True when the picked model can see a screenshot. A text-only model gets none: taking one is wasted work, and the
      * screen agent's "a screenshot is attached" note would invite it to guess spots on a picture it never saw.
      */
