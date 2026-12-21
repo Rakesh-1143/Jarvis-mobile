@@ -213,6 +213,27 @@ enum AiProvider {
         cached = null;
     }
 
+    /** The choice for this service with its own address and saved model (a backup key, used without switching). */
+    static Choice choiceFor(Context c, AiProvider p) {
+        SharedPreferences sp = c.getSharedPreferences(GeminiClient.PREFS, Context.MODE_PRIVATE);
+        String model = sp.getString(PREF_MODEL + p.name(), "");
+        return new Choice(p, model.isEmpty() ? p.defaultModel() : model, p == CUSTOM ? sp.getString(PREF_BASE, "") : p.baseUrl);
+    }
+
+    /**
+     * Voice: "switch to Claude". Uses the key saved for that service (it keeps its own model); false when none is
+     * saved or it doesn't fit the service. The key in use stays saved under its own service, to switch back.
+     */
+    static boolean switchTo(Context c, AiProvider p) {
+        GeminiClient.keepActiveKeySlot(c);
+        String key = GeminiClient.keyFor(c, p);
+        if (key.isEmpty() || !fits(key, p)) return false;
+        if (p == CUSTOM && c.getSharedPreferences(GeminiClient.PREFS, Context.MODE_PRIVATE).getString(PREF_BASE, "").isEmpty()) return false;
+        GeminiClient.saveKeyInSetup(c, key);
+        choose(c, p, key);
+        return true;
+    }
+
     static void forget() { cached = null; }
 
     /**
