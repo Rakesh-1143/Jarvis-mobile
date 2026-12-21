@@ -23,6 +23,9 @@ final class ClaudeClient {
     /** Refused requests are retried by Anthropic on a model picked for that kind of refusal. */
     static final String FALLBACK_BETA = "server-side-fallback-2026-07-01";
 
+    /** A system prompt at least this long (about 512 tokens, the smallest that current models cache) gets a cache mark. */
+    static final int CACHE_SYSTEM_CHARS = 2000;
+
     private ClaudeClient() {}
 
     static boolean isClaudeKey(String key) { return key != null && key.trim().startsWith("sk-ant-"); }
@@ -50,7 +53,14 @@ final class ClaudeClient {
         if (sp != null) for (int i = 0; i < sp.length(); i++) { String t = sp.getJSONObject(i).optString("text", ""); if (!t.isEmpty()) sys.append(sys.length() > 0 ? "\n" : "").append(t); }
         JSONObject cfg = g.optJSONObject("generationConfig");
         if (cfg != null && "application/json".equals(cfg.optString("responseMimeType"))) sys.append(sys.length() > 0 ? "\n" : "").append("Reply with only the JSON object: no other words and no code fences.");
-        if (sys.length() > 0) out.put("system", sys.toString());
+        if (sys.length() >= CACHE_SYSTEM_CHARS && g.optJSONArray("tools") == null) {
+            // Speed: a long, steady system prompt (the screen agent's rules) gets its own cache mark, so each step reads it
+            // back instead of again. The request-wide mark below lands after the step's own words, which change every
+            // step, so on its own it would only ever write. Too short a prompt is simply not cached (no error). Left out
+            // beside web search, which places cache marks of its own.
+            out.put("system", new JSONArray().put(new JSONObject().put("type", "text").put("text", sys.toString())
+                    .put("cache_control", new JSONObject().put("type", "ephemeral"))));
+        } else if (sys.length() > 0) out.put("system", sys.toString());
 
         JSONArray messages = new JSONArray();
         JSONArray contents = g.optJSONArray("contents");
