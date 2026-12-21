@@ -41,14 +41,7 @@ final class AgentCall {
         if (!key.isEmpty() && GeminiClient.online(c)) { // every service streams: Gemini, Claude and the OpenAI-compatible ones
             final boolean[] fired = {false};
             for (int attempt = 0; attempt < 2; attempt++) {
-                LiveText out = new LiveText() {
-                    @Override synchronized void add(String chunk) {
-                        super.add(chunk);
-                        if (fired[0]) return;
-                        String first = AgentStream.firstStep(text());
-                        if (first != null) { fired[0] = true; early.accept(first); }
-                    }
-                };
+                LiveText out = earlyText(fired, early);
                 GeminiClient.Streamed s = AiRoute.stream(c, key, body, out, jpeg == null ? STREAM_READ_MS : STREAM_READ_SHOT_MS);
                 String text = out.text();
                 if (fired[0] || (s.got && usable(text))) return text;
@@ -57,6 +50,22 @@ final class AgentCall {
             }
         }
         return GeminiClient.generate(c, body, jpeg == null ? 20000 : 25000, jpeg == null ? 40000 : 45000, AgentCall::complete, onWait, last);
+    }
+
+    /**
+     * The stream's text, handing early the first step once it has fully arrived. fired is set only when that step will
+     * really be acted on (AgentQueue.earlyOk, the caller's own test): a step the caller turns down must not count as
+     * acted on, or a reply cut off after it would be used as it is instead of being asked again.
+     */
+    static LiveText earlyText(boolean[] fired, Consumer<String> early) {
+        return new LiveText() {
+            @Override synchronized void add(String chunk) {
+                super.add(chunk);
+                if (fired[0] || early == null) return;
+                String first = AgentStream.firstStep(text());
+                if (first != null && AgentQueue.earlyOk(first)) { fired[0] = true; early.accept(first); }
+            }
+        };
     }
 
     /** The request: the agent's rules, the screen (and screenshot), JSON only, short and steady replies. */

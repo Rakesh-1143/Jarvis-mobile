@@ -42,6 +42,14 @@ final class ShotWork {
         return new int[] {Math.max(1, (int) Math.round(srcW * f)), Math.max(1, (int) Math.round(srcH * f))};
     }
 
+    /**
+     * The picture to hand over once it is made (on the main thread): null when there is none, or when the screen is no
+     * longer safe to show (a money or password app or a password box came up while the picture was made). Pure.
+     */
+    static byte[] deliver(byte[] jpeg, java.util.function.BooleanSupplier stillAllowed) {
+        return jpeg != null && stillAllowed.getAsBoolean() ? jpeg : null;
+    }
+
     /** JPEG bytes of the bitmap, reusing one buffer. Call only on the shot thread. */
     static byte[] jpeg(android.graphics.Bitmap b, int quality) {
         if (buf == null) buf = new ByteArrayOutputStream(128 * 1024);

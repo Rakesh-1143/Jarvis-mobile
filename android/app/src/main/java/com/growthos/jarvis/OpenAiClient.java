@@ -249,6 +249,12 @@ final class OpenAiClient {
         return d.isEmpty() || d.equals(chosen) ? new String[]{chosen} : new String[]{chosen, d};
     }
 
+    /** True when the model in use takes pictures: not a text-only model, and not one that refused a picture before. */
+    static boolean seesImages(AiProvider.Choice ch) {
+        String model = ch.model == null || ch.model.isEmpty() ? ch.provider.defaultModel() : ch.model;
+        return AiProvider.seesImages(ch.provider, model) && !blind.contains(ch.provider + "/" + model);
+    }
+
     private static Opts opts(AiProvider.Choice ch, String model, boolean stream) {
         Opts o = new Opts();
         o.provider = ch.provider;
