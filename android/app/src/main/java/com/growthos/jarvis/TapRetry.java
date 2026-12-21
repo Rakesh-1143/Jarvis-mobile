@@ -15,7 +15,8 @@ import java.util.function.Consumer;
  *
  * Safety: never retried after a step that asked first or reads like send, pay, delete (a second "Send" could send twice),
  * never on switches and check boxes (the fingerprint can't see them flip, so a retry would flip them back) or text boxes,
- * never on a long press, and the finger tap is never made over a money or password app.
+ * never on buttons a second press undoes or doubles (like, follow, play, add to cart: repeatSafe), never when the screen
+ * changes at one late look (a slow app), never on a long press, and the finger tap is never made over a money or password app.
  */
 final class TapRetry {
     static final int NONE = 0, CENTRE = 1, PARENT = 2;
@@ -40,6 +41,25 @@ final class TapRetry {
         return how == PARENT ? WORKED_PARENT : WORKED;
     }
 
+    /**
+     * Buttons whose second press undoes or doubles the first: like, follow, play/pause, mute, add to cart, +/-, save,
+     * vote. Their first press often shows nothing the fingerprint sees in time (a toast, an icon tint, a slow server),
+     * so a "dead" tap may have worked, and a retry would unlike, pause again, or add a second item.
+     */
+    private static final java.util.regex.Pattern TWICE_HARMS = java.util.regex.Pattern.compile("(?i).*(?:\\b(?:un)?(?:like|liked|love|heart|follow|following|join|joined"
+            + "|add|added|adding|plus|minus|increase|decrease|increment|decrement|more|less|qty|quantity|cart|basket|wishlist|upvote|downvote|vote|star|starred"
+            + "|favou?rite|save|saved|bookmark|pin|pinned|play|pause|resume|stop|mute|unmute|shuffle|repeat|loop|record|thumbs|dislike|react|reaction"
+            + "|notify|remind|bell|select|selected|check|tick|toggle|on|off|enable|disable)\\b|[+\\u2212\\u2795\\u2796]|^\\s*-\\s*$).*");
+
+    /** True when a second press of this button can't undo or double the first (see TWICE_HARMS). */
+    static boolean repeatSafe(String label) { return label == null || !TWICE_HARMS.matcher(label).matches(); }
+
+    /** Before the retry, one late look: a screen that changed after all means the first tap worked (slow app or server). */
+    static final long LATE_MS = 600;
+
+    /** The tap is still dead at the late look: the screen is what it was right after the tap settled. */
+    static boolean stillDead(int fpSettled, int fpLate) { return fpSettled != 0 && fpSettled == fpLate; }
+
     /** A parent worth clicking is at most a quarter of the screen (a row or a card), never a whole page. */
     static boolean smallEnough(int w, int h, int screenW, int screenH) {
         return w > 0 && h > 0 && (long) w * h <= (long) screenW * screenH / 4;
@@ -58,9 +78,14 @@ final class TapRetry {
         ScreenSettle.then(h, ms, fpBefore, fpAfter -> {
             String note = StepCheck.afterTap(fpBefore, fpAfter);
             if (note == null || node == null || !alive.getAsBoolean()) { done.accept(note); return; }
-            int how = retry(node);
-            if (how == NONE) { done.accept(note); return; }
-            ScreenSettle.then(h, ms, fpAfter, fp2 -> done.accept(after(how, fpAfter, fp2)));
+            h.postDelayed(() -> {
+                if (!alive.getAsBoolean()) { done.accept(note); return; }
+                int late = ScreenSettle.fingerprint(WhatsAppSender.controlRoot());
+                if (!stillDead(fpAfter, late)) { done.accept(null); return; } // it worked, only slowly: never press it twice
+                int how = retry(node);
+                if (how == NONE) { done.accept(note); return; }
+                ScreenSettle.then(h, ms, late, fp2 -> done.accept(after(how, late, fp2)));
+            }, LATE_MS);
         });
     }
 
@@ -70,6 +95,7 @@ final class TapRetry {
         if (s == null || WhatsAppSender.controlRoot() == null || !node.refresh() || !node.isVisibleToUser()) return NONE;
         CharSequence pkg = node.getPackageName();
         if (pkg != null && (WhatsAppSender.blocked(pkg) || WhatsAppSender.payApp(pkg.toString()))) return NONE;
+        if (!repeatSafe(WhatsAppSender.label(node)) || !repeatSafe(clickedLabel(node))) return NONE; // like, add, play...
         Rect r = new Rect();
         node.getBoundsInScreen(r);
         int[] size = ScreenGestures.screenSize(s);
@@ -83,6 +109,13 @@ final class TapRetry {
         if (how == CENTRE && ScreenGestures.tapAt(percent(r.centerX(), size[0]), percent(r.centerY(), size[1]))) return CENTRE;
         if (how == PARENT && parent.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return PARENT;
         return NONE;
+    }
+
+    /** The words on what the first tap clicked: the element or its nearest clickable parent. */
+    private static String clickedLabel(AccessibilityNodeInfo n) {
+        AccessibilityNodeInfo t = n;
+        while (t != null && !t.isClickable()) t = t.getParent();
+        return t == null ? "" : WhatsAppSender.label(t);
     }
 
     /** The element or a parent up to the first clickable one is a switch or check box. */

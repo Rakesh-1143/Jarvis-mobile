@@ -815,6 +815,7 @@ public final class WhatsAppSender extends AccessibilityService {
      * while a confirmed WhatsApp send or call is waiting. Otherwise only app/window changes come in.
      */
     private static volatile boolean contentEvents; // res/xml/whatsapp_sender.xml starts with window changes only
+    static boolean contentEvents() { return contentEvents; } // ScreenSettle: events decide a wait only while these come
     static void updateEvents() {
         main.post(() -> {
             WhatsAppSender s = instance;

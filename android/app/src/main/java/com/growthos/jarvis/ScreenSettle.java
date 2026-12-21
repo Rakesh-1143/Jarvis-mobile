@@ -14,6 +14,11 @@ import java.util.function.IntConsumer;
  * quick looks at the screen match. The old fixed pause stays as the longest wait, so a step is never slower than
  * before. Only a timestamp is kept from events, and money apps give no screen (controlRoot is null there).
  *
+ * Events first (EventSettle): once events have come since the action, the wait wakes exactly when they have been
+ * quiet for EventSettle.QUIET_MS and goes on if the screen changed from before the tap (or two quiet looks match),
+ * instead of polling until QUIET_MS. With no events, or when the screen still looks as before the tap, the polling
+ * below decides, exactly as before.
+ *
  * Speed-ups on top:
  *  - Jarvis's own overlays (the Stop button's caption, the green tap outline) send events too; they don't count,
  *    or every tap would wait until the outline is gone.
@@ -75,6 +80,12 @@ final class ScreenSettle {
         return now - Math.max(start, lastChange) >= QUIET_MS ? CHECK : WAIT;
     }
 
+    /** How long from elapsed until the polling's next look (they come at MIN_MS, then every POLL_MS); 0 = now. */
+    static long onBeat(long elapsed) {
+        if (elapsed <= MIN_MS) return MIN_MS - elapsed;
+        return (POLL_MS - (elapsed - MIN_MS) % POLL_MS) % POLL_MS;
+    }
+
     /**
      * Busy screens: true when, after a tap, the screen is no longer what it was before the tap (fpBefore, 0 = not
      * known) and has looked exactly the same for BUSY_STABLE_MS. A tap that changed nothing never ends early this way.
@@ -105,8 +116,44 @@ final class ScreenSettle {
             Integer before; // the last quiet look
             int seen; // busy screens: the last look, and since when the screen has looked like that
             long seenSince;
+            boolean polling; // events couldn't tell (EventSettle.POLL): polling decides the rest of this wait
+            int quietFp; // events: the screen at the last quiet moment
             @Override public void run() {
                 long now = SystemClock.elapsedRealtime();
+                if (!polling) {
+                    long w = EventSettle.wait(now, start, lastChange, maxMs, WhatsAppSender.contentEvents());
+                    if (w == EventSettle.TIME_UP) { go.accept(wantFp ? fingerprint(WhatsAppSender.controlRoot()) : 0); return; }
+                    if (w != EventSettle.NO_EVENTS) { byEvents(now, w); return; }
+                }
+                byPolling(now);
+            }
+
+            /** Events came since the action: wake exactly when they will have been quiet long enough. */
+            private void byEvents(long now, long w) {
+                before = null; // the screen changed since any earlier quiet look, as in polling's WAIT
+                if (w == EventSettle.SETTLED) {
+                    int fp = fingerprint(WhatsAppSender.controlRoot());
+                    int v = EventSettle.verdict(fpBefore, quietFp, fp);
+                    if (v == EventSettle.GO) { go.accept(fp); return; }
+                    if (v == EventSettle.CONFIRM) { quietFp = fp; h.postDelayed(this, Math.min(EventSettle.CONFIRM_MS, left(now))); return; }
+                    polling = true; // on the polling's own beat, so this wait ends no later than polling alone would
+                    long beat = onBeat(now - start);
+                    if (beat == 0) byPolling(now);
+                    else h.postDelayed(this, beat);
+                    return;
+                }
+                long d = w;
+                if (fpBefore != 0) { // a busy screen may still go on early: keep looking at the polling pace
+                    int fp = fingerprint(WhatsAppSender.controlRoot());
+                    if (fp == seen && busySettled(fpBefore, fp, now - seenSince)) { go.accept(fp); return; }
+                    if (fp != seen) { seen = fp; seenSince = now; }
+                    d = Math.min(d, POLL_MS);
+                }
+                h.postDelayed(this, d);
+            }
+
+            /** No events (or they couldn't tell): the polling rules, as before. */
+            private void byPolling(long now) {
                 int d = decide(now, start, lastChange, maxMs);
                 int fp = 0;
                 boolean fresh = false;
@@ -126,8 +173,10 @@ final class ScreenSettle {
                     return;
                 }
                 if (fresh && fp != seen) { seen = fp; seenSince = now; }
-                h.postDelayed(this, Math.min(POLL_MS, Math.max(1, maxMs - (now - start))));
+                h.postDelayed(this, Math.min(POLL_MS, left(now)));
             }
+
+            private long left(long now) { return Math.max(1, maxMs - (now - start)); }
         }, MIN_MS);
     }
 
