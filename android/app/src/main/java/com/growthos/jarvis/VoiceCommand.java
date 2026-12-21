@@ -131,7 +131,7 @@ public final class VoiceCommand {
     /** The sentence as a command for right now: "after 10 minutes" is not looked for (used inside {@link ScheduledMessages}). */
     static VoiceCommand parseNow(String text) { return parse(text, false); }
 
-    private static VoiceCommand parse(String text, boolean later) { try { return Reword3.fix(text, Understand.fix(text, parseGuarded(text, later))); } catch (NumberFormatException | ArithmeticException e) { ErrorLog.ignored("VoiceCommand.parse: number too long", e); return new VoiceCommand(Type.UNKNOWN, text == null ? "" : text.trim()); } } private static VoiceCommand parseGuarded(String text, boolean later) {
+    private static VoiceCommand parse(String text, boolean later) { try { return Reword4.fix(text, Reword3.fix(text, Understand.fix(text, parseGuarded(text, later)))); } catch (NumberFormatException | ArithmeticException e) { ErrorLog.ignored("VoiceCommand.parse: number too long", e); return new VoiceCommand(Type.UNKNOWN, text == null ? "" : text.trim()); } } private static VoiceCommand parseGuarded(String text, boolean later) {
         // Punctuation goes, except a dot inside a number ("99.50 rupees", "6.30").
         String t = HeardCleanup.tidy(text); if (CareLine.parse(t) != null) return new VoiceCommand(Type.INFO, "moto14:care", ""); // first: "i want to die" must never become "die" or "kill" = close an app
         if (isEndSession(t)) return new VoiceCommand(Type.END_SESSION, "");
