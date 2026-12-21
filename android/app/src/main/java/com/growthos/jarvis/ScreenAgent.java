@@ -563,7 +563,8 @@ final class ScreenAgent implements VoiceBus.Handler {
     /** The tappable element at (or within a finger's width of) a spot in percent, or -1 (TapSnap). */
     private static int snapTo(Snapshot snap, double px, double py) {
         WhatsAppSender s = WhatsAppSender.service();
-        if (s == null || snap.screen.isEmpty()) return -1;
+        if (s == null) return -1;
+        int[] size = ScreenGestures.screenSize(s); // the screenshot's space, which the AI's percent refers to
         List<int[]> rects = new ArrayList<>();
         for (AccessibilityNodeInfo n : snap.nodes) {
             if (!(n.isClickable() || n.isLongClickable() || n.isCheckable() || n.isEditable())) { rects.add(null); continue; }
@@ -571,8 +572,7 @@ final class ScreenAgent implements VoiceBus.Handler {
             rects.add(new int[] {r.left, r.top, r.right, r.bottom});
         }
         int slack = Math.round(28 * s.getResources().getDisplayMetrics().density);
-        return TapSnap.nearest(TapSnap.toPixel(px, snap.screen.left, snap.screen.width()), TapSnap.toPixel(py, snap.screen.top, snap.screen.height()), rects, slack,
-                TapSnap.maxButtonArea(snap.screen.width(), snap.screen.height()));
+        return TapSnap.nearest(TapSnap.toPixel(px, 0, size[0]), TapSnap.toPixel(py, 0, size[1]), rects, slack, TapSnap.maxButtonArea(size[0], size[1]));
     }
 
     /** Each element's place on screen, so its number can be drawn on the screenshot (ScreenMarks). */
