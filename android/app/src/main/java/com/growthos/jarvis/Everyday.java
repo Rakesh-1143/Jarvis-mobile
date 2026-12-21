@@ -66,6 +66,8 @@ final class Everyday {
     // "send …" that is not a text message
     private static final Pattern MONEY = Pattern.compile("^(?:send|transfer|give)\\s+(?:rs\\.?\\s*|rupees\\s+|₹\\s*)?(\\d[\\d,]*)\\s*(?:rupees|rs|bucks|inr)?\\s+(?:to)\\s+(.+)$"
             + "|^(?:send|transfer)\\s+(.+?)\\s+(?:rs\\.?\\s*|₹\\s*)?(\\d[\\d,]*)\\s*(?:rupees|rs|bucks|inr)$|^(?:send|transfer) money to (.+)$");
+    /** "send a message to papa saying i sent 1,500 rupees": a message about money is a message, never a payment. */
+    private static final Pattern ABOUT_MONEY = Pattern.compile("^(?:send|transfer)\\s+(?:an?\\s+)?(?:whatsapp\\s+)?(?:message|msg|text|massage|sms|note|reply)\\b|^send\\s+.*?\\s(?:saying|that)\\s.*\\d");
     /** Bills, recharges, bank balance and "send money": the owner does these in their UPI or bank app. */
     private static final Pattern PAY = Pattern.compile("^(?:pay|clear)\\s+(?:my\\s+|the\\s+|this month'?s?\\s+)?(?:(electricity|current|power|light|water|gas|phone|mobile|postpaid|internet|wifi|wi-fi|broadband|dth|credit card|card|rent|maintenance)\\s+)?(?:bills?|dues?|emi)$"
             + "|^(?:pay|clear)\\s+(?:my\\s+)?(rent|emi|credit card)$|^(?:do\\s+(?:a\\s+)?|make\\s+(?:a\\s+)?)?(recharge)(?:\\s+(?:my|the))?(?:\\s+(?:phone|mobile|number|sim|jio|airtel|vi|bsnl|dth|fastag|tata play))*(?:\\s+(?:for|with)\\s+\\d+)?$"
@@ -87,7 +89,7 @@ final class Everyday {
     static String[] parse(String t) {
         Matcher m;
         String[] emoji = EmojiSend.parse(t); if (emoji != null) return emoji; // "send ravi a heart emoji"
-        if ((m = MONEY.matcher(t)).matches()) {
+        if ((m = MONEY.matcher(t)).matches() && !ABOUT_MONEY.matcher(t).find()) {
             String who = m.group(2) != null ? m.group(2) : m.group(3) != null ? m.group(3) : m.group(5);
             String amount = m.group(1) != null ? m.group(1) : m.group(4) != null ? m.group(4) : "";
             return new String[]{"MONEY", who.trim(), amount};

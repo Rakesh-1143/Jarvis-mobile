@@ -69,7 +69,8 @@ final class HeardCleanup {
     private static final Pattern WHATS_APP = Pattern.compile("\\b(?:what'?s|whats)\\s+app\\b");
     // Compiled once (these used to be compiled again on every sentence); same patterns, same order.
     private static final Pattern LONE_DOT = Pattern.compile("(?<!\\w)\\.|\\.(?!\\w)");
-    private static final Pattern MARKS = Pattern.compile("[!?,]+");
+    /** Marks that go; a comma inside a written amount stays ("1,500", "1,50,000"), so a message keeps its number as said. */
+    private static final Pattern MARKS = Pattern.compile("[!?]+|(?<!\\d),+|,+(?!\\d{3}(?!\\d)|\\d{2},\\d)");
     private static final Pattern SPACES = Pattern.compile("\\s+");
     private static final Pattern TWELVE_TONIGHT = Pattern.compile("\\b12(:\\d{2})\\s+(?:tonight|at night)\\b");
     private static final Pattern MIDNIGHT = Pattern.compile("\\b(?:12\\s+)?(?:midnight|12 tonight|12 at night)\\b");

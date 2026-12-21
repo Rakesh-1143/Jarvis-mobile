@@ -424,7 +424,7 @@ final class Moto14 {
     private static final Pattern FIX_NUM = Pattern.compile("\\b" + NUM + "\\s+" + SAY_AGAIN + "\\s+(" + NUM + ")\\b", Pattern.CASE_INSENSITIVE);
     private static final Pattern FIX_DAY = Pattern.compile("\\b" + DAY + "\\s+" + SAY_AGAIN + "\\s+(" + DAY + ")\\b", Pattern.CASE_INSENSITIVE);
     private static final Pattern FIX_PART = Pattern.compile("\\b" + PART + "\\s+" + SAY_AGAIN + "\\s+(" + PART + ")\\b", Pattern.CASE_INSENSITIVE);
-    private static final Pattern START_OVER = Pattern.compile("^.*\\b(?:scratch that|cancel that|start over|let me start again|delete that)\\s+(\\S.*)$", Pattern.CASE_INSENSITIVE);
+    private static final Pattern START_OVER = Pattern.compile("^.*\\S\\s+(?:scratch that|cancel that|start over|let me start again|delete that)\\s+(\\S.*)$", Pattern.CASE_INSENSITIVE); // words to scratch come first: "delete that message" alone is the message
 
     /**
      * A dictated message without stutters ("i i will" → "i will") or spoken corrections ("at 5 no 6" → "at 6",
