@@ -187,7 +187,14 @@ final class GeminiClient {
 
     /** The Gemini model the owner picked in setup is asked first (added to the list when Google has it but we don't). */
     static void pinModel(String model) {
-        if (model == null || model.trim().isEmpty() || model.trim().equals(pinned)) return;
+        if (model == null || model.trim().isEmpty()) { // back to "automatic": the newest model goes first again
+            if (pinned.isEmpty()) return;
+            MODELS = unpinned(MODELS, pinned, DEFAULT_MODELS);
+            pinned = "";
+            preferred = 0;
+            return;
+        }
+        if (model.trim().equals(pinned)) return;
         String m = model.trim();
         pinned = m;
         String[] ms = MODELS;
@@ -197,6 +204,13 @@ final class GeminiClient {
         System.arraycopy(ms, 0, with, 1, ms.length);
         MODELS = with;
         preferred = 0;
+    }
+
+    /** The model list without a picked model that was put in front of it (one of the usual models stays). Plain Java. */
+    static String[] unpinned(String[] ms, String pinned, String[] usual) {
+        if (ms.length < 2 || !ms[0].equals(pinned)) return ms;
+        for (String u : usual) if (u.equals(pinned)) return ms;
+        return java.util.Arrays.copyOfRange(ms, 1, ms.length);
     }
 
     private static void worked(String model) {
@@ -353,6 +367,7 @@ final class GeminiClient {
         try {
             h = (HttpURLConnection) new URL("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent").openConnection();
             h.setConnectTimeout(8000); h.setReadTimeout(readMs);
+            h.setInstanceFollowRedirects(false); // the key goes only to Google, never on to wherever a reply points
             h.setRequestMethod("POST"); h.setDoOutput(true);
             h.setRequestProperty("Content-Type", "application/json");
             h.setRequestProperty("x-goog-api-key", key);
@@ -856,6 +871,7 @@ final class GeminiClient {
         try {
             h = (HttpURLConnection) new URL("https://generativelanguage.googleapis.com/v1beta/models/" + res.model + ":streamGenerateContent?alt=sse").openConnection();
             h.setConnectTimeout(8000); h.setReadTimeout(readMs);
+            h.setInstanceFollowRedirects(false); // the key goes only to Google, never on to wherever a reply points
             h.setRequestMethod("POST"); h.setDoOutput(true);
             h.setRequestProperty("Content-Type", "application/json");
             h.setRequestProperty("x-goog-api-key", key);

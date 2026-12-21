@@ -23,8 +23,9 @@ final class AiSetupDialogs {
         new AlertDialog.Builder(a).setTitle("Which AI should Jarvis use?")
                 .setItems(items, (d, which) -> {
                     AiProvider p = all[which];
-                    Runnable model = () -> chooseModel(a, p, () -> askKey(a, p, done));
-                    if (p == AiProvider.CUSTOM) askBaseUrl(a, model); else model.run();
+                    // An own address is only saved with its key: cancelled halfway, the key in use never goes there.
+                    if (p == AiProvider.CUSTOM) askBaseUrl(a, base -> chooseModel(a, p, () -> askKey(a, p, base, done)));
+                    else chooseModel(a, p, () -> askKey(a, p, done));
                 })
                 .setNegativeButton("Cancel", null).show();
     }
@@ -61,7 +62,7 @@ final class AiSetupDialogs {
     }
 
     /** An own OpenAI-compatible address (https only, so the key never travels in plain text). */
-    static void askBaseUrl(Activity a, Runnable then) {
+    static void askBaseUrl(Activity a, java.util.function.Consumer<String> then) {
         EditText box = box(a, "https://api.example.com/v1", false);
         box.setText(a.getSharedPreferences(GeminiClient.PREFS, Activity.MODE_PRIVATE).getString(AiProvider.PREF_BASE, ""));
         new AlertDialog.Builder(a).setTitle("OpenAI-compatible address")
@@ -70,20 +71,22 @@ final class AiSetupDialogs {
                 .setPositiveButton("Next", (d, w) -> {
                     String base = AiProvider.cleanBaseUrl(box.getText().toString());
                     if (base == null) { Toast.makeText(a, "Use a full https:// address, for example https://api.example.com/v1", Toast.LENGTH_LONG).show(); return; }
-                    AiProvider.chooseBaseUrl(a, base);
-                    then.run();
+                    then.accept(base);
                 })
                 .setNegativeButton("Cancel", null).show();
     }
 
     /** The key for this service. Left empty, the saved key stays (when it can belong to this service). */
-    static void askKey(Activity a, AiProvider p, Runnable done) {
+    static void askKey(Activity a, AiProvider p, Runnable done) { askKey(a, p, null, done); }
+
+    /** newBase = an own address typed just now (CUSTOM), saved together with the key; null keeps the saved one. */
+    static void askKey(Activity a, AiProvider p, String newBase, Runnable done) {
         String active = GeminiClient.getKey(a), earlier = GeminiClient.keyFor(a, p);
         // Empty box: this service's key saved earlier, else the key in use when it can belong to this service.
         String saved = !earlier.isEmpty() ? earlier : AiProvider.fits(active, p) && p != AiProvider.CUSTOM ? active : "";
         boolean canKeep = !saved.isEmpty();
         EditText box = box(a, p.keyHint, true);
-        String where = p == AiProvider.CUSTOM ? a.getSharedPreferences(GeminiClient.PREFS, Activity.MODE_PRIVATE).getString(AiProvider.PREF_BASE, "") : p.baseUrl;
+        String where = p == AiProvider.CUSTOM && newBase != null ? newBase : p == AiProvider.CUSTOM ? a.getSharedPreferences(GeminiClient.PREFS, Activity.MODE_PRIVATE).getString(AiProvider.PREF_BASE, "") : p.baseUrl;
         new AlertDialog.Builder(a).setTitle("Your " + p.label + " key")
                 .setMessage("Get a key: " + p.keyWhere + "\n\nThe key stays on this phone, encrypted, and is sent only to " + hostOf(where) + "."
                         + (canKeep ? "\n\nLeave empty to use your saved " + p.label + " key (…" + tail(saved) + ")." : ""))
@@ -96,6 +99,7 @@ final class AiSetupDialogs {
                     if (!active.isEmpty() && !active.equals(key)) GeminiClient.rememberKeyFor(a, AiProvider.currentProvider(a), active); // to switch back later
                     GeminiClient.saveKeyInSetup(a, key);
                     GeminiClient.rememberKeyFor(a, p, key);
+                    if (p == AiProvider.CUSTOM && newBase != null) AiProvider.chooseBaseUrl(a, newBase);
                     AiProvider.choose(a, p, key);
                     Toast.makeText(a, p.label + " key saved on this phone", Toast.LENGTH_SHORT).show();
                     done.run();
