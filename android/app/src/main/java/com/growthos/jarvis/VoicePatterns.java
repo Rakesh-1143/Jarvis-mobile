@@ -32,7 +32,12 @@ final class VoicePatterns {
         return light.isEmpty() ? t : light;
     }
 
-    static final Pattern EMPTY_ENDING = Pattern.compile("(?!(?<=^call me) boss\\b)(?:\\s+(?:please|pls|plz|boss|jarvis|kalki|right now|now|for me|thanks|thank you))+$");
+    /**
+     * Just before a "boss" that is the person meant, not a word to Jarvis: "call boss", "call my boss", "message the boss",
+     * "call me boss". Used as a look-behind, so "call papa boss" still drops its "boss".
+     */
+    static final String BOSS_NAMED = "(?:(?<=^call me)|(?<=\\b(?:call|ring|dial|phone|message|msg|text|tell|whatsapp|sms|email|mail|ping|to|my|the|our)))";
+    static final Pattern EMPTY_ENDING = Pattern.compile("(?!" + BOSS_NAMED + " boss\\b)(?:\\s+(?:please|pls|plz|boss|jarvis|kalki|right now|now|for me|thanks|thank you))+$");
 
     /** Lower case, . ! ? and commas become spaces, runs of spaces become one, trimmed (same as the old replaceAll chain). */
     static String plain(String s) {
