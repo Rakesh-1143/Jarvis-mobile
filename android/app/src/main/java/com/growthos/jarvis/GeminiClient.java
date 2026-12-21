@@ -17,8 +17,9 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
- * Answers general questions with Google Gemini or Anthropic Claude (see ClaudeClient), using the user's own key that they saved in the
- * KALKI app (copied from the app page on this phone; never hardcoded, never sent anywhere else).
+ * Answers general questions with the AI service the owner picked (see AiProvider and AiRoute: Gemini, Claude, ChatGPT,
+ * Grok, OpenRouter, Groq, DeepSeek, Mistral or an OpenAI-compatible address), using the owner's own key that they saved
+ * in Jarvis setup or the KALKI app (never hardcoded, only sent to that service).
  * Only the recognized words are sent, never audio. Call ask() off the main thread.
  */
 final class GeminiClient {
@@ -49,11 +50,13 @@ final class GeminiClient {
         try { p.edit().putString(KEY_ENC, encrypt(key)).remove(KEY).apply(); }
         catch (Exception e) { p.edit().putString(KEY, key).apply(); }
         cachedKey = key;
+        AiProvider.forget();
         // A new key has its own free limits and models: forget what the old key was told.
         coolUntil.clear();
         missing.clear();
         MODELS = DEFAULT_MODELS;
         preferred = 0;
+        pinned = ""; // the picked Gemini model goes first again
         discoveredAt = 0;
     }
 
@@ -61,6 +64,7 @@ final class GeminiClient {
     static void clearKey(Context c) {
         c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(KEY).remove(KEY_ENC).apply();
         cachedKey = "";
+        AiProvider.forget();
     }
 
     /** Where the key came from and what the page had, for {@link AiKeys#pageSync}. */
@@ -72,8 +76,23 @@ final class GeminiClient {
         c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_FROM_PAGE, false).remove(KEY_REMOVED).apply();
     }
 
+    /** Each service's own key is kept too (encrypted), so switching back to a service needs no new paste. */
+    static void rememberKeyFor(Context c, AiProvider p, String key) {
+        try { c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_ENC + "_" + p.name(), encrypt(key.trim())).apply(); }
+        catch (Exception e) { ErrorLog.ignored("GeminiClient.rememberKeyFor", e); } // not kept: the owner pastes it again next time
+    }
+
+    /** The key saved earlier for this service, or "". */
+    static String keyFor(Context c, AiProvider p) {
+        String enc = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_ENC + "_" + p.name(), "");
+        try { return enc.isEmpty() ? "" : decrypt(enc); } catch (Exception e) { return ""; }
+    }
+
     /** Jarvis setup → Remove AI key: also removed from KALKI's page the next time it is open, so it doesn't come back. */
     static void removeKeyInSetup(Context c) {
+        SharedPreferences.Editor e = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit();
+        for (AiProvider p : AiProvider.values()) e.remove(KEY_ENC + "_" + p.name());
+        e.apply();
         clearKey(c);
         c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_REMOVED, true).putBoolean(KEY_FROM_PAGE, false).apply();
     }
@@ -146,17 +165,39 @@ final class GeminiClient {
     /** Index in MODELS of the last model that answered; tried first next time (saves a slow failed call). */
     private static volatile int preferred = 0;
 
-    private static String[] modelOrder() {
-        String[] ms = MODELS;
+    private static String[] modelOrder() { return order(MODELS, preferred, null); }
+
+    /**
+     * The models in the order to try: the preferred one first, the others as listed, and last (a model that just
+     * failed as busy or too slow, or null) moved to the end, so a retry starts with a different model. Plain Java.
+     */
+    static String[] order(String[] ms, int preferred, String last) {
         String[] out = new String[ms.length];
-        int p = Math.min(preferred, ms.length - 1);
-        out[0] = ms[p];
-        for (int i = 0, j = 1; i < ms.length; i++) if (i != p) out[j++] = ms[i];
+        int p = Math.min(preferred, ms.length - 1), j = 0;
+        if (!ms[p].equals(last)) out[j++] = ms[p];
+        for (int i = 0; i < ms.length; i++) if (i != p && !ms[i].equals(last)) out[j++] = ms[i];
+        for (int i = 0; i < ms.length && j < out.length; i++) if (ms[i].equals(last)) out[j++] = ms[i];
         return out;
     }
 
     /** The model that will be asked first (for the warm-up connection). */
     static String firstModel() { return modelOrder()[0]; }
+
+    private static volatile String pinned = "";
+
+    /** The Gemini model the owner picked in setup is asked first (added to the list when Google has it but we don't). */
+    static void pinModel(String model) {
+        if (model == null || model.trim().isEmpty() || model.trim().equals(pinned)) return;
+        String m = model.trim();
+        pinned = m;
+        String[] ms = MODELS;
+        for (int i = 0; i < ms.length; i++) if (ms[i].equals(m)) { preferred = i; return; }
+        String[] with = new String[ms.length + 1];
+        with[0] = m;
+        System.arraycopy(ms, 0, with, 1, ms.length);
+        MODELS = with;
+        preferred = 0;
+    }
 
     private static void worked(String model) {
         String[] ms = MODELS;
@@ -232,34 +273,51 @@ final class GeminiClient {
     private static volatile long discoveredAt;
 
     /** A short spoken reason for the last failure. */
-    static String problemText() { return problemText(lastProblem, lastWasClaude); }
+    static String problemText() { return problemText(lastProblem, lastProvider); }
 
-    static String problemText(Problem p) { return problemText(p, false); }
+    static String problemText(Problem p) { return problemText(p, AiProvider.GEMINI); }
 
-    /** True when the last call went to Claude (the saved key is an Anthropic key), so problems name Claude. */
-    static volatile boolean lastWasClaude;
+    /** The service the last call went to, so problems name it ("your Grok key was refused"). */
+    static volatile AiProvider lastProvider = AiProvider.GEMINI;
 
-    static String problemText(Problem p, boolean claude) {
+    static String problemText(Problem p, boolean claude) { return problemText(p, claude ? AiProvider.CLAUDE : AiProvider.GEMINI); }
+
+    static String problemText(Problem p, AiProvider who) {
+        boolean claude = who == AiProvider.CLAUDE;
+        if (who != null && who != AiProvider.GEMINI && !claude) return otherProblemText(p, who.label);
         String ai = claude ? "Claude" : "Gemini";
         switch (p) {
-            case NO_KEY: return "Boss, I need your AI key. Paste a Gemini or Claude key in KALKI settings, under AI key.";
+            case NO_KEY: return "Boss, I need your AI key. Paste a key from Gemini, ChatGPT, Claude, Grok or another AI in Jarvis setup, under AI key.";
             case OFFLINE: return "Boss, internet is unavailable.";
             case BAD_KEY: return "Boss, your " + ai + " key was refused. Please paste a new key in KALKI settings.";
             case RATE_LIMIT: return claude ? "Boss, Claude is getting too many requests from your key. Try again in a minute." : "Boss, Gemini's free limit is full for a minute.";
-            case DAILY_LIMIT: return "Boss, Gemini's free limit for today is used up. It resets tomorrow, or you can paste another key.";
+            case DAILY_LIMIT: return claude ? otherProblemText(p, ai) : "Boss, Gemini's free limit for today is used up. It resets tomorrow, or you can paste another key.";
             case TIMEOUT: return "Boss, " + ai + " is too slow right now.";
             case NO_MODEL: return "Boss, " + ai + " has no model for this key right now.";
             case EMPTY: return "Boss, " + ai + " gave no answer.";
-            case NO_CREDIT: return "Boss, your Claude account is out of credit. Add credit in the Anthropic console, or paste a Gemini key.";
+            case NO_CREDIT: return "Boss, your Claude account is out of credit. Add credit in the Anthropic console, or paste another key.";
             default: return "Boss, I couldn't reach " + ai + " right now.";
         }
     }
 
-    /** "Claude", "Gemini" or "" (no key): which AI the saved key belongs to. */
-    static String provider(Context c) {
-        String k = getKey(c);
-        return k.isEmpty() ? "" : ClaudeClient.isClaudeKey(k) ? "Claude" : "Gemini";
+    /** Problems with an OpenAI-compatible service, named after it. */
+    private static String otherProblemText(Problem p, String ai) {
+        switch (p) {
+            case NO_KEY: return problemText(p, AiProvider.GEMINI);
+            case OFFLINE: return "Boss, internet is unavailable.";
+            case BAD_KEY: return "Boss, your " + ai + " key was refused. Please paste a new key in Jarvis setup.";
+            case RATE_LIMIT: return "Boss, " + ai + " is getting too many requests from your key. Try again in a minute.";
+            case DAILY_LIMIT: return "Boss, your " + ai + " limit for today is used up. Try again tomorrow, or paste another key.";
+            case TIMEOUT: return "Boss, " + ai + " is too slow right now.";
+            case NO_MODEL: return "Boss, " + ai + " doesn't have the model picked in Jarvis setup. Pick another model there.";
+            case EMPTY: return "Boss, " + ai + " gave no answer.";
+            case NO_CREDIT: return "Boss, your " + ai + " account is out of credit. Add credit with " + ai + ", or paste another key.";
+            default: return "Boss, I couldn't reach " + ai + " right now.";
+        }
     }
+
+    /** The picked service's short name ("Gemini", "Claude", "Grok", …) or "" (no key). */
+    static String provider(Context c) { return getKey(c).isEmpty() ? "" : AiProvider.currentProvider(c).label; }
 
     /** Told when a call has to wait for the free limit, so the caller can tell the user and keep the turn alive. */
     interface WaitListener { void waiting(long ms); }
@@ -320,17 +378,24 @@ final class GeminiClient {
      * Blocking; never call on the main thread.
      */
     static String generate(Context c, JSONObject body, int readMs, long budgetMs, Check check, WaitListener onWait) {
+        return generate(c, body, readMs, budgetMs, check, onWait, null);
+    }
+
+    /** The same, trying model last (a model that was just busy or too slow; null = the usual order). */
+    static String generate(Context c, JSONObject body, int readMs, long budgetMs, Check check, WaitListener onWait, String last) {
         String key = getKey(c);
         if (key.isEmpty()) { lastProblem = Problem.NO_KEY; return null; }
         if (!online(c)) { lastProblem = Problem.OFFLINE; return null; }
-        lastWasClaude = ClaudeClient.isClaudeKey(key);
-        if (lastWasClaude) return ClaudeClient.generate(key, body, readMs, budgetMs, check, onWait);
+        AiProvider.Choice ch = AiProvider.current(c);
+        lastProvider = ch.provider;
+        if (ch.provider != AiProvider.GEMINI) return AiRoute.generateOther(ch, key, body, readMs, budgetMs, check, onWait);
+        pinModel(c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(AiProvider.PREF_MODEL + "GEMINI", ""));
         long deadline = android.os.SystemClock.elapsedRealtime() + budgetMs;
         Problem worst = Problem.BUSY;
         boolean refreshed = false;
         for (int round = 0; round < 4; round++) {
             boolean triedAny = false;
-            for (String model : modelOrder()) {
+            for (String model : order(MODELS, preferred, last)) {
                 if (missing.contains(model)) continue;
                 long now = android.os.SystemClock.elapsedRealtime();
                 Long cool = coolUntil.get(model);
@@ -354,11 +419,8 @@ final class GeminiClient {
                 if (keyProblem(r.code, r.body)) { lastProblem = Problem.BAD_KEY; return null; }
                 if (modelMissing(r.code, r.body)) { missing.add(model); continue; }
                 if (r.code == 429) {
-                    boolean daily = dailyLimit(r.body);
-                    long wait = daily ? 60 * 60 * 1000L : retryDelayMs(r.body);
-                    if (wait < 0) wait = 15000;
-                    coolUntil.put(model, android.os.SystemClock.elapsedRealtime() + wait);
-                    worst = limitProblem(worst, daily);
+                    coolUntil.put(model, android.os.SystemClock.elapsedRealtime() + coolMs(r.body));
+                    worst = limitProblem(worst, dailyLimit(r.body));
                     continue;
                 }
                 if (r.code == -2) { if (worst == Problem.BUSY) worst = Problem.TIMEOUT; continue; }
@@ -384,6 +446,22 @@ final class GeminiClient {
         return null;
     }
 
+    /** How long a model's free limit stays full after a 429 reply with this body. */
+    static long coolMs(String body) {
+        long wait = dailyLimit(body) ? 60 * 60 * 1000L : retryDelayMs(body);
+        return wait < 0 ? 15000 : wait;
+    }
+
+    /**
+     * What a failed streamed call teaches the usual call, so it doesn't send the same doomed request again: a full
+     * free limit (429), a model Google doesn't have (404), a model that refuses the thinking setting.
+     */
+    private static void learn(String model, int code, String body) {
+        if (code == 429) coolUntil.put(model, android.os.SystemClock.elapsedRealtime() + coolMs(body));
+        else if (modelMissing(code, body)) missing.add(model);
+        else if (code == 400 && body != null && body.toLowerCase(java.util.Locale.ROOT).contains("thinking")) noThinking.add(model);
+    }
+
     /** A per-minute limit is told before a daily one, because it clears soon. */
     private static Problem limitProblem(Problem worst, boolean daily) {
         if (worst == Problem.RATE_LIMIT) return worst;
@@ -407,7 +485,7 @@ final class GeminiClient {
             h.setRequestProperty("x-goog-api-key", key);
             if (h.getResponseCode() != 200) return;
             List<String> found = pickModels(new JSONObject(read(h.getInputStream())));
-            if (!found.isEmpty()) { MODELS = found.toArray(new String[0]); preferred = 0; missing.clear(); }
+            if (!found.isEmpty()) { MODELS = found.toArray(new String[0]); preferred = 0; pinned = ""; missing.clear(); }
         } catch (Exception ex) { ErrorLog.ignored("GeminiClient.refreshModels", ex);
         } finally { if (h != null) h.disconnect(); }
     }
@@ -658,64 +736,7 @@ final class GeminiClient {
         } catch (Exception e) { return null; }
     }
 
-    /**
-     * One step of the screen agent: sends the agent's rules and the current (redacted) screen, returns
-     * Gemini's JSON text or null. Only used while the user's own spoken screen job runs; see ScreenAgent.
-     * Blocking; call off the main thread.
-     */
-    static String agentStep(Context c, String system, String prompt) { return agentStep(c, system, prompt, null); }
-
-    /** Same, and tells onWait when it has to wait for Gemini's free limit (up to about 40 seconds in all). */
-    static String agentStep(Context c, String system, String prompt, WaitListener onWait) {
-        try {
-            JSONObject body = new JSONObject()
-                    .put("systemInstruction", new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("text", system))))
-                    .put("contents", new JSONArray().put(turn("user", prompt)))
-                    .put("generationConfig", new JSONObject().put("maxOutputTokens", 512).put("temperature", 0.1).put("responseMimeType", "application/json"));
-            return generate(c, body, 20000, 40000, t -> t.indexOf('{') >= 0, onWait);
-        } catch (Exception e) { lastProblem = Problem.BUSY; return null; }
-    }
-
-    /** A screen step with a screenshot attached (null jpeg = text only). */
-    static String agentStep(Context c, String system, String prompt, byte[] jpeg, WaitListener onWait) {
-        if (jpeg == null) return agentStep(c, system, prompt, onWait);
-        try {
-            JSONObject body = new JSONObject()
-                    .put("systemInstruction", new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("text", system))))
-                    .put("contents", new JSONArray().put(withImage(prompt, jpeg)))
-                    .put("generationConfig", new JSONObject().put("maxOutputTokens", 512).put("temperature", 0.1).put("responseMimeType", "application/json"));
-            return generate(c, body, 25000, 45000, t -> t.indexOf('{') >= 0, onWait);
-        } catch (Exception e) { lastProblem = Problem.BUSY; return null; }
-    }
-
-    /**
-     * A screen step streamed (AgentStream): early gets the first step as soon as it is complete, while the planned
-     * steps still arrive. Returns the whole reply, or null when streaming isn't possible (Claude key, offline, error)
-     * and early was not called; the caller then asks the usual way.
-     */
-    static String agentStepStream(Context c, String system, String prompt, byte[] jpeg, java.util.function.Consumer<String> early) {
-        String key = getKey(c);
-        if (key.isEmpty() || ClaudeClient.isClaudeKey(key) || !online(c)) return null;
-        try {
-            JSONObject body = new JSONObject()
-                    .put("systemInstruction", new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("text", system))))
-                    .put("contents", new JSONArray().put(jpeg == null ? turn("user", prompt) : withImage(prompt, jpeg)))
-                    .put("generationConfig", new JSONObject().put("maxOutputTokens", 512).put("temperature", 0.1).put("responseMimeType", "application/json"));
-            final boolean[] fired = {false};
-            LiveText out = new LiveText() {
-                @Override synchronized void add(String chunk) {
-                    super.add(chunk);
-                    if (fired[0]) return;
-                    String first = AgentStream.firstStep(text());
-                    if (first != null) { fired[0] = true; early.accept(first); }
-                }
-            };
-            boolean got = stream(key, body, out);
-            return got || fired[0] ? out.text() : null;
-        } catch (Exception e) { return null; }
-    }
-
-    private static JSONObject withImage(String text, byte[] jpeg) throws Exception {
+    static JSONObject withImage(String text, byte[] jpeg) throws Exception {
         return new JSONObject().put("role", "user").put("parts", new JSONArray()
                 .put(new JSONObject().put("text", text))
                 .put(new JSONObject().put("inlineData", new JSONObject().put("mimeType", "image/jpeg").put("data", java.util.Base64.getEncoder().encodeToString(jpeg)))));
@@ -787,7 +808,7 @@ final class GeminiClient {
     private static JSONObject liveBody(Context c, String question, String userName, String city) throws Exception {
         String sys = SYSTEM.replace("Boss", userName == null || userName.isEmpty() ? "Boss" : userName)
                 + " Today is " + new java.text.SimpleDateFormat("EEEE d MMMM yyyy", java.util.Locale.ENGLISH).format(new java.util.Date())
-                + (city == null || city.isEmpty() ? "" : "; the user is in " + city) + ". Use Google Search for current facts and give the key fact first. " + AnswerLanguage.note(c);
+                + (city == null || city.isEmpty() ? "" : "; the user is in " + city) + ". Search the web for current facts when you can, and give the key fact first. " + AnswerLanguage.note(c);
         return new JSONObject()
                 .put("systemInstruction", new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("text", sys))))
                 .put("contents", new JSONArray().put(turn("user", question)))
@@ -796,15 +817,15 @@ final class GeminiClient {
     }
 
     /**
-     * The same web answer, streamed into out as Gemini writes it, so the voice can start on the first sentence while
-     * the rest is still coming. With a Claude key, or when streaming fails before any words arrive, the whole answer
-     * is fetched the usual way ({@link #askLive}) and added in one go. out is always finished. Blocking.
+     * The same web answer, streamed into out as the AI writes it (every service streams, see AiRoute), so the voice can
+     * start on the first sentence while the rest is still coming. When streaming fails before any words arrive, the
+     * whole answer is fetched the usual way ({@link #askLive}) and added in one go. out is always finished. Blocking.
      */
     static void askLiveStream(Context c, String question, String userName, String city, LiveText out) {
         try {
             String key = getKey(c);
             if (key.isEmpty() || !online(c)) return;
-            if (!ClaudeClient.isClaudeKey(key) && stream(key, liveBody(c, question, userName, city), out)) return;
+            if (AiRoute.stream(c, key, liveBody(c, question, userName, city), out, 20000).got) return;
             if (out.cancelled() || !out.isEmpty()) return; // stopped, or part of the answer already arrived
             String all = askLive(c, question, userName, city);
             if (all != null) out.add(all);
@@ -815,42 +836,56 @@ final class GeminiClient {
         }
     }
 
-    /** One streamed request (server-sent events) to the first usable model. True when any words arrived. */
-    private static boolean stream(String key, JSONObject body, LiveText out) {
-        String model = null;
+    /** How a streamed call went: words arrived (got), the HTTP code (-1 failed, -2 too slow) and the model asked. */
+    static final class Streamed { boolean got; int code = -1; String model; }
+
+    /**
+     * One streamed request. A refused one (free limit full, unknown model, thinking setting) is read to the end, so
+     * the connection stays open for the usual call, and what it said is remembered, so that call skips it.
+     */
+    static Streamed streamCall(String key, JSONObject body, LiveText out, int readMs) {
+        Streamed res = new Streamed();
         long now = android.os.SystemClock.elapsedRealtime();
         for (String m : modelOrder()) {
             Long cool = coolUntil.get(m);
-            if (!missing.contains(m) && (cool == null || cool <= now)) { model = m; break; }
+            if (!missing.contains(m) && (cool == null || cool <= now)) { res.model = m; break; }
         }
-        if (model == null) return false;
+        if (res.model == null) return res;
         HttpURLConnection h = null;
-        boolean got = false, failed = true;
+        boolean failed = true;
         try {
-            h = (HttpURLConnection) new URL("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":streamGenerateContent?alt=sse").openConnection();
-            h.setConnectTimeout(8000); h.setReadTimeout(20000);
+            h = (HttpURLConnection) new URL("https://generativelanguage.googleapis.com/v1beta/models/" + res.model + ":streamGenerateContent?alt=sse").openConnection();
+            h.setConnectTimeout(8000); h.setReadTimeout(readMs);
             h.setRequestMethod("POST"); h.setDoOutput(true);
             h.setRequestProperty("Content-Type", "application/json");
             h.setRequestProperty("x-goog-api-key", key);
-            try (OutputStream o = h.getOutputStream()) { o.write(forModel(body, model).toString().getBytes(StandardCharsets.UTF_8)); }
-            if (h.getResponseCode() != 200) return false; // the usual call sorts out limits, missing models and key problems
+            try (OutputStream o = h.getOutputStream()) { o.write(forModel(body, res.model).toString().getBytes(StandardCharsets.UTF_8)); }
+            res.code = h.getResponseCode();
+            if (res.code != 200) { // the usual call sorts out what is left (key problems, busy models)
+                learn(res.model, res.code, read(h.getErrorStream()));
+                failed = false;
+                return res;
+            }
             try (java.io.BufferedReader in = new java.io.BufferedReader(new java.io.InputStreamReader(h.getInputStream(), StandardCharsets.UTF_8))) {
                 for (String line; (line = in.readLine()) != null; ) {
-                    if (out.cancelled()) return true;
+                    if (out.cancelled()) { res.got = true; return res; }
                     if (!line.startsWith("data:")) continue;
                     String piece = streamedText(line.substring(5).trim());
-                    if (!piece.isEmpty()) { out.add(piece); got = true; }
+                    if (!piece.isEmpty()) { out.add(piece); res.got = true; }
                 }
             }
             Speed.lastNetAt = android.os.SystemClock.elapsedRealtime();
-            if (got) worked(model);
+            if (res.got) worked(res.model);
             failed = false;
+        } catch (java.net.SocketTimeoutException e) {
+            res.code = -2;
         } catch (Exception e) {
+            res.code = -1;
             ErrorLog.ignored("GeminiClient.stream", e);
         } finally {
             if (h != null && (failed || out.cancelled())) h.disconnect();
         }
-        return got;
+        return res;
     }
 
     /** The answer words in one streamed event (thoughts left out), or "". */
@@ -869,7 +904,7 @@ final class GeminiClient {
         } catch (Exception e) { return ""; }
     }
 
-    private static JSONObject turn(String role, String text) throws Exception {
+    static JSONObject turn(String role, String text) throws Exception {
         return new JSONObject().put("role", role).put("parts", new JSONArray().put(new JSONObject().put("text", text)));
     }
 

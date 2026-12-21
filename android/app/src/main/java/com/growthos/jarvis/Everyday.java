@@ -271,16 +271,23 @@ final class Everyday {
     // ---------- "message Amma I'm coming", "tell Ravi I'll be late": where the name ends is found with the contacts ----------
     private static final Pattern NAME_THEN_TEXT = Pattern.compile("^(?:message|msg|text|tell|whatsapp|whats app|ping|send)\\s+(.+)$");
 
+    private static final Pattern SPLIT_LEAD = Pattern.compile("^(?:(?:a|an)\\s+)?(?:(?:whatsapp|whats app)\\s+)?(?:(?:message|msg|text)\\s+)?(?:to\\s+)?");
+    private static final Pattern SPLIT_APP_END = Pattern.compile("\\s+(?:on|in|via|through|over|using)\\s+(?:whatsapp|whats app)$");
+
     /** {name, words} splits to try, longest name first (at most 3 words of name). Empty when it isn't that kind of sentence. */
     static List<String[]> messageSplits(String t) {
         List<String[]> out = new ArrayList<>();
         Matcher m = NAME_THEN_TEXT.matcher(t == null ? "" : t.trim());
         if (!m.matches()) return out;
-        String[] w = m.group(1).split("\\s+");
+        // "tell ravi good morning on whatsapp", "send whatsapp message to ravi hello": the app and "message to" are no part of it.
+        String rest = SPLIT_APP_END.matcher(SPLIT_LEAD.matcher(m.group(1)).replaceFirst("")).replaceFirst("");
+        if (rest.isEmpty()) return out;
+        String[] w = rest.split("\\s+");
         for (int n = Math.min(3, w.length); n >= 1; n--) {
             StringBuilder name = new StringBuilder(), text = new StringBuilder();
             for (int i = 0; i < w.length; i++) (i < n ? name : text).append(i == 0 || i == n ? "" : " ").append(w[i]);
             String words = text.toString().replaceFirst("^(?:that|saying|to say|ki)\\s+", "").trim();
+            if (words.matches("to\\s+[a-z].*")) words = "please " + words.substring(3); // "text ravi to pick up milk": "please pick up milk"
             if (name.toString().matches("(?:me|us|him|her|them|my|the|a|an|about|you)")) continue;
             out.add(new String[]{name.toString(), words});
         }

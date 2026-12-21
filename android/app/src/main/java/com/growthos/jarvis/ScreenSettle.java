@@ -4,6 +4,7 @@ import android.graphics.Rect;
 import android.os.Handler;
 import android.os.SystemClock;
 import android.view.accessibility.AccessibilityNodeInfo;
+import java.util.function.IntConsumer;
 
 /**
  * Waits for the screen to stop changing after the agent acts, instead of a fixed pause.
@@ -12,27 +13,53 @@ import android.view.accessibility.AccessibilityNodeInfo;
  * After a tap, typing, scroll or app launch, the next look happens once no event has come for QUIET_MS and two
  * quick looks at the screen match. The old fixed pause stays as the longest wait, so a step is never slower than
  * before. Only a timestamp is kept from events, and money apps give no screen (controlRoot is null there).
+ *
+ * Speed-ups on top:
+ *  - Jarvis's own overlays (the Stop button's caption, the green tap outline) send events too; they don't count,
+ *    or every tap would wait until the outline is gone.
+ *  - A busy screen (a playing video, pictures still loading, a moving banner) sends events all the time. After a
+ *    tap that clearly changed the screen, the wait ends once the screen's words and places have held still for
+ *    BUSY_STABLE_MS, even though events still come.
+ *  - After opening an app, the wait starts only once that app is in front and past its splash screen, so the AI
+ *    doesn't spend a step looking at the launcher or a logo.
+ *  - The AI's "wait" goes on as soon as the screen changes and settles, instead of after a fixed pause.
  */
 final class ScreenSettle {
-    static final long MIN_MS = 250, QUIET_MS = 450, POLL_MS = 150;
+    static final long MIN_MS = 200, QUIET_MS = 400, POLL_MS = 120; // two matching looks still confirm the screen stopped
     /** Below this, a pause is an error retry or "go on now", not a wait for the screen. */
     static final long SETTLE_FROM_MS = 500;
+    /** After a tap that changed the screen: this long with the same words and places counts as settled, events or not. */
+    static final long BUSY_STABLE_MS = 480;
+    /** A screen with fewer elements than this, right after an app opens, is its splash screen (or still blank). */
+    static final int SPLASH_NODES = 5;
+    static final long LAUNCH_POLL_MS = 100;
+    /** decide(): wait, compare the screen, go on. launch(): wait, start settling, go on. */
     static final int WAIT = 0, CHECK = 1, GO = 2;
     private static final int MAX_NODES = 300;
 
     private static volatile boolean watching;
     private static volatile long lastChange;
+    private static volatile String ownPkg = "";
 
     private ScreenSettle() { }
 
-    /** Called for every accessibility event; cheap on purpose. */
-    static void changed() { if (watching) lastChange = SystemClock.elapsedRealtime(); }
+    /** Called for every accessibility event; cheap on purpose. Events from Jarvis's own windows don't count. */
+    static void changed(CharSequence pkg) { if (watching && counts(pkg, ownPkg)) lastChange = SystemClock.elapsedRealtime(); }
+
+    /** True when an event from this package says the app's screen changed (Jarvis's own overlays don't). */
+    static boolean counts(CharSequence pkg, String own) {
+        return pkg == null || own == null || own.isEmpty() || !own.contentEquals(pkg);
+    }
 
     static boolean watching() { return watching; }
 
     /** Turns the extra "content changed" events on while a screen job runs, and off after. */
     static void watch(boolean on) {
         if (watching == on) return;
+        if (on) {
+            WhatsAppSender s = WhatsAppSender.service();
+            if (s != null) ownPkg = s.getPackageName();
+        }
         watching = on;
         WhatsAppSender.updateEvents();
     }
@@ -48,27 +75,122 @@ final class ScreenSettle {
         return now - Math.max(start, lastChange) >= QUIET_MS ? CHECK : WAIT;
     }
 
+    /**
+     * Busy screens: true when, after a tap, the screen is no longer what it was before the tap (fpBefore, 0 = not
+     * known) and has looked exactly the same for BUSY_STABLE_MS. A tap that changed nothing never ends early this way.
+     */
+    static boolean busySettled(int fpBefore, int fp, long sameForMs) {
+        return fpBefore != 0 && fp != 0 && fp != fpBefore && sameForMs >= BUSY_STABLE_MS;
+    }
+
     /** True when a pause of this length should wait for the screen to settle rather than sleep. */
     static boolean settles(long ms) { return ms >= SETTLE_FROM_MS; }
 
     /** Runs go once the screen has settled, or after maxMs at the latest. Short pauses stay plain delays. */
-    static void then(Handler h, long maxMs, Runnable go) {
-        if (!settles(maxMs)) { h.postDelayed(go, Math.max(0, maxMs)); return; }
+    static void then(Handler h, long maxMs, Runnable go) { settle(h, maxMs, 0, false, fp -> go.run()); }
+
+    /**
+     * The same after a tap: fpBefore is the screen's fingerprint just before it (0 = not known), which lets a busy
+     * screen go on early. go gets the fingerprint of the settled screen, so the caller needn't walk it again.
+     */
+    static void then(Handler h, long maxMs, int fpBefore, IntConsumer go) { settle(h, maxMs, fpBefore, true, go); }
+
+    private static void settle(Handler h, long maxMs, int fpBefore, boolean wantFp, IntConsumer go) {
+        if (!settles(maxMs)) {
+            h.postDelayed(() -> go.accept(wantFp ? fingerprint(WhatsAppSender.controlRoot()) : 0), Math.max(0, maxMs));
+            return;
+        }
         long start = SystemClock.elapsedRealtime();
         h.postDelayed(new Runnable() {
-            Integer before;
+            Integer before; // the last quiet look
+            int seen; // busy screens: the last look, and since when the screen has looked like that
+            long seenSince;
             @Override public void run() {
                 long now = SystemClock.elapsedRealtime();
                 int d = decide(now, start, lastChange, maxMs);
+                int fp = 0;
+                boolean fresh = false;
                 if (d == CHECK) {
-                    int fp = fingerprint(WhatsAppSender.controlRoot());
+                    fp = fingerprint(WhatsAppSender.controlRoot());
+                    fresh = true;
                     if (before != null && before == fp) d = GO;
                     else before = fp;
+                } else if (d == WAIT && fpBefore != 0) {
+                    fp = fingerprint(WhatsAppSender.controlRoot());
+                    fresh = true;
+                    before = null;
+                    if (fp == seen && busySettled(fpBefore, fp, now - seenSince)) d = GO;
                 } else before = null;
-                if (d == GO) go.run();
-                else h.postDelayed(this, Math.min(POLL_MS, Math.max(1, maxMs - (now - start))));
+                if (d == GO) {
+                    go.accept(fresh || !wantFp ? fp : fingerprint(WhatsAppSender.controlRoot()));
+                    return;
+                }
+                if (fresh && fp != seen) { seen = fp; seenSince = now; }
+                h.postDelayed(this, Math.min(POLL_MS, Math.max(1, maxMs - (now - start))));
             }
         }, MIN_MS);
+    }
+
+    /**
+     * Where an app launch stands: WAIT while another app (the launcher) or the app's splash screen is in front,
+     * CHECK (start settling) once the app shows a real screen, GO when appWaitMs has passed (the next look sorts it out).
+     */
+    static int launch(CharSequence nowPkg, String wantPkg, int nodes, long elapsed, long appWaitMs) {
+        if (elapsed >= appWaitMs) return GO;
+        if (nowPkg == null || wantPkg == null || !wantPkg.contentEquals(nowPkg)) return WAIT;
+        return nodes >= SPLASH_NODES ? CHECK : WAIT;
+    }
+
+    /**
+     * After opening wantPkg: waits (up to appWaitMs) until it is in front and past its splash screen, then for its
+     * screen to settle (up to settleMs more). go runs once.
+     */
+    static void afterLaunch(Handler h, String wantPkg, long appWaitMs, long settleMs, Runnable go) {
+        long start = SystemClock.elapsedRealtime();
+        h.postDelayed(new Runnable() {
+            @Override public void run() {
+                AccessibilityNodeInfo root = WhatsAppSender.controlRoot();
+                CharSequence now = root == null ? null : root.getPackageName();
+                boolean front = wantPkg != null && now != null && wantPkg.contentEquals(now);
+                int d = launch(now, wantPkg, front ? count(root, SPLASH_NODES) : 0, SystemClock.elapsedRealtime() - start, appWaitMs);
+                if (d == GO) go.run();
+                else if (d == CHECK) then(h, settleMs, go);
+                else h.postDelayed(this, LAUNCH_POLL_MS);
+            }
+        }, LAUNCH_POLL_MS);
+    }
+
+    /**
+     * The AI said "wait" (the screen is loading): goes on once the screen differs from seenFp (what the AI saw) and
+     * has settled, or after maxMs. A screen that already changed while the AI was thinking goes on almost at once.
+     */
+    static void afterChange(Handler h, int seenFp, long maxMs, Runnable go) {
+        long start = SystemClock.elapsedRealtime();
+        h.postDelayed(new Runnable() {
+            @Override public void run() {
+                long elapsed = SystemClock.elapsedRealtime() - start;
+                if (elapsed >= maxMs) { go.run(); return; }
+                int fp = fingerprint(WhatsAppSender.controlRoot());
+                if (changedSince(seenFp, fp)) { then(h, Math.max(SETTLE_FROM_MS, maxMs - elapsed), go); return; }
+                h.postDelayed(this, Math.min(POLL_MS, maxMs - elapsed));
+            }
+        }, POLL_MS);
+    }
+
+    /** True when the screen now (fp) is not the one the AI saw (seenFp); unknown screens (0) never count as changed. */
+    static boolean changedSince(int seenFp, int fp) { return seenFp != 0 && fp != 0 && fp != seenFp; }
+
+    /** How many elements the screen has, counting no further than max (cheap). */
+    static int count(AccessibilityNodeInfo root, int max) {
+        int[] c = {0};
+        countWalk(root, c, max, 0);
+        return c[0];
+    }
+
+    private static void countWalk(AccessibilityNodeInfo n, int[] c, int max, int depth) {
+        if (n == null || depth > 40 || c[0] >= max) return;
+        c[0]++;
+        for (int i = 0; i < n.getChildCount() && c[0] < max; i++) countWalk(n.getChild(i), c, max, depth + 1);
     }
 
     /** A cheap summary of what is on screen: kinds, words and places of up to MAX_NODES elements. */

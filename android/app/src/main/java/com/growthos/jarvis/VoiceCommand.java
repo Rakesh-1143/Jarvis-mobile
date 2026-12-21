@@ -131,7 +131,7 @@ public final class VoiceCommand {
     /** The sentence as a command for right now: "after 10 minutes" is not looked for (used inside {@link ScheduledMessages}). */
     static VoiceCommand parseNow(String text) { return parse(text, false); }
 
-    private static VoiceCommand parse(String text, boolean later) { try { return parseGuarded(text, later); } catch (NumberFormatException | ArithmeticException e) { ErrorLog.ignored("VoiceCommand.parse: number too long", e); return new VoiceCommand(Type.UNKNOWN, text == null ? "" : text.trim()); } } private static VoiceCommand parseGuarded(String text, boolean later) {
+    private static VoiceCommand parse(String text, boolean later) { try { return Understand.fix(text, parseGuarded(text, later)); } catch (NumberFormatException | ArithmeticException e) { ErrorLog.ignored("VoiceCommand.parse: number too long", e); return new VoiceCommand(Type.UNKNOWN, text == null ? "" : text.trim()); } } private static VoiceCommand parseGuarded(String text, boolean later) {
         // Punctuation goes, except a dot inside a number ("99.50 rupees", "6.30").
         String t = HeardCleanup.tidy(text); if (CareLine.parse(t) != null) return new VoiceCommand(Type.INFO, "moto14:care", ""); // first: "i want to die" must never become "die" or "kill" = close an app
         if (isEndSession(t)) return new VoiceCommand(Type.END_SESSION, "");
@@ -210,7 +210,7 @@ public final class VoiceCommand {
      * Only used when no other rule understood the sentence; games and "play it/this/the next one" are not songs.
      */
     private static final Pattern PLAY_SONG = Pattern.compile("^play\\s+(?:me\\s+)?(?:the\\s+|a\\s+|some\\s+)?(?:songs?\\s+(?:of|by|from)\\s+|song\\s+)?(.+?)(?:\\s+(?:songs?|track))?$|^put on\\s+(?:the\\s+)?(?:songs?\\s+(?:of|by|from)\\s+|song\\s+)(.+)$");
-    private static final Pattern NOT_A_SONG = Pattern.compile("^(?:(?:it|this|that|them|me|him|her|us|again|next|previous|something|anything|first|second|third|last|my|your|our|his|their|outside|inside|fair|with|store|pause|stop|timer|alarm|reminder|fan|lights?|ac|tv|along|dumb|nice|safe|back|hard|hide|the victim|voice|recording|the recording|audio|the audio|netflix|spotify|youtube|prime|hotstar|\\d+)\\b.*|music|.*\\b(?:game|games|quiz|ludo|chess|cards|cricket|football|tennis|badminton|guitar|piano|drums|pubg|free fire|minecraft|puzzle|outside|together|note|recording)|.*\\b(?:with|on|in)\\s+.+)$");
+    private static final Pattern NOT_A_SONG = Pattern.compile("^(?:(?:it|this|that|them|me|him|her|us|again|next|previous|something|anything|first|second|third|last|my|your|our|his|their|outside|inside|fair|with|store|pause|stop|timer|alarm|reminder|fan|lights?|ac|tv|along|dumb|nice|safe|back|hard|hide|the victim|voice|recording|the recording|audio|the audio|netflix|spotify|youtube|prime|hotstar|\\d+)\\b.*|music|.*\\b(?:game|games|quiz|ludo|chess|cards|cricket|football|tennis|badminton|guitar|piano|drums|pubg|free fire|minecraft|puzzle|outside|together|note|recording)|.*\\b(?:with|on|in)\\s+.+|at\\s+\\d.*|.*\\b\\d(?:\\.\\d+)?\\s*x(?:\\s+speed)?)$"); // "play at 2x speed" is no song
 
     /**
      * "open youtube and search believer and play the first video": the search, then what to do with the results

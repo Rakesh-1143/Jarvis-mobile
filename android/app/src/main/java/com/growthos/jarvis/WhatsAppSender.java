@@ -892,7 +892,7 @@ public final class WhatsAppSender extends AccessibilityService {
     }
 
     @Override public void onAccessibilityEvent(AccessibilityEvent e) {
-        ScreenSettle.changed(); // only a timestamp: the screen agent waits for these to stop
+        ScreenSettle.changed(e == null ? null : e.getPackageName()); // only a timestamp: the screen agent waits for these to stop
         // A scheduled message waits for the phone to be unlocked: the first screen after unlocking is the moment.
         if (ScheduledSender.waitingForUnlock && e != null && e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) ScheduledSender.checkUnlocked(getApplicationContext());
         if (e != null && e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) ScreenAgent.windowChanged(e.getPackageName(), e.getClassName());
