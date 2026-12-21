@@ -351,7 +351,18 @@ public final class AppMatcher {
         // Last: a one-word name heard with a speech slip ("rahool" for Rahul, "puja" for Pooja), only when one person
         // is clearly closest; two about as close are asked about by sameNameChoices instead.
         List<App> bySound = soundChoices(q, people);
-        return bySound.size() == 1 ? bySound.get(0) : null;
+        return bySound.size() == 1 && soundPick(q, bySound.get(0)) ? bySound.get(0) : null;
+    }
+
+    /**
+     * A sound guess goes straight through only when it is more than a shared start: "priyanka" with only Priya saved, or
+     * "rameshwar" with only Ramesh, sound exactly {@link #SOUND_MIN} alike (one name begins the other) but are other
+     * people, so Jarvis offers the name ("did you mean Priya?") instead of calling or messaging them.
+     */
+    static boolean soundPick(String q, App a) {
+        double c = NameSuggest.closeness(q, a.label);
+        if (a.latin != null) c = Math.max(c, NameSuggest.closeness(q, a.latin));
+        return c > SOUND_MIN;
     }
 
     /** How close a one-word name must sound to a contact to count as that contact, and how far ahead of the next. */

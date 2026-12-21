@@ -116,8 +116,19 @@ final class AskMissing {
         String p = a.replaceFirst("^(?:take me |navigate |go |directions )?(?:to|till|towards) ", "").replaceFirst(" (?:jana hai|jaana hai|chalo|tak|ko)$", "").trim();
         if (p.isEmpty() || p.matches("(?:no|nahi|nothing|nowhere|cancel|stop|leave it|rehne do|vaddu|never mind|nevermind)(?: .*)?")) return null;
         if (p.matches("(?:ghar|home|mera ghar|my home|my house)")) p = "home";
+        else if (otherCommand(a)) return null; // "call rahul" after "where to?": a new command, not a place to drive to
         String cmd = "navigate to " + p;
         return VoiceCommand.parse(cmd).type == VoiceCommand.Type.NAVIGATE ? cmd : null;
+    }
+
+    /**
+     * An answer that is itself another command ("call rahul", "set an alarm for 6", "open whatsapp", "turn on wifi"),
+     * which must not become "navigate to call rahul". A place name reads as nothing, or as a navigation.
+     */
+    private static boolean otherCommand(String a) {
+        VoiceCommand c = VoiceCommand.parse(a);
+        if (c.type == VoiceCommand.Type.UNKNOWN || c.type == VoiceCommand.Type.NAVIGATE || c.type == VoiceCommand.Type.MAP_SEARCH) return false; // "nearest petrol pump" is a place
+        return c.type != VoiceCommand.Type.OPEN_APP || a.matches("^(?:open|launch|start) .*");
     }
 
     /** Words around the time in an answer to "which alarm?" that are not the time ("one" only as "the one"/"one at", never the hour "one am"). */

@@ -41,7 +41,7 @@ final class GuideMode {
 
     /** The steps the owner does themselves in guide mode; ask, show, wait, done and fail run as usual. */
     static boolean ownerDoes(String action) {
-        return action != null && action.matches("tap|long_press|type|scroll|swipe|back|home|open_app|open_url|paste");
+        return action != null && action.matches("tap|long_press|type|scroll|find|swipe|back|home|open_app|open_url|paste"); // find scrolls too
     }
 
     /** What Jarvis says for a step: the AI's own words when it gave some, otherwise one built from the step. */
@@ -57,6 +57,7 @@ final class GuideMode {
             case "long_press": return "Press and hold " + l + ".";
             case "type": return text == null || text.trim().isEmpty() || LONG_NUMBER.matcher(text).find() ? "Type it in the box yourself." : "Tap the box and type " + text.trim() + ".";
             case "scroll": return "Scroll " + (direction != null && direction.matches("up|left|right") ? direction : "down") + ".";
+            case "find": return "Scroll " + ("up".equals(direction) ? "up" : "down") + (text == null || text.trim().isEmpty() ? "" : " until you see " + AgentFind.words(text)) + ".";
             case "swipe": return "Swipe as shown.";
             case "back": return "Press back.";
             case "home": return "Go to the home screen.";
