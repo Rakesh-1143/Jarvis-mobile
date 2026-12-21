@@ -567,7 +567,7 @@ final class ScreenAgent implements VoiceBus.Handler {
         final Context c = WhatsAppSender.service();
         // Sight: a screenshot goes with the step, so Jarvis also sees icons, pictures and buttons without labels.
         String last = j.log.isEmpty() ? "" : j.log.get(j.log.size() - 1);
-        if (c != null && seeing(c) && AgentVision.needsShot(snap.unlabeled, snap.nodes.size(), AgentQueue.lastStepOk(last), j.same, j.goal)) {
+        if (c != null && seeing(c) && AgentVision.needsShot(snap.unlabeled, snap.nodes.size(), snap.opaque, AgentQueue.lastStepOk(last), j.same, j.goal)) {
             ScreenGestures.screenshot(marks(snap), jpeg -> ask(j, snap, prompt, c, jpeg));
             return;
         }
