@@ -37,6 +37,12 @@ final class AskMissing {
             + "|(?:show|give|tell)(?: me)? (?:the )?(?:way|route|directions|rasta|raasta)|(?:get|find)(?: me)? (?:the )?(?:directions|route)|directions|navigation|take me there|navigate there|lead the way"
             + "|(?:navigation|directions) (?:start karo|start kar do|chalu karo|chalu kar do|shuru karo|on karo)|(?:rasta|raasta) (?:dikhao|dikha do|batao|bata do)))" + END);
 
+    /** No to "what should I write?": the note is not taken ("nahin", "mat likho", "kuch nahi", "chhodo"). */
+    private static final String NOTE_NO = "(?:no|nahi|nahin|nai|nope|nothing|kuch nahi|kuchh nahi|kuch bhi nahi|cancel|stop|rehne do|chhodo|chodo|jane do|jaane do"
+            + "|mat likho|mat karo|vaddu|leave it|forget it|never mind|nevermind)(?: (?:yaar|boss|jarvis|please))?";
+    /** Nobody, said other ways, after "who should get your location?". */
+    private static final String NO_ONE = "(?:none|no one|noone|nobody|koi nahi|koi bhi nahi|kisi ko nahi|kisi ko bhi nahi|kisi ko mat|kisiko nahi|evariki vaddu|evariki ledu)(?: .*)?";
+
     /** An answer to "who?": one to three plain words, without "to", "with", "ko" or "ki". */
     private static final Pattern WHO = Pattern.compile("^(?:(?:send it |share it |send |share )?(?:to|with) )?([a-z]+(?: [a-z]+){0,2}?)(?: (?:ko|ki|ku|kosam|ke saath|ke sath))?$");
 
@@ -81,10 +87,13 @@ final class AskMissing {
         if (a.isEmpty() || bare(a) != null) return null;
         if (k == Kind.CANCEL_ALARM) return cancelAlarm(a);
         if (k == Kind.PLACE) return place(a);
-        if (k == Kind.NOTE) return a.matches("(?:no|nahi|nothing|cancel|stop|rehne do|vaddu|leave it)") ? null : "take a note " + a.replaceFirst("^(?:write|likho|note) ", "");
+        if (k == Kind.NOTE) return a.matches(NOTE_NO) ? null : "take a note " + a.replaceFirst("^(?:write|likho|note) ", "");
         if (k == Kind.LOCATION) {
+            // "nahin", "mat bhejo", "koi nahi", "wait", "call rahul": a no or another command, never a person to send it to.
             java.util.regex.Matcher m = WHO.matcher(a);
-            return m.matches() && !m.group(1).matches("(?:no|nahi|nobody|nothing|cancel|stop|leave it|rehne do|vaddu)(?: .*)?") ? "send my location to " + m.group(1) : null;
+            if (!m.matches() || m.group(1).matches("(?:no|nahi|nobody|nothing|cancel|stop|leave it|rehne do|vaddu)(?: .*)?") || a.matches(NO_ONE)) return null;
+            if (AnswerYesNo.read(a) == AnswerYesNo.Answer.NO || VoiceCommand.parse(a).type != VoiceCommand.Type.UNKNOWN) return null;
+            return "send my location to " + m.group(1);
         }
         // The owner said the whole thing again ("set an alarm for 6"): use it as it is.
         if (a.startsWith("set ") || a.startsWith("remind me") || a.startsWith("wake me")) return a;
