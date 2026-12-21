@@ -132,12 +132,12 @@ public final class WhatsAppSender extends AccessibilityService {
         // "search" act on the app the user is looking at, not on Jarvis.
         String self = getPackageName();
         AccessibilityNodeInfo r = getRootInActiveWindow(), own = null;
-        if (r != null && allowedPkg(r.getPackageName())) { if (!self.contentEquals(r.getPackageName())) return r; own = r; }
+        if (r != null && allowedPkg(r.getPackageName()) && !WebGuard.offLimits(r)) { if (!self.contentEquals(r.getPackageName())) return r; own = r; }
         try {
             for (android.view.accessibility.AccessibilityWindowInfo w : getWindows()) {
                 if (w.getType() != android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION) continue;
                 AccessibilityNodeInfo wr = w.getRoot();
-                if (wr == null || !allowedPkg(wr.getPackageName())) continue;
+                if (wr == null || !allowedPkg(wr.getPackageName()) || WebGuard.offLimits(wr)) continue; // a money app, or a bank/payment website
                 if (!self.contentEquals(wr.getPackageName())) return wr;
                 if (own == null) own = wr;
             }
@@ -858,16 +858,20 @@ public final class WhatsAppSender extends AccessibilityService {
     static void arm(String pkg, String text) { arm(pkg, text, null); }
 
     /** Like {@link #arm(String, String)}, and tells {@code result} whether Send was pressed (on the main thread). */
-    static void arm(String pkg, String text, java.util.function.Consumer<Boolean> result) {
+    static void arm(String pkg, String text, java.util.function.Consumer<Boolean> result) { arm(pkg, text, result, null); }
+
+    /** Like above; Send is pressed only while {@code guard} holds for the screen (ChatSend: the confirmed chat is open). */
+    static void arm(String pkg, String text, java.util.function.Consumer<Boolean> result, java.util.function.Predicate<AccessibilityNodeInfo> guard) {
         done(false); // an older wait that never finished
-        pendingDone = result;
+        pendingDone = result; pendingGuard = guard;
         pendingPkg = pkg; pendingText = text.trim(); deadline = SystemClock.elapsedRealtime() + WINDOW_MS;
         main.removeCallbacks(expire);
         main.postDelayed(expire, WINDOW_MS);
         updateEvents();
     }
 
-    private static void disarm() { pendingText = null; pendingPkg = null; main.removeCallbacks(expire); updateEvents(); }
+    private static volatile java.util.function.Predicate<AccessibilityNodeInfo> pendingGuard;
+    private static void disarm() { pendingText = null; pendingPkg = null; pendingGuard = null; main.removeCallbacks(expire); updateEvents(); }
 
     /** A scheduled message was cancelled while its chat was opening: don't press Send for it. True when that stopped it. */
     static boolean cancelArm(String text) {
@@ -914,6 +918,8 @@ public final class WhatsAppSender extends AccessibilityService {
         AccessibilityNodeInfo root = getRootInActiveWindow();
         if (root == null) return;
         if (!typed(root, pkg, text)) return;
+        java.util.function.Predicate<AccessibilityNodeInfo> guard = pendingGuard;
+        if (guard != null && !guard.test(root)) return; // not the chat the owner confirmed: never press Send there
         AccessibilityNodeInfo send = first(root.findAccessibilityNodeInfosByViewId(pkg + ":id/send"));
         if (send == null) send = byDescription(root, "Send", 0);
         if (send == null) return;

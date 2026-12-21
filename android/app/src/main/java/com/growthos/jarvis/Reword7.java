@@ -36,6 +36,8 @@ final class Reword7 {
     private static final Pattern FAMILY = Pattern.compile("^" + VERB + "\\s+(?:to\\s+)?(my\\s+" + REL + ")" + BODY);
     /** "message priya search for the hotel": the verb, one name, then the message. */
     private static final Pattern NAME_FIRST = Pattern.compile("^(?:message|msg|text|whatsapp)\\s+([a-z]+)\\s+(.+)$");
+    /** "text rahul send me 500 rupees", "text papa paid 1,500": a message whose words are about money, never a payment. */
+    private static final Pattern MONEY_BODY = Pattern.compile("^(?:message|msg|text|whatsapp|tell)\\s+([a-z]+)\\s+((?:pay|paid|send|sent|transfer|transferred|give|gave)\\b.+)$");
     /** Words a message starts with but a name never holds: "priya delete", "rahul after", "rohit can you". */
     private static final Pattern SPLIT_WORD = Pattern.compile("(?:delete|open|send|pay|paid|call|search|play|book|after|before|can|could|will|would|please|don't|dont|do|did"
             + "|turn|switch|bring|buy|get|come|go|check|close|cancel|remove|clear|share|forward|transfer|tell|ask|i|i'm|im|we|you|the|my|your|is|are|am|was)");
@@ -83,6 +85,10 @@ final class Reword7 {
         if (type == VoiceCommand.Type.SEARCH && c.target.matches("(?:message|msg|text|whatsapp)\\s+\\S+") && (m = NAME_FIRST.matcher(t)).matches()
                 && !NOT_A_NAME.matcher(m.group(1)).matches() && !SPLIT_WORD.matcher(m.group(1)).matches() && !AppMatcher.isKnownApp(m.group(1))
                 && !m.group(2).matches("(?:on|in|via|using|from)\\s.*")) return message(m.group(1), m.group(2));
+        // "text rahul send me 500 rupees" went to the AI, which could take it for a payment: a message with every word.
+        if (type == VoiceCommand.Type.UNKNOWN && (m = MONEY_BODY.matcher(t)).matches() && !NOT_A_NAME.matcher(m.group(1)).matches()
+                && !SPLIT_WORD.matcher(m.group(1)).matches() && !AppMatcher.isKnownApp(m.group(1)) && !SearchPlace.moneyApp(m.group(1))
+                && !m.group(1).matches("google|g|phone|amazon|samsung|whatsapp|jio|airtel")) return message(m.group(1), m.group(2)); // "message google pay 500": a wallet, no person
         // "text priya delete that message" read as the person "priya delete": one name, then every word as said.
         if (type == VoiceCommand.Type.SEND_MESSAGE) {
             String[] w = c.target.trim().split("\\s+");

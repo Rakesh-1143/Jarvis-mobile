@@ -18,7 +18,7 @@ final class ScreenReader {
 
     /** What is on screen as sentences to speak; null when the app is off-limits, "" when nothing can be read. */
     static String read(AccessibilityNodeInfo root) {
-        if (root == null || WhatsAppSender.blocked(root.getPackageName())) return null;
+        if (root == null || WhatsAppSender.blocked(root.getPackageName()) || WebGuard.offLimits(root)) return null;
         Rect win = new Rect();
         root.getBoundsInScreen(win);
         Walk w = new Walk(new int[] {win.left, win.top, win.right, win.bottom});
@@ -79,7 +79,7 @@ final class ScreenReader {
             String purpose = !hint.isEmpty() ? hint : by != null && !by.isPassword() && !by.isEditable() ? AgentScreen.labelOf(by).trim() : desc;
             if (purpose.isEmpty()) purpose = IdLabel.from(n.getViewIdResourceName());
             String typed = n.isShowingHintText() || text.equals(hint) ? "" : text;
-            boolean secret = ScreenReading.secretBox(purpose) || AgentRules.looksSecret(typed);
+            boolean secret = ScreenReading.secretBox(purpose) || AgentRules.looksSecret(typed) || ScreenReading.codeCell(typed, n.getMaxTextLength());
             if (!typed.isEmpty() && !secret) return typed;
             return purpose.isEmpty() ? "" : ScreenLine.clip(purpose, 40) + " box";
         }

@@ -105,7 +105,9 @@ public class ReviewDec21Test {
     @Test public void fillerNeverMakesAPayment() {
         for (String s : new String[]{"hey pay ravi 500 now", "can you please pay ravi 500 rupees now", "bhai pay ravi 500 na"}) {
             VoiceCommand c = VoiceCommand.parse(s);
-            assertNotEquals(s, VoiceCommand.Type.MONEY, c.type);
+            // MONEY is the refusal ("I never send money"): it pays nothing. Nothing else may act on these words.
+            assertTrue(s + ": " + c.type, c.type == VoiceCommand.Type.MONEY || c.type == VoiceCommand.Type.UNKNOWN);
+            if (c.type == VoiceCommand.Type.MONEY) assertEquals(s, "ravi", c.target);
         }
     }
 

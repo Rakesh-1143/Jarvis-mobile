@@ -13,6 +13,26 @@ final class PeopleActions {
 
     PeopleActions(WakeWordService s) { this.s = s; }
 
+    private ChatSend chats;
+    /** Groups and several chats at once ("message rahul and priya ..."), made when first needed. */
+    private ChatSend chats() { if (chats == null) chats = new ChatSend(s); return chats; }
+
+    /**
+     * The names when the message goes to a group or to several chats ("family group", "rahul and priya"), else null
+     * (one person: the usual contact path). A contact saved as the whole name ("Tom and Jerry") stays one person.
+     */
+    private List<String> groupOrSeveral(String target) {
+        List<String> names = Recipients.split(target);
+        if (names.isEmpty()) return null;
+        if (names.size() == 1) return ChatNames.saysGroup(target) ? names : null;
+        if (Contacts.allowed(s)) {
+            List<String> labels = new java.util.ArrayList<>();
+            for (AppMatcher.App a : Contacts.withNumbers(s)) labels.add(a.label);
+            if (Recipients.wholeName(target, labels)) return null;
+        }
+        return names;
+    }
+
     /**
      * WhatsApp message by voice: finds the contact, asks for the words if missing, reads the
      * message back and asks "Send it, Boss?". Only a spoken yes lets WhatsAppSender tap Send.
@@ -30,6 +50,8 @@ final class PeopleActions {
         }
         String pkg = Contacts.whatsappPackage(s);
         if (pkg == null) { s.remember(heard, "WhatsApp not installed: SMS instead"); s.phoneJobs.sms(heard, c.target, c.message); return; }
+        List<String> several = groupOrSeveral(c.target);
+        if (several != null) { chats().start(heard, pkg, several, c.message); return; } // asks before anything is sent
         if (!Contacts.allowed(s)) {
             s.remember(heard, "contacts permission needed");
             s.say("Boss, please allow contacts in Jarvis setup, then ask me again.", s::endInteraction);
@@ -45,6 +67,8 @@ final class PeopleActions {
             VoiceCommand gc = VoiceCommand.parse(guesses.get(i));
             if (gc.type == VoiceCommand.Type.SEND_MESSAGE) { who = AppMatcher.matchName(gc.target, people); if (who != null) used = gc; }
         }
+        // Not a contact: a group or someone not saved may still be a WhatsApp chat (looked up by title, asked before sending).
+        if (who == null && WhatsAppSender.running()) { chats().start(heard, pkg, java.util.Collections.singletonList(c.target), c.message); return; }
         if (who == null) { s.remember(heard, "contact not found: " + c.target); s.say("Boss, I couldn't find " + c.target + " in your contacts.", s::endInteraction); return; }
         AppMatcher.App person = who;
         String text = used.message.isEmpty() ? c.message : used.message;
@@ -274,6 +298,7 @@ final class PeopleActions {
     boolean unknownPerson(VoiceCommand c, List<String> guesses) {
         String who = c.target;
         if (noOneNamed(who) || !Contacts.allowed(s)) return false;
+        if (c.type == VoiceCommand.Type.SEND_MESSAGE && (ChatNames.saysGroup(who) || Recipients.split(who).size() > 1)) return false; // a group, or several chats
         if (who.replaceAll("[0-9+\\s-]", "").isEmpty()) return false;
         if (!GeminiClient.hasKey(s) || !GeminiClient.online(s)) return false;
         List<AppMatcher.App> people = Contacts.withNumbers(s);
