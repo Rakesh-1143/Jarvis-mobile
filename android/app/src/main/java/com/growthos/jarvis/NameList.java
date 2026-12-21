@@ -24,6 +24,13 @@ final class NameList {
             + "|saying|say|hi|hello|hey|how|what|where|when|why|who|ok|okay|yes|no|sorry|thanks|thank|good|happy|are|is|am|was|do|did|can|will|call"
             + "|come|bring|send|get|go|dear|guys|all|everyone|sir|madam|bro|also|too|then|now|just|group");
 
+    /** A time said first in the words ("in 10 minutes i'm late", "at 5 pm saying hi", "tomorrow wish him"). */
+    private static final Pattern LATER = Pattern.compile("^(?:(?:in|after)\\s+(?:\\d+|an?|one|two|five|ten|half an?)\\s+(?:minutes?|mins?|hours?|hrs?)"
+            + "|at\\s+\\d{1,2}(?:[:.]\\d{2})?(?:\\s*(?:am|pm|a m|p m|o'?clock))?|tomorrow|tonight|kal|today)\\b");
+
+    /** Words that plainly start the message right after the last name of a list ("…, amit i'm late"). */
+    private static final Pattern OPENER = Pattern.compile("i|i'm|im|i'll|i've|i'd|we|we're|we'll|we've|to|that|saying|ki|,");
+
     /**
      * The message to every person named in a comma list, or null when it is not such a message. The words are read as
      * for one person ("tell rahul, priya and amit to call me" → "please call me", as "tell rahul to call me"), and
@@ -35,8 +42,12 @@ final class NameList {
         String one = p[0] + " " + p[2] + (p[3].isEmpty() ? "" : " " + p[3]);
         VoiceCommand v = later ? VoiceCommand.parse(one) : VoiceCommand.parseNow(one);
         if (v.type == VoiceCommand.Type.SEND_MESSAGE && v.target.trim().equals(p[2])) return new VoiceCommand(VoiceCommand.Type.SEND_MESSAGE, p[1], v.message);
+        // "…, priya and amit i'm late after 10 minutes": a message for later is never turned into one sent now with
+        // the time inside its words; the sentence is read as before (one message for later, which asks first).
+        if (v.type == VoiceCommand.Type.SEND_LATER || !v.when.isEmpty()) return null;
         String words = p[3].replaceFirst("^(?:that|saying|to say|ki)\\s+", "").trim();
         if (words.matches("to\\s+[a-z].*")) words = "please " + words.substring(3);
+        if (LATER.matcher(words).find()) return null; // "…, amit in 10 minutes i'm late": a time first means later, not now
         return VoiceCommand.message(p[1], words);
     }
 
@@ -49,7 +60,7 @@ final class NameList {
         List<String> tokens = new ArrayList<>();
         for (String w : m.group(2).replaceAll("(?<!\\d),|,(?!\\d)", " , ").trim().split("\\s+")) tokens.add(w);
         List<String> names = new ArrayList<>();
-        boolean comma = false;
+        boolean comma = false, open = false; // open: the last name had no comma after it and no "and" before it
         int i = 0;
         while (i < tokens.size()) {
             String w = tokens.get(i);
@@ -68,8 +79,12 @@ final class NameList {
                 i += 2;
                 break;
             }
-            if (!afterComma) break;
+            if (!afterComma) { open = true; break; }
         }
+        // "message mom, dad, dinner is ready": a last name with no comma after it and no "and" before it counts only
+        // when the message plainly starts after it ("…, amit i'm late") or nothing follows; otherwise it is the
+        // message's first word, never a recipient.
+        if (open && names.size() >= 3 && i < tokens.size() && !OPENER.matcher(tokens.get(i)).matches()) { names.remove(names.size() - 1); i--; }
         if (!comma || names.size() < 3) return null;
         while (i < tokens.size() && tokens.get(i).equals(",")) i++;
         StringBuilder rest = new StringBuilder();
