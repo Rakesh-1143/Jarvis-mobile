@@ -69,11 +69,11 @@ public class AgentParityTest {
     }
 
     @Test public void guideSpotIsAFingerBoxOnScreen() {
-        android.graphics.Rect r = GuideMode.spot(50, 50, 1000, 2000, 40);
+        int[] r = GuideMode.spot(50, 50, 1000, 2000, 40);
         assertNotNull(r);
-        assertEquals(460, r.left); assertEquals(960, r.top); assertEquals(540, r.right); assertEquals(1040, r.bottom);
-        android.graphics.Rect edge = GuideMode.spot(1, 99, 1000, 2000, 40);
-        assertEquals(0, edge.left); assertEquals(2000, edge.bottom);
+        assertArrayEquals(new int[] {460, 960, 540, 1040}, r);
+        int[] edge = GuideMode.spot(1, 99, 1000, 2000, 40);
+        assertEquals(0, edge[0]); assertEquals(2000, edge[3]);
         assertNull(GuideMode.spot(0, 50, 1000, 2000, 40));
         assertNull(GuideMode.spot(50, 100, 1000, 2000, 40));
     }

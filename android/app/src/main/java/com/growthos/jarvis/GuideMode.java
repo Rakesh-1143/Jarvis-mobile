@@ -67,10 +67,10 @@ final class GuideMode {
     }
 
     /** A finger-sized box around a spot given in percent of the screen (for a step with no element). */
-    static Rect spot(double xPct, double yPct, int width, int height, int half) {
+    static int[] spot(double xPct, double yPct, int width, int height, int half) { // {left, top, right, bottom}; plain ints so it is testable off-device
         if (!(xPct > 0 && xPct < 100 && yPct > 0 && yPct < 100)) return null;
         int x = (int) Math.round(width * xPct / 100.0), y = (int) Math.round(height * yPct / 100.0);
-        return new Rect(Math.max(0, x - half), Math.max(0, y - half), Math.min(width, x + half), Math.min(height, y + half));
+        return new int[] {Math.max(0, x - half), Math.max(0, y - half), Math.min(width, x + half), Math.min(height, y + half)};
     }
 
     /**
@@ -91,7 +91,8 @@ final class GuideMode {
         WhatsAppSender s = WhatsAppSender.service();
         if ((box == null || box.isEmpty()) && s != null) {
             int[] wh = ScreenGestures.screenSize(s);
-            box = spot(o.optDouble("x", 0), o.optDouble("y", 0), wh[0], wh[1], Math.max(24, wh[0] / 14));
+            int[] b = spot(o.optDouble("x", 0), o.optDouble("y", 0), wh[0], wh[1], Math.max(24, wh[0] / 14));
+            box = b == null ? null : new Rect(b[0], b[1], b[2], b[3]);
         }
         String line = instruction(action, label, o.optString("text", ""), o.optString("direction", ""), say);
         host.log("Showed the owner the next step (they do it themselves): " + line);
