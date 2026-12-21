@@ -115,8 +115,8 @@ final class ChatSend {
         final List<Target> confirmed = Collections.unmodifiableList(new ArrayList<>(targets));
         List<String> names = labels(confirmed);
         s.say(Recipients.confirm(text, names), () -> s.listen(r -> {
-            boolean yes = false, no = false;
-            for (String g : r) { if (g == null) continue; if (VoiceCommand.isYes(g)) { yes = true; break; } if (VoiceCommand.isNo(g)) no = true; }
+            boolean yes = Recipients.saidYes(r), no = false; // the best guess that is a yes or a no decides
+            for (String g : r) if (g != null && VoiceCommand.isNo(g)) no = true;
             if (!yes) {
                 s.remember(heard, "not sent to " + names + (no ? " (you said no)" : " (no yes heard)"));
                 s.say("Okay Boss, not sent.", s::endInteraction);

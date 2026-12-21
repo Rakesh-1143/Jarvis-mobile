@@ -50,7 +50,7 @@ public final class VoiceCommand {
     String when = "";
 
     // ", saying", "that says", "telling", or "Ravi: hi" (a colon with a space after it, so "5:30" stays a time)
-    private static final String SAYING = "(?:\\s*:\\s+|\\s*,?\\s*(?:by\\s+)?(?:saying|that says|say|says|that|telling|tell|as|with|message)\\s+)";
+    private static final String SAYING = "(?:\\s*:\\s+|\\s*,?\\s*\\b(?:by\\s+)?(?:saying|that says|say|says|that|telling|tell|as|with|message)\\s+)";
     // "send (a) (whatsapp) message to Ravi (by) saying hi", "send a whatsapp to Ravi saying hi", "message Ravi saying hi", "tell Ravi that hi"
     private static final Pattern SEND_TO = Pattern.compile("^(?:please\\s+)?(?:send|sent|write)\\s+(?:a\\s+)?(?:(?:whatsapp|whats app)(?:\\s+(?:message|msg|text|massage|messages))?|message|msg|text|massage|messages)\\s+(?:to|for)\\s+(.+?)(?:" + SAYING + "(.+))?$");
     private static final Pattern VERB_TO = Pattern.compile("^(?:please\\s+)?(?:message|text|whatsapp|whats app|tell|ping)\\s+(?:to\\s+)?(?!(?:pe|par|lo|mein|pai)\\s)(.+?)" + SAYING + "(.+)$");
@@ -131,7 +131,7 @@ public final class VoiceCommand {
     /** The sentence as a command for right now: "after 10 minutes" is not looked for (used inside {@link ScheduledMessages}). */
     static VoiceCommand parseNow(String text) { return parse(text, false); }
 
-    private static VoiceCommand parse(String text, boolean later) { if (HindiScript.has(text)) return HindiScript.ownWords(text, parse(HindiScript.latin(text), later)); try { return Reword7.fix(text, Reword6.fix(text, Reword5.fix(text, Reword4.fix(text, Reword3.fix(text, Understand.fix(text, parseGuarded(text, later))))))); } catch (NumberFormatException | ArithmeticException e) { ErrorLog.ignored("VoiceCommand.parse: number too long", e); return new VoiceCommand(Type.UNKNOWN, text == null ? "" : text.trim()); } } private static VoiceCommand parseGuarded(String text, boolean later) {
+    private static VoiceCommand parse(String text, boolean later) { VoiceCommand listed = NameList.command(text, later); if (listed != null) return listed; if (HindiScript.has(text)) return HindiScript.ownWords(text, parse(HindiScript.latin(text), later)); try { return NameList.orSentence(text, Reword7.fix(text, Reword6.fix(text, Reword5.fix(text, Reword4.fix(text, Reword3.fix(text, Understand.fix(text, parseGuarded(text, later)))))))); } catch (NumberFormatException | ArithmeticException e) { ErrorLog.ignored("VoiceCommand.parse: number too long", e); return new VoiceCommand(Type.UNKNOWN, text == null ? "" : text.trim()); } } private static VoiceCommand parseGuarded(String text, boolean later) {
         // Punctuation goes, except a dot inside a number ("99.50 rupees", "6.30").
         String t = HeardCleanup.tidy(text); if (CareLine.parse(t) != null) return new VoiceCommand(Type.INFO, "moto14:care", ""); // first: "i want to die" must never become "die" or "kill" = close an app
         if (isEndSession(t)) return new VoiceCommand(Type.END_SESSION, "");

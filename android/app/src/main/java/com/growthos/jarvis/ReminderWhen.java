@@ -60,6 +60,7 @@ final class ReminderWhen {
         }
         String when = a.replaceFirst("^remind me\\s+", "").replaceFirst("\\s+(?:please|pls|boss|jarvis)$", "").trim();
         if (when.isEmpty()) return null;
+        when = partOfDay(when);
         // Another command ("call mom at 5", "open youtube", "set an alarm"): not an answer to "when?". Nothing is set,
         // and its words never end up in the reminder ("buy milk call mom").
         if (AskMissing.bare(when) != null || VoiceCommand.parse(when).type != VoiceCommand.Type.UNKNOWN) return null;
@@ -77,6 +78,27 @@ final class ReminderWhen {
                 if (isReminder(c) && c.message.trim().equals(task)) return cmd;
             }
         return null;
+    }
+
+    /** "evening", "tonight", "after lunch", "kal shaam" alone: a part of the day, with the hour Jarvis picks for it. */
+    private static final Pattern PART = Pattern.compile("^(?:(tomorrow|kal)\\s+|(?:today|aaj)\\s+)?(?:in the\\s+|this\\s+|at\\s+|by\\s+)?"
+            + "(morning|subah|savere|afternoon|dopahar|dopehar|after lunch|lunch ke baad|evening|shaam|sham|night|tonight|raat)(?:\\s+(?:ko|mein|me|main|time))?$");
+
+    /**
+     * A part of the day said alone as the answer becomes a clock time, so a reminder is set and its time is said back
+     * ("I'll remind you at 6 PM to buy milk"): morning 8 am, after lunch 2 pm, afternoon 3 pm, evening 6 pm, tonight or
+     * night 9 pm; "tomorrow" or "kal" before it keeps the day. Any other answer is returned as it is.
+     */
+    static String partOfDay(String when) {
+        Matcher m = PART.matcher(when);
+        if (!m.matches()) return when;
+        String part = m.group(2), at;
+        if (part.matches("morning|subah|savere")) at = "8 am";
+        else if (part.matches("after lunch|lunch ke baad")) at = "2 pm";
+        else if (part.matches("afternoon|dopahar|dopehar")) at = "3 pm";
+        else if (part.matches("evening|shaam|sham")) at = "6 pm";
+        else at = "9 pm";
+        return (m.group(1) != null ? "tomorrow " : "") + "at " + at;
     }
 
     private static final Pattern DURATION = Pattern.compile("^(?:\\d+|an?|one|half an?|a half)\\s+(?:minutes?|mins?|hours?|hrs?)$");

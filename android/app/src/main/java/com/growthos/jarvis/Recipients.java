@@ -53,6 +53,20 @@ final class Recipients {
         return false;
     }
 
+    /**
+     * The owner's answer to "Send it?" over the recognizer's guesses, best first: the first guess that is a yes or a no
+     * decides. A "no" heard best is never overruled by a lower guess that happens to read "yes". True only for a yes.
+     */
+    static boolean saidYes(List<String> guesses) {
+        if (guesses == null) return false;
+        for (String g : guesses) {
+            if (g == null) continue;
+            if (VoiceCommand.isNo(g)) return false;
+            if (VoiceCommand.isYes(g)) return true;
+        }
+        return false;
+    }
+
     /** "A", "A and B", "A, B and C" (with {@code last} in place of " and " before the last name). */
     static String join(List<String> names, String last) {
         StringBuilder b = new StringBuilder();

@@ -38,7 +38,10 @@ final class WebGuard {
             if (win == memoWindow && pkg.equals(memoPkg) && now - memoAt < MEMO_MS) return memoOff;
         }
         boolean off;
-        try { off = check(root, pkg, now); } catch (Exception e) { ErrorLog.ignored("WebGuard.offLimits", e); off = true; } // can't tell: the safe side
+        try { off = check(root, pkg, now); } catch (Exception e) {
+            ErrorLog.ignored("WebGuard.offLimits", e);
+            off = WebSafe.offLimitsUnread(remembered(pkg, now)); // can't tell: off-limits only if a money site was just shown
+        }
         synchronized (WebGuard.class) { memoWindow = win; memoPkg = pkg; memoAt = now; memoOff = off; }
         return off;
     }
@@ -58,16 +61,22 @@ final class WebGuard {
         return fallback;
     }
 
-    private static boolean check(AccessibilityNodeInfo root, String pkg, long now) {
-        String bar = barText(root, pkg);
+    /** The last bar text this browser showed within BAR_KEEP_MS, or null. */
+    private static String remembered(String pkg, long now) {
         synchronized (WebGuard.class) {
-            if (bar != null) { lastBar.put(pkg, bar); lastBarAt.put(pkg, now); }
-            else if (lastBarAt.containsKey(pkg) && now - lastBarAt.get(pkg) < BAR_KEEP_MS) bar = lastBar.get(pkg);
+            Long at = lastBarAt.get(pkg);
+            return at != null && now - at < BAR_KEEP_MS ? lastBar.get(pkg) : null;
         }
-        if (bar != null && WebSafe.offLimitsBar(bar)) return true;
+    }
+
+    private static boolean check(AccessibilityNodeInfo root, String pkg, long now) {
+        String bar = barText(root, pkg), old = null;
+        if (bar != null) synchronized (WebGuard.class) { lastBar.put(pkg, bar); lastBarAt.put(pkg, now); }
+        else old = remembered(pkg, now);
+        if (bar != null ? WebSafe.offLimitsBar(bar) : WebSafe.offLimitsUnread(old)) return true; // no page walk needed
         Form f = new Form();
         form(root, f, false, 0);
-        return f.cardOrOtp || WebSafe.paymentPassword(f.password, f.words.toString()) || WebSafe.formPage(f.box, f.words.toString());
+        return WebSafe.offLimitsPage(bar, old, f.cardOrOtp, f.password, f.box, f.words.toString());
     }
 
     /** The address bar's text: the browser's own bar id first, then any bar-like view outside the page. Null if none. */
