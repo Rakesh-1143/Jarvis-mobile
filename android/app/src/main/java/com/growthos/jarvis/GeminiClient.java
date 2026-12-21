@@ -75,8 +75,23 @@ final class GeminiClient {
         c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_FROM_PAGE, false).remove(KEY_REMOVED).apply();
     }
 
+    /** Each service's own key is kept too (encrypted), so switching back to a service needs no new paste. */
+    static void rememberKeyFor(Context c, AiProvider p, String key) {
+        try { c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_ENC + "_" + p.name(), encrypt(key.trim())).apply(); }
+        catch (Exception e) { ErrorLog.ignored("GeminiClient.rememberKeyFor", e); } // not kept: the owner pastes it again next time
+    }
+
+    /** The key saved earlier for this service, or "". */
+    static String keyFor(Context c, AiProvider p) {
+        String enc = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_ENC + "_" + p.name(), "");
+        try { return enc.isEmpty() ? "" : decrypt(enc); } catch (Exception e) { return ""; }
+    }
+
     /** Jarvis setup → Remove AI key: also removed from KALKI's page the next time it is open, so it doesn't come back. */
     static void removeKeyInSetup(Context c) {
+        SharedPreferences.Editor e = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit();
+        for (AiProvider p : AiProvider.values()) e.remove(KEY_ENC + "_" + p.name());
+        e.apply();
         clearKey(c);
         c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_REMOVED, true).putBoolean(KEY_FROM_PAGE, false).apply();
     }

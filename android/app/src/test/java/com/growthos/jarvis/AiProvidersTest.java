@@ -81,6 +81,9 @@ public class AiProvidersTest {
         assertNull(AiProvider.cleanBaseUrl(""));
         assertEquals("api.example.com", AiProvider.host(new AiProvider.Choice(AiProvider.CUSTOM, "m", "https://api.example.com/v1")));
         assertEquals("api.x.ai", AiProvider.host(new AiProvider.Choice(AiProvider.GROK, "grok-4.7", "")));
+        assertEquals("api.groq.com", AiSetupDialogs.hostOf(AiProvider.GROQ.baseUrl));
+        assertEquals("wxyz", AiSetupDialogs.tail("xai-abcdefghwxyz"));
+        assertEquals("short keys show nothing", "", AiSetupDialogs.tail("abc"));
     }
 
     @Test public void everyServiceHasAnAddressAndModels() {

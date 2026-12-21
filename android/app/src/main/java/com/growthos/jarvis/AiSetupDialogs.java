@@ -78,26 +78,33 @@ final class AiSetupDialogs {
 
     /** The key for this service. Left empty, the saved key stays (when it can belong to this service). */
     static void askKey(Activity a, AiProvider p, Runnable done) {
-        String saved = GeminiClient.getKey(a);
-        boolean canKeep = !saved.isEmpty() && AiProvider.fits(saved, p);
+        String active = GeminiClient.getKey(a), earlier = GeminiClient.keyFor(a, p);
+        // Empty box: this service's key saved earlier, else the key in use when it can belong to this service.
+        String saved = !earlier.isEmpty() ? earlier : AiProvider.fits(active, p) && p != AiProvider.CUSTOM ? active : "";
+        boolean canKeep = !saved.isEmpty();
         EditText box = box(a, p.keyHint, true);
         String where = p == AiProvider.CUSTOM ? a.getSharedPreferences(GeminiClient.PREFS, Activity.MODE_PRIVATE).getString(AiProvider.PREF_BASE, "") : p.baseUrl;
         new AlertDialog.Builder(a).setTitle("Your " + p.label + " key")
                 .setMessage("Get a key: " + p.keyWhere + "\n\nThe key stays on this phone, encrypted, and is sent only to " + hostOf(where) + "."
-                        + (canKeep ? "\n\nLeave empty to keep the key already saved." : ""))
+                        + (canKeep ? "\n\nLeave empty to use your saved " + p.label + " key (…" + tail(saved) + ")." : ""))
                 .setView(box)
                 .setPositiveButton("Save", (d, w) -> {
                     String typed = box.getText().toString().trim();
                     String key = typed.isEmpty() && canKeep ? saved : typed;
                     String why = AiKeys.problem(key, p);
                     if (why != null) { Toast.makeText(a, why, Toast.LENGTH_LONG).show(); return; }
+                    if (!active.isEmpty() && !active.equals(key)) GeminiClient.rememberKeyFor(a, AiProvider.currentProvider(a), active); // to switch back later
                     GeminiClient.saveKeyInSetup(a, key);
+                    GeminiClient.rememberKeyFor(a, p, key);
                     AiProvider.choose(a, p, key);
                     Toast.makeText(a, p.label + " key saved on this phone", Toast.LENGTH_SHORT).show();
                     done.run();
                 })
                 .setNegativeButton("Cancel", null).show();
     }
+
+    /** The last 4 characters, so the owner can tell keys apart without the key being shown. */
+    static String tail(String key) { return key.length() <= 8 ? "" : key.substring(key.length() - 4); }
 
     static String hostOf(String url) {
         String h = url == null ? "" : url.replaceFirst("^[a-zA-Z]+://", "");
