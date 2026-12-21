@@ -55,7 +55,9 @@ final class Recipients {
 
     /**
      * The owner's answer to "Send it?" over the recognizer's guesses, best first: the first guess that is a yes or a no
-     * decides. A "no" heard best is never overruled by a lower guess that happens to read "yes". True only for a yes.
+     * decides. A "no" heard best is never overruled by a lower guess that happens to read "yes". A higher guess that
+     * mixes in a no or a wait ("ok wait", "yes no", "haan nahi") is a doubt, never a yes, so a lower plain "ok" or
+     * "yes" (often the same words cut short) does not send either. True only for a yes.
      */
     static boolean saidYes(List<String> guesses) {
         if (guesses == null) return false;
@@ -63,9 +65,13 @@ final class Recipients {
             if (g == null) continue;
             if (VoiceCommand.isNo(g)) return false;
             if (VoiceCommand.isYes(g)) return true;
+            if (DOUBT.matcher(VoicePatterns.plain(g)).find()) return false;
         }
         return false;
     }
+
+    /** A no or a wait anywhere in an answer that is neither a plain yes nor a plain no. */
+    private static final Pattern DOUBT = Pattern.compile("(?i)\\b(?:no|nope|nah|not|never|don't|dont|do not|nahi|nahin|nai|mat|wait|ruko|ruk|hold|stop|cancel|later|baad mein|abhi nahi)\\b");
 
     /** "A", "A and B", "A, B and C" (with {@code last} in place of " and " before the last name). */
     static String join(List<String> names, String last) {

@@ -40,7 +40,7 @@ final class WebGuard {
         boolean off;
         try { off = check(root, pkg, now); } catch (Exception e) {
             ErrorLog.ignored("WebGuard.offLimits", e);
-            off = WebSafe.offLimitsUnread(remembered(pkg, now)); // can't tell: off-limits only if a money site was just shown
+            return true; // couldn't read the page: stay on the safe side for this look only (not remembered, so the next look reads again)
         }
         synchronized (WebGuard.class) { memoWindow = win; memoPkg = pkg; memoAt = now; memoOff = off; }
         return off;
