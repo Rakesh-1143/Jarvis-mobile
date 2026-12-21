@@ -79,7 +79,7 @@ final class ScreenReader {
             String purpose = !hint.isEmpty() ? hint : by != null && !by.isPassword() && !by.isEditable() ? AgentScreen.labelOf(by).trim() : desc;
             if (purpose.isEmpty()) purpose = IdLabel.from(n.getViewIdResourceName());
             String typed = n.isShowingHintText() || text.equals(hint) ? "" : text;
-            boolean secret = ScreenReading.secretBox(purpose) || AgentRules.looksSecret(typed);
+            boolean secret = ScreenReading.secretBox(purpose) || AgentRules.looksSecret(typed) || ScreenReading.codeCell(typed, n.getMaxTextLength());
             if (!typed.isEmpty() && !secret) return typed;
             return purpose.isEmpty() ? "" : ScreenLine.clip(purpose, 40) + " box";
         }

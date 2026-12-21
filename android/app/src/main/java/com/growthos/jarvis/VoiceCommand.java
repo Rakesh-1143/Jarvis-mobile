@@ -381,7 +381,7 @@ public final class VoiceCommand {
     static final int MAX_ROUTINE_STEPS = 5;
 
     // ---------- spending: "I spent 200 on lunch", "how much did I spend this week" ----------
-    private static final String AMOUNT = "(?:rs\\.?\\s*|rupees\\s+|inr\\s*|₹\\s*)?(\\d{1,7}(?:\\.\\d{1,2})?)\\s*(?:rs|rupees|rupee|bucks|inr)?";
+    private static final String AMOUNT = "(?:rs\\.?\\s*|rupees\\s+|inr\\s*|₹\\s*)?(\\d{1,3}(?:,\\d{2,3})+(?:\\.\\d{1,2})?|\\d{1,7}(?:\\.\\d{1,2})?)\\s*(?:rs|rupees|rupee|bucks|inr)?";
     private static final Pattern EXPENSE_ADD_P = Pattern.compile("^(?:i\\s+)?(?:just\\s+)?(?:spent|spend|paid|pay)\\s+" + AMOUNT + "\\s+(?:on|for|at|to)\\s+(.+)$"
             + "|^(?:add|log|note|record|save)\\s+(?:an?\\s+|my\\s+)?(?:expense|spending)\\s+(?:of\\s+)?" + AMOUNT + "\\s+(?:for|on)\\s+(.+)$"
             + "|^(?:i\\s+)?(?:bought|got)\\s+(.+?)\\s+for\\s+" + AMOUNT + "$");
@@ -472,7 +472,7 @@ public final class VoiceCommand {
     static VoiceCommand expense(String t) {
         Matcher m = EXPENSE_ADD_P.matcher(t);
         if (m.matches()) {
-            String amount = m.group(1) != null ? m.group(1) : m.group(3) != null ? m.group(3) : m.group(6);
+            String amount = (m.group(1) != null ? m.group(1) : m.group(3) != null ? m.group(3) : m.group(6)).replace(",", ""); // "1,500" as said
             String note = m.group(2) != null ? m.group(2) : m.group(4) != null ? m.group(4) : m.group(5);
             double v;
             try { v = Double.parseDouble(amount); } catch (Exception e) { return null; }

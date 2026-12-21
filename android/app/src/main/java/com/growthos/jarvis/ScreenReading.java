@@ -107,8 +107,9 @@ final class ScreenReading {
         }
         List<Integer> out = new ArrayList<>();
         for (int i : low) {
-            int mates = 0;
-            for (int j : low) if (sameLine(pieces.get(i).r, pieces.get(j).r)) mates++;
+            // Tabs are separate items; one list row's own words (a name, a label, a time) are not a bar.
+            int mates = 0, g = pieces.get(i).group;
+            for (int j : low) if ((j == i || g < 0 || pieces.get(j).group != g) && sameLine(pieces.get(i).r, pieces.get(j).r)) mates++;
             if (mates >= 3) out.add(i);
         }
         return out;
@@ -127,6 +128,12 @@ final class ScreenReading {
         if (text == null) return "";
         return CODE_WORDS.matcher(text).matches() ? CODE.matcher(text).replaceAll("[code]") : text;
     }
+
+    /** True when the text is only a code's digits ("482913", "4829 13"): a code split from its "OTP" words. */
+    static boolean bareCode(String text) { return text != null && CODE.matcher(text.trim()).matches(); }
+
+    /** A one- or two-character box (maxLength 1 or 2): one cell of a row of OTP or PIN boxes. Its contents are never read. */
+    static boolean codeCell(String typed, int maxLength) { return maxLength > 0 && maxLength <= 2 && typed != null && !typed.trim().isEmpty(); }
 
     /** A text box whose contents are never read: an OTP, PIN, password, card or account box (by what it is for). */
     static boolean secretBox(String purpose) { return purpose != null && AgentClip.pasteRefusal(purpose, true) != null; }
@@ -205,11 +212,15 @@ final class ScreenReading {
             Piece one = u.size() == 1 ? u.get(0) : null;
             boolean join = one != null && prev != null && one.inline && prev.inline && one.group < 0 && prev.group < 0 && flows(prev.r, one.r) && !out.isEmpty();
             if (join) {
-                out.set(out.size() - 1, out.get(out.size() - 1) + " " + s);
+                out.set(out.size() - 1, maskCodes(out.get(out.size() - 1) + " " + s)); // "Your OTP is" + a bold "482913"
             } else {
                 String key = norm(s);
                 if (key.isEmpty() || said.containsKey(key)) { prev = null; continue; }
                 said.put(key, true);
+                String before = out.isEmpty() ? "" : out.get(out.size() - 1);
+                // A code on its own beside its "OTP" words, before or after them: never said.
+                if (bareCode(s) && CODE_WORDS.matcher(before).matches()) s = "[code]";
+                else if (bareCode(before) && CODE_WORDS.matcher(s).matches()) out.set(out.size() - 1, "[code]");
                 out.add(s);
             }
             prev = one;
