@@ -1,0 +1,84 @@
+package com.growthos.jarvis;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.regex.Pattern;
+
+/**
+ * "message rahul and priya I'm running late": the people or chats in one spoken message, and the words Jarvis says
+ * around sending to them. Pure text logic, no Android, so it is unit tested; {@link ChatSend} does the sending.
+ */
+final class Recipients {
+    private Recipients() { }
+
+    /** Most chats one spoken message goes to. More is easy to mishear and slow to confirm. */
+    static final int MAX = 3;
+
+    private static final Pattern JOIN = Pattern.compile("\\s*,\\s*(?:and\\s+|aur\\s+)?|\\s+(?:and|aur|&|plus|mariyu)\\s+|\\s*&\\s*", Pattern.CASE_INSENSITIVE);
+    private static final Pattern LEAD = Pattern.compile("(?i)^(?:to|the|my)\\s+(?=\\S)");
+
+    /**
+     * The names in the spoken target, in order, each once: "rahul and priya" → [rahul, priya]; "rahul, priya and amit"
+     * → three; "rahul and the family group" → [rahul, family group]; "family group" → [family group]. One name when
+     * there is no "and", or when a part names nothing ("rahul and group"). May hold more than {@link #MAX}: the caller says so.
+     */
+    static List<String> split(String target) {
+        List<String> out = new ArrayList<>();
+        if (target == null || target.trim().isEmpty()) return out;
+        String t = target.trim();
+        String[] parts = JOIN.split(t);
+        if (parts.length > 1 && ChatNames.key(parts[parts.length - 1]).isEmpty()) { out.add(t); return out; }
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (String p : parts) {
+            String name = LEAD.matcher(p.trim()).replaceFirst("").trim();
+            if (name.isEmpty() || ChatNames.key(name).isEmpty()) continue;
+            if (seen.add(AppMatcher.norm(name))) out.add(name);
+        }
+        if (out.isEmpty()) out.add(t);
+        return out;
+    }
+
+    /**
+     * True when one saved contact is called the whole target, "and" included ("Tom and Jerry"): then it is one person,
+     * not two, and is not split.
+     */
+    static boolean wholeName(String target, List<String> labels) {
+        String t = AppMatcher.norm(target).replaceFirst("^(?:to|the|my)\\s+", "");
+        if (t.isEmpty() || labels == null) return false;
+        String ct = t.replace(" and ", " ").replace(" ", "");
+        for (String l : labels) {
+            String n = AppMatcher.norm(l);
+            if (!n.isEmpty() && (n.equals(t) || n.replace(" and ", " ").replace(" ", "").equals(ct))) return true;
+        }
+        return false;
+    }
+
+    /** "A", "A and B", "A, B and C" (with {@code last} in place of " and " before the last name). */
+    static String join(List<String> names, String last) {
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < names.size(); i++) b.append(i == 0 ? "" : i == names.size() - 1 ? last : ", ").append(names.get(i));
+        return b.toString();
+    }
+
+    /**
+     * The question before anything is sent. Every chat is named exactly as its title reads (or the contact as saved),
+     * so the owner knows exactly where the words go: "Send 'good night' to Family ❤️, Boss?",
+     * "Send 'I'm running late' to Rahul Sharma and Priya, Boss?".
+     */
+    static String confirm(String text, List<String> titles) {
+        return "Send '" + text.trim() + "' to " + join(titles, " and ") + ", Boss?";
+    }
+
+    /** After sending to several chats: "Sent to A and B, Boss." / "Sent to A. Not sent to B, Boss." / "Boss, nothing was sent." */
+    static String summary(List<String> sent, List<String> notSent) {
+        if (sent.isEmpty()) return notSent.isEmpty() ? "Boss, nothing was sent." : "Boss, nothing was sent to " + join(notSent, " or ") + ".";
+        if (notSent.isEmpty()) return "Sent to " + join(sent, " and ") + ", Boss.";
+        return "Sent to " + join(sent, " and ") + ". Not sent to " + join(notSent, " and ") + ", Boss.";
+    }
+
+    /** "Boss, I can message up to 3 chats at a time. Please name fewer." */
+    static String tooMany() { return "Boss, I can message up to " + MAX + " chats at a time. Please name fewer."; }
+
+    /** "Boss, I couldn't find X in your contacts or WhatsApp chats." */
+    static String notFound(String name) { return "Boss, I couldn't find " + name.trim() + " in your contacts or WhatsApp chats."; }
+}
