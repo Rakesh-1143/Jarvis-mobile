@@ -85,10 +85,22 @@ final class AgentModes {
 
     // ---------- review every step ----------
 
+    /** "review mode", "step review", "step review mode", with an optional "the". */
+    private static final String REVIEW_MODE = "(?:the )?(?:step review(?: mode)?|review(?: every step)? mode)";
+    private static final String EACH_STEP = "(?:every|each) (?:single )?(?:step|steps|tap|taps|action|actions|move|moves)";
+    private static final String ASK_ME = "(?:ask(?: me)?|check with me|confirm with me) (?:first )?(?:before|for|on)";
     private static final Pattern REVIEW_ON = Pattern.compile("^(?:turn on |start )?(?:review|check|confirm|approve) (?:every|each|all) (?:step|steps|tap|taps|action|actions)(?: on)?$"
-            + "|^(?:ask|check with) me (?:before|for) (?:every|each) (?:step|tap|action)$|^(?:turn on |start )?step review(?: on)?$");
+            + "|^(?:ask|check with) me (?:before|for) (?:every|each) (?:step|tap|action)$|^(?:turn on |start )?step review(?: on)?$"
+            + "|^(?:turn on|switch on|start|enable|activate|put on|go into|enter|use) " + REVIEW_MODE + "$"
+            + "|^(?:turn|switch|put) " + REVIEW_MODE + " on$|^" + REVIEW_MODE + " on$"
+            + "|^(?:always )?" + ASK_ME + " " + EACH_STEP + "$"
+            + "|^wait for my (?:ok|okay|yes|go ahead) (?:before|on) " + EACH_STEP + "$");
     private static final Pattern REVIEW_OFF = Pattern.compile("^(?:stop|don't|do not) (?:reviewing|asking (?:me )?(?:before|for)|checking (?:with me )?(?:before|for)|confirming) (?:every|each|all) (?:step|steps|tap|taps|action|actions)$"
-            + "|^(?:review|check|confirm) (?:every|each|all) (?:step|steps|tap|taps|action|actions) off$|^(?:turn off |stop )step review$|^step review off$");
+            + "|^(?:review|check|confirm) (?:every|each|all) (?:step|steps|tap|taps|action|actions) off$|^(?:turn off |stop )step review$|^step review off$"
+            + "|^(?:turn off|switch off|stop|end|exit|disable|deactivate|leave|quit|cancel) " + REVIEW_MODE + "$"
+            + "|^(?:turn|switch|put) " + REVIEW_MODE + " off$|^" + REVIEW_MODE + " off$"
+            + "|^(?:stop|quit) (?:asking(?: me)?|checking with me|confirming with me|reviewing) (?:first )?(?:before|for|on) " + EACH_STEP + "$"
+            + "|^(?:don't|do not|no need to|you don't need to) " + ASK_ME + " " + EACH_STEP + "$");
 
     /** TRUE / FALSE for "review every step" / "stop reviewing every step", else null. */
     static Boolean reviewToggle(String heard) {
