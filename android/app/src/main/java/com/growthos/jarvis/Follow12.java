@@ -31,13 +31,27 @@ final class Follow12 {
      */
     static String afterLead(String text) {
         Matcher m = LEAD.matcher(clean(text));
-        if (!m.matches()) return null;
+        if (!m.matches()) return afterFiller(text);
         String rest = m.group(1).replaceFirst("\\s+(?:too|as well)$", "").trim();
         if (rest.isEmpty()) return null;
         VoiceCommand c = VoiceCommand.parse(rest);
         if (c.type != VoiceCommand.Type.UNKNOWN && !c.loose) return rest;
         if (AskMissing.bare(rest) != null || MultiTask.parts(rest).size() >= 2) return rest;
         return null;
+    }
+
+    /**
+     * Several jobs said after a filler or a polite start ("yaar turn on wifi and bluetooth", "please turn on wifi and
+     * bluetooth", "okay lock the phone and turn off torch"): the jobs without it, or null. One job with filler is already
+     * read by the parser itself ({@link Reword3}).
+     */
+    static String afterFiller(String text) {
+        String t = clean(text);
+        String rest = VoicePatterns.stripRepeated(t, VoiceCommand.POLITE_START);
+        String unfilled = Reword3.unfill(rest);
+        if (unfilled != null) rest = VoicePatterns.stripRepeated(unfilled, VoiceCommand.POLITE_START);
+        if (rest.isEmpty() || rest.equals(t)) return null;
+        return MultiTask.parts(rest).size() >= 2 || VoiceCommand.steps(rest).size() >= 2 ? rest : null;
     }
 
     /**

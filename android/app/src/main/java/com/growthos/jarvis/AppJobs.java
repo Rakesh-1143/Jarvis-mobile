@@ -22,12 +22,21 @@ final class AppJobs {
             {"^(?:book|get|buy|find)\\s+(?:me\\s+)?(?:a|an|one|two|\\d)?\\s*bus\\s+tickets?\\b.*|^book\\s+(?:a\\s+)?bus\\s+to\\s+.+", "redbus"},
             {"^(?:book|get|buy|find|search)\\s+(?:me\\s+)?(?:a|an|one|two|\\d)?\\s*(?:cheap|cheapest|direct)?\\s*flights?(?:\\s+tickets?)?\\s+(?:to|from|for)\\s+.+", "makemytrip"},
             {"^(?:order|buy|get)\\s+(?:me\\s+)?(?:my\\s+|some\\s+)?(?:medicines?|medicine|tablets|meds)\\b.*", "pharmeasy"}};
+    /**
+     * "book an uber to the airport", "get me an ola to office", "call a rapido to the metro station": the ride app named as
+     * the ride itself. The agent books it in that app (and still asks before the tap that books or pays).
+     */
+    private static final Pattern RIDE_NAMED = Pattern.compile("^(?:book|get|get\\s+me|call|order|request)\\s+(?:me\\s+)?(?:an?\\s+|one\\s+)?(uber|ola|rapido)"
+            + "(?:\\s+(cab|taxi|auto|ride|bike|car|go|mini|sedan|moto))?\\s+((?:to|for|till)\\s+.{2,50})$");
     private static final Pattern[] JOB = new Pattern[JOBS.length];
     static { for (int i = 0; i < JOBS.length; i++) JOB[i] = Pattern.compile(JOBS[i][0]); }
 
     /** The words with the usual app added ("... on irctc"), or the words as they were. */
     static String withApp(String t) {
-        if (t == null || t.length() > 90 || HAS_APP.matcher(t).find()) return t;
+        if (t == null || t.length() > 90) return t;
+        Matcher r = RIDE_NAMED.matcher(t);
+        if (r.matches()) return "book a " + (r.group(2) == null ? r.group(1).equals("rapido") ? "ride" : "cab" : r.group(2)) + " " + r.group(3) + " on " + r.group(1);
+        if (HAS_APP.matcher(t).find()) return t;
         for (int i = 0; i < JOB.length; i++) if (JOB[i].matcher(t).matches()) return t + " on " + JOBS[i][1];
         return t;
     }

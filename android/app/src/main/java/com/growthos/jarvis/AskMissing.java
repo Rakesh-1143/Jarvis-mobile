@@ -11,7 +11,7 @@ import java.util.regex.Pattern;
 final class AskMissing {
     private AskMissing() {}
 
-    enum Kind { ALARM, TIMER, REMINDER, CANCEL_ALARM, LOCATION, NOTE }
+    enum Kind { ALARM, TIMER, REMINDER, CANCEL_ALARM, LOCATION, NOTE, PLACE }
 
     private static final String END = "(?: (?:please|pls|plz|jarvis|boss|na|yaar|ji))*$";
     private static final Pattern ALARM = Pattern.compile("^(?:(?:please|jarvis|hey jarvis) )*(?:(?:can you |could you )?(?:set|put|create|make|add|start)(?: me)? (?:an? |the |my )?(?:new )?alarm|alarm (?:laga ?do|laga dena|lagao|laga dijiye|set karo|set kar do|lagana hai|pettu|pettandi|set cheyi|set cheyyi|set chey)|(?:ek )?alarm laga ?do|wake me(?: up)?|mujhe utha (?:dena|do))" + END);
@@ -32,6 +32,11 @@ final class AskMissing {
     private static final Pattern NOTE = Pattern.compile("^(?:(?:please|jarvis|hey jarvis) )*(?:(?:can you |could you )?(?:take|make|write|create|add)(?: me)? (?:an? |the )?(?:new |quick )?note"
             + "|(?:ek |oka |a )?(?:new )?note (?:banao|bana do|banado|likho|likh do|likhdo|lo|le lo|raasko|rasko|raayi|rayi|raasuko|rasuko|cheyi|chey|pettu))" + END);
 
+    /** "navigate", "show me the way", "start navigation", "rasta dikhao", "take me there": no place said, so Jarvis asks where. */
+    private static final Pattern PLACE = Pattern.compile("^(?:(?:please|jarvis|hey jarvis) )*(?:(?:can you |could you )?(?:navigate|start navigation|start (?:the )?navigation|open navigation|start directions"
+            + "|(?:show|give|tell)(?: me)? (?:the )?(?:way|route|directions|rasta|raasta)|(?:get|find)(?: me)? (?:the )?(?:directions|route)|directions|navigation|take me there|navigate there|lead the way"
+            + "|(?:navigation|directions) (?:start karo|start kar do|chalu karo|chalu kar do|shuru karo|on karo)|(?:rasta|raasta) (?:dikhao|dikha do|batao|bata do)))" + END);
+
     /** An answer to "who?": one to three plain words, without "to", "with", "ko" or "ki". */
     private static final Pattern WHO = Pattern.compile("^(?:(?:send it |share it |send |share )?(?:to|with) )?([a-z]+(?: [a-z]+){0,2}?)(?: (?:ko|ki|ku|kosam|ke saath|ke sath))?$");
 
@@ -49,6 +54,7 @@ final class AskMissing {
         if (CANCEL_ALARM.matcher(t).matches()) return Kind.CANCEL_ALARM;
         if (LOCATION.matcher(t).matches()) return Kind.LOCATION;
         if (NOTE.matcher(t).matches()) return Kind.NOTE;
+        if (PLACE.matcher(t).matches()) return Kind.PLACE;
         return null;
     }
 
@@ -60,6 +66,7 @@ final class AskMissing {
             case CANCEL_ALARM: return "Which alarm, Boss? Say the time.";
             case LOCATION: return "Who should I send your location to, Boss?";
             case NOTE: return "What should I write in the note, Boss?";
+            case PLACE: return "Where to, Boss?";
             default: return "When should I remind you, and what about?";
         }
     }
@@ -73,6 +80,7 @@ final class AskMissing {
         String a = clean(answer);
         if (a.isEmpty() || bare(a) != null) return null;
         if (k == Kind.CANCEL_ALARM) return cancelAlarm(a);
+        if (k == Kind.PLACE) return place(a);
         if (k == Kind.NOTE) return a.matches("(?:no|nahi|nothing|cancel|stop|rehne do|vaddu|leave it)") ? null : "take a note " + a.replaceFirst("^(?:write|likho|note) ", "");
         if (k == Kind.LOCATION) {
             java.util.regex.Matcher m = WHO.matcher(a);
@@ -101,6 +109,15 @@ final class AskMissing {
         String cmd = a.matches("^(?:cancel|delete|remove|turn off|disable|switch off) .*") ? a : "cancel my alarm for " + when(a);
         VoiceCommand c = VoiceCommand.parse(cmd);
         return c.type == VoiceCommand.Type.ALARM_CONTROL && c.target.startsWith("cancel:") ? cmd : null;
+    }
+
+    /** "the airport", "to mg road", "ghar": "navigate to the airport"; a no, or another command, asks nothing more. */
+    private static String place(String a) {
+        String p = a.replaceFirst("^(?:take me |navigate |go |directions )?(?:to|till|towards) ", "").replaceFirst(" (?:jana hai|jaana hai|chalo|tak|ko)$", "").trim();
+        if (p.isEmpty() || p.matches("(?:no|nahi|nothing|nowhere|cancel|stop|leave it|rehne do|vaddu|never mind|nevermind)(?: .*)?")) return null;
+        if (p.matches("(?:ghar|home|mera ghar|my home|my house)")) p = "home";
+        String cmd = "navigate to " + p;
+        return VoiceCommand.parse(cmd).type == VoiceCommand.Type.NAVIGATE ? cmd : null;
     }
 
     /** Words around the time in an answer to "which alarm?" that are not the time ("one" only as "the one"/"one at", never the hour "one am"). */
