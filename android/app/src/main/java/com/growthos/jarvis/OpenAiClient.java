@@ -435,6 +435,7 @@ final class OpenAiClient {
             Opts o = opts(ch, model, false);
             JSONObject body;
             try { body = fromGemini(gemini, o); } catch (Exception e) { GeminiClient.lastProblem = GeminiClient.Problem.EMPTY; return null; }
+            String sentTo = ch.base();
             Reply r = post(ch, key, body, (int) Math.max(4000, Math.min(readMs, deadline - now)));
             if (r.code == 200) {
                 try {
@@ -444,7 +445,7 @@ final class OpenAiClient {
                 worst = GeminiClient.Problem.EMPTY;
                 continue;
             }
-            if (!moved && otherGrokAddress(ch.provider, r.code, r.unreachable)) { moved = true; AiProvider.useOtherGrokAddress(); attempt--; continue; }
+            if (!moved && otherGrokAddress(ch.provider, r.code, r.unreachable)) { moved = true; AiProvider.leaveGrokAddress(sentTo); attempt--; continue; }
             if (fixes < 4 && adapt(ch, model, r.code, r.body, o.images)) { fixes++; attempt--; continue; }
             GeminiClient.Problem p = problemFor(r.code, r.body);
             if (p == GeminiClient.Problem.NO_MODEL && mi + 1 < ms.length) { mi++; attempt--; continue; }
@@ -476,6 +477,7 @@ final class OpenAiClient {
             HttpURLConnection h = null;
             boolean failed = true, again = false;
             res.code = -1;
+            String sentTo = ch.base();
             try {
                 Opts o = opts(ch, res.model, true);
                 h = open(ch, key, fromGemini(gemini, o), readMs);
@@ -483,7 +485,7 @@ final class OpenAiClient {
                 if (res.code != 200) {
                     String err = read(h.getErrorStream());
                     failed = false;
-                    if (otherGrokAddress(ch.provider, res.code, false)) { AiProvider.useOtherGrokAddress(); again = true; }
+                    if (otherGrokAddress(ch.provider, res.code, false)) { AiProvider.leaveGrokAddress(sentTo); again = true; }
                     else again = adapt(ch, res.model, res.code, err, o.images);
                     if (again && tries == 0 && !out.cancelled()) continue;
                     return res;
@@ -508,7 +510,7 @@ final class OpenAiClient {
             } catch (Exception e) {
                 res.code = -1;
                 ErrorLog.ignored("OpenAiClient.stream", e);
-                if (tries == 0 && otherGrokAddress(ch.provider, -1, unreachable(e))) { AiProvider.useOtherGrokAddress(); continue; }
+                if (tries == 0 && !res.got && otherGrokAddress(ch.provider, -1, unreachable(e))) { AiProvider.leaveGrokAddress(sentTo); continue; }
                 return res;
             } finally {
                 if (h != null && (failed || out.cancelled())) h.disconnect();

@@ -60,12 +60,18 @@ final class SearchPlace {
      * "Delhi Metro Rail", nor "songs in hindi" inside "Hindi Keyboard".
      */
     static boolean isApp(String words, String prep) {
+        if (moneyApp(words)) return false; // "search recharge on paytm": a web search, never a payment app opened
         if (known(words)) return true;
         boolean place = prep.equals("in") || prep.equals("at") || prep.equals("from");
         List<AppMatcher.App> apps = installed;
         if (apps == null) return !place;
         AppMatcher.App a = AppMatcher.match(words, apps);
         return a != null && (!place || squash(a.label).equals(squash(words)));
+    }
+
+    /** A bank, UPI, wallet or password app's name ("paytm", "google pay", "phonepe"): never searched inside, never opened by a search. */
+    static boolean moneyApp(String words) {
+        return words != null && !words.trim().isEmpty() && AppMatcher.offLimits(new AppMatcher.App(words.trim(), ""));
     }
 
     /** A name in lower case without spaces or marks: "Jio Cinema" and "JioCinema" are the same name. */

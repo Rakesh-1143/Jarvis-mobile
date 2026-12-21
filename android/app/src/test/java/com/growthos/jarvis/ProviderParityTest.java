@@ -120,9 +120,13 @@ public class ProviderParityTest {
         assertEquals("https://api.grok.com/v1", AiProvider.GROK.baseUrl);
         AiProvider.Choice ch = new AiProvider.Choice(AiProvider.GROK, "grok-4.7", "");
         String first = ch.base();
-        AiProvider.useOtherGrokAddress();
+        AiProvider.leaveGrokAddress(first);
         String second = ch.base();
-        AiProvider.useOtherGrokAddress();
+        assertNotEquals(first, second);
+        // A second request that failed at the first address at the same time stays on the other one (no flip back).
+        AiProvider.leaveGrokAddress(first);
+        assertEquals(second, ch.base());
+        AiProvider.leaveGrokAddress(second);
         assertEquals(first, ch.base());
         assertEquals(new HashSet<>(Arrays.asList("https://api.grok.com/v1", "https://api.x.ai/v1")), new HashSet<>(Arrays.asList(first, second)));
         assertTrue(OpenAiClient.otherGrokAddress(AiProvider.GROK, -1, true));

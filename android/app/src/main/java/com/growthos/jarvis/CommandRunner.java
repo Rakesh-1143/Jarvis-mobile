@@ -793,7 +793,7 @@ final class CommandRunner {
             case SEARCH: {
                 // "search X" alone searches inside the app on screen (WhatsApp, Instagram, Claude, YouTube, Google...).
                 String onScreen = WhatsAppSender.foregroundApp();
-                final String fg = s.getPackageName().equals(onScreen) ? null : onScreen;
+                final String fg = s.getPackageName().equals(onScreen) || onScreen != null && (WhatsAppSender.blocked(onScreen) || WhatsAppSender.payApp(onScreen)) ? null : onScreen; // never search inside a money app on screen
                 final List<String> g0 = guesses;
                 final List<AppMatcher.App> a0 = apps;
                 if (c.message.isEmpty()) {
@@ -806,6 +806,10 @@ final class CommandRunner {
                     return;
                 }
                 AppMatcher.App app = c.target.isEmpty() ? null : AppMatcher.match(c.target, apps);
+                if (app != null && (AppMatcher.offLimits(app) || WhatsAppSender.blocked(app.packageName) || WhatsAppSender.payApp(app.packageName))) { // "search X in paytm": the web, never the payment app
+                    execute(heard, VoiceCommand.search("", c.message + " on " + c.target), guesses, apps, true);
+                    return;
+                }
                 // "search hotels in goa": Goa is no app on the phone, so the web gets the whole search instead of an error.
                 final boolean noApp = !c.target.isEmpty() && app == null && !c.target.matches("(?:google|web|internet)");
                 if (noApp) s.remember(heard, "app not found: " + c.target);

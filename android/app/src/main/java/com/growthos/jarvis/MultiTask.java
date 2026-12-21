@@ -111,7 +111,10 @@ final class MultiTask {
             }
             // "set an alarm for 6 and a timer for 10 minutes": the verb said once is for both ("a"/"an" starts the second one).
             int words = part.split(" ").length;
-            if ((c.type == VoiceCommand.Type.UNKNOWN || Reword6.bareSwitch(part)) && verb != null && (words <= 3 || words <= 6 && part.matches("(?:a|an|another)\\s+\\S.*")) && !STARTS_VERB.matcher(part).find()) {
+            // A bare "airplane mode" takes only an on/off verb ("turn off wifi and airplane mode"), never "call",
+            // "play", "open" or "close" ("call mom and airplane mode" must not call a contact "airplane mode").
+            boolean switchVerb = verb != null && verb.matches("(?:turn|switch) (?:on|off)");
+            if ((c.type == VoiceCommand.Type.UNKNOWN || Reword6.bareSwitch(part) && switchVerb) && verb != null && (words <= 3 || words <= 6 && part.matches("(?:a|an|another)\\s+\\S.*")) && !STARTS_VERB.matcher(part).find()) {
                 VoiceCommand borrowed = read(verb + " " + part);
                 if (borrowed.type != VoiceCommand.Type.UNKNOWN) { part = verb + " " + part; c = borrowed; }
             }

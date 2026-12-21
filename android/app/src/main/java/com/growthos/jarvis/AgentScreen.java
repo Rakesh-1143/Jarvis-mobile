@@ -104,6 +104,8 @@ final class AgentScreen {
         String pos = "", pane = "", prevLabel = "";
         int rows = -1, cols = -1; // the size of the list being walked, for "item 3 of 25"
         boolean full;
+        final List<int[]> textRects = new ArrayList<>(); // plain texts seen so far, to name a box or switch beside them
+        final List<String> texts = new ArrayList<>();
         Walk(Snapshot s) { this.s = s; screen = rect(s.screen); }
     }
 
@@ -124,6 +126,7 @@ final class AgentScreen {
         n.getBoundsInScreen(rr);
         int[] r = rect(rr);
         String cls = str(n.getClassName());
+        if (!n.isEditable() && !n.isPassword() && n.getText() != null && n.getText().length() > 0 && w.texts.size() < 200) { w.texts.add(str(n.getText())); w.textRects.add(r); }
         if (android.os.Build.VERSION.SDK_INT >= 28 && w.pane.isEmpty() && n.getPaneTitle() != null) w.pane = clean(str(n.getPaneTitle()), 40);
         if (ScreenLine.opaque(cls, n.getChildCount(), ScreenLine.share(r, w.screen))) w.s.opaque++;
         AccessibilityNodeInfo.CollectionInfo ci = n.getCollectionInfo();
@@ -139,6 +142,7 @@ final class AgentScreen {
         if (n.isPassword()) {
             kind = "password box"; // never its contents: only what the box is for
             label = boxPurpose(n);
+            if (label.isEmpty()) label = unnamedBox(n, r, w);
             if (n.isFocused()) states.add("typing here");
         } else if (n.isEditable()) {
             kind = "text box";
@@ -146,7 +150,9 @@ final class AgentScreen {
             String now = n.isShowingHintText() ? "" : str(n.getText());
             if (now.trim().equals(hint)) now = "";
             String purpose = hint.isEmpty() ? boxPurpose(n) : hint;
-            if (now.trim().isEmpty()) label = hint.isEmpty() ? purpose : "hint: " + hint;
+            if (purpose.isEmpty()) purpose = unnamedBox(n, r, w);
+            if (ScreenReading.secretBox(purpose)) { label = purpose; if (!now.trim().isEmpty()) states.add("filled"); } // an OTP, PIN or card box: never its contents
+            else if (now.trim().isEmpty()) label = hint.isEmpty() ? purpose : "hint: " + hint;
             else { label = now; if (!purpose.isEmpty()) states.add("hint: " + clean(purpose, 30)); }
             if (n.isFocused()) states.add("typing here");
         } else if (n.isCheckable()) {
@@ -181,6 +187,8 @@ final class AgentScreen {
                 String id = IdLabel.from(n.getViewIdResourceName());
                 label = !tip.isEmpty() ? tip : id.isEmpty() ? "" : "icon: " + id;
             }
+            // A switch or slider with no words anywhere in its row: the text just left of it or above it.
+            if (label.trim().isEmpty() && (n.isCheckable() || range != null)) label = ScreenReading.nearestLabel(r, w.textRects, w.texts);
             label = clean(label, ScreenLine.MAX_LABEL);
             if (label.isEmpty() && tap) near = clean(rowLabel.isEmpty() ? nearText(n, parent, false) : rowLabel, ScreenLine.MAX_NEAR);
             boolean repeat = ScreenLine.repeats(upLabel, upRect, label, r) || (kind.equals("text") && label.equalsIgnoreCase(w.prevLabel) && !label.isEmpty());
@@ -262,6 +270,14 @@ final class AgentScreen {
         AccessibilityNodeInfo by = n.getLabeledBy();
         String l = by == null || by.isPassword() || by.isEditable() ? "" : labelOf(by).trim();
         return l.isEmpty() ? str(n.getContentDescription()).trim() : l;
+    }
+
+    /** A box with no hint, label or description: its tooltip, its developer name, or the text left of it or above it. */
+    private static String unnamedBox(AccessibilityNodeInfo n, int[] r, Walk w) {
+        String tip = android.os.Build.VERSION.SDK_INT >= 28 ? str(n.getTooltipText()).trim() : "";
+        if (!tip.isEmpty()) return tip;
+        String id = IdLabel.from(n.getViewIdResourceName());
+        return id.isEmpty() ? ScreenReading.nearestLabel(r, w.textRects, w.texts) : id;
     }
 
     /**
