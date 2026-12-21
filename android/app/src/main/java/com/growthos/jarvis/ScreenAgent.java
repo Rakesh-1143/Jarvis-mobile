@@ -820,6 +820,11 @@ final class ScreenAgent implements VoiceBus.Handler {
         int id = step.optInt("id", 0);
         String label = snap != null && id >= 1 && id <= snap.labels.size() ? snap.labels.get(id - 1) : "";
         String last = j.log.isEmpty() ? "" : j.log.get(j.log.size() - 1);
+        // Still the same app, and one Jarvis may control (a planned step never runs in a money app that just opened).
+        AccessibilityNodeInfo root = WhatsAppSender.controlRoot();
+        CharSequence nowPkg = root == null ? null : root.getPackageName();
+        CharSequence planPkg = snap == null || snap.nodes.isEmpty() ? null : snap.nodes.get(0).getPackageName();
+        if (nowPkg == null || planPkg == null || !planPkg.toString().contentEquals(nowPkg)) { j.planned.clear(); return false; }
         if (snap == null || !AgentQueue.lastStepOk(last) || !AgentQueue.mayRun(step, label) || locked(WhatsAppSender.service())) { j.planned.clear(); return false; }
         act(j, snap, step.toString(), true);
         return true;

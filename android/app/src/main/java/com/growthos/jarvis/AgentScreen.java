@@ -48,6 +48,20 @@ final class AgentScreen {
         }
     }
 
+    private static final java.util.Map<String, String> names = new java.util.HashMap<>();
+
+    /** The app's name for the prompt, remembered (asking Android each step slowed every step a little). */
+    private static String appName(android.content.Context c, String pkg) {
+        synchronized (names) {
+            String known = names.get(pkg);
+            if (known != null) return known;
+        }
+        String app = pkg;
+        try { if (c != null) app = c.getPackageManager().getApplicationLabel(c.getPackageManager().getApplicationInfo(pkg, 0)).toString(); } catch (Exception ex) { ErrorLog.ignored("ScreenAgent.snapshot", ex); }
+        synchronized (names) { if (names.size() > 50) names.clear(); names.put(pkg, app); }
+        return app;
+    }
+
     static Snapshot snapshot(AccessibilityNodeInfo root) {
         Snapshot s = new Snapshot();
         if (root == null) return s;
@@ -56,8 +70,7 @@ final class AgentScreen {
         StringBuilder b = new StringBuilder();
         WhatsAppSender svc = WhatsAppSender.service();
         String pkg = root.getPackageName() == null ? "" : root.getPackageName().toString();
-        String app = pkg;
-        try { if (svc != null) app = svc.getPackageManager().getApplicationLabel(svc.getPackageManager().getApplicationInfo(pkg, 0)).toString(); } catch (Exception ex) { ErrorLog.ignored("ScreenAgent.snapshot", ex); }
+        String app = appName(svc, pkg);
         b.append("App: ").append(app).append('\n');
         walk(root, s, b, screen, false, 0);
         if (s.nodes.isEmpty()) b.append("(nothing readable on screen)\n");
