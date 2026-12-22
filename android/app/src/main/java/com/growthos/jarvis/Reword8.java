@@ -54,12 +54,19 @@ final class Reword8 {
     private static final Pattern LOOKS = Pattern.compile("(?:blue|green|red|yellow|orange|purple|pink|black|white|grey|gray|golden|big|small|round|last|first|second|third|fourth|fifth)");
     /** "write thank you", "likho hello": typing. Not a writing job for the AI ("write a poem"), nor a person ("write to rahul"). */
     private static final Pattern WRITE = Pattern.compile("^(?:write|likho|likh do|likh de|likh dijiye|type karo|type kar do|type kardo|likh)\\s+(.+)$");
-    private static final Pattern NOT_TYPED = Pattern.compile("^(?:a|an|me|us|him|her|them|some|about|down|back|to|on|in|into|up|out|the|this|that|it|for|an?other|something|anything)\\b"
+    private static final Pattern NOT_TYPED = Pattern.compile("^(?:a|an|me|us|him|her|them|some|about|down|back|to|on|in|into|up|out|the|this|that|it|for|an?other|something|anything|why|explain|describe|what is|what are|what was|who is|who was|how to|how do|how does|how many|how much)\\b"
             + "|\\b(?:poem|essay|story|letter|email|e-mail|mail|application|program|code|song|lyrics|summary|caption|review|paragraph|article|speech|script|function|resume|cv|note|notes|report|blog|tweet|post)s?\\b");
     /** "write hello to rahul" is a message for Rahul, not typing. */
     private static final Pattern TO_SOMEONE = Pattern.compile("\\s(?:to|for)\\s+\\S+(?:\\s+\\S+)?$");
     /** "likho mera naam": the owner's own detail, said in Hindi ("my name"), so the remembered one is typed. */
     private static final Pattern MINE_HI = Pattern.compile("^(?:mera|meri|mere)\\s+(naam|name|email|e-mail|email id|number|phone number|mobile number|address|pata|pin ?code)$");
+    /** "here", "yaha" after the owner's detail: "write my name here" is the name, not "my name here". */
+    private static final Pattern MINE_HERE = Pattern.compile("\\s+(?:here|over here|in the box|in this box|in the field|in this field|yaha|yahan|yahaan|idhar|isme|is mein|box mein|box me)$");
+    /** Two details at once ("my name and number"): never typed as words, and not one detail either. */
+    private static final Pattern MINE_TWO = Pattern.compile("^(?:my|mera|meri|mere)\\s+\\S+(?:\\s+\\S+)?\\s+(?:and|aur|or|&)\\s+.*");
+    /** A question for the AI that ends in a tap word: "should i tap", "what button do i press", "where do i click". Not a tap. */
+    private static final Pattern ASKING = Pattern.compile("^(?:what|which|where|how|why|when|who|whom|whose|kya|kaise|kaisa|kahan|kaha|kidhar|kaun|kaunsa|konsa|kyun|kyu|kab|kis|kisko|kisse)\\s(?!it\\s+says).*"
+            + "|^(?:should|shall|can|could|do|does|did|will|would|may|must)\\s+(?:i|we|you)\\b.*|.*\\s(?:i|we|karu|karun|karoon|kare|karein|karen)$");
     private static final Pattern QUOTED = Pattern.compile("^[\"'‘’“”](.+)[\"'‘’“”]$");
     private static final Pattern HERE = Pattern.compile("(?:yaha|yahan|yahaan|idhar|here|isme|is mein|is app mein|is app me)");
     private static final Pattern KARO_START = Pattern.compile("^(?:karo|kar do|kardo|kijiye|kar)\\s+");
@@ -115,6 +122,8 @@ final class Reword8 {
         }
         if (type == VoiceCommand.Type.TYPE || type == VoiceCommand.Type.TYPE_IN) {
             if ((m = QUOTED.matcher(c.message.trim())).matches()) return new VoiceCommand(type, c.target, m.group(1).trim());
+            String own = type == VoiceCommand.Type.TYPE ? mine(c.message) : null;
+            if (own != null && !own.equals(c.message.trim())) return new VoiceCommand(type, c.target, own); // "type my name here": the name, not "my name here"
             if (type == VoiceCommand.Type.TYPE && KARO_START.matcher(c.message).find() && t.startsWith("type ")) return typed(KARO_START.matcher(c.message).replaceFirst(""));
             return null;
         }
@@ -128,8 +137,10 @@ final class Reword8 {
             return target.equals(c.target.trim()) && words.equals(c.message) ? null : VoiceCommand.search(target, words.trim());
         }
         if (type == VoiceCommand.Type.UNKNOWN) {
-            if ((m = SLIP.matcher(t)).matches() && !(t.matches("(?:top|tip|tup)\\s.*") && m.group(1).matches("(?:the|of|a|an|my|your|this|that)\\s.*"))) return tapLike("tap on " + m.group(1)); // "top on the list" is no tap
-            if ((m = WRITE.matcher(t)).matches() && !NOT_TYPED.matcher(m.group(1)).find() && !TO_SOMEONE.matcher(m.group(1)).find() && m.group(1).split(" ").length <= 12) return typed(m.group(1));
+            if ((m = SLIP.matcher(t)).matches() && !(t.matches("(?:top|tip|tup)\\s.*") && m.group(1).matches("(?:the|of|a|an|my|your|this|that)\\s.*")) && !ASKING.matcher(m.group(1)).matches()) return tapLike("tap on " + m.group(1)); // "top on the list" is no tap
+            if ((m = WRITE.matcher(t)).matches() && mine(m.group(1)) != null) return typed(m.group(1)); // "write my email": the remembered one
+            if (m.matches() && MINE_TWO.matcher(m.group(1)).matches()) return null;
+            if (m.matches() && !NOT_TYPED.matcher(m.group(1)).find() && !TO_SOMEONE.matcher(m.group(1)).find() && m.group(1).split(" ").length <= 12) return typed(m.group(1));
         }
         if ((m = VERB_FIRST.matcher(t)).matches()) return target(m.group(1), true, c);
         if ((m = HINDI_TAP.matcher(t)).matches()) return target(m.group(1) != null ? m.group(1) : m.group(2), true, c);
@@ -185,6 +196,8 @@ final class Reword8 {
         }
         if (!tap) return null;
         if (c.type != VoiceCommand.Type.UNKNOWN && c.type != VoiceCommand.Type.TAP) return null;
+        if ((m = SAYS.matcher(w)).matches()) w = m.group(1).trim(); // "where it says continue, click"
+        else if (ASKING.matcher(w).matches()) return null; // "where do i click": a question for the AI
         String words = w.replaceFirst("\\s+(?:button|icon|wala|wale|wali|option)$", "").trim();
         if (words.isEmpty() || words.split(" ").length > 5 || words.matches("(?:call|message|whatsapp|video call|it|this|that)")) return null;
         if (c.type == VoiceCommand.Type.TAP && c.target.trim().equals(words)) return null;
@@ -224,7 +237,21 @@ final class Reword8 {
         String w = words.trim();
         Matcher m = QUOTED.matcher(w);
         if (m.matches()) w = m.group(1).trim();
-        if ((m = MINE_HI.matcher(w)).matches()) w = "my " + m.group(1).replace("naam", "name").replace("pata", "address");
+        String own = mine(w);
+        if (own != null) w = own;
+        else if (MINE_HI.matcher(MINE_HERE.matcher(w).replaceFirst("")).matches() || MINE_TWO.matcher(w).matches()) return null; // "mera pin code": nothing remembered can be typed for it
         return w.isEmpty() ? null : new VoiceCommand(VoiceCommand.Type.TYPE, "", w);
+    }
+
+    /**
+     * The owner's own detail as typing expects it ("my name", "my email"), said in English or Hindi and maybe with
+     * "here" after it, so the remembered one is typed (see EverydayJobs.mine); null for any other words.
+     */
+    static String mine(String words) {
+        if (words == null) return null;
+        String w = MINE_HERE.matcher(words.trim()).replaceFirst("");
+        Matcher m = MINE_HI.matcher(w);
+        if (m.matches()) w = "my " + m.group(1).replace("naam", "name").replace("pata", "address");
+        return Memory.isDetail(w) ? w : null;
     }
 }
