@@ -47,6 +47,13 @@ final class AgentFind {
      */
     static boolean turnRound(int outcome, boolean turned, int tries) { return outcome == END && !turned && tries <= 3; }
 
+    /**
+     * Scrolls allowed after turning round to look dir. Up: the list's bottom was reached, so the way back is bounded by
+     * what lies above. Down: only the top was reached, and the way down may be an endless feed (YouTube, Instagram), so
+     * it gets the usual few scrolls, not the long way back.
+     */
+    static int backLimit(String dir, int done) { return "down".equals(dir) ? MAX_SCROLLS : BACK_SCROLLS + done; }
+
     static String other(String dir) { return "up".equals(dir) ? "down" : "up"; }
 
     /**
@@ -91,6 +98,9 @@ final class AgentFind {
         java.util.Set<String> have = new java.util.HashSet<>(lr);
         have.addAll(lj);
         for (String w : label.split(" ")) { int v = WORDS.indexOf(w); if (v >= 0) have.add(String.valueOf(v)); }
+        // A unit letter on the label's number is not another item: "1.5x" speed, "1080p", "10k" still have 1.5, 1080, 10
+        // ("row 6a" keeps its letter: a, b, c... name a different row).
+        for (String v : new java.util.ArrayList<>(have)) if (v.matches("[0-9]+[xpkmgshdw]")) have.add(v.substring(0, v.length() - 1));
         return have.containsAll(raw) || (!joined.isEmpty() && have.containsAll(joined));
     }
 
@@ -162,7 +172,7 @@ final class AgentFind {
         AgentScreen.Snapshot s = AgentScreen.snapshot(root);
         int i = s.find(w);
         int fp = ScreenSettle.fingerprint(root);
-        int d = decide(i >= 0, tries, fpBefore, fp, turned ? BACK_SCROLLS + done : MAX_SCROLLS);
+        int d = decide(i >= 0, tries, fpBefore, fp, turned ? backLimit(dir, done) : MAX_SCROLLS);
         if (d == FOUND) {
             AgentMark.show(s.nodes.get(i), 1200);
             h.log(note(FOUND, w, s.labels.get(i), done + tries));

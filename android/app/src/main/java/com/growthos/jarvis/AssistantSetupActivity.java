@@ -414,7 +414,7 @@ public final class AssistantSetupActivity extends Activity {
                 : learned[0] + " app names · " + learned[1] + " screen jobs · " + learned[2] + " commands it couldn't do · say \"what have you learned\"; kept on the phone", null);
         if (learned[0] + learned[1] + learned[2] > 0) button("Reset what Jarvis learned", v -> new android.app.AlertDialog.Builder(this)
                 .setMessage("Forget the app names, screen jobs and missed commands Jarvis learned? Things you asked it to remember stay.")
-                .setPositiveButton("Reset", (d, w) -> { Learning.clear(this); Toast.makeText(this, "Reset", Toast.LENGTH_SHORT).show(); recreate(); })
+                .setPositiveButton("Reset", (d, w) -> { Learning.clear(this); FixLast.forgetNames(this); Toast.makeText(this, "Reset", Toast.LENGTH_SHORT).show(); recreate(); })
                 .setNegativeButton("Cancel", null).show());
         int lessonCount = Lessons.all(this).size();
         row("Lessons you taught Jarvis", lessonCount == 0 ? "None yet · when Jarvis gets something wrong, say \"that was wrong, do it like this …\" or \"remember, when I say …, do …\""
