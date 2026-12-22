@@ -185,14 +185,14 @@ public class RealAppsOnPhoneTest {
         });
         long end = t0 + ms, frontAt = 0, doneAt = 0, endedAt = 0;
         String nowFront = before;
-        SystemClock.sleep(150);
+        SystemClock.sleep(50);
         while (SystemClock.elapsedRealtime() < end) {
             long now = SystemClock.elapsedRealtime();
             if (frontAt == 0) { nowFront = front(); if (!nowFront.isEmpty() && !nowFront.equals(before) && !nowFront.equals(own)) frontAt = now; }
             if (done != null && doneAt == 0 && done.getAsBoolean()) doneAt = now;
             if (endedAt == 0 && s.mode != WakeWordService.Mode.RESPONDING) endedAt = now;
             if (endedAt != 0 && (done == null ? now - endedAt > 600 : doneAt != 0 || now - endedAt > 6000)) break;
-            SystemClock.sleep(100);
+            SystemClock.sleep(50);
         }
         turnStart = 0;
         long first = Long.MAX_VALUE; String what = "nothing";
