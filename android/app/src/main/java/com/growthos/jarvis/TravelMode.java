@@ -32,14 +32,18 @@ final class TravelMode {
     }
 
     /** "office avoiding tolls", "home without highways": what the route should keep away from. */
-    private static final Pattern AVOID = Pattern.compile("\\s+(?:avoiding|avoid|without|no)\\s+(?:the\\s+|any\\s+)?(tolls?|toll roads?|toll plazas?|highways?|ferries|ferry)\\b");
+    // Longest first, so "toll roads" goes whole (not "toll", leaving "roads" in the place).
+    private static final String KEEP_OFF = "(?:toll roads?|toll plazas?|tolls?|highways?|ferries|ferry)";
+    private static final Pattern AVOID = Pattern.compile("\\s+(?:avoiding|avoid|without|no)\\s+(?:the\\s+|any\\s+)?(" + KEEP_OFF
+            + "(?:\\s*(?:,|and|&|or)\\s*(?:the\\s+)?" + KEEP_OFF + ")*)\\b");
 
-    /** {place without the avoid words, "t" (tolls), "h" (highways), "f" (ferries) or ""}. */
+    /** {place without the avoid words, "t" (tolls), "h" (highways), "f" (ferries), any of them together ("th"), or ""}. */
     static String[] avoid(String place) {
         Matcher m = AVOID.matcher(place == null ? "" : place.trim().toLowerCase(java.util.Locale.ROOT));
         if (!m.find()) return new String[]{place == null ? "" : place.trim(), ""};
         String rest = (m.replaceFirst("")).replaceAll("\\s+", " ").trim();
-        return new String[]{rest, m.group(1).startsWith("toll") ? "t" : m.group(1).startsWith("high") ? "h" : "f"};
+        String said = m.group(1);
+        return new String[]{rest, (said.contains("toll") ? "t" : "") + (said.contains("highway") ? "h" : "") + (said.contains("ferr") ? "f" : "")};
     }
 
     /** The address to open for the route. */
