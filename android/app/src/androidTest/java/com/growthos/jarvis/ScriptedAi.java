@@ -63,6 +63,9 @@ final class ScriptedAi implements TestHooks.AgentAi {
 
         boolean didStep(String regex) { return Pattern.compile(regex, Pattern.CASE_INSENSITIVE).matcher(done).find(); }
 
+        /** How many of the steps so far match. */
+        int times(String regex) { Matcher m = Pattern.compile(regex, Pattern.CASE_INSENSITIVE).matcher(done); int n = 0; while (m.find()) n++; return n; }
+
         String screenPart() { int i = raw.indexOf("Screen now:"); return i < 0 ? raw : raw.substring(i); }
     }
 
@@ -142,6 +145,10 @@ final class ScriptedAi implements TestHooks.AgentAi {
         if (out.has("text")) what += " text=\"" + out.optString("text") + "\"";
         if (out.has("x")) what += " at (" + out.optInt("x") + "%," + out.optInt("y") + "%)";
         if (out.has("then")) what += " then " + out.optJSONArray("then").length() + " more";
+        if ("fail".equals(out.optString("action"))) { // what it saw, so a CI log shows why no rule fitted
+            String seen = s.screenPart().replace('\n', '/').replace('|', '/');
+            what += " (screen: " + (seen.length() > 900 ? seen.substring(0, 900) + "..." : seen) + ")";
+        }
         String[] done = s.done.split("\n");
         String lastStep = done.length > 1 ? done[done.length - 1].replaceFirst("^- ", "") : "-";
         String line = name + "|" + (steps.size() + 1) + "|" + took + "|" + s.app + ", " + s.els.size() + " elements|" + lastStep + "|" + what;

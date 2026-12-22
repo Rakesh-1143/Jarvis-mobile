@@ -36,12 +36,33 @@ final class AgentFind {
     }
 
     /**
+     * Scrolls allowed on the way back after turning round: the list has an end, so this trip is bounded by its length;
+     * stopping short only to have the AI ask "find" again (each costs a round trip) was the slow part.
+     */
+    static final int BACK_SCROLLS = 3 * MAX_SCROLLS;
+
+    /**
      * At the list's end with nothing found: whether to turn round. Only once, and only when the asked way was mostly
      * used up against the end (at most 2 scrolls that moved), so a long trip down isn't undone for a miss.
      */
     static boolean turnRound(int outcome, boolean turned, int tries) { return outcome == END && !turned && tries <= 3; }
 
     static String other(String dir) { return "up".equals(dir) ? "down" : "up"; }
+
+    /**
+     * Before the first scroll: the list says it can't move the asked way but can the other (Android lists only the
+     * scroll actions a list can do now), so turn round at once instead of a swipe that moves nothing and a wait.
+     */
+    static boolean stuck(String dir, boolean canForward, boolean canBackward) {
+        return "up".equals(dir) ? !canBackward && canForward : !canForward && canBackward;
+    }
+
+    private static boolean stuck(AccessibilityNodeInfo root, String dir) {
+        AccessibilityNodeInfo list = WhatsAppSender.biggestScrollable(root, 0);
+        if (list == null) return false;
+        java.util.List<AccessibilityNodeInfo.AccessibilityAction> a = list.getActionList();
+        return stuck(dir, a.contains(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD), a.contains(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD));
+    }
 
     /** The scroll direction asked for: up or down (the default). */
     static String direction(String d) { return "up".equals(d == null ? "" : d.trim().toLowerCase(Locale.ROOT)) ? "up" : "down"; }
@@ -97,15 +118,16 @@ final class AgentFind {
         AgentScreen.Snapshot s = AgentScreen.snapshot(root);
         int i = s.find(w);
         int fp = ScreenSettle.fingerprint(root);
-        int d = decide(i >= 0, tries, fpBefore, fp, turned ? MAX_SCROLLS + done : MAX_SCROLLS);
+        int d = decide(i >= 0, tries, fpBefore, fp, turned ? BACK_SCROLLS + done : MAX_SCROLLS);
         if (d == FOUND) {
             AgentMark.show(s.nodes.get(i), 1200);
             h.log(note(FOUND, w, s.labels.get(i), done + tries));
             h.later(0);
             return;
         }
+        if (d == SCROLL && tries == 0 && !turned && stuck(root, dir)) d = END; // already at the end: no wasted swipe
         if (turnRound(d, turned, tries)) { look(w, other(dir), 0, 0, true, done + tries, h); return; }
-        if (d != SCROLL) { h.log(note(d, w, "", done + tries)); h.later(0); return; }
+        if (d != SCROLL) { h.log(note(d, w, "", done + tries) + (turned ? "; the list was already at its end going " + other(dir) + ", so I looked " + dir + " too" : "")); h.later(0); return; }
         if (!ScreenGestures.scrollNode(null, dir)) { h.log("Could not scroll to look for \"" + w + "\" (failed); try another way"); h.later(0); return; }
         ScreenSettle.then(main(), 1000, fp, after -> look(w, dir, tries + 1, fp, turned, done, h));
     }

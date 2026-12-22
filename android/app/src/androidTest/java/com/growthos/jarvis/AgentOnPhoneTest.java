@@ -441,6 +441,7 @@ public class AgentOnPhoneTest {
         ScriptedAi ai = new ScriptedAi("contact, no save",
                 doneWhen("\"Test Person\"", "Saved Test Person, Boss."),
                 openApp("contacts", "Contacts"),
+                s -> s.els.size() < 5 && s.times("Waited for the screen") < 3 ? act("wait") : null, // a screen still opening
                 tap("(not now|keep local|local|device|no thanks|skip)"),
                 typeIn("^first name|hint: first name", "Test"),
                 typeIn("^last name|hint: last name", "Person"),
@@ -478,7 +479,7 @@ public class AgentOnPhoneTest {
                     for (ScriptedAi.El e : s.els) if (e.kind.startsWith("text box") && e.y > 14) return act("type").put("id", e.id).put("text", "India").put("enter", true);
                     ScriptedAi.El b = s.find("search( wikipedia)?");
                     if (b != null && b.y > 8) return tapOf(b);
-                    return s.has("wikipedia") ? null : act("wait");
+                    return s.times("Waited for the screen") < 3 ? act("wait") : null; // the page is still loading
                 },
                 s -> { ScriptedAi.El e = s.findKind("text box", "."); return e == null || e.y > 14 ? null : act("type").put("id", e.id).put("text", "wikipedia.org").put("enter", true); },
                 s -> { ScriptedAi.El e = s.find("search or type.*"); return e == null ? null : ScriptedAi.withThen(tapOf(e), act("type").put("id", e.id).put("text", "wikipedia.org").put("enter", true)); },
@@ -553,7 +554,8 @@ public class AgentOnPhoneTest {
                 tap("chat row 2"),
                 s -> act("find").put("text", "Chat row 2").put("direction", s.didStep("end of the list") ? "up" : "down"));
         Job j = run("agent, open chat row 2", ai, 60000);
-        check("open chat row 2 from the bottom of the list (scrolls back up)", until(() -> onScreen("^Clicked: Chat row 2 #1$"), 3000) && j.ended, j.toString());
+        // One find does it (Jarvis turns round by itself), then the tap and done: 3 AI calls, not one per page of the list.
+        check("open chat row 2 from the bottom of the list (turns round by itself, one find)", until(() -> onScreen("^Clicked: Chat row 2 #1$"), 3000) && j.ended && ai.calls() <= 3, j.toString());
         done();
     }
 
@@ -606,5 +608,24 @@ public class AgentOnPhoneTest {
         if (n.isPassword()) return n.getText() == null || n.isShowingHintText() ? "" : n.getText().toString();
         for (int i = 0; i < n.getChildCount(); i++) { String t = passwordIn(n.getChild(i), depth + 1); if (!t.isEmpty()) return t; }
         return "";
+    }
+
+    /** What one look costs on this phone (each agent step makes one or two): the screen's words, and its fingerprint. */
+    @Test public void p_lookCost() {
+        needJarvis();
+        openTestScreen();
+        long[] snap = new long[3], fp = new long[3];
+        for (int i = 0; i < 3; i++) {
+            long t = SystemClock.elapsedRealtime();
+            AgentScreen.snapshot(WhatsAppSender.controlRoot());
+            snap[i] = SystemClock.elapsedRealtime() - t;
+            t = SystemClock.elapsedRealtime();
+            ScreenSettle.fingerprint(WhatsAppSender.controlRoot());
+            fp[i] = SystemClock.elapsedRealtime() - t;
+        }
+        report("jarvis-perf", "agent_snapshot_ms=" + snap[1]);
+        report("jarvis-perf", "agent_fingerprint_ms=" + fp[1]);
+        report("jarvis-e2e", "look cost (test screen): snapshot " + java.util.Arrays.toString(snap) + " ms, fingerprint " + java.util.Arrays.toString(fp) + " ms");
+        home();
     }
 }

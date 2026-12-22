@@ -811,10 +811,11 @@ final class ScreenAgent implements VoiceBus.Handler {
                 later(j, 1000);
                 return;
             }
-            case "back": case "home": {
+            case "back": case "home": { // like a tap: the wait ends once the screen differs and is quiet (not two matching looks)
+                int fp = ScreenSettle.fingerprint(WhatsAppSender.controlRoot());
                 boolean ok = action.equals("back") ? WhatsAppSender.back() : WhatsAppSender.global(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME);
                 j.log.add((action.equals("back") ? "Went back" : "Went to home screen") + (ok ? "" : " (failed)"));
-                later(j, 1200);
+                laterChecked(j, 1200, ok ? fp : 0);
                 return;
             }
             case "open_app": {

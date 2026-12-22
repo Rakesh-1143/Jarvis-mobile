@@ -29,6 +29,11 @@ public class AgentHarderJobsTest {
         assertFalse(AgentFind.turnRound(AgentFind.GIVE_UP, false, 1));
         assertEquals("up", AgentFind.other("down"));
         assertEquals("down", AgentFind.other("up"));
+        assertTrue(AgentFind.stuck("down", false, true)); // at the bottom: only up is possible
+        assertTrue(AgentFind.stuck("up", true, false)); // at the top
+        assertFalse(AgentFind.stuck("down", true, true));
+        assertFalse(AgentFind.stuck("down", false, false)); // not a list Android can scroll: the swipe decides
+        assertTrue(AgentFind.BACK_SCROLLS > AgentFind.MAX_SCROLLS);
         // the way back may pass over what was already seen
         assertEquals(AgentFind.SCROLL, AgentFind.decide(false, AgentFind.MAX_SCROLLS, 4, 5, AgentFind.MAX_SCROLLS + 2));
         assertEquals(AgentFind.GIVE_UP, AgentFind.decide(false, AgentFind.MAX_SCROLLS + 2, 4, 5, AgentFind.MAX_SCROLLS + 2));
