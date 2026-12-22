@@ -125,7 +125,7 @@ final class AiVoice {
      * @param saved   the services with a saved key
      */
     static Plan decide(String what, AiProvider current, Map<AiProvider, String> models, List<AiProvider> saved) {
-        if (current == null && (saved == null || saved.isEmpty())) return new Plan("You haven't saved an AI key yet, Boss. Add one in setup under AI service.", null, null);
+        if (current == null && (saved == null || saved.isEmpty())) return new Plan("You haven't saved an AI key yet, Boss. Add one in setup under AI service and key.", null, null);
         String w = what == null ? "" : what;
         if (w.equals("ask")) return new Plan(usingWords(current, models.get(current)) + others(current, saved), null, null);
         if (w.startsWith("use:")) {
@@ -138,7 +138,7 @@ final class AiVoice {
         if (w.startsWith("model:")) {
             String spoken = w.substring(6).trim();
             Object[] hit = findModel(spoken, current);
-            if (hit == null) return new Plan("Boss, I don't know a model called " + spoken + ". Pick one in setup under AI service.", null, null);
+            if (hit == null) return new Plan("Boss, I don't know a model called " + spoken + ". Pick one in setup under AI service and key.", null, null);
             AiProvider p = (AiProvider) hit[0];
             String model = (String) hit[1];
             if (p == current) return new Plan("Done, Boss. Using model " + model + " with your " + p.label + " key.", p, model);
@@ -149,7 +149,7 @@ final class AiVoice {
     }
 
     static String usingWords(AiProvider p, String model) {
-        return p == null ? "You haven't saved an AI key yet, Boss. Add one in setup under AI service."
+        return p == null ? "You haven't saved an AI key yet, Boss. Add one in setup under AI service and key."
                 : "I'm using your " + p.label + " key, model " + model + ".";
     }
 
@@ -163,7 +163,7 @@ final class AiVoice {
 
     static String switchedWords(AiProvider p, String model) { return "Switched to " + p.label + ", using your " + p.label + " key, model " + model + "."; }
 
-    static String noKeyWords(AiProvider p) { return "You haven't saved " + article(p.label) + " " + p.label + " key yet, Boss. Add it in setup under AI service."; }
+    static String noKeyWords(AiProvider p) { return "You haven't saved " + article(p.label) + " " + p.label + " key yet, Boss. Add it in setup under AI service and key."; }
 
     private static String article(String word) { return word.matches("(?i)^[aeio].*") ? "an" : "a"; }
 
@@ -215,7 +215,7 @@ final class AiVoice {
 
     static String fallbackWords(AiProvider failed, GeminiClient.Problem why, AiProvider used) {
         return "Boss, your " + failed.label + " key isn't working: " + reason(why) + ". Using your " + used.label
-                + " key for now. Check the " + failed.label + " key in setup under AI service.";
+                + " key for now. Check the " + failed.label + " key in setup under AI service and key.";
     }
 
     // ---- Said once: the key in use at the start, or a fallback ----
@@ -291,7 +291,7 @@ final class AiVoice {
         new Thread(() -> {
             String words;
             try { words = handle(s, what); }
-            catch (RuntimeException e) { ErrorLog.ignored("AiVoice.run", e); words = "Boss, I couldn't change the AI right now. Try it in setup under AI service."; }
+            catch (RuntimeException e) { ErrorLog.ignored("AiVoice.run", e); words = "Boss, I couldn't change the AI right now. Try it in setup under AI service and key."; }
             final String say = words;
             s.main.post(() -> { s.remember(heard, "ai " + what); s.say(say, done); });
         }, "ai-voice").start();

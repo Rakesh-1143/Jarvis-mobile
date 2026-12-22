@@ -15,7 +15,7 @@ final class VoiceUnlockFlow {
     void unlockByVoice() {
         String m = VoiceUnlock.mode(s);
         if (!PinTyper.locked(s)) { s.say("Boss, your phone is already unlocked.", s::endInteraction); return; }
-        if (VoiceUnlock.MODE_OFF.equals(m)) { s.say("Boss, voice unlock is off. You can turn it on in Jarvis setup.", s::endInteraction); return; }
+        if (VoiceUnlock.MODE_OFF.equals(m)) { s.say("Boss, voice unlock is off. You can turn it on in Jarvis setup under Advanced.", s::endInteraction); return; }
         if (!WhatsAppSender.running()) { s.remember("", "voice unlock: Jarvis control is off"); s.say(WakeWordService.CONTROL_OFF, s::endInteraction); return; }
         if (VoiceUnlock.lockedOut(s)) {
             s.remember("", "voice unlock: stopped after " + VoiceUnlock.MAX_WRONG + " wrong tries");

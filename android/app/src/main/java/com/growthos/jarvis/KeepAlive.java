@@ -117,7 +117,7 @@ public final class KeepAlive extends BroadcastReceiver {
         PendingIntent tap = !mic ? setup : PendingIntent.getForegroundService(c, REQUEST + 1,
                 new Intent(c, WakeWordService.class).setAction(WakeWordService.ACTION_RESUME), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         String text = (why == null || why.isEmpty() ? "" : why + ". ")
-                + (!mic ? "Allow the microphone in Jarvis setup to turn \"Hey Jarvis\" back on."
+                + (!mic ? "Allow the microphone under Basics to get started in Jarvis setup to turn \"Hey Jarvis\" back on."
                 : "Tap to turn \"Hey Jarvis\" back on." + (canStartInBackground(c) ? "" : " Choose KALKI as the default assistant and it restarts by itself."));
         Notification n = new Notification.Builder(c, CHANNEL)
                 .setSmallIcon(R.drawable.kalki_logo)

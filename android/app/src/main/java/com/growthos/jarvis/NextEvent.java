@@ -141,7 +141,7 @@ final class NextEvent {
         String kw = keyword(phrase);
         if (!Extras.has(c, Manifest.permission.READ_CALENDAR)) {
             String fact = told(c, phrase, kw);
-            return fact != null ? "Boss, you told me: " + Memory.toYou(fact) + "." : "Boss, please allow calendar in Jarvis setup first.";
+            return fact != null ? "Boss, you told me: " + Memory.toYou(fact) + "." : "Boss, please allow calendar under Basics to get started in Jarvis setup first.";
         }
         TimeZone tz = TimeZone.getDefault();
         Ev e = pick(read(c, now), kw, now, tz);

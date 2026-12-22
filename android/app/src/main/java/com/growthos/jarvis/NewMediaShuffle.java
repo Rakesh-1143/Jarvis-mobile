@@ -25,7 +25,7 @@ final class NewMediaShuffle {
 
     /** What Jarvis says: done, or why not. */
     static String words(String app, boolean on, boolean found, boolean allowed) {
-        if (!allowed) return "Boss, please allow notification access for Jarvis in setup, then I can shuffle your music.";
+        if (!allowed) return "Boss, please allow notification access under Basics to get started in Jarvis setup, then I can shuffle your music.";
         if (!found) return "Boss, nothing is playing. Start some music first, then say shuffle.";
         String in = app == null || app.isEmpty() ? "" : " in " + app;
         return on ? "Shuffle on" + in + ", Boss." : "Shuffle off" + in + ", Boss.";
@@ -38,7 +38,7 @@ final class NewMediaShuffle {
     static int repeatMode(String which) { return "one".equals(which) ? 1 : "all".equals(which) ? 2 : 0; }
 
     static String repeatWords(String app, String which, boolean found, boolean allowed) {
-        if (!allowed) return "Boss, please allow notification access for Jarvis in setup, then I can set repeat.";
+        if (!allowed) return "Boss, please allow notification access under Basics to get started in Jarvis setup, then I can set repeat.";
         if (!found) return "Boss, nothing is playing. Start some music first, then say repeat this song.";
         String in = app == null || app.isEmpty() ? "" : " in " + app;
         return "one".equals(which) ? "This song is on repeat" + in + ", Boss." : "all".equals(which) ? "Repeating the playlist" + in + ", Boss." : "Repeat off" + in + ", Boss.";

@@ -131,7 +131,7 @@ final class SelfTest {
         check("WhatsApp chat link can open", wa != null && resolves(Contacts.whatsappChat(wa, "919999999999", "hi")), wa);
         AppMatcher.App claude = AppMatcher.match("claude", apps);
         check("Claude accepts a question", claude != null && resolves(PhoneActions.shareText(claude.packageName, "hi")), null);
-        check(GeminiClient.provider(a).isEmpty() ? "AI key available for questions" : GeminiClient.provider(a) + " key available for questions", GeminiClient.hasKey(a), "save it in KALKI Settings, then open KALKI once");
+        check(GeminiClient.provider(a).isEmpty() ? "AI key available for questions" : GeminiClient.provider(a) + " key available for questions", GeminiClient.hasKey(a), "paste it in Jarvis setup under AI service and key");
         if (GeminiClient.hasKey(a)) check("AI key stored encrypted", GeminiClient.keyEncrypted(a), "Android Keystore");
         check("Calendar permission", perm(Manifest.permission.READ_CALENDAR), "for calendar and briefing");
         check("Call history permission", perm(Manifest.permission.READ_CALL_LOG), "for missed calls and call back");

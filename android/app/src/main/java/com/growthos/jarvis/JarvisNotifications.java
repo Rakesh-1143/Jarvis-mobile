@@ -74,10 +74,10 @@ public final class JarvisNotifications extends NotificationListenerService {
     }
 
     static String unavailableWords(boolean on, boolean linked, boolean reconnecting) {
-        if (!on) return "Boss, turn on notification reading in Jarvis setup first.";
+        if (!on) return "Boss, turn on notification reading under Basics to get started in Jarvis setup first.";
         if (linked) return "Boss, I couldn't reach your notifications just now. Ask me again in a moment.";
         return reconnecting ? "Boss, reconnecting to your notifications, ask me again in a moment."
-                : "Boss, notification reading is on but not connected. Turn it off and on again in Jarvis setup.";
+                : "Boss, notification reading is on but not connected. Turn it off and on again under Basics to get started in Jarvis setup.";
     }
 
     // ---------- incoming calls ----------

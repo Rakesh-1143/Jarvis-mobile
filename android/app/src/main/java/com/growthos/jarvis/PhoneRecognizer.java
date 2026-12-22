@@ -226,13 +226,13 @@ final class PhoneRecognizer {
         switch (e) {
             case SpeechRecognizer.ERROR_NETWORK: case SpeechRecognizer.ERROR_NETWORK_TIMEOUT: case SpeechRecognizer.ERROR_SERVER:
             case ListenRecovery.ERROR_SERVER_DISCONNECTED: case ListenRecovery.ERROR_TOO_MANY_REQUESTS:
-                return fastDownloaded ? "Boss, there's no internet. To hear you offline, tap Use fast listening in Jarvis setup."
-                        : "Boss, there's no internet. To hear you offline, tap Download fast listening in Jarvis setup when you're on Wi-Fi.";
+                return fastDownloaded ? "Boss, there's no internet. To hear you offline, tap Use fast listening in Jarvis setup under Hey Jarvis and your voice."
+                        : "Boss, there's no internet. To hear you offline, tap Download fast listening in Jarvis setup under Hey Jarvis and your voice when you're on Wi-Fi.";
             case SpeechRecognizer.ERROR_NO_MATCH: case SpeechRecognizer.ERROR_SPEECH_TIMEOUT: return "Sorry Boss, I didn't catch that.";
             case SpeechRecognizer.ERROR_RECOGNIZER_BUSY: case SpeechRecognizer.ERROR_AUDIO: return "Boss, the microphone is busy with another app.";
-            case SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS: return "Boss, I need microphone permission. Open Jarvis setup to allow it.";
+            case SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS: return "Boss, I need microphone permission. Open Jarvis setup and allow it under Basics to get started.";
             case ListenRecovery.ERROR_LANGUAGE_NOT_SUPPORTED: case ListenRecovery.ERROR_LANGUAGE_UNAVAILABLE:
-                return "Boss, the phone's speech recognizer has no English language pack. Download it in the Google app's voice settings, or turn on fast listening in Jarvis setup.";
+                return "Boss, the phone's speech recognizer has no English language pack. Download it in the Google app's voice settings, or turn on fast listening in Jarvis setup under Hey Jarvis and your voice.";
             default: return "Sorry Boss, I couldn't listen just now.";
         }
     }

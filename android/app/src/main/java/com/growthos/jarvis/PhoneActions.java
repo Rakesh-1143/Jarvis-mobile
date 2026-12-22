@@ -180,7 +180,7 @@ final class PhoneActions {
     @SuppressWarnings("deprecation")
     static String callControl(Context c, String a) {
         if (c.checkSelfPermission(Manifest.permission.ANSWER_PHONE_CALLS) != PackageManager.PERMISSION_GRANTED)
-            return "Boss, please allow phone calls in Jarvis setup.";
+            return "Boss, please allow phone calls under Basics to get started in Jarvis setup.";
         TelecomManager tm = (TelecomManager) c.getSystemService(Context.TELECOM_SERVICE);
         if (tm == null) return "Boss, I can't control calls on this phone.";
         try {

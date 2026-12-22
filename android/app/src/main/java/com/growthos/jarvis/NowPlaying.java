@@ -35,7 +35,7 @@ final class NowPlaying {
 
     /** What Jarvis says for a title, artist and app (any may be empty). */
     static String words(String title, String artist, String app, boolean found, boolean allowed) {
-        if (!allowed) return "Boss, please allow notification access for Jarvis in setup, then I can tell you what's playing.";
+        if (!allowed) return "Boss, please allow notification access under Basics to get started in Jarvis setup, then I can tell you what's playing.";
         if (!found) return "Boss, nothing is playing right now.";
         title = title == null ? "" : title.trim();
         artist = artist == null ? "" : artist.trim();

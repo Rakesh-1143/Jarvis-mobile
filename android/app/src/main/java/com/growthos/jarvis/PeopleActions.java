@@ -54,7 +54,7 @@ final class PeopleActions {
         if (several != null) { chats().start(heard, pkg, several, c.message); return; } // asks before anything is sent
         if (!Contacts.allowed(s)) {
             s.remember(heard, "contacts permission needed");
-            s.say("Boss, please allow contacts in Jarvis setup, then ask me again.", s::endInteraction);
+            s.say("Boss, please allow contacts under Basics to get started in Jarvis setup, then ask me again.", s::endInteraction);
             return;
         }
         List<AppMatcher.App> people = Contacts.withNumbers(s);
@@ -86,7 +86,7 @@ final class PeopleActions {
     void confirmAndSend(String heard, String pkg, AppMatcher.App person, String text) {
         if (!WhatsAppSender.isOn(s)) {
             s.remember(heard, "WhatsApp chat with " + person.label + ", typed (send switch off)");
-            s.say("Opening WhatsApp chat with " + person.label + ". Please tap send, Boss. To send by voice, turn on Jarvis send in Jarvis setup.",
+            s.say("Opening WhatsApp chat with " + person.label + ". Please tap send, Boss. To send by voice, turn on Jarvis control under Basics to get started in Jarvis setup.",
                     () -> { AppOpener.open(s, Contacts.whatsappChat(pkg, person.packageName, text)); s.endInteraction(); });
             return;
         }
@@ -113,7 +113,7 @@ final class PeopleActions {
         AppMatcher.App p = who.isEmpty() || pkg == null || !Contacts.allowed(s) ? null : AppMatcher.matchName(who, Contacts.withNumbers(s));
         if (!who.isEmpty() && p == null) {
             s.remember(heard, "share screen: no contact " + who);
-            s.say(pkg == null ? "Boss, WhatsApp is not installed." : !Contacts.allowed(s) ? "Boss, please allow contacts in Jarvis setup, then ask me again." : "Boss, I couldn't find " + who + " in your contacts.", s::endInteraction);
+            s.say(pkg == null ? "Boss, WhatsApp is not installed." : !Contacts.allowed(s) ? "Boss, please allow contacts under Basics to get started in Jarvis setup, then ask me again." : "Boss, I couldn't find " + who + " in your contacts.", s::endInteraction);
             return;
         }
         ScreenGestures.screenshotFull(jpeg -> {
@@ -187,14 +187,14 @@ final class PeopleActions {
             return;
         }
         s.remember(heard, "chat not found: " + who);
-        s.say(pkg == null ? "Boss, WhatsApp is not installed." : !Contacts.allowed(s) ? "Boss, please allow contacts in Jarvis setup, then ask me again." : "Boss, I couldn't find " + who + " in your contacts.", s::endInteraction);
+        s.say(pkg == null ? "Boss, WhatsApp is not installed." : !Contacts.allowed(s) ? "Boss, please allow contacts under Basics to get started in Jarvis setup, then ask me again." : "Boss, I couldn't find " + who + " in your contacts.", s::endInteraction);
     }
 
     /** "WhatsApp video call Ravi": confirm by voice, open the chat, Jarvis control taps the call button. */
     void whatsappCall(String heard, VoiceCommand c) {
         String pkg = Contacts.whatsappPackage(s);
         if (pkg == null) { s.remember(heard, "WhatsApp not installed: SMS instead"); s.phoneJobs.sms(heard, c.target, c.message); return; }
-        if (!Contacts.allowed(s)) { s.remember(heard, "contacts permission needed"); s.say("Boss, please allow contacts in Jarvis setup.", s::endInteraction); return; }
+        if (!Contacts.allowed(s)) { s.remember(heard, "contacts permission needed"); s.say("Boss, please allow contacts under Basics to get started in Jarvis setup.", s::endInteraction); return; }
         List<AppMatcher.App> people = Contacts.withNumbers(s);
         if (askWhich(heard, c.target, people, "Okay Boss, not calling.", x -> whatsappCall(heard, new VoiceCommand(c.type, x.label, c.message)))) return;
         AppMatcher.App p = AppMatcher.matchName(c.target, people);
@@ -238,7 +238,7 @@ final class PeopleActions {
         String number;
         if (spoken != null) { number = spoken; name = SpokenNumbers.spaced(spoken); }
         else {
-            if (!Contacts.allowed(s)) { s.remember(heard, "contacts permission needed"); s.say("Boss, please allow contacts in Jarvis setup.", s::endInteraction); return; }
+            if (!Contacts.allowed(s)) { s.remember(heard, "contacts permission needed"); s.say("Boss, please allow contacts under Basics to get started in Jarvis setup.", s::endInteraction); return; }
             List<AppMatcher.App> people = Contacts.withNumbers(s);
             if (askWhich(heard, who, people, "Okay Boss, not calling.", x -> callNumber(heard, x.label, x.packageName))) return;
             AppMatcher.App p = AppMatcher.matchName(who, people);

@@ -107,7 +107,7 @@ public class RoundFiveFixesTest {
     // ---------- 2. notification access on, listener not connected ----------
 
     @Test public void notificationWordsDontContradictSetup() throws Exception {
-        assertEquals("Boss, turn on notification reading in Jarvis setup first.", JarvisNotifications.unavailableWords(false, false, false));
+        assertEquals("Boss, turn on notification reading under Basics to get started in Jarvis setup first.", JarvisNotifications.unavailableWords(false, false, false));
         assertEquals("Boss, reconnecting to your notifications, ask me again in a moment.", JarvisNotifications.unavailableWords(true, false, true));
         assertFalse(JarvisNotifications.unavailableWords(true, false, false).contains("turn on notification reading"));
         assertFalse(JarvisNotifications.unavailableWords(true, true, false).contains("turn on notification reading"));
@@ -122,7 +122,7 @@ public class RoundFiveFixesTest {
 
     @Test public void listeningErrorsSayWhatToFix() {
         assertEquals("Boss, the microphone is busy with another app.", PhoneRecognizer.errorWords(SpeechRecognizer.ERROR_RECOGNIZER_BUSY, false));
-        assertEquals("Boss, I need microphone permission. Open Jarvis setup to allow it.", PhoneRecognizer.errorWords(SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS, true));
+        assertEquals("Boss, I need microphone permission. Open Jarvis setup and allow it under Basics to get started.", PhoneRecognizer.errorWords(SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS, true));
         for (int e : new int[]{SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT, SpeechRecognizer.ERROR_SERVER}) {
             assertTrue(PhoneRecognizer.errorWords(e, true).contains("Use fast listening in Jarvis setup"));
             assertTrue(PhoneRecognizer.errorWords(e, false).contains("Download fast listening in Jarvis setup"));

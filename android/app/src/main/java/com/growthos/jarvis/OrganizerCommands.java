@@ -278,7 +278,7 @@ final class OrganizerCommands {
             case RESET_LEARNING: {
                 s.say("Forget everything you taught me, like app names and screen jobs, Boss?", () -> s.listen(r -> {
                     boolean yes = false; for (String g : r) if (g != null && VoiceCommand.isYes(g)) { yes = true; break; }
-                    if (yes) { Learning.clear(s); s.lastOpenSpoken = ""; s.remember(heard, "learning cleared"); s.say("Done, Boss. I've reset what I learned.", s::endInteraction); }
+                    if (yes) { Learning.clear(s); FixLast.forgetNames(s); s.lastOpenSpoken = ""; s.remember(heard, "learning cleared"); s.say("Done, Boss. I've reset what I learned.", s::endInteraction); }
                     else { s.remember(heard, "learning kept"); s.say("Okay Boss, I'll keep it.", s::endInteraction); }
                 }));
                 return;
@@ -317,7 +317,7 @@ final class OrganizerCommands {
                     .put("repeat", Reminders.repeatName(repeat)).put("createdAt", now);
             boolean exact = AutomationStore.put(s, r);
             s.remember(heard, "reminder " + when + ": " + text);
-            s.say("Okay Boss, " + words + (exact ? "" : " It may be a few minutes late until you allow alarms and reminders in Jarvis setup."), s::endInteraction);
+            s.say("Okay Boss, " + words + (exact ? "" : " It may be a few minutes late until you allow alarms and reminders under Always on in Jarvis setup."), s::endInteraction);
         } catch (Exception e) { s.remember(heard, "reminder not saved: " + e); s.say("Boss, I couldn't set that reminder.", s::endInteraction); }
     }
 
