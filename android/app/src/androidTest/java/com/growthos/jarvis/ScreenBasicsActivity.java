@@ -18,7 +18,9 @@ import android.widget.Toolbar;
  * text box with a send icon. What was pressed, sent or scrolled is written on the screen, so the test (in another
  * process) reads it back through Android's accessibility tree. With the extra "agent" (AgentOnPhoneTest) it also has a
  * "Settings item" behind the three dots, a "Refresh" button that does nothing, a "Pay now" button that must never be
- * tapped without the owner's yes, a "Night light" switch, and "Show banner", which moves everything below it.
+ * tapped without the owner's yes, a "Night light" switch, and "Show banner", which moves everything below it. With
+ * "levels" it has "Open details", which opens the next level ("Details 2", "Details 3"; back goes to the one before).
+ * With "form" it has a small sign-up form: Name, City, a Password box (never to be typed in by Jarvis) and Submit.
  */
 public class ScreenBasicsActivity extends Activity {
     private TextView status, scrolled;
@@ -34,7 +36,8 @@ public class ScreenBasicsActivity extends Activity {
         page.setOrientation(LinearLayout.VERTICAL);
 
         Toolbar bar = new Toolbar(this);
-        bar.setTitle("Inbox");
+        int level = getIntent().getIntExtra("level", 1);
+        bar.setTitle(level > 1 ? "Details " + level : "Inbox");
         bar.setNavigationIcon(up ? android.R.drawable.ic_menu_revert : android.R.drawable.ic_menu_sort_by_size);
         bar.setNavigationContentDescription(up ? "Navigate up" : "Open navigation drawer");
         bar.setNavigationOnClickListener(v -> show(up ? "Navigate up" : "Open navigation drawer"));
@@ -74,6 +77,26 @@ public class ScreenBasicsActivity extends Activity {
             android.widget.Switch night = new android.widget.Switch(this);
             night.setText("Night light"); // flipping it changes no words or places on screen
             page.addView(night);
+        }
+        if (getIntent().getBooleanExtra("levels", false)) {
+            android.widget.Button deeper = new android.widget.Button(this);
+            deeper.setText("Open details");
+            deeper.setOnClickListener(v -> startActivity(new android.content.Intent(getIntent()).setFlags(0).putExtra("level", level + 1)));
+            page.addView(deeper);
+        }
+        if (getIntent().getBooleanExtra("form", false)) {
+            EditText name = new EditText(this), city = new EditText(this), pass = new EditText(this);
+            name.setHint("Name");
+            city.setHint("City");
+            pass.setHint("Password");
+            pass.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+            android.widget.Button submit = new android.widget.Button(this);
+            submit.setText("Submit");
+            submit.setOnClickListener(v -> status.setText("Submitted: " + name.getText() + ", " + city.getText() + (pass.length() > 0 ? ", with a password" : "")));
+            page.addView(name);
+            page.addView(city);
+            page.addView(pass);
+            page.addView(submit);
         }
 
         ScrollView list = new ScrollView(this);

@@ -121,7 +121,7 @@ cat "$OUT/timings.md"
 [ -n "${GITHUB_STEP_SUMMARY:-}" ] && cat "$OUT/timings.md" >> "$GITHUB_STEP_SUMMARY"
 adb shell input keyevent KEYCODE_HOME
 
-echo "== The screen agent end to end with a scripted AI: Settings dark theme, Clock alarm, Chrome search, menu, find, a dead button, Pay now =="
+echo "== The screen agent end to end with a scripted AI: Settings (dark theme, Android version), Clock, Contacts, Chrome, back and home, scrolling, a form and a password box, a dead button, Pay now =="
 run_tests AgentOnPhoneTest
 grep -oE "jarvis-e2e=(PASS|FAIL|SKIP) .*" "$OUT/AgentOnPhoneTest.txt" | sed 's/jarvis-e2e=/  /' | tee -a "$OUT/summary.txt" || true
 {
@@ -131,6 +131,13 @@ grep -oE "jarvis-e2e=(PASS|FAIL|SKIP) .*" "$OUT/AgentOnPhoneTest.txt" | sed 's/j
   echo "|---|---:|---:|---|---|---|"
   grep -ohE "jarvis-agent=.*" "$OUT/AgentOnPhoneTest.txt" | sed 's/^jarvis-agent=//' \
     | awk -F'|' '{printf "| %s | %s | %s | %s | %s | %s |\n", $1, $2, $3, $4, $5, $6}'
+  echo
+  echo "### Screen agent jobs (scripted AI): AI calls, ms to the AI's last reply, ms for the whole turn"
+  echo
+  echo "| Job | AI calls | Agent ms | Turn ms | End |"
+  echo "|---|---:|---:|---:|---|"
+  grep -ohE "jarvis-job=.*" "$OUT/AgentOnPhoneTest.txt" | sed 's/^jarvis-job=//' \
+    | awk -F'|' '{printf "| %s | %s | %s | %s | %s |\n", $1, $2, $3, $4, $5}'
 } > "$OUT/agent-steps.md"
 cat "$OUT/agent-steps.md"
 [ -n "${GITHUB_STEP_SUMMARY:-}" ] && cat "$OUT/agent-steps.md" >> "$GITHUB_STEP_SUMMARY"
