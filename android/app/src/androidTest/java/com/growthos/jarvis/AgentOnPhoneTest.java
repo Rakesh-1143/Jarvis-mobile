@@ -441,6 +441,8 @@ public class AgentOnPhoneTest {
         ScriptedAi ai = new ScriptedAi("contact, no save",
                 doneWhen("\"Test Person\"", "Saved Test Person, Boss."),
                 openApp("contacts", "Contacts"),
+                // "Take a minute to add an account": its CANCEL is on Jarvis's ask-first list, so close the pop-up with back
+                s -> s.has("add an account") && s.has("pop-up is open") && !s.didStep("Went back") ? act("back") : null,
                 tap("(not now|keep local|local|device|no thanks|skip)"),
                 typeIn("^first name|hint: first name", "Test"),
                 typeIn("^last name|hint: last name", "Person"),
@@ -474,17 +476,16 @@ public class AgentOnPhoneTest {
                 s -> s.has("accept & continue|accept and continue") ? act("fail").put("say", "Chrome's welcome screen asks the owner to accept its terms.") : null,
                 s -> s.has("can.t be reached|no internet|err_name_not_resolved|err_internet_disconnected") ? act("fail").put("say", "There is no internet on this phone.") : null,
                 openApp("chrome", "Chrome"),
+                // the most direct way to a site the owner named: open its link (Chrome's own pages vary with what ran before)
+                s -> s.didStep("Opened the link") ? null : act("open_url").put("text", "https://wikipedia.org"),
                 s -> { // on Wikipedia: its search box (lower than Chrome's address bar), else its search button
-                    if (!s.didStep("Typed \"wikipedia.org\"")) return null;
+                    if (!s.has("wikipedia")) return s.times("Waited for the screen") < 3 ? act("wait") : null;
                     for (ScriptedAi.El e : s.els) if (e.kind.startsWith("text box") && e.y > 14) return act("type").put("id", e.id).put("text", "India").put("enter", true);
                     ScriptedAi.El b = s.find("search( wikipedia)?");
                     if (b != null && b.y > 8) return tapOf(b);
                     return s.times("Waited for the screen") < 3 ? act("wait") : null; // the page is still loading
                 },
-                s -> { ScriptedAi.El e = s.findKind("text box", "."); return e == null || e.y > 14 ? null : act("type").put("id", e.id).put("text", "wikipedia.org").put("enter", true); },
-                s -> { ScriptedAi.El e = s.find("search or type.*"); return e == null ? null : ScriptedAi.withThen(tapOf(e), act("type").put("id", e.id).put("text", "wikipedia.org").put("enter", true)); },
-                tap("(home|new tab)"),
-                fail("I can't find Chrome's address bar."));
+                fail("I can't find Wikipedia's search box."));
         Job j = run("agent, open chrome, go to wikipedia.org and search for India", ai, 90000);
         if (low(j.said).contains("welcome screen") || low(j.said).contains("no internet")) { skip("chrome wikipedia", j.said + "; " + j); shell("am force-stop " + chrome); home(); return; }
         boolean there = until(() -> chrome.equals(front()) && onScreen("india"), 4000);
