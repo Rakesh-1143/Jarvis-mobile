@@ -74,7 +74,7 @@ final class Extras {
     static String calendar(Context c, int dayOffset) {
         List<String> ev = events(c, dayOffset);
         String day = dayOffset == 0 ? "today" : "tomorrow";
-        if (ev == null) return "Boss, please allow calendar in Jarvis setup first.";
+        if (ev == null) return "Boss, please allow calendar under Basics to get started in Jarvis setup first.";
         if (ev.isEmpty()) return "Boss, your calendar is free " + day + ".";
         StringBuilder b = new StringBuilder("Boss, you have ").append(ev.size()).append(ev.size() == 1 ? " event " : " events ").append(day).append(". ");
         for (int i = 0; i < Math.min(5, ev.size()); i++) b.append(ev.get(i)).append(". ");
@@ -166,7 +166,7 @@ final class Extras {
 
     static String speakMissed(Context c) {
         List<String[]> l = missedCalls(c);
-        if (l == null) return "Boss, please allow call history in Jarvis setup first.";
+        if (l == null) return "Boss, please allow call history under Basics to get started in Jarvis setup first.";
         if (l.isEmpty()) return "Boss, no missed calls today.";
         StringBuilder b = new StringBuilder("Boss, ").append(l.size()).append(l.size() == 1 ? " missed call. " : " missed calls. ");
         for (int i = 0; i < Math.min(5, l.size()); i++) b.append(l.get(i)[0]).append(" at ").append(l.get(i)[2]).append(". ");

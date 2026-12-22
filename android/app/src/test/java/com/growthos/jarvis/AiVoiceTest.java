@@ -78,7 +78,7 @@ public class AiVoiceTest {
         assertTrue(p.words, p.words.startsWith("Switched to Claude, using your Claude key"));
         p = AiVoice.decide("use:GROK", AiProvider.GEMINI, models(), saved);
         assertNull(p.to);
-        assertEquals("You haven't saved a Grok key yet, Boss. Add it in setup under AI service.", p.words);
+        assertEquals("You haven't saved a Grok key yet, Boss. Add it in setup under AI service and key.", p.words);
         assertTrue(AiVoice.decide("use:OPENROUTER", AiProvider.GEMINI, models(), saved).words.contains("an OpenRouter key"));
         p = AiVoice.decide("model:claude haiku 5.5", AiProvider.GEMINI, models(), saved);
         assertEquals(AiProvider.CLAUDE, p.to);
@@ -99,9 +99,9 @@ public class AiVoiceTest {
         assertTrue(AiVoice.tryOther(GeminiClient.Problem.NO_CREDIT));
         assertTrue(AiVoice.tryOther(GeminiClient.Problem.RATE_LIMIT));
         assertFalse("no internet is the phone's problem", AiVoice.tryOther(GeminiClient.Problem.OFFLINE));
-        assertEquals("Boss, your Gemini key isn't working: it was refused. Using your Claude key for now. Check the Gemini key in setup under AI service.",
+        assertEquals("Boss, your Gemini key isn't working: it was refused. Using your Claude key for now. Check the Gemini key in setup under AI service and key.",
                 AiVoice.fallbackWords(AiProvider.GEMINI, GeminiClient.Problem.BAD_KEY, AiProvider.CLAUDE));
-        assertEquals("Boss, your Grok key isn't working: it was refused. Check it in Jarvis setup under AI service.",
+        assertEquals("Boss, your Grok key isn't working: it was refused. Check it in Jarvis setup under AI service and key.",
                 GeminiClient.problemText(GeminiClient.Problem.BAD_KEY, AiProvider.GROK));
     }
 

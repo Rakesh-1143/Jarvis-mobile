@@ -129,7 +129,7 @@ public final class OwnerVoiceActivity extends Activity {
                 info.setText(String.format(Locale.US, "Your phrases matched each other at %.2f or better; Jarvis needs %.2f. ", w, need)
                         + (w < 0.45f ? "That is a bit low (noise or different voices while recording?). If Jarvis ignores you, set it up again in a quiet room or choose Relaxed. "
                         : "Say \"Hey Jarvis\" now to try it. ")
-                        + "You can change how strict it is, or turn it off, in Jarvis setup.");
+                        + "You can change how strict it is, or turn it off, in Jarvis setup under Hey Jarvis and your voice.");
                 startButton.setText("Set up again");
                 startButton.setEnabled(true);
                 finishRecording();

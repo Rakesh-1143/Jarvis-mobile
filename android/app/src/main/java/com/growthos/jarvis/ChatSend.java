@@ -63,7 +63,7 @@ final class ChatSend {
         }
         if (!WhatsAppSender.running()) {
             s.remember(heard, "not found: " + name + " (Jarvis control off, can't look in WhatsApp)");
-            s.say(Recipients.notFound(name) + " To message WhatsApp groups, turn on Jarvis send in Jarvis setup.", s::endInteraction);
+            s.say(Recipients.notFound(name) + " To message WhatsApp groups, turn on Jarvis control under Basics to get started in Jarvis setup.", s::endInteraction);
             return;
         }
         stillWorking("Looking for " + name + " in WhatsApp…");

@@ -20,7 +20,7 @@ final class MailJobs {
             if (what.equals("list") && JarvisNotifications.connected()) { // no screen control: the mail notifications have sender and subject
                 String r = JarvisNotifications.readRecent(s, "gmail", Mail.TITLES);
                 s.remember(heard, "mail titles from notifications");
-                s.say((r == null ? "Boss, I couldn't read your mails." : r) + " Turn on Jarvis control in Jarvis setup so I can open a mail and read all of it.", s::endInteraction);
+                s.say((r == null ? "Boss, I couldn't read your mails." : r) + " Turn on Jarvis control under Basics to get started in Jarvis setup so I can open a mail and read all of it.", s::endInteraction);
                 return;
             }
             s.remember(heard, "mail: Jarvis control is off");

@@ -317,7 +317,7 @@ final class ScreenAgent implements VoiceBus.Handler {
 
     static void start(String goal, VoiceBus.Turn turn, boolean guide, boolean dry) {
         WhatsAppSender s = WhatsAppSender.service();
-        if (s == null) { turn.say("Boss, turn on Jarvis control in Jarvis setup first."); return; }
+        if (s == null) { turn.say(WakeWordService.CONTROL_OFF); return; }
         if (locked(s)) { turn.say("Boss, please unlock your phone first."); return; }
         if (!AgentCall.canAsk(s)) {
             List<ScreenSteps.Step> steps = guide || dry ? null : ScreenSteps.parse(goal);
@@ -464,7 +464,7 @@ final class ScreenAgent implements VoiceBus.Handler {
     /** Runs simple steps one by one on the phone, without Gemini. */
     private static void runChain(String heard, List<ScreenSteps.Step> steps, VoiceBus.Turn turn) {
         WhatsAppSender s = WhatsAppSender.service();
-        if (s == null) { turn.say("Boss, turn on Jarvis control in Jarvis setup first."); return; }
+        if (s == null) { turn.say(WakeWordService.CONTROL_OFF); return; }
         if (locked(s)) { turn.say("Boss, please unlock your phone first."); return; }
         Job old = job;
         if (old != null) old.cancelled = true;

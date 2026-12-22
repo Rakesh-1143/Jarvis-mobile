@@ -317,15 +317,15 @@ final class GeminiClient {
         if (who != null && who != AiProvider.GEMINI && !claude) return otherProblemText(p, who.label);
         String ai = claude ? "Claude" : "Gemini";
         switch (p) {
-            case NO_KEY: return "Boss, I need your AI key. Paste a key from Gemini, ChatGPT, Claude, Grok or another AI in Jarvis setup, under AI key.";
+            case NO_KEY: return "Boss, I need your AI key. Paste a key from Gemini, ChatGPT, Claude, Grok or another AI in Jarvis setup, under AI service and key.";
             case OFFLINE: return "Boss, internet is unavailable.";
-            case BAD_KEY: return "Boss, your " + ai + " key isn't working: it was refused. Check it in Jarvis setup under AI service.";
+            case BAD_KEY: return "Boss, your " + ai + " key isn't working: it was refused. Check it in Jarvis setup under AI service and key.";
             case RATE_LIMIT: return claude ? "Boss, Claude is getting too many requests from your key. Try again in a minute." : "Boss, Gemini's free limit is full for a minute.";
             case DAILY_LIMIT: return claude ? otherProblemText(p, ai) : "Boss, Gemini's free limit for today is used up. It resets tomorrow, or you can paste another key.";
             case TIMEOUT: return "Boss, " + ai + " is too slow right now.";
             case NO_MODEL: return "Boss, " + ai + " has no model for this key right now.";
             case EMPTY: return "Boss, " + ai + " gave no answer.";
-            case NO_CREDIT: return "Boss, your Claude key isn't working: the account is out of credit. Add credit, or check it in Jarvis setup under AI service.";
+            case NO_CREDIT: return "Boss, your Claude key isn't working: the account is out of credit. Add credit, or check it in Jarvis setup under AI service and key.";
             default: return "Boss, I couldn't reach " + ai + " right now.";
         }
     }
@@ -335,13 +335,13 @@ final class GeminiClient {
         switch (p) {
             case NO_KEY: return problemText(p, AiProvider.GEMINI);
             case OFFLINE: return "Boss, internet is unavailable.";
-            case BAD_KEY: return "Boss, your " + ai + " key isn't working: it was refused. Check it in Jarvis setup under AI service.";
+            case BAD_KEY: return "Boss, your " + ai + " key isn't working: it was refused. Check it in Jarvis setup under AI service and key.";
             case RATE_LIMIT: return "Boss, " + ai + " is getting too many requests from your key. Try again in a minute.";
             case DAILY_LIMIT: return "Boss, your " + ai + " limit for today is used up. Try again tomorrow, or paste another key.";
             case TIMEOUT: return "Boss, " + ai + " is too slow right now.";
             case NO_MODEL: return "Boss, " + ai + " doesn't have the model picked in Jarvis setup. Pick another model there.";
             case EMPTY: return "Boss, " + ai + " gave no answer.";
-            case NO_CREDIT: return "Boss, your " + ai + " key isn't working: the account is out of credit. Add credit, or check it in Jarvis setup under AI service.";
+            case NO_CREDIT: return "Boss, your " + ai + " key isn't working: the account is out of credit. Add credit, or check it in Jarvis setup under AI service and key.";
             default: return "Boss, I couldn't reach " + ai + " right now.";
         }
     }

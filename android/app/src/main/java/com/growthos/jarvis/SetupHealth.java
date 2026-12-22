@@ -151,4 +151,116 @@ final class SetupHealth {
         }
         return "Android won't ask again. On the page that opens, tap Permissions, then " + name + ", then Allow.";
     }
+
+    // ---------- Spoken: "is everything set up", and failures that name the fix ----------
+
+    /** Section keys and headings of the setup screen (AssistantSetupActivity.group). */
+    static final String SEC_AI = "ai", SEC_BASICS = "basics", SEC_VOICE = "voice", SEC_SCREEN = "screen", SEC_ALWAYS = "always", SEC_MEMORY = "memory", SEC_ADVANCED = "advanced";
+
+    /** The heading a section key shows on the setup screen ("basics" -> "Basics to get started"); "" for an unknown key. */
+    static String sectionName(String section) {
+        switch (section == null ? "" : section) {
+            case SEC_AI: return "AI service and key";
+            case SEC_BASICS: return "Basics to get started";
+            case SEC_VOICE: return "Hey Jarvis and your voice";
+            case SEC_SCREEN: return "Screen jobs";
+            case SEC_ALWAYS: return "Always on";
+            case SEC_MEMORY: return "Memory and lessons";
+            case SEC_ADVANCED: return "Advanced";
+            default: return "";
+        }
+    }
+
+    /** Which setup section fixes a Readiness item; "" when it is only in "What to do next" at the top. */
+    static String section(String key) {
+        switch (key == null ? "" : key) {
+            case "gemini": return SEC_AI;
+            case "mic": case "contacts": case "control": case "assistant": case "phone": case "notifications": case "write": return SEC_BASICS;
+            case "wake": return SEC_VOICE;
+            case "battery": case "saver": case "unused": case "data": case "alarms": return SEC_ALWAYS;
+            default: return "";
+        }
+    }
+
+    /** Spoken order: what stops the most things first (no microphone, no AI, no control), small things last. */
+    private static final String[] SPOKEN_ORDER = {"mic", "gemini", "control", "wake", "contacts", "battery", "assistant", "saver", "data", "phone", "notifications", "unused", "alarms", "write", "post"};
+
+    /** {what is wrong, what to do} for one item, short enough to say. */
+    private static String[] problem(String key) {
+        switch (key == null ? "" : key) {
+            case "mic": return new String[]{"I don't have the microphone permission.", "allow it"};
+            case "gemini": return new String[]{"There's no AI key yet, so I can't answer questions or do bigger jobs.", "paste one"};
+            case "control": return new String[]{"Jarvis control is off, so I can't tap, type or scroll in apps.", "turn it on"};
+            case "wake": return new String[]{"Hey Jarvis is off.", "turn it on"};
+            case "contacts": return new String[]{"Contacts aren't allowed, so I can't find people by name.", "allow them"};
+            case "battery": return new String[]{"Android is limiting my battery, so it can stop me in the background.", "set the battery to Unrestricted"};
+            case "assistant": return new String[]{"KALKI isn't your default assistant, so I can't restart by myself.", "choose KALKI as assistant"};
+            case "saver": return new String[]{"Battery Saver is on, so Hey Jarvis may stop.", "turn Battery Saver off"};
+            case "data": return new String[]{"Data Saver blocks me in the background.", "allow background data"};
+            case "phone": return new String[]{"Phone calls aren't allowed, so I can only open the dialer.", "allow phone calls"};
+            case "notifications": return new String[]{"Notification reading is off, so I can't read messages or switch Do Not Disturb.", "turn it on"};
+            case "unused": return new String[]{"Android may take my permissions away if I look unused.", "turn on Keep permissions"};
+            case "alarms": return new String[]{"Alarms and reminders aren't allowed, so reminders may be late.", "allow them"};
+            case "write": return new String[]{"I can't change brightness or rotation yet.", "allow system settings"};
+            case "post": return new String[]{"I can't show notifications.", "allow them"};
+            default: return new String[]{"Something in setup is missing.", "fix it"};
+        }
+    }
+
+    /** "under Basics to get started", or "under What to do next" for an item with no section of its own. */
+    private static String where(String key) {
+        String name = sectionName(section(key));
+        return "under " + (name.isEmpty() ? "What to do next" : name);
+    }
+
+    /** A failure caused by setup, with the fix and where it is: "Boss, Jarvis control is off, so … Say open Jarvis setup and turn it on under Basics to get started." */
+    static String fixLine(String key) {
+        String[] p = problem(key);
+        String first = p[0].matches("(?:There's|Contacts|Phone|Notification|Alarms|Something)\\b.*") ? Character.toLowerCase(p[0].charAt(0)) + p[0].substring(1) : p[0];
+        return "Boss, " + first + " Say open Jarvis setup and " + p[1] + " " + where(key) + ".";
+    }
+
+    /** "Jarvis control is off, so … Turn it on under Basics to get started." (said once the setup screen is named). */
+    static String shortFix(String key) {
+        String[] p = problem(key);
+        return p[0] + " " + Character.toUpperCase(p[1].charAt(0)) + p[1].substring(1) + " " + where(key) + ".";
+    }
+
+    /** Missing items in the order to say them. */
+    static List<Readiness.Item> spokenOrder(List<Readiness.Item> items) {
+        List<Readiness.Item> out = new ArrayList<>();
+        for (String k : SPOKEN_ORDER) for (Readiness.Item i : items) if (!i.ok && k.equals(i.key)) out.add(i);
+        for (Readiness.Item i : items) if (!i.ok && !out.contains(i)) out.add(i);
+        return out;
+    }
+
+    /**
+     * The answer to "is everything set up": "Everything is set up, Boss.", or the top one or two problems with what to do
+     * and where, and how many more are listed on the setup screen.
+     */
+    static String spokenCheck(List<Readiness.Item> items) {
+        List<Readiness.Item> todo = spokenOrder(items);
+        if (todo.isEmpty()) return "Everything is set up, Boss.";
+        String k1 = todo.get(0).key;
+        String[] p1 = problem(k1);
+        if (todo.size() == 1) return "Boss, one thing needs you. " + p1[0] + " Say open Jarvis setup and " + p1[1] + " " + where(k1) + ".";
+        String k2 = todo.get(1).key;
+        int more = todo.size() - 2;
+        return "Boss, " + todo.size() + " things need you. First: " + p1[0] + " Say open Jarvis setup and " + p1[1] + " " + where(k1) + ". "
+                + "Next: " + shortFix(k2)
+                + (more == 0 ? "" : more == 1 ? " One more is listed at the top of Jarvis setup." : " " + more + " more are listed at the top of Jarvis setup.");
+    }
+
+    /** Fix mode ("finish the setup"): the top problem, then the page opens. */
+    static String spokenNext(List<Readiness.Item> items) {
+        List<Readiness.Item> todo = spokenOrder(items);
+        if (todo.isEmpty()) return "Everything is set up, Boss.";
+        return "Boss, " + (todo.size() == 1 ? "one thing left. " : todo.size() + " things left. Next: ") + problem(todo.get(0).key)[0];
+    }
+
+    /** The section to open with "open Jarvis setup": where the top problem is fixed, or "" when all is set. */
+    static String sectionToOpen(List<Readiness.Item> items) {
+        List<Readiness.Item> todo = spokenOrder(items);
+        return todo.isEmpty() ? "" : section(todo.get(0).key);
+    }
 }

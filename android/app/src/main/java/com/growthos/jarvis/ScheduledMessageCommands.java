@@ -32,7 +32,7 @@ final class ScheduledMessageCommands {
     private void sendLater(String heard, VoiceCommand c, List<String> guesses) {
         String pkg = Contacts.whatsappPackage(s);
         if (pkg == null) { s.remember(heard, "send later: WhatsApp not installed"); s.say("Boss, WhatsApp is not installed, so I can't send it later.", s::endInteraction); return; }
-        if (!Contacts.allowed(s)) { s.remember(heard, "send later: contacts permission needed"); s.say("Boss, please allow contacts in Jarvis setup, then ask me again.", s::endInteraction); return; }
+        if (!Contacts.allowed(s)) { s.remember(heard, "send later: contacts permission needed"); s.say("Boss, please allow contacts under Basics to get started in Jarvis setup, then ask me again.", s::endInteraction); return; }
         if (ScheduledSender.pending(s).size() >= ScheduledMessages.MAX_PENDING) {
             s.say("Boss, you already have " + ScheduledMessages.MAX_PENDING + " scheduled messages. Cancel one first.", s::endInteraction);
             return;
@@ -121,10 +121,10 @@ final class ScheduledMessageCommands {
                 StringBuilder b = new StringBuilder("Done, Boss. I'll send it ").append(whenSaid).append(".");
                 if (repeat) b.append(" Each time I'll count down 10 seconds first, so you can cancel it. Say: cancel the message to ").append(person.label).append(", to stop it.");
                 android.app.KeyguardManager km = (android.app.KeyguardManager) s.getSystemService(android.content.Context.KEYGUARD_SERVICE);
-                if (!WhatsAppSender.isOn(s)) b.append(" Jarvis control is off. If they have a WhatsApp notification on your phone then, I'll send it as a reply to it by itself; otherwise I'll show a notification and you tap send. Turn on Jarvis control in Jarvis setup to always send it by itself.");
+                if (!WhatsAppSender.isOn(s)) b.append(" Jarvis control is off. If they have a WhatsApp notification on your phone then, I'll send it as a reply to it by itself; otherwise I'll show a notification and you tap send. Turn on Jarvis control under Basics to get started in Jarvis setup to always send it by itself.");
                 else if (!WhatsAppSender.running()) b.append(" Jarvis control is switched on but Android has stopped it. Turn it off and on again in accessibility settings, or I can't press send.");
                 else if (km != null && km.isKeyguardSecure()) b.append(" If your phone is locked with a PIN then, I'll turn the screen on and send it the moment you unlock.");
-                if (!saved.optBoolean("exact", true)) b.append(" It may be a few minutes late until you allow alarms and reminders in Jarvis setup.");
+                if (!saved.optBoolean("exact", true)) b.append(" It may be a few minutes late until you allow alarms and reminders under Always on in Jarvis setup.");
                 s.say(b.toString(), s::endInteraction);
             } catch (Exception e) {
                 s.remember(heard, "send later: not saved: " + e);

@@ -15,7 +15,7 @@ public final class TalkActivity extends Activity {
         super.onCreate(state);
         if (!WakeWordService.start(this, WakeWordService.ACTION_LISTEN_NOW)) {
             // No microphone permission yet (or Android refused): the setup screen asks for it.
-            Toast.makeText(this, "Allow the microphone in Jarvis setup first, Boss", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "Allow the microphone under Basics to get started in Jarvis setup first, Boss", Toast.LENGTH_LONG).show();
             try { startActivity(new Intent(this, AssistantSetupActivity.class)); } catch (Exception ex) { ErrorLog.ignored("TalkActivity.onCreate", ex); }
         }
         finish();

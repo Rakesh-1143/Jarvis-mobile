@@ -72,7 +72,7 @@ final class Intervals {
                     .put("repeat", "every:" + m).put("createdAt", now);
             boolean exact = AutomationStore.put(s, r);
             s.remember(heard, "reminder " + name(m) + ": " + task);
-            s.say(words(task.trim(), m, first, tz) + (exact ? "" : " It may be a few minutes late until you allow alarms and reminders in Jarvis setup."), done);
+            s.say(words(task.trim(), m, first, tz) + (exact ? "" : " It may be a few minutes late until you allow alarms and reminders under Always on in Jarvis setup."), done);
         } catch (Exception e) {
             s.remember(heard, "reminder not saved: " + e);
             s.say("Boss, I couldn't set that reminder.", done);
