@@ -237,6 +237,17 @@ public class RealAppsOnPhoneTest {
         }
     }
 
+    /** What Chrome's address bar shows (the search or the page's address), read from the test's side. */
+    private static String chromeUrl() {
+        try {
+            AccessibilityNodeInfo r = ua().getRootInActiveWindow();
+            if (r == null) return "";
+            for (AccessibilityNodeInfo n : r.findAccessibilityNodeInfosByViewId("com.android.chrome:id/url_bar"))
+                if (n.getText() != null) return n.getText().toString();
+        } catch (RuntimeException e) { ErrorLog.ignored("RealAppsOnPhoneTest.chromeUrl", e); }
+        return "";
+    }
+
     @Test public void e_chromeByVoice() {
         needJarvis();
         String chrome = installed("com.android.chrome") ? "com.android.chrome" : null;
@@ -246,9 +257,9 @@ public class RealAppsOnPhoneTest {
         check("open chrome", frontIs(chrome, 8000), "in front: " + front() + "; " + t);
         pastChromeWelcome(chrome);
 
-        t = say("search for weather in delhi", 20000, () -> WhatsAppSender.peek("weather") != null);
-        check("search for weather in delhi", frontIs(chrome, 5000) && (seen("weather in delhi", 8000) || seen("weather+in+delhi", 1000) || seen("weather", 1000)),
-                "in front: " + front() + "; " + t + "; screen: " + screen());
+        t = say("search for weather in delhi", 20000, () -> low(chromeUrl()).contains("weather") || WhatsAppSender.peek("weather") != null);
+        check("search for weather in delhi", frontIs(chrome, 5000) && (until(() -> low(chromeUrl()).contains("weather"), 10000) || seen("weather", 2000)),
+                "in front: " + front() + "; address bar: " + chromeUrl() + "; " + t + "; screen: " + screen());
 
         t = say("open youtube.com", 20000, () -> WhatsAppSender.peek("youtube") != null && !low(front()).equals(own));
         boolean ytApp = installed("com.google.android.youtube");
