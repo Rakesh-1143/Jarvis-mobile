@@ -267,6 +267,11 @@ public class HelpAndFollowUpsOnPhoneTest {
                     home();
                     t = say("the same for bluetooth", 20000);
                     check("turn off wifi, then \"the same for bluetooth\"", until(() -> !bluetoothOn(), 6000), t + "; screen: " + screen());
+                    if (!bluetoothOn()) {
+                        home();
+                        t = say("turn on bluetooth", 20000);
+                        check("turn on bluetooth", until(HelpAndFollowUpsOnPhoneTest::bluetoothOn, 8000), t + "; screen: " + screen());
+                    }
                 }
             }
             shell("svc wifi enable");
