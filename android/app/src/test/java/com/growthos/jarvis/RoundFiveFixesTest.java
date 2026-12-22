@@ -162,6 +162,7 @@ public class RoundFiveFixesTest {
         String runner = source("java/com/growthos/jarvis/CommandRunner.java");
         int at = runner.indexOf("case SEND_MESSAGE:");
         String branch = runner.substring(at, runner.indexOf("return;\n", runner.indexOf("sendMessage(", at)));
-        assertTrue(branch.contains("s.people.sendMessage(heard, c, guesses)"));
+        // still PeopleActions.sendMessage (reads back, "Send it, Boss?"), with the contact the owner said they meant
+        assertTrue(branch.contains("s.people.sendMessage(heard, c, guesses)") || branch.contains("s.people.sendMessage(heard, FixLast.preferred(s, c), guesses)"));
     }
 }

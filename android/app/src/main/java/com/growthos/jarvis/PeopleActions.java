@@ -262,6 +262,7 @@ final class PeopleActions {
             int pick = -1;
             for (String g : r) { pick = NameSuggest.pick(g, labels); if (pick >= 0) break; }
             if (pick < 0) { s.remember(heard, "no contact picked"); s.say(noWords, s::endInteraction); return; }
+            FixLast.chose(labels, pick); // for "the other one"
             then.accept(choices.get(pick));
         }));
         return true;

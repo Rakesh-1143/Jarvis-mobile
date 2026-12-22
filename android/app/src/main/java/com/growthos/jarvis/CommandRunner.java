@@ -107,6 +107,7 @@ final class CommandRunner {
         }
         // Remember what was done, for "do it again", "undo that" and "turn it off" (not during automations).
         if (VoiceCommand.remembered(c.type) && !s.quietRun && !"automation".equals(s.pendingHeard)) { s.lastAction = c; s.lastActionHeard = heard; s.lastActionAt = SystemClock.elapsedRealtime(); }
+        if (s.lastAction == c) FixLast.before(s, c); // the level before a volume or brightness change, for "undo"
         // A command understood on the phone is told to the AI's conversation too, so "make it 7" or "call him" right
         // after is read with it. Only plain, non-private commands (no message text, notes or reminders).
         if (!fromBrain && FollowUps.shareWithAi(c.type) && heard != null && !AgentRules.looksSecret(heard)) GeminiClient.noteLocal(heard, c.type.name(), c.target, "");
@@ -116,7 +117,7 @@ final class CommandRunner {
             case AGAIN: case UNDO: case IT_SWITCH: {
                 VoiceCommand last = SystemClock.elapsedRealtime() - s.lastActionAt < WakeWordService.LAST_ACTION_MS ? s.lastAction : null;
                 VoiceCommand next = last == null ? null : c.type == VoiceCommand.Type.AGAIN ? last
-                        : c.type == VoiceCommand.Type.UNDO ? VoiceCommand.inverse(last) : VoiceCommand.withState(last, "on".equals(c.target));
+                        : c.type == VoiceCommand.Type.UNDO ? FixLast.undo(last) : VoiceCommand.withState(last, "on".equals(c.target));
                 s.remember(heard, c.type + (next == null ? ": nothing" : " -> " + next.type + " " + next.target));
                 if (next == null) {
                     s.say(last == null ? "Boss, I haven't done anything just now." : c.type == VoiceCommand.Type.UNDO ? "Boss, I can't undo that one."
@@ -791,7 +792,7 @@ final class CommandRunner {
                 // "call him" / "usko call karo" right after messaging or reading someone: that person (Jarvis still asks first).
                 if (c.target.matches("(?:him|her|them)") && s.recentPerson() != null) { s.people.callSomeone(heard, s.recentPerson()); return; }
                 if (!fromBrain && s.people.unknownPerson(c, guesses)) { brain(heard, guesses, apps); return; }
-                s.people.callSomeone(heard, c.target); SpeakerAfterCall.armIf(s, s.main, heard); // "call amma on speaker"
+                s.people.callSomeone(heard, FixLast.preferredName(s, c.target)); SpeakerAfterCall.armIf(s, s.main, heard); // "call amma on speaker"
                 return;
             case SEARCH: {
                 // "search X" alone searches inside the app on screen (WhatsApp, Instagram, Claude, YouTube, Google...).
@@ -862,7 +863,7 @@ final class CommandRunner {
                 if (c.target.matches("(?:him|her|them)") && s.recentPerson() != null) { execute(heard, VoiceCommand.message(s.recentPerson(), c.message), guesses, apps, true); return; }
                 if (!fromBrain && s.people.unknownPerson(c, guesses)) { brain(heard, guesses, apps); return; }
                 s.notePerson(c.target);
-                s.people.sendMessage(heard, c, guesses);
+                s.people.sendMessage(heard, FixLast.preferred(s, c), guesses);
                 return;
             case END_SESSION:
                 s.remember(heard, "conversation ended");

@@ -87,6 +87,8 @@ final class Conversation {
                 c = fc; text = fixed;
             }
         }
+        // "not clock, Claude", "no, call Rahul Sharma not Rahul Kumar", "wapas karo", "thoda aur", "also message Priya", "the other one".
+        if (meant && new FixLast(s).handle(text, c, guesses)) return;
         List<AppMatcher.App> apps = null;
         if (c.type == VoiceCommand.Type.OPEN_APP || c.type == VoiceCommand.Type.SEARCH || c.type == VoiceCommand.Type.UNKNOWN) {
             apps = s.launcherApps();
@@ -284,6 +286,7 @@ final class Conversation {
             boolean stop = heard && (AnswerYesNo.read(said) == AnswerYesNo.Answer.NO || ListenRecovery.endsFollowUp(said));
             if (chosen == null && heard && !stop && !again) { askApp(text, pick, apps, true); return; }
             if (chosen == null) { s.remember(text, "app not picked"); s.say("Okay Boss.", s::endInteraction); return; }
+            FixLast.chose(java.util.Arrays.asList(pick.first.label, pick.second.label), chosen == pick.first ? 0 : 1); // for "the other one"
             boolean kept = Learning.learnApp(s, pick.key, chosen);
             s.remember(text, "picked " + chosen.label + (kept ? "; remembered for \"" + pick.key + "\"" : ""));
             List<String> one = new ArrayList<>();
