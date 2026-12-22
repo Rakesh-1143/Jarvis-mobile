@@ -110,10 +110,19 @@ final class TeluguScript {
         String[] want = latinWords.trim().toLowerCase(Locale.ROOT).split("\\s+");
         for (int start = lat.length - want.length; start >= 0; start--) {
             boolean same = true;
-            for (int k = 0; k < want.length && same; k++) same = lat[start + k].equals(want[k]);
+            // A mark said with a word ("వస్తున్నా." is "vastunna.") may be dropped by the parser: compare the words alone.
+            for (int k = 0; k < want.length && same; k++) same = bare(lat[start + k]).equals(bare(want[k]));
             if (same) return said.substring(sp.get(start)[0], sp.get(start + want.length - 1)[1]);
         }
         return latinWords;
+    }
+
+    /** The word without the marks around it ("vastunna." is "vastunna"); a word of marks only stays as it is. */
+    private static String bare(String w) {
+        int a = 0, b = w.length();
+        while (a < b && !Character.isLetterOrDigit(w.charAt(a))) a++;
+        while (b > a && !Character.isLetterOrDigit(w.charAt(b - 1))) b--;
+        return a < b ? w.substring(a, b) : w;
     }
 
     /** Each part of {@link #latin}(said) in the words the owner said ({@link #original}), for jobs read one by one. */
@@ -161,7 +170,7 @@ final class TeluguScript {
             boolean letters = telLetter(n.charAt(i));
             while (j < n.length() && telLetter(n.charAt(j)) == letters) j++;
             String part = n.substring(i, j);
-            if (letters) b.append(spell(part));
+            if (letters) { String k = WORDS.get(part); b.append(k != null ? k : spell(part)); } // "కాల్." is "call."
             else for (int k = 0; k < part.length(); k++) { char ch = part.charAt(k); b.append(telDigit(ch) ? (char) ('0' + (ch - '\u0C66')) : ch); }
             i = j;
         }
