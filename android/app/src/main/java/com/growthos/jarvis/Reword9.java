@@ -33,6 +33,10 @@ final class Reword9 {
 
     private static final Pattern TAIL = Pattern.compile("\\s+(?:please|pls|na|naa|yaar|jaldi|jarvis|boss|for me)$");
 
+    // ---------- help with a job ----------
+    private static final Pattern HELP_ME = Pattern.compile("^(?:please\\s+)?help me(?:\\s+to)?\\s+(?!with\\b|out\\b|understand\\b|decide\\b|choose\\b)(.+)$");
+    private static final Pattern HELP_HI = Pattern.compile("^(?:mujhe\\s+)?(?:madad|help)\\s+(?:karo|kar do|kijiye)\\s+(.+?)\\s+(?:ko\\s+)?(call|phone|message)\\s+(?:karne|bhejne)\\s+(?:mein|me|main)$");
+
     // ---------- calendar ----------
     private static final String KIND = "(meeting|appointment|event|call|class|interview)";
     private static final Pattern FIRST = Pattern.compile("^(?:what(?:'s|s| is)|when(?:'s|s| is)|what time is|show(?: me)?|open|tell me|read)\\s+(?:me\\s+)?(?:my|the)\\s+(first|next|upcoming)\\s+"
@@ -96,7 +100,12 @@ final class Reword9 {
     private static final Pattern MARK_END = Pattern.compile("^(.*\\S)\\s+(question mark|exclamation mark|exclamation point|full stop)$");
     /** "a full stop", "the question mark": the words of the message, not a mark to write. */
     private static final Pattern NOT_A_MARK = Pattern.compile("\\b(?:a|the|big|no|any|this|that)$");
-    private static final Pattern EMOJI_END = Pattern.compile("^(.*?)\\s+(?:emoji|emojis|sign)$");
+    private static final Pattern EMOJI_END = Pattern.compile("^(.*?)\\s+(emoji|emojis|sign)$");
+    /** "a heart sign", "the ok sign" is a hand sign the message talks about; "it's a cool sign" is no emoji at all. */
+    private static final Pattern SIGN_NAME = Pattern.compile("heart|ok|okay|ok hand|thumbs up|namaste|folded hands");
+    private static final Pattern ARTICLE_END = Pattern.compile("(?:^|\\s)(?:a|an|the|this|that|any|no|big)$");
+    /** "call smiley", "i'm meeting smiley": Smiley is a person there, not 😊. */
+    private static final Pattern NAME_BEFORE = Pattern.compile("(?:^|\\s)(?:to|with|and|for|from|call|meet|meeting|met|ask|tell|invite|text|message|is|was|at|by|of|see|saw|bring|pick up|dear)$");
     private static final Pattern WITH_A = Pattern.compile("\\s*\\b(?:with\\s+)?(?:a|an)$");
     private static final Pattern PLAIN_END = Pattern.compile("^(.*?)\\s*\\b(thumbs up|smiley face|smiley|party popper)$");
     private static final Pattern WITH_EMOJI = Pattern.compile("\\swith\\s+(?:a|an|the)\\s+((?:[a-z]+\\s+)?[a-z]+)\\s+emojis?$");
@@ -106,21 +115,23 @@ final class Reword9 {
     static VoiceCommand fix(String text, VoiceCommand c) {
         if (c == null || text == null || BUSY.get()) return c;
         String t = VoicePatterns.stripRepeated(VoicePatterns.WAKE_START.matcher(HeardCleanup.tidy(text)).replaceFirst(""), VoiceCommand.POLITE_START);
+        // A mail reply types the owner's words as said: "saying yes please" keeps its "please" (only Jarvis's name goes).
+        String words = t.replaceFirst("\\s+(?:jarvis|kalki)$", "").trim();
         t = TAIL.matcher(t).replaceFirst("").trim();
         if (t.isEmpty()) return c;
         BUSY.set(true);
         try {
-            VoiceCommand v = better(t, c);
+            VoiceCommand v = better(t, words, c);
             return v == null ? c : v;
         } finally {
             BUSY.set(false);
         }
     }
 
-    private static VoiceCommand better(String t, VoiceCommand c) {
+    private static VoiceCommand better(String t, String words, VoiceCommand c) {
         VoiceCommand.Type type = c.type;
         if (type == VoiceCommand.Type.SEND_MESSAGE || type == VoiceCommand.Type.SMS || type == VoiceCommand.Type.REPLY || type == VoiceCommand.Type.SEND_LATER) {
-            VoiceCommand mail = mailReply(t);
+            VoiceCommand mail = mailReply(words);
             if (mail != null) return mail;
             return marks(t, c);
         }
@@ -129,6 +140,10 @@ final class Reword9 {
             if (LAST_NUMBER.matcher(who).matches()) return new VoiceCommand(VoiceCommand.Type.CALL_BACK, "");
             if (who.startsWith("back ") && who.length() > 6 && !who.startsWith("back the ")) return new VoiceCommand(VoiceCommand.Type.CALL, who.substring(5).trim());
             return null;
+        }
+        if (type == VoiceCommand.Type.SCREEN_TASK) { // read again with the ending kept: "reply saying yes please" types "yes please"
+            Matcher r = READ_REPLY.matcher(words);
+            return r.matches() ? readReply(r.group(1)) : null;
         }
         switch (type) {
             case UNKNOWN: case RECALL: case OPEN_APP: case SEARCH:
@@ -144,8 +159,7 @@ final class Reword9 {
         if (FIRST_HI.matcher(t).matches()) return as("when is my next meeting", VoiceCommand.Type.CALENDAR);
         if ((m = DAY.matcher(t)).matches() || (m = DAY_HI.matcher(t)).matches()) return new VoiceCommand(VoiceCommand.Type.CALENDAR, t.contains("tomorrow") || t.startsWith("kal ") ? "tomorrow" : "today");
         if ((m = JOIN.matcher(t)).matches() || (m = JOIN_HI.matcher(t)).matches()) return join(m.group(1) != null ? m.group(1) : m.groupCount() > 1 ? m.group(2) : null);
-        if ((m = READ_REPLY.matcher(t)).matches()) // a reply right after reading a mail is a mail reply, not a WhatsApp message
-            return new VoiceCommand(VoiceCommand.Type.SCREEN_TASK, "", "open gmail, open the latest email and read it to me, then tap reply, type \"" + m.group(1).trim() + "\" and send it");
+        if ((m = READ_REPLY.matcher(words)).matches()) return readReply(m.group(1)); // a reply right after reading a mail is a mail reply, not a WhatsApp message
         if ((m = MAIL_HI.matcher(t)).matches()) return as("read my latest email", VoiceCommand.Type.MAIL);
         if ((m = RED.matcher(t)).matches()) return as("read " + m.group(1), null);
         if ((m = ETA.matcher(t)).matches()) {
@@ -155,6 +169,10 @@ final class Reword9 {
         }
         if ((m = CAB.matcher(t)).matches()) return as("book an " + m.group(1) + " to " + m.group(2).replaceFirst("^back ", ""), VoiceCommand.Type.RIDE);
         if ((m = ROUTE_HI.matcher(t)).matches()) return as("navigate to " + m.group(1) + " avoiding tolls", VoiceCommand.Type.NAVIGATE);
+        if (c.type == VoiceCommand.Type.UNKNOWN) {
+            VoiceCommand job = helpWith(t);
+            if (job != null) return job;
+        }
         if (c.type == VoiceCommand.Type.UNKNOWN || c.type == VoiceCommand.Type.OPEN_APP) {
             if (BRIEF.matcher(t).matches() || MORNING.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.BRIEFING, "");
             if ((m = EPISODE.matcher(t)).matches()) {
@@ -178,12 +196,35 @@ final class Reword9 {
         return null;
     }
 
+    /**
+     * "help me call mom", "help me write a message to rahul", "madad karo mummy ko call karne mein": the job itself (which
+     * still asks first where it always does), never the short help or a sentence nobody understood.
+     */
+    static VoiceCommand helpWith(String t) {
+        Matcher m = HELP_HI.matcher(t);
+        if (m.matches()) return as(m.group(1).trim() + " ko " + m.group(2) + (m.group(2).equals("message") ? " bhejo" : " karo"), null);
+        if (!(m = HELP_ME.matcher(t)).matches()) return null;
+        String job = m.group(1).trim();
+        VoiceCommand v = as(job, null);
+        if (v == null) return null;
+        switch (v.type) {
+            case HELP: case SEARCH: case RECALL: return null;
+            case OPEN_APP: return job.matches("(?:open|launch|start)\\b.*") ? v : null; // "help me out" is not an app called "out"
+            default: return v;
+        }
+    }
+
     /** "join my next meeting", "join the zoom call": the screen agent opens the meeting; its tap on Join asks first. */
     private static VoiceCommand join(String app) {
         String goal = app == null || app.isEmpty()
                 ? "open my next meeting in the calendar app and tap its join link to join the meeting"
                 : "open " + (app.equals("meet") ? "google meet" : app) + " and join my next meeting";
         return new VoiceCommand(VoiceCommand.Type.SCREEN_TASK, "", goal);
+    }
+
+    /** "read my last email and reply saying ok": read it out, then a Gmail reply by the screen agent (its tap on Send asks first). */
+    private static VoiceCommand readReply(String said) {
+        return new VoiceCommand(VoiceCommand.Type.SCREEN_TASK, "", "open gmail, open the latest email and read it to me, then tap reply, type \"" + said.trim() + "\" and send it");
     }
 
     /** "reply to the last email saying I'll call back": a Gmail reply by the screen agent (its tap on Send asks first). */
@@ -226,10 +267,10 @@ final class Reword9 {
             Matcher m = MARK_END.matcher(out);
             if (m.matches() && !NOT_A_MARK.matcher(m.group(1)).find()) { out = m.group(1) + (m.group(2).startsWith("question") ? "?" : m.group(2).startsWith("exclamation") ? "!" : "."); continue; }
             m = EMOJI_END.matcher(out);
-            String named = m.matches() ? lastEmoji(m.group(1)) : null;
+            String named = m.matches() ? lastEmoji(m.group(1), m.group(2).equals("sign")) : null;
             if (named != null) { out = named; continue; }
             m = PLAIN_END.matcher(out);
-            if (m.matches()) { out = (m.group(1).isEmpty() ? "" : m.group(1) + " ") + EmojiSend.emoji(m.group(2).replace(" face", "")); continue; }
+            if (m.matches() && !(m.group(2).equals("smiley") && NAME_BEFORE.matcher(m.group(1)).find())) { out = (m.group(1).isEmpty() ? "" : m.group(1) + " ") + EmojiSend.emoji(m.group(2).replace(" face", "")); continue; }
             if (out.equals(before)) break;
         }
         if (out.matches("heart|dil")) out = "❤️";
@@ -237,13 +278,15 @@ final class Reword9 {
     }
 
     /** "ok thumbs up" gives "ok 👍" (the last one or two words name the emoji), or null. */
-    private static String lastEmoji(String words) {
+    private static String lastEmoji(String words, boolean sign) {
         String[] w = words.trim().split("\\s+");
         for (int n = Math.min(2, w.length); n >= 1; n--) {
             StringBuilder name = new StringBuilder(), rest = new StringBuilder();
             for (int i = 0; i < w.length; i++) (i < w.length - n ? rest : name).append(' ').append(w[i]);
             String e = EmojiSend.emoji(name.toString().trim().replaceFirst("\\s+face$", ""));
             if (e == null) continue;
+            if (sign && (!SIGN_NAME.matcher(name.toString().trim()).matches()
+                    || ARTICLE_END.matcher(rest.toString().trim()).find() && !rest.toString().trim().matches("(?:.*\\s)?with\\s+(?:a|an)"))) return null;
             String before = WITH_A.matcher(rest.toString().trim()).replaceFirst("").trim();
             return before.isEmpty() ? e : before + " " + e;
         }
