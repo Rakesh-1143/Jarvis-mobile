@@ -32,8 +32,10 @@ final class AiVoice {
             + "|^(?:are\\s+you|you are|r u)\\s+using\\s+(?:my\\s+)?(?:gemini|claude|chat\\s?gpt|grok|gpt)(?:\\s+(?:key|model))?$"
             + "|^(?:kaunsa|kaun sa|konsa|kon sa|kounsa|kaun se|konse)\\s+(?:ai\\s+)?(?:model|ai|key|api key)\\s+(?:use\\s+)?(?:kar rahe ho|kar rahe hain|kar raha hai|kar rahi ho|kar rahi hai|chal raha hai|use ho raha hai|hai|lagaya hai)$"
             + "|^(?:tum|aap|tu)\\s+(?:kaunsa|kaun sa|konsa|kon sa)\\s+(?:ai\\s+)?(?:model|ai|key)\\s+(?:use\\s+)?(?:kar rahe ho|kar rahe hain|kar raha hai)$");
+    private static final String WHAT = "(?:ai|model|brain|key|api key|ai model|ai service|service)";
     private static final Pattern SWITCH = Pattern.compile(
-            "^(?:change|switch|shift|move|go)(?:\\s+(?:the\\s+|your\\s+)?(?:ai|model|brain|key|api key|ai model|ai service|service))?\\s+(?:back\\s+)?(?:to|over to)\\s+(?:using\\s+)?(?:my\\s+)?" + NAME + TAIL + "$"
+            // "go to Claude" / "move to cloud" open an app or move a file: "go" and "move" count only with "the AI", "the model"...
+            "^(?:(?:change|switch|shift)(?:\\s+(?:the\\s+|your\\s+)?" + WHAT + ")?|(?:move|go)\\s+(?:the\\s+|your\\s+)?" + WHAT + ")\\s+(?:back\\s+)?(?:to|over to)\\s+(?:using\\s+)?(?:my\\s+)?" + NAME + TAIL + "$"
             + "|^(?:use|try|start using)\\s+(?:the\\s+)?(?:my\\s+)?" + NAME + TAIL + "$"
             + "|^" + NAME + "(?:\\s+(?:model|ai|key))?\\s+(?:pe|par|per|mein|me|ko|pai)\\s+(?:switch|change|shift)\\s+(?:karo|kar do|kardo|karein|kariye|kar)$"
             + "|^" + NAME + "(?:\\s+(?:model|ai|key))?\\s+(?:use\\s+(?:karo|kar do|kardo|karein|kariye|kar)|lagao|chalao)$");

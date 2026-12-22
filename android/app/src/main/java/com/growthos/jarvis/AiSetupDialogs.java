@@ -107,6 +107,31 @@ final class AiSetupDialogs {
                 .setNegativeButton("Cancel", null).show();
     }
 
+    /** Services other than the one in use that have their own saved key (nothing is decrypted). */
+    static java.util.List<AiProvider> otherSaved(android.content.Context c, AiProvider current) {
+        java.util.List<AiProvider> out = new java.util.ArrayList<>();
+        for (AiProvider p : AiProvider.values()) if (p != current && GeminiClient.hasKeyFor(c, p)) out.add(p);
+        return out;
+    }
+
+    /** Setup → Switch to another saved key: the same switch as saying "switch to Claude" (each service keeps its key and model). */
+    static void switchSaved(Activity a, Runnable done) {
+        AiProvider now = GeminiClient.hasKey(a) ? AiProvider.currentProvider(a) : null;
+        java.util.List<AiProvider> saved = otherSaved(a, now);
+        if (saved.isEmpty()) { Toast.makeText(a, "No other AI key is saved. Use Change AI service to add one.", Toast.LENGTH_LONG).show(); return; }
+        String[] items = new String[saved.size()];
+        for (int i = 0; i < items.length; i++) items[i] = saved.get(i).title + " · model " + AiProvider.choiceFor(a, saved.get(i)).model;
+        new AlertDialog.Builder(a).setTitle(now == null ? "Use which saved key?" : "Switch from " + now.label + " to")
+                .setItems(items, (d, which) -> {
+                    AiProvider p = saved.get(which);
+                    boolean ok = AiProvider.switchTo(a, p);
+                    Toast.makeText(a, ok ? AiVoice.switchedWords(p, AiProvider.choiceFor(a, p).model)
+                            : "The saved " + p.label + " key can't be used. Paste it again with Change AI service.", Toast.LENGTH_LONG).show();
+                    done.run();
+                })
+                .setNegativeButton("Cancel", null).show();
+    }
+
     /** The last 4 characters, so the owner can tell keys apart without the key being shown. */
     static String tail(String key) { return key.length() <= 8 ? "" : key.substring(key.length() - 4); }
 

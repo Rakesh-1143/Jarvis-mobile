@@ -55,11 +55,13 @@ public class ScreenBasicsActivity extends Activity {
         for (int i = 1; i <= 80; i++) {
             TextView r = new TextView(this);
             r.setText("Chat row " + i);
+            final int row = i;
+            r.setOnClickListener(v -> show("Chat row " + row)); // "tap the second item"
             r.setPadding((int) (16 * dp), (int) (14 * dp), 0, (int) (14 * dp));
             rows.addView(r);
         }
         list.addView(rows);
-        list.setOnScrollChangeListener((v, x, y, ox, oy) -> scrolled.setText(y == 0 ? "At the top" : "Scrolled down"));
+        list.setOnScrollChangeListener((v, x, y, ox, oy) -> scrolled.setText(y == 0 ? "At the top" : !v.canScrollVertically(1) ? "At the bottom" : "Scrolled down"));
         page.addView(list, new LinearLayout.LayoutParams(-1, 0, 1f));
 
         LinearLayout bottom = new LinearLayout(this);

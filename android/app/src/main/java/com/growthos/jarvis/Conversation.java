@@ -400,6 +400,8 @@ final class Conversation {
             s.say(Lessons.confirm(t), s::endInteraction);
             return;
         }
+        AppMatcher.App known = key.isEmpty() || app == null ? null : AppMatcher.aliasInstead(key, app, apps); // "when I say cloud, open Clock"
+        if (known != null) { s.remember(heard, "not learned: " + key + " is " + known.label); s.say("Boss, " + key + " is how I hear " + known.label + ", so I'll keep opening " + known.label + " for it.", s::endInteraction); return; }
         if (key.isEmpty() || app == null) { s.remember(heard, "could not learn: no app " + appWords); s.say("Boss, I couldn't find " + appWords + ". Please say the app's name as it shows on the phone.", s::endInteraction); return; }
         if (!Learning.learnApp(s, key, app)) { s.remember(heard, "refused to learn " + app.label); s.say("Boss, I don't learn shortcuts for money or password apps.", s::endInteraction); return; }
         noteOpened(key);

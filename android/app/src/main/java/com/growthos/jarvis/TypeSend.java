@@ -113,7 +113,8 @@ final class TypeSend {
     }
 
     private static final Pattern SEND_WORD = Pattern.compile("(?i).*\\bsend\\b.*");
-    private static final Pattern NOT_SEND = Pattern.compile("(?i).*\\b(?:pay|buy|delete|remove|order|call|video|voice|record|mic|microphone|attach|camera|photo|gallery|emoji|sticker|gif|add|plus|menu|more|options|search|stop)\\b.*");
+    private static final Pattern NOT_SEND = Pattern.compile("(?i).*\\b(?:pay|buy|delete|remove|order|call|video|voice|record|mic|microphone|attach|camera|photo|gallery|emoji|sticker|gif|add|plus|menu|more|options|search|stop"
+            + "|pay\\w*|money|cash|upi|rupees?|transfer|request|gift|invite|location|contact|document|file)\\b.*"); // "Send payment", "Send money": never the send button
 
     /**
      * The send button for a box: labels[i] = its words (text, description, id); boxes in pixels as {left, top, right, bottom}.
@@ -141,8 +142,8 @@ final class TypeSend {
     // ---------- on the phone ----------
 
     /**
-     * Types the words into the box on screen and, when send is set, taps its send button. done gets
-     * sent | typed | none | password | secret | notyped | nosend | blocked. stillMine: false once the owner moved on.
+     * Types the words into the box on screen. done gets ready (typed, waiting for the owner's yes to send: see
+     * {@link #sendTyped}) | typed | none | password | secret | notyped | blocked. stillMine: false once the owner moved on.
      */
     static void run(String words, boolean bottom, boolean send, BooleanSupplier stillMine, Consumer<String> done) {
         if (refusal(words) != null) { done.accept("secret"); return; }
@@ -165,7 +166,7 @@ final class TypeSend {
     private static void typeInto(AccessibilityNodeInfo box, String words, boolean send, BooleanSupplier stillMine, Consumer<String> done) {
         if (box.isPassword() || AgentClip.pasteRefusal(boxLabel(box), true) != null) { done.accept("password"); return; }
         CharSequence old = box.getText();
-        boolean empty = old == null || old.length() == 0 || box.isShowingHintText();
+        boolean empty = emptyBox(old, box.getHintText(), box.isShowingHintText());
         String now = empty ? words : old + " " + words;
         WhatsAppSender.setText(box, now); // click, focus, set the text
         WhatsAppSender.main.postDelayed(() -> {
@@ -175,9 +176,41 @@ final class TypeSend {
                 if (!stillMine.getAsBoolean()) return;
                 if (!has(box, words)) { done.accept("notyped"); return; }
                 if (!send) { done.accept("typed"); return; }
-                done.accept(tapSend(box) ? "sent" : "nosend");
+                box.refresh();
+                synchronized (TypeSend.class) { readyBox = box; readyWords = words; readyText = box.getText() == null ? words : box.getText().toString(); }
+                done.accept("ready"); // sending waits for the owner's yes to "Send ..., Boss?" (as every other send)
             }, 450); // the send button often appears only once there is text
         }, 250);
+    }
+
+    /** The box that was typed into and waits for a yes to send, its words, and all the text it holds. */
+    private static AccessibilityNodeInfo readyBox;
+    private static String readyWords = "", readyText = "";
+
+    /** "Send \"hi\", Boss?": the whole text the box holds (a draft that was already there too), so the owner hears what goes. */
+    static synchronized String question() { return question(readyText); }
+
+    static String question(String text) {
+        String t = text == null ? "" : text.trim();
+        if (t.length() > 120) t = t.substring(0, 117) + "...";
+        return "Send \"" + t + "\", Boss?";
+    }
+
+    /** After the owner's yes: taps the send button of the box just typed into, once. sent | nosend | gone. */
+    static String sendTyped() {
+        AccessibilityNodeInfo box; String words;
+        synchronized (TypeSend.class) { box = readyBox; words = readyWords; readyBox = null; }
+        if (box == null || !has(box, words)) return "gone"; // already sent, or the owner changed the screen
+        return tapSend(box) ? "sent" : "nosend";
+    }
+
+    /** Forgets the typed box (the owner said no): nothing is sent later by mistake. */
+    static synchronized void dropTyped() { readyBox = null; }
+
+    /** No text yet: nothing, the hint shown, or (older apps) the hint given back as the text ("Type a message"). */
+    static boolean emptyBox(CharSequence text, CharSequence hint, boolean showingHint) {
+        if (text == null || text.length() == 0 || showingHint) return true;
+        return hint != null && hint.length() > 0 && text.toString().trim().equals(hint.toString().trim());
     }
 
     private static boolean has(AccessibilityNodeInfo box, String words) {

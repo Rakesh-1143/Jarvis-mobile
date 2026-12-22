@@ -295,7 +295,7 @@ public final class WakeWordService extends Service {
         }
         if (ACTION_LISTEN_NOW.equals(action)) {
             commandOnly = !isEnabled(this);
-            if (mode != Mode.RESPONDING && MicBusy.atStart(audioMode(), sound.silenced(), FastEars.on(this), WhatsAppSender.running())) MicBusy.tell(this, () -> { if (commandOnly && !isEnabled(this)) stopSelf(); }); else if (mode != Mode.RESPONDING) onWake(-1f); // another app has the mic: say so
+            if (mode != Mode.RESPONDING && MicBusy.atStart(audioMode(), MicBusy.silencedNow(mode == Mode.WAITING, audioThread != null && audioThread.isAlive(), sound.silenced()), FastEars.on(this), WhatsAppSender.running())) MicBusy.tell(this, () -> { if (commandOnly && !isEnabled(this)) stopSelf(); }); else if (mode != Mode.RESPONDING) onWake(-1f); // another app has the mic: say so
             return START_NOT_STICKY;
         }
         if (!isEnabled(this)) { stopSelf(); return START_NOT_STICKY; }
@@ -882,7 +882,7 @@ public final class WakeWordService extends Service {
         speech.ownSound(60_000); // until speechFinished() (a long answer is cut off by then anyway)
         if (mode == Mode.RESPONDING) { VoiceBus.state("Speaking"); ensureMic(); } // so "Hey Jarvis" can interrupt
         if (text != null && !text.isEmpty() && !text.equals(lastSpoken) && !text.startsWith("Boss, I haven't said")) lastSpoken = text;
-        GeminiClient.noteSpoken(text); if (text != null && !text.isEmpty()) text = AiVoice.withNote(text); // "Using your Gemini key." once, or a key that failed
+        TestHooks.heard(text); GeminiClient.noteSpoken(text); if (text != null && !text.isEmpty()) text = AiVoice.withNote(text); // "Using your Gemini key." once, or a key that failed
         String name = prefs(this).getString(KEY_NAME, "Boss");
         if (text != null && !"Boss".equals(name)) text = text.replace("Boss", name);
         if (text != null && MyVoice.on(this)) {

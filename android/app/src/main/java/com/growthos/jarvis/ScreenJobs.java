@@ -168,15 +168,24 @@ final class ScreenJobs {
                     s.remember("", "type and send: " + r);
                     switch (r) {
                         case "typed": s.endInteraction(); return;
-                        case "sent": s.say("Sent, Boss.", s::endInteraction); return;
+                        case "ready": confirmTypedSend(); return;
                         case "none": s.say("I can't find a text box here, Boss.", s::endInteraction); return;
                         case "password": s.say("Boss, I don't type into password or code boxes.", s::endInteraction); return;
                         case "secret": s.say("Boss, I don't type codes, PINs or card numbers.", s::endInteraction); return;
-                        case "nosend": s.say("I typed it, Boss, but I can't find the send button.", s::endInteraction); return;
                         case "blocked": s.say("Boss, I don't touch this app.", s::endInteraction); return;
                         default: s.say("Boss, this box didn't take my typing.", s::endInteraction);
                     }
                 });
+    }
+
+    /** "Send \"hi\", Boss?": only a spoken yes taps send, once; anything else leaves the words typed and unsent. */
+    private void confirmTypedSend() {
+        s.say(TypeSend.question(), () -> s.listen(r -> {
+            if (!InApp.anyYes(r)) { TypeSend.dropTyped(); s.remember("", "typed, not sent (no yes)"); s.say("Okay Boss, not sent. It's typed if you want to change it.", s::endInteraction); return; }
+            String done = TypeSend.sendTyped();
+            s.remember("", "type and send after yes: " + done);
+            s.say(done.equals("sent") ? "Sent, Boss." : done.equals("nosend") ? "I typed it, Boss, but I can't find the send button." : "Boss, the message isn't there any more, so I didn't send it.", s::endInteraction);
+        }));
     }
 
     void typed(String r, boolean enter) {
