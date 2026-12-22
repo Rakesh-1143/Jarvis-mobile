@@ -169,7 +169,17 @@ final class Toggles {
                 row = row.getParent();
             }
         }
+        // One switch bar that only says "On" or "Off" (Android 11's Bluetooth page): that switch, when the page names the setting.
+        if (switches.size() == 1 && rowMatches(setting, pageText(root, 0, new StringBuilder()).toString())) return switches.get(0);
         return null;
+    }
+
+    /** Every text on the page (titles too), for the single-switch case. */
+    private static StringBuilder pageText(AccessibilityNodeInfo n, int depth, StringBuilder b) {
+        if (n == null || depth > 25 || b.length() > 4000) return b;
+        if (n.getText() != null) b.append(n.getText()).append(' ');
+        for (int i = 0; i < n.getChildCount(); i++) pageText(n.getChild(i), depth + 1, b);
+        return b;
     }
 
     private static void collectSwitches(AccessibilityNodeInfo n, List<AccessibilityNodeInfo> out, int depth) {
