@@ -18,7 +18,7 @@ final class Spoken {
     private Spoken() { }
 
     // Verb endings as the recognizer spells them.
-    private static final String DO = "(?:cheyyi|cheyi|chey|cheyyu|cheyu|cheyandi|cheyyandi|chesey|cheseyi|chesi pettu)";
+    private static final String DO = "(?:cheyyi|cheyi|chey|cheyyu|cheyu|cheyandi|cheyyandi|chesey|cheseyi|chesi pettu|cheyyara|cheyara|cheyyi ra|chey ra)";
     private static final String PUT = "(?:pettu|pettandi|pettey|petti|pettu boss)";
     private static final String STOP = "(?:aapu|apu|aapandi|aapey|apey|aapeyi|aapesey|aapeyandi|stop " + DO + "|pause " + DO + ")";
     private static final String TAKE = "(?:theeyi|teeyi|tiyyi|thiyyi|theeyu|teeyu|theeyandi|teeyandi|tiyu|click " + DO + ")";
@@ -27,22 +27,22 @@ final class Spoken {
     /** Only "send" words (SEND also has "pettu", which sets alarms and timers). */
     private static final String SEND_ONLY = "(?:pampu|pampandi|pampinchu|pampey|send " + DO + ")";
     private static final String UP = "(?:penchu|pencu|penchandi|ekkuva " + DO + "|peddaga " + DO + "|increase " + DO + ")";
-    private static final String DOWN = "(?:thagginchu|tagginchu|taggu|thaggu|thaggiinchu|tagginchandi|thagginchandi|takkuva " + DO + "|decrease " + DO + ")";
+    private static final String DOWN = "(?:thagginchu|tagginchu|taggincu|thaggincu|taggu|thaggu|thaggiinchu|tagginchandi|thagginchandi|takkuva " + DO + "|decrease " + DO + ")";
     /** "konchem" / "inka" (a little / more) before a verb: "volume konchem penchu". */
     private static final String LITTLE = "(?:(?:konchem|koncham|konjam|inka|inkaa|chala|chaala)\\s+)?";
     private static final String GO = "(?:vellu|vellandi|velli|po|pondi)";
     private static final String HOW_MUCH = "(?:entha|enta|enti|entha undi|enta undi|entha ayyindi|enta ayyindi|ayyindi|entha aindi|enta aindi)";
     private static final String HOW_IS = "(?:ela|yela)\\s+(?:undi|vundi|untundi)";
     private static final String TO = "(?:ki|ku|kii|ke)";
-    private static final String MINUTES = "(?:nimishalu|nimishala|nimushalu|nimishaalu|nimisham|minutes?|mins?)";
-    private static final String HOURS = "(?:gantalu|gantala|ganta|gante|hours?|hrs?)";
+    private static final String MINUTES = "(?:nimishalaki|nimishalaku|nimishalu|nimishala|nimushalu|nimishaalu|nimisham|minutes?|mins?)";
+    private static final String HOURS = "(?:gantalaki|gantalaku|gantalu|gantala|ganta|gante|hours?|hrs?)";
     private static final String SECONDS = "(?:sekanlu|seconds?|secs?)";
 
     /** Strong Telugu words; "ki" or "lo" alone are not enough (they could be English names). */
     private static final Pattern TELUGU = Pattern.compile("\\b(?:cheyyi|cheyi|chey|cheyyu|cheyandi|cheyyandi|pettu|pettandi|aapu|apu|aapandi|aapey|theeyi|teeyi|tiyyi|thiyyi|lepu|lepandi|tarvata|taruvata|dagarlo|daggarlo|daggara|dhaggara|teesuko|teesko|unna|unnanu|avutundi|roju|gurtulu|munduki|munduku|dooram|duram|vachinda|vatavaranam|ayindi|padukuntunna|padukuntunnanu|nidrapotunna|"
             + "chadhuvu|chaduvu|chadavu|chadivi|vinipinchu|pampu|pampandi|cheppu|penchu|pencu|thagginchu|tagginchu|taggu|thaggu|vellu|vetuku|vethuku|entha|enta|ela|undi|vundi|"
             + "nimishalu|nimishala|gantalu|gantala|varsham|vatavaranam|dhanyavadalu|venakki|venaki|vinadam|vinatam|gurtu|chupinchu|choopinchu|"
-            + "terichu|teruvu|ippudu|ivvala|ivala|poddunna|udayam|sayantram|saayantram|ratri|raatri|pata|paata|patalu|taruvati|taruvatha|"
+            + "terichu|teruvu|teruchu|teravu|tericu|terachu|aapeyi|aapesey|apeyi|gurthu|teeyandi|theeyandi|teeyu|theeyu|pyki|cheyyara|taggincu|thaggincu|ippudu|ivvala|ivala|poddunna|udayam|sayantram|saayantram|ratri|raatri|pata|paata|patalu|taruvati|taruvatha|"
             + "okati|rendu|moodu|naalugu|aidu|aaru|enimidi|tommidi|padi|pannendu|ani|kharchu|karchu|kharchayindi|pettanu|kosam|ekkada|eppudu|yeppudu|rojulu|enni|nundi|nunchi|emaina|unnaya|pampindi|pampadu|ivvu|javabu|kavali|kaavali|inka|endhuku|enduku|yenduku|aagipoyav|agipoyav|malli|marokasari|inkosari|adi|daanni|danni|deenni|mundula|"
             + "enti|nokku|nokkandi|noku|kindaki|kindiki|kindhaki|paiki|jaruppu|jarupu|emundi|sarlu|saarlu|teesi|theesi|tisi|kanipinche|varaku|daaka|padam|teeseyi|teesey|tiseyi|"
             + "moseyi|mooseyi|dachu|modati|modatidi|okato|rendo|rendava|moodo|mudo|naalugo|aido|anuvadinchu|saramsam|chudu|choodu|unnadi|meeda|mida|rayi|raayi|kottu|ikkada|indulo|"
@@ -95,9 +95,11 @@ final class Spoken {
             {"^(?:oka\\s+)?video\\s+(?:record\\s+" + DO + "|" + TAKE + ")$", "record a video"},
             {"^wallpaper\\s+(?:marchu|change\\s+" + DO + ")$", "change the wallpaper"},
             {"^(?:qr|qr code)\\s+scan\\s+" + DO + "$", "scan a qr code"},
+            // "akka ki phone kottu", "amma ki oka call cheyyi" (a call, not typing "akka ki phone")
+            {"^(?!(?:whatsapp|whats|speaker|loudspeaker|loud|malli|tirigi|thirigi|missed|last|ee|aa)\\b)([a-z]+(?:\\s+[a-z]+)?)\\s+" + TO + "\\s+(?:oka\\s+)?(?:call|phone|fone|kall)\\s+(?:kottu|kottandi|kotti)$", "call $1"},
             // Screen, like a person: "kindaki scroll cheyyi", "search bar lo biryani type cheyyi", "screen lo emundi", "ravi chat open cheyyi"
             {"^(?:kindaki|kindiki|kinda ki|kindhaki|kinda)\\s+" + SCROLL + "$", "scroll down"},
-            {"^(?:paiki|pai ki|paiku|paina|meediki)\\s+" + SCROLL + "$", "scroll up"},
+            {"^(?:paiki|pai ki|paiku|paina|meediki|pyki|paiko)\\s+" + SCROLL + "$", "scroll up"},
             {"^scroll\\s+" + DO + "$", "scroll down"},
             {"^(?:pai|paina|top|modalu|modatiki)\\s+(?:varaku|daaka|daka|ki)\\s+" + SCROLL + "$", "scroll to the top"},
             {"^(?:kinda|kindi|chivari|chivaraku|chivariki|bottom)\\s+(?:varaku|daaka|daka|ki)\\s+" + SCROLL + "$", "scroll to the bottom"},
@@ -145,8 +147,10 @@ final class Spoken {
             {"^(?:ee|aa)\\s+number\\s+(?:ki\\s+)?(?:call|phone|fone|kall)\\s+" + DO + "$", "call this number"},
             {"^(.+?)\\s+" + TO + "\\s+whatsapp\\s+(?:lo\\s+)?call\\s+" + DO + "$", "whatsapp call $1"},
             {"^(?:speaker|loudspeaker|loud speaker)\\s+(?:lo|mode lo)\\s+(.+?)\\s+" + TO + "\\s+(?:call|phone|fone|kall)\\s+" + DO + "$", "call $1"},
-            {"^(.+?)\\s+" + TO + "\\s+(?:call|phone|fone|kall)(?:\\s+" + DO + ")?$", "call $1"},
+            {"^(.+?)\\s+" + TO + "\\s+(?:oka\\s+)?(?:call|phone|fone|kall)(?:\\s+" + DO + ")?$", "call $1"},
             {"^(.+?)\\s+" + TO + "\\s+(?:call|phone|fone|kall)\\s+" + DO + "\\s+(?:speaker|loudspeaker|loud speaker)\\s+(?:lo|mode lo|lo petti)$", "call $1"},
+            // "suresh ki ok ani reply pampu": the words are "ok"
+            {"^(?!\\d)([a-z]+(?:\\s+[a-z]+)?)\\s+" + TO + "\\s+(.+?)\\s+ani\\s+(?:reply|javabu|jawab)\\s+(?:ivvu|ivvandi|" + SEND_ONLY + "|" + DO + ")$", "send message to $1 saying $2"},
             // Messages: "ravi ki hi ani message pampu", "ravi ki message pampu hi", "ravi ki message pampu"
             // Words first: "ela unnav ani ravi ki message pampu", "nenu late ga vastanu ani amma ki cheppu", "amma ki cheppu nenu vastunna ani"
             {"^(.+?)\\s+ani\\s+([a-z]+(?:\\s+[a-z]+)?)\\s+" + TO + "\\s+(?:whatsapp\\s+(?:lo|loki)\\s+)?(?:message|msg|mesage)\\s+" + SEND + "$", "send message to $2 saying $1"},
@@ -178,6 +182,9 @@ final class Spoken {
             {"^(\\d+)\\s*" + MINUTES + "\\s+(?:tarvata|taruvata|lo)\\s+(.+?)\\s+(?:ani\\s+)?gurtu\\s+" + DO + "$", "remind me to $2 in $1 minutes"},
             {"^(\\d{1,2}(?:[:. ]\\d{2})?(?:\\s*(?:am|pm))?)\\s*" + TO + "?\\s+(.+?)\\s+ani\\s+gurtu\\s+" + DO + "$|^(\\d{1,2}(?:[:. ]\\d{2})?(?:\\s*(?:am|pm))?)\\s*" + TO + "?\\s+gurtu\\s+" + DO + "\\s+(.+?)\\s+ani$", "remind me to $2$4 at $1$3"},
             {"^(?:naaku\\s+|naku\\s+)?(\\d{1,2}(?:[:. ]\\d{2})?(?:\\s*(?:am|pm))?)\\s*" + TO + "?\\s+gurtu\\s+" + DO + "$|^(?:naaku\\s+|naku\\s+)gurtu\\s+" + DO + "\\s+(\\d{1,2}(?:[:. ]\\d{2})?(?:\\s*(?:am|pm))?)\\s*" + TO + "?$", "remind me at $1$2"},
+            // "repu 5 ki gurtu cheyyi", "repu 9 ki reminder pettu", "amma ki call cheyyali ani repu 10 ki gurtu cheyyi"
+            {"^(?:naaku\\s+|naku\\s+)?repu\\s+(\\d{1,2}(?:[:. ]\\d{2})?(?:\\s*(?:am|pm))?)\\s*(?:" + TO + ")?\\s+(?:(?:gurtu|gurthu)\\s+" + DO + "|reminder\\s+(?:" + PUT + "|set\\s+" + DO + "))$", "remind me tomorrow at $1"},
+            {"^(.+?)\\s+ani\\s+repu\\s+(\\d{1,2}(?:[:. ]\\d{2})?(?:\\s*(?:am|pm))?)\\s*(?:" + TO + ")?\\s+(?:gurtu|gurthu)\\s+" + DO + "$", "remind me tomorrow at $2 to $1"},
             // Phone lock, volume
             {"^(?:phone|screen|mobile|phone ni)\\s+lock\\s+" + DO + "$", "lock the phone"},
             // "phone silent cheyyi", "silent lo pettu", "vibrate mode lo pettu": the ringer (never a call to "silent")
@@ -189,7 +196,7 @@ final class Spoken {
             {"^(?:volume|sound)\\s+(?:full|max|maximum)\\s+" + DO + "$", "volume max"},
             {"^(?:volume|sound)\\s+(?:off|mute)\\s+" + DO + "$", "mute"},
             // Open: "youtube terichu", "camera open cheyyi" (also handled by VoiceCommand)
-            {"^(?!(?:is|are|was|will|when)\\s)(.+?)\\s+(?:open\\s+" + DO + "|terichu|teruvu|terawu|open)$", "open $1"},
+            {"^(?!(?:is|are|was|will|when)\\s)(.+?)\\s+(?:open\\s+" + DO + "|terichu|teruvu|terawu|teruchu|teravu|tericu|terachu|teruvandi|open)$", "open $1"},
             // Photos and screenshots: "selfie theeyi"
             {"^(?:oka\\s+)?(photo|selfie|screenshot|pic|picture|foto)\\s+" + TAKE + "$", "take a $1"},
             // Tapping by name, after photos ("photo click cheyyi" takes a photo): "send nokku", "settings meeda click cheyyi"
@@ -199,7 +206,7 @@ final class Spoken {
             // Media: "music aapu", "next song pettu", "pata pettu"
             {"^(?:music|song|songs|pata|paata|patalu|video)\\s+" + STOP + "$", "pause"},
             {"^(?:pata|paata|song|music)\\s+(?:marchu|maarchu|change\\s+" + DO + ")$", "next song"},
-            {"^(?:next|taruvati|taruvatha|vere)\\s+(?:song|pata|paata|video)(?:\\s+(?:" + PUT + "|play\\s+" + DO + "))?$", "next song"},
+            {"^(?:next|taruvati|taruvatha|tarvata|taruvata|tarvati|vere)\\s+(?:song|pata|paata|video)(?:\\s+(?:" + PUT + "|play\\s+" + DO + "))?$", "next song"},
             {"^(?:previous|mundu|munupati)\\s+(?:song|pata|paata|video)(?:\\s+(?:" + PUT + "|play\\s+" + DO + "))?$", "previous song"},
             {"^(?:(?:edaina|emaina|edoka|oka|manchi|konni)\\s+)?(?:music|song|songs|pata|paata|patalu|paatalu)\\s+(?:" + PUT + "|play\\s+" + DO + "|vinipinchu)$", "play music"},
             {"^(?!.*\\b(?:lo|on|in|pe)\\b)([a-z][a-z ]{1,30}?)\\s+(?:songs|song|patalu|paatalu|pata|paata)\\s+(?:" + PUT + "|play\\s+" + DO + "|vinipinchu)$", "play $1 songs"},
@@ -261,7 +268,10 @@ final class Spoken {
             {"^(\\d{1,2}(?:[:. ]\\d{2})?(?:\\s*(?:am|pm))?)\\s*(?:" + TO + "|gantalaki|gantalaku)?\\s+alarm\\s+" + PUT + "$", "set alarm for $1"},
             {"^(?:(?:repu|repo|udayam|poddunna|poddune)\\s+)*alarm\\s+" + PUT + "\\s+(?:(?:repu|repo|udayam|poddunna|poddune)\\s+)*(\\d{1,2}(?:[:. ]\\d{2})?(?:\\s*(?:am|pm))?)\\s*(?:" + TO + "|gantalaki|gantalaku)?$", "set alarm for $1"},
             {"^(?:(?:repu|repo|udayam|poddunna|poddune)\\s+)*alarm\\s+(\\d{1,2}(?:[:. ]\\d{2})?(?:\\s*(?:am|pm))?)\\s*(?:" + TO + "|gantalaki|gantalaku)?\\s+" + PUT + "$", "set alarm for $1"},
-            // Timers: "5 nimishalu timer pettu", "timer pettu 10 nimishalu"
+            // Timers: "5 nimishalu timer pettu", "timer pettu 10 nimishalu", "ara ganta timer pettu", "15 nimishala timer set cheyyi"
+            {"^(?:ara|arra|ardha)\\s+" + HOURS + "\\s+(?:ki\\s+)?timer(?:\\s+(?:" + PUT + "|(?:set|start)\\s+" + DO + "))?$", "set a timer for 30 minutes"},
+            {"^oka\\s+" + HOURS + "\\s+(?:ki\\s+)?timer(?:\\s+(?:" + PUT + "|(?:set|start)\\s+" + DO + "))?$", "set a timer for 1 hours"},
+            {"^(\\d+)\\s*" + MINUTES + "\\s+(?:ki\\s+)?timer\\s+(?:set|start)\\s+" + DO + "$", "set a timer for $1 minutes"},
             {"^(\\d+)\\s*" + MINUTES + "\\s+(?:ki\\s+)?timer(?:\\s+" + PUT + ")?$", "set a timer for $1 minutes"},
             {"^(\\d+)\\s*" + HOURS + "\\s+(?:ki\\s+)?timer(?:\\s+" + PUT + ")?$", "set a timer for $1 hours"},
             {"^(\\d+)\\s*" + SECONDS + "\\s+(?:ki\\s+)?timer(?:\\s+" + PUT + ")?$", "set a timer for $1 seconds"},
@@ -272,7 +282,7 @@ final class Spoken {
             {"^navigate\\s+" + DO + "\\s+(.+?)\\s+" + TO + "$", "navigate to $1"},
             {"^youtube\\s+lo\\s+(.+?)\\s+(?:vetuku|vethuku|search\\s+" + DO + "|" + PUT + "|play\\s+" + DO + ")$", "play $1 on youtube"},
             {"^(spotify|youtube music|jiosaavn|saavn|gaana|wynk)\\s+lo\\s+(.+?)\\s+(?:" + PUT + "|play\\s+" + DO + "|vinipinchu)$", "play $2 on $1"},
-            {"^(amazon|flipkart|myntra|meesho|swiggy|zomato|instagram|maps|google maps|play store|playstore)\\s+lo\\s+(.+?)\\s+(?:vetuku|vethuku|search\\s+" + DO + ")$", "search $2 on $1"},
+            {"^(google|chrome|amazon|flipkart|myntra|meesho|swiggy|zomato|instagram|maps|google maps|play store|playstore)\\s+lo\\s+(.+?)\\s+(?:vetuku|vethuku|search\\s+" + DO + ")$", "search $2 on $1"},
             {"^(.+?)\\s+(?:gurinchi\\s+)?(?:vetuku|vethuku|search\\s+" + DO + "|google\\s+" + DO + ")$", "search $1"},
             // Going back, home, stop listening
             {"^(?:venakki|venaki|back)(?:\\s+" + GO + ")?$", "go back"},
