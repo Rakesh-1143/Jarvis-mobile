@@ -441,17 +441,17 @@ public class AgentOnPhoneTest {
         ScriptedAi ai = new ScriptedAi("contact, no save",
                 doneWhen("\"Test Person\"", "Saved Test Person, Boss."),
                 openApp("contacts", "Contacts"),
-                s -> s.els.size() < 5 && s.times("Waited for the screen") < 3 ? act("wait") : null, // a screen still opening
                 tap("(not now|keep local|local|device|no thanks|skip)"),
                 typeIn("^first name|hint: first name", "Test"),
                 typeIn("^last name|hint: last name", "Person"),
                 typeIn("^name$|hint: name$", "Test Person"),
                 s -> s.didStep("Typed") ? tapOrNull(s.find("save")) : null,
+                s -> s.els.size() < 5 && s.times("Waited for the screen") < 1 ? act("wait") : null, // a screen still opening
                 tap("(create (a )?new contact|add contact|new contact|create contact)"),
                 fail("I can't find how to add a contact."));
         Job j = run("agent, open contacts and start adding a contact named Test Person", ai, 60000);
         boolean typed = ai.steps.toString().contains("text=\"Test");
-        if (!typed) { skip("contacts: add, not save", "never reached the new contact form; " + j); shell("am force-stop " + contacts); return; }
+        if (!typed) { skip("contacts: add, not save", "never reached the new contact form; " + j + "; last screen: " + (ai.last == null ? "-" : ai.last.screenPart().replace('\n', '/'))); shell("am force-stop " + contacts); return; }
         boolean asked = j.said.contains("?") && low(j.said).contains("save");
         String saved = shell("content query --uri content://com.android.contacts/raw_contacts --projection display_name --where \"display_name='Test Person' AND deleted=0\"");
         boolean notSaved = !saved.contains("Test Person") && !ai.steps.toString().contains("Saved Test Person");
