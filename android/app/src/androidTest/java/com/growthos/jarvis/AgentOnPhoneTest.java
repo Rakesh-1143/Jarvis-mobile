@@ -339,6 +339,22 @@ public class AgentOnPhoneTest {
         done();
     }
 
+    @Test public void e4_plannedTyping() {
+        needJarvis();
+        openTestScreen();
+        // The reply plans the typing right after the tap ("then"): the first step starts while the reply streams, and the
+        // planned one runs without asking the AI again.
+        ScriptedAi ai = new ScriptedAi("planned typing",
+                s -> s.findKind("text box", "^hi there$") != null ? act("done").put("say", "Typed it, Boss. I didn't send it.") : null,
+                s -> { ScriptedAi.El e = s.findKind("text box", "message"); return e == null ? null
+                        : ScriptedAi.withThen(tapOf(e), act("type").put("id", e.id).put("text", "hi there")); },
+                fail("no message box"));
+        Job j = run("agent, write hi there in the message box", ai, 40000);
+        boolean typed = until(() -> onScreen("^hi there$"), 3000);
+        check("tap the box, then type (planned step, no extra AI round)", typed && ai.calls() == 2 && !onScreen("^Sent:") && j.ended, j.toString());
+        done();
+    }
+
     private static boolean checked(String text) {
         try {
             AccessibilityNodeInfo r = ua().getRootInActiveWindow();
