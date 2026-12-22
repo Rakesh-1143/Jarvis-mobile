@@ -882,7 +882,7 @@ public final class WakeWordService extends Service {
         speech.ownSound(60_000); // until speechFinished() (a long answer is cut off by then anyway)
         if (mode == Mode.RESPONDING) { VoiceBus.state("Speaking"); ensureMic(); } // so "Hey Jarvis" can interrupt
         if (text != null && !text.isEmpty() && !text.equals(lastSpoken) && !text.startsWith("Boss, I haven't said")) lastSpoken = text;
-        GeminiClient.noteSpoken(text); if (text != null && !text.isEmpty()) text = AiVoice.withNote(text); // "Using your Gemini key." once, or a key that failed
+        TestHooks.heard(text); GeminiClient.noteSpoken(text); if (text != null && !text.isEmpty()) text = AiVoice.withNote(text); // "Using your Gemini key." once, or a key that failed
         String name = prefs(this).getString(KEY_NAME, "Boss");
         if (text != null && !"Boss".equals(name)) text = text.replace("Boss", name);
         if (text != null && MyVoice.on(this)) {

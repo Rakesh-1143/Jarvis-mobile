@@ -16,6 +16,7 @@ final class ListenTurns {
     ListenTurns(WakeWordService s) { this.s = s; }
 
     void listenFast(java.util.function.Consumer<List<String>> handler, int attempt, boolean quiet) {
+        if (TestHooks.answered(s, handler)) return; // phone tests only (null in the app)
         s.main.removeCallbacks(s.watchdog);
         s.main.postDelayed(s.watchdog, WakeWordService.RESPONSE_WATCHDOG_MS);
         s.fastHandler = handler; s.fastAttempt = attempt; s.fastQuiet = quiet; s.fastTurn = s.turn;
@@ -160,6 +161,7 @@ final class ListenTurns {
 
     /** The phone's recognizer (Google app). It needs the microphone, so the audio thread lets go first. */
     void listenGoogle(java.util.function.Consumer<List<String>> handler, int attempt, boolean quiet) {
+        if (TestHooks.answered(s, handler)) return; // phone tests only (null in the app)
         shortAnswer = !quiet && AnswerYesNo.yesNoQuestion(s.lastSpoken) && SystemClock.elapsedRealtime() - s.speech.endedAt < 1000;
         s.main.removeCallbacks(s.watchdog);
         s.main.postDelayed(s.watchdog, WakeWordService.RESPONSE_WATCHDOG_MS);
