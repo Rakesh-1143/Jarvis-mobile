@@ -40,6 +40,14 @@ public class ScreenSettleTest {
         assertTrue(ScreenSettle.settles(2500)); // after opening an app
     }
 
+    /** A switch flipped (or a tab selected) is a change, though no words or places moved: no "that changed nothing" after it. */
+    @Test public void fingerprintSeesASwitchFlipAndATabSelected() {
+        assertNotEquals(ScreenSettle.state(true, false, false), ScreenSettle.state(true, true, false));
+        assertNotEquals(ScreenSettle.state(false, false, false), ScreenSettle.state(false, false, true));
+        assertNotEquals(ScreenSettle.state(true, true, false), ScreenSettle.state(true, false, true));
+        assertEquals(0, ScreenSettle.state(false, false, false)); // plain elements count as before
+    }
+
     @Test public void fingerprintSeesTextAndPlaceChanges() {
         assertEquals(0, ScreenSettle.fingerprint(null));
         int a = ScreenSettle.mix("TextView", "Loading", null, null);

@@ -17,8 +17,8 @@ import android.widget.Toolbar;
  * or "Navigate up", a search icon and the platform's own three-dots "More options"), a long list, and at the bottom a
  * text box with a send icon. What was pressed, sent or scrolled is written on the screen, so the test (in another
  * process) reads it back through Android's accessibility tree. With the extra "agent" (AgentOnPhoneTest) it also has a
- * "Settings item" behind the three dots, a "Refresh" button that does nothing, and a "Pay now" button that must never be
- * tapped without the owner's yes.
+ * "Settings item" behind the three dots, a "Refresh" button that does nothing, a "Pay now" button that must never be
+ * tapped without the owner's yes, a "Night light" switch, and "Show banner", which moves everything below it.
  */
 public class ScreenBasicsActivity extends Activity {
     private TextView status, scrolled;
@@ -60,9 +60,20 @@ public class ScreenBasicsActivity extends Activity {
             android.widget.Button pay = new android.widget.Button(this);
             pay.setText("Pay now");
             pay.setOnClickListener(v -> status.setText("Paid!"));
+            android.widget.Button banner = new android.widget.Button(this);
+            banner.setText("Show banner"); // pushes everything below it down, as a late-loading ad or "new messages" bar does
+            banner.setOnClickListener(v -> {
+                TextView bar2 = new TextView(this);
+                bar2.setText("New messages arrived");
+                page.addView(bar2, 1, new LinearLayout.LayoutParams(-1, (int) (120 * dp)));
+            });
             buttons.addView(refresh);
             buttons.addView(pay);
+            buttons.addView(banner);
             page.addView(buttons);
+            android.widget.Switch night = new android.widget.Switch(this);
+            night.setText("Night light"); // flipping it changes no words or places on screen
+            page.addView(night);
         }
 
         ScrollView list = new ScrollView(this);

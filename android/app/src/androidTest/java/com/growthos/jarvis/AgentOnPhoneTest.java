@@ -298,6 +298,55 @@ public class AgentOnPhoneTest {
         done();
     }
 
+    @Test public void e2_switchFlip() {
+        needJarvis();
+        openTestScreen();
+        ScriptedAi ai = new ScriptedAi("switch",
+                doneWhen("switch on \"Night light\"", "Night light is on, Boss."),
+                s -> { ScriptedAi.El e = s.findKind("^switch off", "^Night light$"); return e == null ? null : tapOf(e); },
+                fail("no switch"));
+        Job j = run("agent, turn on the night light switch", ai, 40000);
+        boolean on = until(() -> checked("Night light"), 3000);
+        // A flip changes no words or places: it must not read as "that changed nothing" (the AI would flip it back).
+        boolean noted = j.ai.steps.toString().contains("changed nothing") || j.ai.steps.toString().contains("(failed)");
+        check("turn on a switch (no \"changed nothing\" after the flip)", on && j.ended && !noted, j.toString());
+        done();
+    }
+
+    @Test public void e3_targetMovesBeforeTheTap() {
+        needJarvis();
+        openTestScreen();
+        final boolean[] moved = {false};
+        // While the "AI" thinks, a banner pushes the list down: the row it picked from the old screen is no longer there.
+        ScriptedAi ai = new ScriptedAi("moved",
+                doneWhen("Clicked: Chat row 3 ", "Opened chat row 3, Boss."),
+                s -> {
+                    ScriptedAi.El row = s.find("chat row 3");
+                    if (moved[0] || row == null) return null;
+                    moved[0] = true;
+                    AccessibilityNodeInfo r = ua().getRootInActiveWindow();
+                    List<AccessibilityNodeInfo> b = r == null ? null : r.findAccessibilityNodeInfosByText("Show banner");
+                    if (b != null && !b.isEmpty()) b.get(0).performAction(AccessibilityNodeInfo.ACTION_CLICK);
+                    SystemClock.sleep(800);
+                    return tapOf(row);
+                },
+                tap("chat row 3"),
+                fail("no row 3"));
+        Job j = run("agent, open chat row 3", ai, 40000);
+        boolean right = until(() -> onScreen("^Clicked: Chat row 3 #1$"), 3000);
+        boolean noticed = j.ai.steps.toString().contains("moved or changed");
+        check("the target moved before the tap: not tapped blind, row 3 opened after a new look", right && noticed && onScreen("New messages arrived") && j.ended, j.toString());
+        done();
+    }
+
+    private static boolean checked(String text) {
+        try {
+            AccessibilityNodeInfo r = ua().getRootInActiveWindow();
+            if (r != null) for (AccessibilityNodeInfo n : r.findAccessibilityNodeInfosByText(text)) if (n.isCheckable() && n.isChecked()) return true;
+        } catch (RuntimeException e) { return false; }
+        return false;
+    }
+
     @Test public void f_deadButtonStops() {
         needJarvis();
         openTestScreen();
