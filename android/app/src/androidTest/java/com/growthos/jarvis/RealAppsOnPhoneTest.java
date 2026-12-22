@@ -146,6 +146,8 @@ public class RealAppsOnPhoneTest {
     }
 
     private void needJarvis() {
+        shell("input keyevent KEYCODE_WAKEUP"); // the screen stays on: Jarvis works on what it shows
+        shell("wm dismiss-keyguard");
         Assume.assumeTrue("Jarvis control didn't start on this phone", WhatsAppSender.running());
         Assume.assumeTrue("the Jarvis service didn't start on this phone", WakeWordService.running() != null && WakeWordService.running);
     }
@@ -281,7 +283,6 @@ public class RealAppsOnPhoneTest {
             boolean asked = t.said.contains("?") && low(t.said).contains("call") && (t.said.contains("12345") || t.said.contains("1 2 3 4 5") || low(t.said).contains("boss"));
             check("call 12345 asks first", asked, t.toString());
             check("call 12345, no: no call placed", noCall() && !"com.android.server.telecom".equals(front()), "a call is up; in front: " + front() + "; " + t);
-            shell("input keyevent KEYCODE_ENDCALL");
         }
         String contacts = app(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CONTACTS));
         if (contacts == null) { skip("open contacts", "no contacts app"); done(); return; }
@@ -364,7 +365,7 @@ public class RealAppsOnPhoneTest {
                 "ringer " + am.getRingerMode() + "; " + t);
         am.setRingerMode(AudioManager.RINGER_MODE_NORMAL);
 
-        boolean flash = ctx.getPackageManager().hasSystemFeature(PackageManager.FEATURE_CAMERA_FLASH);
+        boolean flash = hasTorch();
         t = say("turn on flashlight", 10000);
         if (flash) check("turn on flashlight", low(t.said).contains("torch on"), t.toString());
         else check("turn on flashlight (no flash: says so)", low(t.said).contains("no torch") || low(t.said).contains("torch"), t.toString());
@@ -372,6 +373,16 @@ public class RealAppsOnPhoneTest {
         shell("settings put system screen_brightness 128");
         home();
         done();
+    }
+
+    /** A camera with a flash Android can switch on (the virtual phone may claim the feature with no camera). */
+    private static boolean hasTorch() {
+        android.hardware.camera2.CameraManager cm = (android.hardware.camera2.CameraManager) ctx.getSystemService(Context.CAMERA_SERVICE);
+        try {
+            for (String id : cm.getCameraIdList())
+                if (Boolean.TRUE.equals(cm.getCameraCharacteristics(id).get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE))) return true;
+        } catch (Exception e) { ErrorLog.ignored("RealAppsOnPhoneTest.hasTorch", e); }
+        return false;
     }
 
     private static String spokenNow() { return String.join(" ", new ArrayList<>(spoken)); }
