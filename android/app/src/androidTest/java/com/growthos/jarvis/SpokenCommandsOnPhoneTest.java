@@ -292,9 +292,11 @@ public class SpokenCommandsOnPhoneTest {
         reply = "no";
         check("tap send, yes", shows("Sent: hello", 4000), t.toString());
 
-        // The owner's own words say send, with the message: typed and sent.
+        // The owner's own words say send, with the message: typed, then "Send "hi", Boss?" and sent after a yes.
+        reply = "yes";
         t = say("click the text box and send hi", 15000);
-        check("click the text box and send hi", shows("Sent: hi", 5000), t.toString());
+        reply = "no";
+        check("click the text box and send hi", low(t.said).contains("send") && shows("Sent: hi", 5000), t.toString());
 
         t = say("scroll to the bottom", 20000);
         check("scroll to the bottom", shows("At the bottom", 5000) || seen("Chat row 80", 2000), t.toString());
