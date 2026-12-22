@@ -121,6 +121,21 @@ cat "$OUT/timings.md"
 [ -n "${GITHUB_STEP_SUMMARY:-}" ] && cat "$OUT/timings.md" >> "$GITHUB_STEP_SUMMARY"
 adb shell input keyevent KEYCODE_HOME
 
+echo "== The screen agent end to end with a scripted AI: Settings dark theme, Clock alarm, Chrome search, menu, find, a dead button, Pay now =="
+run_tests AgentOnPhoneTest
+grep -oE "jarvis-e2e=(PASS|FAIL|SKIP) .*" "$OUT/AgentOnPhoneTest.txt" | sed 's/jarvis-e2e=/  /' | tee -a "$OUT/summary.txt" || true
+{
+  echo "### Screen agent steps (scripted AI): ms since the AI's last reply = acting, waiting for the screen and looking again"
+  echo
+  echo "| Job | Step | ms | Screen | Last result | Reply |"
+  echo "|---|---:|---:|---|---|---|"
+  grep -ohE "jarvis-agent=.*" "$OUT/AgentOnPhoneTest.txt" | sed 's/^jarvis-agent=//' \
+    | awk -F'|' '{printf "| %s | %s | %s | %s | %s | %s |\n", $1, $2, $3, $4, $5, $6}'
+} > "$OUT/agent-steps.md"
+cat "$OUT/agent-steps.md"
+[ -n "${GITHUB_STEP_SUMMARY:-}" ] && cat "$OUT/agent-steps.md" >> "$GITHUB_STEP_SUMMARY"
+adb shell input keyevent KEYCODE_HOME
+
 echo "== Screen time for one app and data used today (usage access allowed by the test) =="
 run_tests ScreenTimeOnPhoneTest
 adb shell input keyevent KEYCODE_HOME

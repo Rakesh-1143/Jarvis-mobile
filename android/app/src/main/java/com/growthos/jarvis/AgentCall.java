@@ -34,6 +34,8 @@ final class AgentCall {
      * when the AI couldn't be reached (GeminiClient.lastProblem says why). onWait hears of waits for a free limit.
      */
     static String step(Context c, String system, String prompt, byte[] jpeg, Consumer<String> early, GeminiClient.WaitListener onWait) {
+        TestHooks.AgentAi fake = TestHooks.agentAi;
+        if (fake != null) return scripted(fake, system, prompt, early);
         JSONObject body;
         try { body = body(system, prompt, jpeg); } catch (Exception e) { GeminiClient.lastProblem = GeminiClient.Problem.BUSY; return null; }
         String key = GeminiClient.getKey(c);
@@ -50,6 +52,18 @@ final class AgentCall {
             }
         }
         return GeminiClient.generate(c, body, jpeg == null ? 20000 : 25000, jpeg == null ? 40000 : 45000, AgentCall::complete, onWait, last);
+    }
+
+    /** True when a step can be asked now: a saved AI key and internet (or, in phone tests only, the scripted AI). */
+    static boolean canAsk(Context c) { return TestHooks.agentAi != null || (GeminiClient.hasKey(c) && GeminiClient.online(c)); }
+
+    /** Phone tests only: the scripted AI's reply, handed over in small pieces like a stream (so early steps work as live). */
+    static String scripted(TestHooks.AgentAi fake, String system, String prompt, Consumer<String> early) {
+        String r = fake.reply(system, prompt);
+        if (r == null) { GeminiClient.lastProblem = GeminiClient.Problem.BUSY; return null; }
+        LiveText out = earlyText(new boolean[] {false}, early);
+        for (int i = 0; i < r.length(); i += 12) out.add(r.substring(i, Math.min(r.length(), i + 12)));
+        return out.text();
     }
 
     /**
