@@ -317,7 +317,7 @@ final class OrganizerCommands {
                     .put("repeat", Reminders.repeatName(repeat)).put("createdAt", now);
             boolean exact = AutomationStore.put(s, r);
             s.remember(heard, "reminder " + when + ": " + text);
-            s.say("Okay Boss, " + words + (exact ? "" : " It may be a few minutes late until you allow alarms and reminders in Jarvis setup."), s::endInteraction);
+            s.say("Okay Boss, " + words + (exact ? "" : " It may be a few minutes late until you allow alarms and reminders under Always on in Jarvis setup."), s::endInteraction);
         } catch (Exception e) { s.remember(heard, "reminder not saved: " + e); s.say("Boss, I couldn't set that reminder.", s::endInteraction); }
     }
 

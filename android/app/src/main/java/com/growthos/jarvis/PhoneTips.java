@@ -22,8 +22,8 @@ final class PhoneTips {
      */
     static String stopReason(boolean powerSave, boolean unrestricted, boolean dataBlocked, boolean defaultAssistant) {
         if (powerSave) return "Battery Saver is on, Boss. It pauses me in the background. Turn it off and I'll keep listening.";
-        if (!unrestricted) return "Android is limiting my battery, Boss. Set KALKI's battery to Unrestricted in Jarvis setup.";
-        if (!defaultAssistant) return "I'm not your default assistant, Boss, so Android doesn't let me restart by myself. Choose KALKI in Jarvis setup.";
+        if (!unrestricted) return "Android is limiting my battery, Boss. Set KALKI's battery to Unrestricted under Always on in Jarvis setup.";
+        if (!defaultAssistant) return "I'm not your default assistant, Boss, so Android doesn't let me restart by myself. Choose KALKI as assistant under Basics to get started in Jarvis setup.";
         if (dataBlocked) return "Data Saver blocks my internet in the background, Boss, so AI answers fail when the screen is off.";
         return null;
     }

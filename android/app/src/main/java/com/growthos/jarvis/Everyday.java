@@ -134,6 +134,7 @@ final class Everyday {
         String[] more = MoreAnswers.parse(t); // tip, split a bill, age, days since, days left, world time/conversions in Hindi and Telugu
         if (more != null) return more;
         String[] handy = HandyVoice.parse(t); if (handy != null) return handy; // Hindi/Telugu shopping list, "light on karo", "pause the timer", "every 2 hours"
+        String[] help = SpokenHelp.parse(t); if (help != null) return new String[]{help[0], help[1], ""}; // "what commands do you know", "setup check", "open jarvis setup"
         String[] daily = Daily12.parse(t); if (daily != null) return daily; // "good night jarvis", "shubh ratri", "alarm kitne baje hai", "give me some examples"
         String[] extra = Extra12.parse(t); if (extra != null) return extra; // "what date is next friday", "6 baje mein kitna time hai", "what day was 15 august 1947", "is 2028 a leap year"
         String[] talk = Talk12.parse(t); if (talk != null) return talk; // "abhi kitne baje hain", "ivvala e vaaram", "say that slower"

@@ -161,7 +161,7 @@ final class SystemControl {
                 case "unmute": am.adjustStreamVolume(s, AudioManager.ADJUST_UNMUTE, f); if (am.getStreamVolume(s) == 0) am.setStreamVolume(s, Math.max(1, max / 2), f); break;
                 default: am.setStreamVolume(s, Math.round(max * Integer.parseInt(p[1]) / 100f), f);
             }
-        } catch (SecurityException e) { return "Boss, Android needs Do Not Disturb access for that. Turn on notification reading in Jarvis setup."; }
+        } catch (SecurityException e) { return "Boss, Android needs Do Not Disturb access for that. Turn on notification reading under Basics to get started in Jarvis setup."; }
         int pct = Math.round(100f * am.getStreamVolume(s) / Math.max(1, max));
         String name = p[0].equals("ring") ? "Ring" : p[0].equals("alarm") ? "Alarm" : p[0].equals("notification") ? "Notification" : p[0].equals("call") ? "Call" : "Media";
         return pct == 0 ? name + " volume is muted, Boss." : name + " volume " + pct + " percent, Boss.";

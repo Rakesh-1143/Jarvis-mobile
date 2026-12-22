@@ -73,7 +73,7 @@ final class EverydayJobs {
                 if (!c.target.isEmpty()) {
                     if (c.target.contains("@")) to = c.target.replace(" ", "");
                     else {
-                        if (!Contacts.allowed(s)) { s.say("Boss, please allow contacts in Jarvis setup so I can find e-mail addresses.", done); return; }
+                        if (!Contacts.allowed(s)) { s.say("Boss, please allow contacts under Basics to get started in Jarvis setup so I can find e-mail addresses.", done); return; }
                         AppMatcher.App p = AppMatcher.matchName(c.target, Contacts.withEmails(s));
                         if (p == null) { s.remember(heard, "no e-mail for " + c.target); s.say("Boss, I couldn't find an e-mail address for " + c.target + " in your contacts.", done); return; }
                         to = p.packageName; name = p.label;

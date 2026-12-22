@@ -32,7 +32,7 @@ final class PhoneJobActions {
         if (PhoneJobs.isNumber(who)) { number = PhoneJobs.digits(who); name = who; }
         else if (spoken != null) { number = spoken; name = SpokenNumbers.spaced(spoken); }
         else {
-            if (!Contacts.allowed(s)) { s.remember(heard, "contacts permission needed"); s.say("Boss, please allow contacts in Jarvis setup, then ask me again.", s::endInteraction); return; }
+            if (!Contacts.allowed(s)) { s.remember(heard, "contacts permission needed"); s.say("Boss, please allow contacts under Basics to get started in Jarvis setup, then ask me again.", s::endInteraction); return; }
             java.util.List<AppMatcher.App> people = Contacts.withNumbers(s);
             final java.util.List<AppMatcher.App> choices = SmsContactPick.choices(who, people);
             if (!choices.isEmpty()) { // "text rajesh" with Rakesh and Ramesh Babu: ask, as calls and WhatsApp do

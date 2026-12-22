@@ -523,7 +523,7 @@ final class ScheduledMessages {
     static String controlProblem(boolean on, boolean running, long payOffAgoMs) {
         if (on && running) return null;
         if (on) return "Jarvis control is switched on, but Android stopped it, so I couldn't press Send. In Settings → Accessibility turn Jarvis control off and on again, and set KALKI's battery to Unrestricted.";
-        if (payOffAgoMs >= 0 && payOffAgoMs < 7L * 24 * 60 * 60_000L) return "Jarvis control switched itself off when you opened a payment app, so I couldn't press Send. Turn it on again in Jarvis setup.";
-        return "Jarvis control is off, so I couldn't press Send. Turn it on in Jarvis setup so scheduled messages go out by themselves.";
+        if (payOffAgoMs >= 0 && payOffAgoMs < 7L * 24 * 60 * 60_000L) return "Jarvis control switched itself off when you opened a payment app, so I couldn't press Send. Turn it on again under Basics to get started in Jarvis setup.";
+        return "Jarvis control is off, so I couldn't press Send. Turn it on under Basics to get started in Jarvis setup so scheduled messages go out by themselves.";
     }
 }

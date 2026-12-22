@@ -40,9 +40,14 @@ import java.util.Locale;
 public final class AssistantSetupActivity extends Activity {
     private static final int MIC_REQUEST = 71, CONTACTS_REQUEST = 72;
     private static final String SETUP_PREFS = "jarvis_setup";
+    /** A section key (SetupHealth.SEC_*) to open and scroll to, from "open Jarvis setup AI key" or the setup check. */
+    static final String EXTRA_SECTION = "section";
     private static final int TEXT = 0xffe6f7ff, MUTED = 0xff8aa4b4, GOOD = 0xff4ade80, BAD = 0xfffbbf24, BG = 0xff02070d, CARD = 0xff0b1722;
 
     private LinearLayout list;
+    private ScrollView scroll;
+    /** The section asked for by voice: opened, and scrolled to once after it is drawn. */
+    private String focus;
     /** Where rows, notes and buttons go: the open group, or the screen itself above the groups. */
     private LinearLayout target;
     private TextView liveView;
@@ -55,7 +60,8 @@ public final class AssistantSetupActivity extends Activity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
-        ScrollView scroll = new ScrollView(this);
+        focus = getIntent().getStringExtra(EXTRA_SECTION);
+        scroll = new ScrollView(this);
         scroll.setBackgroundColor(BG);
         list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
@@ -66,6 +72,8 @@ public final class AssistantSetupActivity extends Activity {
         try { tts = new TextToSpeech(this, status -> runOnUiThread(() -> { ttsStatus = describeTts(status); render(); })); }
         catch (Exception e) { ttsStatus = "Not available"; }
     }
+
+    @Override protected void onNewIntent(Intent intent) { super.onNewIntent(intent); setIntent(intent); focus = intent.getStringExtra(EXTRA_SECTION); }
 
     @Override protected void onResume() { super.onResume(); ExactAlarms.recheck(this); render(); } // back from the alarms page: on time now
 
@@ -815,7 +823,7 @@ public final class AssistantSetupActivity extends Activity {
      */
     private void group(String key, String name, boolean openByDefault) {
         SharedPreferences prefs = getSharedPreferences(SETUP_PREFS, MODE_PRIVATE);
-        boolean open = prefs.getBoolean("open_" + key, openByDefault);
+        boolean open = key.equals(focus) || prefs.getBoolean("open_" + key, openByDefault);
         TextView head = text((open ? "▾ " : "▸ ") + name, 19, TEXT);
         head.setTypeface(Typeface.DEFAULT_BOLD);
         head.setPadding(dp(12), dp(14), dp(12), dp(14));
@@ -835,6 +843,7 @@ public final class AssistantSetupActivity extends Activity {
         });
         target = body;
         report.append("\n== ").append(name).append(" ==\n");
+        if (key.equals(focus)) { focus = null; prefs.edit().putBoolean("open_" + key, true).apply(); scroll.post(() -> scroll.smoothScrollTo(0, head.getTop())); }
     }
 
     private void note(String s) { TextView t = text(s, 13, MUTED); t.setPadding(0, dp(4), 0, dp(4)); target.addView(t); }

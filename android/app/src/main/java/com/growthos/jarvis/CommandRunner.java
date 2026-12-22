@@ -155,7 +155,7 @@ final class CommandRunner {
                 catch (Exception e) { s.remember(heard, "daily briefing failed: " + e); s.say("Boss, I couldn't set the daily briefing.", s::endInteraction); return; }
                 s.remember(heard, "daily briefing " + when);
                 s.say("Okay Boss, I'll brief you every day at " + when + "."
-                        + (exact ? "" : " It may be a few minutes late until you allow alarms and reminders in Jarvis setup."), s::endInteraction);
+                        + (exact ? "" : " It may be a few minutes late until you allow alarms and reminders under Always on in Jarvis setup."), s::endInteraction);
                 return;
             }
             case NEXT_ALARM: { String r = Extras.nextAlarm(s); s.remember(heard, "next alarm"); s.say(r, s::endInteraction); return; }
@@ -182,7 +182,7 @@ final class CommandRunner {
                 s.remember(heard, "switch " + c.target + " " + c.message);
                 if (s.phoneLocked()) { s.say("Boss, please unlock your phone first, then ask me again.", s::endInteraction); return; }
                 if (!WhatsAppSender.running()) {
-                    QuickAct.open(s, "Boss, Android doesn't let apps switch " + name + " by themselves. Opening it now. Turn on Jarvis control in setup and I'll flip it for you next time.",
+                    QuickAct.open(s, "Boss, Android doesn't let apps switch " + name + " by themselves. Opening it now. Turn on Jarvis control under Basics to get started in Jarvis setup and I'll flip it for you next time.",
                             Toggles.page(c.target));
                     return;
                 }
@@ -201,25 +201,7 @@ final class CommandRunner {
                         + "If I still stop, open Jarvis setup and check Always on.", s::endInteraction);
                 return;
             }
-            case READINESS: {
-                List<Readiness.Item> items = Readiness.check(s);
-                Readiness.Item next = Readiness.next(items);
-                if (next != null && next.key.equals("wake")) { // asked by voice: switching listening on is what they want
-                    WakeWordService.setEnabled(s, true);
-                    items = Readiness.check(s);
-                    next = Readiness.next(items);
-                }
-                s.remember(heard, "setup check: " + (next == null ? "all ready" : "next " + next.key));
-                final Readiness.Item fixNext = next;
-                s.say(Readiness.speak(items) + (fixNext == null ? "" : " Opening it now."), () -> {
-                    if (fixNext != null) {
-                        Intent i = Readiness.fix(s, fixNext.key);
-                        AppOpener.open(s, i != null ? i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) : new Intent(s, AssistantSetupActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-                    }
-                    s.endInteraction();
-                });
-                return;
-            }
+            case READINESS: SpokenHelpJobs.readiness(s, heard, c); return; // "is everything set up", "open jarvis setup", "finish the setup"
             case OPEN_NOTIF: {
                 if (s.phoneLocked()) { s.say("Boss, please unlock your phone first.", s::endInteraction); return; }
                 String opened = JarvisNotifications.open(s, c.target);
@@ -369,7 +351,7 @@ final class CommandRunner {
                 String r = "dnd".equals(c.target) ? Extras.dnd(s, true) : Extras.ringer(s, c.target);
                 if (r == null) {
                     s.remember(heard, "quiet time needs access");
-                    QuickAct.open(s, "Boss, turn on notification reading in Jarvis setup so I can switch Do Not Disturb. Opening the setting now.",
+                    QuickAct.open(s, "Boss, turn on notification reading under Basics to get started in Jarvis setup so I can switch Do Not Disturb. Opening the setting now.",
                             new Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
                     return;
                 }
@@ -388,7 +370,7 @@ final class CommandRunner {
                 String r = Extras.dnd(s, on);
                 s.remember(heard, "do not disturb " + c.target + (r == null ? " (needs access)" : ""));
                 if (r != null) { s.say(r, s::endInteraction); return; }
-                QuickAct.open(s, "Boss, turn on notification reading in Jarvis setup so I can switch Do Not Disturb. Opening the setting now.",
+                QuickAct.open(s, "Boss, turn on notification reading under Basics to get started in Jarvis setup so I can switch Do Not Disturb. Opening the setting now.",
                         new Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
                 return;
             }
@@ -396,7 +378,7 @@ final class CommandRunner {
                 if ("normal".equals(c.target)) AutomationStore.remove(s, Quiet.ID);
                 String r = Extras.ringer(s, c.target);
                 s.remember(heard, "ringer " + c.target + (r == null ? " (needs access)" : ""));
-                s.say(r != null ? r : "Boss, Android needs Do Not Disturb access for that. Turn on notification reading in Jarvis setup.", s::endInteraction);
+                s.say(r != null ? r : "Boss, Android needs Do Not Disturb access for that. Turn on notification reading under Basics to get started in Jarvis setup.", s::endInteraction);
                 return;
             }
             case CALCULATE: {
@@ -407,7 +389,7 @@ final class CommandRunner {
             }
             case MISSED_CALLS: { String r = Extras.speakMissed(s); s.remember(heard, "missed calls"); s.say(r, s::endInteraction); return; }
             case CALL_BACK: {
-                if (!Extras.has(s, Manifest.permission.READ_CALL_LOG)) { s.remember(heard, "call history permission needed"); s.say("Boss, please allow call history in Jarvis setup first.", s::endInteraction); return; }
+                if (!Extras.has(s, Manifest.permission.READ_CALL_LOG)) { s.remember(heard, "call history permission needed"); s.say("Boss, please allow call history under Basics to get started in Jarvis setup first.", s::endInteraction); return; }
                 String[] last = Extras.lastCaller(s);
                 if (last == null) { s.remember(heard, "no recent caller"); s.say("Boss, I don't see any recent calls.", s::endInteraction); return; }
                 s.people.callNumber(heard, last[0], last[1]);
@@ -474,14 +456,14 @@ final class CommandRunner {
             }
             case SCROLL: {
                 boolean down = !"up".equals(c.target);
-                if (!WhatsAppSender.running()) { s.remember(heard, "scroll: Jarvis control is off"); s.say("Boss, turn on Jarvis control in Jarvis setup so I can scroll.", s::endInteraction); return; }
+                if (!WhatsAppSender.running()) { s.remember(heard, "scroll: Jarvis control is off"); s.say("Boss, turn on Jarvis control under Basics to get started in Jarvis setup so I can scroll.", s::endInteraction); return; }
                 boolean ok = WhatsAppSender.scroll(down);
                 s.remember(heard, ok ? "scrolled " + c.target : "could not scroll; screen: " + WhatsAppSender.describeScreen());
                 if (ok) s.endInteraction(); else s.say("Boss, I can't scroll here.", s::endInteraction);
                 return;
             }
             case PLAY_ITEM: {
-                if (!WhatsAppSender.running()) { s.remember(heard, "play: Jarvis control is off"); s.say("Boss, turn on Jarvis control in Jarvis setup so I can play videos.", s::endInteraction); return; }
+                if (!WhatsAppSender.running()) { s.remember(heard, "play: Jarvis control is off"); s.say("Boss, turn on Jarvis control under Basics to get started in Jarvis setup so I can play videos.", s::endInteraction); return; }
                 int n = Integer.parseInt(c.target);
                 String noun = c.message.isEmpty() ? "one" : c.message;
                 if (noun.matches("one|item|message|result|email|mail") && MailJobs.inboxShown()) { s.mail.run(heard, new VoiceCommand(VoiceCommand.Type.MAIL, "open:" + n)); return; } // after the mail titles
@@ -596,27 +578,7 @@ final class CommandRunner {
                 s.say(seen == null ? WebGuard.why("Boss, I don't read this app.") : seen.isEmpty() ? "Boss, I see no text on the screen." : seen, s::endInteraction);
                 return;
             }
-            case HELP:
-                s.remember(heard, "help");
-                s.say("Boss, I can open apps, search YouTube or Google, send WhatsApp messages, make phone or WhatsApp calls, set alarms, timers and reminders, "
-                        + "take notes, tell the time, battery and weather, navigate, take a photo or screenshot, lock the phone, read notifications and missed calls, give your daily briefing, or brief you every morning by itself if you say brief me every morning at 7, read your calendar, "
-                        + "switch Do Not Disturb or silent mode, do maths, and tap, type or scroll on the screen. Tell me to remember things about you. I also learn from my mistakes: if I open the wrong app, say wrong app, or I meant, and the app. "
-                        + "You can talk in Telugu and English mixed, like amma ki call cheyyi or time entha. "
-                        + "Make your own routines: say, when I say good night, turn on do not disturb and set an alarm for 6 AM. "
-                        + "Track spending: say, I spent 200 on lunch, or, how much did I spend this week. "
-                        + "Keep lists: say, add milk and eggs to my shopping list. "
-                        + "Reminders for any day: say, remind me every day at 8 AM to take medicine. "
-                        + "Convert units, like 10 km in miles, and count days, like how many days until Christmas. "
-                        + "Control the phone: brightness 50 percent, volume to 30 percent, turn on Bluetooth, auto rotate off. "
-                        + "Automate it: every day at 10 PM, turn on do not disturb. Or: when I plug in the charger, set volume to 30 percent. "
-                        + "And: stop the alarm, snooze, clear all notifications, close all apps, ring volume 50 percent, select all, copy, paste, or where is my phone. "
-                        + "Say do it again, undo that, or turn it off, and I'll know what you mean. "
-                        + "On any screen: type hello in the search bar, press enter, scroll to the top, scroll down to Ravi, open the second chat, swipe left, go back twice, read the whole page, type hello and send it, long press a message, double tap, refresh, share this, close this popup, paste it in the search bar, delete the last word, open Ravi's chat, send this screen to Ravi, open the message from Amma, which app is this, skip 10 seconds, what time is it in London, what's the news, find a petrol pump near me, book an Uber to the airport, connect my earbuds, copy the link, summarize this page, what did I miss, remember this, what did I save about the hotel, what can I do here, or ask what am I looking at. "
-                        + "For bigger jobs just say them, like: open Amazon, search shoes and add the first one to cart. "
-                        + "To finish setting me up, say: what do you still need. "
-                        + "Ask, any messages from Ravi, then say, reply saying I'm coming. Say, silent for 2 hours, and I'll turn the sound back on by myself. "
-                        + "Or just ask me anything, and ask follow-up questions without saying Hey Jarvis again.", s::endInteraction);
-                return;
+            case HELP: SpokenHelpJobs.help(s, heard); return; // a few sentences, more examples in a notification
             case SET_NAME: {
                 if ("city".equals(c.message)) {
                     WakeWordService.prefs(s).edit().putString(WakeWordService.KEY_CITY, c.target).apply();
@@ -833,7 +795,7 @@ final class CommandRunner {
                     Intent std = Searches.intent(s, pkg, query);
                     Intent launch = std != null ? std : s.getPackageManager().getLaunchIntentForPackage(pkg);
                     s.remember(heard, std != null ? "searched " + where + " for: " + query : "search in " + where + ": Jarvis control is off");
-                    QuickAct.act(s, std != null ? "Searching " + query + " on " + where + "." : "Boss, turn on Jarvis control in Jarvis setup so I can search inside " + where + ".",
+                    QuickAct.act(s, std != null ? "Searching " + query + " on " + where + "." : "Boss, turn on Jarvis control under Basics to get started in Jarvis setup so I can search inside " + where + ".",
                             () -> { if (launch != null && (std != null || !pkg.equals(fg))) AppOpener.open(s, launch); }, s::endInteraction);
                     return;
                 }

@@ -702,7 +702,7 @@ public final class WakeWordService extends Service {
         if (!ListenPolicy.phoneRecognizerHears(audioMode())) {
             // Android gives the phone's recognizer (another app) only silence during a call.
             remember("", "in a call without fast listening");
-            say("Boss, during a call I can only hear you with fast listening. Turn it on in Jarvis setup.", this::endInteraction);
+            say("Boss, during a call I can only hear you with fast listening. Turn it on in Jarvis setup under Hey Jarvis and your voice.", this::endInteraction);
             return;
         }
         ears.listenGoogle(handler, attempt, quiet);
@@ -799,7 +799,7 @@ public final class WakeWordService extends Service {
 
     static final String KEY_CITY = "home_city";
 
-    static final String CONTROL_OFF = "Boss, turn on Jarvis control in Jarvis setup first.";
+    static final String CONTROL_OFF = "Boss, Jarvis control is off. Say open Jarvis setup and turn it on under Basics to get started.";
 
     /** Keeps the last 5 commands and what Jarvis did, for the setup report. Words only, never audio. */
     // ---------- learning (see Learning) ----------

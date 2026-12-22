@@ -58,7 +58,7 @@ final class ContactNumber {
     static void send(WakeWordService s, String heard, String payload, Runnable done) {
         int bar = payload.indexOf('|');
         String name = payload.substring(0, bar), to = payload.substring(bar + 1);
-        if (!Contacts.allowed(s)) { s.say("Boss, please allow contacts in Jarvis setup so I can read numbers.", done); return; }
+        if (!Contacts.allowed(s)) { s.say("Boss, please allow contacts under Basics to get started in Jarvis setup so I can read numbers.", done); return; }
         AppMatcher.App p = AppMatcher.matchName(name, Contacts.withNumbers(s));
         if (p == null) { s.remember(heard, "contact number not found"); s.say("Boss, I couldn't find " + name + " in your contacts.", done); return; }
         String who = p.label == null || p.label.trim().isEmpty() ? name : p.label.trim();
@@ -81,7 +81,7 @@ final class ContactNumber {
 
     /** The spoken answer, read from the phone's contacts. */
     static String answer(Context c, String name) {
-        if (!Contacts.allowed(c)) return "Boss, please allow contacts in Jarvis setup so I can read numbers.";
+        if (!Contacts.allowed(c)) return "Boss, please allow contacts under Basics to get started in Jarvis setup so I can read numbers.";
         AppMatcher.App p = AppMatcher.matchName(name, Contacts.withNumbers(c));
         if (p == null) return "Boss, I couldn't find " + name + " in your contacts.";
         String who = p.label == null || p.label.trim().isEmpty() ? name : p.label.trim();

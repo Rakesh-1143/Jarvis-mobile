@@ -102,7 +102,7 @@ public final class VoiceTrainingActivity extends Activity {
                 step.setText("Done");
                 big.setText("Learned \"" + phrase + "\"");
                 big.setTextColor(GOOD);
-                info.setText("Jarvis will now wake when you say it. If it misses you or wakes by mistake, use Change sensitivity in Jarvis setup, or train again.");
+                info.setText("Jarvis will now wake when you say it. If it misses you or wakes by mistake, use Change sensitivity in Jarvis setup under Hey Jarvis and your voice, or train again.");
                 finishTraining();
             });
         } catch (Throwable t) {
