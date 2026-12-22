@@ -68,6 +68,23 @@ final class TeluguScript {
         return b.toString();
     }
 
+    /**
+     * {@link #latin} with the commas kept after their words ("వైఫై ఆన్ చెయ్యి, బ్లూటూత్ ఆఫ్ చెయ్యి" is
+     * "wifi on cheyyi, bluetooth off cheyyi"), for splitting a sentence into steps the way the Latin words split.
+     */
+    static String latinSteps(String s) {
+        if (!has(s) || s.indexOf(',') < 0) return latin(s);
+        StringBuilder b = new StringBuilder();
+        List<int[]> sp = spans(s);
+        for (int i = 0; i < sp.size(); i++) {
+            int[] w = sp.get(i);
+            b.append(b.length() == 0 ? "" : " ").append(word(s.substring(w[0], w[1])));
+            int next = i + 1 < sp.size() ? sp.get(i + 1)[0] : s.length();
+            if (s.substring(w[1], next).indexOf(',') >= 0 && i + 1 < sp.size()) b.append(',');
+        }
+        return b.toString();
+    }
+
     private static boolean telDigit(char ch) { return ch >= '\u0C66' && ch <= '\u0C6F'; }
     private static boolean telLetter(char ch) { return tel(ch) && !telDigit(ch); }
     private static boolean plain(char ch) { return telDigit(ch) || !tel(ch) && Character.isLetterOrDigit(ch); }

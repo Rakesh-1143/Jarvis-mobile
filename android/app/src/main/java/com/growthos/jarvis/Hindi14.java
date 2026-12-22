@@ -94,6 +94,9 @@ final class Hindi14 {
             {"^(?:video\\s+|gaana\\s+|song\\s+|isko\\s+|ise\\s+|deenini\\s+)?(pause|play|resume|skip|mute|unmute)\\s+(?:karo|kar do|kardo|kar dijiye|cheyi|cheyyi|chey|cheyandi)$", "$1"},
             {"^(?:video\\s+|is video\\s+|isko\\s+|ise\\s+|ye\\s+|yeh\\s+|ee video\\s+|deenini\\s+)?(?:ko\\s+)?(like|subscribe|share|save|full screen|fullscreen)\\s+(?:karo|kar do|kardo|kar dijiye|cheyi|cheyyi|chey|cheyandi)$", "tap $1"},
             {"^(?:reply|jawab|javab)\\s+(?:karo|kar do|kardo|kar dijiye|do|de do|dedo|likho|bhejo|cheyi|cheyyi|chey|ivvu)$", "reply"},
+            // "jawab do rahul ko haan", "rahul ko jawab do haan", "rahul ko reply karo ok": a reply to Rahul saying "haan", not the last chat.
+            {"^(?:reply|jawab|javab)\\s+(?:karo|kar do|kardo|kar dijiye|do|de do|dedo|likho|bhejo)\\s+(?!(?:usko|isko|unko|inko|mujhe|mujhko|sabko|use|ise|is|us|ye|yeh|wo|woh|ki|ko|haan|nahi|ok)\\b)([a-z]{2,20})\\s+(?:ko|ku)\\s+(.+)$", "reply to $1 saying $2"},
+            {"^(?!(?:usko|isko|unko|inko|mujhe|mujhko|sabko|use|ise|is|us|ye|yeh|wo|woh|ki|ko|haan|nahi|ok)\\b)([a-z]{2,20})\\s+(?:ko|ku)\\s+(?:reply|jawab|javab)\\s+(?:karo|kar do|kardo|kar dijiye|do|de do|dedo|likho|bhejo)\\s+(?:ki\\s+)?(.+)$", "reply to $1 saying $2"},
             {"^(?:reply|jawab|javab)\\s+(?:karo|kar do|kardo|kar dijiye|do|de do|dedo|likho|bhejo|cheyi|cheyyi|chey|ivvu)\\s+(?:ki\\s+)?(.{2,})$", "reply saying $1"},
             {"^(?:send|bhej)\\s+(?:karo|kar do|kardo|do|de do|dedo|cheyi|cheyyi|chey)$|^(?:ab\\s+)?(?:bhejo|bhej do|bhejdo)$|^pampu$|^pampinchu$", "tap send"},
             {"^(copy|paste|cut)\\s+(?:karo|kar do|kardo|cheyi|cheyyi|chey)$", "$1"},
