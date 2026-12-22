@@ -299,7 +299,7 @@ public final class VoiceCommand {
     }
 
     /** The words of each step (see {@link #steps}), or an empty list. */
-    public static List<String> stepTexts(String text) { if (HindiScript.has(text)) return HindiScript.originals(text, stepTexts(HindiScript.latin(text))); if (TeluguScript.has(text)) return TeluguScript.originals(text, stepTexts(TeluguScript.latin(text)));
+    public static List<String> stepTexts(String text) { if (HindiScript.has(text)) return HindiScript.originals(text, stepTexts(HindiScript.latin(text))); if (TeluguScript.has(text)) { List<String> said = stepTexts(TeluguScript.latin(text)), commas = said.size() > 1 ? said : stepTexts(TeluguScript.latinSteps(text)); return TeluguScript.originals(text, commas.size() > 1 ? commas : said); } // "వైఫై ఆన్ చెయ్యి, బ్లూటూత్ ఆఫ్ చెయ్యి": the comma splits
         List<String> out = new ArrayList<>();
         // "go back twice", "scroll down three times", "tap next 2 times": the same step again (at most 5).
         String low = text == null ? "" : VoicePatterns.plain(text);
