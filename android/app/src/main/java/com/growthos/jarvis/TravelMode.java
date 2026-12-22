@@ -31,12 +31,24 @@ final class TravelMode {
         return new String[]{m.group(1), mode};
     }
 
+    /** "office avoiding tolls", "home without highways": what the route should keep away from. */
+    private static final Pattern AVOID = Pattern.compile("\\s+(?:avoiding|avoid|without|no)\\s+(?:the\\s+|any\\s+)?(tolls?|toll roads?|toll plazas?|highways?|ferries|ferry)\\b");
+
+    /** {place without the avoid words, "t" (tolls), "h" (highways), "f" (ferries) or ""}. */
+    static String[] avoid(String place) {
+        Matcher m = AVOID.matcher(place == null ? "" : place.trim().toLowerCase(java.util.Locale.ROOT));
+        if (!m.find()) return new String[]{place == null ? "" : place.trim(), ""};
+        String rest = (m.replaceFirst("")).replaceAll("\\s+", " ").trim();
+        return new String[]{rest, m.group(1).startsWith("toll") ? "t" : m.group(1).startsWith("high") ? "h" : "f"};
+    }
+
     /** The address to open for the route. */
     static String uri(String place) {
-        String[] p = split(place);
+        String[] a = avoid(place);
+        String[] p = split(a[0]);
         String q;
         try { q = java.net.URLEncoder.encode(p[0], "UTF-8").replace("+", "%20"); } catch (java.io.UnsupportedEncodingException e) { q = p[0]; } // plain Java: same in tests and on the phone
         if ("transit".equals(p[1])) return "https://www.google.com/maps/dir/?api=1&travelmode=transit&destination=" + q;
-        return "google.navigation:q=" + q + (p[1].isEmpty() ? "" : "&mode=" + p[1]);
+        return "google.navigation:q=" + q + (p[1].isEmpty() ? "" : "&mode=" + p[1]) + (a[1].isEmpty() ? "" : "&avoid=" + a[1]);
     }
 }
