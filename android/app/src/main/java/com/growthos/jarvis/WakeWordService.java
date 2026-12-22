@@ -295,7 +295,7 @@ public final class WakeWordService extends Service {
         }
         if (ACTION_LISTEN_NOW.equals(action)) {
             commandOnly = !isEnabled(this);
-            if (mode != Mode.RESPONDING && MicBusy.atStart(audioMode(), sound.silenced(), FastEars.on(this), WhatsAppSender.running())) MicBusy.tell(this, () -> { if (commandOnly && !isEnabled(this)) stopSelf(); }); else if (mode != Mode.RESPONDING) onWake(-1f); // another app has the mic: say so
+            if (mode != Mode.RESPONDING && MicBusy.atStart(audioMode(), MicBusy.silencedNow(mode == Mode.WAITING, audioThread != null && audioThread.isAlive(), sound.silenced()), FastEars.on(this), WhatsAppSender.running())) MicBusy.tell(this, () -> { if (commandOnly && !isEnabled(this)) stopSelf(); }); else if (mode != Mode.RESPONDING) onWake(-1f); // another app has the mic: say so
             return START_NOT_STICKY;
         }
         if (!isEnabled(this)) { stopSelf(); return START_NOT_STICKY; }

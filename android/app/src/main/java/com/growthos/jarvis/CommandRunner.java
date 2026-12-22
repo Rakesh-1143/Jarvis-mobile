@@ -456,6 +456,7 @@ final class CommandRunner {
             }
             case OPEN_APP: {
                 AppMatcher.App app = AppMatcher.match(c.target, apps); if (app == null && AppPlaces.open(s, heard, c.target, apps)) return;
+                for (String w : AppMatcher.takeContradicted()) if (Learning.forgetApp(s, w)) s.remember(heard, "forgot learned \"" + w + "\": that is another app's name"); // "cloud" once learned as the Clock
                 if (app == null) app = AppMatcher.tolerant(c.target, apps); // "open settigns", "open ola cabs": a speech slip, one clear app (never a money app) // "open youtube shorts", "whatsapp status"
                 // "open cloud" with no Claude installed: say so, never let the AI pick (and learn) a sound-alike like the Clock.
                 if (app == null && !fromBrain && !AppMatcher.aliasMissing(c.target, apps) && GeminiClient.hasKey(s) && GeminiClient.online(s)) { brain(heard, guesses, apps); return; }

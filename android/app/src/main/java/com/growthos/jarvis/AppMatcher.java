@@ -100,7 +100,14 @@ public final class AppMatcher {
         String q = key(spoken);
         if (q.isEmpty()) return null;
         String pkg = learned.get(q);
-        if (pkg != null) for (App a : apps) if (a.packageName.equals(pkg)) return a;
+        if (pkg != null) for (App a : apps) if (a.packageName.equals(pkg)) {
+            // Learned "cloud" = Clock once, but "cloud" is Claude's known name and Claude is installed: Claude wins, and
+            // the wrong entry is dropped (see takeContradicted). Learned words that aren't a known name keep winning.
+            App alias = aliasInstead(q, a, apps);
+            if (alias == null) return a;
+            CONTRADICTED.add(q);
+            return alias;
+        }
         App a = matchWords(q, spoken, apps);
         // "open cloud" with no Claude installed: never the Clock picked only because it sounds a bit like it.
         return wrongForAlias(q, a) ? null : a;
@@ -115,6 +122,31 @@ public final class AppMatcher {
         if (alias == null || a == null || scoreApp(q, a) >= FUZZY) return false;
         for (String n : alias) if (scoreApp(n, a) >= FUZZY) return false;
         return true;
+    }
+
+    /** Learned words that contradicted the installed app their known name means; the caller forgets them. */
+    private static final java.util.Set<String> CONTRADICTED = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /** The learned words to forget now (each once): see {@link #match}. */
+    static java.util.List<String> takeContradicted() {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        for (java.util.Iterator<String> it = CONTRADICTED.iterator(); it.hasNext(); ) { out.add(it.next()); it.remove(); }
+        return out;
+    }
+
+    /**
+     * The installed app these words are a known name of ("cloud" = Claude), when the learned app is another one that
+     * only sounds like the words (the Clock: a mishearing that was learned), else null. A learned app that sounds
+     * nothing like the words ("browser" = Firefox, taught on purpose) is kept.
+     */
+    static App aliasInstead(String q, App learnedApp, List<App> apps) {
+        String[] alias = ALIASES.get(q);
+        if (alias == null || learnedApp == null || apps == null) return null;
+        for (String n : alias) if (scoreApp(n, learnedApp) >= FUZZY) return null; // the learned app is that app
+        if (scoreApp(q, learnedApp) >= FUZZY || !AppChoice.soundAlike(q, learnedApp.label)) return null;
+        for (String n : alias) for (App named : apps)
+            if (scoreApp(n, named) >= FUZZY && !named.packageName.equals(learnedApp.packageName) && !offLimits(named)) return named;
+        return null;
     }
 
     /** Known nickname whose app is not installed ("cloud" with no Claude): Jarvis says it's not installed, no guessing. */

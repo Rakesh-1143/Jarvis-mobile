@@ -23,6 +23,12 @@ final class MicBusy {
         return silenced || ListenPolicy.inCall(audioMode) && !(fastOn && controlOn);
     }
 
+    /**
+     * The "Jarvis hears only silence" flag counts only while Jarvis is waiting and its own recording runs: it is checked
+     * by that recording, so after a pause or a stop it still holds whatever it was then (a call long over).
+     */
+    static boolean silencedNow(boolean waiting, boolean recording, boolean silenced) { return waiting && recording && silenced; }
+
     /** A recognizer error that means another app has the mic (a client error counts only while a call is on). */
     static boolean busyError(int e, int audioMode) {
         return e == ListenRecovery.ERROR_RECOGNIZER_BUSY || e == ListenRecovery.ERROR_AUDIO
