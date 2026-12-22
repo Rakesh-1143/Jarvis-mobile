@@ -56,7 +56,7 @@ final class CommandRunner {
             if (pi != null) {
                 String label = s.appLabel(player);
                 s.remember(heard, "play from search on " + label + ": " + query);
-                s.say("Playing " + query + " on " + label + ".", () -> { AppOpener.open(s, pi); s.endInteraction(); });
+                QuickAct.open(s, "Playing " + query + " on " + label + ".", pi);
                 return true;
             }
         }
@@ -64,7 +64,7 @@ final class CommandRunner {
         Intent search = Searches.intent(s, pkg, query);
         if (search == null) return false;
         s.remember(heard, "play on YouTube: " + query);
-        s.say("Playing " + query + ".", () -> { AppOpener.open(s, search); s.endInteraction(); tapFirstVideo(heard, query, 0); });
+        QuickAct.open(s, "Playing " + query + ".", search, () -> { s.endInteraction(); tapFirstVideo(heard, query, 0); });
         return true;
     }
 
@@ -170,8 +170,8 @@ final class CommandRunner {
                         : DeviceControl.timeout(s, Integer.parseInt(c.target));
                 s.remember(heard, c.type + " " + c.target + (r == null ? " (needs permission)" : ""));
                 if (r != null) { s.say(r, s::endInteraction); return; }
-                s.say("Boss, allow KALKI to modify system settings once, then ask me again. Opening the page.",
-                        () -> { AppOpener.open(s, DeviceControl.writeSettingsPage(s)); s.endInteraction(); });
+                QuickAct.open(s, "Boss, allow KALKI to modify system settings once, then ask me again. Opening the page.",
+                        DeviceControl.writeSettingsPage(s));
                 return;
             }
             case VOLUME_SET: { s.remember(heard, "volume " + c.target + "%"); s.say(DeviceControl.volume(s, Integer.parseInt(c.target)), s::endInteraction); return; }
@@ -181,8 +181,8 @@ final class CommandRunner {
                 s.remember(heard, "switch " + c.target + " " + c.message);
                 if (s.phoneLocked()) { s.say("Boss, please unlock your phone first, then ask me again.", s::endInteraction); return; }
                 if (!WhatsAppSender.running()) {
-                    s.say("Boss, Android doesn't let apps switch " + name + " by themselves. Opening it now. Turn on Jarvis control in setup and I'll flip it for you next time.",
-                            () -> { AppOpener.open(s, Toggles.page(c.target)); s.endInteraction(); });
+                    QuickAct.open(s, "Boss, Android doesn't let apps switch " + name + " by themselves. Opening it now. Turn on Jarvis control in setup and I'll flip it for you next time.",
+                            Toggles.page(c.target));
                     return;
                 }
                 final int myTurn = s.turn;
@@ -368,8 +368,8 @@ final class CommandRunner {
                 String r = "dnd".equals(c.target) ? Extras.dnd(s, true) : Extras.ringer(s, c.target);
                 if (r == null) {
                     s.remember(heard, "quiet time needs access");
-                    s.say("Boss, turn on notification reading in Jarvis setup so I can switch Do Not Disturb. Opening the setting now.",
-                            () -> { AppOpener.open(s, new Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)); s.endInteraction(); });
+                    QuickAct.open(s, "Boss, turn on notification reading in Jarvis setup so I can switch Do Not Disturb. Opening the setting now.",
+                            new Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
                     return;
                 }
                 long now = System.currentTimeMillis(), end = Quiet.endAt(c.message, now);
@@ -387,8 +387,8 @@ final class CommandRunner {
                 String r = Extras.dnd(s, on);
                 s.remember(heard, "do not disturb " + c.target + (r == null ? " (needs access)" : ""));
                 if (r != null) { s.say(r, s::endInteraction); return; }
-                s.say("Boss, turn on notification reading in Jarvis setup so I can switch Do Not Disturb. Opening the setting now.",
-                        () -> { AppOpener.open(s, new Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)); s.endInteraction(); });
+                QuickAct.open(s, "Boss, turn on notification reading in Jarvis setup so I can switch Do Not Disturb. Opening the setting now.",
+                        new Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
                 return;
             }
             case RINGER: {
@@ -468,7 +468,7 @@ final class CommandRunner {
                 boolean learned = fromBrain && s.pending.isEmpty() && said != null && AppMatcher.match(said, apps) == null && Learning.learnApp(s, said, app);
                 s.talk.noteOpened(said);
                 s.remember(heard, "opened " + app.label + (learned ? "; learned: " + said + " = " + app.label : ""));
-                s.say("Opening " + app.label + "." + (learned ? " I'll remember that " + said + " means " + app.label + "." : ""), () -> { AppOpener.open(s, launch); s.endInteraction(); });
+                QuickAct.open(s, "Opening " + app.label + "." + (learned ? " I'll remember that " + said + " means " + app.label + "." : ""), launch); // opens at once, while Jarvis says it
                 return;
             }
             case SCROLL: {
@@ -681,7 +681,7 @@ final class CommandRunner {
                     if (a.label.equalsIgnoreCase(place.trim())) { execute(heard, new VoiceCommand(VoiceCommand.Type.OPEN_APP, a.label), guesses, apps, fromBrain); return; }
                 }
                 s.remember(heard, "navigate to " + place);
-                s.say("Starting directions to " + place + ".", () -> { AppOpener.open(s, PhoneActions.navigate(place)); s.endInteraction(); });
+                QuickAct.open(s, "Starting directions to " + place + ".", PhoneActions.navigate(place));
                 return;
             }
             case WEATHER: {
@@ -740,22 +740,22 @@ final class CommandRunner {
                 int h = Integer.parseInt(hm[0]), mi = Integer.parseInt(hm[1]);
                 String when = String.format(java.util.Locale.ENGLISH, "%d:%02d %s", h % 12 == 0 ? 12 : h % 12, mi, h < 12 ? "AM" : "PM");
                 s.remember(heard, "alarm " + when);
-                s.say("Alarm set for " + when + PhoneActions.repeatWords(c.message) + ", Boss.", () -> { AppOpener.open(s, PhoneActions.alarm(h, mi, c.message)); s.endInteraction(); });
+                QuickAct.open(s, "Alarm set for " + when + PhoneActions.repeatWords(c.message) + ", Boss.", PhoneActions.alarm(h, mi, c.message));
                 return;
             }
             case TIMER: {
                 int secs = Integer.parseInt(c.target);
                 String len = secs % 3600 == 0 ? secs / 3600 + " hour" + (secs == 3600 ? "" : "s") : secs % 60 == 0 ? secs / 60 + " minute" + (secs == 60 ? "" : "s") : secs + " seconds";
                 TimerLeft.remember(s, heard, "timer " + len); // logs it and keeps the line for "time left"
-                s.say("Timer for " + len + ", Boss.", () -> { AppOpener.open(s, PhoneActions.timer(secs)); s.endInteraction(); });
+                QuickAct.open(s, "Timer for " + len + ", Boss.", PhoneActions.timer(secs));
                 return;
             }
             case SETTINGS: {
                 final String page = c.target;
                 s.remember(heard, "settings " + page);
                 boolean toggle = heard.toLowerCase(java.util.Locale.ROOT).matches(".*\\b(turn|switch)\\b.*");
-                s.say(toggle ? "Boss, Android doesn't let apps switch " + c.target + " by themselves. Opening its settings." : "Opening " + c.target + " settings.",
-                        () -> { AppOpener.open(s, PhoneActions.settings(page)); s.endInteraction(); });
+                QuickAct.open(s, toggle ? "Boss, Android doesn't let apps switch " + c.target + " by themselves. Opening its settings." : "Opening " + c.target + " settings.",
+                        PhoneActions.settings(page));
                 return;
             }
             case ASK_APP: {
@@ -824,7 +824,7 @@ final class CommandRunner {
                 Intent search = Searches.knownApp(pkg) || pkg == null ? Searches.intent(s, pkg, query) : null;
                 if (search != null) {
                     s.remember(heard, "searched " + where + " for: " + query);
-                    s.say("Searching " + query + " on " + where + ".", () -> { AppOpener.open(s, search); s.endInteraction(); });
+                    QuickAct.open(s, "Searching " + query + " on " + where + ".", search);
                     return;
                 }
                 if (!WhatsAppSender.running()) {
@@ -832,8 +832,8 @@ final class CommandRunner {
                     Intent std = Searches.intent(s, pkg, query);
                     Intent launch = std != null ? std : s.getPackageManager().getLaunchIntentForPackage(pkg);
                     s.remember(heard, std != null ? "searched " + where + " for: " + query : "search in " + where + ": Jarvis control is off");
-                    s.say(std != null ? "Searching " + query + " on " + where + "." : "Boss, turn on Jarvis control in Jarvis setup so I can search inside " + where + ".",
-                            () -> { if (launch != null && (std != null || !pkg.equals(fg))) AppOpener.open(s, launch); s.endInteraction(); });
+                    QuickAct.act(s, std != null ? "Searching " + query + " on " + where + "." : "Boss, turn on Jarvis control in Jarvis setup so I can search inside " + where + ".",
+                            () -> { if (launch != null && (std != null || !pkg.equals(fg))) AppOpener.open(s, launch); }, s::endInteraction);
                     return;
                 }
                 final String target = pkg;
@@ -848,7 +848,7 @@ final class CommandRunner {
                 // Named app that is not on screen: open it, give it time to load, then search inside.
                 Intent launch = s.getPackageManager().getLaunchIntentForPackage(pkg);
                 if (launch == null) { s.remember(heard, where + " cannot be opened"); s.say("Boss, " + where + " cannot be opened.", s::endInteraction); return; }
-                s.say("Opening " + where + " and searching " + query + ".", () -> { AppOpener.open(s, launch); ScreenSettle.afterLaunch(s.main, pkg, 3000, 1000, inApp); }); // not a fixed 2.5 s
+                QuickAct.open(s, "Opening " + where + " and searching " + query + ".", launch, () -> ScreenSettle.afterLaunch(s.main, pkg, 3000, 1000, inApp)); // loads while Jarvis speaks
                 return;
             }
             case REPLY: {
@@ -890,7 +890,7 @@ final class CommandRunner {
                     if (launch != null) {
                         s.talk.noteOpened(g);
                         s.remember(g, "opened " + app.label);
-                        s.say("Opening " + app.label + ".", () -> { AppOpener.open(s, launch); s.endInteraction(); });
+                        QuickAct.open(s, "Opening " + app.label + ".", launch);
                         return;
                     }
                 }
@@ -937,8 +937,8 @@ final class CommandRunner {
             // A web answer comes back once its first sentence is in; the rest streams while Jarvis speaks.
             final LiveText liveAnswer = Speed.liveAnswer(s, r, early, heard, name, city, () -> s.main.post(() -> s.updateNotification("Searching the web…", false)));
             s.main.post(() -> {
-                if (s.mode != WakeWordService.Mode.RESPONDING || myTurn != s.turn) { if (liveAnswer != null) liveAnswer.cancel(); return; } // interrupted by a new command
-                if (r == null && liveAnswer != null) { s.remember(heard, "answered (live, brain unavailable)"); s.speech.live(liveAnswer, () -> s.followUp(appList)); return; }
+                if (s.mode != WakeWordService.Mode.RESPONDING || myTurn != s.turn) { if (liveAnswer != null) liveAnswer.cancel(); if (r != null && r.spoken != null) r.spoken.cancel(); return; } // interrupted by a new command
+                if (r != null && r.spoken != null) { s.remember(heard, "answered (spoken as it arrived)"); s.speech.live(r.spoken, () -> s.followUp(appList)); return; } if (r == null && liveAnswer != null) { s.remember(heard, "answered (live, brain unavailable)"); s.speech.live(liveAnswer, () -> s.followUp(appList)); return; }
                 if (r == null) { s.remember(heard, "brain unavailable: " + GeminiClient.lastProblem); s.say(GeminiClient.problemText(), s::endInteraction); return; }
                 List<VoiceCommand> steps = new ArrayList<>();
                 int invalid = 0;

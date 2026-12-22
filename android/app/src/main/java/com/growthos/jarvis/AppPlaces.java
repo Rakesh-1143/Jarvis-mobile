@@ -100,7 +100,7 @@ final class AppPlaces {
         final String place = parts[1];
         s.remember(heard, "opened " + app.label + ", then " + place);
         AppOpener.open(s, launch);
-        InApp.tapSoon(s, heard, InApp.OPEN_DELAY_MS, "Here's " + place + ", Boss.", "Here's " + app.label + ", Boss. I couldn't find " + place + " on the screen.", place);
+        InApp.tapWhenShown(s, heard, InApp.OPEN_DELAY_MS, app.packageName, "Here's " + place + ", Boss.", "Here's " + app.label + ", Boss. I couldn't find " + place + " on the screen.", place);
         return true;
     }
 

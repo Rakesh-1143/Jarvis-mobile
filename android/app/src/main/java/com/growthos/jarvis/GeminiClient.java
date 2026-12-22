@@ -583,7 +583,8 @@ final class GeminiClient {
             + "You get what the speech recognizer heard (up to 3 guesses, best first; expect mistakes, Indian accent, Telugu, Hindi or Teluglish words), "
             + "the time, the app on screen, installed app names, and facts the user asked you to remember. "
             + "Work out what the user really wants and reply with ONE JSON object only:\n"
-            + "{\"actions\":[{\"action\":\"...\",\"target\":\"...\",\"message\":\"...\"}],\"answer\":\"...\",\"live\":false,\"confidence\":0.9,\"question\":\"\"}\n"
+            + "{\"actions\":[{\"action\":\"...\",\"target\":\"...\",\"message\":\"...\"}],\"live\":false,\"question\":\"\",\"answer\":\"...\",\"confidence\":0.9}\n"
+            + "Write the fields in exactly this order.\n" // BrainStream: a plain answer is spoken while it is still arriving
             + "actions: 0 to 6 steps, run in order (for example 'set alarm at 6 and turn on torch' = 2 steps). Every job the user asked for "
             + "becomes its own action: never drop or merge one. Use \"\" for unused fields. "
             + "answer: what to say. With no actions it is the full spoken reply. With actions leave it \"\" (each action speaks for itself).\n"
@@ -675,6 +676,8 @@ final class GeminiClient {
         double confidence = 1.0;
         /** The AI's short clarifying question, or "". */
         String question = "";
+        /** A plain spoken answer still arriving (BrainStream), or null; answer is then "". */
+        LiveText spoken;
     }
 
     /** Recent turns {time, heard, reply json}, so follow-ups like "send it to him too" work. Memory only; older than 10 minutes is dropped. */
@@ -764,16 +767,18 @@ final class GeminiClient {
                     .put("systemInstruction", new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("text", sys))))
                     .put("contents", contents)
                     .put("generationConfig", new JSONObject().put("maxOutputTokens", 4096).put("temperature", 0.2).put("responseMimeType", "application/json").put(DEEP, deep));
-            // Within a budget the user will wait for.
-            String text = generate(c, body, 20000, 24000, t -> parseBrain(t) != null, null);
-            if (text == null) return null;
-            Brain r = parseBrain(text);
             String first = guesses.isEmpty() || guesses.get(0) == null ? "" : guesses.get(0);
-            synchronized (brainHistory) {
-                brainHistory.addLast(new Object[]{now, first, text.trim(), ""});
-                while (brainHistory.size() > 5) brainHistory.removeFirst();
-            }
-            return r;
+            java.util.function.Consumer<String> keep = t -> { synchronized (brainHistory) { brainHistory.addLast(new Object[]{now, first, t.trim(), ""}); while (brainHistory.size() > 5) brainHistory.removeFirst(); } };
+            // Streamed first: a plain spoken answer starts on its first sentence (BrainStream); else the whole reply is read.
+            long t0 = android.os.SystemClock.elapsedRealtime();
+            BrainStream.Result st = BrainStream.ask(c, key, body, keep);
+            if (st.answer != null) { Brain b = new Brain(); b.spoken = st.answer; return b; }
+            // Within a budget the user will wait for (what the stream used counts toward it).
+            String text = st.text != null ? st.text : generate(c, body, 20000, Math.max(8000, 24000 - (android.os.SystemClock.elapsedRealtime() - t0)), t -> parseBrain(t) != null, null,
+                    st.how != null && AgentCall.tryOtherFirst(st.how.code) && AiProvider.currentProvider(c) == AiProvider.GEMINI ? st.how.model : null);
+            if (text == null) return null;
+            keep.accept(text);
+            return parseBrain(text);
         } catch (Exception e) { return null; }
     }
 

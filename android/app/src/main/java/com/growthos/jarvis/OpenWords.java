@@ -42,14 +42,14 @@ final class OpenWords {
             Intent compose = new Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:"));
             if (s.getPackageManager().resolveActivity(compose, 0) == null) return false;
             s.remember(heard, "opened a new message (nothing sent)");
-            s.say("Starting a new message, Boss.", () -> { AppOpener.open(s, compose); s.endInteraction(); });
+            QuickAct.open(s, "Starting a new message, Boss.", compose); // only the empty compose screen opens
             return true;
         }
         String url = url(target);
         if (url == null || AppMatcher.match(target, apps) != null) return false;
         s.remember(heard, "opened " + url);
         String site = url.substring("https://".length());
-        s.say("Opening " + site + ".", () -> { AppOpener.open(s, new Intent(Intent.ACTION_VIEW, Uri.parse(url))); s.endInteraction(); });
+        QuickAct.open(s, "Opening " + site + ".", new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
         return true;
     }
 }
