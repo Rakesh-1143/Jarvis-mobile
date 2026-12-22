@@ -335,6 +335,7 @@ final class Conversation {
         long pausedFor = WakeWordService.prefs(s).getLong(WakeWordService.KEY_PAUSED_UNTIL, 0) - System.currentTimeMillis();
         if (pausedFor > 0) { s.session.end(); return false; }
         s.refreshVoiceSettings(); // voice ID, noisy place mode or interrupting may have changed in setup since "Hey Jarvis"
+        Speed.warmUp(s); // a follow-up after minutes of local-only commands: the AI's connection reopens while the owner talks
         if (!ListenPolicy.conversationWithoutWake(s.owner != null, s.fastOn)) { s.remember("", "voice ID on without fast listening: say \"Hey Jarvis\" for each command"); s.session.end(); return false; }
         s.sessionListen = true;
         s.primeWithPreroll = false;

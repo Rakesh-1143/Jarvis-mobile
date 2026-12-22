@@ -71,18 +71,21 @@ final class MailJobs {
 
     /** Taps the mail's row, then reads the whole mail aloud: sender and subject first, then the body, scrolling. */
     private void open(String heard, String[] title, int myTurn) {
+        final int before = ScreenSettle.fingerprint(WhatsAppSender.controlRoot()); // the inbox, so reading waits for the mail itself
         String hit = WhatsAppSender.tapNth(Integer.parseInt(title[2]));
         if (hit == null) { s.remember(heard, "mail: could not tap row " + title[2]); s.say("Boss, I couldn't open that mail.", s::endInteraction); return; }
         s.remember(heard, "opened mail from " + title[0] + ": " + title[1]);
         keepAlive();
-        s.say("Opening the mail from " + title[0] + ".", () -> s.main.postDelayed(() -> {
+        // Reads once the mail is on screen and still (usually already, after the words), at most the old 1.2 s later.
+        s.say("Opening the mail from " + title[0] + ".", () -> ScreenSettle.afterChange(s.main, before, 1200, () -> {
             if (s.mode != WakeWordService.Mode.RESPONDING || myTurn != s.turn) return;
             s.screens.readOn(new java.util.HashSet<>(), 0, myTurn);
-        }, 1200));
+        }));
     }
 
     /** No mail from them in sight: their newest Gmail notification may still open it. */
     private void notInInbox(String heard, String who, int myTurn) {
+        final int before = ScreenSettle.fingerprint(WhatsAppSender.controlRoot());
         String opened = JarvisNotifications.connected() ? JarvisNotifications.open(s, who) : "";
         if (opened == null || opened.isEmpty()) {
             s.remember(heard, "no mail from " + who);
@@ -90,7 +93,8 @@ final class MailJobs {
             return;
         }
         s.remember(heard, "opened mail notification " + opened);
-        s.main.postDelayed(() -> { if (s.mode == WakeWordService.Mode.RESPONDING && myTurn == s.turn) s.screens.readOn(new java.util.HashSet<>(), 0, myTurn); }, 2000);
+        // Gmail opening: reads once its screen replaced this one and settled, at most the old 2 s later.
+        ScreenSettle.afterChange(s.main, before, 2000, () -> { if (s.mode == WakeWordService.Mode.RESPONDING && myTurn == s.turn) s.screens.readOn(new java.util.HashSet<>(), 0, myTurn); });
     }
 
     /** Opening Gmail and finding the inbox takes longer than a normal answer. */

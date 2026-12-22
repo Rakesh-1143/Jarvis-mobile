@@ -123,8 +123,11 @@ final class Speech {
         try { s.tts.setSpeechRate(WakeWordService.prefs(s).getFloat(WakeWordService.KEY_RATE, 1.0f)); } catch (Exception ex) { ErrorLog.ignored("Speech.live", ex); }
         Speed.AI.execute(() -> {
             int[] k = {0};
-            for (String piece; (piece = answer.next(20000)) != null; ) {
+            boolean first = true;
+            for (String piece; (piece = answer.next(20000)) != null; first = false) {
+                if (first) piece = AiVoice.withNote(piece); // "Using your Gemini key." once, as say() does
                 final String p = "Boss".equals(name) ? piece : piece.replace("Boss", name);
+                TestHooks.heard(p);
                 s.main.post(() -> {
                     if (gen != generation || s.afterSpeech != then) { answer.cancel(); return; } // stopped, or something newer is being said
                     for (String part : SpeechText.parts(useLanguage(SayClean.forVoiceOnly(p))))

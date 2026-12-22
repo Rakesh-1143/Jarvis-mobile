@@ -32,15 +32,36 @@ final class InApp {
 
     /** Presses save (or record) once the app has opened. done / manual = what to say. */
     static void tapSoon(WakeWordService s, String heard, long delay, String done, String manual, String... labels) {
+        tapSoon(s, heard, delay, null, done, manual, labels);
+    }
+
+    /**
+     * The same, but presses as soon as one of the labels is on screen (at most delay later) instead of always waiting
+     * the whole delay (WaitUntil), and only once pkg is the app in front (never a same-named button on the screen
+     * before it). Only for harmless presses, like a tab inside an app ("open youtube shorts").
+     */
+    static void tapWhenShown(WakeWordService s, String heard, long delay, String pkg, String done, String manual, String... labels) {
+        tapSoon(s, heard, delay, pkg, done, manual, labels);
+    }
+
+    private static void tapSoon(WakeWordService s, String heard, long delay, String frontPkg, String done, String manual, String... labels) {
         if (!WhatsAppSender.running()) { s.remember(heard, "opened; Jarvis control off"); s.say(manual, s::endInteraction); return; }
         final int myTurn = s.turn;
         s.updateNotification("Working…", false);
-        s.main.postDelayed(() -> {
+        Runnable press = () -> {
             if (myTurn != s.turn || s.mode != WakeWordService.Mode.RESPONDING) return;
             String hit = tapFirst(labels);
             s.remember(heard, hit == null ? "button not found: " + WhatsAppSender.describeScreen() : "pressed " + hit);
             s.say(hit == null ? manual : done, s::endInteraction);
-        }, delay);
+        };
+        if (frontPkg != null) WaitUntil.then(s.main, delay, () -> frontPkg.equals(WhatsAppSender.foregroundApp()) && shown(labels), press);
+        else s.main.postDelayed(press, delay);
+    }
+
+    /** True when one of the labels is on screen now. */
+    static boolean shown(String... labels) {
+        for (String l : labels) if (WhatsAppSender.peek(l) != null) return true;
+        return false;
     }
 
     static String tapFirst(String... labels) {

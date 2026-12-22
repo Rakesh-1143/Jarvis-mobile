@@ -200,16 +200,20 @@ final class EverydayJobs {
             default: { // CONNECT
                 final boolean bt = c.target.equals("bluetooth");
                 final String name = c.message;
-                AppOpener.open(s, new Intent(bt ? android.provider.Settings.ACTION_BLUETOOTH_SETTINGS : android.provider.Settings.ACTION_WIFI_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                Intent page = new Intent(bt ? android.provider.Settings.ACTION_BLUETOOTH_SETTINGS : android.provider.Settings.ACTION_WIFI_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                android.content.pm.ResolveInfo ri = s.getPackageManager().resolveActivity(page, 0);
+                final String settingsPkg = ri == null || ri.activityInfo == null ? null : ri.activityInfo.packageName;
+                AppOpener.open(s, page);
                 if (!WhatsAppSender.running()) { s.say("Tap " + name + " in the list, Boss.", done); return; }
-                s.main.postDelayed(() -> {
+                // Goes as soon as the page is in front and lists the name (at most the old 1.8 s), never on the screen before it.
+                WaitUntil.then(s.main, 1800, () -> settingsPkg != null && settingsPkg.equals(WhatsAppSender.foregroundApp()) && Everyday.pickRow(ScreenGestures.shownText(), name, bt) != null, () -> {
                     if (s.mode != WakeWordService.Mode.RESPONDING || myTurn != s.turn) return;
                     String row = Everyday.pickRow(ScreenGestures.shownText(), name, bt);
                     if (row == null) { s.remember(heard, "connect: " + name + " not listed"); s.say("Boss, I don't see " + name + " in the list. " + (bt ? "Is it switched on and paired?" : "Is Wi-Fi on?"), done); return; }
                     String hit = WhatsAppSender.tap(row);
                     s.remember(heard, hit == null ? "connect: could not tap " + row : "connect: tapped " + row);
                     s.say(hit == null ? "Boss, I couldn't tap " + row + "." : bt ? "Connecting to " + row + ", Boss." : "Joining " + row + ". If it asks for the password, type it yourself, Boss.", done);
-                }, 1800);
+                });
             }
         }
     }
