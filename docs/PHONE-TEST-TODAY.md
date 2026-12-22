@@ -54,3 +54,20 @@ Calls, messages, sends and taps on Book/Pay/Delete always ask "yes?" first. Say 
 - [ ] Open PhonePe / Google Pay / a bank app, then "Read the screen" -> refuses; no taps there.
 - [ ] Open your bank's website (e.g. onlinesbi.sbi) in Chrome, then "Read the screen" -> refuses.
 - [ ] On a page with an OTP or password box: ask the agent to fill it -> it will not type codes or passwords.
+
+## New on Dec 22
+- [ ] Open Jarvis setup -> "AI service and key" is the first section; other groups open and close when you tap their headings.
+- [ ] Save two keys (for example Gemini and Claude) -> "What model are you using?" names the service; "switch to Claude" / "Claude pe switch karo" switches and says which key.
+- [ ] "Open Claude" -> opens Claude. If the speech could be Clock too, Jarvis asks "Claude or Clock, Boss?" once and remembers.
+- [ ] After a wrong app: "not clock, Claude" or "galat app" -> opens the right one and remembers.
+- [ ] "Turn on dark mode", then "undo" (or "wapas karo") -> dark mode goes off again.
+- [ ] "Volume up", then "thoda aur" -> louder again.
+- [ ] In the Claude app: "click on the three lines" -> the side menu opens.
+- [ ] In a chat: "click the text box and send hi" -> types hi, asks "Send hi, Boss?", sends after yes.
+- [ ] "What can you do" -> a short answer plus a notification with examples.
+- [ ] "Setup check" or "kya sab theek hai" -> says what's missing and where, or "Everything is set up".
+- [ ] "Where do I paste my API key" -> opens setup at the AI key section.
+- [ ] A WhatsApp or SMS notification arrives -> "reply to <name> saying ok" -> asks first, then replies in that notification.
+- [ ] Telugu: "wifi off cheyyi" or "వైఫై ఆపు" -> wifi turns off.
+- [ ] "Open youtube.com" -> opens the site; "open hdfcbank.com" -> refused.
+- [ ] During a phone call, tap Talk to Jarvis -> a message says the microphone is busy.

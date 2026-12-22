@@ -108,6 +108,9 @@ final class Toggles {
      */
     static final long FIRST_LOOK_MS = 300, LOOK_MS = 150, STEADY_MS = 450, GIVE_UP_MS = 3900, AFTER_TAP_MS = 700, TAP_POLL_MS = 100;
     static final int WAIT = 0, ACT = 1, GIVE_UP = 2;
+    /** A page with no switch at all after this long may only lead to the switch (Android 11's Connected devices: "Connection preferences" > "Bluetooth"). */
+    static final long HOP_MS = 900;
+    static final int MAX_HOPS = 2;
 
     /** One look at the page: elapsed since it was opened, the switch's state now and at the last look (null = not seen). Pure (unit-tested). */
     static int look(long elapsed, Boolean now, Boolean last) {
@@ -118,15 +121,28 @@ final class Toggles {
     /** Opens the page, then taps the switch. Calls done with what to say. */
     static void flip(Context c, String setting, boolean on, java.util.function.Consumer<String> done) {
         AppOpener.open(c, page(setting));
-        long opened = android.os.SystemClock.elapsedRealtime();
         main().postDelayed(new Runnable() {
             Boolean last;
+            long opened = android.os.SystemClock.elapsedRealtime();
+            int hops;
             @Override public void run() {
                 long elapsed = android.os.SystemClock.elapsedRealtime() - opened;
                 AccessibilityNodeInfo root = WhatsAppSender.controlRoot();
                 String pkg = root == null || root.getPackageName() == null ? "" : root.getPackageName().toString();
                 // Only ever inside a Settings app: if the page didn't open, tap nothing.
                 AccessibilityNodeInfo sw = pkg.contains("settings") ? findSwitch(root, setting) : null;
+                // No switch on the page at all, but a row that names the setting ("Connection preferences: Bluetooth"):
+                // open that row and look again there (at most MAX_HOPS pages deep; back goes all the way out after).
+                if (sw == null && pkg.contains("settings") && elapsed >= HOP_MS && hops < MAX_HOPS && noSwitches(root)) {
+                    AccessibilityNodeInfo row = findRow(root, setting);
+                    if (row != null && WhatsAppSender.clickNode(row)) {
+                        hops++;
+                        last = null;
+                        opened = android.os.SystemClock.elapsedRealtime();
+                        main().postDelayed(this, FIRST_LOOK_MS);
+                        return;
+                    }
+                }
                 Boolean now = sw == null ? null : sw.isChecked();
                 int d = look(elapsed, now, last);
                 last = now;
@@ -137,7 +153,7 @@ final class Toggles {
                     return;
                 }
                 String state = on ? "on" : "off";
-                if (sw.isChecked() == on) { back(); done.accept(spoken(setting) + " is already " + state + ", Boss."); return; }
+                if (sw.isChecked() == on) { back(hops); done.accept(spoken(setting) + " is already " + state + ", Boss."); return; }
                 if (!WhatsAppSender.clickNode(sw)) { done.accept("Boss, I couldn't tap the " + spoken(setting) + " switch. Please tap it."); return; }
                 long tapped = android.os.SystemClock.elapsedRealtime();
                 main().postDelayed(new Runnable() {
@@ -145,7 +161,7 @@ final class Toggles {
                         long t = android.os.SystemClock.elapsedRealtime() - tapped;
                         boolean shows = sw.refresh() && sw.isChecked() == on;
                         if (!shows && t < AFTER_TAP_MS) { main().postDelayed(this, TAP_POLL_MS); return; }
-                        back();
+                        back(hops);
                         done.accept(spoken(setting) + " is " + state + ", Boss.");
                     }
                 }, TAP_POLL_MS);
@@ -153,9 +169,37 @@ final class Toggles {
         }, FIRST_LOOK_MS);
     }
 
-    private static void back() {
-        WhatsAppSender s = WhatsAppSender.service();
-        if (s != null) s.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK);
+    /** Back out of the switch's page, and out of the pages opened on the way there. */
+    private static void back(int hops) {
+        for (int i = 0; i <= hops; i++) main().postDelayed(() -> {
+            WhatsAppSender s = WhatsAppSender.service();
+            if (s != null) s.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK);
+        }, i * 350L);
+    }
+
+    private static boolean noSwitches(AccessibilityNodeInfo root) {
+        List<AccessibilityNodeInfo> switches = new ArrayList<>();
+        collectSwitches(root, switches, 0);
+        return switches.isEmpty();
+    }
+
+    /** The smallest tappable row whose words name the setting ("Connection preferences / Bluetooth, Android Auto"), or null. */
+    private static AccessibilityNodeInfo findRow(AccessibilityNodeInfo root, String setting) {
+        List<AccessibilityNodeInfo> rows = new ArrayList<>();
+        collectRows(root, rows, 0);
+        AccessibilityNodeInfo best = null;
+        int bestLen = Integer.MAX_VALUE;
+        for (AccessibilityNodeInfo r : rows) {
+            String t = text(r, 0);
+            if (t.length() < bestLen && t.length() <= 120 && rowMatches(setting, t)) { best = r; bestLen = t.length(); }
+        }
+        return best;
+    }
+
+    private static void collectRows(AccessibilityNodeInfo n, List<AccessibilityNodeInfo> out, int depth) {
+        if (n == null || depth > 30) return;
+        if (n.isClickable() && n.isVisibleToUser() && !n.isCheckable() && !n.isEditable()) out.add(n);
+        for (int i = 0; i < n.getChildCount(); i++) collectRows(n.getChild(i), out, depth + 1);
     }
 
     /** The checkable switch whose row names the setting; the first one on a single-switch panel. */
@@ -169,7 +213,17 @@ final class Toggles {
                 row = row.getParent();
             }
         }
+        // One switch bar that only says "On" or "Off" (Android 11's Bluetooth page): that switch, when the page names the setting.
+        if (switches.size() == 1 && rowMatches(setting, pageText(root, 0, new StringBuilder()).toString())) return switches.get(0);
         return null;
+    }
+
+    /** Every text on the page (titles too), for the single-switch case. */
+    private static StringBuilder pageText(AccessibilityNodeInfo n, int depth, StringBuilder b) {
+        if (n == null || depth > 25 || b.length() > 4000) return b;
+        if (n.getText() != null) b.append(n.getText()).append(' ');
+        for (int i = 0; i < n.getChildCount(); i++) pageText(n.getChild(i), depth + 1, b);
+        return b;
     }
 
     private static void collectSwitches(AccessibilityNodeInfo n, List<AccessibilityNodeInfo> out, int depth) {

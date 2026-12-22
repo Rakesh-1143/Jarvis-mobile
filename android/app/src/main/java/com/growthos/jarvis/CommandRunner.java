@@ -823,6 +823,7 @@ final class CommandRunner {
             case SEND_MESSAGE:
                 // "tell him I'm coming" right after reading or messaging someone means that person.
                 if (c.target.matches("(?:him|her|them)") && s.recentPerson() != null) { execute(heard, VoiceCommand.message(s.recentPerson(), c.message), guesses, apps, true); return; }
+                if (NotificationReply.offer(s, heard, c)) return; // "reply to rahul saying yes": his notification's Reply box, asked first
                 if (!fromBrain && s.people.unknownPerson(c, guesses)) { brain(heard, guesses, apps); return; }
                 s.notePerson(c.target);
                 s.people.sendMessage(heard, FixLast.preferred(s, c), guesses);
