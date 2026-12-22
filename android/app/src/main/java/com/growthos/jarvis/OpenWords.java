@@ -36,6 +36,20 @@ final class OpenWords {
         return "https://" + m.group(1) + (m.group(2) == null ? "" : m.group(2));
     }
 
+    /** An installed app's name, even said as an address ("booking dot com" is the Booking.com app). Pure (unit-tested). */
+    static boolean anApp(String target, List<AppMatcher.App> apps) {
+        String url = url(target);
+        return AppMatcher.match(target, apps) != null || url != null && AppMatcher.match(url.substring("https://".length()), apps) != null;
+    }
+
+    /**
+     * A bank, payment or password website, or a look-alike of one ("hdfcbank.com.secure-kyc.top"): never opened by
+     * voice, where a misheard or phishing address could pass for the real one (WebSafe). Pure (unit-tested).
+     */
+    static boolean refused(String url) {
+        return url == null || WebSafe.offLimitsAddress(url);
+    }
+
     /** Opens it and ends the turn when the target is a web address or a new message; false = an app name, go on. */
     static boolean open(WakeWordService s, String heard, String target, List<AppMatcher.App> apps) {
         if (newMessage(target)) {
@@ -46,9 +60,14 @@ final class OpenWords {
             return true;
         }
         String url = url(target);
-        if (url == null || AppMatcher.match(target, apps) != null) return false;
+        String site = url == null ? null : url.substring("https://".length());
+        if (url == null || anApp(target, apps)) return false;
+        if (refused(url)) {
+            s.remember(heard, "didn't open " + site + ": a bank, payment or password website");
+            s.say("Boss, " + site + " is a bank, payment or password website, so I won't open it. Please open it yourself.", s::endInteraction);
+            return true;
+        }
         s.remember(heard, "opened " + url);
-        String site = url.substring("https://".length());
         s.say("Opening " + site + ".", () -> { AppOpener.open(s, new Intent(Intent.ACTION_VIEW, Uri.parse(url))); s.endInteraction(); });
         return true;
     }

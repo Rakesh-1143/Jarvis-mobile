@@ -63,7 +63,7 @@ final class Reword8 {
     /** "here", "yaha" after the owner's detail: "write my name here" is the name, not "my name here". */
     private static final Pattern MINE_HERE = Pattern.compile("\\s+(?:here|over here|in the box|in this box|in the field|in this field|yaha|yahan|yahaan|idhar|isme|is mein|box mein|box me)$");
     /** Two details at once ("my name and number"): never typed as words, and not one detail either. */
-    private static final Pattern MINE_TWO = Pattern.compile("^(?:my|mera|meri|mere)\\s+\\S+(?:\\s+\\S+)?\\s+(?:and|aur|or|&)\\s+.*");
+    private static final Pattern MINE_TWO = Pattern.compile("^((?:my|mera|meri|mere)\\s+\\S+(?:\\s+\\S+)?)\\s+(?:and|aur|or|&)\\s+.*");
     /** A question for the AI that ends in a tap word: "should i tap", "what button do i press", "where do i click". Not a tap. */
     private static final Pattern ASKING = Pattern.compile("^(?:what|which|where|how|why|when|who|whom|whose|kya|kaise|kaisa|kahan|kaha|kidhar|kaun|kaunsa|konsa|kyun|kyu|kab|kis|kisko|kisse)\\s(?!it\\s+says).*"
             + "|^(?:should|shall|can|could|do|does|did|will|would|may|must)\\s+(?:i|we|you)\\b.*|.*\\s(?:i|we|karu|karun|karoon|kare|karein|karen)$");
@@ -139,7 +139,7 @@ final class Reword8 {
         if (type == VoiceCommand.Type.UNKNOWN) {
             if ((m = SLIP.matcher(t)).matches() && !(t.matches("(?:top|tip|tup)\\s.*") && m.group(1).matches("(?:the|of|a|an|my|your|this|that)\\s.*")) && !ASKING.matcher(m.group(1)).matches()) return tapLike("tap on " + m.group(1)); // "top on the list" is no tap
             if ((m = WRITE.matcher(t)).matches() && mine(m.group(1)) != null) return typed(m.group(1)); // "write my email": the remembered one
-            if (m.matches() && MINE_TWO.matcher(m.group(1)).matches()) return null;
+            if (m.matches() && two(m.group(1))) return null;
             if (m.matches() && !NOT_TYPED.matcher(m.group(1)).find() && !TO_SOMEONE.matcher(m.group(1)).find() && m.group(1).split(" ").length <= 12) return typed(m.group(1));
         }
         if ((m = VERB_FIRST.matcher(t)).matches()) return target(m.group(1), true, c);
@@ -239,8 +239,16 @@ final class Reword8 {
         if (m.matches()) w = m.group(1).trim();
         String own = mine(w);
         if (own != null) w = own;
-        else if (MINE_HI.matcher(MINE_HERE.matcher(w).replaceFirst("")).matches() || MINE_TWO.matcher(w).matches()) return null; // "mera pin code": nothing remembered can be typed for it
+        else if (MINE_HI.matcher(MINE_HERE.matcher(w).replaceFirst("")).matches() || two(w)) return null; // "mera pin code": nothing remembered can be typed for it
         return w.isEmpty() ? null : new VoiceCommand(VoiceCommand.Type.TYPE, "", w);
+    }
+
+    /** "my name and number": two of the owner's details. Not "my mom and dad are coming", which is just words to type. */
+    static boolean two(String words) {
+        Matcher m = MINE_TWO.matcher(words == null ? "" : words.trim());
+        if (!m.matches()) return false;
+        String first = m.group(1);
+        return mine(first) != null || mine(first.replaceFirst("\\s+\\S+$", "")) != null;
     }
 
     /**
