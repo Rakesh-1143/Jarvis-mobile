@@ -14,4 +14,13 @@ final class SearchHop {
         if (before == null || before.equals(now)) return true;
         return tapped && now != null && !nowIsAiChat;
     }
+
+    /**
+     * Whether the focused box counts as the search box without looking like one (just after tapping the search
+     * button). Only in the same app: after a hop to another app (or the owner switching apps meanwhile), a focused box
+     * there may be a chat's message box, where Enter sends; there only a box marked as a search box is typed into.
+     */
+    static boolean focusedCounts(String before, String now, boolean tapped) {
+        return tapped && (before == null || before.equals(now));
+    }
 }

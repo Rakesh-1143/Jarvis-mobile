@@ -130,7 +130,7 @@ final class ScreenAgent implements VoiceBus.Handler {
     }
 
     /** True when the agent can run a job now (Jarvis control on, Gemini key saved, online). */
-    static boolean ready(Context c) { return WhatsAppSender.running() && GeminiClient.hasKey(c) && GeminiClient.online(c); }
+    static boolean ready(Context c) { return WhatsAppSender.running() && AgentCall.canAsk(c); }
 
     // ---------- numbers on screen ----------
 
@@ -319,7 +319,7 @@ final class ScreenAgent implements VoiceBus.Handler {
         WhatsAppSender s = WhatsAppSender.service();
         if (s == null) { turn.say("Boss, turn on Jarvis control in Jarvis setup first."); return; }
         if (locked(s)) { turn.say("Boss, please unlock your phone first."); return; }
-        if (!GeminiClient.hasKey(s) || !GeminiClient.online(s)) {
+        if (!AgentCall.canAsk(s)) {
             List<ScreenSteps.Step> steps = guide || dry ? null : ScreenSteps.parse(goal);
             if (steps != null) { runChain(goal, steps, turn); return; }
             turn.say(!GeminiClient.hasKey(s) ? "Boss, for jobs with many steps I need your AI key (Gemini, ChatGPT, Claude, Grok or another). You can still say show numbers."

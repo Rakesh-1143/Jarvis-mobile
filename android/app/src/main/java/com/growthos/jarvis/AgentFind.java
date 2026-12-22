@@ -39,6 +39,20 @@ final class AgentFind {
         return t.length() > 60 ? t.substring(0, 60) : t;
     }
 
+    /**
+     * Every number in the words looked for is a whole number in the label too. Without it "Chat row 60" matched
+     * "Chat row 6" (close spelling), so find stopped at row 6 as "already on this screen", and "item 1" took "item 12".
+     * Both are normalized (AppMatcher.norm: lower case, words split by spaces).
+     */
+    static boolean numbersAgree(String label, String query) {
+        if (query == null || label == null) return true;
+        java.util.regex.Matcher m = DIGITS.matcher(query);
+        while (m.find()) if (!java.util.regex.Pattern.compile("(?<![0-9])" + m.group() + "(?![0-9])").matcher(label).find()) return false;
+        return true;
+    }
+
+    private static final java.util.regex.Pattern DIGITS = java.util.regex.Pattern.compile("[0-9]+");
+
     /** The note for the next step once the search ends. */
     static String note(int outcome, String words, String label, int scrolls) {
         String times = scrolls == 1 ? "once" : scrolls + " times";

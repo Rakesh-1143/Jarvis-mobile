@@ -27,7 +27,7 @@ final class AgentScreen {
             int best = -1, bestScore = 0;
             for (int i = 0; i < labels.size(); i++) {
                 String l = AppMatcher.norm(labels.get(i));
-                if (l.isEmpty()) continue;
+                if (l.isEmpty() || !AgentFind.numbersAgree(l, q)) continue; // "Chat row 60" is never "Chat row 6"
                 int sc = l.equals(q) ? 100 : l.startsWith(q) ? 80 : (" " + l + " ").contains(" " + q + " ") ? 60
                         : AppMatcher.similarity(l.replace(" ", ""), q.replace(" ", "")) >= 0.8 ? 50 : 0;
                 if (sc > bestScore) { bestScore = sc; best = i; }

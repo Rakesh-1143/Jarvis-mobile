@@ -254,9 +254,15 @@ final class ScreenSettle {
         if (n == null || depth > 40 || count[0] >= MAX_NODES) return;
         count[0]++;
         n.getBoundsInScreen(r);
-        h[0] = 31 * h[0] + mix(n.getClassName(), n.isPassword() ? null : n.getText(), n.getContentDescription(), r);
+        h[0] = 31 * h[0] + mix(n.getClassName(), n.isPassword() ? null : n.getText(), n.getContentDescription(), r) + state(n.isCheckable(), n.isChecked(), n.isSelected());
         for (int i = 0; i < n.getChildCount() && count[0] < MAX_NODES; i++) walk(n.getChild(i), h, count, depth + 1, r);
     }
+
+    /**
+     * A switch flipped or a tab selected changes no words or places, but it is a change: without it a tap on "Dark theme"
+     * or "Wi-Fi" read as "changed nothing", so the AI tried again and flipped it back (and the wait ran to its longest).
+     */
+    static int state(boolean checkable, boolean checked, boolean selected) { return (checkable ? (checked ? 2 : 1) : 0) * 7 + (selected ? 3 : 0); }
 
     /** Password boxes count by place only, never by what is typed in them. */
     static int mix(CharSequence cls, CharSequence text, CharSequence desc, Rect r) {

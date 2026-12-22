@@ -105,6 +105,37 @@ run_tests SpokenCommandsOnPhoneTest
 grep -oE "jarvis-e2e=(PASS|FAIL|SKIP) .*" "$OUT/SpokenCommandsOnPhoneTest.txt" | sed 's/jarvis-e2e=/  /' | tee -a "$OUT/summary.txt" || true
 adb shell input keyevent KEYCODE_HOME
 
+echo "== More real apps by voice: Chrome, Phone, Contacts, Messages, dark mode, Bluetooth, brightness, volume, ringer, torch =="
+run_tests RealAppsOnPhoneTest
+grep -oE "jarvis-e2e=(PASS|FAIL|SKIP) .*" "$OUT/RealAppsOnPhoneTest.txt" | sed 's/jarvis-e2e=/  /' | tee -a "$OUT/summary.txt" || true
+# How long each spoken command took: to the first visible sign, to the job being done, and the whole turn (ms).
+{
+  echo "### Spoken commands: time to first sign and to done (ms)"
+  echo
+  echo "| Command | First sign | What | Done | Turn |"
+  echo "|---|---:|---|---:|---:|"
+  grep -ohE "jarvis-e2e=jarvis-time=.*" "$OUT/RealAppsOnPhoneTest.txt" | sed 's/^jarvis-e2e=jarvis-time=//' \
+    | awk -F'|' '{printf "| %s | %s | %s | %s | %s |\n", $1, $2, $3, $4, $5}'
+} > "$OUT/timings.md"
+cat "$OUT/timings.md"
+[ -n "${GITHUB_STEP_SUMMARY:-}" ] && cat "$OUT/timings.md" >> "$GITHUB_STEP_SUMMARY"
+adb shell input keyevent KEYCODE_HOME
+
+echo "== The screen agent end to end with a scripted AI: Settings dark theme, Clock alarm, Chrome search, menu, find, a dead button, Pay now =="
+run_tests AgentOnPhoneTest
+grep -oE "jarvis-e2e=(PASS|FAIL|SKIP) .*" "$OUT/AgentOnPhoneTest.txt" | sed 's/jarvis-e2e=/  /' | tee -a "$OUT/summary.txt" || true
+{
+  echo "### Screen agent steps (scripted AI): ms since the AI's last reply = acting, waiting for the screen and looking again"
+  echo
+  echo "| Job | Step | ms | Screen | Last result | Reply |"
+  echo "|---|---:|---:|---|---|---|"
+  grep -ohE "jarvis-agent=.*" "$OUT/AgentOnPhoneTest.txt" | sed 's/^jarvis-agent=//' \
+    | awk -F'|' '{printf "| %s | %s | %s | %s | %s | %s |\n", $1, $2, $3, $4, $5, $6}'
+} > "$OUT/agent-steps.md"
+cat "$OUT/agent-steps.md"
+[ -n "${GITHUB_STEP_SUMMARY:-}" ] && cat "$OUT/agent-steps.md" >> "$GITHUB_STEP_SUMMARY"
+adb shell input keyevent KEYCODE_HOME
+
 echo "== Screen time for one app and data used today (usage access allowed by the test) =="
 run_tests ScreenTimeOnPhoneTest
 adb shell input keyevent KEYCODE_HOME

@@ -5,13 +5,21 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
- * Hooks for the phone tests only; both stay null in the app, so nothing changes there. said hears each text
+ * Hooks for the phone tests only; all stay null in the app, so nothing changes there. said hears each text
  * {@link WakeWordService#say} is about to speak; answer, when it gives words, is the owner's spoken reply the next
  * time Jarvis listens (instead of the microphone), so a test can answer "yes" to "Send it?".
  */
 final class TestHooks {
     static volatile Consumer<String> said;
     static volatile Supplier<List<String>> answer;
+    /**
+     * The screen agent's AI, replaced by a scripted one in phone tests (CI has no AI key): given the step's rules and
+     * words (the job, the steps so far and the screen), it returns the reply JSON. Null in the app: AgentCall asks the
+     * real AI. No app code ever sets it (TestHooksTest checks).
+     */
+    static volatile AgentAi agentAi;
+
+    interface AgentAi { String reply(String system, String prompt); }
 
     private TestHooks() { }
 

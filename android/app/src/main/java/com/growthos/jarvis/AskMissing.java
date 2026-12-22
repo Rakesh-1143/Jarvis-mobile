@@ -53,6 +53,7 @@ final class AskMissing {
     /** The command that is missing its time, or null when the sentence is not such a bare command. */
     static Kind bare(String heard) {
         if (heard == null) return null;
+        if (TeluguScript.has(heard)) heard = TeluguScript.latin(heard); // "అలారం పెట్టు" is "alarm pettu"
         String t = clean(heard);
         if (t.isEmpty()) return null;
         if (ALARM.matcher(t).matches()) return Kind.ALARM;
