@@ -14,7 +14,7 @@ import java.util.function.Consumer;
  * centre, or, when it has no place on screen, a click on the next clickable parent up.
  *
  * Safety: never retried after a step that asked first or reads like send, pay, delete (a second "Send" could send twice),
- * never on switches and check boxes (the fingerprint can't see them flip, so a retry would flip them back) or text boxes,
+ * never on switches and check boxes (a flip may come late or not show, and a retry would flip them back) or text boxes,
  * never on buttons a second press undoes or doubles (like, follow, play, add to cart: repeatSafe), never when the screen
  * changes at one late look (a slow app), never on a long press, and the finger tap is never made over a money or password app.
  */

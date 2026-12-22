@@ -10,7 +10,7 @@ import org.junit.Test;
 
 /** The phone-test hooks do nothing in the app (both null), and hand over what Jarvis says when a test listens. */
 public class TestHooksTest {
-    @After public void clear() { TestHooks.said = null; TestHooks.answer = null; }
+    @After public void clear() { TestHooks.said = null; TestHooks.answer = null; TestHooks.agentAi = null; }
 
     @Test public void nothingHappensWithoutATest() {
         TestHooks.heard("Alarm set for 7:00 AM, Boss."); // no listener: no crash, nothing kept
@@ -24,6 +24,33 @@ public class TestHooksTest {
         TestHooks.heard(null);
         assertEquals(1, got.size());
         assertEquals("Tap Send, Boss?", got.get(0));
+    }
+
+    /** The scripted screen-agent AI is for phone tests only: no app code may ever set it (it would skip the real AI). */
+    @Test public void noAppCodeSetsTheScriptedAi() throws java.io.IOException {
+        java.io.File dir = new java.io.File("src/main/java/com/growthos/jarvis");
+        java.io.File[] files = dir.listFiles((d, n) -> n.endsWith(".java"));
+        org.junit.Assert.assertNotNull("run from android/app", files);
+        java.util.regex.Pattern set = java.util.regex.Pattern.compile("agentAi\\s*=[^=]");
+        List<String> bad = new ArrayList<>();
+        for (java.io.File f : files) {
+            String src = new String(java.nio.file.Files.readAllBytes(f.toPath()), java.nio.charset.StandardCharsets.UTF_8);
+            if (set.matcher(src).find()) bad.add(f.getName());
+        }
+        assertEquals("app code sets TestHooks.agentAi: " + bad, 0, bad.size());
+        assertFalse(TestHooks.agentAi != null);
+    }
+
+    @Test public void theScriptedAiStreamsItsReplyAndHandsTheFirstStepEarly() {
+        TestHooks.agentAi = (system, prompt) -> prompt.contains("Search") ? "{\"action\":\"tap\",\"id\":2,\"sensitive\":false,\"then\":[{\"action\":\"type\",\"id\":3,\"text\":\"jarvis\",\"sensitive\":false}]}" : null;
+        List<String> early = new ArrayList<>();
+        String all = AgentCall.step(null, "rules", "[2] button \"Search\"", null, early::add, null);
+        assertEquals(1, early.size());
+        org.junit.Assert.assertTrue(early.get(0).contains("\"id\":2"));
+        org.junit.Assert.assertTrue(all.contains("jarvis"));
+        assertEquals(null, AgentCall.step(null, "rules", "nothing", null, early::add, null)); // the scripted AI gave no reply
+        assertEquals(GeminiClient.Problem.BUSY, GeminiClient.lastProblem);
+        org.junit.Assert.assertTrue(AgentCall.canAsk(null));
     }
 
     @Test public void noAnswerMeansTheMicrophoneListens() {
