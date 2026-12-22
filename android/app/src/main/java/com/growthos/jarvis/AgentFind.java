@@ -42,16 +42,60 @@ final class AgentFind {
     /**
      * Every number in the words looked for is a whole number in the label too. Without it "Chat row 60" matched
      * "Chat row 6" (close spelling), so find stopped at row 6 as "already on this screen", and "item 1" took "item 12".
-     * Both are normalized (AppMatcher.norm: lower case, words split by spaces).
+     * Both are normalized (AppMatcher.norm: lower case, words split by spaces). Numbers compare by value ("9 05" is
+     * "09 05"), a price may be written with or without its separators ("1299" is "1 299", "1 29 999"), a label's
+     * number word counts ("item one" for "item 1"), and a one-letter suffix is part of the number ("row 6" is not
+     * "row 6a"; "6 am", "1st" and "6am" still count as 6).
      */
     static boolean numbersAgree(String label, String query) {
         if (query == null || label == null) return true;
-        java.util.regex.Matcher m = DIGITS.matcher(query);
-        while (m.find()) if (!java.util.regex.Pattern.compile("(?<![0-9])" + m.group() + "(?![0-9])").matcher(label).find()) return false;
-        return true;
+        java.util.List<String> raw = new java.util.ArrayList<>(), joined = new java.util.ArrayList<>();
+        numbers(query, raw, joined);
+        if (raw.isEmpty()) return true;
+        java.util.List<String> lr = new java.util.ArrayList<>(), lj = new java.util.ArrayList<>();
+        numbers(label, lr, lj);
+        java.util.Set<String> have = new java.util.HashSet<>(lr);
+        have.addAll(lj);
+        for (String w : label.split(" ")) { int v = WORDS.indexOf(w); if (v >= 0) have.add(String.valueOf(v)); }
+        return have.containsAll(raw) || (!joined.isEmpty() && have.containsAll(joined));
     }
 
-    private static final java.util.regex.Pattern DIGITS = java.util.regex.Pattern.compile("[0-9]+");
+    private static final java.util.regex.Pattern DIGITS = java.util.regex.Pattern.compile("(?<![0-9])([0-9]+)([a-z]*)");
+    private static final java.util.List<String> WORDS = java.util.Arrays.asList("zero", "one", "two", "three", "four", "five", "six",
+            "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty");
+
+    /**
+     * The numbers in normalized text: raw gets each one (by value, with a one-letter suffix kept), joined the same list
+     * with a written-out price or count put back together ("1 299" and "1 29 999" are one number each).
+     */
+    static void numbers(String text, java.util.List<String> raw, java.util.List<String> joined) {
+        java.util.regex.Matcher m = DIGITS.matcher(text);
+        java.util.List<String> digits = new java.util.ArrayList<>();
+        java.util.List<Integer> starts = new java.util.ArrayList<>(), ends = new java.util.ArrayList<>();
+        java.util.List<Boolean> plain = new java.util.ArrayList<>();
+        while (m.find()) {
+            String d = m.group(1), suffix = m.group(2);
+            String v = d.replaceFirst("^0+(?=[0-9])", "") + (suffix.length() == 1 ? suffix : "");
+            raw.add(v);
+            digits.add(d); starts.add(m.start()); ends.add(m.end()); plain.add(suffix.isEmpty());
+        }
+        boolean any = false;
+        for (int i = 0; i < digits.size(); ) {
+            int j = i; // a run: "1 29 999" (1 to 3 digits, then groups of 2 or 3 split by one space, the last of 3)
+            while (j + 1 < digits.size() && plain.get(j) && starts.get(j + 1) == ends.get(j) + 1 && text.charAt(ends.get(j)) == ' '
+                    && digits.get(i).length() <= 3 && (digits.get(j + 1).length() == 3 || digits.get(j + 1).length() == 2)) j++;
+            while (j > i && digits.get(j).length() != 3) j--;
+            if (j > i) {
+                StringBuilder b = new StringBuilder();
+                for (int k = i; k <= j; k++) b.append(digits.get(k));
+                String last = raw.get(j);
+                joined.add(b.toString().replaceFirst("^0+(?=[0-9])", "") + (last.matches(".*[a-z]") ? last.substring(last.length() - 1) : ""));
+                any = true;
+                i = j + 1;
+            } else { joined.add(raw.get(i)); i++; }
+        }
+        if (!any) joined.clear();
+    }
 
     /** The note for the next step once the search ends. */
     static String note(int outcome, String words, String label, int scrolls) {
