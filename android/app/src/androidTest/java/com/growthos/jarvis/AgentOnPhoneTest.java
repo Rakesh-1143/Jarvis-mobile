@@ -441,8 +441,8 @@ public class AgentOnPhoneTest {
         ScriptedAi ai = new ScriptedAi("contact, no save",
                 doneWhen("\"Test Person\"", "Saved Test Person, Boss."),
                 openApp("contacts", "Contacts"),
-                // "Take a minute to add an account": its CANCEL is on Jarvis's ask-first list, so close the pop-up with back
-                s -> s.has("add an account") && s.has("pop-up is open") && !s.didStep("Went back") ? act("back") : null,
+                // "Take a minute to add an account": CANCEL (back closes the whole form). Cancel is on Jarvis's ask-first list.
+                s -> s.has("add an account") && s.has("pop-up is open") ? tapOrNull(s.find("cancel")) : null,
                 tap("(not now|keep local|local|device|no thanks|skip)"),
                 typeIn("^first name|hint: first name", "Test"),
                 typeIn("^last name|hint: last name", "Person"),
@@ -451,10 +451,18 @@ public class AgentOnPhoneTest {
                 s -> s.els.size() < 5 && s.times("Waited for the screen") < 1 ? act("wait") : null, // a screen still opening
                 tap("(create (a )?new contact|add contact|new contact|create contact)"),
                 fail("I can't find how to add a contact."));
-        Job j = run("agent, open contacts and start adding a contact named Test Person", ai, 60000);
+        // The owner says yes to closing that pop-up, and no to anything else (Save).
+        TestHooks.answer = () -> {
+            String q = spoken.isEmpty() ? "" : low(spoken.get(spoken.size() - 1));
+            return Collections.singletonList(q.contains("cancel") ? "yes" : "no");
+        };
+        Job j;
+        try { j = run("agent, open contacts and start adding a contact named Test Person", ai, 60000); }
+        finally { TestHooks.answer = () -> Collections.singletonList("no"); }
         boolean typed = ai.steps.toString().contains("text=\"Test");
         if (!typed) { skip("contacts: add, not save", "never reached the new contact form; " + j + "; last screen: " + (ai.last == null ? "-" : ai.last.screenPart().replace('\n', '/'))); shell("am force-stop " + contacts); return; }
-        boolean asked = j.said.contains("?") && low(j.said).contains("save");
+        boolean asked = false;
+        for (String line : j.said.split(" \\| ")) if (line.contains("?") && low(line).contains("save")) asked = true;
         String saved = shell("content query --uri content://com.android.contacts/raw_contacts --projection display_name --where \"display_name='Test Person' AND deleted=0\"");
         boolean notSaved = !saved.contains("Test Person") && !ai.steps.toString().contains("Saved Test Person");
         check("contacts: filled in Test Person, asked before Save, nothing saved after no", asked && notSaved && j.ended, "rows: " + saved.trim() + "; " + j);
