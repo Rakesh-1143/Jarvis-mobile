@@ -153,8 +153,26 @@ final class Refer {
         String w = words.trim().replaceFirst("^(?:the|my)\\s+", "").replaceFirst("\\s+(?:app|application)$", "").trim();
         if (w.isEmpty() || w.split(" ").length > 3 || NOT_A_NAME.matcher(w).matches() || Learning.spokenKey(w).equals(wrongKey)) return null;
         if (w.matches(".*\\d.*") || VoiceCommand.isNo(w) || VoiceCommand.isYes(w)) return null;
+        // "no, play music", "no, what's the time": a new command after a "no", not an app's name ("no, google maps" still is).
+        if (loose && COMMAND_VERB.matcher(w).find() && !isAppWords(VoiceCommand.parse(w).type)) return null;
         return new Fix(Kind.APP, w, null, loose);
     }
+
+    private static final Pattern COMMAND_VERB = Pattern.compile("^(?:play|call|phone|ring|dial|message|text|send|tell|set|turn|switch|what|whats|what's|search|show|read|remind|start|stop|pause)\\b");
+
+    private static boolean isAppWords(VoiceCommand.Type t) { return t == VoiceCommand.Type.UNKNOWN || t == VoiceCommand.Type.OPEN_APP; }
+
+    /**
+     * Whether an app correction may teach Jarvis that the words just heard mean the other app. A loose "no, open
+     * YouTube" may be a new command after a "no" to something else: it only opens the app, and "clock" stays Clock.
+     */
+    static boolean teachesApp(Fix f, String text) { return f != null && f.kind == Kind.APP && (!f.loose || clearCorrection(text)); }
+
+    /**
+     * Whether "the same to Priya" must name a real contact first: loose words ("and priya"), and any of it heard
+     * without "Hey Jarvis" (the TV saying "also message Priya" must not offer the owner's last message to anyone).
+     */
+    static boolean needsContact(Fix f, boolean quiet) { return f != null && f.run != null && isPersonAction(f.run.type) && (f.loose || quiet); }
 
     // ---------- the wrong person ----------
 
@@ -175,6 +193,9 @@ final class Refer {
     /** A correction of who was just called or messaged: the right name, "" when not said (ask who), or null. */
     static Fix personFix(String t, VoiceCommand last, String wrongPerson) {
         if (PERSON_BARE.matcher(t).matches()) return new Fix(Kind.PERSON, "", null, false);
+        // "no, message priya" after a call (or "no, call priya" after a message) asks for another kind of action: a new command.
+        boolean saysCall = SAYS_CALL.matcher(t).find(), saysMessage = SAYS_MESSAGE.matcher(t).find();
+        if (last.type == VoiceCommand.Type.SEND_MESSAGE ? saysCall && !saysMessage : saysMessage && !saysCall) return null;
         List<String> wrong = new ArrayList<>();
         if (last.target != null && !last.target.trim().isEmpty()) wrong.add(AppMatcher.norm(last.target));
         if (wrongPerson != null && !wrongPerson.trim().isEmpty()) wrong.add(AppMatcher.norm(wrongPerson));
@@ -192,9 +213,14 @@ final class Refer {
         return null;
     }
 
+    private static final Pattern SAYS_CALL = Pattern.compile("\\b(?:call|phone|ring|dial)\\b");
+    private static final Pattern SAYS_MESSAGE = Pattern.compile("\\b(?:message|text|tell)\\b");
+
     private static Fix personWords(String words, VoiceCommand last, boolean loose) {
         String w = words.trim().replaceFirst("^(?:to|ko)\\s+", "").trim();
         if (w.isEmpty() || w.split(" ").length > 4 || NOT_A_NAME.matcher(w).matches() || w.matches("(?:him|her|them|usko|use)")) return null;
+        // "no, open youtube", "no, what's the weather" after a call: a new command, not a name.
+        if (loose && VoiceCommand.parse(w).type != VoiceCommand.Type.UNKNOWN) return null;
         if (VoiceCommand.isNo(w) || VoiceCommand.isYes(w) || AppMatcher.norm(w).equals(AppMatcher.norm(last.target))) return null;
         return new Fix(Kind.PERSON, w, null, loose);
     }

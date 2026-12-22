@@ -69,6 +69,9 @@ final class FixLast {
         return who;
     }
 
+    /** "Forget what you learned": the contacts the owner said they meant go too (kept apart from Learning). */
+    static void forgetNames(Context c) { WakeWordService.prefs(c).edit().remove(KEY_NAMES).apply(); }
+
     static VoiceCommand preferred(Context c, VoiceCommand m) {
         String who = preferredName(c, m.target);
         return who.equals(m.target) ? m : new VoiceCommand(m.type, who, m.message);
@@ -92,15 +95,16 @@ final class FixLast {
         switch (f.kind) {
             case APP: {
                 if (f.loose && AppMatcher.match(f.words, s.launcherApps()) == null) return false;
-                s.remember(text, "correction of the app just opened" + (f.words.isEmpty() ? "" : ": " + f.words));
+                boolean teach = Refer.teachesApp(f, text); // a loose "no, open YouTube" only opens it: nothing learned
+                s.remember(text, (teach ? "correction of the app just opened" : "opened after a no") + (f.words.isEmpty() ? "" : ": " + f.words));
                 s.session.touch(now);
-                s.commands.execute(text, new VoiceCommand(VoiceCommand.Type.CORRECT, f.words), Collections.singletonList(text), null, false);
+                s.commands.execute(text, new VoiceCommand(teach ? VoiceCommand.Type.CORRECT : VoiceCommand.Type.OPEN_APP, f.words), Collections.singletonList(text), null, false);
                 return true;
             }
             case PERSON: return person(text, last, f.words, f.loose);
             default: {
                 VoiceCommand run = f.run;
-                if (Refer.isPersonAction(run.type) && f.loose && !isContact(run.target)) return false;
+                if (Refer.needsContact(f, s.sessionListen) && !isContact(run.target)) return false;
                 s.remember(text, "about the last " + last.type + ": " + run.type + " " + run.target);
                 s.session.touch(now);
                 s.commands.execute(text, run, Collections.singletonList(text), null, true);

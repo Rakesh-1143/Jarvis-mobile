@@ -278,7 +278,7 @@ final class OrganizerCommands {
             case RESET_LEARNING: {
                 s.say("Forget everything you taught me, like app names and screen jobs, Boss?", () -> s.listen(r -> {
                     boolean yes = false; for (String g : r) if (g != null && VoiceCommand.isYes(g)) { yes = true; break; }
-                    if (yes) { Learning.clear(s); s.lastOpenSpoken = ""; s.remember(heard, "learning cleared"); s.say("Done, Boss. I've reset what I learned.", s::endInteraction); }
+                    if (yes) { Learning.clear(s); FixLast.forgetNames(s); s.lastOpenSpoken = ""; s.remember(heard, "learning cleared"); s.say("Done, Boss. I've reset what I learned.", s::endInteraction); }
                     else { s.remember(heard, "learning kept"); s.say("Okay Boss, I'll keep it.", s::endInteraction); }
                 }));
                 return;
