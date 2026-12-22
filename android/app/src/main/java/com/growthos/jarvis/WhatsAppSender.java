@@ -474,7 +474,7 @@ public final class WhatsAppSender extends AccessibilityService {
         String pkg = root.getPackageName().toString();
         if (!SearchHop.keepGoing(pkg0, pkg, tapped, AI_CHAT.matcher(pkg).matches())) { done.accept("none"); return; } // the app closed or changed (its search may open in another app: SearchHop)
         if (AI_CHAT.matcher(pkg).matches()) { askAi(s, root, query, done); return; }
-        AccessibilityNodeInfo box = searchBox(root, tapped);
+        AccessibilityNodeInfo box = searchBox(root, SearchHop.focusedCounts(pkg0, pkg, tapped)); // in another app only a real search box
         if (box != null) {
             boolean ok = setText(box, query);
             boolean enter = !LIVE_RESULTS.matcher(pkg).matches();
