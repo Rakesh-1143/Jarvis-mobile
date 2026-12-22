@@ -67,6 +67,8 @@ final class Speech {
      * to 4 s in all, checked every 100 ms so the first reply starts at most a tenth of a second after the voice is ready.
      */
     static final int READY_TRIES = 40, READY_STEP_MS = 100;
+    /** The phone voice finished loading with an error (no speech engine, or a broken one): no reply waits the 4 s for it. */
+    volatile boolean voiceBroken;
 
     void phoneVoice(String text) { phoneVoice(text, ++generation, 0, s.afterSpeech); }
 
@@ -75,7 +77,7 @@ final class Speech {
         if (text == null) { s.main.post(this::speechFinished); return; }
         if (!s.ttsReady || s.tts == null) {
             // The first reply can come before the phone voice is ready: wait for it instead of dropping the reply.
-            if (tries < READY_TRIES && !s.stopping) { s.main.postDelayed(() -> phoneVoice(text, gen, tries + 1, then), READY_STEP_MS); return; }
+            if (tries < READY_TRIES && !s.stopping && !voiceBroken) { s.main.postDelayed(() -> phoneVoice(text, gen, tries + 1, then), READY_STEP_MS); return; }
             s.remember("", "couldn't speak: the phone's text-to-speech voice isn't working");
             s.main.post(this::speechFinished);
             return;

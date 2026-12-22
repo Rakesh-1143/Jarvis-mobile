@@ -100,33 +100,57 @@ final class Toggles {
     private static Handler main;
     private static synchronized Handler main() { if (main == null) main = new Handler(Looper.getMainLooper()); return main; }
 
+    /**
+     * Looks at the page from FIRST_LOOK_MS on, every LOOK_MS, instead of once after a fixed 1.2 s: the switch is tapped as
+     * soon as it shows the same state twice and STEADY_MS have passed (a page may fill in a switch's state a moment late),
+     * at GIVE_UP_MS at the latest (the old 1.2 s + 3 × 0.9 s). After the tap, back as soon as the switch shows the new
+     * state (at most AFTER_TAP_MS, the old fixed wait).
+     */
+    static final long FIRST_LOOK_MS = 300, LOOK_MS = 150, STEADY_MS = 450, GIVE_UP_MS = 3900, AFTER_TAP_MS = 700, TAP_POLL_MS = 100;
+    static final int WAIT = 0, ACT = 1, GIVE_UP = 2;
+
+    /** One look at the page: elapsed since it was opened, the switch's state now and at the last look (null = not seen). Pure (unit-tested). */
+    static int look(long elapsed, Boolean now, Boolean last) {
+        if (now != null && (now.equals(last) && elapsed >= STEADY_MS || elapsed >= GIVE_UP_MS)) return ACT;
+        return elapsed >= GIVE_UP_MS ? GIVE_UP : WAIT;
+    }
+
     /** Opens the page, then taps the switch. Calls done with what to say. */
     static void flip(Context c, String setting, boolean on, java.util.function.Consumer<String> done) {
         AppOpener.open(c, page(setting));
-        tryFlip(setting, on, 0, done);
-    }
-
-    private static void tryFlip(String setting, boolean on, int attempt, java.util.function.Consumer<String> done) {
-        main().postDelayed(() -> {
-            AccessibilityNodeInfo root = WhatsAppSender.controlRoot();
-            String pkg = root == null || root.getPackageName() == null ? "" : root.getPackageName().toString();
-            // Only ever inside a Settings app: if the page didn't open, tap nothing.
-            if (!pkg.contains("settings")) {
-                if (attempt < 3) { tryFlip(setting, on, attempt + 1, done); return; }
-                done.accept("Boss, I opened " + spoken(setting) + " settings. Please tap the switch.");
-                return;
+        long opened = android.os.SystemClock.elapsedRealtime();
+        main().postDelayed(new Runnable() {
+            Boolean last;
+            @Override public void run() {
+                long elapsed = android.os.SystemClock.elapsedRealtime() - opened;
+                AccessibilityNodeInfo root = WhatsAppSender.controlRoot();
+                String pkg = root == null || root.getPackageName() == null ? "" : root.getPackageName().toString();
+                // Only ever inside a Settings app: if the page didn't open, tap nothing.
+                AccessibilityNodeInfo sw = pkg.contains("settings") ? findSwitch(root, setting) : null;
+                Boolean now = sw == null ? null : sw.isChecked();
+                int d = look(elapsed, now, last);
+                last = now;
+                if (d == WAIT) { main().postDelayed(this, LOOK_MS); return; }
+                if (d == GIVE_UP) {
+                    done.accept(pkg.contains("settings") ? "Boss, I opened " + spoken(setting) + " settings but couldn't find the switch. Please tap it."
+                            : "Boss, I opened " + spoken(setting) + " settings. Please tap the switch.");
+                    return;
+                }
+                String state = on ? "on" : "off";
+                if (sw.isChecked() == on) { back(); done.accept(spoken(setting) + " is already " + state + ", Boss."); return; }
+                if (!WhatsAppSender.clickNode(sw)) { done.accept("Boss, I couldn't tap the " + spoken(setting) + " switch. Please tap it."); return; }
+                long tapped = android.os.SystemClock.elapsedRealtime();
+                main().postDelayed(new Runnable() {
+                    @Override public void run() {
+                        long t = android.os.SystemClock.elapsedRealtime() - tapped;
+                        boolean shows = sw.refresh() && sw.isChecked() == on;
+                        if (!shows && t < AFTER_TAP_MS) { main().postDelayed(this, TAP_POLL_MS); return; }
+                        back();
+                        done.accept(spoken(setting) + " is " + state + ", Boss.");
+                    }
+                }, TAP_POLL_MS);
             }
-            AccessibilityNodeInfo sw = findSwitch(root, setting);
-            if (sw == null) {
-                if (attempt < 3) { tryFlip(setting, on, attempt + 1, done); return; }
-                done.accept("Boss, I opened " + spoken(setting) + " settings but couldn't find the switch. Please tap it.");
-                return;
-            }
-            String state = on ? "on" : "off";
-            if (sw.isChecked() == on) { back(); done.accept(spoken(setting) + " is already " + state + ", Boss."); return; }
-            if (!WhatsAppSender.clickNode(sw)) { done.accept("Boss, I couldn't tap the " + spoken(setting) + " switch. Please tap it."); return; }
-            main().postDelayed(() -> { back(); done.accept(spoken(setting) + " is " + state + ", Boss."); }, 700);
-        }, attempt == 0 ? 1200 : 900);
+        }, FIRST_LOOK_MS);
     }
 
     private static void back() {

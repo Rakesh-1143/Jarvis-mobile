@@ -455,6 +455,7 @@ final class CommandRunner {
                 return;
             }
             case OPEN_APP: {
+                if (OpenWords.open(s, heard, c.target, apps == null ? s.launcherApps() : apps)) return; // "open youtube.com", "start a new message"
                 AppMatcher.App app = AppMatcher.match(c.target, apps); if (app == null && AppPlaces.open(s, heard, c.target, apps)) return;
                 for (String w : AppMatcher.takeContradicted()) if (Learning.forgetApp(s, w)) s.remember(heard, "forgot learned \"" + w + "\": that is another app's name"); // "cloud" once learned as the Clock
                 if (app == null) app = AppMatcher.tolerant(c.target, apps); // "open settigns", "open ola cabs": a speech slip, one clear app (never a money app) // "open youtube shorts", "whatsapp status"
@@ -847,7 +848,7 @@ final class CommandRunner {
                 // Named app that is not on screen: open it, give it time to load, then search inside.
                 Intent launch = s.getPackageManager().getLaunchIntentForPackage(pkg);
                 if (launch == null) { s.remember(heard, where + " cannot be opened"); s.say("Boss, " + where + " cannot be opened.", s::endInteraction); return; }
-                s.say("Opening " + where + " and searching " + query + ".", () -> { AppOpener.open(s, launch); s.main.postDelayed(inApp, 2500); });
+                s.say("Opening " + where + " and searching " + query + ".", () -> { AppOpener.open(s, launch); ScreenSettle.afterLaunch(s.main, pkg, 3000, 1000, inApp); }); // not a fixed 2.5 s
                 return;
             }
             case REPLY: {

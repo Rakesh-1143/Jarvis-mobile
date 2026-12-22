@@ -105,6 +105,22 @@ run_tests SpokenCommandsOnPhoneTest
 grep -oE "jarvis-e2e=(PASS|FAIL|SKIP) .*" "$OUT/SpokenCommandsOnPhoneTest.txt" | sed 's/jarvis-e2e=/  /' | tee -a "$OUT/summary.txt" || true
 adb shell input keyevent KEYCODE_HOME
 
+echo "== More real apps by voice: Chrome, Phone, Contacts, Messages, dark mode, Bluetooth, brightness, volume, ringer, torch =="
+run_tests RealAppsOnPhoneTest
+grep -oE "jarvis-e2e=(PASS|FAIL|SKIP) .*" "$OUT/RealAppsOnPhoneTest.txt" | sed 's/jarvis-e2e=/  /' | tee -a "$OUT/summary.txt" || true
+# How long each spoken command took: to the first visible sign, to the job being done, and the whole turn (ms).
+{
+  echo "### Spoken commands: time to first sign and to done (ms)"
+  echo
+  echo "| Command | First sign | What | Done | Turn |"
+  echo "|---|---:|---|---:|---:|"
+  grep -ohE "jarvis-e2e=jarvis-time=.*" "$OUT/RealAppsOnPhoneTest.txt" | sed 's/^jarvis-e2e=jarvis-time=//' \
+    | awk -F'|' '{printf "| %s | %s | %s | %s | %s |\n", $1, $2, $3, $4, $5}'
+} > "$OUT/timings.md"
+cat "$OUT/timings.md"
+[ -n "${GITHUB_STEP_SUMMARY:-}" ] && cat "$OUT/timings.md" >> "$GITHUB_STEP_SUMMARY"
+adb shell input keyevent KEYCODE_HOME
+
 echo "== Screen time for one app and data used today (usage access allowed by the test) =="
 run_tests ScreenTimeOnPhoneTest
 adb shell input keyevent KEYCODE_HOME

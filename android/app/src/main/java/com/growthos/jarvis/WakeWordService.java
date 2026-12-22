@@ -255,7 +255,7 @@ public final class WakeWordService extends Service {
         prefs(this).edit().putLong(KEY_STARTED_AT, System.currentTimeMillis()).putInt(KEY_START_BATTERY, batteryPercent()).remove(KEY_ERROR).apply();
         tts = new TextToSpeech(this, status -> {
             ttsReady = status == TextToSpeech.SUCCESS;
-            if (!ttsReady) return;
+            speech.voiceBroken = !ttsReady; if (!ttsReady) return; // a failed voice: replies stop waiting for it (Speech.READY_TRIES)
             int r = tts.setLanguage(new Locale("en", "IN"));
             if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) tts.setLanguage(Locale.US);
             voices.applySavedVoice();
