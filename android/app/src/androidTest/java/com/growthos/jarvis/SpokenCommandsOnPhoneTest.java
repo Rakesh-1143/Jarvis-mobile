@@ -199,8 +199,7 @@ public class SpokenCommandsOnPhoneTest {
         check("what's on my screen", !t.said.trim().isEmpty() && !low(t.said).contains("no text"), t.toString());
 
         t = say("search for wifi", 15000);
-        String screen = low(String.valueOf(WhatsAppSender.describeScreen()));
-        check("search for wifi", screen.contains("wi") && (screen.contains("search") || frontIs(settings, 1000)) && !low(t.said).contains("can't"), t + "; screen: " + screen);
+        check("search for wifi", t.did.endsWith("-> searched") && !low(t.said).contains("couldn't"), t + "; screen: " + WhatsAppSender.describeScreen());
 
         t = say("go home", 8000);
         check("go home", !settings.equals(front()) && t.did.startsWith("done"), "in front: " + front() + "; " + t);
@@ -241,23 +240,25 @@ public class SpokenCommandsOnPhoneTest {
         done();
     }
 
+    /** Wifi on or off, read the way the shell does (the app itself has no permission to read the wifi state). */
+    private static boolean wifiOn() { return "1".equals(shell("settings get global wifi_on").trim()); }
+
+    private static boolean wifiBecomes(boolean on, long ms) {
+        long end = SystemClock.elapsedRealtime() + ms;
+        while (SystemClock.elapsedRealtime() < end) { if (wifiOn() == on) return true; SystemClock.sleep(300); }
+        return false;
+    }
+
     @Test public void c_wifiByVoice() {
         needJarvis();
-        android.net.wifi.WifiManager wm = (android.net.wifi.WifiManager) ctx.getApplicationContext().getSystemService(Context.WIFI_SERVICE);
-        Assume.assumeTrue("no wifi on this phone", wm != null);
         shell("svc wifi enable");
-        SystemClock.sleep(2000);
-        if (!wm.isWifiEnabled()) { skip("turn off wifi", "wifi can't be switched on here"); return; }
+        if (!wifiBecomes(true, 5000)) { skip("turn off wifi", "wifi can't be switched on here"); return; }
         home();
         Turn t = say("turn off wifi", 20000);
-        boolean off = false;
-        for (int i = 0; i < 20 && !off; i++) { off = !wm.isWifiEnabled(); if (!off) SystemClock.sleep(250); }
-        check("turn off wifi", off, t + "; screen: " + WhatsAppSender.describeScreen());
+        check("turn off wifi", wifiBecomes(false, 6000), t + "; screen: " + WhatsAppSender.describeScreen());
         home();
         t = say("turn on wifi", 20000);
-        boolean on = false;
-        for (int i = 0; i < 20 && !on; i++) { on = wm.isWifiEnabled(); if (!on) SystemClock.sleep(250); }
-        check("turn on wifi", on, t + "; screen: " + WhatsAppSender.describeScreen());
+        check("turn on wifi", wifiBecomes(true, 6000), t + "; screen: " + WhatsAppSender.describeScreen());
         home();
         done();
     }

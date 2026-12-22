@@ -472,7 +472,7 @@ public final class WhatsAppSender extends AccessibilityService {
         AccessibilityNodeInfo root = s.appRoot();
         if (root == null || root.getPackageName() == null) { done.accept("blocked"); return; }
         String pkg = root.getPackageName().toString();
-        if (pkg0 != null && !pkg0.equals(pkg)) { done.accept("none"); return; } // the app closed or changed
+        if (!SearchHop.keepGoing(pkg0, pkg, tapped, AI_CHAT.matcher(pkg).matches())) { done.accept("none"); return; } // the app closed or changed (its search may open in another app: SearchHop)
         if (AI_CHAT.matcher(pkg).matches()) { askAi(s, root, query, done); return; }
         AccessibilityNodeInfo box = searchBox(root, tapped);
         if (box != null) {
