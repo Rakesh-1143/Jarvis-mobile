@@ -121,6 +121,12 @@ cat "$OUT/timings.md"
 [ -n "${GITHUB_STEP_SUMMARY:-}" ] && cat "$OUT/timings.md" >> "$GITHUB_STEP_SUMMARY"
 adb shell input keyevent KEYCODE_HOME
 
+echo "== Help, setup check, corrections and follow-ups, a notification read and replied to, Hindi and Telugu wifi =="
+adb shell cmd notification allow_listener $PKG/$PKG.JarvisNotifications >/dev/null 2>&1 || note "could not give notification access"
+run_tests HelpAndFollowUpsOnPhoneTest
+grep -oE "jarvis-e2e=(PASS|FAIL|SKIP) .*" "$OUT/HelpAndFollowUpsOnPhoneTest.txt" | sed 's/jarvis-e2e=/  /' | tee -a "$OUT/summary.txt" || true
+adb shell input keyevent KEYCODE_HOME
+
 echo "== The screen agent end to end with a scripted AI: Settings (dark theme, Android version), Clock, Contacts, Chrome, back and home, scrolling, a form and a password box, a dead button, Pay now =="
 run_tests AgentOnPhoneTest
 grep -oE "jarvis-e2e=(PASS|FAIL|SKIP) .*" "$OUT/AgentOnPhoneTest.txt" | sed 's/jarvis-e2e=/  /' | tee -a "$OUT/summary.txt" || true

@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Test app only (never part of Jarvis): a small screen with icon-only buttons that ScreenBasicsOnPhoneTest drives. -->
+<!-- Test app only (never part of Jarvis): a small screen with icon-only buttons that ScreenBasicsOnPhoneTest drives,
+     and a chat-like notification with a Reply box for HelpAndFollowUpsOnPhoneTest. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application>
         <activity
@@ -8,5 +9,13 @@
             android:label="Screen basics"
             android:windowSoftInputMode="adjustResize"
             android:theme="@android:style/Theme.Material.Light.NoActionBar" />
+        <activity
+            android:name="com.growthos.jarvis.ChatNotificationActivity"
+            android:exported="true"
+            android:label="Test chat"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <receiver
+            android:name="com.growthos.jarvis.ChatNotificationActivity$Reply"
+            android:exported="false" />
     </application>
 </manifest>

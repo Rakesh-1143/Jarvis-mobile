@@ -285,7 +285,11 @@ public final class JarvisNotifications extends NotificationListenerService {
             if (chat != null && !chat.equals(key)) return false; // two chats with the same name: don't guess
             if (chat == null) { chat = key; reply = a; }
         }
-        if (reply == null) return false;
+        return reply != null && sendReply(c, reply, text);
+    }
+
+    /** Types the words into the action's Reply box and sends it, as a person would in the notification. */
+    private static boolean sendReply(Context c, Notification.Action reply, String text) {
         try {
             android.app.RemoteInput[] inputs = reply.getRemoteInputs();
             Bundle words = new Bundle();
@@ -294,7 +298,48 @@ public final class JarvisNotifications extends NotificationListenerService {
             android.app.RemoteInput.addResultsToIntent(inputs, fill, words);
             reply.actionIntent.send(c, 0, fill);
             return true;
-        } catch (Exception e) { ErrorLog.ignored("JarvisNotifications.replyTo", e); return false; }
+        } catch (Exception e) { ErrorLog.ignored("JarvisNotifications.sendReply", e); return false; }
+    }
+
+    /**
+     * For "reply to Rahul saying yes" ({@link NotificationReply}): the newest notification whose title is that person
+     * (whole name) and that has a Reply box, as {key, the name as shown, the app's name}; null when there is none.
+     * Never Jarvis's own, the system's, a money or password app's, a group chat or one that looks like a code. Sends nothing.
+     */
+    static String[] replyableFrom(Context c, String who) {
+        JarvisNotifications s = instance;
+        if (s == null || who == null || who.trim().isEmpty()) return null;
+        StatusBarNotification[] all;
+        try { all = s.getActiveNotifications(); } catch (Exception e) { return null; }
+        if (all == null) return null;
+        java.util.Arrays.sort(all, (a, b) -> Long.compare(b.getPostTime(), a.getPostTime()));
+        for (StatusBarNotification n : all) {
+            String pkg = n.getPackageName();
+            if (pkg.equals(c.getPackageName()) || pkg.equals("android") || pkg.equals("com.android.systemui") || WhatsAppSender.blocked(pkg)) continue;
+            Notification no = n.getNotification();
+            if ((no.flags & Notification.FLAG_GROUP_SUMMARY) != 0 || replyAction(no) == null) continue;
+            Bundle x = no.extras;
+            if (x == null || x.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION, false)) continue;
+            String title = String.valueOf(x.getCharSequence(Notification.EXTRA_TITLE, "")).replaceAll("\\(\\d+ (?:new )?messages?\\)", "").trim();
+            CharSequence conv = x.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE);
+            if (conv != null && conv.length() > 0 && !ScheduledMessages.sameChat(conv.toString(), title)) continue; // a group
+            if (title.isEmpty() || SECRET.matcher(title + " " + x.getCharSequence(Notification.EXTRA_TEXT, "")).matches() || !AppMatcher.sentBy(who, title, "")) continue;
+            String label;
+            try { PackageManager pm = c.getPackageManager(); label = pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString(); } catch (Exception e) { label = pkg; }
+            return new String[]{n.getKey(), title, label};
+        }
+        return null;
+    }
+
+    /** Sends the words through the Reply box of the notification with this key (only after the owner said yes). */
+    static boolean replyByKey(Context c, String key, String text) {
+        JarvisNotifications s = instance;
+        if (s == null || key == null || text == null || text.trim().isEmpty()) return false;
+        StatusBarNotification[] all;
+        try { all = s.getActiveNotifications(new String[]{key}); } catch (Exception e) { return false; }
+        if (all == null || all.length == 0 || all[0] == null) return false;
+        Notification.Action a = replyAction(all[0].getNotification());
+        return a != null && sendReply(c, a, text);
     }
 
     private static Notification.Action replyAction(Notification no) {
