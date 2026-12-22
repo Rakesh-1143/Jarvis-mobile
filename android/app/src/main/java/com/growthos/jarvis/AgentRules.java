@@ -144,7 +144,7 @@ public final class AgentRules {
     /** Buttons whose tap sends, pays, buys, deletes, calls or can't be undone. Jarvis asks "Shall I?" first. */
     private static final Pattern SENSITIVE = Pattern.compile("(?i).*\\b(?:send|sent|post|publish|share|tweet|reply|submit|pay|payment|buy|purchase|order|place order|checkout|check out|proceed|book now|book|booking|request|reserve|"
             + "subscribe|donate|transfer|cancel|cancel order|return|refund|replace|delete|remove|erase|clear all|clear data|uninstall|install|reset|format|factory|block|report|unfriend|unfollow|leave group|exit group|"
-            + "call|video call|confirm|accept|agree|allow|grant|sign out|log out|logout|sign in|log in|login|password|forward|archive|discard|deactivate)\\b.*");
+            + "call|video call|join|join now|confirm|accept|agree|allow|grant|sign out|log out|logout|sign in|log in|login|password|forward|archive|discard|deactivate)\\b.*");
 
     public static boolean sensitive(String label) { return label != null && SENSITIVE.matcher(label).matches(); }
 
