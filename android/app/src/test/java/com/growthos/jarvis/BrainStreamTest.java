@@ -1,6 +1,7 @@
 package com.growthos.jarvis;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -72,5 +73,21 @@ public class BrainStreamTest {
         assertEquals(5, BrainStream.valueEnd("false,", 0));
         assertEquals(-1, BrainStream.valueEnd("fals", 0));
         assertEquals(7, BrainStream.valueEnd("[\"]\",1]}", 0));
+    }
+
+    /** An empty answer used to start "speaking" at once: Jarvis said nothing instead of "I didn't understand". */
+    @Test public void anEmptyAnswerIsReadWholeNotSpoken() {
+        LiveText spoken = new LiveText();
+        BrainStream.Watch w = new BrainStream.Watch(spoken);
+        w.add(HEAD);
+        w.add("\",\"confidence\":0.9}");
+        assertFalse("nothing to say yet: the whole reply decides", w.speaking);
+        LiveText spoken2 = new LiveText();
+        BrainStream.Watch w2 = new BrainStream.Watch(spoken2);
+        w2.add(HEAD + "  ");
+        assertFalse("spaces are not words", w2.speaking);
+        w2.add("Delhi.");
+        assertTrue(w2.speaking);
+        assertEquals("Delhi.", spoken2.text());
     }
 }

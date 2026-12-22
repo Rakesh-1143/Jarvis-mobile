@@ -103,4 +103,12 @@ public class ScreenSettleTest {
     @Test public void countStopsAtTheLimit() {
         assertEquals(0, ScreenSettle.count(null, 5));
     }
+
+    /** afterChange: a change seen late used to settle for at least half a second more, past the longest wait. */
+    @Test public void settlingAfterAChangeNeverRunsPastTheLongestWait() {
+        assertEquals(1080, ScreenSettle.settleLeft(120, 1200));
+        assertEquals(100, ScreenSettle.settleLeft(1100, 1200));
+        assertEquals(0, ScreenSettle.settleLeft(1300, 1200));
+        for (long t = 0; t <= 2000; t += 40) assertTrue(t + ScreenSettle.settleLeft(t, 2000) <= 2000);
+    }
 }
