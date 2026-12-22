@@ -220,11 +220,18 @@ final class ScreenSettle {
                 long elapsed = SystemClock.elapsedRealtime() - start;
                 if (elapsed >= maxMs) { go.run(); return; }
                 int fp = fingerprint(WhatsAppSender.controlRoot());
-                if (changedSince(seenFp, fp)) { then(h, Math.max(SETTLE_FROM_MS, maxMs - elapsed), go); return; }
+                if (changedSince(seenFp, fp)) { then(h, settleLeft(elapsed, maxMs), go); return; }
                 h.postDelayed(this, Math.min(POLL_MS, maxMs - elapsed));
             }
         }, POLL_MS);
     }
+
+    /**
+     * afterChange: how long the settling may take once the change showed, elapsed into a wait of maxMs. Never past maxMs
+     * (it used to be at least SETTLE_FROM_MS, so a change seen late ran up to half a second past the longest wait); a
+     * short rest is a plain pause to the end.
+     */
+    static long settleLeft(long elapsed, long maxMs) { return Math.max(0, maxMs - elapsed); }
 
     /** True when the screen now (fp) is not the one the AI saw (seenFp); unknown screens (0) never count as changed. */
     static boolean changedSince(int seenFp, int fp) { return seenFp != 0 && fp != 0 && fp != seenFp; }

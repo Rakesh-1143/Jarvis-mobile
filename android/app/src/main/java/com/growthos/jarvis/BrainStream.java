@@ -60,7 +60,7 @@ final class BrainStream {
     }
 
     /** The raw reply as it arrives: hands the answer's new words to spoken once the reply proves to be a plain answer. */
-    private static final class Watch extends LiveText {
+    static final class Watch extends LiveText { // package-private for BrainStreamTest
         private final LiveText spoken;
         private int handed; // characters of the answer already given to spoken
         private boolean given; // the shape was decided (spoken, or not an answer)
@@ -76,6 +76,9 @@ final class BrainStream {
             String a = answerSoFar(text());
             if (a == null) return;
             if (NOT_ANSWER.equals(a)) { given = true; return; }
+            // Speaking starts on the answer's first real letter: an empty answer ("answer":"") is read whole, so Jarvis
+            // still says "I didn't understand" instead of nothing, and a stream cut just after "answer":" asks again.
+            if (!speaking && a.trim().isEmpty()) return;
             if (!speaking) { speaking = true; given = true; notifyAll(); }
             if (a.length() > handed) { spoken.add(a.substring(handed)); handed = a.length(); }
         }
