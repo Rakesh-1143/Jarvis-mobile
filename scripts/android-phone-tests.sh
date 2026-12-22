@@ -100,6 +100,11 @@ echo "== Screen basics: open apps by name, icon-only buttons, type hi and send, 
 run_tests ScreenBasicsOnPhoneTest
 adb shell input keyevent KEYCODE_HOME
 
+echo "== Spoken commands end to end (the words the microphone hands over): Settings, Clock, Calculator, wifi, the test screen =="
+run_tests SpokenCommandsOnPhoneTest
+grep -oE "jarvis-e2e=(PASS|FAIL|SKIP) .*" "$OUT/SpokenCommandsOnPhoneTest.txt" | sed 's/jarvis-e2e=/  /' | tee -a "$OUT/summary.txt" || true
+adb shell input keyevent KEYCODE_HOME
+
 echo "== Screen time for one app and data used today (usage access allowed by the test) =="
 run_tests ScreenTimeOnPhoneTest
 adb shell input keyevent KEYCODE_HOME
