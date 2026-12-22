@@ -237,6 +237,14 @@ public class RealAppsOnPhoneTest {
         }
     }
 
+    /** True when Chrome shows its address bar (it is past its first-run pages). */
+    private static boolean hasUrlBar() {
+        try {
+            AccessibilityNodeInfo r = ua().getRootInActiveWindow();
+            return r != null && !r.findAccessibilityNodeInfosByViewId("com.android.chrome:id/url_bar").isEmpty();
+        } catch (RuntimeException e) { ErrorLog.ignored("RealAppsOnPhoneTest.hasUrlBar", e); return false; }
+    }
+
     /** What Chrome's address bar shows (the search or the page's address), read from the test's side. */
     private static String chromeUrl() {
         try {
@@ -256,6 +264,9 @@ public class RealAppsOnPhoneTest {
         Turn t = say("open chrome", 15000, () -> chrome.equals(front()));
         check("open chrome", frontIs(chrome, 8000), "in front: " + front() + "; " + t);
         pastChromeWelcome(chrome);
+        // On some CI runs Chrome keeps a first-run page up that the test can't get past (it has no address bar):
+        // the browser itself isn't ready, so the Chrome checks are skipped rather than failed.
+        if (!until(RealAppsOnPhoneTest::hasUrlBar, 4000)) { skip("search for weather in delhi", "Chrome is still on its first-run page"); home(); return; }
 
         t = say("search for weather in delhi", 20000, () -> low(chromeUrl()).contains("weather") || WhatsAppSender.peek("weather") != null);
         check("search for weather in delhi", frontIs(chrome, 5000) && (until(() -> low(chromeUrl()).contains("weather"), 10000) || seen("weather", 2000)),
