@@ -59,6 +59,7 @@ final class MultiTask {
         List<String> none = new ArrayList<>();
         if (text == null) return none;
         if (HindiScript.has(text)) return HindiScript.originals(text, parts(HindiScript.latin(text)));
+        if (TeluguScript.has(text)) return TeluguScript.originals(text, parts(TeluguScript.latin(text)));
         String t = text.toLowerCase(Locale.ROOT).replaceAll("[.!?]+", " ").replaceAll("\\s+", " ").trim()
                 .replaceFirst("^(?:hey\\s+|ok\\s+|okay\\s+)?(?:jarvis|kalki)\\s*,?\\s+", "")
                 // "turn on wifi and bluetooth both", "wifi aur bluetooth dono on karo": "both" adds nothing
