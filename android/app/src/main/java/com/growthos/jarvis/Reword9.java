@@ -130,6 +130,13 @@ final class Reword9 {
 
     private static VoiceCommand better(String t, String words, VoiceCommand c) {
         VoiceCommand.Type type = c.type;
+        // "help me search shoes on amazon" was a search in an app called "help me"; "help me find a cafe" looked for
+        // "help me find a cafe" on the map: the words "help me" ended up in the command. Do the job, or leave it to the AI.
+        if (type != VoiceCommand.Type.HELP && type != VoiceCommand.Type.UNKNOWN && HELP_ME.matcher(t).matches()
+                && ((c.target + " " + c.message).toLowerCase(java.util.Locale.ROOT).matches("(?:.*\\s)?help me\\b.*"))) {
+            VoiceCommand job = helpWith(t);
+            return job != null ? job : new VoiceCommand(VoiceCommand.Type.UNKNOWN, t);
+        }
         if (type == VoiceCommand.Type.SEND_MESSAGE || type == VoiceCommand.Type.SMS || type == VoiceCommand.Type.REPLY || type == VoiceCommand.Type.SEND_LATER) {
             VoiceCommand mail = mailReply(words);
             if (mail != null) return mail;
@@ -208,7 +215,8 @@ final class Reword9 {
         VoiceCommand v = as(job, null);
         if (v == null) return null;
         switch (v.type) {
-            case HELP: case SEARCH: case RECALL: return null;
+            case HELP: case RECALL: return null;
+            case SEARCH: return job.matches("search\\b.*") && !(v.target + " " + v.message).contains("help me") ? v : null; // "help me search shoes on amazon"
             case OPEN_APP: return job.matches("(?:open|launch|start)\\b.*") ? v : null; // "help me out" is not an app called "out"
             default: return v;
         }
@@ -270,7 +278,13 @@ final class Reword9 {
             String named = m.matches() ? lastEmoji(m.group(1), m.group(2).equals("sign")) : null;
             if (named != null) { out = named; continue; }
             m = PLAIN_END.matcher(out);
-            if (m.matches() && !(m.group(2).equals("smiley") && NAME_BEFORE.matcher(m.group(1)).find())) { out = (m.group(1).isEmpty() ? "" : m.group(1) + " ") + EmojiSend.emoji(m.group(2).replace(" face", "")); continue; }
+            // "i saw a big smiley", "give me a thumbs up": the message talks about one, in words; "good night with a smiley" is 😊.
+            boolean talkedAbout = m.matches() && ARTICLE_END.matcher(m.group(1)).find() && !m.group(1).matches("(?:.*\\s)?with\\s+(?:a|an)");
+            if (m.matches() && !talkedAbout && !(m.group(2).equals("smiley") && NAME_BEFORE.matcher(m.group(1)).find())) {
+                String rest = WITH_A.matcher(m.group(1)).replaceFirst("").trim();
+                out = (rest.isEmpty() ? "" : rest + " ") + EmojiSend.emoji(m.group(2).replace(" face", ""));
+                continue;
+            }
             if (out.equals(before)) break;
         }
         if (out.matches("heart|dil")) out = "❤️";

@@ -27,4 +27,27 @@ public class TogglesLookTest {
         org.junit.Assert.assertFalse(Toggles.rowMatches("bluetooth", "On "));
         assertEquals(2, Toggles.MAX_HOPS);
     }
+
+    @Test public void neverTapsTheSwitchOfAnotherSetting() {
+        org.junit.Assert.assertTrue(Toggles.titleMatches("bluetooth", "Use Bluetooth"));
+        org.junit.Assert.assertTrue(Toggles.titleMatches("bluetooth", "Bluetooth"));
+        org.junit.Assert.assertTrue(Toggles.titleMatches("wifi", "Wi\u2011Fi"));
+        org.junit.Assert.assertTrue(Toggles.titleMatches("hotspot", "Use Wi-Fi hotspot"));
+        org.junit.Assert.assertTrue(Toggles.titleMatches("airplane mode", "Airplane mode"));
+        org.junit.Assert.assertTrue(Toggles.titleMatches("night light", "Eye Comfort Shield"));
+        org.junit.Assert.assertFalse(Toggles.titleMatches("bluetooth", "Bluetooth scanning"));
+        org.junit.Assert.assertFalse(Toggles.titleMatches("bluetooth", "Nearby Share"));
+        org.junit.Assert.assertFalse(Toggles.titleMatches("bluetooth", "Bluetooth tethering"));
+        org.junit.Assert.assertFalse(Toggles.titleMatches("wifi", "Wi-Fi calling"));
+        org.junit.Assert.assertFalse(Toggles.titleMatches("wifi", "Wi-Fi scanning"));
+        org.junit.Assert.assertFalse(Toggles.titleMatches("wifi", "Wi-Fi hotspot"));
+        org.junit.Assert.assertFalse(Toggles.titleMatches("location", "Google Location Accuracy"));
+        org.junit.Assert.assertFalse(Toggles.titleMatches("mobile data", "Data Saver"));
+        // the old whole-row words matched these, since the summary names Bluetooth
+        org.junit.Assert.assertTrue(Toggles.rowMatches("bluetooth", "Bluetooth scanning Allow apps to scan for nearby devices even when Bluetooth is off"));
+        // a page's only switch is tapped from the page's words only when the switch itself names nothing
+        org.junit.Assert.assertTrue(Toggles.plainSwitchBar("On"));
+        org.junit.Assert.assertTrue(Toggles.plainSwitchBar(""));
+        org.junit.Assert.assertFalse(Toggles.plainSwitchBar("Use Nearby Share"));
+    }
 }

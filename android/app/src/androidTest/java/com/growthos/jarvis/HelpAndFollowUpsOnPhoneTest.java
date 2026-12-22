@@ -294,7 +294,7 @@ public class HelpAndFollowUpsOnPhoneTest {
         if (!JarvisNotifications.connected()) shell("cmd notification allow_listener " + own + "/" + JarvisNotifications.class.getName());
         if (!until(JarvisNotifications::connected, 10000)) { skip("read my notifications", "notification access can't be given on this phone"); return; }
         chatNotification(false);
-        if (!until(() -> JarvisNotifications.replyableFrom(ctx, "rahul") != null, 8000)) { skip("read my notifications", "the test chat notification didn't show"); return; }
+        if (!until(() -> { java.util.List<String[]> r = JarvisNotifications.replyableFrom(ctx, "rahul"); return r != null && !r.isEmpty(); }, 8000)) { skip("read my notifications", "the test chat notification didn't show"); return; }
         home();
         try {
             Turn t = say("read my notifications", 12000);

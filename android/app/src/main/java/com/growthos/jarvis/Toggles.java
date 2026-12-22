@@ -74,6 +74,26 @@ final class Toggles {
         return false;
     }
 
+    /**
+     * Is a switch row with this title (its first text) that setting's own switch? The whole title must be the setting's
+     * name ("Use Bluetooth", "Wi-Fi", "Airplane mode"), so "Bluetooth scanning", "Wi-Fi calling", "Nearby Share" or a
+     * row that only mentions the setting in its summary ("... even when Bluetooth is off") is never tapped for it.
+     */
+    static boolean titleMatches(String setting, String title) {
+        String words = null;
+        for (String[] x : SETTINGS) if (x[0].equals(setting)) words = x[1];
+        if (words == null || title == null) return false;
+        String t = title.toLowerCase(Locale.ROOT).replace('\u2011', '-').replaceAll("[^a-z0-9 -]", " ").replaceAll("\\s+", " ").trim()
+                .replaceFirst("^use ", "").replaceFirst(" (?:on|off)$", "");
+        for (String w : words.split("\\|")) if (t.equals(w.replaceFirst("^use ", ""))) return true;
+        return false;
+    }
+
+    /** A switch bar's own words that name nothing ("On", "Off", none): the page it sits on says what it is. */
+    static boolean plainSwitchBar(String words) {
+        return words == null || words.trim().toLowerCase(Locale.ROOT).matches("|on|off|enabled|disabled|turned on|turned off");
+    }
+
     static String spoken(String setting) { return setting.equals("wifi") ? "Wi-Fi" : setting.equals("nfc") ? "NFC" : setting.substring(0, 1).toUpperCase(Locale.ROOT) + setting.substring(1); }
 
     /** The settings page (or quick panel) that has the switch. */
@@ -190,6 +210,7 @@ final class Toggles {
         AccessibilityNodeInfo best = null;
         int bestLen = Integer.MAX_VALUE;
         for (AccessibilityNodeInfo r : rows) {
+            if (titleMatches(setting, firstText(r, 0))) return r; // the row titled "Bluetooth" before one that only mentions it
             String t = text(r, 0);
             if (t.length() < bestLen && t.length() <= 120 && rowMatches(setting, t)) { best = r; bestLen = t.length(); }
         }
@@ -209,12 +230,16 @@ final class Toggles {
         for (AccessibilityNodeInfo s : switches) {
             AccessibilityNodeInfo row = s;
             for (int up = 0; up < 3 && row != null; up++) {
-                if (rowMatches(setting, text(row, 0))) return s;
+                // Never climb into the list itself: its first text is another row's ("Bluetooth" above the NFC switch).
+                if (row.isScrollable() || row.getCollectionInfo() != null) break;
+                if (titleMatches(setting, firstText(row, 0))) return s;
                 row = row.getParent();
             }
         }
         // One switch bar that only says "On" or "Off" (Android 11's Bluetooth page): that switch, when the page names the setting.
-        if (switches.size() == 1 && rowMatches(setting, pageText(root, 0, new StringBuilder()).toString())) return switches.get(0);
+        // Not a switch whose own words name something else ("Use Nearby Share" on a page that mentions Bluetooth).
+        if (switches.size() == 1 && plainSwitchBar(firstText(switches.get(0).getParent(), 0))
+                && rowMatches(setting, pageText(root, 0, new StringBuilder()).toString())) return switches.get(0);
         return null;
     }
 
@@ -230,6 +255,20 @@ final class Toggles {
         if (n == null || depth > 30) return;
         if (n.isCheckable() && n.isVisibleToUser()) out.add(n);
         for (int i = 0; i < n.getChildCount(); i++) collectSwitches(n.getChild(i), out, depth + 1);
+    }
+
+    /** The first words shown in a row (its title); its first description when it shows no words; "" when none. */
+    private static String firstText(AccessibilityNodeInfo n, int depth) {
+        String t = first(n, depth, false);
+        return t.isEmpty() ? first(n, depth, true) : t;
+    }
+
+    private static String first(AccessibilityNodeInfo n, int depth, boolean description) {
+        if (n == null || depth > 4) return "";
+        CharSequence own = description ? n.getContentDescription() : n.getText();
+        if (own != null && own.toString().trim().length() > 0) return own.toString();
+        for (int i = 0; i < n.getChildCount(); i++) { String t = first(n.getChild(i), depth + 1, description); if (!t.isEmpty()) return t; }
+        return "";
     }
 
     private static String text(AccessibilityNodeInfo n, int depth) {
