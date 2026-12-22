@@ -164,6 +164,20 @@ public class HelpAndFollowUpsOnPhoneTest {
 
     private static void home() { shell("input keyevent KEYCODE_HOME"); SystemClock.sleep(800); }
 
+    /** The screen in front as text, with switches and their state, for a failure message. */
+    private static String screen() {
+        StringBuilder b = new StringBuilder();
+        tree(ua().getRootInActiveWindow(), 0, b);
+        return b.length() > 1500 ? b.substring(0, 1500) : b.toString();
+    }
+
+    private static void tree(AccessibilityNodeInfo n, int depth, StringBuilder b) {
+        if (n == null || depth > 25) return;
+        CharSequence t = n.getText() != null ? n.getText() : n.getContentDescription();
+        if (t != null || n.isCheckable()) b.append(t == null ? "" : t).append(n.isCheckable() ? (n.isChecked() ? "[on]" : "[off]") : "").append(" / ");
+        for (int i = 0; i < n.getChildCount(); i++) tree(n.getChild(i), depth + 1, b);
+    }
+
     // ---------- Jarvis explains itself ----------
 
     private static boolean setupInFront() {
@@ -252,7 +266,7 @@ public class HelpAndFollowUpsOnPhoneTest {
                 else {
                     home();
                     t = say("the same for bluetooth", 20000);
-                    check("turn off wifi, then \"the same for bluetooth\"", until(() -> !bluetoothOn(), 6000), t + "; screen: " + WhatsAppSender.describeScreen());
+                    check("turn off wifi, then \"the same for bluetooth\"", until(() -> !bluetoothOn(), 6000), t + "; screen: " + screen());
                 }
             }
             shell("svc wifi enable");
@@ -304,15 +318,15 @@ public class HelpAndFollowUpsOnPhoneTest {
         if (!until(HelpAndFollowUpsOnPhoneTest::wifiOn, 5000)) { skip("wifi band karo", "wifi can't be switched on here"); return; }
         home();
         Turn t = say("wifi band karo", 20000);
-        check("wifi band karo", until(() -> !wifiOn(), 6000), t + "; screen: " + WhatsAppSender.describeScreen());
+        check("wifi band karo", until(() -> !wifiOn(), 6000), t + "; screen: " + screen());
         home();
         t = say("wifi on karo", 20000);
-        check("wifi on karo", until(HelpAndFollowUpsOnPhoneTest::wifiOn, 6000), t + "; screen: " + WhatsAppSender.describeScreen());
+        check("wifi on karo", until(HelpAndFollowUpsOnPhoneTest::wifiOn, 6000), t + "; screen: " + screen());
         shell("svc wifi enable");
         if (until(HelpAndFollowUpsOnPhoneTest::wifiOn, 5000)) {
             home();
             t = say("వైఫై ఆపు", 20000);
-            check("వైఫై ఆపు (wifi off, Telugu)", until(() -> !wifiOn(), 6000), t + "; screen: " + WhatsAppSender.describeScreen());
+            check("వైఫై ఆపు (wifi off, Telugu)", until(() -> !wifiOn(), 6000), t + "; screen: " + screen());
         }
         shell("svc wifi enable");
         home();
