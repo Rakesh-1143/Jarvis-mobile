@@ -45,6 +45,19 @@ final class ScriptedAi implements TestHooks.AgentAi {
             return null;
         }
 
+        /** The text box (or password box, with password) whose label or hint matches (find, case ignored). */
+        El box(String purposeRegex, boolean password) {
+            Pattern p = Pattern.compile(purposeRegex, Pattern.CASE_INSENSITIVE);
+            for (El e : els) if ((password ? e.kind.startsWith("password box") : e.kind.startsWith("text box")) && (p.matcher(e.label).find() || p.matcher(e.line).find())) return e;
+            return null;
+        }
+
+        /** The words of the first screen line that matches, else "". */
+        String lineWith(String regex) {
+            Matcher m = Pattern.compile(regex, Pattern.CASE_INSENSITIVE | Pattern.MULTILINE).matcher(screenPart());
+            return m.find() ? m.group() : "";
+        }
+
         /** Some line of the screen matches (find, case ignored). */
         boolean has(String regex) { return Pattern.compile(regex, Pattern.CASE_INSENSITIVE | Pattern.MULTILINE).matcher(screenPart()).find(); }
 
@@ -88,6 +101,13 @@ final class ScriptedAi implements TestHooks.AgentAi {
 
     static Rule find(String words) { return s -> act("find").put("text", words); }
 
+    /** Types into the box whose label or hint matches, unless it already holds the words. */
+    static Rule typeIn(String purposeRegex, String words) {
+        return s -> { El e = s.box(purposeRegex, false); return e == null || e.label.equalsIgnoreCase(words) ? null : act("type").put("id", e.id).put("text", words); };
+    }
+
+    static Rule back() { return s -> act("back"); }
+
     static Rule fail(String why) { return s -> act("fail").put("say", why); }
 
     // ---------- the AI ----------
@@ -96,11 +116,14 @@ final class ScriptedAi implements TestHooks.AgentAi {
     private final List<Rule> rules = new ArrayList<>();
     final List<String> steps = Collections.synchronizedList(new ArrayList<>());
     volatile Screen last;
-    private long lastAt;
+    private volatile long lastAt;
 
     ScriptedAi(String name, Rule... rs) { this.name = name; Collections.addAll(rules, rs); }
 
     int calls() { return steps.size(); }
+
+    /** When the AI last replied (elapsedRealtime), 0 before the first reply. */
+    long lastReplyAt() { return lastAt; }
 
     @Override public String reply(String system, String prompt) {
         long now = SystemClock.elapsedRealtime();

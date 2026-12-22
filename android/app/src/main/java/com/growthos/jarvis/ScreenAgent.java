@@ -776,7 +776,7 @@ final class ScreenAgent implements VoiceBus.Handler {
                     j.log.add((hold ? "Long-pressed " : "Tapped ") + "[" + tid + "] \"" + tl + "\"" + (ok ? "" : " (failed)"));
                     TapRetry.check(main, 1500, ok ? fp : 0, hold || sensitive || AgentRules.sensitive(tl) || !TapRetry.repeatSafe(tl) ? null : tn, () -> alive(j), note -> { if (note != null && alive(j)) j.log.add(note); next(j); });
                 };
-                if (sensitive || AgentRules.sensitive(tl)) confirm(j, "I'm about to " + (hold ? "press and hold " : "tap ") + (tl.isEmpty() ? "that" : tl) + ". Shall I, Boss?", go);
+                if (sensitive || AgentRules.sensitive(tl) || SaveGuard.asks(j.goal, tl)) confirm(j, "I'm about to " + (hold ? "press and hold " : "tap ") + (tl.isEmpty() ? "that" : tl) + ". Shall I, Boss?", go);
                 else go.run();
                 return;
             }

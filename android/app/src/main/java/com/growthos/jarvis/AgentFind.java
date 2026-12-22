@@ -9,26 +9,39 @@ import org.json.JSONObject;
 /**
  * "Target not on screen", like Skyfall's scroll-to-find: when the element the AI wants isn't visible, Jarvis scrolls the
  * main list (a few times at most) and looks again after each scroll, instead of one AI round trip per scroll or giving
- * up. It only scrolls and points: the tap itself comes on the next step, with every usual check (StepCheck, "Shall I?").
+ * up. When the list can't move the way asked (already at its end, as after scrolling to the bottom earlier), it turns
+ * round once and looks the other way, instead of an AI round trip only to hear "try up". It only scrolls and points: the tap itself comes on the next step, with every usual check (StepCheck, "Shall I?").
  * Never in money or password apps (no control root there, and WhatsAppSender.scroll refuses).
  */
 final class AgentFind {
-    static final int MAX_SCROLLS = 4;
+    /** Scrolls per direction. A scroll and a look take well under a second; an AI round trip to say "go on" takes longer. */
+    static final int MAX_SCROLLS = 6;
     static final int FOUND = 0, SCROLL = 1, END = 2, GIVE_UP = 3;
     static final String PROMPT = "- find: text = the words of a button or item that is not on this screen (direction = down|up, default down); "
-            + "Jarvis scrolls the main list up to " + MAX_SCROLLS + " times until it shows, then you look again. Use it instead of scrolling one step at a time.\n";
+            + "Jarvis scrolls the main list up to " + MAX_SCROLLS + " times until it shows (the other way if the list is already at its end), then you look again. Use it instead of scrolling one step at a time.\n";
 
     private static Handler handler;
 
     private AgentFind() { }
 
     /** What to do after a look: tries = scrolls so far; fpBefore/fpNow = the screen before and after the last scroll. */
-    static int decide(boolean found, int tries, int fpBefore, int fpNow) {
+    static int decide(boolean found, int tries, int fpBefore, int fpNow) { return decide(found, tries, fpBefore, fpNow, MAX_SCROLLS); }
+
+    /** The same with this many scrolls allowed (more on the way back, which passes over what was already seen). */
+    static int decide(boolean found, int tries, int fpBefore, int fpNow, int limit) {
         if (found) return FOUND;
         if (tries > 0 && fpBefore != 0 && fpBefore == fpNow) return END; // the list didn't move: its end
-        if (tries >= MAX_SCROLLS) return GIVE_UP;
+        if (tries >= limit) return GIVE_UP;
         return SCROLL;
     }
+
+    /**
+     * At the list's end with nothing found: whether to turn round. Only once, and only when the asked way was mostly
+     * used up against the end (at most 2 scrolls that moved), so a long trip down isn't undone for a miss.
+     */
+    static boolean turnRound(int outcome, boolean turned, int tries) { return outcome == END && !turned && tries <= 3; }
+
+    static String other(String dir) { return "up".equals(dir) ? "down" : "up"; }
 
     /** The scroll direction asked for: up or down (the default). */
     static String direction(String d) { return "up".equals(d == null ? "" : d.trim().toLowerCase(Locale.ROOT)) ? "up" : "down"; }
@@ -72,10 +85,11 @@ final class AgentFind {
     static void run(String text, String dir, AgentMore.Host h) {
         String w = words(text);
         if (w.isEmpty()) { h.log("find: no words given"); h.later(200); return; }
-        look(w, direction(dir), 0, 0, h);
+        look(w, direction(dir), 0, 0, false, 0, h);
     }
 
-    private static void look(String w, String dir, int tries, int fpBefore, AgentMore.Host h) {
+    /** done = scrolls before turning round (counted in the note); turned = already looking the other way. */
+    private static void look(String w, String dir, int tries, int fpBefore, boolean turned, int done, AgentMore.Host h) {
         if (!h.alive()) return;
         AccessibilityNodeInfo root = WhatsAppSender.controlRoot();
         if (root == null) { h.log("find: I don't control this screen"); h.later(0); return; }
@@ -83,16 +97,17 @@ final class AgentFind {
         AgentScreen.Snapshot s = AgentScreen.snapshot(root);
         int i = s.find(w);
         int fp = ScreenSettle.fingerprint(root);
-        int d = decide(i >= 0, tries, fpBefore, fp);
+        int d = decide(i >= 0, tries, fpBefore, fp, turned ? MAX_SCROLLS + done : MAX_SCROLLS);
         if (d == FOUND) {
             AgentMark.show(s.nodes.get(i), 1200);
-            h.log(note(FOUND, w, s.labels.get(i), tries));
+            h.log(note(FOUND, w, s.labels.get(i), done + tries));
             h.later(0);
             return;
         }
-        if (d != SCROLL) { h.log(note(d, w, "", tries)); h.later(0); return; }
+        if (turnRound(d, turned, tries)) { look(w, other(dir), 0, 0, true, done + tries, h); return; }
+        if (d != SCROLL) { h.log(note(d, w, "", done + tries)); h.later(0); return; }
         if (!ScreenGestures.scrollNode(null, dir)) { h.log("Could not scroll to look for \"" + w + "\" (failed); try another way"); h.later(0); return; }
-        ScreenSettle.then(main(), 1000, fp, after -> look(w, dir, tries + 1, fp, h));
+        ScreenSettle.then(main(), 1000, fp, after -> look(w, dir, tries + 1, fp, turned, done, h));
     }
 
     private static synchronized Handler main() {
