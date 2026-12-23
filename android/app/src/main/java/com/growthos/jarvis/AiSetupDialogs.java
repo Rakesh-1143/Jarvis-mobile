@@ -19,12 +19,13 @@ final class AiSetupDialogs {
         AiProvider now = GeminiClient.hasKey(a) ? AiProvider.currentProvider(a) : null;
         AiProvider[] all = AiProvider.values();
         String[] items = new String[all.length];
-        for (int i = 0; i < all.length; i++) items[i] = (all[i] == now ? "✓ " : "") + all[i].title;
+        for (int i = 0; i < all.length; i++) items[i] = (all[i] == now ? "✓ " : "") + all[i].title + (all[i] == AiProvider.GEMINI ? " · free, easiest" : "");
         new AlertDialog.Builder(a).setTitle("Which AI should Jarvis use?")
                 .setItems(items, (d, which) -> {
                     AiProvider p = all[which];
                     // An own address is only saved with its key: cancelled halfway, the key in use never goes there.
                     if (p == AiProvider.CUSTOM) askBaseUrl(a, base -> chooseModel(a, p, () -> askKey(a, p, base, done)));
+                    else if (now == null) askKey(a, p, done); // the first key: its usual model is fine, and can be changed later
                     else chooseModel(a, p, () -> askKey(a, p, done));
                 })
                 .setNegativeButton("Cancel", null).show();
@@ -87,8 +88,8 @@ final class AiSetupDialogs {
         boolean canKeep = !saved.isEmpty();
         EditText box = box(a, p.keyHint, true);
         String where = p == AiProvider.CUSTOM && newBase != null ? newBase : p == AiProvider.CUSTOM ? a.getSharedPreferences(GeminiClient.PREFS, Activity.MODE_PRIVATE).getString(AiProvider.PREF_BASE, "") : p.baseUrl;
-        new AlertDialog.Builder(a).setTitle("Your " + p.label + " key")
-                .setMessage("Get a key: " + p.keyWhere + "\n\nThe key stays on this phone, encrypted, and is sent only to " + AiProvider.keyHosts(p, hostOf(where)) + "."
+        AlertDialog.Builder ask = new AlertDialog.Builder(a).setTitle("Your " + p.label + " key")
+                .setMessage((p.keyPage() == null ? "Get a key: " + p.keyWhere : "1. Tap Get key (" + p.keyWhere + ").\n2. Sign in, make a key and copy it.\n3. Come back here, paste it and tap Save.") + "\n\nThe key stays on this phone, encrypted, and is sent only to " + AiProvider.keyHosts(p, hostOf(where)) + "."
                         + (canKeep ? "\n\nLeave empty to use your saved " + p.label + " key (…" + tail(saved) + ")." : ""))
                 .setView(box)
                 .setPositiveButton("Save", (d, w) -> {
@@ -104,7 +105,14 @@ final class AiSetupDialogs {
                     Toast.makeText(a, p.label + " key saved on this phone", Toast.LENGTH_SHORT).show();
                     done.run();
                 })
-                .setNegativeButton("Cancel", null).show();
+                .setNegativeButton("Cancel", null);
+        if (p.keyPage() == null) { ask.show(); return; }
+        AlertDialog open = ask.setNeutralButton("Get key", null).show();
+        // Set here, not above, so the box stays open while the owner copies the key in the browser.
+        open.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> {
+            try { a.startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(p.keyPage()))); }
+            catch (android.content.ActivityNotFoundException e) { Toast.makeText(a, "Open " + p.keyWhere + " in your browser.", Toast.LENGTH_LONG).show(); }
+        });
     }
 
     /** Services other than the one in use that have their own saved key (nothing is decrypted). */

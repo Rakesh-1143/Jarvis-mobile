@@ -62,10 +62,15 @@ final class FakeWeb {
     }
 
     /** Forgets all rules; every address now behaves like this. */
-    static void all(Site s) { SITES.clear(); asked.clear(); others = s; }
+    static void all(Site s) { SITES.clear(); BY_REQUEST.clear(); asked.clear(); others = s; }
 
     /** An address (host, or host and the start of its path) behaves like this. */
     static void site(String hostAndPath, Site s) { SITES.put(hostAndPath, s); }
+
+    private static final Map<String, java.util.function.Function<String, Site>> BY_REQUEST = new ConcurrentHashMap<>();
+
+    /** An address whose reply depends on what was sent to it. */
+    static void answer(String host, java.util.function.Function<String, Site> rule) { BY_REQUEST.put(host, rule); }
 
     private static Site find(URL u) {
         String at = u.getHost() + u.getPath(), best = null;
@@ -74,13 +79,16 @@ final class FakeWeb {
     }
 
     private static final class Fake extends HttpURLConnection {
-        private final Site site;
+        private Site site;
+        private final ByteArrayOutputStream sent = new ByteArrayOutputStream();
         private boolean answered;
         private volatile boolean closed;
 
         Fake(URL u) { super(u); site = find(u); asked.add(u.getHost() + u.getPath()); }
 
         @Override public void connect() throws IOException {
+            java.util.function.Function<String, Site> rule = BY_REQUEST.get(url.getHost());
+            if (rule != null) { site = rule.apply(new String(sent.toByteArray(), StandardCharsets.UTF_8)); return; }
             if (site.offline) throw new UnknownHostException("Unable to resolve host \"" + url.getHost() + "\"");
             connected = true;
         }
@@ -88,11 +96,11 @@ final class FakeWeb {
         @Override public void disconnect() { closed = true; }
         @Override public boolean usingProxy() { return false; }
 
-        @Override public OutputStream getOutputStream() throws IOException { connect(); return new ByteArrayOutputStream(); }
+        @Override public OutputStream getOutputStream() throws IOException { connect(); return sent; }
 
         private void answer() throws IOException {
-            connect();
             if (answered) return;
+            connect();
             long wait = site.hangs ? Math.max(1, getReadTimeout()) : site.delayMs;
             if (wait > 0) SystemClock.sleep(wait);
             if (site.hangs) throw new SocketTimeoutException("timeout");

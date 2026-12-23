@@ -280,6 +280,21 @@ public class OnlineAnswersOnPhoneTest {
         done();
     }
 
+    /** Google refuses the web search on a free key (429) but answers without it: the headlines help, and the key still works after. */
+    @Test public void g_freeKeyWithoutWebSearch() {
+        key(AiProvider.GEMINI, GEMINI_KEY + "-free");
+        FakeWeb.all(FakeWeb.Site.unreachable());
+        FakeWeb.site("news.google.com", FakeWeb.Site.ok(NEWS));
+        FakeWeb.answer(GEMINI, sent -> sent.contains("google_search") ? FakeWeb.Site.code(429, "{\"error\":{\"code\":429,\"message\":\"You exceeded your current quota\",\"status\":\"RESOURCE_EXHAUSTED\"}}")
+                : sent.contains("Rain in the city") ? FakeWeb.Site.ok(gemini("The news says there is rain in the city, Boss."))
+                : sent.contains(LIVE) && !sent.contains("how tall is mount everest") ? FakeWeb.Site.ok(gemini("{\"actions\":[],\"live\":true,\"question\":\"\",\"answer\":\"\",\"confidence\":0.9}"))
+                : FakeWeb.Site.ok(gemini("{\"actions\":[],\"live\":false,\"question\":\"\",\"answer\":\"It is 8849 metres tall, Boss.\",\"confidence\":0.9}")));
+        hear("free key", LIVE, 20, "rain in the city");
+        hear("free key, again", LIVE, 20, "rain in the city");
+        hear("free key, after a live question", "how tall is mount everest", 15, "8849");
+        done();
+    }
+
     @Test public void h_otherServicesFail() {
         key(AiProvider.OPENAI, "sk-proj-test-not-real");
         FakeWeb.all(FakeWeb.Site.code(401, "{\"error\":{\"message\":\"Incorrect API key provided\",\"code\":\"invalid_api_key\"}}"));
