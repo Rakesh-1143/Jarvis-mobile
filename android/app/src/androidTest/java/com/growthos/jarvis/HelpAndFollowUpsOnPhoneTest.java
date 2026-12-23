@@ -337,4 +337,30 @@ public class HelpAndFollowUpsOnPhoneTest {
         home();
         done();
     }
+
+    // ---------- loans, medicine, where things are, birthdays: saved on the phone and read back ----------
+
+    @Test public void e_thingsToldToJarvisAreSavedAndReadBack() {
+        needJarvis();
+        home();
+        java.io.File loans = new java.io.File(ctx.getFilesDir(), MoneyOwed.FILE), medicine = new java.io.File(ctx.getFilesDir(), MedLog.FILE);
+        loans.delete(); medicine.delete();
+        String[][] turns = {
+                {"i lent ravi 500 rupees", "ravi owes you 500 rupees"}, {"who owes me money", "ravi owes you 500 rupees"},
+                {"ravi paid me back 200", "ravi owes you 300 rupees"}, {"ravi ka udhaar kitna hai", "ravi owes you 300 rupees"},
+                {"did i take my bp tablet today", "haven't told me about your bp tablet"}, {"i took my bp tablet", "noted, boss. your bp tablet at"},
+                {"did i take my bp tablet today", "yes boss, you told me"},
+                {"i kept my passport in the top drawer", "remember"}, {"where is my passport", "top drawer"},
+                {"ravi's birthday is on 5 march", "remember"}, {"whose birthday is next", "ravi's birthday is in"},
+                {"7 times table", "7, 14, 21"}, {"tea or coffee you choose", "i pick"}};
+        for (String[] x : turns) {
+            Turn t = say(x[0], 12000);
+            check(x[0], low(t.said).contains(x[1]), t.toString());
+        }
+        check("loans saved in a file", loans.exists(), "no " + MoneyOwed.FILE);
+        check("medicine saved in a file", medicine.exists(), "no " + MedLog.FILE);
+        loans.delete(); medicine.delete();
+        try { Memory.forget(ctx, "passport top drawer"); Memory.forget(ctx, "ravi birthday"); } catch (Exception e) { ErrorLog.ignored("HelpAndFollowUpsOnPhoneTest.e_things", e); }
+        done();
+    }
 }

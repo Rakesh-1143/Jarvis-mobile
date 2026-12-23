@@ -34,6 +34,10 @@ Everything below is understood on the phone itself: fast, and it works offline. 
 | "turn on the torch and set a timer for 5 minutes" | Several commands in one sentence |
 | "when I say good night, turn on do not disturb and set an alarm for 6 am" | Makes a **routine**; then just say "good night". "What are my routines", "delete the good night routine" |
 | "I spent 200 on lunch", "lunch ki 200 kharchu", "how much did I spend this week", "on food this month", "delete the last expense" | **Spending tracker** (kept on the phone) |
+| "I lent Ravi 500", "I owe Priya 200", "Ravi paid me back 200", "who owes me money", "ravi ko 500 udhaar diya", "delete the last loan" | **Loan notes** (kept on the phone; Jarvis never pays) |
+| "I took my BP tablet", "did I take my medicine today", "dawai kha li", "delete the last medicine" | **Medicine log**: says when you told it, and points out a second dose |
+| "I kept my passport in the top drawer", "mera passport kahan hai", "Ravi's birthday is on 5 March", "whose birthday is next" | **Where things are and birthdays** (birthdays are also in the morning briefing) |
+| "Tea or coffee, you choose", "pick a name from Ravi, Priya and Amit", "7 times table" | **Choose for me** and times tables |
 | "remember that my keys are in the top drawer", then "where are my keys" / "naa keys ekkada" | Answers from what you told it |
 | "brief me every morning at 7" | Daily briefing at that time |
 | "why did you stop listening", "endhuku aagipoyav" | Checks Battery Saver, battery limits, default assistant and Data Saver, and says what to fix |
