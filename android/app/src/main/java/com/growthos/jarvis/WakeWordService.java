@@ -223,7 +223,7 @@ public final class WakeWordService extends Service {
         super.onCreate();
         instance = this;
         MyVoice.warmUp(this);
-        FastEars.warmUp(this);
+        FastEars.warmUp(this); WarmWords.start(); // the first command is understood as quickly as the later ones
         // A scheduled WhatsApp message interrupted when Android killed the app: carry on (Jarvis control may be off).
         try { ScheduledSender.resume(this); } catch (Exception ex) { ErrorLog.ignored("WakeWordService.resume", ex); }
         try { registerReceiver(unlockReceiver, new android.content.IntentFilter(Intent.ACTION_USER_PRESENT)); } catch (Exception ex) { ErrorLog.ignored("WakeWordService.onCreate", ex); }

@@ -165,6 +165,14 @@ run_tests CodeByVoiceOnPhoneTest
 grep -oE "jarvis-e2e=(PASS|FAIL|SKIP) .*" "$OUT/CodeByVoiceOnPhoneTest.txt" | sed 's/jarvis-e2e=/  /' | tee -a "$OUT/summary.txt" || true
 adb shell input keyevent KEYCODE_HOME
 
+echo "== How soon Jarvis answers after the last spoken word (a pretend recognizer gives the words) =="
+adb shell am force-stop $PKG; sleep 2 # a fresh process: the first command after Jarvis starts is the slow one
+adb shell settings put secure enabled_accessibility_services $PKG/$PKG.WhatsAppSender
+adb shell settings put secure accessibility_enabled 1
+sleep 3
+run_tests SpeedOnPhoneTest
+adb shell input keyevent KEYCODE_HOME
+
 echo "== Speech model memory, and that it is let go when idle =="
 run_tests MemoryOnPhoneTest
 LEFT=$(awk -F= '$1=="fast_ears_live_after_free_kb"{print $2}' "$OUT/numbers.txt" | tail -1)

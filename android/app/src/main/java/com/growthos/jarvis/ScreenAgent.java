@@ -477,7 +477,22 @@ final class ScreenAgent implements VoiceBus.Handler {
         job = j;
         showPill(j);
         tick(j);
+        openEarly(s, steps.get(0));
         turn.sayThen("On it, Boss.", () -> next(j));
+    }
+
+    /** "open settings and scroll down": the app starts loading while Jarvis says "On it", not after (as QuickAct does). The chain's own OPEN step then checks it as before. */
+    private static void openEarly(WhatsAppSender s, ScreenSteps.Step first) {
+        if (first.kind != ScreenSteps.Kind.OPEN || AgentPrivacy.refuse(s, WhatsAppSender.controlRoot()) != null) return;
+        AppMatcher.App app = AppMatcher.match(first.arg, WakeWordService.launcherApps(s));
+        if (app == null || WhatsAppSender.blocked(app.packageName) || WhatsAppSender.payApp(app.packageName)) return;
+        Intent launch = s.getPackageManager().getLaunchIntentForPackage(app.packageName);
+        if (launch != null) AppOpener.open(s, launch);
+    }
+
+    private static boolean inFront(String pkg) {
+        AccessibilityNodeInfo root = WhatsAppSender.controlRoot();
+        return root != null && root.getPackageName() != null && pkg.contentEquals(root.getPackageName());
     }
 
     private static void chainNext(Job j) {
@@ -495,7 +510,7 @@ final class ScreenAgent implements VoiceBus.Handler {
                 if (WhatsAppSender.blocked(app.packageName) || WhatsAppSender.payApp(app.packageName)) { finish(j, "Boss, I don't open money or password apps. Please do that part yourself."); return; }
                 Intent launch = s.getPackageManager().getLaunchIntentForPackage(app.packageName);
                 if (launch == null) { finish(j, "Boss, " + app.label + " cannot be opened."); return; }
-                AppOpener.open(s, launch);
+                if (j.index > 1 || !inFront(app.packageName)) AppOpener.open(s, launch); // the first app may be open already (openEarly)
                 waitForApp(j, app.packageName, SystemClock.elapsedRealtime() + 8000);
                 return;
             }

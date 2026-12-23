@@ -17,5 +17,12 @@
         <receiver
             android:name="com.growthos.jarvis.ChatNotificationActivity$Reply"
             android:exported="false" />
+        <!-- Stands in for the phone's speech recognizer in SpeedOnPhoneTest: "hears" the words the test chose. -->
+        <service
+            android:name="com.growthos.jarvis.PretendRecognizer"
+            android:exported="true"
+            android:label="Pretend recognizer">
+            <intent-filter><action android:name="android.speech.RecognitionService" /></intent-filter>
+        </service>
     </application>
 </manifest>
