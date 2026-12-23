@@ -171,7 +171,8 @@ public class CodeByVoiceOnPhoneTest {
         ai(GEMINI, body -> stream(AiProvider.GEMINI, whole("It counts to ten now.", TEN)));
         hear("make it count to ten", "it counts to ten now");
         assertEquals(TEN, now().code);
-        assertTrue("the change goes out with the code", sent.get(0).contains("range(3)") && sent.get(0).contains("make it count to ten") && sent.get(0).contains("I wrote a small counter"));
+        String request = sent.get(sent.size() - 1); // the fake web also asks its rule once before the request is written
+        assertTrue("the change goes out with the code: " + request, request.contains("range(3)") && request.contains("make it count to ten") && request.contains("I wrote a small counter"));
         hear("undo", "earlier version is back");
         assertEquals(CODE, now().code);
         hear("copy it", "copied");

@@ -33,7 +33,7 @@ public class CodeAskTest {
     @Test public void onTheCodeScreenPlainWordsChangeTheCode() {
         for (String s : new String[]{"make the button blue", "add a history below it", "change the background to black", "increase the font size", "add dark mode", "explain it", "convert it to java",
                 "now write it in javascript", "how does this work", "add a login page", "create a start button for the game", "make it a two player game", "write a function for the score", "remove the title", "add a timer to the game",
-                "button ni red cheyyi", "title marchu", "background kaala kar do", "what does this function do", "fix the error", "బటన్ నీలం రంగు చెయ్యి", "टाइटल बदलो"})
+                "make it count to ten", "idi em chestundi explain cheyyi", "button ni red cheyyi", "title marchu", "background kaala kar do", "what does this function do", "fix the error", "బటన్ నీలం రంగు చెయ్యి", "टाइटल बदलो"})
             assertEquals(s, CodeAsk.What.CHANGE, onScreen(s));
         assertEquals(CodeAsk.What.WRITE, onScreen("write a python program for prime numbers"));
     }
