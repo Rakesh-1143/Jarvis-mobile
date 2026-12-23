@@ -15,7 +15,7 @@ import java.util.Collections;
 
 /**
  * Test app only: a speech recognizer with no microphone, for {@link SpeedOnPhoneTest}. It "hears" the words in the
- * {@link #KEY} setting ("moment the last word ends|words", elapsedRealtime) and times itself as Jarvis asks a real one
+ * {@link #KEY} setting ("moment the last word ends|words_with_underscores", elapsedRealtime) and times itself as Jarvis asks a real one
  * to: partial words {@link #LAG_MS} after they are said, the final result once the silence Jarvis asked for is over,
  * or soon after stopListening(). A real recognizer may be quicker or slower than this.
  */
@@ -44,7 +44,7 @@ public final class PretendRecognizer extends RecognitionService {
         String said = Settings.Global.getString(getContentResolver(), KEY);
         if (said == null || said.indexOf('|') < 0) return;
         long end = Long.parseLong(said.substring(0, said.indexOf('|')));
-        words = said.substring(said.indexOf('|') + 1);
+        words = said.substring(said.indexOf('|') + 1).replace('_', ' ');
         long now = SystemClock.elapsedRealtime();
         if (end < now) return; // already said once
         long silence = intent.getLongExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1500);
