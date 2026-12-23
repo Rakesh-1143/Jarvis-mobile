@@ -63,7 +63,7 @@ public class SpeedOnPhoneTest {
     }
 
     @BeforeClass public static void startJarvis() {
-        if (!WhatsAppSender.running()) { // starting a test closes the app, and Android then switches Jarvis control off
+        for (int i = 0; i < 3 && !until(WhatsAppSender::running, i == 0 ? 3_000 : 12_000); i++) { // starting a test closes the app, and Android then switches Jarvis control off
             shell("settings put secure enabled_accessibility_services null");
             SystemClock.sleep(1000);
             shell("settings put secure enabled_accessibility_services " + ctx.getPackageName() + "/" + WhatsAppSender.class.getName());

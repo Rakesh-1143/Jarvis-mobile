@@ -157,6 +157,9 @@ adb shell input keyevent KEYCODE_HOME
 
 echo "== How soon Jarvis answers after the last spoken word (a pretend recognizer gives the words) =="
 adb shell am force-stop $PKG; sleep 2 # a fresh process: the first command after Jarvis starts is the slow one
+adb shell settings put secure enabled_accessibility_services $PKG/$PKG.WhatsAppSender
+adb shell settings put secure accessibility_enabled 1
+sleep 3
 run_tests SpeedOnPhoneTest
 adb shell input keyevent KEYCODE_HOME
 
