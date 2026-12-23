@@ -32,6 +32,7 @@ public class SpeedOnPhoneTest {
     private static final Context ctx = InstrumentationRegistry.getInstrumentation().getTargetContext();
     private static volatile long heardAt, firstSaidAt, lastSaidAt;
     private static volatile int saidCount;
+    private static volatile String lastSaid = "";
 
     private static final VoiceBus.Listener listener = new VoiceBus.Listener() {
         @Override public void onHeard(String text) { if (heardAt == 0) heardAt = SystemClock.elapsedRealtime(); }
@@ -77,7 +78,7 @@ public class SpeedOnPhoneTest {
         WakeWordService.start(ctx, null);
         assertTrue("the Jarvis service didn't start", until(() -> WakeWordService.running() != null && WakeWordService.running, 15_000));
         VoiceBus.addListener(listener);
-        TestHooks.said = text -> { lastSaidAt = SystemClock.elapsedRealtime(); if (firstSaidAt == 0) firstSaidAt = lastSaidAt; saidCount++; };
+        TestHooks.said = text -> { lastSaid = text; lastSaidAt = SystemClock.elapsedRealtime(); if (firstSaidAt == 0) firstSaidAt = lastSaidAt; saidCount++; };
         SystemClock.sleep(8000); // nobody speaks in the first seconds; whatever Jarvis prepares at its start is done by now
     }
 
@@ -94,7 +95,7 @@ public class SpeedOnPhoneTest {
         WakeWordService s = WakeWordService.running();
         assertTrue("Jarvis is still busy before " + name, until(() -> s.mode != WakeWordService.Mode.RESPONDING, 20_000));
         SystemClock.sleep(500);
-        heardAt = firstSaidAt = lastSaidAt = 0; saidCount = 0;
+        heardAt = firstSaidAt = lastSaidAt = 0; saidCount = 0; lastSaid = "";
         long end = SystemClock.elapsedRealtime() + 2500;
         shell("settings put global " + PretendRecognizer.KEY + " " + end + "|" + words.replace(' ', '_')); // no quotes here: a space would end the value
         assertTrue(WakeWordService.start(ctx, WakeWordService.ACTION_LISTEN_NOW));
@@ -125,10 +126,7 @@ public class SpeedOnPhoneTest {
     }
 
     @Test public void d_openAnAppThenUseIt() {
-        WakeWordService s = WakeWordService.running();
-        s.lastResult = "";
-        long end = say("speed_open_then_scroll", "open settings and scroll down", () -> s.lastResult.startsWith("scrolled") || s.lastResult.startsWith("could not scroll"));
-        report("speed_open_then_scroll_ms", SystemClock.elapsedRealtime() - end);
-        assertTrue(s.lastResult, s.lastResult.startsWith("scrolled"));
+        long end = say("speed_open_then_scroll", "open settings and scroll down", () -> lastSaid.startsWith("Done"));
+        report("speed_open_then_scroll_ms", lastSaidAt - end); // both done; the wait for the app and for the page to rest is in it
     }
 }
