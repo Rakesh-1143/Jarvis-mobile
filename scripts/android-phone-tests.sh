@@ -153,6 +153,11 @@ echo "== Screen time for one app and data used today (usage access allowed by th
 run_tests ScreenTimeOnPhoneTest
 adb shell input keyevent KEYCODE_HOME
 
+echo "== Weather, news, prices, AI answers and Jarvis control when the internet, the AI key or the control is missing (fake web, made-up keys) =="
+run_tests OnlineAnswersOnPhoneTest
+grep -oE "jarvis-e2e=(PASS|FAIL|SKIP) .*" "$OUT/OnlineAnswersOnPhoneTest.txt" | sed 's/jarvis-e2e=/  /' | tee -a "$OUT/summary.txt" || true
+adb shell input keyevent KEYCODE_HOME
+
 echo "== Speech model memory, and that it is let go when idle =="
 run_tests MemoryOnPhoneTest
 LEFT=$(awk -F= '/fast_ears_ram_after_free_kb/{print $2}' "$OUT/numbers.txt" | tail -1)
