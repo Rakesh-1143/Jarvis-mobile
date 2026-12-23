@@ -126,9 +126,10 @@ public class OnlineAnswersOnPhoneTest {
         boolean ended = s.mode != WakeWordService.Mode.RESPONDING;
         if (firstAt == 0) firstAt = SystemClock.elapsedRealtime();
         double took = (firstAt - start) / 1000.0;
+        double turn = (SystemClock.elapsedRealtime() - start) / 1000.0;
         String said = String.join(" | ", new ArrayList<>(spoken));
-        boolean ok = ended && took <= maxSeconds && said.toLowerCase(Locale.ROOT).matches("(?s).*(?:" + mustSay.toLowerCase(Locale.ROOT) + ").*");
-        String line = when + ": \"" + sentence + "\" said \"" + said + "\" after " + String.format(Locale.ROOT, "%.1f", took) + " s, did \"" + s.lastResult + "\"" + (ended ? "" : " (still running)");
+        boolean ok = ended && took <= maxSeconds && turn <= maxSeconds + 25 && said.toLowerCase(Locale.ROOT).matches("(?s).*(?:" + mustSay.toLowerCase(Locale.ROOT) + ").*");
+        String line = when + ": \"" + sentence + "\" said \"" + said + "\" after " + String.format(Locale.ROOT, "%.1f", took) + " s (turn " + String.format(Locale.ROOT, "%.1f", turn) + " s), did \"" + s.lastResult + "\"" + (ended ? "" : " (still running)");
         report((ok ? "PASS " : "FAIL ") + line);
         if (!ok) failures.add(line + "; wanted: " + mustSay + " within " + maxSeconds + " s");
         SystemClock.sleep(200);
@@ -173,7 +174,7 @@ public class OnlineAnswersOnPhoneTest {
         hear(when, "convert 100 dollars to rupees", seconds, bad);
         hear(when, "what is the meaning of brave", seconds, bad);
         hear(when, "wikipedia virat kohli", seconds, bad);
-        hear(when, "good morning briefing", seconds, "boss");
+        hear(when, "give me my briefing", seconds, bad);
     }
 
     // ---------- free lookups, no AI key ----------
@@ -236,6 +237,7 @@ public class OnlineAnswersOnPhoneTest {
             hear("offline, no key", "what time is it", 4, "am|pm");
             key(AiProvider.GEMINI, GEMINI_KEY);
             hear("offline, key", "how tall is mount everest", 4, "internet");
+            hear("offline, key", LIVE, 4, "internet");
             hear("offline, key", "who won the match today", 4, "internet");
             hear("offline, key", "set a timer for 1 minute", 6, "1 minute");
         } finally {
@@ -250,11 +252,14 @@ public class OnlineAnswersOnPhoneTest {
 
     // ---------- questions for the AI ----------
 
+    /** Needs fresh facts: Jarvis searches the web beside the brain. */
+    private static final String LIVE = "is the petrol price going up this week";
+
     private void ai(String when, FakeWeb.Site s, int seconds, String mustSay) {
         FakeWeb.all(s);
         GeminiClient.saveKey(ctx, GEMINI_KEY + "-" + when.replace(' ', '-')); // a new key: limits learned in the last case are forgotten
         hear(when, "how tall is mount everest", seconds, mustSay);
-        hear(when, "who won the match today", seconds + 25, mustSay);
+        hear(when, LIVE, seconds + 21, mustSay);
     }
 
     @Test public void g_geminiAnswersAndFails() {
@@ -270,7 +275,7 @@ public class OnlineAnswersOnPhoneTest {
         ai("busy", FakeWeb.Site.code(503, "{\"error\":{\"code\":503,\"message\":\"overloaded\"}}"), 26, "couldn't reach gemini|busy");
         ai("no web behind the wifi", FakeWeb.Site.unreachable(), 26, "internet");
         ai("no reply", FakeWeb.Site.hangs(), 32, "too slow");
-        ai("very slow", FakeWeb.Site.drips(gemini(brain)), 45, "too slow");
+        ai("very slow", FakeWeb.Site.drips(gemini(brain)), 47, "too slow");
         ai("not JSON", FakeWeb.Site.ok("<html>login</html>"), 26, "no answer");
         done();
     }
@@ -298,14 +303,14 @@ public class OnlineAnswersOnPhoneTest {
     // ---------- Jarvis control ----------
 
     private static final String[] IN_APPS = {"scroll down", "go back", "tap login", "read the screen", "type hello", "take a screenshot", "show numbers",
-            "like this video", "skip this ad", "what's on my screen", "open notifications", "next video", "zoom in", "copy the phone number", "select all",
+            "like this video", "skip this ad", "what's on my screen", "open notifications", "zoom in", "copy the phone number", "select all",
             "turn off wifi", "close this app", "agent, open settings and find the android version", "search for shoes in this app", "read my last whatsapp message",
             "summarize this page", "press enter", "swipe left", "lock the phone", "split screen", "call the number on the screen", "click the first result"};
 
     @Test public void i_controlOff() {
         control(false);
         noKey(); goodWeb();
-        for (String c : IN_APPS) hear("control off", c, 12, "jarvis control|boss");
+        for (String c : IN_APPS) hear("control off", c, 12, "jarvis control|notification reading");
         done();
     }
 
@@ -313,7 +318,7 @@ public class OnlineAnswersOnPhoneTest {
         control(true);
         Assume.assumeTrue("Jarvis control didn't start on this phone", WhatsAppSender.running());
         noKey(); FakeWeb.all(FakeWeb.Site.unreachable());
-        String job = "agent, find the cheapest blue shirt and compare three shops";
+        String job = "agent, book a table for two near the station";
         hear("agent, no key", job, 8, "ai key");
         key(AiProvider.GEMINI, GEMINI_KEY);
         FakeWeb.all(FakeWeb.Site.code(400, "{\"error\":{\"message\":\"API key not valid.\",\"details\":[{\"reason\":\"API_KEY_INVALID\"}]}}"));

@@ -29,7 +29,13 @@ public class NetAnswerTest {
 
     @Test public void jarvisSpeaksBeforeItsWatchdogEndsTheTurn() {
         assertTrue(NetAnswer.LIMIT_MS < WakeWordService.RESPONSE_WATCHDOG_MS);
+        assertTrue(BusTurn.STEP_LIMIT_MS < WakeWordService.RESPONSE_WATCHDOG_MS + 30000); // a job's step
         assertTrue(NetAnswer.AI_LIMIT_MS < WakeWordService.RESPONSE_WATCHDOG_MS + 20000); // the brain's watchdog
+    }
+
+    @Test public void wordsOnlyTheScreenAgentKnowsNeedJarvisControl() {
+        for (String t : new String[]{"show numbers", "agent, open settings and find the android version", "start agent mode"}) assertTrue(t, AgentRules.needsControl(t));
+        for (String t : new String[]{"what time is it", "open settings", "call my travel agent", "show my contacts"}) assertFalse(t, AgentRules.needsControl(t));
     }
 
     @Test public void googlesOtherWordsForARefusedKeyCountToo() {

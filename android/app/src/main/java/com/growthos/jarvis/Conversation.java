@@ -70,6 +70,14 @@ final class Conversation {
             s.ensureMic(); // "Hey Jarvis" can still interrupt
             return;
         }
+        // "agent, ...", "show numbers": the screen agent takes these, but only runs with Jarvis control on. Without this they
+        // became a Google search or "numbers is not installed".
+        if (!text.isEmpty() && meant && !WhatsAppSender.running() && AgentRules.needsControl(text)) {
+            s.remember(text, "screen job: Jarvis control is off");
+            s.session.touch(SystemClock.elapsedRealtime());
+            s.say(WakeWordService.CONTROL_OFF, s::endInteraction);
+            return;
+        }
         // A routine the owner made ("good night") wins over everything else: they chose that name.
         // Only the top guesses: a far-off 4th or 5th guess must not run a routine the owner didn't ask for.
         for (String g : guesses.subList(0, Math.min(VoiceUnlock.SECRET_GUESSES, guesses.size()))) {

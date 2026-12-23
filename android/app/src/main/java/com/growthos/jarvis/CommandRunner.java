@@ -734,7 +734,8 @@ final class CommandRunner {
             }
             case CALL:
                 if (ScreenControl.shownNumber(c.target)) { // "call this number": the one on screen
-                    String n = WhatsAppSender.running() ? ScreenControl.numberOn(ScreenGestures.shownText()) : null;
+                    if (!WhatsAppSender.running()) { s.remember(heard, "call the number on screen: Jarvis control is off"); s.say(WakeWordService.CONTROL_OFF, s::endInteraction); return; }
+                    String n = ScreenControl.numberOn(ScreenGestures.shownText());
                     if (n == null) { s.remember(heard, "call: no number on screen"); s.say("Boss, I don't see a phone number on the screen.", s::endInteraction); return; }
                     s.people.callNumber(heard, n, n);
                     return;
@@ -780,6 +781,11 @@ final class CommandRunner {
                 String where = app != null ? app.label : pkg != null ? s.appLabel(pkg) : "Google";
                 if (VoiceCommand.wantsPlay(heard) && play(heard, c, pkg, query)) return;
                 Intent search = Searches.knownApp(pkg) || pkg == null ? Searches.intent(s, pkg, query) : null;
+                if (search != null && pkg == null && !GeminiClient.online(s)) { // Google would only show an empty page
+                    s.remember(heard, "web search offline");
+                    s.say("Boss, internet is unavailable, so I can't search for " + query + ".", s::endInteraction);
+                    return;
+                }
                 if (search != null) {
                     s.remember(heard, "searched " + where + " for: " + query);
                     QuickAct.open(s, "Searching " + query + " on " + where + ".", search);
