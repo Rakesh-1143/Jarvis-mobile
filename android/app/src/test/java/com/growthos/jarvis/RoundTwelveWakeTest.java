@@ -23,6 +23,8 @@ public class RoundTwelveWakeTest {
         assertEquals("call amma", WakePhrase.command("hey jarviz call amma"));
         assertEquals("call amma", WakePhrase.command("a jarvis call amma"));
         assertEquals("call amma", WakePhrase.command("hey jervis call amma"));
+        assertEquals("call amma", WakePhrase.command("hey hervis call amma")); // how fast listening often writes a quick "Jarvis"
+        assertTrue(WakePhrase.soundsLike("open the camera hervis and take"));
     }
 
     @Test public void possessiveMishearingIsStripped() {

@@ -76,7 +76,7 @@ final class PeopleActions {
             s.say("What should I say to " + person.label + "?", () -> s.listen(r -> {
                 String words = r.isEmpty() || r.get(0) == null ? "" : r.get(0).trim();
                 if (words.isEmpty() || VoiceCommand.isNo(words)) { s.remember(heard, "cancelled"); s.say("Okay Boss, not sent.", s::endInteraction); return; }
-                confirmAndSend(heard, pkg, person, words);
+                confirmAndSend(heard, pkg, person, MessageTidy.clean(words));
             }));
             return;
         }
@@ -318,6 +318,8 @@ final class PeopleActions {
         s.say("Call " + label + ", Boss?", () -> s.listen(r -> {
             boolean yes = false;
             for (String g : r) if (g != null && (VoiceCommand.isYes(g) || g.trim().toLowerCase(java.util.Locale.ROOT).matches("(?:yes\\s+)?call(?:\\s+(?:him|her|them|it|now))?"))) { yes = true; break; }
+            VoiceCommand other = yes ? null : AfterThat.otherCall(r, label);
+            if (other != null) { s.remember(heard, "call to " + label + " changed to " + other.target); s.commands.execute(r.get(0), other, java.util.Collections.singletonList(r.get(0)), null, true); return; }
             if (!yes) { s.remember(heard, "call to " + label + " cancelled"); s.say("Okay Boss, not calling.", s::endInteraction); return; }
             s.notePerson(label); // "message him" right after means this person
             boolean direct = PhoneActions.canCall(s);

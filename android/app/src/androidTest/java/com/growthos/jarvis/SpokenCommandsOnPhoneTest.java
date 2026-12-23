@@ -215,6 +215,11 @@ public class SpokenCommandsOnPhoneTest {
             Turn t = say("open clock", 10000);
             check("open clock", frontIs(clock, 8000), "in front: " + front() + "; " + t);
         }
+        if (clock != null) { // an app and a message in one sentence once closed Jarvis; nobody is called zzyzx, so nothing is sent
+            home();
+            Turn t = say("open clock and send hi to zzyzx", 20000);
+            check("open clock and send hi to zzyzx", t.ended && frontIs(clock, 8000) && WakeWordService.running() != null, "in front: " + front() + "; " + t);
+        }
         String calc = systemApp(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALCULATOR));
         if (calc == null) skip("open calculator", "no calculator app");
         else {

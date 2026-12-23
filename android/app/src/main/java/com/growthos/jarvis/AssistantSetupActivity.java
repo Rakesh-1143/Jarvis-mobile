@@ -288,9 +288,10 @@ public final class AssistantSetupActivity extends Activity {
         section("Real-time voice");
         boolean fastReady = FastEars.installed(this);
         boolean fastUse = FastEars.on(this);
+        boolean fastAlways = WakeWordService.prefs(this).getBoolean(EarsChoice.KEY_ALWAYS_FAST, false);
         String fastErr = FastEars.lastError;
         row("Fast listening (on the phone, no internet)", FastEars.downloading() ? "Downloading… " + FastEars.progress + "%"
-                : fastReady ? (fastUse ? "On · words appear while you speak; Jarvis acts about half a second after you stop; a short beep means it is listening" : "Downloaded · off (using the Google speech recognizer)")
+                : fastReady ? (fastUse ? (fastAlways ? "On for every command · Jarvis acts about half a second after you stop" : "On · used in calls, without internet and with voice ID; Google hears the rest, as it understands Indian accents better") : "Downloaded · off (using the Google speech recognizer)")
                 : "Not downloaded · one-time download of " + (FastEars.totalBytes() / 1_000_000) + " MB (use Wi-Fi). Until then Jarvis uses the Google speech recognizer.",
                 fastReady ? (Boolean) fastUse : null);
         if (fastErr != null && !fastReady && !FastEars.downloading()) row("Last download problem", fastErr, Boolean.FALSE);
@@ -301,7 +302,11 @@ public final class AssistantSetupActivity extends Activity {
             render();
         });
         if (fastReady) {
-            button(fastUse ? "Use Google speech recognizer instead" : "Use fast listening", v -> { FastEars.setOn(this, !fastUse); restartWake(); render(); });
+            button(fastUse ? "Turn off fast listening" : "Use fast listening", v -> { FastEars.setOn(this, !fastUse); restartWake(); render(); });
+            if (fastUse) button(fastAlways ? "Use Google for commands (more accurate)" : "Use fast listening for every command", v -> {
+                WakeWordService.prefs(this).edit().putBoolean(EarsChoice.KEY_ALWAYS_FAST, !fastAlways).apply();
+                render();
+            });
             button("Remove fast listening model", v -> {
                 FastEars.remove(this);
                 WakeWordService.prefs(this).edit().putBoolean(WakeWordService.KEY_AUTO_FAST, false).apply(); // don't download it again by itself

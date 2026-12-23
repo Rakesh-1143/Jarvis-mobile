@@ -30,8 +30,8 @@ final class MyVoice {
     private static final Object lock = new Object();
     private static volatile OfflineTts engine;
     private static volatile int generation;
-    /** Replies being made right now; the voice is never let go while one is. */
-    private static volatile int using;
+    /** Replies being made right now; the voice is never freed while one is. */
+    private static final NativeHold hold = new NativeHold();
     private static AudioTrack track;
     private static final Handler main = new Handler(Looper.getMainLooper());
 
@@ -123,12 +123,13 @@ final class MyVoice {
 
     /** Lets the voice go only when nothing is being spoken (RamSaver); a reply that starts meanwhile loads it again. */
     static void releaseIfIdle() {
-        synchronized (lock) { if (engine != null && using == 0) { try { engine.release(); } catch (Throwable ex) { ErrorLog.ignored("MyVoice.releaseIfIdle", ex); } engine = null; } }
+        synchronized (lock) { if (engine != null && hold.idle()) { try { engine.release(); } catch (Throwable ex) { ErrorLog.ignored("MyVoice.releaseIfIdle", ex); } engine = null; } }
     }
 
+    /** Stops talking and lets the voice go; a sentence still being made frees it as it ends (see {@link NativeHold}). */
     static void release() {
         stop();
-        synchronized (lock) { if (engine != null) { try { engine.release(); } catch (Throwable ex) { ErrorLog.ignored("MyVoice.release", ex); } engine = null; } }
+        synchronized (lock) { OfflineTts old = engine; engine = null; if (old != null) hold.free(old::release); }
     }
 
     /** Stops what is being spoken now. */
@@ -153,7 +154,7 @@ final class MyVoice {
         final Context app = c.getApplicationContext();
         new Thread(() -> {
             boolean ok = false;
-            synchronized (lock) { using++; }
+            synchronized (lock) { hold.begin(); }
             try {
                 OfflineTts tts = engine(app);
                 if (tts != null) {
@@ -180,7 +181,7 @@ final class MyVoice {
                     ok = started[0] || said.isEmpty();
                 }
             } catch (Throwable ex) { ErrorLog.ignored("MyVoice.Thread", ex); }
-            finally { synchronized (lock) { using--; } }
+            finally { synchronized (lock) { hold.end(); } }
             final boolean result = ok;
             if (generation == my) main.post(() -> done.accept(result));
         }, "jarvis-myvoice").start();

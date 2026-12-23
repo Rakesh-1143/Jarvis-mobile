@@ -64,6 +64,8 @@ final class MultiTask {
                 .replaceFirst("^(?:hey\\s+|ok\\s+|okay\\s+)?(?:jarvis|kalki)\\s*,?\\s+", "")
                 // "turn on wifi and bluetooth both", "wifi aur bluetooth dono on karo": "both" adds nothing
                 .replaceFirst("\\s+(?:both|both of them|dono|donon|dono ko|rendu|rendoo)(?=\\s+(?:on|off|band|chalu|bandh)\\b|$)", "");
+        List<String> alarms = Reword12.twoAlarms(t);
+        if (alarms != null) return alarms;
         t = Voice13.copyPaste(t);
         t = Voice13.moveAlarm(t); // "move my 6 am alarm to 7": delete it, then set the new one // "copy this and paste it in whatsapp": copy, open WhatsApp, paste
         VoiceCommand whole = VoiceCommand.parse(t);

@@ -89,6 +89,24 @@ public class WakeGateTest {
         assertEquals(0.5f, WakeGate.match(2f, 1f), 1e-6);
     }
 
+    @Test public void aWakeRefusedByTheVoiceCheckCanBeSaidAgainAtOnce() {
+        WakeGate g = new WakeGate(0.5f, true);
+        assertEquals(Verdict.WAKE, g.judge(0.9f, 0f, false, T, true));
+        g.turnedAway(T + 100);
+        assertEquals(Verdict.NONE, g.judge(0.9f, 0f, false, T + 599, true));
+        assertEquals(Verdict.WAKE, g.judge(0.9f, 0f, false, T + 600, true));
+        assertEquals(Verdict.NONE, g.judge(0.9f, 0f, false, T + 1500, true)); // an accepted wake keeps the full quiet time
+    }
+
+    @Test public void aNewSensitivityCountsWhileListening() {
+        WakeGate g = new WakeGate(0.5f, true);
+        assertEquals(Verdict.NONE, g.judge(0.4f, 0f, false, T, false));
+        g.setThreshold(0.35f);
+        assertEquals(Verdict.WAKE, g.judge(0.4f, 0f, false, T + 80, false));
+        g.setThreshold(0.65f);
+        assertEquals(Verdict.NONE, g.judge(0.6f, 0f, false, T + 5000, false));
+    }
+
     @Test public void prerollReplaysTheLastSecondsOldestFirst() {
         Preroll p = new Preroll(1);
         assertEquals(0, p.count());

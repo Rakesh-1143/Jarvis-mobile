@@ -35,8 +35,13 @@ final class WakeGate {
     static final long RECHECK_MS = 240;
     /** No second wake within this time of the last one (or of the end of a command). */
     static final long COOLDOWN_MS = 2000;
+    /**
+     * After a "Hey Jarvis" that the voice ID or noisy place check turned away: people say it again at once, so the second
+     * try must count. The caller also clears the engine's sound history, so the same words can't fire twice.
+     */
+    static final long TURNED_AWAY_MS = 500;
 
-    private final float threshold;
+    private float threshold;
     /** False when the user trained another phrase: then only the personal voice match counts. */
     private final boolean useBase;
     private long lastTriggerAt = Long.MIN_VALUE / 2, lastCandidateAt = Long.MIN_VALUE / 2;
@@ -46,6 +51,9 @@ final class WakeGate {
         this.threshold = threshold;
         this.useBase = useBase;
     }
+
+    /** The owner changed the sensitivity while Jarvis listens. */
+    void setThreshold(float t) { threshold = t; }
 
     /**
      * @param score    the wake model's score for this chunk (0-1)
@@ -79,6 +87,9 @@ final class WakeGate {
 
     /** A command just ended: its own "Hey Jarvis" must not fire again straight away. */
     void quietFrom(long now) { lastTriggerAt = now; }
+
+    /** The voice check refused this wake: nothing happened, so be ready for the next try soon. */
+    void turnedAway(long now) { lastTriggerAt = now - COOLDOWN_MS + TURNED_AWAY_MS; }
 
     private boolean coolingDown(long now) { return now - lastTriggerAt < COOLDOWN_MS; }
 

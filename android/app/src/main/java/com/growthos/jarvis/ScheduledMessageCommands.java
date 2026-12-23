@@ -95,7 +95,7 @@ final class ScheduledMessageCommands {
         s.say("What should I say to " + person.label + "?", () -> s.listen(r -> {
             String w = r.isEmpty() || r.get(0) == null ? "" : r.get(0).trim();
             if (w.isEmpty() || VoiceCommand.isNo(w)) { s.remember(heard, "send later: no words"); s.say("Okay Boss, not scheduled.", s::endInteraction); return; }
-            confirm(heard, c.when, person, pkg, w);
+            confirm(heard, c.when, person, pkg, MessageTidy.clean(w));
         }));
     }
 
