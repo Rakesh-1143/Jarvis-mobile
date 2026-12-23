@@ -53,9 +53,11 @@ public final class MainActivity extends Activity {
         if(v==webView){String u=v.getUrl();reopenUrl=u!=null&&isAppPage(Uri.parse(u))?u:BuildConfig.JARVIS_START_URL;webView=null;pageReady=false;onAppPage=false;pendingPermissionRequest=null;}
         root.removeView(v);v.destroy();
         if(webView!=null||!onScreen||isFinishing())return;
-        long now=SystemClock.elapsedRealtime();boolean again=crashed&&lastCrashAt>0&&now-lastCrashAt<CRASH_AGAIN_MS;if(crashed)lastCrashAt=now;
+        long now=SystemClock.elapsedRealtime();boolean again=crashed&&pageLoops(lastCrashAt,now);if(crashed)lastCrashAt=now;
         // A page that keeps crashing is not reloaded in a loop: the fallback screen with its Retry button shows instead.
         if(again){failedUrl=reopenUrl;offlineView.setVisibility(android.view.View.VISIBLE);}else reopenPage();}
+    /** Crashed again soon after the last time: reloading at once would only loop. last 0 = never before. Plain Java (unit-tested). */
+    static boolean pageLoops(long last,long now){return last>0&&now-last<CRASH_AGAIN_MS;}
     private void reopenPage(){if(webView!=null||reopenUrl==null||isDestroyed())return;String u=reopenUrl;reopenUrl=null;openWeb(u);}
     /** The native "no internet" screen over the WebView; the page to load again on Retry. */
     private android.view.View offlineView; private volatile boolean mainFrameFailed; private String failedUrl;

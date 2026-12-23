@@ -288,12 +288,16 @@ final class AiVoice {
     /** "moto14:ai": answer or switch, off the main thread (keys are decrypted). */
     static void run(WakeWordService s, String heard, String what, Runnable done) {
         clearNote(); // the reply names the key itself
+        final int myTurn = s.turn;
         new Thread(() -> {
             String words;
             try { words = handle(s, what); }
             catch (RuntimeException e) { ErrorLog.ignored("AiVoice.run", e); words = "Boss, I couldn't change the AI right now. Try it in setup under AI service and key."; }
             final String say = words;
-            s.main.post(() -> { s.remember(heard, "ai " + what); s.say(say, done); });
+            s.main.post(() -> {
+                s.remember(heard, "ai " + what);
+                if (s.mode == WakeWordService.Mode.RESPONDING && myTurn == s.turn) s.say(say, done); // else a newer command is being answered
+            });
         }, "ai-voice").start();
     }
 
