@@ -46,6 +46,8 @@ final class FastEars {
 
     private static final Object lock = new Object();
     private static volatile OnlineRecognizer recognizer;
+    /** Open sessions: the setup screen can remove the model while the audio thread is listening with it. */
+    private static final NativeHold hold = new NativeHold();
     private static volatile boolean downloading;
     /** The model failed to load once; don't try again until it is downloaded again (avoids a 1 s stall per command). */
     private static volatile boolean loadFailed;
@@ -224,7 +226,9 @@ final class FastEars {
 
     static void release() {
         synchronized (lock) {
-            if (recognizer != null) { try { recognizer.release(); } catch (Throwable ex) { ErrorLog.ignored("FastEars.release", ex); } recognizer = null; }
+            OnlineRecognizer old = recognizer;
+            recognizer = null;
+            if (old != null) hold.free(old::release); // now, or when the open session closes
         }
     }
 
@@ -238,6 +242,7 @@ final class FastEars {
     static final class Session {
         private final OnlineRecognizer r;
         private final OnlineStream s;
+        private boolean closed;
         private final float[] buf = new float[WakeWordEngine.CHUNK];
         private String text = "";
         /** Words of earlier parts that ended while priming (older talk, kept only for the wake check). */
@@ -252,6 +257,7 @@ final class FastEars {
         Session(OnlineRecognizer r) {
             this.r = r;
             this.s = r.createStream("");
+            hold.begin();
             // Half a second of silence first: the model then catches the first word.
             s.acceptWaveform(new float[SAMPLE_RATE / 2], SAMPLE_RATE);
         }
@@ -315,7 +321,10 @@ final class FastEars {
         long millis() { return fed * 1000L / SAMPLE_RATE; }
 
         void close() {
+            if (closed) return;
+            closed = true;
             try { s.release(); } catch (Throwable t) { android.util.Log.w("JarvisFastEars", "stream release failed", t); }
+            hold.end();
         }
     }
 
