@@ -145,6 +145,7 @@ final class Moto14 {
         String[] ann = CallAnnounce.parse(t); if (ann != null) return ann; // "announce calls", "stop announcing calls"
         String[] later = TimeLater.parse(t); if (later != null) return later; // "what time will it be in 3 hours"
         String[] water = WaterLog.parse(t); if (water != null) return water; // "i drank a glass of water"
+        String[] life = LifeLog.parse(t); if (life != null) return life; // "i lent ravi 500", "did i take my medicine", "whose birthday is next"
         String[] move = ReminderMove.parse(t); if (move != null) return move; // "move my 5 pm reminder to 6"
         String[] shop = Groceries.parse(t); if (shop != null) return shop; // "order groceries", "sabzi mangao"
         String[] food = FoodOrder.parse(t); if (food != null) return food; // "order biryani", "khana order karo"
@@ -201,6 +202,7 @@ final class Moto14 {
         if (what.equals("callannounce")) { boolean on = "on".equals(payload); WakeWordService.prefs(s).edit().putBoolean(IncomingCalls.KEY_ANNOUNCE, on).apply(); s.remember(heard, "call announcements " + payload); s.say(CallAnnounce.words(on), done); return; }
         if (what.equals("later")) { s.remember(heard, "time later"); s.say(TimeLater.words(Integer.parseInt(payload), java.time.LocalDateTime.now()), done); return; }
         if (what.equals("water")) { WaterLog.run(s, payload, w -> { s.remember(heard, "water log"); s.say(w, done); }); return; }
+        if (what.equals("life")) { LifeLog.run(s, heard, payload, done); return; }
         if (what.equals("fest")) { s.remember(heard, "days until " + payload); s.say(Festivals.words(payload, System.currentTimeMillis()), done); return; }
         if (what.equals("sky")) { SkyInfo.run(s, heard, payload, done); return; }
         if (what.equals("page")) { PhonePages.run(s, heard, payload, done); return; }

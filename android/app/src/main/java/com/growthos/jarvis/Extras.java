@@ -90,6 +90,7 @@ final class Extras {
         b.append("It's ").append(new SimpleDateFormat("h:mm a 'on' EEEE, d MMMM", Locale.ENGLISH).format(new Date())).append(". ");
         android.os.BatteryManager bm = (android.os.BatteryManager) c.getSystemService(Context.BATTERY_SERVICE);
         if (bm != null) b.append("Battery is ").append(bm.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)).append(" percent. ");
+        b.append(Birthdays.briefing(Memory.all(c), java.time.LocalDate.now()));
         List<String> ev = events(c, 0);
         if (ev != null) {
             if (ev.isEmpty()) b.append("No events on your calendar today. ");
