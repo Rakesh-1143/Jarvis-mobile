@@ -688,7 +688,8 @@ final class CommandRunner {
                 return;
             }
             case TIME: s.remember(heard, "time"); s.say(PhoneActions.time(), s::endInteraction); return;
-            case SMS: case CONTACT_ADD: case VIDEO: s.phoneJobs.run(heard, c); return;
+            case SMS: if (s.talk.askTime(heard, c)) return; s.phoneJobs.run(heard, c); return;
+            case CONTACT_ADD: case VIDEO: s.phoneJobs.run(heard, c); return;
             case MAIL: s.mail.run(heard, c); return;
             case INFO: case EMAIL: case MAP_SEARCH: case NEWS: case CAL_ADD: case RIDE: case OPEN_SCREEN: case CONNECT:
                 s.everydayJobs.everyday(heard, c);
@@ -824,6 +825,7 @@ final class CommandRunner {
                 // "tell him I'm coming" right after reading or messaging someone means that person.
                 if (c.target.matches("(?:him|her|them)") && s.recentPerson() != null) { execute(heard, VoiceCommand.message(s.recentPerson(), c.message), guesses, apps, true); return; }
                 if (NotificationReply.offer(s, heard, c)) return; // "reply to rahul saying yes": his notification's Reply box, asked first
+                if (!PeopleActions.noOneNamed(c.target) && s.talk.askTime(heard, c)) return; // "… happy birthday tomorrow at 9 am"
                 if (!fromBrain && s.people.unknownPerson(c, guesses)) { brain(heard, guesses, apps); return; }
                 s.notePerson(c.target);
                 s.people.sendMessage(heard, FixLast.preferred(s, c), guesses);

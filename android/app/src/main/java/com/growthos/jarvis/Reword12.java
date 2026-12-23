@@ -58,6 +58,7 @@ final class Reword12 {
             {"^send\\s+(?:a\\s+)?(?:whatsapp\\s+)?(?:message|msg|whatsapp)\\s+to\\s+([a-z]{2,}(?:\\s(?!saying\\b|that\\b|telling\\b)[a-z]+)?)\\s+(good (?:morning|night|afternoon|evening)|happy [a-z ]+|merry christmas|congratulations|congrats|thank you)$", "message $1 saying $2"},
             {"^" + TO + "(?:na|naa|my|meri|mera|apni)\\s+location\\s+" + SEND + "$", "send my location to $1"},
             {"^" + TO + "sms\\s+(?:" + SEND + "|" + DO + ")\\s+(?:ki\\s+|ani\\s+)?(.+?)(?:\\s+ani)?$", "send an sms to $1 saying $2"},
+            {"^send\\s+(?:an?\\s+)?sms\\s+to\\s+([a-z]+)\\s+(good (?:morning|night|afternoon|evening).*|happy .+|merry christmas.*|congratulations.*|congrats.*|thank you.*)$", "send an sms to $1 saying $2"},
             {"^send\\s+(him|her|them)\\s+a\\s+(?:message|text|msg)\\s+(?:saying\\s+|that\\s+)(.+)$", "message $1 $2"},
             {"^(?:call|phone)\\s+(?:kattey|kattesey|katteyi|kat do|kaat do|kat karo)$", "hang up"},
             {"^(?:call|phone)\\s+(?:ettaku|ettakandi|ettoddu|mat uthao|mat uthana|lift cheyaku)$", "cancel"},
@@ -225,6 +226,7 @@ final class Reword12 {
     private static final Pattern LATER_EN = Pattern.compile("^((?:today|tomorrow)\\s+at\\s+" + CLOCK + "\\s*(?:am|pm)?)\\s+(?:send|message|text|whatsapp|wish|tell)\\s+([a-z]+)\\s+(?:saying\\s+|that\\s+)?(.+)$");
     private static final Pattern LATER_NAME = Pattern.compile("^" + TO + WHEN + "\\s+(?:message|msg)\\s+" + SEND + "\\s+(?:ki\\s+)?(.+?)(?:\\s+ani)?$");
     private static final Pattern LATER_MSG = Pattern.compile("^" + WHEN + "\\s+" + TO + "(?:whatsapp\\s+(?:pe\\s+|par\\s+|lo\\s+)?)?(?:message|msg|whatsapp)\\s+" + SEND + "\\s+(?:ki\\s+)?(.+?)(?:\\s+ani)?$");
+    private static final Pattern LATER_LAST = Pattern.compile("^" + TO + "(.+?)\\s+(?:" + SEND_HI + "|pampu|pampinchu|pampandi)\\s+" + WHEN + "$"); // "ravi ko good night bhejo raat 10 baje"
     private static final Pattern LATER_FIRST = Pattern.compile("^" + WHEN + "\\s+" + TO + "(.+?)\\s+" + SEND + "$");
 
     /** A message with its time ("ravi ki saayantram 6 ki message pampu …"): sent then (Jarvis asks first), never at once. */
@@ -234,6 +236,7 @@ final class Reword12 {
         String who, at, words;
         if ((m = LATER_NAME.matcher(t)).matches()) { who = m.group(1); at = when(m.group(2)); words = m.group(3); }
         else if ((m = LATER_MSG.matcher(t)).matches()) { at = when(m.group(1)); who = m.group(2); words = m.group(3); }
+        else if ((m = LATER_LAST.matcher(t)).matches()) { who = m.group(1); words = m.group(2); at = when(m.group(3)); }
         else if ((m = LATER_FIRST.matcher(t)).matches()) { at = when(m.group(1)); who = m.group(2); words = m.group(3); }
         else return null;
         if (at == null || NOBODY.matcher(who).matches() || words.matches("(?:message|msg|whatsapp|sms|photo|location|(?:na|naa|meri|my) location|\\d+.*)")) return null;

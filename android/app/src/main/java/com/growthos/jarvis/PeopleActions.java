@@ -21,13 +21,21 @@ final class PeopleActions {
      * The names when the message goes to a group or to several chats ("family group", "rahul and priya"), else null
      * (one person: the usual contact path). A contact saved as the whole name ("Tom and Jerry") stays one person.
      */
+    List<String> several(String target) { return groupOrSeveral(target); }
+
+    /** Every saved contact's name. */
+    List<String> labels() {
+        List<String> labels = new java.util.ArrayList<>();
+        for (AppMatcher.App a : Contacts.withNumbers(s)) labels.add(a.label);
+        return labels;
+    }
+
     private List<String> groupOrSeveral(String target) {
         List<String> names = Recipients.split(target);
         if (names.isEmpty()) return null;
         if (names.size() == 1 && ChatNames.saysGroup(target)) return names;
         if (Contacts.allowed(s) && target.trim().contains(" ")) {
-            List<String> labels = new java.util.ArrayList<>();
-            for (AppMatcher.App a : Contacts.withNumbers(s)) labels.add(a.label);
+            List<String> labels = labels();
             if (Recipients.wholeName(target, labels)) return null;
             names = Recipients.split(target, labels); // "amma nanna and ravi": three people
         }

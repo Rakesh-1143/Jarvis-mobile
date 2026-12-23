@@ -66,6 +66,28 @@ final class Recipients {
         return null;
     }
 
+    /**
+     * {"amma and nanna", "happy anniversary"} from {"amma", "and nanna happy anniversary"}: saved names joined by "and" at
+     * the start, then the words. Null when there is no second saved name after an "and", or no words.
+     */
+    static String[] namesThenWords(String[] split, List<String> labels) {
+        String[] w = (split[0] + " " + split[1]).toLowerCase(java.util.Locale.ROOT).split("\\s+");
+        List<String> names = new ArrayList<>();
+        int i = 0;
+        boolean joined = false;
+        while (i < w.length && !joined) {
+            if (!names.isEmpty() && w[i].matches("and|aur|&|mariyu")) { joined = true; i++; }
+            int end = Math.min(w.length, i + 3);
+            while (end > i && !saved(String.join(" ", java.util.Arrays.asList(w).subList(i, end)), labels)) end--;
+            if (end == i) return null;
+            names.add(String.join(" ", java.util.Arrays.asList(w).subList(i, end)));
+            i = end;
+        }
+        if (!joined || i >= w.length) return null;
+        String[] own = (split[0] + " " + split[1]).split("\\s+");
+        return new String[]{String.join(" and ", names), String.join(" ", java.util.Arrays.asList(own).subList(i, own.length)).replaceFirst("^(?:that|saying|ki)\\s+", "")};
+    }
+
     private static boolean saved(String name, List<String> labels) {
         String n = AppMatcher.norm(name);
         for (String l : labels) if (!n.isEmpty() && AppMatcher.norm(l).equals(n)) return true;
