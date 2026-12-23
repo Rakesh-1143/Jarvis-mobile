@@ -62,7 +62,13 @@ public class SpeedOnPhoneTest {
     }
 
     @BeforeClass public static void startJarvis() {
-        until(WhatsAppSender::running, 20_000); // Jarvis control was switched on by the script
+        if (!WhatsAppSender.running()) { // starting a test closes the app, and Android then switches Jarvis control off
+            shell("settings put secure enabled_accessibility_services null");
+            SystemClock.sleep(1000);
+            shell("settings put secure enabled_accessibility_services " + ctx.getPackageName() + "/" + WhatsAppSender.class.getName());
+            shell("settings put secure accessibility_enabled 1");
+        }
+        assertTrue("Jarvis control didn't start", until(WhatsAppSender::running, 20_000));
         JarvisRecognitionService.worked(new ComponentName(InstrumentationRegistry.getInstrumentation().getContext().getPackageName(), PretendRecognizer.class.getName()));
         QuickRecognizers.forget();
         // The service runs with its own microphone listening paused, so only the pretend recognizer hears anything.
@@ -92,7 +98,7 @@ public class SpeedOnPhoneTest {
         long end = SystemClock.elapsedRealtime() + 2500;
         shell("settings put global " + PretendRecognizer.KEY + " " + end + "|" + words.replace(' ', '_')); // no quotes here: a space would end the value
         assertTrue(WakeWordService.start(ctx, WakeWordService.ACTION_LISTEN_NOW));
-        assertTrue(name + ": no answer; log: " + WakeWordService.prefs(ctx).getString(WakeWordService.KEY_COMMAND_LOG, ""), until(done, 25_000));
+        assertTrue(name + ": no answer; did: " + s.lastResult + "; log: " + WakeWordService.prefs(ctx).getString(WakeWordService.KEY_COMMAND_LOG, ""), until(done, 25_000));
         return end;
     }
 
