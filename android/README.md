@@ -149,13 +149,15 @@ No bundled Porcupine/Vosk/wake-word model was added: shipping one would require 
 - **Wake word:** openWakeWord "Hey Jarvis", on the phone (already in the app).
 - **Fast listening (optional, 44 MB download):** sherpa-onnx streaming Zipformer (Apache-2.0). Words appear while you
   speak and the command ends after a 0.8 s pause. The microphone stays open for the whole conversation, so there is
-  no hand-over delay. Turn it on in Jarvis setup → Real-time voice. Without it, the Google recognizer is used (now with live words).
+  no hand-over delay. Turn it on in Jarvis setup → Real-time voice.
+  Google's recognizer hears commands by default even then, as it understands Indian English far better (`EarsChoice`);
+  fast listening takes over in calls, with voice ID on and when Google's fails, or for every command if chosen in setup.
 - **Interrupt (barge-in):** say "Hey Jarvis" while Jarvis talks or waits for Gemini; it stops and listens. Echo
   cancelling is turned on where the phone supports it.
 - **Speaking:** long answers are spoken sentence by sentence, so the first words start sooner.
 - **"Hey Jarvis" anywhere in a sentence:** the microphone keeps the last ~3 s of sound in memory (never saved or
   sent). On a wake, that sound goes into fast listening first, so "open YouTube hey Jarvis" and "hey Jarvis open
-  YouTube" both work. The wake phrase is removed from wherever it was said (`WakePhrase`). Words after it win; if
+  YouTube" both work (when fast listening hears the command). The wake phrase is removed from wherever it was said (`WakePhrase`). Words after it win; if
   nothing follows, the words just before it are used.
 - **Two-stage wake:** inside a fast sentence the wake model scores only 0.3-0.45. A score from 0.25 is checked by
   fast listening on the last 3 s, and wakes Jarvis only if it really heard "Jarvis".
