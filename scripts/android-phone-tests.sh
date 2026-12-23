@@ -16,7 +16,8 @@ MAX_COLD_START_MS=4500      # tap on the icon to first screen
 MAX_OPEN_PSS_KB=260000      # the app's own memory with its screen open (the web page runs in a separate process)
 MAX_BACKGROUND_PSS_KB=200000
 MAX_BACKGROUND_CPU_PCT=2    # in the background, over 30 seconds
-MAX_FAST_EARS_LEFT_KB=20000 # memory still held after the listening model is let go
+MAX_FAST_EARS_LEFT_KB=20000 # memory still in use after the listening model is let go
+MAX_FAST_EARS_KEPT_KB=30000 # the same plus freed memory Android's allocator keeps for reuse (about 16 MB, does not grow)
 
 adb wait-for-device
 adb shell 'while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 1; done'
@@ -32,6 +33,7 @@ run_tests() { # class
 
 echo "== Everyday commands on the phone =="
 run_tests CoreCommandsOnPhoneTest
+run_tests MessageTidyOnPhoneTest
 
 echo "== A real incoming call, answered and then ended with \"call cut karo\" =="
 adb emu gsm call 5551234
@@ -155,8 +157,10 @@ adb shell input keyevent KEYCODE_HOME
 
 echo "== Speech model memory, and that it is let go when idle =="
 run_tests MemoryOnPhoneTest
-LEFT=$(awk -F= '/fast_ears_ram_after_free_kb/{print $2}' "$OUT/numbers.txt" | tail -1)
-[ -z "$LEFT" ] || [ "$LEFT" -le "$MAX_FAST_EARS_LEFT_KB" ] || fail "after letting the model go, ${LEFT} kB still held (limit $MAX_FAST_EARS_LEFT_KB)"
+LEFT=$(awk -F= '$1=="fast_ears_live_after_free_kb"{print $2}' "$OUT/numbers.txt" | tail -1)
+KEPT=$(awk -F= '$1=="fast_ears_ram_after_free_kb"{print $2}' "$OUT/numbers.txt" | tail -1)
+[ -z "$KEPT" ] || [ "$KEPT" -le "$MAX_FAST_EARS_KEPT_KB" ] || fail "after letting the model go, ${KEPT} kB kept in all (limit $MAX_FAST_EARS_KEPT_KB)"
+[ -z "$LEFT" ] || [ "$LEFT" -le "$MAX_FAST_EARS_LEFT_KB" ] || fail "after letting the model go, ${LEFT} kB still in use (limit $MAX_FAST_EARS_LEFT_KB)"
 
 echo; echo "== Numbers =="; cat "$OUT/numbers.txt" 2>/dev/null; cat "$OUT/summary.txt"
 exit $FAIL

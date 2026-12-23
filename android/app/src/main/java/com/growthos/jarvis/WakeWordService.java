@@ -86,13 +86,8 @@ public final class WakeWordService extends Service {
     volatile Mode mode = Mode.WAITING;
     static final java.util.concurrent.atomic.AtomicReferenceFieldUpdater<WakeWordService, Mode> MODE =
             java.util.concurrent.atomic.AtomicReferenceFieldUpdater.newUpdater(WakeWordService.class, Mode.class, "mode");
-    /** Android said memory is low: let go of the fast-listening model (~100 MB) while waiting; it loads again on the next "Hey Jarvis". */
-    private volatile boolean lowMemory;
-    private static final long LOW_MEMORY_MS = 5 * 60 * 1000L;
-    private final Runnable memoryRecovered = () -> {
-        lowMemory = false;
-        if (!this.stopping && FastEars.on(this) && !FastEars.loaded()) FastEars.warmUp(this);
-    };
+    /** Loads the big speech models, and lets them go when memory is low or Jarvis is paused. */
+    final ModelKeeper models = new ModelKeeper(this);
     volatile boolean stopping;
     private Thread audioThread;
     private WakeWordEngine engine;
@@ -211,7 +206,7 @@ public final class WakeWordService extends Service {
     /** "Hello Boss!" once per unlock, only when it won't disturb: not in a call, not silent/vibrate, no music playing. */
     private final android.content.BroadcastReceiver unlockReceiver = new android.content.BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) {
-            if (Intent.ACTION_USER_PRESENT.equals(i.getAction())) { VoiceUnlock.unlocked(c); Automations.onUnlock(c); RamSaver.awake(c, lowMemory); }
+            if (Intent.ACTION_USER_PRESENT.equals(i.getAction())) { VoiceUnlock.unlocked(c); Automations.onUnlock(c); RamSaver.awake(c, models.low || mode == Mode.PAUSED); }
             if (!Intent.ACTION_USER_PRESENT.equals(i.getAction()) || !prefs(c).getBoolean(KEY_GREET, true)) return;
             long now = SystemClock.elapsedRealtime();
             if (now - lastGreetAt < 30_000L || mode == Mode.RESPONDING || !ttsReady || tts == null) return;
@@ -255,7 +250,7 @@ public final class WakeWordService extends Service {
         prefs(this).edit().putLong(KEY_STARTED_AT, System.currentTimeMillis()).putInt(KEY_START_BATTERY, batteryPercent()).remove(KEY_ERROR).apply();
         tts = new TextToSpeech(this, status -> {
             ttsReady = status == TextToSpeech.SUCCESS;
-            speech.voiceBroken = !ttsReady; if (!ttsReady) return; // a failed voice: replies stop waiting for it (Speech.READY_TRIES)
+            speech.voiceBroken = !ttsReady; if (!ttsReady) return; if (tts == null) { ttsReady = false; return; } // a failed voice: replies stop waiting for it (Speech.READY_TRIES); null: turned off while it loaded
             int r = tts.setLanguage(new Locale("en", "IN"));
             if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) tts.setLanguage(Locale.US);
             voices.applySavedVoice();
@@ -314,7 +309,7 @@ public final class WakeWordService extends Service {
         primeWithPreroll = false;
         fastHandler = null;
         micForRecognizer = false;
-        refreshVoiceSettings();
+        readVoiceSettings(); // the models are loaded below, only if Jarvis really goes on listening
         FastEars.autoDownload(this, () -> main.post(() -> { if (!stopping) refreshVoiceSettings(); }));
         VoiceBus.state("Waiting");
         if (stopping) return;
@@ -329,12 +324,14 @@ public final class WakeWordService extends Service {
             updateNotification(state + ". The microphone is off.", true);
             main.removeCallbacks(resumeAfterPause);
             main.postDelayed(resumeAfterPause, pausedFor);
+            models.paused();
             return;
         }
         mode = Mode.WAITING;
         String why = power.powerReason();
         if (why != null) { mode = Mode.WAITING; power.checkPower(); return; }
         powerHold = false;
+        models.warmUp();
         state = "Listening for \"" + prefs(this).getString(KEY_PHRASE, "Hey Jarvis") + "\"";
         updateNotification("Say \"" + prefs(this).getString(KEY_PHRASE, "Hey Jarvis") + "\". Audio stays on this phone.", false);
         audioRetryPending = false;
@@ -361,6 +358,7 @@ public final class WakeWordService extends Service {
         if (rec.getState() != AudioRecord.STATE_INITIALIZED) { rec.release(); retryLater("Microphone is busy. Trying again."); return; }
         AudioFilters filters = new AudioFilters(rec.getAudioSessionId());
         FastEars.Session asr = null;
+        SoftWakeCheck soft = new SoftWakeCheck();
         String lastPartial = "";
         // The command's own sound, for the voice ID check (only while voice ID is on). At most 10 s.
         short[] cmd = new short[FastEars.SAMPLE_RATE * 10];
@@ -389,12 +387,19 @@ public final class WakeWordService extends Service {
                 if (n != chunk.length) continue;
                 if (asr == null) preroll.add(chunk); // the last ~3 s, for words said just before "Hey Jarvis"
                 if (stopEars.heard(this, chunk, asr == null && fastOn && bargeOn && mode == Mode.RESPONDING && speakingId != null, lastSpoken)) main.post(speech::stopWord);
+                if (mode != Mode.WAITING) soft.close(); // a command started another way
                 // Free the big model on this thread, the only one that uses it, and only while no command is being heard.
-                if (RamSaver.shouldFree(this, lowMemory, asr == null && !asrWanted && mode == Mode.WAITING && !musicOn)) RamSaver.free(); // screen off 2 min, idle 10 min or low memory: let the big models go
+                if (RamSaver.shouldFree(this, models.low, asr == null && !soft.open() && !asrWanted && mode == Mode.WAITING && !musicOn)) RamSaver.free(); // screen off 2 min, idle 10 min or low memory: let the big models go
                 if (++soundChecks % 12 == 0) { // about once a second: what else is making sound or using the mic
                     audioMode = am == null ? ListenPolicy.MODE_NORMAL : am.getMode();
                     musicOn = am != null && am.isMusicActive();
                     sound.noteSilenced(rec);
+                    float chosen = prefs(this).getFloat(KEY_THRESHOLD, WakeGate.DEFAULT_THRESHOLD);
+                    if (chosen != threshold) { // "Change sensitivity" on the setup screen: use it now, the mic may stay open for days
+                        threshold = chosen;
+                        gate.setThreshold(threshold);
+                        if (personal != null) personalLimit = WakeGate.personalLimit(personal.threshold, threshold);
+                    }
                 }
                 filters.set(ListenPolicy.filters(mode == Mode.RESPONDING, musicOn, audioMode, noisyOn));
                 // ----- fast listening: words appear while you speak; ends after a short pause -----
@@ -460,20 +465,21 @@ public final class WakeWordService extends Service {
                 bestScore = Math.max(bestScore, score);
                 bestMatch = Math.max(bestMatch, match);
                 boolean echo = now < ownSoundUntil; // Jarvis's own voice may still be in the mic
-                WakeGate.Verdict verdict = gate.judge(score, match, echo, now, fastOn && mode == Mode.WAITING && FastEars.loaded());
+                WakeGate.Verdict verdict = gate.judge(score, match, echo, now, !soft.open() && fastOn && mode == Mode.WAITING && FastEars.loaded());
                 FastEars.Session confirmed = null;
-                if (verdict == WakeGate.Verdict.CHECK) {
-                    // Two-stage wake: a soft score is checked by the speech engine on the last ~3 s of sound.
-                    confirmed = confirmWake(preroll, score);
+                if (verdict == WakeGate.Verdict.WAKE) soft.close();
+                else if (verdict == WakeGate.Verdict.CHECK || soft.open()) {
+                    // Two-stage wake: a soft score is checked by the speech engine on the last ~3 s of sound and the next 0.6 s.
+                    confirmed = soft.open() ? soft.hear(chunk) : soft.start(FastEars.recognizer(this), preroll, score);
                     if (confirmed == null) continue;
                     gate.confirmed(now);
-                } else if (verdict != WakeGate.Verdict.WAKE) continue;
+                } else continue;
                 // Voice ID and noisy place mode: others' or far-off "Hey Jarvis" is ignored; over Jarvis's voice it only hushes it.
                 String turnedAway = owner == null && !noisyOn ? null : OwnerVoice.wakeGate(this, owner, noisyOn, preroll.tail(OwnerVoice.WAKE_CHECK_CHUNKS), engine.backgroundDb());
                 ListenPolicy.WakeAction action = ListenPolicy.afterVoiceCheck(turnedAway == null, mode == Mode.RESPONDING && (speakingId != null || echo), bargeOn);
                 if (action != ListenPolicy.WakeAction.WAKE) {
                     Log.i(TAG, (action == ListenPolicy.WakeAction.HUSH ? "unverified wake over my voice, only hushing: " : "wake ignored: ") + turnedAway);
-                    gate.quietFrom(now);
+                    gate.turnedAway(now);
                     engine.reset();
                     if (confirmed != null) confirmed.close();
                     if (action == ListenPolicy.WakeAction.HUSH) main.post(speech::hush);
@@ -487,8 +493,8 @@ public final class WakeWordService extends Service {
                     if (MODE.compareAndSet(this, Mode.WAITING, Mode.RESPONDING)) {
                         if (confirmed != null) { asr = confirmed; lastPartial = ""; preroll.clear(); asrWanted = true; } // already holds the sentence
                         else if (fastOn) { asrWanted = true; primeWithPreroll = true; } // hear the command at once, with the words just before
-                        final boolean soft = confirmed != null; // only half-confirmed: the speech engine heard something like the name
-                        main.post(() -> { if (mode == Mode.RESPONDING && !stopping) onWake(s, soft); });
+                        final boolean unsure = confirmed != null; // only half-confirmed: the speech engine heard something like the name
+                        main.post(() -> { if (mode == Mode.RESPONDING && !stopping) onWake(s, unsure); });
                     } else if (mode == Mode.RESPONDING && bargeOn) {
                         asrWanted = false;
                         primeWithPreroll = fastOn; // "stop Jarvis" / "Hey Jarvis, stop" said over Jarvis's voice
@@ -501,7 +507,7 @@ public final class WakeWordService extends Service {
             Log.w(TAG, "audio loop", t);
             retryLater("Listening error. Trying again.");
         } finally {
-            if (asr != null) { asr.close(); asrWanted = false; main.post(ears::fastFailed); } stopEars.close();
+            if (asr != null) { asr.close(); asrWanted = false; main.post(ears::fastFailed); } stopEars.close(); soft.close();
             try { rec.stop(); } catch (Exception ex) { ErrorLog.ignored("WakeWordService.audioLoop", ex); }
             filters.release();
             rec.release();
@@ -524,24 +530,6 @@ public final class WakeWordService extends Service {
             audioThread.setPriority(Thread.NORM_PRIORITY - 1);
             audioThread.start();
         } else ensureMic();
-    }
-
-    /**
-     * Second stage of the wake: runs the speech engine over the last ~3 s and keeps the session only if it heard
-     * something like "Jarvis". Takes about 0.2-0.5 s on a mid-range phone; the mic buffer holds 3.2 s, so no sound
-     * is lost meanwhile. Audio thread only.
-     */
-    private FastEars.Session confirmWake(Preroll preroll, float score) {
-        com.k2fsa.sherpa.onnx.OnlineRecognizer r = FastEars.recognizer(this);
-        if (r == null || preroll.count() == 0) return null;
-        FastEars.Session v = new FastEars.Session(r);
-        preroll.replay(v::prime);
-        String heard = v.everything();
-        boolean yes = WakePhrase.soundsLike(heard);
-        Log.i(TAG, String.format(Locale.US, "soft wake %.2f checked by speech engine: %s", score, yes ? "confirmed" : "not Jarvis"));
-        if (yes) return v;
-        v.close();
-        return null;
     }
 
     /** Should the audio thread keep the microphone? */
@@ -569,19 +557,21 @@ public final class WakeWordService extends Service {
         main.postDelayed(() -> whenMicFree(r, tries + 1), 25);
     }
 
-    void refreshVoiceSettings() {
+    void refreshVoiceSettings() { readVoiceSettings(); models.warmUp(); }
+
+    private void readVoiceSettings() {
         fastOn = FastEars.on(this);
-        if (fastOn && !FastEars.loaded() && !lowMemory) FastEars.warmUp(this);
         bargeOn = prefs(this).getBoolean(KEY_BARGE, true);
         noisyOn = OwnerVoice.noisy(this);
         owner = OwnerVoice.profile(this);
-        if (owner != null && !lowMemory) OwnerVoice.warmUp(this);
     }
 
     /** Battery and loudness numbers, logged once a minute. Audio thread only. */
     private final MinuteStats stats = new MinuteStats();
 
     private int retries;
+    /** Only while still waiting: a command started meanwhile (assist gesture, a call) must not be cut off; its end starts waiting again. */
+    private final Runnable retryWaiting = () -> { if (mode == Mode.WAITING) startWaiting(); };
     private void retryLater(String why) {
         audioRetryPending = true; // the audio thread is ending because of an error: don't restart it at once
         main.post(() -> {
@@ -594,7 +584,8 @@ public final class WakeWordService extends Service {
             long wait = WakeMicRetry.delayMs(retries = WakeMicRetry.next(retries, why), why); // a busy mic (call, camera, voice note) is waited out, never given up on
             if (wait < 0) { fail(why + " Gave up after " + WakeMicRetry.MAX_ERRORS + " tries."); return; }
             updateNotification(why, false);
-            main.postDelayed(this::startWaiting, wait);
+            main.removeCallbacks(retryWaiting);
+            main.postDelayed(retryWaiting, wait);
         });
     }
 
@@ -627,6 +618,7 @@ public final class WakeWordService extends Service {
         updateNotification(state + ". The microphone is off.", true);
         main.removeCallbacks(resumeAfterPause);
         main.postDelayed(resumeAfterPause, PAUSE_MS);
+        models.paused();
     }
 
     private final Runnable resumeAfterPause = () -> { prefs(this).edit().putLong(KEY_PAUSED_UNTIL, 0).apply(); startWaiting(); };
@@ -928,16 +920,10 @@ public final class WakeWordService extends Service {
         return bm == null ? -1 : bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY);
     }
 
-    @Override public void onTrimMemory(int level) {
-        super.onTrimMemory(level);
-        // RUNNING_LOW / RUNNING_CRITICAL: the phone is short of memory and other apps get slow.
-        if (level == TRIM_MEMORY_RUNNING_LOW || level == TRIM_MEMORY_RUNNING_CRITICAL || level >= TRIM_MEMORY_MODERATE) {
-            lowMemory = true;
-            // Memory pressure passes: allow fast listening (and the two-stage wake that needs it) again in 5 minutes.
-            main.removeCallbacks(memoryRecovered);
-            main.postDelayed(memoryRecovered, LOW_MEMORY_MS);
-        }
-    }
+    @Override public void onTrimMemory(int level) { super.onTrimMemory(level); models.trim(level); }
+
+    /** The listening thread is running (and may be using the speech models). */
+    boolean audioAlive() { Thread t = audioThread; return t != null && t.isAlive(); }
 
     @Override public void onDestroy() {
         if (instance == this) instance = null;

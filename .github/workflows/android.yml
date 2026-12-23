@@ -153,9 +153,9 @@ jobs:
           if "$BT/aapt2" dump badging "$APK" | grep -q "application-debuggable"; then echo "::error::APK is debuggable"; exit 1; fi
           ls -l "$APK"
           unzip -l "$APK" | grep -E "lib/|classes" || true
-          # Storage limit: a new feature only lands if the app stays small (41.2 MB on Dec 13 2026, most of it the
-          # offline speech engine; the download is about 18.5 MB).
-          SIZE=$(stat -c %s "$APK"); MAX=$((42 * 1000 * 1000))
+          # Storage limit: a new feature only lands if the app stays small (about 28.7 MB since Dec 23 2026, most of it
+          # the offline speech engine).
+          SIZE=$(stat -c %s "$APK"); MAX=$((30 * 1000 * 1000))
           echo "APK size: $SIZE bytes (limit $MAX)"
           if [ "$SIZE" -gt "$MAX" ]; then echo "::error::APK is $SIZE bytes, over the $MAX limit"; exit 1; fi
 

@@ -129,13 +129,13 @@ final class Speech {
                 final String p = "Boss".equals(name) ? piece : piece.replace("Boss", name);
                 TestHooks.heard(p);
                 s.main.post(() -> {
-                    if (gen != generation || s.afterSpeech != then) { answer.cancel(); return; } // stopped, or something newer is being said
+                    if (gen != generation || s.afterSpeech != then || s.tts == null) { answer.cancel(); return; } // stopped, turned off, or something newer is being said
                     for (String part : SpeechText.parts(useLanguage(SayClean.forVoiceOnly(p))))
                         s.tts.speak(part, k[0] == 0 ? TextToSpeech.QUEUE_FLUSH : TextToSpeech.QUEUE_ADD, new Bundle(), base + k[0]++);
                 });
             }
             s.main.post(() -> {
-                if (gen != generation || s.afterSpeech != then) return;
+                if (gen != generation || s.afterSpeech != then || s.tts == null) return;
                 String all = answer.text();
                 s.lastSpoken = all;
                 GeminiClient.noteSpoken(all);

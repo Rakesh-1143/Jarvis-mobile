@@ -158,6 +158,8 @@ final class HindiScript {
     static VoiceCommand ownWords(String said, VoiceCommand c) {
         if (c == null || !OWN_WORDS.contains(c.type) || c.message.isEmpty()) return c;
         String back = original(said, c.message);
+        // A repeat or an "um" inside the message was already taken out of c: find its words in the tidied sentence.
+        if (back.equals(c.message)) back = original(MessageTidy.clean(said), c.message);
         if (back.equals(c.message)) return c;
         VoiceCommand v = new VoiceCommand(c.type, c.target, back);
         v.when = c.when;

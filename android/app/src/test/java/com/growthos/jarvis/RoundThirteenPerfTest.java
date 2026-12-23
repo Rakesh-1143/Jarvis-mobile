@@ -27,4 +27,10 @@ public class RoundThirteenPerfTest {
         assertEquals(15 * MIN, KeepAlive.retryDelay(0));
         assertEquals(2 * MIN, KeepAlive.retryDelay(1));
     }
+
+    @Test public void afterAMemorySqueezeModelsLoadAgainOnlyIfUsedLately() {
+        assertFalse("not used since the start", RamSaver.lately(NOW, 0));
+        assertTrue("a command 2 minutes ago", RamSaver.lately(NOW, NOW - 2 * MIN));
+        assertFalse("quiet for 10 minutes: they would only be let go again", RamSaver.lately(NOW, NOW - 10 * MIN));
+    }
 }

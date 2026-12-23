@@ -18,13 +18,15 @@ final class ReminderWhen {
     private static final Pattern EN = Pattern.compile(START + "(?:remind me|set (?:me )?(?:a |an )?reminder|(?:create|add|make|put) (?:a |an )?reminder|reminder)\\s+(to|about|of|for|that)\\s+(.+?)" + END);
     private static final Pattern FORGET = Pattern.compile(START + "(?:don't|dont|do not) let me forget\\s+(to\\s+)?(.+?)" + END);
     private static final String YAAD = "(?:yaad\\s+(?:dilana|dilaana|dilao|dila\\s+dena|dila\\s+do|dila\\s+dijiye|dila\\s+dena\\s+mujhe)|reminder\\s+(?:laga\\s+do|lagao|laga\\s+dena|set\\s+karo|set\\s+kar\\s+do))";
-    private static final Pattern HI_KI = Pattern.compile(START + "(?:mujhe\\s+|muje\\s+)?" + YAAD + "\\s+(?:ki|ke)\\s+(.+?)" + END);
+    private static final Pattern HI_KI = Pattern.compile(START + "(?:mujhe\\s+|muje\\s+)?" + YAAD + "(?:\\s+(?:ki|ke))?\\s+(.+?)" + END);
     private static final Pattern HI_BEFORE = Pattern.compile(START + "(?:mujhe\\s+|muje\\s+)?(.+?)\\s+" + YAAD + "(?:\\s+mujhe)?" + END);
+
+    private static final Pattern TE_BEFORE = Pattern.compile(START + "(?:naa?ku\\s+)?(.+?)\\s+gurth?u\\s+(?:cheyi|cheyyi|chey|cheyandi|cheyyandi)" + END);
 
     /** Words that already say when (or say nothing): such a sentence is not "only the time is missing". */
     private static final Pattern WHEN_SAID = Pattern.compile("\\d|\\b(?:today|tomorrow|tonight|morning|evening|afternoon|night|noon|midnight|o'?clock|minutes?|mins?|hours?|hrs?|seconds?|secs?"
             + "|every|daily|weekly|monthly|later|soon|monday|tuesday|wednesday|thursday|friday|saturday|sunday|weekend|week|month"
-            + "|kal|aaj|parso|parson|subah|savere|shaam|sham|raat|dopahar|baje|ghante|ghanta|ghanton|minat|baad|roz|rozana|hafte|mahine)\\b");
+            + "|kal|aaj|parso|parson|subah|savere|shaam|sham|raat|dopahar|baje|ghante|ghanta|ghanton|minat|baad|roz|rozana|hafte|mahine|repu|ellundi|roju|udayam|poddunna|madhyahnam|saayantram|sayantram|raatri|ratri|gantalaku|gantala|nimishala|nimishalu|tarvata)\\b");
     private static final Pattern NOTHING = Pattern.compile("^(?:it|this|that|me|mujhe|kuch|something|anything|everything|yaad|ki|to)$");
     private static final Pattern NO = Pattern.compile("^(?:no|nahi|nahin|nothing|cancel|stop|never ?mind|leave it|rehne do|chhodo|vaddu|forget it)(?: .*)?$");
 
@@ -37,6 +39,7 @@ final class ReminderWhen {
         else if ((m = FORGET.matcher(t)).matches()) { conn = m.group(1) != null ? "to" : "about"; task = m.group(2); }
         else if ((m = HI_KI.matcher(t)).matches()) { conn = "ki"; task = m.group(1); }
         else if ((m = HI_BEFORE.matcher(t)).matches()) { conn = ""; task = m.group(1); }
+        else if ((m = TE_BEFORE.matcher(t)).matches()) { conn = ""; task = m.group(1); }
         else return null;
         task = task.trim();
         if (task.isEmpty() || NOTHING.matcher(task).matches() || WHEN_SAID.matcher(task).find() || task.split(" ").length > 12) return null;
@@ -61,6 +64,7 @@ final class ReminderWhen {
         String when = a.replaceFirst("^remind me\\s+", "").replaceFirst("\\s+(?:please|pls|boss|jarvis)$", "").trim();
         if (when.isEmpty()) return null;
         when = partOfDay(when);
+        if (when.matches(".*\\s(?:ki|ku|gantalaku|gantalaki)$")) when = Reword12.whenAnswer(when); // "repu 9 ki"
         // Another command ("call mom at 5", "open youtube", "set an alarm"): not an answer to "when?". Nothing is set,
         // and its words never end up in the reminder ("buy milk call mom").
         if (AskMissing.bare(when) != null || VoiceCommand.parse(when).type != VoiceCommand.Type.UNKNOWN) return null;
