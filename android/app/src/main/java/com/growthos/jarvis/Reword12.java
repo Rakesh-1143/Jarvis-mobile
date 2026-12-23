@@ -152,7 +152,9 @@ final class Reword12 {
         Matcher them = THEM.matcher(t);
         VoiceCommand v = them.matches() ? known("message him " + them.group(1)) : first(t, SURE, SURE_P);
         if (v != null) return v;
-        String said = onDate(t, today);
+        // "every month on the 10th", "until I do it": already read whole, never one reminder on the next 10th.
+        boolean whole = c.target != null && (c.target.startsWith("monthly:") || c.target.startsWith("yearly:") || c.target.startsWith("moto14:nag") || c.target.equals("moto14:monthly"));
+        String said = whole ? null : onDate(t, today);
         if (said == null && c.type != VoiceCommand.Type.SEND_LATER) said = sendLater(t);
         if (said != null && (v = known(said)) != null) return v;
         if (c.type != VoiceCommand.Type.UNKNOWN) return null;

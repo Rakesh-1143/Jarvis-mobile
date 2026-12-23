@@ -10,7 +10,7 @@ import org.json.JSONException;
 
 /**
  * Small things people forget, kept by voice on the phone only: money lent and borrowed ({@link MoneyOwed}), medicine
- * taken ({@link MedLog}), where things were kept ({@link KeptAt}) and birthdays ({@link Birthdays}); plus "choose for me"
+ * taken ({@link MedLog}), where things were kept ({@link KeptAt}) and birthdays ({@link Birthdays}) and when a chore was last done ({@link LastTime}); plus "choose for me"
  * and times tables ({@link Chooser}). No internet, no AI, nothing running in the background: a file is read only when asked.
  */
 final class LifeLog {
@@ -23,6 +23,7 @@ final class LifeLog {
         r = MedLog.parse(t); if (r != null) return r;             // "i took my bp tablet", "did i take my medicine today"
         r = Birthdays.parse(t); if (r != null) return r;          // "ravi's birthday is on 5 march", "whose birthday is next"
         r = KeptAt.parse(t); if (r != null) return r;             // "i kept my passport in the top drawer"
+        r = LastTime.parse(t); if (r != null) return r;           // "i changed the gas cylinder", "when did i last ...", "my gym streak"
         return Chooser.parse(t);                                  // "tea or coffee, you choose", "7 times table"
     }
 
@@ -35,9 +36,10 @@ final class LifeLog {
                 case "owed": words = MoneyOwed.answer(s, rest, System.currentTimeMillis()); break;
                 case "med": words = MedLog.answer(s, rest, System.currentTimeMillis()); break;
                 case "bday": words = Birthdays.answer(Memory.all(s), rest, java.time.LocalDate.now()); break;
+                case "last": words = LastTime.answer(s, rest, System.currentTimeMillis()); break;
                 default: words = Chooser.answer(rest, new java.util.Random());
             }
-            s.remember(heard, who.equals("owed") ? "loan notes" : who.equals("med") ? "medicine log" : who.equals("bday") ? "birthdays" : "chose for you");
+            s.remember(heard, who.equals("owed") ? "loan notes" : who.equals("med") ? "medicine log" : who.equals("bday") ? "birthdays" : who.equals("last") ? "last time log" : "chose for you");
         } catch (IOException | JSONException e) {
             s.remember(heard, who + " log failed: " + e);
             words = "Sorry Boss, I couldn't open or save that on the phone, so nothing was changed.";

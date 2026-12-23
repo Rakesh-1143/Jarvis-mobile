@@ -61,14 +61,14 @@ final class OrganizerCommands {
                             () -> { AppOpener.open(s, PhoneActions.timer(secs).putExtra(android.provider.AlarmClock.EXTRA_MESSAGE, what)); s.endInteraction(); });
                     return;
                 }
-                save(heard, what, at, 0, c.target, "I'll remind you " + Reminders.sayToday(c.target, c.when, at, now) + " to " + what + ".");
+                save(heard, what, at, "none", c.target, "I'll remind you " + Reminders.sayToday(c.target, c.when, at, now) + " to " + what + ".");
                 return;
             }
             case REMINDER_PLAN: {
                 long now = System.currentTimeMillis();
                 long[] next = Reminders.next(c.target, now);
                 String what = ScreenReminder.words(s, c.message);
-                save(heard, what, next[0], next[1], c.target, "I'll remind you to " + what + " " + Reminders.describe(c.target) + ".");
+                save(heard, what, next[0], Reminders.repeatOf(c.target), c.target, "I'll remind you to " + what + " " + Reminders.describe(c.target) + ".");
                 return;
             }
             case REMINDER_LIST: {
@@ -310,11 +310,11 @@ final class OrganizerCommands {
         }
     }
     /** Saves a KALKI reminder (repeat 0 none, 1 daily, 2 weekly) and says {@code words} after "Okay Boss, ". */
-    private void save(String heard, String text, long at, long repeat, String when, String words) {
+    private void save(String heard, String text, long at, String repeat, String when, String words) {
         try {
             long now = System.currentTimeMillis();
             org.json.JSONObject r = new org.json.JSONObject().put("id", "voice-" + now).put("text", text).put("at", at)
-                    .put("repeat", Reminders.repeatName(repeat)).put("createdAt", now);
+                    .put("repeat", repeat).put("createdAt", now);
             boolean exact = AutomationStore.put(s, r);
             s.remember(heard, "reminder " + when + ": " + text);
             s.say("Okay Boss, " + words + (exact ? "" : " It may be a few minutes late until you allow alarms and reminders under Always on in Jarvis setup."), s::endInteraction);
@@ -377,11 +377,13 @@ final class OrganizerCommands {
             org.json.JSONObject saved = null; // still saved when it repeats (one-time reminders are deleted when they ring)
             for (org.json.JSONObject o : mine) if (o.optString("id").hashCode() == shown.getId()) saved = o;
             nm.cancel(shown.getTag(), shown.getId());
+            int rings = Nag.settle(s, shown.getId()); // one that rings until it is done stops here too
             if (action.startsWith("snooze")) {
                 int mins = action.contains(":") ? Integer.parseInt(action.substring(action.indexOf(':') + 1)) : (int) (ReminderReceiver.SNOOZE_MS / 60_000L);
                 try {
                     org.json.JSONObject r = ReminderReceiver.snoozed(saved != null ? saved.optString("id") : "rang-" + Integer.toHexString(shown.getId()), text, now);
                     r.put("at", now + mins * 60_000L);
+                    if (rings > 0) r.put(Nag.LEFT, rings);
                     AutomationStore.put(s, r);
                 } catch (Exception e) { s.remember(heard, "snooze not saved: " + e); s.say("Boss, I couldn't snooze it.", s::endInteraction); return; }
                 s.remember(heard, "reminder snoozed " + mins + " min");
