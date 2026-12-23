@@ -29,7 +29,7 @@ public class NetAnswerTest {
 
     @Test public void jarvisSpeaksBeforeItsWatchdogEndsTheTurn() {
         assertTrue(NetAnswer.LIMIT_MS < WakeWordService.RESPONSE_WATCHDOG_MS);
-        assertTrue(BusTurn.STEP_LIMIT_MS < WakeWordService.RESPONSE_WATCHDOG_MS + 30000); // a job's step
+        assertTrue(ScreenAgent.STEP_LIMIT_MS < WakeWordService.RESPONSE_WATCHDOG_MS + 30000); // a job's step
         assertTrue(NetAnswer.AI_LIMIT_MS < WakeWordService.RESPONSE_WATCHDOG_MS + 20000); // the brain's watchdog
     }
 
