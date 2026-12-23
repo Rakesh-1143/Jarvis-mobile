@@ -43,10 +43,8 @@ public class FasterAnswersTest {
     @Test public void anAppJustOpenedIsWaitedFor() {
         assertEquals(StepWait.APP_MS, StepWait.before(VoiceCommand.Type.OPEN_APP, VoiceCommand.Type.SCROLL));
         assertEquals(StepWait.APP_MS, StepWait.before(VoiceCommand.Type.SEARCH, VoiceCommand.Type.TAP));
-        assertTrue(StepWait.forApp(VoiceCommand.Type.OPEN_APP, VoiceCommand.Type.SCROLL));
-        assertFalse("search results load from the internet", StepWait.forApp(VoiceCommand.Type.SEARCH, VoiceCommand.Type.PLAY_ITEM));
-        assertFalse(StepWait.forApp(VoiceCommand.Type.OPEN_APP, VoiceCommand.Type.TORCH));
-        assertFalse(StepWait.forApp(VoiceCommand.Type.TORCH, VoiceCommand.Type.SCROLL));
+        // "open settings, turn on the torch and scroll down": settings may still be loading after the torch.
+        assertEquals(StepWait.USUAL_MS, StepWait.before(VoiceCommand.Type.TORCH, VoiceCommand.Type.SCROLL));
     }
 
     @Test public void practiceSentencesAreUnderstoodAndChangeNothing() {

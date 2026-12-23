@@ -1,21 +1,20 @@
 package com.growthos.jarvis;
 
 /**
- * The pause between two jobs of one sentence ("turn off the torch and set the volume to 50"). It was always 1.2 s, and
- * 3 s before using an app just opened. Now a job that is over the moment it is done needs no pause, and an app just
- * opened is used as soon as its screen is ready.
+ * The pause between two jobs of one sentence ("turn off the torch and set the volume to 50"). It was always 1.2 s (3 s
+ * before using an app just opened). A job that is over the moment it is done needs no such pause.
  */
 final class StepWait {
     private StepWait() { }
 
-    /** After a job that opens or changes a screen. */
+    /** After a job that opens or changes a screen, or before one that uses the screen. */
     static final long USUAL_MS = 1200;
     /** After a job that is already over: only so that two answers don't run into each other. */
     static final long SHORT_MS = 150;
-    /** The longest wait for the app that was just opened to show itself; then its screen may settle for up to SETTLE_MS. */
-    static final long APP_MS = 3000, SETTLE_MS = 1000;
+    /** Before using an app (or search results) just opened. */
+    static final long APP_MS = 3000;
 
-    /** Jobs that are over once Jarvis has answered: they open no app, page or panel, and leave the sound and screen alone. */
+    /** Jobs that are over once Jarvis has answered: they open no app, page or panel. */
     static boolean overAtOnce(VoiceCommand.Type t) {
         if (t == null) return false;
         switch (t) {
@@ -26,21 +25,10 @@ final class StepWait {
         }
     }
 
-    /** Pause before the next job, given the one just done. */
+    /** Pause before the next job, given the one just done. An app opened earlier in the sentence may still be loading, so a job on the screen never gets the short pause. */
     static long before(VoiceCommand.Type last, VoiceCommand.Type next) {
-        if (Conversation.needsScreen(next) && (last == VoiceCommand.Type.OPEN_APP || last == VoiceCommand.Type.SEARCH)) return APP_MS;
-        return overAtOnce(last) ? SHORT_MS : USUAL_MS;
-    }
-
-    /** True when the next job works inside the app just opened, so the wait can end when that app is ready. A search's results load from the internet: those keep the full wait. */
-    static boolean forApp(VoiceCommand.Type last, VoiceCommand.Type next) { return last == VoiceCommand.Type.OPEN_APP && Conversation.needsScreen(next); }
-
-    /** Runs go after the right pause for these two jobs. Main thread. */
-    static void then(WakeWordService s, VoiceCommand.Type last, VoiceCommand.Type next, Runnable go) {
-        String pkg = AppOpener.lastPackage;
-        if (forApp(last, next) && pkg != null && WhatsAppSender.running()) {
-            // The first 1.2 s stay: an app fills its first screen just after it shows.
-            s.main.postDelayed(() -> ScreenSettle.afterLaunch(s.main, pkg, APP_MS - USUAL_MS, SETTLE_MS, go), USUAL_MS);
-        } else s.main.postDelayed(go, before(last, next));
+        boolean screen = Conversation.needsScreen(next);
+        if (screen && (last == VoiceCommand.Type.OPEN_APP || last == VoiceCommand.Type.SEARCH)) return APP_MS;
+        return overAtOnce(last) && !screen ? SHORT_MS : USUAL_MS;
     }
 }

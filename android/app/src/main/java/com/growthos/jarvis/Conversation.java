@@ -390,7 +390,8 @@ final class Conversation {
         // "open YouTube then scroll down": a step that works on the screen must wait for the opened app,
         // or it scrolls (or taps) the home screen while YouTube is still starting.
         // An app (or its search results) needs a moment to open before Jarvis can use its screen; a torch or a volume doesn't (StepWait).
-        StepWait.then(s, s.lastStep, next.type, () -> { if (s.mode == WakeWordService.Mode.RESPONDING && myTurn == s.turn) s.commands.execute(s.pendingHeard, next, s.pendingGuesses, null, true); });
+        long delay = StepWait.before(s.lastStep, next.type);
+        s.main.postDelayed(() -> { if (s.mode == WakeWordService.Mode.RESPONDING && myTurn == s.turn) s.commands.execute(s.pendingHeard, next, s.pendingGuesses, null, true); }, delay);
         return true;
     }
 

@@ -12,11 +12,7 @@ import android.os.Bundle;
 final class AppOpener {
     static final String EXTRA_TARGET = "jarvis_target";
 
-    /** The app opened last (its package), or null when Android picked it (a link, a search). */
-    static volatile String lastPackage;
-
     static void open(Context c, Intent target) {
-        lastPackage = target.getComponent() != null ? target.getComponent().getPackageName() : target.getPackage();
         // RESET_TASK_IF_NEEDED only for "open app": for a search or link it would just bring the app's
         // old screen to the front and drop the search.
         target.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | (Intent.ACTION_MAIN.equals(target.getAction()) ? Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED : 0));
