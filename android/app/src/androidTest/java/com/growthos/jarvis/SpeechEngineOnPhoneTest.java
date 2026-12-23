@@ -59,6 +59,12 @@ public class SpeechEngineOnPhoneTest {
         }
     }
 
+    /** The one "Hey Jarvis" model the app ships, whatever its version. */
+    private String wakeModel() throws Exception {
+        for (String n : ctx.getAssets().list("wakeword")) if (n.startsWith("hey_jarvis") && n.endsWith(".onnx")) return n;
+        throw new AssertionError("no \"Hey Jarvis\" model in the app");
+    }
+
     /** The sentence in the test voice as 16 kHz sound, with a second of quiet before and after it. */
     private short[] say(String text) {
         OfflineTts tts = MyVoice.engine(ctx);
@@ -76,13 +82,13 @@ public class SpeechEngineOnPhoneTest {
         assertTrue("the test voice isn't on the phone", MyVoice.installed(ctx));
         short[] pcm = say("Hey Jarvis, open the calculator.");
 
-        try (WakeWordEngine wake = new WakeWordEngine(asset("wakeword/melspectrogram.onnx"), asset("wakeword/embedding_model.onnx"), asset("wakeword/hey_jarvis_v0.1.onnx"))) {
+        try (WakeWordEngine wake = new WakeWordEngine(asset("wakeword/melspectrogram.onnx"), asset("wakeword/embedding_model.onnx"), asset("wakeword/" + wakeModel()))) {
             float best = 0;
             long t0 = SystemClock.elapsedRealtime();
             for (int i = 0; i + WakeWordEngine.CHUNK <= pcm.length; i += WakeWordEngine.CHUNK) best = Math.max(best, wake.process(Arrays.copyOfRange(pcm, i, i + WakeWordEngine.CHUNK)));
             report("wake_word_ms", SystemClock.elapsedRealtime() - t0);
             report("wake_word_score_pct", Math.round(best * 100));
-            assertTrue("\"Hey Jarvis\" wasn't heard: " + best, best > 0.9f);
+            assertTrue("\"Hey Jarvis\" wasn't heard: " + best, best >= WakeGate.DEFAULT_THRESHOLD);
             assertEquals("the faster backend is missing", "XNNPACK", wake.backend);
         }
 

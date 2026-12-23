@@ -52,8 +52,10 @@ public final class Compare {
         List<float[]> clips = new ArrayList<>();
         for (String n : new String[]{"0.wav", "1.wav"}) clips.add(wav(m.resolve("z/test_wavs/" + n)));
 
+        Path wake;
+        try (var files = Files.list(w)) { wake = files.filter(p -> p.getFileName().toString().startsWith("hey_jarvis")).findFirst().orElseThrow(); }
         WakeWordEngine e = new WakeWordEngine(Files.readAllBytes(w.resolve("melspectrogram.onnx")),
-                Files.readAllBytes(w.resolve("embedding_model.onnx")), Files.readAllBytes(w.resolve("hey_jarvis_v0.1.onnx")));
+                Files.readAllBytes(w.resolve("embedding_model.onnx")), Files.readAllBytes(wake));
         out.println("INFO wake word backend " + e.backend);
         job("wake-word", () -> {
             e.reset();
