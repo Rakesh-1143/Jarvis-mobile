@@ -32,6 +32,7 @@ run_tests() { # class
 
 echo "== Everyday commands on the phone =="
 run_tests CoreCommandsOnPhoneTest
+run_tests MessageTidyOnPhoneTest
 
 echo "== A real incoming call, answered and then ended with \"call cut karo\" =="
 adb emu gsm call 5551234
