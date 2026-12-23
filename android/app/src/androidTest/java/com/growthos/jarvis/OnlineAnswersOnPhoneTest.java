@@ -1,0 +1,330 @@
+package com.growthos.jarvis;
+
+import static org.junit.Assert.assertTrue;
+
+import android.app.UiAutomation;
+import android.content.Context;
+import android.os.Bundle;
+import android.os.SystemClock;
+
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+
+import org.junit.AfterClass;
+import org.junit.Assume;
+import org.junit.BeforeClass;
+import org.junit.FixMethodOrder;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.junit.runners.MethodSorters;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * Spoken commands that need the internet, an AI key or Jarvis control, inside the real Jarvis service, when each of
+ * those works and when it doesn't. The web is {@link FakeWeb}: no request leaves the phone, and the AI keys are made up.
+ * Every sentence must end with Jarvis saying something that fits, in the time an owner would wait.
+ */
+@RunWith(AndroidJUnit4.class)
+@FixMethodOrder(MethodSorters.NAME_ASCENDING)
+public class OnlineAnswersOnPhoneTest {
+    private static final Context ctx = InstrumentationRegistry.getInstrumentation().getTargetContext();
+    private static final List<String> spoken = Collections.synchronizedList(new ArrayList<>());
+    private final List<String> failures = new ArrayList<>();
+
+    private static final String PLACE = "{\"results\":[{\"name\":\"Hyderabad\",\"latitude\":17.38,\"longitude\":78.46}]}";
+    private static final String SKY = "{\"current\":{\"temperature_2m\":27.2,\"apparent_temperature\":28,\"weather_code\":0,\"relative_humidity_2m\":40},"
+            + "\"daily\":{\"time\":[\"2026-12-24\",\"2026-12-25\"],\"weather_code\":[0,2],\"temperature_2m_max\":[31,30],\"temperature_2m_min\":[19,18],"
+            + "\"precipitation_probability_max\":[10,40],\"sunrise\":[\"2026-12-24T06:40\",\"2026-12-25T06:41\"],\"sunset\":[\"2026-12-24T17:48\",\"2026-12-25T17:49\"]}}";
+    private static final String AIR = "{\"current\":{\"us_aqi\":168,\"pm2_5\":80.0}}";
+    private static final String NEWS = "<rss><channel><title>x</title><item><title>Rain in the city - The Paper</title></item><item><title>New train starts - Daily</title></item></channel></rss>";
+    private static final String RATE = "{\"amount\":100.0,\"base\":\"USD\",\"date\":\"2026-12-23\",\"rates\":{\"INR\":8512.4}}";
+    private static final String COIN = "{\"bitcoin\":{\"inr\":8540000}}";
+    private static final String WORD = "[{\"word\":\"brave\",\"meanings\":[{\"partOfSpeech\":\"adjective\",\"definitions\":[{\"definition\":\"Ready to face danger.\"}]}]}]";
+    private static final String WIKI = "{\"type\":\"standard\",\"extract\":\"Virat Kohli is an Indian cricketer. He plays for Bangalore.\"}";
+    private static final String GEMINI = "generativelanguage.googleapis.com", OPENAI = "api.openai.com", CLAUDE = "api.anthropic.com";
+    private static final String GEMINI_KEY = "test-key-not-real";
+
+    private static UiAutomation ua() {
+        return InstrumentationRegistry.getInstrumentation().getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES);
+    }
+
+    private static String shell(String cmd) {
+        StringBuilder b = new StringBuilder();
+        try (android.os.ParcelFileDescriptor out = ua().executeShellCommand(cmd);
+             java.io.InputStream in = new android.os.ParcelFileDescriptor.AutoCloseInputStream(out)) {
+            byte[] buf = new byte[4096]; int n;
+            while ((n = in.read(buf)) >= 0) b.append(new String(buf, 0, n));
+        } catch (java.io.IOException e) { ErrorLog.ignored("OnlineAnswersOnPhoneTest.shell", e); }
+        return b.toString();
+    }
+
+    private static void report(String line) {
+        android.util.Log.i("jarvis-e2e", line);
+        Bundle b = new Bundle();
+        b.putString("jarvis-e2e", line);
+        InstrumentationRegistry.getInstrumentation().sendStatus(0, b);
+    }
+
+    private static void control(boolean on) {
+        shell("settings put secure enabled_accessibility_services " + (on ? ctx.getPackageName() + "/" + WhatsAppSender.class.getName() : "null"));
+        shell("settings put secure accessibility_enabled " + (on ? 1 : 0));
+        long end = SystemClock.elapsedRealtime() + 15000;
+        while (WhatsAppSender.running() != on && SystemClock.elapsedRealtime() < end) SystemClock.sleep(250);
+    }
+
+    @BeforeClass public static void startJarvis() {
+        FakeWeb.install();
+        control(false);
+        WakeWordService.prefs(ctx).edit().putBoolean(WakeWordService.KEY_ENABLED, true)
+                .putLong(WakeWordService.KEY_PAUSED_UNTIL, System.currentTimeMillis() + 3600_000L).commit();
+        WakeWordService.start(ctx, null);
+        long end = SystemClock.elapsedRealtime() + 15000;
+        while ((WakeWordService.running() == null || !WakeWordService.running) && SystemClock.elapsedRealtime() < end) SystemClock.sleep(250);
+        TestHooks.said = spoken::add;
+        TestHooks.answer = () -> Collections.singletonList("no");
+    }
+
+    @AfterClass public static void stopJarvis() {
+        TestHooks.said = null;
+        TestHooks.answer = null;
+        GeminiClient.removeKeyInSetup(ctx);
+        WakeWordService.setEnabled(ctx, false);
+        shell("svc wifi enable");
+        shell("svc data enable");
+        control(true);
+        shell("input keyevent KEYCODE_HOME");
+    }
+
+    /** Says the sentence the way the microphone hands it over; the turn ends by itself or fails. */
+    private void hear(String when, String sentence, int maxSeconds, String mustSay) {
+        WakeWordService s = WakeWordService.running();
+        Assume.assumeTrue("the Jarvis service didn't start on this phone", s != null && WakeWordService.running);
+        spoken.clear();
+        long start = SystemClock.elapsedRealtime();
+        s.main.post(() -> {
+            s.mode = WakeWordService.Mode.RESPONDING;
+            s.sessionListen = false; s.softWake = false;
+            s.session.end();
+            s.lastAction = null;
+            s.pending.clear();
+            s.turn++;
+            s.lastResult = "";
+            s.main.removeCallbacks(s.watchdog);
+            s.main.postDelayed(s.watchdog, WakeWordService.RESPONSE_WATCHDOG_MS);
+            s.talk.handleCommand(Collections.singletonList(sentence));
+        });
+        SystemClock.sleep(300);
+        long firstAt = 0, end = start + 90_000;
+        while (s.mode == WakeWordService.Mode.RESPONDING && SystemClock.elapsedRealtime() < end) {
+            if (firstAt == 0 && !spoken.isEmpty()) firstAt = SystemClock.elapsedRealtime();
+            SystemClock.sleep(50);
+        }
+        boolean ended = s.mode != WakeWordService.Mode.RESPONDING;
+        if (firstAt == 0) firstAt = SystemClock.elapsedRealtime();
+        double took = (firstAt - start) / 1000.0;
+        String said = String.join(" | ", new ArrayList<>(spoken));
+        boolean ok = ended && took <= maxSeconds && said.toLowerCase(Locale.ROOT).matches("(?s).*(?:" + mustSay.toLowerCase(Locale.ROOT) + ").*");
+        String line = when + ": \"" + sentence + "\" said \"" + said + "\" after " + String.format(Locale.ROOT, "%.1f", took) + " s, did \"" + s.lastResult + "\"" + (ended ? "" : " (still running)");
+        report((ok ? "PASS " : "FAIL ") + line);
+        if (!ok) failures.add(line + "; wanted: " + mustSay + " within " + maxSeconds + " s");
+        SystemClock.sleep(200);
+    }
+
+    private void done() { assertTrue(failures.size() + " sentence(s) failed:\n" + String.join("\n", failures), failures.isEmpty()); }
+
+    private static void goodWeb() {
+        FakeWeb.all(FakeWeb.Site.unreachable());
+        FakeWeb.site("geocoding-api.open-meteo.com", FakeWeb.Site.ok(PLACE));
+        FakeWeb.site("api.open-meteo.com", FakeWeb.Site.ok(SKY));
+        FakeWeb.site("air-quality-api.open-meteo.com", FakeWeb.Site.ok(AIR));
+        FakeWeb.site("news.google.com", FakeWeb.Site.ok(NEWS));
+        FakeWeb.site("api.frankfurter.app", FakeWeb.Site.ok(RATE));
+        FakeWeb.site("api.coingecko.com", FakeWeb.Site.ok(COIN));
+        FakeWeb.site("api.dictionaryapi.dev", FakeWeb.Site.ok(WORD));
+        FakeWeb.site("en.wikipedia.org", FakeWeb.Site.ok(WIKI));
+    }
+
+    private static void noKey() { GeminiClient.removeKeyInSetup(ctx); }
+
+    private static void key(AiProvider p, String key) {
+        GeminiClient.removeKeyInSetup(ctx);
+        AiProvider.choose(ctx, p, key);
+        GeminiClient.saveKeyInSetup(ctx, key);
+        AiProvider.forget();
+        report("AI service now: " + AiProvider.currentProvider(ctx));
+    }
+
+    private static String gemini(String text) {
+        return "{\"candidates\":[{\"content\":{\"parts\":[{\"text\":" + org.json.JSONObject.quote(text) + "}]}}]}";
+    }
+
+    /** Different cities, because a city's place is remembered for the app's run. */
+    private static final String[] CITIES = {"guntur", "nellore", "warangal", "kurnool", "tirupati", "vijayawada", "nizamabad"};
+
+    private void lookups(String when, int city, int seconds, String bad) {
+        hear(when, "what's the weather in " + CITIES[city], seconds, bad);
+        hear(when, "when is sunset in " + CITIES[city], seconds, bad);
+        hear(when, "read me the news", seconds, bad);
+        hear(when, "what is the bitcoin price", seconds, bad);
+        hear(when, "convert 100 dollars to rupees", seconds, bad);
+        hear(when, "what is the meaning of brave", seconds, bad);
+        hear(when, "wikipedia virat kohli", seconds, bad);
+        hear(when, "good morning briefing", seconds, "boss");
+    }
+
+    // ---------- free lookups, no AI key ----------
+
+    @Test public void a_lookupsWithGoodInternet() {
+        noKey(); goodWeb();
+        hear("good web", "what's the weather", 10, "27 degrees");
+        hear("good web", "will it rain tomorrow", 10, "40 percent");
+        hear("good web", "when is sunset", 10, "5:48 pm");
+        hear("good web", "what's the air quality", 10, "aqi 168");
+        hear("good web", "read me the news", 10, "rain in the city");
+        hear("good web", "what is the bitcoin price", 10, "85,40,000");
+        hear("good web", "convert 100 dollars to rupees", 10, "8,512");
+        hear("good web", "what is the meaning of brave", 10, "ready to face danger");
+        hear("good web", "who is virat kohli", 10, "indian cricketer");
+        done();
+    }
+
+    private static final String TROUBLE = "internet|isn't answering|too slow|couldn't get|couldn't reach|can't reach";
+
+    @Test public void b_lookupsConnectedButNoInternet() {
+        noKey(); FakeWeb.all(FakeWeb.Site.unreachable());
+        lookups("no web behind the wifi", 0, 8, TROUBLE);
+        done();
+    }
+
+    @Test public void c_lookupsServerError() {
+        noKey(); FakeWeb.all(FakeWeb.Site.code(503, "busy"));
+        lookups("server error", 1, 10, TROUBLE);
+        hear("server error", "who is virat kohli", 10, "google");
+        done();
+    }
+
+    @Test public void d_lookupsHang() {
+        noKey(); FakeWeb.all(FakeWeb.Site.hangs());
+        lookups("no reply", 2, 22, TROUBLE);
+        hear("no reply", "who is virat kohli", 22, "google");
+        done();
+    }
+
+    @Test public void e_lookupsVerySlow() {
+        noKey(); FakeWeb.all(FakeWeb.Site.drips(PLACE + PLACE + NEWS + NEWS + NEWS));
+        lookups("very slow", 3, 22, TROUBLE);
+        hear("very slow", "who is virat kohli", 22, "google");
+        done();
+    }
+
+    @Test public void f_offline() {
+        shell("svc wifi disable");
+        shell("svc data disable");
+        long end = SystemClock.elapsedRealtime() + 15000;
+        while (GeminiClient.online(ctx) && SystemClock.elapsedRealtime() < end) SystemClock.sleep(250);
+        report("online after switching wifi and data off: " + GeminiClient.online(ctx));
+        try {
+            noKey(); FakeWeb.all(FakeWeb.Site.unreachable());
+            lookups("offline", 4, 4, "internet");
+            hear("offline, no key", "who is virat kohli", 4, "internet");
+            hear("offline, no key", "how tall is mount everest", 4, "internet");
+            hear("offline, no key", "translate hello to hindi", 4, "internet");
+            hear("offline, no key", "what time is it", 4, "am|pm");
+            key(AiProvider.GEMINI, GEMINI_KEY);
+            hear("offline, key", "how tall is mount everest", 4, "internet");
+            hear("offline, key", "who won the match today", 4, "internet");
+            hear("offline, key", "set a timer for 1 minute", 6, "1 minute");
+        } finally {
+            shell("svc wifi enable");
+            shell("svc data enable");
+            end = SystemClock.elapsedRealtime() + 30000;
+            while (!GeminiClient.online(ctx) && SystemClock.elapsedRealtime() < end) SystemClock.sleep(250);
+        }
+        report("online again: " + GeminiClient.online(ctx));
+        done();
+    }
+
+    // ---------- questions for the AI ----------
+
+    private void ai(String when, FakeWeb.Site s, int seconds, String mustSay) {
+        FakeWeb.all(s);
+        GeminiClient.saveKey(ctx, GEMINI_KEY + "-" + when.replace(' ', '-')); // a new key: limits learned in the last case are forgotten
+        hear(when, "how tall is mount everest", seconds, mustSay);
+        hear(when, "who won the match today", seconds + 25, mustSay);
+    }
+
+    @Test public void g_geminiAnswersAndFails() {
+        key(AiProvider.GEMINI, GEMINI_KEY);
+        String brain = "{\"actions\":[],\"live\":false,\"question\":\"\",\"answer\":\"It is 8849 metres tall, Boss.\",\"confidence\":0.9}";
+        FakeWeb.all(FakeWeb.Site.ok(gemini(brain)));
+        FakeWeb.site(GEMINI, FakeWeb.Site.ok(gemini(brain)));
+        hear("good AI", "how tall is mount everest", 15, "8849");
+        ai("refused key 400", FakeWeb.Site.code(400, "{\"error\":{\"code\":400,\"message\":\"API key not valid. Please pass a valid API key.\",\"status\":\"INVALID_ARGUMENT\",\"details\":[{\"reason\":\"API_KEY_INVALID\"}]}}"), 8, "key isn't working");
+        ai("refused key 401", FakeWeb.Site.code(401, "{\"error\":{\"code\":401,\"message\":\"Request had invalid authentication credentials.\",\"status\":\"UNAUTHENTICATED\"}}"), 8, "key isn't working");
+        ai("free limit full", FakeWeb.Site.code(429, "{\"error\":{\"code\":429,\"message\":\"quota\",\"details\":[{\"retryDelay\":\"40s\"}]}}"), 10, "free limit is full");
+        ai("day limit full", FakeWeb.Site.code(429, "{\"error\":{\"code\":429,\"message\":\"GenerateRequestsPerDayPerProjectPerModel\"}}"), 10, "limit for today");
+        ai("busy", FakeWeb.Site.code(503, "{\"error\":{\"code\":503,\"message\":\"overloaded\"}}"), 26, "couldn't reach gemini|busy");
+        ai("no web behind the wifi", FakeWeb.Site.unreachable(), 26, "internet");
+        ai("no reply", FakeWeb.Site.hangs(), 32, "too slow");
+        ai("very slow", FakeWeb.Site.drips(gemini(brain)), 45, "too slow");
+        ai("not JSON", FakeWeb.Site.ok("<html>login</html>"), 26, "no answer");
+        done();
+    }
+
+    @Test public void h_otherServicesFail() {
+        key(AiProvider.OPENAI, "sk-proj-test-not-real");
+        FakeWeb.all(FakeWeb.Site.code(401, "{\"error\":{\"message\":\"Incorrect API key provided\",\"code\":\"invalid_api_key\"}}"));
+        hear("ChatGPT refused key", "how tall is mount everest", 8, "chatgpt key isn't working|openai key isn't working");
+        FakeWeb.all(FakeWeb.Site.code(429, "{\"error\":{\"message\":\"You exceeded your current quota\",\"code\":\"insufficient_quota\"}}"));
+        hear("ChatGPT no credit", "how tall is mount everest", 8, "out of credit");
+        FakeWeb.all(FakeWeb.Site.unreachable());
+        hear("ChatGPT no web", "how tall is mount everest", 26, "internet");
+        FakeWeb.all(FakeWeb.Site.hangs());
+        hear("ChatGPT no reply", "how tall is mount everest", 32, "too slow");
+        key(AiProvider.CLAUDE, "sk-ant-test-not-real");
+        FakeWeb.all(FakeWeb.Site.code(401, "{\"type\":\"error\",\"error\":{\"type\":\"authentication_error\",\"message\":\"invalid x-api-key\"}}"));
+        hear("Claude refused key", "how tall is mount everest", 8, "claude key isn't working");
+        FakeWeb.all(FakeWeb.Site.unreachable());
+        hear("Claude no web", "how tall is mount everest", 26, "internet");
+        FakeWeb.all(FakeWeb.Site.hangs());
+        hear("Claude no reply", "how tall is mount everest", 32, "too slow");
+        done();
+    }
+
+    // ---------- Jarvis control ----------
+
+    private static final String[] IN_APPS = {"scroll down", "go back", "tap login", "read the screen", "type hello", "take a screenshot", "show numbers",
+            "like this video", "skip this ad", "what's on my screen", "open notifications", "next video", "zoom in", "copy the phone number", "select all",
+            "turn off wifi", "close this app", "agent, open settings and find the android version", "search for shoes in this app", "read my last whatsapp message",
+            "summarize this page", "press enter", "swipe left", "lock the phone", "split screen", "call the number on the screen", "click the first result"};
+
+    @Test public void i_controlOff() {
+        control(false);
+        noKey(); goodWeb();
+        for (String c : IN_APPS) hear("control off", c, 12, "jarvis control|boss");
+        done();
+    }
+
+    @Test public void j_controlOnAiFails() {
+        control(true);
+        Assume.assumeTrue("Jarvis control didn't start on this phone", WhatsAppSender.running());
+        noKey(); FakeWeb.all(FakeWeb.Site.unreachable());
+        String job = "agent, find the cheapest blue shirt and compare three shops";
+        hear("agent, no key", job, 8, "ai key");
+        key(AiProvider.GEMINI, GEMINI_KEY);
+        FakeWeb.all(FakeWeb.Site.code(400, "{\"error\":{\"message\":\"API key not valid.\",\"details\":[{\"reason\":\"API_KEY_INVALID\"}]}}"));
+        hear("agent, refused key", job, 20, "key isn't working");
+        hear("look, refused key", "what am i looking at", 20, "key isn't working");
+        FakeWeb.all(FakeWeb.Site.unreachable());
+        hear("agent, no web", job, 60, "internet");
+        hear("look, no web", "what am i looking at", 45, "internet");
+        FakeWeb.all(FakeWeb.Site.hangs());
+        hear("agent, no reply", job, 75, "too slow");
+        hear("look, no reply", "what am i looking at", 50, "too slow");
+        done();
+    }
+}
