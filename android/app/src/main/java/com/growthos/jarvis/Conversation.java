@@ -95,6 +95,18 @@ final class Conversation {
                 c = fc; text = fixed;
             }
         }
+        // "band karo" after the torch, "send the same to priya", "cancel" after a timer, "what about london", "times 2".
+        if (meant && !text.isEmpty()) {
+            long since = SystemClock.elapsedRealtime() - s.lastActionAt;
+            VoiceCommand then = since > (s.sessionListen ? AfterThat.QUIET_MS : AfterThat.SOON_MS) ? null : AfterThat.next(s.lastAction, s.lastActionHeard, text, c, s.lastSpoken);
+            if (then != null) {
+                s.remember(text, "about the last " + s.lastAction.type + ": " + then.type + " " + then.target);
+                s.softWake = false;
+                s.session.touch(SystemClock.elapsedRealtime());
+                s.commands.execute(text, then, java.util.Collections.singletonList(text), null, true);
+                return;
+            }
+        }
         // "not clock, Claude", "no, call Rahul Sharma not Rahul Kumar", "wapas karo", "thoda aur", "also message Priya", "the other one".
         if (meant && new FixLast(s).handle(text, c, guesses)) return;
         List<AppMatcher.App> apps = null;
@@ -193,7 +205,9 @@ final class Conversation {
                 if (!moved.equals(said)) text = moved;
             }
             List<String> jobs = MultiTask.parts(text);
-            if (jobs.size() >= 2) {
+            // "open youtube and search arijit singh" is one search inside YouTube, not YouTube and then a search on Google.
+            boolean searchInApp = jobs.size() == 2 && c.type == VoiceCommand.Type.SEARCH && !c.target.isEmpty() && !c.message.isEmpty() && VoiceCommand.parse(jobs.get(0)).type == VoiceCommand.Type.OPEN_APP && VoiceCommand.parse(jobs.get(1)).type == VoiceCommand.Type.SEARCH;
+            if (jobs.size() >= 2 && !searchInApp) {
                 List<VoiceCommand> steps = new java.util.ArrayList<>();
                 for (String j : jobs) {
                     VoiceCommand v = VoiceCommand.parse(j);
@@ -209,6 +223,8 @@ final class Conversation {
         }
         // "turn on the torch and set a timer for 5 minutes", "open gmail and turn on dnd": several known commands,
         // done on the phone (no Gemini wait).
+        // "open whatsapp and send hi to ravi" was read as a message first, so the apps were not looked up yet.
+        if (c.type == VoiceCommand.Type.OPEN_APP && apps == null) apps = s.launcherApps();
         if (c.type == VoiceCommand.Type.UNKNOWN || c.type == VoiceCommand.Type.OPEN_APP && AppMatcher.match(c.target, apps) == null || VoiceCommand.runsAsSteps(text)) {
             List<VoiceCommand> steps = VoiceCommand.steps(text);
             if (steps.size() >= 2) {

@@ -17,6 +17,12 @@ final class ListenTurns {
 
     void listenFast(java.util.function.Consumer<List<String>> handler, int attempt, boolean quiet) {
         if (TestHooks.answered(s, handler)) return; // phone tests only (null in the app)
+        if (!fastHears()) { // the phone's recognizer understands Indian English far better (EarsChoice)
+            s.asrWanted = false; // the wake may already have started fast listening
+            s.fastHandler = null;
+            listenGoogle(handler, attempt, quiet);
+            return;
+        }
         s.main.removeCallbacks(s.watchdog);
         s.main.postDelayed(s.watchdog, WakeWordService.RESPONSE_WATCHDOG_MS);
         s.fastHandler = handler; s.fastAttempt = attempt; s.fastQuiet = quiet; s.fastTurn = s.turn;
@@ -30,6 +36,29 @@ final class ListenTurns {
         s.asrWanted = true;
         s.micForRecognizer = false;
         s.ensureMic();
+    }
+
+    private EarsChoice.Failure phoneFailure = EarsChoice.Failure.NONE;
+    private long phoneFailedAt;
+
+    private boolean fastHears() {
+        return EarsChoice.fast(WakeWordService.prefs(s).getBoolean(EarsChoice.KEY_ALWAYS_FAST, false), ListenPolicy.inCall(s.audioMode()), s.owner != null,
+                phoneFailure, SystemClock.elapsedRealtime() - phoneFailedAt, GeminiClient.online(s));
+    }
+
+    /**
+     * The phone's recognizer has no internet or did not start: fast listening takes over for a while and hears this
+     * command again. False when fast listening can't (not downloaded, off, or this command was already its turn).
+     */
+    boolean fastTakesOver(EarsChoice.Failure why, java.util.function.Consumer<List<String>> handler, int attempt, boolean quiet) {
+        if (!s.fastOn || fastHears()) return false;
+        phoneFailure = why;
+        phoneFailedAt = SystemClock.elapsedRealtime();
+        if (!fastHears()) return false;
+        s.remember("", "phone recognizer failed (" + why + "), fast listening takes over");
+        if (quiet) listenFast(handler, attempt, true);
+        else s.say("Sorry Boss, please say that again.", () -> listenFast(handler, attempt, false));
+        return true;
     }
 
     /** Turn in which an unclear yes/no answer was already asked again (only once per question). */

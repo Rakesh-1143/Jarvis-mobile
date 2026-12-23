@@ -35,7 +35,7 @@ public final class VoiceCommand {
 
     /** A tap on whatever on screen carries these words (used after Jarvis scrolled to it). */
     static VoiceCommand tap(String target) { return new VoiceCommand(Type.TAP, target); }
-    VoiceCommand(Type type, String target, String message) { this.type = type; this.target = target; this.message = type == Type.SEND_MESSAGE || type == Type.SMS || type == Type.SEND_LATER || type == Type.REPLY || type == Type.TYPE || type == Type.TYPE_IN ? Moto14.dictation(message) : message; } // no stutters or "5 no 6" in a message
+    VoiceCommand(Type type, String target, String message) { this.type = type; this.target = target; this.message = type == Type.SEND_MESSAGE || type == Type.SMS || type == Type.EMAIL || type == Type.SEND_LATER || type == Type.REPLY || type == Type.TYPE || type == Type.TYPE_IN ? Moto14.dictation(message) : message; } // no stutters or "5 no 6" in a message
     /**
      * Only a guess from loose wording ("play believer" taken as a song). Conversation mode and unsure wakes treat it
      * like an unknown sentence, because "play outside" said in the room is not meant for Jarvis.
@@ -126,12 +126,12 @@ public final class VoiceCommand {
     private static final Pattern THANKS = Pattern.compile("^(?:ok(?:ay)?\\s+|no\\s+)?(?:thank you|thanks|thank u|thanks a lot|thank you so much|that's all|thats all|that's it|thats it|dhanyavadalu|nothing else)(?:\\s+(?:jarvis|kalki|boss|buddy|so much|very much|a lot|for now))*$");
     private static final Pattern CANCEL = Pattern.compile("^(?:cancel|nothing|never mind|nevermind|no|stop)$");
 
-    public static VoiceCommand parse(String text) { return parse(text, true); }
+    public static VoiceCommand parse(String text) { return Reword12.fix(text, parse(text, true)); }
 
     /** The sentence as a command for right now: "after 10 minutes" is not looked for (used inside {@link ScheduledMessages}). */
     static VoiceCommand parseNow(String text) { return parse(text, false); }
 
-    private static VoiceCommand parse(String text, boolean later) { VoiceCommand listed = NameList.command(text, later); if (listed != null) return listed; if (HindiScript.has(text)) return HindiScript.ownWords(text, parse(HindiScript.latin(text), later)); if (TeluguScript.has(text)) return TeluguScript.ownWords(text, parse(TeluguScript.latin(text), later)); try { return NameList.orSentence(text, Reword10.fix(text, Reword9.fix(text, Reword8.fix(text, Reword7.fix(text, Reword6.fix(text, Reword5.fix(text, Reword4.fix(text, Reword3.fix(text, Understand.fix(text, parseGuarded(text, later))))))))))); } catch (NumberFormatException | ArithmeticException e) { ErrorLog.ignored("VoiceCommand.parse: number too long", e); return new VoiceCommand(Type.UNKNOWN, text == null ? "" : text.trim()); } } private static VoiceCommand parseGuarded(String text, boolean later) {
+    private static VoiceCommand parse(String text, boolean later) { VoiceCommand listed = NameList.command(text, later); if (listed != null) return listed; if (HindiScript.has(text)) return HindiScript.ownWords(text, parse(HindiScript.latin(text), later)); if (TeluguScript.has(text)) return TeluguScript.ownWords(text, parse(TeluguScript.latin(text), later)); try { return NameList.orSentence(text, Reword11.fix(text, Reword10.fix(text, Reword9.fix(text, Reword8.fix(text, Reword7.fix(text, Reword6.fix(text, Reword5.fix(text, Reword4.fix(text, Reword3.fix(text, Understand.fix(text, parseGuarded(text, later)))))))))))); } catch (NumberFormatException | ArithmeticException e) { ErrorLog.ignored("VoiceCommand.parse: number too long", e); return new VoiceCommand(Type.UNKNOWN, text == null ? "" : text.trim()); } } private static VoiceCommand parseGuarded(String text, boolean later) {
         // Punctuation goes, except a dot inside a number ("99.50 rupees", "6.30").
         String t = HeardCleanup.tidy(text); if (CareLine.parse(t) != null) return new VoiceCommand(Type.INFO, "moto14:care", ""); // first: "i want to die" must never become "die" or "kill" = close an app
         if (isEndSession(t)) return new VoiceCommand(Type.END_SESSION, "");

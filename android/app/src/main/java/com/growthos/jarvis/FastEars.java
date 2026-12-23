@@ -46,6 +46,8 @@ final class FastEars {
 
     private static final Object lock = new Object();
     private static volatile OnlineRecognizer recognizer;
+    /** Open sessions: the setup screen can remove the model while the audio thread is listening with it. */
+    private static final NativeHold hold = new NativeHold();
     private static volatile boolean downloading;
     /** The model failed to load once; don't try again until it is downloaded again (avoids a 1 s stall per command). */
     private static volatile boolean loadFailed;
@@ -203,7 +205,9 @@ final class FastEars {
             OnlineRecognizerConfig cfg = new OnlineRecognizerConfig();
             cfg.setFeatConfig(fc);
             cfg.setModelConfig(m);
-            cfg.setDecodingMethod("greedy_search");
+            // Keeps the four best readings instead of one: about a tenth fewer wrong words on Indian-English voices, for ~15% more work.
+            cfg.setDecodingMethod("modified_beam_search");
+            cfg.setMaxActivePaths(4);
             cfg.setEnableEndpoint(true);
             // Rule 1: nothing said for 6 s. Rule 2: 0.8 s pause after words. Rule 3: 15 s max.
             cfg.setEndpointConfig(new EndpointConfig(new EndpointRule(false, 6.0f, 0f), new EndpointRule(true, 0.8f, 0f), new EndpointRule(false, 0f, 15f)));
@@ -224,7 +228,9 @@ final class FastEars {
 
     static void release() {
         synchronized (lock) {
-            if (recognizer != null) { try { recognizer.release(); } catch (Throwable ex) { ErrorLog.ignored("FastEars.release", ex); } recognizer = null; }
+            OnlineRecognizer old = recognizer;
+            recognizer = null;
+            if (old != null) hold.free(old::release); // now, or when the open session closes
         }
     }
 
@@ -238,6 +244,7 @@ final class FastEars {
     static final class Session {
         private final OnlineRecognizer r;
         private final OnlineStream s;
+        private boolean closed;
         private final float[] buf = new float[WakeWordEngine.CHUNK];
         private String text = "";
         /** Words of earlier parts that ended while priming (older talk, kept only for the wake check). */
@@ -252,6 +259,7 @@ final class FastEars {
         Session(OnlineRecognizer r) {
             this.r = r;
             this.s = r.createStream("");
+            hold.begin();
             // Half a second of silence first: the model then catches the first word.
             s.acceptWaveform(new float[SAMPLE_RATE / 2], SAMPLE_RATE);
         }
@@ -315,7 +323,10 @@ final class FastEars {
         long millis() { return fed * 1000L / SAMPLE_RATE; }
 
         void close() {
+            if (closed) return;
+            closed = true;
             try { s.release(); } catch (Throwable t) { android.util.Log.w("JarvisFastEars", "stream release failed", t); }
+            hold.end();
         }
     }
 

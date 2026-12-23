@@ -61,6 +61,8 @@ final class PhoneRecognizer {
             s.remember("", "speech recognizer " + (delegate == null ? "default" : delegate.getPackageName()) + " did not start" + (more ? ", trying the next one" : ""));
             s.ears.releaseRecognizer();
             if (more && s.mode == WakeWordService.Mode.RESPONDING && myTurn == s.turn && !s.stopping) startRecognizer(handler, attempt, quiet, pick + 1);
+            else if (!MicBusy.busyError(lastError[0], s.audioMode()) && s.mode == WakeWordService.Mode.RESPONDING && myTurn == s.turn && !s.stopping
+                    && s.ears.fastTakesOver(EarsChoice.Failure.DID_NOT_START, handler, attempt, quiet)) QuickRecognizers.forget();
             else if (quiet) { QuickRecognizers.forget(); s.talk.quietMiss(); }
             else if (MicBusy.busyError(lastError[0], s.audioMode())) { QuickRecognizers.forget(); MicBusy.tell(s, s::endInteraction); }
             else { QuickRecognizers.forget(); s.say(errorWords(lastError[0], FastEars.installed(s)), s::endInteraction); }
@@ -103,6 +105,8 @@ final class PhoneRecognizer {
                     return;
                 }
                 s.ears.releaseRecognizer();
+                if (ListenRecovery.offline(e) && s.mode == WakeWordService.Mode.RESPONDING && myTurn == s.turn && !s.stopping
+                        && s.ears.fastTakesOver(EarsChoice.Failure.NO_INTERNET, handler, attempt, quiet)) return;
                 // A quiet (conversation-mode) listen never speaks: background noise or a dropped network must not make
                 // Jarvis talk over the room again and again. No internet ends conversation mode instead of retrying.
                 if (quiet) {

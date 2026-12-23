@@ -107,6 +107,7 @@ final class SpeechBridge {
             ttsReady = status == TextToSpeech.SUCCESS;
             // Only a reply that was waiting gets its "tts-end"; a voice loaded early (warmVoice) has none.
             if (!ttsReady) { ttsFailed = true; boolean waiting = pendingText != null; pendingText = null; if (waiting) emit("tts-end", null, null); return; }
+            if (tts == null) { ttsReady = false; return; } // the screen was closed while the voice was still loading
             try {
                 tts.setAudioAttributes(new android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_ASSISTANT)
                         .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).build());

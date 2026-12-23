@@ -145,6 +145,7 @@ final class Moto14 {
         String[] ann = CallAnnounce.parse(t); if (ann != null) return ann; // "announce calls", "stop announcing calls"
         String[] later = TimeLater.parse(t); if (later != null) return later; // "what time will it be in 3 hours"
         String[] water = WaterLog.parse(t); if (water != null) return water; // "i drank a glass of water"
+        String[] life = LifeLog.parse(t); if (life != null) return life; // "i lent ravi 500", "did i take my medicine", "whose birthday is next"
         String[] move = ReminderMove.parse(t); if (move != null) return move; // "move my 5 pm reminder to 6"
         String[] shop = Groceries.parse(t); if (shop != null) return shop; // "order groceries", "sabzi mangao"
         String[] food = FoodOrder.parse(t); if (food != null) return food; // "order biryani", "khana order karo"
@@ -201,6 +202,7 @@ final class Moto14 {
         if (what.equals("callannounce")) { boolean on = "on".equals(payload); WakeWordService.prefs(s).edit().putBoolean(IncomingCalls.KEY_ANNOUNCE, on).apply(); s.remember(heard, "call announcements " + payload); s.say(CallAnnounce.words(on), done); return; }
         if (what.equals("later")) { s.remember(heard, "time later"); s.say(TimeLater.words(Integer.parseInt(payload), java.time.LocalDateTime.now()), done); return; }
         if (what.equals("water")) { WaterLog.run(s, payload, w -> { s.remember(heard, "water log"); s.say(w, done); }); return; }
+        if (what.equals("life")) { LifeLog.run(s, heard, payload, done); return; }
         if (what.equals("fest")) { s.remember(heard, "days until " + payload); s.say(Festivals.words(payload, System.currentTimeMillis()), done); return; }
         if (what.equals("sky")) { SkyInfo.run(s, heard, payload, done); return; }
         if (what.equals("page")) { PhonePages.run(s, heard, payload, done); return; }
@@ -418,32 +420,6 @@ final class Moto14 {
 
     // ---------- clean dictation ----------
 
-    private static final Pattern STUTTER = Pattern.compile("\\b(i|i'm|i'll|im|ill|we|you|he|she|it|they|the|a|an|to|and|but|so|are|was|will|can|my|me|in|on|at|of|for|this|it's|its)(?:\\s+\\1\\b)+", Pattern.CASE_INSENSITIVE);
-    private static final String SAY_AGAIN = "(?:no no|no|sorry|no sorry|sorry no|no wait|wait no|wait|i mean|sorry i mean|no i mean|i mean to say|actually|actually no|no actually|make that|make it|or rather|rather)";
-    private static final String NUM = "(?:\\d{1,2}(?::\\d{2})?(?:\\s?(?:am|pm))?|\\d+(?:\\.\\d+)?)";
-    private static final String DAY = "(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|today|tomorrow|tonight)";
-    private static final String PART = "(?:morning|afternoon|evening|night)";
-    private static final Pattern FIX_NUM = Pattern.compile("\\b" + NUM + "\\s+" + SAY_AGAIN + "\\s+(" + NUM + ")\\b", Pattern.CASE_INSENSITIVE);
-    private static final Pattern FIX_DAY = Pattern.compile("\\b" + DAY + "\\s+" + SAY_AGAIN + "\\s+(" + DAY + ")\\b", Pattern.CASE_INSENSITIVE);
-    private static final Pattern FIX_PART = Pattern.compile("\\b" + PART + "\\s+" + SAY_AGAIN + "\\s+(" + PART + ")\\b", Pattern.CASE_INSENSITIVE);
-    private static final Pattern START_OVER = Pattern.compile("^.*\\S\\s+(?:scratch that|cancel that|start over|let me start again|delete that)\\s+(\\S.*)$", Pattern.CASE_INSENSITIVE); // words to scratch come first: "delete that message" alone is the message
-
-    /**
-     * A dictated message without stutters ("i i will" → "i will") or spoken corrections ("at 5 no 6" → "at 6",
-     * "monday sorry tuesday" → "tuesday", "… scratch that i'm on my way" → "i'm on my way"). Only numbers, days and
-     * parts of the day are corrected, so ordinary words like "no" stay. Pure, and running it twice changes nothing.
-     */
-    static String dictation(String m) {
-        if (m == null || m.isEmpty()) return m;
-        String t = m;
-        Matcher so = START_OVER.matcher(t);
-        if (so.matches()) t = so.group(1);
-        t = STUTTER.matcher(t).replaceAll("$1");
-        for (int i = 0; i < 3; i++) {
-            String before = t;
-            t = FIX_PART.matcher(FIX_DAY.matcher(FIX_NUM.matcher(t).replaceAll("$1")).replaceAll("$1")).replaceAll("$1");
-            if (t.equals(before)) break;
-        }
-        return t.replaceAll("\\s{2,}", " ").trim();
-    }
+    /** A dictated message without hesitations, accidental repeats or spoken corrections: see {@link MessageTidy}. */
+    static String dictation(String m) { return MessageTidy.clean(m); }
 }

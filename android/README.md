@@ -34,6 +34,10 @@ Everything below is understood on the phone itself: fast, and it works offline. 
 | "turn on the torch and set a timer for 5 minutes" | Several commands in one sentence |
 | "when I say good night, turn on do not disturb and set an alarm for 6 am" | Makes a **routine**; then just say "good night". "What are my routines", "delete the good night routine" |
 | "I spent 200 on lunch", "lunch ki 200 kharchu", "how much did I spend this week", "on food this month", "delete the last expense" | **Spending tracker** (kept on the phone) |
+| "I lent Ravi 500", "I owe Priya 200", "Ravi paid me back 200", "who owes me money", "ravi ko 500 udhaar diya", "delete the last loan" | **Loan notes** (kept on the phone; Jarvis never pays) |
+| "I took my BP tablet", "did I take my medicine today", "dawai kha li", "delete the last medicine" | **Medicine log**: says when you told it, and points out a second dose |
+| "I kept my passport in the top drawer", "mera passport kahan hai", "Ravi's birthday is on 5 March", "whose birthday is next" | **Where things are and birthdays** (birthdays are also in the morning briefing) |
+| "Tea or coffee, you choose", "pick a name from Ravi, Priya and Amit", "7 times table" | **Choose for me** and times tables |
 | "remember that my keys are in the top drawer", then "where are my keys" / "naa keys ekkada" | Answers from what you told it |
 | "brief me every morning at 7" | Daily briefing at that time |
 | "why did you stop listening", "endhuku aagipoyav" | Checks Battery Saver, battery limits, default assistant and Data Saver, and says what to fix |
@@ -73,6 +77,7 @@ Everything below is understood on the phone itself: fast, and it works offline. 
 | "storage entha undi", "news cheppu", "daggaralo petrol bunk ekkada", "vizag ki entha dooram", "ravi ki email pampu", "airport ki uber book cheyyi", "swiggy lo biryani order cheyyi", "naa earbuds connect cheyyi" | The same everyday jobs in **Telugu-English** |
 | "remind me about this in 1 hour", "remind me to reply to this tomorrow", "note this down", "save this as a note", "add this to my shopping list" | **"This" means what's on screen**: the reminder says "WhatsApp: Ravi Kumar", the note keeps the visible text, the list gets the product's name |
 | "message Amma I'm coming", "tell Ravi I'll be late", "whatsapp Ravi hello", "text Ravi" | **Messages said naturally**: your contacts tell Jarvis where the name ends; you still confirm before sending |
+| "tell Ravi um I will I will come at 5 no 6" | **Tidy messages**: "um", accidental repeats and "5 no 6" are taken out before Jarvis reads the message back (English, Hindi, Telugu, mixed; offline). "very very good", "dheere dheere", names and numbers stay as said |
 | "send this photo to Ravi", "send it to Amma", "send this link to Ravi", "send my location / a voice note / a sticker to Ravi" | **Sending things, not words**: the screen as a picture, the link on screen as a message, or Ravi's chat opened with which button to tap |
 | "send 500 to Ravi", "send money to Amma" | Jarvis never sends money and says so (it used to text "500") |
 | "ravi ki hi pampu", "ravi ki vastunna ani cheppu", "idi ravi ki pampu", "ee link ravi ki pampu", "ravi ki location pampu", "ravi ki 500 pampu" | The same in **Telugu-English** |
@@ -149,13 +154,15 @@ No bundled Porcupine/Vosk/wake-word model was added: shipping one would require 
 - **Wake word:** openWakeWord "Hey Jarvis", on the phone (already in the app).
 - **Fast listening (optional, 44 MB download):** sherpa-onnx streaming Zipformer (Apache-2.0). Words appear while you
   speak and the command ends after a 0.8 s pause. The microphone stays open for the whole conversation, so there is
-  no hand-over delay. Turn it on in Jarvis setup → Real-time voice. Without it, the Google recognizer is used (now with live words).
+  no hand-over delay. Turn it on in Jarvis setup → Real-time voice.
+  Google's recognizer hears commands by default even then, as it understands Indian English far better (`EarsChoice`);
+  fast listening takes over in calls, with voice ID on and when Google's fails, or for every command if chosen in setup.
 - **Interrupt (barge-in):** say "Hey Jarvis" while Jarvis talks or waits for Gemini; it stops and listens. Echo
   cancelling is turned on where the phone supports it.
 - **Speaking:** long answers are spoken sentence by sentence, so the first words start sooner.
 - **"Hey Jarvis" anywhere in a sentence:** the microphone keeps the last ~3 s of sound in memory (never saved or
   sent). On a wake, that sound goes into fast listening first, so "open YouTube hey Jarvis" and "hey Jarvis open
-  YouTube" both work. The wake phrase is removed from wherever it was said (`WakePhrase`). Words after it win; if
+  YouTube" both work (when fast listening hears the command). The wake phrase is removed from wherever it was said (`WakePhrase`). Words after it win; if
   nothing follows, the words just before it are used.
 - **Two-stage wake:** inside a fast sentence the wake model scores only 0.3-0.45. A score from 0.25 is checked by
   fast listening on the last 3 s, and wakes Jarvis only if it really heard "Jarvis".

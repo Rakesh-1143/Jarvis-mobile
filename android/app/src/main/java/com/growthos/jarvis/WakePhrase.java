@@ -23,7 +23,7 @@ final class WakePhrase {
     private WakePhrase() { }
 
     /** The name as the speech engines write it. */
-    private static final String NAME = "(jarvis|jarviss|jarvas|jervis|jarves|jarvi|javis|jarvish|jarwis|jaarvis|jarvees|jarvice|jarbis|jarviz|jarvez|jaravis|jarvus|jaarvees|heyjarvis|heyjervis|okjarvis|\u091c\u0930\u094d\u0935\u093f\u0938|\u091c\u093e\u0930\u094d\u0935\u093f\u0938|\u091c\u093e\u0930\u0935\u093f\u0938|\u091c\u093e\u0930\u094d\u0935\u0940\u0938"
+    private static final String NAME = "(jarvis|jarviss|jarvas|jervis|jarves|jarvi|javis|jarvish|jarwis|jaarvis|jarvees|jarvice|jarbis|jarviz|jarvez|jaravis|jarvus|jaarvees|hervis|heyjarvis|heyjervis|okjarvis|\u091c\u0930\u094d\u0935\u093f\u0938|\u091c\u093e\u0930\u094d\u0935\u093f\u0938|\u091c\u093e\u0930\u0935\u093f\u0938|\u091c\u093e\u0930\u094d\u0935\u0940\u0938"
             + "|\u0c1c\u0c3e\u0c30\u0c4d\u0c35\u0c3f\u0c38\u0c4d|\u0c1c\u0c3e\u0c30\u0c4d\u0c35\u0c3f\u0c38|kalki)";
     /** "jarvis's open camera": the speech engine sometimes hears the pause after the name as a possessive. */
     private static final String POSSESSIVE = "(?:['\u2019]s(?![\\p{L}]))?";
