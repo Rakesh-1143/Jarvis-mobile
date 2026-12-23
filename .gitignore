@@ -2,3 +2,4 @@ backend/node_modules/
 android/app/libs/*.aar
 __pycache__/
 .pytest_cache/
+android/speech-engine/libs/
