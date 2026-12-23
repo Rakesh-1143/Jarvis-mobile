@@ -30,6 +30,8 @@ public class MemoryOnPhoneTest {
     private static final class Mem {
         /** code = pages of the app's and libraries' files: Android can drop them at any time and read them again. */
         final long total, code, nativeHeap;
+        /** Native memory in use, without what the allocator keeps for reuse. */
+        final long live;
         Mem() {
             Runtime.getRuntime().gc();
             SystemClock.sleep(3000); // the system allocator hands freed memory back after about a second
@@ -37,6 +39,7 @@ public class MemoryOnPhoneTest {
             Debug.getMemoryInfo(m);
             total = m.getTotalPss();
             code = Long.parseLong(m.getMemoryStat("summary.code"));
+            live = Debug.getNativeHeapAllocatedSize() / 1024;
             nativeHeap = Long.parseLong(m.getMemoryStat("summary.native-heap"));
         }
         /** Memory only Jarvis can give back: everything but code. */
@@ -78,6 +81,16 @@ public class MemoryOnPhoneTest {
         report("fast_ears_code_after_free_kb", after.code - before.code);
         report("fast_ears_heap_loaded_kb", loaded.nativeHeap - before.nativeHeap);
         report("fast_ears_heap_after_free_kb", after.nativeHeap - before.nativeHeap);
+        report("fast_ears_live_loaded_kb", loaded.live - before.live);
+        report("fast_ears_live_after_free_kb", after.live - before.live);
+        // Loaded and let go again and again (every unlock, every idle spell): what is held must not grow each time.
+        for (int i = 2; i <= 4; i++) {
+            assertTrue("load " + i + " failed: " + FastEars.lastError, FastEars.recognizer(ctx) != null);
+            RamSaver.free();
+            Mem again = new Mem();
+            report("fast_ears_heap_after_free_" + i + "_kb", again.nativeHeap - before.nativeHeap);
+            report("fast_ears_live_after_free_" + i + "_kb", again.live - before.live);
+        }
         long took = loaded.held() - before.held(), left = after.held() - before.held();
         assertTrue("the model took no memory? " + took + " kB", took > 5_000);
         assertTrue("memory wasn't given back: took " + took + " kB, still held " + left + " kB", left < took / 2);
