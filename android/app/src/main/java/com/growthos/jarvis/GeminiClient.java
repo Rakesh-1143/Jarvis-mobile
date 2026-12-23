@@ -846,7 +846,7 @@ final class GeminiClient {
                     b.actions.add(new String[]{act, x.optString("target", "").trim(), x.optString("message", "").trim()});
                 }
             }
-            if (b.actions.isEmpty() && b.answer.isEmpty() && b.question.isEmpty()) return null;
+            if (b.actions.isEmpty() && b.answer.isEmpty() && b.question.isEmpty() && !b.live) return null; // "live" alone is enough: the web answer follows
             return b;
         } catch (Exception ex) { return null; }
     }

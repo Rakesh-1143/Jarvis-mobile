@@ -289,8 +289,8 @@ public class OnlineAnswersOnPhoneTest {
                 : sent.contains("Rain in the city") ? FakeWeb.Site.ok(gemini("The news says there is rain in the city, Boss."))
                 : sent.contains(LIVE) && !sent.contains("how tall is mount everest") ? FakeWeb.Site.ok(gemini("{\"actions\":[],\"live\":true,\"question\":\"\",\"answer\":\"\",\"confidence\":0.9}"))
                 : FakeWeb.Site.ok(gemini("{\"actions\":[],\"live\":false,\"question\":\"\",\"answer\":\"It is 8849 metres tall, Boss.\",\"confidence\":0.9}")));
-        hear("free key", LIVE, 20, "rain in the city");
-        hear("free key, again", LIVE, 20, "rain in the city");
+        hear("free key", LIVE, 8, "rain in the city");
+        hear("free key, again", LIVE, 8, "rain in the city");
         hear("free key, after a live question", "how tall is mount everest", 15, "8849");
         done();
     }

@@ -933,6 +933,7 @@ final class CommandRunner {
                     String ans = r.answer;
                     s.remember(heard, "answered");
                     GeminiClient.noteSpoken(ans);
+                    if (ans.isEmpty() && r.live && invalid == 0) { s.say("Boss, I couldn't look that up on the web right now.", s::endInteraction); return; }
                     if (ans.isEmpty()) { s.say(invalid > 0 ? "Sorry Boss, I couldn't do that. Please say it another way." : "Sorry Boss, I didn't understand that.", s::endInteraction); return; }
                     s.say(ans, () -> s.followUp(appList));
                     return;

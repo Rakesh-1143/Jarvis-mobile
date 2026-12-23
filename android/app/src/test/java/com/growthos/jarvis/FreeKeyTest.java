@@ -44,4 +44,11 @@ public class FreeKeyTest {
     @Test public void newGeminiKeysAreAccepted() {
         assertNull(AiKeys.problem("AQ." + "Ab8RN6".repeat(8), AiProvider.GEMINI));
     }
+
+    /** "live" with no words is a usable reply: asking the AI again would only delay the web answer. */
+    @Test public void liveWithoutAnAnswerIsUsable() {
+        GeminiClient.Brain b = GeminiClient.parseBrain("{\"actions\":[],\"live\":true,\"question\":\"\",\"answer\":\"\",\"confidence\":0.9}");
+        assertTrue(b != null && b.live && b.answer.isEmpty());
+        assertTrue(GeminiClient.parseBrain("{\"actions\":[],\"live\":false,\"question\":\"\",\"answer\":\"\"}") == null);
+    }
 }
