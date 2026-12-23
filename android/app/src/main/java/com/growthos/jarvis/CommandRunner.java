@@ -168,7 +168,7 @@ final class CommandRunner {
             case BRIGHTNESS: case ROTATE: case SCREEN_TIMEOUT: {
                 String r = c.type == VoiceCommand.Type.BRIGHTNESS ? DeviceControl.brightness(s, c.target)
                         : c.type == VoiceCommand.Type.ROTATE ? DeviceControl.rotate(s, "on".equals(c.target))
-                        : DeviceControl.timeout(s, Integer.parseInt(c.target));
+                        : DeviceControl.timeout(s, c.target);
                 s.remember(heard, c.type + " " + c.target + (r == null ? " (needs permission)" : ""));
                 if (r != null) { s.say(r, s::endInteraction); return; }
                 QuickAct.open(s, "Boss, allow KALKI to modify system settings once, then ask me again. Opening the page.",

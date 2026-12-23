@@ -133,6 +133,9 @@ final class Conversation {
         }
         // Live mode: a question that is no command is answered with the screen in view (text, and a screenshot if allowed).
         if (meant && LiveMode.asksScreen(LiveMode.isOn(), c.type == VoiceCommand.Type.UNKNOWN, text)) c = new VoiceCommand(VoiceCommand.Type.SCREEN_LOOK, text);
+        // "timer for 5" (minutes?), "message ravi tomorrow" (when?), "alarm for monday 7 am" (every Monday?): one short question.
+        final AskUnclear.Ask unclear = meant ? AskUnclear.of(text, c, java.time.LocalDateTime.now()) : null;
+        if (unclear != null) { askUnclear(text, unclear, false); return; }
         // A bare "set an alarm" / "set a timer" / "remind me": ask for the time instead of sending it to the AI.
         final AskMissing.Kind missing = c.type == VoiceCommand.Type.UNKNOWN && meant ? AskMissing.bare(text) : null;
         if (missing != null) { askMissing(text, missing); return; }
@@ -333,6 +336,28 @@ final class Conversation {
             List<String> one = new ArrayList<>();
             one.add(whole);
             handleCommand(one);
+        }));
+    }
+
+    /** Asks the question of a command that can be read two ways, and runs it as the answer says; asked once more when unclear. */
+    private void askUnclear(String text, AskUnclear.Ask ask, boolean again) {
+        s.pending.clear();
+        s.softWake = false;
+        s.session.touch(SystemClock.elapsedRealtime());
+        if (ask.question == null) { handleCommand(new ArrayList<>(java.util.Collections.singletonList(ask.complete("")))); return; }
+        s.remember(text, "asked: " + ask.question);
+        s.say(ask.question, () -> s.listen(r -> {
+            String said = r.isEmpty() || r.get(0) == null ? "" : r.get(0).trim();
+            String cmd = said.isEmpty() ? null : WakePhrase.command(said); // "Hey Jarvis, minutes" answers too
+            if (cmd != null && !cmd.isEmpty()) said = cmd;
+            VoiceCommand done = said.isEmpty() ? ask.otherwise() : ask.done(said);
+            if (done != null) { s.commands.execute(text, done, java.util.Collections.singletonList(text), null, true); return; }
+            String whole = said.isEmpty() ? null : ask.complete(said);
+            if (whole != null) { handleCommand(new ArrayList<>(java.util.Collections.singletonList(whole))); return; }
+            boolean over = said.isEmpty() || ListenRecovery.endsFollowUp(said) || AnswerYesNo.read(said) == AnswerYesNo.Answer.NO || VoiceCommand.parse(said).type != VoiceCommand.Type.UNKNOWN;
+            if (!over && !again) { askUnclear(text, ask, true); return; }
+            s.remember(text, "no clear answer: nothing done");
+            s.say("Okay Boss.", s::endInteraction);
         }));
     }
 

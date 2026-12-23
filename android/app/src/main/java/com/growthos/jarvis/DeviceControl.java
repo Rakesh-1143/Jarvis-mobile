@@ -34,7 +34,7 @@ final class DeviceControl {
     private static final Pattern VOLUME_HALF = Pattern.compile("^(?:(?:set|put|make|turn|keep|bring)\\s+)?(?:the\\s+)?(?:media\\s+|music\\s+)?volume\\s+(?:to\\s+|at\\s+)?(?:half|half way|halfway|fifty fifty)$|^half\\s+(?:the\\s+)?volume$");
     private static final Pattern BRIGHT_HALF = Pattern.compile("^(?:(?:set|put|make|turn|keep|bring)\\s+)?(?:the\\s+)?(?:screen\\s+)?brightness\\s+(?:to\\s+|at\\s+)?(?:half|half way|halfway)$|^half\\s+(?:the\\s+)?brightness$");
 
-    /** {type, target} or null. type: BRIGHTNESS (set:N, up, down, max, min, auto:on/off), VOLUME_SET (N), ROTATE (on/off), SCREEN_TIMEOUT (seconds). */
+    /** {type, target} or null. type: BRIGHTNESS (set:N, up, down, max, min, auto:on/off), VOLUME_SET (N), ROTATE (on/off), SCREEN_TIMEOUT (seconds, up, down). */
     static String[] parse(String t) {
         Matcher m = BRIGHT_SET.matcher(t);
         if (m.matches()) { int p = Integer.parseInt(m.group(1)); return p <= 100 ? new String[]{"BRIGHTNESS", "set:" + p} : null; }
@@ -50,6 +50,7 @@ final class DeviceControl {
         if (m.matches()) { int p = Integer.parseInt(first(m)); return p <= 100 ? new String[]{"VOLUME_SET", String.valueOf(p)} : null; }
         m = ROTATE.matcher(t);
         if (m.matches()) { String w = first(m); return new String[]{"ROTATE", w.equals("on") || w.equals("unlock") || w.equals("enable") || w.equals("rotate") ? "on" : "off"}; }
+        if (t.equals("screen timeout up") || t.equals("screen timeout down")) return new String[]{"SCREEN_TIMEOUT", t.substring(15)};
         m = TIMEOUT.matcher(t);
         if (m.matches()) {
             int n = Integer.parseInt(m.group(1)), secs = m.group(2).startsWith("m") ? n * 60 : n;
@@ -100,8 +101,26 @@ final class DeviceControl {
         return on ? "Auto-rotate is on, Boss." : "Auto-rotate is off. The screen stays upright, Boss.";
     }
 
-    static String timeout(Context c, int secs) {
+    /** The lengths Android's own Display page offers. */
+    private static final int[] TIMEOUTS = {15, 30, 60, 120, 300, 600, 1800};
+
+    /** The next longer (or shorter) screen timeout, in seconds; the same length when it is already the last one. */
+    static int timeoutStep(int now, boolean longer) {
+        if (longer) { for (int t : TIMEOUTS) if (t > now) return t; return now; }
+        for (int i = TIMEOUTS.length - 1; i >= 0; i--) if (TIMEOUTS[i] < now) return TIMEOUTS[i];
+        return now;
+    }
+
+    /** target: seconds, or "up" / "down" for the next length. Spoken reply; null when "Modify system settings" isn't allowed yet. */
+    static String timeout(Context c, String target) {
         if (!canWrite(c)) return null;
+        boolean longer = target.equals("up");
+        if (!longer && !target.equals("down")) return timeout(c, Integer.parseInt(target));
+        int now = Settings.System.getInt(c.getContentResolver(), Settings.System.SCREEN_OFF_TIMEOUT, 30_000) / 1000, next = timeoutStep(now, longer);
+        return next == now ? "Boss, the screen timeout is already at its " + (longer ? "longest." : "shortest.") : timeout(c, next);
+    }
+
+    private static String timeout(Context c, int secs) {
         try { Settings.System.putInt(c.getContentResolver(), Settings.System.SCREEN_OFF_TIMEOUT, secs * 1000); }
         catch (Exception e) { return "Boss, Android didn't let me change the screen timeout."; }
         return "Screen turns off after " + (secs % 60 == 0 ? secs / 60 + (secs == 60 ? " minute" : " minutes") : secs + " seconds") + " now, Boss.";

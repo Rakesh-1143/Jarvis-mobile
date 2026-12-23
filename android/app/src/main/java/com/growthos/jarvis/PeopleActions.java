@@ -24,13 +24,14 @@ final class PeopleActions {
     private List<String> groupOrSeveral(String target) {
         List<String> names = Recipients.split(target);
         if (names.isEmpty()) return null;
-        if (names.size() == 1) return ChatNames.saysGroup(target) ? names : null;
-        if (Contacts.allowed(s)) {
+        if (names.size() == 1 && ChatNames.saysGroup(target)) return names;
+        if (Contacts.allowed(s) && target.trim().contains(" ")) {
             List<String> labels = new java.util.ArrayList<>();
             for (AppMatcher.App a : Contacts.withNumbers(s)) labels.add(a.label);
             if (Recipients.wholeName(target, labels)) return null;
+            names = Recipients.split(target, labels); // "amma nanna and ravi": three people
         }
-        return names;
+        return names.size() == 1 ? null : names;
     }
 
     /**

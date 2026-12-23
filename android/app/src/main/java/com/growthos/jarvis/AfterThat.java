@@ -54,10 +54,10 @@ final class AfterThat {
         switch (last.type) {
             case TORCH: case TOGGLE: case DND:
                 return !alone ? null : OFF.matcher(t).matches() ? VoiceCommand.withState(last, false) : ON.matcher(t).matches() ? VoiceCommand.withState(last, true) : null;
-            case VOLUME: case VOLUME_SET: case BRIGHTNESS: {
+            case VOLUME: case VOLUME_SET: case BRIGHTNESS: case SCREEN_TIMEOUT: {
                 boolean more = MORE.matcher(t).matches();
                 if (!alone || !more && !LESS.matcher(t).matches()) return null;
-                return new VoiceCommand(last.type == VoiceCommand.Type.BRIGHTNESS ? last.type : VoiceCommand.Type.VOLUME, more ? "up" : "down");
+                return new VoiceCommand(last.type == VoiceCommand.Type.BRIGHTNESS || last.type == VoiceCommand.Type.SCREEN_TIMEOUT ? last.type : VoiceCommand.Type.VOLUME, more ? "up" : "down");
             }
             case OPEN_APP:
                 return now.type != VoiceCommand.Type.CANCEL && CLOSE.matcher(t).matches() ? new VoiceCommand(VoiceCommand.Type.CLOSE_APP, last.target) : null;

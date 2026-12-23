@@ -39,6 +39,40 @@ final class Recipients {
     }
 
     /**
+     * As {@link #split(String)}, with the saved contacts' names: "amma nanna and ravi" → [amma, nanna, ravi], because Amma
+     * and Nanna are two contacts and nobody is called "Amma Nanna" (Nanna got nothing before). Names run together are only
+     * taken apart when every word of them is a saved name.
+     */
+    static List<String> split(String target, List<String> labels) {
+        List<String> out = new ArrayList<>();
+        for (String name : split(target)) {
+            List<String> apart = labels == null ? null : apart(name.toLowerCase(java.util.Locale.ROOT).split("\\s+"), 0, labels);
+            if (apart == null) apart = java.util.Collections.singletonList(name);
+            for (String n : apart) if (!out.contains(n)) out.add(n);
+        }
+        return out;
+    }
+
+    /** The words from i on as saved names, the longest first ("mohammed ali" before "mohammed"), or null when they are not. */
+    private static List<String> apart(String[] words, int i, List<String> labels) {
+        if (i > 0 && i < words.length && words[i].equals("ko")) i++; // "amma ko nanna ko aur ravi ko"
+        if (i >= words.length) return new ArrayList<>();
+        for (int end = words.length; end > i; end--) {
+            String name = String.join(" ", java.util.Arrays.asList(words).subList(i, end));
+            if (!saved(name, labels)) continue;
+            List<String> rest = apart(words, end, labels);
+            if (rest != null) { rest.add(0, name); return rest; }
+        }
+        return null;
+    }
+
+    private static boolean saved(String name, List<String> labels) {
+        String n = AppMatcher.norm(name);
+        for (String l : labels) if (!n.isEmpty() && AppMatcher.norm(l).equals(n)) return true;
+        return false;
+    }
+
+    /**
      * True when one saved contact is called the whole target, "and" included ("Tom and Jerry"): then it is one person,
      * not two, and is not split.
      */
