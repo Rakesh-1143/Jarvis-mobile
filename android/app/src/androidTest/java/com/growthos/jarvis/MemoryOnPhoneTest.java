@@ -51,7 +51,8 @@ public class MemoryOnPhoneTest {
         long t0 = SystemClock.elapsedRealtime();
         boolean ok = FastEars.recognizer(ctx) != null;
         if (!ok) report("fast_ears_did_not_load_on_virtual_phone", 1);
-        Assume.assumeTrue("the model didn't load on this virtual phone: " + FastEars.lastError, ok);
+        // Not an assumption: a wrong onnxruntime version breaks loading everywhere, and skipping here once hid that.
+        assertTrue("the model didn't load: " + FastEars.lastError, ok);
         long loadMs = SystemClock.elapsedRealtime() - t0;
         long loaded = pssKb();
         assertTrue(RamSaver.anyLoaded());

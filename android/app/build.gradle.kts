@@ -81,7 +81,10 @@ android {
 
 dependencies {
     // Offline wake word engine runtime (MIT licence, free, no key). Models are in assets/wakeword.
-    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.29.0")
+    // Keep this at the version sherpa-onnx was built with (1.23.2 for sherpa-onnx 1.12.33): both share one libonnxruntime.so,
+    // and with any other version Android refuses to load sherpa-onnx (UnsatisfiedLinkError), which silently switches off
+    // fast listening, "my voice" and voice ID. It is also 12.8 MB smaller than 1.29.0. MemoryOnPhoneTest checks it.
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.23.2")
     // "Use my voice": offline speech with the user's own Piper voice. sherpa-onnx (Apache-2.0) 1.12.33;
     // CI downloads the AAR, checks its SHA-256 and drops parts we don't use (see .github/workflows/android.yml).
     implementation(files("libs/sherpa-onnx.aar"))

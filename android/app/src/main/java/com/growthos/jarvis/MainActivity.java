@@ -18,8 +18,14 @@ public final class MainActivity extends Activity {
     private WebView webView; private PermissionRequest pendingPermissionRequest; private FilePicker filePicker;
     private String pendingShareJson; private String pendingWhatsApp; private String pendingCall; private SpeechBridge speech; private String pendingSpeechLang;
     @Override protected void onCreate(Bundle state){ super.onCreate(state); getWindow().setStatusBarColor(0xff02070d); getWindow().setNavigationBarColor(0xff02070d);
-        filePicker=new FilePicker(this,FILE_REQUEST); webView=new WebView(this); android.widget.FrameLayout root=new android.widget.FrameLayout(this); root.addView(webView); offlineView=OfflineView.build(this,this::retryLoad,this::openTalk); offlineView.setVisibility(android.view.View.GONE); root.addView(offlineView); setContentView(root); WebSettings s=webView.getSettings(); s.setCacheMode(cacheModeNow()); s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setMediaPlaybackRequiresUserGesture(true); s.setAllowFileAccess(false); s.setAllowContentAccess(true); s.setAllowFileAccessFromFileURLs(false); s.setAllowUniversalAccessFromFileURLs(false); s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW); s.setSafeBrowsingEnabled(true);
+        filePicker=new FilePicker(this,FILE_REQUEST); root=new android.widget.FrameLayout(this); offlineView=OfflineView.build(this,this::retryLoad,this::openTalk); offlineView.setVisibility(android.view.View.GONE); root.addView(offlineView); setContentView(root);
         speech=new SpeechBridge(this,json->dispatch("jarvis-native-speech",json));
+        String url=BuildConfig.JARVIS_START_URL; if(!url.startsWith("https://")){Toast.makeText(this,"KALKI URL must use HTTPS",Toast.LENGTH_LONG).show();return;} openWeb(url); handleIntent(getIntent()); watchNetwork(); }
+    private android.widget.FrameLayout root;
+    /** Makes the page's WebView (under the offline screen) and loads url: at start, and again after Android closed the page's process. */
+    private void openWeb(String url){ mainFrameFailed=false; webView=new WebView(this); root.addView(webView,0); WebSettings s=webView.getSettings(); s.setCacheMode(cacheModeNow()); s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setMediaPlaybackRequiresUserGesture(true); s.setAllowFileAccess(false); s.setAllowContentAccess(true); s.setAllowFileAccessFromFileURLs(false); s.setAllowUniversalAccessFromFileURLs(false); s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW); s.setSafeBrowsingEnabled(true);
+        // Off screen, Android may close the page's process (often 100 MB or more) when other apps need the memory.
+        webView.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT,true);
         webView.addJavascriptInterface(new NativeBridge(),"JarvisNative");
         webView.addJavascriptInterface(new AutomationBridge(this,()->onAppPage),"JarvisAutomation"); webView.setWebViewClient(new WebViewClient(){
             @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){return r.isForMainFrame()&&openExternalIfNeeded(r.getUrl());}
@@ -30,18 +36,32 @@ public final class MainActivity extends Activity {
             // The error page is not the app page, so the bridges ignore it.
             @Override public void onReceivedError(WebView v,WebResourceRequest r,WebResourceError e){if(r==null||!r.isForMainFrame())return;mainFrameFailed=true;onAppPage=false;pageReady=false;
                 Uri u=r.getUrl();failedUrl=u!=null&&"https".equalsIgnoreCase(u.getScheme())&&isAppPage(u)?u.toString():BuildConfig.JARVIS_START_URL;offlineView.setVisibility(android.view.View.VISIBLE);}
+            // Without this, Android closes the whole app, "Hey Jarvis" included, when the page's process dies.
+            @Override public boolean onRenderProcessGone(WebView v,RenderProcessGoneDetail d){pageGone(v,d!=null&&d.didCrash());return true;}
         });
         webView.setWebChromeClient(new WebChromeClient(){
             @Override public void onPermissionRequest(final PermissionRequest r){runOnUiThread(()->{if(hasRecordAudioPermission()&&isTrustedOrigin(r.getOrigin()))r.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});else if(!hasRecordAudioPermission()){pendingPermissionRequest=r;requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},AUDIO_REQUEST);}else r.deny();});}
             // Every accept type (PDF, text, images), several files when the input allows it, and the camera for a capture input.
             @Override public boolean onShowFileChooser(WebView v,ValueCallback<Uri[]> cb,FileChooserParams p){return filePicker.show(cb,p);}
         });
-        String url=BuildConfig.JARVIS_START_URL; if(!url.startsWith("https://")){Toast.makeText(this,"KALKI URL must use HTTPS",Toast.LENGTH_LONG).show();return;} webView.loadUrl(url); handleIntent(getIntent()); watchNetwork(); }
+        webView.loadUrl(url); }
+    /** The page to load when the app comes back after its process was closed; null while the page is alive. */
+    private String reopenUrl; private boolean onScreen; private long lastCrashAt;
+    private static final long CRASH_AGAIN_MS=30_000L;
+    /** The page's process is gone: drop the dead view. Opened again at once on screen, or when the app is next opened. */
+    private void pageGone(WebView v,boolean crashed){
+        if(v==webView){String u=v.getUrl();reopenUrl=u!=null&&isAppPage(Uri.parse(u))?u:BuildConfig.JARVIS_START_URL;webView=null;pageReady=false;onAppPage=false;pendingPermissionRequest=null;}
+        root.removeView(v);v.destroy();
+        if(webView!=null||!onScreen||isFinishing())return;
+        long now=SystemClock.elapsedRealtime();boolean again=crashed&&lastCrashAt>0&&now-lastCrashAt<CRASH_AGAIN_MS;if(crashed)lastCrashAt=now;
+        // A page that keeps crashing is not reloaded in a loop: the fallback screen with its Retry button shows instead.
+        if(again){failedUrl=reopenUrl;offlineView.setVisibility(android.view.View.VISIBLE);}else reopenPage();}
+    private void reopenPage(){if(webView!=null||reopenUrl==null||isDestroyed())return;String u=reopenUrl;reopenUrl=null;openWeb(u);}
     /** The native "no internet" screen over the WebView; the page to load again on Retry. */
     private android.view.View offlineView; private volatile boolean mainFrameFailed; private String failedUrl;
     /** Offline: the copy of KALKI saved by the last visit, if any; online: the normal web rules. */
     private int cacheModeNow(){return OfflineView.cacheMode(OfflineView.online(this));}
-    private void retryLoad(){if(webView==null)return;webView.getSettings().setCacheMode(cacheModeNow());Toast.makeText(this,"Trying again…",Toast.LENGTH_SHORT).show();webView.loadUrl(failedUrl==null?BuildConfig.JARVIS_START_URL:failedUrl);}
+    private void retryLoad(){if(webView==null){reopenPage();return;}webView.getSettings().setCacheMode(cacheModeNow());Toast.makeText(this,"Trying again…",Toast.LENGTH_SHORT).show();webView.loadUrl(failedUrl==null?BuildConfig.JARVIS_START_URL:failedUrl);}
     /** Follows the connection: a validated network loads normally (and retries the offline screen once); a lost one uses the saved copy. */
     private android.net.ConnectivityManager.NetworkCallback netWatch; private boolean autoRetried;
     private void watchNetwork(){android.net.ConnectivityManager cm=(android.net.ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);if(cm==null)return;
@@ -62,7 +82,7 @@ public final class MainActivity extends Activity {
     private void handleIntent(Intent i){
         if(i==null)return; String a=i.getAction(); Uri u=i.getData();
         // A link to KALKI's own site (from a browser, a message, a QR code) opens that page here; anything else is ignored.
-        if(Intent.ACTION_VIEW.equals(a)&&u!=null){if(webView!=null&&"https".equalsIgnoreCase(u.getScheme())&&isAppPage(u))webView.loadUrl(u.toString());return;}
+        if(Intent.ACTION_VIEW.equals(a)&&u!=null){if("https".equalsIgnoreCase(u.getScheme())&&isAppPage(u)){if(webView!=null)webView.loadUrl(u.toString());else reopenUrl=u.toString();}return;}
         if(!Intent.ACTION_SEND.equals(a)&&!Intent.ACTION_SEND_MULTIPLE.equals(a))return;
         try { JSONObject p=new JSONObject(); p.put("mimeType",i.getType()==null?"application/octet-stream":i.getType());
             CharSequence title=i.getCharSequenceExtra(Intent.EXTRA_TITLE), text=i.getCharSequenceExtra(Intent.EXTRA_TEXT);
@@ -106,11 +126,11 @@ public final class MainActivity extends Activity {
     private boolean pageReady;
     /** The share preview lives on the main page only (not on Connectors or Settings). */
     private boolean onHomePage(){String u=webView.getUrl();String path=u==null?null:Uri.parse(u).getPath();return path==null||path.endsWith("/")||path.endsWith("/index.html");}
-    private void dispatchPendingShare(){if(webView==null||pendingShareJson==null||!pageReady||!onAppPage||!onHomePage())return;final String json=pendingShareJson,small=pendingShareSmall;pendingShareJson=null;pendingShareSmall=null;
-        webView.post(()->{try{webView.evaluateJavascript(shareScript(json),null);}catch(OutOfMemoryError ex){ErrorLog.ignored("MainActivity.dispatchPendingShare",ex);if(small!=null)webView.evaluateJavascript(shareScript(small),null);}});}
+    private void dispatchPendingShare(){if(webView==null||pendingShareJson==null||!pageReady||!onAppPage||!onHomePage())return;final String json=pendingShareJson,small=pendingShareSmall;pendingShareJson=null;pendingShareSmall=null;final WebView w=webView;
+        w.post(()->{try{w.evaluateJavascript(shareScript(json),null);}catch(OutOfMemoryError ex){ErrorLog.ignored("MainActivity.dispatchPendingShare",ex);if(small!=null)w.evaluateJavascript(shareScript(small),null);}});}
     private static String shareScript(String json){return "window.dispatchEvent(new CustomEvent('kalki-share',{detail:JSON.parse("+JSONObject.quote(json)+")}));";}
-    private void dispatch(String event,String value){if(webView==null)return;webView.post(()->webView.evaluateJavascript("window.dispatchEvent(new CustomEvent("+JSONObject.quote(event)+",{detail:"+JSONObject.quote(value)+"}));",null));}
-    @Override protected void onStart(){super.onStart();syncAiKey();warmCaches();
+    private void dispatch(String event,String value){final WebView w=webView;if(w==null)return;w.post(()->w.evaluateJavascript("window.dispatchEvent(new CustomEvent("+JSONObject.quote(event)+",{detail:"+JSONObject.quote(value)+"}));",null));}
+    @Override protected void onStart(){onScreen=true;reopenPage();super.onStart();syncAiKey();warmCaches();
         // Back on screen: let the page's timers and animations run again (paused in onStop).
         if(webView!=null){webView.onResume();webView.resumeTimers();webView.getSettings().setCacheMode(cacheModeNow());}
         // If "Hey Jarvis" was switched on but the listener died (app update, app disabled/re-enabled,
@@ -118,6 +138,7 @@ public final class MainActivity extends Activity {
         // foreground here, so Android allows starting the microphone service.
         if(WakeWordService.isEnabled(this)&&!WakeWordService.running)WakeWordService.start(this,null);}
     @Override protected void onStop(){
+        onScreen=false;
         // Off screen: stop the page's JavaScript timers and animations so they use no CPU or battery in the background.
         // "Hey Jarvis" keeps working: it runs in WakeWordService, not in the page.
         if(webView!=null){webView.onPause();webView.pauseTimers();}super.onStop();}
