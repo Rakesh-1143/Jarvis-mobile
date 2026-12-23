@@ -98,7 +98,8 @@ public class SpeedOnPhoneTest {
         long end = SystemClock.elapsedRealtime() + 2500;
         shell("settings put global " + PretendRecognizer.KEY + " " + end + "|" + words.replace(' ', '_')); // no quotes here: a space would end the value
         assertTrue(WakeWordService.start(ctx, WakeWordService.ACTION_LISTEN_NOW));
-        assertTrue(name + ": no answer; did: " + s.lastResult + "; log: " + WakeWordService.prefs(ctx).getString(WakeWordService.KEY_COMMAND_LOG, ""), until(done, 25_000));
+        if (!until(done, 25_000)) throw new AssertionError(name + ": no answer; did: " + s.lastResult + "; mode " + s.mode + "; steps left " + s.pending.size() + "; log: "
+                + WakeWordService.prefs(ctx).getString(WakeWordService.KEY_COMMAND_LOG, "").replace('\n', '/'));
         return end;
     }
 
