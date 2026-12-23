@@ -343,20 +343,25 @@ final class Everyday {
 
     /** The page as text (up to 256 KB), or null. Call off the main thread. */
     static String fetch(String url) {
+        try { return page(url); } catch (Exception e) { ErrorLog.ignored("Everyday.fetch", e); return null; }
+    }
+
+    /** The page as text (up to 256 KB). Throws why it couldn't be read ({@link NetAnswer.NotThere} for a 404). Off the main thread. */
+    static String page(String url) throws java.io.IOException {
+        long started = System.nanoTime();
+        java.net.HttpURLConnection h = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+        h.setConnectTimeout(8000); h.setReadTimeout(10000);
         try {
-            java.net.HttpURLConnection h = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
-            h.setConnectTimeout(8000); h.setReadTimeout(10000);
-            try {
-                h.setRequestProperty("User-Agent", "Mozilla/5.0 (Android) KALKI");
-                int code = h.getResponseCode();
-                if (code < 200 || code >= 300) { ErrorLog.ignored("Everyday.fetch", new java.io.IOException("HTTP " + code)); return null; } // an error page is not news
-                try (java.io.InputStream in = h.getInputStream()) {
-                    java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream(); byte[] buf = new byte[8192]; int n;
-                    while ((n = in.read(buf)) > 0 && b.size() < 256 * 1024) b.write(buf, 0, n);
-                    return b.toString("UTF-8");
-                }
-            } finally { h.disconnect(); }
-        } catch (Exception e) { ErrorLog.ignored("Everyday.fetch", e); return null; }
+            h.setRequestProperty("User-Agent", "Mozilla/5.0 (Android) KALKI");
+            int code = h.getResponseCode();
+            if (code == 404) throw new NetAnswer.NotThere();
+            if (code < 200 || code >= 300) throw new java.io.IOException("HTTP " + code); // an error page is not news
+            try (java.io.InputStream in = h.getInputStream()) {
+                java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream(); byte[] buf = new byte[8192]; int n;
+                while ((n = in.read(buf)) > 0 && b.size() < 256 * 1024) { b.write(buf, 0, n); NetAnswer.checkTime(started); }
+                return b.toString("UTF-8");
+            }
+        } finally { h.disconnect(); }
     }
 
     /** Google News address for the top stories (India, English) or one topic. */

@@ -367,7 +367,8 @@ final class GeminiClient {
     }
 
     static boolean keyProblem(int code, String body) {
-        return (code == 400 || code == 401 || code == 403) && body != null
+        if (code == 401) return true; // Google's words differ here ("invalid authentication credentials"), the meaning doesn't
+        return (code == 400 || code == 403) && body != null
                 && (body.contains("API_KEY") || body.contains("API key") || body.contains("PERMISSION_DENIED"));
     }
 
@@ -375,7 +376,7 @@ final class GeminiClient {
         return code == 404 || (code == 400 && body != null && (body.contains("is not found") || body.contains("not supported for generateContent")));
     }
 
-    private static final class Reply { int code = -1; String body = ""; }
+    private static final class Reply { int code = -1; String body = ""; boolean offline; }
 
     private static Reply post(String key, String model, JSONObject body, int readMs) {
         Reply r = new Reply();
@@ -395,6 +396,7 @@ final class GeminiClient {
             r.code = -2;
         } catch (Exception e) {
             r.code = -1;
+            r.offline = Weather.offline(e);
         } finally {
             // Speed: a reply read to the end leaves the connection open for the next request (no new handshake);
             // disconnect() would close it, so only a failed connection is dropped.
@@ -434,6 +436,7 @@ final class GeminiClient {
         long deadline = android.os.SystemClock.elapsedRealtime() + budgetMs;
         Problem worst = Problem.BUSY;
         boolean refreshed = false;
+        long lostAt = 0; // since when nothing can be reached although the phone is connected (Wi-Fi without internet)
         for (int round = 0; round < 4; round++) {
             boolean triedAny = false;
             for (String model : order(MODELS, preferred, last)) {
@@ -466,6 +469,14 @@ final class GeminiClient {
                 }
                 if (r.code == -2) { if (worst == Problem.BUSY) worst = Problem.TIMEOUT; continue; }
                 if (r.code == -1 && !online(c)) { lastProblem = Problem.OFFLINE; return null; }
+                if (r.code == -1 && r.offline) { // no model can be reached then: a short wait for the connection, not the next model
+                    now = android.os.SystemClock.elapsedRealtime();
+                    if (lostAt == 0) lostAt = now;
+                    if (now - lostAt >= budgetMs / 4 || now + 1500 > deadline) { lastProblem = Problem.OFFLINE; return null; }
+                    try { Thread.sleep(1500); } catch (InterruptedException e) { lastProblem = Problem.OFFLINE; return null; }
+                    continue;
+                }
+                lostAt = 0;
                 // 500/503 overloaded, other errors: try the next model
             }
             if (!refreshed && allMissing()) { refreshed = true; refreshModels(key); round--; continue; }

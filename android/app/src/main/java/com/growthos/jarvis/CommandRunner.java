@@ -133,11 +133,7 @@ final class CommandRunner {
                 if (!GeminiClient.online(s)) { s.say(base, s::endInteraction); return; }
                 s.updateNotification("Preparing your briefing…", false);
                 final String city = WakeWordService.prefs(s).getString(WakeWordService.KEY_CITY, "Hyderabad");
-                final int myTurn = s.turn;
-                new Thread(() -> {
-                    String w = Weather.now(city);
-                    s.main.post(() -> { if (s.mode == WakeWordService.Mode.RESPONDING && myTurn == s.turn) s.say(base + " " + w, s::endInteraction); });
-                }, "jarvis-briefing").start();
+                NetAnswer.ask(s, "jarvis-briefing", () -> Weather.now(city), w -> s.say(base + " " + (w == null ? "I couldn't get the weather, the internet is too slow." : w), s::endInteraction));
                 return;
             }
             case DAILY_BRIEFING: {
@@ -652,8 +648,7 @@ final class CommandRunner {
                 String city = c.target.isEmpty() ? WakeWordService.prefs(s).getString(WakeWordService.KEY_CITY, "Hyderabad") : c.target;
                 s.remember(heard, "weather " + city);
                 s.updateNotification("Checking the weather…", false);
-                final int myTurn = s.turn;
-                new Thread(() -> { String w = Weather.now(city, "tomorrow".equals(c.message)); s.main.post(() -> { if (s.mode == WakeWordService.Mode.RESPONDING && myTurn == s.turn) s.say(w, s::endInteraction); }); }, "jarvis-weather").start();
+                NetAnswer.ask(s, "jarvis-weather", () -> Weather.now(city, "tomorrow".equals(c.message)), w -> s.say(w == null ? NetAnswer.TOO_SLOW : w, s::endInteraction));
                 return;
             }
             case PHOTO: {
@@ -896,12 +891,21 @@ final class CommandRunner {
         VoiceBus.state("Thinking");
         final LiveText early = Speed.searchEarly(s, heard, name, city); // a clear live question: search beside the brain
         s.ensureMic(); // "Hey Jarvis" can interrupt while waiting for Gemini
+        final boolean[] late = {false}; // on very slow internet Jarvis says so, instead of the watchdog ending the turn without a word
+        final Runnable tooSlow = () -> {
+            if (s.mode != WakeWordService.Mode.RESPONDING || myTurn != s.turn) return;
+            late[0] = true;
+            s.remember(heard, "brain unavailable: too slow");
+            s.say(GeminiClient.problemText(GeminiClient.Problem.TIMEOUT, AiProvider.currentProvider(s)), s::endInteraction);
+        };
+        s.main.postDelayed(tooSlow, NetAnswer.AI_LIMIT_MS);
         new Thread(() -> {
             GeminiClient.Brain r = GeminiClient.understand(s, guesses, names, screenApp, name, city, facts, lessons);
             // A web answer comes back once its first sentence is in; the rest streams while Jarvis speaks.
             final LiveText liveAnswer = Speed.liveAnswer(s, r, early, heard, name, city, () -> s.main.post(() -> s.updateNotification("Searching the web…", false)));
             s.main.post(() -> {
-                if (s.mode != WakeWordService.Mode.RESPONDING || myTurn != s.turn) { if (liveAnswer != null) liveAnswer.cancel(); if (r != null && r.spoken != null) r.spoken.cancel(); return; } // interrupted by a new command
+                s.main.removeCallbacks(tooSlow);
+                if (late[0] || s.mode != WakeWordService.Mode.RESPONDING || myTurn != s.turn) { if (liveAnswer != null) liveAnswer.cancel(); if (r != null && r.spoken != null) r.spoken.cancel(); return; } // interrupted by a new command
                 if (r != null && r.spoken != null) { s.remember(heard, "answered (spoken as it arrived)"); s.speech.live(r.spoken, () -> s.followUp(appList)); return; } if (r == null && liveAnswer != null) { s.remember(heard, "answered (live, brain unavailable)"); s.speech.live(liveAnswer, () -> s.followUp(appList)); return; }
                 if (r == null) { s.remember(heard, "brain unavailable: " + GeminiClient.lastProblem); s.say(GeminiClient.problemText(), s::endInteraction); return; }
                 List<VoiceCommand> steps = new ArrayList<>();

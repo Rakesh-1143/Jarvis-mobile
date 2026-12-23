@@ -87,22 +87,28 @@ final class NoKeyAnswer {
             s.say("Here it is in Google Translate, Boss.", s::endInteraction);
             return;
         }
+        // "Save your AI key" would send the owner after the wrong thing: the question needs the internet first.
+        if (!GeminiClient.online(s) && (Everyday.isQuestion(heard) || subject(heard) != null || translateLink(heard) != null)) {
+            s.remember(heard, "a question (offline, no AI key)");
+            s.say("Boss, internet is unavailable, so I can't look that up. I can still perform offline actions.", s::endInteraction);
+            return;
+        }
         String q = ready ? subject(heard) : null;
         if (q != null) {
-            final int myTurn = s.turn;
             s.updateNotification("Looking it up…", false);
-            new Thread(() -> {
+            NetAnswer.ask(s, "jarvis-no-key-answer", () -> {
                 String json = null;
-                try { json = Everyday.fetch("https://en.wikipedia.org/api/rest_v1/page/summary/" + java.net.URLEncoder.encode(FreeAnswers.title(q), "UTF-8").replace("+", "_")); }
-                catch (Exception e) { ErrorLog.ignored("NoKeyAnswer", e); }
-                String said = found(json) ? FreeAnswers.wikiWords(q, json) : null;
-                s.main.post(() -> {
-                    if (s.mode != WakeWordService.Mode.RESPONDING || myTurn != s.turn) return;
-                    if (said == null) { google(s, heard); return; }
-                    s.remember(heard, "answered from Wikipedia (no AI key)");
-                    s.say(said, s::endInteraction);
-                });
-            }, "jarvis-no-key-answer").start();
+                try { json = Everyday.page("https://en.wikipedia.org/api/rest_v1/page/summary/" + java.net.URLEncoder.encode(FreeAnswers.title(q), "UTF-8").replace("+", "_")); }
+                catch (Exception e) {
+                    ErrorLog.ignored("NoKeyAnswer", e);
+                    if (Weather.offline(e)) return NetAnswer.NO_INTERNET; // Google can't open either
+                }
+                return found(json) ? FreeAnswers.wikiWords(q, json) : null;
+            }, said -> {
+                if (said == null) { google(s, heard); return; }
+                s.remember(heard, NetAnswer.NO_INTERNET.equals(said) ? "a question (no internet, no AI key)" : "answered from Wikipedia (no AI key)");
+                s.say(said, s::endInteraction);
+            });
             return;
         }
         if (ready && Everyday.isQuestion(heard)) { google(s, heard); return; }
