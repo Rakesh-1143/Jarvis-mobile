@@ -16,7 +16,7 @@ MAX_COLD_START_MS=4500      # tap on the icon to first screen
 MAX_OPEN_PSS_KB=260000      # the app's own memory with its screen open (the web page runs in a separate process)
 MAX_BACKGROUND_PSS_KB=200000
 MAX_BACKGROUND_CPU_PCT=2    # in the background, over 30 seconds
-MAX_FAST_EARS_LEFT_KB=20000 # memory still held after the listening model is let go
+MAX_FAST_EARS_LEFT_KB=20000 # memory (not library code) still held after the listening model is let go
 
 adb wait-for-device
 adb shell 'while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 1; done'
