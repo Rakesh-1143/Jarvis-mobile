@@ -90,6 +90,8 @@ public class MemoryOnPhoneTest {
             Mem again = new Mem();
             report("fast_ears_heap_after_free_" + i + "_kb", again.nativeHeap - before.nativeHeap);
             report("fast_ears_live_after_free_" + i + "_kb", again.live - before.live);
+            assertTrue("a leak: load " + i + " left " + (again.live - after.live) + " kB more in use than load 1", again.live - after.live < 2_000);
+            assertTrue("held memory grows: load " + i + " kept " + (again.nativeHeap - after.nativeHeap) + " kB more than load 1", again.nativeHeap - after.nativeHeap < 5_000);
         }
         long took = loaded.held() - before.held(), left = after.held() - before.held();
         assertTrue("the model took no memory? " + took + " kB", took > 5_000);
