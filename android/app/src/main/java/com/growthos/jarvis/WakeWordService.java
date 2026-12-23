@@ -343,7 +343,7 @@ public final class WakeWordService extends Service {
 
     private void audioLoop() {
         try {
-            if (engine == null) engine = new WakeWordEngine(asset("wakeword/melspectrogram.onnx"), asset("wakeword/embedding_model.onnx"), asset("wakeword/hey_jarvis_v0.1.onnx"));
+            if (engine == null) engine = new WakeWordEngine(asset("wakeword/melspectrogram.onnx"), asset("wakeword/embedding_model.onnx"), asset("wakeword/hey_jarvis_in_v2.onnx"));
             else engine.reset();
             engineInfo = engine.backend;
         } catch (Throwable t) {
