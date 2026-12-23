@@ -155,6 +155,20 @@ echo "== Screen time for one app and data used today (usage access allowed by th
 run_tests ScreenTimeOnPhoneTest
 adb shell input keyevent KEYCODE_HOME
 
+echo "== All offline speech with Jarvis's own small speech libraries: my voice, wake word, fast listening, voice ID =="
+VOICE=$(mktemp -d)
+if curl -fsSL --retry 4 https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-en_US-amy-low.tar.bz2 | tar xj -C "$VOICE" --strip-components=1; then
+  mv "$VOICE/en_US-amy-low.onnx" "$VOICE/model.onnx"
+  tar cf "$VOICE.tar" -C "$VOICE" model.onnx tokens.txt espeak-ng-data
+  adb push "$VOICE.tar" /data/local/tmp/my_voice.tar >/dev/null
+  adb shell "run-as $PKG mkdir -p files/my_voice && cat /data/local/tmp/my_voice.tar | run-as $PKG tar xf - -C files/my_voice" || fail "could not put the test voice on the phone"
+  run_tests SpeechEngineOnPhoneTest
+  adb shell "run-as $PKG rm -rf files/my_voice; rm -f /data/local/tmp/my_voice.tar"
+else
+  fail "could not download the test voice"
+fi
+rm -rf "$VOICE" "$VOICE.tar"
+
 echo "== Speech model memory, and that it is let go when idle =="
 run_tests MemoryOnPhoneTest
 LEFT=$(awk -F= '$1=="fast_ears_live_after_free_kb"{print $2}' "$OUT/numbers.txt" | tail -1)
