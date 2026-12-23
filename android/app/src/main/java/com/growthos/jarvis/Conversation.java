@@ -62,6 +62,8 @@ final class Conversation {
         // Conversation mode also hears the TV: talk that is no command is never noted as the request a correction fixes,
         // and only a lesson for exactly these words may answer it (no "should I use your lesson?" over the room).
         boolean background = s.sessionListen && !text.isEmpty() && VoiceCommand.parse(text).type == VoiceCommand.Type.UNKNOWN && !ActiveSession.worthAnswering(text, false);
+        // "Write a Python program for ...", and with code on screen "make the button blue", "undo", "copy it" (CodeTalk).
+        if (!text.isEmpty() && meant && CodeTalk.handle(s, text)) return;
         if (!text.isEmpty() && meant && s.lessons.command(text, guesses, background)) { s.session.touch(SystemClock.elapsedRealtime()); return; }
         if (!text.isEmpty() && meant && s.lessons.apply(text, guesses, background)) { s.session.touch(SystemClock.elapsedRealtime()); return; }
         if (!text.isEmpty() && !s.phoneLocked() && VoiceBus.dispatch(text.toLowerCase(Locale.ROOT), guesses, new BusTurn(s, s.turn))) {
