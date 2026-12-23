@@ -76,7 +76,7 @@ final class PeopleActions {
             s.say("What should I say to " + person.label + "?", () -> s.listen(r -> {
                 String words = r.isEmpty() || r.get(0) == null ? "" : r.get(0).trim();
                 if (words.isEmpty() || VoiceCommand.isNo(words)) { s.remember(heard, "cancelled"); s.say("Okay Boss, not sent.", s::endInteraction); return; }
-                confirmAndSend(heard, pkg, person, words);
+                confirmAndSend(heard, pkg, person, MessageTidy.clean(words));
             }));
             return;
         }

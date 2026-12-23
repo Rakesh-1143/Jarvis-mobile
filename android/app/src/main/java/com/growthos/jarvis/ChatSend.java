@@ -106,7 +106,7 @@ final class ChatSend {
         s.say("What should I say to " + Recipients.join(labels(targets), " and ") + "?", () -> s.listen(r -> {
             String w = r.isEmpty() || r.get(0) == null ? "" : r.get(0).trim();
             if (w.isEmpty() || VoiceCommand.isNo(w)) { s.remember(heard, "cancelled"); s.say("Okay Boss, not sent.", s::endInteraction); return; }
-            confirm(heard, pkg, targets, w);
+            confirm(heard, pkg, targets, MessageTidy.clean(w));
         }));
     }
 

@@ -35,7 +35,7 @@ public final class VoiceCommand {
 
     /** A tap on whatever on screen carries these words (used after Jarvis scrolled to it). */
     static VoiceCommand tap(String target) { return new VoiceCommand(Type.TAP, target); }
-    VoiceCommand(Type type, String target, String message) { this.type = type; this.target = target; this.message = type == Type.SEND_MESSAGE || type == Type.SMS || type == Type.SEND_LATER || type == Type.REPLY || type == Type.TYPE || type == Type.TYPE_IN ? Moto14.dictation(message) : message; } // no stutters or "5 no 6" in a message
+    VoiceCommand(Type type, String target, String message) { this.type = type; this.target = target; this.message = type == Type.SEND_MESSAGE || type == Type.SMS || type == Type.EMAIL || type == Type.SEND_LATER || type == Type.REPLY || type == Type.TYPE || type == Type.TYPE_IN ? Moto14.dictation(message) : message; } // no stutters or "5 no 6" in a message
     /**
      * Only a guess from loose wording ("play believer" taken as a song). Conversation mode and unsure wakes treat it
      * like an unknown sentence, because "play outside" said in the room is not meant for Jarvis.
