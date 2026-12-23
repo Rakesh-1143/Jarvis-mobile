@@ -319,13 +319,15 @@ public class OnlineAnswersOnPhoneTest {
 
     private static final String[] IN_APPS = {"scroll down", "go back", "tap login", "read the screen", "type hello", "take a screenshot", "show numbers",
             "like this video", "skip this ad", "what's on my screen", "open notifications", "zoom in", "copy the phone number", "select all",
-            "turn off wifi", "close this app", "agent, open settings and find the android version", "search for shoes in this app", "read my last whatsapp message",
+            "turn off wifi", "close this app", "agent, open settings and find the android version", "search for shoes in this app",
             "summarize this page", "press enter", "swipe left", "lock the phone", "split screen", "call the number on the screen", "click the first result"};
 
     @Test public void i_controlOff() {
         control(false);
         noKey(); goodWeb();
-        for (String c : IN_APPS) hear("control off", c, 12, "jarvis control|notification reading");
+        for (String c : IN_APPS) hear("control off", c, 12, "jarvis control");
+        // Reading notifications needs notification access, not Jarvis control. The test script gives that access.
+        hear("control off", "read my last whatsapp message", 12, JarvisNotifications.connected() ? "no new notifications" : "notification reading");
         done();
     }
 
