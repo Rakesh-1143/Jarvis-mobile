@@ -230,7 +230,7 @@ public class OnlineAnswersOnPhoneTest {
         report("online after switching wifi and data off: " + GeminiClient.online(ctx));
         try {
             noKey(); FakeWeb.all(FakeWeb.Site.unreachable());
-            lookups("offline", 4, 4, "internet");
+            lookups("offline", 4, 4, "internet|battery is"); // the briefing just leaves the weather out
             hear("offline, no key", "who is virat kohli", 4, "internet");
             hear("offline, no key", "how tall is mount everest", 4, "internet");
             hear("offline, no key", "translate hello to hindi", 4, "internet");

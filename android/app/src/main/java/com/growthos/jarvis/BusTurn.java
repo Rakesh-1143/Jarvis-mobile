@@ -12,7 +12,17 @@ final class BusTurn implements VoiceBus.Turn {
 
     @Override public boolean active() { return !finished && id == s.turn && s.mode == WakeWordService.Mode.RESPONDING && !s.stopping; }
 
-    private void keepAlive() { s.main.removeCallbacks(s.watchdog); s.main.postDelayed(s.watchdog, WakeWordService.RESPONSE_WATCHDOG_MS); }
+    private long openUntil; // elapsedRealtime
+
+    private void keepAlive() { keepOpen(WakeWordService.RESPONSE_WATCHDOG_MS); }
+
+    /** Never shortens the time already given: "On it, Boss" is spoken while the AI is asked, and cut its 60 s to 30. */
+    private void keepOpen(long ms) {
+        long now = android.os.SystemClock.elapsedRealtime();
+        openUntil = Math.max(openUntil, now + ms);
+        s.main.removeCallbacks(s.watchdog);
+        s.main.postDelayed(s.watchdog, openUntil - now);
+    }
 
     @Override public void say(String text) {
         s.main.post(() -> { if (!active()) return; finished = true; keepAlive(); s.say(text, s::endInteraction); });
@@ -39,8 +49,7 @@ final class BusTurn implements VoiceBus.Turn {
     @Override public void working() {
         s.main.post(() -> {
             if (!active()) return;
-            s.main.removeCallbacks(s.watchdog);
-            s.main.postDelayed(s.watchdog, WakeWordService.RESPONSE_WATCHDOG_MS + 30000); // a Gemini step can take up to ~45 s on slow internet
+            keepOpen(WakeWordService.RESPONSE_WATCHDOG_MS + 30000); // a Gemini step can take up to ~45 s on slow internet
             s.ensureMic(); // "Hey Jarvis" stops the job
         });
     }
