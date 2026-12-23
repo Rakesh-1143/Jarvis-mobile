@@ -58,7 +58,7 @@ final class PhoneJobActions {
             s.say("What should I say to " + name + ", Boss?", () -> s.listen(r -> {
                 String said = r.isEmpty() || r.get(0) == null ? "" : r.get(0).trim();
                 if (said.isEmpty() || VoiceCommand.isNo(said)) { s.remember(heard, "sms cancelled"); s.say("Okay Boss, no text.", s::endInteraction); return; }
-                send(heard, number, name, said);
+                send(heard, number, name, MessageTidy.clean(said));
             }));
             return;
         }
