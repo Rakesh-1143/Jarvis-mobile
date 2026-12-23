@@ -86,13 +86,8 @@ public final class WakeWordService extends Service {
     volatile Mode mode = Mode.WAITING;
     static final java.util.concurrent.atomic.AtomicReferenceFieldUpdater<WakeWordService, Mode> MODE =
             java.util.concurrent.atomic.AtomicReferenceFieldUpdater.newUpdater(WakeWordService.class, Mode.class, "mode");
-    /** Android said memory is low: let go of the fast-listening model (~100 MB) while waiting; it loads again on the next "Hey Jarvis". */
-    private volatile boolean lowMemory;
-    private static final long LOW_MEMORY_MS = 5 * 60 * 1000L;
-    private final Runnable memoryRecovered = () -> {
-        lowMemory = false;
-        if (!this.stopping && FastEars.on(this) && !FastEars.loaded()) FastEars.warmUp(this);
-    };
+    /** Loads the big speech models, and lets them go when memory is low or Jarvis is paused. */
+    final ModelKeeper models = new ModelKeeper(this);
     volatile boolean stopping;
     private Thread audioThread;
     private WakeWordEngine engine;
@@ -211,7 +206,7 @@ public final class WakeWordService extends Service {
     /** "Hello Boss!" once per unlock, only when it won't disturb: not in a call, not silent/vibrate, no music playing. */
     private final android.content.BroadcastReceiver unlockReceiver = new android.content.BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) {
-            if (Intent.ACTION_USER_PRESENT.equals(i.getAction())) { VoiceUnlock.unlocked(c); Automations.onUnlock(c); RamSaver.awake(c, lowMemory); }
+            if (Intent.ACTION_USER_PRESENT.equals(i.getAction())) { VoiceUnlock.unlocked(c); Automations.onUnlock(c); RamSaver.awake(c, models.low || mode == Mode.PAUSED); }
             if (!Intent.ACTION_USER_PRESENT.equals(i.getAction()) || !prefs(c).getBoolean(KEY_GREET, true)) return;
             long now = SystemClock.elapsedRealtime();
             if (now - lastGreetAt < 30_000L || mode == Mode.RESPONDING || !ttsReady || tts == null) return;
@@ -314,7 +309,7 @@ public final class WakeWordService extends Service {
         primeWithPreroll = false;
         fastHandler = null;
         micForRecognizer = false;
-        refreshVoiceSettings();
+        readVoiceSettings(); // the models are loaded below, only if Jarvis really goes on listening
         FastEars.autoDownload(this, () -> main.post(() -> { if (!stopping) refreshVoiceSettings(); }));
         VoiceBus.state("Waiting");
         if (stopping) return;
@@ -329,12 +324,14 @@ public final class WakeWordService extends Service {
             updateNotification(state + ". The microphone is off.", true);
             main.removeCallbacks(resumeAfterPause);
             main.postDelayed(resumeAfterPause, pausedFor);
+            models.paused();
             return;
         }
         mode = Mode.WAITING;
         String why = power.powerReason();
         if (why != null) { mode = Mode.WAITING; power.checkPower(); return; }
         powerHold = false;
+        models.warmUp();
         state = "Listening for \"" + prefs(this).getString(KEY_PHRASE, "Hey Jarvis") + "\"";
         updateNotification("Say \"" + prefs(this).getString(KEY_PHRASE, "Hey Jarvis") + "\". Audio stays on this phone.", false);
         audioRetryPending = false;
@@ -390,7 +387,7 @@ public final class WakeWordService extends Service {
                 if (asr == null) preroll.add(chunk); // the last ~3 s, for words said just before "Hey Jarvis"
                 if (stopEars.heard(this, chunk, asr == null && fastOn && bargeOn && mode == Mode.RESPONDING && speakingId != null, lastSpoken)) main.post(speech::stopWord);
                 // Free the big model on this thread, the only one that uses it, and only while no command is being heard.
-                if (RamSaver.shouldFree(this, lowMemory, asr == null && !asrWanted && mode == Mode.WAITING && !musicOn)) RamSaver.free(); // screen off 2 min, idle 10 min or low memory: let the big models go
+                if (RamSaver.shouldFree(this, models.low, asr == null && !asrWanted && mode == Mode.WAITING && !musicOn)) RamSaver.free(); // screen off 2 min, idle 10 min or low memory: let the big models go
                 if (++soundChecks % 12 == 0) { // about once a second: what else is making sound or using the mic
                     audioMode = am == null ? ListenPolicy.MODE_NORMAL : am.getMode();
                     musicOn = am != null && am.isMusicActive();
@@ -569,13 +566,13 @@ public final class WakeWordService extends Service {
         main.postDelayed(() -> whenMicFree(r, tries + 1), 25);
     }
 
-    void refreshVoiceSettings() {
+    void refreshVoiceSettings() { readVoiceSettings(); models.warmUp(); }
+
+    private void readVoiceSettings() {
         fastOn = FastEars.on(this);
-        if (fastOn && !FastEars.loaded() && !lowMemory) FastEars.warmUp(this);
         bargeOn = prefs(this).getBoolean(KEY_BARGE, true);
         noisyOn = OwnerVoice.noisy(this);
         owner = OwnerVoice.profile(this);
-        if (owner != null && !lowMemory) OwnerVoice.warmUp(this);
     }
 
     /** Battery and loudness numbers, logged once a minute. Audio thread only. */
@@ -627,6 +624,7 @@ public final class WakeWordService extends Service {
         updateNotification(state + ". The microphone is off.", true);
         main.removeCallbacks(resumeAfterPause);
         main.postDelayed(resumeAfterPause, PAUSE_MS);
+        models.paused();
     }
 
     private final Runnable resumeAfterPause = () -> { prefs(this).edit().putLong(KEY_PAUSED_UNTIL, 0).apply(); startWaiting(); };
@@ -928,16 +926,10 @@ public final class WakeWordService extends Service {
         return bm == null ? -1 : bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY);
     }
 
-    @Override public void onTrimMemory(int level) {
-        super.onTrimMemory(level);
-        // RUNNING_LOW / RUNNING_CRITICAL: the phone is short of memory and other apps get slow.
-        if (level == TRIM_MEMORY_RUNNING_LOW || level == TRIM_MEMORY_RUNNING_CRITICAL || level >= TRIM_MEMORY_MODERATE) {
-            lowMemory = true;
-            // Memory pressure passes: allow fast listening (and the two-stage wake that needs it) again in 5 minutes.
-            main.removeCallbacks(memoryRecovered);
-            main.postDelayed(memoryRecovered, LOW_MEMORY_MS);
-        }
-    }
+    @Override public void onTrimMemory(int level) { super.onTrimMemory(level); models.trim(level); }
+
+    /** The listening thread is running (and may be using the speech models). */
+    boolean audioAlive() { Thread t = audioThread; return t != null && t.isAlive(); }
 
     @Override public void onDestroy() {
         if (instance == this) instance = null;

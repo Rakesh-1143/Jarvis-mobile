@@ -33,6 +33,7 @@ final class PowerWatch {
             s.mode = WakeWordService.Mode.PAUSED; // the audio loop stops and releases the microphone
             WakeWordService.state = "Sleeping: " + why;
             s.updateNotification("Sleeping to save battery (" + why + "). Long-press Home to talk.", false);
+            s.models.paused();
         } else if (why == null && s.powerHold && s.mode == WakeWordService.Mode.PAUSED) {
             s.powerHold = false;
             s.startWaiting();

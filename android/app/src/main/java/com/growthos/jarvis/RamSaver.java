@@ -45,9 +45,18 @@ final class RamSaver {
         return screenOffSince > 0 && now - screenOffSince >= SCREEN_OFF_IDLE_MS && quiet >= SCREEN_OFF_IDLE_MS;
     }
 
+    /** Worth loading the models again after a memory squeeze: the screen is on and Jarvis was used lately. */
+    static boolean usedLately(Context c) {
+        PowerManager pm = (PowerManager) c.getSystemService(Context.POWER_SERVICE);
+        return (pm == null || pm.isInteractive()) && lately(SystemClock.elapsedRealtime(), lastBusy);
+    }
+
+    /** The rule itself: lastBusy 0 = not used yet. */
+    static boolean lately(long now, long lastBusy) { return lastBusy > 0 && now - lastBusy < IDLE_MS; }
+
     static boolean anyLoaded() { return FastEars.loaded() || MyVoice.loaded() || OwnerVoice.loaded(); }
 
-    /** Lets the models go. Only on the listening thread (the one that uses fast listening and voice ID). */
+    /** Lets the models go. Only on the listening thread (the one that uses fast listening and voice ID), or once it has ended. */
     static void free() {
         FastEars.release();
         OwnerVoice.release();
