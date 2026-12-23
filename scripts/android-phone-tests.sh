@@ -155,6 +155,14 @@ echo "== Screen time for one app and data used today (usage access allowed by th
 run_tests ScreenTimeOnPhoneTest
 adb shell input keyevent KEYCODE_HOME
 
+echo "== How soon Jarvis answers after the last spoken word (a pretend recognizer gives the words) =="
+adb shell am force-stop $PKG; sleep 2 # a fresh process: the first command after Jarvis starts is the slow one
+adb shell settings put secure enabled_accessibility_services $PKG/$PKG.WhatsAppSender
+adb shell settings put secure accessibility_enabled 1
+sleep 3
+run_tests SpeedOnPhoneTest
+adb shell input keyevent KEYCODE_HOME
+
 echo "== Speech model memory, and that it is let go when idle =="
 run_tests MemoryOnPhoneTest
 LEFT=$(awk -F= '$1=="fast_ears_live_after_free_kb"{print $2}' "$OUT/numbers.txt" | tail -1)
