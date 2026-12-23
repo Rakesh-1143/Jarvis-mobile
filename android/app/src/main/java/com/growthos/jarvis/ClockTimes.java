@@ -17,8 +17,8 @@ final class ClockTimes {
     static final String CLOCK = "clock", WEEKDAY = "weekday", ZONE = "zone";
     private ClockTimes() { }
 
-    /** True for the repeats this handles ("daily", "weekly", and "every:60" from {@link Intervals}). */
-    static boolean repeats(String repeat) { return "daily".equals(repeat) || "weekly".equals(repeat) || Intervals.minutes(repeat) > 0; }
+    /** True for the repeats this handles ("daily", "weekly", "every:60" from {@link Intervals}, "monthly:5" and "yearly:03-12" from {@link MonthlyReminder}). */
+    static boolean repeats(String repeat) { return "daily".equals(repeat) || "weekly".equals(repeat) || Intervals.minutes(repeat) > 0 || MonthlyReminder.is(repeat); }
 
     static boolean repeats(JSONObject r) { return r != null && repeats(r.optString("repeat", "none")); }
 
@@ -101,6 +101,7 @@ final class ClockTimes {
         ensure(r, tz);
         String clock = r.optString(CLOCK, null);
         if (!validClock(clock)) return -1;
+        if (MonthlyReminder.is(r.optString("repeat"))) return MonthlyReminder.next(r.optString("repeat"), clock, after, tz);
         return next(clock, "weekly".equals(r.optString("repeat")) ? r.optInt(WEEKDAY, 0) : 0, after, tz);
     }
 

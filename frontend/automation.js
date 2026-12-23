@@ -105,7 +105,7 @@
             && !/^(?:show|list|what are)\s+(?:me\s+)?(?:all\s+)?(?:my\s+)?(?:reminders|routines|automations)\b/i.test(c)) return null;
         const items = list();
         if (!items.length) return 'You have no reminders. Try: "remind me to drink water in 30 minutes" or "every day at 7 am remind me to exercise".';
-        return "Your reminders:\n" + items.map((r, i) => `${i + 1}. ${r.text} — ${when(r.at)}${r.repeat !== "none" ? ` (${r.repeat})` : ""}`).join("\n")
+        return "Your reminders:\n" + items.map((r, i) => `${i + 1}. ${r.text} — ${when(r.at)}${r.repeat !== "none" ? ` (${String(r.repeat).replace(/^(monthly|yearly):.*/, "$1")})` : ""}`).join("\n")
             + '\nSay "delete reminder 1" to remove one.';
     }
     // "Delete all reminders" only asks; the next message must be a yes before anything is removed.

@@ -138,6 +138,7 @@ final class Moto14 {
         String[] appUpd = AppUpdate.parse(t); if (appUpd != null) return appUpd; // "update whatsapp", "update my apps"
         String[] timed = TimedPhoto.parse(t); if (timed != null) return timed; // "take a selfie in 3 seconds"
         String[] cook = CookTimer.parse(t); if (cook != null) return cook; // "set a timer for pasta", "maggi timer"
+        String[] nag = Nag.parse(t); if (nag != null) return nag; // "remind me at 5 to call the bank until i do it", "i did it"
         String[] monthly = MonthlyReminder.parse(t); if (monthly != null) return monthly; // "remind me on the 1st of every month"
         String[] news = NewFeatures.parse(t); if (news != null) return news; // "what's new in jarvis"
         String[] fix = FixIt.parse(t); if (fix != null) return fix; // "wifi is not working", "my internet is slow"
@@ -192,7 +193,9 @@ final class Moto14 {
         if (what.equals("update")) { SystemUpdate.run(s, heard, done); return; }
         if (what.equals("timedphoto")) { TimedPhoto.run(s, heard, payload, done); return; }
         if (what.equals("song")) { SongSearch.run(s, heard, done); return; }
-        if (what.equals("monthly")) { s.remember(heard, "monthly reminder: not yet"); s.say(MonthlyReminder.words(payload), done); return; }
+        if (what.equals("monthly")) { MonthlyReminder.run(s, heard, payload, done); return; }
+        if (what.equals("nag")) { Nag.run(s, heard, payload, done); return; }
+        if (what.equals("nagdone")) { Nag.done(s, heard, done); return; }
         if (what.equals("newfeatures")) { s.remember(heard, "what's new"); s.say(NewFeatures.WORDS, done); return; }
         if (what.equals("fix")) { FixIt.run(s, heard, payload, done); return; }
         if (what.equals("food")) { FoodOrder.run(s, heard, payload, done); return; }
