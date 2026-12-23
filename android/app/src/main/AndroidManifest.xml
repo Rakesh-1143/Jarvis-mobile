@@ -75,6 +75,8 @@
         <service android:name=".JarvisRecognitionService" android:exported="true" android:label="KALKI">
             <intent-filter><action android:name="android.speech.RecognitionService" /><category android:name="android.intent.category.DEFAULT" /></intent-filter>
         </service>
+        <!-- The code Jarvis wrote by voice: shown, copied, shared or saved, never run. -->
+        <activity android:name=".CodeActivity" android:exported="false" android:label="Jarvis code" android:launchMode="singleTop" />
         <activity android:name=".VoiceRecordActivity" android:exported="false" android:label="Record my voice" android:screenOrientation="portrait" />
         <activity android:name=".VoiceTrainingActivity" android:exported="false" android:label="Train my voice" android:screenOrientation="portrait" />
         <activity android:name=".OwnerVoiceActivity" android:exported="false" android:label="Voice ID" android:screenOrientation="portrait" />
