@@ -112,17 +112,17 @@ final class EverydayJobs {
             case NEWS: {
                 if (!GeminiClient.online(s)) { s.say("Boss, I need internet for the news.", done); return; }
                 s.updateNotification("Getting the news…", false);
-                s.main.removeCallbacks(s.watchdog);
-                s.main.postDelayed(s.watchdog, WakeWordService.RESPONSE_WATCHDOG_MS + 20000);
                 final String topic = c.target;
-                new Thread(() -> {
-                    List<String> heads = Everyday.headlines(Everyday.fetch(Everyday.newsUrl(topic)), 5);
-                    s.main.post(() -> {
-                        if (s.mode != WakeWordService.Mode.RESPONDING || myTurn != s.turn) return;
-                        s.remember(heard, "news " + topic + ": " + heads.size());
-                        s.say(Everyday.newsWords(topic, heads), done);
-                    });
-                }, "jarvis-news").start();
+                NetAnswer.ask(s, "jarvis-news", () -> {
+                    try { return Everyday.newsWords(topic, Everyday.headlines(Everyday.page(Everyday.newsUrl(topic)), 5)); }
+                    catch (java.io.IOException e) {
+                        ErrorLog.ignored("EverydayJobs.news", e);
+                        return Weather.offline(e) || e instanceof java.net.SocketTimeoutException ? NetAnswer.why(e) : Everyday.newsWords(topic, java.util.Collections.emptyList());
+                    }
+                }, said -> {
+                    s.remember(heard, "news " + topic + (said == null ? ": too slow" : ""));
+                    s.say(said == null ? NetAnswer.TOO_SLOW : said, done);
+                });
                 return;
             }
             case CAL_ADD: {
