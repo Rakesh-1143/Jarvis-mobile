@@ -47,7 +47,7 @@ final class AskUnclear {
         Ask a = null;
         if (c.type == VoiceCommand.Type.UNKNOWN || c.type == VoiceCommand.Type.OPEN_APP) a = timer(t);
         if (a == null && c.type == VoiceCommand.Type.UNKNOWN) a = screenTimeout(t);
-        if (a == null && (c.type == VoiceCommand.Type.UNKNOWN || c.type == VoiceCommand.Type.SEND_MESSAGE)) a = messageTime(heard, t);
+        if (a == null && (c.type == VoiceCommand.Type.UNKNOWN || c.type == VoiceCommand.Type.SEND_MESSAGE)) a = messageTime(heard, t, c);
         if (a == null && (c.type == VoiceCommand.Type.UNKNOWN || c.type == VoiceCommand.Type.ALARM)) a = alarmDay(t, now);
         if (a == null && c.type == VoiceCommand.Type.UNKNOWN) a = reminderDay(t);
         if (a == null && (c.type == VoiceCommand.Type.REMINDER || c.type == VoiceCommand.Type.REMINDER_PLAN) && Reminders.NO_TASK.equals(c.message)) a = reminderWhat(c);
@@ -132,7 +132,7 @@ final class AskUnclear {
 
     private static final String PART = "(?:subah|savere|udayam|poddunna|poddunne|dopahar|madhyahnam|shaam|sham|saayantram|sayantram|raat|raatri|ratri|morning|afternoon|evening|night)";
     private static final String DAY = "(?:kal|repu|tomorrow)(?:\\s+(" + PART + "))?(?:\\s+ko)?";
-    private static final String NAME = "([a-z]{2,}?(?:\\s(?!ko\\b|ki\\b|ku\\b|gariki\\b)[a-z]{2,}?)?)(?:\\s?gari)?(?:\\s?(?:ki|ku)|\\s(?:ko|ni))";
+    private static final String NAME = "((?:[a-z]{2,}\\s+){1,3}(?:aur|mariyu|and)\\s+[a-z]{2,}?|[a-z]{2,}?(?:\\s(?!ko\\b|ki\\b|ku\\b|gariki\\b)[a-z]{2,}?)?)(?:\\s?gari)?(?:\\s?(?:ki|ku)|\\s(?:ko|ni))";
     private static final String MSG = "(?:whatsapp\\s+(?:pe\\s+|par\\s+|lo\\s+)?)?(?:message|msg|whatsapp)";
     /** Each rule: 1 = part of the day, 2 = who, 3 = the words. The day is said outside the words, so it is not part of them. */
     private static final Pattern[] TOMORROW = {
@@ -143,10 +143,21 @@ final class AskUnclear {
             Pattern.compile("^(?:message|text|send\\s+a\\s+(?:message|text|msg)\\s+to)\\s+([a-z]+(?:\\s[a-z]+)?)\\s+tomorrow(?:\\s+(" + PART + "))?\\s+saying\\s+(.+)$"),
             Pattern.compile("^" + NAME + "\\s+" + DAY + "\\s+" + MSG + "\\s+" + SEND + "\\s+(?:ki\\s+)?(.+?)(?:\\s+ani)?$"),
     };
+    private static final String WHO_EN = "((?!(?:me|myself|it|this|that)\\b)[a-z]+(?:\\s[a-z]+)?(?:(?:\\s[a-z]+)?\\s(?:and|aur|mariyu)\\s[a-z]+)?)";
+    /** The day after the name ("send happy birthday to amma tomorrow" lost it and went at once): 1 = the words, 2 = who, 3 = part of the day. */
+    private static final Pattern NAME_THEN_DAY = Pattern.compile("^send\\s+(.+?)\\s+to\\s+(?:my\\s+)?" + WHO_EN + "\\s+tomorrow(?:\\s+(" + PART + "))?(?:\\s+on whatsapp)?$");
+    /** No words yet: "message amma tomorrow", "kal amma ko message bhejo". */
+    private static final Pattern NO_WORDS = Pattern.compile("^(?:message|text|whatsapp|send\\s+(?:an?\\s+)?(?:whatsapp\\s+)?(?:message|text|msg)\\s+to)\\s+(?:my\\s+)?([a-z]+(?:\\s(?:and|aur|mariyu)\\s[a-z]+)?|(?<=to )[a-z]+\\s[a-z]+)\\s+tomorrow(?:\\s+(" + PART + "))?$");
+    private static final Pattern NO_WORDS_IN = Pattern.compile("^" + DAY + "\\s+" + NAME + "\\s+" + MSG + "\\s+" + SEND + "$");
     private static final Pattern NOT_WORDS = Pattern.compile("(?:(?:a |ek |oka )?(?:message|msg|whatsapp|sms|mail|email|photo|video)|(?:(?:na|naa|meri|my|apni) )?location|\\d+.*)");
 
-    private static Ask messageTime(String heard, String t) {
+    private static Ask messageTime(String heard, String t, VoiceCommand c) {
         if (!t.matches(".*\\b(?:kal|repu|tomorrow)\\b.*")) return null;
+        Matcher day = NO_WORDS.matcher(t);
+        if (day.matches()) return messageAt(day.group(1), day.group(2), "");
+        if ((day = NO_WORDS_IN.matcher(t)).matches()) return messageAt(day.group(2), day.group(1), "");
+        // Only when it is read as these words to this person: "send ravi i am going to goa tomorrow" is for Ravi.
+        if ((day = NAME_THEN_DAY.matcher(t)).matches() && c.type == VoiceCommand.Type.SEND_MESSAGE && c.target.toLowerCase(Locale.ROOT).replaceFirst("^(?:to )?(?:my )?", "").startsWith(day.group(2)) && !day.group(1).matches("[a-z]+ (?:i|i'm|im|we|he|she|they|is|are) .*") && !NOT_WORDS.matcher(day.group(1)).matches()) return messageAt(day.group(2), day.group(3), day.group(1));
         for (int i = 0; i < TOMORROW.length; i++) {
             Matcher m = TOMORROW[i].matcher(t);
             if (!m.matches()) continue;
@@ -156,16 +167,21 @@ final class AskUnclear {
             if (Reword12.nobody(who) || NOT_WORDS.matcher(words).matches()) return null;
             // The owner's own script goes to the other person, not our spelling of it.
             final String own = HindiScript.has(heard) ? HindiScript.original(heard, words) : TeluguScript.has(heard) ? TeluguScript.original(heard, words) : words;
-            return new Ask("What time tomorrow, Boss?") {
-                @Override String complete(String answer) {
-                    String at = clock(latin(answer), part);
-                    if (at == null) return null;
-                    String said = "schedule a message to " + who + " tomorrow at " + at + " saying " + own;
-                    return is(said, VoiceCommand.Type.SEND_LATER) ? said : null;
-                }
-            };
+            return messageAt(who, part, own);
         }
         return null;
+    }
+
+    private static Ask messageAt(String who, String part, String words) {
+        if (Reword12.nobody(who)) return null;
+        return new Ask("What time tomorrow, Boss?") {
+            @Override String complete(String answer) {
+                String at = clock(latin(answer), part);
+                if (at == null) return null;
+                String said = words.isEmpty() ? "send a message to " + who + " tomorrow at " + at : "schedule a message to " + who + " tomorrow at " + at + " saying " + words;
+                return is(said, VoiceCommand.Type.SEND_LATER) ? said : null;
+            }
+        };
     }
 
     private static final Pattern CLOCK = Pattern.compile("^(?:tomorrow\\s+)?(?:at\\s+)?(\\d{1,2}(?:[: ]\\d{2})?)(?:\\s*(am|pm))?(?:\\s+(?:o'?clock|baje|ki|ku|gantalaku|gantalaki))?$");

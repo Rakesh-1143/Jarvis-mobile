@@ -87,7 +87,7 @@ final class PeopleActions {
         // Another guess of the recognizer may have the name right.
         for (int i = 0; who == null && i < guesses.size(); i++) {
             VoiceCommand gc = VoiceCommand.parse(guesses.get(i));
-            if (gc.type == VoiceCommand.Type.SEND_MESSAGE) { who = AppMatcher.matchName(gc.target, people); if (who != null) used = gc; }
+            if (gc.type == VoiceCommand.Type.SEND_MESSAGE && groupOrSeveral(gc.target) == null) { who = AppMatcher.matchName(gc.target, people); if (who != null) used = gc; }
         }
         // Not a contact: a group or someone not saved may still be a WhatsApp chat (looked up by title, asked before sending).
         if (who == null && WhatsAppSender.running()) { chats().start(heard, pkg, java.util.Collections.singletonList(c.target), c.message); return; }
