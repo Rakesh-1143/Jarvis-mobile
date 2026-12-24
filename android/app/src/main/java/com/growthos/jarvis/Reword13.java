@@ -385,6 +385,8 @@ final class Reword13 {
 
     /** Read as something else before. */
     private static final String[][] SURE = {
+            {"^whatsapp\\s+((?:my\\s+)?[a-z]+)\\s+(video|voice|audio) call$", "whatsapp $2 call $1"},
+            {"^tell (?:me )?(?:the )?time(?: now)?$", "what time is it"},
             {"^" + TO + "(?:call|phone)\\s+(?:chesi|karke|kar ke)\\s+(?!speaker)(.+?)\\s+(?:ani\\s+)?" + SAY + "$", "message $1 saying $2"},
             {"^(ring|ringer|ringtone|call|alarm|notification|media)\\s+(?:volume|sound|awaaz)\\s*(?:ni\\s+)?(?:penchu|pencheyi|badhao|badha do|zyada " + KARO + ")$", "increase $1 volume"},
             {"^(ring|ringer|ringtone|call|alarm|notification|media)\\s+(?:volume|sound|awaaz)\\s*(?:ni\\s+)?(?:tag+in?chu|kam " + KARO + "|ghatao)$", "decrease $1 volume"},
@@ -402,7 +404,7 @@ final class Reword13 {
             {"^" + TO + "video call\\s+(?:kaadu|vaddu|nahi|nahin|mat " + KARO + "|" + KU + ")\\s+(?:normal |voice |phone |audio )?call\\s+" + DO + "$", "call $1"},
             {"^" + TO + "(?:ek |oka )?(?:message|msg)\\s+(?:likho|likh do|raayi|rayi|type " + DO + ")\\s+(?:lekin|par|magar|kani|kaani)\\s+(?:bhejna mat|mat bhejna|mat bhejo|pampaku|pampakandi)$", "open chat with $1"},
             {"^battery\\s+(\\d{1,2})\\s*(?:percent\\s+)?(?:ho|ho jaye|ho jaaye|aaye|aithe|ayithe|ayyaka|ki vaste|ki vasthe)\\s+(?:to\\s+)?(?:bata dena|batana|batao|bata do|cheppu|cheppandi)$", "tell me when the battery drops to $1"},
-            {"^(.+?)\\s+(?:musey|museyi|museseyi|moosey|mooseyi|mooseseyi|muyyi|mooyi)$", "close $1"},
+            {"^((?!.*\\s(?:ko|ki|ku)\\s).+?)\\s+(?:musey|museyi|museseyi|moosey|mooseyi|mooseseyi|muyyi|mooyi)$", "close $1"},
             {"^(?:prathi\\s+|prati\\s+)?(\\d{1,2})\\s+(gantala|gantalu|nimishala|nimishalu)\\s?(?:ki|ku)\\s+(?:okasari|oksari|oka sari)\\s+(.+?)\\s+gurth?u\\s*" + CHEY + "$|^(?:prathi|prati)\\s+(\\d{1,2})\\s+(gantala|gantalu|nimishala|nimishalu)\\s?(?:ki|ku)\\s+(.+?)\\s+gurth?u\\s*" + CHEY + "$", "remind me every $1$4 $2$5 to $3$6"},
             {"^(?!(?:ikk?ad[ai]|yahan?|yaha|idhar)\\s)([a-z ]+?)\\s+(?:nundi|nunchi|se)\\s+([a-z ]+?)\\s+(?:ki\\s+|tak\\s+)?(?:entha\\s+dooram|kitni\\s+door(?:\\s+hai)?|kitna\\s+door(?:\\s+hai)?|dooram\\s+entha)$", "how far is $2 from $1"},
             {"^(?:mandula|mandhula|medical)\\s+(?:shop|shapu|store)\\s+(?:ekkada|ekkada undi|kahan hai|chupinchu)$", "nearest medical shop"},

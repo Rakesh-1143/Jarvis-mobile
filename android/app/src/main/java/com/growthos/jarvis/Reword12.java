@@ -157,7 +157,12 @@ final class Reword12 {
         if (asked.isEmpty()) return c;
         BUSY.set(true);
         try {
-            VoiceCommand v = better(asked, c, today);
+            VoiceCommand v = Framed.fix(asked, c);
+            if (v == null) {
+                v = better(asked, c, today);
+                VoiceCommand words = v == null ? null : Framed.fix(asked, v);
+                if (words != null) v = words;
+            }
             if (v == null || v.type == VoiceCommand.Type.UNKNOWN) return c;
             return telugu ? TeluguScript.ownWords(text, v) : hindi ? HindiScript.ownWords(text, v) : v;
         } finally {
