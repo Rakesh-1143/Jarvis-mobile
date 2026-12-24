@@ -48,7 +48,7 @@ final class Reword13 {
 
     /** Only when the sentence was not understood, and only used when it is understood afterwards. */
     private static final String[][] HEARD = {
-            {"\\b(?:chai|che|chei|chay|chy|cheey|chesey|chesthava|chestava|chesthavaa|chestaava|chesi pettu|cheyyagalava|cheyagalava|cheyyi ra|chey ra)$", "chey"},
+            {"\\b(?:chai|che|chei|chay|chy|cheey|chesey|chesthava|chestava|chesthavaa|chestaava|chesi pettu|cheyyagalava|cheyagalava|cheyyi ra|chey ra|(?:chey|cheyi|cheyyi)(?:\\s+ra)?\\s+(?:babu|bava|bro|macha|mama|anna))$", "chey"},
             {"\\b(?:cal|kaal|col|kol|kall|coll)\\b(?=\\s+(?:chey|cheyi|cheyyi|karo|kar do|karna|lagao|kottu|pettu))", "call"},
             {"\\b(?:fone|phon|pone)\\b", "phone"},
             {"\\b(?:massage|mesage|messege|massege|messej|mesej)\\b", "message"},
@@ -228,7 +228,7 @@ final class Reword13 {
 
     private static final Pattern NOT_HIM = Pattern.compile("^(?:no\\s+|kaadu\\s+|nahi\\s+)?(?:not\\s+[a-z]+|[a-z]+(?:\\s?(?:ki|ku|ko))?\\s+(?:kaadu|kadu|vaddu|nahi|nahin|kakunda|cheppakunda|chepakunda|ko chhodkar|bataye bina|batae bina)|(?:don't|dont|do not)\\s+(?:call|phone|message|text)\\s+[a-z]+)\\s+((?:call|phone|message|text)\\s+[a-z]+.*|[a-z]+\\s?(?:ki|ku|ko)\\s+.+)$");
 
-    private static final String A_THING = "(?:youtube|spotify|whatsapp|instagram|facebook|chrome|maps|telegram|volume|sound|brightness|call|phone|message|msg|sms|alarm|timer|reminder|wi ?fi|bluetooth|torch|light|repu|kal|ellundi|parso|ivala|aaj|ippudu|abhi|udayam|subah|sayantram|shaam|ratri|raat|\\d{1,2}(?::\\d{2})?)";
+    private static final String A_THING = "(?:youtube|spotify|whatsapp|instagram|facebook|chrome|maps|telegram|volume|sound|brightness|call|phone|message|msg|sms|alarm|timer|reminder|wi ?fi|bluetooth|torch|light|repu|kal|ellundi|parso|ivala|aaj|ippudu|abhi|udayam|subah|sayantram|shaam|ratri|raat|\\d{1,2}(?:[: ]\\d{2})?)";
     /** "youtube kaadu spotify teruvu", "6 kaadu 7 ki alarm pettu": the second one is meant. Things and times only: "nenu kaadu ...", "main nahi aaunga" are words. */
     private static final Pattern INSTEAD = Pattern.compile("^" + A_THING + "(?:\\s?(?:ki|ku|baje|ko|lo|pe))?\\s+(?:kaadu|kadu|nahi|nahin|vaddu|oddu)\\s+(" + A_THING + "\\b.*\\s.*)$");
 
@@ -375,7 +375,7 @@ final class Reword13 {
     /** The sentence with "tommidintiki" as "9 ki" and "aidondalu" as "500", or as it is. */
     static String joinedHours(String s) {
         for (Matcher at = STEM_KI.matcher(s); at.find(); at = STEM_KI.matcher(s)) s = s.substring(0, at.start()) + stem(at.group(1)) + (at.group(2).startsWith("ond") ? "00" : " ki") + s.substring(at.end());
-        return s.replaceAll("\\b(?:va(?:chh?|cc?h)e vaa?ram|agle hafte|agle week|next week)\\s+(?=" + LaterDay.WEEK_WORDS + ")", "next ").replaceAll("\\b(?:ratri|raatri|rathri|raathri)\\s+(?:12|pannendu)(?:[: ]00)?\\s+(?:ki|ku|gantalaku|gantalaki)\\b", "raat 12 baje").replaceAll("^(?:bas|bos)\\s+(?=(?:ki|ko|ku|ka)\\b)", "boss ").replaceAll("\\bnelakharuki\\b", "nela akhariki").replaceAll("\\bpodduna\\b", "poddunna").replaceAll("\\bekkadundi\\b", "ekkada undi");
+        return s.replaceAll("^(?:oka|ek)\\s+(?=(?:\\d{1,3}|rendu|moodu|naalugu|aidu|padi|do|teen|chaar|paanch|das|bees)\\s+(?:minute|minat|nimish|gantal|ghant|hours))", "").replaceAll("\\b(?:va(?:chh?|cc?h)e vaa?ram|agle hafte|agle week|next week)\\s+(?=" + LaterDay.WEEK_WORDS + ")", "next ").replaceAll("\\b(?:ratri|raatri|rathri|raathri)\\s+(?:12|pannendu)(?:[: ]00)?\\s+(?:ki|ku|gantalaku|gantalaki)\\b", "raat 12 baje").replaceAll("^(?:bas|bos)\\s+(?=(?:ki|ko|ku|ka)\\b)", "boss ").replaceAll("\\bnelakharuki\\b", "nela akhariki").replaceAll("\\bpodduna\\b", "poddunna").replaceAll("\\bekkadundi\\b", "ekkada undi");
     }
 
     private static final Pattern SPOKEN_TO = Pattern.compile("^(?:anna|annayya|akka|mama|macha|maccha|machi|babu|bava|tammudu|thammudu|guru|dost|sir|bro|bhai|bhaiya|yaar|arey|are|orey|oye)\\s+(?!(?:ki|ko|ku|ka|ke|se|ne|tho|to|ni|nu|aur|mariyu|call|phone|message|msg|whatsapp|text|number|good|happy|hi|hello|sorry|thanks|thank|shubh)\\b)(.+)$");
@@ -463,7 +463,14 @@ final class Reword13 {
 
     /** "roz 9 baje ravi ko good morning bhejo", "har somvar 10 baje …": the repeating message, or null. */
     static String every(String t) {
-        Matcher r = EVERY_REMIND.matcher(t);
+        Matcher r = EVERY_REMIND.matcher(t), week = EVERY_WEEK.matcher(t);
+        java.time.DayOfWeek on = week.matches() ? AskUnclear.day(week.group(1)) : null;
+        if (on != null) week = EVERY_WEEK.matcher(t.replaceFirst("^(\\S+\\s+\\S+)\\s+(?!\\d)(?!(?:ko|roju|naadu)\\s)(?!(?:subah|savere|udayam|poddunn[ae]|dopahar|madhyahnam|shaam|sham|saayantram|sayantram|raat|raatri|ratri)\\s)(.+?)\\s+((?:(?:subah|savere|udayam|poddunn[ae]|dopahar|madhyahnam|shaam|sham|saayantram|sayantram|raat|raatri|ratri)\\s+(?:ko\\s+)?)?\\d{1,2}(?:[: ]\\d{2})?\\s+(?:ki|ku|baje|gantalaku|gantalaki))\\s+(.+)$", "$1 $3 $2 $4")); // "... ravi ki 5 ki call cheyali"
+        if (on != null && week.matches() && (r = EVERY_REMIND.matcher("roz " + week.group(2))).matches()) { // "prathi somavaram 8 ki gym gurthu chey" was once, tonight
+            String n = numbers(r.group(1)), at = Reword12.when(n == null ? r.group(1) : n);
+            if (at != null && at.matches("at \\d{1,2}(?::\\d{2})?")) { int h = Integer.parseInt(at.substring(3).split(":")[0]); at += h >= 6 && h <= 11 ? " am" : " pm"; }
+            return at == null ? null : "remind me every " + on.name().toLowerCase(Locale.ROOT) + " " + at.replaceFirst("^tomorrow ", "") + " to " + r.group(2);
+        }
         if (r.matches()) { String n = numbers(r.group(1)), at = Reword12.when(n == null ? r.group(1) : n); return at == null || at.startsWith("tomorrow") ? null : "remind me every day " + at + " to " + r.group(2); }
         String day = "day", s = t;
         Matcher w = EVERY_WEEK.matcher(t);
@@ -493,6 +500,11 @@ final class Reword13 {
     /** Commands with a part missing: Jarvis then asks for it ("When should I remind you?", "Which alarm?"). "Not now, call later" was called at once. */
     private static final String[][] ASKS = {
             {"^volume\\s+th?agg?inchi\\s+(.+)$", "volume down and $1"},
+            {"^alarm\\s+(?:off " + DO + "|vaddu|oddu|teesey|cancel " + DO + ")\\s+(?:repu|repati|kal|repati di|kal ka|kal wala)$", "delete alarm"},
+            {"^(?:prepone|postpone)\\s+(?:my\\s+|the\\s+)?(\\d{1,2}(?:[: ]\\d{2})?(?:\\s+[ap]m)?)(?:\\s+o ?clock)?\\s+alarm\\s+to\\s+(\\d{1,2}(?:[: ]\\d{2})?(?:\\s+[ap]m)?)(?:\\s+o ?clock)?$", "move my $1 alarm to $2"},
+            {"^(?!.*\\b\\d{1,2}(?:[: ]\\d{2})?\\s?(?:ki|ku|baje|gantala[a-z]*|am|pm|minutes?|nimishala[a-z]*)\\b)(?!(?:.*\\b)?(?:repu|kal|ellundi|parso|udayam|sayantram|saayantram|ratri|subah|shaam|raat|poddunna|prathi|roju|roz|har|tarvata|baad)\\b)(?:(?:aaj|ivala|naku|naaku)\\s+)?(.+?\\s(?:ivvali|undi))\\s+gurth?u\\s*" + CHEY + "$", "remind me to $1"},
+            {"^(?:konchem\\s+sepu\\s+(?:tarvata|taruvata|aagi|ayyaka)|konchem\\s+sepatlo|kaasepu\\s+(?:tarvata|aagi)|thodi\\s+der\\s+(?:baad|mein|me)|baad\\s+mein|later)\\s+" + TO + "(?:call|phone)\\s+(?:" + DO + "|lagana|lagao)$", "remind me to call $1"},
+            {"^(?:(?:" + LaterDay.WEEK_WORDS + "|kal|repu)\\s+)?(?:chutti\\s+hai\\s+|selavu\\s+)?alarm\\s+(?:vaddu|oddu|mat\\s+(?:bajana|bajao|lagana))$", "delete alarm"},
             {"^volume\\s+penchi\\s+(.+)$", "volume up and $1"},
             {"^(?:oka\\s+)?alarm\\s+(?:pettu|pettandi)\\s+(?:repu\\s+)?udayam(?:\\s?(?:ki|ku))?$|^(?:kal\\s+)?subah\\s+(?:ke liye|ka)\\s+(?:ek\\s+)?alarm\\s+(?:laga do|lagao|lagana)$", "set an alarm"},
             {"^(?:(?:aaj|kal|repu|repati|ivala|ee roju|today|tomorrow|subah|udayam|aa|ee|woh|wo)\\s+)?(?:(?:ka|ki|wala|holiday|selavu|chutti hai)\\s+)?alarm\\s?(?:ni|ko)?\\s+(?:teesey|teeseyyi|teeseyi|teesesey|vaddu|oddu|hata do|hatao|band " + KARO + "|cancel " + DO + "|delete " + DO + "|off " + DO + ")$|^(?:cancel|delete|remove)\\s+(?:the\\s+)?(?:tomorrow|today|morning)(?:'?s)?\\s+alarm$", "delete alarm"},
@@ -628,6 +640,12 @@ final class Reword13 {
         Pattern[] p = new Pattern[rules.length];
         for (int i = 0; i < rules.length; i++) p[i] = Pattern.compile(rules[i][0]);
         return p;
+    }
+
+    /** "prathi somavaram 8 ki gym gurthu chey": every Monday, read before the day is lost; else null. */
+    static String weekly(String t, VoiceCommand c) {
+        Matcher day = EVERY_WEEK.matcher(t);
+        return day.matches() && AskUnclear.day(day.group(1)) != null && (c.type == VoiceCommand.Type.UNKNOWN || c.type == VoiceCommand.Type.REMINDER || c.type == VoiceCommand.Type.REMINDER_PLAN) && !c.target.startsWith("weekly:") ? every(t) : null;
     }
 
     /** What to read instead even when the sentence was understood, or null. */

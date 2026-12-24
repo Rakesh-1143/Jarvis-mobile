@@ -397,4 +397,40 @@ public class Reword13Test {
         at("ravi ko abhi nahi raat ko call karna", VoiceCommand.Type.REMINDER, "21:00", "call ravi");
         at("open chey whatsapp", VoiceCommand.Type.OPEN_APP, "whatsapp", "");
     }
+
+    @Test public void someoneElsesFamily() {
+        java.util.List<AppMatcher.App> people = java.util.Arrays.asList(new AppMatcher.App("Priya", "1"), new AppMatcher.App("Nanna", "2"), new AppMatcher.App("Ravi", "3"), new AppMatcher.App("Ravi Mother", "4"));
+        for (String who : new String[]{"priya's dad", "priya ke papa", "priya vaalla nanna", "priya nanna", "suresh's dad"}) assertNull(who, AppMatcher.matchName(who, people)); // was Priya, or the owner's own dad
+        assertEquals("Ravi Mother", AppMatcher.matchName("ravi's mom", people).label);
+        assertEquals("Ravi", AppMatcher.matchName("ravi anna", people).label);
+        assertNull(SomeonesKin.of("mummy papa")); // two people
+        assertEquals("Nanna", AppMatcher.matchName("my dad", people).label);
+        java.util.List<String[]> sp = Everyday.messageSplits("tell priya's dad i will be late");
+        assertEquals(1, sp.size());
+        assertEquals("priya's dad|i will be late", sp.get(0)[0] + "|" + sp.get(0)[1]);
+    }
+
+    @Test public void saidAnotherWay() {
+        at("ravi gaadiki phone kottu", VoiceCommand.Type.CALL, "ravi", ""); // typed the words
+        at("repu morning 5 ki lepu nannu", VoiceCommand.Type.ALARM, "05:00", "");
+        at("nannu 5 ki lepaku", VoiceCommand.Type.CANCEL, "", "");
+        at("mummy ko mat bolo ki main late aaunga", VoiceCommand.Type.CANCEL, "", "");
+        at("sound ekkuvaga undi tagginchu", VoiceCommand.Type.VOLUME, "down", "");
+        at("home ki velladaniki daari chupinchu", VoiceCommand.Type.NAVIGATE, "home", "");
+        at("torch on chey bro", VoiceCommand.Type.TORCH, "on", "");
+        assertEquals("delete alarm", Reword13.asks("alarm off chey repati di"));
+    }
+
+    @Test public void everyWeekAndLaterAreKept() {
+        VoiceCommand c = VoiceCommand.parse("prathi somavaram 8 ki gym gurthu chey"); // was once, tonight
+        assertEquals("weekly:1 08:00|gym", c.target + "|" + c.message);
+        c = VoiceCommand.parse("har mangalwar shaam 6 baje mandir jana hai yaad dilana");
+        assertEquals("weekly:2 18:00|mandir jana hai", c.target + "|" + c.message);
+        c = VoiceCommand.parse("prathi shanivaram ravi ki 5 ki call cheyali gurthu chey");
+        assertEquals("weekly:6 17:00|ravi ki call cheyali", c.target + "|" + c.message);
+        at("oka 5 nimishalu tarvata ravi ki phone chey", VoiceCommand.Type.REMINDER, "+300", "call ravi"); // rang Ravi at once
+        assertEquals("remind me to call ravi", Reword13.asks("thodi der baad ravi ko call karna"));
+        at("ek ghante ke liye silent karo", VoiceCommand.Type.QUIET_FOR, "silent", "+60");
+        at("reply karo haan theek hai", VoiceCommand.Type.REPLY, "", "haan theek hai"); // looked for "last message" in the contacts
+    }
 }
