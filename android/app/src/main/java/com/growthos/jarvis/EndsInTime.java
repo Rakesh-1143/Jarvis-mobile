@@ -126,7 +126,8 @@ final class EndsInTime {
     }
 
     /** The same message to someone else. */
-    static VoiceCommand to(VoiceCommand c, String who) { VoiceCommand v = new VoiceCommand(c.type, who, c.message); v.when = c.when; return v; }
+    static VoiceCommand to(VoiceCommand c, String who) { return to(c, who, c.message); }
+    static VoiceCommand to(VoiceCommand c, String who, String words) { VoiceCommand v = new VoiceCommand(c.type, who, words); v.when = c.when; return v; }
 
     /** The scheduled message, or null when the time can't be used. */
     private static VoiceCommand later(String who, String words, String when) {

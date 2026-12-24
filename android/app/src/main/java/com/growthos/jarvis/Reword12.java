@@ -228,6 +228,9 @@ final class Reword12 {
     private static final Pattern LATER_MSG = Pattern.compile("^" + WHEN + "\\s+" + TO + "(?:whatsapp\\s+(?:pe\\s+|par\\s+|lo\\s+)?)?(?:message|msg|whatsapp)\\s+" + SEND + "\\s+(?:ki\\s+)?(.+?)(?:\\s+ani)?$");
     private static final Pattern LATER_LAST = Pattern.compile("^" + TO + "(.+?)\\s+(?:" + SEND_HI + "|pampu|pampinchu|pampandi)\\s+" + WHEN + "$"); // "ravi ko good night bhejo raat 10 baje"
     private static final Pattern LATER_FIRST = Pattern.compile("^" + WHEN + "\\s+" + TO + "(.+?)\\s+" + SEND + "$");
+    /** The same two with several names ("kal subah 9 baje amma aur nanna ko message bhejo …"), which were sent at once. */
+    private static final Pattern LATER_MSG_ALL = Pattern.compile(LATER_MSG.pattern().replace(TO, NAMES));
+    private static final Pattern LATER_FIRST_ALL = Pattern.compile(LATER_FIRST.pattern().replace(TO, NAMES));
 
     /** A message with its time ("ravi ki saayantram 6 ki message pampu …"): sent then (Jarvis asks first), never at once. */
     static String sendLater(String t) {
@@ -236,6 +239,7 @@ final class Reword12 {
         String who, at, words;
         if ((m = LATER_NAME.matcher(t)).matches()) { who = m.group(1); at = when(m.group(2)); words = m.group(3); }
         else if ((m = LATER_MSG.matcher(t)).matches()) { at = when(m.group(1)); who = m.group(2); words = m.group(3); }
+        else if ((m = LATER_MSG_ALL.matcher(t)).matches() || (m = LATER_FIRST_ALL.matcher(t)).matches()) { at = when(m.group(1)); who = m.group(2); words = m.group(3); }
         else if ((m = LATER_LAST.matcher(t)).matches()) { who = m.group(1); words = m.group(2); at = when(m.group(3)); }
         else if ((m = LATER_FIRST.matcher(t)).matches()) { at = when(m.group(1)); who = m.group(2); words = m.group(3); }
         else return null;

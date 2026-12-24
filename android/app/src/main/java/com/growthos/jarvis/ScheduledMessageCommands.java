@@ -33,6 +33,8 @@ final class ScheduledMessageCommands {
         String pkg = Contacts.whatsappPackage(s);
         if (pkg == null) { s.remember(heard, "send later: WhatsApp not installed"); s.say("Boss, WhatsApp is not installed, so I can't send it later.", s::endInteraction); return; }
         if (!Contacts.allowed(s)) { s.remember(heard, "send later: contacts permission needed"); s.say("Boss, please allow contacts under Basics to get started in Jarvis setup, then ask me again.", s::endInteraction); return; }
+        List<String> names = s.people.several(c.target);
+        if (names != null && names.size() > 1) { s.talk.runAnswered(heard, c); return; } // one each, read back one by one
         if (ScheduledSender.pending(s).size() >= ScheduledMessages.MAX_PENDING) {
             s.say("Boss, you already have " + ScheduledMessages.MAX_PENDING + " scheduled messages. Cancel one first.", s::endInteraction);
             return;

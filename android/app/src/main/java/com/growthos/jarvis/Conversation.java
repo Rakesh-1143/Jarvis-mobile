@@ -375,7 +375,7 @@ final class Conversation {
     }
 
     /** A message for later goes to one person at a time, so several people get one each, read back one by one. */
-    private void runAnswered(String text, VoiceCommand c) {
+    void runAnswered(String text, VoiceCommand c) {
         List<String> names = c.type == VoiceCommand.Type.SEND_LATER ? s.people.several(c.target) : null;
         if (names != null && names.size() > 1) {
             List<VoiceCommand> rest = new ArrayList<>(s.pending);

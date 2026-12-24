@@ -30,6 +30,19 @@ final class PeopleActions {
         return labels;
     }
 
+    /** "amma ki nanna ki hi pampu" was read as "nanna ki hi" to Amma: the same message to both. Any other message as it is. */
+    VoiceCommand everyName(VoiceCommand c) {
+        if (c.type != VoiceCommand.Type.SEND_MESSAGE && c.type != VoiceCommand.Type.SEND_LATER) return c;
+        if (c.message.isEmpty() || noOneNamed(c.target) || !Contacts.allowed(s)) return c;
+        String[] all = Recipients.moreNames(c.target, c.message, n -> {
+            List<AppMatcher.App> people = Contacts.withNumbers(s);
+            return AppMatcher.matchName(n, people) != null || !AppMatcher.sameNameChoices(n, people).isEmpty();
+        });
+        // "tomorrow at 9 am message amma and nanna good morning": not "and nanna good morning" to Amma.
+        if (all == null && c.message.matches("(?i)(?:and|aur|mariyu)\\s.+")) all = Recipients.namesThenWords(new String[]{c.target, c.message}, labels());
+        return all == null ? c : EndsInTime.to(c, all[0], all[1]);
+    }
+
     private List<String> groupOrSeveral(String target) {
         List<String> names = Recipients.split(target);
         if (names.isEmpty()) return null;

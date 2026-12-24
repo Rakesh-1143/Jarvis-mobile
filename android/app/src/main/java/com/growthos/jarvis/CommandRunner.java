@@ -96,7 +96,8 @@ final class CommandRunner {
     /** Runs one allowed command. fromBrain = the command came from Gemini's reading of the words. */
     void execute(final String heard, VoiceCommand asHeard, List<String> guesses, List<AppMatcher.App> apps, boolean fromBrain) {
         // "remind me about this", "note this down", "add this to my list": "this" is what's on screen.
-        final VoiceCommand c = s.screens.aboutScreen(asHeard);
+        // "amma ki nanna ki hi pampu": "hi" to both, not "nanna ki hi" to Amma.
+        final VoiceCommand c = s.people.everyName(s.screens.aboutScreen(asHeard));
         if (apps == null) apps = s.launcherApps();
         s.lastStep = c.type;
         if (VoiceCommand.isPrivate(c.type) && s.phoneLocked()) {
