@@ -287,4 +287,41 @@ public class Reword13Test {
         reads("alarm 6 ki kaadu 7 ki pettu", "ALARM", "07:00", "");
         reads("timer 5 kaadu 10 minutes", "TIMER", "600", "");
     }
+
+    @Test public void midnightIsNotNoon() {
+        reads("ratri 12 ki lepu", "ALARM", "00:00", "");
+        VoiceCommand c = VoiceCommand.parse("ratri 12 ki ravi ki happy birthday pampu"); // was noon
+        assertEquals(VoiceCommand.Type.SEND_LATER, c.type);
+        assertEquals("today 00:00", c.when);
+    }
+
+    @Test public void aDateIsNobody() {
+        assertEquals("send happy new year to ravi on january 1", Reword13.asks("january 1 ki happy new year ravi ki pampu"));
+        assertEquals("send happy new year to ravi on new year", Reword13.asks("new year ki ravi ki happy new year pampu"));
+        assertEquals("january 1 ki 9 ki ravi ki happy new year pampu", Reword13.asks("january 1 ki 9 ki happy new year ravi ki pampu")); // was today at 9
+        assertEquals(VoiceCommand.Type.UNKNOWN, VoiceCommand.parse("new year ki andariki wishes pampu").type);
+    }
+
+    @Test public void toldToDoSomething() {
+        reads("ravi ki call cheyyamani cheppu", "SEND_MESSAGE", "ravi", "call cheyyi");
+        reads("ravi ni 5 ki rammani cheppu", "SEND_MESSAGE", "ravi", "5 ki raa");
+        reads("ravi ki ratri 9 ki call cheyyamani cheppu", "SEND_MESSAGE", "ravi", "ratri 9 ki call cheyyi"); // called Ravi
+        reads("udayam 6 ki walking gurthu chey roju", "REMINDER_PLAN", "daily 06:00", "walking"); // was only tomorrow
+        reads("roju walking gurthu chey udayam 6 ki", "REMINDER_PLAN", "daily 06:00", "walking");
+        reads("ravi ki repu raavaddani cheppu", "SEND_MESSAGE", "ravi", "repu raavaddu");
+        reads("prathi nela 5 ki rent gurthu chey", "REMINDER_PLAN", "monthly:5 09:00", "rent"); // was today at 5
+        reads("15 minutes lo gas off cheyyali", "REMINDER", "+900", "gas off cheyyali");
+    }
+
+    @Test public void inTeluguScript() {
+        VoiceCommand c = VoiceCommand.parse("అమ్మకి రోజూ రాత్రి తొమ్మిది గంటలకు గుడ్ నైట్ పంపు"); // went out at once
+        assertEquals(VoiceCommand.Type.SEND_LATER, c.type);
+        assertEquals("daily 21:00", c.when);
+        c = VoiceCommand.parse("రాత్రి పన్నెండు గంటలకు రవికి హ్యాపీ బర్త్డే పంపు");
+        assertEquals("ravi|today 00:00", c.target + "|" + c.when);
+        c = VoiceCommand.parse("अम्मा को रोज रात नौ बजे गुड नाइट भेजो");
+        assertEquals("daily 21:00", c.when);
+        reads("బాస్ కి కాల్ చెయ్యి", "CALL", "boss", "");
+        reads("doodh khatm ho gaya list mein dalo", "LIST_ADD", "shopping", "doodh");
+    }
 }
