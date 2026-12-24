@@ -42,7 +42,7 @@ public final class VoiceCommand {
      */
     boolean loose;
     /** One job of several ("…, and <this> and …") that Jarvis couldn't read: the AI works out this part alone. */
-    boolean askBrain;
+    boolean askBrain, sendAsSaid; // sendAsSaid: a message to send now as it is; a time in its words is not asked about again (EndsInTime)
     /**
      * For SEND_LATER: when to send (a {@link ScheduledMessages} spec such as "in 600" or "today 17:00"). For REMINDER and
      * REMINDER_DELETE: a flag from {@link Reminders#today} / {@link Reminders#deleteWhich} ("12h": the hour had no AM/PM).

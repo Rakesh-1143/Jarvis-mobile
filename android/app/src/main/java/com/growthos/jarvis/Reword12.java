@@ -36,6 +36,10 @@ final class Reword12 {
     private static final String NAME = "([a-z]{2,}(?:\\s(?!ko\\b|ki\\b|ku\\b)[a-z]+)?)";
     /** "ravi ki", "raviki", "ravi gariki", "nannagariki", "ravi ko": who it goes to. */
     private static final String TO = "([a-z]{2,}?(?:\\s(?!ko\\b|ki\\b|ku\\b|gariki\\b)[a-z]{2,}?)?)(?:\\s?gari)?(?:\\s?(?:ki|ku)|\\s(?:ko|ni))\\s+";
+    private static final String MORE = "(?:up|badhao|badha do|badha de|badhana|badao|zyada " + KARO + "|penchu|penchandi|penchava|pencheyi|increase " + DO + ")";
+    private static final String LESS = "(?:down|ghatao|ghata do|kam " + KARO + "|taggichu|taggchu|tagginchu|thagginchu|thaggichu|taggincheyi|reduce " + DO + "|decrease " + DO + ")";
+    /** Two to four names, the last one after "aur" or "mariyu": "amma nanna aur ravi ko hi bhejo". */
+    private static final String NAMES = "((?!(?:kal|repu|aaj|tomorrow|today|subah|shaam)\\b)(?:[a-z]{2,}\\s+){1,3}(?:aur|mariyu|and)\\s+[a-z]{2,}?)\\s?(?:ko|ki|ku)\\s+";
     private static final String GREETING = "(good (?:morning|night|afternoon|evening)|happy [a-z ]+|merry christmas|congratulations|congrats|thank you|thanks|sorry|hi|hello)";
 
     private static final String THING = "(chabi|chaabi|keys?|passport|wallet|purse|charger|glasses|chashma|aadhaar(?: card)?|aadhar(?: card)?|pan card|licen[cs]e|documents|earphones|earbuds|umbrella|remote)";
@@ -54,6 +58,7 @@ final class Reword12 {
             {"^send\\s+(?:a\\s+)?(?:whatsapp\\s+)?(?:message|msg|whatsapp)\\s+to\\s+([a-z]{2,}(?:\\s(?!saying\\b|that\\b|telling\\b)[a-z]+)?)\\s+(good (?:morning|night|afternoon|evening)|happy [a-z ]+|merry christmas|congratulations|congrats|thank you)$", "message $1 saying $2"},
             {"^" + TO + "(?:na|naa|my|meri|mera|apni)\\s+location\\s+" + SEND + "$", "send my location to $1"},
             {"^" + TO + "sms\\s+(?:" + SEND + "|" + DO + ")\\s+(?:ki\\s+|ani\\s+)?(.+?)(?:\\s+ani)?$", "send an sms to $1 saying $2"},
+            {"^send\\s+(?:an?\\s+)?sms\\s+to\\s+([a-z]+)\\s+(good (?:morning|night|afternoon|evening).*|happy .+|merry christmas.*|congratulations.*|congrats.*|thank you.*)$", "send an sms to $1 saying $2"},
             {"^send\\s+(him|her|them)\\s+a\\s+(?:message|text|msg)\\s+(?:saying\\s+|that\\s+)(.+)$", "message $1 $2"},
             {"^(?:call|phone)\\s+(?:kattey|kattesey|katteyi|kat do|kaat do|kat karo)$", "hang up"},
             {"^(?:call|phone)\\s+(?:ettaku|ettakandi|ettoddu|mat uthao|mat uthana|lift cheyaku)$", "cancel"},
@@ -73,6 +78,7 @@ final class Reword12 {
             {"^speaker\\s+(?:lo|pe|par)\\s+(?:pettu|daalo|dalo|karo|rakho)$", "put the call on speaker"},
             // messages
             {"^" + TO + "(?:whatsapp\\s+(?:lo|pe|par)\\s+)?" + GREETING + "\\s+(?:message\\s+)?(?:" + SEND + "|cheppu|cheppandi|bolo|bol do)$", "message $1 saying $2"},
+            {"^" + NAMES + GREETING + "\\s+(?:message\\s+)?(?:" + SEND + "|cheppu|bolo|bol do)$", "message $1 saying $2"},
             {"^" + TO + "(?:whatsapp\\s+(?:lo\\s+)?)?(?:message|msg)\\s+(?:" + SEND_TE + "|" + CHEY + ")$", "send a message to $1"},
             {"^" + TO + "(?:whatsapp\\s+(?:lo\\s+)?)?(?:message|msg)\\s+(?:" + SEND_TE + "|" + CHEY + "|likho|likh do)\\s+(?:ki\\s+)?(.+?)(?:\\s+ani)?$", "message $1 saying $2"},
             {"^" + TO + "cheppu\\s+(.+?)(?:\\s+ani)?$", "message $1 saying $2"},
@@ -99,6 +105,11 @@ final class Reword12 {
             {"^(?:naa\\s+)?notes?\\s+(?:chupinchu|dikhao|chaduvu|padho)$", "read my notes"},
             {"^photos?\\s+(?:chupinchu|dikhao)$", "open gallery"},
             {"^([a-z]+(?:\\s[a-z]+)?)\\s+(?:kholna|kholdo|khol dena|kholiye)$", "open $1"},
+            {"^(?:(?:screen|display)\\s+(?:timeout|time out|off time)\\s+(?:ko\\s+)?(?:thoda\\s+|konchem\\s+|koncham\\s+)?" + MORE + "|(?:increase|extend|raise)\\s+(?:the\\s+|my\\s+)?(?:screen|display)\\s+(?:timeout|time out|off time))$", "screen timeout up"},
+            {"^(?:(?:screen|display)\\s+(?:timeout|time out|off time)\\s+(?:ko\\s+)?(?:thoda\\s+|konchem\\s+|koncham\\s+)?" + LESS + "|(?:reduce|decrease|lower|shorten)\\s+(?:the\\s+|my\\s+)?(?:screen|display)\\s+(?:timeout|time out|off time))$", "screen timeout down"},
+            {"^(?:keep|make)\\s+(?:the\\s+|my\\s+)?screen\\s+(?:stay\\s+)?on\\s+(?:for\\s+)?longer$|^(?:the\\s+|my\\s+)?screen\\s+(?:turns|goes)\\s+off\\s+too\\s+(?:soon|fast|quickly|early)$|^screen\\s+(?:bahut\\s+)?jaldi\\s+(?:band|off)\\s+ho\\s+(?:jata|jati|raha|rahi)\\s+hai$|^screen\\s+twaraga\\s+(?:off|aaripotundi|off avutundi|off aipotundi)$", "screen timeout up"},
+            {"^dhaa?i\\s+(?:minute|minat)\\s+(?:ka\\s+)?timer(?:\\s+(?:lagao|laga do|set " + DO + "|" + PUT + "))?$|^rendunnara\\s+nimish[a-z]+\\s+timer\\s+" + PUT + "$", "set a timer for 150 seconds"},
+            {"^dedh\\s+(?:minute|minat)\\s+(?:ka\\s+)?timer(?:\\s+(?:lagao|laga do|set " + DO + "|" + PUT + "))?$", "set a timer for 90 seconds"},
             // information
             {"^(?:ee roju\\s+|ivala\\s+)?vaarthalu$|^aaj\\s+ki\\s+(?:taaza|taza)\\s+khabar(?:ein)?$", "news today"},
             {"^(?:bayata\\s+)?(?:entha\\s+undi\\s+temperature|temperature\\s+(?:entha undi|entha|kitna hai|kitni hai))$|^bayata\\s+(?:weather|temperature)\\s+(?:ela|entha)\\s+undi$", "what's the temperature"},
@@ -127,16 +138,22 @@ final class Reword12 {
         return p;
     }
 
+    /** The sentence in small Latin letters, without the wake word, polite words and fillers around it. */
+    static String plain(String text) {
+        String own = TeluguScript.has(text) ? TeluguScript.latin(text) : HindiScript.latin(text);
+        String t = VoicePatterns.stripRepeated(VoicePatterns.WAKE_START.matcher(HeardCleanup.tidy(own)).replaceFirst(""), VoiceCommand.POLITE_START);
+        return TAIL.matcher(t).replaceFirst("").trim();
+    }
+
+    /** "naku", "mujhe", "repu": a word before "ki" or "ko" that names nobody. */
+    static boolean nobody(String who) { return NOBODY.matcher(who).matches(); }
+
     static VoiceCommand fix(String text, VoiceCommand c) { return fix(text, c, LocalDate.now()); }
 
     static VoiceCommand fix(String text, VoiceCommand c, LocalDate today) {
         if (c == null || text == null || BUSY.get()) return c;
-        String own = text;
         boolean telugu = TeluguScript.has(text), hindi = !telugu && HindiScript.has(text);
-        if (telugu) own = TeluguScript.latin(text);
-        else if (hindi) own = HindiScript.latin(text);
-        String t = VoicePatterns.stripRepeated(VoicePatterns.WAKE_START.matcher(HeardCleanup.tidy(own)).replaceFirst(""), VoiceCommand.POLITE_START);
-        String asked = TAIL.matcher(t).replaceFirst("").trim();
+        String asked = plain(text);
         if (asked.isEmpty()) return c;
         BUSY.set(true);
         try {
@@ -158,6 +175,7 @@ final class Reword12 {
         if (said == null && c.type != VoiceCommand.Type.SEND_LATER) said = sendLater(t);
         if (said != null && (v = known(said)) != null) return v;
         if (c.type != VoiceCommand.Type.UNKNOWN) return null;
+        if ((said = AskUnclear.everyWeek(t)) != null && (v = known(said)) != null) return v;
         if ((said = alarm(t)) != null && (v = known(said)) != null) return v;
         if ((said = reminder(t)) != null && (v = known(said)) != null) return v;
         return first(t, SAID, SAID_P);
@@ -209,7 +227,12 @@ final class Reword12 {
 
     private static final Pattern LATER_EN = Pattern.compile("^((?:today|tomorrow)\\s+at\\s+" + CLOCK + "\\s*(?:am|pm)?)\\s+(?:send|message|text|whatsapp|wish|tell)\\s+([a-z]+)\\s+(?:saying\\s+|that\\s+)?(.+)$");
     private static final Pattern LATER_NAME = Pattern.compile("^" + TO + WHEN + "\\s+(?:message|msg)\\s+" + SEND + "\\s+(?:ki\\s+)?(.+?)(?:\\s+ani)?$");
+    private static final Pattern LATER_MSG = Pattern.compile("^" + WHEN + "\\s+" + TO + "(?:whatsapp\\s+(?:pe\\s+|par\\s+|lo\\s+)?)?(?:message|msg|whatsapp)\\s+" + SEND + "\\s+(?:ki\\s+)?(.+?)(?:\\s+ani)?$");
+    private static final Pattern LATER_LAST = Pattern.compile("^" + TO + "(.+?)\\s+(?:" + SEND_HI + "|pampu|pampinchu|pampandi)\\s+" + WHEN + "$"); // "ravi ko good night bhejo raat 10 baje"
     private static final Pattern LATER_FIRST = Pattern.compile("^" + WHEN + "\\s+" + TO + "(.+?)\\s+" + SEND + "$");
+    /** The same two with several names ("kal subah 9 baje amma aur nanna ko message bhejo …"), which were sent at once. */
+    private static final Pattern LATER_MSG_ALL = Pattern.compile(LATER_MSG.pattern().replace(TO, NAMES));
+    private static final Pattern LATER_FIRST_ALL = Pattern.compile(LATER_FIRST.pattern().replace(TO, NAMES));
 
     /** A message with its time ("ravi ki saayantram 6 ki message pampu …"): sent then (Jarvis asks first), never at once. */
     static String sendLater(String t) {
@@ -217,6 +240,9 @@ final class Reword12 {
         if (m.matches() && !m.group(2).matches("a|an|the|my|me|it|this|that|him|her|them|message|email|mail")) return "schedule a message to " + m.group(2) + " " + m.group(1) + " saying " + m.group(3);
         String who, at, words;
         if ((m = LATER_NAME.matcher(t)).matches()) { who = m.group(1); at = when(m.group(2)); words = m.group(3); }
+        else if ((m = LATER_MSG.matcher(t)).matches()) { at = when(m.group(1)); who = m.group(2); words = m.group(3); }
+        else if ((m = LATER_MSG_ALL.matcher(t)).matches() || (m = LATER_FIRST_ALL.matcher(t)).matches()) { at = when(m.group(1)); who = m.group(2); words = m.group(3); }
+        else if ((m = LATER_LAST.matcher(t)).matches()) { who = m.group(1); words = m.group(2); at = when(m.group(3)); }
         else if ((m = LATER_FIRST.matcher(t)).matches()) { at = when(m.group(1)); who = m.group(2); words = m.group(3); }
         else return null;
         if (at == null || NOBODY.matcher(who).matches() || words.matches("(?:message|msg|whatsapp|sms|photo|location|(?:na|naa|meri|my) location|\\d+.*)")) return null;
@@ -300,6 +326,7 @@ final class Reword12 {
 
     private static final Pattern GURTHU_MID = Pattern.compile("^(?:naku\\s+|naaku\\s+)?(rojoo\\s+|prathi roju\\s+)?" + WHEN + "\\s+(?:(.+?)\\s+)?" + GURTHU + "(?:\\s+(.+))?$");
     private static final Pattern GURTHU_LATE = Pattern.compile("^(?:naku\\s+|naaku\\s+)?(.+?)\\s+" + WHEN + "\\s+(?:(.+?)\\s+)?" + GURTHU + "$");
+    private static final Pattern YAAD_AT = Pattern.compile("^(?:mujhe\\s+)?" + WHEN + "\\s+(?:mujhe\\s+)?" + YAAD + "$");
     private static final Pattern YAAD_KAL = Pattern.compile("^(?:mujhe\\s+)?kal\\s+(?:mujhe\\s+)?" + YAAD + "\\s+(?:ki\\s+)?(.+)$");
     private static final Pattern PETTU = Pattern.compile("^reminder\\s+(?:lagao|laga do|" + PUT + ")\\s+" + WHEN + "\\s+(.+)$");
     private static final Pattern DONT_FORGET = Pattern.compile("^(?:don't|do not|dont)\\s+forget\\s+to\\s+(remind\\s+me\\s+.+)$");
@@ -315,6 +342,7 @@ final class Reword12 {
             String at = when(m.group(2));
             return at == null ? null : "remind me " + at + " to " + tidy(m.group(1) + (m.group(3) == null ? "" : " " + m.group(3)));
         }
+        if ((m = YAAD_AT.matcher(t)).matches()) { String at = when(m.group(1)); return at == null ? null : "remind me " + at; }
         if ((m = YAAD_KAL.matcher(t)).matches()) return "remind me tomorrow to " + m.group(1);
         if ((m = PETTU.matcher(t)).matches()) { String at = when(m.group(1)); return at == null ? null : "remind me " + at + " to " + tidy(m.group(2)); }
         if ((m = DONT_FORGET.matcher(t)).matches()) return m.group(1);

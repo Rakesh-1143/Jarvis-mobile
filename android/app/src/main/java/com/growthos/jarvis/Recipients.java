@@ -39,6 +39,109 @@ final class Recipients {
     }
 
     /**
+     * As {@link #split(String)}, with the saved contacts' names: "amma nanna and ravi" → [amma, nanna, ravi], because Amma
+     * and Nanna are two contacts and nobody is called "Amma Nanna" (Nanna got nothing before). Names run together are only
+     * taken apart when every word of them is a saved name.
+     */
+    static List<String> split(String target, List<String> labels) {
+        List<String> out = new ArrayList<>();
+        for (String name : split(target)) {
+            List<String> apart = labels == null ? null : apart(name.toLowerCase(java.util.Locale.ROOT).split("\\s+"), 0, labels);
+            if (apart == null) apart = java.util.Collections.singletonList(name);
+            for (String n : apart) if (!out.contains(n)) out.add(n);
+        }
+        return out;
+    }
+
+    /** The words from i on as saved names, the longest first ("mohammed ali" before "mohammed"), or null when they are not. */
+    private static List<String> apart(String[] words, int i, List<String> labels) {
+        if (i > 0 && i < words.length && words[i].matches("k[oiu]")) i++; // "amma ko nanna ko aur ravi ko", "amma ki nanna"
+        if (i >= words.length) return new ArrayList<>();
+        for (int end = words.length; end > i; end--) {
+            String name = String.join(" ", java.util.Arrays.asList(words).subList(i, end));
+            if (!saved(name, labels)) continue;
+            List<String> rest = apart(words, end, labels);
+            if (rest != null) { rest.add(0, name); return rest; }
+        }
+        return null;
+    }
+
+    /**
+     * {"amma and nanna", "happy anniversary"} from {"amma", "and nanna happy anniversary"}: saved names joined by "and" at
+     * the start, then the words. Null when there is no second saved name after an "and", or no words.
+     */
+    static String[] namesThenWords(String[] split, List<String> labels) {
+        String[] w = (split[0] + " " + split[1]).toLowerCase(java.util.Locale.ROOT).split("\\s+");
+        List<String> names = new ArrayList<>();
+        int i = 0;
+        boolean joined = false;
+        while (i < w.length && !joined) {
+            if (!names.isEmpty() && w[i].matches("and|aur|&|mariyu")) { joined = true; i++; }
+            int end = Math.min(w.length, i + 3);
+            while (end > i && !saved(String.join(" ", java.util.Arrays.asList(w).subList(i, end)), labels)) end--;
+            if (end == i) return null;
+            names.add(String.join(" ", java.util.Arrays.asList(w).subList(i, end)));
+            i = end;
+        }
+        if (!joined || i >= w.length) return null;
+        String[] own = (split[0] + " " + split[1]).split("\\s+");
+        return new String[]{String.join(" and ", names), String.join(" ", java.util.Arrays.asList(own).subList(i, own.length)).replaceFirst("^(?:that|saying|ki)\\s+", "")};
+    }
+
+    private static final Pattern GREETING = Pattern.compile("^(?:hi|hello|hey|hai|good (?:morning|night|afternoon|evening)|happy [a-z]+|merry christmas|congratulations|congrats|thank you|thanks|sorry|namaste|namaskaram)\\b.*$");
+    /** "nanna ki thanks cheppu": Amma is asked to thank Nanna, so Nanna gets no message. */
+    private static final Pattern PASS_ON = Pattern.compile("\\b(?:chepp[a-z]*|bolo|bol|bolna|bolo na|keh|kehna|kaho)\\b");
+
+    /**
+     * {"amma and nanna", "hi"} from {"amma", "nanna ki hi"} ("amma ki nanna ki hi pampu", "amma ko nanna ko hi bhejo"):
+     * more names, each with its own "ki" or "ko", ran into the words. Only before a greeting or after "aur" / "mariyu":
+     * "amma ki nanna ki bagoledu ani pampu" tells Amma that Nanna is unwell. Null when the words name nobody else.
+     *
+     * @param known whether a name is somebody in the contacts
+     */
+    static String[] moreNames(String target, String message, java.util.function.Predicate<String> known) {
+        if (target == null || message == null || target.trim().isEmpty() || message.trim().isEmpty()) return null;
+        String[] own = message.trim().split("\\s+");
+        List<String> w = new ArrayList<>(); // the words in Latin letters
+        List<Integer> from = new ArrayList<>(); // and which own word each one is ("నాన్నకి" is "nanna ki")
+        for (int i = 0; i < own.length; i++) {
+            String latin = TeluguScript.has(own[i]) ? TeluguScript.latin(own[i]) : HindiScript.latin(own[i]);
+            for (String x : latin.toLowerCase(java.util.Locale.ROOT).split("\\s+")) if (!x.isEmpty()) { w.add(x); from.add(i); }
+        }
+        List<String> names = new ArrayList<>();
+        boolean joined = false;
+        int at = 0;
+        while (at < w.size()) {
+            int i = at;
+            boolean and = w.get(i).matches("and|aur|mariyu");
+            if (and || w.get(i).equals("inka")) i++;
+            int next = -1;
+            for (int end = i; next < 0 && end < w.size() && end < i + 4; end++) {
+                String said = String.join(" ", w.subList(i, end + 1));
+                if (!said.matches(".*[a-z]\\s?k[iuo]")) continue;
+                String name = said.replaceFirst("(?:\\s?gari)?\\s?k[iuo]$", "");
+                if (name.length() < 2 || Reword12.nobody(name) || !known.test(name)) continue;
+                names.add(name);
+                next = end + 1;
+            }
+            if (next < 0) break;
+            joined |= and;
+            at = next;
+        }
+        if (names.isEmpty() || at >= w.size()) return null;
+        String rest = String.join(" ", w.subList(at, w.size()));
+        if (PASS_ON.matcher(rest).find() || !joined && !GREETING.matcher(rest).matches()) return null;
+        if (from.get(at).equals(from.get(at - 1))) return null; // a name and the words in one written word
+        return new String[]{target.trim() + " and " + String.join(" and ", names), String.join(" ", java.util.Arrays.asList(own).subList(from.get(at), own.length))};
+    }
+
+    private static boolean saved(String name, List<String> labels) {
+        String n = AppMatcher.norm(name);
+        for (String l : labels) if (!n.isEmpty() && AppMatcher.norm(l).equals(n)) return true;
+        return false;
+    }
+
+    /**
      * True when one saved contact is called the whole target, "and" included ("Tom and Jerry"): then it is one person,
      * not two, and is not split.
      */

@@ -21,16 +21,38 @@ final class PeopleActions {
      * The names when the message goes to a group or to several chats ("family group", "rahul and priya"), else null
      * (one person: the usual contact path). A contact saved as the whole name ("Tom and Jerry") stays one person.
      */
+    List<String> several(String target) { return groupOrSeveral(target); }
+
+    /** Every saved contact's name. */
+    List<String> labels() {
+        List<String> labels = new java.util.ArrayList<>();
+        for (AppMatcher.App a : Contacts.withNumbers(s)) labels.add(a.label);
+        return labels;
+    }
+
+    /** "amma ki nanna ki hi pampu" was read as "nanna ki hi" to Amma: the same message to both. Any other message as it is. */
+    VoiceCommand everyName(VoiceCommand c) {
+        if (c.type != VoiceCommand.Type.SEND_MESSAGE && c.type != VoiceCommand.Type.SEND_LATER) return c;
+        if (c.message.isEmpty() || noOneNamed(c.target) || !Contacts.allowed(s)) return c;
+        String[] all = Recipients.moreNames(c.target, c.message, n -> {
+            List<AppMatcher.App> people = Contacts.withNumbers(s);
+            return AppMatcher.matchName(n, people) != null || !AppMatcher.sameNameChoices(n, people).isEmpty();
+        });
+        // "tomorrow at 9 am message amma and nanna good morning": not "and nanna good morning" to Amma.
+        if (all == null && c.message.matches("(?i)(?:and|aur|mariyu)\\s.+")) all = Recipients.namesThenWords(new String[]{c.target, c.message}, labels());
+        return all == null ? c : EndsInTime.to(c, all[0], all[1]);
+    }
+
     private List<String> groupOrSeveral(String target) {
         List<String> names = Recipients.split(target);
         if (names.isEmpty()) return null;
-        if (names.size() == 1) return ChatNames.saysGroup(target) ? names : null;
-        if (Contacts.allowed(s)) {
-            List<String> labels = new java.util.ArrayList<>();
-            for (AppMatcher.App a : Contacts.withNumbers(s)) labels.add(a.label);
+        if (names.size() == 1 && ChatNames.saysGroup(target)) return names;
+        if (Contacts.allowed(s) && target.trim().contains(" ")) {
+            List<String> labels = labels();
             if (Recipients.wholeName(target, labels)) return null;
+            names = Recipients.split(target, labels); // "amma nanna and ravi": three people
         }
-        return names;
+        return names.size() == 1 ? null : names;
     }
 
     /**

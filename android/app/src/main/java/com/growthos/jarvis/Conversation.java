@@ -143,6 +143,9 @@ final class Conversation {
         }
         // Live mode: a question that is no command is answered with the screen in view (text, and a screenshot if allowed).
         if (meant && LiveMode.asksScreen(LiveMode.isOn(), c.type == VoiceCommand.Type.UNKNOWN, text)) c = new VoiceCommand(VoiceCommand.Type.SCREEN_LOOK, text);
+        // "timer for 5" (minutes?), "message ravi tomorrow" (when?), "alarm for monday 7 am" (every Monday?): one short question.
+        final AskUnclear.Ask unclear = meant ? AskUnclear.of(text, c, java.time.LocalDateTime.now()) : null;
+        if (unclear != null) { s.pending.clear(); askUnclear(text, unclear, false); return; }
         // A bare "set an alarm" / "set a timer" / "remind me": ask for the time instead of sending it to the AI.
         final AskMissing.Kind missing = c.type == VoiceCommand.Type.UNKNOWN && meant ? AskMissing.bare(text) : null;
         if (missing != null) { askMissing(text, missing); return; }
@@ -184,7 +187,9 @@ final class Conversation {
         // "message Amma I'm coming", "tell Ravi I'll be late": the contacts say where the name ends.
         // "send whatsapp message to ravi hello how are you": no "saying", so the name ran into the words; the contacts split them.
         boolean runOn = c.type == VoiceCommand.Type.SEND_MESSAGE && c.message.isEmpty() && c.target.trim().contains(" ");
-        if ((c.type == VoiceCommand.Type.UNKNOWN || runOn) && Contacts.allowed(s)) {
+        // "send message to ravi happy birthday tomorrow at 9": the same, with the time taken off the end.
+        boolean runOnLater = c.type == VoiceCommand.Type.SEND_LATER && c.message.isEmpty() && c.target.trim().contains(" ");
+        if ((c.type == VoiceCommand.Type.UNKNOWN || runOn || runOnLater) && Contacts.allowed(s)) {
             List<String[]> splits = Everyday.messageSplits(runOn ? "message " + c.target.trim().toLowerCase(Locale.ROOT) : text.toLowerCase(Locale.ROOT));
             String[] pick = null;
             List<AppMatcher.App> contacts = splits.isEmpty() ? null : Contacts.withNumbers(s);
@@ -196,7 +201,9 @@ final class Conversation {
                 for (String[] sp : splits) for (AppMatcher.App p : contacts) if (AppMatcher.norm(p.label).equals(AppMatcher.norm(sp[0]))) { pick = sp; break outer; }
                 for (int i = splits.size() - 1; pick == null && i >= 0; i--) if (AppMatcher.matchName(splits.get(i)[0], contacts) != null) pick = splits.get(i);
             }
-            if (pick != null) c = VoiceCommand.message(pick[0], pick[1]);
+            // "message amma and nanna happy anniversary": both names, not "and nanna …" sent to Amma.
+            if (pick != null && !runOn) { String[] all = Recipients.namesThenWords(splits.get(splits.size() - 1), s.people.labels()); if (all != null) pick = all; }
+            if (pick != null && (!runOnLater || !EndsInTime.timeOnly(pick[1]))) c = VoiceCommand.message(pick[0], pick[1]);
         }
         // Several jobs in one sentence (up to 6), every one done: "set an alarm for 6, turn off wifi and play believer".
         // Parts Jarvis can't read alone go to the AI one by one while the rest run at once.
@@ -344,6 +351,51 @@ final class Conversation {
             one.add(whole);
             handleCommand(one);
         }));
+    }
+
+    /** Asks the question of a command that can be read two ways, and runs it as the answer says; asked once more when unclear. */
+    private void askUnclear(String text, AskUnclear.Ask ask, boolean again) {
+        s.softWake = false;
+        s.session.touch(SystemClock.elapsedRealtime());
+        VoiceCommand clear = ask.question == null ? ask.done("") : null;
+        if (clear != null) { runAnswered(text, clear); return; }
+        if (ask.question == null) { handleCommand(new ArrayList<>(java.util.Collections.singletonList(ask.complete("")))); return; }
+        s.remember(text, "asked: " + ask.question);
+        s.say(ask.question, () -> s.listen(r -> {
+            String said = r.isEmpty() || r.get(0) == null ? "" : r.get(0).trim();
+            String cmd = said.isEmpty() ? null : WakePhrase.command(said); // "Hey Jarvis, minutes" answers too
+            if (cmd != null && !cmd.isEmpty()) said = cmd;
+            VoiceCommand done = said.isEmpty() ? ask.otherwise() : ask.done(said);
+            if (done != null) { runAnswered(text, done); return; }
+            String whole = said.isEmpty() ? null : ask.complete(said);
+            if (whole != null) { handleCommand(new ArrayList<>(java.util.Collections.singletonList(whole))); return; }
+            boolean over = said.isEmpty() || ListenRecovery.endsFollowUp(said) || AnswerYesNo.read(said) == AnswerYesNo.Answer.NO || VoiceCommand.parse(said).type != VoiceCommand.Type.UNKNOWN;
+            if (!over && !again) { askUnclear(text, ask, true); return; }
+            s.remember(text, "no clear answer: nothing done");
+            s.say("Okay Boss.", s::endInteraction);
+        }));
+    }
+
+    /** A message whose words end in a time: scheduled, or "tomorrow at 9, or now?". False when there is nothing to ask. */
+    boolean askTime(String text, VoiceCommand c) {
+        AskUnclear.Ask ask = EndsInTime.ask(text, c, java.time.LocalDate.now());
+        if (ask == null) return false;
+        askUnclear(text, ask, false);
+        return true;
+    }
+
+    /** A message for later goes to one person at a time, so several people get one each, read back one by one. */
+    void runAnswered(String text, VoiceCommand c) {
+        List<String> names = c.type == VoiceCommand.Type.SEND_LATER ? s.people.several(c.target) : null;
+        if (names != null && names.size() > 1) {
+            List<VoiceCommand> rest = new ArrayList<>(s.pending);
+            s.pending.clear();
+            for (int i = 1; i < names.size(); i++) s.pending.add(EndsInTime.to(c, names.get(i)));
+            s.pending.addAll(rest);
+            s.pendingHeard = text; s.pendingGuesses = java.util.Collections.singletonList(text);
+            c = EndsInTime.to(c, names.get(0));
+        }
+        s.commands.execute(text, c, java.util.Collections.singletonList(text), null, true);
     }
 
     /** A quiet listen heard nothing: end silently (conversation mode then listens again, slower after many misses). */

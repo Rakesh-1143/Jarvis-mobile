@@ -96,7 +96,8 @@ final class CommandRunner {
     /** Runs one allowed command. fromBrain = the command came from Gemini's reading of the words. */
     void execute(final String heard, VoiceCommand asHeard, List<String> guesses, List<AppMatcher.App> apps, boolean fromBrain) {
         // "remind me about this", "note this down", "add this to my list": "this" is what's on screen.
-        final VoiceCommand c = s.screens.aboutScreen(asHeard);
+        // "amma ki nanna ki hi pampu": "hi" to both, not "nanna ki hi" to Amma.
+        final VoiceCommand c = s.people.everyName(s.screens.aboutScreen(asHeard));
         if (apps == null) apps = s.launcherApps();
         s.lastStep = c.type;
         if (VoiceCommand.isPrivate(c.type) && s.phoneLocked()) {
@@ -164,7 +165,7 @@ final class CommandRunner {
             case BRIGHTNESS: case ROTATE: case SCREEN_TIMEOUT: {
                 String r = c.type == VoiceCommand.Type.BRIGHTNESS ? DeviceControl.brightness(s, c.target)
                         : c.type == VoiceCommand.Type.ROTATE ? DeviceControl.rotate(s, "on".equals(c.target))
-                        : DeviceControl.timeout(s, Integer.parseInt(c.target));
+                        : DeviceControl.timeout(s, c.target);
                 s.remember(heard, c.type + " " + c.target + (r == null ? " (needs permission)" : ""));
                 if (r != null) { s.say(r, s::endInteraction); return; }
                 QuickAct.open(s, "Boss, allow KALKI to modify system settings once, then ask me again. Opening the page.",
@@ -683,7 +684,8 @@ final class CommandRunner {
                 return;
             }
             case TIME: s.remember(heard, "time"); s.say(PhoneActions.time(), s::endInteraction); return;
-            case SMS: case CONTACT_ADD: case VIDEO: s.phoneJobs.run(heard, c); return;
+            case SMS: if (s.talk.askTime(heard, c)) return; s.phoneJobs.run(heard, c); return;
+            case CONTACT_ADD: case VIDEO: s.phoneJobs.run(heard, c); return;
             case MAIL: s.mail.run(heard, c); return;
             case INFO: case EMAIL: case MAP_SEARCH: case NEWS: case CAL_ADD: case RIDE: case OPEN_SCREEN: case CONNECT:
                 s.everydayJobs.everyday(heard, c);
@@ -825,6 +827,7 @@ final class CommandRunner {
                 // "tell him I'm coming" right after reading or messaging someone means that person.
                 if (c.target.matches("(?:him|her|them)") && s.recentPerson() != null) { execute(heard, VoiceCommand.message(s.recentPerson(), c.message), guesses, apps, true); return; }
                 if (NotificationReply.offer(s, heard, c)) return; // "reply to rahul saying yes": his notification's Reply box, asked first
+                if (!PeopleActions.noOneNamed(c.target) && s.talk.askTime(heard, c)) return; // "… happy birthday tomorrow at 9 am"
                 if (!fromBrain && s.people.unknownPerson(c, guesses)) { brain(heard, guesses, apps); return; }
                 s.notePerson(c.target);
                 s.people.sendMessage(heard, FixLast.preferred(s, c), guesses);
