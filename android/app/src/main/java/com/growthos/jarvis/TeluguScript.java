@@ -128,7 +128,7 @@ final class TeluguScript {
         for (int start = lat.length - want.length; start >= 0; start--) {
             boolean same = true;
             // A mark said with a word ("వస్తున్నా." is "vastunna.") may be dropped by the parser: compare the words alone.
-            for (int k = 0; k < want.length && same; k++) same = bare(lat[start + k]).equals(bare(want[k]));
+            for (int k = 0; k < want.length && same; k++) same = bare(lat[start + k]).equals(bare(want[k])) || Reword13.digits(bare(lat[start + k])).equals(bare(want[k]));
             if (same) return said.substring(sp.get(start)[0], sp.get(start + want.length - 1)[1]);
         }
         return latinWords;

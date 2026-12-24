@@ -69,11 +69,13 @@ public class EndsInTimeTest {
         assertEquals("SEND_LATER:happy birthday@tomorrow 09:00", is(ask("happy birthday tomorrow morning").done("9")));
     }
 
-    @Test public void aDayTooFarIsSaid() {
+    @Test public void aLaterDayIsUsed() {
         AskUnclear.Ask k = ask("happy new year on monday at 9 am");
-        assertTrue(k.question, k.question.startsWith("I can only send it later today or tomorrow"));
-        assertEquals("SEND_MESSAGE:happy new year", is(k.done("now")));
-        assertEquals("SEND_LATER:happy new year@tomorrow 09:00", is(k.done("tomorrow at 9 am")));
+        assertNull(k.question); // read back before it is scheduled
+        assertEquals("SEND_LATER:happy new year@date:2026-12-28 09:00", is(k.done("")));
+        k = ask("the meeting is on monday at 9 am");
+        assertEquals("Send it on Monday, 28 December at 9 am, Boss, or now?", k.question);
+        assertEquals("SEND_MESSAGE:the meeting is on monday at 9 am", is(k.done("now")));
     }
 
     @Test public void textMessagesAskToo() {

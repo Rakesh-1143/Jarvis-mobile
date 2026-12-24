@@ -102,7 +102,8 @@ final class EverydayJobs {
                 }
                 boolean route = c.target.startsWith("dir:");
                 String place = route ? c.target.substring(4) : c.target;
-                android.net.Uri u = route ? android.net.Uri.parse("https://www.google.com/maps/dir/?api=1&destination=" + android.net.Uri.encode(place))
+                android.net.Uri u = route ? android.net.Uri.parse("https://www.google.com/maps/dir/?api=1&destination=" + android.net.Uri.encode(place.replaceFirst("\\s+from\\s+.+$", ""))
+                        + (place.matches(".+\\sfrom\\s+.+") ? "&origin=" + android.net.Uri.encode(place.replaceFirst("^.+?\\s+from\\s+", "")) : ""))
                         : android.net.Uri.parse("geo:0,0?q=" + android.net.Uri.encode(place));
                 s.remember(heard, (route ? "route to " : "nearby ") + place);
                 AppOpener.open(s, new Intent(Intent.ACTION_VIEW, u).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));

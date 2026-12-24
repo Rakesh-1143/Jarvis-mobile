@@ -56,8 +56,16 @@ final class MultiTask {
     }
 
     static List<String> parts(String text) {
+        if (text == null) return new ArrayList<>();
+        List<String> two = Reword13.jobs(text); // "ravi ko … bolo aur priya ko … bolo"
+        if (two != null) return two;
+        List<String> parts = split(text);
+        if (parts.isEmpty()) two = Reword13.joined(text); // "wifi off chesi bluetooth on chey"
+        return two != null ? two : parts;
+    }
+
+    private static List<String> split(String text) {
         List<String> none = new ArrayList<>();
-        if (text == null) return none;
         if (HindiScript.has(text)) return HindiScript.originals(text, parts(HindiScript.latin(text)));
         if (TeluguScript.has(text)) return TeluguScript.originals(text, parts(TeluguScript.latin(text)));
         String t = text.toLowerCase(Locale.ROOT).replaceAll("[.!?]+", " ").replaceAll("\\s+", " ").trim()

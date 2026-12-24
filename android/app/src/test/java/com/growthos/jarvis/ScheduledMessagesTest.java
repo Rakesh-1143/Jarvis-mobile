@@ -120,7 +120,8 @@ public class ScheduledMessagesTest {
         assertEquals("today at 5:00 PM", ScheduledMessages.describe(at(7, 17, 0), now));
         assertEquals("tomorrow at 9:00 AM", ScheduledMessages.describe(at(8, 9, 0), now));
         assertEquals("soon", ScheduledMessages.problem(now + 30_000, now));
-        assertEquals("far", ScheduledMessages.problem(now + 8L * 24 * 3600_000, now));
+        assertEquals("far", ScheduledMessages.problem(now + 367L * 24 * 3600_000, now));
+        assertNull(ScheduledMessages.problem(now + 8L * 24 * 3600_000, now)); // a later day this year
         assertNull(ScheduledMessages.problem(now + 600_000, now));
         assertTrue(ScheduledMessages.stillSend(now - 5 * 60_000, now));
         assertFalse(ScheduledMessages.stillSend(now - 60 * 60_000, now));

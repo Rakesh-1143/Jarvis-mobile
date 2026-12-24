@@ -48,6 +48,8 @@ final class AskUnclear {
         if (c.type == VoiceCommand.Type.UNKNOWN || c.type == VoiceCommand.Type.OPEN_APP) a = timer(t);
         if (a == null && c.type == VoiceCommand.Type.UNKNOWN) a = screenTimeout(t);
         if (a == null && (c.type == VoiceCommand.Type.UNKNOWN || c.type == VoiceCommand.Type.SEND_MESSAGE)) a = messageTime(heard, t);
+        if (a == null) a = LaterDay.ask(heard, t, c, now);
+        if (a == null && c.type == VoiceCommand.Type.UNKNOWN) a = LaterDay.alarm(t, now);
         if (a == null && (c.type == VoiceCommand.Type.UNKNOWN || c.type == VoiceCommand.Type.ALARM)) a = alarmDay(t, now);
         if (a == null && c.type == VoiceCommand.Type.UNKNOWN) a = reminderDay(t);
         if (a == null && (c.type == VoiceCommand.Type.REMINDER || c.type == VoiceCommand.Type.REMINDER_PLAN) && Reminders.NO_TASK.equals(c.message)) a = reminderWhat(c);
@@ -141,18 +143,21 @@ final class AskUnclear {
             Pattern.compile("^(?:tomorrow)(?:\\s+(" + PART + "))?\\s+(?:send|message|text|whatsapp|wish)\\s+(?!(?:a|an|the|my|me|it|this|that|message|email|mail|to)\\b)([a-z]+)\\s+(?:a\\s+message\\s+)?(?:saying\\s+|that\\s+)?(.+)$"),
             Pattern.compile("^(?:send\\s+(?=[a-z]+\\s+a\\s+(?:message|text|msg)\\s+tomorrow))()([a-z]+)\\s+a\\s+(?:message|text|msg)\\s+tomorrow\\s+(?:saying|that)\\s+(.+)$"),
             Pattern.compile("^(?:message|text|send\\s+a\\s+(?:message|text|msg)\\s+to)\\s+([a-z]+(?:\\s[a-z]+)?)\\s+tomorrow(?:\\s+(" + PART + "))?\\s+saying\\s+(.+)$"),
+            Pattern.compile("^send\\s+([a-z]+(?:\\s[a-z]+)?)\\s+tomorrow(?:\\s+(" + PART + "))?\\s+(?:saying\\s+|that\\s+)?(happy .+|good .+|hi|hello)$"),
             Pattern.compile("^" + NAME + "\\s+" + DAY + "\\s+" + MSG + "\\s+" + SEND + "\\s+(?:ki\\s+)?(.+?)(?:\\s+ani)?$"),
     };
+    /** "send happy birthday to ravi tomorrow": the name was heard as "ravi tomorrow", and it was sent at once. */
+    private static final Pattern SEND_TO = Pattern.compile("^(?:send|text|message|say)\\s+(.+?)\\s+to\\s+([a-z]+(?:\\s[a-z]+)?)\\s+tomorrow(?:\\s+(" + PART + "))?$");
     private static final Pattern NOT_WORDS = Pattern.compile("(?:(?:a |ek |oka )?(?:message|msg|whatsapp|sms|mail|email|photo|video)|(?:(?:na|naa|meri|my|apni) )?location|\\d+.*)");
 
-    private static Ask messageTime(String heard, String t) {
+    static Ask messageTime(String heard, String t) {
         if (!t.matches(".*\\b(?:kal|repu|tomorrow)\\b.*")) return null;
-        for (int i = 0; i < TOMORROW.length; i++) {
-            Matcher m = TOMORROW[i].matcher(t);
+        for (int i = -1; i < TOMORROW.length; i++) {
+            Matcher m = (i < 0 ? SEND_TO : TOMORROW[i]).matcher(t);
             if (!m.matches()) continue;
             boolean nameFirst = i >= 4;
-            final String who = m.group(nameFirst ? 1 : 2), part = m.group(nameFirst ? 2 : 1);
-            String words = m.group(3);
+            final String who = m.group(nameFirst ? 1 : 2), part = m.group(i < 0 ? 3 : nameFirst ? 2 : 1);
+            String words = m.group(i < 0 ? 1 : 3);
             if (Reword12.nobody(who) || NOT_WORDS.matcher(words).matches()) return null;
             // The owner's own script goes to the other person, not our spelling of it.
             final String own = HindiScript.has(heard) ? HindiScript.original(heard, words) : TeluguScript.has(heard) ? TeluguScript.original(heard, words) : words;

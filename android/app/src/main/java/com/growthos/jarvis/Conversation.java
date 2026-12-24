@@ -86,6 +86,7 @@ final class Conversation {
             List<String> routine = g == null ? null : Routines.find(s, g);
             if (routine != null && !routine.isEmpty()) { s.session.touch(SystemClock.elapsedRealtime()); s.commands.runRoutine(g, routine, guesses); return; }
         }
+        text = Reword13.asks(Reword13.callAndTell(text));
         VoiceCommand c = VoiceCommand.parse(text);
         // "massage Ravi I'm late", "turn on the touch": a commonly misheard word, fixed only when the sentence as heard
         // wasn't understood, so nothing that already worked changes.
@@ -96,6 +97,8 @@ final class Conversation {
                 s.remember(text, "heard as \"" + fixed + "\"");
                 c = fc; text = fixed;
             }
+            String slip = c.type == VoiceCommand.Type.UNKNOWN ? Reword13.heard(Reword12.plain(text)) : null; // "alarm theesey": which alarm?
+            if (slip != null && AskMissing.bare(slip) != null) text = slip;
         }
         // "band karo" after the torch, "send the same to priya", "cancel" after a timer, "what about london", "times 2".
         if (meant && !text.isEmpty()) {
@@ -141,6 +144,7 @@ final class Conversation {
             if (rest != null) { text = rest; c = VoiceCommand.parse(rest); }
             else if (Follow12.again(text)) c = new VoiceCommand(VoiceCommand.Type.AGAIN, "");
         }
+        if (meant && c.type == VoiceCommand.Type.REPLY && Contacts.allowed(s)) c = Reword13.replyTo(text, c, n -> { for (String l : s.people.labels()) if (AppMatcher.norm(l).equals(n)) return true; return false; });
         // Live mode: a question that is no command is answered with the screen in view (text, and a screenshot if allowed).
         if (meant && LiveMode.asksScreen(LiveMode.isOn(), c.type == VoiceCommand.Type.UNKNOWN, text)) c = new VoiceCommand(VoiceCommand.Type.SCREEN_LOOK, text);
         // "timer for 5" (minutes?), "message ravi tomorrow" (when?), "alarm for monday 7 am" (every Monday?): one short question.

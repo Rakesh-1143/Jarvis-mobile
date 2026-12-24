@@ -1,0 +1,115 @@
+package com.growthos.jarvis;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import java.util.Arrays;
+import org.junit.Test;
+
+/** Fresh everyday Telugu, Hinglish and Indian English commands ({@link Reword13}). */
+public class Reword13Test {
+    private static void is(String said, VoiceCommand.Type type, String target, String message) {
+        VoiceCommand v = VoiceCommand.parse(said);
+        assertEquals(said, type, v.type);
+        if (target != null) assertEquals(said, target, v.target);
+        if (message != null) assertEquals(said, message, v.message);
+    }
+
+    @Test public void noMeansNothingIsDone() {
+        for (String t : new String[]{"wifi band mat karo", "wifi off cheyyaku", "don't turn off wifi", "amma ki call cheyyaku", "ravi ko abhi call mat karna", "alarm pettaku", "gaana mat badlo", "don't call amma"})
+            is(t, VoiceCommand.Type.CANCEL, null, null);
+        assertNotEquals(VoiceCommand.Type.SEND_MESSAGE, VoiceCommand.parse("ravi ko message mat bhejo").type);
+        // Telling somebody not to is a message.
+        is("ravi ko bolo call mat karna", VoiceCommand.Type.SEND_MESSAGE, "ravi", "call mat karna");
+        is("ravi ki cheppu call cheyyaku ani", VoiceCommand.Type.SEND_MESSAGE, "ravi", "call cheyyaku");
+    }
+
+    @Test public void theRightPerson() {
+        is("ravi kaadu priya ki call chey", VoiceCommand.Type.CALL, "priya", null);
+        is("ravi nahi priya ko call karo", VoiceCommand.Type.CALL, "priya", null);
+        is("ravi ki vaddu priya ki message pettu hi ani", VoiceCommand.Type.SEND_MESSAGE, "priya", "hi");
+        assertEquals("call amma and message amma saying i am late", Reword13.callAndTell("call amma and tell her i am late"));
+        VoiceCommand reply = VoiceCommand.parse("reply ravi ok");
+        assertEquals("ravi", Reword13.replyTo("reply ravi ok", reply, "ravi"::equals).target);
+        assertEquals(VoiceCommand.Type.REPLY, Reword13.replyTo("reply ravi ok", reply, n -> false).type);
+        assertEquals(Arrays.asList("ravi ko thank you bolo", "priya ko sorry bolo"), Reword13.jobs("ravi ko thank you bolo aur priya ko sorry bolo"));
+    }
+
+    @Test public void laterIsNotNow() {
+        is("10 minute baad ravi ko call karna", VoiceCommand.Type.REMINDER, null, "call ravi");
+        is("repu 9 ki ravi ki call chey", VoiceCommand.Type.REMINDER_PLAN, null, "call ravi");
+        for (String t : new String[]{"ravi ko 1 ghante baad hi bhejna", "ravi ki 5 nimishallo hi pampu", "sayantram ravi ki hi pampu", "shaam ko ravi ko hi bhej dena"}) is(t, VoiceCommand.Type.SEND_LATER, "ravi", "hi");
+        // The time is in the words.
+        assertNotEquals(VoiceCommand.Type.SEND_LATER, VoiceCommand.parse("ravi ki 10 nimishallo vastunna ani pampu").type);
+        is("roz 9 baje ravi ko good morning bhejo", VoiceCommand.Type.SEND_LATER, "ravi", "good morning");
+        is("message family group at 8 pm dinner is ready", VoiceCommand.Type.SEND_LATER, "family group", "dinner is ready");
+    }
+
+    @Test public void heardALittleWrong() {
+        for (String t : new String[]{"ravi ki call che", "ravi ki phone chai", "ravi ko kaal karo", "ravi ki cal chey", "ravi ki call chesthava"}) is(t, VoiceCommand.Type.CALL, "ravi", null);
+        is("sade paanch baje alarm lagao", VoiceCommand.Type.ALARM, "05:30", null);
+        is("sawa saat baje alarm lagao", VoiceCommand.Type.ALARM, "07:15", null);
+        is("yedu mupavu ki alarm pettu", VoiceCommand.Type.ALARM, "07:45", null);
+        assertNull(Reword13.quarters("7 baje alarm lagao"));
+    }
+
+    @Test public void words() {
+        is("message ravi saying 5 baje aaja", VoiceCommand.Type.SEND_MESSAGE, "ravi", "5 baje aaja");
+        is("ravi ko pucho kab aa raha hai", VoiceCommand.Type.SEND_MESSAGE, "ravi", "kab aa raha hai");
+        is("main late ho jaunga mummy ko bata do", VoiceCommand.Type.SEND_MESSAGE, "mummy", "main late ho jaunga");
+        is("papa ko paise bhej do", VoiceCommand.Type.MONEY, "papa", null);
+        is("shopping list lo paalu guddlu bread add chey", VoiceCommand.Type.LIST_ADD, "shopping", "paalu | guddlu | bread");
+        is("shopping list lo toor dal add chey", VoiceCommand.Type.LIST_ADD, "shopping", "toor dal");
+    }
+
+    @Test public void alarmsAndReminders() {
+        is("repu 5 ki levali", VoiceCommand.Type.ALARM, "05:00", null);
+        is("mujhe kal 5 baje uthna hai", VoiceCommand.Type.ALARM, "05:00", null);
+        is("prathi somavaram gym gurthu chey", VoiceCommand.Type.REMINDER_PLAN, "weekly:1 09:00", "gym");
+        is("prathi nela 5 na rent gurthu chey", VoiceCommand.Type.REMINDER_PLAN, "monthly:5 09:00", "rent");
+        assertTrue(VoiceCommand.parse("2 gantalaki okasari neellu gurthu chey").target.contains("2 hours"));
+        is("shaam ko doodh lana yaad dilana", VoiceCommand.Type.REMINDER, "18:00", "doodh lana");
+    }
+
+    @Test public void notThatOne() {
+        assertEquals("remind me to call ravi", Reword13.asks("abhi nahi baad mein ravi ko call karna"));
+        assertEquals("remind me to call ravi", Reword13.asks("ippudu kaadu taruvata ravi ki call chey"));
+        assertEquals("delete the alarm", Reword13.asks("repu alarm vaddu"));
+        assertEquals("ravi ko call karo", Reword13.asks("ravi ko call karo"));
+        for (String t : new String[]{"ravi ko kuch mat bhejo", "reply mat karo", "call uthana mat", "call ethaku", "don't answer the call", "mat bhejo"}) is(t, VoiceCommand.Type.CANCEL, null, null);
+        is("video call kaadu normal call ravi ki", VoiceCommand.Type.CALL, "ravi", null);
+        is("ravi ko message likho lekin bhejna mat", VoiceCommand.Type.OPEN_CHAT, "ravi", null);
+        is("battery 20 ho to bata dena", VoiceCommand.Type.BATTERY_ALERT, "down:20", null);
+        is("reply chey vastunna ani", VoiceCommand.Type.REPLY, null, "vastunna");
+    }
+
+    /** Telugu joins "ki" to the name, and says the hour as a word. */
+    @Test public void asTeluguIsWritten() {
+        is("raviki vastanu ani message pettu", VoiceCommand.Type.SEND_MESSAGE, "ravi", "vastanu");
+        is("రవికి ఐదు నిమిషాల్లో వస్తాను అని మెసేజ్ పెట్టు", VoiceCommand.Type.SEND_MESSAGE, "ravi", "ఐదు నిమిషాల్లో వస్తాను");
+        is("రేపు ఉదయం ఆరు గంటలకు అలారం పెట్టు", VoiceCommand.Type.ALARM, "06:00", null);
+        VoiceCommand v = VoiceCommand.parse("రవికి రేపు ఉదయం తొమ్మిది గంటలకు గుడ్ మార్నింగ్ పంపు");
+        assertEquals("ravi|గుడ్ మార్నింగ్|tomorrow 09:00", v.target + "|" + v.message + "|" + v.when);
+        assertNull(Reword13.nameKi("repu 9 gantalaki intiki vellali"));
+        assertNull(Reword13.numbers("ravi ki call chey"));
+    }
+
+    @Test public void aWishWaitsForItsTime() {
+        for (String t : new String[]{"ravi ko 9 baje good morning bhejna", "ravi ki 9 ki good morning pampu", "ravi ko nau baje good morning bhej do"}) is(t, VoiceCommand.Type.SEND_LATER, "ravi", "good morning");
+        assertTrue(VoiceCommand.parse("kal ravi ko 9 baje good morning bhejna").when.startsWith("tomorrow"));
+        is("ravi ki 9 ki meeting undi ani pampu", VoiceCommand.Type.SEND_MESSAGE, "ravi", "9 ki meeting undi");
+    }
+
+    @Test public void moneyTimersAndThings() {
+        is("gantannara timer pettu", VoiceCommand.Type.TIMER, "5400", null);
+        is("dhai ghante baad jagana", VoiceCommand.Type.TIMER, "9000", null);
+        is("auto ki 80 ichanu", VoiceCommand.Type.EXPENSE_ADD, "80", "auto");
+        is("ravi naaku 500 ivvali", VoiceCommand.Type.INFO, "moto14:life", "owed|lent|ravi|500.0");
+        is("ravi 500 ichesadu", VoiceCommand.Type.INFO, "moto14:life", "owed|theypaid|ravi|500.0");
+        is("naa bike number gurthu pettuko ts09 1234", VoiceCommand.Type.REMEMBER, null, "my bike number is ts09 1234");
+        is("naa bike number enti", VoiceCommand.Type.RECALL, "bike number", null);
+        is("10 nimishallo gas off cheyyamani gurthu chey", VoiceCommand.Type.REMINDER, "+600", null);
+    }
+}

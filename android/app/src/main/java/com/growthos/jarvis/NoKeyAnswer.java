@@ -62,8 +62,8 @@ final class NoKeyAnswer {
             {"^i\\s+have\\s+(?:a\\s+)?(?:headache|head ache)$|^my\\s+head\\s+(?:hurts|is paining)$", "Sorry, Boss. Some water and a break from the screen can help. If it's bad or keeps coming back, please see a doctor."},
             {"^i(?:'m| am)\\s+(?:home|back|back home)$", "Welcome back, Boss."},
             {"^(?:hi|hello|hey|hey there|namaste|namaskaram|namaskar)(?: jarvis)?$", "Hello, Boss. What should I do?"},
-            {"^(?:hi |hey |hello )?(?:jarvis )?how are you(?: doing| today)?(?: jarvis)?$|^(?:kaise ho|kya haal hai|ela unnav|ela unnavu)(?: jarvis)?$", "I'm good and ready, Boss. What should I do?"},
-            {"^(?:what(?:'s| is) your name|who are you|what are you)$", "I'm Jarvis, your voice assistant on this phone, Boss. Say: what can you do."},
+            {"^(?:hi |hey |hello )?(?:jarvis )?how are you(?: doing| today)?(?: jarvis)?$|^(?:kaise ho|kya haal hai|ela unnav|ela unnavu|ela unnaru|what are you doing|em chestunnav|em chestunnavu|kya kar rahe ho|kya kar raha hai)(?: jarvis)?$", "I'm good and ready, Boss. What should I do?"},
+            {"^(?:what(?:'s| is) your name|who are you|what are you)$|^(?:nuvvu evaru|nuvvevaru|nee peru enti|nee peru em ?iti|nee peru cheppu|tum kaun ho|aap kaun ho|tumhara naam kya hai|tera naam kya hai|aapka naam kya hai)$", "I'm Jarvis, your voice assistant on this phone, Boss. Say: what can you do."},
             {"^(?:you(?:'re| are) (?:awesome|amazing|the best|great|smart)|good job|well done|nice work|great job)(?: jarvis)?$", "Thank you, Boss."},
             {"^i(?:'m| am)\\s+(?:at\\s+the\\s+gym|working\\s+out|going\\s+for\\s+a\\s+(?:run|walk))$", "Have a good one, Boss. Say: start a stopwatch, or play workout music."}};
 

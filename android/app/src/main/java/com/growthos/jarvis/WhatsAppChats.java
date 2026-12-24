@@ -6,6 +6,7 @@ import android.graphics.Rect;
 import android.view.accessibility.AccessibilityNodeInfo;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
 /**
@@ -44,35 +45,39 @@ final class WhatsAppChats {
      * the confirmed words and arms {@link WhatsAppSender} to press Send, guarded so Send is pressed only while that same
      * chat is open. {@code done} hears true only when Send was pressed; false when anything did not fit (nothing sent).
      */
-    static void send(Context c, String pkg, String title, String text, Consumer<Boolean> done) {
+    static void send(Context c, String pkg, String title, String text, Consumer<Boolean> done) { send(c, pkg, title, text, () -> true, done); }
+
+    /** Like above; {@code wanted} is asked again before the words are typed, so a message cancelled meanwhile is not sent. */
+    static void send(Context c, String pkg, String title, String text, BooleanSupplier wanted, Consumer<Boolean> done) {
         inFront(c, pkg, ok -> {
-            if (!ok) { done.accept(false); return; }
+            if (!ok || !wanted.getAsBoolean()) { done.accept(false); return; }
             AccessibilityNodeInfo root = WhatsAppSender.controlRoot();
-            if (root != null && inChat(root, pkg, title)) { typeAndArm(pkg, title, text, done); return; } // already open
+            if (root != null && inChat(root, pkg, title)) { typeAndArm(pkg, title, text, wanted, done); return; } // already open
             WhatsAppSender.searchInApp(ChatNames.query(title), r -> {
                 if (!"searched".equals(r)) { done.accept(false); return; }
-                WhatsAppSender.main.postDelayed(() -> openRow(pkg, title, text, done, 0), RESULTS_MS);
+                WhatsAppSender.main.postDelayed(() -> openRow(pkg, title, text, wanted, done, 0), RESULTS_MS);
             });
         });
     }
 
-    private static void openRow(String pkg, String title, String text, Consumer<Boolean> done, int attempt) {
+    private static void openRow(String pkg, String title, String text, BooleanSupplier wanted, Consumer<Boolean> done, int attempt) {
         AccessibilityNodeInfo row = rowTitled(pkg, title);
         if (row == null) {
-            if (attempt == 0) WhatsAppSender.main.postDelayed(() -> openRow(pkg, title, text, done, 1), RESULTS_MS);
+            if (attempt == 0) WhatsAppSender.main.postDelayed(() -> openRow(pkg, title, text, wanted, done, 1), RESULTS_MS);
             else done.accept(false);
             return;
         }
         if (!WhatsAppSender.clickNode(row)) { done.accept(false); return; }
-        WhatsAppSender.main.postDelayed(() -> typeAndArm(pkg, title, text, done), CHAT_MS);
+        WhatsAppSender.main.postDelayed(() -> typeAndArm(pkg, title, text, wanted, done), CHAT_MS);
     }
 
-    private static void typeAndArm(String pkg, String title, String text, Consumer<Boolean> done) {
+    private static void typeAndArm(String pkg, String title, String text, BooleanSupplier wanted, Consumer<Boolean> done) {
+        if (!wanted.getAsBoolean()) { done.accept(false); return; }
         AccessibilityNodeInfo root = WhatsAppSender.controlRoot();
         if (root == null || !inChat(root, pkg, title)) { done.accept(false); return; } // some other chat opened: stop
         AccessibilityNodeInfo entry = first(root.findAccessibilityNodeInfosByViewId(pkg + ":id/entry"));
         if (entry == null || entry.isPassword() || !entry.isEditable()) { done.accept(false); return; }
-        WhatsAppSender.arm(pkg, text, done, r -> inChat(r, pkg, title));
+        WhatsAppSender.arm(pkg, text, done, r -> wanted.getAsBoolean() && inChat(r, pkg, title));
         if (!WhatsAppSender.setText(entry, text)) { WhatsAppSender.cancelArm(text); done.accept(false); }
     }
 
