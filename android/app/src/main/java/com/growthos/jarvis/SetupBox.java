@@ -54,6 +54,7 @@ final class SetupBox {
         field.setSingleLine(true);
         field.setInputType(InputType.TYPE_CLASS_TEXT | (secret ? InputType.TYPE_TEXT_VARIATION_PASSWORD : InputType.TYPE_TEXT_VARIATION_URI));
         field.setMinHeight(dp(48));
+        if (secret) field.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO); // the phone never offers to save the key as a password
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.topMargin = dp(8);
         list.addView(field, lp);

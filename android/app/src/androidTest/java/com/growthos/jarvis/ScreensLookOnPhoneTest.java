@@ -1,6 +1,5 @@
 package com.growthos.jarvis;
 
-import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
@@ -91,6 +90,27 @@ public class ScreensLookOnPhoneTest {
         return l == null || l.isEmpty() ? null : l.get(0);
     }
 
+    private interface Yes { boolean ok(); }
+
+    private static boolean soon(Yes y) {
+        for (int i = 0; i < 20; i++) { if (y.ok()) return true; SystemClock.sleep(400); }
+        return false;
+    }
+
+    /** What is on the screen, for the failure message. */
+    private static String seen() {
+        StringBuilder b = new StringBuilder();
+        list(ua().getRootInActiveWindow(), b);
+        return b.toString();
+    }
+
+    private static void list(AccessibilityNodeInfo n, StringBuilder b) {
+        if (n == null) return;
+        if (b.length() == 0) b.append(n.getPackageName()).append(": ");
+        if (n.getText() != null) b.append('[').append(n.getText()).append(n.isVisibleToUser() ? "] " : " (hidden)] ");
+        for (int i = 0; i < n.getChildCount(); i++) list(n.getChild(i), b);
+    }
+
     private static boolean tap(String button) {
         AccessibilityNodeInfo root = ua().getRootInActiveWindow();
         if (root == null) return false;
@@ -149,9 +169,9 @@ public class ScreensLookOnPhoneTest {
         SystemClock.sleep(1000);
         in.sendStringSync("not a key");
         shot("05-gemini-key-typed");
-        assertTrue("Save can be tapped with the keyboard open", tap("Save"));
+        assertTrue("Save can be tapped with the keyboard open: " + seen(), soon(() -> tap("Save")));
         shot("05b-gemini-key-wrong");
-        assertNotNull("the box stays open and says what is wrong", find("That isn't a whole Gemini key"));
+        assertTrue("the box stays open and says what is wrong: " + seen(), soon(() -> find("That isn't a whole Gemini key") != null));
         close(a);
         box("06-own-address", x -> AiSetupDialogs.askBaseUrl(x, base -> { }));
         box("07-own-address-key", x -> AiSetupDialogs.askKey(x, AiProvider.CUSTOM, "https://api.example.com/v1", () -> { }));
