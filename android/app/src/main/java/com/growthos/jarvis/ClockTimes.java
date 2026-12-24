@@ -15,10 +15,12 @@ import org.json.JSONObject;
 final class ClockTimes {
     /** "zone": the time zone its saved time was worked out in, so travel can keep the same local day. */
     static final String CLOCK = "clock", WEEKDAY = "weekday", ZONE = "zone";
+    /** The regular time that a ring moved "just this once" stands in for, so that one doesn't ring as well (see {@link ReminderMove}). */
+    static final String INSTEAD = "instead";
     private ClockTimes() { }
 
-    /** True for the repeats this handles ("daily", "weekly", "every:60" from {@link Intervals}, "monthly:5" and "yearly:03-12" from {@link MonthlyReminder}). */
-    static boolean repeats(String repeat) { return "daily".equals(repeat) || "weekly".equals(repeat) || Intervals.minutes(repeat) > 0 || MonthlyReminder.is(repeat); }
+    /** True for the repeats this handles ("daily", "weekly", "every:60" from {@link Intervals}, "monthly:5" and "yearly:03-12" from {@link MonthlyReminder}, "on:14" and others from {@link MoreRepeats}). */
+    static boolean repeats(String repeat) { return "daily".equals(repeat) || "weekly".equals(repeat) || Intervals.minutes(repeat) > 0 || MonthlyReminder.is(repeat) || MoreRepeats.is(repeat); }
 
     static boolean repeats(JSONObject r) { return r != null && repeats(r.optString("repeat", "none")); }
 
@@ -93,14 +95,23 @@ final class ClockTimes {
         try { r.put(ZONE, tz.getID()); } catch (Exception ex) { ErrorLog.ignored("ClockTimes.stamp", ex); }
     }
 
-    /** The item's next time strictly after `after`, from its clock time in the zone; -1 when it doesn't repeat. */
+    /** The item's next time strictly after `after`, stepping over the days {@link ReminderSkip} keeps quiet; -1 when it doesn't repeat. */
     static long nextFor(JSONObject r, long after, TimeZone tz) {
+        long at = regular(r, Math.max(after, r.optLong(INSTEAD)), tz);
+        for (java.time.LocalDate last; at > 0 && (last = ReminderSkip.quietUntil(r, ReminderSkip.date(at, tz))) != null; )
+            at = regular(r, last.plusDays(1).atStartOfDay(tz.toZoneId()).toInstant().toEpochMilli() - 1, tz);
+        return at;
+    }
+
+    /** Its next time from the repeat alone; -1 when it doesn't repeat. */
+    private static long regular(JSONObject r, long after, TimeZone tz) {
         if (!repeats(r)) return -1;
         int every = Intervals.minutes(r.optString("repeat"));
         if (every > 0) return Intervals.next(after, every, tz);
         ensure(r, tz);
         String clock = r.optString(CLOCK, null);
         if (!validClock(clock)) return -1;
+        if (MoreRepeats.is(r.optString("repeat"))) return MoreRepeats.next(r.optString("repeat"), clock, after, tz);
         if (MonthlyReminder.is(r.optString("repeat"))) return MonthlyReminder.next(r.optString("repeat"), clock, after, tz);
         return next(clock, "weekly".equals(r.optString("repeat")) ? r.optInt(WEEKDAY, 0) : 0, after, tz);
     }
@@ -115,6 +126,7 @@ final class ClockTimes {
         if (!repeats(r) || !validClock(r.optString(CLOCK, null))) return -1; // an interval has no clock time: it stays
         long old = r.optLong("at", 0);
         if (old <= now) return -1; // due or firing: it moves on when it fires
+        if (r.has(INSTEAD)) return -1; // moved just this once: its clock time is not this ring's
         long at = -1;
         String was = r.optString(ZONE, "");
         // A daily item already in its run (due within a day) takes its next clock time from now here: keeping the old
@@ -137,6 +149,7 @@ final class ClockTimes {
 
     /** Saves the item's next time, worked out in the zone. */
     static void place(JSONObject r, long at, TimeZone tz) {
+        r.remove(INSTEAD);
         try { r.put("at", at); if (repeats(r)) r.put(ZONE, tz.getID()); }
         catch (Exception ex) { ErrorLog.ignored("ClockTimes.place", ex); }
     }

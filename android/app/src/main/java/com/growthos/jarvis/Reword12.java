@@ -157,6 +157,7 @@ final class Reword12 {
         if (asked.isEmpty()) return c;
         BUSY.set(true);
         try {
+            if (c.type == VoiceCommand.Type.REMINDER_PLAN && MoreRepeats.is(c.target.replaceFirst(" .*", ""))) return c; // "the 2nd saturday of every month": read whole
             VoiceCommand v = better(asked, c, today);
             if (v == null || v.type == VoiceCommand.Type.UNKNOWN) return c;
             return telugu ? TeluguScript.ownWords(text, v) : hindi ? HindiScript.ownWords(text, v) : v;

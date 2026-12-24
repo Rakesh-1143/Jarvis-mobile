@@ -431,6 +431,7 @@ final class Reminders {
     /** {time in millis, repeat ("none", "daily", "weekly")} for a spec, the first time after now. */
     static long[] next(String spec, long now) {
         String[] p = spec.split(" ");
+        if (MoreRepeats.is(p[0])) return new long[]{MoreRepeats.next(p[0], p[1], now, java.util.TimeZone.getDefault()), 3};
         if (MonthlyReminder.is(p[0])) return new long[]{MonthlyReminder.next(p[0], p[1], now, java.util.TimeZone.getDefault()), 3};
         String[] hm = p[1].split(":");
         int h = Integer.parseInt(hm[0]), mi = Integer.parseInt(hm[1]);
@@ -487,7 +488,7 @@ final class Reminders {
     /** What a reminder with this spec is saved with as "repeat": "none", "daily", "weekly", "monthly:5", "yearly:03-12". */
     static String repeatOf(String spec) {
         String w = spec.substring(0, spec.indexOf(' '));
-        return MonthlyReminder.is(w) || w.equals("daily") ? w : w.startsWith("weekly:") ? "weekly" : "none";
+        return MonthlyReminder.is(w) || MoreRepeats.is(w) || w.equals("daily") ? w : w.startsWith("weekly:") ? "weekly" : "none";
     }
 
     static String repeatName(long r) { return r == 1 ? "daily" : r == 2 ? "weekly" : "none"; }
@@ -498,6 +499,7 @@ final class Reminders {
         String[] hm = p[1].split(":");
         String at = "at " + DailyBriefing.spokenTime(Integer.parseInt(hm[0]), Integer.parseInt(hm[1]));
         String w = p[0];
+        if (MoreRepeats.is(w)) return MoreRepeats.name(w) + " " + at + (MoreRepeats.counted(w) ? ", first " + when(next(spec, System.currentTimeMillis())[0], "none", System.currentTimeMillis()).replaceFirst(" at .*", "") : "");
         if (MonthlyReminder.is(w)) return MonthlyReminder.name(w) + " " + at;
         if (w.equals("tomorrow")) return "tomorrow " + at;
         if (w.startsWith("in:")) { int n = Integer.parseInt(w.substring(3)); return (n % 7 == 0 ? "in " + n / 7 + (n == 7 ? " week " : " weeks ") : "in " + n + " days ") + at; }
@@ -514,6 +516,7 @@ final class Reminders {
         Calendar n = Calendar.getInstance(); n.setTimeInMillis(now);
         String time = "at " + DailyBriefing.spokenTime(c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE));
         if (Intervals.minutes(repeat) > 0) return Intervals.name(Intervals.minutes(repeat)) + ", next " + when(at, "none", now);
+        if (MoreRepeats.is(repeat)) return MoreRepeats.name(repeat) + " " + time + (MoreRepeats.counted(repeat) ? ", next " + when(at, "none", now).replaceFirst(" at .*", "") : "");
         if (MonthlyReminder.is(repeat)) return MonthlyReminder.name(repeat) + " " + time;
         if ("daily".equals(repeat)) return "every day " + time;
         String day = DAYS[(c.get(Calendar.DAY_OF_WEEK) + 5) % 7];

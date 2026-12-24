@@ -83,7 +83,7 @@ final class OrganizerCommands {
                 for (int i = 0; i < Math.min(5, rs.size()); i++) {
                     org.json.JSONObject o = rs.get(i);
                     String what = DailyBriefing.KIND.equals(o.optString("kind")) ? "Your daily briefing" : WakeWordService.cap(o.optString("text"));
-                    b.append(what).append(", ").append(Reminders.when(o.optLong("at"), o.optString("repeat"), now)).append(". ");
+                    b.append(what).append(", ").append(Reminders.when(o.optLong(ClockTimes.INSTEAD, o.optLong("at")), o.optString("repeat"), now)).append(ReminderSkip.note(o, now, java.util.TimeZone.getDefault())).append(". ");
                 }
                 if (rs.size() > 5) b.append("And ").append(rs.size() - 5).append(" more.");
                 s.say(b.toString().trim(), s::endInteraction);
@@ -447,7 +447,7 @@ final class OrganizerCommands {
         s.say("Deleted the reminder to " + o.optString("text") + ", Boss.", s::endInteraction);
     }
 
-    private static boolean yes(List<String> said) {
+    static boolean yes(List<String> said) {
         for (String g : said) if (g != null && VoiceCommand.isYes(g)) return true;
         return false;
     }
