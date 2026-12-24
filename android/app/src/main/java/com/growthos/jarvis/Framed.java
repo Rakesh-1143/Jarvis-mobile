@@ -30,6 +30,8 @@ final class Framed {
     /** "raviki ammaki call cheyyi ani cheppu": to Ravi, about Amma. Janaki and Devaki are names of their own. */
     private static final Pattern TWO_KI = Pattern.compile("^(?!janaki|jaanaki|devaki)([a-z]{3,}?)(?:ki|ku)\\s+([a-z]{3,}?)\\s?(ki|ku)\\s+(.+?)\\s+ani\\s+" + TELL + "$");
 
+    private static final Pattern IN_LENGTH = Pattern.compile("\\bin (\\d+) (?:minutes|hours|seconds)\\b");
+
     /** The command read again as words for somebody, or null when it was read right. t is lower-case Latin. */
     static VoiceCommand fix(String t, VoiceCommand c) {
         if (c.target.startsWith("moto14:nag")) return null; // "remind me at 5 to pay until i do it"
@@ -45,6 +47,11 @@ final class Framed {
         if (c.type == VoiceCommand.Type.SEND_MESSAGE && (m = TWO_KI.matcher(t)).matches() && c.target.startsWith(m.group(1) + "k") && !Reword12.nobody(m.group(1)))
             return VoiceCommand.message(m.group(1), m.group(2) + " " + m.group(3) + " " + m.group(4));
         boolean inReminder = c.type == VoiceCommand.Type.REMINDER && c.message != null && NAME_TELL.matcher(c.message).matches() && t.startsWith(c.message);
+        if (c.type == VoiceCommand.Type.SEND_MESSAGE && c.message != null) { // "ravi ki 10 minutes tarvata vastunna ani pettu" was sent as "in 10 minutes vastunna"
+            Matcher in = IN_LENGTH.matcher(c.message), own;
+            if (in.find() && (own = Pattern.compile("\\b" + in.group(1) + "\\s+[a-z]+\\s+(?:ke baad|baad|mein|me|lo|tarvata|taruvata)\\b").matcher(t)).find())
+                return VoiceCommand.message(c.target, c.message.substring(0, in.start()) + own.group() + c.message.substring(in.end()));
+        }
         if (KEPT.contains(c.type) && !inReminder && !email) return null;
         for (Pattern p : new Pattern[]{SAYING, NAME_TELL, NAME_THAT}) {
             if (!(m = p.matcher(t)).matches()) continue;

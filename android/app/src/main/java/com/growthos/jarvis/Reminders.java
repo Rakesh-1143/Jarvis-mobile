@@ -206,6 +206,9 @@ final class Reminders {
             long other = clockAt(now, (h + 12) % 24, mi, 0);
             if (best <= now) best = clockAt(now, h, mi, 1);
             if (other <= now) other = clockAt(now, (h + 12) % 24, mi, 1);
+            // "12 30 ki lunch" said at 12:40: noon tomorrow, not half past midnight. Only in the evening does a bare 12 mean midnight.
+            Calendar c = Calendar.getInstance(); c.setTimeInMillis(now);
+            if (h % 12 == 0 && c.get(Calendar.HOUR_OF_DAY) < 18) { long noon = clockAt(now, 12, mi, 0); return noon > now ? noon : clockAt(now, 12, mi, 1); }
             return Math.min(best, other);
         }
         if (best > now) return best;

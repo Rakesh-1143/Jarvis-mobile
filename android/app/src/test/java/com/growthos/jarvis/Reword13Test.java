@@ -424,6 +424,7 @@ public class Reword13Test {
     @Test public void everyWeekAndLaterAreKept() {
         VoiceCommand c = VoiceCommand.parse("prathi somavaram 8 ki gym gurthu chey"); // was once, tonight
         assertEquals("weekly:1 08:00|gym", c.target + "|" + c.message);
+        for (int h = 1; h <= 12; h++) assertEquals(VoiceCommand.parse("remind me every friday at " + h + " to pay").target, VoiceCommand.parse("prathi shukravaram " + h + " ki rent kattali gurthu chey").target); // 6 and 7: evening in both
         c = VoiceCommand.parse("har mangalwar shaam 6 baje mandir jana hai yaad dilana");
         assertEquals("weekly:2 18:00|mandir jana hai", c.target + "|" + c.message);
         c = VoiceCommand.parse("prathi shanivaram ravi ki 5 ki call cheyali gurthu chey");
@@ -446,5 +447,19 @@ public class Reword13Test {
         assertEquals(VoiceCommand.Type.UNKNOWN, VoiceCommand.parse("ravi ki message pettu ani priya cheppindi").type); // sent "ani priya cheppindi"
         at("ravi ko bolo ravi ki email pampu", VoiceCommand.Type.SEND_MESSAGE, "ravi", "ravi ki email pampu"); // started an e-mail
         assertNull(AppMatcher.matchName("ravi friend", java.util.Collections.singletonList(new AppMatcher.App("Ravi", "1"))));
+    }
+
+    @Test public void noonAndTheirOwnWords() {
+        java.util.Calendar c = java.util.Calendar.getInstance(); c.set(2026, 11, 24, 12, 40, 0);
+        java.util.Calendar at = java.util.Calendar.getInstance(); at.setTimeInMillis(Reminders.todayAt("12:30", "12h", c.getTimeInMillis()));
+        assertEquals("25 12", at.get(java.util.Calendar.DAY_OF_MONTH) + " " + at.get(java.util.Calendar.HOUR_OF_DAY)); // was half past midnight
+        c.set(java.util.Calendar.HOUR_OF_DAY, 21);
+        at.setTimeInMillis(Reminders.todayAt("12:00", "12h", c.getTimeInMillis()));
+        assertEquals(0, at.get(java.util.Calendar.HOUR_OF_DAY));
+        at("ravi ki 10 minutes tarvata vastunna ani pettu", VoiceCommand.Type.SEND_MESSAGE, "ravi", "10 minutes tarvata vastunna");
+        at("ravi ki phone cheyamani cheppu", VoiceCommand.Type.SEND_MESSAGE, "ravi", "phone cheyi");
+        at("ravi ko hindi mein bolo", VoiceCommand.Type.SEND_MESSAGE, "ravi", ""); // sent "hindi mein"
+        at("kal subah 5 30 ka alarm", VoiceCommand.Type.ALARM, "05:30", "");
+        at("ravi ki vatsap lo hi pettu", VoiceCommand.Type.SEND_MESSAGE, "ravi", "hi");
     }
 }

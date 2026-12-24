@@ -8,6 +8,9 @@ final class Words13 {
 
     /** Read as something else before. */
     static final String[][] SURE = {
+            {"^([a-z]+)\\s?(?:ki|ku|ko)\\s+(?:hindi|telugu|english|tamil)\\s+(?:lo|mein|me)\\s+(?:" + SAY + ")$", "send a message to $1"},
+            {"^(?:naa|na|mere|meri)\\s+notes\\s+(?:teruvu|teruv|open " + DO + "|kholo|dikhao|chupinchu)$", "read my notes"},
+            {"^google\\s+maps\\s+(?:lo|mein|me|pe)\\s+(.+?)\\s+(?:pettu|chupinchu|dikhao|lagao)$", "navigate to $1"},
             {"^" + TO + "(?:.+?)\\s+(?:ani\\s+(?:" + SEND + "|" + SAY + ")\\s+(?:vaddu|oddu|kaadu)(?:\\s+(?:vaddu|oddu|kaadu))?|ani\\s+(?:kaadu|kadu))\\s+(.+?)\\s+ani\\s+(?:(?:message|msg)\\s+)?(?:" + SEND + "|" + SAY + ")$", "send $2 to $1"},
             {"^" + TO + "(?:batana|bolna)\\s+(?:hai|padega|tha)$", "send a message to $1"},
             {"^(?:vachina|missed|last\\s+vachina)\\s+(?:number|call)\\s?(?:ki|ku|ko)\\s+(?:tirigi\\s+|malli\\s+)?call\\s+" + DO + "$", "call back"},
@@ -108,6 +111,11 @@ final class Words13 {
     };
 
     static final String[][] SAID = {
+            {"^([a-z]+(?:\\s[a-z]+)?)\\s+(?:jaana hai|jana hai|vellali)\\s+(?:rasta|raasta|route|daari|dari)\\s+(?:batao|bata do|dikhao|cheppu|chupinchu)$", "navigate to $1"},
+            {"^(\\d+)\\s+(?:ni|ko)\\s+(\\d+)\\s+(?:ki|tho|se)\\s+(?:divide|bhaag)\\s+" + DO + "$", "$1 divided by $2"},
+            {"^(?:oka|ek|one)\\s+(dollar|euro|pound|dirham)\\s+(?:entha|enta|kitna|kitne)\\s+(?:rupayalu|rupees|rupaye|rupaya)(?:\\s+(?:hai|ka hai))?$", "1 $1 in rupees"},
+            {"^(?:naa|na|meri|mera)\\s+(car|bike|gaadi|gadi|scooty|train|seat|flat|room|bus)\\s+number\\s+(.+?)\\s+(?:gurth?u\\s+pettuko|yaad\\s+(?:rakho|rakhna|rakh lo))$", "remember my $1 number is $2"},
+            {"^(?:kal|repu)\\s+(?:subah|savere|udayam|morning)\\s+(\\d{1,2}[: ]\\d{2})\\s+(?:ka|baje|baje ka|ki|ku)\\s+alarm(?:\\s+(?:lagao|laga do|pettu|chahiye|kavali))?$", "set an alarm for $1 am"},
             {"^timer\\s+(\\d{1,3})\\s+(?:min|mins|minutes?|nimishalu|nimishala)(?:\\s?(?:ki|ku|ka|ke liye))?\\s+(?:pettu|set " + DO + "|lagao|laga do|" + DO + ")$", "set a timer for $1 minutes"},
             {"^(?:sani\\s+aadivaram|sani\\s+aadivaralu|sat\\s+sunday|saturday\\s+sunday|shani\\s+ravi|weekends?)\\s+(?:ko\\s+)?(\\d{1,2}(?:[: ]\\d{2})?)\\s+(?:ki|ku|baje|baje ka)\\s+alarm(?:\\s+(?:pettu|lagao|laga do))?$", "set an alarm for $1 am on weekends"},
             {"^(?:ek|oka)\\s+(?:ganta|ghante|ghanta|hour)(?:\\s+(?:ke liye|paatu|patu|varaku|sepu))?\\s+(?:phone\\s+)?silent\\s+(?:lo\\s+pettu|pe\\s+daalo|" + DO + ")$", "silent for 1 hour"},
