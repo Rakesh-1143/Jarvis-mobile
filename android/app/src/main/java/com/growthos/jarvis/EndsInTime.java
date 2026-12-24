@@ -34,7 +34,8 @@ final class EndsInTime {
     private static final Pattern END_EN = Pattern.compile("^(.+?)\\s+" + AT_EN + "$"), END_IN = Pattern.compile("^(.+?)\\s+" + AT_IN + "$"), START_IN = Pattern.compile("^" + AT_IN + "\\s+(.+)$");
     private static final Pattern END_REL = Pattern.compile("^(.+?)\\s+(?:(?:in|after)\\s+(\\d{1,3}|half an|an?)\\s+(minutes?|mins?|hours?|hrs?)|(\\d{1,3})\\s+(minutes?|minat|ghante|ghanta|hours?|nimishala|nimishalu|gantala|gantalu)\\s+(?:mein|me|baad|ke baad|lo|tarvata))$");
     private static final Pattern START_REL = Pattern.compile("^(\\d{1,3})\\s+(minutes?|minat|ghante|ghanta|hours?|nimishal|gantal|nimishala|nimishalu|gantala|gantalu)\\s*(?:mein|me|baad|ke baad|lo|tarvata)\\s+(.+)$");
-    private static final Pattern END_DAY = Pattern.compile("^(.+?)\\s+" + DAY_ONLY + "$"), START_DAY = Pattern.compile("^" + DAY_ONLY + "\\s+(.+)$");
+    private static final Pattern END_DAY = Pattern.compile("^(.+?)\\s+" + DAY_ONLY + "$"), START_DAY = Pattern.compile("^" + DAY_ONLY + "\\s+(.+)$"),
+            WEEK_FIRST = Pattern.compile("^((?:(?:next|this|coming|agle)\\s+)?(?:" + LaterDay.WEEK_WORDS + "))(?:\\s+" + PART + ")?(?:\\s+(?:ko|ki))?\\s+(.+)$"), WEEK_LAST = Pattern.compile("^(.+?)\\s+(" + LaterDay.WEEK_WORDS + ")(?:\\s+" + PART + ")?\\s+(?:ko|ki)$");
 
     /** Words that are whole without a time: a wish, a greeting, thanks. Nobody writes "happy birthday tomorrow at 9". */
     private static final Pattern WISH = Pattern.compile("^(?:(?:wish(?:ing)? you|have) (?:all )?)?(?:an? )?(?:very )?(?:"
@@ -69,6 +70,9 @@ final class EndsInTime {
         if ((m = START_IN.matcher(t)).matches() && wish(m.group(5))) return late(m.group(5), m.group(1), m.group(2), m.group(3), m.group(4));
         if ((m = END_DAY.matcher(t)).matches() && wish(m.group(1))) return new Late(m.group(1), null, m.group(3), true, m.group(2));
         if ((m = START_DAY.matcher(t)).matches() && wish(m.group(3))) return new Late(m.group(3), null, m.group(2), true, m.group(1));
+        // "priya ko sunday ko happy birthday bhejo": the words on their own are whole, the day is when.
+        if ((m = WEEK_FIRST.matcher(t)).matches() && wish(m.group(3))) return new Late(m.group(3), null, m.group(2), true, m.group(1));
+        if ((m = WEEK_LAST.matcher(t)).matches() && wish(m.group(1))) return new Late(m.group(1), null, m.group(3), true, m.group(2));
         return null;
     }
 
@@ -94,7 +98,7 @@ final class EndsInTime {
         final VoiceCommand often = repeatingFirst(heard, c);
         if (often != null) return new Asked(null) { @Override VoiceCommand done(String a) { return often; } };
         final Late l = find(c.message);
-        if (l == null) return null;
+        if (l == null) return ChangedMind.whenToSend(heard, c);
         // "ravi ki meeting 5 ki ani cheppu", "ask ravi to come at 5": the time is in what is said to Ravi.
         if (!l.wish && c.type == VoiceCommand.Type.SEND_MESSAGE && IN_WORDS.matcher(latin(heard).toLowerCase(Locale.ROOT).trim()).find()) return null;
         if (!l.wish && c.type == VoiceCommand.Type.SEND_MESSAGE && NEWS.matcher(l.words + " ").find()) return null;
@@ -169,7 +173,7 @@ final class EndsInTime {
     private static final String THEN = "later|then|tomorrow|tonight|today|schedule|kal|repu|baad|baad mein|tarvata|appudu|us time|tab|on (?:" + LaterDay.WEEK_WORDS + ")|(?:" + LaterDay.WEEK_WORDS + ")(?: ko| ki)?|the first one|on whatsapp";
     private static boolean means(String t, String words) { return t.matches("(?:.*\\s)?(?:" + words + ")(?:\\s.*)?"); }
 
-    private abstract static class Asked extends AskUnclear.Ask {
+    abstract static class Asked extends AskUnclear.Ask {
         Asked(String question) { super(question); }
         @Override String complete(String answer) { return null; }
     }

@@ -161,11 +161,16 @@ final class ReminderSkip {
         return at.isBefore(d[0]) && !date(ClockTimes.nextFor(r, from, tz), tz).isAfter(d[1]);
     }
 
+    /** No quiet days any more. A ring moved "just this once" still comes: working out the next one would drop it. */
+    static void unskip(JSONObject o, long now, TimeZone tz) {
+        o.remove(SKIP);
+        if (!o.has(ClockTimes.INSTEAD) || o.optLong("at") <= now) ClockTimes.place(o, ClockTimes.nextFor(o, now, tz), tz);
+    }
+
     private static String resume(WakeWordService s, List<JSONObject> hits, boolean all, long now, TimeZone tz) throws JSONException {
         int n = 0;
         for (JSONObject o : hits) if (o.has(SKIP)) {
-            o.remove(SKIP);
-            ClockTimes.place(o, ClockTimes.nextFor(o, now, tz), tz);
+            unskip(o, now, tz);
             AutomationStore.put(s, o);
             n++;
         }

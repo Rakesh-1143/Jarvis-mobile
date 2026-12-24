@@ -114,7 +114,7 @@ final class Reword13 {
     static java.util.List<String> jobs(String text) {
         String t = Reword12.plain(text);
         Matcher m = TWO_PEOPLE.matcher(t);
-        return m.matches() && message(m.group(1)) && message(m.group(2)) ? java.util.Arrays.asList(m.group(1), m.group(2)) : null;
+        return m.matches() && message(m.group(1)) && message(m.group(2)) ? java.util.Arrays.asList(m.group(1), m.group(2)) : ChangedMind.both(t);
     }
 
     /** "wifi off chesi bluetooth on chey", when the other rules found one job only; null when it is one. */

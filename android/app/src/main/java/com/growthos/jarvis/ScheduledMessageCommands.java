@@ -39,10 +39,11 @@ final class ScheduledMessageCommands {
             s.say("Boss, you already have " + ScheduledMessages.MAX_PENDING + " scheduled messages. Cancel one first.", s::endInteraction);
             return;
         }
-        c.when = ScheduledMessages.forWish(c.when, c.message);
+        c.when = ChangedMind.forWish(ScheduledMessages.forWish(c.when, c.message), c.message, heard);
         long now = System.currentTimeMillis();
         // A repeating one ("every day at 9") always has a next time within a week.
         String problem = RepeatingMessages.isRepeat(c.when) ? null : ScheduledMessages.problem(ScheduledMessages.at(c.when, now), now);
+        if ("soon".equals(problem) && ScheduledMessages.at(c.when, now) < now) { s.remember(heard, "send later: that time is over"); s.say("Boss, that time is already over. Nothing was scheduled.", s::endInteraction); return; }
         if ("soon".equals(problem)) { s.say("Boss, that's less than a minute away. Say: send a message to " + c.target + ", to send it now.", s::endInteraction); return; }
         if ("far".equals(problem)) { s.say("Boss, I can schedule messages up to a year ahead.", s::endInteraction); return; }
 
