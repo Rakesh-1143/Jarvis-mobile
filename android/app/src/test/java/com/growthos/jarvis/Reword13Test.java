@@ -378,4 +378,23 @@ public class Reword13Test {
         at("bluetooth lo car connect chey", VoiceCommand.Type.CONNECT, "bluetooth", "car");
         at("wake me by 6", VoiceCommand.Type.ALARM, "06:00", "");
     }
+
+    @Test public void heardWrongOrNotWanted() {
+        at("call cheyyaku ravi ki", VoiceCommand.Type.CANCEL, "", "");
+        for (String[] sp : Everyday.messageSplits("message pampesava ravi ki")) assertNull(sp[0]);
+        for (String[] sp : Everyday.messageSplits("message ravi and call suresh")) assertNull(sp[0]);
+        at("wife off karo", VoiceCommand.Type.TOGGLE, "wifi", "off");
+        at("remainder set chey 5 pm call ravi", VoiceCommand.Type.REMINDER, "17:00", "call ravi");
+        at("youtube lo cooking videos", VoiceCommand.Type.SEARCH, "youtube", "cooking videos");
+    }
+
+    @Test public void askedAfterTheVerb() {
+        for (String say : new String[]{"call ayyinda ravi ki", "phone chesada ravi", "message pettava ravi ki"}) assertEquals(say, VoiceCommand.Type.UNKNOWN, VoiceCommand.parse(say).type);
+        at("message chaduvu ravi di", VoiceCommand.Type.MESSAGES_FROM, "ravi", "");
+        at("call ravi vaddu suresh ki chey", VoiceCommand.Type.CALL, "suresh", "");
+        at("send hi to ravi no wait to suresh", VoiceCommand.Type.SEND_MESSAGE, "suresh", "hi");
+        at("open youtube no spotify", VoiceCommand.Type.OPEN_APP, "spotify", "");
+        at("ravi ko abhi nahi raat ko call karna", VoiceCommand.Type.REMINDER, "21:00", "call ravi");
+        at("open chey whatsapp", VoiceCommand.Type.OPEN_APP, "whatsapp", "");
+    }
 }
