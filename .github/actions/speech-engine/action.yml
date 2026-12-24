@@ -28,8 +28,10 @@ runs:
         grep Revision "$ANDROID_NDK_HOME/source.properties"
         S="$GITHUB_WORKSPACE/android/speech-engine"; O="$S/libs/$ABI"
         mkdir -p "$RUNNER_TEMP/speech" "$O" && cd "$RUNNER_TEMP/speech"
-        "$S/build-onnxruntime.sh" "$ABI" "$O"
-        "$S/build-sherpa.sh" "$ABI" "$O" "$O"
+        # Maven Central sometimes answers "429 Too Many Requests": wait and go on from where the build stopped.
+        again() { for i in 1 2 3 4; do "$@" && return 0; echo "Attempt $i failed"; [ "$i" = 4 ] || sleep $((i * 60)); done; return 1; }
+        again "$S/build-onnxruntime.sh" "$ABI" "$O"
+        again "$S/build-sherpa.sh" "$ABI" "$O" "$O"
         cd / && rm -rf "$RUNNER_TEMP/speech"
     - if: steps.cache.outputs.cache-hit != 'true'
       uses: actions/cache/save@v4
