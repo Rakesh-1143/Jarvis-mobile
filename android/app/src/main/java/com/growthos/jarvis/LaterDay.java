@@ -23,7 +23,7 @@ final class LaterDay {
     private LaterDay() { }
 
     private static final String[] MONTHS = {"january|jan|janvari|janavari|janwari", "february|feb|farvari|pharvari|phibravari|februvari", "march|mar|maarch|marchi", "april|apr|aprail|aprel", "may|mai",
-            "june|jun|joon", "july|jul|julai|joolai", "august|aug|agast|agastu|agasth", "september|sept|sep|sitambar|septembar", "october|oct|aktubar|aktoobar|oktobar", "november|nov|navambar|navembar", "december|dec|disambar|disembar|dicember|dishambar"};
+            "june|jun|joon", "july|jul|julai|joolai", "august|aug|agast|agastu|agasth", "september|sept|sep|sita[mn]bar|septembar", "october|oct|aktubar|aktoobar|oktobar", "november|nov|nava[mn]bar|nave[mn]bar", "december|dec|disa[mn]bar|dise[mn]bar|dicember|dishambar"};
     static final String MONTH_WORDS = String.join("|", MONTHS);
     private static final String MONTH = "(" + MONTH_WORDS + ")";
     private static final String NTH = "(\\d{1,2})(?:\\s?(?:st|nd|rd|th))?";
@@ -39,7 +39,8 @@ final class LaterDay {
 
     /** Named groups: which of the wordings it is. The words around the day ("on", "ko") go with it. */
     private static final Pattern DAY = Pattern.compile("(?<![a-z\\d])(?:"
-            + "(?<dm>(?:on\\s+)?(?:the\\s+)?" + NTH + "\\s+(?:of\\s+)?" + MONTH + YEAR + KO + ")"
+            + "(?<nm>(?:on\\s+)?(?:next month|agle mahine|agle mahine ki|vachh?e nela|vacche nela)\\s+(?:on\\s+)?(?:the\\s+)?" + NTH + "(?:\\s+(?:taa?reekh|taa?rikh|tarikhu|taareekhu|tedee|tedi|thedi|date))?" + KO + "|(?:on\\s+)?(?:the\\s+)?" + NTH + "\\s+(?:of\\s+)?next month)"
+            + "|(?<dm>(?:on\\s+)?(?:the\\s+)?" + NTH + "\\s+(?:of\\s+)?" + MONTH + YEAR + KO + ")"
             + "|(?<md>(?:on\\s+)?" + MONTH + "\\s+(?:the\\s+)?" + NTH + "(?!\\s*(?::|am\\b|pm\\b|baje\\b))" + YEAR + KO + ")"
             + "|(?<first>(?:on\\s+)?" + MONTH + "\\s+(?:first|okati)" + KO + ")"
             + "|(?<nth>(?:on\\s+)?(?:the\\s+)?(?:(\\d{1,2})\\s?(?:st|nd|rd|th)|(\\d{1,2})\\s+(?:taa?reekh|taa?rikh|tarikhu|taareekhu|tedee|tedi|thedi|date))" + KO + ")"
@@ -93,6 +94,12 @@ final class LaterDay {
             if (!n.find()) return null;
             int days = count(n.group(1)) * (n.group(2).matches("w.*|h.*|v.*") ? 7 : 1);
             return days < 1 ? null : new Day(s, e, today.plusDays(days), null, false);
+        }
+        if (m.group("nm") != null) {
+            Matcher n = Pattern.compile("\\d{1,2}").matcher(w);
+            LocalDate next = today.withDayOfMonth(1).plusMonths(1);
+            int d = n.find() ? Integer.parseInt(n.group()) : 0;
+            return d < 1 ? null : d > next.lengthOfMonth() ? new Day(s, e, null, "Next month has no day " + d + ", Boss. Which day should it be?", false) : new Day(s, e, next.withDayOfMonth(d), null, false);
         }
         Matcher num = Pattern.compile("(?<!\\d)(\\d{1,2})(?!\\d)").matcher(w);
         int day = num.find() ? Integer.parseInt(num.group(1)) : 1, month = 0, year = 0;

@@ -112,4 +112,34 @@ public class Reword13Test {
         is("naa bike number enti", VoiceCommand.Type.RECALL, "bike number", null);
         is("10 nimishallo gas off cheyyamani gurthu chey", VoiceCommand.Type.REMINDER, "+600", null);
     }
+
+    @Test public void theTimeIsNotLost() {
+        assertEquals("send happy birthday to ravi tomorrow", Reword13.asks("wish ravi happy birthday tomorrow")); // then asks the time
+        VoiceCommand v = VoiceCommand.parse("message ravi on sunday morning that we will meet");
+        assertTrue(v.when, v.when.startsWith("date:") || v.when.startsWith("today") || v.when.startsWith("tomorrow"));
+        assertEquals("we will meet", v.message);
+        assertEquals(java.time.DayOfWeek.SUNDAY, java.time.Instant.ofEpochMilli(ScheduledMessages.at(v.when, System.currentTimeMillis())).atZone(java.time.ZoneId.systemDefault()).getDayOfWeek());
+        is("remind me tomorrow morning 7 to call plumber", VoiceCommand.Type.REMINDER_PLAN, "tomorrow 07:00", "call plumber");
+        is("roju ratri 9 ki mandulu vesukovali ani gurthu chey", VoiceCommand.Type.REMINDER_PLAN, "daily 21:00", "mandulu vesukovali");
+        is("రోజూ రాత్రి తొమ్మిది గంటలకు మందులు వేసుకోవాలని గుర్తు చెయ్యి", VoiceCommand.Type.REMINDER_PLAN, "daily 21:00", null);
+        is("సాయంత్రం ఆరు గంటలకు పాలు తేవాలని గుర్తు చెయ్యి", VoiceCommand.Type.REMINDER, "18:00", "పాలు తేవాలని");
+        is("పొద్దున్నే ఐదున్నరకి అలారం పెట్టు", VoiceCommand.Type.ALARM, "05:30", null);
+        is("ravi ko shaam 5 baje bolna meeting cancel hai", VoiceCommand.Type.SEND_LATER, "ravi", "meeting cancel hai");
+        is("ratri 10 ki silent lo pettu", VoiceCommand.Type.AUTOMATION_SAVE, "once:at:22:00", null);
+    }
+
+    @Test public void amountsAndQuestions() {
+        is("పెట్రోల్ కి ఐదు వందలు ఖర్చు అయ్యింది", VoiceCommand.Type.EXPENSE_ADD, "500", "petrol");
+        is("पेट्रोल पर पांच सौ खर्च हुए", VoiceCommand.Type.EXPENSE_ADD, "500", "petrol");
+        assertNull(Reword13.numbers("do sau pachas"));
+        is("रवि से पूछो कहां हो", VoiceCommand.Type.SEND_MESSAGE, "ravi", "कहां हो");
+        is("ravini ekkada unnavo adugu", VoiceCommand.Type.SEND_MESSAGE, "ravi", "ekkada unnavo");
+    }
+
+    @Test public void indianEnglish() {
+        is("drop ravi a message saying i am leaving", VoiceCommand.Type.SEND_MESSAGE, "ravi", "i am leaving");
+        is("close the wifi", VoiceCommand.Type.TOGGLE, "wifi", "off");
+        is("play one good song", VoiceCommand.Type.MEDIA, "play", null);
+        is("i have to give ravi 500", VoiceCommand.Type.INFO, "moto14:life", "owed|borrowed|ravi|500.0");
+    }
 }

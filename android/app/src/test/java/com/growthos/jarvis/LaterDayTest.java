@@ -100,4 +100,10 @@ public class LaterDayTest {
         c = new VoiceCommand(VoiceCommand.Type.SEND_MESSAGE, "ravi", "happy birthday on 28 december");
         assertEquals("What time on Monday, 28 December, Boss?", EndsInTime.ask("send ravi happy birthday on 28 december", c, LocalDate.of(2026, 12, 23)).question);
     }
+
+    @Test public void nextMonth() {
+        assertEquals("date:01-05 09:00", read("next month 5th ki rent kattali gurthu chey").target);
+        assertEquals("date:01-05 09:00", read("agle mahine 5 tareekh ko rent dena yaad dilana").target);
+        assertTrue(LaterDay.find("next month 31st", LocalDate.of(2027, 1, 5), 0).problem.contains("no day 31"));
+    }
 }

@@ -216,7 +216,8 @@ final class Reword12 {
     }
 
     private static VoiceCommand known(String said) {
-        VoiceCommand v = VoiceCommand.parse(said);
+        VoiceCommand v = VoiceCommand.parse(said), dated = LaterDay.read(said, v, java.time.LocalDateTime.now());
+        if (dated != null) return dated; // "on sunday at 8 am" was read as the next 8 am
         return v.type == VoiceCommand.Type.UNKNOWN ? null : withBaje(said, v);
     }
 
@@ -260,6 +261,8 @@ final class Reword12 {
     private static final Pattern LATER_NAME = Pattern.compile("^" + TO + WHEN + "\\s+(?:message|msg)\\s+" + SEND + "\\s+(?:ki\\s+)?(.+?)(?:\\s+ani)?$");
     /** "ravi ko 9 baje good morning bhejna"; other words keep the time ("ravi ki 9 ki meeting undi ani pampu"). */
     private static final Pattern LATER_WISH = Pattern.compile("^(?:(kal|repu|aaj|ivala)\\s+)?(?!(?:kal|repu|aaj|ivala|subah|udayam|raat|ratri|shaam|sayantram)\\s)" + TO + WHEN + "\\s+(.+?)\\s+(?:ani\\s+)?(?:(?:message|msg)\\s+)?" + SEND + "$");
+    /** "ravi ko shaam 5 baje bolna meeting cancel hai". */
+    private static final Pattern LATER_TELL = Pattern.compile("^(?!(?:kal|repu|aaj|ivala|subah|udayam|raat|ratri|shaam|sayantram)\\s)" + TO + WHEN + "\\s+(?:bolna|bol dena|bata dena|batana)\\s+(?:ki\\s+)?(.+)$");
     private static final Pattern LATER_MSG = Pattern.compile("^" + WHEN + "\\s+" + TO + "(?:whatsapp\\s+(?:pe\\s+|par\\s+|lo\\s+)?)?(?:message|msg|whatsapp)\\s+" + SEND + "\\s+(?:ki\\s+)?(.+?)(?:\\s+ani)?$");
     private static final Pattern LATER_LAST = Pattern.compile("^" + TO + "(.+?)\\s+(?:" + SEND_HI + "|pampu|pampinchu|pampandi)\\s+" + WHEN + "$"); // "ravi ko good night bhejo raat 10 baje"
     private static final Pattern LATER_FIRST = Pattern.compile("^" + WHEN + "\\s+" + TO + "(.+?)\\s+" + SEND + "$");
@@ -274,12 +277,13 @@ final class Reword12 {
         String who, at, words;
         if ((m = LATER_NAME.matcher(t)).matches()) { who = m.group(1); at = when(m.group(2)); words = m.group(3); }
         else if ((m = LATER_WISH.matcher(t)).matches() && EndsInTime.wish(m.group(4))) { who = m.group(2); at = when(m.group(1) == null ? m.group(3) : m.group(1) + " " + m.group(3)); words = m.group(4); }
+        else if ((m = LATER_TELL.matcher(t)).matches()) { who = m.group(1); at = when(m.group(2)); words = m.group(3); }
         else if ((m = LATER_MSG.matcher(t)).matches()) { at = when(m.group(1)); who = m.group(2); words = m.group(3); }
         else if ((m = LATER_MSG_ALL.matcher(t)).matches() || (m = LATER_FIRST_ALL.matcher(t)).matches()) { at = when(m.group(1)); who = m.group(2); words = m.group(3); }
         else if ((m = LATER_LAST.matcher(t)).matches()) { who = m.group(1); words = m.group(2); at = when(m.group(3)); }
         else if ((m = LATER_FIRST.matcher(t)).matches()) { at = when(m.group(1)); who = m.group(2); words = m.group(3); }
         else return null;
-        if (at == null || NOBODY.matcher(who).matches() || words.matches("(?:message|msg|whatsapp|sms|photo|location|(?:na|naa|meri|my) location|\\d+.*)")) return null;
+        if (at == null || NOBODY.matcher(who).matches() || words.matches("(?:alarm|timer|reminder|message|msg|whatsapp|sms|photo|location|(?:na|naa|meri|my) location|\\d+.*)")) return null;
         return "schedule a message to " + who + " " + at + " saying " + words;
     }
 

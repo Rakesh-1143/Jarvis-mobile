@@ -21,6 +21,8 @@ final class HindiScript {
     private static final Map<String, String> WORDS = new HashMap<>();
     private static void w(String latin, String... deva) { for (String d : deva) WORDS.put(java.text.Normalizer.normalize(d, java.text.Normalizer.Form.NFC), latin); }
     static {
+        w("pucho", "पूछो", "पुछो"); w("hua", "हुआ"); w("paas", "पास"); w("pump", "पंप", "पम्प");
+        w("21", "इक्कीस"); w("22", "बाईस", "बाइस"); w("23", "तेईस", "तेइस"); w("24", "चौबीस"); w("25", "पच्चीस"); w("26", "छब्बीस"); w("27", "सत्ताईस", "सत्ताइस"); w("28", "अट्ठाईस", "अठाईस", "अट्ठाइस"); w("29", "उनतीस"); w("31", "इकतीस", "इकत्तीस");
         // English words written in Devanagari
         w("call", "कॉल", "काल", "कोल"); w("phone", "फोन", "फ़ोन"); w("message", "मैसेज", "मेसेज", "मेसिज"); w("msg", "एमएसजी");
         w("wifi", "वाईफाई", "वाई-फाई", "वायफाय", "वाइफाइ", "वाईफ़ाई", "वाई", "वाइफाई"); w("bluetooth", "ब्लूटूथ", "ब्लुटूथ", "ब्लूटुथ");
