@@ -424,6 +424,7 @@ public class Reword13Test {
     @Test public void everyWeekAndLaterAreKept() {
         VoiceCommand c = VoiceCommand.parse("prathi somavaram 8 ki gym gurthu chey"); // was once, tonight
         assertEquals("weekly:1 08:00|gym", c.target + "|" + c.message);
+        for (int h = 1; h <= 12; h++) assertEquals(VoiceCommand.parse("remind me every friday at " + h + " to pay").target, VoiceCommand.parse("prathi shukravaram " + h + " ki rent kattali gurthu chey").target); // 6 and 7: evening in both
         c = VoiceCommand.parse("har mangalwar shaam 6 baje mandir jana hai yaad dilana");
         assertEquals("weekly:2 18:00|mandir jana hai", c.target + "|" + c.message);
         c = VoiceCommand.parse("prathi shanivaram ravi ki 5 ki call cheyali gurthu chey");

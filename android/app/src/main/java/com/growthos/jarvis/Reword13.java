@@ -480,7 +480,7 @@ final class Reword13 {
         if (on != null) week = EVERY_WEEK.matcher(t.replaceFirst("^(\\S+\\s+\\S+)\\s+(?!\\d)(?!(?:ko|roju|naadu)\\s)(?!(?:subah|savere|udayam|poddunn[ae]|dopahar|madhyahnam|shaam|sham|saayantram|sayantram|raat|raatri|ratri)\\s)(.+?)\\s+((?:(?:subah|savere|udayam|poddunn[ae]|dopahar|madhyahnam|shaam|sham|saayantram|sayantram|raat|raatri|ratri)\\s+(?:ko\\s+)?)?\\d{1,2}(?:[: ]\\d{2})?\\s+(?:ki|ku|baje|gantalaku|gantalaki))\\s+(.+)$", "$1 $3 $2 $4")); // "... ravi ki 5 ki call cheyali"
         if (on != null && week.matches() && (r = EVERY_REMIND.matcher("roz " + week.group(2))).matches()) { // "prathi somavaram 8 ki gym gurthu chey" was once, tonight
             String n = numbers(r.group(1)), at = Reword12.when(n == null ? r.group(1) : n);
-            if (at != null && at.matches("at \\d{1,2}(?::\\d{2})?")) { int h = Integer.parseInt(at.substring(3).split(":")[0]); at += h >= 6 && h <= 11 ? " am" : " pm"; }
+            if (at != null && at.matches("at \\d{1,2}(?::\\d{2})?")) { int h = Integer.parseInt(at.substring(3).split(":")[0]); at += h >= 8 && h <= 11 ? " am" : " pm"; }
             return at == null ? null : "remind me every " + on.name().toLowerCase(Locale.ROOT) + " " + at.replaceFirst("^tomorrow ", "") + " to " + r.group(2);
         }
         if (r.matches()) { String n = numbers(r.group(1)), at = Reword12.when(n == null ? r.group(1) : n); return at == null || at.startsWith("tomorrow") ? null : "remind me every day " + at + " to " + r.group(2); }
