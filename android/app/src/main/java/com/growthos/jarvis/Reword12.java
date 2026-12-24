@@ -157,6 +157,9 @@ final class Reword12 {
         if (asked.isEmpty()) return c;
         BUSY.set(true);
         try {
+            String repeat = ChangedMind.reminder(asked); // "naku roju 7 ki yoga gurthu chey", "the daily standup tomorrow at 10"
+            VoiceCommand often = repeat == null ? ChangedMind.repeats(asked) : fixedReminder(asked, repeat, today);
+            if (often != null) return telugu ? TeluguScript.ownWords(text, often) : hindi ? HindiScript.ownWords(text, often) : often;
             VoiceCommand v = Framed.fix(asked, c);
             if (v == null && c.type == VoiceCommand.Type.REMINDER_PLAN && MoreRepeats.is(c.target.replaceFirst(" .*", ""))) return c; // "the 2nd saturday of every month": read whole
             String hours = v == null ? Reword13.joinedHours(asked) : asked; // "ratri tommidintiki mandulu gurthu chey"
@@ -177,6 +180,18 @@ final class Reword12 {
         } finally {
             BUSY.set(false);
         }
+    }
+
+    private static VoiceCommand fixedReminder(String asked, String said, LocalDate today) {
+        VoiceCommand whole = ChangedMind.repeats(said);
+        if (whole != null) return whole;
+        VoiceCommand r = VoiceCommand.parse(said), b = better(said, r, today), v = b != null ? b : r;
+        if (v.type != VoiceCommand.Type.REMINDER && v.type != VoiceCommand.Type.REMINDER_PLAN) return null;
+        String task = ChangedMind.task(asked);
+        if (task == null) return v;
+        VoiceCommand own = new VoiceCommand(v.type, v.target, task);
+        own.when = v.when;
+        return own;
     }
 
     private static final ThreadLocal<Boolean> DEEP = ThreadLocal.withInitial(() -> false);

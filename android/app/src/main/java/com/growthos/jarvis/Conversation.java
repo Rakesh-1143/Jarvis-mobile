@@ -86,7 +86,7 @@ final class Conversation {
             List<String> routine = g == null ? null : Routines.find(s, g);
             if (routine != null && !routine.isEmpty()) { s.session.touch(SystemClock.elapsedRealtime()); s.commands.runRoutine(g, routine, guesses); return; }
         }
-        text = Reword13.asks(Reword13.callAndTell(text));
+        text = Reword13.asks(Reword13.callAndTell(ChangedMind.fix(text, n -> Contacts.allowed(s) && isContact(n))));
         VoiceCommand c = VoiceCommand.parse(text);
         // "tell ravi amma ki call chey" is a message to Ravi, never a call.
         if (Contacts.allowed(s)) {
@@ -125,7 +125,7 @@ final class Conversation {
             final String top = text;
             for (String g : guesses) {
                 if (g == null || !g.equals(top) && !VoiceCommand.closeGuess(top, g)) continue; // a far-off guess ("skip") must not win
-                VoiceCommand gc = VoiceCommand.parse(g);
+                VoiceCommand gc = VoiceCommand.parse(ChangedMind.fix(g, n -> Contacts.allowed(s) && isContact(n))); // "call rahul later" stays for later
                 if (gc.type == VoiceCommand.Type.OPEN_APP && AppMatcher.match(gc.target, apps) != null) { c = gc; text = g; break; }
                 if (c.type == VoiceCommand.Type.UNKNOWN && gc.type != VoiceCommand.Type.UNKNOWN) { c = gc; text = g; }
             }

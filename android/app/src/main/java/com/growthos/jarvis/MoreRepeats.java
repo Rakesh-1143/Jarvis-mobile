@@ -37,21 +37,21 @@ final class MoreRepeats {
     private static final String KO = "(?: (?:ko|ki|ku|na|nadu|mein|me|lo|pe)\\b)?";
     private static final String NUM = "(\\d{1,3}|do|teen|chaar|char|paanch|panch|chhe|cheh|rendu|moodu|mudu|nalugu|aidu|aaru|other|alternate|second|2nd)";
     private static final String UNIT = "(days?|weeks?|months?|din|dino|dinon|hafte|hafton|mahine|mahino|mahinon|maheene|rojulaki|rojulaku|rojulu|vaaraalaki|vaaralaki|varalaki|varalaku|nelalaki|nelalaku|nelalu)";
-    private static final Pattern MAYBE = Pattern.compile("every|each|week|alternat|fortnight|quarter|half|month|except|\\broz|tappa|\\bhar\\b|prati|chhod|vidichi|vadili|days\\b| and | aur | mariyu ");
+    private static final Pattern MAYBE = Pattern.compile("every|each|week|alternat|fortnight|quarter|half|month|except|\\broz|tappa|\\bhar\\b|prati|chhod|vidichi|vadili|days\\b| and | aur | mariyu |" + "(?:monday|somvaa?r|somavaa?ram) (?:to|through|till|se|nunchi|nundi) |" + ANY_DAY + ",? " + ANY_DAY);
 
-    private static final Pattern WEEKDAYS = Pattern.compile("\\b(?:(?:on |every |each |har |prati )?weekdays?|(?:on |every |each )(?:working|week) days?|(?:from |every )?(?:monday|somvar) (?:to|through|till|se) (?:friday|shukravar)(?: tak)?)\\b" + KO);
+    private static final Pattern WEEKDAYS = Pattern.compile("\\b(?:(?:on |every |each |har |prati )weekdays?|weekdays|weekday(?= (?:at|to|about|\\d)\\b| ?$)|(?:on |every |each )(?:working|week) days?|(?:from |every )?(?:monday|somvaa?r|somavaa?ram) (?:to|through|till|se|nunchi|nundi) (?:friday|shukravaa?r|s?h?ukravaa?ram)(?: (?:tak|varaku))?)\\b" + KO);
     private static final Pattern WEEKENDS = Pattern.compile("\\b(?:on |every |each |har |prati )(?:the )?weekends?\\b" + KO);
     private static final String DAYS_LIST = ANY_DAY + "(?:(?:,? (?:and|aur|mariyu) |, ?| )" + ANY_DAY + ")*";
     /** "every day except Sunday", "Sunday chhod ke roz". */
     private static final Pattern BUT = Pattern.compile("\\b(?:except|but not|other than|apart from)(?: on| for)? (" + DAYS_LIST + ")\\b|\\b(" + DAYS_LIST + ")(?: ko| ki)? (?:chhod ?(?:ke|kar)|tappa)\\b");
     private static final Pattern MOST_DAYS = Pattern.compile("\\b(?:(every ?day|daily|each day|roz|rozana|har din|har roz|prati roju|roju)|(?:on )?(?:every |each )?(?:weekdays?|working days?))\\b");
-    private static final Pattern SIX_DAYS = Pattern.compile("\\b(?:from |every )?monday (?:to|through|till) saturday\\b");
+    private static final Pattern SIX_DAYS = Pattern.compile("\\b(?:from |every )?(?:monday|somvaa?r|somavaa?ram) (?:to|through|till|se|nunchi|nundi) (?:saturday|shanivaa?r|s?h?anivaa?ram)(?: (?:tak|varaku))?\\b");
     private static final Pattern DAY_LIST = Pattern.compile("\\b(?:on (?=every |each ))?(?:(every|each|har|prati|on) )?(" + ANY_DAY + "(?:(?:,? (?:and|aur|mariyu|&) |, ?| )(?:(?:on|every|har|prati) )?" + ANY_DAY + ")+)\\b" + KO);
     private static final String NTH = "(?:1st|first|2nd|second|3rd|third|4th|fourth|last)";
     private static final Pattern NTH_DAY = Pattern.compile("\\b(?:on |every |each |har )?(?:the )?(" + NTH + "(?:(?:,? and |, ?| )(?:the )?" + NTH + ")*) (" + ANY_DAY + ")(?: (?:of|in) (?:every|each|the) month| every month)?\\b");
     private static final Pattern EVERY = Pattern.compile("\\b(?:every|each|har|prati|once in|once every) (?:the )?" + NUM + "(?:st|nd|rd|th)? " + UNIT + "\\b(?: (?:mein|me|main|ko|baad|once|okasari)\\b)*");
     private static final Pattern ALTERNATE_DAY = Pattern.compile("\\b(?:on )?alternate days?\\b|\\bek din chhod ?(?:ke|kar)(?: ek din)?\\b|\\bhar (?:doosre|dusre) din\\b|\\broju (?:vidichi|marchi|vadili) roju\\b");
-    private static final Pattern NAMED = Pattern.compile("\\b(?:every (fortnight|quarter|half year)|(fortnightly|quarterly|half ?yearly))\\b");
+    private static final Pattern NAMED = Pattern.compile("\\b(?:every (fortnight|quarter|half year)|(fortnightly|quarterly|half ?yearly)(?= (?:at|to|about|on|in|from|starting|\\d)\\b| ?$))\\b");
     /** "every other Monday", "every alternate Saturday". */
     private static final Pattern OTHER_DAY = Pattern.compile("\\bevery (?:other|alternate) (" + ANY_DAY + ")\\b");
     private static final Pattern START = Pattern.compile("\\b(?:(?:starting|beginning|start) (?:from |on )?|from )(today|tomorrow|(?:next |this )?" + ANY_DAY + "|(?:the )?(\\d{1,2})(?:st|nd|rd|th))\\b");
@@ -65,6 +65,7 @@ final class MoreRepeats {
     static String[] parse(String t) { return parse(t, LocalDateTime.now()); }
 
     static String[] parse(String t, LocalDateTime now) {
+        t = t == null ? null : t.replaceAll("\\b(?:prathi|prathee|pratee)\\b", "prati"); // one spelling for all the rules below
         if (t == null || t.length() > 140 || !MAYBE.matcher(t).find()) return null;
         String s = MonthlyReminder.asked(t);
         if (s == null) return null;
@@ -88,7 +89,7 @@ final class MoreRepeats {
         else if ((m = SIX_DAYS.matcher(s)).find()) repeat = "on:123456";
         else if ((m = WEEKDAYS.matcher(s)).find()) repeat = "on:12345";
         else if ((m = WEEKENDS.matcher(s)).find()) repeat = "on:67";
-        else if ((m = DAY_LIST.matcher(s)).find() && again(m)) repeat = days(m.group(2));
+        else if ((m = DAY_LIST.matcher(s)).find() && (again(m) || m.start() <= 1 || "on".equals(m.group(1)) && named(m.group(2)).size() > 2)) repeat = days(m.group(2));
         else return null;
         if (repeat == null && (n < 1 || n > 366)) return null;
         s = MonthlyReminder.cut(s, m);
