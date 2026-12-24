@@ -318,6 +318,7 @@ final class Everyday {
             String words = text.toString().replaceFirst("^(?:that|saying|to say|ki)\\s+", "").trim();
             if (words.matches("to\\s+[a-z].*")) words = "please " + words.substring(3); // "text ravi to pick up milk": "please pick up milk"
             if (rest.matches("[a-z]+\\s+(?:and|aur|mariyu)\\s+(?:call|phone|message|text|open|set|play|turn)\\s.*")) continue; // "message ravi and call suresh"
+            if (n != 2 && SomeonesKin.cutShort(w)) continue; // "tell priya's dad ...": not Priya
             if (words.matches("ki|ko|ku|ka|di|nunchi|se")) { if (n > 1) continue; words = ""; } // "message pampesava ravi ki", "message ravi ki"
             if (name.toString().matches("(?:me|us|him|her|them|my|the|a|an|about|you)|(?:me|us)\\s.*|.*\\b(?:gaya|kya|vellinda|pahuncha|vachinda|vachindi|chaduvu|aaya|chesada|chesava|pettava|pampava|pampesava|kaadu|nahi)\\b.*")) continue; // "tell me when ravi messages"
             out.add(new String[]{name.toString(), words});

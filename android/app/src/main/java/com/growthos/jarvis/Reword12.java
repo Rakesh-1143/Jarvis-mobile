@@ -162,7 +162,8 @@ final class Reword12 {
             String hours = v == null ? Reword13.joinedHours(asked) : asked; // "ratri tommidintiki mandulu gurthu chey"
             if (!hours.equals(asked)) {
                 VoiceCommand r = VoiceCommand.parse(hours), b = better(hours, r, today);
-                v = b != null ? b : r;
+                VoiceCommand inside = Framed.fix(hours, b != null ? b : r); // "message ravi saying hospital ekkadundi"
+                v = inside != null ? inside : b != null ? b : r;
                 if (v.type == VoiceCommand.Type.UNKNOWN || v.type == VoiceCommand.Type.SEND_MESSAGE || v.type == VoiceCommand.Type.SMS) v = null; // their own words stay as said
             }
             if (v == null) {
@@ -199,6 +200,8 @@ final class Reword12 {
             if (job != null) return job;
         }
         if (Reword13.wrongName(c)) c = new VoiceCommand(VoiceCommand.Type.UNKNOWN, t);
+        String weekly = Reword13.weekly(t, c);
+        if (weekly != null) return known(weekly);
         Matcher them = THEM.matcher(t);
         VoiceCommand v = them.matches() ? known("message him " + them.group(1)) : first(t, SURE, SURE_P);
         if (v != null) return v;

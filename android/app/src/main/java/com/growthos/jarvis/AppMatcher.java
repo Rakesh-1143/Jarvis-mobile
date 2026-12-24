@@ -417,6 +417,8 @@ public final class AppMatcher {
     private static App matchPlain(String spoken, List<App> people) {
         String q = norm(spoken).replaceFirst("^(the|my|to|tu|two|too)\\s+", "").replaceFirst("\\s+(garu|gaaru|ji|sir)$", "");
         if (q.isEmpty()) return null;
+        String[] kin = SomeonesKin.of(spoken);
+        if (kin != null && (kin[2] != null || find(kin[0], people) != null)) return SomeonesKin.find(kin, RELATIONS, people);
         App a = find(q, people);
         if (a != null) return a;
         a = byRelation(q, people);

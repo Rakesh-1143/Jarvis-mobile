@@ -212,6 +212,7 @@ final class Conversation {
                 outer:
                 for (String[] sp : splits) for (AppMatcher.App p : contacts) if (AppMatcher.norm(p.label).equals(AppMatcher.norm(sp[0]))) { pick = sp; break outer; }
                 for (int i = splits.size() - 1; pick == null && i >= 0; i--) if (AppMatcher.matchName(splits.get(i)[0], contacts) != null) pick = splits.get(i);
+                if (pick == null && splits.size() == 1 && SomeonesKin.of(splits.get(0)[0]) != null) pick = splits.get(0); // "tell priya's dad ...": says that nobody is saved so
             }
             // "message amma and nanna happy anniversary": both names, not "and nanna …" sent to Amma.
             if (pick != null && !runOn) { String[] all = Recipients.namesThenWords(splits.get(splits.size() - 1), s.people.labels()); if (all != null) pick = all; }
