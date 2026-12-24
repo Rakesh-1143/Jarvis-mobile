@@ -57,7 +57,8 @@ final class ScheduledMessageCommands {
         VoiceCommand used = c;
         for (int i = 0; who == null && guesses != null && i < guesses.size(); i++) { // another guess may have the name right
             VoiceCommand gc = VoiceCommand.parse(guesses.get(i));
-            if (gc.type == VoiceCommand.Type.SEND_LATER) { who = AppMatcher.matchName(gc.target, people); if (who != null) used = gc; }
+            // Not a sentence with several names: "amma and sid" would give Sid's message to Amma.
+            if (gc.type == VoiceCommand.Type.SEND_LATER && s.people.several(gc.target) == null) { who = AppMatcher.matchName(gc.target, people); if (who != null) used = gc; }
         }
         if (who == null) {
             List<String> close = NameSuggest.similar(c.target, labels, 3);
@@ -113,7 +114,10 @@ final class ScheduledMessageCommands {
                 : "Boss, " + said + " I'll send " + text + " to " + person.label + " on WhatsApp. Okay?";
         s.say(ask, () -> s.listen(r -> {
             boolean yes = false;
-            for (String g : r) if (g != null && (VoiceCommand.isYes(g) || g.trim().toLowerCase(java.util.Locale.ROOT).matches("(?:yes\\s+)?(?:schedule it|save it|ok(?:ay)? schedule)"))) { yes = true; break; }
+            for (String g : r) if (g != null) { // best first: a "no" is never overruled by a lower guess that reads "yes"
+                if (VoiceCommand.isYes(g) || g.trim().toLowerCase(java.util.Locale.ROOT).matches("(?:yes\\s+)?(?:schedule it|save it|ok(?:ay)? schedule)")) { yes = true; break; }
+                if (Recipients.noOrDoubt(g)) break;
+            }
             if (!yes) { s.remember(heard, "send later: not confirmed"); s.say("Okay Boss, not scheduled.", s::endInteraction); return; }
             long t = System.currentTimeMillis(), at = ScheduledMessages.at(when, t); // "in 10 minutes" counts from the yes
             try {

@@ -32,7 +32,9 @@ final class CodeAsk {
     // Telugu and Hindi letters: no word edges, because the verb's endings are joined to it.
     private static final String THING_IN = "కోడ్|ప్రోగ్రామ్|ప్రోగ్రాం|స్క్రిప్ట్|వెబ్\\s?సైట్|వెబ్\\s?పేజ్|యాప్|గేమ్|पायथन|कोड|प्रोग्राम|स्क्रिप्ट|वेबसाइट|वेब पेज|ऐप|गेम|పైథాన్|\\b(?:" + THING + ")\\b";
     private static final Pattern WRITE_IN = Pattern.compile("^.*(?:" + THING_IN + ").*(?:రాయి|రాయండి|రాయు|రాయవా|రాయగల|రాసి\\s?ఇవ్వు|రాసివ్వు|రాసి\\s?పెట్టు|తయారు\\s?చెయ్|తయారు\\s?చేయ|క్రియేట్\\s?చెయ్|క్రియేట్\\s?చేయ|लिखो|लिख दो|लिखिए|लिख के दो|लिखकर दो|बनाओ|बना दो|बनाइए).*$");
-    private static final Pattern TO_SOMEONE = Pattern.compile("\\b(?:whatsapp|sms|message)\\b");
+    /** Words for someone else, a reminder or a note that only speak of code: "ravi ko bolo code likho", "kal 9 baje yaad dilana code likho". */
+    private static final Pattern TO_SOMEONE = Pattern.compile("\\b(?:whatsapp|sms|message|remind me|yaad dil[a-z]*|yaad dila [a-z]+|gurth?u (?:chey[a-z]*|cheyyi)|bolo|bol do|bolna|cheppu|cheppandi)\\b|^(?:tell|ask|inform|remind)\\b|^(?:ek |oka |a )?note (?:likho|likh do|karo|raasko|rasko|raasuko|down|that)\\b");
+    private static final Pattern TO_SOMEONE_IN = Pattern.compile("(?:మెసేజ్|వాట్సాప్|గుర్తు\\s?చె|గుర్తు\\s?చేయ|చెప్పు|మెసేజీ|मैसेज|मेसेज|व्हाट्सएप|व्हाट्सऐप|याद\\s?दिल|बोलो|बोल दो|^नोट\\s|^నోట్\\s)");
     private static final Pattern OTHER_IN = Pattern.compile("(?:డోర్|పిన్|క్యూఆర్|వైఫై|ఓటీపీ|दरवाज़े|पिन|वाईफाई|ओटीपी|क्यूआर)");
 
     private static final String IT = "(?:(?:the|this|my|that|our|your|last|whole|full|all|all the|entire)\\s+)*";
@@ -67,7 +69,7 @@ final class CodeAsk {
         String t = tidy(heard);
         if (t.length() < 6 || OTHER_CODE.matcher(t).find()) return false;
         return WRITE_EN.matcher(t).matches() || CODE_VERB.matcher(t).matches() || GIVE_EN.matcher(t).matches() || WRITE_MIX.matcher(t).matches() && !TO_SOMEONE.matcher(t).find()
-                || WRITE_IN.matcher(t).matches() && !OTHER_IN.matcher(t).find();
+                || WRITE_IN.matcher(t).matches() && !OTHER_IN.matcher(t).find() && !TO_SOMEONE_IN.matcher(t).find() && !TO_SOMEONE.matcher(t).find();
     }
 
     /** A quick first look: could this sentence be about code when no code is on screen? */

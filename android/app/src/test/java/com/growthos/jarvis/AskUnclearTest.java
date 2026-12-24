@@ -148,4 +148,22 @@ public class AskUnclearTest {
         assertEquals("SEND_MESSAGE:hi", c.type + ":" + c.message);
         assertEquals(Arrays.asList("amma", "nanna", "ravi"), Recipients.split(c.target, saved));
     }
+
+    private static String tomorrow(String said, String answer) {
+        AskUnclear.Ask a = AskUnclear.of(said, VoiceCommand.parse(said), java.time.LocalDateTime.of(2026, 12, 24, 9, 30));
+        assertNotNull(said, a);
+        assertEquals(said, "What time tomorrow, Boss?", a.question);
+        VoiceCommand v = VoiceCommand.parse(a.complete(answer));
+        return v.type + ":" + v.target + ":" + v.message + "@" + v.when;
+    }
+
+    @Test public void theDayAfterTheNameIsNotLost() {
+        assertEquals("SEND_LATER:amma:happy birthday@tomorrow 09:00", tomorrow("send happy birthday to amma tomorrow", "9 am"));
+        assertEquals("SEND_LATER:amma:happy birthday@tomorrow 09:00", tomorrow("send happy birthday to amma tomorrow morning", "9"));
+        assertEquals("SEND_LATER:amma:@tomorrow 09:00", tomorrow("send a message to amma tomorrow", "9 am"));
+        assertEquals("SEND_LATER:amma:@tomorrow 09:00", tomorrow("kal amma ko message bhejo", "9 am"));
+        assertEquals("SEND_LATER:amma aur nanna:hi@tomorrow 09:00", tomorrow("kal amma aur nanna ko message bhejo hi", "9 am"));
+        for (String now : new String[]{"message ravi see you tomorrow", "text ravi tomorrow never comes", "send ravi i am going to goa tomorrow", "send happy birthday to amma", "send 500 to ravi tomorrow"})
+            assertNull(now, AskUnclear.of(now, VoiceCommand.parse(now), java.time.LocalDateTime.of(2026, 12, 24, 9, 30)));
+    }
 }

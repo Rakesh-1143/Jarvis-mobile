@@ -75,15 +75,19 @@ final class Recipients {
         List<String> names = new ArrayList<>();
         int i = 0;
         boolean joined = false;
-        while (i < w.length && !joined) {
-            if (!names.isEmpty() && w[i].matches("and|aur|&|mariyu")) { joined = true; i++; }
+        while (i < w.length) {
+            boolean and = !names.isEmpty() && w[i].matches("and|aur|&|mariyu");
+            if (joined && !and) break; // "amma and nanna happy anniversary": the words start here
+            if (and) i++;
             int end = Math.min(w.length, i + 3);
             while (end > i && !saved(String.join(" ", java.util.Arrays.asList(w).subList(i, end)), labels)) end--;
+            if (end == i && joined) { i--; break; } // "amma and nanna and hi": the last "and" is in the words
             if (end == i) return null;
+            joined |= and;
             names.add(String.join(" ", java.util.Arrays.asList(w).subList(i, end)));
             i = end;
         }
-        if (!joined || i >= w.length) return null;
+        if (!joined || i >= w.length || w[i].matches("ko|ki|ku")) return null; // "amma, and tell ravi too …" is for Amma
         String[] own = (split[0] + " " + split[1]).split("\\s+");
         return new String[]{String.join(" and ", names), String.join(" ", java.util.Arrays.asList(own).subList(i, own.length)).replaceFirst("^(?:that|saying|ki)\\s+", "")};
     }
@@ -172,6 +176,9 @@ final class Recipients {
         }
         return false;
     }
+
+    /** True when this guess stops a lower guess from counting as a yes. */
+    static boolean noOrDoubt(String g) { return VoiceCommand.isNo(g) || DOUBT.matcher(VoicePatterns.plain(g)).find(); }
 
     /** A no or a wait anywhere in an answer that is neither a plain yes nor a plain no. */
     private static final Pattern DOUBT = Pattern.compile("(?i)\\b(?:no|nope|nah|not|never|don't|dont|do not|nahi|nahin|nai|mat|wait|ruko|ruk|hold|stop|cancel|later|baad mein|abhi nahi)\\b");

@@ -1,6 +1,8 @@
 package com.growthos.jarvis;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNull;
 
@@ -62,5 +64,15 @@ public class NagTest {
         assertEquals("snooze-voice-1", ReminderReceiver.snoozed("nag-voice-1", "x", 0).getString("id"));
         assertEquals("snooze-voice-1", ReminderReceiver.snoozed("nag-snooze-voice-1", "x", 0).getString("id"));
         assertEquals("snooze-voice-1", ReminderReceiver.snoozed("snooze-voice-1", "x", 0).getString("id"));
+    }
+
+    /** After a snooze "I did it" said "Nice, Boss", and the reminder rang again. */
+    @Test public void aSnoozedOneIsStillRinging() throws Exception {
+        org.json.JSONObject s = ReminderReceiver.snoozed("nag-voice-1", "call the bank", 1000);
+        assertFalse("an ordinary snooze", Nag.rung(s));
+        assertTrue(Nag.rung(s.put(Nag.LEFT, 3)));
+        assertTrue(Nag.rung(new org.json.JSONObject().put("id", "nag-voice-1").put(Nag.LEFT, 0)));
+        assertFalse("not rung yet", Nag.rung(new org.json.JSONObject().put("id", "voice-1").put(Nag.LEFT, 6)));
+        assertFalse(Nag.rung(null));
     }
 }
