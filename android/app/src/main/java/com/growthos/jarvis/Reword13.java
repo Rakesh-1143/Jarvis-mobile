@@ -303,7 +303,7 @@ final class Reword13 {
         return s.replaceAll("\\bpodduna\\b", "poddunna").replaceAll("\\bekkadundi\\b", "ekkada undi");
     }
 
-    private static final Pattern SPOKEN_TO = Pattern.compile("^(?:anna|annayya|akka|mama|macha|maccha|machi|babu|bava|tammudu|thammudu|guru|nanna|dost|sir|bro|bhai|bhaiya|yaar|arey|are|orey|oye)\\s+(?!(?:ki|ko|ku|ka|ke|se|ne|tho|to|ni|nu|aur|mariyu|call|phone|message|msg|whatsapp|text|number)\\b)(.+)$");
+    private static final Pattern SPOKEN_TO = Pattern.compile("^(?:anna|annayya|akka|mama|macha|maccha|machi|babu|bava|tammudu|thammudu|guru|dost|sir|bro|bhai|bhaiya|yaar|arey|are|orey|oye)\\s+(?!(?:ki|ko|ku|ka|ke|se|ne|tho|to|ni|nu|aur|mariyu|call|phone|message|msg|whatsapp|text|number|good|happy|hi|hello|sorry|thanks|thank|shubh)\\b)(.+)$");
 
     /** "anna torch veyyi", said to Jarvis: "torch veyyi", or null. */
     static String spokenTo(String t) {
