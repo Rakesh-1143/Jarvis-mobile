@@ -366,4 +366,16 @@ public class Reword13Test {
         at("bread list mein likho", VoiceCommand.Type.LIST_ADD, "shopping", "bread");
         assertEquals("delete alarm", Reword13.asks("repu holiday alarm vaddu"));
     }
+
+    @Test public void moreEverydayWords() {
+        VoiceCommand c = VoiceCommand.parse("ravi ko shaam ko bol dena ki main aaunga");
+        assertEquals("ravi|main aaunga|today 18:00", c.target + "|" + c.message + "|" + c.when);
+        at("oka note rayi repu market ki vellali", VoiceCommand.Type.NOTE, "", "repu market ki vellali"); // started directions
+        assertEquals(VoiceCommand.Type.READ_NOTES, VoiceCommand.parse("note padho").type); // saved a note "padho"
+        at("ravi ki hindi lo message pampu", VoiceCommand.Type.SEND_MESSAGE, "ravi", ""); // sent "hindi lo message"
+        at("naku 8 gantala nidra kavali alarm pettu", VoiceCommand.Type.TIMER, "28800", "");
+        at("sabzi 200 ki kharidi", VoiceCommand.Type.EXPENSE_ADD, "200", "sabzi");
+        at("bluetooth lo car connect chey", VoiceCommand.Type.CONNECT, "bluetooth", "car");
+        at("wake me by 6", VoiceCommand.Type.ALARM, "06:00", "");
+    }
 }
