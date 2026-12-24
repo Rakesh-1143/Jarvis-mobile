@@ -317,6 +317,7 @@ final class Everyday {
             for (int i = 0; i < w.length; i++) (i < n ? name : text).append(i == 0 || i == n ? "" : " ").append(w[i]);
             String words = text.toString().replaceFirst("^(?:that|saying|to say|ki)\\s+", "").trim();
             if (words.matches("to\\s+[a-z].*")) words = "please " + words.substring(3); // "text ravi to pick up milk": "please pick up milk"
+            if (rest.matches("[a-z]+\\s+(?:and|aur|mariyu)\\s+(?:call|phone|message|text|open|set|play|turn)\\s.*")) continue; // "message ravi and call suresh"
             if (name.toString().matches("(?:me|us|him|her|them|my|the|a|an|about|you)|(?:me|us)\\s.*|.*\\b(?:gaya|kya|vellinda|pahuncha)\\b.*")) continue; // "tell me when ravi messages"
             out.add(new String[]{name.toString(), words});
         }

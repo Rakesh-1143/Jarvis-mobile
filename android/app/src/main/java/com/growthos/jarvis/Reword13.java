@@ -75,6 +75,11 @@ final class Reword13 {
             {"\\b(?:masage|masej|messge|mesaage)\\b", "message"},
             {"^(?:rimind|remaind|remined|rimaind)\\b", "remind"},
             {"\\byad\\s+(?=dila)", "yaad "}, {"\\byaad dila na\\b", "yaad dilana"},
+            {"\\b(?:torchi|tourch|torach)\\b", "torch"}, {"\\b(?:volyum|volum|vallum|volyoom)\\b", "volume"}, {"^wife\\s+(?=(?:on|off|aan|aaf|band|connect)\\b)", "wifi "},
+            {"(?<=\\b(?:wifi|bluetooth|torch|light|location|hotspot|data|mode|gps)\\s)aan\\b", "on"}, {"(?<=\\b(?:wifi|bluetooth|torch|light|location|hotspot|data|mode|gps)\\s)(?:aaf|aff|of)\\b", "off"},
+            {"\\b(?:batri|battry|batery|byatari|betri)\\b", "battery"}, {"\\b(?:vedio|vidio|veediyo|vidiyo)\\b", "video"}, {"\\b(?:phota|foto|photu|poto)\\b", "photo"}, {"\\b(?:selfi|selphi)\\b", "selfie"},
+            {"^nxt\\b", "next"}, {"\\b(?:remainder|remaindar|rimaindar|rimainder|remindar)\\b", "reminder"}, {"(?<=\\b(?:flight|aeroplane|dark|silent)\\s)mod\\b", "mode"}, {"\\b(?:distub|distarb|distrub)\\b", "disturb"},
+            {"\\bbirth day\\b", "birthday"}, {"\\b(?:hapi|hapy|happi)\\b", "happy"}, {"\\bgud\\b", "good"}, {"\\b(?:marning|mornin)\\b", "morning"},
             {"(?<=\\b(?:ko|ki|ku)\\s)(?:coal|kal|kaul)\\s+(?=(?:karo|kar do|chey|cheyyi)$)", "call "},
     };
     private static final Pattern[] HEARD_P = new Pattern[HEARD.length];
@@ -482,6 +487,8 @@ final class Reword13 {
 
     /** Commands with a part missing: Jarvis then asks for it ("When should I remind you?", "Which alarm?"). "Not now, call later" was called at once. */
     private static final String[][] ASKS = {
+            {"^volume\\s+th?agg?inchi\\s+(.+)$", "volume down and $1"},
+            {"^volume\\s+penchi\\s+(.+)$", "volume up and $1"},
             {"^(?:oka\\s+)?alarm\\s+(?:pettu|pettandi)\\s+(?:repu\\s+)?udayam(?:\\s?(?:ki|ku))?$|^(?:kal\\s+)?subah\\s+(?:ke liye|ka)\\s+(?:ek\\s+)?alarm\\s+(?:laga do|lagao|lagana)$", "set an alarm"},
             {"^(?:(?:aaj|kal|repu|repati|ivala|ee roju|today|tomorrow|subah|udayam|aa|ee|woh|wo)\\s+)?(?:(?:ka|ki|wala|holiday|chutti hai)\\s+)?alarm\\s?(?:ni|ko)?\\s+(?:teesey|teeseyyi|teeseyi|teesesey|vaddu|oddu|hata do|hatao|band " + KARO + "|cancel " + DO + "|delete " + DO + "|off " + DO + ")$|^(?:cancel|delete|remove)\\s+(?:the\\s+)?(?:tomorrow|today|morning)(?:'?s)?\\s+alarm$", "delete alarm"},
             {"^wish\\s+((?:my\\s+)?[a-z]+)\\s+(?!.*\\bat\\b)(.+?)\\s+((?:on\\s+.+|tomorrow))$", "send $2 to $1 $3"},
@@ -612,6 +619,9 @@ final class Reword13 {
 
     /** Read as something else before. */
     private static final String[][] SURE = {
+            {"^youtube\\s+(?:lo|mein|me|pe|par)\\s+(.+\\s(?:videos?|songs?|movies?|trailers?|shorts?|live))$", "search $1 on youtube"},
+            {"^google\\s+" + DO + "\\s+(.+)$", "search $1 on google"},
+            {"^" + TO + "(?:naa|mera|my)\\s+(?:phone\\s+)?number\\s+" + SEND + "$", "send my number to $1"},
             {"^" + TO + "(?:silent ga|hindi lo|telugu lo|english lo|hindi mein|english mein|telugu mein|tondaraga|jaldi|oka|ek|inko|inkoka)\\s+(?:message|msg)\\s+(?:" + SEND + "|" + DO + ")$", "send a message to $1"},
             {"^(?:oka|ek|one)\\s+note\\s+(?:rayi|raayi|rasuko|raasuko|likho|likh lo|chesuko|pettu)\\s+(.+)$", "note $1"},
             {"^notes?\\s+(?:padho|padh ke sunao|chaduvu|sunao)$", "read my notes"},
@@ -685,6 +695,26 @@ final class Reword13 {
             {"^(?:oka\\s+|edaina\\s+|edo oka\\s+|koi\\s+|ek\\s+)?(?:manchi|mast|acch?a|accha sa|badhiya)\\s+(?:paata|pata|song|gaana)\\s+(?:pettu|pettandi|veyyi|vey|play " + DO + "|lagao|bajao|chalao|sunao)$", "play music"},
     };
     private static final String[][] SAID = {
+            {"^stop\\s+(?:the\\s+)?alarm(?:\\s+ra)?$", "stop the alarm"},
+            {"^(?:vodhu|vodu|vaddule|aapu ra|bas karo ab|bas kar|chalu inka|chaalu inka)$", "never mind"},
+            {"^(happy (?:birthday|new year)|good (?:morning|night))\\s+(?:cheppu\\s+|pampu\\s+|bolo\\s+)?" + TO.replace("\\s+", "\\s*") + "(?:pampu|cheppu|bolo|bhejo)?$", "send $1 to $2"},
+            {"^reminder\\s+(?:set\\s+" + DO + "\\s+)?(\\d{1,2}(?::\\d{2})?\\s*(?:am|pm))\\s+(.+)$", "remind me at $1 to $2"},
+            {"^selfie\\s+(?:teesko|tisko|theesko|khicho|kheecho)$", "take a selfie"}, {"^photo\\s+(?:kheecho|khicho|teesko|tisko)$", "take a photo"},
+            {"^" + TO + "(.+?)\\s+(?:cheppesey|cheppeseyi|cheppesai|bol|bol de|bata de)$", "send $2 to $1"},
+            {"^([a-z]+)\\s+(?:kosam|ke liye)\\s+(?:oka\\s+|ek\\s+)?(?:message|msg)\\s+(?:" + SEND + "|chhod do|chod do)\\s+(?:ki\\s+)?(.+)$", "send $2 to $1"},
+            {"^([a-z]+)\\s+(?:se|ko)\\s+(?:pooch|poocho|puch|puchna|poochna)\\s+(.+)$", "send $2 to $1"},
+            {"^ask\\s+([a-z]+)\\s+whether\\s+(.+)$", "ask $1 if $2"},
+            {"^" + TO + "(.+?)\\s+ani\\s+(?:pettu|pettandi|pettey)$", "send $2 to $1"},
+            {"^" + TO + "location\\s+(?:pettu|pampu|bhejo|share " + DO + ")$", "send my location to $1"},
+            {"^([a-z]+)\\s+(?:ko|ki|ku)\\s+(?:contact|number)\\s+(?:bhejo|pampu)\\s+([a-z]+)\\s+(?:ka|di)$", "send $2's number to $1"},
+            {"^(?:reminder|remind)\\s+(?:" + DO + "\\s+|pettu\\s+|set " + DO + "\\s+)?(\\d{1,2}(?:[: ]\\d{2})?)\\s+(?:ki|ku|baje)\\s+(.+?)(?:\\s+(?:ka|ki|ke liye|kosam))?$", "remind me at $1 to $2"},
+            {"^(?:reminder|remind)\\s+(?:" + DO + "\\s+|pettu\\s+|set " + DO + "\\s+)?(?:repu|kal)\\s+(\\d{1,2}(?:[: ]\\d{2})?)\\s+(?:ki|ku|baje)\\s+(.+?)(?:\\s+(?:ka|ki|ke liye|kosam))?$", "remind me tomorrow at $1 to $2"},
+            {"^torch\\s+(?:jala|jalana|on)$", "turn on the torch"},
+            {"^(?:konchem\\s+|thoda\\s+)?(?:sound|volume|awaaz)\\s+(?:taggichu|taginchu|tagichu|thaggichu|thaginchu)$", "volume down"},
+            {"^(\\d+)\\s+(?:lo|mein|ka)\\s+(\\d+)\\s+(?:percent|shatam|pratishat)\\s+(?:entha|enta|kitna)(?:\\s+(?:avutundi|undi|hota hai|hai))?$", "$2 percent of $1"},
+            {"^(?:calculator\\s+(?:lo|mein)\\s+)?(\\d+)\\s+(?:into|intu|in to|guna)\\s+(\\d+)(?:\\s+(?:entha|enta|kitna|kitna hai))?$", "$1 times $2"},
+            {"^maps?\\s+(?:lo|mein|pe)\\s+(.+?)\\s+(?:chupinchu|dikhao|vethuku|dhundo)$", "show $1 on the map"},
+            {"^(netflix|hotstar|prime video|spotify|youtube|jiocinema|zee5|aha)\\s+(?:pettu|lagao|chalao)$", "open $1"},
             {"^" + TO + "(?:malli malli|malli|oka ?sari|okasari|ek baar)\\s+(?:call|phone)\\s+" + DO + "$", "call $1"},
             {"^" + TO + "(?:english|telugu|hindi)\\s+(?:lo|mein)\\s+(good (?:morning|night|evening)|hi|hello)\\s+(?:cheppu|bolo|pampu|bhejo)$", "send $2 to $1"},
             {"^(?:unread|chadavani)\\s+(?:messages|msgs)\\s+(?:chupinchu|dikhao|chaduvu|padho)$", "show unread messages"},
