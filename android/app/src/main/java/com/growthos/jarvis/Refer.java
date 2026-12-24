@@ -188,7 +188,7 @@ final class Refer {
     /** "nahi rahul sharma ko call karo", "rahul sharma ko bola tha", "rahul sharma ko call karna tha". */
     private static final Pattern PERSON_IN = Pattern.compile("^" + NO + "(.+?)\\s+ko\\s+(?:bola tha|kaha tha|bola|kaha|call karna tha|message karna tha|(?:call|phone|message)\\s+(?:karo|kar do|lagao|bhejo))$");
     /** "no call rahul sharma", "nahi rahul sharma": loose, only when it really is a contact. */
-    private static final Pattern PERSON_LOOSE = Pattern.compile("^(?:no|nope|nahi|nahin|not that one)\\s+(?:" + VERB + "\\s+)?(.+)$");
+    private static final Pattern PERSON_LOOSE = Pattern.compile("^(?:no|nope|nahi|nahin|not that one|kaadu|kadu|[a-z]+\\s?(?:ki|ku|ko)?\\s+(?:kaadu|kadu|nahi|nahin)(?=\\s.*\\s?(?:ki|ku|ko)$))\\s+(?:" + VERB + "\\s+)?(.+)$");
 
     /** A correction of who was just called or messaged: the right name, "" when not said (ask who), or null. */
     static Fix personFix(String t, VoiceCommand last, String wrongPerson) {
@@ -217,7 +217,7 @@ final class Refer {
     private static final Pattern SAYS_MESSAGE = Pattern.compile("\\b(?:message|text|tell)\\b");
 
     private static Fix personWords(String words, VoiceCommand last, boolean loose) {
-        String w = words.trim().replaceFirst("^(?:to|ko)\\s+", "").trim();
+        String w = words.trim().replaceFirst("^(?:to|ko)\\s+", "").replaceFirst("\\s+(?:ko|ki|ku)$", "").trim(); // "kaadu amma ki"
         if (w.isEmpty() || w.split(" ").length > 4 || NOT_A_NAME.matcher(w).matches() || w.matches("(?:him|her|them|usko|use)")) return null;
         // "no, open youtube", "no, what's the weather" after a call: a new command, not a name.
         if (loose && VoiceCommand.parse(w).type != VoiceCommand.Type.UNKNOWN) return null;

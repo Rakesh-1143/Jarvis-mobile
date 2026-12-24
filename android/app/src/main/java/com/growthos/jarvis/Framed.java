@@ -66,6 +66,7 @@ final class Framed {
         Matcher m = PLAIN.matcher(t);
         if (!m.matches() || SAYING.matcher(t).matches()) return text;
         String two = m.group(1), who = two, words = m.group(2);
+        if (two.matches("me(?:\\s.*)?")) return text; // "tell me when ravi messages" sent "messages" to Ravi
         if (!contact.test(two.replaceFirst("^my ", ""))) { // "ravi amma ki call chey": the name is one word
             int i = two.lastIndexOf(' ');
             if (i < 0 || two.startsWith("my ") && two.indexOf(' ') == i || !contact.test(two.substring(0, i).replaceFirst("^my ", ""))) return text;

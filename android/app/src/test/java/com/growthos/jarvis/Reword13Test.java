@@ -77,7 +77,7 @@ public class Reword13Test {
     @Test public void notThatOne() {
         assertEquals("remind me to call ravi", Reword13.asks("abhi nahi baad mein ravi ko call karna"));
         assertEquals("remind me to call ravi", Reword13.asks("ippudu kaadu taruvata ravi ki call chey"));
-        assertEquals("delete the alarm", Reword13.asks("repu alarm vaddu"));
+        assertEquals("delete alarm", Reword13.asks("repu alarm vaddu"));
         assertEquals("ravi ko call karo", Reword13.asks("ravi ko call karo"));
         for (String t : new String[]{"ravi ko kuch mat bhejo", "reply mat karo", "call uthana mat", "call ethaku", "don't answer the call", "mat bhejo"}) is(t, VoiceCommand.Type.CANCEL, null, null);
         is("video call kaadu normal call ravi ki", VoiceCommand.Type.CALL, "ravi", null);
@@ -323,5 +323,78 @@ public class Reword13Test {
         assertEquals("daily 21:00", c.when);
         reads("బాస్ కి కాల్ చెయ్యి", "CALL", "boss", "");
         reads("doodh khatm ho gaya list mein dalo", "LIST_ADD", "shopping", "doodh");
+    }
+
+    private static void at(String say, VoiceCommand.Type type, String target, String message) {
+        VoiceCommand c = VoiceCommand.parse(say);
+        assertEquals(say, type + "|" + target + "|" + message, c.type + "|" + c.target + "|" + c.message);
+    }
+
+    /** The hour stood between the name and "call": Ravi was rung at once. */
+    @Test public void aCallForLaterIsNotNow() {
+        at("ravi ki ratri 10 ki call cheyyi", VoiceCommand.Type.REMINDER, "22:00", "call ravi");
+        at("ravi ki ratri padi gantalaku call cheyyi", VoiceCommand.Type.REMINDER, "22:00", "call ravi");
+        at("padi gantalaku ravi ki call cheyyi", VoiceCommand.Type.REMINDER, "10:00", "call ravi");
+        at("repu ravi ki call chey", VoiceCommand.Type.REMINDER_PLAN, "tomorrow 09:00", "call ravi");
+        at("ravi ki repu 10 ki call chey", VoiceCommand.Type.REMINDER_PLAN, "tomorrow 10:00", "call ravi");
+        at("ravi ko call karo raat 10 baje", VoiceCommand.Type.REMINDER, "22:00", "call ravi");
+        at("ippudu kaadu 5 ki call chey ravi ki", VoiceCommand.Type.REMINDER, "05:00", "call ravi");
+        at("ravi ki call chey", VoiceCommand.Type.CALL, "ravi", "");
+        VoiceCommand c = VoiceCommand.parse("send hi to ravi tonight");
+        assertEquals("ravi|hi|today 21:00", c.target + "|" + c.message + "|" + c.when);
+        c = VoiceCommand.parse("amma ki ratri good night pampu");
+        assertEquals("amma|good night|today 21:00", c.target + "|" + c.message + "|" + c.when);
+        at("ravi ki ratri vastha ani pampu", VoiceCommand.Type.SEND_MESSAGE, "ravi", "ratri vastha"); // their words
+    }
+
+    @Test public void theSecondThingIsMeant() {
+        at("youtube kaadu spotify teruvu", VoiceCommand.Type.OPEN_APP, "spotify", "");
+        at("6 kaadu 7 ki alarm pettu", VoiceCommand.Type.ALARM, "07:00", "");
+        at("ravi ki hi kaadu hello pampu", VoiceCommand.Type.SEND_MESSAGE, "ravi", "hello");
+        at("main nahi aaunga ravi ko bolo", VoiceCommand.Type.SEND_MESSAGE, "ravi", "main nahi aaunga");
+        at("call nahi aaya ravi ko bolo", VoiceCommand.Type.SEND_MESSAGE, "ravi", "call nahi aaya");
+    }
+
+    @Test public void askedOrToldNotDone() {
+        assertEquals(VoiceCommand.Type.UNKNOWN, VoiceCommand.parse("message gaya kya ravi ko").type);
+        for (String[] sp : Everyday.messageSplits("tell me when ravi messages")) assertNull(sp[0]);
+        for (String say : new String[]{"ravi ki vanda pampu", "ravi ki aidu vandalu pampu", "100 rupees ravi ki pampu"}) assertEquals(say, VoiceCommand.Type.MONEY, VoiceCommand.parse(say).type);
+        at("whatsapp lo amma ki hi pettu", VoiceCommand.Type.SEND_MESSAGE, "amma", "hi");
+        at("send one message to ravi", VoiceCommand.Type.SEND_MESSAGE, "ravi", "");
+        at("nanna ki missed call ivvu", VoiceCommand.Type.CALL, "nanna", "");
+        at("amma ki miss call ichha", VoiceCommand.Type.MISSED_CALLS, "", "");
+        at("bread list mein likho", VoiceCommand.Type.LIST_ADD, "shopping", "bread");
+        assertEquals("delete alarm", Reword13.asks("repu holiday alarm vaddu"));
+    }
+
+    @Test public void moreEverydayWords() {
+        VoiceCommand c = VoiceCommand.parse("ravi ko shaam ko bol dena ki main aaunga");
+        assertEquals("ravi|main aaunga|today 18:00", c.target + "|" + c.message + "|" + c.when);
+        at("oka note rayi repu market ki vellali", VoiceCommand.Type.NOTE, "", "repu market ki vellali"); // started directions
+        assertEquals(VoiceCommand.Type.READ_NOTES, VoiceCommand.parse("note padho").type); // saved a note "padho"
+        at("ravi ki hindi lo message pampu", VoiceCommand.Type.SEND_MESSAGE, "ravi", ""); // sent "hindi lo message"
+        at("naku 8 gantala nidra kavali alarm pettu", VoiceCommand.Type.TIMER, "28800", "");
+        at("sabzi 200 ki kharidi", VoiceCommand.Type.EXPENSE_ADD, "200", "sabzi");
+        at("bluetooth lo car connect chey", VoiceCommand.Type.CONNECT, "bluetooth", "car");
+        at("wake me by 6", VoiceCommand.Type.ALARM, "06:00", "");
+    }
+
+    @Test public void heardWrongOrNotWanted() {
+        at("call cheyyaku ravi ki", VoiceCommand.Type.CANCEL, "", "");
+        for (String[] sp : Everyday.messageSplits("message pampesava ravi ki")) assertNull(sp[0]);
+        for (String[] sp : Everyday.messageSplits("message ravi and call suresh")) assertNull(sp[0]);
+        at("wife off karo", VoiceCommand.Type.TOGGLE, "wifi", "off");
+        at("remainder set chey 5 pm call ravi", VoiceCommand.Type.REMINDER, "17:00", "call ravi");
+        at("youtube lo cooking videos", VoiceCommand.Type.SEARCH, "youtube", "cooking videos");
+    }
+
+    @Test public void askedAfterTheVerb() {
+        for (String say : new String[]{"call ayyinda ravi ki", "phone chesada ravi", "message pettava ravi ki"}) assertEquals(say, VoiceCommand.Type.UNKNOWN, VoiceCommand.parse(say).type);
+        at("message chaduvu ravi di", VoiceCommand.Type.MESSAGES_FROM, "ravi", "");
+        at("call ravi vaddu suresh ki chey", VoiceCommand.Type.CALL, "suresh", "");
+        at("send hi to ravi no wait to suresh", VoiceCommand.Type.SEND_MESSAGE, "suresh", "hi");
+        at("open youtube no spotify", VoiceCommand.Type.OPEN_APP, "spotify", "");
+        at("ravi ko abhi nahi raat ko call karna", VoiceCommand.Type.REMINDER, "21:00", "call ravi");
+        at("open chey whatsapp", VoiceCommand.Type.OPEN_APP, "whatsapp", "");
     }
 }
