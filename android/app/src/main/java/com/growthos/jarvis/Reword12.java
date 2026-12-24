@@ -169,6 +169,7 @@ final class Reword12 {
                 VoiceCommand words = v == null ? null : Framed.fix(asked, v);
                 if (words != null) v = words;
             }
+            if (Reword13.onlyTold(asked, v == null || v.type == VoiceCommand.Type.UNKNOWN ? c : v)) return new VoiceCommand(VoiceCommand.Type.UNKNOWN, asked);
             if (v == null || v.type == VoiceCommand.Type.UNKNOWN) return c;
             return telugu ? TeluguScript.ownWords(text, v) : hindi ? HindiScript.ownWords(text, v) : v;
         } finally {

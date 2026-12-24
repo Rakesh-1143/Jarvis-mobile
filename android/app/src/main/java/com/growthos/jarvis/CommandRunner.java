@@ -853,7 +853,7 @@ final class CommandRunner {
                 // Just an app name, like "Hotstar".
                 for (String g : guesses) {
                     if (g == null || g.trim().isEmpty() || g.trim().split("\\s+").length > 3) continue;
-                    AppMatcher.App app = AppMatcher.match(g, apps);
+                    AppMatcher.App app = AppMatcher.bareName(g, apps);
                     Intent launch = app == null ? null : s.getPackageManager().getLaunchIntentForPackage(app.packageName);
                     if (launch != null) {
                         s.talk.noteOpened(g);

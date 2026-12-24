@@ -265,4 +265,26 @@ public class Reword13Test {
         reads("ravi ko coal karo", "CALL", "ravi", "");
         reads("remaind me tomorrow 9 to pay bill", "REMINDER_PLAN", "tomorrow 09:00", "pay bill");
     }
+
+    @Test public void ordinaryTalkDoesNothing() {
+        for (String t : new String[]{"phone gir gaya", "phone kinda padindi", "phone kotthadi konali", "call vachindi", "call kat gaya", "call pe hoon", "phone fell down", "message vachindi",
+                "open ho gaya", "close ayyinda", "play avvatledu", "search chesava", "ravi ki call chesanu", "wifi raavatledu", "call waiting on chey"})
+            assertEquals(t, VoiceCommand.Type.UNKNOWN, VoiceCommand.parse(t).type);
+        reads("phone ravi ki", "CALL", "ravi", "");
+        reads("play tum hi ho", "SEARCH", "youtube", "tum hi ho");
+        reads("play kya hua tera wada", "SEARCH", "youtube", "kya hua tera wada");
+        java.util.List<AppMatcher.App> apps = Arrays.asList(new AppMatcher.App("Swiggy", "in.swiggy.android"), new AppMatcher.App("Camera", "camera"));
+        assertNull(AppMatcher.bareName("save ho gaya", apps)); // opened Swiggy
+        assertNull(AppMatcher.bareName("come here", apps)); // opened the camera
+        assertEquals("Swiggy", AppMatcher.bareName("swigi", apps).label);
+    }
+
+    @Test public void withoutTellingHim() {
+        reads("priya ki cheppakunda ravi ki message pettu nenu vasthunna ani", "SEND_MESSAGE", "ravi", "nenu vasthunna"); // went to Priya
+        reads("ravi ki kakunda priya ki call chey", "CALL", "priya", "");
+        reads("don't call ravi call priya", "CALL", "priya", "");
+        reads("torch on chey vaddu", "CANCEL", "", "");
+        reads("alarm 6 ki kaadu 7 ki pettu", "ALARM", "07:00", "");
+        reads("timer 5 kaadu 10 minutes", "TIMER", "600", "");
+    }
 }

@@ -42,7 +42,7 @@ final class Reword13 {
             + "|(?:call|phone) (?:uthana mat|mat uthana|mat uthao|uthao mat|ethaku|ettaku|lift cheyyaku|teeyaku)|(?:don't|dont|do not) (?:answer|pick up|lift|attend)(?: (?:it|the call|the phone|this call|call|phone))?)$");
 
     /** "wifi band mat karo", "amma ki call cheyyaku", "don't open youtube": nothing is to be done. */
-    static boolean negative(String t) { return NOT_DONE.matcher(t).matches() || NEGATIVE.matcher(t).matches() && !TELLS.matcher(t).matches(); }
+    static boolean negative(String t) { return NOT_DONE.matcher(t).matches() || t.matches("(?:cancel|cancel cancel) (?:chey|cheyyi|karo|kar do)|[a-z0-9 ]+ (?:chey|cheyyi|cheyi|pettu|pampu|veyyi|karo|kar do|bhejo) (?:vaddu|oddu|nahi rehne do|rehne do)") || NEGATIVE.matcher(t).matches() && !TELLS.matcher(t).matches(); }
 
     // ---------- heard a little wrong ----------
 
@@ -172,7 +172,7 @@ final class Reword13 {
 
     // ---------- "not him, her" ----------
 
-    private static final Pattern NOT_HIM = Pattern.compile("^(?:no\\s+|kaadu\\s+|nahi\\s+)?(?:not\\s+[a-z]+|[a-z]+(?:\\s?(?:ki|ku|ko))?\\s+(?:kaadu|kadu|vaddu|nahi|nahin))\\s+((?:call|phone|message|text)\\s+[a-z]+.*|[a-z]+\\s?(?:ki|ku|ko)\\s+.+)$");
+    private static final Pattern NOT_HIM = Pattern.compile("^(?:no\\s+|kaadu\\s+|nahi\\s+)?(?:not\\s+[a-z]+|[a-z]+(?:\\s?(?:ki|ku|ko))?\\s+(?:kaadu|kadu|vaddu|nahi|nahin|kakunda|cheppakunda|chepakunda|ko chhodkar|bataye bina|batae bina)|(?:don't|dont|do not)\\s+(?:call|phone|message|text)\\s+[a-z]+)\\s+((?:call|phone|message|text)\\s+[a-z]+.*|[a-z]+\\s?(?:ki|ku|ko)\\s+.+)$");
 
     // ---------- groceries said in a row ----------
 
@@ -232,6 +232,22 @@ final class Reword13 {
 
     private static final String A_TIME = "(?:repu|repati|kal|parso|ellundi|yellundi|aaj|ivala|udayam|poddunna|subah|shaam|sham|sayantram|saayantram|ratri|raatri|raat|madhyahnam|dopahar)";
     private static final Pattern NOT_A_NAME = Pattern.compile("^(?:.+\\s)?" + A_TIME + "\\s+(?:.+\\s)?\\d.*$|^hold\\b.*|^missed calls?\\b.*|^.+\\s(?:ki|ko|ku)\\s+(?:.+\\s)?\\d.*$|^.*(?:ki|ku)\\s+\\d+ (?:am|pm)$");
+
+    private static final String DONE_OR_NOT = "(?:chesa|chesava|chesanu|chesadu|chesindi|chesaru|chesesa|chesesanu|chestha|chestava|chesukunnava|kiya|kiya kya|kar diya|kiya tha|ayyinda|ayyindi|ayindi|ayipoyindi|aipoyindi|avvatledu|avatledu|kaavatledu|avutundi|aagipoyindi|"
+            + "ho gaya|ho gaya kya|ho gayi|ho raha hai|nahi ho raha|nahi ho raha hai|nahin ho raha|hua|hua kya|nahi hua|nahi hota|ledu|didn't work|not working|isn't working|is not working|failed)";
+    /** "phone gir gaya" (it fell) called "gir gaya", "open ho gaya" opened "ho gaya": something said about it, not a name. */
+    private static final Pattern SAID_OF_CALL = Pattern.compile("^(?:phone|call|message|msg)\\s+(?:(?:.*\\s)?(?:" + DONE_OR_NOT + "|undi|unda|hai|hain|tha|thi|raha|rahi|rahe|gaya|gayi|gaye|padindi|poyindi|vachindi|vachinda|vachayi|vasthundi|vastundi|ravatledu|raavatledu|padatledu|konali|kavali|chahiye|cheyyali|marchali|toota|pagilindi|"
+            + "pagilipoyindi|kharab|enti|emiti|ekkada|kahan|kya|eppudu|kab|entha|kitna|aaya|aayi|paatadi|paathadi|baagaledu|bagaledu|baagundi|hoon|unna|unnanu|matladatunna|matladutunna|chadavaledu|evaru|evaridi|kisne|evadu|fell down|fell|dropped|disconnected|ended|broke|is .+|was .+)|(?:record|recording|waiting|forwarding|hold|barring)\\b.*)$");
+    private static final Pattern SAID_OF_JOB = Pattern.compile("^(?:open|close|play|search|start|stop|note|weather|launch|send)\\s+(?:" + DONE_OR_NOT + "|baagundi|baagaledu|accha hai|kharab hai)$");
+
+    /** The sentence tells what happened to a call or an app; nothing is asked for. */
+    static boolean onlyTold(String t, VoiceCommand c) {
+        switch (c.type) {
+            case CALL: case SEND_MESSAGE: return (c.message == null || c.message.isEmpty() || c.type == VoiceCommand.Type.CALL) && SAID_OF_CALL.matcher(t).matches();
+            case OPEN_APP: case CLOSE_APP: case SEARCH: case NOTE: case WEATHER: return SAID_OF_JOB.matcher(t).matches();
+            default: return false;
+        }
+    }
 
     /** Read as somebody called "ravi ko ellundi 9": the day and the time are not part of the name. */
     static boolean wrongName(VoiceCommand c) {
@@ -429,6 +445,7 @@ final class Reword13 {
     /** "exam undi repu 5 ki lepu", "awaaz badhao sunai nahi de raha": the job without the reason around it, or null. */
     static VoiceCommand withoutReason(String t, java.util.function.Function<String, VoiceCommand> read) {
         String[] w = t.split(" ");
+        if (w.length > 12) return null; // a story, and slow to try at every word
         for (int i = 2; i < w.length; i++) { // the reason first
             String why = String.join(" ", java.util.Arrays.copyOfRange(w, 0, i)), job = String.join(" ", java.util.Arrays.copyOfRange(w, i, w.length));
             VoiceCommand v = STATE.matcher(why).matches() ? read.apply(job) : null;
@@ -535,6 +552,8 @@ final class Reword13 {
             {"^(?:oka\\s+|edaina\\s+|edo oka\\s+|koi\\s+|ek\\s+)?(?:manchi|mast|acch?a|accha sa|badhiya)\\s+(?:paata|pata|song|gaana)\\s+(?:pettu|pettandi|veyyi|vey|play " + DO + "|lagao|bajao|chalao|sunao)$", "play music"},
     };
     private static final String[][] SAID = {
+            {"^alarm\\s+(\\d{1,2}(?:[: ]\\d{2})?)\\s+(?:ki|ku|baje|ka)\\s+(?:kaadu|kadu|nahi|nahin)\\s+(\\d{1,2}(?:[: ]\\d{2})?)\\s+(?:ki|ku|baje|ka)\\s+(?:pettu|lagao|laga do|set " + DO + "|" + KARO + ")$", "alarm $2 ki pettu"},
+            {"^timer\\s+\\d{1,3}(?:\\s+minutes?)?\\s+(?:kaadu|kadu|nahi|nahin|not)\\s+(\\d{1,3})\\s+minutes?(?:\\s+(?:pettu|lagao|laga do|set " + DO + "))?$", "timer $1 minutes"},
             {"^(?:light|flash ?light|flash)\\s+(?:aapu|aapey|aapeyi|arpu|aarpey|teesey)$", "turn off the torch"},
             {"^([a-z]+)\\s+number\\s+(?:ki\\s+|ko\\s+)?dial\\s+" + DO + "$", "call $1"},
             {"^(.+?)\\s+(?:ki\\s+)?(?:vellinappudu|vellaka|cherinappudu|cheraka|cheragane)\\s+(.+)$", "when i reach $1 $2"},
