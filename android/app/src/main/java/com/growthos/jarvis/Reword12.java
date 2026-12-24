@@ -224,7 +224,7 @@ final class Reword12 {
         if ((said = reminder(t)) != null && (v = known(said)) != null) return v;
         if ((v = first(t, SAID, SAID_P)) != null || (said = Reword13.said(t)) != null && (v = known(said)) != null) return v;
         // Heard a little wrong, or a quarter past: put right, then read again from the start.
-        for (String s : new String[]{Reword13.monthEnd(t, today), Reword13.nameKi(t), Reword13.quarters(t), Reword13.numbers(t), GROUP_IN.matcher(t).find() ? GROUP_IN.matcher(t).replaceAll("$1 ko ") : null, NO_AT.matcher(t).find() ? NO_AT.matcher(t).replaceAll("$1 at $2") : null, Reword13.heard(t), Reword13.verbFirst(t), Reword13.spokenTo(t)}) {
+        for (String s : new String[]{Reword13.monthEnd(t, today), Reword13.tellTo(t), Reword13.nameKi(t), Reword13.quarters(t), Reword13.numbers(t), GROUP_IN.matcher(t).find() ? GROUP_IN.matcher(t).replaceAll("$1 ko ") : null, NO_AT.matcher(t).find() ? NO_AT.matcher(t).replaceAll("$1 at $2") : null, Reword13.heard(t), Reword13.verbFirst(t), Reword13.spokenTo(t)}) {
             if (s == null || s.equals(t)) continue;
             VoiceCommand r = VoiceCommand.parse(s), b = better(s, r, today);
             if (b != null && b.type != VoiceCommand.Type.UNKNOWN) return b;
@@ -253,6 +253,8 @@ final class Reword12 {
 
     private static VoiceCommand known(String said) {
         VoiceCommand v = VoiceCommand.parse(said), dated = LaterDay.read(said, v, java.time.LocalDateTime.now());
+        VoiceCommand words = Framed.fix(said, v); // "message ravi saying 9 pm ki call cheyyi" is no call
+        if (words != null) return words;
         if (dated != null) return dated; // "on sunday at 8 am" was read as the next 8 am
         return v.type == VoiceCommand.Type.UNKNOWN ? null : withBaje(said, v);
     }

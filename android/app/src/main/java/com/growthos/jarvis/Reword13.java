@@ -240,10 +240,12 @@ final class Reword13 {
             + "pagilipoyindi|kharab|enti|emiti|ekkada|kahan|kya|eppudu|kab|entha|kitna|aaya|aayi|paatadi|paathadi|baagaledu|bagaledu|baagundi|hoon|unna|unnanu|matladatunna|matladutunna|chadavaledu|evaru|evaridi|kisne|evadu|fell down|fell|dropped|disconnected|ended|broke|is .+|was .+)|(?:record|recording|waiting|forwarding|hold|barring)\\b.*)$");
     private static final Pattern SAID_OF_JOB = Pattern.compile("^(?:open|close|play|search|start|stop|note|weather|launch|send)\\s+(?:" + DONE_OR_NOT + "|baagundi|baagaledu|accha hai|kharab hai)$");
 
+    private static final Pattern A_DAY = Pattern.compile("(?:january|february|march|april|may|june|july|august|september|october|november|december)\\s+\\d{1,2}|new year|christmas|diwali|sankranti|ugadi|holi|eid|ramzan|dasara|dussehra");
+
     /** The sentence tells what happened to a call or an app; nothing is asked for. */
     static boolean onlyTold(String t, VoiceCommand c) {
         switch (c.type) {
-            case CALL: case SEND_MESSAGE: return (c.message == null || c.message.isEmpty() || c.type == VoiceCommand.Type.CALL) && SAID_OF_CALL.matcher(t).matches();
+            case CALL: case SEND_MESSAGE: return c.target != null && A_DAY.matcher(c.target).matches() || (c.message == null || c.message.isEmpty() || c.type == VoiceCommand.Type.CALL) && SAID_OF_CALL.matcher(t).matches();
             case OPEN_APP: case CLOSE_APP: case SEARCH: case NOTE: case WEATHER: return SAID_OF_JOB.matcher(t).matches();
             default: return false;
         }
@@ -300,7 +302,7 @@ final class Reword13 {
     /** The sentence with "tommidintiki" as "9 ki" and "aidondalu" as "500", or as it is. */
     static String joinedHours(String s) {
         for (Matcher at = STEM_KI.matcher(s); at.find(); at = STEM_KI.matcher(s)) s = s.substring(0, at.start()) + stem(at.group(1)) + (at.group(2).startsWith("ond") ? "00" : " ki") + s.substring(at.end());
-        return s.replaceAll("\\bpodduna\\b", "poddunna").replaceAll("\\bekkadundi\\b", "ekkada undi");
+        return s.replaceAll("\\b(?:va(?:chh?|cc?h)e vaa?ram|agle hafte|agle week|next week)\\s+(?=" + LaterDay.WEEK_WORDS + ")", "next ").replaceAll("\\b(?:ratri|raatri|rathri|raathri)\\s+(?:12|pannendu)(?:[: ]00)?\\s+(?:ki|ku|gantalaku|gantalaki)\\b", "raat 12 baje").replaceAll("^(?:bas|bos)\\s+(?=(?:ki|ko|ku|ka)\\b)", "boss ").replaceAll("\\bnelakharuki\\b", "nela akhariki").replaceAll("\\bpodduna\\b", "poddunna").replaceAll("\\bekkadundi\\b", "ekkada undi");
     }
 
     private static final Pattern SPOKEN_TO = Pattern.compile("^(?:anna|annayya|akka|mama|macha|maccha|machi|babu|bava|tammudu|thammudu|guru|dost|sir|bro|bhai|bhaiya|yaar|arey|are|orey|oye)\\s+(?!(?:ki|ko|ku|ka|ke|se|ne|tho|to|ni|nu|aur|mariyu|call|phone|message|msg|whatsapp|text|number|good|happy|hi|hello|sorry|thanks|thank|shubh)\\b)(.+)$");
@@ -422,12 +424,51 @@ final class Reword13 {
             {"^(?:aaj|kal|repu|ivala|ee roju)\\s+(?:ka\\s+)?alarm\\s+(?:mat " + "(?:bajao|bajana|karo)" + "|vaddu|oddu|nahi chahiye|nahin chahiye|band " + KARO + "|off " + DO + "|teesey|hata do|hatao|cancel " + DO + ")$", "delete the alarm"},
             {"^(?:mujhe\\s+|naku\\s+|nenu\\s+)?(?:kal|repu)\\s+(?:subah\\s+|udayam\\s+|poddunn[ae]\\s+)?(?:jaldi\\s+|tondaraga\\s+|thondaraga\\s+)?(?:uthna hai|uthana|utha dena|levali|lepu|lepandi)$", "set an alarm"},
             {"^" + TO + "(?:malli\\s+|phir se\\s+|phir\\s+)?(?:adhe|ade|adey|same|wahi|vahi)\\s+(?:message|msg)\\s+(?:" + SEND + "|" + DO + ")$", "send the same to $1"},
+            {"^((?:january|february|march|april|may|june|july|august|september|october|november|december)\\s+\\d{1,2}|new year|christmas)\\s*(?:ki|ku|ko|na|roju)\\s+(\\d{1,2}(?:[: ]\\d{2})?\\s+(?:ki|ku|baje|gantalaku))\\s+(.+?)\\s+(?!andari|sab)([a-z]+)\\s?(?:ki|ku|ko)\\s+" + SEND + "$", "$1 ki $2 $4 ki $3 pampu"},
+            {"^((?:january|february|march|april|may|june|july|august|september|october|november|december)\\s+\\d{1,2}|new year|christmas)\\s*(?:ki|ku|ko|na|roju)\\s+(?!andari|sab)([a-z]+)\\s?(?:ki|ku|ko)\\s+(?!\\d)(.+?)\\s+(?:ani\\s+)?" + SEND + "$", "send $3 to $2 on $1"},
+            {"^((?:january|february|march|april|may|june|july|august|september|october|november|december)\\s+\\d{1,2}|new year|christmas)\\s*(?:ki|ku|ko|na|roju)\\s+(.+?)\\s+(?!andari|sab)([a-z]+)\\s?(?:ki|ku|ko)\\s+" + SEND + "$", "send $2 to $3 on $1"},
             // "ravi ya priya ko call karo" must not pick one of them: "who should I call?"
             {"^(?:call|phone|ring)\\s+[a-z]+\\s+or\\s+[a-z]+$|^[a-z]+\\s?(?:ko|ki|ku)?\\s+(?:ya|yaa|leda|lekapothe|or)\\s+[a-z]+\\s?(?:ko|ki|ku)\\s+(?:call|phone)\\s+(?:" + DO + "|lagao|kottu)$", "call"},
             {"^alarm\\s?(?:ni|ko)?\\s+(\\d{1,2}(?::\\d{2})?)\\s+(?:nunchi|nundi|baje se|se)\\s+(\\d{1,2}(?::\\d{2})?)\\s+(?:ki|ku|baje|pe)?\\s*(?:marchu|maarchu|change " + DO + "|" + KARO + ")$", "move my $1 alarm to $2"},
             {"^alarm\\s+(\\d{1,2}(?::\\d{2})?)\\s+(?:ki|ku|baje)\\s+(?:pettu|lagao|laga do)\\s+(?:inka|aur|mariyu)\\s+(\\d{1,2}(?::\\d{2})?)\\s*(?:ki|ku|baje)?(?:\\s+(?:kuda|kooda|bhi|ka bhi))?$", "$1 aur $2 baje ka alarm laga do"},
     };
     private static final Pattern[] ASKS_P = compile(ASKS);
+
+    /** "ravi ki call cheyyamani cheppu", "ravi ni 5 ki rammani cheppu", "ravi ki repu raavaddani cheppu": told as if said to them. */
+    private static final Pattern TELL_TO = Pattern.compile("^([a-z]{2,}?)\\s?(?:ki|ku|ni|nu)\\s+(?:(.+?)\\s+)?([a-z]*?)(mani|vaddani|oddani|nani|undani|ledani|indani|adani)\\s+(?:cheppu|cheppandi|cheppava|message (?:pettu|pampu|chey))$");
+
+    static String tellTo(String t) {
+        Matcher m = TELL_TO.matcher(t);
+        if (!m.matches() || Reword12.nobody(m.group(1)) || m.group(3).isEmpty() && m.group(4).matches("mani|nani|adani")) return null;
+        String verb = m.group(3), end = m.group(4), said = end.equals("nani") ? verb + "nu" : end.equals("ledani") ? verb + "ledu" : end.equals("adani") ? verb + "adu" : end.matches("[ui]ndani") ? verb + end.substring(0, 2) + "di" : !m.group(4).equals("mani") ? verb + "vaddu" : verb.matches("ram|ra") ? "raa" : verb.endsWith("yya") ? verb.substring(0, verb.length() - 1) + "i" : verb.endsWith("a") ? verb.substring(0, verb.length() - 1) + "u" : null;
+        return said == null ? null : "message " + m.group(1) + " saying " + (m.group(2) == null ? "" : m.group(2) + " ") + said;
+    }
+
+    private static final String PART_TIME = "((?:(?:udayam|subah|poddunn[ae]|madhyahnam|dopahar|sayantram|shaam|ratri|raat)\\s+(?:ko\\s+)?)?\\d{1,2}(?:[: ]\\d{2})?)\\s+(?:ki|ku|baje|gantalaku)";
+    private static final String EACH_DAY = "(?:prathi roju|prati roju|roju|roz|har roz|daily)", GURTHU = "(?:gurth?u\\s*(?:chey|cheyyi|cheyi)|yaad\\s+(?:dilana|dila do|dilao|dila dena))";
+    private static final Pattern[] DAILY_REMIND = {Pattern.compile("^" + PART_TIME + "\\s+(.+?)\\s+" + GURTHU + "\\s+" + EACH_DAY + "$"), Pattern.compile("^" + EACH_DAY + "\\s+(.+?)\\s+" + GURTHU + "\\s+" + PART_TIME + "$"),
+            Pattern.compile("^(.+?)\\s+" + GURTHU + "\\s+" + EACH_DAY + "\\s+" + PART_TIME + "$")};
+    private static final Pattern DAILY_SEND = Pattern.compile("^([a-z]+)\\s?(?:ki|ku|ko)\\s+" + EACH_DAY + "\\s+" + PART_TIME + "\\s+(.+?)\\s+(?:ani\\s+)?" + SEND + "$|^" + EACH_DAY + "\\s+" + PART_TIME + "\\s+([a-z]+)\\s?(?:ki|ku|ko)\\s+(.+?)\\s+(?:ani\\s+)?" + SEND + "$");
+
+    /** "udayam 6 ki walking gurthu chey roju", "amma ki roju ratri 9 ki good night pampu": every day, not once or now. Or null. */
+    static String daily(String t) {
+        String n = numbers(t), every = everyDay(t);
+        return every != null || n == null ? every : everyDay(n); // "roju ratri tommidi gantalaku"
+    }
+
+    private static String everyDay(String t) {
+        for (int i = 0; i < DAILY_REMIND.length; i++) {
+            Matcher m = DAILY_REMIND[i].matcher(t);
+            if (!m.matches()) continue;
+            String at = Reword12.when(m.group(i == 0 ? 1 : 2));
+            return at == null ? null : "remind me every day " + at + " to " + m.group(i == 0 ? 2 : 1);
+        }
+        Matcher m = DAILY_SEND.matcher(t);
+        if (!m.matches()) return null;
+        boolean nameFirst = m.group(1) != null;
+        String who = m.group(nameFirst ? 1 : 5), at = Reword12.when(m.group(nameFirst ? 2 : 4));
+        return at == null || Reword12.nobody(who) ? null : "every day " + at + " send " + m.group(nameFirst ? 3 : 6) + " to " + who;
+    }
 
     private static final Pattern BEFORE_EN = Pattern.compile("^remind me\\s+(\\d{1,3})\\s+minutes?\\s+before\\s+(?:my\\s+|the\\s+)?(tomorrow(?:'s)?\\s+)?(\\d{1,2})(?::(\\d{2}))?\\s*(am|pm)?\\s+(?:o'?clock\\s+)?(.+)$");
     private static final Pattern BEFORE = Pattern.compile("^(?:naku\\s+|naaku\\s+|mujhe\\s+)?(repu\\s+|kal\\s+)?(?:(udayam|subah)\\s+|(sayantram|shaam|ratri|raat)\\s+)?(\\d{1,2})(?:[: ](\\d{2}))?\\s+(?:ki|ku|baje|gantalaku)\\s+(.+?)\\s+(?:undi|vundi|hai)\\s+(\\d{1,3})\\s+(?:minutes?|minat|nimishalu|nimishala)\\s+(?:mundu|munde|pehle|pahle)\\s+(?:ga\\s+)?(?:gurth?u\\s*(?:chey|cheyyi|cheyi|cheyyandi)|yaad\\s+(?:dilana|dila do|dilao|dila dena|dila)|cheppu|batana)$");
@@ -505,6 +546,9 @@ final class Reword13 {
 
     /** Read as something else before. */
     private static final String[][] SURE = {
+            {"^([a-z]+)\\s+(?:ayipoyayi|ayipoyindi|aipoyindi|aipoyayi|khata?m ho (?:gaya|gayi|gaye)|khata?m)\\s+(?:shopping\\s+)?list\\s+(?:lo|mein|me)\\s+(?:pettu|add " + DO + "|daalo|dalo|daal do|dal do|raayi|likho)$", "add $1 to my shopping list"},
+            {"^" + TO + "(?:call|phone)\\s+chesi\\s+(.+?)\\s+(?:ani\\s+)?adugu$", "message $1 saying $2"},
+            {"^(?:prathi|prati)\\s+nela\\s+(\\d{1,2})\\s*(?:va|th)?\\s*(?:ki|ku)\\s+(?!.*\\d)(.+?)\\s+(?:ani\\s+)?gurth?u\\s*(?:chey|cheyyi|cheyi)$", "remind me every month on the $1th to $2"},
             {"^remind me\\s+(tomorrow|today|tonight)\\s+(\\d{1,2}(?::\\d{2})?)\\s+to\\s+(.+)$", "remind me $1 at $2 to $3"},
             {"^(?:blutooth|bluetuth|blututh|bluethooth|blootooth)\\s+(?:band " + KARO + "|off " + DO + "|aapu|teesey)$", "turn off bluetooth"},
             {"^(?:vifi|wify|waifai|vaifai)\\s+(?:band " + KARO + "|off " + DO + "|aapu|teesey)$", "turn off wifi"},
@@ -552,6 +596,21 @@ final class Reword13 {
             {"^(?:oka\\s+|edaina\\s+|edo oka\\s+|koi\\s+|ek\\s+)?(?:manchi|mast|acch?a|accha sa|badhiya)\\s+(?:paata|pata|song|gaana)\\s+(?:pettu|pettandi|veyyi|vey|play " + DO + "|lagao|bajao|chalao|sunao)$", "play music"},
     };
     private static final String[][] SAID = {
+            {"^(petrol|diesel)\\s+(?:kottinchanu|kottincha|posincha|dal[wv]aya|bharwaya|dalwa liya)\\s+(\\d+)(?:\\s+(?:ka|ki|rupees|rupayalu|rupaye))?$", "i spent $2 on $1"},
+            {"^(?:is|iss)\\s+mah(?:i|ee)ne\\s+(?:mein\\s+)?kitna\\s+(?:kharcha|kharch)\\s+(?:hua|kiya|ho gaya)(?:\\s+hai)?$", "how much did i spend this month"},
+            {"^" + TO + "(?:call|phone)\\s+(?:chesi|karke|kar ke)\\s+(?:speaker|speekar)\\s+(?:lo|pe|par|on)\\s+(?:pettu|dalo|daalo|daal do|karo|" + CHEY + ")$", "call $1 on speaker"},
+            {"^(?:off|close)\\s+(?:the\\s+)?lights?$", "turn off the torch"},
+            {"^(?:increase|raise)\\s+(?:the\\s+)?(?:sound|volume)\\s+(?:a\\s+)?(?:little|bit|little bit)$", "volume up"},
+            {"^(?:decrease|reduce|lower)\\s+(?:the\\s+)?(?:sound|volume)\\s+(?:a\\s+)?(?:little|bit|little bit)$", "volume down"},
+            {"^next\\s+(?:song|track)\\s+(?:put|play)$", "next song"},
+            {"^wake\\s+me(?:\\s+up)?\\s+at\\s+(.+?)\\s+only$", "wake me up at $1"},
+            {"^" + TO + "(?:call|phone)\\s+(?:karna|karo|chey|cheyyi)\\s+(?:i mean|matlab|ante|sorry|no no|no)\\s+([a-z]+)$", "call $2"},
+            {"^(?:naku\\s+|naaku\\s+)?(?:oka\\s+)?alarm\\s+(?:kavali|pettali)\\s+(.+?)\\s+(?:ki|ku)$", "$1 ki alarm pettu"},
+            {"^(\\d{1,3})\\s+min(?:ute)?s?\\s+(?:lo|baad|ke baad|mein|me|tarvata|taruvata)\\s+(.+?)\\s+(cheyyali|cheyali|karni hai|karna hai|aapali|teeyali|vellali|jaana hai)$", "remind me in $1 minutes to $2 $3"},
+            {"^" + TO + "(?:call|phone)\\s+" + DO + "\\s+speaker\\s+(?:lo|pe|par)(?:\\s+(?:pettu|karo|daalo))?$", "call $1 on speaker"},
+            {"^(?:oka\\s+)?(?:ganta|gantalo|ganta lo)\\s+(?:tarvata\\s+|taruvata\\s+)?gurth?u\\s*(?:chey|cheyyi)$|^(?:ek\\s+)?ghante\\s+(?:baad|ke baad|mein)\\s+yaad\\s+(?:dilana|dila dena|dilao)$", "remind me in 1 hour"},
+            {"^(?:next week\\s+)?(?:next\\s+)?((?:mon|tues|wednes|thurs|fri|satur|sun)day)\\s+remind me to\\s+(.+)$", "remind me next $1 to $2"},
+            {"^(?:at\\s+)?midnight\\s+(send|message|wish)\\s+(.+)$", "$1 $2 at midnight"},
             {"^alarm\\s+(\\d{1,2}(?:[: ]\\d{2})?)\\s+(?:ki|ku|baje|ka)\\s+(?:kaadu|kadu|nahi|nahin)\\s+(\\d{1,2}(?:[: ]\\d{2})?)\\s+(?:ki|ku|baje|ka)\\s+(?:pettu|lagao|laga do|set " + DO + "|" + KARO + ")$", "alarm $2 ki pettu"},
             {"^timer\\s+\\d{1,3}(?:\\s+minutes?)?\\s+(?:kaadu|kadu|nahi|nahin|not)\\s+(\\d{1,3})\\s+minutes?(?:\\s+(?:pettu|lagao|laga do|set " + DO + "))?$", "timer $1 minutes"},
             {"^(?:light|flash ?light|flash)\\s+(?:aapu|aapey|aapeyi|arpu|aarpey|teesey)$", "turn off the torch"},
@@ -862,6 +921,9 @@ final class Reword13 {
 
     /** What to read instead even when the sentence was understood, or null. */
     static String sure(String t, VoiceCommand c) {
+        if (c.type == VoiceCommand.Type.CALL || c.type == VoiceCommand.Type.UNKNOWN) { String told = tellTo(t); if (told != null) return told; }
+        String every = daily(t);
+        if (every != null) return every;
         // "ravi ko message mat bhejo" typed "message mat" to Ravi; a waiting message to Ravi is what it can mean.
         if ((c.type == VoiceCommand.Type.SEND_MESSAGE || c.type == VoiceCommand.Type.CALL || c.type == VoiceCommand.Type.REPLY) && NOT_DONE.matcher(t).matches()) return "cancel";
         if ((c.type == VoiceCommand.Type.REMINDER || c.type == VoiceCommand.Type.UNKNOWN) && EVERY_REMIND.matcher(t).matches()) return every(t);
