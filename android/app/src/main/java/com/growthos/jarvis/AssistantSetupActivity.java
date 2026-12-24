@@ -482,10 +482,10 @@ public final class AssistantSetupActivity extends Activity {
     private void aiSection() {
         boolean ai = GeminiClient.hasKey(this);
         AiProvider.Choice aiChoice = ai ? AiProvider.current(this) : null;
-        row("AI service and key (your own: Gemini, ChatGPT, Claude, Grok, OpenRouter, Groq, DeepSeek, Mistral or another)", ai
+        row("Your AI", ai
                 ? aiChoice.provider.title + " · model " + (aiChoice.provider == AiProvider.GEMINI && aiChoice.model.equals(aiChoice.provider.defaultModel()) ? "automatic (newest Flash first)" : aiChoice.model)
                         + " · key saved encrypted on this phone; only your words (and a screenshot for screen jobs) go to " + AiProvider.keyHosts(aiChoice.provider, AiProvider.host(aiChoice))
-                : "No key yet · pick an AI and paste your own key so Jarvis understands anything you say. You pay your AI provider directly; KALKI never sees the key.", ai);
+                : "No key yet · add one so Jarvis can answer any question. Google Gemini's key is free.", ai);
         if (ai) row(AiVoice.label(aiChoice.provider), AiVoice.savedLine(this, aiChoice.provider), true);
         int others = ai ? AiSetupDialogs.otherSaved(this, aiChoice.provider).size() : 0;
         button(ai ? "Change AI service" : "Choose AI and paste key", v -> AiSetupDialogs.chooseService(this, this::render));
@@ -493,6 +493,7 @@ public final class AssistantSetupActivity extends Activity {
         if (ai) button("Change " + aiChoice.provider.label + " key", v -> AiSetupDialogs.askKey(this, aiChoice.provider, this::render));
         if (others > 0) button("Switch to another saved key", v -> AiSetupDialogs.switchSaved(this, this::render));
         if (ai) button(others > 0 ? "Remove all AI keys" : "Remove AI key", v -> { GeminiClient.removeKeyInSetup(this); Toast.makeText(this, others > 0 ? "All AI keys removed from this phone" : "AI key removed from this phone", Toast.LENGTH_SHORT).show(); render(); });
+        if (!ai) note("Gemini, ChatGPT, Claude, Grok, OpenRouter, Groq, DeepSeek, Mistral or another. The key stays on this phone; with a paid service you pay that service directly.");
         note("Say \"switch to Claude\" to change by voice, or \"which model are you using\" to hear which key is in use.");
     }
 

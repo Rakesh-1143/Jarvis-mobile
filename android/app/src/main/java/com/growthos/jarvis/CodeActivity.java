@@ -60,6 +60,8 @@ public final class CodeActivity extends Activity {
         code.setPadding(dp(12), dp(12), dp(12), dp(12));
         HorizontalScrollView wide = new HorizontalScrollView(this); // lines are never wrapped: indentation stays readable
         wide.setFillViewport(true);
+        wide.setHorizontalFadingEdgeEnabled(true); // a line that goes on past the edge fades there: swipe to read it
+        wide.setFadingEdgeLength(dp(32));
         wide.addView(code);
         scroll = new ScrollView(this);
         scroll.setBackgroundColor(PANEL);
@@ -70,14 +72,22 @@ public final class CodeActivity extends Activity {
         row.setPadding(0, dp(8), 0, 0);
         copy = button(row, "Copy", v -> toast(CodeOut.copy(this, desk().now)));
         share = button(row, "Share", v -> startActivity(CodeOut.share(desk().now)));
-        save = button(row, "Save", v -> CodeOut.save(this, desk().now, this::toast));
-        undo = button(row, "Undo", v -> { if (desk().undo()) { desk().save(this); show(); } });
-        l.addView(row);
+        // Four in a row only while the words fit; with very large text two and two.
+        LinearLayout second = row;
+        if (getResources().getConfiguration().screenWidthDp / getResources().getConfiguration().fontScale < 250) {
+            l.addView(row);
+            second = new LinearLayout(this);
+        }
+        save = button(second, "Save", v -> CodeOut.save(this, desk().now, this::toast));
+        undo = button(second, "Undo", v -> { if (desk().undo()) { desk().save(this); show(); } });
+        l.addView(second);
         LinearLayout last = new LinearLayout(this);
         talk = button(last, "Talk to Jarvis", v -> {
             if (draft != null) { VoiceBus.interrupt(); writing(null); }
             else if (!VoiceBus.listenNow(this)) toast("Allow the microphone in Jarvis setup first, Boss.");
         });
+        talk.setBackgroundTintList(android.content.res.ColorStateList.valueOf(ACCENT)); // the main button
+        talk.setTextColor(BG);
         l.addView(last);
         // Android 15 draws apps behind the system bars: keep clear of them.
         l.setOnApplyWindowInsetsListener((v, in) -> {
@@ -112,7 +122,7 @@ public final class CodeActivity extends Activity {
         if (busy) status.setText(r.code == null ? "Thinking…" : "Writing… " + count(body));
         else if (now == null) status.setText("Tell Jarvis what to write, for example \"write a calculator in HTML\".");
         else if (cut) status.setText(count(body) + ". Cut off before the end: say \"continue the code\".");
-        else status.setText(count(body) + ". Not run or tested. Say what to change, or \"undo\".");
+        else status.setText(count(body) + ". Not run or tested. Say what to change" + (desk().before.isEmpty() ? "." : ", or \"undo\"."));
         if (!TextUtils.equals(code.getText(), body)) code.setText(body);
         if (busy && r.code != null) scroll.post(() -> scroll.scrollTo(0, code.getHeight())); // follow the writing
         boolean ready = !busy && now != null;

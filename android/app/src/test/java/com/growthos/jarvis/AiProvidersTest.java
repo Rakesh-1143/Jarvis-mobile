@@ -67,6 +67,10 @@ public class AiProvidersTest {
         assertNotNull(AiKeys.problem("abcdefABCDEF1234567890abcdefABCD", AiProvider.CLAUDE));
         assertNotNull(AiKeys.problem("sk-admin-" + "a".repeat(40), AiProvider.OPENAI));
         assertNotNull(AiKeys.problem("has a space in it 1234567890", AiProvider.CUSTOM));
+        assertEquals("That isn't a whole Gemini key (it looks like AQ.… or AIza…). Copy it again. Nothing was saved.", AiKeys.problem("AIzaShort", AiProvider.GEMINI));
+        assertEquals("That isn't a whole Mistral key. Copy it again. Nothing was saved.", AiKeys.problem("half", AiProvider.MISTRAL));
+        assertTrue(AiKeys.problem("sk-admin-1", AiProvider.OPENAI).contains("admin key"));
+        assertTrue(AiKeys.problem("", AiProvider.GEMINI).contains("Paste your key first"));
         assertTrue(AiKeys.looksValid("gsk_" + "a".repeat(40)));
         assertFalse(AiKeys.looksValid("AIzaShort"));
     }

@@ -31,6 +31,17 @@ run_tests() { # class
   grep -o "jarvis-perf=[a-z_]*=[0-9-]*" "$OUT/$1.txt" | sed 's/jarvis-perf=//' >> "$OUT/numbers.txt" || true
 }
 
+screens() { # pictures of the AI key boxes and the code screen, kept in $OUT/look
+  run_tests ScreensLookOnPhoneTest
+  adb exec-out run-as $PKG tar cf - -C files look | tar xf - -C "$OUT" || fail "no pictures of the screens"
+  adb shell run-as $PKG rm -rf files/look
+}
+
+if [ -n "${ONLY:-}" ]; then # started by hand for a few classes
+  for c in $ONLY; do if [ "$c" = ScreensLookOnPhoneTest ]; then screens; else run_tests "$c"; fi; done
+  exit $FAIL
+fi
+
 echo "== Everyday commands on the phone =="
 run_tests CoreCommandsOnPhoneTest
 run_tests MessageTidyOnPhoneTest
@@ -163,6 +174,10 @@ adb shell input keyevent KEYCODE_HOME
 echo "== Code written and changed by talking: the code screen, cut-off answers, no key, no internet (fake web, made-up keys) =="
 run_tests CodeByVoiceOnPhoneTest
 grep -oE "jarvis-e2e=(PASS|FAIL|SKIP) .*" "$OUT/CodeByVoiceOnPhoneTest.txt" | sed 's/jarvis-e2e=/  /' | tee -a "$OUT/summary.txt" || true
+adb shell input keyevent KEYCODE_HOME
+
+echo "== How the AI key boxes and the code screen look, with normal, large and the largest text (made-up keys) =="
+screens
 adb shell input keyevent KEYCODE_HOME
 
 echo "== How soon Jarvis answers after the last spoken word (a pretend recognizer gives the words) =="
