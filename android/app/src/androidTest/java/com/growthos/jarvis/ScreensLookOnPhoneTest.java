@@ -1,5 +1,8 @@
 package com.growthos.jarvis;
 
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+
 import android.app.Activity;
 import android.app.Instrumentation;
 import android.app.UiAutomation;
@@ -7,7 +10,10 @@ import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.os.SystemClock;
-import android.view.KeyEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.accessibility.AccessibilityNodeInfo;
+import android.widget.Button;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -19,6 +25,8 @@ import org.junit.runner.RunWith;
 
 import java.io.File;
 import java.io.FileOutputStream;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Pictures of the AI key boxes and the code screen at a normal phone size, with normal, large and the largest text, kept
@@ -28,7 +36,7 @@ import java.io.FileOutputStream;
 public class ScreensLookOnPhoneTest {
     private static final Instrumentation in = InstrumentationRegistry.getInstrumentation();
     private static final Context ctx = in.getTargetContext();
-    private static final String GEMINI_KEY = "AIzaMadeUpKeyForPicturesOnly00000001234", CLAUDE_KEY = "sk-ant-made-up-key-for-pictures-only-5678";
+    private static final String GEMINI_KEY = "AQ.MadeUpKeyForPicturesOnly" + "-not-real-1234", CLAUDE_KEY = "sk-ant-" + "made-up-key-for-pictures-only-5678";
 
     private static UiAutomation ua() { return in.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES); }
 
@@ -77,6 +85,26 @@ public class ScreensLookOnPhoneTest {
         AiProvider.forget();
     }
 
+    private static AccessibilityNodeInfo find(String words) {
+        AccessibilityNodeInfo root = ua().getRootInActiveWindow();
+        List<AccessibilityNodeInfo> l = root == null ? null : root.findAccessibilityNodeInfosByText(words);
+        return l == null || l.isEmpty() ? null : l.get(0);
+    }
+
+    private static boolean tap(String button) {
+        AccessibilityNodeInfo root = ua().getRootInActiveWindow();
+        if (root == null) return false;
+        for (AccessibilityNodeInfo n : root.findAccessibilityNodeInfosByText(button))
+            if (button.equalsIgnoreCase(String.valueOf(n.getText())) && n.isClickable() && n.isVisibleToUser()) return n.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+        return false;
+    }
+
+    /** Every button's words on one line. */
+    private static void fits(View v, List<String> broken) {
+        if (v instanceof Button && ((Button) v).getLineCount() > 1) broken.add(((Button) v).getText().toString());
+        if (v instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) fits(((ViewGroup) v).getChildAt(i), broken);
+    }
+
     @BeforeClass public static void phoneSize() {
         shell("wm size 1080x2400");
         shell("wm density 440"); // 393 dp wide, like most phones today
@@ -121,7 +149,9 @@ public class ScreensLookOnPhoneTest {
         SystemClock.sleep(1000);
         in.sendStringSync("not a key");
         shot("05-gemini-key-typed");
-        in.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK); // the keyboard away
+        assertTrue("Save can be tapped with the keyboard open", tap("Save"));
+        shot("05b-gemini-key-wrong");
+        assertNotNull("the box stays open and says what is wrong", find("That isn't a whole Gemini key"));
         close(a);
         box("06-own-address", x -> AiSetupDialogs.askBaseUrl(x, base -> { }));
         box("07-own-address-key", x -> AiSetupDialogs.askKey(x, AiProvider.CUSTOM, "https://api.example.com/v1", () -> { }));
@@ -155,6 +185,9 @@ public class ScreensLookOnPhoneTest {
         shot("23-code-done");
         in.runOnMainSync(() -> { d.now = new CodeDesk.Version("count.py", "python", "def go():\n    for i in range(3):\n        print(", false); CodeActivity.refresh(); });
         shot("24-code-cut-off");
+        List<String> broken = new ArrayList<>();
+        in.runOnMainSync(() -> fits(CodeActivity.root(), broken));
+        assertTrue("buttons on two lines with text " + size + ": " + broken, broken.isEmpty());
         close(a);
     }
 }

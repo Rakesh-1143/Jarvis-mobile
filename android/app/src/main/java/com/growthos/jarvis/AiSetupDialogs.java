@@ -2,8 +2,6 @@ package com.growthos.jarvis;
 
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.text.InputType;
-import android.widget.EditText;
 import android.widget.Toast;
 
 /**
@@ -50,31 +48,27 @@ final class AiSetupDialogs {
     }
 
     private static void typeModel(Activity a, AiProvider p, String cur, Runnable then) {
-        EditText box = box(a, "model name, for example " + (p.defaultModel().isEmpty() ? "gpt-6-luna" : p.defaultModel()), false);
-        if (!cur.isEmpty()) box.setText(cur);
-        new AlertDialog.Builder(a).setTitle(p.label + " model").setMessage("The model's exact name from " + p.label + "'s model list.").setView(box)
-                .setPositiveButton("Next", (d, w) -> {
-                    String m = box.getText().toString().trim();
-                    if (m.isEmpty() || m.contains(" ") || m.length() > 120) { Toast.makeText(a, "Type the model's exact name, with no spaces.", Toast.LENGTH_LONG).show(); return; }
-                    AiProvider.chooseModel(a, p, m);
-                    then.run();
-                })
-                .setNegativeButton("Cancel", null).show();
+        SetupBox box = new SetupBox(a).say("The model's exact name from " + p.label + "'s model list.")
+                .field("for example " + (p.defaultModel().isEmpty() ? "gpt-6-luna" : p.defaultModel()), false).fill(cur);
+        box.show(p.label + " model", "Next", m -> {
+            if (m.isEmpty() || m.contains(" ") || m.length() > 120) return "Type the model's exact name, with no spaces.";
+            AiProvider.chooseModel(a, p, m);
+            then.run();
+            return null;
+        });
     }
 
     /** An own OpenAI-compatible address (https only, so the key never travels in plain text). */
     static void askBaseUrl(Activity a, java.util.function.Consumer<String> then) {
-        EditText box = box(a, "https://api.example.com/v1", false);
-        box.setText(a.getSharedPreferences(GeminiClient.PREFS, Activity.MODE_PRIVATE).getString(AiProvider.PREF_BASE, ""));
-        new AlertDialog.Builder(a).setTitle("OpenAI-compatible address")
-                .setMessage("The address before /chat/completions. Your key and what you ask Jarvis will be sent there, so only use an address you trust.")
-                .setView(box)
-                .setPositiveButton("Next", (d, w) -> {
-                    String base = AiProvider.cleanBaseUrl(box.getText().toString());
-                    if (base == null) { Toast.makeText(a, "Use a full https:// address, for example https://api.example.com/v1", Toast.LENGTH_LONG).show(); return; }
-                    then.accept(base);
-                })
-                .setNegativeButton("Cancel", null).show();
+        SetupBox box = new SetupBox(a).say("Paste the address before /chat/completions. Your key and what you ask Jarvis will be sent there, so only use an address you trust.")
+                .field("https://api.example.com/v1", false)
+                .fill(a.getSharedPreferences(GeminiClient.PREFS, Activity.MODE_PRIVATE).getString(AiProvider.PREF_BASE, ""));
+        box.show("OpenAI-compatible address", "Next", typed -> {
+            String base = AiProvider.cleanBaseUrl(typed);
+            if (base == null) return "Use a full https:// address, for example https://api.example.com/v1";
+            then.accept(base);
+            return null;
+        });
     }
 
     /** The key for this service. Left empty, the saved key stays (when it can belong to this service). */
@@ -86,33 +80,33 @@ final class AiSetupDialogs {
         // Empty box: this service's key saved earlier, else the key in use when it can belong to this service.
         String saved = !earlier.isEmpty() ? earlier : AiProvider.fits(active, p) && p != AiProvider.CUSTOM ? active : "";
         boolean canKeep = !saved.isEmpty();
-        EditText box = box(a, p.keyHint, true);
         String where = p == AiProvider.CUSTOM && newBase != null ? newBase : p == AiProvider.CUSTOM ? a.getSharedPreferences(GeminiClient.PREFS, Activity.MODE_PRIVATE).getString(AiProvider.PREF_BASE, "") : p.baseUrl;
-        AlertDialog.Builder ask = new AlertDialog.Builder(a).setTitle("Your " + p.label + " key")
-                .setMessage((p.keyPage() == null ? "Get a key: " + p.keyWhere : "1. Tap Get key (" + p.keyWhere + ").\n2. Sign in, make a key and copy it.\n3. Come back here, paste it and tap Save.") + "\n\nThe key stays on this phone, encrypted, and is sent only to " + AiProvider.keyHosts(p, hostOf(where)) + "."
-                        + (canKeep ? "\n\nLeave empty to use your saved " + p.label + " key (…" + tail(saved) + ")." : ""))
-                .setView(box)
-                .setPositiveButton("Save", (d, w) -> {
-                    String typed = box.getText().toString().trim();
-                    String key = typed.isEmpty() && canKeep ? saved : typed;
-                    String why = AiKeys.problem(key, p);
-                    if (why != null) { Toast.makeText(a, why, Toast.LENGTH_LONG).show(); return; }
-                    if (!active.isEmpty() && !active.equals(key)) GeminiClient.rememberKeyFor(a, AiProvider.currentProvider(a), active); // to switch back later
-                    GeminiClient.saveKeyInSetup(a, key);
-                    GeminiClient.rememberKeyFor(a, p, key);
-                    if (p == AiProvider.CUSTOM && newBase != null) AiProvider.chooseBaseUrl(a, newBase);
-                    AiProvider.choose(a, p, key);
-                    Toast.makeText(a, p.label + " key saved on this phone", Toast.LENGTH_SHORT).show();
-                    done.run();
-                })
-                .setNegativeButton("Cancel", null);
-        if (p.keyPage() == null) { ask.show(); return; }
-        AlertDialog open = ask.setNeutralButton("Get key", null).show();
-        // Set here, not above, so the box stays open while the owner copies the key in the browser.
-        open.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> {
-            try { a.startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(p.keyPage()))); }
-            catch (android.content.ActivityNotFoundException e) { Toast.makeText(a, "Open " + p.keyWhere + " in your browser.", Toast.LENGTH_LONG).show(); }
+        boolean own = p == AiProvider.CUSTOM;
+        SetupBox box = new SetupBox(a);
+        if (p.keyPage() == null) box.say("Get a key from " + p.keyWhere + ", copy it and paste it here.");
+        else box.say("1. Tap the button, sign in, make a key and copy it.\n2. Come back here, tap Paste, then Save.")
+                .button(p == AiProvider.GEMINI ? "Get a free key" : "Get a key", () -> openKeyPage(a, p)); // the box stays open meanwhile
+        box.field(p.keyHint, true);
+        if (canKeep) box.note("Leave empty to use your saved key" + (tail(saved).isEmpty() ? "." : " (…" + tail(saved) + ")."));
+        box.note("The key stays on this phone, encrypted, and is sent only to " + AiProvider.keyHosts(p, hostOf(where)) + ".");
+        box.show(own ? "Key for your AI" : "Your " + p.label + " key", "Save", typed -> {
+            String key = typed.isEmpty() && canKeep ? saved : typed;
+            String why = AiKeys.problem(key, p);
+            if (why != null) return why;
+            if (!active.isEmpty() && !active.equals(key)) GeminiClient.rememberKeyFor(a, AiProvider.currentProvider(a), active); // to switch back later
+            GeminiClient.saveKeyInSetup(a, key);
+            GeminiClient.rememberKeyFor(a, p, key);
+            if (own && newBase != null) AiProvider.chooseBaseUrl(a, newBase);
+            AiProvider.choose(a, p, key);
+            Toast.makeText(a, own ? "Key saved on this phone" : p.label + " key saved on this phone", Toast.LENGTH_SHORT).show();
+            done.run();
+            return null;
         });
+    }
+
+    private static void openKeyPage(Activity a, AiProvider p) {
+        try { a.startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(p.keyPage()))); }
+        catch (android.content.ActivityNotFoundException e) { Toast.makeText(a, "Open " + p.keyWhere + " in your browser.", Toast.LENGTH_LONG).show(); }
     }
 
     /** Services other than the one in use that have their own saved key (nothing is decrypted). */
@@ -147,15 +141,5 @@ final class AiSetupDialogs {
         String h = url == null ? "" : url.replaceFirst("^[a-zA-Z]+://", "");
         int s = h.indexOf('/');
         return s < 0 ? h : h.substring(0, s);
-    }
-
-    private static EditText box(Activity a, String hint, boolean secret) {
-        EditText box = new EditText(a);
-        box.setHint(hint);
-        box.setSingleLine(true);
-        box.setInputType(InputType.TYPE_CLASS_TEXT | (secret ? InputType.TYPE_TEXT_VARIATION_PASSWORD : InputType.TYPE_TEXT_VARIATION_URI));
-        int pad = (int) (16 * a.getResources().getDisplayMetrics().density);
-        box.setPadding(pad, pad * 3 / 4, pad, pad * 3 / 4);
-        return box;
     }
 }
