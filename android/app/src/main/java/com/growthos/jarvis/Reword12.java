@@ -176,11 +176,33 @@ final class Reword12 {
         }
     }
 
+    private static final ThreadLocal<Boolean> DEEP = ThreadLocal.withInitial(() -> false);
+
+    /** The job in "exam undi repu 5 ki lepu", read like any other sentence, but only one level deep. */
+    private static VoiceCommand reason(String t, LocalDate today) {
+        DEEP.set(true);
+        try {
+            return Reword13.withoutReason(t, job -> {
+                VoiceCommand r = VoiceCommand.parse(job), b = better(job, r, today);
+                return b != null ? b : r;
+            });
+        } finally {
+            DEEP.set(false);
+        }
+    }
+
     private static VoiceCommand better(String t, VoiceCommand c, LocalDate today) {
+        if (c.type == VoiceCommand.Type.BATTERY && !t.startsWith("battery") && !DEEP.get()) { // "wifi off chey battery takkuva undi"
+            VoiceCommand job = reason(t, today);
+            if (job != null) return job;
+        }
         if (Reword13.wrongName(c)) c = new VoiceCommand(VoiceCommand.Type.UNKNOWN, t);
         Matcher them = THEM.matcher(t);
         VoiceCommand v = them.matches() ? known("message him " + them.group(1)) : first(t, SURE, SURE_P);
         if (v != null) return v;
+        String early = Reword13.before(t); // "5 ki meeting undi 10 minutes mundu gurthu chey"
+        VoiceCommand sooner = early == null ? null : known(early);
+        if (sooner != null) return sooner;
         String again = Reword13.sure(t, c);
         if (again != null && (v = known(again)) != null) return v;
         // "every month on the 10th", "until I do it": already read whole, never one reminder on the next 10th.
@@ -206,7 +228,8 @@ final class Reword12 {
             if (b != null && b.type != VoiceCommand.Type.UNKNOWN) return b;
             if (r.type != VoiceCommand.Type.UNKNOWN && r.type != VoiceCommand.Type.OPEN_APP && !Reword13.wrongName(r)) return r;
         }
-        return Reword13.negative(t) ? new VoiceCommand(VoiceCommand.Type.CANCEL, "") : null;
+        if (Reword13.negative(t)) return new VoiceCommand(VoiceCommand.Type.CANCEL, "");
+        return DEEP.get() ? null : reason(t, today);
     }
 
     /** "family group lo good morning pettu", "office group mein bhejo": the group it goes to. */
@@ -232,11 +255,11 @@ final class Reword12 {
         return v.type == VoiceCommand.Type.UNKNOWN ? null : withBaje(said, v);
     }
 
-    private static final Pattern SAYING = Pattern.compile("\\ssaying\\s+(.*\\bbaje\\b.*)$");
+    private static final Pattern SAYING = Pattern.compile("\\ssaying\\s+(.*\\b(?:baje|repu)\\b.*)$");
 
     /** "message ravi saying 5 baje aaja" lost its "baje" ("5 aaja"): the owner's words go out whole. */
     private static VoiceCommand withBaje(String t, VoiceCommand c) {
-        if (c.type != VoiceCommand.Type.SEND_MESSAGE && c.type != VoiceCommand.Type.SEND_LATER && c.type != VoiceCommand.Type.SMS || c.message.matches("(?i).*\\bbaje\\b.*")) return c;
+        if (c.type != VoiceCommand.Type.SEND_MESSAGE && c.type != VoiceCommand.Type.SEND_LATER && c.type != VoiceCommand.Type.SMS || c.message.matches("(?i).*\\b(?:baje|repu)\\b.*")) return c;
         Matcher m = SAYING.matcher(t);
         return m.find() ? VoiceCommand.withMessage(c, m.group(1)) : c;
     }

@@ -1,6 +1,7 @@
 package com.growthos.jarvis;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -220,5 +221,48 @@ public class Reword13Test {
         reads("google pay se ravi ko 100 bhejo", "MONEY", "ravi", "100"); // refused, never a web search
         reads("spelling of necessary cheppu", "SPELL", "necessary", "");
         reads("ravi whatsapp chat kholo", "OPEN_CHAT", "ravi", "");
+    }
+
+    @Test public void minutesBeforeSomething() {
+        reads("naku 5 ki meeting undi 10 minutes mundu gurthu chey", "REMINDER", "16:50", "meeting"); // was set for 5
+        reads("remind me 10 minutes before my 5 pm meeting", "REMINDER", "16:50", "meeting");
+        reads("kal 11 baje meeting hai 15 minute pehle yaad dilana", "REMINDER_PLAN", "tomorrow 10:45", "meeting");
+        reads("paanch baje meeting hai das minute pehle yaad dilana", "REMINDER", "16:50", "meeting");
+        assertEquals("remind me at 11:50 am to lunch", Reword13.before("12 ki lunch undi 10 minutes mundu gurthu chey"));
+    }
+
+    @Test public void messagesAndCallsThirdRound() {
+        reads("ravi ki message chesi repu meeting undi ani cheppu", "SEND_MESSAGE", "ravi", "repu meeting undi");
+        reads("amma nanna iddariki message pettu vastunna ani", "SEND_MESSAGE", "amma and nanna", "vastunna");
+        reads("telegram pe ravi ko hi bhejo", "SEND_MESSAGE", "ravi on telegram", "hi"); // said to be impossible, not sent on WhatsApp
+        assertTrue(PeopleActions.OTHER_CHAT_APP.matcher("ravi on telegram").matches());
+        assertFalse(PeopleActions.OTHER_CHAT_APP.matcher("ravi on time").matches());
+        assertEquals("send the same to ravi", Reword13.asks("ravi ki malli adhe message pampu"));
+        assertEquals(VoiceCommand.Type.REMINDER, VoiceCommand.parse("ravi ki 6 ki call chey").type);
+        reads("phone model enti", "INFO", "moto14:status", "model"); // called "model enti"
+        reads("battery full hone par batana", "BATTERY_ALERT", "up:100", "");
+        reads("battery 20 kante takkuva ayithe cheppu", "BATTERY_ALERT", "down:20", "");
+        reads("prathi roju ratri 10 ki phone silent chey", "AUTOMATION_SAVE", "time:daily 22:00", "phone silent chey");
+    }
+
+    @Test public void aReasonAroundTheJob() {
+        reads("exam undi repu 5 ki lepu", "ALARM", "05:00", "");
+        reads("train 6 ki undi 4 ki lepu", "ALARM", "04:00", "");
+        reads("awaaz badhao sunai nahi de raha", "VOLUME", "up", "");
+        reads("sound penchu vinapadatledu", "VOLUME", "up", "");
+        reads("wifi off chey battery takkuva undi", "TOGGLE", "wifi", "off"); // read the battery out
+        reads("naa battery entha undi", "BATTERY", "", "");
+        reads("jab main ghar pe hoon wifi on karo", "UNKNOWN", "jab main ghar pe hoon wifi on karo", ""); // a condition, not a reason
+    }
+
+    @Test public void speechSlips() {
+        reads("elarm lagao 6 baje", "ALARM", "06:00", "");
+        reads("teemer pettu 5 minutes", "TIMER", "300", "");
+        reads("walyum badhao", "VOLUME", "up", "");
+        reads("bye fye off karo", "TOGGLE", "wifi", "off");
+        reads("blutooth band karo", "TOGGLE", "bluetooth", "off"); // looked for an app called blutooth
+        reads("torch veyyara", "TORCH", "on", "");
+        reads("ravi ko coal karo", "CALL", "ravi", "");
+        reads("remaind me tomorrow 9 to pay bill", "REMINDER_PLAN", "tomorrow 09:00", "pay bill");
     }
 }
