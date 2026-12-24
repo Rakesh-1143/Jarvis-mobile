@@ -66,7 +66,7 @@ public final class VoiceCommand {
     // "search", "search something on WhatsApp": Jarvis asks what to search
     private static final Pattern SEARCH_ASK = Pattern.compile("^(?:search|search for|find|search something|do a search)(?:" + IN_APP + ")?$");
     private static final Pattern BARE_IN_APP = Pattern.compile("^(.+?)" + IN_APP + "$");
-    private static final String POLITE = "(?:please|pls|can you|could you|will you|would you|can u|i want to|i want you to|i need to|i would like to|just|boss|now|ok|okay)"; static final Pattern POLITE_START = Pattern.compile("^" + POLITE + "\\s+"), POLITE_START_COMMA = Pattern.compile("^" + POLITE + "\\s*,?\\s+");
+    private static final String POLITE = "(?:please|pls|can you|could you|will you|would you|can u|i want to|i want you to|i need to|i would like to|just|boss(?!(?:'s)?\\s+(?:ko|ki|ku|ka|ke|se|ne|tho|to|ni|is|has)\\b)|now|ok|okay)"; static final Pattern POLITE_START = Pattern.compile("^" + POLITE + "\\s+"), POLITE_START_COMMA = Pattern.compile("^" + POLITE + "\\s*,?\\s+");
     private static final Pattern OPEN_WHATSAPP_THEN = Pattern.compile("^(?:open|go to|launch|start)\\s+(?:whatsapp|whats app)\\s+(?:and\\s+|then\\s+|and then\\s+)?(.+)$");
     // after "open WhatsApp and": "find the name Ravi", "open Ravi chat", "go to chat with Ravi"
     private static final Pattern FIND_CHAT = Pattern.compile("^(?:find|search|search for|open|go to|look for|check)\\s+(?:the\\s+)?(?:name\\s+|contact\\s+|chat\\s+(?:with\\s+|of\\s+)?)?(.+?)(?:\\s+(?:chat|contact))?$");

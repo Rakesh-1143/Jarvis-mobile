@@ -159,4 +159,66 @@ public class Reword13Test {
         assertEquals(VoiceCommand.Type.CALL, Reword13.replyTo("ravi call", c, "ravi"::equals).type);
         assertEquals(VoiceCommand.Type.UNKNOWN, Reword13.replyTo("ravi call", c, n -> false).type);
     }
+
+    private static void reads(String said, String type, String target, String message) {
+        VoiceCommand c = VoiceCommand.parse(said);
+        assertEquals(said, type + "|" + target + "|" + message, c.type + "|" + c.target + "|" + c.message);
+    }
+
+    @Test public void everydaySecondRound() {
+        reads("timer 10 minutes pettu", "TIMER", "600", "");
+        reads("bees minute baad jagana", "TIMER", "1200", "");
+        reads("subah saadhe paanch ka alarm", "ALARM", "05:30", "");
+        reads("flight mode se nikalo", "TOGGLE", "airplane mode", "off");
+        reads("repu doctor appointment 4 ki undi gurthu chey", "REMINDER_PLAN", "tomorrow 16:00", "doctor appointment");
+        reads("pressure cooker 10 minute baad band karna yaad dila", "REMINDER", "+600", "pressure cooker band karna");
+        reads("song 30 minutes tarvata aapu", "AUTOMATION_SAVE", "once:in:1800", "stop the music");
+        reads("ravi 300 wapas kar diya", "INFO", "moto14:life", "owed|theypaid|ravi|300.0");
+        reads("petrol 500 ka dala", "EXPENSE_ADD", "500", "petrol");
+        reads("hyderabad to vijayawada entha dooram", "MAP_SEARCH", "dir:vijayawada from hyderabad", "");
+        reads("naa keys table meeda unnayi", "REMEMBER", "", "my keys is table meeda");
+        reads("naa tala noppi ga undi", "UNKNOWN", "naa tala noppi ga undi", "");
+        reads("nearest atm chupinchu", "MAP_SEARCH", "atm", "");
+    }
+
+    @Test public void monthEndIsTheLastDay() {
+        java.time.LocalDate feb = java.time.LocalDate.of(2027, 2, 3);
+        assertEquals("remind me on the 28th to rent", Reword13.monthEnd("month end ki rent gurthu chey", feb));
+        assertEquals("remind me on the 28th to pay rent", Reword13.monthEnd("remind me at the end of the month to pay rent", feb));
+        assertEquals("remind me on the 31st to rent", Reword13.monthEnd("mahine ke end mein rent yaad dilana", feb.minusMonths(1)));
+        assertEquals(null, Reword13.monthEnd("remind me every month end to pay rent", feb));
+    }
+
+    @Test public void twoPeopleAreAskedAbout() {
+        assertEquals("call", Reword13.asks("ravi ya priya ko call karo"));
+        assertEquals("call", Reword13.asks("call ravi or priya"));
+        assertEquals("move my 6 alarm to 7", Reword13.asks("alarm ni 6 nunchi 7 ki marchu"));
+    }
+
+    @Test public void bossIsAPersonToo() {
+        reads("boss ki call chey", "CALL", "boss", "");
+        reads("boss ko bolo main late aaunga", "SEND_MESSAGE", "boss", "main late aaunga");
+        reads("boss ki message pettu leave kavali ani", "SEND_MESSAGE", "boss", "leave kavali");
+        reads("boss torch on chey", "TORCH", "on", "");
+        reads("boss ravi ki call chey", "CALL", "ravi", "");
+        reads("anna torch veyyi", "TORCH", "on", "");
+        reads("anna ki call chey", "CALL", "anna", "");
+    }
+
+    @Test public void hoursJoinedToKi() {
+        VoiceCommand c = VoiceCommand.parse("రవికి రేపు ఉదయం తొమ్మిదికి గుడ్ మార్నింగ్ పంపు"); // went out at once
+        assertEquals(VoiceCommand.Type.SEND_LATER, c.type);
+        assertEquals("tomorrow 09:00", c.when);
+        reads("రాత్రి తొమ్మిదింటికి మందులు గుర్తు చెయ్", "REMINDER", "21:00", "మందులు");
+        reads("aarintiki alarm pettu", "ALARM", "06:00", "");
+        reads("ravi ki aarintiki vasthanu ani cheppu", "SEND_MESSAGE", "ravi", "aarintiki vasthanu"); // their own words
+        reads("raviki aidondalu ichchanu", "EXPENSE_ADD", "500", "ravi");
+    }
+
+    @Test public void helpAndMoney() {
+        reads("kaapadandi", "INFO", "moto14:sos", "112");
+        reads("google pay se ravi ko 100 bhejo", "MONEY", "ravi", "100"); // refused, never a web search
+        reads("spelling of necessary cheppu", "SPELL", "necessary", "");
+        reads("ravi whatsapp chat kholo", "OPEN_CHAT", "ravi", "");
+    }
 }
