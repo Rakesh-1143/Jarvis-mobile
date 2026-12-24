@@ -105,4 +105,14 @@ public class MonthlyReminderTest {
         assertEquals("daily", Reminders.repeatOf("daily 08:00"));
         assertEquals("none", Reminders.repeatOf("tomorrow 09:00"));
     }
+
+    /** "and 30th" went into the words and the 30th was never set. */
+    @Test public void twoDaysAreNotOne() {
+        for (String s : new String[]{"remind me on 15th and 30th of every month to pay staff", "har mahine 5 aur 20 tarikh ko rent bharna yaad dilana"}) {
+            String[] r = MonthlyReminder.parse(s);
+            assertEquals(s, "moto14:monthly", r[1]);
+            assertTrue(s, r[2].startsWith("two|"));
+        }
+        assertEquals("pay flat 12 and 13 rent", MonthlyReminder.parse("remind me on the 5th of every month to pay flat 12 and 13 rent")[2]);
+    }
 }

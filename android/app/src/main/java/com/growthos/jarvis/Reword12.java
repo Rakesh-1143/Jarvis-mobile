@@ -255,6 +255,14 @@ final class Reword12 {
         return w == null ? a : w;
     }
 
+    /** The same with what it is about ("repu 9 ki paalu"): "tomorrow at 9 to paalu"; null when it isn't both. */
+    static String whenAndWhat(String a) {
+        Matcher m = WHEN_WHAT.matcher(a);
+        String w = m.matches() ? when(m.group(1)) : null;
+        return w == null ? null : w + " to " + m.group(2);
+    }
+    private static final Pattern WHEN_WHAT = Pattern.compile("^" + WHEN + "\\s+(?!ani$|gurth?u\\b|yaad\\b)(.+?)(?:\\s+ani)?$");
+
     // ---------- messages for later ----------
 
     private static final Pattern LATER_EN = Pattern.compile("^((?:today|tomorrow)\\s+at\\s+" + CLOCK + "\\s*(?:am|pm)?)\\s+(?:send|message|text|whatsapp|wish|tell)\\s+([a-z]+)\\s+(?:saying\\s+|that\\s+)?(.+)$");

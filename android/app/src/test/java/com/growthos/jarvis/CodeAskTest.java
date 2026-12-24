@@ -1,6 +1,8 @@
 package com.growthos.jarvis;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -64,5 +66,12 @@ public class CodeAskTest {
     @Test public void theQuickLookNeverMissesARequest() {
         for (String s : new String[]{"make me a snake game", "open my code", "copy the code", "కోడ్ మార్చు", "undo the code"}) org.junit.Assert.assertTrue(s, CodeAsk.names(s));
         for (String s : new String[]{"open youtube", "undo", "call amma"}) org.junit.Assert.assertFalse(s, CodeAsk.names(s));
+    }
+
+    /** A message, a reminder or a note that speaks of code is not a request to write it. */
+    @Test public void wordsForSomeoneElseAreNotCode() {
+        for (String s : new String[]{"ravi ko bolo code likho", "tell ravi website bana do", "ravi ki cheppu code raayi ani", "kal 9 baje yaad dilana code likho", "note likho game app banao", "రవికి చెప్పు కోడ్ రాయి"})
+            assertFalse(s, CodeAsk.writes(s));
+        for (String s : new String[]{"notes app banao", "reminder app ka code likho", "login page ka code likho", "calculator code raayi", "కాలిక్యులేటర్ కోడ్ రాయి"}) assertTrue(s, CodeAsk.writes(s));
     }
 }

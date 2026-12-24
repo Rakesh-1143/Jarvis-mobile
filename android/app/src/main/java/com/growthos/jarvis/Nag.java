@@ -104,15 +104,29 @@ final class Nag {
     private static java.util.List<JSONObject> waiting(Context c) {
         java.util.List<JSONObject> out = new java.util.ArrayList<>();
         JSONArray a = AutomationStore.all(c);
-        for (int i = 0; i < a.length(); i++) { JSONObject o = a.optJSONObject(i); if (o != null && o.optString("id").startsWith(PREFIX)) out.add(o); }
+        for (int i = 0; i < a.length(); i++) { JSONObject o = a.optJSONObject(i); if (rung(o)) out.add(o); }
         return out;
     }
+
+    /** One that has rung and will ring again: the next ring, or a snoozed one ("I did it" after a snooze still rang). Plain Java. */
+    static boolean rung(JSONObject o) {
+        String id = o == null ? "" : o.optString("id");
+        return id.startsWith(PREFIX) || id.startsWith("snooze-") && o.optInt(LEFT, 0) > 0;
+    }
+
+    /** "It's done" said in the room while nothing is ringing is talk, not an answer to Jarvis. */
+    static boolean overheard(Context c, VoiceCommand v) { return v.type == VoiceCommand.Type.INFO && "moto14:nagdone".equals(v.target) && waiting(c).isEmpty(); }
 
     /** "I did it": the reminder still ringing is done. With several, the one that rang last. */
     static void done(WakeWordService s, String heard, Runnable done) {
         JSONObject last = null;
         for (JSONObject o : waiting(s)) if (last == null || o.optLong("createdAt") > last.optLong("createdAt")) last = o;
-        if (last == null) { s.remember(heard, "nothing was waiting"); s.say("Nice, Boss.", done); return; }
+        if (last == null) { 
+            s.remember(heard, "nothing was waiting");
+            boolean stop = heard != null && heard.toLowerCase(java.util.Locale.ROOT).contains("stop");
+            s.say(stop ? "Boss, no reminder is ringing now. To remove one, say: delete my reminder, and what it is about." : "Nice, Boss.", done);
+            return;
+        }
         settle(s, shown(last));
         NotificationManager nm = (NotificationManager) s.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm != null) nm.cancel(shown(last));

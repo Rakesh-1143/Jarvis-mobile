@@ -82,6 +82,8 @@ final class LaterDay {
         LocalDate date = null;
         if (m.group("wd") != null) {
             for (int i = 0; i < WEEK.length; i++) if (w.matches("(?:.*\\s)?(?:" + WEEK[i] + ")(?:\\s.*)?")) date = today.with(TemporalAdjusters.nextOrSame(DayOfWeek.of(i + 1)));
+            // "next friday" said on a Thursday is not tomorrow; the date is read back.
+            if (date != null && w.matches("(?:on )?(?:next|agle|agla) .*") && !date.isAfter(today.plusDays(1))) date = date.plusDays(7);
             return new Day(s, e, date, null, true);
         }
         if (m.group("yesterday") != null) return new Day(s, e, null, "That day has passed, Boss. Which day should it be?", false);
@@ -225,7 +227,7 @@ final class LaterDay {
                     continue;
                 }
                 if (c.type == VoiceCommand.Type.SEND_LATER) break;
-                final AskUnclear.Ask a = AskUnclear.messageTime(heard, said);
+                final AskUnclear.Ask a = AskUnclear.messageTime(heard, said, VoiceCommand.parse(said));
                 VoiceCommand probe = a == null ? null : VoiceCommand.parse(String.valueOf(a.complete("9 am")));
                 if (probe == null || probe.type != VoiceCommand.Type.SEND_LATER || !outside(probe, t, word)) continue;
                 final LocalDate date = d.date;
@@ -243,7 +245,7 @@ final class LaterDay {
     private static AskUnclear.Ask pickDay(String t, Day d, String word, String said, String heard) {
         String later = Reword12.sendLater(said);
         VoiceCommand v = VoiceCommand.parse(later == null ? said : later);
-        AskUnclear.Ask time = v.type == VoiceCommand.Type.SEND_LATER ? null : AskUnclear.messageTime(heard, said);
+        AskUnclear.Ask time = v.type == VoiceCommand.Type.SEND_LATER ? null : AskUnclear.messageTime(heard, said, VoiceCommand.parse(said));
         if (time != null) v = VoiceCommand.parse(String.valueOf(time.complete("9 am")));
         if (v.type != VoiceCommand.Type.SEND_LATER || !outside(v, t, word)) return null;
         return new AskUnclear.Ask(d.problem) {

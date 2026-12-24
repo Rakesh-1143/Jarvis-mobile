@@ -42,6 +42,7 @@ final class MonthlyReminder {
     private static final Pattern TIME = Pattern.compile("\\b(?:at|by|around) (\\d{1,2})(?:[:. ](\\d{2}))? ?(am|pm|a\\.m\\.?|p\\.m\\.?|in the morning|in the afternoon|in the evening|at night|o'? ?clock)?(?= |$)|\\b(\\d{1,2})(?:[:. ](\\d{2}))? ?(am|pm)\\b(?: (?:gantalaku|gantalaki|baje)\\b)?"
             + "|\\b(?:(subah|savere|dopahar|shaam|sham|raat|udayam|poddunna|madhyahnam|sayantram|saayantram|ratri|raatri) )?(\\d{1,2})(?:[:. ](\\d{2}))? (?:baje|gantalaku|gantalaki|ganta?laku)\\b(?: ko)?");
     private static final Pattern PART = Pattern.compile("\\b(?:in the )?(morning|afternoon|evening|night)\\b");
+    private static final Pattern TWO_DAYS = Pattern.compile("\\b\\d{1,2}(?:st|nd|rd|th)? ?(?:,|and|aur|mariyu|&) ?(?:on )?(?:the )?\\d{1,2}(?:st|nd|rd|th)\\b|\\b\\d{1,2} (?:aur|mariyu|and) \\d{1,2} (?:tarikh|tareekh|taarikh|na|ko)\\b");
     private static final Pattern MAYBE = Pattern.compile("month|year|annual|mahin|maheen|prati|nela|saal|every \\d");
 
     /**
@@ -76,6 +77,8 @@ final class MonthlyReminder {
             for (int i = 0; day == null && i < DAY.length; i++) if ((m = DAY[i].matcher(s)).find()) { day = m.group(1); s = cut(s, m); }
             if (day != null) { int d = Integer.parseInt(day); if (d < 1 || d > 31) return null; on = String.valueOf(d); }
         }
+        // "on the 15th and 30th of every month": the 30th was lost in the words. Two days are two reminders.
+        if (!yearly && TWO_DAYS.matcher(t).find()) return new String[]{"INFO", "moto14:monthly", "two|" + clock + "|"};
         String task = task(s);
         if (task.isEmpty()) task = Reminders.NO_TASK;
         String kind = yearly ? "yearly" : "monthly";
@@ -159,6 +162,11 @@ final class MonthlyReminder {
     }
 
     static void run(WakeWordService s, String heard, String payload, Runnable done) {
+        if (payload.startsWith("two|")) {
+            s.remember(heard, "repeating reminder: two days in one");
+            s.say("Boss, I can set one day of the month at a time, so I set nothing. Say it once for each day, like: remind me on the 15th of every month to pay rent.", done);
+            return;
+        }
         s.say(question(payload), () -> s.listen(said -> {
             String spec = null;
             if (said != null) for (String g : (List<String>) said) if ((spec = complete(payload, g)) != null) break;

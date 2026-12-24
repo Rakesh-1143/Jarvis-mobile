@@ -127,6 +127,14 @@ public class ScheduledMessagesTest {
         assertFalse(ScheduledMessages.stillSend(now - 60 * 60_000, now));
     }
 
+    @Test public void aGreetingSaysMorningOrNight() {
+        assertEquals("today 09:00", ScheduledMessages.forWish("today~ 09:00", "good morning"));
+        assertEquals("tomorrow 07:00", ScheduledMessages.forWish("tomorrow~ 07:00", "గుడ్ మార్నింగ్ అమ్మ"));
+        assertEquals("tomorrow 21:00", ScheduledMessages.forWish("tomorrow~ 09:00", "good night"));
+        for (String w : new String[]{"today~ 09:00", "today 21:00", "daily 09:00"}) assertEquals(w, ScheduledMessages.forWish(w, "hi"));
+        assertEquals("today 21:00", ScheduledMessages.forWish("today 21:00", "good morning"));
+    }
+
     @Test public void asksWhichContactWhenTheNameFitsSeveral() {
         List<String> two = Arrays.asList("Ravi Kumar", "Ravi Teja", "Amma", "Ravindra");
         assertEquals(Arrays.asList("Ravi Kumar", "Ravi Teja"), ScheduledMessages.sameName("ravi", two));

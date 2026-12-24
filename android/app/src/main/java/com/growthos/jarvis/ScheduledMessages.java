@@ -532,4 +532,14 @@ final class ScheduledMessages {
         if (payOffAgoMs >= 0 && payOffAgoMs < 7L * 24 * 60 * 60_000L) return "Jarvis control switched itself off when you opened a payment app, so I couldn't press Send. Turn it on again under Basics to get started in Jarvis setup.";
         return "Jarvis control is off, so I couldn't press Send. Turn it on under Basics to get started in Jarvis setup so scheduled messages go out by themselves.";
     }
+
+    /** "good morning" at 9 is 9 AM and "good night" at 9 is 9 PM: a time said without am or pm goes with the greeting. */
+    static String forWish(String when, String words) {
+        if (when == null || words == null || !when.matches("(?:today|tomorrow)~ \\d\\d:\\d\\d")) return when;
+        String w = (TeluguScript.has(words) ? TeluguScript.latin(words) : HindiScript.latin(words)).toLowerCase(Locale.ROOT);
+        int h = Integer.parseInt(when.substring(when.length() - 5, when.length() - 3));
+        boolean morning = w.matches("(?:good ?morning|gm|su?prabha+t|shubh? prabhat|s(?:h)?ubho?dayam)\\b.*"), night = w.matches("(?:good ?(?:night|evening)|gn|shubh? ra+tri|s(?:h)?ubha ?ra+tri|sweet dreams)\\b.*");
+        if (morning && h >= 4 && h <= 11) return when.replace("~", "");
+        return night && h >= 5 && h <= 11 ? when.replaceFirst("~ \\d\\d", " " + (h + 12)) : when;
+    }
 }
