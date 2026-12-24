@@ -28,11 +28,14 @@ runs:
         grep Revision "$ANDROID_NDK_HOME/source.properties"
         S="$GITHUB_WORKSPACE/android/speech-engine"; O="$S/libs/$ABI"
         mkdir -p "$RUNNER_TEMP/speech" "$O" && cd "$RUNNER_TEMP/speech"
-        # Maven Central sometimes answers "429 Too Many Requests": wait and go on from where the build stopped.
+        # Google's copy of Maven Central is asked first, because Maven Central itself often answers these builds with
+        # "429 Too Many Requests". What the copy does not have still comes from the usual places.
+        mkdir -p "$HOME/.gradle/init.d" && cp "$S/maven-mirror.init.gradle" "$HOME/.gradle/init.d/"
+        # If a download still fails, wait and go on from where the build stopped.
         again() { for i in 1 2 3 4; do "$@" && return 0; echo "Attempt $i failed"; [ "$i" = 4 ] || sleep $((i * 60)); done; return 1; }
         again "$S/build-onnxruntime.sh" "$ABI" "$O"
         again "$S/build-sherpa.sh" "$ABI" "$O" "$O"
-        cd / && rm -rf "$RUNNER_TEMP/speech"
+        cd / && rm -rf "$RUNNER_TEMP/speech" "$HOME/.gradle/init.d/maven-mirror.init.gradle"
     - if: steps.cache.outputs.cache-hit != 'true'
       uses: actions/cache/save@v4
       with:
