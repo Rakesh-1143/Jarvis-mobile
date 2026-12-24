@@ -91,6 +91,8 @@ final class EndsInTime {
      */
     static AskUnclear.Ask ask(String heard, VoiceCommand c, java.time.LocalDate today) {
         if (c.sendAsSaid || c.type != VoiceCommand.Type.SEND_MESSAGE && c.type != VoiceCommand.Type.SMS || c.target.trim().isEmpty()) return null;
+        final VoiceCommand often = repeatingFirst(heard, c);
+        if (often != null) return new Asked(null) { @Override VoiceCommand done(String a) { return often; } };
         final Late l = find(c.message);
         if (l == null) return null;
         // "ravi ki meeting 5 ki ani cheppu", "ask ravi to come at 5": the time is in what is said to Ravi.
@@ -173,7 +175,7 @@ final class EndsInTime {
     }
 
     /** Said every day: "good morning every day | at 7 am". */
-    private static final Pattern EVERY = Pattern.compile("(?:^|\\s)((?:every ?day|daily|every (?:morning|afternoon|evening|night|weekday|weekend|monday|tuesday|wednesday|thursday|friday|saturday|sunday))|har roz|roz|roju|prathi roju|prati roju)$");
+    private static final Pattern EVERY = Pattern.compile("(?:^|\\s)((?:every ?day|daily|(?:on )?(?:weekdays|weekends)|every (?:morning|afternoon|evening|night|weekday|weekend|monday|tuesday|wednesday|thursday|friday|saturday|sunday))|har roz|roz|roju|prathi roju|prati roju)$");
     /** A no or a "don't" in the answer: never read as "now" or "later". */
     private static final String NOT = "don'?t|do not|not|never|cancel|stop|forget|leave it|mat|nahi|nahin|nako|vaddu|oddu|kaadu|pampaku|pampakandi|pampoddu";
 
@@ -186,6 +188,19 @@ final class EndsInTime {
         String spec = RepeatingMessages.spec(every + " " + l.when.replaceFirst("^(?:today|tomorrow) ", ""));
         if (spec == null) return null;
         VoiceCommand v = new VoiceCommand(VoiceCommand.Type.SEND_LATER, c.target, script(heard) ? original(heard, said) : c.message.toLowerCase(Locale.ROOT).startsWith(said) ? c.message.substring(0, said.length()) : said);
+        v.when = spec;
+        return v;
+    }
+
+    private static final Pattern EVERY_FIRST = Pattern.compile("^(?:every ?day|daily|(?:har |prathi |prati )?ro[zj]u?)\\s+(?:at\\s+)?" + CLOCK + "(?:\\s+(?:baje|ki|ku|gantalaku|gantalaki))?(?:\\s+ko)?\\s+(.+)$");
+
+    /** "amma ki prathi roju 7 am ki good morning pampu": the repeat comes before the words. */
+    private static VoiceCommand repeatingFirst(String heard, VoiceCommand c) {
+        Matcher m = EVERY_FIRST.matcher(latin(c.message).toLowerCase(Locale.ROOT).trim());
+        if (c.type != VoiceCommand.Type.SEND_MESSAGE || !m.matches() || !wish(m.group(3))) return null;
+        String spec = RepeatingMessages.spec("every day at " + m.group(1) + (m.group(2) == null ? "" : " " + m.group(2)));
+        if (spec == null) return null;
+        VoiceCommand v = new VoiceCommand(VoiceCommand.Type.SEND_LATER, c.target, script(heard) ? original(heard, m.group(3)) : m.group(3));
         v.when = spec;
         return v;
     }

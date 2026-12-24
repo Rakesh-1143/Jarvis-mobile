@@ -152,6 +152,9 @@ final class Conversation {
         if (meant && (c.type == VoiceCommand.Type.REPLY || c.type == VoiceCommand.Type.UNKNOWN && text.length() < 40) && Contacts.allowed(s)) c = Reword13.replyTo(text, c, this::isContact);
         // Live mode: a question that is no command is answered with the screen in view (text, and a screenshot if allowed).
         if (meant && LiveMode.asksScreen(LiveMode.isOn(), c.type == VoiceCommand.Type.UNKNOWN, text)) c = new VoiceCommand(VoiceCommand.Type.SCREEN_LOOK, text);
+        // "send good morning to amma every 2 days at 7", "roju 9 ki amma ki call chey": not possible, so never done once or now instead.
+        final String cant = meant ? SetTimes.cant(text, c) : null;
+        if (cant != null) { s.pending.clear(); s.remember(text, "can't repeat that: nothing done"); s.say(cant, s::endInteraction); return; }
         // "timer for 5" (minutes?), "message ravi tomorrow" (when?), "alarm for monday 7 am" (every Monday?): one short question.
         final AskUnclear.Ask unclear = meant ? AskUnclear.of(text, c, java.time.LocalDateTime.now()) : null;
         if (unclear != null) { s.pending.clear(); askUnclear(text, unclear, false); return; }

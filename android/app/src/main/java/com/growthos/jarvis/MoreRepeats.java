@@ -33,7 +33,7 @@ final class MoreRepeats {
     /** Weekday names in English, Hindi and Telugu, Monday first. */
     private static final String[] DAY = {"mondays?|som(?:vaa?r|waa?r)|somavaa?ram", "tuesdays?|mangal(?:vaa?r|waa?r)|mangalavaa?ram", "wednesdays?|budh(?:vaa?r|waa?r)|budhavaa?ram", "thursdays?|guru(?:vaa?r|waa?r)|guruvaa?ram",
             "fridays?|s?h?ukra(?:vaa?r|waa?r)|s?h?ukravaa?ram", "saturdays?|shani(?:vaa?r|waa?r)|s?h?anivaa?ram", "sundays?|ravi(?:vaa?r|waa?r)|itvaa?r|itwaa?r|aa?dh?ivaa?ram"};
-    private static final String ANY_DAY = "(?:" + String.join("|", DAY) + ")";
+    static final String ANY_DAY = "(?:" + String.join("|", DAY) + ")";
     private static final String KO = "(?: (?:ko|ki|ku|na|nadu|mein|me|lo|pe)\\b)?";
     private static final String NUM = "(\\d{1,3}|do|teen|chaar|char|paanch|panch|chhe|cheh|rendu|moodu|mudu|nalugu|aidu|aaru|other|alternate|second|2nd)";
     private static final String UNIT = "(days?|weeks?|months?|din|dino|dinon|hafte|hafton|mahine|mahino|mahinon|maheene|rojulaki|rojulaku|rojulu|vaaraalaki|vaaralaki|varalaki|varalaku|nelalaki|nelalaku|nelalu)";

@@ -41,7 +41,7 @@ final class MonthlyReminder {
             Pattern.compile("\\b(\\d{1,2}) (?:ko|na|nadu)\\b")};
     private static final Pattern TIME = Pattern.compile("\\b(?:at|by|around) (\\d{1,2})(?:[:. ](\\d{2}))? ?(am|pm|a\\.m\\.?|p\\.m\\.?|in the morning|in the afternoon|in the evening|at night|o'? ?clock)?(?= |$)|\\b(\\d{1,2})(?:[:. ](\\d{2}))? ?(am|pm)\\b(?: (?:gantalaku|gantalaki|baje)\\b)?"
             + "|\\b(?:(subah|savere|dopahar|shaam|sham|raat|udayam|poddunna|madhyahnam|sayantram|saayantram|ratri|raatri) )?(\\d{1,2})(?:[:. ](\\d{2}))? (?:baje|gantalaku|gantalaki|ganta?laku)\\b(?: ko)?");
-    private static final Pattern PART = Pattern.compile("\\b(?:in the )?(morning|afternoon|evening|night)\\b");
+    private static final Pattern PART = Pattern.compile("(?<!\\bgood )\\b(?:in the )?(morning|afternoon|evening|night)\\b");
     private static final Pattern TWO_DAYS = Pattern.compile("\\b\\d{1,2}(?:st|nd|rd|th)? ?(?:,|and|aur|mariyu|&) ?(?:on )?(?:the )?\\d{1,2}(?:st|nd|rd|th)\\b|\\b\\d{1,2} (?:aur|mariyu|and) \\d{1,2} (?:tarikh|tareekh|taarikh|na|ko)\\b");
     private static final Pattern MAYBE = Pattern.compile("month|year|annual|mahin|maheen|prati|nela|saal|every \\d");
 
