@@ -33,8 +33,9 @@ final class Framed {
     /** The command read again as words for somebody, or null when it was read right. t is lower-case Latin. */
     static VoiceCommand fix(String t, VoiceCommand c) {
         if (c.target.startsWith("moto14:nag")) return null; // "remind me at 5 to pay until i do it"
+        boolean email = c.type == VoiceCommand.Type.EMAIL && c.target.matches("(?:message|msg|text|tell|remind me)\\s.*|.+\\s(?:ko|ki|ku)\\s.+"); // "message ravi saying amma ki email pampu"
         Matcher m = REMIND.matcher(t);
-        if (m.matches() && (!KEPT.contains(c.type) || c.type == VoiceCommand.Type.SEND_MESSAGE || c.type == VoiceCommand.Type.SEND_LATER || c.type == VoiceCommand.Type.SMS)) {
+        if (m.matches() && (email || !KEPT.contains(c.type) || c.type == VoiceCommand.Type.SEND_MESSAGE || c.type == VoiceCommand.Type.SEND_LATER || c.type == VoiceCommand.Type.SMS)) {
             VoiceCommand r = VoiceCommand.parse("remind me " + m.group(1) + " to something");
             if (r.type != VoiceCommand.Type.REMINDER && r.type != VoiceCommand.Type.REMINDER_PLAN || !"something".equals(r.message)) return null;
             VoiceCommand v = new VoiceCommand(r.type, r.target, m.group(2));
@@ -44,7 +45,7 @@ final class Framed {
         if (c.type == VoiceCommand.Type.SEND_MESSAGE && (m = TWO_KI.matcher(t)).matches() && c.target.startsWith(m.group(1) + "k") && !Reword12.nobody(m.group(1)))
             return VoiceCommand.message(m.group(1), m.group(2) + " " + m.group(3) + " " + m.group(4));
         boolean inReminder = c.type == VoiceCommand.Type.REMINDER && c.message != null && NAME_TELL.matcher(c.message).matches() && t.startsWith(c.message);
-        if (KEPT.contains(c.type) && !inReminder) return null;
+        if (KEPT.contains(c.type) && !inReminder && !email) return null;
         for (Pattern p : new Pattern[]{SAYING, NAME_TELL, NAME_THAT}) {
             if (!(m = p.matcher(t)).matches()) continue;
             String who = m.group(1), words = m.group(2);
