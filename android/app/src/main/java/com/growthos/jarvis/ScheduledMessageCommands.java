@@ -39,17 +39,19 @@ final class ScheduledMessageCommands {
             s.say("Boss, you already have " + ScheduledMessages.MAX_PENDING + " scheduled messages. Cancel one first.", s::endInteraction);
             return;
         }
+        c.when = ScheduledMessages.forWish(c.when, c.message);
         long now = System.currentTimeMillis();
         // A repeating one ("every day at 9") always has a next time within a week.
         String problem = RepeatingMessages.isRepeat(c.when) ? null : ScheduledMessages.problem(ScheduledMessages.at(c.when, now), now);
         if ("soon".equals(problem)) { s.say("Boss, that's less than a minute away. Say: send a message to " + c.target + ", to send it now.", s::endInteraction); return; }
-        if ("far".equals(problem)) { s.say("Boss, I can schedule messages up to 7 days ahead.", s::endInteraction); return; }
+        if ("far".equals(problem)) { s.say("Boss, I can schedule messages up to a year ahead.", s::endInteraction); return; }
 
         List<AppMatcher.App> people = Contacts.withNumbers(s);
         List<String> labels = new ArrayList<>();
         for (AppMatcher.App a : people) labels.add(a.label);
         s.notePerson(c.target);
 
+        if (ChatNames.saysGroup(c.target)) { chat(heard, c, pkg); return; }
         // "Ravi" with Ravi Kumar and Ravi Teja in the contacts: ask, never guess who gets the message.
         List<String> same = ScheduledMessages.sameName(c.target, labels);
         if (same.size() >= 2) { choose(heard, c, people, same, whichQuestion(c.target, same, people)); return; }
@@ -62,11 +64,42 @@ final class ScheduledMessageCommands {
         }
         if (who == null) {
             List<String> close = NameSuggest.similar(c.target, labels, 3);
+            if (close.isEmpty() && WhatsAppSender.running()) { chat(heard, c, pkg); return; } // someone not saved may still be a WhatsApp chat
             if (close.isEmpty()) { s.remember(heard, "send later: no contact " + c.target); s.say("Boss, I couldn't find " + c.target + " in your contacts.", s::endInteraction); return; }
             choose(heard, c, people, close, NameSuggest.ask(c.target, close));
             return;
         }
         words(heard, used.message.isEmpty() ? c : used, who, pkg);
+    }
+
+    /** A group (or someone not saved): the chat is looked up by its title in WhatsApp now, so the exact one is read back. */
+    private void chat(String heard, VoiceCommand c, String pkg) {
+        if (!WhatsAppSender.running()) {
+            s.remember(heard, "send later: " + c.target + " not looked up (Jarvis control off)");
+            s.say("Boss, to schedule messages to WhatsApp groups, turn on Jarvis control under Basics to get started in Jarvis setup.", s::endInteraction);
+            return;
+        }
+        final int myTurn = s.turn;
+        s.main.removeCallbacks(s.watchdog); // looking takes a few seconds
+        s.main.postDelayed(s.watchdog, WakeWordService.RESPONSE_WATCHDOG_MS);
+        s.updateNotification("Looking for " + c.target + " in WhatsApp…", false);
+        WhatsAppChats.find(s, pkg, c.target, titles -> {
+            if (s.mode != WakeWordService.Mode.RESPONDING || myTurn != s.turn) return;
+            if (titles == null || titles.isEmpty()) {
+                s.remember(heard, "send later: " + (titles == null ? "couldn't search WhatsApp for " : "no WhatsApp chat matches ") + c.target);
+                s.say(titles == null ? "Boss, I couldn't search WhatsApp for " + c.target + ". Nothing was scheduled." : Recipients.notFound(c.target), s::endInteraction);
+                return;
+            }
+            if (titles.size() == 1) { words(heard, c, new AppMatcher.App(titles.get(0), ""), pkg); return; }
+            s.remember(heard, "send later: several WhatsApp chats match " + c.target + ": " + titles);
+            if (titles.size() > ChatNames.MAX_CHOICES) { s.say(ChatNames.whichChat(c.target, titles), s::endInteraction); return; }
+            s.say(ChatNames.whichChat(c.target, titles), () -> s.listen(r -> {
+                int pick = -1;
+                for (String g : r) { pick = ChatNames.pickChat(g, titles); if (pick >= 0) break; }
+                if (pick < 0) { s.remember(heard, "send later: no chat picked"); s.say("Okay Boss, not scheduled.", s::endInteraction); return; }
+                words(heard, c, new AppMatcher.App(titles.get(pick), ""), pkg);
+            }));
+        });
     }
 
     /**
@@ -108,7 +141,7 @@ final class ScheduledMessageCommands {
      */
     private void confirm(String heard, String when, AppMatcher.App person, String pkg, String text) {
         long now = System.currentTimeMillis();
-        boolean repeat = RepeatingMessages.isRepeat(when);
+        boolean repeat = RepeatingMessages.isRepeat(when), chat = person.packageName.isEmpty();
         String said = ScheduledMessages.describe(ScheduledMessages.at(when, now), now);
         String ask = repeat ? "Boss, " + RepeatingMessages.describe(when) + " I'll send " + text + " to " + person.label + " on WhatsApp, starting " + said + ". Okay?"
                 : "Boss, " + said + " I'll send " + text + " to " + person.label + " on WhatsApp. Okay?";
@@ -121,13 +154,14 @@ final class ScheduledMessageCommands {
             if (!yes) { s.remember(heard, "send later: not confirmed"); s.say("Okay Boss, not scheduled.", s::endInteraction); return; }
             long t = System.currentTimeMillis(), at = ScheduledMessages.at(when, t); // "in 10 minutes" counts from the yes
             try {
-                JSONObject saved = ScheduledSender.save(s, person.label, person.packageName, pkg, text, at, repeat ? when : null);
+                JSONObject saved = ScheduledSender.save(s, person.label, person.packageName, pkg, text, at, repeat ? when : null, chat);
                 String whenSaid = repeat ? RepeatingMessages.describe(when) + ", starting " + ScheduledMessages.describe(at, t) : ScheduledMessages.describe(at, t);
                 s.remember(heard, "scheduled WhatsApp to " + person.label + " " + whenSaid);
                 StringBuilder b = new StringBuilder("Done, Boss. I'll send it ").append(whenSaid).append(".");
                 if (repeat) b.append(" Each time I'll count down 10 seconds first, so you can cancel it. Say: cancel the message to ").append(person.label).append(", to stop it.");
                 android.app.KeyguardManager km = (android.app.KeyguardManager) s.getSystemService(android.content.Context.KEYGUARD_SERVICE);
-                if (!WhatsAppSender.isOn(s)) b.append(" Jarvis control is off. If they have a WhatsApp notification on your phone then, I'll send it as a reply to it by itself; otherwise I'll show a notification and you tap send. Turn on Jarvis control under Basics to get started in Jarvis setup to always send it by itself.");
+                if (!WhatsAppSender.isOn(s) && chat) b.append(" Jarvis control is off, so I'll show a notification and you pick the group and tap send.");
+                else if (!WhatsAppSender.isOn(s)) b.append(" Jarvis control is off. If they have a WhatsApp notification on your phone then, I'll send it as a reply to it by itself; otherwise I'll show a notification and you tap send. Turn on Jarvis control under Basics to get started in Jarvis setup to always send it by itself.");
                 else if (!WhatsAppSender.running()) b.append(" Jarvis control is switched on but Android has stopped it. Turn it off and on again in accessibility settings, or I can't press send.");
                 else if (km != null && km.isKeyguardSecure()) b.append(" If your phone is locked with a PIN then, I'll turn the screen on and send it the moment you unlock.");
                 if (!saved.optBoolean("exact", true)) b.append(" It may be a few minutes late until you allow alarms and reminders under Always on in Jarvis setup.");

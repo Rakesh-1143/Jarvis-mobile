@@ -25,6 +25,7 @@ final class TeluguScript {
     private static final Map<String, String> WORDS = new HashMap<>();
     private static void w(String latin, String... tel) { for (String t : tel) WORDS.put(clean(t), latin); }
     static {
+        w("bunk", "బంక్", "బంకు"); w("shot", "షాట్");
         // English words written in Telugu script
         w("call", "కాల్", "కాల్ల్", "కోల్"); w("calls", "కాల్స్"); w("phone", "ఫోన్", "ఫోను"); w("message", "మెసేజ్", "మెస్సేజ్", "మెసేజి", "మెసెజ్");
         w("messages", "మెసేజ్లు", "మెసేజెస్"); w("whatsapp", "వాట్సాప్", "వాట్సప్", "వాట్సాప్ప్", "వాట్స్ యాప్", "వాట్సాప్లో"); w("video", "వీడియో", "విడియో");
@@ -128,7 +129,7 @@ final class TeluguScript {
         for (int start = lat.length - want.length; start >= 0; start--) {
             boolean same = true;
             // A mark said with a word ("వస్తున్నా." is "vastunna.") may be dropped by the parser: compare the words alone.
-            for (int k = 0; k < want.length && same; k++) same = bare(lat[start + k]).equals(bare(want[k]));
+            for (int k = 0; k < want.length && same; k++) same = bare(lat[start + k]).equals(bare(want[k])) || Reword13.digits(bare(lat[start + k])).equals(bare(want[k]));
             if (same) return said.substring(sp.get(start)[0], sp.get(start + want.length - 1)[1]);
         }
         return latinWords;

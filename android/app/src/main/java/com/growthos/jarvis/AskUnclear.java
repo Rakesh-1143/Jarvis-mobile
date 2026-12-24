@@ -48,6 +48,8 @@ final class AskUnclear {
         if (c.type == VoiceCommand.Type.UNKNOWN || c.type == VoiceCommand.Type.OPEN_APP) a = timer(t);
         if (a == null && c.type == VoiceCommand.Type.UNKNOWN) a = screenTimeout(t);
         if (a == null && (c.type == VoiceCommand.Type.UNKNOWN || c.type == VoiceCommand.Type.SEND_MESSAGE)) a = messageTime(heard, t, c);
+        if (a == null) a = LaterDay.ask(heard, t, c, now);
+        if (a == null && c.type == VoiceCommand.Type.UNKNOWN) a = LaterDay.alarm(t, now);
         if (a == null && (c.type == VoiceCommand.Type.UNKNOWN || c.type == VoiceCommand.Type.ALARM)) a = alarmDay(t, now);
         if (a == null && c.type == VoiceCommand.Type.UNKNOWN) a = reminderDay(t);
         if (a == null && (c.type == VoiceCommand.Type.REMINDER || c.type == VoiceCommand.Type.REMINDER_PLAN) && Reminders.NO_TASK.equals(c.message)) a = reminderWhat(c);
@@ -141,6 +143,7 @@ final class AskUnclear {
             Pattern.compile("^(?:tomorrow)(?:\\s+(" + PART + "))?\\s+(?:send|message|text|whatsapp|wish)\\s+(?!(?:a|an|the|my|me|it|this|that|message|email|mail|to)\\b)([a-z]+)\\s+(?:a\\s+message\\s+)?(?:saying\\s+|that\\s+)?(.+)$"),
             Pattern.compile("^(?:send\\s+(?=[a-z]+\\s+a\\s+(?:message|text|msg)\\s+tomorrow))()([a-z]+)\\s+a\\s+(?:message|text|msg)\\s+tomorrow\\s+(?:saying|that)\\s+(.+)$"),
             Pattern.compile("^(?:message|text|send\\s+a\\s+(?:message|text|msg)\\s+to)\\s+([a-z]+(?:\\s[a-z]+)?)\\s+tomorrow(?:\\s+(" + PART + "))?\\s+saying\\s+(.+)$"),
+            Pattern.compile("^send\\s+([a-z]+(?:\\s[a-z]+)?)\\s+tomorrow(?:\\s+(" + PART + "))?\\s+(?:saying\\s+|that\\s+)?(happy .+|good .+|hi|hello)$"),
             Pattern.compile("^" + NAME + "\\s+" + DAY + "\\s+" + MSG + "\\s+" + SEND + "\\s+(?:ki\\s+)?(.+?)(?:\\s+ani)?$"),
     };
     private static final String WHO_EN = "((?!(?:me|myself|it|this|that)\\b)[a-z]+(?:\\s[a-z]+)?(?:(?:\\s[a-z]+)?\\s(?:and|aur|mariyu)\\s[a-z]+)?)";
@@ -151,7 +154,7 @@ final class AskUnclear {
     private static final Pattern NO_WORDS_IN = Pattern.compile("^" + DAY + "\\s+" + NAME + "\\s+" + MSG + "\\s+" + SEND + "$");
     private static final Pattern NOT_WORDS = Pattern.compile("(?:(?:a |ek |oka )?(?:message|msg|whatsapp|sms|mail|email|photo|video)|(?:(?:na|naa|meri|my|apni) )?location|\\d+.*)");
 
-    private static Ask messageTime(String heard, String t, VoiceCommand c) {
+    static Ask messageTime(String heard, String t, VoiceCommand c) {
         if (!t.matches(".*\\b(?:kal|repu|tomorrow)\\b.*")) return null;
         Matcher day = NO_WORDS.matcher(t);
         if (day.matches()) return messageAt(day.group(1), day.group(2), "");

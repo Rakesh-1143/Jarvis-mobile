@@ -68,11 +68,15 @@ final class ScheduledSender {
     static JSONObject save(Context c, String to, String number, String pkg, String text, long at) throws Exception { return save(c, to, number, pkg, text, at, null); }
 
     /** every: a {@link RepeatingMessages} spec ("daily 09:00") for a message that repeats, else null. */
-    static JSONObject save(Context c, String to, String number, String pkg, String text, long at, String every) throws Exception {
+    static JSONObject save(Context c, String to, String number, String pkg, String text, long at, String every) throws Exception { return save(c, to, number, pkg, text, at, every, false); }
+
+    /** chat: {@code to} is the exact title of a WhatsApp chat (a group, or someone not saved), found by that title when it is sent. */
+    static JSONObject save(Context c, String to, String number, String pkg, String text, long at, String every, boolean chat) throws Exception {
         long now = System.currentTimeMillis();
         JSONObject r = new JSONObject().put("id", "wa-" + now).put("kind", ScheduledMessages.KIND)
                 .put("text", "WhatsApp to " + to + ": " + text).put("to", to).put("number", number).put("pkg", pkg)
                 .put("message", text).put("at", at).put("repeat", "none").put("createdAt", now);
+        if (chat) r.put("chat", true);
         // "repeat" stays "none": AutomationStore's own daily/weekly stepping must not touch it; the next one is saved when it fires.
         if (RepeatingMessages.isRepeat(every)) r.put("every", every).put("series", r.optString("id"));
         boolean exact = AutomationStore.put(c, r);
@@ -250,6 +254,11 @@ final class ScheduledSender {
         String pkg = pkgFor(c, r), text = r.optString("message");
         if (pkg == null) { notFinal(c, r, "WhatsApp is not installed."); return; }
         try { r.put("opened", true); keep(c, r); } catch (Exception ex) { ErrorLog.ignored("ScheduledSender.open", ex); }
+        if (r.optBoolean("chat")) { // a group has no number to open: its chat is looked up by title, and Send is pressed only there
+            log(c, r, "looking for the chat in WhatsApp" + (lockAfter ? " (will lock again after)" : ""));
+            WhatsAppChats.send(c, pkg, r.optString("to"), text, () -> active.containsKey(id), sent -> result(c, id, sent, lockAfter));
+            return;
+        }
         WhatsAppSender.arm(pkg, text, sent -> result(c, id, sent, lockAfter));
         log(c, r, "opening the WhatsApp chat" + (lockAfter ? " (will lock again after)" : ""));
         AppOpener.open(c, Contacts.whatsappChat(pkg, r.optString("number"), text));
@@ -265,7 +274,7 @@ final class ScheduledSender {
     /** Sent through that person's WhatsApp notification (Reply), if there is one. */
     private static boolean viaNotification(Context c, JSONObject r) {
         String pkg = pkgFor(c, r);
-        if (pkg == null) return false;
+        if (pkg == null || r.optBoolean("chat")) return false; // never into a group by its notification: a person may have the same name
         if (!JarvisNotifications.connected()) { log(c, r, "no notification access, so I can't reply from the lock screen"); return false; }
         if (!JarvisNotifications.replyTo(c, pkg, r.optString("to"), r.optString("number"), r.optString("message"))) {
             log(c, r, "no WhatsApp notification from " + r.optString("to") + " to reply to");
@@ -406,7 +415,9 @@ final class ScheduledSender {
         String pkg = pkgFor(c, r);
         PendingIntent chat = null;
         if (pkg != null) {
-            Intent open = Contacts.whatsappChat(pkg, r.optString("number"), r.optString("message")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            // No link opens a group: WhatsApp's own "send to" list, with the words ready.
+            Intent open = (r.optBoolean("chat") ? new Intent(Intent.ACTION_SEND).setType("text/plain").setPackage(pkg).putExtra(Intent.EXTRA_TEXT, r.optString("message"))
+                    : Contacts.whatsappChat(pkg, r.optString("number"), r.optString("message"))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             chat = PendingIntent.getActivity(c, ("chat-" + id).hashCode(), open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         }
         notify(c, id, "Not sent to " + r.optString("to"), why + "\nMessage: " + r.optString("message"), false, chat, false);

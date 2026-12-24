@@ -55,12 +55,23 @@ final class PeopleActions {
         return names.size() == 1 ? null : names;
     }
 
+    /** "ravi on telegram": apps Jarvis can't send a message in. */
+    static final java.util.regex.Pattern OTHER_CHAT_APP = java.util.regex.Pattern.compile("(.+?)\\s+(?:on|in|via|through|using)\\s+(telegram|instagram|insta|signal|messenger|facebook|snapchat|discord)");
+
     /**
      * WhatsApp message by voice: finds the contact, asks for the words if missing, reads the
      * message back and asks "Send it, Boss?". Only a spoken yes lets WhatsAppSender tap Send.
      * Without the accessibility switch on, the chat opens with the message typed and the user taps Send.
      */
     void sendMessage(String heard, VoiceCommand c, List<String> guesses) {
+        java.util.regex.Matcher other = OTHER_CHAT_APP.matcher(c.target.toLowerCase(java.util.Locale.ROOT).replaceFirst("^(telegram|instagram|insta|signal|messenger|facebook|snapchat) (?:lo|pe|par|mein|me) (.+)$", "$2 on $1"));
+        if (other.matches()) { // "send hi to ravi on telegram" went out on WhatsApp
+            String app = Character.toUpperCase(other.group(2).charAt(0)) + other.group(2).substring(1), to = Character.toUpperCase(other.group(1).charAt(0)) + other.group(1).substring(1);
+            s.remember(heard, "can't send on " + app);
+            s.say("Boss, I can't send messages on " + app + ". Say: message " + to + ", and I'll send it on WhatsApp.", s::endInteraction);
+            return;
+        }
+        if (c.message.matches("(?i)(?:the )?same(?: message| thing)?")) { sendMessage(heard, VoiceCommand.withMessage(c, ""), java.util.Collections.emptyList()); return; } // the same as what? Nothing was sent just now
         if (noOneNamed(c.target)) { // "send a message", "message bhejo": no person was named, so ask who.
             s.say("Who should I message, Boss?", () -> s.listen(r -> {
                 String name = r.isEmpty() || r.get(0) == null ? "" : r.get(0).trim().replaceFirst("(?i)^(?:send\\s+(?:a\\s+)?message\\s+to|message|to)\\s+", "")

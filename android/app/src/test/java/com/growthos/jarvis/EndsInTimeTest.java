@@ -69,11 +69,13 @@ public class EndsInTimeTest {
         assertEquals("SEND_LATER:happy birthday@tomorrow 09:00", is(ask("happy birthday tomorrow morning").done("9")));
     }
 
-    @Test public void aDayTooFarIsSaid() {
+    @Test public void aLaterDayIsUsed() {
         AskUnclear.Ask k = ask("happy new year on monday at 9 am");
-        assertTrue(k.question, k.question.startsWith("I can only send it later today or tomorrow"));
-        assertEquals("SEND_MESSAGE:happy new year", is(k.done("now")));
-        assertEquals("SEND_LATER:happy new year@tomorrow 09:00", is(k.done("tomorrow at 9 am")));
+        assertNull(k.question); // read back before it is scheduled
+        assertEquals("SEND_LATER:happy new year@date:2026-12-28 09:00", is(k.done("")));
+        k = ask("the meeting is on monday at 9 am");
+        assertEquals("Send it on Monday, 28 December at 9 am, Boss, or now?", k.question);
+        assertEquals("SEND_MESSAGE:the meeting is on monday at 9 am", is(k.done("now")));
     }
 
     @Test public void aNoIsNeverReadAsNow() {
@@ -81,8 +83,8 @@ public class EndsInTimeTest {
         for (String no : new String[]{"don't send it now", "cancel it now", "do not send it now", "abhi bhejo mat", "ippudu pampaku", "don't send it today", "never", "stop"}) assertNull(no, k.done(no));
         assertEquals("SEND_MESSAGE:call me at 5", is(k.done("no, now")));
         assertEquals("not now", VoiceCommand.Type.SEND_LATER, k.done("abhi mat bhejo").type);
-        AskUnclear.Ask far = ask("happy birthday on monday at 9 am");
-        for (String no : new String[]{"don't send it now", "cancel it now", "not now"}) assertNull(no, far.done(no));
+        AskUnclear.Ask far = ask("the party is on monday at 9 am");
+        for (String no : new String[]{"don't send it now", "cancel it now"}) assertNull(no, far.done(no));
     }
 
     @Test public void anotherTimeInTheAnswerIsUsed() {
@@ -96,15 +98,15 @@ public class EndsInTimeTest {
     }
 
     @Test public void anotherDayIsNeverTomorrow() {
-        for (String s : new String[]{"happy birthday day after tomorrow at 9 am", "happy birthday next friday at 9 am", "happy birthday on 1 january at 12 am", "happy birthday parso subah 9 baje"}) {
-            AskUnclear.Ask k = ask(s);
-            assertTrue(s, k.question != null && k.question.startsWith("I can only send it later today or tomorrow"));
-            assertEquals(s, "SEND_MESSAGE:happy birthday", is(k.done("now")));
-        }
+        String[][] all = {{"happy birthday day after tomorrow at 9 am", "2026-12-26 09:00"}, {"happy birthday on 1 january at 12 am", "2027-01-01 00:00"}, {"happy birthday parso subah 9 baje", "2026-12-26 09:00"}, {"happy birthday next friday at 9 am", "2027-01-01 09:00"}, {"happy birthday next monday at 9 am", "2026-12-28 09:00"}};
+        for (String[] a : all) assertEquals(a[0], "SEND_LATER:happy birthday@date:" + a[1], is(ask(a[0]).done("")));
         // The news keeps its own time ("the meeting is" was sent before).
-        AskUnclear.Ask k = ask("the meeting is on sunday at 9");
-        assertEquals("SEND_MESSAGE:the meeting is on sunday at 9", is(k.done("now")));
-        assertEquals("SEND_LATER:the meeting is on sunday at 9@tomorrow 08:00", is(k.done("tomorrow at 8 am")));
+        AskUnclear.Ask k = ask("the meeting is on sunday at 9 am");
+        assertEquals("SEND_MESSAGE:the meeting is on sunday at 9 am", is(k.done("now")));
+        assertEquals("SEND_LATER:the meeting is on sunday at 9 am@tomorrow 08:00", is(k.done("tomorrow at 8 am")));
+        assertEquals("SEND_LATER:the meeting is on sunday at 9 am@date:2026-12-27 08:00", is(k.done("at 8 am")));
+        assertEquals("SEND_LATER:the meeting is on sunday at 9 am@date:2026-12-27 09:00", is(k.done("later")));
+        assertEquals("SEND_LATER:the meeting is on sunday at 9 am@date:2026-12-26 09:00", is(k.done("on saturday at 9 am")));
     }
 
     @Test public void aTimeOfTodayThatIsOverAsks() {
@@ -153,5 +155,10 @@ public class EndsInTimeTest {
         assertNull(Recipients.namesThenWords(new String[]{"amma", "and priya hi"}, saved));
         assertFalse(EndsInTime.timeOnly("happy birthday tomorrow at 9"));
         assertTrue(EndsInTime.timeOnly("tomorrow at 9"));
+    }
+
+    @Test public void newsKeepsItsTimeWithoutAQuestion() {
+        for (String s : new String[]{"i will call you at 5", "i am coming home at 8 pm", "if he is free on saturday at 5", "we are leaving tomorrow at 9"}) assertNull(s, ask(s));
+        assertEquals("Send it at 5, Boss, or now?", ask("call me at 5").question);
     }
 }

@@ -527,8 +527,8 @@ public class RoundFourteenMotoTest {
         VoiceCommand ph = p("ravi ko photo bhejo");
         assertEquals(VoiceCommand.Type.OPEN_CHAT, ph.type);
         assertEquals("photo", ph.message);
-        // Money is never sent by voice.
-        assertEquals(VoiceCommand.Type.UNKNOWN, p("ravi ko paise bhejo").type);
+        // Money is never sent by voice: Jarvis says so.
+        assertEquals(VoiceCommand.Type.MONEY, p("ravi ko paise bhejo").type);
     }
 
     @Test public void whatJarvisRemembersAskedEveryWay() {

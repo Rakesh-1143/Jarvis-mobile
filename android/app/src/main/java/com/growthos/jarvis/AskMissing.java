@@ -125,6 +125,9 @@ final class AskMissing {
                 // "రేపు 9 కి", "कल 9 बजे": a time, in our letters; anything else keeps the owner's own script.
                 String at = Reword12.whenAnswer(latin(a));
                 if (!at.equals(latin(a))) return "remind me " + at;
+                a = a.replaceFirst("^to (?=[a-z])", ""); // "to buy milk" was asked about for ever
+                String both = latin(a).equals(a) ? Reword12.whenAndWhat(a) : null; // "repu 9 ki paalu" lost its time to the words
+                if (both != null) return "remind me " + both;
                 // "buy milk" to "when, and what about?": the time is still missing, so Jarvis asks only for that next.
                 if (what("remind me to " + a) != null) return "remind me to " + a;
                 // Telugu "repu 7 ki gym ani" ("… that it's gym") finishes the sentence it was asked for.

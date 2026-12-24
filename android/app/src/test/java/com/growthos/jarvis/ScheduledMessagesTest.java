@@ -120,10 +120,19 @@ public class ScheduledMessagesTest {
         assertEquals("today at 5:00 PM", ScheduledMessages.describe(at(7, 17, 0), now));
         assertEquals("tomorrow at 9:00 AM", ScheduledMessages.describe(at(8, 9, 0), now));
         assertEquals("soon", ScheduledMessages.problem(now + 30_000, now));
-        assertEquals("far", ScheduledMessages.problem(now + 8L * 24 * 3600_000, now));
+        assertEquals("far", ScheduledMessages.problem(now + 367L * 24 * 3600_000, now));
+        assertNull(ScheduledMessages.problem(now + 8L * 24 * 3600_000, now)); // a later day this year
         assertNull(ScheduledMessages.problem(now + 600_000, now));
         assertTrue(ScheduledMessages.stillSend(now - 5 * 60_000, now));
         assertFalse(ScheduledMessages.stillSend(now - 60 * 60_000, now));
+    }
+
+    @Test public void aGreetingSaysMorningOrNight() {
+        assertEquals("today 09:00", ScheduledMessages.forWish("today~ 09:00", "good morning"));
+        assertEquals("tomorrow 07:00", ScheduledMessages.forWish("tomorrow~ 07:00", "గుడ్ మార్నింగ్ అమ్మ"));
+        assertEquals("tomorrow 21:00", ScheduledMessages.forWish("tomorrow~ 09:00", "good night"));
+        for (String w : new String[]{"today~ 09:00", "today 21:00", "daily 09:00"}) assertEquals(w, ScheduledMessages.forWish(w, "hi"));
+        assertEquals("today 21:00", ScheduledMessages.forWish("today 21:00", "good morning"));
     }
 
     @Test public void asksWhichContactWhenTheNameFitsSeveral() {
