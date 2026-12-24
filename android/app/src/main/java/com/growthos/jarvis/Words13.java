@@ -8,6 +8,8 @@ final class Words13 {
 
     /** Read as something else before. */
     static final String[][] SURE = {
+            {"^" + TO + "(?:.+?)\\s+(?:ani\\s+(?:" + SEND + "|" + SAY + ")\\s+(?:vaddu|oddu|kaadu)(?:\\s+(?:vaddu|oddu|kaadu))?|ani\\s+(?:kaadu|kadu))\\s+(.+?)\\s+ani\\s+(?:(?:message|msg)\\s+)?(?:" + SEND + "|" + SAY + ")$", "send $2 to $1"},
+            {"^" + TO + "(?:batana|bolna)\\s+(?:hai|padega|tha)$", "send a message to $1"},
             {"^(?:vachina|missed|last\\s+vachina)\\s+(?:number|call)\\s?(?:ki|ku|ko)\\s+(?:tirigi\\s+|malli\\s+)?call\\s+" + DO + "$", "call back"},
             {"^last\\s+(?:message|msg)\\s?(?:ki|ku|ko|ka)\\s+(?:reply|jawab)\\s+(?:ivvu|" + DO + "|do|de do)\\s+(.+?)(?:\\s+ani)?$|^reply\\s+(?:" + KARO + "|do|de do|ivvu)\\s+(?![a-z]+\\s(?:ko|ki|ku)\\s)(?:ki\\s+)?(.+?)(?:\\s+ani)?$", "reply $1$2"},
             {"^(?:rs\\s+|rupees\\s+)?(\\d{1,6})\\s+(?:rupees\\s+|rupaye\\s+|rupayalu\\s+)?([a-z]+)\\s+(?:kharcha|kharch|karchu|expense)\\s+(?:likho|likh do|rayi|raayi|add " + DO + "|note " + DO + ")$", "spent $1 on $2"},
@@ -106,6 +108,8 @@ final class Words13 {
     };
 
     static final String[][] SAID = {
+            {"^timer\\s+(\\d{1,3})\\s+(?:min|mins|minutes?|nimishalu|nimishala)(?:\\s?(?:ki|ku|ka|ke liye))?\\s+(?:pettu|set " + DO + "|lagao|laga do|" + DO + ")$", "set a timer for $1 minutes"},
+            {"^(?:sani\\s+aadivaram|sani\\s+aadivaralu|sat\\s+sunday|saturday\\s+sunday|shani\\s+ravi|weekends?)\\s+(?:ko\\s+)?(\\d{1,2}(?:[: ]\\d{2})?)\\s+(?:ki|ku|baje|baje ka)\\s+alarm(?:\\s+(?:pettu|lagao|laga do))?$", "set an alarm for $1 am on weekends"},
             {"^(?:ek|oka)\\s+(?:ganta|ghante|ghanta|hour)(?:\\s+(?:ke liye|paatu|patu|varaku|sepu))?\\s+(?:phone\\s+)?silent\\s+(?:lo\\s+pettu|pe\\s+daalo|" + DO + ")$", "silent for 1 hour"},
             {"^(\\d{1,2})\\s+(?:gantalu|gantala|ganta|ghante|ghanta|hours?)(?:\\s+(?:ke liye|paatu|patu|varaku|sepu))?\\s+(?:phone\\s+)?silent\\s+(?:lo\\s+pettu|pe\\s+daalo|" + DO + ")$", "silent for $1 hours"},
             {"^(volume|sound)\\s+(\\d{1,3})\\s?(?:ki|ku)?\\s+(?:penchu|tag+in?chu|badhao)$", "set volume to $2"},

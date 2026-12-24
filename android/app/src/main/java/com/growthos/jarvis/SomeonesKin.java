@@ -19,7 +19,7 @@ final class SomeonesKin {
     /** With "'s", "ke" or "vaalla": any relative. */
     private static final Pattern WHOSE = Pattern.compile("^" + OWN + "([\\p{L}]+(?:\\s[\\p{L}]+)??)(?:'s|\\s+(?:ke|ka|ki|wale|wala|wali|vaa?lla|vaa?la|valla))\\s+" + KIN + "$");
     /** Without: only words nobody adds to a name out of respect ("ravi anna", "lakshmi amma" are Ravi and Lakshmi; "mummy papa" are two people). */
-    private static final Pattern BARE = Pattern.compile("^" + OWN + "(?!" + KIN.replace("(", "(?:") + "\\s)([\\p{L}]+)\\s+(nanna|dad|daddy|papa|father|mom|mummy|mother|mum|wife|husband|bharya)$");
+    private static final Pattern BARE = Pattern.compile("^" + OWN + "(?!" + KIN.replace("(", "(?:") + "\\s)([\\p{L}]+)\\s+(nanna|dad|daddy|papa|father|mom|mummy|mother|mum|wife|husband|bharya|friend)$");
 
     /** {whose, relation, "said" when it was "'s", "ke" or "vaalla", else null}, or null for anyone else. */
     static String[] of(String spoken) {

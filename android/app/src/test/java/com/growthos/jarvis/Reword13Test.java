@@ -433,4 +433,18 @@ public class Reword13Test {
         at("ek ghante ke liye silent karo", VoiceCommand.Type.QUIET_FOR, "silent", "+60");
         at("reply karo haan theek hai", VoiceCommand.Type.REPLY, "", "haan theek hai"); // looked for "last message" in the contacts
     }
+
+    @Test public void theRightDayAndMinutes() {
+        at("udayam 7 30 ki walk gurthu chey", VoiceCommand.Type.REMINDER, "07:30", "walk"); // was 8 AM, "7 30 ki walk"
+        at("shaam 7 30 baje match yaad dilana", VoiceCommand.Type.REMINDER, "19:30", "match");
+        for (String say : new String[]{"sunday amma ki call chey", "amma ko sunday ko call karna"}) at(say, VoiceCommand.Type.REMINDER_PLAN, "dow:7 09:00", "call amma"); // rang at once
+        at("lunch tarvata ravi ki call chey", VoiceCommand.Type.REMINDER, "13:00", "call ravi");
+        assertEquals("remind me to call amma", Reword13.asks("office ayyaka amma ki call chey"));
+        assertEquals("ravi ki repu happy birthday pampu", Reword13.asks("ravi ki repu birthday wishes pampu")); // sent the words at once
+        assertEquals("send happy sankranti to amma on 14 january", Reword13.asks("amma ki 14 january na sankranti wishes pampu"));
+        at("ravi ki vastha ani kaadu raanu ani cheppu", VoiceCommand.Type.SEND_MESSAGE, "ravi", "raanu");
+        assertEquals(VoiceCommand.Type.UNKNOWN, VoiceCommand.parse("ravi ki message pettu ani priya cheppindi").type); // sent "ani priya cheppindi"
+        at("ravi ko bolo ravi ki email pampu", VoiceCommand.Type.SEND_MESSAGE, "ravi", "ravi ki email pampu"); // started an e-mail
+        assertNull(AppMatcher.matchName("ravi friend", java.util.Collections.singletonList(new AppMatcher.App("Ravi", "1"))));
+    }
 }
