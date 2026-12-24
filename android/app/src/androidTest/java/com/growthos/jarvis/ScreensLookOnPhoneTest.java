@@ -39,12 +39,14 @@ public class ScreensLookOnPhoneTest {
 
     private static UiAutomation ua() { return in.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES); }
 
-    private static void shell(String cmd) {
+    private static String shell(String cmd) {
+        StringBuilder said = new StringBuilder();
         try (android.os.ParcelFileDescriptor out = ua().executeShellCommand(cmd);
              java.io.InputStream is = new android.os.ParcelFileDescriptor.AutoCloseInputStream(out)) {
             byte[] buf = new byte[4096];
-            while (is.read(buf) >= 0) SystemClock.sleep(1);
+            for (int n; (n = is.read(buf)) >= 0; ) said.append(new String(buf, 0, n, java.nio.charset.StandardCharsets.UTF_8));
         } catch (java.io.IOException e) { ErrorLog.ignored("ScreensLookOnPhoneTest.shell", e); }
+        return said.toString();
     }
 
     private String size = "";
@@ -167,6 +169,10 @@ public class ScreensLookOnPhoneTest {
         final Activity typing = a;
         in.runOnMainSync(() -> AiSetupDialogs.askKey(typing, AiProvider.GEMINI, () -> { }));
         SystemClock.sleep(1000);
+        AccessibilityNodeInfo root = ua().getRootInActiveWindow();
+        AccessibilityNodeInfo field = root == null ? null : root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
+        assertTrue("the field is ready to type in: " + seen(), field != null && field.isEditable() && field.performAction(AccessibilityNodeInfo.ACTION_CLICK));
+        assertTrue("the keyboard opens", soon(() -> shell("dumpsys input_method").contains("mInputShown=true")));
         in.sendStringSync("not a key");
         shot("05-gemini-key-typed");
         assertTrue("Save can be tapped with the keyboard open: " + seen(), soon(() -> tap("Save")));

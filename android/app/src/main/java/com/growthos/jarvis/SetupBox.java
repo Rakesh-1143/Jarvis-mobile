@@ -90,6 +90,7 @@ final class SetupBox {
         // The box gets shorter when the keyboard opens, so its buttons stay above it.
         if (box.getWindow() != null) box.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         box.show();
+        field.requestFocus(); // typing goes to the field, not to the button above it
         // Set here, not above, so the box stays open when something is wrong.
         box.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
             String why = check.problem(field.getText().toString().trim());
