@@ -189,7 +189,7 @@ final class Reword12 {
         if ((said = reminder(t)) != null && (v = known(said)) != null) return v;
         if ((v = first(t, SAID, SAID_P)) != null || (said = Reword13.said(t)) != null && (v = known(said)) != null) return v;
         // Heard a little wrong, or a quarter past: put right, then read again from the start.
-        for (String s : new String[]{Reword13.nameKi(t), Reword13.quarters(t), Reword13.numbers(t), GROUP_IN.matcher(t).find() ? GROUP_IN.matcher(t).replaceAll("$1 ko ") : null, NO_AT.matcher(t).find() ? NO_AT.matcher(t).replaceAll("$1 at $2") : null, Reword13.heard(t)}) {
+        for (String s : new String[]{Reword13.nameKi(t), Reword13.quarters(t), Reword13.numbers(t), GROUP_IN.matcher(t).find() ? GROUP_IN.matcher(t).replaceAll("$1 ko ") : null, NO_AT.matcher(t).find() ? NO_AT.matcher(t).replaceAll("$1 at $2") : null, Reword13.heard(t), Reword13.verbFirst(t)}) {
             if (s == null || s.equals(t)) continue;
             VoiceCommand r = VoiceCommand.parse(s), b = better(s, r, today);
             if (b != null && b.type != VoiceCommand.Type.UNKNOWN) return b;
@@ -269,6 +269,7 @@ final class Reword12 {
     private static final Pattern LATER_NAME = Pattern.compile("^" + TO + WHEN + "\\s+(?:message|msg)\\s+" + SEND + "\\s+(?:ki\\s+)?(.+?)(?:\\s+ani)?$");
     /** "ravi ko 9 baje good morning bhejna"; other words keep the time ("ravi ki 9 ki meeting undi ani pampu"). */
     private static final Pattern LATER_WISH = Pattern.compile("^(?:(kal|repu|aaj|ivala)\\s+)?(?!(?:kal|repu|aaj|ivala|subah|udayam|raat|ratri|shaam|sayantram)\\s)" + TO + WHEN + "\\s+(.+?)\\s+(?:ani\\s+)?(?:(?:message|msg)\\s+)?" + SEND + "$");
+    private static final Pattern LATER_WISH_ALL = Pattern.compile(LATER_WISH.pattern().replace(TO, NAMES));
     /** "ravi ko shaam 5 baje bolna meeting cancel hai". */
     private static final Pattern LATER_TELL = Pattern.compile("^(?!(?:kal|repu|aaj|ivala|subah|udayam|raat|ratri|shaam|sayantram)\\s)" + TO + WHEN + "\\s+(?:bolna|bol dena|bata dena|batana)\\s+(?:ki\\s+)?(.+)$");
     private static final Pattern LATER_MSG = Pattern.compile("^" + WHEN + "\\s+" + TO + "(?:whatsapp\\s+(?:pe\\s+|par\\s+|lo\\s+)?)?(?:message|msg|whatsapp)\\s+" + SEND + "\\s+(?:ki\\s+)?(.+?)(?:\\s+ani)?$");
@@ -284,7 +285,7 @@ final class Reword12 {
         if (m.matches() && !m.group(2).matches("a|an|the|my|me|it|this|that|him|her|them|message|email|mail")) return "schedule a message to " + m.group(2) + " " + m.group(1) + " saying " + m.group(3);
         String who, at, words;
         if ((m = LATER_NAME.matcher(t)).matches()) { who = m.group(1); at = when(m.group(2)); words = m.group(3); }
-        else if ((m = LATER_WISH.matcher(t)).matches() && EndsInTime.wish(m.group(4))) { who = m.group(2); at = when(m.group(1) == null ? m.group(3) : m.group(1) + " " + m.group(3)); words = m.group(4); }
+        else if (((m = LATER_WISH.matcher(t)).matches() || (m = LATER_WISH_ALL.matcher(t)).matches()) && EndsInTime.wish(m.group(4))) { who = m.group(2); at = when(m.group(1) == null ? m.group(3) : m.group(1) + " " + m.group(3)); words = m.group(4); }
         else if ((m = LATER_TELL.matcher(t)).matches()) { who = m.group(1); at = when(m.group(2)); words = m.group(3); }
         else if ((m = LATER_MSG.matcher(t)).matches()) { at = when(m.group(1)); who = m.group(2); words = m.group(3); }
         else if ((m = LATER_MSG_ALL.matcher(t)).matches() || (m = LATER_FIRST_ALL.matcher(t)).matches()) { at = when(m.group(1)); who = m.group(2); words = m.group(3); }

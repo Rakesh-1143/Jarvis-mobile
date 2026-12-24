@@ -95,6 +95,7 @@ final class EndsInTime {
         if (l == null) return null;
         // "ravi ki meeting 5 ki ani cheppu", "ask ravi to come at 5": the time is in what is said to Ravi.
         if (!l.wish && c.type == VoiceCommand.Type.SEND_MESSAGE && IN_WORDS.matcher(latin(heard).toLowerCase(Locale.ROOT).trim()).find()) return null;
+        if (!l.wish && c.type == VoiceCommand.Type.SEND_MESSAGE && NEWS.matcher(l.words + " ").find()) return null;
         VoiceCommand repeat = repeating(heard, c, l);
         if (repeat != null) return new Asked(null) { @Override VoiceCommand done(String a) { return repeat; } };
         final String own = script(heard) ? original(heard, l.words) : c.message.toLowerCase(Locale.ROOT).startsWith(l.words) ? c.message.substring(0, l.words.length()) : l.words;
@@ -159,6 +160,8 @@ final class EndsInTime {
     }
 
     private static final Pattern IN_WORDS = Pattern.compile("\\sani(?:\\s+(?:cheppu|cheppandi|cheppava|message|msg|whatsapp|pampu|pampinchu|pampandi|pettu|adugu)(?:\\s+[a-z]+)?)?$|^(?:ask|tell|remind)\\s+(?:my\\s+)?[a-z]+\\s+to\\s");
+    /** "i will call you at 5", "if he is free on saturday at 5": news or a question about that time, never a time to send. */
+    private static final Pattern NEWS = Pattern.compile("^(?:i'?ll|i will|i'?m|i am|we'?ll|we will|we are|we're|he|she|they|if (?:he|she|they|you|we)|are you|will you|can you|shall we|main|mai|hum|nenu|memu)\\s");
     private static final Pattern OPEN_END = Pattern.compile("(?:^|\\s)(?:is|are|was|be|starts?|begins?|ends?|opens?|closes?|leaves?|arrives?|reaches|on|from|by|till|until|hai|undi|ka|ke|ki)$");
     private static final String NOW = "now|right away|immediately|abhi|turant|ippudu|ippude|ventane|the second one|as a text";
     private static final String THEN = "later|then|tomorrow|tonight|today|schedule|kal|repu|baad|baad mein|tarvata|appudu|us time|tab|on (?:" + LaterDay.WEEK_WORDS + ")|(?:" + LaterDay.WEEK_WORDS + ")(?: ko| ki)?|the first one|on whatsapp";

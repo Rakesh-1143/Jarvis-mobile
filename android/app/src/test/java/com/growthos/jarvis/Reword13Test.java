@@ -142,4 +142,21 @@ public class Reword13Test {
         is("play one good song", VoiceCommand.Type.MEDIA, "play", null);
         is("i have to give ravi 500", VoiceCommand.Type.INFO, "moto14:life", "owed|borrowed|ravi|500.0");
     }
+
+    @Test public void theVerbFirst() {
+        is("pampu ravi ki hi ani", VoiceCommand.Type.SEND_MESSAGE, "ravi", "hi");
+        is("hi pampu ravi ki", VoiceCommand.Type.SEND_MESSAGE, "ravi", "hi");
+        is("cheppu ravi ki nenu vastunna ani", VoiceCommand.Type.SEND_MESSAGE, "ravi", "nenu vastunna");
+        is("kholo whatsapp", VoiceCommand.Type.OPEN_APP, "whatsapp", null);
+        is("band karo gaana", VoiceCommand.Type.MEDIA, "pause", null);
+        is("mujhe alarm chahiye 6 baje", VoiceCommand.Type.ALARM, "06:00", null);
+    }
+
+    @Test public void nobodyIsCalled() {
+        is("ring volume penchu", VoiceCommand.Type.STREAM_VOLUME, "ring:up", null);
+        is("cancel call", VoiceCommand.Type.CALL_CONTROL, "end", null);
+        VoiceCommand c = VoiceCommand.parse("ravi call");
+        assertEquals(VoiceCommand.Type.CALL, Reword13.replyTo("ravi call", c, "ravi"::equals).type);
+        assertEquals(VoiceCommand.Type.UNKNOWN, Reword13.replyTo("ravi call", c, n -> false).type);
+    }
 }

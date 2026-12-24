@@ -156,4 +156,9 @@ public class EndsInTimeTest {
         assertFalse(EndsInTime.timeOnly("happy birthday tomorrow at 9"));
         assertTrue(EndsInTime.timeOnly("tomorrow at 9"));
     }
+
+    @Test public void newsKeepsItsTimeWithoutAQuestion() {
+        for (String s : new String[]{"i will call you at 5", "i am coming home at 8 pm", "if he is free on saturday at 5", "we are leaving tomorrow at 9"}) assertNull(s, ask(s));
+        assertEquals("Send it at 5, Boss, or now?", ask("call me at 5").question);
+    }
 }

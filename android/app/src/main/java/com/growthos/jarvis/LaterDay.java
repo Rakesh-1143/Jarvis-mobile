@@ -43,7 +43,7 @@ final class LaterDay {
             + "|(?<dm>(?:on\\s+)?(?:the\\s+)?" + NTH + "\\s+(?:of\\s+)?" + MONTH + YEAR + KO + ")"
             + "|(?<md>(?:on\\s+)?" + MONTH + "\\s+(?:the\\s+)?" + NTH + "(?!\\s*(?::|am\\b|pm\\b|baje\\b))" + YEAR + KO + ")"
             + "|(?<first>(?:on\\s+)?" + MONTH + "\\s+(?:first|okati)" + KO + ")"
-            + "|(?<nth>(?:on\\s+)?(?:the\\s+)?(?:(\\d{1,2})\\s?(?:st|nd|rd|th)|(\\d{1,2})\\s+(?:taa?reekh|taa?rikh|tarikhu|taareekhu|tedee|tedi|thedi|date))" + KO + ")"
+            + "|(?<nth>(?:on\\s+)?(?:the\\s+)?(?:(\\d{1,2})\\s?(?:st|nd|rd|th)|(\\d{1,2})(?=\\s+(?:ko|ki)\\s+(?:subah|shaam|raat|dopahar|udayam|ratri|sayantram)\\s+(?:ko\\s+)?\\d{1,2}(?::\\d{2})?\\s+(?:baje|ki|gantalaku))|(\\d{1,2})\\s+(?:taa?reekh|taa?rikh|tarikhu|taareekhu|tedee|tedi|thedi|date))" + KO + ")"
             + "|(?<two>(?:on\\s+)?(?:the\\s+)?day after tomorrow|(?:parso|parson|parsoo)(?:\\s+ko)?|y?ell?u+ndi(?:\\s+ki)?)"
             + "|(?<rel>(?:after|in)\\s+" + COUNT + "\\s+(days?|weeks?)(?:\\s+time)?|" + COUNT + "\\s+(din|dino|dinon|days?|hafte|hafton|weeks?|rojula|rojulu|rojul|vaaraala|vaarala|vaaram)\\s*(?:" + AFTER + "))"
             + "|(?<yesterday>yesterday|ninna)"
