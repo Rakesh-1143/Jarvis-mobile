@@ -24,7 +24,7 @@ final class SetTimes {
     /** Any repeat, for calls. */
     private static final Pattern ANY = Pattern.compile("\\b(?:every ?day|daily|roz|rozana|roju|(?:every|on) (?:weekdays?|weekends?)|" + EACH + " (?:day|din|roz|roju|morning|afternoon|evening|night|" + MoreRepeats.ANY_DAY + "))\\b");
     private static final String PART = "(?:subah|savere|udayam|poddunna|dopahar|madhyahnam|shaam|sham|saayantram|sayantram|raat|ratri)";
-    private static final Pattern CLOCK = Pattern.compile("\\b(?:" + PART + " )?(?:(?:at|by|around) \\d{1,2}(?:[:. ]\\d{2})?(?: ?(?:am|pm))?|\\d{1,2}(?:[:. ]\\d{2})? ?(?:am|pm)|\\d{1,2}(?:[:. ]\\d{2})? (?:baje|ki|ku|gantalaku|gantalaki))\\b(?: (?:in the (?:morning|afternoon|evening)|at night|ko|ki)\\b)?");
+    private static final Pattern CLOCK = Pattern.compile("\\b(?:" + PART + " )?(?:(?:at|by|around) (?:half past |quarter past |quarter to )?\\d{1,2}(?:[:. ]\\d{2})?(?: ?(?:am|pm))?|\\d{1,2}(?:[:. ]\\d{2})? ?(?:am|pm)|\\d{1,2}(?:[:. ]\\d{2})? (?:baje|ki|ku|gantalaku|gantalaki))\\b(?: (?:in the (?:morning|afternoon|evening)|at night|ko|ki)\\b)?");
     /** What comes after these is only ever words. */
     private static final Pattern WORDS = Pattern.compile("\\b(?:saying|that|telling|ani|bolo|cheppu|batao)\\b");
     private static final Pattern SEND = Pattern.compile("^(?:please )?(?:send|message|msg|text|whatsapp)\\b.*|.*\\b(?:bhejo|bhejna|bhej do|pampu|pampandi|pampinchu)$");

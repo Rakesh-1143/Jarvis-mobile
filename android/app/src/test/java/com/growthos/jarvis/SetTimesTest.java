@@ -15,7 +15,7 @@ public class SetTimesTest {
     @Test public void aRepeatMessagesCantHaveIsRefused() {
         for (String t : new String[]{"send good morning to amma every 2 days at 7 am", "send good morning to amma every 3 months at 7 am", "send good morning to amma every monday and thursday at 7 am",
                 "send amma happy birthday every monday and thursday at 9 am", "send amma good morning every 2nd saturday at 9 am", "send amma good morning every day except sunday at 7 am",
-                "send good morning to amma on alternate days at 7 am", "send amma good morning every 2 days", "send good morning to amma and nanna every monday and thursday at 7 am",
+                "send good morning to amma on alternate days at 7 am", "send amma good morning every 2 days", "send amma good morning every 2 days at half past 6", "send good morning to amma and nanna every monday and thursday at 7 am",
                 "call amma and send good morning to nanna every 2 days at 7 am"}) {
             assertNotNull(t, cant(t));
             assertTrue(t, cant(t).contains("I haven't set anything"));
