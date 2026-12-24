@@ -51,6 +51,7 @@ final class Reword13 {
             {"\\b(?:chai|che|chei|chay|chy|cheey|chesey|chesthava|chestava|chesthavaa|chestaava|chesi pettu|cheyyagalava|cheyagalava|cheyyi ra|chey ra|(?:chey|cheyi|cheyyi)(?:\\s+ra)?\\s+(?:babu|bava|bro|macha|mama|anna))$", "chey"},
             {"\\b(?:cal|kaal|col|kol|kall|coll)\\b(?=\\s+(?:chey|cheyi|cheyyi|karo|kar do|karna|lagao|kottu|pettu))", "call"},
             {"\\b(?:fone|phon|pone)\\b", "phone"},
+            {"\\b(?:watsap|watsup|whatsup|vatsap|whatsap|vaatsap)\\b", "whatsapp"},
             {"\\b(?:massage|mesage|messege|massege|messej|mesej)\\b", "message"},
             {"\\b(?:theesey|theeseyi|theseyi|teeseyi|tiseyi|tisey|teeseyandi|theseyandi|teeyi|teeyyi|theeyi|tiyyi|thiyyi)$", "teesey"},
             {"\\b(?:choopinchu|choopinchandi|chupinchandi|chupinchava|choopinchava|chupinchey|choopinchey|chupincheyi)$", "chupinchu"},
@@ -387,7 +388,7 @@ final class Reword13 {
     /** The sentence with "tommidintiki" as "9 ki" and "aidondalu" as "500", or as it is. */
     static String joinedHours(String s) {
         for (Matcher at = STEM_KI.matcher(s); at.find(); at = STEM_KI.matcher(s)) s = s.substring(0, at.start()) + stem(at.group(1)) + (at.group(2).startsWith("ond") ? "00" : " ki") + s.substring(at.end());
-        return s.replaceAll("\\b(1[0-2]|[1-9]) ([0-5]\\d)(?=\\s+(?:ki|ku|baje|gantalaku|gantalaki)\\b)", "$1:$2").replaceAll("\\b(?:tellavarujh?amuna|tellavarujh?amu|bhor mein|bhor)\\s+(?=\\d)", "udayam ").replaceAll("\\b(?:ardha ratri|ardharatri|aadhi raat(?: ko)?)\\s+12\\s+(?:ki|ku|baje|gantalaku)\\b", "raat 12 baje").replaceAll("\\bganta\\s?nn?ara\\b", "90 nimishala").replaceAll("^(?:oka|ek)\\s+(?=(?:\\d{1,3}|rendu|moodu|naalugu|aidu|padi|do|teen|chaar|paanch|das|bees)\\s+(?:minute|minat|nimish|gantal|ghant|hours))", "").replaceAll("\\b(?:va(?:chh?|cc?h)e vaa?ram|agle hafte|agle week|next week)\\s+(?=" + LaterDay.WEEK_WORDS + ")", "next ").replaceAll("\\b(?:ratri|raatri|rathri|raathri)\\s+(?:12|pannendu)(?:[: ]00)?\\s+(?:ki|ku|gantalaku|gantalaki)\\b", "raat 12 baje").replaceAll("^(?:bas|bos)\\s+(?=(?:ki|ko|ku|ka)\\b)", "boss ").replaceAll("\\bnelakharuki\\b", "nela akhariki").replaceAll("\\bpodduna\\b", "poddunna").replaceAll("\\bekkadundi\\b", "ekkada undi");
+        return s.replaceAll("\\b(1[0-2]|[1-9]) ([0-5]\\d)(?=\\s+(?:ki|ku|baje|gantalaku|gantalaki)\\b)", "$1:$2").replaceAll("\\b(?:tellavarujh?amuna|tellavarujh?amu|bhor mein|bhor)\\s+(?=\\d)", "udayam ").replaceAll("\\b(?:ardha ratri|ardharatri|aadhi raat(?: ko)?)\\s+12\\s+(?:ki|ku|baje|gantalaku)\\b", "raat 12 baje").replaceAll("\\bganta\\s?nn?ara\\b", "90 nimishala").replaceAll("\\b(aaru|aidu|edu|yedu|enimidi|tommidi|padi|naalugu|moodu|rendu|padakondu) nn?ara (?=ki\\b|ku\\b)", "$1 30 ").replaceAll("^(?:oka|ek)\\s+(?=(?:\\d{1,3}|rendu|moodu|naalugu|aidu|padi|do|teen|chaar|paanch|das|bees)\\s+(?:minute|minat|nimish|gantal|ghant|hours))", "").replaceAll("\\b(?:va(?:chh?|cc?h)e vaa?ram|agle hafte|agle week|next week)\\s+(?=" + LaterDay.WEEK_WORDS + ")", "next ").replaceAll("\\b(?:ratri|raatri|rathri|raathri)\\s+(?:12|pannendu)(?:[: ]00)?\\s+(?:ki|ku|gantalaku|gantalaki)\\b", "raat 12 baje").replaceAll("^(?:bas|bos)\\s+(?=(?:ki|ko|ku|ka)\\b)", "boss ").replaceAll("\\bnelakharuki\\b", "nela akhariki").replaceAll("\\bpodduna\\b", "poddunna").replaceAll("\\bekkadundi\\b", "ekkada undi");
     }
 
     private static final Pattern SPOKEN_TO = Pattern.compile("^(?:anna|annayya|akka|mama|macha|maccha|machi|babu|bava|tammudu|thammudu|guru|dost|sir|bro|bhai|bhaiya|yaar|arey|are|orey|oye)\\s+(?!(?:ki|ko|ku|ka|ke|se|ne|tho|to|ni|nu|aur|mariyu|call|phone|message|msg|whatsapp|text|number|good|happy|hi|hello|sorry|thanks|thank|shubh)\\b)(.+)$");
@@ -548,7 +549,7 @@ final class Reword13 {
     static String tellTo(String t) {
         Matcher m = TELL_TO.matcher(t);
         if (!m.matches() || Reword12.nobody(m.group(1)) || m.group(3).isEmpty() && m.group(4).matches("mani|nani|adani")) return null;
-        String verb = m.group(3), end = m.group(4), said = end.equals("nani") ? verb + "nu" : end.equals("ledani") ? verb + "ledu" : end.equals("adani") ? verb + "adu" : end.matches("[ui]ndani") ? verb + end.substring(0, 2) + "di" : !m.group(4).equals("mani") ? verb + "vaddu" : verb.matches("ram|ra") ? "raa" : verb.endsWith("yya") ? verb.substring(0, verb.length() - 1) + "i" : verb.endsWith("a") ? verb.substring(0, verb.length() - 1) + "u" : null;
+        String verb = m.group(3), end = m.group(4), said = end.equals("nani") ? verb + "nu" : end.equals("ledani") ? verb + "ledu" : end.equals("adani") ? verb + "adu" : end.matches("[ui]ndani") ? verb + end.substring(0, 2) + "di" : !m.group(4).equals("mani") ? verb + "vaddu" : verb.matches("ram|ra") ? "raa" : verb.endsWith("yya") ? verb.substring(0, verb.length() - 1) + "i" : verb.matches("che+ya") ? "cheyi" : verb.endsWith("a") ? verb.substring(0, verb.length() - 1) + "u" : null;
         return said == null ? null : "message " + m.group(1) + " saying " + (m.group(2) == null ? "" : m.group(2) + " ") + said;
     }
 

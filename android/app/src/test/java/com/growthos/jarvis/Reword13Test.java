@@ -448,4 +448,18 @@ public class Reword13Test {
         at("ravi ko bolo ravi ki email pampu", VoiceCommand.Type.SEND_MESSAGE, "ravi", "ravi ki email pampu"); // started an e-mail
         assertNull(AppMatcher.matchName("ravi friend", java.util.Collections.singletonList(new AppMatcher.App("Ravi", "1"))));
     }
+
+    @Test public void noonAndTheirOwnWords() {
+        java.util.Calendar c = java.util.Calendar.getInstance(); c.set(2026, 11, 24, 12, 40, 0);
+        java.util.Calendar at = java.util.Calendar.getInstance(); at.setTimeInMillis(Reminders.todayAt("12:30", "12h", c.getTimeInMillis()));
+        assertEquals("25 12", at.get(java.util.Calendar.DAY_OF_MONTH) + " " + at.get(java.util.Calendar.HOUR_OF_DAY)); // was half past midnight
+        c.set(java.util.Calendar.HOUR_OF_DAY, 21);
+        at.setTimeInMillis(Reminders.todayAt("12:00", "12h", c.getTimeInMillis()));
+        assertEquals(0, at.get(java.util.Calendar.HOUR_OF_DAY));
+        at("ravi ki 10 minutes tarvata vastunna ani pettu", VoiceCommand.Type.SEND_MESSAGE, "ravi", "10 minutes tarvata vastunna");
+        at("ravi ki phone cheyamani cheppu", VoiceCommand.Type.SEND_MESSAGE, "ravi", "phone cheyi");
+        at("ravi ko hindi mein bolo", VoiceCommand.Type.SEND_MESSAGE, "ravi", ""); // sent "hindi mein"
+        at("kal subah 5 30 ka alarm", VoiceCommand.Type.ALARM, "05:30", "");
+        at("ravi ki vatsap lo hi pettu", VoiceCommand.Type.SEND_MESSAGE, "ravi", "hi");
+    }
 }
