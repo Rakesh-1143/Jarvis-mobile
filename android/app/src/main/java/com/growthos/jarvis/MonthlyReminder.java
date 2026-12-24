@@ -91,7 +91,30 @@ final class MonthlyReminder {
                 .replaceFirst("(?: (?:please|boss|jarvis|mujhe|ani|ki))+$", "").replaceFirst("^(?:to|about) ", "").trim();
     }
 
-    private static String cut(String s, Matcher m) { return (s.substring(0, m.start()) + " " + s.substring(m.end())).replaceAll("\\s+", " "); }
+    /** The words of a reminder without the asking ("remind me", "yaad dilana", "gurthu cheyyi"), with a space at each end; null when it isn't one. */
+    static String asked(String t) {
+        String s = " " + Spoken.numbers(t.trim()).trim().replaceAll("\\s+", " ") + " ";
+        Matcher m = ASKED.matcher(s.trim());
+        if (m.find()) return " " + s.trim().substring(m.end()).trim() + " ";
+        return (m = ASKED_HI.matcher(s)).find() || (m = ASKED_TE.matcher(s)).find() ? cut(s, m) : null;
+    }
+
+    /** {"18:00", "go to the gym"} from what is left once the repeat is cut out; 9 AM without a time, null for a time that isn't one. */
+    static String[] clockAndTask(String s) {
+        String clock = "09:00";
+        Matcher m = TIME.matcher(s), part = PART.matcher(s);
+        String when = part.find() ? part.group(1) : null;
+        if (m.find()) {
+            clock = clock(m);
+            if (clock == null) return null;
+            s = cut(s, m);
+        } else if (when != null) clock = when.equals("morning") ? "08:00" : when.equals("afternoon") ? "14:00" : when.equals("evening") ? "18:00" : "21:00";
+        if (when != null && (part = PART.matcher(s)).find()) s = cut(s, part);
+        String task = task(s);
+        return new String[]{clock, task.isEmpty() ? Reminders.NO_TASK : task};
+    }
+
+    static String cut(String s, Matcher m) { return (s.substring(0, m.start()) + " " + s.substring(m.end())).replaceAll("\\s+", " "); }
 
     /** "17:00" from a {@link #TIME} match, or null. An hour of 1 to 7 without a part of the day is the afternoon, as in {@link Reminders}. */
     private static String clock(Matcher m) {

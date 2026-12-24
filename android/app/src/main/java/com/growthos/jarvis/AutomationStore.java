@@ -91,7 +91,7 @@ final class AutomationStore {
         // Its clock time in the zone the phone is in now; never this same time again, even if it fired a little early.
         long at = ClockTimes.nextFor(r, Math.max(now, r.optLong("at")), TimeZone.getDefault());
         if (at <= 0) { remove(c, id); return; }
-        try { r.put("at", at); } catch (Exception ex) { ErrorLog.ignored("AutomationStore.afterFire", ex); }
+        ClockTimes.place(r, at, TimeZone.getDefault());
         put(c, r);
     }
 
