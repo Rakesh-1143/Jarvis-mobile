@@ -14,12 +14,17 @@ final class DeviceCommands {
     private static final Pattern ALL_NOTES = Pattern.compile("^what\\s+(?:did|have)\\s+i\\s+(?:note|noted|write|written|jot|jotted)\\s+down$|^what(?:'s| is)\\s+in\\s+my\\s+notes$"
             + "|^(?:read|show|tell)\\s+(?:me\\s+)?all\\s+(?:of\\s+)?(?:my\\s+|the\\s+)?notes$|^(?:mere|meri|na)\\s+notes?\\s+(?:padho|sunao|batao|chaduvu|cheppu)$");
 
-    /** "phone kab tak chalega", "phone ki safai karo", "phone garam hai": a question about the phone, never a call. */
+    /** "phone kab tak chalega", "phone garam hai", "phone is hanging", "phone on avvatledu": something about the phone, never a call. */
     private static final java.util.regex.Pattern NOT_A_CALLEE = java.util.regex.Pattern.compile(
-            "^(?:ki|ka|ke|kab|kya|kyu|kyun|kaise|kitna|kitni|kitne|mein|garam|slow|hang|band|ni|ela|enduku|entha|bahut|bohot|itna|chal|chalu|safai|kharab|kaam|switch|swich|off|restart|reboot)(?:\\s|$)");
+            "^(?:ki|ka|ke|kab|kya|kyu|kyun|kaise|kitna|kitni|kitne|mein|garam|slow|hang|band|ni|ela|enduku|entha|bahut|bohot|itna|chal|chalu|safai|kharab|kaam|switch|swich|off|restart|reboot"
+            + "|is|isn't|isnt|was|not|doesn't|doesnt|won't|wont|stopped|keeps|nahi|nahin)(?:\\s|$)"
+            + "|(?:^|\\s)\\S*ledh?u(?:\\s+(?:enduku|endukani|emaindi))?$|\\snahin?\\s+(?:ho|lag|aa|baj|chal|kar|mil|rah)\\w*(?:\\s|$)");
     /** "phone ko update karo", "phone charging lo undha", "phone speaker pe daalo": a sentence about the phone, not "phone Ravi". */
     private static final java.util.regex.Pattern PHONE_NOT_NAME = java.util.regex.Pattern.compile(
             "(?:^|\\s)(?:karo|kar do|kardo|kar|cheyi|chey|cheyyi|cheyandi|undha|unda|undi|daalo|dalo|rakho|hai|ho|raha|rahi|pe|par|ko|lo|update|charging|charge|speaker|silent|lock|vibrate)(?:\\s|$)");
+
+    /** "video call", "make a video call", "whatsapp call": nobody is named yet. */
+    private static final Pattern WA_CALL_NOBODY = Pattern.compile("^(?:(?:make|start|place|do)\\s+)?(?:an?\\s+)?(?:" + VoiceCommand.WA + "\\s+(?:(video)\\s+|voice\\s+|audio\\s+)?|(?:(video)|voice|audio)\\s+)call$");
 
     private DeviceCommands() { }
 
@@ -171,6 +176,8 @@ final class DeviceCommands {
         if (m.matches()) return new VoiceCommand(VoiceCommand.Type.SET_NAME, m.group(1).trim());
         m = VoiceCommand.SPEED.matcher(t);
         if (m.matches()) return new VoiceCommand(VoiceCommand.Type.SPEECH_SPEED, m.group(1).startsWith("fast") ? "faster" : m.group(1).startsWith("slow") ? "slower" : "normal");
+        m = WA_CALL_NOBODY.matcher(t);
+        if (m.matches()) return new VoiceCommand(VoiceCommand.Type.WHATSAPP_CALL, "someone", m.group(1) != null || m.group(2) != null ? "video" : "voice"); // Jarvis asks who
         m = VoiceCommand.WA_CALL.matcher(t);
         if (m.matches()) {
             if (m.group(2) != null) return new VoiceCommand(VoiceCommand.Type.WHATSAPP_CALL, m.group(2).trim(), m.group(1) != null && m.group(1).startsWith("video") ? "video" : "voice");
