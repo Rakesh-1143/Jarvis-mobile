@@ -1,4 +1,4 @@
-// AI chat for the web app (the user's own Gemini or Claude key), with streaming: the reply appears word by word as Google sends it, instead of
+// AI chat for the web app (the user's own Gemini, Claude or OpenRouter key), with streaming: the reply appears word by word as Google sends it, instead of
 // after the whole answer is ready. Falls back to the normal one-shot request when the browser can't stream.
 // Works in the browser (window.KalkiGemini) and in Node for the tests (module.exports).
 (function (root) {
@@ -12,6 +12,8 @@
     const noThinkingModels = new Set();
     // No answer, or no new words for this long, counts as a failed request (then the next model is tried).
     const STALL_MS = 20000;
+    // The first words of a streamed answer are waited for this long when another saved key can answer instead.
+    const HURRY_MS = 10000;
 
     // Thinking setting per model (Gemini 3: "low"; Gemini 2.5 Flash: off). Unknown models get none.
     function thinkingFor(model) {
@@ -50,7 +52,8 @@
 
     /**
      * Reads a streaming response to the end, calling onPartial with the text so far. Returns the full text.
-     * idle() is called after every chunk so the caller's stall timer starts again.
+     * idle() is called after every event so the caller's stall timer starts again. Comments don't count: a service keeps
+     * the line of a waiting model open with them (": OPENROUTER PROCESSING").
      */
     async function readStream(response, onPartial, idle = () => {}, extract = textOf) {
         const reader = response.body.getReader();
@@ -66,9 +69,10 @@
         try {
             for (;;) {
                 const { value, done } = await reader.read();
-                idle();
                 if (done) { take(feed(decoder.decode(), true)); break; }
-                take(feed(decoder.decode(value, { stream: true })));
+                const events = feed(decoder.decode(value, { stream: true }));
+                if (events.length) idle();
+                take(events);
             }
         } catch (e) {
             // The user has already seen part of the answer: keep it rather than asking another model from scratch.
@@ -124,12 +128,12 @@
         return event?.type === "content_block_delta" && event.delta?.type === "text_delta" ? event.delta.text : "";
     }
 
-    async function askClaude({ apiKey, contents, system, onPartial, fetchImpl, streaming, stallMs }) {
+    async function askClaude({ apiKey, contents, system, onPartial, fetchImpl, streaming, stallMs, firstMs }) {
         const abort = typeof AbortController === "function" ? new AbortController() : null;
         let timer = null;
-        const idle = () => { clearTimeout(timer); if (abort) timer = setTimeout(() => abort.abort(), stallMs); };
+        const idle = (ms = stallMs) => { clearTimeout(timer); if (abort) timer = setTimeout(() => abort.abort(), ms); };
         try {
-            idle();
+            idle(firstMs);
             const response = await fetchImpl(CLAUDE_URL, {
                 method: "POST",
                 signal: abort?.signal,
@@ -161,13 +165,106 @@
             if (!reply) throw new Error("Claude sent an empty reply. Please try again.");
             return reply;
         } catch (e) {
-            if (abort?.signal.aborted) throw new Error("AI reply timed out.");
+            if (abort?.signal.aborted) throw new Error(TIMED_OUT);
             throw networkError(e);
         } finally {
             clearTimeout(timer);
         }
     }
 
+    // ---- OpenRouter (the key starts with "sk-or-"): many companies' models behind one key ----
+    const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
+    // Free models, so a key without credit works: the usual one, then whichever free model OpenRouter has to spare. The
+    // Android app starts with the same two (AiProvider.java).
+    const OPENROUTER_MODELS = ["nvidia/nemotron-3.5-super-vl:free", "openrouter/free"];
+
+    function isOpenRouterKey(key) { return typeof key === "string" && key.trim().startsWith("sk-or-"); }
+
+    /** The AI a key belongs to, by the key's shape. */
+    function aiName(key) { return isClaudeKey(key) ? "Claude" : isOpenRouterKey(key) ? "OpenRouter" : "Gemini"; }
+
+    /** The same turns in the shape OpenRouter takes: plain text where a turn has no file, pictures and PDFs as data links. */
+    function openRouterMessages(system, contents) {
+        const file = ({ media_type: type, data }) => `data:${type};base64,${data}`;
+        const part = (b) => (b.type === "image" ? { type: "image_url", image_url: { url: file(b.source) } }
+            : b.type === "document" ? { type: "file", file: { filename: "file.pdf", file_data: file(b.source) } } : b);
+        const turns = claudeMessages(contents).map(({ role, content }) => ({
+            role, content: content.every((b) => b.type === "text") ? content.map((b) => b.text).join("\n\n") : content.map(part)
+        }));
+        return [{ role: "system", content: system }, ...turns];
+    }
+
+    const OPENROUTER_BUSY = "OpenRouter's free models are busy right now. Please try again shortly.";
+    /** A plain message for an OpenRouter error: status is the HTTP status (0 for an error inside a reply), error its error object. */
+    function openRouterErrorText(status, error) {
+        const text = String(error?.message || "");
+        if (/free-models-per-day/i.test(text)) return "Your OpenRouter key has used up today's free requests. They reset at midnight UTC (5:30 AM in India), and buying $10 of credit raises them to 1,000 a day.";
+        if (/free-models-per-min/i.test(text)) return "OpenRouter is getting too many requests from your key. Wait a minute and try again.";
+        if (status === 401) return "Your OpenRouter key isn't working. Paste a new key in Settings.";
+        if (status === 402) return "Your OpenRouter account is out of credit. Add credit at openrouter.ai/settings/credits.";
+        if (status === 403) return "OpenRouter refused that message. Try rewording it, or check your key at openrouter.ai/keys.";
+        if (/data policy/i.test(text)) return "Your OpenRouter privacy settings block free models. Open openrouter.ai/settings/privacy and turn on the free endpoints that may train on inputs, or use a Gemini key.";
+        if (status === 400) return "OpenRouter could not answer that message. Try rewording it, or send it without the file.";
+        if (status === 404) return "The free OpenRouter models this app uses aren't available right now. Please try again later.";
+        return OPENROUTER_BUSY;
+    }
+
+    async function askOpenRouter({ apiKey, contents, system, onPartial, fetchImpl, streaming, stallMs, firstMs, spare }) {
+        const messages = openRouterMessages(system, contents);
+        const pdf = messages.some((m) => Array.isArray(m.content) && m.content.some((b) => b.type === "file"));
+        let lastError = OPENROUTER_BUSY;
+        for (const model of OPENROUTER_MODELS) {
+            const abort = typeof AbortController === "function" ? new AbortController() : null;
+            let timer = null;
+            const idle = (ms = stallMs) => { clearTimeout(timer); if (abort) timer = setTimeout(() => abort.abort(), ms); };
+            /** Sends the request; error is the reason for a refusal, or null. */
+            const send = async (thinking) => {
+                const response = await fetchImpl(OPENROUTER_URL, {
+                    method: "POST",
+                    signal: abort?.signal,
+                    headers: { "Content-Type": "application/json", "Authorization": `Bearer ${apiKey.trim()}` },
+                    body: JSON.stringify({
+                        model,
+                        messages,
+                        max_tokens: 4096,
+                        ...(thinking ? {} : { reasoning: { effort: "none" } }), // free models are slow, so they answer without thinking first
+                        ...(pdf ? { plugins: [{ id: "file-parser", pdf: { engine: "cloudflare-ai" } }] } : {}), // the free PDF reader
+                        ...(streaming ? { stream: true } : {})
+                    })
+                });
+                return { response, error: response.ok ? null : (await response.json().catch(() => ({})))?.error || {} };
+            };
+            try {
+                idle(firstMs);
+                let { response, error } = await send(false);
+                if (response.status === 400 && /reasoning is mandatory/i.test(error.message || "")) ({ response, error } = await send(true));
+                if (error) {
+                    lastError = openRouterErrorText(response.status, error);
+                    // The key, its credit or its own limit: the same for every free model. Anything else may be this model only.
+                    if ([401, 402, 403].includes(response.status) || /free-models-per-/i.test(error.message || "")) break;
+                    continue;
+                }
+                let reply;
+                if (streaming) reply = await readStream(response, onPartial, idle, (event) => event?.choices?.[0]?.delta?.content || "");
+                else {
+                    const data = await response.json();
+                    if (data?.error) throw new Error(data.error.message); // an error can also come inside a normal reply
+                    reply = data?.choices?.[0]?.message?.content;
+                }
+                if (reply) return reply;
+                lastError = "The AI sent an empty reply. Please try again.";
+            } catch (e) {
+                const net = networkError(e);
+                lastError = abort?.signal.aborted ? TIMED_OUT : net.message === OFFLINE ? OFFLINE : openRouterErrorText(0, e);
+                if (lastError === OFFLINE || (spare && lastError === TIMED_OUT)) break; // No connection, or another key answers sooner than the next model.
+            } finally {
+                clearTimeout(timer);
+            }
+        }
+        throw new Error(lastError);
+    }
+
+    const TIMED_OUT = "AI reply timed out.";
     // fetch() rejects with a TypeError ("Failed to fetch", "Load failed", "NetworkError...") when there is no connection.
     const OFFLINE = "You’re offline. Check your connection and try again.";
     function networkError(e) {
@@ -175,25 +272,25 @@
         return offline || (e && e.name === "TypeError" && /fetch|network|load failed/i.test(e.message || "")) ? new Error(OFFLINE) : e;
     }
 
-    // File types each provider reads (Gemini inline_data; Claude image/document blocks, text files turned into text here).
+    // File types each provider reads (Gemini inline_data; Claude and OpenRouter image/document blocks, text files turned into text here).
     const GEMINI_TYPES = /^(image\/(png|jpeg|webp|heic|heif)|application\/pdf|text\/(plain|csv|html|markdown|xml|css|javascript|rtf))$/;
     const CLAUDE_TYPES = /^(image\/(png|jpeg|gif|webp)|application\/pdf|text\/[\w.+-]+)$/;
 
     /** Why this file can't go to the AI behind apiKey, or "" when it can. */
     function attachmentProblem(mimeType, apiKey, name = "") {
         const type = String(mimeType || "").toLowerCase();
-        const claude = isClaudeKey(apiKey);
-        if ((claude ? CLAUDE_TYPES : GEMINI_TYPES).test(type)) return "";
+        const ai = aiName(apiKey);
+        if ((ai === "Gemini" ? GEMINI_TYPES : CLAUDE_TYPES).test(type)) return "";
         const what = name ? `${name} (${type || "unknown type"})` : (type || "this file type");
         const hint = /^image\/hei[cf]$/.test(type) ? " Share it as JPEG or PNG, or use a Gemini key." : " Images, PDF and text files work.";
-        return `${claude ? "Claude" : "Gemini"} can't read ${what}.${hint}`;
+        return `${ai} can't read ${what}.${hint}`;
     }
 
     /** The first attached file in the turns that the provider can't read, as a message; "" when all are fine. */
     function contentsProblem(contents, apiKey) {
         for (const turn of contents || []) for (const p of turn.parts || []) {
             const problem = p.inlineData ? attachmentProblem(p.inlineData.mimeType, apiKey) : "";
-            if (problem) return `${problem} Nothing was sent.`;
+            if (problem) return problem;
         }
         return "";
     }
@@ -223,21 +320,101 @@
         return status ? `Gemini could not answer (error ${status}). Please try again shortly.` : "Gemini's reply failed. Please try again.";
     }
 
+    // ---- The saved keys: one per AI. The last one saved is used first; when it fails, the next one answers ----
+    const KEY_IN_USE = "jarvis_api_key", ALL_KEYS = "jarvis_ai_keys"; // the Android app reads both (PageKeys.java)
+    const AIS = ["Gemini", "Claude", "OpenRouter"]; // the order in which the others are asked, as in the app
+    // A key that failed while another one answered is asked last for this long, so nobody waits for it at every message.
+    const REST_MS = 3 * 60 * 1000;
+    const rest = new Map(); // AI name -> { until, why }
+    const told = new Map(); // "OpenRouter Gemini" -> when the user was told that the second one answers for the first
+
+    /** The keys saved on this device by AI name. Without a key in use there are none, and what is left of the others is deleted. */
+    function savedKeys() {
+        try {
+            const inUse = (root.localStorage.getItem(KEY_IN_USE) || "").trim();
+            if (!inUse) { root.localStorage.removeItem(ALL_KEYS); return {}; }
+            let kept = {};
+            try { kept = JSON.parse(root.localStorage.getItem(ALL_KEYS) || "{}") || {}; } catch (_) { /* unreadable list: only the key in use counts */ }
+            const keys = { [aiName(inUse)]: inUse };
+            for (const ai of AIS) if (!keys[ai] && typeof kept[ai] === "string" && kept[ai]) keys[ai] = kept[ai];
+            return keys;
+        } catch (_) { return {}; } // no storage
+    }
+
+    /** Settings, Save key: this key is used first from now on; the other AIs' keys stay. Throws when storage is blocked. */
+    function saveKey(key) {
+        const keys = { ...savedKeys(), [aiName(key)]: key };
+        root.localStorage.setItem(KEY_IN_USE, key);
+        root.localStorage.setItem(ALL_KEYS, JSON.stringify(keys));
+        rest.clear();
+        told.clear();
+    }
+
+    /** Settings, Clear saved keys: every key is deleted from this device. */
+    function clearKeys() {
+        root.localStorage.removeItem(KEY_IN_USE);
+        root.localStorage.removeItem(ALL_KEYS);
+    }
+
+    /** " If it fails, your Gemini or Claude key answers.", or "" when no other key is saved. */
+    function sparesText() {
+        const [, ...spares] = Object.keys(savedKeys());
+        return spares.length ? ` If it fails, your ${spares.join(" or ")} key answers.` : "";
+    }
+
+    /** Says which AI answered instead, at most every 10 minutes. */
+    function tell(inUse, ai, why) {
+        const change = `${inUse} ${ai}`, now = Date.now();
+        if (now - (told.get(change) || -Infinity) < 10 * 60 * 1000) return;
+        told.set(change, now);
+        root.KalkiExtras?.toast?.(`${ai} answered, because ${inUse} didn’t. ${why}`, "", null, 9000);
+    }
+
     /**
-     * Asks Gemini (or Claude, for an "sk-ant-" key) for a chat reply. options: { apiKey, contents, system, onPartial, fetchImpl, models, stallMs }.
-     * Streams when onPartial is given and the browser supports it. Resolves with the full reply text.
+     * Asks the AI behind apiKey for a chat reply and, when it fails, the other saved keys one after another. Resolves with
+     * the full reply text. options: { apiKey, contents, system, onPartial, only, fetchImpl, models, stallMs }.
+     * only: true asks this one key (Test key). Streams when onPartial is given and the browser supports it.
      */
-    async function ask({ apiKey, contents, system, onPartial = null, fetchImpl = root.fetch, models = MODEL_NAMES, stream = null, stallMs = STALL_MS }) {
-        if (!apiKey) throw new Error("No AI key is set. Add your Gemini or Claude key in Settings.");
-        const problem = contentsProblem(contents, apiKey);
-        if (problem) throw new Error(problem);
+    async function ask(options) {
+        const { apiKey, only = false } = options;
+        if (!apiKey) throw new Error("No AI key is set. Add your Gemini, Claude or OpenRouter key in Settings.");
+        const inUse = aiName(apiKey), keys = { ...(only ? {} : savedKeys()), [inUse]: apiKey };
+        const rests = (ai) => (rest.get(ai)?.until || 0) > Date.now();
+        const order = [inUse, ...AIS.filter((ai) => ai !== inUse && keys[ai])].map((ai) => ({ ai, resting: rests(ai) })).sort((a, b) => a.resting - b.resting);
+        const why = new Map(), failed = [];
+        let unreachable = 0;
+        for (const [i, { ai }] of order.entries()) {
+            const problem = contentsProblem(options.contents, keys[ai]);
+            if (problem) { why.set(ai, problem); continue; } // the attached file, not the key
+            try {
+                const reply = await askOne({ ...options, apiKey: keys[ai], spare: order.slice(i + 1).some((next) => !next.resting) });
+                rest.delete(ai);
+                for (const name of failed) rest.set(name, { until: Date.now() + REST_MS, why: why.get(name) });
+                if (ai !== inUse) tell(inUse, ai, why.get(inUse) || rest.get(inUse)?.why || "");
+                return reply;
+            } catch (e) {
+                const offline = e?.message === OFFLINE;
+                // The connection itself: no key can help. One AI that can't be reached may just be blocked on this network.
+                if (offline && (order.length === 1 || root.navigator?.onLine === false || ++unreachable > 1)) throw e;
+                why.set(ai, offline ? `${ai} couldn’t be reached.` : e?.message || "No reply.");
+                failed.push(ai);
+            }
+        }
+        const too = failed.filter((ai) => ai !== inUse);
+        throw new Error(why.get(inUse) + (too.length ? ` Your ${too.join(" and ")} key${too.length > 1 ? "s" : ""} didn’t answer either.` : failed.length ? "" : " Nothing was sent."));
+    }
+
+    /** One key's attempt. spare: another key is ready, so silence is given up sooner. */
+    async function askOne({ apiKey, contents, system, onPartial = null, fetchImpl = root.fetch, models = MODEL_NAMES, stream = null, stallMs = STALL_MS, spare = false }) {
         const streaming = typeof onPartial === "function" && (stream ?? canStream(fetchImpl));
-        if (isClaudeKey(apiKey)) return askClaude({ apiKey, contents, system, onPartial, fetchImpl, streaming, stallMs });
+        const firstMs = spare && streaming ? Math.min(stallMs, HURRY_MS) : stallMs;
+        if (isClaudeKey(apiKey)) return askClaude({ apiKey, contents, system, onPartial, fetchImpl, streaming, stallMs, firstMs });
+        if (isOpenRouterKey(apiKey)) return askOpenRouter({ apiKey, contents, system, onPartial, fetchImpl, streaming, stallMs, firstMs, spare });
         let lastError = GEMINI_BUSY;
         for (const model of models) {
             const abort = typeof AbortController === "function" ? new AbortController() : null;
             let timer = null;
-            const idle = () => { clearTimeout(timer); if (abort) timer = setTimeout(() => abort.abort(), stallMs); };
+            const idle = (ms = stallMs) => { clearTimeout(timer); if (abort) timer = setTimeout(() => abort.abort(), ms); };
             try {
                 const url = API_BASE + model + (streaming ? ":streamGenerateContent?alt=sse" : ":generateContent");
                 const send = (thinking) => fetchImpl(url, {
@@ -251,7 +428,7 @@
                     })
                 });
                 const thinking = noThinkingModels.has(model) ? null : thinkingFor(model);
-                idle();
+                idle(firstMs);
                 let response = await send(thinking);
                 let error = response.ok ? null : await response.json().catch(() => ({}));
                 if (error && response.status === 400 && thinking && /thinking/i.test(error?.error?.message || "")) {
@@ -271,7 +448,7 @@
                     || (!TEMPORARY.test(String(error?.error?.message || "").replace(/https?:\/\/\S+/g, " ")) && response.status < 500)) break;
             } catch (e) {
                 const net = networkError(e);
-                lastError = abort?.signal.aborted ? "AI reply timed out." : net.message === OFFLINE ? OFFLINE : geminiErrorText(0, { message: e?.message });
+                lastError = abort?.signal.aborted ? TIMED_OUT : net.message === OFFLINE ? OFFLINE : geminiErrorText(0, { message: e?.message });
                 if (lastError === OFFLINE) break; // No connection: trying the next model would fail the same way.
             } finally {
                 clearTimeout(timer);
@@ -280,7 +457,8 @@
         throw new Error(lastError);
     }
 
-    const api = { ask, geminiErrorText, attachmentProblem, sseParser, textOf, thinkingFor, MODEL_NAMES, isClaudeKey, claudeMessages, claudeDelta, CLAUDE_MODEL };
+    const api = { ask, geminiErrorText, attachmentProblem, sseParser, textOf, thinkingFor, MODEL_NAMES, isClaudeKey, claudeMessages, claudeDelta, CLAUDE_MODEL,
+        aiName, isOpenRouterKey, openRouterMessages, openRouterErrorText, OPENROUTER_MODELS, savedKeys, saveKey, clearKeys, sparesText };
     if (typeof module === "object" && module.exports) module.exports = api;
-    else root.KalkiGemini = api;
+    else { root.KalkiGemini = api; savedKeys(); } // without a key in use, the others are deleted right away
 })(typeof window !== "undefined" ? window : globalThis);

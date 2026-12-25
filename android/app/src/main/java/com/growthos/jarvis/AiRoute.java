@@ -32,17 +32,21 @@ final class AiRoute {
      * True when the picked model can see a screenshot. A text-only model gets none: taking one is wasted work, and the
      * screen agent's "a screenshot is attached" note would invite it to guess spots on a picture it never saw.
      */
-    static boolean seesImages(Context c) { return seesImages(AiProvider.current(c)); }
+    static boolean seesImages(Context c) { return seesImages(NextKey.first(c)); }
 
     static boolean seesImages(AiProvider.Choice ch) { return ch.provider.kind != AiProvider.Kind.OPENAI || OpenAiClient.seesImages(ch); }
 
     /**
-     * One streamed request to the picked service; the words go into out as they arrive (out is not finished here).
-     * Every service streams: Gemini (streamGenerateContent), Claude (Messages API events) and the OpenAI-compatible
-     * ones (chat completions with stream=true).
+     * One streamed request to the picked service, or to the next saved key when that one fails (NextKey); the words go
+     * into out as they arrive (out is not finished here).
      */
-    static GeminiClient.Streamed stream(Context c, String key, JSONObject body, LiveText out, int readMs) {
-        AiProvider.Choice ch = AiProvider.current(c);
+    static GeminiClient.Streamed stream(Context c, String key, JSONObject body, LiveText out, int readMs) { return NextKey.stream(c, key, body, out, readMs); }
+
+    /**
+     * One service's streamed attempt, with its own key. Every service streams: Gemini (streamGenerateContent), Claude
+     * (Messages API events) and the OpenAI-compatible ones (chat completions with stream=true).
+     */
+    static GeminiClient.Streamed streamFrom(Context c, AiProvider.Choice ch, String key, JSONObject body, LiveText out, int readMs) {
         GeminiClient.lastProvider = ch.provider;
         switch (ch.provider.kind) {
             case CLAUDE: return ClaudeClient.stream(ch.model, key, body, out, readMs);

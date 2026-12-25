@@ -90,17 +90,11 @@ public class AiVoiceTest {
         assertTrue(AiVoice.decide("ask", null, models(), Arrays.<AiProvider>asList()).words.contains("haven't saved an AI key"));
     }
 
-    @Test public void fallsBackToAnotherSavedKey() {
-        List<AiProvider> saved = Arrays.asList(AiProvider.GEMINI, AiProvider.CLAUDE, AiProvider.CUSTOM);
-        assertEquals(AiProvider.CLAUDE, AiVoice.backup(AiProvider.GEMINI, saved));
-        assertEquals(AiProvider.GEMINI, AiVoice.backup(AiProvider.CLAUDE, saved));
-        assertNull("an own address is never tried on its own", AiVoice.backup(AiProvider.GEMINI, Arrays.asList(AiProvider.GEMINI, AiProvider.CUSTOM)));
-        assertTrue(AiVoice.tryOther(GeminiClient.Problem.BAD_KEY));
-        assertTrue(AiVoice.tryOther(GeminiClient.Problem.NO_CREDIT));
-        assertTrue(AiVoice.tryOther(GeminiClient.Problem.RATE_LIMIT));
-        assertFalse("no internet is the phone's problem", AiVoice.tryOther(GeminiClient.Problem.OFFLINE));
+    @Test public void saysWhichKeyStandsIn() { // which one that is: NextKeyTest
         assertEquals("Boss, your Gemini key isn't working: it was refused. Using your Claude key for now. Check the Gemini key in setup under AI service and key.",
                 AiVoice.fallbackWords(AiProvider.GEMINI, GeminiClient.Problem.BAD_KEY, AiProvider.CLAUDE));
+        assertEquals("nothing to do in setup about a slow service", "Boss, Gemini isn't answering: it's too slow. Using your Claude key for now.",
+                AiVoice.fallbackWords(AiProvider.GEMINI, GeminiClient.Problem.TIMEOUT, AiProvider.CLAUDE));
         assertEquals("Boss, your Grok key isn't working: it was refused. Check it in Jarvis setup under AI service and key.",
                 GeminiClient.problemText(GeminiClient.Problem.BAD_KEY, AiProvider.GROK));
     }

@@ -218,7 +218,7 @@ final class GeminiClient {
 
     // ---- Reliable calls: retries, free-tier limits, clear reasons ----
 
-    enum Problem { NONE, NO_KEY, OFFLINE, BAD_KEY, RATE_LIMIT, DAILY_LIMIT, BUSY, TIMEOUT, NO_MODEL, EMPTY, NO_CREDIT }
+    enum Problem { NONE, NO_KEY, OFFLINE, BAD_KEY, RATE_LIMIT, DAILY_LIMIT, BUSY, TIMEOUT, NO_MODEL, EMPTY, NO_CREDIT, PRIVACY }
 
     /** Why the last Gemini call failed (NONE after a good answer). */
     static volatile Problem lastProblem = Problem.NONE;
@@ -277,6 +277,7 @@ final class GeminiClient {
             JSONObject g = b.optJSONObject("generationConfig");
             if (g == null) { g = new JSONObject(); b.put("generationConfig", g); }
             g.remove(DEEP);
+            if (deep) g.put("maxOutputTokens", Math.max(16384, g.optInt("maxOutputTokens"))); // thinking counts toward it, as the other clients allow for
             if (t == null || g.has("thinkingConfig")) return b; // the caller chose its own
             g.put("thinkingConfig", new JSONObject().put(t[0], "thinkingBudget".equals(t[0]) ? (Object) Integer.valueOf(t[1]) : t[1]));
             return b;
@@ -285,7 +286,7 @@ final class GeminiClient {
     private static volatile long discoveredAt;
 
     /** A short spoken reason for the last failure. */
-    static String problemText() { return problemText(lastProblem, lastProvider); }
+    static String problemText() { return NextKey.withOthers(problemText(lastProblem, lastProvider)); }
 
     static String problemText(Problem p) { return problemText(p, AiProvider.GEMINI); }
 
@@ -318,12 +319,13 @@ final class GeminiClient {
             case NO_KEY: return problemText(p, AiProvider.GEMINI);
             case OFFLINE: return "Boss, internet is unavailable.";
             case BAD_KEY: return "Boss, your " + ai + " key isn't working: it was refused. Check it in Jarvis setup under AI service and key.";
-            case RATE_LIMIT: return "Boss, " + ai + " is getting too many requests from your key. Try again in a minute.";
+            case RATE_LIMIT: return "Boss, " + ai + " has too many requests right now. Try again in a minute.";
             case DAILY_LIMIT: return "Boss, your " + ai + " limit for today is used up. Try again tomorrow, or paste another key.";
             case TIMEOUT: return "Boss, " + ai + " is too slow right now.";
             case NO_MODEL: return "Boss, " + ai + " doesn't have the model picked in Jarvis setup. Pick another model there.";
             case EMPTY: return "Boss, " + ai + " gave no answer.";
-            case NO_CREDIT: return "Boss, your " + ai + " key isn't working: the account is out of credit. Add credit, or check it in Jarvis setup under AI service and key.";
+            case NO_CREDIT: return "Boss, your " + ai + " key isn't working: the account is out of credit. Add credit, " + (ai.equals("OpenRouter") ? "pick a free model, " : "") + "or check it in Jarvis setup under AI service and key.";
+            case PRIVACY: return "Boss, your " + ai + " privacy settings block this model. Open openrouter.ai/settings/privacy and turn on the free endpoints that may train on inputs, which means on what you ask.";
             default: return "Boss, I couldn't reach " + ai + " right now.";
         }
     }
@@ -401,13 +403,7 @@ final class GeminiClient {
         String key = getKey(c);
         if (key.isEmpty()) { lastProblem = Problem.NO_KEY; return null; }
         if (!online(c)) { lastProblem = Problem.OFFLINE; return null; }
-        AiProvider.Choice ch = AiProvider.current(c);
-        long started = android.os.SystemClock.elapsedRealtime();
-        String r = generateWith(c, key, ch, body, readMs, budgetMs, check, onWait, last);
-        if (r != null || !AiVoice.tryOther(lastProblem)) return r;
-        // The key itself failed (refused, no credit, limits): ask once with another saved key, and say so (AiVoice).
-        long left = budgetMs - (android.os.SystemClock.elapsedRealtime() - started);
-        return AiVoice.tryBackup(c, ch.provider, lastProblem, body, readMs, Math.max(8000, left), check, onWait);
+        return NextKey.ask(c, key, body, readMs, budgetMs, check, onWait, last); // the key in use, then the other saved ones
     }
 
     /** One service's attempt (its own key, sent only to its own address); see {@link #generate}. */
@@ -768,7 +764,7 @@ final class GeminiClient {
             if (st.answer != null) { Brain b = new Brain(); b.spoken = st.answer; return b; }
             // Within a budget the user will wait for (what the stream used counts toward it).
             String text = st.text != null ? st.text : generate(c, body, 20000, Math.max(8000, 24000 - (android.os.SystemClock.elapsedRealtime() - t0)), t -> parseBrain(t) != null, null,
-                    st.how != null && AgentCall.tryOtherFirst(st.how.code) && AiProvider.currentProvider(c) == AiProvider.GEMINI ? st.how.model : null);
+                    st.how != null && AgentCall.tryOtherFirst(st.how.code) ? st.how.model : null);
             if (text == null) return null;
             keep.accept(text);
             return parseBrain(text);
@@ -865,14 +861,14 @@ final class GeminiClient {
         try {
             String key = getKey(c);
             if (key.isEmpty() || !online(c)) return;
-            boolean gemini = AiProvider.currentProvider(c) == AiProvider.GEMINI;
-            if (gemini && android.os.SystemClock.elapsedRealtime() < HeadlineAnswer.noSearchUntil) { HeadlineAnswer.answer(c, key, question, userName, city, out); return; }
+            if (NextKey.first(c).provider == AiProvider.GEMINI && android.os.SystemClock.elapsedRealtime() < HeadlineAnswer.noSearchUntil) { HeadlineAnswer.answer(c, key, question, userName, city, out); return; }
             Streamed s = AiRoute.stream(c, key, liveBody(c, question, userName, city), out, 20000);
             if (s.got || out.cancelled() || !out.isEmpty()) return; // answered, stopped, or part of the answer already arrived
+            boolean gemini = NextKey.first(c).provider == AiProvider.GEMINI; // also when it stands in for another key that just failed
             String all = gemini && s.code == 429 ? null : askLive(c, question, userName, city);
             if (all != null) { out.add(all); return; }
             // The plain request works where the search was refused: this key has no web search, so don't ask for it again soon.
-            if (gemini && (s.code == 429 || lastProblem == Problem.RATE_LIMIT || lastProblem == Problem.DAILY_LIMIT) && HeadlineAnswer.answer(c, key, question, userName, city, out))
+            if (gemini && (s.code == 429 || lastProblem == Problem.RATE_LIMIT || lastProblem == Problem.DAILY_LIMIT) && HeadlineAnswer.answer(c, key, question, userName, city, out) && lastProvider == AiProvider.GEMINI)
                 HeadlineAnswer.noSearchUntil = android.os.SystemClock.elapsedRealtime() + 6 * 60 * 60 * 1000L;
         } catch (Exception e) {
             ErrorLog.ignored("GeminiClient.askLiveStream", e);
@@ -881,8 +877,8 @@ final class GeminiClient {
         }
     }
 
-    /** How a streamed call went: words arrived (got), the HTTP code (-1 failed, -2 too slow) and the model asked. */
-    static final class Streamed { boolean got; int code = -1; String model; }
+    /** How a streamed call went: words arrived (got), the HTTP code (-1 failed, -2 too slow), the model asked and the error text. */
+    static final class Streamed { boolean got; int code = -1; String model, error = ""; }
 
     /**
      * One streamed request. A refused one (free limit full, unknown model, thinking setting) is read to the end, so

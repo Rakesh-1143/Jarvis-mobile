@@ -33,7 +33,7 @@
     last.appendChild(button);
   }
 
-  // ---------- "Test key": one tiny request through the same AI helper the chat uses ----------
+  // ---------- "Test keys": one tiny request with each saved key, through the same AI helper the chat uses ----------
   const keyStatus = document.getElementById("gemini-key-status");
   function setKeyStatus(message, state) {
     if (!keyStatus) return;
@@ -44,16 +44,23 @@
   document.getElementById("test-api-key")?.addEventListener("click", async (event) => {
     const button = event.currentTarget;
     const apiKey = read("jarvis_api_key").trim();
-    if (!apiKey) { setKeyStatus("No key saved yet. Paste your Gemini or Claude key and press Save first.", "error"); return; }
+    if (!apiKey) { setKeyStatus("No key saved yet. Paste your Gemini, Claude or OpenRouter key and press Save first.", "error"); return; }
     if (!window.KalkiGemini?.ask) { setKeyStatus("The AI helper did not load. Reload the page and try again.", "error"); return; }
-    const provider = window.KalkiGemini.isClaudeKey?.(apiKey) ? "Claude" : "Gemini";
-    button.disabled = true; setKeyStatus(`Testing your ${provider} key…`, "");
-    try {
-      await window.KalkiGemini.ask({ apiKey, contents: [{ role: "user", parts: [{ text: "Reply with the word OK." }] }], system: "Reply with the single word OK." });
-      setKeyStatus(`${provider} key works ✓ (tested ${new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}).`, "saved");
-    } catch (error) {
-      setKeyStatus(`${provider} key test failed: ${error?.message || "no reply"}`, "error");
-    } finally { button.disabled = false; }
+    button.disabled = true;
+    const time = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }), results = [];
+    let failed = false;
+    for (const [provider, key] of Object.entries(window.KalkiGemini.savedKeys())) {
+      setKeyStatus([...results, `Testing your ${provider} key…`].join(" "), "");
+      try {
+        await window.KalkiGemini.ask({ apiKey: key, only: true, contents: [{ role: "user", parts: [{ text: "Reply with the word OK." }] }], system: "Reply with the single word OK." });
+        results.push(`${provider} key works ✓ (tested ${time}).`);
+      } catch (error) {
+        failed = true;
+        results.push(`${provider} key test failed: ${error?.message || "no reply"}`);
+      }
+    }
+    setKeyStatus(results.join(" "), failed ? "error" : "saved");
+    button.disabled = false;
   });
 
   // ---------- chip with the picked attachment's name; ✕ removes it ----------

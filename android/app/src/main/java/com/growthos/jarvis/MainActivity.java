@@ -119,8 +119,8 @@ public final class MainActivity extends Activity {
      * setup is removed from the page too. The key stays on this phone.
      */
     private void syncAiKey(){if(webView==null||!pageReady)return;String u=webView.getUrl();if(u==null||!isAppPage(Uri.parse(u)))return;
-        if(GeminiClient.removedInSetup(this)){webView.evaluateJavascript("(function(){try{localStorage.removeItem('jarvis_api_key');return ''}catch(e){return ''}})()",v->GeminiClient.pageKeyRemoved(this));return;}
-        webView.evaluateJavascript("(function(){try{return localStorage.getItem('jarvis_api_key')||''}catch(e){return null}})()",v->{try{if(v!=null&&!v.equals("null"))GeminiClient.syncFromPage(this,new org.json.JSONArray("["+v+"]").getString(0));}catch(Exception ex){ErrorLog.ignored("MainActivity.syncAiKey", ex);}});}
+        if(GeminiClient.removedInSetup(this)){webView.evaluateJavascript(PageKeys.CLEAR,v->PageKeys.cleared(this));return;}
+        webView.evaluateJavascript(PageKeys.READ,v->PageKeys.fromPage(this,v));}
     @Override protected void onPause(){syncAiKey();super.onPause();}
     /** True once the page has loaded, so a shared item is shown once (not again on every later page load). */
     private boolean pageReady;

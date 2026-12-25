@@ -24,7 +24,13 @@ enum AiProvider {
             "gpt-6-luna", "gpt-6.1-terra", "gpt-6.2-sol", "gpt-6.3-astra", "gpt-5.4-mini"),
     GROK("Grok", "xAI Grok", Kind.OPENAI, "https://api.grok.com/v1", "xai-…", "console.x.ai → API keys",
             "grok-4.7", "grok-4.6"),
-    OPENROUTER("OpenRouter", "OpenRouter (many models, one key)", Kind.OPENAI, "https://openrouter.ai/api/v1", "sk-or-…", "openrouter.ai/keys",
+    /**
+     * The free models come first: they work with a key that has no credit. The first one sees screenshots, knows Indian
+     * languages and is seldom busy. The free Gemma 4 models are left out: nearly every request to them was refused as
+     * busy (tests published in November 2026).
+     */
+    OPENROUTER("OpenRouter", "OpenRouter (free models, one key)", Kind.OPENAI, "https://openrouter.ai/api/v1", "sk-or-…", "openrouter.ai/keys",
+            "nvidia/nemotron-3.5-super-vl:free", "nvidia/nemotron-3-ultra-550b-a55b:free", AiProvider.ANY_FREE,
             "openai/gpt-6-luna", "anthropic/claude-sonnet-5.5", "anthropic/claude-haiku-5.5", "x-ai/grok-4.7", "deepseek/deepseek-v4.1-flash"),
     GROQ("Groq", "Groq (very fast)", Kind.OPENAI, "https://api.groq.com/openai/v1", "gsk_…", "console.groq.com/keys",
             "openai/gpt-oss-120b", "llama-3.3-70b-versatile", "openai/gpt-oss-20b", "llama-3.1-8b-instant"),
@@ -57,6 +63,16 @@ enum AiProvider {
     String keyPage() { return this == CUSTOM ? null : "https://" + keyWhere.split(" ")[0]; }
 
     String defaultModel() { return models.length == 0 ? "" : models[0]; }
+
+    /** OpenRouter's own pick among the models that are free today, so it keeps working when a free model is withdrawn. */
+    static final String ANY_FREE = "openrouter/free";
+    /** What a busy or withdrawn paid model on OpenRouter falls back to. */
+    static final String PAID_BACKUP = "openai/gpt-6-luna";
+
+    /** True for an OpenRouter model that needs no credit. Plain Java. */
+    static boolean free(AiProvider p, String model) {
+        return p == OPENROUTER && model != null && (model.endsWith(":free") || model.equals(ANY_FREE));
+    }
 
     /** xAI's earlier API address, still xAI's own: used when api.grok.com can't be reached or points elsewhere. */
     static final String GROK_OTHER_BASE = "https://api.x.ai/v1";
@@ -92,7 +108,7 @@ enum AiProvider {
     static boolean textOnly(String bareModel) {
         String m = bareModel == null ? "" : bareModel.toLowerCase(Locale.ROOT);
         for (String t : new String[]{"gpt-oss", "gpt-3.5", "o1-mini", "o3-mini", "grok-3", "grok-code", "llama-3", "qwq", "deepseek-r1",
-                "deepseek-chat", "deepseek-reasoner", "deepseek-v3", "deepseek-v4-pro", "mixtral", "codestral"}) if (m.startsWith(t)) return true;
+                "deepseek-chat", "deepseek-reasoner", "deepseek-v3", "deepseek-v4-pro", "mixtral", "codestral", "nemotron-3-ultra", "nemotron-3.5-lightning"}) if (m.startsWith(t)) return true;
         return false;
     }
 
@@ -188,6 +204,7 @@ enum AiProvider {
         if (model.isEmpty()) model = prov.defaultModel();
         ch = new Choice(prov, model, base);
         cached = new Cached(ch, fp);
+        NextKey.startOver();
         return ch;
     }
 

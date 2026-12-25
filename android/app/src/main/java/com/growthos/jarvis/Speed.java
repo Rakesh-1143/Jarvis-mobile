@@ -80,17 +80,22 @@ final class Speed {
                 : "https://generativelanguage.googleapis.com/v1beta/models/" + geminiModel;
     }
 
-    /** The same for the picked service; the OpenAI-compatible ones list their models (free) at base/models. */
+    /**
+     * The same for the picked service; the OpenAI-compatible ones list their models (free) at base/models. OpenRouter's
+     * list is hundreds of models long, so it is asked for the key's own details instead.
+     */
     static String warmUrl(AiProvider.Choice ch, String geminiModel) {
         switch (ch.provider.kind) {
             case CLAUDE: return "https://api.anthropic.com/v1/models/" + ch.model;
-            case OPENAI: return ch.base() + "/models";
+            case OPENAI: return ch.base() + (ch.provider == AiProvider.OPENROUTER ? "/key" : "/models");
             default: return warmUrl(false, geminiModel);
         }
     }
 
     private static void open(Context c, String key) {
-        AiProvider.Choice ch = AiProvider.current(c);
+        AiProvider.Choice ch = NextKey.first(c); // the key in use, or the saved one that stands in for it
+        if (ch.provider != AiProvider.currentProvider(c)) key = NextKey.key(c, ch.provider);
+        if (key.isEmpty()) return;
         HttpURLConnection h = null;
         boolean ok = false;
         try {

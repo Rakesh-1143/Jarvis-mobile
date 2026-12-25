@@ -26,6 +26,8 @@ public class GeminiSpeedTest {
         org.json.JSONObject g = sent.getJSONObject("generationConfig");
         org.junit.Assert.assertFalse("the marker never reaches Google", g.has(GeminiClient.DEEP));
         org.junit.Assert.assertEquals("medium", g.getJSONObject("thinkingConfig").getString("thinkingLevel"));
+        org.junit.Assert.assertEquals("thinking counts toward the reply's length", 16384, g.getInt("maxOutputTokens"));
+        org.junit.Assert.assertEquals("the request itself stays as it was", 4096, body.getJSONObject("generationConfig").getInt("maxOutputTokens"));
         org.junit.Assert.assertFalse(GeminiClient.forModel(body, "gemini-2.5-pro").getJSONObject("generationConfig").has(GeminiClient.DEEP));
     }
 

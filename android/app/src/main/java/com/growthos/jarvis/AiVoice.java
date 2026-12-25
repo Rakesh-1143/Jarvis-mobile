@@ -3,6 +3,7 @@ package com.growthos.jarvis;
 import android.content.Context;
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -13,8 +14,8 @@ import java.util.regex.Pattern;
  * Several AI keys at once (Gemini, Claude, ChatGPT, Grok, ...): each service keeps its own key (Keystore-encrypted in
  * GeminiClient) and its own model. By voice the owner asks which one is in use ("what model are you using", "kaunsa
  * model use kar rahe ho") or switches ("switch to Claude", "Claude pe switch karo", "change the model to gpt 6 luna").
- * Jarvis says which key it uses once per session, after a switch, and when it falls back to another saved key because
- * one failed. A key only ever goes to its own service (AiProvider.Choice from that service's own address).
+ * Jarvis says which key it uses once per session, after a switch, and when another saved key stands in for one that
+ * failed (NextKey). A key only ever goes to its own service (AiProvider.Choice from that service's own address).
  * Phrase parsing, the choice of service and the words are plain Java (unit-tested).
  */
 final class AiVoice {
@@ -107,9 +108,21 @@ final class AiVoice {
     }
 
     private static String modelIn(AiProvider p, String n) {
-        for (String m : p.models) if (norm(m).equals(n) || norm(m.substring(m.lastIndexOf('/') + 1)).equals(n)) return m;
+        for (String m : p.models) {
+            String said = norm(spoken(m));
+            if (norm(m).equals(n) || said.equals(n) || said.equals(n + "model")) return m; // "change the model to any free model": "model" isn't part of the name
+        }
         return null;
     }
+
+    /** A model's name as it is said: without OpenRouter's "vendor/" and ":free" ("nvidia/nemotron-3.5-super-vl:free"). */
+    static String spoken(String model) {
+        if (AiProvider.ANY_FREE.equals(model)) return "any free model";
+        return model == null ? "" : model.substring(model.lastIndexOf('/') + 1).replaceFirst(":free$", "");
+    }
+
+    /** "model gemini-3.6-flash", or "any free model". */
+    private static String named(String model) { return AiProvider.ANY_FREE.equals(model) ? spoken(model) : "model " + spoken(model); }
 
     // ---- What to do and say ----
 
@@ -131,7 +144,7 @@ final class AiVoice {
         if (w.startsWith("use:")) {
             AiProvider p = AiProvider.byId(w.substring(4));
             if (p == null) return new Plan("Boss, I don't know that AI.", null, null);
-            if (p == current) return new Plan("I'm already using your " + p.label + " key, Boss, model " + models.get(p) + ".", null, null);
+            if (p == current) return new Plan("I'm already using your " + p.label + " key, Boss, " + named(models.get(p)) + ".", null, null);
             if (!saved.contains(p)) return new Plan(noKeyWords(p), null, null);
             return new Plan(switchedWords(p, models.get(p)), p, null);
         }
@@ -141,7 +154,7 @@ final class AiVoice {
             if (hit == null) return new Plan("Boss, I don't know a model called " + spoken + ". Pick one in setup under AI service and key.", null, null);
             AiProvider p = (AiProvider) hit[0];
             String model = (String) hit[1];
-            if (p == current) return new Plan("Done, Boss. Using model " + model + " with your " + p.label + " key.", p, model);
+            if (p == current) return new Plan("Done, Boss. Using " + named(model) + " with your " + p.label + " key.", p, model);
             if (!saved.contains(p)) return new Plan(noKeyWords(p), null, null);
             return new Plan(switchedWords(p, model), p, model);
         }
@@ -150,18 +163,23 @@ final class AiVoice {
 
     static String usingWords(AiProvider p, String model) {
         return p == null ? "You haven't saved an AI key yet, Boss. Add one in setup under AI service and key."
-                : "I'm using your " + p.label + " key, model " + model + ".";
+                : "I'm using your " + p.label + " key, " + named(model) + ".";
     }
 
     private static String others(AiProvider current, List<AiProvider> saved) {
-        List<String> names = new ArrayList<>();
-        for (AiProvider p : saved) if (p != current && p != AiProvider.CUSTOM) names.add(p.label);
-        if (names.isEmpty()) return "";
-        String list = names.size() == 1 ? names.get(0) : String.join(", ", names.subList(0, names.size() - 1)) + " and " + names.get(names.size() - 1);
-        return " You also have " + list + (names.size() == 1 ? " key" : " keys") + " saved.";
+        List<AiProvider> more = new ArrayList<>();
+        for (AiProvider p : saved) if (p != current && p != AiProvider.CUSTOM) more.add(p);
+        return more.isEmpty() ? "" : " You also have " + names(more) + (more.size() == 1 ? " key" : " keys") + " saved.";
     }
 
-    static String switchedWords(AiProvider p, String model) { return "Switched to " + p.label + ", using your " + p.label + " key, model " + model + "."; }
+    /** "Gemini", "Gemini and Claude", "Gemini, Claude and Groq". */
+    static String names(List<AiProvider> ps) {
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < ps.size(); i++) b.append(i == 0 ? "" : i == ps.size() - 1 ? " and " : ", ").append(ps.get(i).label);
+        return b.toString();
+    }
+
+    static String switchedWords(AiProvider p, String model) { return "Switched to " + p.label + ", using your " + p.label + " key, " + named(model) + "."; }
 
     static String noKeyWords(AiProvider p) { return "You haven't saved " + article(p.label) + " " + p.label + " key yet, Boss. Add it in setup under AI service and key."; }
 
@@ -172,7 +190,7 @@ final class AiVoice {
     /** On screen: "AI: Gemini (your key)". */
     static String label(AiProvider p) { return p == null ? "AI: no key yet" : "AI: " + p.label + " (your key)"; }
 
-    /** Setup: "Saved keys: Gemini, Claude · say "switch to Claude" to change". Nothing is decrypted. */
+    /** Setup: "Saved keys: Gemini, Claude (too slow) · say "switch to Claude" to change". Nothing is decrypted. */
     static String savedLine(Context c, AiProvider current) {
         List<AiProvider> saved = new ArrayList<>();
         for (AiProvider p : AiProvider.values()) if (p == current || GeminiClient.hasKeyFor(c, p)) saved.add(p);
@@ -182,9 +200,14 @@ final class AiVoice {
     static String savedLine(AiProvider current, List<AiProvider> saved) {
         List<String> names = new ArrayList<>();
         AiProvider other = null;
-        for (AiProvider p : saved) { names.add(p.label); if (other == null && p != current && p != AiProvider.CUSTOM) other = p; }
-        return "Saved keys: " + String.join(", ", names) + " · say \"" + (other != null ? "switch to " + other.label : "which model are you using")
-                + "\"" + (other != null ? " to change" : "") + ". If a key fails, Jarvis tries your other saved key once and tells you.";
+        for (AiProvider p : saved) {
+            GeminiClient.Problem why = NextKey.restsBecause(p);
+            names.add(p.label + (why == null ? "" : " (" + reason(why) + ")"));
+            if (other == null && p != current && p != AiProvider.CUSTOM) other = p;
+        }
+        return "Saved keys: " + String.join(", ", names) + (other == null
+                ? " · say \"which model are you using\". Save another AI's key too, and it answers when this one fails."
+                : " · say \"switch to " + other.label + "\" to change. If a key fails, your question goes to your next saved key (Gemini first) and Jarvis tells you.");
     }
 
     /** Plain reason for a key that failed. */
@@ -196,32 +219,28 @@ final class AiVoice {
             case RATE_LIMIT: return "too many requests right now";
             case DAILY_LIMIT: return "today's limit is used up";
             case NO_MODEL: return "the picked model isn't available";
+            case PRIVACY: return "your privacy settings there block the picked model";
+            case TIMEOUT: return "it's too slow";
+            case BUSY: return "it's busy or down";
             default: return "it didn't answer";
         }
     }
 
-    /** True when another saved key is worth trying once: the key itself or its limits failed, not the internet. */
-    static boolean tryOther(GeminiClient.Problem p) {
-        return p == GeminiClient.Problem.BAD_KEY || p == GeminiClient.Problem.NO_CREDIT || p == GeminiClient.Problem.RATE_LIMIT
-                || p == GeminiClient.Problem.DAILY_LIMIT || p == GeminiClient.Problem.NO_MODEL;
-    }
-
-    /** The saved key to try when this one failed (never an own address), or null. */
-    static AiProvider backup(AiProvider failed, List<AiProvider> saved) {
-        if (saved == null) return null;
-        for (AiProvider p : ORDER) if (p != failed && saved.contains(p)) return p;
-        return null;
-    }
-
+    /** Said when another key stands in; "check it in setup" only when the owner can do something about it. */
     static String fallbackWords(AiProvider failed, GeminiClient.Problem why, AiProvider used) {
-        return "Boss, your " + failed.label + " key isn't working: " + reason(why) + ". Using your " + used.label
-                + " key for now. Check the " + failed.label + " key in setup under AI service and key.";
+        String using = " Using your " + used.label + " key for now.";
+        switch (why) {
+            case BAD_KEY: case NO_CREDIT: case NO_MODEL: case PRIVACY:
+                return "Boss, your " + failed.label + " key isn't working: " + reason(why) + "." + using + " Check the " + failed.label + " key in setup under AI service and key.";
+            default: return "Boss, " + failed.label + " isn't answering: " + reason(why) + "." + using;
+        }
     }
 
     // ---- Said once: the key in use at the start, or a fallback ----
 
     private static String pending = "";
-    private static final Map<AiProvider, Long> notedAt = new EnumMap<>(AiProvider.class);
+    /** When it was last said that this key stands in for that one ("OPENROUTER GEMINI"). */
+    private static final Map<String, Long> notedAt = new HashMap<>();
     static final long NOTE_AGAIN_MS = 10 * 60 * 1000L;
 
     /** The words to say: a waiting note about the key first, once. */
@@ -234,7 +253,20 @@ final class AiVoice {
 
     static synchronized void clearNote() { pending = ""; }
 
+    /** The keys changed (NextKey.startOver): a key that fails from now on is worth telling again. */
+    static synchronized void tellAgain() { notedAt.clear(); }
+
     private static synchronized void note(String words, boolean replace) { if (replace || pending.isEmpty()) pending = words; }
+
+    /** Another saved key answered for the one in use (NextKey): said with the answer, at most every {@link #NOTE_AGAIN_MS}. */
+    static synchronized void standsIn(AiProvider inUse, GeminiClient.Problem why, AiProvider used) {
+        String change = inUse + " " + used;
+        long now = System.currentTimeMillis();
+        Long was = notedAt.get(change);
+        if (was != null && now - was <= NOTE_AGAIN_MS) return;
+        notedAt.put(change, now);
+        note(fallbackWords(inUse, why, used), true);
+    }
 
     /** Jarvis started listening: the key in use is named in the first reply. Off the main thread. */
     static void sessionStarted(Context c) {
@@ -265,26 +297,6 @@ final class AiVoice {
         return m;
     }
 
-    /**
-     * After the key in use failed (lastProblem says why): asks once with another saved key, sent only to that key's own
-     * service. The owner's choice stays as it was. Returns the answer or null (then the first key's problem stands).
-     */
-    static String tryBackup(Context c, AiProvider failed, GeminiClient.Problem why, org.json.JSONObject body, int readMs, long budgetMs,
-                            GeminiClient.Check check, GeminiClient.WaitListener onWait) {
-        AiProvider other = backup(failed, saved(c));
-        if (other == null) return null;
-        String key = GeminiClient.keyFor(c, other);
-        if (key.isEmpty() || !AiProvider.fits(key, other)) return null;
-        String r = GeminiClient.generateWith(c, key, AiProvider.choiceFor(c, other), body, readMs, budgetMs, check, onWait, null);
-        if (r == null) { GeminiClient.lastProblem = why; GeminiClient.lastProvider = failed; return null; }
-        long now = System.currentTimeMillis();
-        synchronized (AiVoice.class) {
-            Long was = notedAt.get(failed);
-            if (was == null || now - was > NOTE_AGAIN_MS) { notedAt.put(failed, now); note(fallbackWords(failed, why, other), true); }
-        }
-        return r;
-    }
-
     /** "moto14:ai": answer or switch, off the main thread (keys are decrypted). */
     static void run(WakeWordService s, String heard, String what, Runnable done) {
         clearNote(); // the reply names the key itself
@@ -301,9 +313,17 @@ final class AiVoice {
         }, "ai-voice").start();
     }
 
+    /** "Which model are you using" while another key answers: "OpenRouter isn't answering: it's too slow, so your Gemini key answers for now." */
+    static String standInWords(AiProvider current, AiProvider now) {
+        GeminiClient.Problem why = NextKey.restsBecause(current);
+        return now == current || why == null ? "" : " " + current.label + " isn't answering: " + reason(why) + ", so your " + now.label + " key answers for now.";
+    }
+
     private static String handle(Context c, String what) {
         AiProvider current = GeminiClient.hasKey(c) ? AiProvider.currentProvider(c) : null;
         Plan plan = decide(what, current, models(c), saved(c));
+        if (what.equals("ask")) return plan.words + (current == null ? "" : standInWords(current, NextKey.first(c).provider));
+        NextKey.startOver(); // the owner named a service or model: it is asked first again, also after it failed
         if (plan.to != null && plan.to != current && !AiProvider.switchTo(c, plan.to)) return noKeyWords(plan.to);
         if (plan.to != null && plan.model != null) AiProvider.chooseModel(c, plan.to, plan.model.equals(plan.to.defaultModel()) ? "" : plan.model);
         return plan.words;
