@@ -82,7 +82,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
 
       - name: Run on a virtual phone (Android 11)
-        uses: reactivecircus/android-emulator-runner@v2
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         env:
           ONLY: ${{ inputs.only }}
         with:
