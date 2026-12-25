@@ -376,6 +376,4 @@ final class Automations {
                 .setContentIntent(tap).setAutoCancel(true).build();
         try { nm.notify(a.optString("id").hashCode(), n); } catch (SecurityException ex) { ErrorLog.ignored("Automations.tapToRun", ex); }
     }
-
-    static String toLower(String s) { return s.toLowerCase(Locale.ROOT); }
 }

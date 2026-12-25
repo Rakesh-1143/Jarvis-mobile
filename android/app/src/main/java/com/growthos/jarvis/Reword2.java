@@ -57,18 +57,12 @@ final class Reword2 {
             {"^(?:run|try|repeat|redo)\\s+(?:it|that|this)\\s+(?:again|once\\s+more|one\\s+more\\s+time)$", "do it again"},
     };
 
-    private static final Pattern[] UNKNOWN_P = compile(UNKNOWN), WRONG_P = compile(WRONG);
+    private static final Pattern[] UNKNOWN_P = WordRules.compile(UNKNOWN), WRONG_P = WordRules.compile(WRONG);
 
     /** "doosra wala tap karo": the Hindi ordinal said with "wala" and a verb. */
     private static final Pattern HINDI_NTH = Pattern.compile("^(pehla|pehle|pahla|pehli|doosra|dusra|doosri|dusri|doosre|teesra|tisra|teesri|chautha|chauthi)\\s+(?:wala|vala|waala|wali|vali|waali)"
             + "(?:\\s+(?:video|gaana|gana|option|result|item|link|photo))?\\s+(?:pe\\s+|par\\s+)?(?:tap|click|select|press|touch)\\s+(?:karo|kar\\s+do|kardo|kariye|cheyyi|chey)$"
             + "|^(pehla|pehle|pahla|pehli|doosra|dusra|doosri|dusri|doosre|teesra|tisra|teesri|chautha|chauthi)\\s+(?:wala|vala|waala|wali|vali|waali)\\s+(?:dabao|daba\\s+do|chalao|chala\\s+do)$");
-
-    private static Pattern[] compile(String[][] rules) {
-        Pattern[] out = new Pattern[rules.length];
-        for (int i = 0; i < rules.length; i++) out[i] = Pattern.compile(rules[i][0]);
-        return out;
-    }
 
     /** The same request in words the parser knows, or null. For sentences nothing understood. */
     static String unknown(String t) {

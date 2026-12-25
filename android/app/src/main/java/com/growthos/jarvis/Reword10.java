@@ -39,8 +39,7 @@ final class Reword10 {
             {"^(?:sabse|bilkul)\\s+(?:neeche|niche)\\s+(?:jao|chalo|le jao|scroll karo)$", "scroll to bottom"},
             {"^(?:pichhla|pichla|pichli|pichhli|previous)\\s+(?:song|gaana|gana|track)\\s+(?:lagao|chalao|laga do|chala do|bajao|play karo)$", "previous song"},
     };
-    private static final Pattern[] SAID_P = new Pattern[SAID.length];
-    static { for (int i = 0; i < SAID.length; i++) SAID_P[i] = Pattern.compile(SAID[i][0]); }
+    private static final Pattern[] SAID_P = WordRules.compile(SAID);
 
     /** Words a recogniser often gets slightly wrong in these commands, and what was said. */
     private static final String[][] SLIPS = {
