@@ -31,6 +31,17 @@ run_tests() { # class
   grep -o "jarvis-perf=[a-z_]*=[0-9-]*" "$OUT/$1.txt" | sed 's/jarvis-perf=//' >> "$OUT/numbers.txt" || true
 }
 
+screens() { # pictures of the AI key boxes and the code screen, kept in $OUT/look
+  run_tests ScreensLookOnPhoneTest
+  adb exec-out run-as $PKG tar cf - -C files look | tar xf - -C "$OUT" || fail "no pictures of the screens"
+  adb shell run-as $PKG rm -rf files/look
+}
+
+if [ -n "${ONLY:-}" ]; then # started by hand for a few classes
+  for c in $ONLY; do if [ "$c" = ScreensLookOnPhoneTest ]; then screens; else run_tests "$c"; fi; done
+  exit $FAIL
+fi
+
 echo "== Everyday commands on the phone =="
 run_tests CoreCommandsOnPhoneTest
 run_tests MessageTidyOnPhoneTest
@@ -154,6 +165,43 @@ adb shell input keyevent KEYCODE_HOME
 echo "== Screen time for one app and data used today (usage access allowed by the test) =="
 run_tests ScreenTimeOnPhoneTest
 adb shell input keyevent KEYCODE_HOME
+
+echo "== Weather, news, prices, AI answers and Jarvis control when the internet, the AI key or the control is missing (fake web, made-up keys) =="
+run_tests OnlineAnswersOnPhoneTest
+grep -oE "jarvis-e2e=(PASS|FAIL|SKIP) .*" "$OUT/OnlineAnswersOnPhoneTest.txt" | sed 's/jarvis-e2e=/  /' | tee -a "$OUT/summary.txt" || true
+adb shell input keyevent KEYCODE_HOME
+
+echo "== Code written and changed by talking: the code screen, cut-off answers, no key, no internet (fake web, made-up keys) =="
+run_tests CodeByVoiceOnPhoneTest
+grep -oE "jarvis-e2e=(PASS|FAIL|SKIP) .*" "$OUT/CodeByVoiceOnPhoneTest.txt" | sed 's/jarvis-e2e=/  /' | tee -a "$OUT/summary.txt" || true
+adb shell input keyevent KEYCODE_HOME
+
+echo "== How the AI key boxes and the code screen look, with normal, large and the largest text (made-up keys) =="
+screens
+adb shell input keyevent KEYCODE_HOME
+
+echo "== How soon Jarvis answers after the last spoken word (a pretend recognizer gives the words) =="
+adb shell am force-stop $PKG; sleep 2 # a fresh process: the first command after Jarvis starts is the slow one
+adb shell settings put secure enabled_accessibility_services $PKG/$PKG.WhatsAppSender
+adb shell settings put secure accessibility_enabled 1
+sleep 3
+run_tests SpeedOnPhoneTest
+adb shell input keyevent KEYCODE_HOME
+adb shell input keyevent KEYCODE_HOME
+
+echo "== All offline speech with Jarvis's own small speech libraries: my voice, wake word, fast listening, voice ID =="
+VOICE=$(mktemp -d)
+if curl -fsSL --retry 4 https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-en_US-amy-low.tar.bz2 | tar xj -C "$VOICE" --strip-components=1; then
+  mv "$VOICE/en_US-amy-low.onnx" "$VOICE/model.onnx"
+  tar cf "$VOICE.tar" -C "$VOICE" model.onnx tokens.txt espeak-ng-data
+  adb push "$VOICE.tar" /data/local/tmp/my_voice.tar >/dev/null
+  adb shell "run-as $PKG mkdir -p files/my_voice && cat /data/local/tmp/my_voice.tar | run-as $PKG tar xf - -C files/my_voice" || fail "could not put the test voice on the phone"
+  run_tests SpeechEngineOnPhoneTest
+  adb shell "run-as $PKG rm -rf files/my_voice; rm -f /data/local/tmp/my_voice.tar"
+else
+  fail "could not download the test voice"
+fi
+rm -rf "$VOICE" "$VOICE.tar"
 
 echo "== Speech model memory, and that it is let go when idle =="
 run_tests MemoryOnPhoneTest

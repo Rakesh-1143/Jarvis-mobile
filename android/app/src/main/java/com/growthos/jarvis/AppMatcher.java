@@ -113,6 +113,13 @@ public final class AppMatcher {
         return wrongForAlias(q, a) ? null : a;
     }
 
+    /** The app these words name with nothing else said. "save ho gaya" and "come here" only sound a bit like Swiggy and Camera. */
+    static App bareName(String spoken, List<App> apps) {
+        App a = match(spoken, apps);
+        String q = key(spoken);
+        return a == null || learned.containsKey(q) || scoreApp(q, a) >= FUZZY || q.split(" ").length < 3 && !q.endsWith(" here") ? a : null;
+    }
+
     /**
      * The words are a known nickname of one app ("cloud" = Claude), and this app is not that app and was found only by
      * a sound-alike or spelling score (no exact, prefix or whole-word match): it must not be opened for these words.
@@ -402,7 +409,7 @@ public final class AppMatcher {
     }
 
     /** How well q names this entry, by its label or by its Latin spelling. */
-    private static int scoreApp(String q, App a) {
+    static int scoreApp(String q, App a) {
         int s = score(q, a.label);
         return a.latin == null || s == 100 ? s : Math.max(s, score(q, a.latin));
     }
@@ -410,6 +417,8 @@ public final class AppMatcher {
     private static App matchPlain(String spoken, List<App> people) {
         String q = norm(spoken).replaceFirst("^(the|my|to|tu|two|too)\\s+", "").replaceFirst("\\s+(garu|gaaru|ji|sir)$", "");
         if (q.isEmpty()) return null;
+        String[] kin = SomeonesKin.of(spoken);
+        if (kin != null && (kin[2] != null || find(kin[0], people) != null)) return SomeonesKin.find(kin, RELATIONS, people);
         App a = find(q, people);
         if (a != null) return a;
         a = byRelation(q, people);

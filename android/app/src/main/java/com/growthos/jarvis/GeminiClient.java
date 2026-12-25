@@ -29,7 +29,7 @@ final class GeminiClient {
      * is full (HTTP 429) the next one usually still works. The "-latest" names are Google's aliases that keep working
      * when a version is retired; models Google says don't exist (404) are skipped and the list is refreshed from Google.
      */
-    private static final String[] DEFAULT_MODELS = {"gemini-3.6-flash", "gemini-3.5-flash", "gemini-3.1-flash-lite",
+    private static final String[] DEFAULT_MODELS = {"gemini-3.6-flash", "gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite",
             "gemini-flash-latest", "gemini-flash-lite-latest", "gemini-2.5-flash", "gemini-2.5-flash-lite"};
     private static volatile String[] MODELS = DEFAULT_MODELS;
     private static final String SYSTEM = "You are KALKI (Jarvis), a voice assistant on the user's Android phone. The user is called Boss. "
@@ -53,6 +53,7 @@ final class GeminiClient {
         AiProvider.forget();
         // A new key has its own free limits and models: forget what the old key was told.
         coolUntil.clear();
+        HeadlineAnswer.noSearchUntil = 0;
         missing.clear();
         MODELS = DEFAULT_MODELS;
         preferred = 0;
@@ -367,7 +368,8 @@ final class GeminiClient {
     }
 
     static boolean keyProblem(int code, String body) {
-        return (code == 400 || code == 401 || code == 403) && body != null
+        if (code == 401) return true; // Google's words differ here ("invalid authentication credentials"), the meaning doesn't
+        return (code == 400 || code == 403) && body != null
                 && (body.contains("API_KEY") || body.contains("API key") || body.contains("PERMISSION_DENIED"));
     }
 
@@ -375,7 +377,7 @@ final class GeminiClient {
         return code == 404 || (code == 400 && body != null && (body.contains("is not found") || body.contains("not supported for generateContent")));
     }
 
-    private static final class Reply { int code = -1; String body = ""; }
+    private static final class Reply { int code = -1; String body = ""; boolean offline; }
 
     private static Reply post(String key, String model, JSONObject body, int readMs) {
         Reply r = new Reply();
@@ -395,6 +397,7 @@ final class GeminiClient {
             r.code = -2;
         } catch (Exception e) {
             r.code = -1;
+            r.offline = Weather.offline(e);
         } finally {
             // Speed: a reply read to the end leaves the connection open for the next request (no new handshake);
             // disconnect() would close it, so only a failed connection is dropped.
@@ -434,6 +437,7 @@ final class GeminiClient {
         long deadline = android.os.SystemClock.elapsedRealtime() + budgetMs;
         Problem worst = Problem.BUSY;
         boolean refreshed = false;
+        long lostAt = 0; // since when nothing can be reached although the phone is connected (Wi-Fi without internet)
         for (int round = 0; round < 4; round++) {
             boolean triedAny = false;
             for (String model : order(MODELS, preferred, last)) {
@@ -460,12 +464,20 @@ final class GeminiClient {
                 if (keyProblem(r.code, r.body)) { lastProblem = Problem.BAD_KEY; return null; }
                 if (modelMissing(r.code, r.body)) { missing.add(model); continue; }
                 if (r.code == 429) {
-                    coolUntil.put(model, android.os.SystemClock.elapsedRealtime() + coolMs(r.body));
+                    if (!OpenAiClient.wantsSearch(body)) coolUntil.put(model, android.os.SystemClock.elapsedRealtime() + coolMs(r.body)); // else see HeadlineAnswer
                     worst = limitProblem(worst, dailyLimit(r.body));
                     continue;
                 }
                 if (r.code == -2) { if (worst == Problem.BUSY) worst = Problem.TIMEOUT; continue; }
                 if (r.code == -1 && !online(c)) { lastProblem = Problem.OFFLINE; return null; }
+                if (r.code == -1 && r.offline) { // no model can be reached then: a short wait for the connection, not the next model
+                    now = android.os.SystemClock.elapsedRealtime();
+                    if (lostAt == 0) lostAt = now;
+                    if (now - lostAt >= budgetMs / 4 || now + 1500 > deadline) { lastProblem = Problem.OFFLINE; return null; }
+                    try { Thread.sleep(1500); } catch (InterruptedException e) { lastProblem = Problem.OFFLINE; return null; }
+                    continue;
+                }
+                lostAt = 0;
                 // 500/503 overloaded, other errors: try the next model
             }
             if (!refreshed && allMissing()) { refreshed = true; refreshModels(key); round--; continue; }
@@ -834,7 +846,7 @@ final class GeminiClient {
                     b.actions.add(new String[]{act, x.optString("target", "").trim(), x.optString("message", "").trim()});
                 }
             }
-            if (b.actions.isEmpty() && b.answer.isEmpty() && b.question.isEmpty()) return null;
+            if (b.actions.isEmpty() && b.answer.isEmpty() && b.question.isEmpty() && !b.live) return null; // "live" alone is enough: the web answer follows
             return b;
         } catch (Exception ex) { return null; }
     }
@@ -852,7 +864,7 @@ final class GeminiClient {
         } catch (Exception e) { return null; }
     }
 
-    private static JSONObject liveBody(Context c, String question, String userName, String city) throws Exception {
+    static JSONObject liveBody(Context c, String question, String userName, String city) throws Exception {
         String sys = SYSTEM.replace("Boss", userName == null || userName.isEmpty() ? "Boss" : userName)
                 + " Today is " + new java.text.SimpleDateFormat("EEEE d MMMM yyyy", java.util.Locale.ENGLISH).format(new java.util.Date())
                 + (city == null || city.isEmpty() ? "" : "; the user is in " + city) + ". Search the web for current facts when you can, and give the key fact first. " + AnswerLanguage.note(c);
@@ -872,10 +884,15 @@ final class GeminiClient {
         try {
             String key = getKey(c);
             if (key.isEmpty() || !online(c)) return;
-            if (AiRoute.stream(c, key, liveBody(c, question, userName, city), out, 20000).got) return;
-            if (out.cancelled() || !out.isEmpty()) return; // stopped, or part of the answer already arrived
-            String all = askLive(c, question, userName, city);
-            if (all != null) out.add(all);
+            boolean gemini = AiProvider.currentProvider(c) == AiProvider.GEMINI;
+            if (gemini && android.os.SystemClock.elapsedRealtime() < HeadlineAnswer.noSearchUntil) { HeadlineAnswer.answer(c, key, question, userName, city, out); return; }
+            Streamed s = AiRoute.stream(c, key, liveBody(c, question, userName, city), out, 20000);
+            if (s.got || out.cancelled() || !out.isEmpty()) return; // answered, stopped, or part of the answer already arrived
+            String all = gemini && s.code == 429 ? null : askLive(c, question, userName, city);
+            if (all != null) { out.add(all); return; }
+            // The plain request works where the search was refused: this key has no web search, so don't ask for it again soon.
+            if (gemini && (s.code == 429 || lastProblem == Problem.RATE_LIMIT || lastProblem == Problem.DAILY_LIMIT) && HeadlineAnswer.answer(c, key, question, userName, city, out))
+                HeadlineAnswer.noSearchUntil = android.os.SystemClock.elapsedRealtime() + 6 * 60 * 60 * 1000L;
         } catch (Exception e) {
             ErrorLog.ignored("GeminiClient.askLiveStream", e);
         } finally {
@@ -910,7 +927,8 @@ final class GeminiClient {
             try (OutputStream o = h.getOutputStream()) { o.write(forModel(body, res.model).toString().getBytes(StandardCharsets.UTF_8)); }
             res.code = h.getResponseCode();
             if (res.code != 200) { // the usual call sorts out what is left (key problems, busy models)
-                learn(res.model, res.code, read(h.getErrorStream()));
+                String why = read(h.getErrorStream());
+                if (res.code != 429 || !OpenAiClient.wantsSearch(body)) learn(res.model, res.code, why);
                 failed = false;
                 return res;
             }

@@ -23,7 +23,7 @@ final class AskMissing {
      * "cancel the alarm", "delete my alarm", "alarm cancel karo", "alarm hatao", "alarm teeseyi": which alarm is not said,
      * and cancelling needs its time. Jarvis asks "Which alarm?" and never guesses (and never cancels them all).
      */
-    private static final Pattern CANCEL_ALARM = Pattern.compile("^(?:(?:please|jarvis|hey jarvis) )*(?:(?:can you |could you )?(?:cancel|delete|remove|clear)(?: (?:the|my|that|an?))? alarm"
+    private static final Pattern CANCEL_ALARM = Pattern.compile("^(?:(?:please|jarvis|hey jarvis) )*(?:(?:can you |could you )?(?:cancel|delete|remove|clear)(?: (?:the|my|that|an?|tomorrow's|tomorrows|today's|todays))? alarm"
             + "|(?:mera |my |the |kal ka |kal wala |kal vala |subah ka |subah wala |subah vala |shaam ka |shaam wala |raat ka |raat wala |repu |poddunna )?alarm (?:cancel|delete|remove|hatao|hata do|hata dijiye|nikalo|nikal do|mitao|mita do|teeseyi|teesey|teeseyandi|teesesey|teeseyyi|cancel cheyyi|cancel chey|delete cheyyi|delete chey)"
             + "(?: (?:karo|kar do|kardo|kar dijiye|kijiye|cheyyi|chey|cheyandi))?)" + END);
     /** "share my location", "location bhejo", "naa location pampu": nobody named, so Jarvis asks who gets it. */
@@ -53,7 +53,7 @@ final class AskMissing {
     /** The command that is missing its time, or null when the sentence is not such a bare command. */
     static Kind bare(String heard) {
         if (heard == null) return null;
-        if (TeluguScript.has(heard)) heard = TeluguScript.latin(heard); // "అలారం పెట్టు" is "alarm pettu"
+        heard = latin(heard); // "అలారం పెట్టు" is "alarm pettu"
         String t = clean(heard);
         if (t.isEmpty()) return null;
         if (ALARM.matcher(t).matches()) return Kind.ALARM;
@@ -111,13 +111,23 @@ final class AskMissing {
         }
         // The owner said the whole thing again ("set an alarm for 6"): use it as it is.
         if (a.startsWith("set ") || a.startsWith("remind me") || a.startsWith("wake me")) return a;
+        if (k == Kind.ALARM || k == Kind.TIMER) a = latin(a);
         switch (k) {
             case ALARM:
                 if (a.startsWith("in ")) return "set an alarm " + a;
                 return "set an alarm for " + a.replaceFirst("^(?:for|at) ", "").replaceFirst(" (?:ki|ku|kii|gantalaki|gantalaku|gantaki)$", ""); // Telugu "6 ki"
             case TIMER:
-                return "set a timer for " + a.replaceFirst("^(?:for|in) ", "");
+                a = a.replaceFirst("^(?:for|in) ", "");
+                if (VoiceCommand.parse("set a timer for " + a).type == VoiceCommand.Type.TIMER) return "set a timer for " + a;
+                int secs = AskUnclear.length(a); // "aidu nimishalu", "aadha ghanta"
+                return "set a timer for " + (secs > 0 ? secs + " seconds" : a);
             default:
+                // "రేపు 9 కి", "कल 9 बजे": a time, in our letters; anything else keeps the owner's own script.
+                String at = Reword12.whenAnswer(latin(a));
+                if (!at.equals(latin(a))) return "remind me " + at;
+                a = a.replaceFirst("^to (?=[a-z])", ""); // "to buy milk" was asked about for ever
+                String both = latin(a).equals(a) ? Reword12.whenAndWhat(a) : null; // "repu 9 ki paalu" lost its time to the words
+                if (both != null) return "remind me " + both;
                 // "buy milk" to "when, and what about?": the time is still missing, so Jarvis asks only for that next.
                 if (what("remind me to " + a) != null) return "remind me to " + a;
                 // Telugu "repu 7 ki gym ani" ("… that it's gym") finishes the sentence it was asked for.
@@ -161,6 +171,8 @@ final class AskMissing {
 
     /** "the 6 am one" → "6 am", "6 baje wala" → "6 baje", "the 7 o'clock one" → "7", "6 gantala di" → "6". */
     static String when(String a) { return AROUND.matcher(a).replaceAll("").trim(); }
+
+    private static String latin(String s) { return TeluguScript.has(s) ? TeluguScript.latin(s) : HindiScript.latin(s); }
 
     private static String clean(String s) {
         return s.toLowerCase(Locale.ROOT).replaceAll("[.,!?।]", " ").replaceAll("\\s+", " ").trim();

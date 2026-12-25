@@ -8,6 +8,16 @@ val startUrl = providers.gradleProperty("JARVIS_START_URL")
 // Each CI build passes a bigger number, so Android shows "Update" over the old app.
 val appVersionCode = providers.gradleProperty("JARVIS_VERSION_CODE").orElse("7").get().toInt()
 
+// Jarvis's small speech libraries. Without them the app would install but not hear or speak offline, so don't build it.
+val speechLibs = file("../speech-engine/libs")
+val phoneTypes = providers.gradleProperty("JARVIS_ABIS").orElse("arm64-v8a").get().split(",").map { it.trim() }
+tasks.matching { it.name.startsWith("merge") && it.name.endsWith("NativeLibs") }.configureEach {
+    doFirst {
+        val missing = phoneTypes.flatMap { abi -> listOf("libonnxruntime.so", "libonnxruntime4j_jni.so", "libsherpa-onnx-jni.so").map { speechLibs.resolve("$abi/$it") } }.filter { !it.isFile }
+        if (missing.isNotEmpty()) throw GradleException("Build the speech libraries first (android/speech-engine/README.md). Missing: $missing")
+    }
+}
+
 android {
     namespace = "com.growthos.jarvis"
     compileSdk = 35
@@ -23,8 +33,8 @@ android {
         // Moto G31 and almost every phone since 2017 is 64-bit (arm64). Shipping only that halves the
         // APK (the 32-bit copy of the speech engines alone was ~26 MB). For an old 32-bit phone, build
         // with -PJARVIS_ABIS=arm64-v8a,armeabi-v7a.
-        val abis = providers.gradleProperty("JARVIS_ABIS").orElse("arm64-v8a").get().split(",").map { it.trim() }
-        ndk { abiFilters += abis }
+        // (Then first build that phone type's speech libraries with ../speech-engine.)
+        ndk { abiFilters += phoneTypes }
         buildConfigField("String", "JARVIS_START_URL", "\"${startUrl.get().replace("\\", "\\\\").replace("\"", "\\\"")}\"")
     }
 
@@ -65,10 +75,7 @@ android {
     buildFeatures { buildConfig = true }
     // Debug builds never ran lint either; keep CI builds as they were.
     lint { checkReleaseBuilds = false }
-    packaging {
-        // sherpa-onnx uses the onnxruntime from onnxruntime-android (CI removes its own copy).
-        jniLibs { pickFirsts += listOf("**/libonnxruntime.so") }
-    }
+    sourceSets["main"].jniLibs.srcDir(speechLibs)
     // Plain-Java tests may load a class that keeps an Android object in a static field (WhatsAppSender's
     // Handler). Off the phone Android's classes are empty stubs; this makes them return 0/null instead of
     // throwing, so the safety rules in those classes can be tested.
@@ -80,14 +87,11 @@ android {
 }
 
 dependencies {
-    // Offline wake word engine runtime (MIT licence, free, no key). Models are in assets/wakeword.
-    // Keep this at the version sherpa-onnx was built with (1.23.2 for sherpa-onnx 1.12.33): both share one libonnxruntime.so,
-    // and with any other version Android refuses to load sherpa-onnx (UnsatisfiedLinkError), which silently switches off
-    // fast listening, "my voice" and voice ID. It is also 12.8 MB smaller than 1.29.0. MemoryOnPhoneTest checks it.
-    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.23.2")
-    // "Use my voice": offline speech with the user's own Piper voice. sherpa-onnx (Apache-2.0) 1.12.33;
-    // CI downloads the AAR, checks its SHA-256 and drops parts we don't use (see .github/workflows/android.yml).
-    implementation(files("libs/sherpa-onnx.aar"))
+    // Offline speech: ONNX Runtime 1.23.2 (MIT) runs the wake word (models in assets/wakeword); sherpa-onnx 1.12.33
+    // (Apache-2.0) does fast listening, "my voice" and voice ID. These are the Java parts; the native parts are Jarvis's
+    // own small builds in ../speech-engine/libs/<abi>, made by ../speech-engine/build-*.sh. sherpa-onnx only
+    // loads with the ONNX Runtime version it was built with, so change them only together (see ../speech-engine/README.md).
+    implementation(files("../speech-engine/java/onnxruntime-1.23.2.jar", "../speech-engine/java/sherpa-onnx-1.12.33.jar"))
     implementation("org.jetbrains.kotlin:kotlin-stdlib:1.9.24")
     testImplementation("junit:junit:4.13.2")
     // Real org.json for plain-Java tests (Android's copy is only stubs off the phone).

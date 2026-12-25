@@ -48,10 +48,12 @@ final class AutomationStore {
         return schedule(c, r);
     }
 
+    /** Removes it, and the next ring of one that rings until it is done (see {@link Nag}). */
     static synchronized boolean remove(Context c, String id) {
+        String again = Nag.PREFIX + id;
         JSONArray a = all(c), out = new JSONArray(); boolean found = false;
-        for (int i = 0; i < a.length(); i++) { JSONObject o = a.optJSONObject(i); if (o == null) continue; if (id.equals(o.optString("id"))) found = true; else out.put(o); }
-        save(c, out); alarms(c).cancel(pending(c, id)); return found;
+        for (int i = 0; i < a.length(); i++) { JSONObject o = a.optJSONObject(i); if (o == null) continue; if (id.equals(o.optString("id"))) found = true; else if (!again.equals(o.optString("id"))) out.put(o); }
+        save(c, out); alarms(c).cancel(pending(c, id)); alarms(c).cancel(pending(c, again)); return found;
     }
 
     /**
@@ -89,7 +91,7 @@ final class AutomationStore {
         // Its clock time in the zone the phone is in now; never this same time again, even if it fired a little early.
         long at = ClockTimes.nextFor(r, Math.max(now, r.optLong("at")), TimeZone.getDefault());
         if (at <= 0) { remove(c, id); return; }
-        try { r.put("at", at); } catch (Exception ex) { ErrorLog.ignored("AutomationStore.afterFire", ex); }
+        ClockTimes.place(r, at, TimeZone.getDefault());
         put(c, r);
     }
 

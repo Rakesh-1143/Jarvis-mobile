@@ -21,17 +21,42 @@ final class PeopleActions {
      * The names when the message goes to a group or to several chats ("family group", "rahul and priya"), else null
      * (one person: the usual contact path). A contact saved as the whole name ("Tom and Jerry") stays one person.
      */
+    List<String> several(String target) { return groupOrSeveral(target); }
+
+    /** Every saved contact's name. */
+    List<String> labels() {
+        List<String> labels = new java.util.ArrayList<>();
+        for (AppMatcher.App a : Contacts.withNumbers(s)) labels.add(a.label);
+        return labels;
+    }
+
+    /** "amma ki nanna ki hi pampu" was read as "nanna ki hi" to Amma: the same message to both. Any other message as it is. */
+    VoiceCommand everyName(VoiceCommand c) {
+        if (c.type != VoiceCommand.Type.SEND_MESSAGE && c.type != VoiceCommand.Type.SEND_LATER) return c;
+        if (c.message.isEmpty() || noOneNamed(c.target) || !Contacts.allowed(s)) return c;
+        String[] all = Recipients.moreNames(c.target, c.message, n -> {
+            List<AppMatcher.App> people = Contacts.withNumbers(s);
+            return AppMatcher.matchName(n, people) != null || !AppMatcher.sameNameChoices(n, people).isEmpty();
+        });
+        // "tomorrow at 9 am message amma and nanna good morning": not "and nanna good morning" to Amma.
+        if (all == null && c.message.matches("(?i)(?:and|aur|mariyu)\\s.+")) all = Recipients.namesThenWords(new String[]{c.target, c.message}, labels());
+        return all == null ? c : EndsInTime.to(c, all[0], all[1]);
+    }
+
     private List<String> groupOrSeveral(String target) {
         List<String> names = Recipients.split(target);
         if (names.isEmpty()) return null;
-        if (names.size() == 1) return ChatNames.saysGroup(target) ? names : null;
-        if (Contacts.allowed(s)) {
-            List<String> labels = new java.util.ArrayList<>();
-            for (AppMatcher.App a : Contacts.withNumbers(s)) labels.add(a.label);
+        if (names.size() == 1 && ChatNames.saysGroup(target)) return names;
+        if (Contacts.allowed(s) && target.trim().contains(" ")) {
+            List<String> labels = labels();
             if (Recipients.wholeName(target, labels)) return null;
+            names = Recipients.split(target, labels); // "amma nanna and ravi": three people
         }
-        return names;
+        return names.size() == 1 ? null : names;
     }
+
+    /** "ravi on telegram": apps Jarvis can't send a message in. */
+    static final java.util.regex.Pattern OTHER_CHAT_APP = java.util.regex.Pattern.compile("(.+?)\\s+(?:on|in|via|through|using)\\s+(telegram|instagram|insta|signal|messenger|facebook|snapchat|discord)");
 
     /**
      * WhatsApp message by voice: finds the contact, asks for the words if missing, reads the
@@ -39,6 +64,14 @@ final class PeopleActions {
      * Without the accessibility switch on, the chat opens with the message typed and the user taps Send.
      */
     void sendMessage(String heard, VoiceCommand c, List<String> guesses) {
+        java.util.regex.Matcher other = OTHER_CHAT_APP.matcher(c.target.toLowerCase(java.util.Locale.ROOT).replaceFirst("^(telegram|instagram|insta|signal|messenger|facebook|snapchat) (?:lo|pe|par|mein|me) (.+)$", "$2 on $1"));
+        if (other.matches()) { // "send hi to ravi on telegram" went out on WhatsApp
+            String app = Character.toUpperCase(other.group(2).charAt(0)) + other.group(2).substring(1), to = Character.toUpperCase(other.group(1).charAt(0)) + other.group(1).substring(1);
+            s.remember(heard, "can't send on " + app);
+            s.say("Boss, I can't send messages on " + app + ". Say: message " + to + ", and I'll send it on WhatsApp.", s::endInteraction);
+            return;
+        }
+        if (c.message.matches("(?i)(?:the )?same(?: message| thing)?")) { sendMessage(heard, VoiceCommand.withMessage(c, ""), java.util.Collections.emptyList()); return; } // the same as what? Nothing was sent just now
         if (noOneNamed(c.target)) { // "send a message", "message bhejo": no person was named, so ask who.
             s.say("Who should I message, Boss?", () -> s.listen(r -> {
                 String name = r.isEmpty() || r.get(0) == null ? "" : r.get(0).trim().replaceFirst("(?i)^(?:send\\s+(?:a\\s+)?message\\s+to|message|to)\\s+", "")
@@ -65,7 +98,7 @@ final class PeopleActions {
         // Another guess of the recognizer may have the name right.
         for (int i = 0; who == null && i < guesses.size(); i++) {
             VoiceCommand gc = VoiceCommand.parse(guesses.get(i));
-            if (gc.type == VoiceCommand.Type.SEND_MESSAGE) { who = AppMatcher.matchName(gc.target, people); if (who != null) used = gc; }
+            if (gc.type == VoiceCommand.Type.SEND_MESSAGE && groupOrSeveral(gc.target) == null) { who = AppMatcher.matchName(gc.target, people); if (who != null) used = gc; }
         }
         // Not a contact: a group or someone not saved may still be a WhatsApp chat (looked up by title, asked before sending).
         if (who == null && WhatsAppSender.running()) { chats().start(heard, pkg, java.util.Collections.singletonList(c.target), c.message); return; }

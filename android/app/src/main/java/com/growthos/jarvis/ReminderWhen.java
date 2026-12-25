@@ -23,6 +23,8 @@ final class ReminderWhen {
 
     private static final Pattern TE_BEFORE = Pattern.compile(START + "(?:naa?ku\\s+)?(.+?)\\s+gurth?u\\s+(?:cheyi|cheyyi|chey|cheyandi|cheyyandi)" + END);
 
+    private static final Pattern TE_FIRST = Pattern.compile(START + "(?:naa?ku\\s+)?gurth?u\\s+(?:cheyi|cheyyi|chey|cheyandi|cheyyandi)\\s+(.+?)" + END);
+
     /** Words that already say when (or say nothing): such a sentence is not "only the time is missing". */
     private static final Pattern WHEN_SAID = Pattern.compile("\\d|\\b(?:today|tomorrow|tonight|morning|evening|afternoon|night|noon|midnight|o'?clock|minutes?|mins?|hours?|hrs?|seconds?|secs?"
             + "|every|daily|weekly|monthly|later|soon|monday|tuesday|wednesday|thursday|friday|saturday|sunday|weekend|week|month"
@@ -40,6 +42,7 @@ final class ReminderWhen {
         else if ((m = HI_KI.matcher(t)).matches()) { conn = "ki"; task = m.group(1); }
         else if ((m = HI_BEFORE.matcher(t)).matches()) { conn = ""; task = m.group(1); }
         else if ((m = TE_BEFORE.matcher(t)).matches()) { conn = ""; task = m.group(1); }
+        else if ((m = TE_FIRST.matcher(t)).matches()) { conn = ""; task = m.group(1); }
         else return null;
         task = task.trim();
         if (task.isEmpty() || NOTHING.matcher(task).matches() || WHEN_SAID.matcher(task).find() || task.split(" ").length > 12) return null;

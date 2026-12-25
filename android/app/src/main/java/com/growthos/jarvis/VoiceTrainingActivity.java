@@ -76,7 +76,7 @@ public final class VoiceTrainingActivity extends Activity {
     }
 
     private void run(String phrase) {
-        try (WakeWordEngine engine = new WakeWordEngine(asset("wakeword/melspectrogram.onnx"), asset("wakeword/embedding_model.onnx"), asset("wakeword/hey_jarvis_v0.1.onnx"))) {
+        try (WakeWordEngine engine = new WakeWordEngine(asset("wakeword/melspectrogram.onnx"), asset("wakeword/embedding_model.onnx"), asset("wakeword/hey_jarvis_in_v2.onnx"))) {
             Thread.sleep(500);
             VoiceTrainer trainer = new VoiceTrainer(engine);
             int i = 1, tries = 0;

@@ -1,0 +1,45 @@
+name: Speech engine
+description: >
+  Puts Jarvis's small speech libraries for one phone type in android/speech-engine/libs. They are built from source once
+  (about 20 minutes) and then come from GitHub's cache until a build script or the list of kept operations changes.
+  Needs Java, Gradle and the Android SDK set up first.
+inputs:
+  abi:
+    description: arm64-v8a or x86_64
+    required: true
+runs:
+  using: composite
+  steps:
+    - id: cache
+      uses: actions/cache/restore@v4
+      with:
+        path: android/speech-engine/libs/${{ inputs.abi }}
+        key: speech-engine-${{ inputs.abi }}-${{ hashFiles('android/speech-engine/build-*.sh', 'android/speech-engine/required_operators.config') }}
+    - if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        ABI: ${{ inputs.abi }}
+      run: |
+        set -euxo pipefail
+        sudo apt-get update -q && sudo apt-get install -y -q ninja-build
+        python3 -m venv "$RUNNER_TEMP/speech-venv" && . "$RUNNER_TEMP/speech-venv/bin/activate"
+        pip install -q flatbuffers==25.2.10 numpy
+        export ANDROID_NDK_HOME="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"
+        grep Revision "$ANDROID_NDK_HOME/source.properties"
+        S="$GITHUB_WORKSPACE/android/speech-engine"; O="$S/libs/$ABI"
+        mkdir -p "$RUNNER_TEMP/speech" "$O" && cd "$RUNNER_TEMP/speech"
+        # Google's copy of Maven Central is asked first, because Maven Central itself often answers these builds with
+        # "429 Too Many Requests". What the copy does not have still comes from the usual places.
+        mkdir -p "$HOME/.gradle/init.d" && cp "$S/maven-mirror.init.gradle" "$HOME/.gradle/init.d/"
+        # If a download still fails, wait and go on from where the build stopped.
+        again() { for i in 1 2 3 4; do "$@" && return 0; echo "Attempt $i failed"; [ "$i" = 4 ] || sleep $((i * 60)); done; return 1; }
+        again "$S/build-onnxruntime.sh" "$ABI" "$O"
+        again "$S/build-sherpa.sh" "$ABI" "$O" "$O"
+        cd / && rm -rf "$RUNNER_TEMP/speech" "$HOME/.gradle/init.d/maven-mirror.init.gradle"
+    - if: steps.cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: android/speech-engine/libs/${{ inputs.abi }}
+        key: ${{ steps.cache.outputs.cache-primary-key }}
+    - shell: bash
+      run: ls -l "$GITHUB_WORKSPACE/android/speech-engine/libs/${{ inputs.abi }}" && sha256sum "$GITHUB_WORKSPACE/android/speech-engine/libs/${{ inputs.abi }}"/*.so

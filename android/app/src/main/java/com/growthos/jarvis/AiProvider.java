@@ -16,8 +16,8 @@ import java.util.Locale;
  * xAI's second address (see {@link #GROK_OTHER_BASE}).
  */
 enum AiProvider {
-    GEMINI("Gemini", "Google Gemini", Kind.GEMINI, "https://generativelanguage.googleapis.com/v1beta", "AIza…", "aistudio.google.com/app/apikey",
-            "gemini-3.6-flash", "gemini-3.5-flash", "gemini-3.1-flash-lite", "gemini-flash-latest"),
+    GEMINI("Gemini", "Google Gemini", Kind.GEMINI, "https://generativelanguage.googleapis.com/v1beta", "AQ.… or AIza…", "aistudio.google.com/app/apikey",
+            "gemini-3.6-flash", "gemini-3.8-flash", "gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-flash-latest"),
     CLAUDE("Claude", "Anthropic Claude", Kind.CLAUDE, "https://api.anthropic.com/v1", "sk-ant-…", "console.anthropic.com → API keys",
             ClaudeClient.MODEL, "claude-sonnet-5-5", "claude-haiku-5-5"),
     OPENAI("ChatGPT", "OpenAI (ChatGPT)", Kind.OPENAI, "https://api.openai.com/v1", "sk-…", "platform.openai.com/api-keys",
@@ -52,6 +52,9 @@ enum AiProvider {
         this.label = label; this.title = title; this.kind = kind; this.baseUrl = baseUrl;
         this.keyHint = keyHint; this.keyWhere = keyWhere; this.models = models;
     }
+
+    /** The page where the owner makes a key, or null (an own address). */
+    String keyPage() { return this == CUSTOM ? null : "https://" + keyWhere.split(" ")[0]; }
 
     String defaultModel() { return models.length == 0 ? "" : models[0]; }
 

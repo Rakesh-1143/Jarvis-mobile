@@ -20,8 +20,8 @@ final class AfterThat {
     private static final String DO = "(?:karo|kar do|kardo|kar de|chey|cheyi|cheyyi|chesey|cheseyi)";
     private static final Pattern OFF = Pattern.compile("^(?:band|off|bandh)\\s+" + DO + "$|^(?:aapu|aapey|aapeyi|aapeyyi|aapesey|aapeseyi|aarpu|aarpey|aarpeyi|aarpesey|bujha do|bujhao|off)$");
     private static final Pattern ON = Pattern.compile("^(?:chalu|on)\\s+" + DO + "$|^(?:veyyi|veyi|jalao|jala do|on)$");
-    private static final Pattern MORE = Pattern.compile("^(?:aur|inka|thoda aur|inka konchem)\\s+(?:badhao|badha do|penchu|zyada karo)$");
-    private static final Pattern LESS = Pattern.compile("^(?:aur|inka|thoda aur|inka konchem)\\s+(?:kam|kam karo|kam kar do|ghatao|tagginchu|taggichu|thagginchu)$");
+    private static final Pattern MORE = Pattern.compile("^(?:aur|inka|thoda aur|inka konchem)\\s+(?:badhao|badha do|penchu|pencheyi|pencheyyi|zyada karo)$");
+    private static final Pattern LESS = Pattern.compile("^(?:aur|inka|thoda aur|inka konchem)\\s+(?:kam|kam karo|kam kar do|ghatao|th?ag+in?c?h?(?:u|ey|eyi))$");
     private static final Pattern CLOSE = Pattern.compile("^(?:close|close it|close that|close " + DO + "|band " + DO + ")$");
     private static final Pattern TAKE_BACK = Pattern.compile("^(?:cancel|delete|remove)\\s+(?:it|that|this|(?:that|this|the)\\s+(?:alarm|timer|reminder))$"
             + "|^(?:adi|daanni|danni|woh|wo|usko|use)\\s+(?:teesey|teeseyi|theesey|hatao|hata do|cancel " + DO + ")$");
@@ -54,10 +54,10 @@ final class AfterThat {
         switch (last.type) {
             case TORCH: case TOGGLE: case DND:
                 return !alone ? null : OFF.matcher(t).matches() ? VoiceCommand.withState(last, false) : ON.matcher(t).matches() ? VoiceCommand.withState(last, true) : null;
-            case VOLUME: case VOLUME_SET: case BRIGHTNESS: {
+            case VOLUME: case VOLUME_SET: case BRIGHTNESS: case SCREEN_TIMEOUT: {
                 boolean more = MORE.matcher(t).matches();
                 if (!alone || !more && !LESS.matcher(t).matches()) return null;
-                return new VoiceCommand(last.type == VoiceCommand.Type.BRIGHTNESS ? last.type : VoiceCommand.Type.VOLUME, more ? "up" : "down");
+                return new VoiceCommand(last.type == VoiceCommand.Type.BRIGHTNESS || last.type == VoiceCommand.Type.SCREEN_TIMEOUT ? last.type : VoiceCommand.Type.VOLUME, more ? "up" : "down");
             }
             case OPEN_APP:
                 return now.type != VoiceCommand.Type.CANCEL && CLOSE.matcher(t).matches() ? new VoiceCommand(VoiceCommand.Type.CLOSE_APP, last.target) : null;

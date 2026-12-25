@@ -108,30 +108,30 @@ final class FreeAnswers {
             default: break;
         }
         if (!GeminiClient.online(s)) { s.say("Boss, I need internet for that.", done); return; }
-        final int myTurn = s.turn;
         s.updateNotification("Looking it up…", false);
-        new Thread(() -> {
-            String said = answer(p);
-            s.main.post(() -> {
-                if (s.mode != WakeWordService.Mode.RESPONDING || myTurn != s.turn) return;
-                s.remember(heard, p[0] + " looked up");
-                s.say(said, done);
-            });
-        }, "jarvis-free-answer").start();
+        NetAnswer.ask(s, "jarvis-free-answer", () -> answer(p), said -> {
+            s.remember(heard, p[0] + (said == null ? " look-up too slow" : " looked up"));
+            s.say(said == null ? NetAnswer.TOO_SLOW : said, done);
+        });
     }
 
     private static String answer(String[] p) {
         try {
             switch (p[0]) {
-                case "meaning": return meaningWords(p[1], Everyday.fetch("https://api.dictionaryapi.dev/api/v2/entries/en/" + java.net.URLEncoder.encode(p[1], "UTF-8")));
-                case "money": return moneyWords(p[1], p[2], p[3], Everyday.fetch("https://api.frankfurter.app/latest?amount=" + p[1] + "&from=" + p[2] + "&to=" + p[3]));
-                case "wiki": return wikiWords(p[1], Everyday.fetch("https://en.wikipedia.org/api/rest_v1/page/summary/" + java.net.URLEncoder.encode(title(p[1]), "UTF-8").replace("+", "_")));
-                default: return coinWords(p[1], Everyday.fetch("https://api.coingecko.com/api/v3/simple/price?ids=" + p[1] + "&vs_currencies=inr"));
+                case "meaning": return meaningWords(p[1], page("https://api.dictionaryapi.dev/api/v2/entries/en/" + java.net.URLEncoder.encode(p[1], "UTF-8")));
+                case "money": return moneyWords(p[1], p[2], p[3], Everyday.page("https://api.frankfurter.app/latest?amount=" + p[1] + "&from=" + p[2] + "&to=" + p[3]));
+                case "wiki": return wikiWords(p[1], page("https://en.wikipedia.org/api/rest_v1/page/summary/" + java.net.URLEncoder.encode(title(p[1]), "UTF-8").replace("+", "_")));
+                default: return coinWords(p[1], Everyday.page("https://api.coingecko.com/api/v3/simple/price?ids=" + p[1] + "&vs_currencies=inr"));
             }
         } catch (Exception e) {
             ErrorLog.ignored("FreeAnswers", e);
-            return "Boss, that service isn't answering right now.";
+            return NetAnswer.why(e);
         }
+    }
+
+    /** The page, or null when the site says it has no such word or name. No internet is never "I couldn't find it". */
+    private static String page(String url) throws java.io.IOException {
+        try { return Everyday.page(url); } catch (NetAnswer.NotThere e) { return null; }
     }
 
     /** Pure: the first meaning from the dictionary's answer. */

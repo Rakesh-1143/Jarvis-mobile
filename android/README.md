@@ -37,6 +37,7 @@ Everything below is understood on the phone itself: fast, and it works offline. 
 | "I lent Ravi 500", "I owe Priya 200", "Ravi paid me back 200", "who owes me money", "ravi ko 500 udhaar diya", "delete the last loan" | **Loan notes** (kept on the phone; Jarvis never pays) |
 | "I took my BP tablet", "did I take my medicine today", "dawai kha li", "delete the last medicine" | **Medicine log**: says when you told it, and points out a second dose |
 | "I kept my passport in the top drawer", "mera passport kahan hai", "Ravi's birthday is on 5 March", "whose birthday is next" | **Where things are and birthdays** (birthdays are also in the morning briefing) |
+| "Write a calculator in HTML", "prime number ka code likho", "login page code raayi"; then "make the buttons blue", "explain it", "undo", "copy it", "save it", "share it" | **Code by voice** (needs an AI key): the code is shown while it is written, Jarvis says in a sentence what it made and keeps listening for changes. The code is never run |
 | "Tea or coffee, you choose", "pick a name from Ravi, Priya and Amit", "7 times table" | **Choose for me** and times tables |
 | "remember that my keys are in the top drawer", then "where are my keys" / "naa keys ekkada" | Answers from what you told it |
 | "brief me every morning at 7" | Daily briefing at that time |

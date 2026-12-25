@@ -168,6 +168,7 @@ final class Weather {
     }
 
     private static JSONObject get(String url) throws Exception {
+        long started = System.nanoTime();
         HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
         try {
             h.setConnectTimeout(8000); h.setReadTimeout(10000);
@@ -175,7 +176,7 @@ final class Weather {
             if (code < 200 || code >= 300) throw new HttpError(code);
             try (InputStream in = h.getInputStream()) {
                 ByteArrayOutputStream b = new ByteArrayOutputStream(); byte[] buf = new byte[4096]; int n;
-                while ((n = in.read(buf)) > 0) b.write(buf, 0, n);
+                while ((n = in.read(buf)) > 0) { b.write(buf, 0, n); NetAnswer.checkTime(started); }
                 return new JSONObject(b.toString("UTF-8"));
             }
         } finally { h.disconnect(); }

@@ -92,7 +92,7 @@ final class MyVoice {
     static void remove(Context c) { release(); deleteTree(dir(c)); setOn(c, false); }
 
     /** Loads the voice (about 1 to 3 seconds the first time). Blocking. Null if it can't load. */
-    private static OfflineTts engine(Context c) {
+    static OfflineTts engine(Context c) {
         synchronized (lock) {
             if (engine != null) return engine;
             File d = dir(c);
@@ -162,7 +162,7 @@ final class MyVoice {
                     AudioTrack t = trackFor(sr);
                     final boolean[] started = {false};
                     final long[] written = {0};
-                    tts.generateWithCallback(said, 0, Math.max(0.6f, Math.min(2.0f, rate)), samples -> {
+                    tts.generateWithCallback(said, 0, Math.max(0.6f, Math.min(2.0f, rate)), new Samples() { @Override public Integer invoke(float[] samples) {
                         if (generation != my) return 0;
                         if (!started[0]) { started[0] = true; t.play(); }
                         short[] pcm = new short[samples.length];
@@ -171,7 +171,7 @@ final class MyVoice {
                         while (off < pcm.length && generation == my) { int n = t.write(pcm, off, pcm.length - off); if (n <= 0) break; off += n; }
                         written[0] += off;
                         return generation == my ? 1 : 0;
-                    });
+                    } });
                     if (generation == my && started[0]) {
                         // Let the last part play out before saying we're done.
                         long until = System.currentTimeMillis() + 3000 + written[0] * 1000L / sr;
@@ -185,6 +185,14 @@ final class MyVoice {
             final boolean result = ok;
             if (generation == my) main.post(() -> done.accept(result));
         }, "jarvis-myvoice").start();
+    }
+
+    /**
+     * Receives the sound as it is made. Must stay a real class with exactly this method: sherpa-onnx looks up
+     * "Integer invoke(float[])" by name, which a Java lambda does not have, and then nothing is ever played.
+     */
+    abstract static class Samples implements kotlin.jvm.functions.Function1<float[], Integer> {
+        @Override public abstract Integer invoke(float[] samples);
     }
 
     private static synchronized AudioTrack trackFor(int sr) {

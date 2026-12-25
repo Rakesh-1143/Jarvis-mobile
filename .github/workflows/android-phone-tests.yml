@@ -7,13 +7,21 @@ on:
     paths:
       - "android/**"
       - "scripts/android-phone-tests.sh"
+      - ".github/actions/speech-engine/**"
       - ".github/workflows/android-phone-tests.yml"
   pull_request:
     paths:
       - "android/**"
       - "scripts/android-phone-tests.sh"
+      - ".github/actions/speech-engine/**"
       - ".github/workflows/android-phone-tests.yml"
   workflow_dispatch:
+    inputs:
+      only:
+        description: "Run only these test classes, for example ScreensLookOnPhoneTest (empty = everything)"
+        required: false
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -26,7 +34,7 @@ jobs:
   phone-tests:
     name: Virtual phone tests
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 85 # the first build of the speech libraries adds about 20
     steps:
       - name: Check out repository
         uses: actions/checkout@v5
@@ -52,17 +60,10 @@ jobs:
           yes | "$SDKMANAGER" --sdk_root="$ANDROID_SDK_ROOT" --licenses >/dev/null || true
           "$SDKMANAGER" --sdk_root="$ANDROID_SDK_ROOT" "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Get sherpa-onnx (offline speech engine, with the x86_64 part the virtual phone needs)
-        shell: bash
-        run: |
-          set -euo pipefail
-          curl -fsSL --retry 4 --retry-delay 5 -o "$RUNNER_TEMP/sherpa.aar" https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.12.33/sherpa-onnx-1.12.33.aar
-          echo "9b07a0a2faec52cd6e5ee2cf4759d4ad49f5a7d1e750f24e26e9e8074c5ae2c6  $RUNNER_TEMP/sherpa.aar" | sha256sum -c -
-          rm -rf "$RUNNER_TEMP/sherpa" && mkdir "$RUNNER_TEMP/sherpa" && cd "$RUNNER_TEMP/sherpa" && unzip -q "$RUNNER_TEMP/sherpa.aar"
-          rm -rf jni/x86 jni/*/libonnxruntime.so jni/*/libsherpa-onnx-c-api.so jni/*/libsherpa-onnx-cxx-api.so
-          mkdir -p "$GITHUB_WORKSPACE/android/app/libs"
-          rm -f "$GITHUB_WORKSPACE/android/app/libs/sherpa-onnx.aar"
-          zip -qr "$GITHUB_WORKSPACE/android/app/libs/sherpa-onnx.aar" .
+      - name: Get Jarvis's speech libraries
+        uses: ./.github/actions/speech-engine
+        with:
+          abi: x86_64
 
       - name: Build the app and its phone tests
         working-directory: android
@@ -82,6 +83,8 @@ jobs:
 
       - name: Run on a virtual phone (Android 11)
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          ONLY: ${{ inputs.only }}
         with:
           api-level: 30
           arch: x86_64

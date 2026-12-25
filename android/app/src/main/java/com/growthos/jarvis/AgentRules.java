@@ -80,6 +80,9 @@ public final class AgentRules {
             + "(?:start|open|turn on|switch on|use|enable|activate|go into|go to|enter|launch)\\s+(?:the\\s+)?(?:screen\\s+)?agent(?:\\s+mode)?"
             + "|(?:screen\\s+)?agent(?:\\s+mode)?(?:\\s+(?:on|start|please|chalu karo|chalu kar do|on karo|on kar do|start karo|start cheyi|on cheyi|start chey|on chey))?)$");
 
+    /** Words that only the screen agent understands, so they need Jarvis control: "agent, ...", "start agent mode", "show numbers". */
+    static boolean needsControl(String heard) { return heard != null && (showNumbers(heard) || startsMode(heard) || ScreenSteps.goal(heard) != null); }
+
     public static boolean startsMode(String heard) {
         return heard != null && START_MODE.matcher(heard.toLowerCase(Locale.ROOT).replaceAll("[.!?,]+", " ").replaceAll("\\s+", " ").trim()).matches();
     }

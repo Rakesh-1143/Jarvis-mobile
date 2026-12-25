@@ -21,11 +21,13 @@ final class HindiScript {
     private static final Map<String, String> WORDS = new HashMap<>();
     private static void w(String latin, String... deva) { for (String d : deva) WORDS.put(java.text.Normalizer.normalize(d, java.text.Normalizer.Form.NFC), latin); }
     static {
+        w("pucho", "पूछो", "पुछो"); w("hua", "हुआ"); w("paas", "पास"); w("pump", "पंप", "पम्प");
+        w("21", "इक्कीस"); w("22", "बाईस", "बाइस"); w("23", "तेईस", "तेइस"); w("24", "चौबीस"); w("25", "पच्चीस"); w("26", "छब्बीस"); w("27", "सत्ताईस", "सत्ताइस"); w("28", "अट्ठाईस", "अठाईस", "अट्ठाइस"); w("29", "उनतीस"); w("31", "इकतीस", "इकत्तीस");
         // English words written in Devanagari
         w("call", "कॉल", "काल", "कोल"); w("phone", "फोन", "फ़ोन"); w("message", "मैसेज", "मेसेज", "मेसिज"); w("msg", "एमएसजी");
         w("wifi", "वाईफाई", "वाई-फाई", "वायफाय", "वाइफाइ", "वाईफ़ाई", "वाई", "वाइफाई"); w("bluetooth", "ब्लूटूथ", "ब्लुटूथ", "ब्लूटुथ");
         w("torch", "टॉर्च", "टार्च", "टोर्च"); w("flashlight", "फ्लैशलाइट", "फ़्लैशलाइट"); w("flash", "फ्लैश"); w("light", "लाइट");
-        w("alarm", "अलार्म", "अलार्म्स", "अलार्मस"); w("timer", "टाइमर"); w("reminder", "रिमाइंडर"); w("volume", "वॉल्यूम", "वोल्यूम", "वॉल्युम");
+        w("alarm", "अलार्म", "अलार्म्स", "अलार्मस"); w("timer", "टाइमर"); w("timeout", "टाइमआउट", "टाइमआऊट"); w("out", "आउट"); w("reminder", "रिमाइंडर"); w("volume", "वॉल्यूम", "वोल्यूम", "वॉल्युम");
         w("brightness", "ब्राइटनेस"); w("screen", "स्क्रीन"); w("screenshot", "स्क्रीनशॉट"); w("youtube", "यूट्यूब", "यूट्युब", "युट्यूब");
         w("whatsapp", "व्हाट्सएप", "व्हाट्सऐप", "वॉट्सऐप", "वॉट्सएप", "व्हाट्सअप", "वाट्सएप", "व्हॉट्सऐप"); w("instagram", "इंस्टाग्राम"); w("insta", "इंस्टा");
         w("camera", "कैमरा"); w("settings", "सेटिंग्स", "सेटिंग"); w("gaana", "गाना"); w("gaane", "गाने"); w("music", "म्यूजिक", "म्यूज़िक");

@@ -68,4 +68,47 @@ public class RecipientsTest {
         assertEquals(2, t.size());
         assertEquals("Family ❤️", t.get(1).label);
     }
+
+    private static String more(String said, String... saved) {
+        VoiceCommand c = VoiceCommand.parse(said);
+        String[] all = Recipients.moreNames(c.target, c.message, n -> { for (String s : saved) if (AppMatcher.norm(s).equals(n)) return true; return false; });
+        return all == null ? "only " + c.target : Recipients.split(all[0], l(saved)) + " " + all[1];
+    }
+
+    @Test public void everyNameWithItsOwnKiGetsTheGreeting() {
+        String[] saved = {"Amma", "Nanna", "Ravi"};
+        for (String s : new String[]{"amma ki nanna ki hi pampu", "amma ki nanna ki hi ani pampu", "amma ki nanna ki hi ani message pampu", "amma ki nannaki hi pampu",
+                "amma ko nanna ko hi bhejo", "amma ko aur nanna ko hi bhejo", "amma ku nanna ku hi pampu", "amma ki mariyu nanna ki hi pampu", "amma ki inka nanna ki hi pampu",
+                "whatsapp lo amma ki nanna ki hi pampu", "amma ki nanna gariki hi pampu"}) assertEquals(s, "[amma, nanna] hi", more(s, saved));
+        assertEquals("[amma, nanna] good morning", more("amma ki nanna ki good morning pampu", saved));
+        assertEquals("[amma, nanna, ravi] hi", more("amma ki nanna ki ravi ki hi pampu", saved));
+        assertEquals("[amma, nanna] nenu vastunna", more("amma ki mariyu nanna ki nenu vastunna ani pampu", saved));
+        assertEquals("[amma, nanna]", Recipients.split("amma ki nanna", l(saved)).toString()); // "amma ki nanna ki message pampu"
+        assertEquals("[amma, nanna] హాయ్", Recipients.split(Recipients.moreNames("amma", "నాన్నకి హాయ్", "nanna"::equals)[0]) + " "
+                + Recipients.moreNames("amma", "నాన్నకి హాయ్", "nanna"::equals)[1]);
+    }
+
+    @Test public void wordsAboutSomeoneStayWordsForOnePerson() {
+        String[] saved = {"Amma", "Nanna", "Ravi"};
+        for (String s : new String[]{"amma ki hi pampu", "amma ki nanna ki bagoledu ani pampu", "amma ki inka nanna ki bagoledu ani pampu", "amma ki nanna ki thanks cheppu ani pampu",
+                "amma ki gym ki vastunna ani pampu", "ravi ki birthday ki happy birthday pampu", "amma ko nanna ko lene jana hai bhejo"})
+            assertTrue(s + " > " + more(s, saved), more(s, saved).startsWith("only "));
+        assertEquals("only amma", more("amma ki nanna ki hi pampu", "Amma")); // Nanna is not saved: read back as heard
+    }
+
+    @Test public void aLaterMessageKeepsItsTimeForEveryName() {
+        VoiceCommand c = VoiceCommand.parse("repu 9 ki amma ki nanna ki hi pampu");
+        String[] all = Recipients.moreNames(c.target, c.message, "nanna"::equals);
+        VoiceCommand v = EndsInTime.to(c, all[0], all[1]);
+        assertEquals(VoiceCommand.Type.SEND_LATER, v.type);
+        assertEquals("amma and nanna|hi|" + c.when, v.target + "|" + v.message + "|" + v.when);
+    }
+
+    @Test public void aTimeBeforeSeveralNamesIsKept() {
+        for (String s : new String[]{"kal subah 9 baje amma aur nanna ko message bhejo good morning", "kal subah 9 baje amma aur nanna ko good morning bhejo",
+                "repu udayam 9 ki amma mariyu nanna ki message pampu good morning"}) {
+            VoiceCommand c = VoiceCommand.parse(s);
+            assertEquals(s, "SEND_LATER|tomorrow 09:00|[amma, nanna]|good morning", c.type + "|" + c.when + "|" + Recipients.split(c.target) + "|" + c.message);
+        }
+    }
 }

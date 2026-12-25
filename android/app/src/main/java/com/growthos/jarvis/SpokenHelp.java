@@ -105,7 +105,7 @@ final class SpokenHelp {
             {"Phone", "call Amma", "set an alarm for 6 AM", "remind me at 8 PM to take medicine", "turn on Bluetooth", "brightness 50 percent", "silent for 2 hours", "where is my phone"},
             {"Messages", "send a WhatsApp message to Ravi saying I'm coming", "any messages from Ravi", "read my notifications", "missed calls"},
             {"Screen", "scroll down", "go back", "type hello in the search bar", "read the screen", "what am I looking at"},
-            {"AI (needs an AI key)", "what is the capital of Japan", "summarize this page", "open Amazon, search shoes and add the first one to cart"},
+            {"AI (needs an AI key)", "what is the capital of Japan", "summarize this page", "write a Python program for prime numbers", "open Amazon, search shoes and add the first one to cart"},
             {"Setup", "is everything set up", "open Jarvis setup", "what can you do"},
     };
 

@@ -44,8 +44,9 @@ public final class ReminderReceiver extends BroadcastReceiver {
         String text = r.optString("text", "Reminder");
         long dueAt = r.optLong("dueAt", 0);
         String late = dueAt > 0 ? lateNote(dueAt, System.currentTimeMillis()) : "";
-        notify(c, id, text, late, r.optString("repeat", "none"));
+        notify(c, id, Nag.shown(r), text, late, r.optString("repeat", "none"));
         AutomationStore.afterFire(c, id);
+        Nag.rang(c, r); // "until I do it": rings again in 10 minutes
         // Also say it when Jarvis is listening and it won't disturb (not in a call, not on silent or vibrate).
         if (WakeWordService.running && DailyBriefing.quietToSpeak(c)) WakeWordService.announce("Boss, reminder: " + text + "." + late);
     }
@@ -75,15 +76,14 @@ public final class ReminderReceiver extends BroadcastReceiver {
         try { nm.notify(Quiet.ID.hashCode(), n); } catch (SecurityException ex) { ErrorLog.ignored("ReminderReceiver.quietOver", ex); }
     }
 
-    private static void notify(Context c, String id, String text, String late, String repeat) {
+    private static void notify(Context c, String id, int notif, String text, String late, String repeat) {
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE); if (nm == null) return;
         nm.createNotificationChannel(new NotificationChannel(CHANNEL, "KALKI reminders", NotificationManager.IMPORTANCE_HIGH));
         Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent tap = PendingIntent.getActivity(c, 0, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        int notif = id.hashCode();
         Notification n = new Notification.Builder(c, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_popup_reminder)
-            .setContentTitle("none".equals(repeat) ? "KALKI reminder" : "KALKI routine (" + (Intervals.minutes(repeat) > 0 ? Intervals.name(Intervals.minutes(repeat)) : repeat) + ")")
+            .setContentTitle("none".equals(repeat) ? "KALKI reminder" : "KALKI routine (" + (Intervals.minutes(repeat) > 0 ? Intervals.name(Intervals.minutes(repeat)) : MoreRepeats.is(repeat) ? MoreRepeats.name(repeat) : repeat.replaceFirst(":.*", "")) + ")")
             .setContentText(text + late).setStyle(new Notification.BigTextStyle().bigText(text + late))
             .setCategory(Notification.CATEGORY_REMINDER).setAutoCancel(true).setContentIntent(tap)
             .addAction(new Notification.Action.Builder(null, "Snooze 10 min", buttonIntent(c, ACTION_SNOOZE, id, text, notif)).build())
@@ -103,15 +103,21 @@ public final class ReminderReceiver extends BroadcastReceiver {
     private static void button(Context c, Intent i) {
         String id = i.getStringExtra("id");
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
-        if (nm != null) nm.cancel(i.getIntExtra("notif", id == null ? 0 : id.hashCode()));
+        int notif = i.getIntExtra("notif", id == null ? 0 : id.hashCode());
+        if (nm != null) nm.cancel(notif);
+        int rings = Nag.settle(c, notif);
         if (id == null || !ACTION_SNOOZE.equals(i.getAction())) return;
-        try { AutomationStore.put(c, snoozed(id, i.getStringExtra("text"), System.currentTimeMillis())); }
+        try {
+            JSONObject later = snoozed(id, i.getStringExtra("text"), System.currentTimeMillis());
+            if (rings > 0) later.put(Nag.LEFT, rings);
+            AutomationStore.put(c, later);
+        }
         catch (Exception ex) { ErrorLog.ignored("ReminderReceiver.button", ex); }
     }
 
     /** The one-time reminder a snooze saves. Its id is fixed per reminder, so snoozing twice moves it instead of adding another. */
     static JSONObject snoozed(String id, String text, long now) throws org.json.JSONException {
-        String base = id.startsWith("snooze-") ? id.substring(7) : id;
+        String base = id.replaceFirst("^(?:snooze-|nag-)+", "");
         return new JSONObject().put("id", "snooze-" + base).put("text", text == null || text.trim().isEmpty() ? "Reminder" : text)
                 .put("at", now + SNOOZE_MS).put("repeat", "none").put("createdAt", now);
     }
