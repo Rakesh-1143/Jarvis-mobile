@@ -67,7 +67,7 @@ public final class ScreenSteps {
 
     public static boolean isStop(String text) { return STOP.matcher(clean(text)).matches(); }
 
-    public static boolean risky(String label) { return label != null && RISKY.matcher(label).matches(); }
+    public static boolean risky(String label) { return label != null && (RISKY.matcher(label).matches() || RiskWords.in(label)); }
 
     /** True when the words hold two or more parts joined by "and", "then", commas... */
     public static boolean looksMulti(String text) { return pieces(clean(text)).size() >= 2; }

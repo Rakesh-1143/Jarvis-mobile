@@ -85,6 +85,9 @@ final class WebSafe {
             + "|angelone|coinbase|binance|wazirx|coindcx|metamask|1password|bitwarden|lastpass|dashlane|nordpass"
             + "|keepersecurity|americanexpress)");
 
+    /** True when a package or app name carries one of these brands. */
+    static boolean brand(String text) { return BRAND.matcher(text.toLowerCase(Locale.ROOT).replace(" ", "")).find(); }
+
     // Banking and payment words in a host ("bank" also covers "netbanking", "ebanking", ".bank").
     private static final Pattern WORD = Pattern.compile("(?:bank|wallet|(?:^|[.-])upi(?:$|[.-])|3dsecure|secure3d|securecode"
             + "|passwordmanager|password-manager)");

@@ -16,6 +16,7 @@ final class AgentScreen {
     static final class Snapshot {
         final List<AccessibilityNodeInfo> nodes = new ArrayList<>();
         final List<String> labels = new ArrayList<>();
+        final List<String> checks = new ArrayList<>(); // each label as the "Shall I?" check reads it (RiskWords.check)
         String text = "";
         final Rect screen = new Rect(); // the whole screen, for spots given in percent
         final List<int[]> rects = new ArrayList<>(); // each element's place {left, top, right, bottom}
@@ -196,6 +197,7 @@ final class AgentScreen {
                 addStates(n, kind, label, ci, w, states);
                 w.s.nodes.add(n);
                 w.s.labels.add(label);
+                w.s.checks.add(RiskWords.check(label, n.getViewIdResourceName()));
                 w.s.rects.add(r);
                 // A wordless icon inside a labeled row (an avatar, a small extra) doesn't need a picture: the row says
                 // what it is about, and a step that misses brings a screenshot next time anyway.
@@ -262,6 +264,9 @@ final class AgentScreen {
 
     /** One line, made safe for the AI: spaces tidied, long text cut, emails and long numbers hidden (AgentRules). */
     private static String clean(String s, int max) { return AgentRules.redact(ScreenLine.clip(s, max)); }
+
+    /** All the words that say what a text box is for (never what is typed in it), for RiskWords.sendsOnEnter. */
+    static String boxWords(AccessibilityNodeInfo n) { return boxPurpose(n) + " " + str(n.getContentDescription()) + " " + IdLabel.from(n.getViewIdResourceName()); }
 
     /** What a text box is for, never what is typed in it: its hint, the label tied to it, or its description. */
     private static String boxPurpose(AccessibilityNodeInfo n) {

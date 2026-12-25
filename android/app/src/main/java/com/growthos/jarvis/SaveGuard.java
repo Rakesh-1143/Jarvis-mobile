@@ -1,6 +1,5 @@
 package com.growthos.jarvis;
 
-import java.util.Locale;
 import java.util.regex.Pattern;
 
 /**
@@ -12,14 +11,14 @@ import java.util.regex.Pattern;
 final class SaveGuard {
     private SaveGuard() { }
 
-    /** A short button label that saves ("Save", "SAVE", "Save contact", "Save changes"). */
-    private static final Pattern SAVE = Pattern.compile("(?i)^\\s*save(?:\\s+\\w+){0,2}\\s*$");
-    /** The owner's job asks to keep it: save, store, keep, "save karo", "sev". */
-    private static final Pattern ASKED = Pattern.compile("(?i)\\b(?:save|saving|saved|store|keep|sev)\\b");
+    /** A short button label that saves ("Save", "SAVE", "Save contact", "Save changes", "सेव करें", "సేవ్ చేయి"). */
+    private static final Pattern SAVE = Pattern.compile("(?i)^\\s*save(?:\\s+\\w+){0,2}\\s*$|^(?:\\S+ ){0,2}(?:सेव(?: करें| करो)?|सहेजें|सहेजो|సేవ్(?: చేయి| చేయండి| చెయ్యి| చెయ్యండి)?|భద్రపర(?:చు|చండి))$");
+    /** The owner's job asks to keep it: save, store, keep, "save karo", "sev", "सेव करो". */
+    private static final Pattern ASKED = Pattern.compile("(?i)\\b(?:save|saving|saved|store|keep|sev)\\b|सेव(?![\\p{L}\\p{M}])|सहेज|సేవ్|భద్రపర");
 
     /** True when tapping this label would save something the owner's job didn't ask to save. */
     static boolean asks(String goal, String label) {
-        if (label == null || !SAVE.matcher(label).matches()) return false;
-        return goal == null || !ASKED.matcher(goal.toLowerCase(Locale.ROOT)).find();
+        if (label == null || !SAVE.matcher(RiskWords.plain(label)).matches()) return false;
+        return goal == null || !ASKED.matcher(RiskWords.plain(goal)).find();
     }
 }

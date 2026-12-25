@@ -149,7 +149,7 @@ public final class AgentRules {
             + "subscribe|donate|transfer|cancel|cancel order|return|refund|replace|delete|remove|erase|clear all|clear data|uninstall|install|reset|format|factory|block|report|unfriend|unfollow|leave group|exit group|"
             + "call|video call|join|join now|confirm|accept|agree|allow|grant|sign out|log out|logout|sign in|log in|login|password|forward|archive|discard|deactivate)\\b.*");
 
-    public static boolean sensitive(String label) { return label != null && SENSITIVE.matcher(label).matches(); }
+    public static boolean sensitive(String label) { return label != null && (SENSITIVE.matcher(label).matches() || RiskWords.in(label)); }
 
     /** Codes Jarvis never types for the agent: OTPs, PINs, card or account numbers (4+ digits on their own). */
     private static final Pattern SECRET = Pattern.compile("^[\\d\\s-]{4,}$");

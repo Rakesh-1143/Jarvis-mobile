@@ -11,6 +11,9 @@ final class VoiceUnlockFlow {
 
     VoiceUnlockFlow(WakeWordService s) { this.s = s; }
 
+    /** Heard words as the notification and the log may have them: never the spoken unlock password. */
+    static String shown(WakeWordService s, String words) { return s.secretListen && !words.isEmpty() ? "(password, hidden)" : words; }
+
     /** "Unlock my phone": asks for the password, then types the PIN on the lock screen. See VoiceUnlock. */
     void unlockByVoice() {
         String m = VoiceUnlock.mode(s);
