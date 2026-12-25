@@ -27,6 +27,7 @@ final class SetupBox {
     private final Activity a;
     private final LinearLayout list;
     private EditText field;
+    private boolean secret;
     private TextView wrong;
 
     SetupBox(Activity a) {
@@ -49,6 +50,7 @@ final class SetupBox {
 
     /** The field. secret = a key: hidden while typed, with Paste and Show under it. */
     SetupBox field(String hint, boolean secret) {
+        this.secret |= secret;
         field = new EditText(a);
         field.setHint(hint);
         field.setSingleLine(true);
@@ -89,6 +91,7 @@ final class SetupBox {
                 .setPositiveButton(yes, null).setNegativeButton("Cancel", null).create();
         // The box gets shorter when the keyboard opens, so its buttons stay above it.
         if (box.getWindow() != null) box.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        if (secret && !TestHooks.pictures && box.getWindow() != null) box.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE); // no screenshot or screen recording of a key
         box.show();
         field.requestFocus(); // typing goes to the field, not to the button above it
         // Set here, not above, so the box stays open when something is wrong.

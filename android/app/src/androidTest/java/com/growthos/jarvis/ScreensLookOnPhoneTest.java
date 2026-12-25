@@ -128,6 +128,7 @@ public class ScreensLookOnPhoneTest {
     }
 
     @BeforeClass public static void phoneSize() {
+        TestHooks.pictures = true;
         shell("wm size 1080x2400");
         shell("wm density 440"); // 393 dp wide, like most phones today
         shell("settings put secure show_ime_with_hard_keyboard 1");
@@ -135,6 +136,7 @@ public class ScreensLookOnPhoneTest {
     }
 
     @AfterClass public static void back() {
+        TestHooks.pictures = false;
         GeminiClient.removeKeyInSetup(ctx);
         in.runOnMainSync(() -> { CodeDesk d = CodeDesk.get(ctx); d.now = null; d.before.clear(); d.turns.clear(); CodeActivity.close(); });
         shell("settings put system font_scale 1.0");
