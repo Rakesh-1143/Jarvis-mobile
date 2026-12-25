@@ -9,6 +9,15 @@ package com.growthos.jarvis;
 final class SearchHop {
     private SearchHop() { }
 
+    /**
+     * After opening want to search in it: may the search start? Not while the app that was in front before is still there
+     * (a slow phone): the words would go into that app, or into the home screen's web search. An app that opens under
+     * another package name than want is fine.
+     */
+    static boolean opened(String want, String before, String now) {
+        return now != null && (now.equals(want) || !now.equals(before));
+    }
+
     /** before: the app searched in so far (null at the start); now: the app on screen; tapped: Jarvis just tapped its search button. */
     static boolean keepGoing(String before, String now, boolean tapped, boolean nowIsAiChat) {
         if (before == null || before.equals(now)) return true;
