@@ -116,13 +116,7 @@ final class Reword {
             {"^(?:open|show)\\s+(?:the\\s+)?(?:whatsapp|whats app)\\s+chat\\s+(?:of|for)\\s+(.+)$", "open chat with $1"},
     };
 
-    private static final Pattern[] UNKNOWN_P = compile(UNKNOWN), WRONG_P = compile(WRONG);
-
-    private static Pattern[] compile(String[][] rules) {
-        Pattern[] out = new Pattern[rules.length];
-        for (int i = 0; i < rules.length; i++) out[i] = Pattern.compile(rules[i][0]);
-        return out;
-    }
+    private static final Pattern[] UNKNOWN_P = WordRules.compile(UNKNOWN), WRONG_P = WordRules.compile(WRONG);
 
     /** The same request in words the parser knows, or null. For sentences nothing understood. */
     static String unknown(String t) { return apply(t, UNKNOWN, UNKNOWN_P); }

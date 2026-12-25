@@ -93,9 +93,6 @@ enum AiProvider {
         return false;
     }
 
-    /** Can this service search the web for live answers itself (Gemini's Google Search, Claude's web search)? */
-    boolean searchesWeb() { return kind != Kind.OPENAI; }
-
     static AiProvider byId(String id) {
         if (id != null) for (AiProvider p : values()) if (p.name().equalsIgnoreCase(id.trim())) return p;
         return null;

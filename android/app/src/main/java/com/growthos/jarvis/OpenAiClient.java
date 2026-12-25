@@ -1,7 +1,7 @@
 package com.growthos.jarvis;
 
-import java.io.ByteArrayOutputStream;
-import java.io.InputStream;
+import static com.growthos.jarvis.Streams.read;
+
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -517,14 +517,5 @@ final class OpenAiClient {
             }
         }
         return res;
-    }
-
-    private static String read(InputStream in) throws Exception {
-        if (in == null) return "";
-        ByteArrayOutputStream b = new ByteArrayOutputStream();
-        byte[] buf = new byte[4096]; int n;
-        while ((n = in.read(buf)) > 0) b.write(buf, 0, n);
-        in.close();
-        return b.toString("UTF-8");
     }
 }

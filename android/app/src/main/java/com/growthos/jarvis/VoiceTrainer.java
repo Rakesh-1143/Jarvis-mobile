@@ -58,7 +58,5 @@ public final class VoiceTrainer {
     /** Normal talking or background sound, used to set how strict the match is. */
     public void addOtherSpeech(short[] audio) throws Exception { others.add(frames(audio, null)); }
 
-    public int wakeSamples() { return examples.size(); }
-
     public TemplateMatcher build() { return TemplateMatcher.build(examples, others); }
 }

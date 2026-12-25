@@ -74,10 +74,7 @@ final class Reword6 {
             {"^(?:vibrate|vibration)\\s+(?:on|mode\\s+on|on\\s+karo|chalu\\s+karo)$", "vibrate mode"},
             {"^(?:sound|ringer|ring)\\s+(?:on\\s+karo|on\\s+kar\\s+do|chalu\\s+karo|chalu\\s+kar\\s+do|wapas\\s+on\\s+karo)$", "ringer on"},
     };
-    private static final Pattern[] RULES_P = new Pattern[RULES.length];
-    static {
-        for (int i = 0; i < RULES.length; i++) RULES_P[i] = Pattern.compile(RULES[i][0]);
-    }
+    private static final WordRules WORDS = new WordRules(RULES);
 
     /** "dnd 1 ghante ke liye", "aadhe ghante ke liye dnd on karo": DND for that long, said in Hindi. */
     private static final String N = "(\\d{1,3}|ek|do|teen|char|chaar|paanch|panch|das|pandrah|bees|tees|aadhe|aadha|adhe|dedh|dhai|dhaai)";
@@ -108,7 +105,7 @@ final class Reword6 {
         if (t.isEmpty()) return c;
         BUSY.set(true);
         try {
-            VoiceCommand v = known(rule(t));
+            VoiceCommand v = WordRules.known(rule(t));
             if (v != null && (!songAsApp || v.type != VoiceCommand.Type.OPEN_APP)) return v;
             return c;
         } finally {
@@ -121,14 +118,7 @@ final class Reword6 {
         if (t == null || t.isEmpty()) return null;
         Matcher d = DND_FOR.matcher(t);
         if (d.matches()) return dndFor(d.group(1) != null ? d.group(1) : d.group(3), d.group(1) != null ? d.group(2) : d.group(4));
-        for (int i = 0; i < RULES_P.length; i++) {
-            Matcher m = RULES_P[i].matcher(t);
-            if (m.matches()) {
-                String out = VoicePatterns.oneSpace(m.replaceFirst(RULES[i][1])).trim();
-                return out.equals(t) ? null : out;
-            }
-        }
-        return null;
+        return WORDS.say(t);
     }
 
     /** "1", "ghante" → "do not disturb for 1 hours"; "aadhe ghante" → 30 minutes; "dedh ghante" → 90 minutes. */
@@ -159,12 +149,5 @@ final class Reword6 {
             case "tees": return 30;
             default: return Integer.parseInt(n);
         }
-    }
-
-    /** The command for these words, or null when none. */
-    private static VoiceCommand known(String w) {
-        if (w == null || w.isEmpty()) return null;
-        VoiceCommand v = VoiceCommand.parse(w);
-        return v.type == VoiceCommand.Type.UNKNOWN ? null : v;
     }
 }

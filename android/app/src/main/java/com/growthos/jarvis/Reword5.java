@@ -54,10 +54,7 @@ final class Reword5 {
             // "kya aaj baarish hogi": the question word first
             {"^kya\\s+(.+?\\s+(?:baarish|barish|barsaat)\\s+(?:hogi|hoga|hone\\s+wali\\s+hai))$", "$1 kya"},
     };
-    private static final Pattern[] RULES_P = new Pattern[RULES.length];
-    static {
-        for (int i = 0; i < RULES.length; i++) RULES_P[i] = Pattern.compile(RULES[i][0]);
-    }
+    private static final WordRules WORDS = new WordRules(RULES);
 
     /** Words at the end that only add feeling ("abhi", "jaldi", "thodi", "mujhe", "kal ke liye"). */
     private static final Pattern EMPTY_END = Pattern.compile("^(.+?)\\s+(?:abhi|jaldi|jaldi\\s+se|thoda|thodi|zara|mujhe|please|plz|na|yaar|bhai|kal\\s+ke\\s+liye|aaj\\s+ke\\s+liye)$");
@@ -78,13 +75,13 @@ final class Reword5 {
         BUSY.set(true);
         try {
             String r = rule(t);
-            VoiceCommand v = known(r);
+            VoiceCommand v = WordRules.known(r);
             if (v != null) return person(v);
             Matcher e = EMPTY_END.matcher(t);
             if (e.matches()) {
                 String shorter = e.group(1);
-                v = known(shorter);
-                if (v == null) v = known(rule(shorter));
+                v = WordRules.known(shorter);
+                if (v == null) v = WordRules.known(rule(shorter));
                 // "mere papa ko phone karo abhi": the shorter sentence was read while BUSY, so "mere" is taken off here
                 if (v != null && !KEEP_END.contains(v.type) && v.type != VoiceCommand.Type.OPEN_APP) return person(v);
             }
@@ -111,22 +108,5 @@ final class Reword5 {
     }
 
     /** A wording known to be read wrongly, said in words the parser reads right, or null. */
-    static String rule(String t) {
-        if (t == null || t.isEmpty()) return null;
-        for (int i = 0; i < RULES_P.length; i++) {
-            Matcher m = RULES_P[i].matcher(t);
-            if (m.matches()) {
-                String out = VoicePatterns.oneSpace(m.replaceFirst(RULES[i][1])).trim();
-                return out.equals(t) ? null : out;
-            }
-        }
-        return null;
-    }
-
-    /** The command for these words, or null when none. */
-    private static VoiceCommand known(String w) {
-        if (w == null || w.isEmpty()) return null;
-        VoiceCommand v = VoiceCommand.parse(w);
-        return v.type == VoiceCommand.Type.UNKNOWN ? null : v;
-    }
+    static String rule(String t) { return WORDS.say(t); }
 }

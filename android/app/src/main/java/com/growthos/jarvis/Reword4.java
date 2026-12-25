@@ -91,10 +91,7 @@ final class Reword4 {
             // "lofi chalao youtube pe": the app said last
             {"^(.+?)\\s+(chalao|chala\\s+do|lagao|laga\\s+do|bajao|baja\\s+do)\\s+(youtube|spotify|youtube\\s+music)\\s+(?:pe|par|mein|me)$", "$3 pe $1 $2"},
     };
-    private static final Pattern[] RULES_P = new Pattern[RULES.length];
-    static {
-        for (int i = 0; i < RULES.length; i++) RULES_P[i] = Pattern.compile(RULES[i][0]);
-    }
+    private static final WordRules WORDS = new WordRules(RULES);
 
     /** "would you mind setting an alarm ..." ("would you" already gone): the -ing verb said plainly. */
     private static final Pattern MIND = Pattern.compile("^mind\\s+([a-z]+?)ing\\s+(.+)$");
@@ -115,7 +112,7 @@ final class Reword4 {
             if (CORRECTABLE.contains(c.type)) {
                 String fixed = corrected(t);
                 if (!fixed.equals(t)) {
-                    VoiceCommand v = known(fixed);
+                    VoiceCommand v = WordRules.known(fixed);
                     if (v != null) return v;
                 }
             }
@@ -125,7 +122,7 @@ final class Reword4 {
             for (String w : new String[]{t, plain}) {
                 if (w == null) continue;
                 String r = rule(w);
-                VoiceCommand v = known(r);
+                VoiceCommand v = WordRules.known(r);
                 if (v != null && (c.type == VoiceCommand.Type.UNKNOWN || v.type != VoiceCommand.Type.OPEN_APP)) return v;
                 if (r != null && c.type == VoiceCommand.Type.UNKNOWN && AskMissing.bare(r) != null) return new VoiceCommand(VoiceCommand.Type.UNKNOWN, r);
                 if (c.type == VoiceCommand.Type.UNKNOWN) { v = mind(w); if (v != null) return v; }
@@ -137,17 +134,7 @@ final class Reword4 {
     }
 
     /** A wording known to be read wrongly, said in words the parser reads right, or null. */
-    static String rule(String t) {
-        if (t == null || t.isEmpty()) return null;
-        for (int i = 0; i < RULES_P.length; i++) {
-            Matcher m = RULES_P[i].matcher(t);
-            if (m.matches()) {
-                String out = VoicePatterns.oneSpace(m.replaceFirst(RULES[i][1])).trim();
-                return out.equals(t) ? null : out;
-            }
-        }
-        return null;
-    }
+    static String rule(String t) { return WORDS.say(t); }
 
     /** "mind setting an alarm for 6" → "set an alarm for 6": the verb as it is, with an "e" back, or one letter of a double less. */
     private static VoiceCommand mind(String t) {
@@ -157,16 +144,9 @@ final class Reword4 {
         String[] tries = {stem, stem + "e", stem.length() > 2 && stem.charAt(stem.length() - 1) == stem.charAt(stem.length() - 2) ? stem.substring(0, stem.length() - 1) : null};
         for (String verb : tries) {
             if (verb == null) continue;
-            VoiceCommand v = known(verb + rest);
+            VoiceCommand v = WordRules.known(verb + rest);
             if (v != null && v.type != VoiceCommand.Type.OPEN_APP && v.type != VoiceCommand.Type.CAL_ADD && !v.loose) return v;
         }
         return null;
-    }
-
-    /** The command for these words, or null when none. */
-    private static VoiceCommand known(String w) {
-        if (w == null || w.isEmpty()) return null;
-        VoiceCommand v = VoiceCommand.parse(w);
-        return v.type == VoiceCommand.Type.UNKNOWN ? null : v;
     }
 }
