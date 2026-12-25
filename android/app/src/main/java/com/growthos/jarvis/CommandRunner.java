@@ -41,6 +41,17 @@ final class CommandRunner {
     }
 
     /** Runs a saved routine's steps one after another (the same queue as multi-step commands). */
+    /** Runs search once the app that was just opened is in front. On a slow phone it waits a second time, then runs tooSlow instead. */
+    private void searchOnceOpen(String pkg, String before, boolean again, Runnable search, Runnable tooSlow) {
+        final int turn = s.turn;
+        ScreenSettle.afterLaunch(s.main, pkg, again ? 6000 : 3000, 1000, () -> {
+            if (turn != s.turn || s.mode != WakeWordService.Mode.RESPONDING) return; // stopped meanwhile
+            if (SearchHop.opened(pkg, before, WhatsAppSender.foregroundApp())) search.run();
+            else if (again) tooSlow.run();
+            else searchOnceOpen(pkg, before, true, search, tooSlow);
+        });
+    }
+
     /**
      * "play believer": starts it instead of only showing results. YouTube Music or Spotify take Android's "play from
      * search" request and start the song themselves; on YouTube, Jarvis control taps the first video once the results
@@ -811,7 +822,10 @@ final class CommandRunner {
                 // Named app that is not on screen: open it, give it time to load, then search inside.
                 Intent launch = s.getPackageManager().getLaunchIntentForPackage(pkg);
                 if (launch == null) { s.remember(heard, where + " cannot be opened"); s.say("Boss, " + where + " cannot be opened.", s::endInteraction); return; }
-                QuickAct.open(s, "Opening " + where + " and searching " + query + ".", launch, () -> ScreenSettle.afterLaunch(s.main, pkg, 3000, 1000, inApp)); // loads while Jarvis speaks
+                QuickAct.open(s, "Opening " + where + " and searching " + query + ".", launch, () -> searchOnceOpen(pkg, onScreen, false, inApp, () -> { // loads while Jarvis speaks
+                    s.remember(heard, "search in " + where + ": it did not open in time");
+                    s.say("Boss, " + where + " is taking too long to open, so I didn't search.", s::endInteraction);
+                }));
                 return;
             }
             case REPLY: {
