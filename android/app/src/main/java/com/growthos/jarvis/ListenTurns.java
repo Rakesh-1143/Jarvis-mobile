@@ -87,8 +87,8 @@ final class ListenTurns {
 
     void fastPartial(String words) {
         if (s.fastHandler == null || words.isEmpty()) return;
-        s.updateNotification("Heard: " + words, false);
-        VoiceBus.partial(words);
+        s.updateNotification("Heard: " + VoiceUnlockFlow.shown(s, words), false);
+        if (!s.secretListen) VoiceBus.partial(words);
     }
 
     /**
@@ -148,7 +148,7 @@ final class ListenTurns {
             s.say("Sorry Boss, was that a yes or a no?", () -> { listenFast(h, attempt, false); answersQuestion = true; shortAnswer = true; });
             return;
         }
-        VoiceBus.heard(words);
+        VoiceBus.heard(VoiceUnlockFlow.shown(s, words));
         VoiceBus.state("Thinking");
         h.accept(withPlainAnswer(words, answersQuestion));
     }

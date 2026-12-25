@@ -63,7 +63,7 @@ public final class WhatsAppSender extends AccessibilityService {
     @Override public boolean onUnbind(android.content.Intent i) { if (instance == this) { ScreenAgent.detach(); instance = null; } return super.onUnbind(i); }
     @Override public void onDestroy() { if (instance == this) { ScreenAgent.detach(); instance = null; } super.onDestroy(); }
 
-    /** Money apps Jarvis never touches (banking, UPI, wallets, trading). */
+    /** Money apps Jarvis never touches (banking, UPI, wallets, trading). MoneyApps knows the ones these words miss. */
     private static final Pattern BLOCKED = Pattern.compile("(?i).*(bank|upi|paytm|phonepe|paisa|nbu\\.|wallet|mobikwik|dreamplug|freecharge|bhim|npci|sbi|hdfc|icici|axis|kotak|zerodha|groww|upstox|angelbroking|trading|finance|loan|insurance|authenticator|password|keepass|bitwarden|1password|lastpass|\\.pay\\b|pay$).*");
 
     /**
@@ -79,7 +79,7 @@ public final class WhatsAppSender extends AccessibilityService {
             + "|.*\\bupi\\b.*|.*bank.*|com\\.sbi\\..*|.*yono.*|.*hdfc.*|.*icici.*|com\\.axis\\..*|.*kotak.*|com\\.msf\\.kbank.*"
             + ")");
 
-    static boolean payApp(CharSequence pkg) { return pkg != null && pkg.length() > 0 && PAY_APP.matcher(pkg).matches(); }
+    static boolean payApp(CharSequence pkg) { return pkg != null && pkg.length() > 0 && (PAY_APP.matcher(pkg).matches() || MoneyApps.bank(pkg.toString(), MoneyApps.nameOf(pkg.toString()))); }
 
     private static final String PAY_CHANNEL = "jarvis_control";
     private static final String CONTROL_PREFS = "jarvis_control", KEY_PAY_OFF_AT = "pay_off_at";
@@ -117,7 +117,7 @@ public final class WhatsAppSender extends AccessibilityService {
         disableSelf();
     }
 
-    static boolean blocked(CharSequence pkg) { return pkg == null || BLOCKED.matcher(pkg).matches(); }
+    static boolean blocked(CharSequence pkg) { return pkg == null || BLOCKED.matcher(pkg).matches() || payApp(pkg) || MoneyApps.money(pkg.toString(), MoneyApps.nameOf(pkg.toString())); }
 
     private static boolean allowedPkg(CharSequence p) {
         return p != null && !blocked(p) && !"com.android.systemui".contentEquals(p);
@@ -917,7 +917,7 @@ public final class WhatsAppSender extends AccessibilityService {
         ScreenSettle.changed(e == null ? null : e.getPackageName()); // only a timestamp: the screen agent waits for these to stop
         // A scheduled message waits for the phone to be unlocked: the first screen after unlocking is the moment.
         if (ScheduledSender.waitingForUnlock && e != null && e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) ScheduledSender.checkUnlocked(getApplicationContext());
-        if (e != null && e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) ScreenAgent.windowChanged(e.getPackageName(), e.getClassName());
+        if (e != null && e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) TapNumbers.windowChanged(e.getPackageName(), e.getClassName());
         if (e != null && e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && payApp(e.getPackageName())) {
             payAppOpened(e.getPackageName());
             return;

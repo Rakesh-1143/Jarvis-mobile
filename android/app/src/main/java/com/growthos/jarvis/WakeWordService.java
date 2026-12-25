@@ -815,20 +815,20 @@ public final class WakeWordService extends Service {
 
     void remember(String heard, String result) {
         if (result != null && heard != null && !heard.isEmpty() && !secretListen) lastResult = result; // diagnostics ("speech miss") aren't what Jarvis did
-        if (heard != null && !heard.isEmpty() && Learning.isMiss(result)) Learning.miss(this, heard);
+        if (heard != null && !heard.isEmpty() && !secretListen && Learning.isMiss(result)) Learning.miss(this, heard);
         SharedPreferences p = prefs(this);
         String line = new java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT).format(new java.util.Date())
-                + " \"" + (heard.isEmpty() ? "(nothing)" : heard) + "\" -> " + result;
+                + " \"" + (heard.isEmpty() ? "(nothing)" : VoiceUnlockFlow.shown(this, heard)) + "\" -> " + result;
         String old = p.getString(KEY_COMMAND_LOG, "");
         String[] lines = old.isEmpty() ? new String[0] : old.split("\n");
         StringBuilder b = new StringBuilder(line);
         for (int i = 0; i < Math.min(4, lines.length); i++) b.append('\n').append(lines[i]);
-        p.edit().putString(KEY_LAST_COMMAND, heard).putString(KEY_COMMAND_LOG, b.toString()).apply();
+        p.edit().putString(KEY_LAST_COMMAND, VoiceUnlockFlow.shown(this, heard)).putString(KEY_COMMAND_LOG, b.toString()).apply();
     }
 
     // ---------- voice unlock ----------
 
-    /** True while listening for the spoken password: the recognizer prefers offline, and the words are never logged. */
+    /** True while listening for the spoken password: it is heard on the phone when it can be, and never shown or logged. */
     boolean secretListen;
 
     boolean phoneLocked() {

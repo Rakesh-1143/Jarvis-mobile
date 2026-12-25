@@ -38,17 +38,21 @@ final class GeminiClient {
             + "Never claim you did an action on the phone.";
 
     static final String KEY_ENC = "gemini_key_enc";
-    private static final String KS_ALIAS = "kalki_gemini_key";
+    private static final KeySafe SAFE = new KeySafe("kalki_gemini_key");
     private static volatile String cachedKey;
 
-    /** Saves the key encrypted with an Android Keystore key (never leaves the phone's secure hardware). */
+    /**
+     * Saves the key encrypted with an Android Keystore key (never leaves the phone's secure hardware). On a phone that can't
+     * encrypt it, the key is not written down: it works until Jarvis restarts and must be pasted again after that.
+     */
     static void saveKey(Context c, String key) {
         if (key == null) return;
         key = key.trim();
         if (key.isEmpty() || key.equals(getKey(c))) return;
         SharedPreferences p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-        try { p.edit().putString(KEY_ENC, encrypt(key)).remove(KEY).apply(); }
-        catch (Exception e) { p.edit().putString(KEY, key).apply(); }
+        String enc = SAFE.sealed(key);
+        if (enc != null) p.edit().putString(KEY_ENC, enc).remove(KEY).apply();
+        else p.edit().remove(KEY_ENC).remove(KEY).apply(); // no old key either: it would come back after a restart
         cachedKey = key;
         AiProvider.forget();
         // A new key has its own free limits and models: forget what the old key was told.
@@ -74,19 +78,22 @@ final class GeminiClient {
     /** Jarvis setup → Paste AI key: this key wins over the page's old one until the page's key changes. */
     static void saveKeyInSetup(Context c, String key) {
         saveKey(c, key);
-        c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_FROM_PAGE, false).remove(KEY_REMOVED).apply();
+        SharedPreferences p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        p.edit().putBoolean(KEY_FROM_PAGE, false).remove(KEY_REMOVED).apply();
+        if (p.getString(KEY_ENC, "").isEmpty()) new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> android.widget.Toast.makeText(c, // a spoken switch runs off the main thread
+                "This phone couldn't encrypt the key, so it isn't stored. It works until Jarvis restarts; then paste it again.", android.widget.Toast.LENGTH_LONG).show());
     }
 
     /** Each service's own key is kept too (encrypted), so switching back to a service needs no new paste. */
     static void rememberKeyFor(Context c, AiProvider p, String key) {
-        try { c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_ENC + "_" + p.name(), encrypt(key.trim())).apply(); }
+        try { c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_ENC + "_" + p.name(), SAFE.encrypt(key.trim())).apply(); }
         catch (Exception e) { ErrorLog.ignored("GeminiClient.rememberKeyFor", e); } // not kept: the owner pastes it again next time
     }
 
     /** The key saved earlier for this service, or "". */
     static String keyFor(Context c, AiProvider p) {
         String enc = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_ENC + "_" + p.name(), "");
-        try { return enc.isEmpty() ? "" : decrypt(enc); } catch (Exception e) { return ""; }
+        try { return enc.isEmpty() ? "" : SAFE.decrypt(enc); } catch (Exception e) { return ""; }
     }
 
     /** True when a key is saved for this service (nothing is decrypted). */
@@ -138,11 +145,12 @@ final class GeminiClient {
         if (k != null) return k;
         SharedPreferences p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         String enc = p.getString(KEY_ENC, "");
-        if (!enc.isEmpty()) {
-            try { k = decrypt(enc); } catch (Exception e) { k = ""; }
-        } else {
-            k = p.getString(KEY, "");
-            if (!k.isEmpty()) { try { p.edit().putString(KEY_ENC, encrypt(k)).remove(KEY).apply(); } catch (Exception ex) { ErrorLog.ignored("GeminiClient.getKey", ex); } }
+        k = p.getString(KEY, ""); // written by an older Jarvis, and newer than an encrypted key beside it
+        if (!k.isEmpty()) {
+            String now = SAFE.sealed(k);
+            if (now != null) p.edit().putString(KEY_ENC, now).remove(KEY).apply();
+        } else if (!enc.isEmpty()) {
+            try { k = SAFE.decrypt(enc); } catch (Exception e) { k = ""; }
         }
         cachedKey = k;
         return k;
@@ -151,33 +159,6 @@ final class GeminiClient {
     static boolean hasKey(Context c) { return !getKey(c).isEmpty(); }
 
     static boolean keyEncrypted(Context c) { return !c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_ENC, "").isEmpty(); }
-
-    private static javax.crypto.SecretKey keystoreKey() throws Exception {
-        java.security.KeyStore ks = java.security.KeyStore.getInstance("AndroidKeyStore");
-        ks.load(null);
-        if (ks.containsAlias(KS_ALIAS)) return ((java.security.KeyStore.SecretKeyEntry) ks.getEntry(KS_ALIAS, null)).getSecretKey();
-        javax.crypto.KeyGenerator g = javax.crypto.KeyGenerator.getInstance(android.security.keystore.KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore");
-        g.init(new android.security.keystore.KeyGenParameterSpec.Builder(KS_ALIAS,
-                android.security.keystore.KeyProperties.PURPOSE_ENCRYPT | android.security.keystore.KeyProperties.PURPOSE_DECRYPT)
-                .setBlockModes(android.security.keystore.KeyProperties.BLOCK_MODE_GCM)
-                .setEncryptionPaddings(android.security.keystore.KeyProperties.ENCRYPTION_PADDING_NONE)
-                .setKeySize(256).build());
-        return g.generateKey();
-    }
-
-    private static String encrypt(String plain) throws Exception {
-        javax.crypto.Cipher ci = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
-        ci.init(javax.crypto.Cipher.ENCRYPT_MODE, keystoreKey());
-        byte[] ct = ci.doFinal(plain.getBytes(StandardCharsets.UTF_8));
-        return android.util.Base64.encodeToString(ci.getIV(), android.util.Base64.NO_WRAP) + ":" + android.util.Base64.encodeToString(ct, android.util.Base64.NO_WRAP);
-    }
-
-    private static String decrypt(String enc) throws Exception {
-        String[] parts = enc.split(":", 2);
-        javax.crypto.Cipher ci = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
-        ci.init(javax.crypto.Cipher.DECRYPT_MODE, keystoreKey(), new javax.crypto.spec.GCMParameterSpec(128, android.util.Base64.decode(parts[0], android.util.Base64.NO_WRAP)));
-        return new String(ci.doFinal(android.util.Base64.decode(parts[1], android.util.Base64.NO_WRAP)), StandardCharsets.UTF_8);
-    }
 
     /** Index in MODELS of the last model that answered; tried first next time (saves a slow failed call). */
     private static volatile int preferred = 0;

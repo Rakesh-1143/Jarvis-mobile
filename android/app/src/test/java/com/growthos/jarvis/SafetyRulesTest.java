@@ -11,7 +11,8 @@ public class SafetyRulesTest {
             "com.phonepe.app", "net.one97.paytm", "com.google.android.apps.nbu.paisa.user", "in.org.npci.upiapp",
             "com.sbi.lotusintouch", "com.snapwork.hdfc", "com.csam.icici.bank.imobile", "com.axis.mobile", "com.msf.kbank.mobile",
             "com.mobikwik_new", "com.freecharge.android", "com.dreamplug.androidapp", "com.zerodha.kite3", "com.nextbillion.groww",
-            "com.google.android.apps.authenticator2", "com.x8bit.bitwarden"};
+            "com.google.android.apps.authenticator2", "com.x8bit.bitwarden",
+            "com.Version1", "com.infrasoft.uboi", "com.naviapp", "money.super.payments", "com.paypal.android.p2pmobile", "com.binance.dev", "com.dashlane"};
     private static final String[] EVERYDAY_APPS = {
             "com.whatsapp", "com.google.android.youtube", "com.instagram.android", "com.android.chrome", "com.google.android.dialer",
             "com.android.settings", "com.google.android.deskclock", "com.spotify.music", "com.anthropic.claude", "com.google.android.gm"};
@@ -27,7 +28,7 @@ public class SafetyRulesTest {
 
     @Test public void switchesOffForPaymentApps() {
         for (String p : new String[]{"com.phonepe.app", "net.one97.paytm", "com.google.android.apps.nbu.paisa.user", "in.org.npci.upiapp",
-                "com.sbi.lotusintouch", "com.sbi.SBIFreedomPlus", "com.csam.icici.bank.imobile", "com.msf.kbank.mobile", "com.dreamplug.androidapp"})
+                "com.sbi.lotusintouch", "com.sbi.SBIFreedomPlus", "com.csam.icici.bank.imobile", "com.msf.kbank.mobile", "com.dreamplug.androidapp", "com.Version1", "com.indusind.indie"})
             assertTrue(p, WhatsAppSender.payApp(p));
         for (String p : EVERYDAY_APPS) assertFalse(p, WhatsAppSender.payApp(p));
         assertFalse(WhatsAppSender.payApp(null));
