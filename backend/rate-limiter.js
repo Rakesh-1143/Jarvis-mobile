@@ -3,22 +3,7 @@
 // YouTube analytics), so one caller can't keep the free server busy. Sliding window: an address may make `limit`
 // requests in any `windowMs`; the next one gets 429 until its oldest request leaves the window.
 // The address comes from the same clientIp() as the wrong-key guard (auth-guard.js), with the same proxy rules.
-const { clientIp } = require('./auth-guard');
-
-/**
- * The key an address is counted under. IPv4 (also written ::ffff:1.2.3.4) as it is; IPv6 by its /64 network, because one
- * home or server usually holds a whole /64 and could otherwise get a fresh allowance from each of its addresses.
- */
-function addressKey(ip) {
-  const a = String(ip || 'unknown').trim().toLowerCase().replace(/%.*$/, '');
-  const v4 = a.match(/^(?:::ffff:)?(\d{1,3}(?:\.\d{1,3}){3})$/);
-  if (v4) return v4[1];
-  if (!a.includes(':') || !/^[0-9a-f:.]+$/.test(a)) return a;
-  const [head, tail] = a.split('::');
-  const left = head ? head.split(':') : [], right = tail ? tail.split(':') : [];
-  const groups = a.includes('::') ? [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill('0'), ...right] : left;
-  return `${groups.slice(0, 4).map((g) => (parseInt(g, 16) || 0).toString(16)).join(':')}::/64`;
-}
+const { clientIp, addressKey } = require('./auth-guard');
 
 function createRateLimiter({ limit = 30, windowMs = 60 * 1000, maxTracked = 10000, now = Date.now, ipOf = clientIp } = {}) {
   const hits = new Map(); // key -> sorted request times (ms) inside the window, at most `limit` of them

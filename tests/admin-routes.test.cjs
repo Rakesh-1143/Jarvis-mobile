@@ -67,6 +67,22 @@ const { startServer } = require('./helpers/start-server.cjs');
     assert.equal(ok.body.entitlement.active, true);
     assert.equal((await call('GET', '/api/beta/access', undefined, { 'X-Kalki-User-Id': 'asha@example.com' })).body.entitlement.active, true);
 
+    // The beta form answers the same for every email, so it can't be used to look up who is approved or suspended.
+    const ask = (email) => call('POST', '/api/beta/access', { email }, { 'Content-Type': 'application/json' });
+    const [known, unknown] = [await ask('ravi@example.com'), await ask('nobody@example.com')];
+    assert.deepEqual(known, unknown);
+    assert.deepEqual([known.status, known.body.status], [200, 'pending']);
+    assert.equal((await call('GET', '/api/admin/users')).body.users.find((u) => u.id === 'ravi@example.com').betaStatus, 'approved', 'asking again changes nothing');
+    await call('POST', '/api/admin/privacy/delete', { userId: 'nobody@example.com' });
+    // One address can make only a few requests an hour, so it can't fill the list.
+    assert.equal((await ask('a1@example.com')).status, 200);
+    assert.equal((await ask('a2@example.com')).status, 200);
+    const sixth = await ask('a3@example.com');
+    assert.equal(sixth.status, 429);
+    assert.match(sixth.body.message, /Try again in \d+ minutes\./);
+    assert.equal((await call('GET', '/api/beta/access', undefined, {})).status, 200, 'checking access is not limited');
+    for (const userId of ['a1@example.com', 'a2@example.com']) await call('POST', '/api/admin/privacy/delete', { userId });
+
     // Feature flags really switch things: keep-alive stops, the digest refuses, the safety lock stays on.
     const flags = await call('POST', '/api/admin/feature-flags', { keepAlive: false, dailyDigest: false, explicitActionOnly: false });
     assert.deepEqual(flags.body.flags, { explicitActionOnly: true, dailyDigest: false, keepAlive: false });
@@ -91,7 +107,19 @@ const { startServer } = require('./helpers/start-server.cjs');
     assert.equal((await call('GET', '/api/admin/privacy/export')).body.data.users.length, 1);
     const pol = await call('GET', '/api/whatsapp/policy');
     assert.deepEqual([pol.body.policy.mode, pol.body.policy.paused], ['manual_draft_only', true]);
-    assert.equal((await call('GET', '/api/whatsapp/bridge/status', undefined, {})).body.bridge.status, 'not_connected');
+    // The bridge's public view says only whether it is on. Names, rules and reply texts are for the admin.
+    await call('POST', '/api/whatsapp/bridge/allowlist', { chats: ['Amma'], groups: ['Family'] });
+    await call('POST', '/api/whatsapp/bridge/rules', { rules: [{ keyword: 'address', response: 'Flat 12' }] });
+    const seen = await call('GET', '/api/whatsapp/bridge/status', undefined, {});
+    assert.equal(seen.body.bridge.status, 'not_connected');
+    assert.doesNotMatch(JSON.stringify(seen.body), /Amma|Family|address|Flat 12/);
+    assert.deepEqual((await call('GET', '/api/whatsapp/bridge/status')).body.bridge.allowlist, { chats: ['Amma'], groups: ['Family'] });
+    // A stranger's health checks leave no audit entries; the admin's does.
+    const checks = async () => (await call('GET', '/api/whatsapp/bridge/audit')).body.entries.filter((e) => e.event === 'bridge.health_check_requested').length;
+    assert.equal((await call('GET', '/api/whatsapp/bridge/health', undefined, {})).body.status, 'not_configured');
+    assert.equal(await checks(), 0);
+    await call('GET', '/api/whatsapp/bridge/health');
+    assert.equal(await checks(), 1);
     assert.equal((await call('POST', '/api/whatsapp/bridge/pair', {})).body.result.code, 'PAIRING_NOT_DEPLOYED');
     assert.equal((await call('POST', '/api/whatsapp/bridge/pair', {}, {})).status, 401);
     assert.equal((await call('GET', '/api/billing/status', undefined, {})).body.billing.checkoutEnabled, false);
