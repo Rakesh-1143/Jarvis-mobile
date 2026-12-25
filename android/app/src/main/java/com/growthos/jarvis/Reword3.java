@@ -71,10 +71,7 @@ final class Reword3 {
             // "rahul ko message bhejo ki kal milte hain": "bhejo" (send) as the verb
             {"^([a-z]+(?:\\s+[a-z]+)?)\\s+ko\\s+(?:message|msg|whatsapp)\\s+(?:bhejo|bhej\\s+do|bhejna|bhej\\s+dena)\\s+(?:ki\\s+)?(.+)$", "message $1 saying $2"},
     };
-    private static final Pattern[] RULES_P = new Pattern[RULES.length];
-    static {
-        for (int i = 0; i < RULES.length; i++) RULES_P[i] = Pattern.compile(RULES[i][0]);
-    }
+    private static final WordRules WORDS = new WordRules(RULES);
 
     /** "call mummy ko": the Hindi "to" left at the end of the name. */
     private static final Pattern CALL_KO = Pattern.compile("^(.+?)\\s+(?:ko|ku|ke|ki)$");
@@ -153,17 +150,7 @@ final class Reword3 {
     }
 
     /** A wording known to be read wrongly, said in words the parser reads right, or null. */
-    static String rule(String t) {
-        if (t == null || t.isEmpty()) return null;
-        for (int i = 0; i < RULES_P.length; i++) {
-            Matcher m = RULES_P[i].matcher(t);
-            if (m.matches()) {
-                String out = VoicePatterns.oneSpace(m.replaceFirst(RULES[i][1])).trim();
-                return out.equals(t) ? null : out;
-            }
-        }
-        return null;
-    }
+    static String rule(String t) { return WORDS.say(t); }
 
     /** True when filler ended up in a name, an app or a search ("rahul yaar", "camera yaar", "kesariya na"). */
     private static boolean fillerIn(VoiceCommand c) {
@@ -179,9 +166,8 @@ final class Reword3 {
 
     /** The command for these words, or null when none (the words are read in full, rewordings included, then tidied). */
     private static VoiceCommand known(String w) {
-        if (w == null || w.isEmpty()) return null;
-        VoiceCommand v = VoiceCommand.parse(w);
-        return v.type == VoiceCommand.Type.UNKNOWN ? null : tidied(v);
+        VoiceCommand v = WordRules.known(w);
+        return v == null ? null : tidied(v);
     }
 
     /** Leftovers in a target: "call mummy ko" calls "mummy". */

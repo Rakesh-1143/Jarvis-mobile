@@ -98,13 +98,7 @@ final class Reword11 {
             {"^kal\\s+(?:ka\\s+)?(?:mera|meri)\\s+schedule(?:\\s+(?:kya hai|batao|dikhao))?$|^kal\\s+(?:kya kya|kya)\\s+hai\\s+calendar\\s+(?:mein|me)$", "what's on my calendar tomorrow"},
             {"^(?:aapu|aapeyyi|aapeyi|aagu|aagandi|chalu|chaalu|oddu|nakko|mat karo)$", "cancel"},
     };
-    private static final Pattern[] SURE_P = compile(SURE), SAID_P = compile(SAID);
-
-    private static Pattern[] compile(String[][] rules) {
-        Pattern[] p = new Pattern[rules.length];
-        for (int i = 0; i < rules.length; i++) p[i] = Pattern.compile(rules[i][0]);
-        return p;
-    }
+    private static final Pattern[] SURE_P = WordRules.compile(SURE), SAID_P = WordRules.compile(SAID);
 
     /** "talk to ravi", "connect me to priya": a call, but never to Jarvis, an AI, or something to connect to. */
     private static final Pattern TALK = Pattern.compile("^(?:(?:i\\s+)?(?:want|need|have)\\s+to\\s+)?(?:(?:talk|speak)\\s+(?:to|with)|connect\\s+me\\s+(?:to|with))\\s+" + NAME + "$");
@@ -129,14 +123,14 @@ final class Reword11 {
         VoiceCommand v = first(t, SURE, SURE_P);
         if (v != null || c.type != VoiceCommand.Type.UNKNOWN) return v;
         String r = reminder(t);
-        if (r != null && (v = known(r)) != null) return v;
+        if (r != null && (v = WordRules.known(r)) != null) return v;
         if ((v = first(t, SAID, SAID_P)) != null) return v;
         Matcher m = TALK.matcher(t);
-        if (m.matches() && !NOT_A_PERSON.matcher(m.group(1)).matches()) return known("call " + m.group(1));
+        if (m.matches() && !NOT_A_PERSON.matcher(m.group(1)).matches()) return WordRules.known("call " + m.group(1));
         m = FEET_INCHES.matcher(t);
-        if (m.matches()) return known("convert " + (Integer.parseInt(m.group(1)) * 12 + Integer.parseInt(m.group(2))) + " inches to " + m.group(3));
+        if (m.matches()) return WordRules.known("convert " + (Integer.parseInt(m.group(1)) * 12 + Integer.parseInt(m.group(2))) + " inches to " + m.group(3));
         String half = halfHours(t);
-        return half.equals(t) ? null : known(half);
+        return half.equals(t) ? null : WordRules.known(half);
     }
 
     private static VoiceCommand first(String t, String[][] rules, Pattern[] patterns) {
@@ -145,15 +139,10 @@ final class Reword11 {
             if (!m.matches()) continue;
             String said = rules[i][1];
             for (int g = 1; g <= m.groupCount(); g++) said = said.replace("$" + g, m.group(g) == null ? "" : m.group(g));
-            VoiceCommand v = known(said);
+            VoiceCommand v = WordRules.known(said);
             if (v != null) return v;
         }
         return null;
-    }
-
-    private static VoiceCommand known(String said) {
-        VoiceCommand v = VoiceCommand.parse(said);
-        return v.type == VoiceCommand.Type.UNKNOWN ? null : v;
     }
 
     private static final Pattern FEET_INCHES = Pattern.compile("^(?:convert\\s+)?(\\d{1,3})\\s*(?:feet|foot|ft)\\s+(\\d{1,2})\\s*(?:inches|inch|in)?\\s+(?:in|to|into)\\s+(cm|centimet(?:er|re)s?|met(?:er|re)s?)$");
