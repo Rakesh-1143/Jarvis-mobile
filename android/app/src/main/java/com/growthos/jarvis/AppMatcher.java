@@ -289,13 +289,13 @@ public final class AppMatcher {
      * "call nanna" finds "Dad". Groups are tried in order, so the elder sibling comes first for "brother".
      */
     private static final String[][] RELATIONS = {
-            {"amma", "mom", "mummy", "mommy", "mother", "mum", "maa", "ammi", "mamma", "mother dear"},
+            {"amma", "ama", "mom", "mummy", "mommy", "mother", "mum", "maa", "ammi", "mamma", "mother dear"},
             {"nanna", "dad", "daddy", "papa", "father", "appa", "abba", "pappa", "nannagaru"},
             {"wife", "wifey", "bharya", "pellam", "my love"},
             {"husband", "hubby", "bhartha", "aayana"},
-            {"anna", "annayya", "brother", "bro", "elder brother"},
+            {"anna", "ana", "annayya", "brother", "bro", "elder brother"},
             {"thammudu", "tammudu", "brother", "bro", "younger brother"},
-            {"akka", "sister", "sis", "elder sister"},
+            {"akka", "aka", "sister", "sis", "elder sister"},
             {"chelli", "chellelu", "sister", "sis", "younger sister"},
             {"ammamma", "nannamma", "grandma", "granny", "grandmother", "avva", "bamma"},
             {"thatha", "tata", "taata", "grandpa", "grandfather"},
@@ -452,16 +452,18 @@ public final class AppMatcher {
     }
 
     /** How close a one-word name must sound to a contact to count as that contact, and how far ahead of the next. */
-    static final double SOUND_MIN = 0.85, SOUND_GAP = 0.1;
+    static final double SOUND_MIN = 0.85, SOUND_GAP = 0.1, SAME_SOUND = 0.97; // a first name alone that sounds the same scores 0.98
 
     /**
      * Contacts (one entry per person) whose name, folded to how it sounds in Indian English ({@link NameSuggest#sound}),
      * is within {@link #SOUND_GAP} of the closest, which must reach {@link #SOUND_MIN}; best first, at most 3. Empty when
-     * nobody is that close or the words are more than one word. Only for names nothing else matched.
+     * nobody is that close or the words are more than one word. Only for names nothing else matched. Three letters are
+     * too few to guess with, so they must sound the same: "abu" is Abbu, never Anu.
      */
     static List<App> soundChoices(String q, List<App> people) {
         List<App> out = new java.util.ArrayList<>();
-        if (q == null || people == null || q.contains(" ") || q.length() < 4 || isRelation(q)) return out;
+        if (q == null || people == null || q.contains(" ") || q.length() < 3 || isRelation(q)) return out;
+        final double least = q.length() < 4 ? SAME_SOUND : SOUND_MIN;
         java.util.Map<String, App> byPerson = new java.util.LinkedHashMap<>();
         java.util.Map<String, Double> how = new java.util.HashMap<>();
         for (App a : people) {
@@ -472,10 +474,10 @@ public final class AppMatcher {
         }
         if (how.isEmpty()) return out;
         double top = java.util.Collections.max(how.values());
-        if (top < SOUND_MIN) return out;
+        if (top < least) return out;
         List<String> keys = new java.util.ArrayList<>(how.keySet());
         keys.sort((x, y) -> Double.compare(how.get(y), how.get(x)));
-        for (String k : keys) if (top - how.get(k) < SOUND_GAP && out.size() < 3) out.add(bestNumber(byPerson.get(k), people, ""));
+        for (String k : keys) if (how.get(k) >= least && top - how.get(k) < SOUND_GAP && out.size() < 3) out.add(bestNumber(byPerson.get(k), people, ""));
         return out;
     }
 

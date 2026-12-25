@@ -19,6 +19,9 @@ final class Spoken {
 
     // Verb endings as the recognizer spells them.
     private static final String DO = "(?:cheyyi|cheyi|chey|cheyyu|cheyu|cheyandi|cheyyandi|chesey|cheseyi|chesi pettu|cheyyara|cheyara|cheyyi ra|chey ra)";
+    /** "amma ki call pettu": "put" stands for "make" with a call. */
+    static final String PETTU = "pett(?:u|andi|eyi|eyyi|ey|ava|ara)";
+    private static final String CALL_DO = "(?:" + DO + "|" + PETTU + ")";
     private static final String PUT = "(?:pettu|pettandi|pettey|petti|pettu boss)";
     private static final String STOP = "(?:aapu|apu|aapandi|aapey|apey|aapeyi|aapesey|aapeyandi|stop " + DO + "|pause " + DO + ")";
     private static final String TAKE = "(?:theeyi|teeyi|tiyyi|thiyyi|theeyu|teeyu|theeyandi|teeyandi|tiyu|click " + DO + ")";
@@ -137,17 +140,17 @@ final class Spoken {
             {"^(?:screen|idi|ee page|ee chat|ee message|ee screen)(?:\\s+lo\\s+(?:unnadi|unnavi|unnavanni))?\\s+" + READ + "$", "read the screen"},
             {"^(?:screenshot|screen shot)\\s+(?:teesi|tisi|theesi|tiyyi)\\s+(.+?)\\s+" + TO + "\\s+" + SEND + "$", "send this screen to $1"},
             {"^(?:ee\\s+)?screen\\s+(?:ni\\s+)?(.+?)\\s+" + TO + "\\s+" + SEND + "$", "send this screen to $1"},
-            // Calls: "amma ki call cheyyi", "ravi ki video call chey"
+            // Calls: "amma ki call cheyyi", "ravi ki video call pettu"
             // WhatsApp calls said with "lo": "whatsapp lo amma ki video call", "whatsapp lo ravi ki call cheyi"
-            {"^(?:whatsapp|whats app)\\s+(?:lo|loki)\\s+(.+?)\\s+" + TO + "\\s+video\\s+(?:call|kall)(?:\\s+" + DO + ")?$", "video call $1 on whatsapp"},
-            {"^(?:whatsapp|whats app)\\s+(?:lo|loki)\\s+(.+?)\\s+" + TO + "\\s+(?:voice\\s+)?(?:call|kall)(?:\\s+" + DO + ")?$", "call $1 on whatsapp"},
-            {"^(.+?)\\s+" + TO + "\\s+(?:whatsapp\\s+(?:lo\\s+)?)?video\\s+call\\s+" + DO + "$", "whatsapp video call $1"},
-            {"^(?:malli|tirigi|thirigi|missed\\s+call\\s+ki|last\\s+number\\s+ki)\\s+(?:call|phone|fone|kall)\\s+" + DO + "$", "call back"},
-            {"^(.+?)\\s+" + TO + "\\s+(?:malli|tirigi|thirigi)\\s+(?:call|phone|fone|kall)\\s+" + DO + "$", "call $1"},
-            {"^(?:ee|aa)\\s+number\\s+(?:ki\\s+)?(?:call|phone|fone|kall)\\s+" + DO + "$", "call this number"},
-            {"^(.+?)\\s+" + TO + "\\s+whatsapp\\s+(?:lo\\s+)?call\\s+" + DO + "$", "whatsapp call $1"},
-            {"^(?:speaker|loudspeaker|loud speaker)\\s+(?:lo|mode lo)\\s+(.+?)\\s+" + TO + "\\s+(?:call|phone|fone|kall)\\s+" + DO + "$", "call $1"},
-            {"^(.+?)\\s+" + TO + "\\s+(?:oka\\s+)?(?:call|phone|fone|kall)(?:\\s+" + DO + ")?$", "call $1"},
+            {"^(?:whatsapp|whats app)\\s+(?:lo|loki)\\s+(.+?)\\s+" + TO + "\\s+video\\s+(?:call|kall)(?:\\s+" + CALL_DO + ")?$", "video call $1 on whatsapp"},
+            {"^(?:whatsapp|whats app)\\s+(?:lo|loki)\\s+(.+?)\\s+" + TO + "\\s+(?:voice\\s+)?(?:call|kall)(?:\\s+" + CALL_DO + ")?$", "call $1 on whatsapp"},
+            {"^(.+?)\\s+" + TO + "\\s+(?:whatsapp\\s+(?:lo\\s+)?)?video\\s+call\\s+" + CALL_DO + "$", "whatsapp video call $1"},
+            {"^(?:malli|tirigi|thirigi|missed\\s+call\\s+ki|last\\s+number\\s+ki)\\s+(?:call|phone|fone|kall)\\s+" + CALL_DO + "$", "call back"},
+            {"^(.+?)\\s+" + TO + "\\s+(?:malli|tirigi|thirigi)\\s+(?:call|phone|fone|kall)\\s+" + CALL_DO + "$", "call $1"},
+            {"^(?:ee|aa)\\s+number\\s+(?:ki\\s+)?(?:call|phone|fone|kall)\\s+" + CALL_DO + "$", "call this number"},
+            {"^(.+?)\\s+" + TO + "\\s+whatsapp\\s+(?:lo\\s+)?call\\s+" + CALL_DO + "$", "whatsapp call $1"},
+            {"^(?:speaker|loudspeaker|loud speaker)\\s+(?:lo|mode lo)\\s+(.+?)\\s+" + TO + "\\s+(?:call|phone|fone|kall)\\s+" + CALL_DO + "$", "call $1"},
+            {"^(.+?)\\s+" + TO + "\\s+(?:oka\\s+)?(?:call|phone|fone|kall)(?:\\s+" + CALL_DO + ")?$", "call $1"},
             {"^(.+?)\\s+" + TO + "\\s+(?:call|phone|fone|kall)\\s+" + DO + "\\s+(?:speaker|loudspeaker|loud speaker)\\s+(?:lo|mode lo|lo petti)$", "call $1"},
             // "suresh ki ok ani reply pampu": the words are "ok"
             {"^(?!\\d)([a-z]+(?:\\s+[a-z]+)?)\\s+" + TO + "\\s+(.+?)\\s+ani\\s+(?:reply|javabu|jawab)\\s+(?:ivvu|ivvandi|" + SEND_ONLY + "|" + DO + ")$", "send message to $1 saying $2"},
