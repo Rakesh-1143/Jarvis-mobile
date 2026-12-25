@@ -26,18 +26,21 @@ public class TestHooksTest {
         assertEquals("Tap Send, Boss?", got.get(0));
     }
 
-    /** The scripted screen-agent AI is for phone tests only: no app code may ever set it (it would skip the real AI). */
-    @Test public void noAppCodeSetsTheScriptedAi() throws java.io.IOException {
+    /**
+     * The scripted screen-agent AI and the pictures of key boxes are for phone tests only: no app code may ever set them
+     * (one would skip the real AI, the other would let screenshots show an AI key).
+     */
+    @Test public void noAppCodeSetsTheTestSwitches() throws java.io.IOException {
         java.io.File dir = new java.io.File("src/main/java/com/growthos/jarvis");
         java.io.File[] files = dir.listFiles((d, n) -> n.endsWith(".java"));
         org.junit.Assert.assertNotNull("run from android/app", files);
-        java.util.regex.Pattern set = java.util.regex.Pattern.compile("agentAi\\s*=[^=]");
+        java.util.regex.Pattern set = java.util.regex.Pattern.compile("(?:agentAi|pictures)\\s*=[^=]");
         List<String> bad = new ArrayList<>();
         for (java.io.File f : files) {
             String src = new String(java.nio.file.Files.readAllBytes(f.toPath()), java.nio.charset.StandardCharsets.UTF_8);
             if (set.matcher(src).find()) bad.add(f.getName());
         }
-        assertEquals("app code sets TestHooks.agentAi: " + bad, 0, bad.size());
+        assertEquals("app code sets a TestHooks switch: " + bad, 0, bad.size());
         assertFalse(TestHooks.agentAi != null);
     }
 
