@@ -38,7 +38,7 @@ final class GeminiClient {
             + "Never claim you did an action on the phone.";
 
     static final String KEY_ENC = "gemini_key_enc";
-    private static final String KS_ALIAS = "kalki_gemini_key";
+    private static final KeySafe SAFE = new KeySafe("kalki_gemini_key");
     private static volatile String cachedKey;
 
     /**
@@ -50,7 +50,7 @@ final class GeminiClient {
         key = key.trim();
         if (key.isEmpty() || key.equals(getKey(c))) return;
         SharedPreferences p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-        String enc = sealed(key);
+        String enc = SAFE.sealed(key);
         if (enc != null) p.edit().putString(KEY_ENC, enc).remove(KEY).apply();
         else p.edit().remove(KEY_ENC).remove(KEY).apply(); // no old key either: it would come back after a restart
         cachedKey = key;
@@ -85,14 +85,14 @@ final class GeminiClient {
 
     /** Each service's own key is kept too (encrypted), so switching back to a service needs no new paste. */
     static void rememberKeyFor(Context c, AiProvider p, String key) {
-        try { c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_ENC + "_" + p.name(), encrypt(key.trim())).apply(); }
+        try { c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_ENC + "_" + p.name(), SAFE.encrypt(key.trim())).apply(); }
         catch (Exception e) { ErrorLog.ignored("GeminiClient.rememberKeyFor", e); } // not kept: the owner pastes it again next time
     }
 
     /** The key saved earlier for this service, or "". */
     static String keyFor(Context c, AiProvider p) {
         String enc = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_ENC + "_" + p.name(), "");
-        try { return enc.isEmpty() ? "" : decrypt(enc); } catch (Exception e) { return ""; }
+        try { return enc.isEmpty() ? "" : SAFE.decrypt(enc); } catch (Exception e) { return ""; }
     }
 
     /** True when a key is saved for this service (nothing is decrypted). */
@@ -146,10 +146,10 @@ final class GeminiClient {
         String enc = p.getString(KEY_ENC, "");
         k = p.getString(KEY, ""); // written by an older Jarvis, and newer than an encrypted key beside it
         if (!k.isEmpty()) {
-            String now = sealed(k);
+            String now = SAFE.sealed(k);
             if (now != null) p.edit().putString(KEY_ENC, now).remove(KEY).apply();
         } else if (!enc.isEmpty()) {
-            try { k = decrypt(enc); } catch (Exception e) { k = ""; }
+            try { k = SAFE.decrypt(enc); } catch (Exception e) { k = ""; }
         }
         cachedKey = k;
         return k;
@@ -158,46 +158,6 @@ final class GeminiClient {
     static boolean hasKey(Context c) { return !getKey(c).isEmpty(); }
 
     static boolean keyEncrypted(Context c) { return !c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_ENC, "").isEmpty(); }
-
-    private static javax.crypto.SecretKey keystoreKey() throws Exception {
-        java.security.KeyStore ks = java.security.KeyStore.getInstance("AndroidKeyStore");
-        ks.load(null);
-        if (ks.containsAlias(KS_ALIAS)) return ((java.security.KeyStore.SecretKeyEntry) ks.getEntry(KS_ALIAS, null)).getSecretKey();
-        javax.crypto.KeyGenerator g = javax.crypto.KeyGenerator.getInstance(android.security.keystore.KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore");
-        g.init(new android.security.keystore.KeyGenParameterSpec.Builder(KS_ALIAS,
-                android.security.keystore.KeyProperties.PURPOSE_ENCRYPT | android.security.keystore.KeyProperties.PURPOSE_DECRYPT)
-                .setBlockModes(android.security.keystore.KeyProperties.BLOCK_MODE_GCM)
-                .setEncryptionPaddings(android.security.keystore.KeyProperties.ENCRYPTION_PADDING_NONE)
-                .setKeySize(256).build());
-        return g.generateKey();
-    }
-
-    /** The text encrypted, or null when this phone can't. A Keystore key that broke (a system update can do that) is replaced once. */
-    private static String sealed(String plain) {
-        try { return encrypt(plain); }
-        catch (java.security.UnrecoverableEntryException | android.security.keystore.KeyPermanentlyInvalidatedException broken) {
-            try {
-                java.security.KeyStore ks = java.security.KeyStore.getInstance("AndroidKeyStore");
-                ks.load(null);
-                ks.deleteEntry(KS_ALIAS);
-                return encrypt(plain);
-            } catch (Exception ex) { ErrorLog.ignored("GeminiClient.sealed", ex); return null; }
-        } catch (Exception ex) { ErrorLog.ignored("GeminiClient.sealed", ex); return null; }
-    }
-
-    private static String encrypt(String plain) throws Exception {
-        javax.crypto.Cipher ci = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
-        ci.init(javax.crypto.Cipher.ENCRYPT_MODE, keystoreKey());
-        byte[] ct = ci.doFinal(plain.getBytes(StandardCharsets.UTF_8));
-        return android.util.Base64.encodeToString(ci.getIV(), android.util.Base64.NO_WRAP) + ":" + android.util.Base64.encodeToString(ct, android.util.Base64.NO_WRAP);
-    }
-
-    private static String decrypt(String enc) throws Exception {
-        String[] parts = enc.split(":", 2);
-        javax.crypto.Cipher ci = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
-        ci.init(javax.crypto.Cipher.DECRYPT_MODE, keystoreKey(), new javax.crypto.spec.GCMParameterSpec(128, android.util.Base64.decode(parts[0], android.util.Base64.NO_WRAP)));
-        return new String(ci.doFinal(android.util.Base64.decode(parts[1], android.util.Base64.NO_WRAP)), StandardCharsets.UTF_8);
-    }
 
     /** Index in MODELS of the last model that answered; tried first next time (saves a slow failed call). */
     private static volatile int preferred = 0;
