@@ -195,6 +195,10 @@ final class PeopleActions {
         String pkg = Contacts.whatsappPackage(s);
         if (pkg == null) { s.remember(heard, "WhatsApp not installed: SMS instead"); s.phoneJobs.sms(heard, c.target, c.message); return; }
         if (!Contacts.allowed(s)) { s.remember(heard, "contacts permission needed"); s.say("Boss, please allow contacts under Basics to get started in Jarvis setup.", s::endInteraction); return; }
+        if (noOneNamed(c.target)) { // "video call pettu", "make a video call"
+            askWho("video".equals(c.message) ? "Who should I video call, Boss?" : "Who should I call on WhatsApp, Boss?", heard, name -> whatsappCall(heard + " " + name, new VoiceCommand(c.type, name, c.message)));
+            return;
+        }
         List<AppMatcher.App> people = Contacts.withNumbers(s);
         if (askWhich(heard, c.target, people, "Okay Boss, not calling.", x -> whatsappCall(heard, new VoiceCommand(c.type, x.label, c.message)))) return;
         AppMatcher.App p = AppMatcher.matchName(c.target, people);
@@ -220,18 +224,20 @@ final class PeopleActions {
     /** "call Ravi" or "call 98765 43210": confirms by voice, then calls (or opens the dialer without the permission). */
     /** "call karo", "make a call", "call someone": no person was named, so Jarvis asks who. */
     static boolean noOneNamed(String who) {
-        return who == null || who.trim().matches("(?i)(?:|call|calls|a call|someone|somebody|anyone|anybody|likho|likh do|bhejo|bhej do|pampu|karo|kar do|kardo|lagao|laga do|lagado|cheyi|cheyyi|chey|cheyandi|do|please|now|abhi)");
+        return who == null || who.trim().matches("(?i)(?:|call|calls|a call|someone|somebody|anyone|anybody|likho|likh do|bhejo|bhej do|pampu|karo|kar do|kardo|lagao|laga do|lagado|milao|mila do|kar|kariye|karna|karna hai|cheyi|cheyyi|chey|cheyandi|cheyyandi|cheyali|cheyyali|" + Spoken.PETTU + "|do|please|now|abhi)");
+    }
+
+    /** Asks who to call and goes on with the name said; "no", "cancel" or nothing said ends it. */
+    private void askWho(String question, String heard, java.util.function.Consumer<String> then) {
+        s.say(question, () -> s.listen(r -> {
+            String name = r.isEmpty() || r.get(0) == null ? "" : r.get(0).trim().replaceFirst("(?i)^(?:(?:video\\s+)?call|to)\\s+", "").replaceFirst("(?i)\\s+(?:ko|ki|ku)(?:\\s+(?:video\\s+)?(?:call|phone)\\s+(?:karo|cheyi|cheyyi|lagao|" + Spoken.PETTU + "))?$", "").trim();
+            if (noOneNamed(name) || VoiceCommand.isNo(name) || VoiceCommand.parse(name).type == VoiceCommand.Type.CANCEL) { s.remember(heard, "call cancelled"); s.say("Okay Boss, not calling.", s::endInteraction); return; }
+            then.accept(name);
+        }));
     }
 
     void callSomeone(String heard, String who) {
-        if (noOneNamed(who)) {
-            s.say("Who should I call, Boss?", () -> s.listen(r -> {
-                String name = r.isEmpty() || r.get(0) == null ? "" : r.get(0).trim().replaceFirst("(?i)^(?:call|to)\\s+", "").replaceFirst("(?i)\\s+(?:ko|ki|ku)(?:\\s+(?:call|phone)\\s+(?:karo|cheyi|lagao))?$", "").trim();
-                if (noOneNamed(name) || VoiceCommand.isNo(name) || VoiceCommand.parse(name).type == VoiceCommand.Type.CANCEL) { s.remember(heard, "call cancelled"); s.say("Okay Boss, not calling.", s::endInteraction); return; }
-                callSomeone(heard + " " + name, name);
-            }));
-            return;
-        }
+        if (noOneNamed(who)) { askWho("Who should I call, Boss?", heard, name -> callSomeone(heard + " " + name, name)); return; }
         // "98765 43210", or said in words: "nine eight seven six five, double four three two one".
         String spoken = SpokenNumbers.phone(who);
         String name;

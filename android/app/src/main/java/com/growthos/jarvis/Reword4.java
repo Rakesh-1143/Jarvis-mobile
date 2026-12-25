@@ -35,8 +35,8 @@ final class Reword4 {
     private static final String NUM = "(?:\\d{1,2}(?:[:.]\\d{2}|\\s\\d{2})?(?:\\s?[ap]m)?|\\d{1,4})";
     private static final String UNIT = "(?:minutes?|mins?|hours?|hrs?|seconds?|secs?|percent|baje|o'?clock)";
     private static final Pattern FIX_NUM = Pattern.compile("\\b(" + NUM + ")(\\s+" + UNIT + ")?\\s+" + TAKE_BACK + "\\s+(?:it\\s+|to\\s+|for\\s+|at\\s+)?(" + NUM + ")(\\s+" + UNIT + ")?\\b");
-    /** "call papa sorry call mummy", "call rahul no priya": the second name. */
-    private static final Pattern FIX_CALL = Pattern.compile("^((?:video\\s+)?call)\\s+([a-z]+(?:\\s+[a-z]+)?)\\s+" + TAKE_BACK + "\\s+(?:(?:video\\s+)?call\\s+)?([a-z]+(?:\\s+[a-z]+)?)((?:\\s+on\\s+(?:whatsapp|speaker))?)$");
+    /** "call papa sorry call mummy", "call rahul no priya": the second name. Not "call lag nahi raha" (the call isn't going through). */
+    private static final Pattern FIX_CALL = Pattern.compile("^(?!.*\\bnahin?\\s+(?:raha|rahi|rahe|ho|lag|aa|mil|ja)\\b)((?:video\\s+)?call)\\s+([a-z]+(?:\\s+[a-z]+)?)\\s+" + TAKE_BACK + "\\s+(?:(?:video\\s+)?call\\s+)?([a-z]+(?:\\s+[a-z]+)?)((?:\\s+on\\s+(?:whatsapp|speaker))?)$");
 
     /** Commands with a time, amount or person that a correction can change (never a message: its words are the owner's). */
     private static final Set<VoiceCommand.Type> CORRECTABLE = EnumSet.of(VoiceCommand.Type.UNKNOWN, VoiceCommand.Type.ALARM, VoiceCommand.Type.TIMER,
