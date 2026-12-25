@@ -36,7 +36,7 @@ final class AiSetupDialogs {
         if (cur.isEmpty()) cur = p.defaultModel();
         if (p.models.length == 0) { typeModel(a, p, cur, then); return; }
         String[] items = new String[p.models.length + 1];
-        for (int i = 0; i < p.models.length; i++) items[i] = (p.models[i].equals(cur) ? "✓ " : "") + p.models[i] + (i == 0 ? "  (recommended)" : "");
+        for (int i = 0; i < p.models.length; i++) items[i] = (p.models[i].equals(cur) ? "✓ " : "") + p.models[i] + (i == 0 ? "  (recommended)" : p == AiProvider.OPENROUTER && !AiProvider.free(p, p.models[i]) ? "  (needs credit)" : "");
         items[p.models.length] = "Type another model name…";
         final String current = cur;
         new AlertDialog.Builder(a).setTitle(p.label + " model")
@@ -89,6 +89,7 @@ final class AiSetupDialogs {
         String where = p == AiProvider.CUSTOM && newBase != null ? newBase : p == AiProvider.CUSTOM ? a.getSharedPreferences(GeminiClient.PREFS, Activity.MODE_PRIVATE).getString(AiProvider.PREF_BASE, "") : p.baseUrl;
         new AlertDialog.Builder(a).setTitle("Your " + p.label + " key")
                 .setMessage("Get a key: " + p.keyWhere + "\n\nThe key stays on this phone, encrypted, and is sent only to " + AiProvider.keyHosts(p, hostOf(where)) + "."
+                        + (keyNote(p).isEmpty() ? "" : "\n\n" + keyNote(p))
                         + (canKeep ? "\n\nLeave empty to use your saved " + p.label + " key (…" + tail(saved) + ")." : ""))
                 .setView(box)
                 .setPositiveButton("Save", (d, w) -> {
@@ -105,6 +106,12 @@ final class AiSetupDialogs {
                     done.run();
                 })
                 .setNegativeButton("Cancel", null).show();
+    }
+
+    /** What a free key gives and costs, said before it is saved; "" for a service with nothing to add. */
+    static String keyNote(AiProvider p) {
+        return p != AiProvider.OPENROUTER ? "" : "A free key gives 50 requests a day, 20 a minute (1,000 a day after you buy $10 of credit). A question uses one or two, a job on the screen "
+                + "one for each step. The companies running the free models may keep what Jarvis sends them, your screen included, to improve their AI.";
     }
 
     /** Services other than the one in use that have their own saved key (nothing is decrypted). */

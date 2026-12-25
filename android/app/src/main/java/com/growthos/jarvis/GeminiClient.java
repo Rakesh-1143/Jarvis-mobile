@@ -236,7 +236,7 @@ final class GeminiClient {
 
     // ---- Reliable calls: retries, free-tier limits, clear reasons ----
 
-    enum Problem { NONE, NO_KEY, OFFLINE, BAD_KEY, RATE_LIMIT, DAILY_LIMIT, BUSY, TIMEOUT, NO_MODEL, EMPTY, NO_CREDIT }
+    enum Problem { NONE, NO_KEY, OFFLINE, BAD_KEY, RATE_LIMIT, DAILY_LIMIT, BUSY, TIMEOUT, NO_MODEL, EMPTY, NO_CREDIT, PRIVACY }
 
     /** Why the last Gemini call failed (NONE after a good answer). */
     static volatile Problem lastProblem = Problem.NONE;
@@ -336,12 +336,13 @@ final class GeminiClient {
             case NO_KEY: return problemText(p, AiProvider.GEMINI);
             case OFFLINE: return "Boss, internet is unavailable.";
             case BAD_KEY: return "Boss, your " + ai + " key isn't working: it was refused. Check it in Jarvis setup under AI service and key.";
-            case RATE_LIMIT: return "Boss, " + ai + " is getting too many requests from your key. Try again in a minute.";
+            case RATE_LIMIT: return "Boss, " + ai + " has too many requests right now. Try again in a minute.";
             case DAILY_LIMIT: return "Boss, your " + ai + " limit for today is used up. Try again tomorrow, or paste another key.";
             case TIMEOUT: return "Boss, " + ai + " is too slow right now.";
             case NO_MODEL: return "Boss, " + ai + " doesn't have the model picked in Jarvis setup. Pick another model there.";
             case EMPTY: return "Boss, " + ai + " gave no answer.";
-            case NO_CREDIT: return "Boss, your " + ai + " key isn't working: the account is out of credit. Add credit, or check it in Jarvis setup under AI service and key.";
+            case NO_CREDIT: return "Boss, your " + ai + " key isn't working: the account is out of credit. Add credit, " + (ai.equals("OpenRouter") ? "pick a free model, " : "") + "or check it in Jarvis setup under AI service and key.";
+            case PRIVACY: return "Boss, your " + ai + " privacy settings block this model. Open openrouter.ai/settings/privacy and turn on the free endpoints that may train on inputs, which means on what you ask.";
             default: return "Boss, I couldn't reach " + ai + " right now.";
         }
     }
@@ -883,8 +884,8 @@ final class GeminiClient {
         }
     }
 
-    /** How a streamed call went: words arrived (got), the HTTP code (-1 failed, -2 too slow) and the model asked. */
-    static final class Streamed { boolean got; int code = -1; String model; }
+    /** How a streamed call went: words arrived (got), the HTTP code (-1 failed, -2 too slow), the model asked and the error text. */
+    static final class Streamed { boolean got; int code = -1; String model, error = ""; }
 
     /**
      * One streamed request. A refused one (free limit full, unknown model, thinking setting) is read to the end, so

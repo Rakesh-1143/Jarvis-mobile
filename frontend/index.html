@@ -157,14 +157,15 @@
         <a class="api-key-link" href="../desktop-agent/README.md" target="_blank" rel="noopener noreferrer">Desktop agent setup and safety details ↗</a>
       </section>
       <section id="gemini-api-settings" class="api-key-settings" aria-labelledby="gemini-key-title">
-        <div class="api-key-heading"><strong id="gemini-key-title">AI key (bring your own)</strong><small>Gemini or Claude · required for AI replies</small></div>
-        <label class="api-key-label" for="gemini-api-key">Gemini (AIza…) or Claude (sk-ant-…) API key</label>
-        <input id="gemini-api-key" class="api-key-input" type="password" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="220" aria-describedby="gemini-key-privacy gemini-key-status" placeholder="Paste your Gemini or Claude API key">
-        <p id="gemini-key-privacy" class="api-key-help">Saved only in this browser or device. When you ask KALKI for an AI reply, the key is sent directly from this page to Google’s Gemini API or Anthropic’s Claude API over HTTPS. You pay your AI provider directly (Gemini has a free tier). It is not stored on KALKI’s server. Anyone with access to this browser profile may be able to access browser-local data.</p>
+        <div class="api-key-heading"><strong id="gemini-key-title">AI key (bring your own)</strong><small>Gemini, Claude or OpenRouter · required for AI replies</small></div>
+        <label class="api-key-label" for="gemini-api-key">Gemini (AIza…), Claude (sk-ant-…) or OpenRouter (sk-or-…) API key</label>
+        <input id="gemini-api-key" class="api-key-input" type="password" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="220" aria-describedby="gemini-key-privacy gemini-key-status" placeholder="Paste your AI key">
+        <p id="gemini-key-privacy" class="api-key-help">Saved only in this browser or device. When you ask KALKI for an AI reply, the key is sent directly from this page to Google’s Gemini API, Anthropic’s Claude API or OpenRouter over HTTPS. You pay your AI provider directly (Gemini has a free tier). OpenRouter is asked for free models only: 50 requests a day, and the companies running them may keep what you send to improve their AI. It is not stored on KALKI’s server. Anyone with access to this browser profile may be able to access browser-local data.</p>
         <p id="gemini-key-status" class="api-key-status" role="status" aria-live="polite">No key saved on this device.</p>
         <div class="api-key-actions"><button id="save-api-key" type="button" class="api-key-save">Save key on this device</button><button id="test-api-key" type="button" class="api-key-clear">Test key</button><button id="clear-api-key" type="button" class="api-key-clear">Clear saved key</button></div>
         <a class="api-key-link" href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer">Get a free Gemini API key from Google AI Studio ↗</a>
         <a class="api-key-link" href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener noreferrer">Get a Claude API key from the Anthropic console ↗</a>
+        <a class="api-key-link" href="https://openrouter.ai/keys" target="_blank" rel="noopener noreferrer">Get a free OpenRouter key ↗</a>
       </section>
       <div id="tools-panel-host"></div>
     </section>
@@ -176,11 +177,11 @@
   <script src="automation.js?v=automation-2"></script>
   <script src="backend-fetch.js?v=1"></script>
   <script src="personal-connectors.js?v=tg-notion-4"></script>
-  <script src="gemini-chat.js?v=byok-claude-4"></script>
+  <script src="gemini-chat.js?v=byok-claude-5"></script>
   <script src="command-router.js?v=router-7"></script>
   <script src="desktop-link.js?v=pairing-3"></script>
-  <script src="script.js?v=byok-claude-7"></script>
-  <script src="kalki-extras.js?v=3"></script>
+  <script src="script.js?v=byok-claude-8"></script>
+  <script src="kalki-extras.js?v=4"></script>
   <script src="share-attach.js?v=2"></script>
   <script src="creator-agent.js?v=1"></script>
   <script>

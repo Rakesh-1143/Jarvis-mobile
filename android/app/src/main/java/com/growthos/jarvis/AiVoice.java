@@ -107,9 +107,21 @@ final class AiVoice {
     }
 
     private static String modelIn(AiProvider p, String n) {
-        for (String m : p.models) if (norm(m).equals(n) || norm(m.substring(m.lastIndexOf('/') + 1)).equals(n)) return m;
+        for (String m : p.models) {
+            String said = norm(spoken(m));
+            if (norm(m).equals(n) || said.equals(n) || said.equals(n + "model")) return m; // "change the model to any free model": "model" isn't part of the name
+        }
         return null;
     }
+
+    /** A model's name as it is said: without OpenRouter's "vendor/" and ":free" ("nvidia/nemotron-3.5-super-vl:free"). */
+    static String spoken(String model) {
+        if (AiProvider.ANY_FREE.equals(model)) return "any free model";
+        return model == null ? "" : model.substring(model.lastIndexOf('/') + 1).replaceFirst(":free$", "");
+    }
+
+    /** "model gemini-3.6-flash", or "any free model". */
+    private static String named(String model) { return AiProvider.ANY_FREE.equals(model) ? spoken(model) : "model " + spoken(model); }
 
     // ---- What to do and say ----
 
@@ -131,7 +143,7 @@ final class AiVoice {
         if (w.startsWith("use:")) {
             AiProvider p = AiProvider.byId(w.substring(4));
             if (p == null) return new Plan("Boss, I don't know that AI.", null, null);
-            if (p == current) return new Plan("I'm already using your " + p.label + " key, Boss, model " + models.get(p) + ".", null, null);
+            if (p == current) return new Plan("I'm already using your " + p.label + " key, Boss, " + named(models.get(p)) + ".", null, null);
             if (!saved.contains(p)) return new Plan(noKeyWords(p), null, null);
             return new Plan(switchedWords(p, models.get(p)), p, null);
         }
@@ -141,7 +153,7 @@ final class AiVoice {
             if (hit == null) return new Plan("Boss, I don't know a model called " + spoken + ". Pick one in setup under AI service and key.", null, null);
             AiProvider p = (AiProvider) hit[0];
             String model = (String) hit[1];
-            if (p == current) return new Plan("Done, Boss. Using model " + model + " with your " + p.label + " key.", p, model);
+            if (p == current) return new Plan("Done, Boss. Using " + named(model) + " with your " + p.label + " key.", p, model);
             if (!saved.contains(p)) return new Plan(noKeyWords(p), null, null);
             return new Plan(switchedWords(p, model), p, model);
         }
@@ -150,7 +162,7 @@ final class AiVoice {
 
     static String usingWords(AiProvider p, String model) {
         return p == null ? "You haven't saved an AI key yet, Boss. Add one in setup under AI service and key."
-                : "I'm using your " + p.label + " key, model " + model + ".";
+                : "I'm using your " + p.label + " key, " + named(model) + ".";
     }
 
     private static String others(AiProvider current, List<AiProvider> saved) {
@@ -161,7 +173,7 @@ final class AiVoice {
         return " You also have " + list + (names.size() == 1 ? " key" : " keys") + " saved.";
     }
 
-    static String switchedWords(AiProvider p, String model) { return "Switched to " + p.label + ", using your " + p.label + " key, model " + model + "."; }
+    static String switchedWords(AiProvider p, String model) { return "Switched to " + p.label + ", using your " + p.label + " key, " + named(model) + "."; }
 
     static String noKeyWords(AiProvider p) { return "You haven't saved " + article(p.label) + " " + p.label + " key yet, Boss. Add it in setup under AI service and key."; }
 
@@ -196,6 +208,7 @@ final class AiVoice {
             case RATE_LIMIT: return "too many requests right now";
             case DAILY_LIMIT: return "today's limit is used up";
             case NO_MODEL: return "the picked model isn't available";
+            case PRIVACY: return "your privacy settings there block the picked model";
             default: return "it didn't answer";
         }
     }
@@ -203,7 +216,7 @@ final class AiVoice {
     /** True when another saved key is worth trying once: the key itself or its limits failed, not the internet. */
     static boolean tryOther(GeminiClient.Problem p) {
         return p == GeminiClient.Problem.BAD_KEY || p == GeminiClient.Problem.NO_CREDIT || p == GeminiClient.Problem.RATE_LIMIT
-                || p == GeminiClient.Problem.DAILY_LIMIT || p == GeminiClient.Problem.NO_MODEL;
+                || p == GeminiClient.Problem.DAILY_LIMIT || p == GeminiClient.Problem.NO_MODEL || p == GeminiClient.Problem.PRIVACY;
     }
 
     /** The saved key to try when this one failed (never an own address), or null. */

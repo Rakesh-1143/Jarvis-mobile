@@ -1,5 +1,5 @@
 // KALKI Creator Agent: prepares a short-video plan (hook + script, metadata, assets, thumbnail) in the chosen language.
-// With an AI key saved (Gemini or Claude) the cards are written by the AI; otherwise, or if that fails, a template is used.
+// With an AI key saved (Gemini, Claude or OpenRouter) the cards are written by the AI; otherwise, or if that fails, a template is used.
 // Nothing is rendered, uploaded or published. "Download plan" saves the cards as a Markdown file on this device.
 (() => {
   const panel = document.getElementById('creator-agent-panel');
