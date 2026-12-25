@@ -26,8 +26,8 @@ The WhatsApp provider is intentionally an adapter (`WPP_BRIDGE_URL`). It can be 
 
 Routes:
 
-- `GET /api/whatsapp/bridge/status` (safe status; no secrets)
-- `GET /api/whatsapp/bridge/health` (read-only placeholder; never contacts WhatsApp)
+- `GET /api/whatsapp/bridge/status` (whether the bridge is on; chat names, rules and reply texts only with the server token)
+- `GET /api/whatsapp/bridge/health` (read-only placeholder; never contacts WhatsApp; only a check with the server token is written to the audit log)
 - Admin-protected POST routes for `/pair`, `/configure`, `/controls`, `/allowlist`, `/rules`, `/intake`; admin-protected `GET /audit`
 
 No real WhatsApp message is sent or read by this scaffold. End-to-end automation must not be claimed until a dedicated bridge is deployed, paired, read-only health verified, and the user explicitly enables a scoped rule. Unofficial WhatsApp Web bridges can violate terms, expose message metadata/session data, and create account-ban or privacy risk; review those risks before deployment. The official WhatsApp Business Cloud API is the safer alternative, subject to Meta app review, webhooks, template/recipient policy, and Business account requirements.

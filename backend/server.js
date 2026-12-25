@@ -164,7 +164,8 @@ const OWNER_ONLY_MESSAGE = 'Your Gmail, Calendar and Drive are private. Add your
 const clientError=(message,status)=>Object.assign(new Error(message),{status});
 // Every route expects a JSON object; null, arrays, numbers and strings are refused with 400.
 // A too-large body is drained and dropped (not kept), so the 413 answer still reaches the caller.
-function readBody(req) { return new Promise((resolve,reject)=>{ let data='', tooBig=false; req.on('data',c=>{if(tooBig)return;data+=c;if(data.length>262144){tooBig=true;data='';reject(clientError('Request body too large',413));}}); req.on('end',()=>{if(tooBig)return;let value;try{value=data?JSON.parse(data):{};}catch{return reject(clientError('Invalid JSON',400));} if(!value||typeof value!=='object'||Array.isArray(value)) return reject(clientError('Send a JSON object',400)); resolve(value);}); req.on('error',reject); }); }
+// setEncoding: a Telugu or Hindi letter split across two network packets stays whole (joining raw pieces broke it).
+function readBody(req) { return new Promise((resolve,reject)=>{ let data='', tooBig=false; req.setEncoding('utf8'); req.on('data',c=>{if(tooBig)return;data+=c;if(data.length>262144){tooBig=true;data='';reject(clientError('Request body too large',413));}}); req.on('end',()=>{if(tooBig)return;let value;try{value=data?JSON.parse(data):{};}catch{return reject(clientError('Invalid JSON',400));} if(!value||typeof value!=='object'||Array.isArray(value)) return reject(clientError('Send a JSON object',400)); resolve(value);}); req.on('error',reject); }); }
 // Admin dashboard, beta access, billing status and WhatsApp policy routes (backend/admin-routes.js).
 const ADMIN = createAdminRoutes({
   authorized, isOwner, json, readBody,
@@ -332,7 +333,11 @@ async function routeCommandText(body, { personalKey = '', isOwner: ownerFn = () 
 }
 // At most RATE_LIMIT_PER_MINUTE (default 60, backend/rate-limiter.js) requests a minute per address on each of these route groups.
 const RATE_LIMIT=createRateLimiter({limit:limitFromEnv()});
-function rateLimitGroup(pathname) {
+// Beta requests are saved for the admin to approve, so an address may make only a few an hour: one person can't fill the list.
+const BETA_LIMIT=createRateLimiter({limit:5,windowMs:60*60*1000});
+const inWords=(seconds)=>seconds>120?`${Math.ceil(seconds/60)} minutes`:`${seconds} seconds`;
+function rateLimitGroup(pathname,method) {
+  if(pathname==='/api/beta/access'&&method==='POST') return 'beta';
   if(pathname==='/api/command') return 'command';
   if(pathname.startsWith('/api/interaction/')) return 'interaction';
   if(pathname==='/api/intelligence/plan') return 'plan';
@@ -347,12 +352,12 @@ async function handleRequest(req,res) {
   if(req.method==='OPTIONS') return json(res,204,{});
   const url=new URL(req.url,`http://${req.headers.host}`);
   const presentsSecret=Boolean(req.headers.authorization||req.headers['x-jarvis-key'])||url.pathname==='/api/access/activate';
-  // The right server token or personal key is never blocked; only wrong guesses are.
+  // While an address is blocked the right key is refused too, so the answer can't tell a guesser which key was right.
   if(presentsSecret&&AUTH_GUARD.blocked(req)) return json(res,429,{ok:false,message:'Too many wrong keys from this address. Try again in 15 minutes.'});
-  const limitGroup=rateLimitGroup(url.pathname);
+  const limitGroup=rateLimitGroup(url.pathname,req.method);
   if(limitGroup) {
-    const verdict=RATE_LIMIT.take(req,limitGroup);
-    if(!verdict.allowed) { res.setHeader('Retry-After',String(verdict.retryAfterSeconds)); return json(res,429,{ok:false,rateLimited:true,retryAfterSeconds:verdict.retryAfterSeconds,message:`Too many requests from this address. Try again in ${verdict.retryAfterSeconds} seconds.`}); }
+    const verdict=(limitGroup==='beta'?BETA_LIMIT:RATE_LIMIT).take(req,limitGroup);
+    if(!verdict.allowed) { res.setHeader('Retry-After',String(verdict.retryAfterSeconds)); return json(res,429,{ok:false,rateLimited:true,retryAfterSeconds:verdict.retryAfterSeconds,message:`Too many requests from this address. Try again in ${inWords(verdict.retryAfterSeconds)}.`}); }
   }
   try {
     if(req.method==='GET'&&url.pathname==='/api/health') return json(res,200,{ok:true,service:'jarvis-backend',version:VERSION,...RELIABILITY.uptime(),keepAlive:keepAliveStatus(),explicitActionsOnly:true,backgroundReplies:false,whatsappBridge:Boolean(WPP_BRIDGE_URL&&WPP_BRIDGE_TOKEN),googleOAuth:googleConfigured(),skills:Object.keys(SKILLS),everydayTools:Object.keys(TOOL_REGISTRY)});

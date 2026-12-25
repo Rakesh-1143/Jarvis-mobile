@@ -1,5 +1,6 @@
 'use strict';
-// Key guessing is slowed down per address, activation keys work once, and short personal keys are refused.
+// Key guessing is slowed down per visitor (never per shared proxy address), activation keys work once, and short
+// personal keys are refused.
 const assert = require('node:assert/strict');
 const { createAuthGuard, clientIp } = require('../backend/auth-guard');
 const { startServer } = require('./helpers/start-server.cjs');
@@ -27,6 +28,19 @@ const KEY = 'k'.repeat(32);
   assert.equal(clientIp(req('10.0.0.1', '6.6.6.6, 9.9.9.9'), true), '9.9.9.9', 'behind the proxy a faked first entry is ignored');
   assert.equal(clientIp(req('10.0.0.1', '9.9.9.9'), false), '10.0.0.1', 'without a trusted proxy the header is ignored');
   assert.equal(clientIp(req('10.0.0.1'), true), '10.0.0.1');
+
+  // On Render the last X-Forwarded-For entry is Cloudflare's address, shared by many people; the visitor is in CF-Connecting-IP.
+  const EDGE = '104.22.17.40';
+  const render = (visitor) => ({ headers: { 'x-forwarded-for': `${visitor}, ${EDGE}`, 'cf-connecting-ip': visitor }, socket: { remoteAddress: '10.21.157.68' } });
+  assert.equal(clientIp(render('49.37.1.1'), true, true), '49.37.1.1');
+  assert.equal(clientIp({ headers: { 'cf-connecting-ip': 'nonsense', 'x-forwarded-for': '9.9.9.9' } }, true, true), '9.9.9.9', 'not an address: ignored');
+  assert.equal(clientIp(render('49.37.1.1'), true, false), EDGE, 'on another host nobody checks CF-Connecting-IP, so it is not trusted');
+  assert.equal(clientIp(render('49.37.1.1'), false, true), '10.21.157.68');
+  // One home or phone holds a whole IPv6 /64, so its addresses count as one guesser.
+  const v6 = createAuthGuard({ maxFailures: 2, now: () => 0 });
+  v6.fail(req('2001:db8:1:2::a'), 'a'); v6.fail(req('2001:db8:1:2::b'), 'b');
+  assert.equal(v6.blocked(req('2001:db8:1:2::c')), true);
+  assert.equal(v6.blocked(req('2001:db8:1:3::c')), false);
 
   // Short personal keys are not accepted.
   process.env.JARVIS_PERSONAL_KEY = 'short-key';
@@ -73,6 +87,22 @@ const KEY = 'k'.repeat(32);
     assert.equal((await post('/api/command', { text: 'what is the time' })).status, 200);
   } finally {
     await srv.stop();
+  }
+
+  // Two visitors behind one Cloudflare address: a stranger's wrong keys and requests never touch the owner.
+  const live = await startServer({ JARVIS_PERSONAL_KEY: KEY, RENDER: 'true', RATE_LIMIT_PER_MINUTE: '20' });
+  try {
+    const say = (visitor, text, headers = {}) => fetch(`${live.base}/api/command`, { method: 'POST', body: JSON.stringify({ text }),
+      headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': `${visitor}, ${EDGE}`, 'CF-Connecting-IP': visitor, ...headers } });
+    for (let i = 0; i < 10; i++) await say('203.0.113.9', 'show my emails', { 'X-Jarvis-Key': `guess-${i}` });
+    assert.equal((await say('203.0.113.9', 'show my emails', { 'X-Jarvis-Key': 'guess-again' })).status, 429, 'the guesser is blocked');
+    assert.equal((await say('49.37.1.1', 'show my emails', { 'X-Jarvis-Key': KEY })).status, 200, 'the owner is not');
+    let last;
+    for (let i = 0; i < 25; i++) last = await say('203.0.113.9', 'flip a coin');
+    assert.equal(last.status, 429, 'the stranger used up their own allowance');
+    assert.equal((await say('49.37.1.1', 'flip a coin')).status, 200, 'the owner still has theirs');
+  } finally {
+    await live.stop();
   }
   console.log('auth guard and activation key tests passed');
 })().catch((e) => { console.error(e); process.exit(1); });
