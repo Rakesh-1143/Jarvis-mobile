@@ -32,8 +32,13 @@ concurrency:
 
 jobs:
   phone-tests:
-    name: Virtual phone tests
+    # Two virtual phones share the work, so a pull request waits about half as long (PART in the script).
+    name: Virtual phone tests (${{ matrix.part }})
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false # when one phone finds a problem, the other one still finishes its half
+      matrix:
+        part: ${{ fromJSON(inputs.only && '["picked"]' || '["phone", "web"]') }}
     timeout-minutes: 85 # the first build of the speech libraries adds about 20
     steps:
       - name: Check out repository
@@ -85,6 +90,7 @@ jobs:
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         env:
           ONLY: ${{ inputs.only }}
+          PART: ${{ matrix.part }}
         with:
           api-level: 30
           arch: x86_64
@@ -97,6 +103,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: jarvis-phone-numbers
+          name: jarvis-phone-numbers-${{ matrix.part }}
           path: android/phone-test-output/
           if-no-files-found: ignore
