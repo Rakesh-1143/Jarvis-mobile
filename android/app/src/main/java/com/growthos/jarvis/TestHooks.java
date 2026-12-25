@@ -18,6 +18,8 @@ final class TestHooks {
      * real AI. No app code ever sets it (TestHooksTest checks).
      */
     static volatile AgentAi agentAi;
+    /** Phone tests take pictures of the AI key boxes, which screenshots can't show otherwise. No app code ever sets it either. */
+    static volatile boolean pictures;
 
     interface AgentAi { String reply(String system, String prompt); }
 
