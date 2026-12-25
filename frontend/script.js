@@ -170,7 +170,7 @@ document.addEventListener("DOMContentLoaded", () => {
     function refreshApiKeyStatus() {
         if (apiKeyInput) apiKeyInput.value = ""; // Never place a saved secret back into the visible field.
         setApiKeyStatus(getApiKey()
-            ? `${window.KalkiGemini?.aiName?.(getApiKey()) || "AI"} key saved locally · not verified yet.`
+            ? `${window.KalkiGemini?.aiName?.(getApiKey()) || "AI"} key saved locally · not verified yet.${window.KalkiGemini?.sparesText?.() || ""}`
             : "No key saved on this device.", getApiKey() ? "saved" : "");
     }
 
@@ -191,20 +191,20 @@ document.addEventListener("DOMContentLoaded", () => {
             return;
         }
         try {
-            localStorage.setItem(API_KEY_STORAGE, value);
+            window.KalkiGemini.saveKey(value); // used first from now on; the other AIs' keys stay and answer when it fails
             if (apiKeyInput) apiKeyInput.value = "";
             const [ai, company] = plausibleClaudeKey ? ["Claude", "Anthropic"] : plausibleOpenRouterKey ? ["OpenRouter", "OpenRouter"] : ["Gemini", "Google"];
-            setApiKeyStatus(`${ai} key saved locally · format looks plausible only; ${company} has not verified it.`, "saved");
+            setApiKeyStatus(`${ai} key saved locally · format looks plausible only; ${company} has not verified it.${window.KalkiGemini.sparesText()}`, "saved");
         } catch (_) {
             setApiKeyStatus("Could not save in this browser. Check device storage settings and try again.", "error");
         }
     }
 
     function clearApiKey() {
-        try { localStorage.removeItem(API_KEY_STORAGE); }
+        try { window.KalkiGemini.clearKeys(); }
         catch (_) { setApiKeyStatus("Could not clear browser-local storage.", "error"); return; }
         if (apiKeyInput) apiKeyInput.value = "";
-        setApiKeyStatus("Saved key cleared from this browser/device.");
+        setApiKeyStatus("Saved keys cleared from this browser/device.");
     }
 
     function openApiKeySettings() {

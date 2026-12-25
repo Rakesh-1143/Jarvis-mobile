@@ -303,7 +303,7 @@ final class GeminiClient {
     private static volatile long discoveredAt;
 
     /** A short spoken reason for the last failure. */
-    static String problemText() { return problemText(lastProblem, lastProvider); }
+    static String problemText() { return NextKey.withOthers(problemText(lastProblem, lastProvider)); }
 
     static String problemText(Problem p) { return problemText(p, AiProvider.GEMINI); }
 
@@ -418,13 +418,7 @@ final class GeminiClient {
         String key = getKey(c);
         if (key.isEmpty()) { lastProblem = Problem.NO_KEY; return null; }
         if (!online(c)) { lastProblem = Problem.OFFLINE; return null; }
-        AiProvider.Choice ch = AiProvider.current(c);
-        long started = android.os.SystemClock.elapsedRealtime();
-        String r = generateWith(c, key, ch, body, readMs, budgetMs, check, onWait, last);
-        if (r != null || !AiVoice.tryOther(lastProblem)) return r;
-        // The key itself failed (refused, no credit, limits): ask once with another saved key, and say so (AiVoice).
-        long left = budgetMs - (android.os.SystemClock.elapsedRealtime() - started);
-        return AiVoice.tryBackup(c, ch.provider, lastProblem, body, readMs, Math.max(8000, left), check, onWait);
+        return NextKey.ask(c, key, body, readMs, budgetMs, check, onWait, last); // the key in use, then the other saved ones
     }
 
     /** One service's attempt (its own key, sent only to its own address); see {@link #generate}. */
@@ -776,7 +770,7 @@ final class GeminiClient {
             if (st.answer != null) { Brain b = new Brain(); b.spoken = st.answer; return b; }
             // Within a budget the user will wait for (what the stream used counts toward it).
             String text = st.text != null ? st.text : generate(c, body, 20000, Math.max(8000, 24000 - (android.os.SystemClock.elapsedRealtime() - t0)), t -> parseBrain(t) != null, null,
-                    st.how != null && AgentCall.tryOtherFirst(st.how.code) && AiProvider.currentProvider(c) == AiProvider.GEMINI ? st.how.model : null);
+                    st.how != null && AgentCall.tryOtherFirst(st.how.code) ? st.how.model : null);
             if (text == null) return null;
             keep.accept(text);
             return parseBrain(text);

@@ -47,7 +47,7 @@ final class AgentCall {
                 GeminiClient.Streamed s = AiRoute.stream(c, key, body, out, jpeg == null ? STREAM_READ_MS : STREAM_READ_SHOT_MS);
                 String text = out.text();
                 if (fired[0] || (s.got && usable(text))) return text;
-                if (tryOtherFirst(s.code) && AiProvider.currentProvider(c) == AiProvider.GEMINI) last = s.model;
+                if (tryOtherFirst(s.code)) last = s.model;
                 if (!restream(attempt, s.got, s.code, text)) break;
             }
         }

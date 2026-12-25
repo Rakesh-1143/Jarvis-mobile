@@ -204,6 +204,7 @@ enum AiProvider {
         if (model.isEmpty()) model = prov.defaultModel();
         ch = new Choice(prov, model, base);
         cached = new Cached(ch, fp);
+        NextKey.startOver();
         return ch;
     }
 

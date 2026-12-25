@@ -73,7 +73,7 @@ const find = (node, cls) => node.className === cls ? node : node.children.map((c
   assert.match(index, /ArrowDown: at \+ 1, ArrowUp: at - 1, Home: 0, End: items\.length - 1/);
   assert.match(read('frontend/theme.css'), /\.side-sheet \{ visibility: hidden;[^}]*\}\n\.menu-open \.side-sheet \{ visibility: visible;/);
   // Changed scripts carry new cache tags.
-  for (const tag of ['automation.js?v=automation-2', 'desktop-link.js?v=pairing-3', 'gemini-chat.js?v=byok-claude-5', 'theme.css?v=2']) assert.ok(index.includes(tag), tag);
+  for (const tag of ['automation.js?v=automation-2', 'desktop-link.js?v=pairing-3', 'gemini-chat.js?v=byok-claude-6', 'theme.css?v=2']) assert.ok(index.includes(tag), tag);
   assert.ok(read('frontend/script.js').split('\n').length <= 921, 'script.js stays within its line budget');
   console.log('round7 web fixes tests passed');
 })().catch((e) => { console.error(e); process.exit(1); });

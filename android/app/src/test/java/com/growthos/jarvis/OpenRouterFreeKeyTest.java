@@ -31,7 +31,7 @@ import org.junit.Test;
  * plain reasons for its limits. The requests go to a pretend OpenRouter in this test: no network and no real key.
  */
 public class OpenRouterFreeKeyTest {
-    private static final String KEY = "sk-or-v1-not-a-real-key";
+    private static final String KEY = "sk-or-v1-not-a-real-key", GEMINI_KEY = "AIza-not-a-real-key";
     private static final String USUAL = AiProvider.OPENROUTER.defaultModel(), ANY = AiProvider.ANY_FREE, PAID = "x-ai/grok-4.7";
     private static final String UPSTREAM = "{\"error\":{\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"" + USUAL + " is temporarily rate-limited upstream. Please retry shortly.\"}}}";
     private static final String DAY = "{\"error\":{\"message\":\"Rate limit exceeded: free-models-per-day. Add 10 credits to unlock 1000 free model requests per day\",\"code\":429}}";
@@ -40,8 +40,9 @@ public class OpenRouterFreeKeyTest {
     private static final String NO_CREDIT = "{\"error\":{\"message\":\"Insufficient credits. Add more using https://openrouter.ai/settings/credits\",\"code\":402}}";
     private static final String MUST_THINK = "{\"error\":{\"message\":\"Reasoning is mandatory for this endpoint and cannot be disabled.\",\"code\":400}}";
 
-    // ---- The pretend OpenRouter ----
+    // ---- The pretend OpenRouter (and Gemini, which always answers) ----
 
+    private static final String GEMINI = "generativelanguage.googleapis.com";
     /** What each model answers: {HTTP code, body}; a body in plain words is sent as an answer. */
     private static final Map<String, Object[]> answers = new HashMap<>();
     private static final List<JSONObject> asked = new ArrayList<>();
@@ -49,7 +50,7 @@ public class OpenRouterFreeKeyTest {
     @BeforeClass public static void pretendOpenRouter() {
         URL.setURLStreamHandlerFactory(protocol -> !protocol.equals("https") ? null : new URLStreamHandler() {
             @Override protected URLConnection openConnection(URL u) throws IOException {
-                if (!u.toString().equals("https://openrouter.ai/api/v1/chat/completions")) throw new IOException("no network in tests: " + u.getHost());
+                if (!u.toString().equals("https://openrouter.ai/api/v1/chat/completions") && !u.getHost().equals(GEMINI)) throw new IOException("no network in tests: " + u.getHost());
                 return new Pretend(u);
             }
         });
@@ -67,8 +68,16 @@ public class OpenRouterFreeKeyTest {
         }
 
         private void answer() throws JSONException {
-            assertEquals("Bearer " + KEY, getRequestProperty("Authorization"));
+            boolean gemini = url.getHost().equals(GEMINI);
+            assertEquals("a key goes to its own service only", gemini ? null : "Bearer " + KEY, getRequestProperty("Authorization"));
+            assertEquals(gemini ? GEMINI_KEY : null, getRequestProperty("x-goog-api-key"));
             JSONObject body = new JSONObject(new String(sent.toByteArray(), StandardCharsets.UTF_8));
+            if (gemini) {
+                asked.add(body.put("model", "gemini"));
+                responseCode = 200;
+                reply = "data: " + new JSONObject().put("candidates", new JSONArray().put(new JSONObject().put("content", new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("text", "Gemini here.")))))) + "\n\n";
+                return;
+            }
             asked.add(body);
             Object[] a = answers.get(body.getString("model"));
             boolean thinks = a[1].equals(MUST_THINK) && !body.getJSONObject("reasoning").getString("effort").equals("none");
@@ -201,6 +210,31 @@ public class OpenRouterFreeKeyTest {
         assertEquals(Arrays.asList(PAID, AiProvider.PAID_BACKUP), modelsAsked());
     }
 
+    @Test public void whenOpenRouterFailsTheGeminiKeyAnswers() throws Exception {
+        AiProvider.Choice gemini = new AiProvider.Choice(AiProvider.GEMINI, "", "");
+        JSONObject question = request();
+        for (Object[] fails : new Object[][]{{429, DAY}, {429, MINUTE}, {429, UPSTREAM}, {402, NO_CREDIT}, {404, PRIVACY}, {401, "{\"error\":{\"message\":\"User not found.\",\"code\":401}}"},
+                {503, "{\"error\":{\"message\":\"overloaded\",\"code\":503}}"}}) {
+            NextKey.startOver();
+            answers.put(USUAL, fails);
+            answers.put(ANY, fails);
+            for (String first : new String[]{USUAL, "gemini"}) { // the second question goes straight to Gemini
+                LiveText out = new LiveText();
+                NextKey.stream(AiProvider.OPENROUTER, Collections.singletonList(AiProvider.GEMINI), out, 4000, (p, to, another) -> {
+                    GeminiClient.Streamed s = p == AiProvider.GEMINI ? GeminiClient.streamCall(GEMINI_KEY, question, to, 4000) : OpenAiClient.stream(picked(""), KEY, question, to, 4000);
+                    return new NextKey.Tried(s, NextKey.stuck(p == AiProvider.GEMINI ? gemini : picked(""), s));
+                });
+                assertEquals("Gemini here.", out.text());
+                List<String> m = modelsAsked();
+                assertEquals(String.valueOf(fails[1]), first, m.get(0));
+                assertEquals("gemini", m.get(m.size() - 1));
+            }
+            OpenAiClient.resting.clear();
+        }
+        NextKey.startOver();
+        AiVoice.clearNote();
+    }
+
     // ---- Reasons, said plainly ----
 
     @Test public void privacySettingsThatBlockFreeModelsAreNamed() throws Exception {
@@ -211,7 +245,9 @@ public class OpenRouterFreeKeyTest {
         assertEquals(Problem.PRIVACY, OpenAiClient.problemFor(404, "{\"error\":{\"message\":\"No endpoints available matching your guardrail restrictions and data policy\"}}"));
         assertEquals("a model that is really gone", Problem.NO_MODEL, OpenAiClient.problemFor(404, "{\"error\":{\"message\":\"No endpoints found for own/gone:free.\"}}"));
         assertTrue(GeminiClient.problemText(Problem.PRIVACY, AiProvider.OPENROUTER).contains("openrouter.ai/settings/privacy"));
-        assertTrue("another saved key is tried", AiVoice.tryOther(Problem.PRIVACY));
+        GeminiClient.Streamed blocked = new GeminiClient.Streamed();
+        blocked.code = 404; blocked.error = PRIVACY;
+        assertEquals("another saved key is tried", Problem.PRIVACY, NextKey.stuck(picked(""), blocked));
         assertTrue(AiVoice.fallbackWords(AiProvider.OPENROUTER, Problem.PRIVACY, AiProvider.GEMINI).contains("privacy settings"));
     }
 

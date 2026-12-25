@@ -16,7 +16,7 @@ document.getElementById('save-preferences').onclick=()=>{set('kalki.preferences'
  catch(_){st.textContent='Could not save on this device (storage is blocked). The switch will reset when you leave.';}}));
 // Everything personal that the app keeps in this browser. Keys are removed only when the box is ticked.
 const PERSONAL=['kalki.preferences','kalki.conversation','jarvis_chat_memory','kalki.automation.web','kalki_social_agent_preview_v1','kalki.tts.autoRead','kalki.tts.voiceURI','kalki.voice.inputLanguage','kalki.greeting.lastShown','kalki.wakeEnabled'];
-const KEYS=['jarvis_api_key','kalki.personalKey'];
+const KEYS=['jarvis_api_key','jarvis_ai_keys','kalki.personalKey'];
 document.getElementById('clear-data').onclick=()=>{const withKeys=document.getElementById('clear-keys').checked;if(!confirm(withKeys?'Clear your chat, reminders, preferences and your saved AI and personal keys from this device?':'Clear your chat, website reminders and preferences from this device? Your saved keys stay.'))return;PERSONAL.concat(withKeys?KEYS:[]).forEach(k=>{try{localStorage.removeItem(k)}catch(_){/* Storage blocked: nothing to clear. */}});document.getElementById('settings-status').textContent=withKeys?'Local personal data and keys cleared.':'Local personal data cleared. Your keys were kept.';};
 // Wake word: only the Android app can listen for "Hey Jarvis". It asks for the microphone when you turn it on.
 (()=>{const t=document.getElementById('wake-word-toggle'),s=document.getElementById('wake-status'),n=document.getElementById('wake-note'),bridge=window.JarvisNative;
