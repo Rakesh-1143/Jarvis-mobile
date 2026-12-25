@@ -749,9 +749,11 @@ public final class AssistantSetupActivity extends Activity {
         pin2.setHint("PIN again");
         pin2.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD);
         box.addView(word); box.addView(pin); box.addView(pin2);
-        new android.app.AlertDialog.Builder(this)
+        boolean onPhone = FastEars.on(this) || PhoneRecognizer.offlineOnly(this);
+        android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(this)
                 .setTitle("Secret password")
-                .setMessage("Say this password to unlock. Jarvis keeps only a scrambled copy of it, and keeps the PIN encrypted in the phone's secure key store. Anyone who hears and repeats the password can unlock your phone.")
+                .setMessage("Say this password to unlock. Jarvis keeps only a scrambled copy of it, and keeps the PIN encrypted in the phone's secure key store. Anyone who hears and repeats the password can unlock your phone."
+                        + (onPhone ? "" : "\n\nFast listening is off, so your phone's speech app hears the password and may send it over the internet. Turn fast listening on to keep it on the phone."))
                 .setView(box)
                 .setPositiveButton("Save", (d, w) -> {
                     String p1 = pin.getText().toString(), p2 = pin2.getText().toString();
@@ -761,7 +763,9 @@ public final class AssistantSetupActivity extends Activity {
                     render();
                 })
                 .setNegativeButton("Cancel", null)
-                .show();
+                .create();
+        dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE); // no screenshot or screen recording of the PIN
+        dialog.show();
     }
 
     /** The owner's standing instructions for screen jobs (AgentSettings); they never outrank the safety rules. */

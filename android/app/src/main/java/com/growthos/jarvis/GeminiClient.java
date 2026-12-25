@@ -41,14 +41,18 @@ final class GeminiClient {
     private static final String KS_ALIAS = "kalki_gemini_key";
     private static volatile String cachedKey;
 
-    /** Saves the key encrypted with an Android Keystore key (never leaves the phone's secure hardware). */
+    /**
+     * Saves the key encrypted with an Android Keystore key (never leaves the phone's secure hardware). On a phone that can't
+     * encrypt it, the key is not written down: it works until Jarvis restarts and must be pasted again after that.
+     */
     static void saveKey(Context c, String key) {
         if (key == null) return;
         key = key.trim();
         if (key.isEmpty() || key.equals(getKey(c))) return;
         SharedPreferences p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-        try { p.edit().putString(KEY_ENC, encrypt(key)).remove(KEY).apply(); }
-        catch (Exception e) { p.edit().putString(KEY, key).apply(); }
+        String enc = sealed(key);
+        if (enc != null) p.edit().putString(KEY_ENC, enc).remove(KEY).apply();
+        else p.edit().remove(KEY_ENC).remove(KEY).apply(); // no old key either: it would come back after a restart
         cachedKey = key;
         AiProvider.forget();
         // A new key has its own free limits and models: forget what the old key was told.
@@ -73,7 +77,10 @@ final class GeminiClient {
     /** Jarvis setup → Paste AI key: this key wins over the page's old one until the page's key changes. */
     static void saveKeyInSetup(Context c, String key) {
         saveKey(c, key);
-        c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_FROM_PAGE, false).remove(KEY_REMOVED).apply();
+        SharedPreferences p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        p.edit().putBoolean(KEY_FROM_PAGE, false).remove(KEY_REMOVED).apply();
+        if (p.getString(KEY_ENC, "").isEmpty()) new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> android.widget.Toast.makeText(c, // a spoken switch runs off the main thread
+                "This phone couldn't encrypt the key, so it isn't stored. It works until Jarvis restarts; then paste it again.", android.widget.Toast.LENGTH_LONG).show());
     }
 
     /** Each service's own key is kept too (encrypted), so switching back to a service needs no new paste. */
@@ -137,11 +144,12 @@ final class GeminiClient {
         if (k != null) return k;
         SharedPreferences p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         String enc = p.getString(KEY_ENC, "");
-        if (!enc.isEmpty()) {
+        k = p.getString(KEY, ""); // written by an older Jarvis, and newer than an encrypted key beside it
+        if (!k.isEmpty()) {
+            String now = sealed(k);
+            if (now != null) p.edit().putString(KEY_ENC, now).remove(KEY).apply();
+        } else if (!enc.isEmpty()) {
             try { k = decrypt(enc); } catch (Exception e) { k = ""; }
-        } else {
-            k = p.getString(KEY, "");
-            if (!k.isEmpty()) { try { p.edit().putString(KEY_ENC, encrypt(k)).remove(KEY).apply(); } catch (Exception ex) { ErrorLog.ignored("GeminiClient.getKey", ex); } }
         }
         cachedKey = k;
         return k;
@@ -162,6 +170,19 @@ final class GeminiClient {
                 .setEncryptionPaddings(android.security.keystore.KeyProperties.ENCRYPTION_PADDING_NONE)
                 .setKeySize(256).build());
         return g.generateKey();
+    }
+
+    /** The text encrypted, or null when this phone can't. A Keystore key that broke (a system update can do that) is replaced once. */
+    private static String sealed(String plain) {
+        try { return encrypt(plain); }
+        catch (java.security.UnrecoverableEntryException | android.security.keystore.KeyPermanentlyInvalidatedException broken) {
+            try {
+                java.security.KeyStore ks = java.security.KeyStore.getInstance("AndroidKeyStore");
+                ks.load(null);
+                ks.deleteEntry(KS_ALIAS);
+                return encrypt(plain);
+            } catch (Exception ex) { ErrorLog.ignored("GeminiClient.sealed", ex); return null; }
+        } catch (Exception ex) { ErrorLog.ignored("GeminiClient.sealed", ex); return null; }
     }
 
     private static String encrypt(String plain) throws Exception {

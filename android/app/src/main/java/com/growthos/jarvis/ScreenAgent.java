@@ -200,7 +200,7 @@ final class ScreenAgent implements VoiceBus.Handler {
             if (!ok) { turn.say("Boss, I couldn't tap number " + k + "."); return; }
             main.postDelayed(() -> numbersRound(turn, round), 1200);
         };
-        if (AgentRules.sensitive(label)) {
+        if (AgentRules.sensitive(RiskWords.check(label, n.getViewIdResourceName()))) {
             turn.ask("That is " + label + ". Shall I tap it, Boss?", ans -> { if (VoiceCommand.isYes(ans)) tap.run(); else turn.say("Okay Boss, not tapped."); });
         } else tap.run();
     }
@@ -755,6 +755,7 @@ final class ScreenAgent implements VoiceBus.Handler {
                 final AccessibilityNodeInfo tn = snapped >= 0 ? snap.nodes.get(snapped) : node;
                 final String tl = snapped >= 0 ? snap.labels.get(snapped) : label;
                 final int tid = snapped >= 0 ? snapped + 1 : id;
+                final boolean risky = tn != null && AgentRules.sensitive(snap.checks.get(tid - 1));
                 if (tn == null) { if (!text.isEmpty()) { AgentFind.run(text, dir, j); return; } j.log.add(action + " " + id + ": no such element"); later(j, 200); return; } // not on screen: scroll to find it
                 final boolean hold = action.equals("long_press");
                 Runnable go = () -> {
@@ -774,9 +775,9 @@ final class ScreenAgent implements VoiceBus.Handler {
                     int fp = ScreenSettle.fingerprint(WhatsAppSender.controlRoot());
                     boolean ok = hold ? WhatsAppSender.longPressNode(tn) : WhatsAppSender.clickNode(tn);
                     j.log.add((hold ? "Long-pressed " : "Tapped ") + "[" + tid + "] \"" + tl + "\"" + (ok ? "" : " (failed)"));
-                    TapRetry.check(main, 1500, ok ? fp : 0, hold || sensitive || AgentRules.sensitive(tl) || !TapRetry.repeatSafe(tl) ? null : tn, () -> alive(j), note -> { if (note != null && alive(j)) j.log.add(note); next(j); });
+                    TapRetry.check(main, 1500, ok ? fp : 0, hold || sensitive || risky || !TapRetry.repeatSafe(tl) ? null : tn, () -> alive(j), note -> { if (note != null && alive(j)) j.log.add(note); next(j); });
                 };
-                if (sensitive || AgentRules.sensitive(tl) || SaveGuard.asks(j.goal, tl)) confirm(j, "I'm about to " + (hold ? "press and hold " : "tap ") + (tl.isEmpty() ? "that" : tl) + ". Shall I, Boss?", go);
+                if (sensitive || risky || SaveGuard.asks(j.goal, tl)) confirm(j, "I'm about to " + (hold ? "press and hold " : "tap ") + (tl.isEmpty() ? "that" : tl) + ". Shall I, Boss?", go);
                 else go.run();
                 return;
             }
@@ -801,7 +802,9 @@ final class ScreenAgent implements VoiceBus.Handler {
                     j.log.add("Typed \"" + words + "\"" + (enter ? " and pressed enter" : "") + (ok ? "" : " (failed)"));
                     later(j, enter ? 1800 : 900);
                 };
-                if (sensitive) confirm(j, "I'm about to type " + words + ". Shall I, Boss?", go); else go.run();
+                if (enter && RiskWords.sendsOnEnter(AgentScreen.boxWords(target))) confirm(j, "I'm about to send " + words + ". Shall I, Boss?", go);
+                else if (sensitive) confirm(j, "I'm about to type " + words + ". Shall I, Boss?", go);
+                else go.run();
                 return;
             }
             case "scroll": {
@@ -847,7 +850,8 @@ final class ScreenAgent implements VoiceBus.Handler {
             if (!(node.refresh() && WhatsAppSender.clickNode(node))) { finish(j, "Boss, I couldn't tap " + asked + "."); return; }
             later(j, 1500);
         };
-        if (ScreenSteps.risky(label) || AgentRules.sensitive(label) || ScreenSteps.risky(asked)) confirm(j, "Tap " + (label.isEmpty() ? asked : label) + ", Boss?", go);
+        String seen = RiskWords.check(label, node.getViewIdResourceName());
+        if (ScreenSteps.risky(seen) || AgentRules.sensitive(seen) || ScreenSteps.risky(asked)) confirm(j, "Tap " + (label.isEmpty() ? asked : label) + ", Boss?", go);
         else go.run();
     }
 
@@ -871,7 +875,7 @@ final class ScreenAgent implements VoiceBus.Handler {
         JSONObject step = j.planned.remove(0);
         Snapshot snap = j.planSnap;
         int id = step.optInt("id", 0);
-        String label = snap != null && id >= 1 && id <= snap.labels.size() ? snap.labels.get(id - 1) : "";
+        String label = snap != null && id >= 1 && id <= snap.checks.size() ? snap.checks.get(id - 1) : "";
         String last = j.log.isEmpty() ? "" : j.log.get(j.log.size() - 1);
         // Still the same app, and one Jarvis may control (a planned step never runs in a money app that just opened).
         AccessibilityNodeInfo root = WhatsAppSender.controlRoot();

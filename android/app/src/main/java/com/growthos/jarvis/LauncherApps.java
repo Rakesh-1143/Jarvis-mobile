@@ -26,7 +26,7 @@ import java.util.Set;
 final class LauncherApps {
     private LauncherApps() {}
 
-    private static List<AppMatcher.App> cache;
+    private static volatile List<AppMatcher.App> cache;
     private static long cacheAt, fullAt;
     /** Android's package change counter when the list was read; -1 unknown. */
     private static int sequence = -1;
@@ -70,6 +70,13 @@ final class LauncherApps {
         sequence = seqNow;
         cacheAt = now;
         return cache;
+    }
+
+    /** The name of an app in the list read last, or null. Reads nothing itself, so any thread may ask. */
+    static String known(String pkg) {
+        List<AppMatcher.App> list = cache;
+        if (list != null) for (AppMatcher.App a : list) if (a.packageName.equals(pkg)) return a.label;
+        return null;
     }
 
     /** Packages changed after seq; empty = none; null = unknown. */
