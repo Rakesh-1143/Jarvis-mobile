@@ -123,9 +123,8 @@ final class WebGuard {
         boolean web = inPage || page(n);
         if (n.isEditable() || n.isPassword() || str(n.getClassName()).endsWith("EditText")) {
             if (web) { f.box = true; f.password |= n.isPassword(); } // the address bar is a box too, but not the page's
-            CharSequence hint = android.os.Build.VERSION.SDK_INT >= 26 ? n.getHintText() : null;
             AccessibilityNodeInfo label = n.getLabeledBy();
-            String fieldWords = str(hint) + " " + str(n.getContentDescription()) + " " + str(n.getViewIdResourceName())
+            String fieldWords = str(n.getHintText()) + " " + str(n.getContentDescription()) + " " + str(n.getViewIdResourceName())
                     + " " + (label == null ? "" : str(label.getText()));
             if (WebSafe.cardOrOtpField(fieldWords)) { f.cardOrOtp = true; return; }
         } else if (web && f.words.length() < MAX_WORDS) {
