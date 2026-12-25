@@ -99,7 +99,7 @@ function slowFetch() {
     assert.ok(page.indexOf('backend-fetch.js') > 0 && page.indexOf('backend-fetch.js') < page.indexOf('personal-connectors.js'), 'loaded before its callers');
     assert.match(page, /personal-connectors\.js\?v=tg-notion-4/);
   }
-  assert.match(index, /script\.js\?v=byok-claude-7/); assert.match(index, /command-router\.js\?v=router-7/);
+  assert.match(index, /script\.js\?v=byok-claude-8/); assert.match(index, /command-router\.js\?v=router-7/);
   assert.match(connectorsPage, /connectors\.js\?v=wake-1/);
 
   // 6. Maps and Spotify links without an AI key.

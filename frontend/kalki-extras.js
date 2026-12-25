@@ -2,7 +2,6 @@
 // button, the chip that shows the picked attachment, and the once-a-day greeting (Settings → Opt-in greeting).
 (() => {
   "use strict";
-  const BACKEND = "https://jarvis-backend-s5xl.onrender.com";
   const GREETING_DAY_KEY = "kalki.greeting.lastShown";
   const read = (key, fallback = "") => { try { return localStorage.getItem(key) ?? fallback; } catch (_) { return fallback; } };
   const readJson = (key) => { try { return JSON.parse(localStorage.getItem(key) || "{}") || {}; } catch (_) { return {}; } };
@@ -89,7 +88,7 @@
     return `${part}${name ? `, ${name}` : ""}. I’m ready when you are.`;
   }
   let postReply = null; // the chat's "post a KALKI message" function, handed over by script.js through greet()
-  async function greet(post) {
+  function greet(post) {
     if (typeof post === "function") postReply = post;
     const conv = readJson("kalki.conversation"), prefs = readJson("kalki.preferences");
     if (conv.greetingOptIn !== true || typeof post !== "function") return;
@@ -97,16 +96,7 @@
     if (read(GREETING_DAY_KEY) === today) return;
     try { localStorage.setItem(GREETING_DAY_KEY, today); } catch (_) { /* Show it anyway. */ }
     const name = String(prefs.name || "").trim().slice(0, 60);
-    let text = "";
-    try {
-      const signal = typeof AbortSignal?.timeout === "function" ? AbortSignal.timeout(3000) : undefined;
-      const r = await fetch(`${BACKEND}/api/interaction/greeting-preview`, { method: "POST", signal, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ profile: { displayName: name } }) });
-      const d = r.ok ? await r.json() : null;
-      // Keep the greeting and the "ready" line; the rest of the preview is about connectors not being used here.
-      const preview = (String(d?.preview?.preview || "").match(/[^.]+\./g) || []).slice(0, 2).map((x) => x.trim()).join(" ");
-      if (preview) text = new Date().getHours() < 12 ? preview : preview.replace(/^Good morning/, localGreeting("").split(".")[0]);
-    } catch (_) { /* Server asleep or offline: use the local greeting. */ }
-    post(text || localGreeting(name));
+    post(localGreeting(name));
   }
 
   // ---------- a reply from the Android app (for example a reminder that fired), shown as a KALKI message ----------
