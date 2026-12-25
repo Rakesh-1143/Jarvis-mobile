@@ -93,7 +93,9 @@ final class Speed {
     }
 
     private static void open(Context c, String key) {
-        AiProvider.Choice ch = AiProvider.current(c);
+        AiProvider.Choice ch = NextKey.first(c); // the key in use, or the saved one that stands in for it
+        if (ch.provider != AiProvider.currentProvider(c)) key = NextKey.key(c, ch.provider);
+        if (key.isEmpty()) return;
         HttpURLConnection h = null;
         boolean ok = false;
         try {

@@ -85,7 +85,7 @@ final class AiSetupDialogs {
         SetupBox box = new SetupBox(a);
         if (p.keyPage() == null) box.say("Get a key from " + p.keyWhere + ", copy it and paste it here.");
         else box.say("1. Tap the button, sign in, make a key and copy it.\n2. Come back here, tap Paste, then Save.")
-                .button(p == AiProvider.GEMINI ? "Get a free key" : "Get a key", () -> openKeyPage(a, p)); // the box stays open meanwhile
+                .button(AiProvider.free(p, p.defaultModel()) || p == AiProvider.GEMINI ? "Get a free key" : "Get a key", () -> openKeyPage(a, p)); // the box stays open meanwhile
         box.field(p.keyHint, true);
         if (canKeep) box.note("Leave empty to use your saved key" + (tail(saved).isEmpty() ? "." : " (…" + tail(saved) + ")."));
         if (!keyNote(p).isEmpty()) box.note(keyNote(p));

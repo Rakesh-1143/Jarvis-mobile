@@ -31,7 +31,7 @@ import org.junit.Test;
  * plain reasons for its limits. The requests go to a pretend OpenRouter in this test: no network and no real key.
  */
 public class OpenRouterFreeKeyTest {
-    private static final String KEY = "sk-or-v1-not-a-real-key", GEMINI_KEY = "AIza-not-a-real-key";
+    private static final String KEY = "sk-or-v1-not-a-real-key", GEMINI_KEY = "AIza-not-a-real-key", GROQ_KEY = "gsk_not-a-real-key";
     private static final String USUAL = AiProvider.OPENROUTER.defaultModel(), ANY = AiProvider.ANY_FREE, PAID = "x-ai/grok-4.7";
     private static final String UPSTREAM = "{\"error\":{\"message\":\"Provider returned error\",\"code\":429,\"metadata\":{\"raw\":\"" + USUAL + " is temporarily rate-limited upstream. Please retry shortly.\"}}}";
     private static final String DAY = "{\"error\":{\"message\":\"Rate limit exceeded: free-models-per-day. Add 10 credits to unlock 1000 free model requests per day\",\"code\":429}}";
@@ -40,9 +40,9 @@ public class OpenRouterFreeKeyTest {
     private static final String NO_CREDIT = "{\"error\":{\"message\":\"Insufficient credits. Add more using https://openrouter.ai/settings/credits\",\"code\":402}}";
     private static final String MUST_THINK = "{\"error\":{\"message\":\"Reasoning is mandatory for this endpoint and cannot be disabled.\",\"code\":400}}";
 
-    // ---- The pretend OpenRouter (and Gemini, which always answers) ----
+    // ---- The pretend OpenRouter (and Gemini, which always answers, and Groq with its free limit) ----
 
-    private static final String GEMINI = "generativelanguage.googleapis.com";
+    private static final String GEMINI = "generativelanguage.googleapis.com", GROQ = "api.groq.com";
     /** What each model answers: {HTTP code, body}; a body in plain words is sent as an answer. */
     private static final Map<String, Object[]> answers = new HashMap<>();
     private static final List<JSONObject> asked = new ArrayList<>();
@@ -50,7 +50,7 @@ public class OpenRouterFreeKeyTest {
     @BeforeClass public static void pretendOpenRouter() {
         URL.setURLStreamHandlerFactory(protocol -> !protocol.equals("https") ? null : new URLStreamHandler() {
             @Override protected URLConnection openConnection(URL u) throws IOException {
-                if (!u.toString().equals("https://openrouter.ai/api/v1/chat/completions") && !u.getHost().equals(GEMINI)) throw new IOException("no network in tests: " + u.getHost());
+                if (!u.toString().equals("https://openrouter.ai/api/v1/chat/completions") && !u.getHost().equals(GEMINI) && !u.getHost().equals(GROQ)) throw new IOException("no network in tests: " + u.getHost());
                 return new Pretend(u);
             }
         });
@@ -68,8 +68,8 @@ public class OpenRouterFreeKeyTest {
         }
 
         private void answer() throws JSONException {
-            boolean gemini = url.getHost().equals(GEMINI);
-            assertEquals("a key goes to its own service only", gemini ? null : "Bearer " + KEY, getRequestProperty("Authorization"));
+            boolean gemini = url.getHost().equals(GEMINI), groq = url.getHost().equals(GROQ);
+            assertEquals("a key goes to its own service only", gemini ? null : "Bearer " + (groq ? GROQ_KEY : KEY), getRequestProperty("Authorization"));
             assertEquals(gemini ? GEMINI_KEY : null, getRequestProperty("x-goog-api-key"));
             JSONObject body = new JSONObject(new String(sent.toByteArray(), StandardCharsets.UTF_8));
             if (gemini) {
@@ -79,7 +79,9 @@ public class OpenRouterFreeKeyTest {
                 return;
             }
             asked.add(body);
-            Object[] a = answers.get(body.getString("model"));
+            int counted = 3500 + body.getInt("max_tokens"); // Groq: the question and the reply length asked for
+            Object[] a = !groq ? answers.get(body.getString("model")) : counted <= 8000 ? new Object[]{200, "Groq here."}
+                    : new Object[]{413, "{\"error\":{\"message\":\"Request too large for model `openai/gpt-oss-120b` on tokens per minute (TPM): Limit 8000, Requested " + counted + ", please reduce your message size and try again.\"}}"};
             boolean thinks = a[1].equals(MUST_THINK) && !body.getJSONObject("reasoning").getString("effort").equals("none");
             boolean stream = body.optBoolean("stream");
             responseCode = thinks ? 200 : (Integer) a[0];
@@ -233,6 +235,19 @@ public class OpenRouterFreeKeyTest {
         }
         NextKey.startOver();
         AiVoice.clearNote();
+    }
+
+    @Test public void aFreeGroqKeyAnswersTooWithARoomThatFitsItsLimit() throws Exception {
+        AiProvider.Choice groq = new AiProvider.Choice(AiProvider.GROQ, "", "");
+        JSONObject brain = request();
+        brain.getJSONObject("generationConfig").put("maxOutputTokens", 4096);
+        LiveText out = new LiveText();
+        assertTrue(OpenAiClient.stream(groq, GROQ_KEY, brain, out, 4000).got);
+        assertEquals("Groq here.", out.text());
+        assertEquals(16384, asked.get(0).getInt("max_tokens"));
+        assertEquals(4400, asked.get(1).getInt("max_tokens"));
+        assertEquals("Groq here.", OpenAiClient.generate(groq, GROQ_KEY, brain, 4000, 4000, t -> !t.isEmpty(), null));
+        assertEquals("remembered: asked once from now on", 3, asked.size());
     }
 
     // ---- Reasons, said plainly ----

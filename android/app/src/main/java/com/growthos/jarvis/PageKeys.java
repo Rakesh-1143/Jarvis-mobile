@@ -20,7 +20,7 @@ final class PageKeys {
     /** Run on the page: the key in use there, and the keys it keeps. */
     static final String READ = "(function(){try{return [localStorage.getItem('jarvis_api_key')||'',localStorage.getItem('jarvis_ai_keys')||'']}catch(e){return null}})()";
     /** Run on the page after Jarvis setup → Remove AI key, so the keys don't come back from there. */
-    static final String CLEAR = "(function(){try{localStorage.removeItem('jarvis_api_key');localStorage.removeItem('jarvis_ai_keys')}catch(e){}})()";
+    static final String CLEAR = "(function(){try{localStorage.removeItem('jarvis_api_key');localStorage.removeItem('jarvis_ai_keys')}catch(e){/* storage is blocked: nothing is kept there */}})()";
 
     /** A fingerprint of the page's list as last seen, and the keys copied from it ("GEMINI:fingerprint CLAUDE:fingerprint"). */
     private static final String SEEN = "page_keys_seen", COPIED = "page_keys_copied";
@@ -36,7 +36,7 @@ final class PageKeys {
                 AiProvider p = AiProvider.strongDetect(key);
                 if (p != null && AiKeys.problem(key, p) == null) out.put(p, key);
             }
-        } catch (JSONException e) { ErrorLog.ignored("PageKeys.read", e); } // not the page's list: nothing to take over
+        } catch (JSONException e) { ErrorLog.ignored("PageKeys.read", null); } // not the page's list. Its message quotes the text, keys included: never logged
         return out;
     }
 
@@ -48,7 +48,7 @@ final class PageKeys {
             GeminiClient.syncFromPage(c, r.getString(0));
             String list = r.getString(1);
             if (!AiKeys.fingerprint(list).equals(prefs(c).getString(SEEN, ""))) new Thread(() -> keep(c, list), "page-keys").start();
-        } catch (JSONException e) { ErrorLog.ignored("PageKeys.fromPage", e); }
+        } catch (JSONException e) { ErrorLog.ignored("PageKeys.fromPage", null); } // without the message, as above
     }
 
     /** Copies the page's keys, and forgets a copy whose key is gone from the page (never a key that was pasted in setup). */

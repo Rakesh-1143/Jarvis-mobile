@@ -104,7 +104,7 @@ final class CodeWriter {
             if (got.trim().isEmpty()) { // refused, busy or no connection: the usual way retries, tries other models and other saved keys
                 left = end - SystemClock.elapsedRealtime();
                 if (left < 8000) { res.problem = s.code == -2 ? GeminiClient.Problem.TIMEOUT : GeminiClient.Problem.BUSY; break; }
-                String all = GeminiClient.generate(c, body, 90_000, Math.min(left, 120_000), null, null, AgentCall.tryOtherFirst(s.code) && p == AiProvider.GEMINI ? s.model : null);
+                String all = GeminiClient.generate(c, body, 90_000, Math.min(left, 120_000), null, null, AgentCall.tryOtherFirst(s.code) ? s.model : null);
                 if (all == null) { res.problem = GeminiClient.lastProblem; break; }
                 got = all;
             }

@@ -90,6 +90,15 @@ public class AiReviewFixesTest {
         assertEquals("too little left to answer: out of credit", -1, OpenAiClient.lengthLimit(402, "requires more credits, or fewer max_tokens. You requested up to 2048 tokens, but can only afford 12."));
     }
 
+    @Test public void groqsFreeLimitCountsTheReplyLengthAskedFor() {
+        String large = "{\"error\":{\"message\":\"Request too large for model `openai/gpt-oss-120b` in organization `org_x` service tier `on_demand` on tokens per minute (TPM): Limit 8000, Requested 20300, please reduce your message size and try again.\",\"type\":\"tokens\",\"code\":\"rate_limit_exceeded\"}}";
+        assertEquals("16384 was asked for, 12300 too many", 3984, OpenAiClient.lengthLeft(413, large, 16384));
+        assertEquals("the question alone is too long", -1, OpenAiClient.lengthLeft(413, large, 12000));
+        assertEquals("a full minute, not a large request", -1, OpenAiClient.lengthLeft(429, "Rate limit reached for model `x` on tokens per minute (TPM): Limit 8000, Used 3770, Requested 7374. Please try again in 23.5s.", 4096));
+        assertEquals(-1, OpenAiClient.lengthLeft(413, "Payload too large", 4096));
+        assertEquals("not asked a second time in vain", GeminiClient.Problem.EMPTY, OpenAiClient.problemFor(413, large));
+    }
+
     @Test public void cappedLengthIsSentAndBothRefusedMeansNone() throws Exception {
         OpenAiClient.Opts o = new OpenAiClient.Opts();
         o.provider = AiProvider.GROQ;

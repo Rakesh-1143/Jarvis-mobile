@@ -102,6 +102,13 @@ const plain = (value) => JSON.parse(JSON.stringify(value)); // objects from the 
   p = pasted({ OpenRouter: 'blocked', Gemini: 'blocked', Claude: 'never' }, 'Claude', 'Gemini', 'OpenRouter');
   await assert.rejects(p.ask(), { message: OFFLINE });
   assert.deepEqual(p.take(), ['OpenRouter', 'Gemini'], 'two that can’t be reached: it is the connection');
+  p = pasted({ OpenRouter: 'blocked', Gemini: 'Gemini here.' }, 'Gemini', 'OpenRouter'); // only OpenRouter is blocked on this network
+  assert.equal(await p.ask(), 'Gemini here.');
+  assert.deepEqual(p.toasts, ['Gemini answered, because OpenRouter didn’t. OpenRouter couldn’t be reached.']);
+  p = pasted({ OpenRouter: 'blocked', Gemini: 401 }, 'Gemini', 'OpenRouter');
+  await assert.rejects(p.ask(), { message: 'OpenRouter couldn’t be reached. Your Gemini key didn’t answer either.' });
+  p = pasted({ OpenRouter: 'blocked' }, 'OpenRouter');
+  await assert.rejects(p.ask(), { message: OFFLINE });
 
   // ---- "Test keys" asks exactly the key it names ----
   p = pasted({ OpenRouter: 401, Gemini: 'never' }, 'Gemini', 'OpenRouter');

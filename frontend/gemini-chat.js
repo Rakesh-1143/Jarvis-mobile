@@ -393,10 +393,11 @@
                 if (ai !== inUse) tell(inUse, ai, why.get(inUse) || rest.get(inUse)?.why || "");
                 return reply;
             } catch (e) {
-                why.set(ai, e?.message || "No reply.");
-                failed.push(ai);
+                const offline = e?.message === OFFLINE;
                 // The connection itself: no key can help. One AI that can't be reached may just be blocked on this network.
-                if (e?.message === OFFLINE && (root.navigator?.onLine === false || ++unreachable > 1)) throw e;
+                if (offline && (order.length === 1 || root.navigator?.onLine === false || ++unreachable > 1)) throw e;
+                why.set(ai, offline ? `${ai} couldn’t be reached.` : e?.message || "No reply.");
+                failed.push(ai);
             }
         }
         const too = failed.filter((ai) => ai !== inUse);

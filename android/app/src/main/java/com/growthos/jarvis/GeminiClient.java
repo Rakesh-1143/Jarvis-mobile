@@ -277,6 +277,7 @@ final class GeminiClient {
             JSONObject g = b.optJSONObject("generationConfig");
             if (g == null) { g = new JSONObject(); b.put("generationConfig", g); }
             g.remove(DEEP);
+            if (deep) g.put("maxOutputTokens", Math.max(16384, g.optInt("maxOutputTokens"))); // thinking counts toward it, as the other clients allow for
             if (t == null || g.has("thinkingConfig")) return b; // the caller chose its own
             g.put("thinkingConfig", new JSONObject().put(t[0], "thinkingBudget".equals(t[0]) ? (Object) Integer.valueOf(t[1]) : t[1]));
             return b;
@@ -860,14 +861,14 @@ final class GeminiClient {
         try {
             String key = getKey(c);
             if (key.isEmpty() || !online(c)) return;
-            boolean gemini = AiProvider.currentProvider(c) == AiProvider.GEMINI;
-            if (gemini && android.os.SystemClock.elapsedRealtime() < HeadlineAnswer.noSearchUntil) { HeadlineAnswer.answer(c, key, question, userName, city, out); return; }
+            if (NextKey.first(c).provider == AiProvider.GEMINI && android.os.SystemClock.elapsedRealtime() < HeadlineAnswer.noSearchUntil) { HeadlineAnswer.answer(c, key, question, userName, city, out); return; }
             Streamed s = AiRoute.stream(c, key, liveBody(c, question, userName, city), out, 20000);
             if (s.got || out.cancelled() || !out.isEmpty()) return; // answered, stopped, or part of the answer already arrived
+            boolean gemini = NextKey.first(c).provider == AiProvider.GEMINI; // also when it stands in for another key that just failed
             String all = gemini && s.code == 429 ? null : askLive(c, question, userName, city);
             if (all != null) { out.add(all); return; }
             // The plain request works where the search was refused: this key has no web search, so don't ask for it again soon.
-            if (gemini && (s.code == 429 || lastProblem == Problem.RATE_LIMIT || lastProblem == Problem.DAILY_LIMIT) && HeadlineAnswer.answer(c, key, question, userName, city, out))
+            if (gemini && (s.code == 429 || lastProblem == Problem.RATE_LIMIT || lastProblem == Problem.DAILY_LIMIT) && HeadlineAnswer.answer(c, key, question, userName, city, out) && lastProvider == AiProvider.GEMINI)
                 HeadlineAnswer.noSearchUntil = android.os.SystemClock.elapsedRealtime() + 6 * 60 * 60 * 1000L;
         } catch (Exception e) {
             ErrorLog.ignored("GeminiClient.askLiveStream", e);

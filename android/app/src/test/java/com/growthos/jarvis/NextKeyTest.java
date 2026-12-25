@@ -225,6 +225,7 @@ public class NextKeyTest {
         assertNull("Claude's usual model is asked first", NextKey.stuck(haiku, failed(529)));
         assertEquals(Problem.BAD_KEY, NextKey.stuck(haiku, failed(401)));
         assertNull("a setting was refused: asked again without it", NextKey.stuck(claude, failed(400)));
+        assertEquals("too long for a free Groq key", Problem.EMPTY, NextKey.stuck(new AiProvider.Choice(AiProvider.GROQ, "", ""), failed(413)));
         assertNull("each Gemini model has its own limits", NextKey.stuck(new AiProvider.Choice(GEMINI, "", ""), failed(429)));
         Streamed words = failed(500);
         words.got = true;

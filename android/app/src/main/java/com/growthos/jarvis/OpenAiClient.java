@@ -263,7 +263,7 @@ final class OpenAiClient {
         if (code == 429) return b.contains("per day") || b.contains("tokens per day") || b.contains("requests per day") || b.contains("(rpd)") || b.contains("(tpd)") ? GeminiClient.Problem.DAILY_LIMIT : GeminiClient.Problem.RATE_LIMIT;
         if (modelMissing(code, b)) return GeminiClient.Problem.NO_MODEL;
         if (code == -2) return GeminiClient.Problem.TIMEOUT;
-        if (code == 400 || code == 422) return GeminiClient.Problem.EMPTY; // a request the service won't take: retrying won't help
+        if (code == 400 || code == 413 || code == 422) return GeminiClient.Problem.EMPTY; // a request the service won't take: retrying won't help
         return null; // 500, 502, 503 busy, network hiccup
     }
 
@@ -339,6 +339,20 @@ final class OpenAiClient {
         try { int n = Integer.parseInt(m.group(1)); return n >= 256 ? n : -1; } catch (NumberFormatException e) { return -1; }
     }
 
+    private static final java.util.regex.Pattern TOO_LARGE = java.util.regex.Pattern.compile("request too large.*?limit (\\d{3,7}), requested (\\d{3,8})");
+
+    /**
+     * Groq counts the reply length asked for against a key's tokens a minute, and a free key has few: "Request too large
+     * for model ... on tokens per minute (TPM): Limit 8000, Requested 20300". The length that would have fitted, or -1
+     * when the question itself is too long. asked = the length asked for. Plain Java.
+     */
+    static int lengthLeft(int code, String body, int asked) {
+        java.util.regex.Matcher m = TOO_LARGE.matcher(code != 413 || body == null ? "" : body.toLowerCase(Locale.ROOT));
+        if (!m.find()) return -1;
+        int left = asked - 100 + Integer.parseInt(m.group(1)) - Integer.parseInt(m.group(2));
+        return left >= 1024 ? left : -1;
+    }
+
     /** Learned reply-length caps, per service and model. */
     private static final java.util.Map<String, Integer> caps = new ConcurrentHashMap<>();
 
@@ -405,9 +419,9 @@ final class OpenAiClient {
         return o;
     }
 
-    /** Learns from a 400 reply; true when the same request should simply be asked again (now without the refused part). */
-    private static boolean adapt(AiProvider.Choice ch, String model, int code, String body, boolean hadImages) {
-        int limit = lengthLimit(code, body);
+    /** Learns from a refusal of the request sent; true when it should simply be asked again (now without the refused part). */
+    private static boolean adapt(AiProvider.Choice ch, String model, int code, String body, boolean hadImages, JSONObject sent) {
+        int limit = Math.max(lengthLimit(code, body), lengthLeft(code, body, sent.optInt("max_tokens", sent.optInt("max_completion_tokens"))));
         if (limit > 0) {
             Integer was = caps.put(ch.provider + "/" + model, limit);
             if (was == null || was > limit) return true; // ask again for no more than that
@@ -530,7 +544,7 @@ final class OpenAiClient {
                 continue;
             }
             if (!moved && otherGrokAddress(ch.provider, r.code, r.unreachable)) { moved = true; AiProvider.leaveGrokAddress(sentTo); attempt--; continue; }
-            if (fixes < 4 && adapt(ch, model, r.code, r.body, o.images)) { fixes++; attempt--; continue; }
+            if (fixes < 4 && adapt(ch, model, r.code, r.body, o.images, body)) { fixes++; attempt--; continue; }
             GeminiClient.Problem p = problemFor(r.code, r.body);
             // Not there, too many requests, too slow or busy: the service's next model is asked at once, instead of waiting.
             if (mi + 1 < ms.length && moveOn(ch.provider, model, p, r.code, r.body)) {
@@ -584,13 +598,14 @@ final class OpenAiClient {
             String sentTo = ch.base();
             try {
                 Opts o = opts(ch, res.model, true);
-                h = open(ch, key, fromGemini(gemini, o), readMs);
+                JSONObject body = fromGemini(gemini, o);
+                h = open(ch, key, body, readMs);
                 res.code = h.getResponseCode();
                 if (res.code != 200) {
                     String err = res.error = read(h.getErrorStream());
                     failed = false;
                     if (otherGrokAddress(ch.provider, res.code, false)) { AiProvider.leaveGrokAddress(sentTo); again = true; }
-                    else again = adapt(ch, res.model, res.code, err, o.images);
+                    else again = adapt(ch, res.model, res.code, err, o.images, body);
                     if (again && tries == 0 && !out.cancelled()) continue;
                     return res;
                 }

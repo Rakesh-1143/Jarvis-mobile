@@ -219,7 +219,7 @@ final class NextKey {
         if (p == null) p = Problem.BUSY;
         if (ch.provider == AiProvider.OPENROUTER || p == Problem.TIMEOUT || p == Problem.BAD_KEY || p == Problem.NO_CREDIT) return p;
         boolean otherModel = !ch.model.isEmpty() && !ch.model.equals(ch.provider.defaultModel());
-        return p == Problem.EMPTY || otherModel ? null : p;
+        return p == Problem.EMPTY && s.code != 413 || otherModel ? null : p; // 413: too long for this key, on every try
     }
 
     // ---- With the saved keys ----
@@ -232,7 +232,7 @@ final class NextKey {
     }
 
     /** One of the saved keys, or "" when it can't be read or isn't that service's. */
-    private static String key(Context c, AiProvider p) {
+    static String key(Context c, AiProvider p) {
         String k = GeminiClient.keyFor(c, p);
         return AiProvider.fits(k, p) ? k : "";
     }
