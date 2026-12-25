@@ -44,9 +44,9 @@
   document.getElementById("test-api-key")?.addEventListener("click", async (event) => {
     const button = event.currentTarget;
     const apiKey = read("jarvis_api_key").trim();
-    if (!apiKey) { setKeyStatus("No key saved yet. Paste your Gemini or Claude key and press Save first.", "error"); return; }
+    if (!apiKey) { setKeyStatus("No key saved yet. Paste your Gemini, Claude or OpenRouter key and press Save first.", "error"); return; }
     if (!window.KalkiGemini?.ask) { setKeyStatus("The AI helper did not load. Reload the page and try again.", "error"); return; }
-    const provider = window.KalkiGemini.isClaudeKey?.(apiKey) ? "Claude" : "Gemini";
+    const provider = window.KalkiGemini.aiName?.(apiKey) || "AI";
     button.disabled = true; setKeyStatus(`Testing your ${provider} key…`, "");
     try {
       await window.KalkiGemini.ask({ apiKey, contents: [{ role: "user", parts: [{ text: "Reply with the word OK." }] }], system: "Reply with the single word OK." });

@@ -168,29 +168,31 @@ document.addEventListener("DOMContentLoaded", () => {
     function refreshApiKeyStatus() {
         if (apiKeyInput) apiKeyInput.value = ""; // Never place a saved secret back into the visible field.
         setApiKeyStatus(getApiKey()
-            ? `${/^sk-ant-/.test(getApiKey()) ? "Claude" : "Gemini"} key saved locally · not verified yet.`
+            ? `${window.KalkiGemini?.aiName?.(getApiKey()) || "AI"} key saved locally · not verified yet.`
             : "No key saved on this device.", getApiKey() ? "saved" : "");
     }
 
     function saveApiKey() {
         const value = apiKeyInput?.value.trim() || "";
         if (!value) {
-            setApiKeyStatus("Paste your Gemini or Claude API key first. Nothing was saved.", "error");
+            setApiKeyStatus("Paste your Gemini, Claude or OpenRouter API key first. Nothing was saved.", "error");
             apiKeyInput?.focus();
             return;
         }
-        // Shape check only. This neither contacts Google or Anthropic nor authenticates the key.
+        // Shape check only. This neither contacts the AI service nor authenticates the key.
         const plausibleGeminiKey = /^(?:AIza[A-Za-z0-9_-]{20,96}|AQ\.[A-Za-z0-9_-]{20,96})$/.test(value);
         const plausibleClaudeKey = /^sk-ant-(?!admin)[A-Za-z0-9_-]{20,200}$/.test(value);
-        if (!plausibleGeminiKey && !plausibleClaudeKey) {
-            setApiKeyStatus("Use a Gemini key (AIza… or AQ.…) or a Claude API key (sk-ant-…). This local format check does not verify the key with Google or Anthropic. Nothing was saved.", "error");
+        const plausibleOpenRouterKey = /^sk-or-[A-Za-z0-9_-]{20,200}$/.test(value);
+        if (!plausibleGeminiKey && !plausibleClaudeKey && !plausibleOpenRouterKey) {
+            setApiKeyStatus("Use a Gemini key (AIza… or AQ.…), a Claude API key (sk-ant-…) or an OpenRouter key (sk-or-…). This local format check does not verify the key with Google, Anthropic or OpenRouter. Nothing was saved.", "error");
             apiKeyInput?.focus();
             return;
         }
         try {
             localStorage.setItem(API_KEY_STORAGE, value);
             if (apiKeyInput) apiKeyInput.value = "";
-            setApiKeyStatus(`${plausibleClaudeKey ? "Claude" : "Gemini"} key saved locally · format looks plausible only; ${plausibleClaudeKey ? "Anthropic" : "Google"} has not verified it.`, "saved");
+            const [ai, company] = plausibleClaudeKey ? ["Claude", "Anthropic"] : plausibleOpenRouterKey ? ["OpenRouter", "OpenRouter"] : ["Gemini", "Google"];
+            setApiKeyStatus(`${ai} key saved locally · format looks plausible only; ${company} has not verified it.`, "saved");
         } catch (_) {
             setApiKeyStatus("Could not save in this browser. Check device storage settings and try again.", "error");
         }
@@ -207,7 +209,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (voiceSettings) voiceSettings.hidden = false;
         if (settingsToggle) settingsToggle.setAttribute("aria-expanded", "true");
         document.body.classList.add("menu-open");
-        setApiKeyStatus("Your own Gemini or Claude API key is required for AI chat replies. Add it here to continue.", "error");
+        setApiKeyStatus("Your own Gemini, Claude or OpenRouter API key is required for AI chat replies. Add it here to continue.", "error");
         window.setTimeout(() => {
             apiKeySettings?.scrollIntoView({ behavior: "smooth", block: "center" });
             apiKeyInput?.focus({ preventScroll: true });
@@ -504,7 +506,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         if (handleLocalCommand(userText)) { finishVoiceTurn(); return; } // WhatsApp drafts, Maps and Spotify links
         if (!getApiKey()) {
-            showMessage("KALKI", "I need an AI key (Gemini or Claude) before I can generate an AI reply. Settings is open so you can add it on this device; no request was sent.", "ai");
+            showMessage("KALKI", "I need an AI key (Gemini, Claude or OpenRouter) before I can generate an AI reply. Settings is open so you can add it on this device; no request was sent.", "ai");
             openApiKeySettings();
             if (voiceConversationActive) stopVoiceConversation(true, "Voice chat paused. Add your AI key in Settings to continue.");
             else finishVoiceTurn();

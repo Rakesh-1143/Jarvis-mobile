@@ -82,6 +82,10 @@ final class OpenAiClient {
         // Newer models think before answering, and thinking counts toward the limit: leave room above the reply, more
         // for a model that always thinks (a reply cut off while thinking has no words at all). A cap costs no time.
         int room = think == Think.NONE ? Math.max(2048, visible * 3) : Math.max(4096, visible * 4);
+        // A free model writes slowly, so thinking first would hold a voice answer back for up to a minute: it is told not to
+        // think. It then needs no extra room, and OpenRouter only asks models that can write as much as the limit says.
+        boolean noThinking = AiProvider.free(o.provider, o.model) && !o.drop.contains(MUST_THINK);
+        if (noThinking) room = Math.max(2048, visible);
         if (o.cap > 0) room = Math.min(room, o.cap);
         // OpenAI's own service and its reasoning models elsewhere (an own address such as Azure) take only
         // max_completion_tokens; every other service takes max_tokens.
@@ -90,7 +94,7 @@ final class OpenAiClient {
         // Both length settings refused: the service's own limit applies.
         if (!(o.drop.contains("max_tokens") && o.drop.contains("max_completion_tokens"))) out.put(lengthField, room);
         // A voice reply must be quick: models that think get the lowest effort that still reads requests well.
-        String effort = effort(think, o.provider, o.model, deep);
+        String effort = noThinking ? "none" : effort(think, o.provider, o.model, deep);
         if (think == Think.ROUTER && !o.drop.contains("reasoning")) out.put("reasoning", new JSONObject().put("effort", effort));
         else if (effort != null && !o.drop.contains("reasoning_effort")) out.put("reasoning_effort", effort);
         // OpenAI's reasoning models refuse any temperature but the default.
@@ -252,6 +256,8 @@ final class OpenAiClient {
     /** Which problem an error reply means (null = try again). */
     static GeminiClient.Problem problemFor(int code, String body) {
         String b = body == null ? "" : body.toLowerCase(Locale.ROOT);
+        if (code == 429 && freeLimit(body)) return b.contains("per-day") ? GeminiClient.Problem.DAILY_LIMIT : GeminiClient.Problem.RATE_LIMIT;
+        if (code == 404 && b.contains("data policy")) return GeminiClient.Problem.PRIVACY;
         if (b.contains("insufficient_quota") || b.contains("insufficient balance") || b.contains("credit") || code == 402) return GeminiClient.Problem.NO_CREDIT;
         if (code == 401 || code == 403 || b.contains("invalid_api_key") || b.contains("incorrect api key") || b.contains("invalid api key")) return GeminiClient.Problem.BAD_KEY;
         if (code == 429) return b.contains("per day") || b.contains("tokens per day") || b.contains("requests per day") || b.contains("(rpd)") || b.contains("(tpd)") ? GeminiClient.Problem.DAILY_LIMIT : GeminiClient.Problem.RATE_LIMIT;
@@ -261,8 +267,15 @@ final class OpenAiClient {
         return null; // 500, 502, 503 busy, network hiccup
     }
 
+    /**
+     * True when OpenRouter says the account's free requests are used up ("free-models-per-min", "free-models-per-day. Add
+     * 10 credits to unlock 1000 free model requests per day"). That counts for every free model, so asking another one
+     * doesn't help; one busy free model ("temporarily rate-limited upstream") is not this.
+     */
+    static boolean freeLimit(String body) { return body != null && body.contains("free-models-per-"); }
+
     static boolean modelMissing(int code, String lowerBody) {
-        return code == 404 || lowerBody.contains("model_not_found") || lowerBody.contains("does not exist") || lowerBody.contains("invalid model")
+        return code == 404 || lowerBody.contains("model_not_found") || lowerBody.contains("does not exist") || lowerBody.contains("invalid model") || lowerBody.contains("not a valid model")
                 || lowerBody.contains("no endpoints found") || lowerBody.contains("unknown model") || lowerBody.contains("model not found");
     }
 
@@ -270,6 +283,7 @@ final class OpenAiClient {
     static String refusedSetting(int code, String body) {
         if (code != 400 && code != 422) return null;
         String b = body == null ? "" : body.toLowerCase(Locale.ROOT);
+        if (b.contains("reasoning is mandatory")) return MUST_THINK;
         if (!(b.contains("unsupported") || b.contains("not supported") || b.contains("unrecognized") || b.contains("unknown") || b.contains("extra") || b.contains("invalid"))) return null;
         // "'max_tokens' is not supported. Use 'max_completion_tokens' instead": the setting named first is the refused one.
         // A setting in quotes counts first ("Argument not supported: `reasoning_effort`"), so a plain word in the
@@ -289,6 +303,9 @@ final class OpenAiClient {
         }
         return found;
     }
+
+    /** Remembered like a refused setting: this free model can't be told not to think ("Reasoning is mandatory for this endpoint"). */
+    static final String MUST_THINK = "no_thinking";
 
     /** Request settings that can be left out when refused; a longer name before one it contains, which wins a tie. */
     private static final String[] SETTINGS = {"max_completion_tokens", "max_tokens", "reasoning_effort", "reasoning", "temperature"};
@@ -325,12 +342,48 @@ final class OpenAiClient {
     /** Learned reply-length caps, per service and model. */
     private static final java.util.Map<String, Integer> caps = new ConcurrentHashMap<>();
 
-    /** The models to try: the chosen one, then the service's default (when the chosen one doesn't exist). */
+    /**
+     * The models to try: the chosen one, then the service's default (when the chosen one doesn't exist or is busy). On
+     * OpenRouter a free one is followed by free ones only, which never cost money, and a paid one by a paid one only:
+     * the companies behind free models may keep what they are sent, and the owner didn't pick one of those.
+     */
     static String[] models(AiProvider p, String chosen) {
-        String d = p.defaultModel();
-        if (chosen == null || chosen.isEmpty()) return d.isEmpty() ? new String[0] : new String[]{d};
-        return d.isEmpty() || d.equals(chosen) ? new String[]{chosen} : new String[]{chosen, d};
+        String first = chosen == null || chosen.isEmpty() ? p.defaultModel() : chosen;
+        java.util.LinkedHashSet<String> ms = new java.util.LinkedHashSet<>();
+        ms.add(first);
+        ms.add(p == AiProvider.OPENROUTER && !AiProvider.free(p, first) ? AiProvider.PAID_BACKUP : p.defaultModel());
+        if (AiProvider.free(p, first)) ms.add(AiProvider.ANY_FREE);
+        ms.remove("");
+        return ms.toArray(new String[0]);
     }
+
+    /** Free models that were just busy, too slow or gone, and until when: they are asked last so nobody waits for them again. */
+    static final java.util.Map<String, Long> resting = new ConcurrentHashMap<>(); // package-private for OpenRouterFreeKeyTest
+    static final long REST_MS = 60_000;
+
+    /** The same models, the resting ones last. Plain Java. */
+    static String[] restedLast(String[] ms, java.util.Map<String, Long> resting, long now) {
+        java.util.List<String> first = new java.util.ArrayList<>(), last = new java.util.ArrayList<>();
+        for (String m : ms) { Long until = resting.get(m); (until != null && until > now ? last : first).add(m); }
+        first.addAll(last);
+        return first.toArray(new String[0]);
+    }
+
+    /**
+     * True when the next model is asked at once: the service doesn't have this one, the owner's privacy settings on
+     * OpenRouter leave it out, or it is busy, too slow or at its own limit. A free model then rests for a minute.
+     */
+    private static boolean moveOn(AiProvider who, String model, GeminiClient.Problem p, int code, String body) {
+        boolean next = gone(p) || fallsBack(p, code, body);
+        if (next && AiProvider.free(who, model)) resting.put(model, android.os.SystemClock.elapsedRealtime() + REST_MS);
+        return next;
+    }
+
+    /** True when this model can't answer this key at all, now or later. */
+    static boolean gone(GeminiClient.Problem p) { return p == GeminiClient.Problem.NO_MODEL || p == GeminiClient.Problem.PRIVACY; }
+
+    /** True when another model may answer now although this one can't (see AiRoute.fallsBack): not when the limit is the account's. */
+    static boolean fallsBack(GeminiClient.Problem p, int code, String body) { return AiRoute.fallsBack(p, code) && !freeLimit(body); }
 
     /** True when the model in use takes pictures: not a text-only model, and not one that refused a picture before. */
     static boolean seesImages(AiProvider.Choice ch) {
@@ -403,7 +456,8 @@ final class OpenAiClient {
             r.code = h.getResponseCode();
             String ra = h.getHeaderField("retry-after");
             if (ra != null) { try { r.retryAfterMs = (long) (Double.parseDouble(ra.trim()) * 1000); } catch (NumberFormatException ignored) { /* an HTTP date: use our own wait */ } }
-            r.body = read(r.code >= 400 ? h.getErrorStream() : h.getInputStream());
+            r.body = read(r.code >= 400 ? h.getErrorStream() : new Awaited(h.getInputStream(), readMs));
+            if (r.code == 200) r.code = codeInside(r.body);
             Speed.lastNetAt = android.os.SystemClock.elapsedRealtime();
         } catch (java.net.SocketTimeoutException e) {
             r.code = -2;
@@ -419,6 +473,35 @@ final class OpenAiClient {
     }
 
     /**
+     * A reply that has sent only blanks for readMs is given up as too slow: a service keeps the line of a waiting model
+     * open with them, so the read time limit alone would never end the wait.
+     */
+    private static final class Awaited extends java.io.FilterInputStream {
+        private final long until;
+        private boolean words;
+
+        Awaited(java.io.InputStream in, int readMs) { super(in); until = android.os.SystemClock.elapsedRealtime() + readMs; }
+
+        @Override public int read(byte[] b, int off, int len) throws java.io.IOException {
+            int n = super.read(b, off, len);
+            for (int i = off; !words && i < off + n; i++) words = b[i] > ' ' || b[i] < 0;
+            if (!words && n > 0 && android.os.SystemClock.elapsedRealtime() > until) throw new java.net.SocketTimeoutException("only blanks");
+            return n;
+        }
+    }
+
+    /** The code of an error sent inside a normal reply (OpenRouter does that when a model fails after it began), or 200. */
+    static int codeInside(String body) {
+        if (body == null || !body.contains("\"error\"")) return 200;
+        try {
+            JSONObject r = new JSONObject(body), e = r.optJSONObject("error");
+            if (e == null || r.has("choices")) return 200;
+            int code = e.optInt("code", 502);
+            return code >= 400 ? code : 502;
+        } catch (Exception e) { return 200; } // not JSON: the caller finds that out itself
+    }
+
+    /**
      * Sends a Gemini-shaped request, retrying busy and rate-limited replies within budgetMs and trying the service's
      * default model when the chosen one doesn't exist. Returns text that passes check, or null with
      * GeminiClient.lastProblem set. Blocking; never call on the main thread.
@@ -426,9 +509,9 @@ final class OpenAiClient {
     static String generate(AiProvider.Choice ch, String key, JSONObject gemini, int readMs, long budgetMs, GeminiClient.Check check, GeminiClient.WaitListener onWait) {
         long deadline = android.os.SystemClock.elapsedRealtime() + budgetMs;
         GeminiClient.Problem worst = GeminiClient.Problem.BUSY;
-        String[] ms = models(ch.provider, ch.model);
+        String[] ms = restedLast(models(ch.provider, ch.model), resting, android.os.SystemClock.elapsedRealtime());
         int mi = 0, fixes = 0;
-        boolean fellBack = false, moved = false;
+        boolean moved = false;
         for (int attempt = 0; attempt < 3 && mi < ms.length; attempt++) {
             long now = android.os.SystemClock.elapsedRealtime();
             if (now > deadline - 1500) break;
@@ -449,9 +532,12 @@ final class OpenAiClient {
             if (!moved && otherGrokAddress(ch.provider, r.code, r.unreachable)) { moved = true; AiProvider.leaveGrokAddress(sentTo); attempt--; continue; }
             if (fixes < 4 && adapt(ch, model, r.code, r.body, o.images)) { fixes++; attempt--; continue; }
             GeminiClient.Problem p = problemFor(r.code, r.body);
-            if (p == GeminiClient.Problem.NO_MODEL && mi + 1 < ms.length) { mi++; attempt--; continue; }
-            // Too many requests, too slow or busy: the service's other model is asked once, at once, instead of waiting.
-            if (!fellBack && mi + 1 < ms.length && AiRoute.fallsBack(p, r.code)) { fellBack = true; mi++; if (p != null) worst = p; continue; }
+            // Not there, too many requests, too slow or busy: the service's next model is asked at once, instead of waiting.
+            if (mi + 1 < ms.length && moveOn(ch.provider, model, p, r.code, r.body)) {
+                mi++;
+                if (gone(p)) attempt--; else if (p != null) worst = p;
+                continue;
+            }
             if (p != null && p != GeminiClient.Problem.RATE_LIMIT && p != GeminiClient.Problem.TIMEOUT) { GeminiClient.lastProblem = p; return null; }
             if (p != null) worst = p;
             else worst = r.offline ? GeminiClient.Problem.OFFLINE : GeminiClient.Problem.BUSY;
@@ -466,13 +552,29 @@ final class OpenAiClient {
     }
 
     /**
-     * One streamed request (stream=true): the words go into out as they arrive. A refused request is read to the end
-     * and what it taught is remembered (a setting or pictures the model doesn't take), so the usual call that follows
-     * doesn't repeat it. Never finishes out; the caller does.
+     * A streamed answer: the words go into out as they arrive. A free model often refuses within a second, so on
+     * OpenRouter the next one is streamed at once; elsewhere, and when the time is up, the usual call that follows asks
+     * the other model. Never finishes out; the caller does.
      */
     static GeminiClient.Streamed stream(AiProvider.Choice ch, String key, JSONObject gemini, LiveText out, int readMs) {
+        if (ch.provider != AiProvider.OPENROUTER) return stream(ch, ch.model.isEmpty() ? ch.provider.defaultModel() : ch.model, key, gemini, out, readMs);
+        long start = android.os.SystemClock.elapsedRealtime();
+        String[] ms = restedLast(models(ch.provider, ch.model), resting, start);
+        for (int i = 0; ; i++) {
+            GeminiClient.Streamed res = stream(ch, ms[i], key, gemini, out, readMs);
+            if (res.code == 200 || res.got || out.cancelled() || i + 1 == ms.length) return res;
+            if (!moveOn(ch.provider, ms[i], problemFor(res.code, res.error), res.code, res.error)) return res;
+            if (android.os.SystemClock.elapsedRealtime() - start > readMs / 2) return res;
+        }
+    }
+
+    /**
+     * One streamed request (stream=true) to this model. A refused request is read to the end and what it taught is
+     * remembered (a setting or pictures the model doesn't take), so the usual call that follows doesn't repeat it.
+     */
+    private static GeminiClient.Streamed stream(AiProvider.Choice ch, String model, String key, JSONObject gemini, LiveText out, int readMs) {
         GeminiClient.Streamed res = new GeminiClient.Streamed();
-        res.model = ch.model.isEmpty() ? ch.provider.defaultModel() : ch.model;
+        res.model = model;
         // A request refused for a setting or a picture the model doesn't take (or Grok's address moved) is streamed
         // once more without it, so the screen agent's early first step still works on this step.
         for (int tries = 0; tries < 2; tries++) {
@@ -485,7 +587,7 @@ final class OpenAiClient {
                 h = open(ch, key, fromGemini(gemini, o), readMs);
                 res.code = h.getResponseCode();
                 if (res.code != 200) {
-                    String err = read(h.getErrorStream());
+                    String err = res.error = read(h.getErrorStream());
                     failed = false;
                     if (otherGrokAddress(ch.provider, res.code, false)) { AiProvider.leaveGrokAddress(sentTo); again = true; }
                     else again = adapt(ch, res.model, res.code, err, o.images);
@@ -493,12 +595,18 @@ final class OpenAiClient {
                     return res;
                 }
                 try (java.io.BufferedReader in = new java.io.BufferedReader(new java.io.InputStreamReader(h.getInputStream(), StandardCharsets.UTF_8))) {
+                    long heard = android.os.SystemClock.elapsedRealtime();
                     for (String line; (line = in.readLine()) != null; ) {
                         if (out.cancelled()) { res.got = true; return res; }
-                        if (!line.startsWith("data:")) continue; // comments (": keep-alive") and event names
+                        if (!line.startsWith("data:")) { // comments (": keep-alive") and event names
+                            // A stuck model's line stays busy with comments, so the read time limit alone would never end the wait.
+                            if (android.os.SystemClock.elapsedRealtime() - heard > readMs) throw new java.net.SocketTimeoutException("only keep-alives");
+                            continue;
+                        }
+                        heard = android.os.SystemClock.elapsedRealtime();
                         String data = line.substring(5).trim();
                         if (data.equals("[DONE]")) break;
-                        if (streamedError(data)) { res.code = 500; break; }
+                        if (streamedError(data)) { res.code = 500; res.error = data; break; }
                         String piece = streamedText(data);
                         if (!piece.isEmpty()) { out.add(piece); res.got = true; }
                     }

@@ -90,7 +90,7 @@ const jsonResponse = (data, status = 200) => ({ ok: status >= 200 && status < 30
   assert.equal(streamCalls, 1);
   assert.match(cut, /^Once upon … \(the reply was cut off\)$/);
 
-  await assert.rejects(ask({ apiKey: '', contents: [], system: 's' }), /^Error: No AI key is set\. Add your Gemini or Claude key in Settings\.$/);
+  await assert.rejects(ask({ apiKey: '', contents: [], system: 's' }), /^Error: No AI key is set\. Add your Gemini, Claude or OpenRouter key in Settings\.$/);
 
   // No connection: fetch rejects with a TypeError. The reply says so in plain English, and the next model isn't tried.
   let offlineCalls = 0;

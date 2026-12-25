@@ -35,7 +35,7 @@ final class AiSetupDialogs {
         if (cur.isEmpty()) cur = p.defaultModel();
         if (p.models.length == 0) { typeModel(a, p, cur, then); return; }
         String[] items = new String[p.models.length + 1];
-        for (int i = 0; i < p.models.length; i++) items[i] = (p.models[i].equals(cur) ? "✓ " : "") + p.models[i] + (i == 0 ? "  (recommended)" : "");
+        for (int i = 0; i < p.models.length; i++) items[i] = (p.models[i].equals(cur) ? "✓ " : "") + p.models[i] + (i == 0 ? "  (recommended)" : p == AiProvider.OPENROUTER && !AiProvider.free(p, p.models[i]) ? "  (needs credit)" : "");
         items[p.models.length] = "Type another model name…";
         final String current = cur;
         new AlertDialog.Builder(a).setTitle(p.label + " model")
@@ -85,9 +85,10 @@ final class AiSetupDialogs {
         SetupBox box = new SetupBox(a);
         if (p.keyPage() == null) box.say("Get a key from " + p.keyWhere + ", copy it and paste it here.");
         else box.say("1. Tap the button, sign in, make a key and copy it.\n2. Come back here, tap Paste, then Save.")
-                .button(p == AiProvider.GEMINI ? "Get a free key" : "Get a key", () -> openKeyPage(a, p)); // the box stays open meanwhile
+                .button(p == AiProvider.GEMINI || p == AiProvider.OPENROUTER ? "Get a free key" : "Get a key", () -> openKeyPage(a, p)); // the box stays open meanwhile
         box.field(p.keyHint, true);
         if (canKeep) box.note("Leave empty to use your saved key" + (tail(saved).isEmpty() ? "." : " (…" + tail(saved) + ")."));
+        if (!keyNote(p).isEmpty()) box.note(keyNote(p));
         box.note("The key stays on this phone, encrypted, and is sent only to " + AiProvider.keyHosts(p, hostOf(where)) + ".");
         box.show(own ? "Key for your AI" : "Your " + p.label + " key", "Save", typed -> {
             String key = typed.isEmpty() && canKeep ? saved : typed;
@@ -107,6 +108,12 @@ final class AiSetupDialogs {
     private static void openKeyPage(Activity a, AiProvider p) {
         try { a.startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(p.keyPage()))); }
         catch (android.content.ActivityNotFoundException e) { Toast.makeText(a, "Open " + p.keyWhere + " in your browser.", Toast.LENGTH_LONG).show(); }
+    }
+
+    /** What a free key gives and costs, said before it is saved; "" for a service with nothing to add. */
+    static String keyNote(AiProvider p) {
+        return p != AiProvider.OPENROUTER ? "" : "A free key gives 50 requests a day, 20 a minute (1,000 a day after you buy $10 of credit). A question uses one or two, a job on the screen "
+                + "one for each step. The companies running the free models may keep what Jarvis sends them, your screen included, to improve their AI.";
     }
 
     /** Services other than the one in use that have their own saved key (nothing is decrypted). */
