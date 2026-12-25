@@ -17,7 +17,7 @@ const strict = (page, r) => {
 
 // Pages with the policy in their HTML: the addresses each one talks to, and nothing more.
 const PAGES = {
-  'frontend/index.html': ["'self'", BACKEND, 'https://generativelanguage.googleapis.com', 'https://api.anthropic.com', 'http://127.0.0.1:43187'],
+  'frontend/index.html': ["'self'", BACKEND, 'https://generativelanguage.googleapis.com', 'https://api.anthropic.com', 'https://openrouter.ai', 'http://127.0.0.1:43187'],
   'frontend/settings.html': ["'none'"],
   'beta.html': [BACKEND]
 };
