@@ -37,14 +37,31 @@ screens() { # pictures of the AI key boxes and the code screen, kept in $OUT/loo
   adb shell run-as $PKG rm -rf files/look
 }
 
+online_answers() { # waits for slow and silent web services on purpose, about 12 minutes
+  echo "== Weather, news, prices, AI answers and Jarvis control when the internet, the AI key or the control is missing (fake web, made-up keys) =="
+  run_tests OnlineAnswersOnPhoneTest
+  grep -oE "jarvis-e2e=(PASS|FAIL|SKIP) .*" "$OUT/OnlineAnswersOnPhoneTest.txt" | sed 's/jarvis-e2e=/  /' | tee -a "$OUT/summary.txt" || true
+  adb shell input keyevent KEYCODE_HOME
+}
+
 if [ -n "${ONLY:-}" ]; then # started by hand for a few classes
   for c in $ONLY; do if [ "$c" = ScreensLookOnPhoneTest ]; then screens; else run_tests "$c"; fi; done
+  exit $FAIL
+fi
+
+# PART: on GitHub two phones share the work. "web" has the slow online answers, "phone" everything else, which takes
+# about as long. Without PART one phone does it all.
+if [ "${PART:-}" = web ]; then
+  adb shell cmd notification allow_listener $PKG/$PKG.JarvisNotifications || note "could not give notification access"
+  online_answers
+  echo; echo "== Summary =="; cat "$OUT/summary.txt"
   exit $FAIL
 fi
 
 echo "== Everyday commands on the phone =="
 run_tests CoreCommandsOnPhoneTest
 run_tests MessageTidyOnPhoneTest
+run_tests RemindersOnPhoneTest
 
 echo "== A real incoming call, answered and then ended with \"call cut karo\" =="
 adb emu gsm call 5551234
@@ -166,10 +183,7 @@ echo "== Screen time for one app and data used today (usage access allowed by th
 run_tests ScreenTimeOnPhoneTest
 adb shell input keyevent KEYCODE_HOME
 
-echo "== Weather, news, prices, AI answers and Jarvis control when the internet, the AI key or the control is missing (fake web, made-up keys) =="
-run_tests OnlineAnswersOnPhoneTest
-grep -oE "jarvis-e2e=(PASS|FAIL|SKIP) .*" "$OUT/OnlineAnswersOnPhoneTest.txt" | sed 's/jarvis-e2e=/  /' | tee -a "$OUT/summary.txt" || true
-adb shell input keyevent KEYCODE_HOME
+[ "${PART:-}" = phone ] || online_answers
 
 echo "== Code written and changed by talking: the code screen, cut-off answers, no key, no internet (fake web, made-up keys) =="
 run_tests CodeByVoiceOnPhoneTest
