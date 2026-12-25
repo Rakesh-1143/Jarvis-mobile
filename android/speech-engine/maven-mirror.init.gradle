@@ -1,0 +1,12 @@
+// Used only while the speech libraries are built (.github/actions/speech-engine): asks Google's copy of Maven Central first.
+def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+beforeSettings { settings ->
+    settings.pluginManagement.repositories {
+        maven { url = uri(mirror) }
+        gradlePluginPortal()
+    }
+}
+allprojects {
+    buildscript.repositories { maven { url = uri(mirror) } }
+    repositories { maven { url = uri(mirror) } }
+}

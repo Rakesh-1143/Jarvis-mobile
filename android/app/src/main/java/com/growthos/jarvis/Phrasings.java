@@ -332,7 +332,8 @@ final class Phrasings {
             {"^(?:turn on|switch on|start|enable)\\s+(?:the\\s+|my\\s+)?(?:hotspot|mobile hotspot|wifi hotspot)\\s+(?:with|using)\\s+(?:a\\s+|the\\s+|my\\s+)?(?:password|pin)$", "turn on hotspot"},
             {"^disconnect\\s+(?:the\\s+|my\\s+)?(?:bluetooth|earbuds|buds|headphones|headset|earphones|speaker|watch)(?:\\s+device)?$", "open bluetooth settings"},
             {"^open\\s+((?!(?:google|snap|bing|ai|gpt|chat|live|video|voice|group|team|teams|the|my|a|whatsapp|telegram|signal|messenger|facebook|instagram|discord|slack|zoho|hangouts|duo|business|support|help|customer)\\b)[a-z]+(?:\\s+(?!(?:chat|whatsapp)\\b)[a-z]+)?)\\s+(?:whatsapp\\s+)?chat$", "open $1's chat"},
-            {"^(?:stop|don't|do not|no more)\\s+(?:reminding|remind)\\s+me\\s+(?:to|about)\\s+(.{2,40})$", "delete my $1 reminder"},
+            // "... tomorrow", "... for a week" is a pause ({@link ReminderSkip}), never a delete.
+            {"^(?:stop|don't|do not|no more)\\s+(?:reminding|remind)\\s+me\\s+(?:to|about)\\s+(?!.*\\s(?:today|tonight|tomorrow|this time|this week|(?:mon|tues|wednes|thurs|fri|satur|sun)day|(?:until|till) .+|for (?:the next )?(?:a|an|one|two|three|four|five|six|seven|\\d+) (?:days?|weeks?|months?))$)(.{2,40})$", "delete my $1 reminder"},
             {"^search\\s+(?:my\\s+|the\\s+)?(?:photos|gallery|pictures|pics)\\s+for\\s+(.{2,30})$|^(?:show|find|open)\\s+(?:me\\s+)?(?:my\\s+|the\\s+)?(?:photos|pictures|pics)\\s+(?:of|from|with)\\s+(?:the\\s+|my\\s+)?(.{2,30})$", "search for $1$2 on google photos"},
             {"^(?:show|open)\\s+(?:me\\s+)?(?:my\\s+|the\\s+)?(?:last\\s+|latest\\s+|recent\\s+)?screenshots?$", "show my last photo"},
             {"^(?:my|the)\\s+(?:car|bike|scooty|scooter|vehicle|gaadi)\\s+is\\s+parked\\s+((?:at|in|on|near|outside|behind)\\s+.{1,40})$", "remember i parked $1"},

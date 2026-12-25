@@ -20,7 +20,8 @@ The repository contains a static frontend and a private Node backend. The intend
    need this key (the app sends it from Connectors → Personal key) or the server token. Without it they are refused.
    Use a random key of at least 24 characters (for example `openssl rand -base64 32`); a shorter key is not accepted.
    After 10 wrong keys or tokens from one address, that address gets "429 Too many tries" for 15 minutes. On Render the
-   address comes from Render's proxy; elsewhere set `TRUST_PROXY=1` only if a proxy you control adds `X-Forwarded-For`.
+   visitor's address comes from the `CF-Connecting-IP` header (Render puts Cloudflare in front of every service);
+   elsewhere set `TRUST_PROXY=1` only if a proxy you control adds `X-Forwarded-For`.
    `JARVIS_API_TOKEN` must also be at least 24 characters.
    Set `REDIS_URL` (Render Key Value) so Google tokens, beta users, usage, activation keys and feature flags survive
    restarts and deploys; without it they live in memory only. If Redis can't be reached at start, nothing is written
@@ -36,7 +37,7 @@ Update the frontend's backend base/health and command URLs to the final Render H
 
 ## Launch contract and billing safety
 
-`GET /api/beta/access` and `GET /api/entitlements/status` are safe read-only checks of a user's beta entitlement (saved in Redis when `REDIS_URL` is set). `POST /api/beta/access` only records a pending request; it cannot approve access. Approval remains on the protected admin route `POST /api/admin/beta-access`, which requires the server token. No secrets or tokens are returned by these endpoints.
+`GET /api/beta/access` and `GET /api/entitlements/status` are safe read-only checks of a user's beta entitlement (saved in Redis when `REDIS_URL` is set). `POST /api/beta/access` only records a pending request; it cannot approve access, answers the same for every email, and allows 5 requests an hour per address. Approval remains on the protected admin route `POST /api/admin/beta-access`, which requires the server token. No secrets or tokens are returned by these endpoints.
 
 Billing remains disabled: checkout returns `BILLING_DISABLED`, webhook verification is a placeholder, and no provider SDK, charge, entitlement upgrade, or payment state change is enabled. Do not add billing credentials or enable checkout as part of this deployment.
 

@@ -1,11 +1,11 @@
 package com.growthos.jarvis;
 
+import static com.growthos.jarvis.Streams.read;
+
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.net.ConnectivityManager;
 import android.net.NetworkCapabilities;
-import java.io.ByteArrayOutputStream;
-import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -29,7 +29,7 @@ final class GeminiClient {
      * is full (HTTP 429) the next one usually still works. The "-latest" names are Google's aliases that keep working
      * when a version is retired; models Google says don't exist (404) are skipped and the list is refreshed from Google.
      */
-    private static final String[] DEFAULT_MODELS = {"gemini-3.6-flash", "gemini-3.5-flash", "gemini-3.1-flash-lite",
+    private static final String[] DEFAULT_MODELS = {"gemini-3.6-flash", "gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite",
             "gemini-flash-latest", "gemini-flash-lite-latest", "gemini-2.5-flash", "gemini-2.5-flash-lite"};
     private static volatile String[] MODELS = DEFAULT_MODELS;
     private static final String SYSTEM = "You are KALKI (Jarvis), a voice assistant on the user's Android phone. The user is called Boss. "
@@ -38,21 +38,26 @@ final class GeminiClient {
             + "Never claim you did an action on the phone.";
 
     static final String KEY_ENC = "gemini_key_enc";
-    private static final String KS_ALIAS = "kalki_gemini_key";
+    private static final KeySafe SAFE = new KeySafe("kalki_gemini_key");
     private static volatile String cachedKey;
 
-    /** Saves the key encrypted with an Android Keystore key (never leaves the phone's secure hardware). */
+    /**
+     * Saves the key encrypted with an Android Keystore key (never leaves the phone's secure hardware). On a phone that can't
+     * encrypt it, the key is not written down: it works until Jarvis restarts and must be pasted again after that.
+     */
     static void saveKey(Context c, String key) {
         if (key == null) return;
         key = key.trim();
         if (key.isEmpty() || key.equals(getKey(c))) return;
         SharedPreferences p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-        try { p.edit().putString(KEY_ENC, encrypt(key)).remove(KEY).apply(); }
-        catch (Exception e) { p.edit().putString(KEY, key).apply(); }
+        String enc = SAFE.sealed(key);
+        if (enc != null) p.edit().putString(KEY_ENC, enc).remove(KEY).apply();
+        else p.edit().remove(KEY_ENC).remove(KEY).apply(); // no old key either: it would come back after a restart
         cachedKey = key;
         AiProvider.forget();
         // A new key has its own free limits and models: forget what the old key was told.
         coolUntil.clear();
+        HeadlineAnswer.noSearchUntil = 0;
         missing.clear();
         MODELS = DEFAULT_MODELS;
         preferred = 0;
@@ -73,19 +78,22 @@ final class GeminiClient {
     /** Jarvis setup → Paste AI key: this key wins over the page's old one until the page's key changes. */
     static void saveKeyInSetup(Context c, String key) {
         saveKey(c, key);
-        c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_FROM_PAGE, false).remove(KEY_REMOVED).apply();
+        SharedPreferences p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        p.edit().putBoolean(KEY_FROM_PAGE, false).remove(KEY_REMOVED).apply();
+        if (p.getString(KEY_ENC, "").isEmpty()) new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> android.widget.Toast.makeText(c, // a spoken switch runs off the main thread
+                "This phone couldn't encrypt the key, so it isn't stored. It works until Jarvis restarts; then paste it again.", android.widget.Toast.LENGTH_LONG).show());
     }
 
     /** Each service's own key is kept too (encrypted), so switching back to a service needs no new paste. */
     static void rememberKeyFor(Context c, AiProvider p, String key) {
-        try { c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_ENC + "_" + p.name(), encrypt(key.trim())).apply(); }
+        try { c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_ENC + "_" + p.name(), SAFE.encrypt(key.trim())).apply(); }
         catch (Exception e) { ErrorLog.ignored("GeminiClient.rememberKeyFor", e); } // not kept: the owner pastes it again next time
     }
 
     /** The key saved earlier for this service, or "". */
     static String keyFor(Context c, AiProvider p) {
         String enc = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_ENC + "_" + p.name(), "");
-        try { return enc.isEmpty() ? "" : decrypt(enc); } catch (Exception e) { return ""; }
+        try { return enc.isEmpty() ? "" : SAFE.decrypt(enc); } catch (Exception e) { return ""; }
     }
 
     /** True when a key is saved for this service (nothing is decrypted). */
@@ -137,11 +145,12 @@ final class GeminiClient {
         if (k != null) return k;
         SharedPreferences p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         String enc = p.getString(KEY_ENC, "");
-        if (!enc.isEmpty()) {
-            try { k = decrypt(enc); } catch (Exception e) { k = ""; }
-        } else {
-            k = p.getString(KEY, "");
-            if (!k.isEmpty()) { try { p.edit().putString(KEY_ENC, encrypt(k)).remove(KEY).apply(); } catch (Exception ex) { ErrorLog.ignored("GeminiClient.getKey", ex); } }
+        k = p.getString(KEY, ""); // written by an older Jarvis, and newer than an encrypted key beside it
+        if (!k.isEmpty()) {
+            String now = SAFE.sealed(k);
+            if (now != null) p.edit().putString(KEY_ENC, now).remove(KEY).apply();
+        } else if (!enc.isEmpty()) {
+            try { k = SAFE.decrypt(enc); } catch (Exception e) { k = ""; }
         }
         cachedKey = k;
         return k;
@@ -150,33 +159,6 @@ final class GeminiClient {
     static boolean hasKey(Context c) { return !getKey(c).isEmpty(); }
 
     static boolean keyEncrypted(Context c) { return !c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_ENC, "").isEmpty(); }
-
-    private static javax.crypto.SecretKey keystoreKey() throws Exception {
-        java.security.KeyStore ks = java.security.KeyStore.getInstance("AndroidKeyStore");
-        ks.load(null);
-        if (ks.containsAlias(KS_ALIAS)) return ((java.security.KeyStore.SecretKeyEntry) ks.getEntry(KS_ALIAS, null)).getSecretKey();
-        javax.crypto.KeyGenerator g = javax.crypto.KeyGenerator.getInstance(android.security.keystore.KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore");
-        g.init(new android.security.keystore.KeyGenParameterSpec.Builder(KS_ALIAS,
-                android.security.keystore.KeyProperties.PURPOSE_ENCRYPT | android.security.keystore.KeyProperties.PURPOSE_DECRYPT)
-                .setBlockModes(android.security.keystore.KeyProperties.BLOCK_MODE_GCM)
-                .setEncryptionPaddings(android.security.keystore.KeyProperties.ENCRYPTION_PADDING_NONE)
-                .setKeySize(256).build());
-        return g.generateKey();
-    }
-
-    private static String encrypt(String plain) throws Exception {
-        javax.crypto.Cipher ci = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
-        ci.init(javax.crypto.Cipher.ENCRYPT_MODE, keystoreKey());
-        byte[] ct = ci.doFinal(plain.getBytes(StandardCharsets.UTF_8));
-        return android.util.Base64.encodeToString(ci.getIV(), android.util.Base64.NO_WRAP) + ":" + android.util.Base64.encodeToString(ct, android.util.Base64.NO_WRAP);
-    }
-
-    private static String decrypt(String enc) throws Exception {
-        String[] parts = enc.split(":", 2);
-        javax.crypto.Cipher ci = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
-        ci.init(javax.crypto.Cipher.DECRYPT_MODE, keystoreKey(), new javax.crypto.spec.GCMParameterSpec(128, android.util.Base64.decode(parts[0], android.util.Base64.NO_WRAP)));
-        return new String(ci.doFinal(android.util.Base64.decode(parts[1], android.util.Base64.NO_WRAP)), StandardCharsets.UTF_8);
-    }
 
     /** Index in MODELS of the last model that answered; tried first next time (saves a slow failed call). */
     private static volatile int preferred = 0;
@@ -368,7 +350,8 @@ final class GeminiClient {
     }
 
     static boolean keyProblem(int code, String body) {
-        return (code == 400 || code == 401 || code == 403) && body != null
+        if (code == 401) return true; // Google's words differ here ("invalid authentication credentials"), the meaning doesn't
+        return (code == 400 || code == 403) && body != null
                 && (body.contains("API_KEY") || body.contains("API key") || body.contains("PERMISSION_DENIED"));
     }
 
@@ -376,7 +359,7 @@ final class GeminiClient {
         return code == 404 || (code == 400 && body != null && (body.contains("is not found") || body.contains("not supported for generateContent")));
     }
 
-    private static final class Reply { int code = -1; String body = ""; }
+    private static final class Reply { int code = -1; String body = ""; boolean offline; }
 
     private static Reply post(String key, String model, JSONObject body, int readMs) {
         Reply r = new Reply();
@@ -396,6 +379,7 @@ final class GeminiClient {
             r.code = -2;
         } catch (Exception e) {
             r.code = -1;
+            r.offline = Weather.offline(e);
         } finally {
             // Speed: a reply read to the end leaves the connection open for the next request (no new handshake);
             // disconnect() would close it, so only a failed connection is dropped.
@@ -429,6 +413,7 @@ final class GeminiClient {
         long deadline = android.os.SystemClock.elapsedRealtime() + budgetMs;
         Problem worst = Problem.BUSY;
         boolean refreshed = false;
+        long lostAt = 0; // since when nothing can be reached although the phone is connected (Wi-Fi without internet)
         for (int round = 0; round < 4; round++) {
             boolean triedAny = false;
             for (String model : order(MODELS, preferred, last)) {
@@ -455,12 +440,20 @@ final class GeminiClient {
                 if (keyProblem(r.code, r.body)) { lastProblem = Problem.BAD_KEY; return null; }
                 if (modelMissing(r.code, r.body)) { missing.add(model); continue; }
                 if (r.code == 429) {
-                    coolUntil.put(model, android.os.SystemClock.elapsedRealtime() + coolMs(r.body));
+                    if (!OpenAiClient.wantsSearch(body)) coolUntil.put(model, android.os.SystemClock.elapsedRealtime() + coolMs(r.body)); // else see HeadlineAnswer
                     worst = limitProblem(worst, dailyLimit(r.body));
                     continue;
                 }
                 if (r.code == -2) { if (worst == Problem.BUSY) worst = Problem.TIMEOUT; continue; }
                 if (r.code == -1 && !online(c)) { lastProblem = Problem.OFFLINE; return null; }
+                if (r.code == -1 && r.offline) { // no model can be reached then: a short wait for the connection, not the next model
+                    now = android.os.SystemClock.elapsedRealtime();
+                    if (lostAt == 0) lostAt = now;
+                    if (now - lostAt >= budgetMs / 4 || now + 1500 > deadline) { lastProblem = Problem.OFFLINE; return null; }
+                    try { Thread.sleep(1500); } catch (InterruptedException e) { lastProblem = Problem.OFFLINE; return null; }
+                    continue;
+                }
+                lostAt = 0;
                 // 500/503 overloaded, other errors: try the next model
             }
             if (!refreshed && allMissing()) { refreshed = true; refreshModels(key); round--; continue; }
@@ -829,7 +822,7 @@ final class GeminiClient {
                     b.actions.add(new String[]{act, x.optString("target", "").trim(), x.optString("message", "").trim()});
                 }
             }
-            if (b.actions.isEmpty() && b.answer.isEmpty() && b.question.isEmpty()) return null;
+            if (b.actions.isEmpty() && b.answer.isEmpty() && b.question.isEmpty() && !b.live) return null; // "live" alone is enough: the web answer follows
             return b;
         } catch (Exception ex) { return null; }
     }
@@ -847,7 +840,7 @@ final class GeminiClient {
         } catch (Exception e) { return null; }
     }
 
-    private static JSONObject liveBody(Context c, String question, String userName, String city) throws Exception {
+    static JSONObject liveBody(Context c, String question, String userName, String city) throws Exception {
         String sys = SYSTEM.replace("Boss", userName == null || userName.isEmpty() ? "Boss" : userName)
                 + " Today is " + new java.text.SimpleDateFormat("EEEE d MMMM yyyy", java.util.Locale.ENGLISH).format(new java.util.Date())
                 + (city == null || city.isEmpty() ? "" : "; the user is in " + city) + ". Search the web for current facts when you can, and give the key fact first. " + AnswerLanguage.note(c);
@@ -867,10 +860,15 @@ final class GeminiClient {
         try {
             String key = getKey(c);
             if (key.isEmpty() || !online(c)) return;
-            if (AiRoute.stream(c, key, liveBody(c, question, userName, city), out, 20000).got) return;
-            if (out.cancelled() || !out.isEmpty()) return; // stopped, or part of the answer already arrived
-            String all = askLive(c, question, userName, city);
-            if (all != null) out.add(all);
+            boolean gemini = AiProvider.currentProvider(c) == AiProvider.GEMINI;
+            if (gemini && android.os.SystemClock.elapsedRealtime() < HeadlineAnswer.noSearchUntil) { HeadlineAnswer.answer(c, key, question, userName, city, out); return; }
+            Streamed s = AiRoute.stream(c, key, liveBody(c, question, userName, city), out, 20000);
+            if (s.got || out.cancelled() || !out.isEmpty()) return; // answered, stopped, or part of the answer already arrived
+            String all = gemini && s.code == 429 ? null : askLive(c, question, userName, city);
+            if (all != null) { out.add(all); return; }
+            // The plain request works where the search was refused: this key has no web search, so don't ask for it again soon.
+            if (gemini && (s.code == 429 || lastProblem == Problem.RATE_LIMIT || lastProblem == Problem.DAILY_LIMIT) && HeadlineAnswer.answer(c, key, question, userName, city, out))
+                HeadlineAnswer.noSearchUntil = android.os.SystemClock.elapsedRealtime() + 6 * 60 * 60 * 1000L;
         } catch (Exception e) {
             ErrorLog.ignored("GeminiClient.askLiveStream", e);
         } finally {
@@ -905,7 +903,8 @@ final class GeminiClient {
             try (OutputStream o = h.getOutputStream()) { o.write(forModel(body, res.model).toString().getBytes(StandardCharsets.UTF_8)); }
             res.code = h.getResponseCode();
             if (res.code != 200) { // the usual call sorts out what is left (key problems, busy models)
-                learn(res.model, res.code, read(h.getErrorStream()));
+                String why = read(h.getErrorStream());
+                if (res.code != 429 || !OpenAiClient.wantsSearch(body)) learn(res.model, res.code, why);
                 failed = false;
                 return res;
             }
@@ -954,14 +953,5 @@ final class GeminiClient {
     /** Removes markdown so text-to-speech doesn't read symbols. */
     static String clean(String t) {
         return t.replaceAll("[*_#`>]+", "").replaceAll("\\[(.*?)\\]\\(.*?\\)", "$1").replaceAll("\\s+", " ").trim();
-    }
-
-    private static String read(InputStream in) throws Exception {
-        if (in == null) return "";
-        ByteArrayOutputStream b = new ByteArrayOutputStream();
-        byte[] buf = new byte[4096]; int n;
-        while ((n = in.read(buf)) > 0) b.write(buf, 0, n);
-        in.close();
-        return b.toString("UTF-8");
     }
 }

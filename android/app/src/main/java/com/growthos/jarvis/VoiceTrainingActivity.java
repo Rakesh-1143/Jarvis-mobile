@@ -4,9 +4,6 @@ import android.Manifest;
 import android.app.Activity;
 import android.content.pm.PackageManager;
 import android.graphics.Typeface;
-import android.media.AudioFormat;
-import android.media.AudioRecord;
-import android.media.MediaRecorder;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -25,7 +22,7 @@ import java.io.InputStream;
  * The always-on listener is paused while this screen records.
  */
 public final class VoiceTrainingActivity extends Activity {
-    private static final int SAMPLES = 6, RATE = 16000;
+    private static final int SAMPLES = 6;
     private static final String SENTENCE = "Today I will check the weather, open my messages, and call my brother in the evening.";
     private static final int TEXT = 0xffe6f7ff, MUTED = 0xff8aa4b4, ACCENT = 0xff00e5ff, GOOD = 0xff4ade80, BG = 0xff02070d;
 
@@ -76,13 +73,13 @@ public final class VoiceTrainingActivity extends Activity {
     }
 
     private void run(String phrase) {
-        try (WakeWordEngine engine = new WakeWordEngine(asset("wakeword/melspectrogram.onnx"), asset("wakeword/embedding_model.onnx"), asset("wakeword/hey_jarvis_v0.1.onnx"))) {
+        try (WakeWordEngine engine = new WakeWordEngine(asset("wakeword/melspectrogram.onnx"), asset("wakeword/embedding_model.onnx"), asset("wakeword/hey_jarvis_in_v2.onnx"))) {
             Thread.sleep(500);
             VoiceTrainer trainer = new VoiceTrainer(engine);
             int i = 1, tries = 0;
             while (i <= SAMPLES && !cancelled) {
                 show("Sample " + i + " of " + SAMPLES, "Get ready…", "");
-                short[] audio = record(3500, 600, "Say: \"" + phrase + "\"");
+                short[] audio = record(3500, "Say: \"" + phrase + "\"");
                 if (trainer.addWakeSample(audio)) { i++; tries = 0; }
                 else if (++tries >= 3) { fail("I couldn't hear you. Check the microphone and try again."); return; }
                 else show("Sample " + i + " of " + SAMPLES, "Again, a bit louder", "I didn't hear the phrase.");
@@ -91,9 +88,9 @@ public final class VoiceTrainingActivity extends Activity {
             if (cancelled) return;
             show("Almost done", "Read aloud:", SENTENCE);
             Thread.sleep(1500);
-            trainer.addOtherSpeech(record(7000, 0, null));
+            trainer.addOtherSpeech(record(7000, null));
             show("Almost done", "Stay quiet…", "");
-            trainer.addOtherSpeech(record(2000, 0, null));
+            trainer.addOtherSpeech(record(2000, null));
             show("Learning your voice…", "", "");
             TemplateMatcher m = trainer.build();
             m.save(TemplateMatcher.file(this));
@@ -111,25 +108,11 @@ public final class VoiceTrainingActivity extends Activity {
     }
 
     /** Records {@code ms} of audio; after {@code promptAfterMs} shows the prompt. Audio stays in memory. */
-    private short[] record(int ms, int promptAfterMs, String prompt) throws Exception {
-        int total = RATE * ms / 1000;
-        short[] out = new short[total];
-        int min = AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
-        AudioRecord rec = new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, Math.max(min, 8192));
-        if (rec.getState() != AudioRecord.STATE_INITIALIZED) { rec.release(); throw new IllegalStateException("microphone busy"); }
-        try {
-            rec.startRecording();
-            int got = 0, promptAt = RATE * promptAfterMs / 1000;
-            boolean prompted = prompt == null;
-            while (got < total && !cancelled) {
-                int n = rec.read(out, got, Math.min(1600, total - got), AudioRecord.READ_BLOCKING);
-                if (n < 0) throw new IllegalStateException("microphone error " + n);
-                got += n;
-                if (!prompted && got >= promptAt) { prompted = true; final String pr = prompt; ui.post(() -> { big.setText(pr); big.setTextColor(GOOD); }); }
-            }
-        } finally { try { rec.stop(); } catch (Exception ex) { ErrorLog.ignored("VoiceTrainingActivity.record", ex); } rec.release(); }
+    /** Records, showing {@code prompt} (or nothing) once the microphone is really on. */
+    private short[] record(int ms, String prompt) {
+        short[] audio = VoiceSample.record(ms, 600, prompt == null ? null : () -> ui.post(() -> { big.setText(prompt); big.setTextColor(GOOD); }), () -> cancelled);
         ui.post(() -> big.setTextColor(TEXT));
-        return out;
+        return audio;
     }
 
     private void show(String s, String b, String i) { ui.post(() -> { step.setText(s); big.setText(b); info.setText(i); }); }

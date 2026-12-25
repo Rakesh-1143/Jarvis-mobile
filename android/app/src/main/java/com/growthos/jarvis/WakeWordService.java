@@ -223,7 +223,7 @@ public final class WakeWordService extends Service {
         super.onCreate();
         instance = this;
         MyVoice.warmUp(this);
-        FastEars.warmUp(this);
+        FastEars.warmUp(this); WarmWords.start(); // the first command is understood as quickly as the later ones
         // A scheduled WhatsApp message interrupted when Android killed the app: carry on (Jarvis control may be off).
         try { ScheduledSender.resume(this); } catch (Exception ex) { ErrorLog.ignored("WakeWordService.resume", ex); }
         try { registerReceiver(unlockReceiver, new android.content.IntentFilter(Intent.ACTION_USER_PRESENT)); } catch (Exception ex) { ErrorLog.ignored("WakeWordService.onCreate", ex); }
@@ -343,7 +343,7 @@ public final class WakeWordService extends Service {
 
     private void audioLoop() {
         try {
-            if (engine == null) engine = new WakeWordEngine(asset("wakeword/melspectrogram.onnx"), asset("wakeword/embedding_model.onnx"), asset("wakeword/hey_jarvis_v0.1.onnx"));
+            if (engine == null) engine = new WakeWordEngine(asset("wakeword/melspectrogram.onnx"), asset("wakeword/embedding_model.onnx"), asset("wakeword/hey_jarvis_in_v2.onnx"));
             else engine.reset();
             engineInfo = engine.backend;
         } catch (Throwable t) {
@@ -815,20 +815,20 @@ public final class WakeWordService extends Service {
 
     void remember(String heard, String result) {
         if (result != null && heard != null && !heard.isEmpty() && !secretListen) lastResult = result; // diagnostics ("speech miss") aren't what Jarvis did
-        if (heard != null && !heard.isEmpty() && Learning.isMiss(result)) Learning.miss(this, heard);
+        if (heard != null && !heard.isEmpty() && !secretListen && Learning.isMiss(result)) Learning.miss(this, heard);
         SharedPreferences p = prefs(this);
         String line = new java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT).format(new java.util.Date())
-                + " \"" + (heard.isEmpty() ? "(nothing)" : heard) + "\" -> " + result;
+                + " \"" + (heard.isEmpty() ? "(nothing)" : VoiceUnlockFlow.shown(this, heard)) + "\" -> " + result;
         String old = p.getString(KEY_COMMAND_LOG, "");
         String[] lines = old.isEmpty() ? new String[0] : old.split("\n");
         StringBuilder b = new StringBuilder(line);
         for (int i = 0; i < Math.min(4, lines.length); i++) b.append('\n').append(lines[i]);
-        p.edit().putString(KEY_LAST_COMMAND, heard).putString(KEY_COMMAND_LOG, b.toString()).apply();
+        p.edit().putString(KEY_LAST_COMMAND, VoiceUnlockFlow.shown(this, heard)).putString(KEY_COMMAND_LOG, b.toString()).apply();
     }
 
     // ---------- voice unlock ----------
 
-    /** True while listening for the spoken password: the recognizer prefers offline, and the words are never logged. */
+    /** True while listening for the spoken password: it is heard on the phone when it can be, and never shown or logged. */
     boolean secretListen;
 
     boolean phoneLocked() {

@@ -56,16 +56,11 @@ final class SkyInfo {
         if (!GeminiClient.online(s)) { s.say("Boss, I need internet for that.", done); return; }
         String[] p = what.split("\\|", -1);
         String city = p[2].isEmpty() ? WakeWordService.prefs(s).getString(WakeWordService.KEY_CITY, "Hyderabad") : p[2];
-        final int myTurn = s.turn;
         s.updateNotification("Checking the sky…", false);
-        new Thread(() -> {
-            String said = answer(p[0], Integer.parseInt(p[1]), city);
-            s.main.post(() -> {
-                if (s.mode != WakeWordService.Mode.RESPONDING || myTurn != s.turn) return;
-                s.remember(heard, p[0] + " " + city);
-                s.say(said, done);
-            });
-        }, "jarvis-sky").start();
+        NetAnswer.ask(s, "jarvis-sky", () -> answer(p[0], Integer.parseInt(p[1]), city), said -> {
+            s.remember(heard, p[0] + " " + city + (said == null ? ": too slow" : ""));
+            s.say(said == null ? NetAnswer.TOO_SLOW : said, done);
+        });
     }
 
     private static String answer(String kind, int day, String city) {
@@ -84,7 +79,7 @@ final class SkyInfo {
                     + "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=7").getJSONObject("daily");
             return kind.equals("weekend") ? weekendWords(place[0], d) : weekWords(place[0], d);
         } catch (Weather.UnknownCity e) { return "Boss, I couldn't find " + city + ".";
-        } catch (Exception e) { ErrorLog.ignored("SkyInfo", e); return Weather.offline(e) ? "Boss, I can't reach the internet right now." : "Boss, I couldn't get that right now."; }
+        } catch (Exception e) { ErrorLog.ignored("SkyInfo", e); return NetAnswer.why(e); }
     }
 
     /** "Boss, sunset in Hyderabad is at 5:48 PM today." Plain Java (unit-tested). */

@@ -49,13 +49,11 @@ document.addEventListener("DOMContentLoaded", () => {
     const API_KEY_STORAGE = "jarvis_api_key";
     const BACKEND_HEALTH_URL = "https://jarvis-backend-s5xl.onrender.com/api/health";
     const BACKEND_COMMAND_URL = "https://jarvis-backend-s5xl.onrender.com/api/command";
-    const INTERACTION_URL = "https://jarvis-backend-s5xl.onrender.com/api/interaction/analyze";
     function conversationPreferences() { try { return Object.assign({}, JSON.parse(localStorage.getItem("kalki.preferences") || "{}"), JSON.parse(localStorage.getItem("kalki.conversation") || "{}")); } catch (_) { return {}; } }
-    // The free server sleeps and can take up to a minute to wake. This extra step is optional,
-    // so give up after a short wait and answer straight away instead of making every reply slow.
-    function quickSignal(ms) { try { return AbortSignal.timeout(ms); } catch (_) { const c = new AbortController(); setTimeout(() => c.abort(), ms); return c.signal; } }
-    async function analyzeInteraction(text) {
-        try { const prefs = conversationPreferences(); const r = await fetch(INTERACTION_URL, {method:"POST", signal: quickSignal(2500), headers:{"Content-Type":"application/json"}, body:JSON.stringify({text, messages:readMemory().slice(-12), profile:{displayName:prefs.name||"", language:prefs.language||"auto", responseStyle:prefs.style||"short"}, preferences:{askFollowUps:prefs.followUps !== false}})}); return r.ok ? await r.json() : null; } catch (_) { return null; }
+    // Whether to ask back first ("send a message": to whom?), and the tone for the AI. Worked out in this page: asking the
+    // server made every reply wait up to 2.5 seconds and sent the chat there.
+    function analyzeInteraction(text) {
+        try { const p = conversationPreferences(); return window.KalkiInteraction.analyze({ text, messages: readMemory().slice(-12), profile: { displayName: p.name || "", language: p.language || "auto", responseStyle: p.style || "short" }, preferences: { askFollowUps: p.followUps !== false } }); } catch (_) { return null; }
     }
 
     async function sendBackendCommand(text) {
@@ -521,7 +519,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         let live = null; // The reply bubble while it streams in; replaced by the finished message.
         try {
-            const interaction = await analyzeInteraction(userText);
+            const interaction = analyzeInteraction(userText);
             if (interaction?.clarification?.question) { showMessage("KALKI", interaction.clarification.question, "ai"); return; }
             const reply = await askGemini(interaction, (text) => {
                 if (!live && chatBox) { live = chatBox.appendChild(document.createElement("div")); live.className = "msg"; live.setAttribute("aria-busy", "true"); }

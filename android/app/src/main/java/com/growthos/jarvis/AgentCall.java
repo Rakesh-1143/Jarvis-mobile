@@ -40,6 +40,7 @@ final class AgentCall {
         try { body = body(system, prompt, jpeg); } catch (Exception e) { GeminiClient.lastProblem = GeminiClient.Problem.BUSY; return null; }
         String key = GeminiClient.getKey(c);
         String last = null;
+        long started = android.os.SystemClock.elapsedRealtime();
         if (!key.isEmpty() && GeminiClient.online(c)) { // every service streams: Gemini, Claude and the OpenAI-compatible ones
             final boolean[] fired = {false};
             for (int attempt = 0; attempt < 2; attempt++) {
@@ -51,7 +52,10 @@ final class AgentCall {
                 if (!restream(attempt, s.got, s.code, text)) break;
             }
         }
-        return GeminiClient.generate(c, body, jpeg == null ? 20000 : 25000, jpeg == null ? 40000 : 45000, AgentCall::complete, onWait, last);
+        // What the stream used counts toward the budget: with no reply at all the two together outlasted the 60 s a job's
+        // turn stays open, and Jarvis stopped without a word.
+        long budget = Math.max(8000, (jpeg == null ? 40000 : 45000) - (android.os.SystemClock.elapsedRealtime() - started));
+        return GeminiClient.generate(c, body, jpeg == null ? 20000 : 25000, budget, AgentCall::complete, onWait, last);
     }
 
     /** True when a step can be asked now: a saved AI key and internet (or, in phone tests only, the scripted AI). */

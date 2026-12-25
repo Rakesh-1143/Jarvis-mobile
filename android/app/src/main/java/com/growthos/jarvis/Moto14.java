@@ -127,6 +127,7 @@ final class Moto14 {
         String[] joke = Jokes.parse(t); if (joke != null) return joke; // "tell me a joke", "ek joke sunao" (no internet needed)
         String[] free = FreeAnswers.parse(t); if (free != null) return free; // "meaning of serendipity", "100 dollars in rupees", "bitcoin price", "generate a password"
         String[] gst = Gst.parse(t); if (gst != null) return gst; // "18% gst on 5000", "5900 including 18 gst"
+        String[] buy = BetterBuy.parse(t); if (buy != null) return buy; // "which is cheaper, 500 grams for 60 or 1 kg for 110"
         String[] numSend = ContactNumber.parseSend(t); if (numSend != null) return numSend; // "send ravi's number to amma"
         String[] num = ContactNumber.parse(t); if (num != null) return num; // "what's ravi's number", "ravi ka number batao"
         String[] flip = FlipToSilence.parse(t); if (flip != null) return flip; // "turn off flip to silence"
@@ -138,6 +139,8 @@ final class Moto14 {
         String[] appUpd = AppUpdate.parse(t); if (appUpd != null) return appUpd; // "update whatsapp", "update my apps"
         String[] timed = TimedPhoto.parse(t); if (timed != null) return timed; // "take a selfie in 3 seconds"
         String[] cook = CookTimer.parse(t); if (cook != null) return cook; // "set a timer for pasta", "maggi timer"
+        String[] nag = Nag.parse(t); if (nag != null) return nag; // "remind me at 5 to call the bank until i do it", "i did it"
+        String[] more = MoreRepeats.parse(t); if (more != null) return more; // "remind me every weekday at 8", "every 3 months"
         String[] monthly = MonthlyReminder.parse(t); if (monthly != null) return monthly; // "remind me on the 1st of every month"
         String[] news = NewFeatures.parse(t); if (news != null) return news; // "what's new in jarvis"
         String[] fix = FixIt.parse(t); if (fix != null) return fix; // "wifi is not working", "my internet is slow"
@@ -146,6 +149,7 @@ final class Moto14 {
         String[] later = TimeLater.parse(t); if (later != null) return later; // "what time will it be in 3 hours"
         String[] water = WaterLog.parse(t); if (water != null) return water; // "i drank a glass of water"
         String[] life = LifeLog.parse(t); if (life != null) return life; // "i lent ravi 500", "did i take my medicine", "whose birthday is next"
+        String[] skip = ReminderSkip.parse(t); if (skip != null) return skip; // "skip my gym reminder tomorrow", "pause all my reminders for a week"
         String[] move = ReminderMove.parse(t); if (move != null) return move; // "move my 5 pm reminder to 6"
         String[] shop = Groceries.parse(t); if (shop != null) return shop; // "order groceries", "sabzi mangao"
         String[] food = FoodOrder.parse(t); if (food != null) return food; // "order biryani", "khana order karo"
@@ -192,11 +196,14 @@ final class Moto14 {
         if (what.equals("update")) { SystemUpdate.run(s, heard, done); return; }
         if (what.equals("timedphoto")) { TimedPhoto.run(s, heard, payload, done); return; }
         if (what.equals("song")) { SongSearch.run(s, heard, done); return; }
-        if (what.equals("monthly")) { s.remember(heard, "monthly reminder: not yet"); s.say(MonthlyReminder.words(payload), done); return; }
+        if (what.equals("monthly")) { MonthlyReminder.run(s, heard, payload, done); return; }
+        if (what.equals("nag")) { Nag.run(s, heard, payload, done); return; }
+        if (what.equals("nagdone")) { Nag.done(s, heard, done); return; }
         if (what.equals("newfeatures")) { s.remember(heard, "what's new"); s.say(NewFeatures.WORDS, done); return; }
         if (what.equals("fix")) { FixIt.run(s, heard, payload, done); return; }
         if (what.equals("food")) { FoodOrder.run(s, heard, payload, done); return; }
         if (what.equals("grocery")) { Groceries.run(s, heard, payload, done); return; }
+        if (what.equals("remskip")) { ReminderSkip.run(s, heard, payload, done); return; }
         if (what.equals("remmove")) { ReminderMove.run(s, heard, payload, done); return; }
         if (what.equals("nosecret")) { s.remember(heard, "refused to send a secret"); s.say(SecretShare.WORDS, done); return; }
         if (what.equals("callannounce")) { boolean on = "on".equals(payload); WakeWordService.prefs(s).edit().putBoolean(IncomingCalls.KEY_ANNOUNCE, on).apply(); s.remember(heard, "call announcements " + payload); s.say(CallAnnounce.words(on), done); return; }
@@ -223,6 +230,7 @@ final class Moto14 {
         if (what.equals("fact")) { s.remember(heard, "a fun fact"); s.say(FactsAndQuotes.fact(), done); return; }
         if (what.equals("quote")) { s.remember(heard, "a quote"); s.say(FactsAndQuotes.quote(), done); return; }
         if (what.equals("joke")) { s.remember(heard, "a joke"); s.say(Jokes.next(), done); return; }
+        if (what.equals("cheaper")) { s.remember(heard, "which is cheaper"); s.say(BetterBuy.answer(payload), done); return; }
         if (what.equals("gst")) { s.remember(heard, "gst sum"); s.say(Gst.answer(payload), done); return; }
         if (what.equals("numsend")) { ContactNumber.send(s, heard, payload, done); return; }
         if (what.equals("num")) { s.remember(heard, "contact number"); s.say(ContactNumber.answer(s, payload), done); return; }

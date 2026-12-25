@@ -41,6 +41,17 @@ final class CommandRunner {
     }
 
     /** Runs a saved routine's steps one after another (the same queue as multi-step commands). */
+    /** Runs search once the app that was just opened is in front. On a slow phone it waits a second time, then runs tooSlow instead. */
+    private void searchOnceOpen(String pkg, String before, boolean again, Runnable search, Runnable tooSlow) {
+        final int turn = s.turn;
+        ScreenSettle.afterLaunch(s.main, pkg, again ? 6000 : 3000, 1000, () -> {
+            if (turn != s.turn || s.mode != WakeWordService.Mode.RESPONDING) return; // stopped meanwhile
+            if (SearchHop.opened(pkg, before, WhatsAppSender.foregroundApp())) search.run();
+            else if (again) tooSlow.run();
+            else searchOnceOpen(pkg, before, true, search, tooSlow);
+        });
+    }
+
     /**
      * "play believer": starts it instead of only showing results. YouTube Music or Spotify take Android's "play from
      * search" request and start the song themselves; on YouTube, Jarvis control taps the first video once the results
@@ -96,7 +107,8 @@ final class CommandRunner {
     /** Runs one allowed command. fromBrain = the command came from Gemini's reading of the words. */
     void execute(final String heard, VoiceCommand asHeard, List<String> guesses, List<AppMatcher.App> apps, boolean fromBrain) {
         // "remind me about this", "note this down", "add this to my list": "this" is what's on screen.
-        final VoiceCommand c = s.screens.aboutScreen(asHeard);
+        // "amma ki nanna ki hi pampu": "hi" to both, not "nanna ki hi" to Amma.
+        final VoiceCommand c = s.people.everyName(s.screens.aboutScreen(asHeard));
         if (apps == null) apps = s.launcherApps();
         s.lastStep = c.type;
         if (VoiceCommand.isPrivate(c.type) && s.phoneLocked()) {
@@ -133,11 +145,7 @@ final class CommandRunner {
                 if (!GeminiClient.online(s)) { s.say(base, s::endInteraction); return; }
                 s.updateNotification("Preparing your briefing…", false);
                 final String city = WakeWordService.prefs(s).getString(WakeWordService.KEY_CITY, "Hyderabad");
-                final int myTurn = s.turn;
-                new Thread(() -> {
-                    String w = Weather.now(city);
-                    s.main.post(() -> { if (s.mode == WakeWordService.Mode.RESPONDING && myTurn == s.turn) s.say(base + " " + w, s::endInteraction); });
-                }, "jarvis-briefing").start();
+                NetAnswer.ask(s, "jarvis-briefing", () -> Weather.now(city), w -> s.say(base + " " + (w == null ? "I couldn't get the weather, the internet is too slow." : w), s::endInteraction));
                 return;
             }
             case DAILY_BRIEFING: {
@@ -168,7 +176,7 @@ final class CommandRunner {
             case BRIGHTNESS: case ROTATE: case SCREEN_TIMEOUT: {
                 String r = c.type == VoiceCommand.Type.BRIGHTNESS ? DeviceControl.brightness(s, c.target)
                         : c.type == VoiceCommand.Type.ROTATE ? DeviceControl.rotate(s, "on".equals(c.target))
-                        : DeviceControl.timeout(s, Integer.parseInt(c.target));
+                        : DeviceControl.timeout(s, c.target);
                 s.remember(heard, c.type + " " + c.target + (r == null ? " (needs permission)" : ""));
                 if (r != null) { s.say(r, s::endInteraction); return; }
                 QuickAct.open(s, "Boss, allow KALKI to modify system settings once, then ask me again. Opening the page.",
@@ -652,8 +660,7 @@ final class CommandRunner {
                 String city = c.target.isEmpty() ? WakeWordService.prefs(s).getString(WakeWordService.KEY_CITY, "Hyderabad") : c.target;
                 s.remember(heard, "weather " + city);
                 s.updateNotification("Checking the weather…", false);
-                final int myTurn = s.turn;
-                new Thread(() -> { String w = Weather.now(city, "tomorrow".equals(c.message)); s.main.post(() -> { if (s.mode == WakeWordService.Mode.RESPONDING && myTurn == s.turn) s.say(w, s::endInteraction); }); }, "jarvis-weather").start();
+                NetAnswer.ask(s, "jarvis-weather", () -> Weather.now(city, "tomorrow".equals(c.message)), w -> s.say(w == null ? NetAnswer.TOO_SLOW : w, s::endInteraction));
                 return;
             }
             case PHOTO: {
@@ -688,7 +695,8 @@ final class CommandRunner {
                 return;
             }
             case TIME: s.remember(heard, "time"); s.say(PhoneActions.time(), s::endInteraction); return;
-            case SMS: case CONTACT_ADD: case VIDEO: s.phoneJobs.run(heard, c); return;
+            case SMS: if (s.talk.askTime(heard, c)) return; s.phoneJobs.run(heard, c); return;
+            case CONTACT_ADD: case VIDEO: s.phoneJobs.run(heard, c); return;
             case MAIL: s.mail.run(heard, c); return;
             case INFO: case EMAIL: case MAP_SEARCH: case NEWS: case CAL_ADD: case RIDE: case OPEN_SCREEN: case CONNECT:
                 s.everydayJobs.everyday(heard, c);
@@ -739,7 +747,8 @@ final class CommandRunner {
             }
             case CALL:
                 if (ScreenControl.shownNumber(c.target)) { // "call this number": the one on screen
-                    String n = WhatsAppSender.running() ? ScreenControl.numberOn(ScreenGestures.shownText()) : null;
+                    if (!WhatsAppSender.running()) { s.remember(heard, "call the number on screen: Jarvis control is off"); s.say(WakeWordService.CONTROL_OFF, s::endInteraction); return; }
+                    String n = ScreenControl.numberOn(ScreenGestures.shownText());
                     if (n == null) { s.remember(heard, "call: no number on screen"); s.say("Boss, I don't see a phone number on the screen.", s::endInteraction); return; }
                     s.people.callNumber(heard, n, n);
                     return;
@@ -785,6 +794,11 @@ final class CommandRunner {
                 String where = app != null ? app.label : pkg != null ? s.appLabel(pkg) : "Google";
                 if (VoiceCommand.wantsPlay(heard) && play(heard, c, pkg, query)) return;
                 Intent search = Searches.knownApp(pkg) || pkg == null ? Searches.intent(s, pkg, query) : null;
+                if (search != null && pkg == null && !GeminiClient.online(s)) { // Google would only show an empty page
+                    s.remember(heard, "web search offline");
+                    s.say("Boss, internet is unavailable, so I can't search for " + query + ".", s::endInteraction);
+                    return;
+                }
                 if (search != null) {
                     s.remember(heard, "searched " + where + " for: " + query);
                     QuickAct.open(s, "Searching " + query + " on " + where + ".", search);
@@ -811,7 +825,10 @@ final class CommandRunner {
                 // Named app that is not on screen: open it, give it time to load, then search inside.
                 Intent launch = s.getPackageManager().getLaunchIntentForPackage(pkg);
                 if (launch == null) { s.remember(heard, where + " cannot be opened"); s.say("Boss, " + where + " cannot be opened.", s::endInteraction); return; }
-                QuickAct.open(s, "Opening " + where + " and searching " + query + ".", launch, () -> ScreenSettle.afterLaunch(s.main, pkg, 3000, 1000, inApp)); // loads while Jarvis speaks
+                QuickAct.open(s, "Opening " + where + " and searching " + query + ".", launch, () -> searchOnceOpen(pkg, onScreen, false, inApp, () -> { // loads while Jarvis speaks
+                    s.remember(heard, "search in " + where + ": it did not open in time");
+                    s.say("Boss, " + where + " is taking too long to open, so I didn't search.", s::endInteraction);
+                }));
                 return;
             }
             case REPLY: {
@@ -824,6 +841,7 @@ final class CommandRunner {
                 // "tell him I'm coming" right after reading or messaging someone means that person.
                 if (c.target.matches("(?:him|her|them)") && s.recentPerson() != null) { execute(heard, VoiceCommand.message(s.recentPerson(), c.message), guesses, apps, true); return; }
                 if (NotificationReply.offer(s, heard, c)) return; // "reply to rahul saying yes": his notification's Reply box, asked first
+                if (!PeopleActions.noOneNamed(c.target) && s.talk.askTime(heard, c)) return; // "… happy birthday tomorrow at 9 am"
                 if (!fromBrain && s.people.unknownPerson(c, guesses)) { brain(heard, guesses, apps); return; }
                 s.notePerson(c.target);
                 s.people.sendMessage(heard, FixLast.preferred(s, c), guesses);
@@ -849,7 +867,7 @@ final class CommandRunner {
                 // Just an app name, like "Hotstar".
                 for (String g : guesses) {
                     if (g == null || g.trim().isEmpty() || g.trim().split("\\s+").length > 3) continue;
-                    AppMatcher.App app = AppMatcher.match(g, apps);
+                    AppMatcher.App app = AppMatcher.bareName(g, apps);
                     Intent launch = app == null ? null : s.getPackageManager().getLaunchIntentForPackage(app.packageName);
                     if (launch != null) {
                         s.talk.noteOpened(g);
@@ -896,12 +914,21 @@ final class CommandRunner {
         VoiceBus.state("Thinking");
         final LiveText early = Speed.searchEarly(s, heard, name, city); // a clear live question: search beside the brain
         s.ensureMic(); // "Hey Jarvis" can interrupt while waiting for Gemini
+        final boolean[] late = {false}; // on very slow internet Jarvis says so, instead of the watchdog ending the turn without a word
+        final Runnable tooSlow = () -> {
+            if (s.mode != WakeWordService.Mode.RESPONDING || myTurn != s.turn) return;
+            late[0] = true;
+            s.remember(heard, "brain unavailable: too slow");
+            s.say(GeminiClient.problemText(GeminiClient.Problem.TIMEOUT, AiProvider.currentProvider(s)), s::endInteraction);
+        };
+        s.main.postDelayed(tooSlow, NetAnswer.AI_LIMIT_MS);
         new Thread(() -> {
             GeminiClient.Brain r = GeminiClient.understand(s, guesses, names, screenApp, name, city, facts, lessons);
             // A web answer comes back once its first sentence is in; the rest streams while Jarvis speaks.
             final LiveText liveAnswer = Speed.liveAnswer(s, r, early, heard, name, city, () -> s.main.post(() -> s.updateNotification("Searching the web…", false)));
             s.main.post(() -> {
-                if (s.mode != WakeWordService.Mode.RESPONDING || myTurn != s.turn) { if (liveAnswer != null) liveAnswer.cancel(); if (r != null && r.spoken != null) r.spoken.cancel(); return; } // interrupted by a new command
+                s.main.removeCallbacks(tooSlow);
+                if (late[0] || s.mode != WakeWordService.Mode.RESPONDING || myTurn != s.turn) { if (liveAnswer != null) liveAnswer.cancel(); if (r != null && r.spoken != null) r.spoken.cancel(); return; } // interrupted by a new command
                 if (r != null && r.spoken != null) { s.remember(heard, "answered (spoken as it arrived)"); s.speech.live(r.spoken, () -> s.followUp(appList)); return; } if (r == null && liveAnswer != null) { s.remember(heard, "answered (live, brain unavailable)"); s.speech.live(liveAnswer, () -> s.followUp(appList)); return; }
                 if (r == null) { s.remember(heard, "brain unavailable: " + GeminiClient.lastProblem); s.say(GeminiClient.problemText(), s::endInteraction); return; }
                 List<VoiceCommand> steps = new ArrayList<>();
@@ -923,6 +950,7 @@ final class CommandRunner {
                     String ans = r.answer;
                     s.remember(heard, "answered");
                     GeminiClient.noteSpoken(ans);
+                    if (ans.isEmpty() && r.live && invalid == 0) { s.say("Boss, I couldn't look that up on the web right now.", s::endInteraction); return; }
                     if (ans.isEmpty()) { s.say(invalid > 0 ? "Sorry Boss, I couldn't do that. Please say it another way." : "Sorry Boss, I didn't understand that.", s::endInteraction); return; }
                     s.say(ans, () -> s.followUp(appList));
                     return;

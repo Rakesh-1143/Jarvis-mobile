@@ -2,6 +2,7 @@
 // Bad requests get a 400 (never a 500 or an internal message), connector status is truthful, and commands that
 // used to say "provider not connected" now do something. Real server; outside providers time out at once.
 const assert = require('node:assert/strict');
+const http = require('node:http');
 const { startServer } = require('./helpers/start-server.cjs');
 
 const KEY = 'k'.repeat(32);
@@ -22,6 +23,17 @@ const KEY = 'k'.repeat(32);
     assert.equal((await post('/api/command', {})).status, 400);
     assert.equal((await post('/api/interaction/analyze', 'null')).status, 400);
     assert.equal((await post('/api/intelligence/plan', '[1]')).status, 400);
+    // A Telugu letter split across two network packets stays whole.
+    const said = 'నమస్కారం హైదరాబాద్', bytes = Buffer.from(JSON.stringify({ messages: [{ type: 'user', text: said }] }));
+    const answer = await new Promise((resolve, reject) => {
+      const r = http.request(`${base}/api/interaction/analyze`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Content-Length': bytes.length } },
+        (res) => { let s = ''; res.setEncoding('utf8'); res.on('data', (d) => { s += d; }); res.on('end', () => resolve(JSON.parse(s))); });
+      r.on('error', reject);
+      const cut = bytes.indexOf(Buffer.from('మ')) + 1; // inside a three-byte letter
+      r.write(bytes.subarray(0, cut));
+      setTimeout(() => r.end(bytes.subarray(cut)), 60);
+    });
+    assert.equal(answer.signals.lastUserText, said);
     // A too-large body is 413 on the interaction routes too (they used to answer 400).
     assert.equal((await post('/api/interaction/analyze', JSON.stringify({ text: 'x'.repeat(300000) }))).status, 413);
     assert.equal((await fetch(`${base}/api/health`)).status, 200);

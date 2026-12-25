@@ -8,6 +8,8 @@ Say *"after 10 minutes send a WhatsApp message to Ravi saying hi"* and Jarvis se
 |---|---|
 | Relative time | "after 10 min send WhatsApp message to Ravi saying hi", "in 2 hours send good night to Amma", "after half an hour message Ravi saying I reached", "send hi to Ravi after 10 minutes", "message Ravi after 10 minutes saying hi" |
 | Clock time | "at 5 pm send a message to Ravi saying happy birthday", "tonight at 9 send good night to Amma", "tomorrow at 9 am message Ravi saying all the best", "tomorrow morning send good morning to Amma", "at 5:30 …" (the next 5:30, morning or evening) |
+| Later days | "send happy birthday to Ravi on 28 December at 9 am", "on Saturday at 9", "day after tomorrow at 7", "after 3 days at 9 am", "ellundi 9 ki ravi ki …", "parso subah 9 baje ravi ko …", "january 1 ki ravi ki happy new year pampu" (then Jarvis asks the time) |
+| Groups | "send good morning to family group tomorrow at 7 am", "repu udayam 7 ki family group lo good morning pettu" |
 | Telugu | "10 nimishala tarvata ravi ki hi ani message pampu", "ara ganta tarvata …", "2 gantala tarvata …", "sayantram 5 gantalaki …", "repu udayam 9 ki amma ki good morning ani message pampu" |
 | Explicit | "schedule a WhatsApp message to Ravi saying I'll call you at 5 pm" (with "schedule", a time at the end always means *when*) |
 | Repeating | "every day at 9 send good morning to Amma", "send good morning to Amma every day at 9 am", "every Monday at 10 send the report reminder to Ravi", "every weekday at 8 message Ravi saying leaving home", "every weekend at 10 …", "prati roju 9 ki amma ki good morning ani message pampu" |
@@ -18,7 +20,7 @@ A time **inside the words** stays part of the message and is sent now as usual: 
 ## How it works
 
 1. **Understanding** (`ScheduledMessages`, plain Java, unit-tested). The time is found at the start, right before "saying", or at the end, and the rest is read by the normal message rules (English and Telugu). The time is kept as a small spec ("in 600", "today 17:00") until you say yes, so "in 10 minutes" counts from your yes.
-2. **Setting it** (`ScheduledMessageCommands`). Jarvis finds the contact with the existing name matching. If the name fits several contacts ("Ravi" with Ravi Kumar and Ravi Teja) or none exactly ("Ravee"), it **asks which one**; it never guesses who gets a message. It reads everything back ("Boss, in 10 minutes I'll send hi to Ravi Kumar on WhatsApp. Okay?") and saves only after a clear yes. Not allowed from the lock screen. Between 1 minute and 7 days ahead, at most 20 waiting.
+2. **Setting it** (`ScheduledMessageCommands`). Jarvis finds the contact with the existing name matching. If the name fits several contacts ("Ravi" with Ravi Kumar and Ravi Teja) or none exactly ("Ravee"), it **asks which one**; it never guesses who gets a message. It reads everything back ("Boss, in 10 minutes I'll send hi to Ravi Kumar on WhatsApp. Okay?") and saves only after a clear yes. Not allowed from the lock screen. Between 1 minute and a year ahead (`LaterDay` reads the date, and the full date is read back), at most 20 waiting.
 3. **Waiting**. Saved in `AutomationStore`, scheduled with `AlarmManager.setExactAndAllowWhileIdle`, which fires on time in Doze and battery saver (with "Alarms & reminders" allowed, as for reminders). After a restart the alarm is set again; a message missed by at most 15 minutes while the phone was off is still sent, an older one becomes a "not sent, tap to send" notification.
 4. **Sending** (`ScheduledSender`).
    - A heads-up notification *"Sending your WhatsApp message to Ravi in 10 seconds"* with **Cancel**, and Jarvis says it (never the words, others may hear).
@@ -26,6 +28,7 @@ A time **inside the words** stays part of the message and is sent now as usual: 
    - Screen off: turns it on. Lock screen without a PIN, or kept open by Smart Lock: dismissed. **Locked with a PIN or fingerprint**: see "Sending while the phone is locked" below.
    - Opens the WhatsApp chat with the words typed; Jarvis control (accessibility) presses Send only when the message box holds exactly those words (the same safety as voice messages).
    - Result: a "Sent to Ravi" notification, or "Not sent to Ravi: tap to send" which opens the chat with the words ready. A phone that was locked goes back to the home screen and locks again.
+   - **Groups**: a group has no number, so its chat is found by its exact title with WhatsApp's own search, both when it is scheduled (so the right one is read back) and when it is sent. Send is pressed only while that chat is open. This needs Jarvis control; without it, a notification opens WhatsApp's "send to" list with the words ready.
 5. **Failures handled**: WhatsApp not installed; Jarvis control off (sent as a reply to that person's WhatsApp notification when there is one, after the same 10-second Cancel countdown; otherwise a tap-to-send notification); contact not found or ambiguous (asked at setup time); a payment app opened (Jarvis control turns itself off as before, the message falls back to tap-to-send); phone locked; phone off at that time.
 
 ## Sending while the phone is locked
@@ -61,4 +64,4 @@ A message whose time came is kept on disk until it is sent or reported, so if An
 
 ## Not in this version
 
-Groups, and messages to numbers that aren't contacts.
+Messages to numbers that aren't contacts and have no WhatsApp chat yet.

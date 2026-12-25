@@ -3,6 +3,7 @@
 This release adds conversational guidance while preserving explicit-action-only safety.
 
 - `backend/interaction-brain.js` classifies greetings, emotions, intent, incomplete requests, and recent context; it returns guidance for acknowledgement, empathy, one useful follow-up, clarification, and a next step.
+- The chat page has its own copy, `frontend/interaction-brain.js`, and works the guidance out itself: a reply does not wait for the server, and the chat is not sent there for it. The greeting is made in the page too. Change both files together; `tests/interaction-in-page.test.cjs` checks that they are equal.
 - `GET /api/interaction/brain` exposes capabilities and policy.
 - `POST /api/interaction/analyze` accepts `{text, messages, profile, preferences}` and returns conversational guidance without executing anything.
 - `POST /api/interaction/greeting-preview` returns an opt-in preview only. It never sends, schedules, or invents calendar/tasks/weather data.

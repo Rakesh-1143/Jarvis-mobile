@@ -1,7 +1,7 @@
 package com.growthos.jarvis;
 
-import java.io.ByteArrayOutputStream;
-import java.io.InputStream;
+import static com.growthos.jarvis.Streams.read;
+
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -178,7 +178,7 @@ final class ClaudeClient {
         return d;
     }
 
-    private static final class Reply { int code = -1; String body = ""; long retryAfterMs = -1; }
+    private static final class Reply { int code = -1; String body = ""; long retryAfterMs = -1; boolean offline; }
 
     private static HttpURLConnection open(String key, JSONObject body, boolean beta, int readMs) throws Exception {
         HttpURLConnection h = (HttpURLConnection) new URL(URL_MESSAGES).openConnection();
@@ -207,6 +207,7 @@ final class ClaudeClient {
             r.code = -2;
         } catch (Exception e) {
             r.code = -1;
+            r.offline = Weather.offline(e);
         } finally {
             // A reply read to the end keeps the connection open for the next request; only a failed one is dropped.
             if (h != null && r.code < 0) h.disconnect();
@@ -259,6 +260,7 @@ final class ClaudeClient {
             if (!fellBack && !model.equals(MODEL) && AiRoute.fallsBack(p, r.code)) { fellBack = true; model = MODEL; if (p != null) worst = p; continue; }
             if (p != null && p != GeminiClient.Problem.RATE_LIMIT && p != GeminiClient.Problem.TIMEOUT) { GeminiClient.lastProblem = p; return null; }
             if (p != null) worst = p;
+            else worst = r.offline ? GeminiClient.Problem.OFFLINE : GeminiClient.Problem.BUSY;
             long wait = r.retryAfterMs > 0 ? r.retryAfterMs : 1500L * (attempt + 1);
             now = android.os.SystemClock.elapsedRealtime();
             if (now + wait > deadline - 3000) break;
@@ -368,14 +370,5 @@ final class ClaudeClient {
             if (h != null && (failed || out.cancelled())) h.disconnect();
         }
         return res;
-    }
-
-    private static String read(InputStream in) throws Exception {
-        if (in == null) return "";
-        ByteArrayOutputStream b = new ByteArrayOutputStream();
-        byte[] buf = new byte[4096]; int n;
-        while ((n = in.read(buf)) > 0) b.write(buf, 0, n);
-        in.close();
-        return b.toString("UTF-8");
     }
 }

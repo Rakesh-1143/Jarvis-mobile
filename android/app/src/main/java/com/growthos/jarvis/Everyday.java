@@ -317,7 +317,10 @@ final class Everyday {
             for (int i = 0; i < w.length; i++) (i < n ? name : text).append(i == 0 || i == n ? "" : " ").append(w[i]);
             String words = text.toString().replaceFirst("^(?:that|saying|to say|ki)\\s+", "").trim();
             if (words.matches("to\\s+[a-z].*")) words = "please " + words.substring(3); // "text ravi to pick up milk": "please pick up milk"
-            if (name.toString().matches("(?:me|us|him|her|them|my|the|a|an|about|you)")) continue;
+            if (rest.matches("[a-z]+\\s+(?:and|aur|mariyu)\\s+(?:call|phone|message|text|open|set|play|turn)\\s.*")) continue; // "message ravi and call suresh"
+            if (n != 2 && SomeonesKin.cutShort(w)) continue; // "tell priya's dad ...": not Priya
+            if (words.matches("ki|ko|ku|ka|di|nunchi|se")) { if (n > 1) continue; words = ""; } // "message pampesava ravi ki", "message ravi ki"
+            if (name.toString().matches("(?:me|us|him|her|them|my|the|a|an|about|you)|(?:me|us)\\s.*|.*\\b(?:gaya|kya|vellinda|pahuncha|vachinda|vachindi|chaduvu|aaya|chesada|chesava|pettava|pampava|pampesava|kaadu|nahi)\\b.*")) continue; // "tell me when ravi messages"
             out.add(new String[]{name.toString(), words});
         }
         return out;
@@ -343,20 +346,25 @@ final class Everyday {
 
     /** The page as text (up to 256 KB), or null. Call off the main thread. */
     static String fetch(String url) {
+        try { return page(url); } catch (Exception e) { ErrorLog.ignored("Everyday.fetch", e); return null; }
+    }
+
+    /** The page as text (up to 256 KB). Throws why it couldn't be read ({@link NetAnswer.NotThere} for a 404). Off the main thread. */
+    static String page(String url) throws java.io.IOException {
+        long started = System.nanoTime();
+        java.net.HttpURLConnection h = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+        h.setConnectTimeout(8000); h.setReadTimeout(10000);
         try {
-            java.net.HttpURLConnection h = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
-            h.setConnectTimeout(8000); h.setReadTimeout(10000);
-            try {
-                h.setRequestProperty("User-Agent", "Mozilla/5.0 (Android) KALKI");
-                int code = h.getResponseCode();
-                if (code < 200 || code >= 300) { ErrorLog.ignored("Everyday.fetch", new java.io.IOException("HTTP " + code)); return null; } // an error page is not news
-                try (java.io.InputStream in = h.getInputStream()) {
-                    java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream(); byte[] buf = new byte[8192]; int n;
-                    while ((n = in.read(buf)) > 0 && b.size() < 256 * 1024) b.write(buf, 0, n);
-                    return b.toString("UTF-8");
-                }
-            } finally { h.disconnect(); }
-        } catch (Exception e) { ErrorLog.ignored("Everyday.fetch", e); return null; }
+            h.setRequestProperty("User-Agent", "Mozilla/5.0 (Android) KALKI");
+            int code = h.getResponseCode();
+            if (code == 404) throw new NetAnswer.NotThere();
+            if (code < 200 || code >= 300) throw new java.io.IOException("HTTP " + code); // an error page is not news
+            try (java.io.InputStream in = h.getInputStream()) {
+                java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream(); byte[] buf = new byte[8192]; int n;
+                while ((n = in.read(buf)) > 0 && b.size() < 256 * 1024) { b.write(buf, 0, n); NetAnswer.checkTime(started); }
+                return b.toString("UTF-8");
+            }
+        } finally { h.disconnect(); }
     }
 
     /** Google News address for the top stories (India, English) or one topic. */

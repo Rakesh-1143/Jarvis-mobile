@@ -4,10 +4,12 @@ on:
   push:
     paths:
       - "android/**"
+      - ".github/actions/speech-engine/**"
       - ".github/workflows/android.yml"
   pull_request:
     paths:
       - "android/**"
+      - ".github/actions/speech-engine/**"
       - ".github/workflows/android.yml"
   workflow_dispatch:
     inputs:
@@ -44,7 +46,7 @@ jobs:
           java-version: "17"
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v5
+        uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5
         with:
           gradle-version: "8.10.2"
 
@@ -57,20 +59,6 @@ jobs:
           if [ ! -x "$SDKMANAGER" ]; then SDKMANAGER="$(command -v sdkmanager)"; fi
           yes | "$SDKMANAGER" --sdk_root="$ANDROID_SDK_ROOT" --licenses >/dev/null || true
           "$SDKMANAGER" --sdk_root="$ANDROID_SDK_ROOT" "platforms;android-35" "build-tools;35.0.0"
-
-      - name: Get sherpa-onnx (offline "my voice" engine)
-        shell: bash
-        run: |
-          set -euo pipefail
-          curl -fsSL --retry 4 --retry-delay 5 -o "$RUNNER_TEMP/sherpa.aar" https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.12.33/sherpa-onnx-1.12.33.aar
-          echo "9b07a0a2faec52cd6e5ee2cf4759d4ad49f5a7d1e750f24e26e9e8074c5ae2c6  $RUNNER_TEMP/sherpa.aar" | sha256sum -c -
-          rm -rf "$RUNNER_TEMP/sherpa" && mkdir "$RUNNER_TEMP/sherpa" && cd "$RUNNER_TEMP/sherpa" && unzip -q "$RUNNER_TEMP/sherpa.aar"
-          # Keep only the JNI library for arm ABIs (the app ships arm64 only unless JARVIS_ABIS says otherwise); it uses the app's own libonnxruntime.so.
-          rm -rf jni/x86 jni/x86_64 jni/*/libonnxruntime.so jni/*/libsherpa-onnx-c-api.so jni/*/libsherpa-onnx-cxx-api.so
-          mkdir -p "$GITHUB_WORKSPACE/android/app/libs"
-          rm -f "$GITHUB_WORKSPACE/android/app/libs/sherpa-onnx.aar"
-          zip -qr "$GITHUB_WORKSPACE/android/app/libs/sherpa-onnx.aar" .
-          unzip -l "$GITHUB_WORKSPACE/android/app/libs/sherpa-onnx.aar" | grep jni/
 
       - name: Run unit tests
         run: gradle --no-daemon testDebugUnitTest
@@ -93,7 +81,7 @@ jobs:
           java-version: "17"
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v5
+        uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5
         with:
           gradle-version: "8.10.2"
 
@@ -107,6 +95,11 @@ jobs:
           yes | "$SDKMANAGER" --sdk_root="$ANDROID_SDK_ROOT" --licenses >/dev/null || true
           "$SDKMANAGER" --sdk_root="$ANDROID_SDK_ROOT" "platforms;android-35" "build-tools;35.0.0"
 
+      - name: Get Jarvis's speech libraries
+        uses: ./.github/actions/speech-engine
+        with:
+          abi: arm64-v8a
+
       - name: Load fixed signing key
         env:
           KEYSTORE_B64: ${{ secrets.JARVIS_KEYSTORE_BASE64 }}
@@ -118,20 +111,6 @@ jobs:
           fi
           echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/jarvis.keystore"
           echo "JARVIS_KEYSTORE_FILE=$RUNNER_TEMP/jarvis.keystore" >> "$GITHUB_ENV"
-
-      - name: Get sherpa-onnx (offline "my voice" engine)
-        shell: bash
-        run: |
-          set -euo pipefail
-          curl -fsSL --retry 4 --retry-delay 5 -o "$RUNNER_TEMP/sherpa.aar" https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.12.33/sherpa-onnx-1.12.33.aar
-          echo "9b07a0a2faec52cd6e5ee2cf4759d4ad49f5a7d1e750f24e26e9e8074c5ae2c6  $RUNNER_TEMP/sherpa.aar" | sha256sum -c -
-          rm -rf "$RUNNER_TEMP/sherpa" && mkdir "$RUNNER_TEMP/sherpa" && cd "$RUNNER_TEMP/sherpa" && unzip -q "$RUNNER_TEMP/sherpa.aar"
-          # Keep only the JNI library for arm ABIs (the app ships arm64 only unless JARVIS_ABIS says otherwise); it uses the app's own libonnxruntime.so.
-          rm -rf jni/x86 jni/x86_64 jni/*/libonnxruntime.so jni/*/libsherpa-onnx-c-api.so jni/*/libsherpa-onnx-cxx-api.so
-          mkdir -p "$GITHUB_WORKSPACE/android/app/libs"
-          rm -f "$GITHUB_WORKSPACE/android/app/libs/sherpa-onnx.aar"
-          zip -qr "$GITHUB_WORKSPACE/android/app/libs/sherpa-onnx.aar" .
-          unzip -l "$GITHUB_WORKSPACE/android/app/libs/sherpa-onnx.aar" | grep jni/
 
       # Release build: smaller (unused library code removed), faster, and not debuggable.
       # Same fixed signing key as before, so phones still show "Update".
@@ -153,9 +132,9 @@ jobs:
           if "$BT/aapt2" dump badging "$APK" | grep -q "application-debuggable"; then echo "::error::APK is debuggable"; exit 1; fi
           ls -l "$APK"
           unzip -l "$APK" | grep -E "lib/|classes" || true
-          # Storage limit: a new feature only lands if the app stays small (about 28.7 MB since Dec 23 2026, most of it
+          # Storage limit: a new feature only lands if the app stays small (about 19 MB since Dec 23 2026, most of it
           # the offline speech engine).
-          SIZE=$(stat -c %s "$APK"); MAX=$((30 * 1000 * 1000))
+          SIZE=$(stat -c %s "$APK"); MAX=$((20 * 1000 * 1000))
           echo "APK size: $SIZE bytes (limit $MAX)"
           if [ "$SIZE" -gt "$MAX" ]; then echo "::error::APK is $SIZE bytes, over the $MAX limit"; exit 1; fi
 

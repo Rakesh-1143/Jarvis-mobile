@@ -23,13 +23,16 @@ final class AiKeys {
         String k = key == null ? "" : key.trim();
         if (k.isEmpty()) return "Paste your key first. Nothing was saved.";
         if (k.startsWith("sk-ant-admin") || k.startsWith("sk-admin-")) return "That is an admin key. Use a normal API key. Nothing was saved.";
-        if (!looksValid(k)) return "That doesn't look like an AI key (for example AIza… for Gemini, sk-ant-… for Claude, sk-… for ChatGPT, xai-… for Grok). Nothing was saved.";
+        if (!looksValid(k)) return "That doesn't look like an AI key (for example AQ.… or AIza… for Gemini, sk-ant-… for Claude, sk-… for ChatGPT, xai-… for Grok). Nothing was saved.";
         return null;
     }
 
     /** The same for a key pasted for this service: a key that clearly belongs to another service is refused. */
     static String problem(String key, AiProvider p) {
-        String why = problem(key);
+        String why = problem(key), k = key == null ? "" : key.trim();
+        AiProvider clear = AiProvider.strongDetect(k);
+        if (why != null && p != null && p != AiProvider.CUSTOM && !k.isEmpty() && !k.contains("admin") && (clear == null || clear == p))
+            return "That isn't a whole " + p.label + " key" + (p.keyHint.contains("…") ? " (it looks like " + p.keyHint + ")" : "") + ". Copy it again. Nothing was saved.";
         if (why != null || p == null || AiProvider.fits(key, p)) return why;
         AiProvider other = AiProvider.strongDetect(key);
         if (other != null) return "That looks like a " + other.label + " key, not a " + p.label + " key. Pick " + other.label + " instead. Nothing was saved.";

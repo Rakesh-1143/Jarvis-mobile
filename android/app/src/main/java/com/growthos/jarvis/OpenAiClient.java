@@ -1,7 +1,7 @@
 package com.growthos.jarvis;
 
-import java.io.ByteArrayOutputStream;
-import java.io.InputStream;
+import static com.growthos.jarvis.Streams.read;
+
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -418,7 +418,7 @@ final class OpenAiClient {
         return false;
     }
 
-    static final class Reply { int code = -1; String body = ""; long retryAfterMs = -1; boolean unreachable; }
+    static final class Reply { int code = -1; String body = ""; long retryAfterMs = -1; boolean unreachable, offline; }
 
     /** One id for this run of the app, so xAI sends a conversation's requests to the server that has its start cached. */
     private static final String GROK_CONVERSATION = java.util.UUID.randomUUID().toString();
@@ -464,6 +464,7 @@ final class OpenAiClient {
         } catch (Exception e) {
             r.code = -1;
             r.unreachable = unreachable(e);
+            r.offline = Weather.offline(e);
         } finally {
             // A reply read to the end keeps the connection open for the next request; only a failed one is dropped.
             if (h != null && r.code < 0) h.disconnect();
@@ -539,6 +540,7 @@ final class OpenAiClient {
             }
             if (p != null && p != GeminiClient.Problem.RATE_LIMIT && p != GeminiClient.Problem.TIMEOUT) { GeminiClient.lastProblem = p; return null; }
             if (p != null) worst = p;
+            else worst = r.offline ? GeminiClient.Problem.OFFLINE : GeminiClient.Problem.BUSY;
             long wait = r.retryAfterMs > 0 ? r.retryAfterMs : 1500L * (attempt + 1);
             now = android.os.SystemClock.elapsedRealtime();
             if (now + wait > deadline - 3000) break;
@@ -625,14 +627,5 @@ final class OpenAiClient {
             }
         }
         return res;
-    }
-
-    private static String read(InputStream in) throws Exception {
-        if (in == null) return "";
-        ByteArrayOutputStream b = new ByteArrayOutputStream();
-        byte[] buf = new byte[4096]; int n;
-        while ((n = in.read(buf)) > 0) b.write(buf, 0, n);
-        in.close();
-        return b.toString("UTF-8");
     }
 }

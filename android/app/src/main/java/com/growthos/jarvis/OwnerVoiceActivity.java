@@ -4,9 +4,6 @@ import android.Manifest;
 import android.app.Activity;
 import android.content.pm.PackageManager;
 import android.graphics.Typeface;
-import android.media.AudioFormat;
-import android.media.AudioRecord;
-import android.media.MediaRecorder;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -24,7 +21,6 @@ import java.util.Locale;
  * Downloads the speaker model first if needed. The always-on listener is paused while this screen records.
  */
 public final class OwnerVoiceActivity extends Activity {
-    private static final int RATE = 16000;
     private static final String[] PHRASES = {
             "Hey Jarvis", "Hey Jarvis", "Hey Jarvis",
             "Hey Jarvis, what's the weather today?",
@@ -107,7 +103,7 @@ public final class OwnerVoiceActivity extends Activity {
                 String label = "Phrase " + (i + 1) + " of " + PHRASES.length;
                 show(label, "Get ready…", "");
                 int ms = PHRASES[i].length() > 12 ? 4500 : 3000;
-                short[] audio = record(ms, 600, "Say: \"" + PHRASES[i] + "\"");
+                short[] audio = record(ms, "Say: \"" + PHRASES[i] + "\"");
                 float[] e = OwnerVoice.voiceprint(this, audio, audio.length);
                 if (e != null) { prints.add(e); i++; tries = 0; }
                 else if (++tries >= 3) { fail("I couldn't hear enough of your voice. Check the microphone and try again."); return; }
@@ -140,26 +136,11 @@ public final class OwnerVoiceActivity extends Activity {
     }
 
     /** Records {@code ms} of audio; after {@code promptAfterMs} shows the prompt. Audio stays in memory. */
-    private short[] record(int ms, int promptAfterMs, String prompt) throws Exception {
-        int total = RATE * ms / 1000;
-        short[] out = new short[total];
-        int min = AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
-        // The same microphone setting the always-on listener uses, so the voiceprints match what it hears later.
-        AudioRecord rec = new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, Math.max(min, 8192));
-        if (rec.getState() != AudioRecord.STATE_INITIALIZED) { rec.release(); throw new IllegalStateException("microphone busy"); }
-        try {
-            rec.startRecording();
-            int got = 0, promptAt = RATE * promptAfterMs / 1000;
-            boolean prompted = false;
-            while (got < total && !cancelled) {
-                int n = rec.read(out, got, Math.min(1600, total - got), AudioRecord.READ_BLOCKING);
-                if (n < 0) throw new IllegalStateException("microphone error " + n);
-                got += n;
-                if (!prompted && got >= promptAt) { prompted = true; ui.post(() -> { big.setText(prompt); big.setTextColor(GOOD); }); }
-            }
-        } finally { try { rec.stop(); } catch (Exception ex) { ErrorLog.ignored("OwnerVoiceActivity.record", ex); } rec.release(); }
+    /** Records, showing {@code prompt} (or nothing) once the microphone is really on. */
+    private short[] record(int ms, String prompt) {
+        short[] audio = VoiceSample.record(ms, 600, prompt == null ? null : () -> ui.post(() -> { big.setText(prompt); big.setTextColor(GOOD); }), () -> cancelled);
         ui.post(() -> big.setTextColor(TEXT));
-        return out;
+        return audio;
     }
 
     private void show(String s, String b, String i) { ui.post(() -> { step.setText(s); big.setText(b); info.setText(i); }); }

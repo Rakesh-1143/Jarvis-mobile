@@ -1,7 +1,9 @@
 package com.growthos.jarvis;
 
 import android.content.ComponentName;
+import android.content.Context;
 import android.content.Intent;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.speech.RecognitionListener;
@@ -20,7 +22,13 @@ final class PhoneRecognizer {
 
     PhoneRecognizer(WakeWordService s) { this.s = s; }
 
-    void startRecognizer(java.util.function.Consumer<List<String>> handler, int attempt, boolean quiet) { startRecognizer(handler, attempt, quiet, 0); }
+    void startRecognizer(java.util.function.Consumer<List<String>> handler, int attempt, boolean quiet) { startRecognizer(handler, attempt, quiet, s.secretListen && offlineOnly(s) ? OFFLINE_ONLY : 0); }
+
+    /** pick for Android's own engine that never goes online, tried first for the spoken unlock password. */
+    private static final int OFFLINE_ONLY = -1;
+
+    /** True when Android has a speech engine that never sends the voice over the internet (Android 12 and later, on some phones). */
+    static boolean offlineOnly(Context c) { return Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(c); }
 
     /**
      * pick = which of the phone's recognizers to use (JarvisRecognitionService.delegates; past the end = Android's default).
@@ -31,9 +39,11 @@ final class PhoneRecognizer {
         VoiceBus.state("Listening");
         s.micForRecognizer = true; // keep the audio thread off the mic, also when trying the next recognizer
         final List<ComponentName> choices = QuickRecognizers.get(s, SystemClock.elapsedRealtime()); // kept a minute: the mic opens sooner
-        final ComponentName delegate = pick < choices.size() ? choices.get(pick) : null;
+        final boolean offline = pick == OFFLINE_ONLY;
+        final ComponentName delegate = !offline && pick < choices.size() ? choices.get(pick) : null;
         try {
-            s.recognizer = delegate != null ? SpeechRecognizer.createSpeechRecognizer(s, delegate) : SpeechRecognizer.createSpeechRecognizer(s);
+            s.recognizer = offline && Build.VERSION.SDK_INT >= 31 ? SpeechRecognizer.createOnDeviceSpeechRecognizer(s)
+                    : delegate != null ? SpeechRecognizer.createSpeechRecognizer(s, delegate) : SpeechRecognizer.createSpeechRecognizer(s);
         } catch (Exception e) {
             ErrorLog.ignored("PhoneRecognizer.startRecognizer", e);
             if (quiet) { s.talk.quietMiss(); return; } // conversation mode never speaks about listening problems
@@ -49,7 +59,7 @@ final class PhoneRecognizer {
         // The last partial words. On a moto g31 Google's final result sometimes came back empty (NO_SPEECH) although the
         // phone had transcribed the command; then the partial words are the best we have.
         final String[] partial = {null};
-        final boolean more = delegate != null; // Android's default is the last thing to try
+        final boolean more = offline || delegate != null; // Android's default is the last thing to try
         // Right after "Send it, Boss?": a clear "yes"/"haan"/"vaddu" whose words stop changing for a moment is the whole
         // answer, so listening stops then instead of waiting the 1-1.5 s end-of-command silence (ShortAnswer).
         final boolean shortAnswer = s.ears.shortAnswer;
@@ -58,7 +68,7 @@ final class PhoneRecognizer {
         // "go home" there is a message that may go on after a breath, so a clear command does not end that listen early.
         final boolean commandEnds = clearCommandMayEnd(s.lastSpoken, SystemClock.elapsedRealtime() - s.speech.endedAt);
         final Runnable tryNext = () -> {
-            s.remember("", "speech recognizer " + (delegate == null ? "default" : delegate.getPackageName()) + " did not start" + (more ? ", trying the next one" : ""));
+            s.remember("", "speech recognizer " + (offline ? "on this phone" : delegate == null ? "default" : delegate.getPackageName()) + " did not start" + (more ? ", trying the next one" : ""));
             s.ears.releaseRecognizer();
             if (more && s.mode == WakeWordService.Mode.RESPONDING && myTurn == s.turn && !s.stopping) startRecognizer(handler, attempt, quiet, pick + 1);
             else if (!MicBusy.busyError(lastError[0], s.audioMode()) && s.mode == WakeWordService.Mode.RESPONDING && myTurn == s.turn && !s.stopping
@@ -81,7 +91,7 @@ final class PhoneRecognizer {
                     s.remember("", "empty final result, using the partial words");
                     r = new ArrayList<>(); r.add(partial[0]);
                 }
-                if (r != null && !r.isEmpty() && r.get(0) != null) { VoiceBus.heard(r.get(0)); VoiceBus.state("Thinking"); }
+                if (r != null && !r.isEmpty() && r.get(0) != null) { VoiceBus.heard(VoiceUnlockFlow.shown(s, r.get(0))); VoiceBus.state("Thinking"); }
                 handler.accept(r == null ? new ArrayList<>() : r);
             }
             @Override public void onError(int e) {
@@ -93,7 +103,7 @@ final class PhoneRecognizer {
                     s.ears.releaseRecognizer();
                     s.remember("", "speech miss " + e + " but partial words heard, using them");
                     ArrayList<String> r = new ArrayList<>(); r.add(words);
-                    VoiceBus.heard(words); VoiceBus.state("Thinking");
+                    VoiceBus.heard(VoiceUnlockFlow.shown(s, words)); VoiceBus.state("Thinking");
                     handler.accept(r);
                     return;
                 }
@@ -150,7 +160,7 @@ final class PhoneRecognizer {
             @Override public void onEndOfSpeech() { }
             @Override public void onPartialResults(Bundle b) {
                 ArrayList<String> p = b == null ? null : b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
-                if (p != null && !p.isEmpty() && p.get(0) != null && !p.get(0).trim().isEmpty()) { partial[0] = p.get(0).trim(); s.updateNotification("Heard: " + p.get(0), false); VoiceBus.partial(p.get(0)); }
+                if (p != null && !p.isEmpty() && p.get(0) != null && !p.get(0).trim().isEmpty()) { partial[0] = p.get(0).trim(); s.updateNotification("Heard: " + VoiceUnlockFlow.shown(s, p.get(0)), false); if (!s.secretListen) VoiceBus.partial(p.get(0)); }
                 endSoon(partial[0]);
             }
             /**
@@ -164,7 +174,7 @@ final class PhoneRecognizer {
                 if (!clear) return;
                 earlyEnd[0] = () -> {
                     if (s.recognizer != mine || !words.equals(partial[0])) return;
-                    s.remember("", (shortAnswer ? "short answer \"" : "clear command \"") + words + "\" heard, ending the listen early");
+                    s.remember("", (shortAnswer ? "short answer \"" : "clear command \"") + VoiceUnlockFlow.shown(s, words) + "\" heard, ending the listen early");
                     try { mine.stopListening(); } catch (Exception ex) { ErrorLog.ignored("PhoneRecognizer.endSoon", ex); }
                 };
                 s.main.postDelayed(earlyEnd[0], shortAnswer ? ShortAnswer.PARTIAL_STABLE_MS : ClearCommand.PARTIAL_STABLE_MS);

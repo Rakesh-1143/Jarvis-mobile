@@ -35,10 +35,23 @@ final class Convert {
         unit("lb", "weight", 0.45359237, "pound", "pounds", "lbs", "pound", "pounds");
         unit("oz", "weight", 0.028349523125, "ounce", "ounces", "ounce", "ounces");
         unit("tonne", "weight", 1000, "tonne", "tonnes", "tonnes", "ton", "tons");
+        unit("tola", "weight", 0.0116638038, "tola", "tolas", "tolas", "tula", "tulam", "tulalu", "thulam");
+        unit("paav", "weight", 0.25, "paav", "paav", "pav", "pao", "pavu");
+        unit("quintal", "weight", 100, "quintal", "quintals", "quintals", "kwintal");
         unit("ml", "volume", 0.001, "millilitre", "millilitres", "millilitre", "millilitres", "milliliter", "milliliters");
         unit("l", "volume", 1, "litre", "litres", "litre", "litres", "liter", "liters", "ltr", "ltrs");
         unit("gallon", "volume", 3.785411784, "gallon", "gallons", "gallons");
         unit("cup", "volume", 0.2365882365, "cup", "cups", "cups");
+        unit("tsp", "volume", 0.005, "teaspoon", "teaspoons", "teaspoon", "teaspoons", "tea spoon", "tea spoons");
+        unit("tbsp", "volume", 0.015, "tablespoon", "tablespoons", "tablespoon", "tablespoons", "table spoon", "table spoons");
+        // Land, as plots are measured in India. Bigha is left out: its size changes from state to state.
+        unit("sqft", "area", 0.09290304, "square foot", "square feet", "sq ft", "sq feet", "square foot", "square feet", "square ft");
+        unit("sqm", "area", 1, "square metre", "square metres", "sq m", "sq metres", "sq meters", "square metre", "square metres", "square meter", "square meters");
+        unit("gajam", "area", 0.83612736, "square yard", "square yards", "gaj", "gajalu", "gajam", "gajams", "sq yard", "sq yards", "sq yd", "square yard", "square yards");
+        unit("cent", "area", 40.468564224, "cent", "cents", "cents", "sentu", "sentlu");
+        unit("gunta", "area", 101.17141056, "gunta", "guntas", "guntas", "guntha", "gunthas", "guntalu");
+        unit("acre", "area", 4046.8564224, "acre", "acres", "acres", "ekaram", "ekaralu", "ekar");
+        unit("hectare", "area", 10000, "hectare", "hectares", "hectares");
         unit("kmph", "speed", 1 / 3.6, "kilometre per hour", "kilometres per hour", "kph", "km per hour", "kilometres per hour", "kilometers per hour", "km/h");
         unit("mph", "speed", 0.44704, "mile per hour", "miles per hour", "miles per hour");
         unit("kb", "data", 1e3, "kilobyte", "kilobytes", "kilobyte", "kilobytes");
@@ -60,6 +73,9 @@ final class Convert {
     private static final Pattern P1 = Pattern.compile("^(?:convert\\s+|what(?:'s|s| is)\\s+|how much is\\s+|how many\\s+\\S+\\s+is\\s+)?" + NUM + "\\s*" + UNIT + "\\s+(?:to|into|in|as|is how many|2|too)\\s+(?:the\\s+)?" + UNIT + "$"); // the recognizer often writes "to" as "2"
     private static final Pattern P2 = Pattern.compile("^how many\\s+" + UNIT + "\\s+(?:are\\s+|is\\s+)?(?:there\\s+)?(?:in|make|makes|equal|equals|is)\\s+(?:a\\s+|an\\s+)?" + NUM + "?\\s*" + UNIT + "$");
 
+    /** "ek paav kitna gram hota hai", "2 tola mein kitne gram", "oka acre ki enni cents", "1 acre how many cents". */
+    private static final Pattern P3 = Pattern.compile("^(?:(\\d+(?:\\.\\d+)?|ek|oka|one|an|a)\\s+)?" + UNIT + "\\s+(?:(?:mein|me|main|ka|ki|ku|lo|ante|is|means)\\s+)?(?:kitna|kitne|kitni|enni|entha|how many)\\s+" + UNIT + "(?:\\s+(?:hota hai|hote hain|hote hai|hoti hai|hai|hain|untayi|avuthundi|avtundi|avuthayi))?$");
+
     /** {value, from, to} or null. Both units must measure the same thing. */
     static String[] parse(String t) {
         if (t == null) return null;
@@ -68,6 +84,7 @@ final class Convert {
         String v, from, to;
         if (m.matches()) { v = m.group(1); from = m.group(2); to = m.group(3); }
         else if ((m = P2.matcher(s)).matches()) { v = m.group(2) == null ? "1" : m.group(2); from = m.group(3); to = m.group(1); }
+        else if ((m = P3.matcher(s)).matches()) { v = m.group(1) == null || !m.group(1).matches("[\\d.]+") ? "1" : m.group(1); from = m.group(2); to = m.group(3); }
         else return null;
         from = ALIASES.get(from); to = ALIASES.get(to);
         if (from == null || to == null || from.equals(to)) return null;

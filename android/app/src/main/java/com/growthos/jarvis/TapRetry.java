@@ -51,8 +51,8 @@ final class TapRetry {
             + "|favou?rite|save|saved|bookmark|pin|pinned|play|pause|resume|stop|mute|unmute|shuffle|repeat|loop|record|thumbs|dislike|react|reaction"
             + "|notify|remind|bell|select|selected|check|tick|toggle|on|off|enable|disable)\\b|[+\\u2212\\u2795\\u2796]|^\\s*-\\s*$).*");
 
-    /** True when a second press of this button can't undo or double the first (see TWICE_HARMS). */
-    static boolean repeatSafe(String label) { return label == null || !TWICE_HARMS.matcher(label).matches(); }
+    /** True when a second press of this button can't undo or double the first (see TWICE_HARMS; a label in another script could be any of them). */
+    static boolean repeatSafe(String label) { return label == null || !TWICE_HARMS.matcher(label).matches() && !RiskWords.otherScript(label); }
 
     /**
      * May the larger button around the element be clicked instead? Not when it asks first (send, pay, delete), is a switch,

@@ -16,7 +16,8 @@ import java.util.regex.Pattern;
  * Makes Jarvis answer sooner after "Hey Jarvis":
  * <ul>
  * <li>While the user is still speaking, a background thread gets ready for the AI call: it unlocks the saved key,
- * reads the app list and opens the secure connection to the AI, so the real request doesn't pay for the handshake.</li>
+ * reads the app list and opens the secure connection to the AI, so the real request doesn't pay for the handshake.
+ * The contacts are read at the same time, so "call amma" doesn't wait for them.</li>
  * <li>A question that clearly needs the internet (news, scores, prices) starts its web search at the same time as the
  * brain, instead of after it.</li>
  * <li>Short, single requests think briefly; only long or multi-part ones (or follow-ups) think harder.</li>
@@ -64,6 +65,11 @@ final class Speed {
                     if (!shouldWarm(SystemClock.elapsedRealtime(), lastNetAt, !key.isEmpty(), GeminiClient.online(app))) return;
                     open(app, key);
                 } catch (Throwable t) { ErrorLog.ignored("Speed.warmUp", t); }
+            });
+            // "Call amma" needs the contacts, and a long list takes a moment to read. Read next to the connection, so neither
+            // waits for the other; at normal priority, because a command that comes early waits for this same read.
+            AI.execute(() -> {
+                try { Contacts.withNumbers(app); } catch (Throwable t) { ErrorLog.ignored("Speed.warmUp contacts", t); }
             });
         } catch (Exception e) { ErrorLog.ignored("Speed.warmUp", e); }
     }

@@ -80,6 +80,9 @@ public final class AgentRules {
             + "(?:start|open|turn on|switch on|use|enable|activate|go into|go to|enter|launch)\\s+(?:the\\s+)?(?:screen\\s+)?agent(?:\\s+mode)?"
             + "|(?:screen\\s+)?agent(?:\\s+mode)?(?:\\s+(?:on|start|please|chalu karo|chalu kar do|on karo|on kar do|start karo|start cheyi|on cheyi|start chey|on chey))?)$");
 
+    /** Words that only the screen agent understands, so they need Jarvis control: "agent, ...", "start agent mode", "show numbers". */
+    static boolean needsControl(String heard) { return heard != null && (showNumbers(heard) || startsMode(heard) || ScreenSteps.goal(heard) != null); }
+
     public static boolean startsMode(String heard) {
         return heard != null && START_MODE.matcher(heard.toLowerCase(Locale.ROOT).replaceAll("[.!?,]+", " ").replaceAll("\\s+", " ").trim()).matches();
     }
@@ -146,7 +149,7 @@ public final class AgentRules {
             + "subscribe|donate|transfer|cancel|cancel order|return|refund|replace|delete|remove|erase|clear all|clear data|uninstall|install|reset|format|factory|block|report|unfriend|unfollow|leave group|exit group|"
             + "call|video call|join|join now|confirm|accept|agree|allow|grant|sign out|log out|logout|sign in|log in|login|password|forward|archive|discard|deactivate)\\b.*");
 
-    public static boolean sensitive(String label) { return label != null && SENSITIVE.matcher(label).matches(); }
+    public static boolean sensitive(String label) { return label != null && (SENSITIVE.matcher(label).matches() || RiskWords.in(label)); }
 
     /** Codes Jarvis never types for the agent: OTPs, PINs, card or account numbers (4+ digits on their own). */
     private static final Pattern SECRET = Pattern.compile("^[\\d\\s-]{4,}$");

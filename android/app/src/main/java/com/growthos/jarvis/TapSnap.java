@@ -86,7 +86,7 @@ final class TapSnap {
         WhatsAppSender s = WhatsAppSender.service();
         if (s == null) return true;
         int[] size = ScreenGestures.screenSize(s);
-        return riskyAt(toPixel(px, 0, size[0]), toPixel(py, 0, size[1]), snap.rects, snap.labels);
+        return riskyAt(toPixel(px, 0, size[0]), toPixel(py, 0, size[1]), snap.rects, snap.checks);
     }
 
     /** True when a drag starts or ends on an element that reads like send, pay, confirm (asks first). Unknown screen: risky. */
@@ -94,7 +94,7 @@ final class TapSnap {
         WhatsAppSender s = WhatsAppSender.service();
         if (s == null) return true;
         int[] size = ScreenGestures.screenSize(s);
-        return anyRiskyAt(toPixel(x, 0, size[0]), toPixel(y, 0, size[1]), snap.rects, snap.labels)
-                || anyRiskyAt(toPixel(x2, 0, size[0]), toPixel(y2, 0, size[1]), snap.rects, snap.labels);
+        return anyRiskyAt(toPixel(x, 0, size[0]), toPixel(y, 0, size[1]), snap.rects, snap.checks)
+                || anyRiskyAt(toPixel(x2, 0, size[0]), toPixel(y2, 0, size[1]), snap.rects, snap.checks);
     }
 }

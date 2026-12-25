@@ -62,6 +62,8 @@ final class Conversation {
         // Conversation mode also hears the TV: talk that is no command is never noted as the request a correction fixes,
         // and only a lesson for exactly these words may answer it (no "should I use your lesson?" over the room).
         boolean background = s.sessionListen && !text.isEmpty() && VoiceCommand.parse(text).type == VoiceCommand.Type.UNKNOWN && !ActiveSession.worthAnswering(text, false);
+        // "Write a Python program for ...", and with code on screen "make the button blue", "undo", "copy it" (CodeTalk).
+        if (!text.isEmpty() && meant && CodeTalk.handle(s, text)) return;
         if (!text.isEmpty() && meant && s.lessons.command(text, guesses, background)) { s.session.touch(SystemClock.elapsedRealtime()); return; }
         if (!text.isEmpty() && meant && s.lessons.apply(text, guesses, background)) { s.session.touch(SystemClock.elapsedRealtime()); return; }
         if (!text.isEmpty() && !s.phoneLocked() && VoiceBus.dispatch(text.toLowerCase(Locale.ROOT), guesses, new BusTurn(s, s.turn))) {
@@ -70,13 +72,27 @@ final class Conversation {
             s.ensureMic(); // "Hey Jarvis" can still interrupt
             return;
         }
+        // "agent, ...", "show numbers": the screen agent takes these, but only runs with Jarvis control on. Without this they
+        // became a Google search or "numbers is not installed".
+        if (!text.isEmpty() && meant && !WhatsAppSender.running() && AgentRules.needsControl(text)) {
+            s.remember(text, "screen job: Jarvis control is off");
+            s.session.touch(SystemClock.elapsedRealtime());
+            s.say(WakeWordService.CONTROL_OFF, s::endInteraction);
+            return;
+        }
         // A routine the owner made ("good night") wins over everything else: they chose that name.
         // Only the top guesses: a far-off 4th or 5th guess must not run a routine the owner didn't ask for.
         for (String g : guesses.subList(0, Math.min(VoiceUnlock.SECRET_GUESSES, guesses.size()))) {
             List<String> routine = g == null ? null : Routines.find(s, g);
             if (routine != null && !routine.isEmpty()) { s.session.touch(SystemClock.elapsedRealtime()); s.commands.runRoutine(g, routine, guesses); return; }
         }
+        text = Reword13.asks(Reword13.callAndTell(ChangedMind.fix(text, n -> Contacts.allowed(s) && isContact(n))));
         VoiceCommand c = VoiceCommand.parse(text);
+        // "tell ravi amma ki call chey" is a message to Ravi, never a call.
+        if (Contacts.allowed(s)) {
+            String said = Framed.saying(text, c, this::isContact);
+            if (!said.equals(text)) { text = said; c = VoiceCommand.parse(said); }
+        }
         // "massage Ravi I'm late", "turn on the touch": a commonly misheard word, fixed only when the sentence as heard
         // wasn't understood, so nothing that already worked changes.
         if (c.type == VoiceCommand.Type.UNKNOWN && !text.isEmpty()) {
@@ -86,6 +102,8 @@ final class Conversation {
                 s.remember(text, "heard as \"" + fixed + "\"");
                 c = fc; text = fixed;
             }
+            String slip = c.type == VoiceCommand.Type.UNKNOWN ? Reword13.heard(Reword12.plain(text)) : null; // "alarm theesey": which alarm?
+            if (slip != null && AskMissing.bare(slip) != null) text = slip;
         }
         // "band karo" after the torch, "send the same to priya", "cancel" after a timer, "what about london", "times 2".
         if (meant && !text.isEmpty()) {
@@ -107,7 +125,7 @@ final class Conversation {
             final String top = text;
             for (String g : guesses) {
                 if (g == null || !g.equals(top) && !VoiceCommand.closeGuess(top, g)) continue; // a far-off guess ("skip") must not win
-                VoiceCommand gc = VoiceCommand.parse(g);
+                VoiceCommand gc = VoiceCommand.parse(ChangedMind.fix(g, n -> Contacts.allowed(s) && isContact(n))); // "call rahul later" stays for later
                 if (gc.type == VoiceCommand.Type.OPEN_APP && AppMatcher.match(gc.target, apps) != null) { c = gc; text = g; break; }
                 if (c.type == VoiceCommand.Type.UNKNOWN && gc.type != VoiceCommand.Type.UNKNOWN) { c = gc; text = g; }
             }
@@ -131,8 +149,15 @@ final class Conversation {
             if (rest != null) { text = rest; c = VoiceCommand.parse(rest); }
             else if (Follow12.again(text)) c = new VoiceCommand(VoiceCommand.Type.AGAIN, "");
         }
+        if (meant && (c.type == VoiceCommand.Type.REPLY || c.type == VoiceCommand.Type.UNKNOWN && text.length() < 40) && Contacts.allowed(s)) c = Reword13.replyTo(text, c, this::isContact);
         // Live mode: a question that is no command is answered with the screen in view (text, and a screenshot if allowed).
         if (meant && LiveMode.asksScreen(LiveMode.isOn(), c.type == VoiceCommand.Type.UNKNOWN, text)) c = new VoiceCommand(VoiceCommand.Type.SCREEN_LOOK, text);
+        // "send good morning to amma every 2 days at 7", "roju 9 ki amma ki call chey": not possible, so never done once or now instead.
+        final String cant = meant ? SetTimes.cant(text, c) : null;
+        if (cant != null) { s.pending.clear(); s.remember(text, "can't repeat that: nothing done"); s.say(cant, s::endInteraction); return; }
+        // "timer for 5" (minutes?), "message ravi tomorrow" (when?), "alarm for monday 7 am" (every Monday?): one short question.
+        final AskUnclear.Ask unclear = meant ? AskUnclear.of(text, c, java.time.LocalDateTime.now()) : null;
+        if (unclear != null) { s.pending.clear(); askUnclear(text, unclear, false); return; }
         // A bare "set an alarm" / "set a timer" / "remind me": ask for the time instead of sending it to the AI.
         final AskMissing.Kind missing = c.type == VoiceCommand.Type.UNKNOWN && meant ? AskMissing.bare(text) : null;
         if (missing != null) { askMissing(text, missing); return; }
@@ -174,7 +199,9 @@ final class Conversation {
         // "message Amma I'm coming", "tell Ravi I'll be late": the contacts say where the name ends.
         // "send whatsapp message to ravi hello how are you": no "saying", so the name ran into the words; the contacts split them.
         boolean runOn = c.type == VoiceCommand.Type.SEND_MESSAGE && c.message.isEmpty() && c.target.trim().contains(" ");
-        if ((c.type == VoiceCommand.Type.UNKNOWN || runOn) && Contacts.allowed(s)) {
+        // "send message to ravi happy birthday tomorrow at 9": the same, with the time taken off the end.
+        boolean runOnLater = c.type == VoiceCommand.Type.SEND_LATER && c.message.isEmpty() && c.target.trim().contains(" ");
+        if ((c.type == VoiceCommand.Type.UNKNOWN || runOn || runOnLater) && Contacts.allowed(s)) {
             List<String[]> splits = Everyday.messageSplits(runOn ? "message " + c.target.trim().toLowerCase(Locale.ROOT) : text.toLowerCase(Locale.ROOT));
             String[] pick = null;
             List<AppMatcher.App> contacts = splits.isEmpty() ? null : Contacts.withNumbers(s);
@@ -185,8 +212,11 @@ final class Conversation {
                 outer:
                 for (String[] sp : splits) for (AppMatcher.App p : contacts) if (AppMatcher.norm(p.label).equals(AppMatcher.norm(sp[0]))) { pick = sp; break outer; }
                 for (int i = splits.size() - 1; pick == null && i >= 0; i--) if (AppMatcher.matchName(splits.get(i)[0], contacts) != null) pick = splits.get(i);
+                if (pick == null && splits.size() == 1 && SomeonesKin.of(splits.get(0)[0]) != null) pick = splits.get(0); // "tell priya's dad ...": says that nobody is saved so
             }
-            if (pick != null) c = VoiceCommand.message(pick[0], pick[1]);
+            // "message amma and nanna happy anniversary": both names, not "and nanna …" sent to Amma.
+            if (pick != null && !runOn) { String[] all = Recipients.namesThenWords(splits.get(splits.size() - 1), s.people.labels()); if (all != null) pick = all; }
+            if (pick != null && (!runOnLater || !EndsInTime.timeOnly(pick[1]))) c = VoiceCommand.message(pick[0], pick[1]);
         }
         // Several jobs in one sentence (up to 6), every one done: "set an alarm for 6, turn off wifi and play believer".
         // Parts Jarvis can't read alone go to the AI one by one while the rest run at once.
@@ -234,6 +264,7 @@ final class Conversation {
         }
         // A loose guess ("play outside" read as a song) only counts after a clear "Hey Jarvis".
         if (c.loose && (s.sessionListen || s.softWake && !s.softWakeHadName)) { c = new VoiceCommand(VoiceCommand.Type.UNKNOWN, text); s.pending.clear(); }
+        if ((s.sessionListen || s.softWake && !s.softWakeHadName) && Nag.overheard(s, c)) c = new VoiceCommand(VoiceCommand.Type.UNKNOWN, text);
         // A half-confirmed wake whose sentence has no name at the start and no known command is most likely the TV
         // ("they told Travis to call mom"): nothing is sent to Gemini and nothing is said.
         if (s.softWake && !s.sessionListen && c.type == VoiceCommand.Type.UNKNOWN && !s.softWakeHadName) {
@@ -261,6 +292,12 @@ final class Conversation {
                 : PlanCheck.chainDoubt(null, s.pendingGuesses == guesses ? s.pending : null, guesses);
         if (doubt != null) { askNumber(text, guesses, doubt); return; }
         s.commands.execute(text, c, guesses, apps, false);
+    }
+
+    /** This name, as AppMatcher writes it, is a whole name in the contacts. */
+    private boolean isContact(String name) {
+        for (String l : s.people.labels()) if (AppMatcher.norm(l).equals(AppMatcher.norm(name))) return true;
+        return false;
     }
 
     /** Whoever Jarvis just called or messaged: "message her too" means them. */
@@ -336,6 +373,51 @@ final class Conversation {
         }));
     }
 
+    /** Asks the question of a command that can be read two ways, and runs it as the answer says; asked once more when unclear. */
+    private void askUnclear(String text, AskUnclear.Ask ask, boolean again) {
+        s.softWake = false;
+        s.session.touch(SystemClock.elapsedRealtime());
+        VoiceCommand clear = ask.question == null ? ask.done("") : null;
+        if (clear != null) { runAnswered(text, clear); return; }
+        if (ask.question == null) { handleCommand(new ArrayList<>(java.util.Collections.singletonList(ask.complete("")))); return; }
+        s.remember(text, "asked: " + ask.question);
+        s.say(ask.question, () -> s.listen(r -> {
+            String said = r.isEmpty() || r.get(0) == null ? "" : r.get(0).trim();
+            String cmd = said.isEmpty() ? null : WakePhrase.command(said); // "Hey Jarvis, minutes" answers too
+            if (cmd != null && !cmd.isEmpty()) said = cmd;
+            VoiceCommand done = said.isEmpty() ? ask.otherwise() : ask.done(said);
+            if (done != null) { runAnswered(text, done); return; }
+            String whole = said.isEmpty() ? null : ask.complete(said);
+            if (whole != null) { handleCommand(new ArrayList<>(java.util.Collections.singletonList(whole))); return; }
+            boolean over = said.isEmpty() || ListenRecovery.endsFollowUp(said) || AnswerYesNo.read(said) == AnswerYesNo.Answer.NO || VoiceCommand.parse(said).type != VoiceCommand.Type.UNKNOWN;
+            if (!over && !again) { askUnclear(text, ask, true); return; }
+            s.remember(text, "no clear answer: nothing done");
+            s.say("Okay Boss.", s::endInteraction);
+        }));
+    }
+
+    /** A message whose words end in a time: scheduled, or "tomorrow at 9, or now?". False when there is nothing to ask. */
+    boolean askTime(String text, VoiceCommand c) {
+        AskUnclear.Ask ask = EndsInTime.ask(text, c, java.time.LocalDate.now());
+        if (ask == null) return false;
+        askUnclear(text, ask, false);
+        return true;
+    }
+
+    /** A message for later goes to one person at a time, so several people get one each, read back one by one. */
+    void runAnswered(String text, VoiceCommand c) {
+        List<String> names = c.type == VoiceCommand.Type.SEND_LATER ? s.people.several(c.target) : null;
+        if (names != null && names.size() > 1) {
+            List<VoiceCommand> rest = new ArrayList<>(s.pending);
+            s.pending.clear();
+            for (int i = 1; i < names.size(); i++) s.pending.add(EndsInTime.to(c, names.get(i)));
+            s.pending.addAll(rest);
+            s.pendingHeard = text; s.pendingGuesses = java.util.Collections.singletonList(text);
+            c = EndsInTime.to(c, names.get(0));
+        }
+        s.commands.execute(text, c, java.util.Collections.singletonList(text), null, true);
+    }
+
     /** A quiet listen heard nothing: end silently (conversation mode then listens again, slower after many misses). */
     void quietMiss() {
         s.followUps = 0;
@@ -389,9 +471,8 @@ final class Conversation {
         final int myTurn = s.turn;
         // "open YouTube then scroll down": a step that works on the screen must wait for the opened app,
         // or it scrolls (or taps) the home screen while YouTube is still starting.
-        // An app (or its search results) needs a moment to open before Jarvis can use its screen.
-        boolean opening = s.lastStep == VoiceCommand.Type.OPEN_APP || s.lastStep == VoiceCommand.Type.SEARCH;
-        long delay = opening && needsScreen(next.type) ? 3000 : 1200;
+        // An app (or its search results) needs a moment to open before Jarvis can use its screen; a torch or a volume doesn't (StepWait).
+        long delay = StepWait.before(s.lastStep, next.type);
         s.main.postDelayed(() -> { if (s.mode == WakeWordService.Mode.RESPONDING && myTurn == s.turn) s.commands.execute(s.pendingHeard, next, s.pendingGuesses, null, true); }, delay);
         return true;
     }

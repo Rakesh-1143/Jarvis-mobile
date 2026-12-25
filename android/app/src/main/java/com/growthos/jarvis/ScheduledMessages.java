@@ -22,6 +22,7 @@ import org.json.JSONObject;
  *   "today 17:00"     5 PM (tomorrow if 5 PM has passed)
  *   "today~ 05:00"    "at 5": 5 AM or 5 PM, whichever comes first
  *   "tomorrow 09:00"  "tomorrow~ 05:00" (tomorrow at 5: 5 PM; 7 to 11 are mornings)
+ *   "date:2026-12-28 09:00"  that day ({@link LaterDay})
  * Repeating ones ("every day at 9 …", spec "daily 09:00") are read by {@link RepeatingMessages}.
  */
 final class ScheduledMessages {
@@ -29,8 +30,8 @@ final class ScheduledMessages {
 
     /** Kind of a scheduled message in {@link AutomationStore}. */
     static final String KIND = "whatsapp_later";
-    /** Shorter waits are just "send it now"; longer ones are surely a mistake. */
-    static final long MIN_MS = 60_000L, MAX_MS = 7L * 24 * 60 * 60 * 1000;
+    /** Shorter waits are just "send it now"; the furthest is the same day next year. */
+    static final long MIN_MS = 60_000L, MAX_MS = 366L * 24 * 60 * 60 * 1000;
     /** A message whose time passed while the phone was off is still sent if it is at most this late. */
     static final long LATE_OK_MS = 15 * 60_000L;
     static final int MAX_PENDING = 20;
@@ -206,6 +207,7 @@ final class ScheduledMessages {
     static long at(String spec, long now) {
         if (RepeatingMessages.isRepeat(spec)) return RepeatingMessages.first(spec, now);
         String[] p = spec.split(" ");
+        if (LaterDay.isDated(spec)) return java.time.LocalDate.parse(p[0].substring(5)).atTime(java.time.LocalTime.parse(p[1])).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli();
         if (p[0].equals("in")) return now + Long.parseLong(p[1]) * 1000L;
         String[] hm = p[1].split(":");
         int h = Integer.parseInt(hm[0]), mi = Integer.parseInt(hm[1]);
@@ -235,7 +237,7 @@ final class ScheduledMessages {
         return c.getTimeInMillis();
     }
 
-    /** "in 10 minutes", "in 2 hours and 5 minutes", "today at 5:00 PM", "tomorrow at 9:00 AM". */
+    /** "in 10 minutes", "in 2 hours and 5 minutes", "today at 5:00 PM", "tomorrow at 9:00 AM", "on Monday, 28 December at 9:00 AM". */
     static String describe(long at, long now) {
         long min = Math.round((at - now) / 60_000.0);
         if (min <= 0) return "due now, waiting to be sent"; // its time came: counting down, or waiting for you to unlock
@@ -244,7 +246,10 @@ final class ScheduledMessages {
             String hours = "in " + (min / 60) + (min / 60 == 1 ? " hour" : " hours");
             return min % 60 == 0 ? hours : hours + " and " + (min % 60) + (min % 60 == 1 ? " minute" : " minutes");
         }
-        return Reminders.when(at, "none", now);
+        String said = Reminders.when(at, "none", now);
+        if (said.startsWith("today") || said.startsWith("tomorrow")) return said;
+        java.time.ZonedDateTime t = java.time.Instant.ofEpochMilli(at).atZone(java.time.ZoneId.systemDefault());
+        return "on " + LaterDay.name(t.toLocalDate(), java.time.Instant.ofEpochMilli(now).atZone(java.time.ZoneId.systemDefault()).toLocalDate()) + " at " + DailyBriefing.spokenTime(t.getHour(), t.getMinute());
     }
 
     /** Null when the time is fine, else why it can't be scheduled. */
@@ -261,7 +266,7 @@ final class ScheduledMessages {
      * "send a message to Ravi saying I'll come in 10 minutes" is sent now. A time after the words counts only with
      * "after" and short words ("…saying hi after 10 minutes"), or when the sentence starts with "schedule".
      */
-    private static final Pattern TIME_THEN_WORDS = Pattern.compile("^(send\\s+(?:a\\s+)?(?:whatsapp\\s+)?(?:message|msg|text)\\s+to|message|text|whatsapp)\\s+([a-z]+(?:\\s+[a-z]+)??)\\s+"
+    private static final Pattern TIME_THEN_WORDS = Pattern.compile("^((?:send|schedule)\\s+(?:a\\s+)?(?:whatsapp\\s+)?(?:message|msg|text)\\s+to|message|text|whatsapp)\\s+([a-z]+(?:\\s+[a-z]+)??)\\s+"
             + "((?:tomorrow\\s+|today\\s+|tonight\\s+)?at\\s+\\d{1,2}(?:[:.]\\d{2})?\\s*(?:am|pm)(?:\\s+(?:tomorrow|today|tonight))?)\\s+(?!saying\\b|that\\b|with\\b)([a-z].{1,120})$");
 
     static String[] parse(String t) {
@@ -282,7 +287,8 @@ final class ScheduledMessages {
         if (!f.leading && !explicit) {
             VoiceCommand whole = VoiceCommand.parseNow(digits(t));
             String words = whole.type == VoiceCommand.Type.SEND_MESSAGE ? whole.message : "";
-            if (!words.isEmpty() && words.contains(f.phrase)) {
+            // "message family group at 8 pm saying …": the time was said before the words began.
+            if (!words.isEmpty() && words.contains(f.phrase) && !words.startsWith(f.phrase + " saying ")) {
                 String left = words.replace(f.phrase, "").trim();
                 boolean shortHi = f.phrase.startsWith("after") && words.endsWith(f.phrase) && !left.isEmpty() && left.split(" ").length <= 3;
                 if (!shortHi) return null;
@@ -525,5 +531,15 @@ final class ScheduledMessages {
         if (on) return "Jarvis control is switched on, but Android stopped it, so I couldn't press Send. In Settings → Accessibility turn Jarvis control off and on again, and set KALKI's battery to Unrestricted.";
         if (payOffAgoMs >= 0 && payOffAgoMs < 7L * 24 * 60 * 60_000L) return "Jarvis control switched itself off when you opened a payment app, so I couldn't press Send. Turn it on again under Basics to get started in Jarvis setup.";
         return "Jarvis control is off, so I couldn't press Send. Turn it on under Basics to get started in Jarvis setup so scheduled messages go out by themselves.";
+    }
+
+    /** "good morning" at 9 is 9 AM and "good night" at 9 is 9 PM: a time said without am or pm goes with the greeting. */
+    static String forWish(String when, String words) {
+        if (when == null || words == null || !when.matches("(?:today|tomorrow)~ \\d\\d:\\d\\d")) return when;
+        String w = (TeluguScript.has(words) ? TeluguScript.latin(words) : HindiScript.latin(words)).toLowerCase(Locale.ROOT);
+        int h = Integer.parseInt(when.substring(when.length() - 5, when.length() - 3));
+        boolean morning = w.matches("(?:good ?morning|gm|su?prabha+t|shubh? prabhat|s(?:h)?ubho?dayam)\\b.*"), night = w.matches("(?:good ?(?:night|evening)|gn|shubh? ra+tri|s(?:h)?ubha ?ra+tri|sweet dreams)\\b.*");
+        if (morning && h >= 4 && h <= 11) return when.replace("~", "");
+        return night && h >= 5 && h <= 11 ? when.replaceFirst("~ \\d\\d", " " + (h + 12)) : when;
     }
 }

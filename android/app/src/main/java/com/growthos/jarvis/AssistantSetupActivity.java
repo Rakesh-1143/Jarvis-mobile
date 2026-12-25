@@ -482,10 +482,10 @@ public final class AssistantSetupActivity extends Activity {
     private void aiSection() {
         boolean ai = GeminiClient.hasKey(this);
         AiProvider.Choice aiChoice = ai ? AiProvider.current(this) : null;
-        row("AI service and key (your own: Gemini, ChatGPT, Claude, Grok, OpenRouter, Groq, DeepSeek, Mistral or another)", ai
+        row("Your AI", ai
                 ? aiChoice.provider.title + " · model " + (aiChoice.provider == AiProvider.GEMINI && aiChoice.model.equals(aiChoice.provider.defaultModel()) ? "automatic (newest Flash first)" : aiChoice.model)
                         + " · key saved encrypted on this phone; only your words (and a screenshot for screen jobs) go to " + AiProvider.keyHosts(aiChoice.provider, AiProvider.host(aiChoice))
-                : "No key yet · pick an AI and paste your own key so Jarvis understands anything you say. You pay your AI provider directly; KALKI never sees the key.", ai);
+                : "No key yet · add one so Jarvis can answer any question. Google Gemini's key is free.", ai);
         if (ai) row(AiVoice.label(aiChoice.provider), AiVoice.savedLine(this, aiChoice.provider), true);
         int others = ai ? AiSetupDialogs.otherSaved(this, aiChoice.provider).size() : 0;
         button(ai ? "Change AI service" : "Choose AI and paste key", v -> AiSetupDialogs.chooseService(this, this::render));
@@ -493,6 +493,7 @@ public final class AssistantSetupActivity extends Activity {
         if (ai) button("Change " + aiChoice.provider.label + " key", v -> AiSetupDialogs.askKey(this, aiChoice.provider, this::render));
         if (others > 0) button("Switch to another saved key", v -> AiSetupDialogs.switchSaved(this, this::render));
         if (ai) button(others > 0 ? "Remove all AI keys" : "Remove AI key", v -> { GeminiClient.removeKeyInSetup(this); Toast.makeText(this, others > 0 ? "All AI keys removed from this phone" : "AI key removed from this phone", Toast.LENGTH_SHORT).show(); render(); });
+        if (!ai) note("Gemini, ChatGPT, Claude, Grok, OpenRouter, Groq, DeepSeek, Mistral or another. The key stays on this phone; with a paid service you pay that service directly.");
         note("Say \"switch to Claude\" to change by voice, or \"which model are you using\" to hear which key is in use.");
     }
 
@@ -749,9 +750,11 @@ public final class AssistantSetupActivity extends Activity {
         pin2.setHint("PIN again");
         pin2.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD);
         box.addView(word); box.addView(pin); box.addView(pin2);
-        new android.app.AlertDialog.Builder(this)
+        boolean onPhone = FastEars.on(this) || PhoneRecognizer.offlineOnly(this);
+        android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(this)
                 .setTitle("Secret password")
-                .setMessage("Say this password to unlock. Jarvis keeps only a scrambled copy of it, and keeps the PIN encrypted in the phone's secure key store. Anyone who hears and repeats the password can unlock your phone.")
+                .setMessage("Say this password to unlock. Jarvis keeps only a scrambled copy of it, and keeps the PIN encrypted in the phone's secure key store. Anyone who hears and repeats the password can unlock your phone."
+                        + (onPhone ? "" : "\n\nFast listening is off, so your phone's speech app hears the password and may send it over the internet. Turn fast listening on to keep it on the phone."))
                 .setView(box)
                 .setPositiveButton("Save", (d, w) -> {
                     String p1 = pin.getText().toString(), p2 = pin2.getText().toString();
@@ -761,7 +764,9 @@ public final class AssistantSetupActivity extends Activity {
                     render();
                 })
                 .setNegativeButton("Cancel", null)
-                .show();
+                .create();
+        dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE); // no screenshot or screen recording of the PIN
+        dialog.show();
     }
 
     /** The owner's standing instructions for screen jobs (AgentSettings); they never outrank the safety rules. */

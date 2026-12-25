@@ -68,12 +68,13 @@ function createAdminRoutes({ authorized, isOwner = authorized, json, readBody, s
       if (!EMAIL.test(email)) return json(res, 400, { ok: false, message: 'A valid email is required.' }), true;
       // Until the saved list has been read we can't tell who already exists, so nothing is recorded.
       if (ACCESS.isLoaded && !ACCESS.isLoaded()) return json(res, 503, { ok: false, message: 'Beta requests are paused for a moment. Please try again shortly.' }), true;
+      if (ACCESS.listUsers().filter((u) => u.betaStatus === 'pending').length >= MAX_PUBLIC_REQUESTS) return json(res, 503, { ok: false, message: 'Beta requests are full right now. Try again later.' }), true;
       if (!userExists(email)) {
-        if (ACCESS.listUsers().filter((u) => u.betaStatus === 'pending').length >= MAX_PUBLIC_REQUESTS) return json(res, 503, { ok: false, message: 'Beta requests are full right now. Try again later.' }), true;
         ACCESS.getUser(email, { email });
         audit('beta.requested', { user: email });
       }
-      return json(res, 200, { ok: true, status: safeEntitlement(email).betaStatus, message: 'Request recorded. An admin must approve it; nothing else changed.' }), true;
+      // The same answer for every email, so the form can't be used to find out who is approved, suspended or already listed.
+      return json(res, 200, { ok: true, status: 'pending', message: 'Request recorded. An admin must approve it; nothing else changed.' }), true;
     }
     if (m === 'GET' && p === '/api/billing/status') return json(res, 200, { ok: true, billing: BILLING.status() }), true;
     if (m === 'POST' && p === '/api/billing/checkout') {
@@ -81,8 +82,12 @@ function createAdminRoutes({ authorized, isOwner = authorized, json, readBody, s
       const provider = BILLING.providers[body.provider] ? body.provider : 'razorpay';
       return json(res, 503, await BILLING.adapter(provider).createCheckout()), true;
     }
-    if (m === 'GET' && p === '/api/whatsapp/bridge/status') return json(res, 200, { ok: true, bridge: WA.status() }), true;
-    if (m === 'GET' && p === '/api/whatsapp/bridge/health') return json(res, 200, WA.health()), true;
+    // Chat names, rules and reply texts are for the admin only. A stranger's check also leaves no audit entry, so real
+    // entries can't be pushed out of the admin's view.
+    if (m === 'GET' && (p === '/api/whatsapp/bridge/status' || p === '/api/whatsapp/bridge/health')) {
+      const admin = authorized(req);
+      return json(res, 200, p.endsWith('/status') ? { ok: true, bridge: admin ? WA.status() : WA.publicStatus() } : WA.health({ record: admin })), true;
+    }
 
     // ---------- protected ----------
     const adminPath = p.startsWith('/api/admin/') || p === '/api/whatsapp/policy' || /^\/api\/whatsapp\/bridge\/(?:pair|configure|controls|allowlist|rules|intake|audit)$/.test(p);
