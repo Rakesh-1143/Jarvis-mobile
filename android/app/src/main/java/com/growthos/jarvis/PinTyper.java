@@ -23,6 +23,27 @@ import java.util.List;
 final class PinTyper {
     interface Done { void result(String r); }
 
+    /** What typing a PIN needs from the phone: {@link Phone} on a real one, a pretend lock screen in the tests. */
+    interface LockScreen {
+        boolean locked();
+        /** Is this key on the PIN pad now? "key0" to "key9" or "key_enter". */
+        boolean shows(String key);
+        /** Presses a key; false when it isn't there or can't be pressed. */
+        boolean press(String key);
+        void swipeUp();
+        void later(Runnable next, long ms);
+    }
+
+    private static final class Phone implements LockScreen {
+        private final AccessibilityService s;
+        Phone(AccessibilityService s) { this.s = s; }
+        @Override public boolean locked() { return PinTyper.locked(s); }
+        @Override public boolean shows(String key) { return find(s, key) != null; }
+        @Override public boolean press(String key) { AccessibilityNodeInfo n = find(s, key); return n != null && click(s, n); }
+        @Override public void swipeUp() { PinTyper.swipeUp(s); }
+        @Override public void later(Runnable next, long ms) { main.postDelayed(next, ms); }
+    }
+
     /** Results passed to Done. */
     static final String OK = "ok", WRONG = "wrong", NO_PAD = "no_pad", ERROR = "error";
 
@@ -37,30 +58,29 @@ final class PinTyper {
         // Asks Android to show the PIN pad. Allowed from the background because the accessibility service is bound.
         try { s.startActivity(new Intent(s, UnlockActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION)); }
         catch (Exception ex) { ErrorLog.ignored("PinTyper.type", ex); }
-        waitForPad(s, pin, done, 0);
+        waitForPad(new Phone(s), pin, done, 0);
     }
 
-    private static void waitForPad(AccessibilityService s, String pin, Done done, int tries) {
-        if (!locked(s)) { done.result(OK); return; }
-        if (find(s, "key0") != null) { main.postDelayed(() -> press(s, pin, 0, done), 200); return; }
-        if (tries == 6) swipeUp(s); // about 1.5 s: if the PIN pad still isn't up, swipe up like a finger would
+    static void waitForPad(LockScreen s, String pin, Done done, int tries) {
+        if (!s.locked()) { done.result(OK); return; }
+        if (s.shows("key0")) { s.later(() -> press(s, pin, 0, done), 200); return; }
+        if (tries == 6) s.swipeUp(); // about 1.5 s: if the PIN pad still isn't up, swipe up like a finger would
         if (tries >= 20) { done.result(NO_PAD); return; }
-        main.postDelayed(() -> waitForPad(s, pin, done, tries + 1), POLL_MS);
+        s.later(() -> waitForPad(s, pin, done, tries + 1), POLL_MS);
     }
 
-    private static void press(AccessibilityService s, String pin, int i, Done done) {
+    private static void press(LockScreen s, String pin, int i, Done done) {
         if (i == pin.length()) {
-            main.postDelayed(() -> {
-                if (!locked(s)) { done.result(OK); return; } // phone confirmed the PIN by itself
-                AccessibilityNodeInfo enter = find(s, "key_enter");
-                if (enter != null) click(s, enter);
-                main.postDelayed(() -> done.result(locked(s) ? WRONG : OK), 1500);
+            s.later(() -> {
+                if (!s.locked()) { done.result(OK); return; } // phone confirmed the PIN by itself
+                s.press("key_enter");
+                s.later(() -> done.result(s.locked() ? WRONG : OK), 1500);
             }, 300);
             return;
         }
-        AccessibilityNodeInfo key = find(s, "key" + pin.charAt(i));
-        if (key == null || !click(s, key)) { done.result(ERROR); return; }
-        main.postDelayed(() -> press(s, pin, i + 1, done), KEY_GAP_MS);
+        // The pad also goes away when a finger or face opens the phone meanwhile: that is no error.
+        if (!s.press("key" + pin.charAt(i))) { done.result(s.locked() ? ERROR : OK); return; }
+        s.later(() -> press(s, pin, i + 1, done), KEY_GAP_MS);
     }
 
     /** A visible node with this id on the System UI lock screen, or null. */
@@ -74,7 +94,7 @@ final class PinTyper {
         return inRoot(s.getRootInActiveWindow(), id);
     }
 
-    private static AccessibilityNodeInfo inRoot(AccessibilityNodeInfo root, String id) {
+    static AccessibilityNodeInfo inRoot(AccessibilityNodeInfo root, String id) {
         if (root == null || root.getPackageName() == null || !SYSTEM_UI.contentEquals(root.getPackageName())) return null;
         List<AccessibilityNodeInfo> found = root.findAccessibilityNodeInfosByViewId(ID + id);
         for (AccessibilityNodeInfo n : found) if (n.isVisibleToUser()) return n;
