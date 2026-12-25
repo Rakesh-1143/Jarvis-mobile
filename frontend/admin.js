@@ -1,5 +1,10 @@
 (() => {
   const API='https://jarvis-backend-s5xl.onrender.com', authPanel=document.getElementById('auth-panel'), dashboard=document.getElementById('dashboard'), tokenInput=document.getElementById('admin-token'), authMessage=document.getElementById('auth-message'), message=document.getElementById('dashboard-message');
+  // Content-Security-Policy: only this site's own scripts run on this page, and they can talk only to our server, so the server token can't be
+  // sent anywhere else. It is set from here, before anything else runs: the page itself has no scripts in its HTML.
+  const rule=document.createElement('meta');rule.httpEquiv='Content-Security-Policy';
+  rule.content=`default-src 'self'; script-src 'self'; connect-src ${API}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'`;
+  document.head.append(rule);
   // The token is kept only in this variable, in this tab's memory, and sent with each request. Nothing is saved.
   let token='';
   const msg=t=>message.textContent=t||'';

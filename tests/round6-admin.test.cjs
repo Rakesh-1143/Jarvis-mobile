@@ -18,7 +18,7 @@ function load(fetchImpl) {
   const timers = [];
   const calls = [];
   const sandbox = {
-    document: { getElementById: el, querySelectorAll: () => [], createElement: () => ({ click() {} }) },
+    document: { head: { append() {} }, getElementById: el, querySelectorAll: () => [], createElement: () => ({ click() {} }) },
     fetch: (url, init) => { calls.push({ url, init }); return fetchImpl(url, init, calls.length); },
     setTimeout: (fn, ms) => { const t = { fn, ms, done: false }; timers.push(t); return t; },
     clearTimeout: (t) => { if (t) t.done = true; },
