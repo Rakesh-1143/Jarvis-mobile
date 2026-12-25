@@ -1,5 +1,10 @@
 (()=>{
   const B='https://jarvis-backend-s5xl.onrender.com', G=document.getElementById('connector-grid');
+  // Content-Security-Policy: only this site's own scripts run on this page, and they can talk only to our server, so a saved key can't be
+  // sent anywhere else. It is set from here, before anything else runs: the page itself has no scripts in its HTML.
+  const rule=document.createElement('meta');rule.httpEquiv='Content-Security-Policy';
+  rule.content=`default-src 'self'; script-src 'self'; connect-src ${B}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'`;
+  document.head.append(rule);
   const P=[
     ['whatsapp','WhatsApp','WA','Say "send WhatsApp to 9876543210 saying hello". KALKI opens the chat with your message typed.','You always tap Send yourself. KALKI never sends on its own.'],
     ['gmail','Gmail','M','Read-only Gmail access through Google OAuth.','Allows KALKI to read messages only; it cannot send or delete mail.','gmail'],
