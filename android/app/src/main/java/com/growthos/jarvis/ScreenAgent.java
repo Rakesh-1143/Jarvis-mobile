@@ -66,6 +66,7 @@ final class ScreenAgent implements VoiceBus.Handler {
         AgentExtras.Result x = AgentExtras.handle(WhatsAppSender.service(), heard); // history, run again, dry run, app notes, private mode
         if (x != null) { if (x.goal == null) turn.say(x.say); else start(x.goal, turn, false, x.dry); return true; }
         if (WhatsAppSender.controlRoot() == null) return false; // a money app or nothing Jarvis may control
+        if (TapNumbers.command(heard, turn)) return true; // "show grid", "tap 7" / "swipe left on 7" on the grid, "scroll down on 3", "long press 3"
         if (AgentRules.showNumbers(heard)) { TapNumbers.start(turn, MAX_NUMBERS, NUMBERS_MS); return true; }
         if (AgentRules.hideNumbers(heard)) { TapNumbers.hide(); turn.done(); return true; }
         if (TapNumbers.take(heard, turn)) return true;
