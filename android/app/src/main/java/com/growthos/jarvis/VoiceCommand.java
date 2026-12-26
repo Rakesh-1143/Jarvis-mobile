@@ -126,7 +126,8 @@ public final class VoiceCommand {
     private static final Pattern THANKS = Pattern.compile("^(?:ok(?:ay)?\\s+|no\\s+)?(?:thank you|thanks|thank u|thanks a lot|thank you so much|that's all|thats all|that's it|thats it|dhanyavadalu|nothing else)(?:\\s+(?:jarvis|kalki|boss|buddy|so much|very much|a lot|for now))*$");
     private static final Pattern CANCEL = Pattern.compile("^(?:cancel|nothing|never mind|nevermind|no|stop)$");
 
-    public static VoiceCommand parse(String text) { return ScrollWords.orOther(text, Reword12.fix(text, parse(text, true))); }
+    public static VoiceCommand parse(String text) { return ScrollWords.orOther(text, HimWords.fix(text, read(text))); }
+    static VoiceCommand read(String text) { return Reword12.fix(text, parse(text, true)); } // without {@link HimWords}, which calls this
 
     /** The sentence as a command for right now: "after 10 minutes" is not looked for (used inside {@link ScheduledMessages}). */
     static VoiceCommand parseNow(String text) { return parse(text, false); }
@@ -891,7 +892,6 @@ public final class VoiceCommand {
 
     private static final Pattern HHMM = Pattern.compile("([01]?\\d|2[0-3]):([0-5]\\d)");
     static final Pattern SETTING_PAGES = Pattern.compile("wifi|bluetooth|mobile data|data|hotspot|location|gps|display|brightness|sound|battery|apps|storage|security|date and time|airplane mode|flight mode");
-
 
     /** The brain's chosen action as a checked command, or null (see {@link BrainCommands#fromBrain}). */
     public static VoiceCommand fromBrain(String action, String target, String message) { return BrainCommands.fromBrain(action, target, message); }

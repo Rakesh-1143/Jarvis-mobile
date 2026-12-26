@@ -304,8 +304,10 @@ final class Conversation {
 
     /** Whoever Jarvis just called or messaged: "message her too" means them. */
     private String recentPerson() {
+        String noted = s.recentPerson();
+        if (noted != null && noted.equals(WhatsAppChats.openPerson())) return noted; // the chat opened since then
         VoiceCommand last = SystemClock.elapsedRealtime() - s.lastActionAt < WakeWordService.LAST_ACTION_MS ? s.lastAction : null;
-        return SayAgainOrSlower.person(last, s.recentPerson());
+        return SayAgainOrSlower.person(last, noted);
     }
 
     /** Asks "did you say 15 or 50?" and runs the guess with the number picked; anything unclear does nothing. */

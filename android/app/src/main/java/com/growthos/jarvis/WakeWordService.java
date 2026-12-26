@@ -718,7 +718,7 @@ public final class WakeWordService extends Service {
     private long lastPersonAt = 0;
     private static final long LAST_PERSON_MS = 10 * 60 * 1000L;
     private String openWhenNamed; // whose WhatsApp chat was open when lastPerson was named
-    void notePerson(String name) { lastPerson = name; lastPersonAt = SystemClock.elapsedRealtime(); openWhenNamed = WhatsAppChats.openPerson(); }
+    void notePerson(String name) { if (name != null && PeopleActions.noOneNamed(name)) return; lastPerson = name; lastPersonAt = SystemClock.elapsedRealtime(); openWhenNamed = WhatsAppChats.openPerson(); }
     /** Who "him", "her" and "reply" mean: whoever's WhatsApp chat was opened since the last name was said (or named over a minute ago), else that name. */
     String recentPerson() {
         String open = WhatsAppChats.openPerson();
