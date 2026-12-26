@@ -146,7 +146,7 @@ final class CommandRunner {
     void execute(final String heard, VoiceCommand asHeard, List<String> guesses, List<AppMatcher.App> apps, boolean fromBrain) {
         // "remind me about this", "note this down", "add this to my list": "this" is what's on screen.
         // "amma ki nanna ki hi pampu": "hi" to both, not "nanna ki hi" to Amma.
-        final VoiceCommand c = s.people.everyName(s.screens.aboutScreen(asHeard));
+        final VoiceCommand c = HimWords.named(s.people.everyName(s.screens.aboutScreen(asHeard)), s.recentPerson());
         if (apps == null) apps = s.launcherApps();
         s.lastStep = c.type;
         if (VoiceCommand.isPrivate(c.type) && s.phoneLocked()) {
@@ -155,6 +155,7 @@ final class CommandRunner {
                     : "Boss, please unlock your phone first. Say: unlock my phone.", s::endInteraction);
             return;
         }
+        if (HimWords.unnamed(c)) { final List<AppMatcher.App> known = apps; s.people.askWho("Who do you mean, Boss?", heard, name -> execute(heard + " " + name, HimWords.named(c, name), guesses, known, fromBrain)); return; } // "message him at 5" with nobody named before
         // Remember what was done, for "do it again", "undo that" and "turn it off" (not during automations).
         if (VoiceCommand.remembered(c.type) && !s.quietRun && !"automation".equals(s.pendingHeard)) { s.lastAction = c; s.lastActionHeard = heard; s.lastActionAt = SystemClock.elapsedRealtime(); }
         if (s.lastAction == c) FixLast.before(s, c); // the level before a volume or brightness change, for "undo"
@@ -844,8 +845,7 @@ final class CommandRunner {
             }
             case REPLY: {
                 String who = s.recentPerson();
-                if (who == null) { s.remember(heard, "reply: nobody recent"); s.say("Boss, who should I reply to? Say: reply to Ravi saying, and your message.", s::endInteraction); return; }
-                execute(heard, VoiceCommand.message(who, c.message), guesses, apps, true);
+                execute(heard, VoiceCommand.message(who == null ? "someone" : who, c.message), guesses, apps, true); // nobody recent: asks who
                 return;
             }
             case SEND_MESSAGE:
