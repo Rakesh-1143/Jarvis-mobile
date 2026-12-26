@@ -84,7 +84,7 @@ final class NextKey {
     }
 
     /** A new key, service or model: what failed before doesn't count any more. */
-    static void startOver() { resting.clear(); AiVoice.tellAgain(); }
+    static void startOver() { resting.clear(); took.clear(); AiVoice.tellAgain(); }
 
     private static void failed(AiProvider p, Problem why) {
         long now = clock.getAsLong();
@@ -100,16 +100,45 @@ final class NextKey {
         if (p != inUse) AiVoice.standsIn(inUse, why, p);
     }
 
+    // ---- The fastest ----
+
+    /** Milliseconds a service took for its last command, and when that was. */
+    private static final Map<AiProvider, long[]> took = new ConcurrentHashMap<>();
+    /** The owner waits for a command to be done. A service that takes longer than this for one makes way for one that is twice as fast. */
+    static final long SLOW_MS = 3000;
+    /** After this long the owner's own choice gets another chance. An untried service is taken to need {@link #UNTRIED_MS}. */
+    static final long TOOK_COUNTS_MS = 10 * 60_000, UNTRIED_MS = 1500;
+
+    private static void took(AiProvider p, long ms) { took.put(p, new long[] {ms, clock.getAsLong()}); }
+
+    private static long takes(AiProvider p) {
+        long[] t = took.get(p);
+        return t == null || clock.getAsLong() - t[1] > TOOK_COUNTS_MS ? UNTRIED_MS : t[0];
+    }
+
+    /** What to do next on the phone (the command reader, a step of a screen job), not an answer to read or hear, and no picture in it. */
+    static boolean isCommand(JSONObject body) {
+        JSONObject g = body == null ? null : body.optJSONObject("generationConfig");
+        return g != null && "application/json".equals(g.optString("responseMimeType")) && !body.toString().contains("\"inlineData\"");
+    }
+
     // ---- The order ----
 
     /**
      * The services to ask: the one in use, then the others that have a saved key; resting ones come last, so they are still
      * asked when nothing else answers.
      */
-    static List<AiProvider> order(AiProvider inUse, List<AiProvider> others) {
+    static List<AiProvider> order(AiProvider inUse, List<AiProvider> others) { return order(inUse, others, false); }
+
+    /** command = see {@link #isCommand}: a much faster service goes before a slow one in use. */
+    static List<AiProvider> order(AiProvider inUse, List<AiProvider> others, boolean command) {
         List<AiProvider> order = new ArrayList<>(), last = new ArrayList<>();
         (restsBecause(inUse) == null ? order : last).add(inUse);
         for (AiProvider p : AiVoice.ORDER) if (p != inUse && others.contains(p)) (restsBecause(p) == null ? order : last).add(p);
+        if (command && order.size() > 1 && takes(order.get(0)) > SLOW_MS) {
+            AiProvider fast = Collections.min(order, java.util.Comparator.comparingLong(NextKey::takes));
+            if (takes(fast) * 2 <= takes(order.get(0))) { order.remove(fast); order.add(0, fast); }
+        }
         order.addAll(last);
         return order;
     }
@@ -129,16 +158,24 @@ final class NextKey {
      */
     interface Ask { String ask(AiProvider p, int readMs, long budgetMs, boolean alone); }
 
+    /** The least a service gets with another key still to try. */
+    static final long FEW_MS = 5000;
+
     /**
-     * Asks the services in turn until one answers. With another key still to try, a service gets half of the time that is
-     * left (8 s at least). The first two always get their turn, further and resting ones only while there is time. When
+     * Asks the services in turn until one answers. With another key still to try, a service gets only a few seconds: a quarter
+     * of the time that is left, or half of it for a long piece of work. The last one gets all of it.
+     * The first two always get their turn, further and resting ones only while there is time. When
      * every key failed, the one that can answer again first is waited for, while there is time (onWait hears of it). When
      * nothing answers, null: the problem of the key in use is then the one to tell. search = the question needs the web, and
      * a free key's limit for that says nothing about other questions.
      */
     static String ask(AiProvider inUse, List<AiProvider> others, boolean search, int readMs, long budgetMs, BooleanSupplier online, GeminiClient.WaitListener onWait, Ask one) {
+        return ask(inUse, others, search, false, readMs, budgetMs, online, onWait, one);
+    }
+
+    static String ask(AiProvider inUse, List<AiProvider> others, boolean search, boolean command, int readMs, long budgetMs, BooleanSupplier online, GeminiClient.WaitListener onWait, Ask one) {
         long end = clock.getAsLong() + budgetMs;
-        List<AiProvider> order = order(inUse, others);
+        List<AiProvider> order = order(inUse, others, command);
         int ready = ready(order), unreachable = 0;
         Map<AiProvider, Problem> failed = new EnumMap<>(AiProvider.class);
         Map<AiProvider, Long> back = new EnumMap<>(AiProvider.class); // when each may answer again
@@ -147,10 +184,14 @@ final class NextKey {
             AiProvider p = order.get(i);
             long left = end - clock.getAsLong();
             if (left < 4000 && failed.size() > (i < ready ? 1 : 0)) break;
-            long share = Math.max(8000, i + 1 < ready ? left / 2 : left);
+            long share = Math.max(FEW_MS, i + 1 >= ready ? left : left / (budgetMs <= SHORT_JOB_MS ? 4 : 2)), asked = clock.getAsLong();
             wouldWaitMs = 0;
             String r = one.ask(p, (int) Math.min(readMs, share), share, others.isEmpty());
-            if (r != null) { answered(p, inUse, why(inUse, failed)); return r; }
+            if (r != null) {
+                if (command) took(p, clock.getAsLong() - asked);
+                answered(p, inUse, why(inUse, failed));
+                return r;
+            }
             Problem x = GeminiClient.lastProblem;
             if (x == Problem.NO_KEY) continue;
             if (x == Problem.OFFLINE) {
@@ -236,15 +277,18 @@ final class NextKey {
      * Streams from the first service whose words arrive. A service that is stuck rests, so the usual call that follows a
      * failed stream goes on with the next key instead of asking it again.
      */
-    static Streamed stream(AiProvider inUse, List<AiProvider> others, LiveText out, int readMs, Stream one) {
+    static Streamed stream(AiProvider inUse, List<AiProvider> others, LiveText out, int readMs, Stream one) { return stream(inUse, others, out, readMs, false, one); }
+
+    static Streamed stream(AiProvider inUse, List<AiProvider> others, LiveText out, int readMs, boolean command, Stream one) {
         long start = clock.getAsLong();
-        List<AiProvider> order = order(inUse, others);
+        List<AiProvider> order = order(inUse, others, command);
         int ready = ready(order);
         Map<AiProvider, Problem> failed = new EnumMap<>(AiProvider.class);
         Streamed last = new Streamed();
         for (int i = 0; i < order.size(); i++) {
             AiProvider p = order.get(i);
-            Tried t = one.ask(p, new FirstWords(out, () -> answered(p, inUse, why(inUse, failed))), i + 1 < ready);
+            long asked = clock.getAsLong();
+            Tried t = one.ask(p, new FirstWords(out, () -> { if (command) took(p, clock.getAsLong() - asked); answered(p, inUse, why(inUse, failed)); }), i + 1 < ready);
             if (t == null) continue;
             last = t.how;
             if (t.stuck == null || last.got || out.cancelled()) return last;
@@ -255,11 +299,15 @@ final class NextKey {
         return last;
     }
 
+    /** A job with no more time than this is a command, a screen step or a short answer: the owner is waiting for it. */
+    static final long SHORT_JOB_MS = 45_000;
+
     /**
-     * How long to wait for a service's words. With another key ready, silence is given up after about half of the usual
-     * wait; a model that thinks a hard question over first keeps the whole of it.
+     * How long to wait for a service's words. With another key ready, silence is given up after a third of the usual wait (five
+     * seconds for a command), or half of it for a long piece of work; a model that thinks a hard question over first keeps the
+     * whole of it.
      */
-    static int patience(int readMs, boolean another, boolean thinks) { return another && !thinks ? readMs * 8 / 15 : readMs; }
+    static int patience(int readMs, boolean another, boolean thinks) { return !another || thinks ? readMs : readMs <= SHORT_JOB_MS / 2 ? readMs / 3 : readMs / 2; }
 
     /** Passes the words on; the first of them shows that this key works. */
     private static final class FirstWords extends LiveText {
@@ -281,11 +329,12 @@ final class NextKey {
 
     /**
      * Why the next key should be asked at once after this stream failed, or null when the usual call should ask the same
-     * service again first: Gemini (each of its models has its own limits), a service with another model to try, and a request
+     * service again first: Gemini when it answered (each of its models has its own limits), a service with another model to try, and a request
      * refused for a setting, which is left out the second time. OpenRouter's stream has already asked its other models.
      */
     static Problem stuck(AiProvider.Choice ch, Streamed s) {
-        if (s.got || s.code == 200 || ch.provider == AiProvider.GEMINI) return null;
+        if (s.got || s.code == 200) return null;
+        if (ch.provider == AiProvider.GEMINI) return s.code == -2 ? Problem.TIMEOUT : null;
         Problem p = ch.provider.kind == AiProvider.Kind.CLAUDE ? ClaudeClient.problemFor(s.code, s.error) : OpenAiClient.problemFor(s.code, s.error);
         if (p == null) p = Problem.BUSY;
         if (ch.provider == AiProvider.OPENROUTER || p == Problem.TIMEOUT || p == Problem.BAD_KEY || p == Problem.NO_CREDIT) return p;
@@ -311,7 +360,7 @@ final class NextKey {
     /** {@link GeminiClient#generate} with the key in use, then with the other saved ones. */
     static String ask(Context c, String key, JSONObject body, int readMs, long budgetMs, GeminiClient.Check check, GeminiClient.WaitListener onWait, String last) {
         AiProvider.Choice ch = AiProvider.current(c);
-        return ask(ch.provider, others(c, ch.provider), OpenAiClient.wantsSearch(body), readMs, budgetMs, () -> GeminiClient.online(c), onWait, (p, read, budget, alone) -> {
+        return ask(ch.provider, others(c, ch.provider), OpenAiClient.wantsSearch(body), isCommand(body), readMs, budgetMs, () -> GeminiClient.online(c), onWait, (p, read, budget, alone) -> {
             boolean inUse = p == ch.provider;
             String k = inUse ? key : key(c, p);
             if (k.isEmpty()) { GeminiClient.lastProblem = Problem.NO_KEY; return null; }
@@ -323,7 +372,7 @@ final class NextKey {
     static Streamed stream(Context c, String key, JSONObject body, LiveText out, int readMs) {
         AiProvider.Choice ch = AiProvider.current(c);
         boolean hard = GeminiClient.deep(body);
-        return stream(ch.provider, others(c, ch.provider), out, readMs, (p, to, another) -> {
+        return stream(ch.provider, others(c, ch.provider), out, readMs, isCommand(body), (p, to, another) -> {
             AiProvider.Choice with = p == ch.provider ? ch : AiProvider.choiceFor(c, p);
             String k = p == ch.provider ? key : key(c, p);
             if (k.isEmpty()) return null;

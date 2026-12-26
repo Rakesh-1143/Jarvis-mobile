@@ -78,7 +78,7 @@ public class NextKeyTest {
             Object d = does.get(p);
             if (!slow && d instanceof String) { to.add((String) d); s.got = true; s.code = 200; }
             Problem why = slow ? Problem.TIMEOUT : d instanceof Problem ? (Problem) d : null;
-            return new NextKey.Tried(s, p == GEMINI ? null : why);
+            return new NextKey.Tried(s, p == GEMINI && !slow ? null : why);
         });
         return out.text();
     }
@@ -144,19 +144,67 @@ public class NextKeyTest {
         works(GEMINI, "In time.", 2000);
         long start = now;
         assertEquals("In time.", ask(24_000, ROUTER, GEMINI));
-        assertEquals(14_000, now - start); // half of the time, then Gemini's two seconds
-        assertEquals("the last one gets all that is left", Arrays.asList(12_000L, 12_000L), given);
+        assertEquals(8000, now - start); // a quarter of the time, then Gemini's two seconds
+        assertEquals("the last one gets all that is left", Arrays.asList(6000L, 18_000L), given);
         // Every one stuck: the first two still get their turn, and it ends in reasonable time.
         for (AiProvider p : list(GEMINI, CLAUDE, GROQ)) works(p, "too late", 60_000);
         NextKey.startOver();
         start = now;
         assertNull(ask(8000, ROUTER, GEMINI, CLAUDE, GROQ));
         assertEquals(list(ROUTER, GEMINI), asked);
-        assertEquals(16_000, now - start);
+        assertEquals(10_000, now - start);
+    }
+
+    /** The phone test of December 2026: with Gemini in use a sentence took 19.5 seconds, with Groq alone 0.8. */
+    @Test public void aServiceThatIsTooSlowCostsAFewSecondsOnce() {
+        works(GEMINI, "too late", 19_500);
+        works(GROQ, "Done.", 800);
+        long start = now;
+        assertEquals("Done.", stream(GEMINI, GROQ));
+        assertEquals(5800, now - start);
+        start = now;
+        assertEquals("Done.", stream(GEMINI, GROQ));
+        assertEquals("straight to Groq the next time", 800, now - start);
+    }
+
+    @Test public void aCommandGoesToTheMuchFasterService() {
+        works(GEMINI, "Done.", 4500);
+        works(GROQ, "Done.", 800);
+        command(GEMINI, GROQ, ROUTER);
+        assertEquals("the owner's choice first", list(GEMINI), asked);
+        for (int i = 0; i < 3; i++) command(GEMINI, GROQ);
+        assertEquals("Groq needs a fifth of the time", list(GROQ), asked);
+        assertEquals("answers to hear or read stay with the owner's choice", GEMINI, NextKey.order(GEMINI, list(GROQ)).get(0));
+        now += NextKey.TOOK_COUNTS_MS + 1;
+        works(GEMINI, "Done.", 1500);
+        command(GEMINI, GROQ);
+        assertEquals("after a while it gets another chance", list(GEMINI), asked);
+        command(GEMINI, GROQ);
+        assertEquals("fast enough: it stays", list(GEMINI), asked);
+    }
+
+    /** What to do next on the phone, asked the usual way. */
+    private void command(AiProvider inUse, AiProvider... others) {
+        asked.clear();
+        assertEquals("Done.", NextKey.ask(inUse, Arrays.asList(others), false, true, 20_000, 24_000, () -> online, waited::add, (p, readMs, budget, alone) -> {
+            asked.add(p);
+            now += takes.get(p);
+            GeminiClient.lastProblem = Problem.NONE;
+            return (String) does.get(p);
+        }));
+    }
+
+    @Test public void onlyWhatToDoNextCountsAsACommand() throws Exception {
+        org.json.JSONObject json = new org.json.JSONObject().put("generationConfig", new org.json.JSONObject().put("responseMimeType", "application/json"));
+        assertTrue(NextKey.isCommand(json));
+        assertFalse("words to hear", NextKey.isCommand(new org.json.JSONObject().put("generationConfig", new org.json.JSONObject())));
+        assertFalse(NextKey.isCommand(null));
+        assertFalse("not every service sees pictures", NextKey.isCommand(json.put("contents", new org.json.JSONArray().put(GeminiClient.withImage("look", new byte[] {1})))));
     }
 
     @Test public void silenceIsGivenUpSoonerWhenAnotherKeyIsReady() {
-        assertEquals(8000, NextKey.patience(15_000, true, false));
+        assertEquals(5000, NextKey.patience(15_000, true, false));
+        assertEquals("a long piece of work", 30_000, NextKey.patience(60_000, true, false));
         assertEquals("a model that thinks first gets its time", 15_000, NextKey.patience(15_000, true, true));
         assertEquals("nobody else to ask", 15_000, NextKey.patience(15_000, false, false));
     }
@@ -237,6 +285,7 @@ public class NextKeyTest {
         assertNull("a setting was refused: asked again without it", NextKey.stuck(claude, failed(400)));
         assertEquals("too long for a free Groq key", Problem.EMPTY, NextKey.stuck(new AiProvider.Choice(AiProvider.GROQ, "", ""), failed(413)));
         assertNull("each Gemini model has its own limits", NextKey.stuck(new AiProvider.Choice(GEMINI, "", ""), failed(429)));
+        assertEquals("but silence costs time with every model", Problem.TIMEOUT, NextKey.stuck(new AiProvider.Choice(GEMINI, "", ""), failed(-2)));
         Streamed words = failed(500);
         words.got = true;
         assertNull("words arrived", NextKey.stuck(free, words));
