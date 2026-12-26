@@ -97,7 +97,7 @@ final class PhoneRecognizer {
                     s.remember("", "empty final result, using the partial words");
                     r = new ArrayList<>(); r.add(partial[0]);
                 }
-                if (r.isEmpty()) SpeechRoute.nothing(s, listen, began[0], "empty result"); else SpeechRoute.words(s, listen, r.get(0));
+                if (r.isEmpty()) SpeechRoute.nothing(s, listen, began[0], "empty result"); else SpeechRoute.words(s, listen, r.get(0), b);
                 if (r != null && !r.isEmpty() && r.get(0) != null) { VoiceBus.heard(VoiceUnlockFlow.shown(s, r.get(0))); VoiceBus.state("Thinking"); }
                 handler.accept(r == null ? new ArrayList<>() : r);
             }
@@ -109,7 +109,7 @@ final class PhoneRecognizer {
                     String words = partial[0];
                     s.ears.releaseRecognizer();
                     s.remember("", "speech miss " + e + " but partial words heard, using them");
-                    SpeechRoute.words(s, listen, words);
+                    SpeechRoute.words(s, listen, words, null);
                     ArrayList<String> r = new ArrayList<>(); r.add(words);
                     VoiceBus.heard(VoiceUnlockFlow.shown(s, words)); VoiceBus.state("Thinking");
                     handler.accept(r);
@@ -211,7 +211,7 @@ final class PhoneRecognizer {
         i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
         i.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, s.getPackageName());
         silence(i);
-        listen = SpeechRoute.start(s, i, delegate, s.secretListen);
+        listen = SpeechRoute.start(s, i, delegate, s.secretListen ? SpeechRoute.For.SECRET : quiet ? SpeechRoute.For.FOLLOW_UP : attempt > 0 ? SpeechRoute.For.AGAIN : SpeechRoute.For.COMMAND);
         try { s.recognizer.startListening(i); }
         catch (Exception e) { tryNext.run(); return; }
         s.main.postDelayed(s.notReady, WakeWordService.READY_TIMEOUT_MS);
