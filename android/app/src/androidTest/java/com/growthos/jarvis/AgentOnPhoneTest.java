@@ -563,8 +563,10 @@ public class AgentOnPhoneTest {
                 tap("chat row 2"),
                 s -> act("find").put("text", "Chat row 2").put("direction", s.didStep("end of the list") ? "up" : "down"));
         Job j = run("agent, open chat row 2", ai, 60000);
-        // One find does it (Jarvis turns round by itself), then the tap and done: 3 AI calls, not one per page of the list.
-        check("open chat row 2 from the bottom of the list (turns round by itself, one find)", until(() -> onScreen("^Clicked: Chat row 2 #1$"), 3000) && j.ended && ai.calls() <= 3, j.toString());
+        // Jarvis turns round by itself. Since a find scrolls at most about 14 times (so a long list never looks like the
+        // phone scrolling on its own), row 2 of 80 can take up to 3 finds, then the tap and done: 5 AI calls at most,
+        // still far fewer than one per page of the list.
+        check("open chat row 2 from the bottom of the list (turns round by itself, at most 3 finds)", until(() -> onScreen("^Clicked: Chat row 2 #1$"), 3000) && j.ended && ai.calls() <= 5, j.toString());
         done();
     }
 
