@@ -214,6 +214,9 @@ final class PeopleActions {
     }
 
     private static final java.util.regex.Pattern CHAT_APPS = java.util.regex.Pattern.compile("org\\.telegram\\.messenger|com\\.google\\.android\\.apps\\.messaging|com\\.instagram\\.android|com\\.facebook\\.orca|com\\.samsung\\.android\\.messaging|com\\.discord|com\\.Slack|com\\.microsoft\\.teams");
+    /** WhatsApp, Telegram, Messages or the like is on the screen. */
+    static boolean inChatApp() { String fg = WhatsAppSender.foregroundApp(); return fg != null && (Contacts.whatsapp(fg) || CHAT_APPS.matcher(fg).matches()); }
+
     /** Apps with groups or chats of their own: a name said there isn't looked up in WhatsApp. */
     private static final java.util.regex.Pattern OWN_GROUPS = java.util.regex.Pattern.compile("com\\.facebook\\.katana|com\\.linkedin\\.android|com\\.reddit\\.frontpage");
 
