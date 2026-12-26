@@ -9,6 +9,7 @@ import android.view.View;
 import android.view.WindowManager;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import java.util.List;
 import java.util.function.Consumer;
 
 /**
@@ -24,23 +25,26 @@ final class AgentTyped {
     private static final Handler main = new Handler(Looper.getMainLooper());
     private static final long ANSWER_MS = 30_000L;
 
-    /** The words Jarvis's page shows back when the job starts, or null when the text isn't a screen job Jarvis can run now. */
+    /** Puts how a job ended into the chat of Jarvis's page, when it is open (MainActivity). */
+    static volatile Consumer<String> page;
+
+    /** The words Jarvis's page shows back: that the job starts, or what it still needs. Null when the text isn't a screen job. */
     static String start(String typed) {
-        WhatsAppSender s = WhatsAppSender.service();
-        if (s == null || !ScreenAgent.ready(s)) return null;
         String goal = AgentRules.typedGoal(typed);
-        if (goal == null) return null;
-        Turn t = new Turn();
-        main.post(() -> ScreenAgent.start(goal, t));
-        return "On it, Boss. Watch the screen. Tap Stop, or say Hey Jarvis stop, to end it.";
+        return goal == null ? null : startJob(goal, false);
     }
 
     /** Starts a job that was asked for in other words (run the last job again, dry run): the words to show back. */
     static String startJob(String goal, boolean dry) {
         WhatsAppSender s = WhatsAppSender.service();
-        if (s == null || !ScreenAgent.ready(s)) return "Boss, turn on Jarvis control and add your AI key first.";
+        if (s == null || !WhatsAppSender.running()) return "Boss, I can't touch the screen yet, so nothing was done. Turn on Jarvis control under Basics to get started in Jarvis setup, then ask me again.";
+        // "open youtube then tap shorts": steps Jarvis knows are done at once, without asking the AI about every screen.
+        List<ScreenSteps.Step> steps = dry ? null : ScreenSteps.parse(goal);
+        boolean simple = steps != null && steps.size() > 1;
+        if (!simple && !AgentCall.canAsk(s)) return GeminiClient.hasKey(s) ? "Boss, there's no internet, so I couldn't start that. Ask me again when you're online."
+                : "Boss, I need an AI key for screen jobs, so nothing was done. Add one in Jarvis setup, then ask me again.";
         Turn t = new Turn();
-        main.post(() -> ScreenAgent.start(goal, t, false, dry));
+        main.post(() -> { if (simple) ScreenAgent.runChain(goal, steps, t); else ScreenAgent.start(goal, t, false, dry); });
         return dry ? "Dry run, Boss. I'll look at the screen and tell you my plan." : "On it, Boss. Watch the screen. Tap Stop, or say Hey Jarvis stop, to end it.";
     }
 
@@ -66,6 +70,8 @@ final class AgentTyped {
             forget();
             closeCard();
             VoiceBus.speak(text);
+            Consumer<String> chat = page;
+            if (chat != null && text != null && !text.isEmpty()) chat.accept(text);
         }
 
         @Override public void sayThen(String text, Runnable next) {

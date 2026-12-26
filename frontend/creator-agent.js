@@ -11,6 +11,7 @@
 
   const prefs = () => { try { return Object.assign({}, JSON.parse(localStorage.getItem('kalki.preferences') || '{}')); } catch (_) { return {}; } };
   const apiKey = () => { try { return (localStorage.getItem('jarvis_api_key') || '').trim(); } catch (_) { return ''; } };
+  const hasAi = () => Boolean(window.KalkiGemini?.ask && (apiKey() || window.KalkiGemini.appAis?.())); // a key saved here, or in the Android app's Jarvis setup
   // Start with the language chosen in Settings (English or Telugu); the user can still change it here.
   const langSelect = $('creator-language');
   function applySavedLanguage() {
@@ -38,10 +39,10 @@
 
   // Asks the AI for the same four cards as JSON. Any problem returns null and the template is used instead.
   async function aiCards(brief, context) {
-    if (!apiKey() || !window.KalkiGemini?.ask) return null;
+    if (!hasAi()) return null;
     const prompt = `Create a short-video creator plan.\nTopic: ${brief.topic}\nAudience/platform: ${brief.audience}\nLength: ${brief.length}\nLanguage for the hook, script and captions: ${brief.lang}\nStyle: ${brief.style}\nNotes: ${context || 'none'}\n\nReturn only JSON: an array of exactly 4 objects {"title": string, "body": string} with these titles in order: "Hook + script plan", "Metadata", "Assets + voice", "Thumbnail prompt". Use \\n for line breaks inside body. Recommend only original, licensed or permissioned media. Do not claim facts you are unsure of.`;
     try {
-      const text = await window.KalkiGemini.ask({ apiKey: apiKey(), contents: [{ role: 'user', parts: [{ text: prompt }] }], system: 'You are a careful short-video planning assistant. Reply with JSON only, no code fences.' });
+      const text = await window.KalkiGemini.ask({ apiKey: apiKey(), long: true, contents: [{ role: 'user', parts: [{ text: prompt }] }], system: 'You are a careful short-video planning assistant. Reply with JSON only, no code fences.' });
       const json = JSON.parse(String(text).replace(/^[^[]*/, '').replace(/[^\]]*$/, ''));
       const cards = Array.isArray(json) ? json.filter((c) => c && typeof c.title === 'string' && typeof c.body === 'string').slice(0, 4).map((c) => [c.title.slice(0, 80), c.body.slice(0, 2000)]) : [];
       return cards.length === 4 ? cards : null;
@@ -67,7 +68,7 @@
     const submit = form.querySelector('[type="submit"]');
     $('creator-output-title').textContent = `${topic} · ${length}`;
     output.hidden = false; approval.checked = false; exportButton.disabled = true; plan = null;
-    if (apiKey() && window.KalkiGemini?.ask) {
+    if (hasAi()) {
       state.textContent = 'WRITING WITH AI…'; if (submit) submit.disabled = true; renderCards([]);
     }
     const fromAi = await aiCards(brief, $('creator-context').value.trim());

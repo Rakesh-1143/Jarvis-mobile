@@ -345,7 +345,7 @@ final class NextKey {
     // ---- With the saved keys ----
 
     /** The services with their own saved key besides the one in use (nothing is decrypted). */
-    private static List<AiProvider> others(Context c, AiProvider inUse) {
+    static List<AiProvider> others(Context c, AiProvider inUse) {
         List<AiProvider> out = new ArrayList<>();
         for (AiProvider p : AiVoice.ORDER) if (p != inUse && GeminiClient.hasKeyFor(c, p)) out.add(p);
         return out;

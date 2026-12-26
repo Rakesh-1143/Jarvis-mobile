@@ -229,11 +229,35 @@
         if (!t || t.length > 100 || t.split(/\s+/).length > 10 || NOT_PHONE_ACTION.test(t) || CHAT_ABOUT_CALLS.test(t)) return false;
         return PHONE_VERB_FIRST.test(t) || PHONE_DEVICE_WORD.test(t);
     }
+    // Jobs for the app's screen agent: "agent: open youtube, then tap shorts", "dry run order milk on blinkit", "what did you do
+    // last time". The app has the last word (AgentRules.typedGoal, AgentExtras.typed) and leaves the rest to the chat. It would
+    // take "agent smith is a film character" or "step by step, how do I cook rice" for a job, so those aren't passed on.
+    const TO_JARVIS = /^\s*(?:(?:hey|ok|okay)\s+)?(?:jarvis|kalki)[,\s]+/i;
+    const SCREEN_VERB = "(?:open|launch|start|go|tap|click|press|select|choose|pick|type|write|scroll|swipe|search|find|play|pause|add|order|reorder|book|buy|get|track|cancel|return|check|turn|switch|like|subscribe|follow|fill|show|read|close|send|reply|message|set|watch|skip|share|call)";
+    const AGENT_JOB = new RegExp(`^(?:please\\s+)?(?:(?:screen\\s+)?agent(?:\\s+mode)?(?:\\s*[:,]\\s*\\S|\\s+(?:(?:and|to|please)\\s+)*${SCREEN_VERB}\\b)|(?:do\\s+(?:it|this)\\s+(?:for\\s+me|on\\s+(?:the\\s+)?screen)|on\\s+(?:the\\s+)?screen|automate)\\s*[:,]\\s*\\S)`, "i");
+    const AGENT_ASK = new RegExp("^(?:please\\s+)?(?:(?:do\\s+an?\\s+)?dry\\s+run\\b|what\\s+did\\s+you\\s+do\\s+(?:last\\s+time|just\\s+now|in\\s+(?:the|your)\\s+last\\s+job)|(?:now\\s+)?do\\s+it\\s+for\\s+real"
+        + "|what\\s+(?:do|does|will)\\s+(?:you|jarvis|kalki|the\\s+agent)\\s+(?:send|share|upload)\\b|what\\s+leaves\\s+(?:my|the)\\s+phone|which\\s+apps\\s+(?:are\\s+(?:excluded|blocked|private)|can't\\s+you\\s+use))"
+        + "|^(?=.*\\b(?:agent|screen|jobs?|tasks?|ai|api)\\b).*\\b(?:history|usage|last|again|privacy\\s+settings|today)\\b", "i");
+    // "open youtube then tap shorts then scroll down": an app is opened, and something is done in it.
+    const SEVERAL_STEPS = /^(?:please\s+)?(?:open|launch|go\s+to)\s+\S.*?(?:,|\band\b|\bthen\b|\bafter\s+that\b).*?\b(?:tap|click|press|select|choose|pick|type|scroll|swipe|fill|like|subscribe|follow|add\s+to\s+cart)\b/i;
+    // "order milk on blinkit", "track my amazon order"
+    const SHOP_APP = /\b(?:uber|ola|rapido|blinkit|zepto|swiggy|instamart|zomato|big\s?basket|amazon|flipkart|jiomart|dmart|myntra|meesho|book\s?my\s?show|redbus|irctc|make\s?my\s?trip|domino'?s|pizza\s+hut|kfc|mcdonalds|nykaa|ajio)\b/i;
+    const SHOP_JOB = /^(?:please\s+|can\s+you\s+)?(?:i\s+(?:want|need|would\s+like)(?:\s+to)?\s+|help\s+me\s+(?:to\s+)?)?(?:order|reorder|book|buy|get\s+me|add|put|track|cancel|return|check|find\s+(?:me|the\s+cheapest)|where(?:'s|\s+is)\s+my|an?\s+(?:cab|taxi|auto|ride|bike))\b|\b(?:mangwao|mangao|mangwa\s+do|kharido|order\s+(?:karo|kar\s*do|chey\w*)|book\s+(?:karo|kar\s*do|chey\w*))\b/i;
+    /** The job for the app's screen agent in a typed text, or "". Plain chat about agents, steps and shops stays here. */
+    function screenJob(text) {
+        const t = String(text || "").trim().replace(TO_JARVIS, "");
+        if (!t || t.length > 300) return "";
+        if (AGENT_JOB.test(t)) return t;
+        if (/\b(?:how|why|explain|meaning|what\s+is|which\s+is|should\s+i)\b/i.test(t)) return "";
+        return (t.length <= 80 && AGENT_ASK.test(t)) || SEVERAL_STEPS.test(t) || (t.length <= 120 && SHOP_APP.test(t) && SHOP_JOB.test(t)) ? t : "";
+    }
     /** The app's reply when it did the phone action itself, otherwise "" (old app, not a phone action, or not handled). */
     function tryNativeCommand(text, bridge, hasFile = false) {
-        if (hasFile || !bridge || typeof bridge.runCommand !== "function" || !looksLikePhoneAction(text)) return "";
+        if (hasFile || !bridge || typeof bridge.runCommand !== "function") return "";
+        const command = screenJob(text) || (looksLikePhoneAction(text) ? String(text).trim() : "");
+        if (!command) return "";
         let result;
-        try { result = JSON.parse(String(bridge.runCommand(String(text).trim()) || "{}")); }
+        try { result = JSON.parse(String(bridge.runCommand(command) || "{}")); }
         catch (error) { console.warn("Phone command bridge failed; the page handles it:", error && error.message); return ""; }
         if (!result || result.handled !== true) return "";
         return String(result.say || "").trim() || "Done.";
@@ -304,7 +328,7 @@
     }
 
     const api = { SKILL_REGISTRY, detectSkill, normalizeVoiceStopPhrase, detectEverydayTool, parseCurrency, normalizeCommand, isExplicitAction, isExplicitToolRequest, parseWhatsAppSend, askWhatToSay, requestContext,
-        scheduleHint, looksLikePhoneAction, isNoteCommand, quickLink, tryNativeCommand, asksToClear, voiceErrorKind, voiceStopMessage, aiErrorText, backendErrorText, isNetworkFailure, OFFLINE };
+        scheduleHint, looksLikePhoneAction, screenJob, isNoteCommand, quickLink, tryNativeCommand, asksToClear, voiceErrorKind, voiceStopMessage, aiErrorText, backendErrorText, isNetworkFailure, OFFLINE };
     if (typeof module === "object" && module.exports) module.exports = api;
     else root.KalkiRouter = api;
 })(typeof window !== "undefined" ? window : globalThis);

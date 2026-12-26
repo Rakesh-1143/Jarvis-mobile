@@ -89,7 +89,7 @@ final class OpenAiClient {
         if (noThinking) room = Math.max(2048, visible);
         // Groq counts the length asked for against a free key's few tokens a minute. A command or a spoken answer is short, so
         // asking for less keeps room for the next question; code (CodeWriter) needs all of it.
-        if (o.provider == AiProvider.GROQ && think == Think.EFFORT && (json || visible <= 1024)) room = 2048;
+        if (o.provider == AiProvider.GROQ && think == Think.EFFORT && (json || visible <= PageChat.USUAL)) room = json || visible <= 1024 ? 2048 : 4096;
         if (o.cap > 0) room = Math.min(room, o.cap);
         // OpenAI's own service and its reasoning models elsewhere (an own address such as Azure) take only
         // max_completion_tokens; every other service takes max_tokens.

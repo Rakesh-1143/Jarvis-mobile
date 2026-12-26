@@ -1,5 +1,6 @@
-// Small helpers for the chat page, kept out of script.js: an undo toast, extra buttons on a reply, the "Test key"
-// button, the chip that shows the picked attachment, and the once-a-day greeting (Settings → Opt-in greeting).
+// Small helpers for the chat page, kept out of script.js: an undo toast, extra buttons on a reply, keeping the newest message in
+// view, the "Test key" button, the chip that shows the picked attachment, messages from the app, and the once-a-day greeting
+// (Settings → Opt-in greeting).
 (() => {
   "use strict";
   const GREETING_DAY_KEY = "kalki.greeting.lastShown";
@@ -31,7 +32,30 @@
     button.type = "button"; button.className = "msg-action"; button.textContent = label;
     button.addEventListener("click", onClick);
     last.appendChild(button);
+    showNewest();
   }
+
+  // ---------- the newest message stays in view, also while the keyboard is open ----------
+  // The whole page scrolls, not the chat box, and the message bar lies over its lower end.
+  const GAP = 14, NEAR = 120;
+  let following = true; // false while the user looks at something older
+  /** How far the page has to go down so that the newest message ends just above the message bar. A long one stops at its start. */
+  function hiddenBelow() {
+    const last = document.getElementById("chat")?.lastElementChild, bar = document.querySelector(".composer-wrap"), head = document.querySelector(".app-header");
+    if (!last || !bar) return 0;
+    const top = head && getComputedStyle(head).position !== "static" ? Math.max(0, head.getBoundingClientRect().bottom) : 0;
+    const box = last.getBoundingClientRect();
+    return Math.min(box.bottom + GAP - bar.getBoundingClientRect().top, box.top - top - GAP);
+  }
+  /** Scrolls to the newest message. Without now (words are still arriving, the keyboard opens) only when the user was there. */
+  function showNewest(now = false) {
+    if (now) following = true;
+    const down = following ? hiddenBelow() : 0;
+    if (down > 0) window.scrollBy({ top: down, behavior: "instant" });
+  }
+  for (const move of ["touchmove", "wheel"]) window.addEventListener(move, () => { following = false; }, { passive: true });
+  window.addEventListener("scroll", () => { if (hiddenBelow() < NEAR) following = true; }, { passive: true });
+  for (const view of [window, window.visualViewport]) view?.addEventListener("resize", () => showNewest());
 
   // ---------- "Test keys": one tiny request with each saved key, through the same AI helper the chat uses ----------
   const keyStatus = document.getElementById("gemini-key-status");
@@ -43,7 +67,17 @@
   }
   document.getElementById("test-api-key")?.addEventListener("click", async (event) => {
     const button = event.currentTarget;
-    const apiKey = read("jarvis_api_key").trim();
+    const apiKey = read("jarvis_api_key").trim(), inApp = window.KalkiGemini?.appAis?.();
+    if (inApp) { // the keys of Jarvis setup: one question, answered by the first of them that works
+      button.disabled = true;
+      setKeyStatus(`Asking your keys in Jarvis setup (${inApp})…`, "");
+      try {
+        await window.KalkiGemini.ask({ apiKey, contents: [{ role: "user", parts: [{ text: "Reply with the word OK." }] }], system: "Reply with the single word OK." });
+        setKeyStatus(`Your keys in Jarvis setup answer ✓ (${inApp}, tested ${new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}).`, "saved");
+      } catch (error) { setKeyStatus(`None of your keys in Jarvis setup answered: ${error?.message || "no reply"}`, "error"); }
+      button.disabled = false;
+      return;
+    }
     if (!apiKey) { setKeyStatus("No key saved yet. Paste your Gemini, Claude or OpenRouter key and press Save first.", "error"); return; }
     if (!window.KalkiGemini?.ask) { setKeyStatus("The AI helper did not load. Reload the page and try again.", "error"); return; }
     button.disabled = true;
@@ -94,7 +128,7 @@
     const part = h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
     return `${part}${name ? `, ${name}` : ""}. I’m ready when you are.`;
   }
-  let postReply = null; // the chat's "post a KALKI message" function, handed over by script.js through greet()
+  let postReply = null; // the chat's "post a KALKI message" function (text, save, from), handed over by script.js through greet()
   function greet(post) {
     if (typeof post === "function") postReply = post;
     const conv = readJson("kalki.conversation"), prefs = readJson("kalki.preferences");
@@ -114,6 +148,11 @@
     if (text) postReply(text);
   }
   window.addEventListener("kalki-native-reply", nativeReply);
+  // How a job on the phone's screen ended. The app has spoken it already; here it can be read again later.
+  window.addEventListener("jarvis-native-job", (event) => {
+    const text = String(event?.detail || "").trim().slice(0, 500);
+    if (text && typeof postReply === "function") postReply(text, true, "job");
+  });
 
-  window.KalkiExtras = { toast, addAction, greet };
+  window.KalkiExtras = { toast, addAction, showNewest, greet };
 })();

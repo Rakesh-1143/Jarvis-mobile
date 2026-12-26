@@ -54,7 +54,7 @@ final class TypedCommands {
 
     static String run(Context c, String text, Consumer<Intent> starter) {
         // "agent: order milk on blinkit" typed: the screen agent does it, the same as when spoken (questions get a Yes/No card)
-        String agent = AgentRules.typedGoal(text) == null ? null : AgentTyped.start(text);
+        String agent = AgentTyped.start(text);
         if (agent != null) return handled(agent);
         AgentExtras.Result extra = AgentExtras.typed(c, text); // "what did you do last time", "dry run ...", "run the last job again"
         if (extra != null) return handled(extra.goal == null ? extra.say : AgentTyped.startJob(extra.goal, extra.dry));
