@@ -123,7 +123,8 @@ final class Reword7 {
 
     /** A message to that person or group; "to call me" is said "please call me", as elsewhere. */
     private static VoiceCommand message(String who, String words) {
-        String w = words == null ? "" : words.trim().replaceFirst("\\s+(?:on|in|via|through|using)\\s+whatsapp$", "");
+        String w = words == null ? "" : words.trim().replaceFirst("\\s+(?:on|in|via|through|using)\\s+whatsapp$", "")
+                .replaceFirst("^(?:on|in|via|through|using)\\s+whatsapp\\s+(?:(?:that|saying|to\\s+say)\\s+)?(?=\\S)", ""); // "message my wife on whatsapp i am on the way"
         if (w.startsWith("to ")) w = "please " + w.substring(3);
         return VoiceCommand.message(who.trim(), w);
     }

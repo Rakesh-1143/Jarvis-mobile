@@ -54,4 +54,17 @@ public class OpenWordsTest {
         assertEquals(VoiceCommand.Type.OPEN_APP, c.type);
         assertTrue(OpenWords.newMessage(c.target));
     }
+
+    @Test public void aPartOfAnAppIsOneThing() {
+        String[][] said = {{"open whatsapp and go to calls", "whatsapp calls"}, {"Open WhatsApp then open the status tab", "whatsapp status"}, {"open instagram and go to reels", "instagram reels"},
+                {"open insta and show my messages", "instagram messages"}, {"open youtube and go to shorts", "youtube shorts"}, {"open youtube, go to subscriptions", "youtube subscriptions"}};
+        for (String[] s : said) {
+            assertEquals(s[0], s[1], OpenWords.part(s[0]));
+            assertEquals(s[0], VoiceCommand.Type.OPEN_APP, VoiceCommand.parse(s[0]).type);
+            assertEquals(s[0], s[1], VoiceCommand.parse(s[0]).target);
+            assertTrue(s[0] + " is one job", MultiTask.parts(s[0]).size() < 2);
+        }
+        for (String t : new String[] {"open whatsapp and check my messages", "open instagram and go to my profile", "open whatsapp and message ravi", "open chrome and go to google.com", "open settings and turn on dark mode", "open youtube"})
+            assertNull(t, OpenWords.part(t));
+    }
 }

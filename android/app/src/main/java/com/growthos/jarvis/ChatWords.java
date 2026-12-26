@@ -43,6 +43,19 @@ final class ChatWords {
     /** Words of a message, or a wish to write one. */
     private static final Pattern WRITES = Pattern.compile("\\b(?:messages?|msg|text|send|tell|say(?:ing)?|reply|write|type)\\b"), OPENED_FIRST = Pattern.compile("\\bwhatsapp\\s+(?:(?:and|then|aur|phir)\\s+)*" + OPEN + "\\s");
 
+    /** "Message Ravi on WhatsApp are you coming": the app's name ends the person's, and what follows are the words. */
+    private static final Pattern WRITE_ON = Pattern.compile("^(?:(?:message|msg|text|tell|ping)|send(?:\\s+an?)?\\s+(?:message|msg|text)\\s+to|send(?=.*\\s(?:message|msg|text)\\s+(?:on|in|via|through|over|using)\\s))\\s+(.{2,40}?)"
+            + "(?:\\s+an?\\s+(?:message|msg|text))?\\s+(?:on|in|via|through|over|using)\\s+whatsapp\\s+(?:(?:that|saying|to\\s+say|and\\s+(?:say|(?:tell|ask)\\s+(?:him|her|them)(?:\\s+that)?))\\s+)?(.+)$");
+    /** Not the name alone, or not words to send: a second job, a time, "WhatsApp group". */
+    private static final Pattern NOT_A_NAME = Pattern.compile(".*\\b(?:to|saying|that|and|about|me|us|when|if)\\b.*");
+    private static final Pattern NOT_WORDS = Pattern.compile("(?:and|then|aur|or|groups?|chat|call|status|with|from|at|on|in|after|before|every|when|if|tomorrow|tonight|today|later|now|kal|repu)\\b.*");
+
+    private static VoiceCommand write(String t) {
+        Matcher m = WRITE_ON.matcher(t);
+        if (!m.matches() || NOT_A_NAME.matcher(m.group(1)).matches() || NOT_WORDS.matcher(m.group(2)).matches()) return null;
+        return VoiceCommand.message(m.group(1).trim(), m.group(2).trim().replaceFirst("^to\\s+(?=[a-z])", "please ")); // "tell amma on whatsapp to call me"
+    }
+
     private static String plain(String t) { return t.trim().toLowerCase(Locale.ROOT).replace("whats app", "whatsapp").replace("what's app", "whatsapp").replace("watsapp", "whatsapp").replaceAll("\\s+", " "); }
 
     /** The words to open (or search for) a chat with WhatsApp named in them; null for anything else ("open WhatsApp settings", "open WhatsApp and message Ravi"). */
@@ -51,6 +64,8 @@ final class ChatWords {
         String t = plain(text);
         if (!t.contains("whatsapp")) return null;
         t = t.replaceFirst("\\s+please$", "");
+        VoiceCommand write = write(t);
+        if (write != null) return write;
         Matcher search = APP_SEARCH.matcher(t);
         if (search.matches()) return VoiceCommand.search("whatsapp", search.group(1)); // "open whatsapp and search ravi" asked what to write to Ravi
         Matcher app = APP_FIRST.matcher(t);

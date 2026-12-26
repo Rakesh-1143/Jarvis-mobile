@@ -214,6 +214,9 @@ final class PeopleActions {
     }
 
     private static final java.util.regex.Pattern CHAT_APPS = java.util.regex.Pattern.compile("org\\.telegram\\.messenger|com\\.google\\.android\\.apps\\.messaging|com\\.instagram\\.android|com\\.facebook\\.orca|com\\.samsung\\.android\\.messaging|com\\.discord|com\\.Slack|com\\.microsoft\\.teams");
+    /** WhatsApp, Telegram, Messages or the like is on the screen. */
+    static boolean inChatApp() { String fg = WhatsAppSender.foregroundApp(); return fg != null && (Contacts.whatsapp(fg) || CHAT_APPS.matcher(fg).matches()); }
+
     /** Apps with groups or chats of their own: a name said there isn't looked up in WhatsApp. */
     private static final java.util.regex.Pattern OWN_GROUPS = java.util.regex.Pattern.compile("com\\.facebook\\.katana|com\\.linkedin\\.android|com\\.reddit\\.frontpage");
 
@@ -249,6 +252,7 @@ final class PeopleActions {
         if (askWhich(heard, c.target, people, "Okay Boss, not calling.", x -> whatsappCall(heard, new VoiceCommand(c.type, x.label, c.message)))) return;
         AppMatcher.App p = AppMatcher.matchName(c.target, people);
         if (p == null) { s.remember(heard, "contact not found: " + c.target); s.say("Boss, I couldn't find " + c.target + " in your contacts.", s::endInteraction); return; }
+        s.notePerson(p.label); // "message him" right after means this person
         boolean video = "video".equals(c.message);
         String kind = video ? "video call" : "voice call";
         s.say("WhatsApp " + kind + " to " + p.label + ", Boss?", () -> s.listen(r -> {
@@ -270,7 +274,7 @@ final class PeopleActions {
     /** "call Ravi" or "call 98765 43210": confirms by voice, then calls (or opens the dialer without the permission). */
     /** "call karo", "make a call", "call someone": no person was named, so Jarvis asks who. */
     static boolean noOneNamed(String who) {
-        return who == null || who.trim().matches("(?i)(?:|call|calls|a call|someone|somebody|anyone|anybody|likho|likh do|bhejo|bhej do|pampu|karo|kar do|kardo|lagao|laga do|lagado|milao|mila do|kar|kariye|karna|karna hai|cheyi|cheyyi|chey|cheyandi|cheyyandi|cheyali|cheyyali|" + Spoken.PETTU + "|do|please|now|abhi)");
+        return who == null || HimWords.is(who) || who.trim().matches("(?i)(?:|call|calls|a call|someone|somebody|anyone|anybody|likho|likh do|bhejo|bhej do|pampu|karo|kar do|kardo|lagao|laga do|lagado|milao|mila do|kar|kariye|karna|karna hai|cheyi|cheyyi|chey|cheyandi|cheyyandi|cheyali|cheyyali|" + Spoken.PETTU + "|do|please|now|abhi)");
     }
 
     /** "Video call" with a chat open: its own call button, pressed after a yes. False when there is none on the screen. */
@@ -282,10 +286,10 @@ final class PeopleActions {
     }
 
     /** Asks who to call and goes on with the name said; "no", "cancel" or nothing said ends it. */
-    private void askWho(String question, String heard, java.util.function.Consumer<String> then) {
+    void askWho(String question, String heard, java.util.function.Consumer<String> then) {
         s.say(question, () -> s.listen(r -> {
             String name = r.isEmpty() || r.get(0) == null ? "" : r.get(0).trim().replaceFirst("(?i)^(?:(?:video\\s+)?call|to)\\s+", "").replaceFirst("(?i)\\s+(?:ko|ki|ku)(?:\\s+(?:video\\s+)?(?:call|phone)\\s+(?:karo|cheyi|cheyyi|lagao|" + Spoken.PETTU + "))?$", "").trim();
-            if (noOneNamed(name) || VoiceCommand.isNo(name) || VoiceCommand.parse(name).type == VoiceCommand.Type.CANCEL) { s.remember(heard, "call cancelled"); s.say("Okay Boss, not calling.", s::endInteraction); return; }
+            if (noOneNamed(name) || VoiceCommand.isNo(name) || VoiceCommand.parse(name).type == VoiceCommand.Type.CANCEL) { s.remember(heard, "nobody named: cancelled"); s.say(question.contains("call") ? "Okay Boss, not calling." : "Okay Boss.", s::endInteraction); return; }
             then.accept(name);
         }));
     }

@@ -146,7 +146,7 @@ final class CommandRunner {
     void execute(final String heard, VoiceCommand asHeard, List<String> guesses, List<AppMatcher.App> apps, boolean fromBrain) {
         // "remind me about this", "note this down", "add this to my list": "this" is what's on screen.
         // "amma ki nanna ki hi pampu": "hi" to both, not "nanna ki hi" to Amma.
-        final VoiceCommand c = s.people.everyName(s.screens.aboutScreen(asHeard));
+        final VoiceCommand c = HimWords.named(s.people.everyName(s.screens.aboutScreen(asHeard)), s.recentPerson());
         if (apps == null) apps = s.launcherApps();
         s.lastStep = c.type;
         if (VoiceCommand.isPrivate(c.type) && s.phoneLocked()) {
@@ -155,6 +155,7 @@ final class CommandRunner {
                     : "Boss, please unlock your phone first. Say: unlock my phone.", s::endInteraction);
             return;
         }
+        if (HimWords.unnamed(c)) { final List<AppMatcher.App> known = apps; s.people.askWho("Who do you mean, Boss?", heard, name -> execute(heard + " " + name, HimWords.named(c, name), guesses, known, fromBrain)); return; } // "message him at 5" with nobody named before
         // Remember what was done, for "do it again", "undo that" and "turn it off" (not during automations).
         if (VoiceCommand.remembered(c.type) && !s.quietRun && !"automation".equals(s.pendingHeard)) { s.lastAction = c; s.lastActionHeard = heard; s.lastActionAt = SystemClock.elapsedRealtime(); }
         if (s.lastAction == c) FixLast.before(s, c); // the level before a volume or brightness change, for "undo"
@@ -266,7 +267,10 @@ final class CommandRunner {
             }
             case OPEN_CHAT: {
                 if (s.phoneLocked()) { s.say("Boss, please unlock your phone first.", s::endInteraction); return; }
-                s.people.openChat(heard, c.target, Everyday.attachHint(c.message));
+                String who = c.target.matches("(?:him|her|them)") ? s.recentPerson() : c.target, hint = Everyday.attachHint(c.message);
+                if (who == null) { s.remember(heard, "nobody known for " + c.target); s.say("Boss, I don't know who you mean. Please say the name.", s::endInteraction); return; }
+                if (!hint.isEmpty() && who.equals(WhatsAppChats.openPerson())) { s.remember(heard, "the chat with " + who + " is open"); s.say(hint, s::endInteraction); return; }
+                s.people.openChat(heard, who, hint);
                 return;
             }
             case MONEY: {
@@ -510,6 +514,7 @@ final class CommandRunner {
             case MEDIA: {
                 if (ScrollJobs.isReel(c)) { ScrollJobs.reel(s, heard, c.target.equals("next")); return; }
                 if (c.target.matches("next|previous") && ScrollJobs.pages()) { ScrollJobs.item(s, heard, c.target.equals("next")); return; } // a photo or a story, not the next song
+                if (MusicAsk.needed(s, heard, c.target)) { MusicAsk.start(s, heard); return; } // "play a song" with no player open
                 s.remember(heard, "media " + c.target);
                 // After Jarvis gives the sound back; the playing app's own media session, whatever the app (MediaKeys).
                 final String what = c.target;
@@ -586,6 +591,7 @@ final class CommandRunner {
                 return;
             }
             case READ_SCREEN: {
+                if (heard != null && heard.matches("(?i).*\\b(?:messages?|msgs?)\\b.*") && !PeopleActions.inChatApp()) { execute(heard, new VoiceCommand(VoiceCommand.Type.READ_NOTIFICATIONS, ""), guesses, apps, fromBrain); return; } // "read my messages": those on the screen only in a chat app
                 if (!WhatsAppSender.running()) { s.remember(heard, "Jarvis control is off"); s.say(WakeWordService.CONTROL_OFF, s::endInteraction); return; }
                 String seen = WhatsAppSender.readScreen();
                 s.remember(heard, seen == null ? "read: app not allowed" : "read screen");
@@ -636,6 +642,7 @@ final class CommandRunner {
                 return;
             }
             case WHATSAPP_CALL:
+                if (c.target.matches("(?:him|her|them)") && s.recentPerson() != null) { execute(heard, new VoiceCommand(c.type, s.recentPerson().equals(WhatsAppChats.openPerson()) ? "" : s.recentPerson(), c.message), guesses, apps, fromBrain); return; } // "video call him": the open chat's own button, else the person last named
                 if (!fromBrain && s.people.unknownPerson(c, guesses)) { brain(heard, guesses, apps); return; }
                 s.people.whatsappCall(heard, c);
                 return;
@@ -772,7 +779,7 @@ final class CommandRunner {
                 s.people.callSomeone(heard, FixLast.preferredName(s, c.target)); SpeakerAfterCall.armIf(s, s.main, heard); // "call amma on speaker"
                 return;
             case SEARCH: {
-                // "search X" alone searches inside the app on screen (WhatsApp, Instagram, Claude, YouTube, Google...).
+                // "search X" alone searches inside the app on screen (WhatsApp, Instagram, Claude, YouTube, Google...); on the home screen, or for a question, the web.
                 String onScreen = WhatsAppSender.foregroundApp();
                 final String fg = s.getPackageName().equals(onScreen) || onScreen != null && (WhatsAppSender.blocked(onScreen) || WhatsAppSender.payApp(onScreen)) ? null : onScreen; // never search inside a money app on screen
                 final List<String> g0 = guesses;
@@ -796,7 +803,7 @@ final class CommandRunner {
                 if (noApp) s.remember(heard, "app not found: " + c.target);
                 final String query = noApp ? c.message + " in " + c.target : c.message;
                 // Which app: the one named ("... on WhatsApp"), else the one on screen, else the web.
-                String pkg = app != null ? app.packageName : c.target.isEmpty() ? fg : null;
+                String pkg = app != null ? app.packageName : c.target.isEmpty() && !SearchPlace.web(heard) && !AgentPrivacy.isHome(s, fg) ? fg : null;
                 String where = app != null ? app.label : pkg != null ? s.appLabel(pkg) : "Google";
                 if (VoiceCommand.wantsPlay(heard) && play(heard, c, pkg, query)) return;
                 Intent search = Searches.knownApp(pkg) || pkg == null ? Searches.intent(s, pkg, query) : null;
@@ -825,6 +832,7 @@ final class CommandRunner {
                     if ("searched".equals(result) || "asked".equals(result)) { s.endInteraction(); return; }
                     Intent std = Searches.intent(s, target, query);
                     if (std != null) { AppOpener.open(s, std); s.endInteraction(); return; }
+                    if (c.target.isEmpty() && GeminiClient.online(s)) { Searches.offerWeb(s, heard, query, where); return; } // no app was named
                     s.say("Boss, I couldn't find the search in " + where + ".", s::endInteraction);
                 });
                 if (pkg.equals(fg)) { s.say("Searching " + query + " in " + where + ".", inApp); return; }
@@ -839,8 +847,7 @@ final class CommandRunner {
             }
             case REPLY: {
                 String who = s.recentPerson();
-                if (who == null) { s.remember(heard, "reply: nobody recent"); s.say("Boss, who should I reply to? Say: reply to Ravi saying, and your message.", s::endInteraction); return; }
-                execute(heard, VoiceCommand.message(who, c.message), guesses, apps, true);
+                execute(heard, VoiceCommand.message(who == null ? "someone" : who, c.message), guesses, apps, true); // nobody recent: asks who
                 return;
             }
             case SEND_MESSAGE:
@@ -954,6 +961,8 @@ final class CommandRunner {
                 for (String[] x : r.actions) {
                     VoiceCommand bc = VoiceCommand.fromBrain(x[0], x[1], x[2]);
                     if (bc == null) { s.remember(heard, "brain gave invalid step " + x[0] + " " + x[1]); invalid++; continue; }
+                    VoiceCommand last = steps.isEmpty() ? null : steps.get(steps.size() - 1); // "open YouTube", then a search with no app named: there, not on the web
+                    if (last != null && last.type == VoiceCommand.Type.OPEN_APP && bc.type == VoiceCommand.Type.SEARCH && bc.target.isEmpty()) bc = VoiceCommand.search(last.target, bc.message);
                     steps.add(bc);
                 }
                 // It chose something Jarvis has no action for: the screen agent looks at the screen and does it there.

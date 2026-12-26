@@ -74,6 +74,16 @@ final class PlayWords {
     /** "Open YouTube, search believer and play it": one job, not a search and then "play it" (which plays whatever was paused). */
     static boolean oneJob(String t) { return t != null && ONE_JOB.matcher(t.replace(",", " ")).matches(); }
 
+    private static final Pattern PLAYS_RESULT = Pattern.compile("^(?:" + OPEN + APP + AND + SEARCH + "\\s+.+|" + SEARCH + "\\s+.+" + ON + APP + ")\\s+(?:and\\s+then|and|then|aur|phir)\\s+(?:play|start|watch)\\s+(?:the\\s+)?"
+            + "(?:first|second|third|fourth|fifth|sixth|1st|2nd|3rd|4th|5th|6th|top)\\s+(?:one|video|song|track|result)$");
+
+    /** "Open YouTube, search lofi and play the second one": two steps the phone does itself (a search, then that result), no job for the screen agent. */
+    static boolean playsResult(String heard) {
+        if (heard == null) return false;
+        String t = POLITE.matcher(VoicePatterns.plain(heard).replace("you tube", "youtube")).replaceFirst("");
+        return PLAYS_RESULT.matcher(POLITE_END.matcher(t).replaceFirst("")).matches();
+    }
+
     private static VoiceCommand play(String app, String what) {
         String q = what.trim().replaceFirst("^(?:for|up|me)\\s+", "").replaceFirst("^(?:something|anything)$", "songs").replaceFirst("^some\\s+(?=music$|songs$)", "");
         return q.isEmpty() || NOTHING.matcher(q).matches() ? null : VoiceCommand.search(app.replaceFirst("^yt\\b", "youtube"), q);

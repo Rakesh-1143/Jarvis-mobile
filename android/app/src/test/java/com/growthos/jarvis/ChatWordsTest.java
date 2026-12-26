@@ -62,4 +62,36 @@ public class ChatWordsTest {
         assertEquals("family group", ChatWords.who("the family group"));
         for (String s : new String[] {"new", "the last", "status", "", null}) assertNull(s, ChatWords.who(s));
     }
+
+    // ---------- the app's name between the person and the words ----------
+
+    private static void writes(String said, String who, String words) {
+        VoiceCommand c = VoiceCommand.parse(said);
+        assertEquals(said, VoiceCommand.Type.SEND_MESSAGE, c.type);
+        assertEquals(said, who, c.target);
+        assertEquals(said, words, c.message);
+    }
+
+    @Test public void onWhatsappIsNoPartOfTheWords() {
+        writes("message ravi on whatsapp are you coming", "ravi", "are you coming");
+        writes("send a message to ravi on whatsapp are you coming", "ravi", "are you coming");
+        writes("send ravi a message on whatsapp are you coming", "ravi", "are you coming");
+        writes("tell ravi kumar on WhatsApp I am late", "ravi kumar", "i am late");
+        writes("message ravi on whatsapp and tell him i am late", "ravi", "i am late");
+        writes("tell amma on whatsapp to call me", "amma", "please call me");
+        writes("message the family group on whatsapp hello everyone", "family group", "hello everyone");
+        writes("message my wife on whatsapp i am on the way", "my wife", "i am on the way");
+        writes("message him on whatsapp i am late", "him", "i am late");
+    }
+
+    @Test public void notEverythingAfterWhatsappIsAMessage() {
+        for (String t : new String[] {"tell me on whatsapp when ravi comes", "message ravi on whatsapp", "message ravi on whatsapp and call him", "message ravi on whatsapp tomorrow at 9", "open whatsapp and message ravi"})
+            assertNull(t, ChatWords.command(t));
+    }
+
+    @Test public void theContactsSplitDropsTheAppToo() {
+        for (String[] s : Everyday.messageSplits("text amma on whatsapp call me")) if (s[0].equals("amma")) assertEquals("call me", s[1]);
+        assertTrue("another chat app is not WhatsApp", Everyday.messageSplits("message ravi on telegram are you coming").isEmpty());
+        assertFalse(Everyday.messageSplits("message ravi on monday we meet").isEmpty());
+    }
 }

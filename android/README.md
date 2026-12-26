@@ -31,6 +31,7 @@ Everything below is understood on the phone itself: fast, and it works offline. 
 | "time entha", "volume penchu", "torch on cheyyi", "music aapu", "selfie theeyi" | Telugu-English commands |
 | "set a timer for five minutes", "wake me up at half past six", "remind me in half an hour to call Ravi" | Numbers said as words |
 | "play believer", "play kesariya on spotify", "believer song pettu" | **Starts the song**: YouTube Music or Spotify play it straight away; on YouTube, Jarvis control taps the first video once the results are on screen |
+| "play a song", "gaana bajao", "oka paata pettu" | **Any music**: what was paused goes on; with nothing to go on with, Jarvis asks "What should I play?" and starts it |
 | "turn on the torch and set a timer for 5 minutes" | Several commands in one sentence |
 | "when I say good night, turn on do not disturb and set an alarm for 6 am" | Makes a **routine**; then just say "good night". "What are my routines", "delete the good night routine" |
 | "I spent 200 on lunch", "lunch ki 200 kharchu", "how much did I spend this week", "on food this month", "delete the last expense" | **Spending tracker** (kept on the phone) |
@@ -47,6 +48,7 @@ Everything below is understood on the phone itself: fast, and it works offline. 
 | "remind me tomorrow at 9 to call Ravi", "remind me every day at 8 am to take medicine", "on Friday at 5 pm", "what are my reminders" | **Reminders** for any day or on repeat; spoken when they fire |
 | "convert 10 km to miles", "100 fahrenheit in celsius", "how many days until Christmas", "how many days until amma's birthday", "what day is 15 August" | **Conversions and dates**, offline |
 | "any messages from Ravi", "what did Amma say", "ravi nundi messages emaina unnaya" | **Messages from one person** (needs notification reading on) |
+| "read my messages" | **New messages**, from any app (needs notification reading on); with WhatsApp or another chat app open, what is on the screen |
 | then "reply saying I'm coming", "tell him I'll be late", "vastunna ani reply ivvu" | **Reply** to that person (you confirm before sending) |
 | "silent for 2 hours", "don't disturb me until 6 pm", "meeting mode for 1 hour" | **Quiet time** that turns the sound back on by itself |
 | "tell me when the battery is full", "alert me when battery reaches 80%" | **Battery alerts** (while Hey Jarvis is on) |
@@ -59,6 +61,7 @@ Everything below is understood on the phone itself: fast, and it works offline. 
 | "where is my phone", "naa phone ekkada" | Rings loudly for 10 seconds even on silent, flashes the torch, then puts the volume back |
 | "select all", "copy", "cut", "paste", "clear the text" | **Text boxes** in any app (never password boxes; Jarvis control) |
 | "type hello in the search bar", "write nice photo in the comment box", "search for biryani here", "press enter" | **Typing like a person**: finds the box by its name (taps the search icon first if needed); never password boxes |
+| "search red shoes", "who won the match", "what's the gold rate today", "google biryani recipe" | **Search**: "search ..." looks in the app on screen (on the home screen: Google), a question or "google ..." goes to Google. When the app has no search, Jarvis asks before it searches online |
 | "scroll to the top", "go to the bottom of the chat", "scroll right", "swipe left", "next photo", "zoom in", "refresh", "hide the keyboard" | **Moving around any screen** (Jarvis control) |
 | "click copy", "long press the hello message", "press and hold on Ravi", "double tap the photo" | **Touching** what's on screen by its words; Jarvis looks at a screenshot for icons with no label |
 | "open the first chat", "select the second result", "tap the third product", "choose the top restaurant" | **Picks from any list** by position (YouTube videos too); asks first if it's a button like Delete or Pay |
@@ -82,6 +85,7 @@ Everything below is understood on the phone itself: fast, and it works offline. 
 | "storage entha undi", "news cheppu", "daggaralo petrol bunk ekkada", "vizag ki entha dooram", "ravi ki email pampu", "airport ki uber book cheyyi", "swiggy lo biryani order cheyyi", "naa earbuds connect cheyyi" | The same everyday jobs in **Telugu-English** |
 | "remind me about this in 1 hour", "remind me to reply to this tomorrow", "note this down", "save this as a note", "add this to my shopping list" | **"This" means what's on screen**: the reminder says "WhatsApp: Ravi Kumar", the note keeps the visible text, the list gets the product's name |
 | "message Amma I'm coming", "tell Ravi I'll be late", "whatsapp Ravi hello", "text Ravi" | **Messages said naturally**: your contacts tell Jarvis where the name ends; you still confirm before sending |
+| "send him a message", "text her back", "message him at 5 pm saying hi", "usko bolo main aa raha hoon", "atanki message pettu", "ask Ravi where he is" | **Him, her and them**: the person of the open WhatsApp chat, else the one you named last (10 minutes); Jarvis asks who when there is nobody. A question is turned around: Ravi reads "where are you" |
 | "tell Ravi um I will I will come at 5 no 6" | **Tidy messages**: "um", accidental repeats and "5 no 6" are taken out before Jarvis reads the message back (English, Hindi, Telugu, mixed; offline). "very very good", "dheere dheere", names and numbers stay as said |
 | "send this photo to Ravi", "send it to Amma", "send this link to Ravi", "send my location / a voice note / a sticker to Ravi" | **Sending things, not words**: the screen as a picture, the link on screen as a message, or Ravi's chat opened with which button to tap |
 | "send 500 to Ravi", "send money to Amma" | Jarvis never sends money and says so (it used to text "500") |

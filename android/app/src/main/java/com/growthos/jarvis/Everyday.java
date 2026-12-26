@@ -299,6 +299,9 @@ final class Everyday {
     private static final Pattern NAME_THEN_TEXT = Pattern.compile("^(?:message|msg|text|tell|whatsapp|whats app|ping|send)\\s+(.+)$");
 
     private static final Pattern SPLIT_LEAD = Pattern.compile("^(?:(?:a|an)\\s+)?(?:(?:whatsapp|whats app)\\s+)?(?:(?:message|msg|text)\\s+)?(?:to\\s+)?");
+    private static final Pattern SPLIT_APP_START = Pattern.compile("^(?:an?\\s+(?:message|msg|text)\\s+)?(?:on|in|via|through|over|using)\\s+(?:whatsapp|whats app)\\s+(?=\\S)");
+    /** "message ravi on telegram are you coming": not for WhatsApp, and "on telegram" is no part of the words. */
+    private static final Pattern SPLIT_OTHER_APP = Pattern.compile("^\\S+(?:\\s+\\S+){0,2}?\\s+(?:on|in|via|through|over|using)\\s+(?:telegram|instagram|insta|signal|messenger|facebook|snapchat|discord)\\b.*");
     private static final Pattern SPLIT_APP_END = Pattern.compile("\\s+(?:on|in|via|through|over|using)\\s+(?:whatsapp|whats app)$");
 
     /** {name, words} splits to try, longest name first (at most 3 words of name). Empty when it isn't that kind of sentence. */
@@ -310,12 +313,12 @@ final class Everyday {
         if (!m.matches()) return out;
         // "tell ravi good morning on whatsapp", "send whatsapp message to ravi hello": the app and "message to" are no part of it.
         String rest = SPLIT_APP_END.matcher(SPLIT_LEAD.matcher(m.group(1)).replaceFirst("")).replaceFirst("");
-        if (rest.isEmpty()) return out;
+        if (rest.isEmpty() || SPLIT_OTHER_APP.matcher(rest).matches()) return out;
         String[] w = rest.split("\\s+");
         for (int n = Math.min(3, w.length); n >= 1; n--) {
             StringBuilder name = new StringBuilder(), text = new StringBuilder();
             for (int i = 0; i < w.length; i++) (i < n ? name : text).append(i == 0 || i == n ? "" : " ").append(w[i]);
-            String words = text.toString().replaceFirst("^(?:that|saying|to say|ki)\\s+", "").trim();
+            String words = SPLIT_APP_START.matcher(text).replaceFirst("").replaceFirst("^(?:that|saying|to say|ki)\\s+", "").trim();
             if (words.matches("to\\s+[a-z].*")) words = "please " + words.substring(3); // "text ravi to pick up milk": "please pick up milk"
             if (rest.matches("[a-z]+\\s+(?:and|aur|mariyu)\\s+(?:call|phone|message|text|open|set|play|turn)\\s.*")) continue; // "message ravi and call suresh"
             if (n != 2 && SomeonesKin.cutShort(w)) continue; // "tell priya's dad ...": not Priya

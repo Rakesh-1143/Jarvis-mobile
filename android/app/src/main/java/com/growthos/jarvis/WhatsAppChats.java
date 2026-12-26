@@ -67,6 +67,12 @@ final class WhatsAppChats {
         return head == null || head.getText() == null || !head.isVisibleToUser() ? null : head.getText().toString().trim();
     }
 
+    /** Whose WhatsApp chat is open in front (a person or a group), or null. */
+    static String openPerson() {
+        String app = WhatsAppSender.foregroundApp();
+        return Contacts.whatsapp(app) ? openTitle(app) : null;
+    }
+
     /** Taps the row titled exactly {@code title}, in the chat list or the search results, and tells whether that chat came up. */
     static void open(String pkg, String title, Consumer<Boolean> done) {
         AccessibilityNodeInfo row = rowTitled(pkg, title);
