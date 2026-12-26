@@ -161,7 +161,8 @@ public final class WakeWordEngine implements AutoCloseable {
     /**
      * Processes one 80 ms chunk and returns the wake score (0..1).
      *
-     * @param wakeAt the score that wakes Jarvis now: a chunk that reaches it is answered at once, without a {@link CloseLook}
+     * @param wakeAt the score that wakes Jarvis now: a chunk that reaches it is answered at once, without a {@link CloseLook}.
+     *               0 while a closer look can't wake him (during a command, or over his own voice): then none is made
      */
     public float process(short[] pcm, float wakeAt) throws OrtException {
         if (pcm.length != CHUNK) throw new IllegalArgumentException("chunk must be " + CHUNK + " samples");

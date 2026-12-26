@@ -18,6 +18,9 @@ package com.growthos.jarvis;
  * runs, and a clear "Hey Jarvis" often scores 0.1-0.7 one chunk before it wakes him. Looking at once, 14 of 77 clean and
  * 103 of 348 noisy (10 dB) wakes were answered 0.2-0.5 s later on a phone 3.5 times slower than the test computer. One
  * chunk late, the same clips wake him, no clean one waits, and only those that need the look itself take longer.
+ *
+ * There is no look right after a wake either (wakeAt 0). The falling score asked for one after 64 of 77 clean wakes, and
+ * the speech engine that hears the command had to wait for the microphone until it was done.
  */
 final class CloseLook {
     private CloseLook() { }
@@ -37,7 +40,7 @@ final class CloseLook {
 
     /**
      * True when the steps between the chunk before the previous one and the previous one are worth a look now. Not when
-     * this chunk reaches wakeAt (the score that wakes Jarvis): then he answers at once.
+     * this chunk reaches wakeAt (the score that wakes Jarvis; 0 when nothing more can wake him): then he answers at once.
      */
     static boolean wanted(float score, float wakeAt, float previous, float before) { return score < wakeAt && wanted(previous, before); }
 

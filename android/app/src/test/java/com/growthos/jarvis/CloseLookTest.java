@@ -33,6 +33,7 @@ public class CloseLookTest {
         assertFalse("the near miss is over", CloseLook.wanted(0.02f, 0.5f, 0.05f, 0.02f));
         assertTrue("a less sensitive setting: 0.6 does not wake him yet", CloseLook.wanted(0.6f, 0.65f, 0.3f, 0.05f));
         assertFalse("a more sensitive one: 0.4 does", CloseLook.wanted(0.4f, 0.35f, 0.3f, 0.05f));
+        assertFalse("during a command there is no look: the speech engine waits for the microphone", CloseLook.wanted(0.1f, 0f, 0.6f, 0.9f));
     }
 
     @Test public void peakBetweenTwoLooksCounts() {
@@ -77,6 +78,7 @@ public class CloseLookTest {
         assertTrue("warm-up chunks still return 0", engine.contains("if (predictions++ < WARMUP_PREDICTIONS) { lastScore = earlierScore = 0f; return 0f; }"));
         assertTrue("reset forgets the cached in-between features", engine.contains("between.clear();"));
         String service = new String(Files.readAllBytes(Paths.get("src/main/java/com/growthos/jarvis/WakeWordService.java")), StandardCharsets.UTF_8);
-        assertTrue("the engine knows the sensitivity in use", service.contains("engine.process(chunk, threshold)"));
+        assertTrue("the engine knows the sensitivity in use, and makes no look during a command or over Jarvis's own voice",
+                service.contains("engine.process(chunk, mode == Mode.WAITING && SystemClock.elapsedRealtime() >= ownSoundUntil ? threshold : 0f)"));
     }
 }
