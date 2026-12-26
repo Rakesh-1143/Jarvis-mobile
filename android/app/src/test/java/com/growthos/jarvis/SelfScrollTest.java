@@ -21,7 +21,8 @@ public class SelfScrollTest {
     /** WhatsApp was scrolled up to 50 pages for a name; the AI's own search came back three times as far as it went. */
     @Test public void aSearchIsAFewPages() {
         assertTrue(SelfScroll.LOOK <= 10);
-        assertTrue(AgentFind.MAX_SCROLLS + AgentFind.BACK_SCROLLS <= 15);
+        assertTrue(AgentFind.MAX_SCROLLS + AgentFind.BACK_SCROLLS <= 18);
+        assertTrue("from the end of 80 rows (9 pages) back to the top in one go", AgentFind.backLimit("up", 0) >= 10);
     }
 
     @Test public void onlyTheOwnersFingerCounts() {

@@ -591,7 +591,7 @@ final class ScreenAgent implements VoiceBus.Handler {
             + "- sensitive = true when the step sends, posts, shares, pays, buys, orders, books, deletes, calls, installs, "
             + "changes an account, privacy or security setting, or cannot be undone. The owner will be asked first.\n"
             + "- One step per reply. Only when the next 1 or 2 steps are certain from this same screen (like tap the search box, then type), "
-            + "add \"then\":[{...},{...}] with them (tap, type, scroll or back only, same element numbers, never sensitive), written last in the object. Prefer the most direct path. If an element isn't visible, scroll to find it. Don't repeat a step that didn't work; try another way.\n"
+            + "add \"then\":[{...},{...}] with them (tap, type, scroll or back only, same element numbers, never sensitive), written last in the object. Prefer the most direct path. If an element isn't visible, scroll to find it. A video hides its buttons: tap the video once to show them. Don't repeat a step that didn't work; try another way.\n"
             + "- Never act in banking, UPI, payment, wallet or password apps. Never type passwords, OTPs, PINs, card or account numbers; "
             + "if the job needs them, or a captcha, fingerprint or sign-in, use hand_to_user with say = what the owner should do; you go on after they finish. [number] and [email] mean hidden text.\n"
             + "- \"(Then the owner said: ...)\" in the job is the owner changing direction midway: follow the newest words.\n"

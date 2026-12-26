@@ -36,10 +36,10 @@ final class AgentFind {
     }
 
     /**
-     * Scrolls allowed on the way back after turning round: a little more than the way there, which it passes again. It was
-     * three times as many, and in a long list (WhatsApp's chats) that looked like the phone scrolling by itself.
+     * Scrolls allowed on the way back after turning round: twice the way there, enough for a list of 80 rows that was at its end
+     * already. It was three times as many, and in a long list (WhatsApp's chats) that looked like the phone scrolling by itself.
      */
-    static final int BACK_SCROLLS = MAX_SCROLLS + 2;
+    static final int BACK_SCROLLS = 2 * MAX_SCROLLS;
     static final String TOUCHED = "Okay Boss, you touched the screen, so I stopped.";
 
     /**

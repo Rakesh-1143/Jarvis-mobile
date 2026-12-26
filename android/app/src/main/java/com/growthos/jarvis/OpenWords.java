@@ -17,9 +17,20 @@ import java.util.regex.Pattern;
 final class OpenWords {
     private OpenWords() { }
 
+    private static final String CHROME = "com.android.chrome";
     private static final Pattern NEW_MESSAGE = Pattern.compile("^(?:a\\s+|an\\s+)?(?:new|fresh|blank)\\s+(?:text\\s+|sms\\s+)?(?:message|text|sms|chat|conversation)$");
     private static final Pattern ADDRESS = Pattern.compile("^(?:https?://)?((?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\\.)+"
             + "(?:com|in|org|net|io|co|gov|edu|ai|app|dev|me|tv|info|news|uk|us|ca|au|de|fr|jp|xyz|site|online|store|tech|blog|live|wiki))(/[^\\s]*)?$");
+
+    private static final Pattern VISIT = Pattern.compile("^(?:open|go\\s+to|visit|browse(?:\\s+to)?|load|launch|start|show(?:\\s+me)?|take\\s+me\\s+to)\\s+(?:the\\s+)?(?:(?:web\\s*site|site|page|link)\\s+)?"
+            + "(\\S+(?:\\s+dot\\s+\\S+)*)(?:\\s+(?:web\\s*site|site|page))?(?:\\s+(?:in|on|with|using)\\s+(?:the\\s+|my\\s+)?(?:(?:google\\s+)?chrome|browser|internet|web|google))?$");
+    private static final Pattern IN_CHROME = Pattern.compile("(?i).*\\b(?:in|on|with|using)\\s+(?:google\\s+)?chrome\\W*$");
+
+    /** "Go to google.com", "open facebook.com in Chrome": that address, never a search for "open facebook.com". Null for anything else. Pure (unit-tested). */
+    static VoiceCommand command(String t) {
+        Matcher m = t == null ? null : VISIT.matcher(t);
+        return m == null || !m.matches() || url(m.group(1)) == null ? null : new VoiceCommand(VoiceCommand.Type.OPEN_APP, m.group(1));
+    }
 
     /** True for "a new message", "new text", "a new chat". Pure (unit-tested). */
     static boolean newMessage(String target) {
@@ -68,7 +79,9 @@ final class OpenWords {
             return true;
         }
         s.remember(heard, "opened " + url);
-        QuickAct.open(s, "Opening " + site + ".", new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+        Intent page = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+        if (IN_CHROME.matcher(heard).matches() && new Intent(page).setPackage(CHROME).resolveActivity(s.getPackageManager()) != null) page.setPackage(CHROME); // not the site's own app
+        QuickAct.open(s, "Opening " + site + ".", page);
         return true;
     }
 }

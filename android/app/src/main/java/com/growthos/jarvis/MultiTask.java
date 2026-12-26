@@ -76,6 +76,8 @@ final class MultiTask {
         if (alarms != null) return alarms;
         t = Voice13.copyPaste(t);
         t = Voice13.moveAlarm(t); // "move my 6 am alarm to 7": delete it, then set the new one // "copy this and paste it in whatsapp": copy, open WhatsApp, paste
+        List<String> closing = VideoWords.closing(t); // "close the video"
+        if (closing != null) return closing;
         VoiceCommand whole = VoiceCommand.parse(t);
         if (whole.type == VoiceCommand.Type.SEND_MESSAGE) { List<String> two = messageThen(t); if (two != null) return two; }
         if (WHOLE.contains(whole.type) || PlayWords.oneJob(t)) return none;

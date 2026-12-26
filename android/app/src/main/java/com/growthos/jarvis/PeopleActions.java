@@ -1,6 +1,7 @@
 package com.growthos.jarvis;
 
 import android.content.Intent;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
@@ -240,6 +241,7 @@ final class PeopleActions {
         if (pkg == null) { s.remember(heard, "WhatsApp not installed: SMS instead"); s.phoneJobs.sms(heard, c.target, c.message); return; }
         if (!Contacts.allowed(s)) { s.remember(heard, "contacts permission needed"); s.say("Boss, please allow contacts under Basics to get started in Jarvis setup.", s::endInteraction); return; }
         if (noOneNamed(c.target)) { // "video call pettu", "make a video call"
+            if (callHere(heard, "video".equals(c.message) ? "video call" : "voice call")) return;
             askWho("video".equals(c.message) ? "Who should I video call, Boss?" : "Who should I call on WhatsApp, Boss?", heard, name -> whatsappCall(heard + " " + name, new VoiceCommand(c.type, name, c.message)));
             return;
         }
@@ -271,6 +273,14 @@ final class PeopleActions {
         return who == null || who.trim().matches("(?i)(?:|call|calls|a call|someone|somebody|anyone|anybody|likho|likh do|bhejo|bhej do|pampu|karo|kar do|kardo|lagao|laga do|lagado|milao|mila do|kar|kariye|karna|karna hai|cheyi|cheyyi|chey|cheyandi|cheyyandi|cheyali|cheyyali|" + Spoken.PETTU + "|do|please|now|abhi)");
     }
 
+    /** "Video call" with a chat open: its own call button, pressed after a yes. False when there is none on the screen. */
+    private boolean callHere(String heard, String button) {
+        VoiceCommand tap = Contacts.whatsapp(WhatsAppSender.foregroundApp()) ? OnScreen.tap(button, false) : null;
+        if (tap == null) return false;
+        s.commands.execute(heard, tap, new ArrayList<>(), new ArrayList<>(), true);
+        return true;
+    }
+
     /** Asks who to call and goes on with the name said; "no", "cancel" or nothing said ends it. */
     private void askWho(String question, String heard, java.util.function.Consumer<String> then) {
         s.say(question, () -> s.listen(r -> {
@@ -281,6 +291,7 @@ final class PeopleActions {
     }
 
     void callSomeone(String heard, String who) {
+        if (noOneNamed(who) && callHere(heard, "voice call")) return;
         if (noOneNamed(who)) { askWho("Who should I call, Boss?", heard, name -> callSomeone(heard + " " + name, name)); return; }
         // "98765 43210", or said in words: "nine eight seven six five, double four three two one".
         String spoken = SpokenNumbers.phone(who);

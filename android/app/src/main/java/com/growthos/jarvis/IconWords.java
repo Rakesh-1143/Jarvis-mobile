@@ -23,6 +23,9 @@ final class IconWords {
     private static final Pattern NEW_CHAT = Pattern.compile("(?:the\\s+)?(?:new chat|new conversation|start new chat|start a new chat|compose)" + END);
     private static final Pattern EDIT = Pattern.compile("(?:the\\s+)?(?:pencil|edit|pen)" + END);
 
+    private static final Pattern CAPTIONS = Pattern.compile("(?:the\\s+)?(?:(?:closed\\s+)?captions?|subtitles?|cc)" + END);
+    private static final Pattern FULL = Pattern.compile("(?:the\\s+)?full\\s*screen(?:\\s+mode)?" + END);
+
     /**
      * {labels apps give the icon..., corner to fall back to} or null. The corner is "" when guessing by place would be
      * unsafe (only the menu, three dots and back arrow sit in fixed corners of a toolbar).
@@ -39,6 +42,8 @@ final class IconWords {
         if (PLUS.matcher(w).matches()) return new String[]{"add", "plus", "new", "create", "add files", "attach", "add attachment", ""};
         if (NEW_CHAT.matcher(w).matches()) return new String[]{"new chat", "start new chat", "new conversation", "compose", "new message", "start a new chat", ""};
         if (EDIT.matcher(w).matches()) return new String[]{"edit", "compose", "new chat", "write", "pencil", ""};
+        if (CAPTIONS.matcher(w).matches()) return new String[]{"captions", "subtitles", "closed captions", "subtitles cc", "turn on captions", "turn off captions", "cc", ""};
+        if (FULL.matcher(w).matches()) return new String[]{"full screen", "fullscreen", "enter fullscreen", "enter full screen", "exit fullscreen", "exit full screen", "toggle fullscreen", "fullscreen button", ""};
         return null;
     }
 

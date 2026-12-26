@@ -87,6 +87,13 @@ public class IconWordsTest {
         assertNull(IconWords.tapPhrase("on top there are so many things that are not working in real time can you fix it"));
     }
 
+    /** YouTube's button says "Enter fullscreen", and "subtitles" are "captions" there. */
+    @Test public void videoButtons() {
+        assertTrue(java.util.Arrays.asList(IconWords.icon("full screen")).contains("enter fullscreen"));
+        assertTrue(java.util.Arrays.asList(IconWords.icon("subtitles")).contains("captions"));
+        assertEquals("no guess by place", "", IconWords.fallbackCorner(IconWords.icon("full screen"), "full screen", ""));
+    }
+
     @Test public void reachesTap() {
         assertEquals("TAP|three lines at the top", tap("on top there are three lines can you click on it"));
         assertEquals("TAP|three lines at the top", tap("Hey Jarvis, on top there are three lines. Can you click on it?"));

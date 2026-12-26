@@ -486,7 +486,10 @@ final class CommandRunner {
             }
             case OPEN_APP: {
                 if (OpenWords.open(s, heard, c.target, apps == null ? s.launcherApps() : apps)) return; // "open youtube.com", "start a new message"
-                AppMatcher.App app = AppMatcher.match(c.target, apps); if (app == null && AppPlaces.open(s, heard, c.target, apps)) return;
+                AppMatcher.App app = AppMatcher.match(c.target, apps);
+                VoiceCommand button = app == null || OnScreen.thing(c.target) ? OnScreen.tap("open " + c.target, false) : null;
+                if (button != null) { execute(heard, button, guesses, apps, fromBrain); return; } // "open my profile", "open the calls tab"
+                if (app == null && AppPlaces.open(s, heard, c.target, apps)) return;
                 for (String w : AppMatcher.takeContradicted()) if (Learning.forgetApp(s, w)) s.remember(heard, "forgot learned \"" + w + "\": that is another app's name"); // "cloud" once learned as the Clock
                 if (app == null) app = AppMatcher.tolerant(c.target, apps); // "open settigns", "open ola cabs": a speech slip, one clear app (never a money app) // "open youtube shorts", "whatsapp status"
                 if (app == null && s.people.chatNotApp(c.target) && !AppMatcher.aliasMissing(c.target, apps)) { s.people.openChat(heard, c.target, ""); return; } // "open the family group chat"
@@ -543,6 +546,13 @@ final class CommandRunner {
                     return;
                 }
                 String label = WhatsAppSender.tap(c.target);
+                VoiceCommand sound = label == null ? VideoWords.sound(heard) : null;
+                if (sound != null) { execute(heard, sound, guesses, apps, fromBrain); return; } // "mute this video", and the app has no button for it
+                if (label == null) { // "full screen": the video had hidden its buttons; "skip ad": that button comes after five seconds
+                    final int myTurn = s.turn; final List<AppMatcher.App> appsNow = apps;
+                    if (PlayerControls.later(s.main, c.target, myTurn, () -> { if (s.mode == WakeWordService.Mode.RESPONDING && myTurn == s.turn) execute(heard, c, guesses, appsNow, fromBrain); })) return;
+                    if (PlayerControls.noSkip(c.target, myTurn)) { s.remember(heard, "no Skip button on the screen"); s.say("Boss, I see no skip button.", s::endInteraction); return; }
+                }
                 // "Go to my profile", with no such button here: what is meant is for the AI. "Tap profile" looks for the button itself.
                 if (label == null && !fromBrain && aiReady() && !heard.toLowerCase(Locale.ROOT).matches(".*\\b(?:tap|click|press|touch|hit)\\b.*")) { s.remember(heard, "nothing called '" + c.target + "' on screen: asking the AI"); brain(heard, guesses, apps); return; }
                 s.remember(heard, label == null ? "nothing called '" + c.target + "' on screen; screen: " + WhatsAppSender.describeScreen() : "tapped " + label);
@@ -873,6 +883,9 @@ final class CommandRunner {
                     }
                 }
                 if (heard.isEmpty()) { s.remember(heard, "nothing understood"); s.say("Sorry Boss, I didn't catch that.", s::endInteraction); return; }
+                VoiceCommand here = fromBrain ? null : OnScreen.send(heard); // "send hi" in an open chat
+                if (here == null && !fromBrain) here = OnScreen.tap(heard, s.sessionListen); // "new chat", "go to the calls tab"
+                if (here != null) { execute(heard, here, guesses, apps, false); return; }
                 if (asHeard.askBrain) { brain(asHeard.target, java.util.Collections.singletonList(c.target), apps); return; }
                 if (fromBrain) { s.remember(heard, "not understood"); s.say("Sorry Boss, I didn't understand that.", s::endInteraction); return; }
                 brain(heard, guesses, apps);

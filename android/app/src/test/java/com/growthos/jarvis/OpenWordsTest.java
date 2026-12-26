@@ -34,6 +34,18 @@ public class OpenWordsTest {
         assertFalse(OpenWords.newMessage(null));
     }
 
+    /** "Open facebook.com in Chrome" searched the web for "open facebook.com". */
+    @Test public void visiting() {
+        for (String t : new String[] {"go to facebook.com", "open facebook.com in chrome", "visit facebook.com", "open facebook dot com", "open the website facebook.com", "Hey Jarvis, please go to facebook.com"}) {
+            VoiceCommand c = VoiceCommand.parse(t);
+            assertEquals(t, VoiceCommand.Type.OPEN_APP, c.type);
+            assertEquals(t, "https://facebook.com", OpenWords.url(c.target));
+        }
+        assertNull(OpenWords.command("open chrome"));
+        assertNull(OpenWords.command("search facebook.com"));
+        assertNull(OpenWords.command(null));
+    }
+
     @Test public void theCommandsReachIt() {
         VoiceCommand c = VoiceCommand.parse("open youtube.com");
         assertEquals(VoiceCommand.Type.OPEN_APP, c.type);

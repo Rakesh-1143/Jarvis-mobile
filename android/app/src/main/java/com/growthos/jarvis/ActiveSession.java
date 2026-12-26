@@ -69,8 +69,8 @@ final class ActiveSession {
         return Math.min(5000, 500L * (misses - 3));
     }
 
-    /** Words no rule knows go to the online AI: a sentence, or a shorter phrase that sounds like a request ("go previous"). */
-    static boolean forTheAi(String heard) { return worthAnswering(heard, false) || RequestWords.action(heard); }
+    /** Words no rule knows go to the online AI: a sentence, or a shorter phrase that sounds like a request ("go previous") or names a button on the screen ("new chat"). */
+    static boolean forTheAi(String heard) { return worthAnswering(heard, false) || RequestWords.action(heard) || OnScreen.tap(heard, true) != null; }
 
     /**
      * In conversation mode the mic also hears TV and other people. A short sentence that is not a known command

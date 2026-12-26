@@ -54,6 +54,8 @@ final class PlayWords {
         if (t == null || t.length() > 120) return null;
         String w = t.replace("you tube", "youtube");
         if (DONT.matcher(w).matches()) return DONT_PLAY.matcher(w).matches() ? new VoiceCommand(VoiceCommand.Type.MEDIA, "pause") : null;
+        VoiceCommand on = VideoWords.command(w);
+        if (on != null) return on;
         Matcher next = NEXT_ONE.matcher(w);
         if (next.matches()) return new VoiceCommand(VoiceCommand.Type.MEDIA, next.group(1).equals("next") ? "next" : "previous");
         for (int i = 0; i < FORMS.length; i++) {
