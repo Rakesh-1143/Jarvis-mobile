@@ -170,8 +170,10 @@ public class ScreenNumberWordsTest {
     @Test public void hooksAreWiredIn() throws Exception {
         String runner = src("CommandRunner.java"), agent = src("ScreenAgent.java"), numbers = src("TapNumbers.java"), grid = src("ScreenGrid.java");
         int tap = runner.indexOf("case TAP:");
-        int hook = runner.indexOf("TapChoice.handle(s, heard, c.target)", tap);
-        assertTrue("the TAP case asks which one before it taps or asks the AI", hook > tap && hook < runner.indexOf("WhatsAppSender.tap(c.target);\n                // \"Go to my profile\"", tap));
+        int hook = runner.indexOf("TapChoice.handle(s, heard, c.target)", tap), none = runner.indexOf("if (seen == null) {", tap), ai = runner.indexOf("on screen: asking the AI", tap);
+        assertTrue("the TAP case asks which one before it taps", hook > tap && hook < runner.indexOf("String label = WhatsAppSender.tap(c.target);", tap));
+        assertTrue("own words with no such button (\"mute this chat\") go to the AI at once, \"tap mute\" gets the numbers",
+                none > tap && ai > none && ai < hook && runner.substring(none, ai).contains("!heard.toLowerCase(Locale.ROOT).matches(\".*\\\\b(?:tap|click|press|touch|hit)\\\\b.*\")"));
         assertTrue("never for the AI's own taps", runner.contains("if (!fromBrain && TapChoice.handle("));
         int cmd = agent.indexOf("TapNumbers.command(heard, turn)");
         assertTrue("before show numbers (\"show grid\") and before the whole-screen swipe (\"swipe left on 7\")",

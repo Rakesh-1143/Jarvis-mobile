@@ -772,7 +772,7 @@ final class CommandRunner {
                 s.people.callSomeone(heard, FixLast.preferredName(s, c.target)); SpeakerAfterCall.armIf(s, s.main, heard); // "call amma on speaker"
                 return;
             case SEARCH: {
-                // "search X" alone searches inside the app on screen (WhatsApp, Instagram, Claude, YouTube, Google...).
+                // "search X" alone searches inside the app on screen (WhatsApp, Instagram, Claude, YouTube, Google...); on the home screen, or for a question, the web.
                 String onScreen = WhatsAppSender.foregroundApp();
                 final String fg = s.getPackageName().equals(onScreen) || onScreen != null && (WhatsAppSender.blocked(onScreen) || WhatsAppSender.payApp(onScreen)) ? null : onScreen; // never search inside a money app on screen
                 final List<String> g0 = guesses;
@@ -796,7 +796,7 @@ final class CommandRunner {
                 if (noApp) s.remember(heard, "app not found: " + c.target);
                 final String query = noApp ? c.message + " in " + c.target : c.message;
                 // Which app: the one named ("... on WhatsApp"), else the one on screen, else the web.
-                String pkg = app != null ? app.packageName : c.target.isEmpty() ? fg : null;
+                String pkg = app != null ? app.packageName : c.target.isEmpty() && !SearchPlace.web(heard) && !AgentPrivacy.home(s).equals(fg) ? fg : null;
                 String where = app != null ? app.label : pkg != null ? s.appLabel(pkg) : "Google";
                 if (VoiceCommand.wantsPlay(heard) && play(heard, c, pkg, query)) return;
                 Intent search = Searches.knownApp(pkg) || pkg == null ? Searches.intent(s, pkg, query) : null;
@@ -825,6 +825,7 @@ final class CommandRunner {
                     if ("searched".equals(result) || "asked".equals(result)) { s.endInteraction(); return; }
                     Intent std = Searches.intent(s, target, query);
                     if (std != null) { AppOpener.open(s, std); s.endInteraction(); return; }
+                    if (c.target.isEmpty() && GeminiClient.online(s)) { Searches.offerWeb(s, heard, query, where); return; } // no app was named
                     s.say("Boss, I couldn't find the search in " + where + ".", s::endInteraction);
                 });
                 if (pkg.equals(fg)) { s.say("Searching " + query + " in " + where + ".", inApp); return; }
@@ -954,6 +955,8 @@ final class CommandRunner {
                 for (String[] x : r.actions) {
                     VoiceCommand bc = VoiceCommand.fromBrain(x[0], x[1], x[2]);
                     if (bc == null) { s.remember(heard, "brain gave invalid step " + x[0] + " " + x[1]); invalid++; continue; }
+                    VoiceCommand last = steps.isEmpty() ? null : steps.get(steps.size() - 1); // "open YouTube", then a search with no app named: there, not on the web
+                    if (last != null && last.type == VoiceCommand.Type.OPEN_APP && bc.type == VoiceCommand.Type.SEARCH && bc.target.isEmpty()) bc = VoiceCommand.search(last.target, bc.message);
                     steps.add(bc);
                 }
                 // It chose something Jarvis has no action for: the screen agent looks at the screen and does it there.
