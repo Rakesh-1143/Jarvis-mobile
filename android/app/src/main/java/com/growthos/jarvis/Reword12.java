@@ -55,6 +55,8 @@ final class Reword12 {
 
     /** Whole sentences read as something else before, so these win over the first reading. */
     private static final String[][] SURE = {
+            // "Click a photo of me" is a photo in India, not a button called "a photo of me".
+            {"^(?:click|take|capture|snap)\\s+(?:an?|one|our|my)\\s+(?:nice\\s+|good\\s+|quick\\s+)?(photo|picture|pic|selfie)(?:\\s+(?:of|with)\\s+(?:me|us|this|that|it|him|her|them|(?:my|the|this)\\s+[a-z]+))?$", "take a $1"},
             {"^send\\s+(?:a\\s+)?(?:whatsapp\\s+)?(?:message|msg|whatsapp)\\s+to\\s+([a-z]{2,}(?:\\s(?!saying\\b|that\\b|telling\\b)[a-z]+)?)\\s+(good (?:morning|night|afternoon|evening)|happy [a-z ]+|merry christmas|congratulations|congrats|thank you)$", "message $1 saying $2"},
             {"^" + TO + "(?:na|naa|my|meri|mera|apni)\\s+location\\s+" + SEND + "$", "send my location to $1"},
             {"^" + TO + "sms\\s+(?:" + SEND + "|" + DO + ")\\s+(?:ki\\s+|ani\\s+)?(.+?)(?:\\s+ani)?$", "send an sms to $1 saying $2"},
