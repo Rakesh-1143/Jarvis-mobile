@@ -22,8 +22,9 @@ import java.util.List;
  * "Hey Jarvis" on real sound, not typed words: the app's own wake-word engine (WakeWordEngine, fed 80 ms chunks as the
  * always-on listener feeds it) hears synthetic clips from assets/hearing (made by scripts/make-hearing-clips.sh with
  * espeak-ng; see the README there). Clips that say "hey Jarvis" must mostly wake it, clean and with noise mixed in at
- * 20, 10 and 5 dB; noise alone and speech without the name must not. A computer voice may score lower than a person,
- * so the bars are loose; every count goes to the test log ("jarvis-perf" lines and logcat tag JarvisWakeAudio).
+ * 20, 10 and 5 dB; noise alone and speech without the name (clean or in noise) must not. A computer voice may
+ * score lower than a person, so the bars leave room; every count goes to the test log ("jarvis-perf" lines and logcat
+ * tag JarvisWakeAudio).
  */
 @RunWith(AndroidJUnit4.class)
 public class WakeWordOnAudioTest {
@@ -115,12 +116,14 @@ public class WakeWordOnAudioTest {
             report("wake_false_on_speech_snr10", speechNoisyFalse);
             report("wake_speech_total", speech.size());
 
-            // Loose bars: a computer voice is not a person.
-            assertTrue("\"hey Jarvis\" heard in only " + clean + " of " + wake.size() + " clean clips", clean * 2 >= wake.size());
-            assertTrue("at 20 dB only " + noisy[0] + " of " + perSnr, noisy[0] * 2 >= perSnr);
-            assertTrue("at 10 dB only " + noisy[1] + " of " + perSnr, noisy[1] * 4 >= perSnr);
+            // A computer voice is not a person, so the bars leave room (Dec 26 with CloseLook: 8/8, 31, 29 and 17 of 32).
+            assertTrue("\"hey Jarvis\" heard in only " + clean + " of " + wake.size() + " clean clips", clean * 8 >= wake.size() * 7);
+            assertTrue("at 20 dB only " + noisy[0] + " of " + perSnr, noisy[0] * 8 >= perSnr * 7);
+            assertTrue("at 10 dB only " + noisy[1] + " of " + perSnr, noisy[1] * 8 >= perSnr * 7);
+            assertTrue("at 5 dB only " + noisy[2] + " of " + perSnr, noisy[2] * 8 >= perSnr * 3);
             assertEquals("woke on noise alone", 0, noiseFalse + longFalse);
             assertEquals("woke on speech without the name", 0, speechFalse);
+            assertEquals("woke on speech without the name in noise", 0, speechNoisyFalse);
         }
     }
 }

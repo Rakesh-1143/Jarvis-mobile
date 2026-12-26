@@ -65,6 +65,13 @@ public final class WakeWordEngine implements AutoCloseable {
      * listening would have seen. Only quiet stretches that no decision ever looks at are saved.
      */
     private float background = -1f;
+    /** The previous chunk's own score (0 while warming up or skipped), for {@link CloseLook}. */
+    private float lastScore;
+    /** Features at the in-between 10 ms steps, by absolute mel index; a close look on the next chunk reuses most of them. */
+    private final java.util.LinkedHashMap<Long, float[]> between = new java.util.LinkedHashMap<Long, float[]>() {
+        @Override protected boolean removeEldestEntry(java.util.Map.Entry<Long, float[]> e) { return size() > CloseLook.STEPS * (FEATURE_WINDOW + 2); }
+    };
+    private long closeLooks;
     private long melNanos, embNanos, wakeNanos, backfills;
 
     /** Mel, embedding and wake-model time (ns) and the number of late (backfilled) embeddings since the last call. */
@@ -121,6 +128,8 @@ public final class WakeWordEngine implements AutoCloseable {
     public void reset() throws OrtException {
         rawFilled = 0;
         quietChunks = 0;
+        lastScore = 0f;
+        between.clear();
         java.util.Arrays.fill(melRing, null);
         melTotal = 0;
         features.clear();
@@ -171,6 +180,7 @@ public final class WakeWordEngine implements AutoCloseable {
             skippedChunks++;
             predictions++;
             lastSkipped = true;
+            lastScore = 0f;
             return 0f;
         }
 
@@ -180,9 +190,52 @@ public final class WakeWordEngine implements AutoCloseable {
         lastSkipped = false;
         embNanos += System.nanoTime() - t1;
 
-        float score = predict();
-        return predictions++ < WARMUP_PREDICTIONS ? 0f : score;
+        float score = predict(lastWindow());
+        if (predictions++ < WARMUP_PREDICTIONS) { lastScore = 0f; return 0f; }
+        float previous = lastScore;
+        lastScore = score;
+        // Live listening only (training wants just the features): look at the 10 ms steps a near miss may hide in.
+        if (skipSilence && CloseLook.wanted(score, previous)) { closeLooks++; return CloseLook.score(previous, scoresBetween(), score); }
+        return score;
     }
+
+    /**
+     * Wake scores at the {@link CloseLook#STEPS} mel frames between the previous chunk's end and this one's, oldest
+     * first. Each needs the 16 feature rows at its own offset; a row that would start before the sound began (just after
+     * reset) uses the next older chunk's row, as the start-up rows do.
+     */
+    private float[] scoresBetween() throws OrtException {
+        ensureReal(FEATURE_WINDOW + 1);
+        Slot[] last = new Slot[FEATURE_WINDOW + 1]; // last[0] = newest
+        java.util.Iterator<Slot> it = features.descendingIterator();
+        for (int j = 0; j < last.length; j++) last[j] = it.next();
+        float[] out = new float[CloseLook.STEPS];
+        float[] in = new float[FEATURE_WINDOW * FEATURES];
+        for (int k = 0; k < CloseLook.STEPS; k++) {
+            int back = CloseLook.STEPS - k; // mel frames before each chunk's end: 7 (oldest step) .. 1
+            for (int j = 0; j < FEATURE_WINDOW; j++) {
+                long at = last[j].melEnd - back;
+                float[] f = melKept(at) ? betweenAt(at) : last[j + 1].f;
+                System.arraycopy(f, 0, in, (FEATURE_WINDOW - 1 - j) * FEATURES, FEATURES);
+            }
+            out[k] = predict(in);
+        }
+        return out;
+    }
+
+    private float[] betweenAt(long melEnd) throws OrtException {
+        float[] f = between.get(melEnd);
+        if (f == null) {
+            long t = System.nanoTime();
+            f = embeddingAt(melEnd);
+            embNanos += System.nanoTime() - t;
+            between.put(melEnd, f);
+        }
+        return f;
+    }
+
+    /** How many close looks ({@link CloseLook}) were made since the last call (for the log). */
+    public long takeCloseLooks() { long n = closeLooks; closeLooks = 0; return n; }
 
     /** Mel frames of the first {@code count} samples. Reads the output as one flat buffer instead of nested Java arrays. */
     private float[][] melspectrogram(float[] samples, int count) throws OrtException {
@@ -238,8 +291,7 @@ public final class WakeWordEngine implements AutoCloseable {
         }
     }
 
-    private float predict() throws OrtException {
-        float[] in = lastWindow();
+    private float predict(float[] in) throws OrtException {
         long t0 = System.nanoTime();
         try (OnnxTensor t = OnnxTensor.createTensor(env, FloatBuffer.wrap(in), new long[]{1, FEATURE_WINDOW, FEATURES});
              OrtSession.Result r = wake.run(Collections.singletonMap(wakeIn, t))) {
