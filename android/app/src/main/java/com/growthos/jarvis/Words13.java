@@ -111,6 +111,24 @@ final class Words13 {
     };
 
     static final String[][] SAID = {
+            // Everyday words that waited for the online AI (26 Dec 2026).
+            {"^(?:(kal|aaj)\\s+)?(subah|savere|dopahar|shaam|sham|raat)\\s+(\\d{1,2}(?:[: ]\\d{2})?)\\s+(?:ka\\s+|ke liye\\s+)?alarm(?:\\s+(?:lagao|laga do|" + DO + "))?$", "$1 $2 $3 baje alarm"},
+            {"^(?:(repu|ee roju)\\s+)?(udayam|saayantram|sayantram|ratri|raatri)\\s+(\\d{1,2}(?:[: ]\\d{2})?)\\s+alarm(?:\\s+(?:pettu|" + DO + "))?$", "$1 $2 $3 ki alarm"},
+            {"^(?:(repu|ee roju)\\s+)?(?:poddunna|poddunne|poddhunna|podduna)\\s+(\\d{1,2}(?:[: ]\\d{2})?)\\s+(?:(?:ki|ku|gantalaku)\\s+)?alarm(?:\\s+(?:pettu|" + DO + "))?$", "$1 udayam $2 ki alarm"},
+            {"^cut\\s+(?:the\\s+|this\\s+)?(?:phone|line)$", "end the call"},
+            {"^(?:keep|put|set|make)\\s+(?:(?:it|the phone|my phone|phone)\\s+(?:in\\s+|on\\s+|to\\s+)?silent(?:\\s+mode)?|(?:in\\s+|on\\s+)?(?:the\\s+)?silent\\s+mode)$", "put the phone on silent"}, // "keep silent" alone is said to Jarvis
+            {"^(increase|reduce|decrease|lower)\\s+(?:the\\s+|my\\s+)?(?:(?:screen|display|phone)\\s+)?light$", "$1 the brightness"},
+            {"^(?:time\\s+what(?:\\s+(?:is it|now))?|kitna\\s+time\\s+(?:hua|ho gaya|hai)(?:\\s+hai)?)$", "what time is it"},
+            {"^how\\s+much\\s+charging\\s+(?:is\\s+(?:there|left)|left|do i have)$", "battery level"},
+            {"^(?:kindaki|kindiki)(?:\\s+(?:jaru|jarupu))?$", "scroll down"},
+            {"^paiki(?:\\s+(?:jaru|jarupu))?$", "scroll up"},
+            {"^lock\\s+" + DO + "$", "lock the phone"},
+            {"^(?:(?:barish|baarish|rain)\\s+(?:aayega|ayega|aayegi|ayegi|hoga|padega|padegi)(?:\\s+kya)?|kya\\s+(?:barish|baarish|rain)\\s+(?:hogi|hoga|aayegi|ayegi|padegi))$", "will it rain today"},
+            {"^(?:vaartalu|vartalu|vaarthalu|varthalu)\\s+(?:cheppu|cheppandi|chaduvu|vinipinchu|pettu)$", "read the news"},
+            {"^([a-z]+)\\s+(?:ka|ki)\\s+score(?:\\s+(?:kya hai|kitna hai|batao|bolo|cheppu|entha))?$", "$1 score"},
+            {"^([a-z]+(?:\\s[a-z]+)?)\\s+(?:ela|yela)\\s+vellali$", "how to go to $1"},
+            {"^(?:raasuko|rasuko|raasko|rasko|note chesuko)\\s+(.+)$", "note $1"},
+            {"^recharge\\s+" + DO + "$", "recharge my phone"},
             {"^([a-z]+(?:\\s[a-z]+)?)\\s+(?:jaana hai|jana hai|vellali)\\s+(?:rasta|raasta|route|daari|dari)\\s+(?:batao|bata do|dikhao|cheppu|chupinchu)$", "navigate to $1"},
             {"^(\\d+)\\s+(?:ni|ko)\\s+(\\d+)\\s+(?:ki|tho|se)\\s+(?:divide|bhaag)\\s+" + DO + "$", "$1 divided by $2"},
             {"^(?:oka|ek|one)\\s+(dollar|euro|pound|dirham)\\s+(?:entha|enta|kitna|kitne)\\s+(?:rupayalu|rupees|rupaye|rupaya)(?:\\s+(?:hai|ka hai))?$", "1 $1 in rupees"},

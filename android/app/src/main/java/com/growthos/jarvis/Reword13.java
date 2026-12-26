@@ -39,7 +39,7 @@ final class Reword13 {
 
     /** Only the "don't", or a call that is not to be answered; "ravi ko kuch mat bhejo" was sent as "kuch mat". */
     private static final Pattern NOT_DONE = Pattern.compile("^(?:(?:reply|javabu|jawab) (?:" + MAT + "|" + KU + ")|mat (?:bhejo|bhejna|karo|karna)|pampaku|pampakandi|cheyyaku|vaddu pampaku|" + TO + "(?:kuch bhi|kuch|kuchh|emi|yemi|em) (?:" + MAT + "|" + KU + ")"
-            + "|(?:call|phone) (?:uthana mat|mat uthana|mat uthao|uthao mat|ethaku|ettaku|lift cheyyaku|teeyaku)|(?:don't|dont|do not) (?:answer|pick up|lift|attend)(?: (?:it|the call|the phone|this call|call|phone))?)$");
+            + "|(?:call|phone) (?:uthana mat|mat uthana|mat uthao|uthao mat|ethaku|ettaku|lift cheyyaku|teeyaku)|(?:don't|dont|do not) (?:answer|pick(?: up)?|lift|attend|take)(?: (?:it|the call|the phone|this call|call|phone))?)$");
 
     /** "wifi band mat karo", "amma ki call cheyyaku", "don't open youtube": nothing is to be done. */
     static boolean negative(String t) { return NOT_DONE.matcher(t).matches() || t.matches("(?:cancel|cancel cancel) (?:chey|cheyyi|karo|kar do)|[a-z0-9 ]+ (?:chey|cheyyi|cheyi|pettu|pampu|veyyi|karo|kar do|bhejo) (?:vaddu|oddu|nahi rehne do|rehne do)") || NEGATIVE.matcher(t).matches() && !TELLS.matcher(t).matches(); }
