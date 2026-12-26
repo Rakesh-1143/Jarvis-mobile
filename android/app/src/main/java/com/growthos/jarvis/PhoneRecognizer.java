@@ -211,6 +211,7 @@ final class PhoneRecognizer {
         i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
         i.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, s.getPackageName());
         silence(i);
+        if (!s.secretListen && !quiet) NearCommand.bias(s, i); // API 33+: expect known commands, app and contact names
         listen = SpeechRoute.start(s, i, delegate, s.secretListen ? SpeechRoute.For.SECRET : quiet ? SpeechRoute.For.FOLLOW_UP : attempt > 0 ? SpeechRoute.For.AGAIN : SpeechRoute.For.COMMAND);
         try { s.recognizer.startListening(i); }
         catch (Exception e) { tryNext.run(); return; }
