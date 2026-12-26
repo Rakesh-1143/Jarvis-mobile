@@ -110,6 +110,8 @@ final class NearCommand {
     /** Kinds of command that only look, or change something the owner can change straight back: these may run at once. */
     static boolean runsAlone(String phrase, VoiceCommand c) {
         if (c == null || AgentRules.sensitive(phrase)) return false;
+        // Airplane mode, mobile data, hotspot and location cut the phone off or change what it shares: a guess only asks.
+        if (c.type == VoiceCommand.Type.TOGGLE && phrase.matches(".*\\b(?:airplane|aeroplane|flight|mobile data|data|hotspot|location|gps)\\b.*")) return false;
         switch (c.type) {
             case TIME: case DATE: case BATTERY: case TORCH: case VOLUME: case TOGGLE: case DND: case SCROLL: case BACK: case HOME: case RECENTS:
             case MEDIA: case SCREENSHOT: case LOCK: case READ_SCREEN: case READ_NOTIFICATIONS: case NOTIFICATIONS: case BRIGHTNESS: case RINGER:

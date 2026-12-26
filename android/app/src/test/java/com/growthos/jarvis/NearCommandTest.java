@@ -187,7 +187,8 @@ public class NearCommandTest {
         for (CommandCatalog.Entry e : CommandCatalog.fixed()) {
             VoiceCommand c = VoiceCommand.parse(e.phrase);
             assertFalse(e.phrase, c.type == VoiceCommand.Type.UNKNOWN);
-            assertTrue(e.phrase + " is a harmless command", NearCommand.runsAlone(e.phrase, c));
+            boolean cutsOff = e.phrase.matches(".*\\b(?:airplane|aeroplane|flight|mobile data|data|hotspot|location|gps)\\b.*"); // these ask first
+            assertTrue(e.phrase + " is a harmless command", cutsOff != NearCommand.runsAlone(e.phrase, c));
             assertTrue(e.phrase + " has two words or more", e.words.size() >= 2);
         }
     }
@@ -239,5 +240,12 @@ public class NearCommandTest {
         assertFalse("contact names are never read for hints", near.substring(near.indexOf("static void bias(")).contains("people.labels()"));
         String rec = new String(Files.readAllBytes(Paths.get("src/main/java/com/growthos/jarvis/PhoneRecognizer.java")), StandardCharsets.UTF_8);
         assertTrue(rec.contains("NearCommand.bias(s, i)"));
+    }
+
+    @Test public void aGuessNeverCutsThePhoneOffAlone() {
+        assertFalse(NearCommand.runsAlone("turn on airplane mode", VoiceCommand.parse("turn on airplane mode")));
+        assertFalse(NearCommand.runsAlone("turn off mobile data", VoiceCommand.parse("turn off mobile data")));
+        assertFalse(NearCommand.runsAlone("turn on hotspot", VoiceCommand.parse("turn on hotspot")));
+        assertTrue(NearCommand.runsAlone("turn on wifi", VoiceCommand.parse("turn on wifi")));
     }
 }
