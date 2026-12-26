@@ -542,6 +542,7 @@ final class CommandRunner {
                     }));
                     return;
                 }
+                if (!fromBrain && TapChoice.handle(s, heard, c.target)) return; // two or more on screen, or none: numbers to pick from, never an AI guess
                 String label = WhatsAppSender.tap(c.target);
                 // "Go to my profile", with no such button here: what is meant is for the AI. "Tap profile" looks for the button itself.
                 if (label == null && !fromBrain && aiReady() && !heard.toLowerCase(Locale.ROOT).matches(".*\\b(?:tap|click|press|touch|hit)\\b.*")) { s.remember(heard, "nothing called '" + c.target + "' on screen: asking the AI"); brain(heard, guesses, apps); return; }
