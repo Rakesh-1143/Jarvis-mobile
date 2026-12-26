@@ -457,7 +457,7 @@ public final class WakeWordService extends Service {
                 if (++chunks % MinuteStats.CHUNKS_PER_MINUTE == 0) { // about once a minute
                     prefs(this).edit().putFloat(KEY_CPU, cpuNanos / 1e6f / chunks).apply(); main.post(() -> retries = 0); // the mic works again: a later busy spell starts counting afresh
                     engineInfo = engine.backend + String.format(Locale.US, " · %.0f%% silence skipped", engine.skippedShare() * 100);
-                    Log.i(TAG, stats.line(engine.takeTimes(), engine.backgroundDb()));
+                    Log.i(TAG, stats.line(engine.takeTimes(), engine.backgroundDb()) + ", close looks " + engine.takeCloseLooks());
                     stats.reset();
                 }
                 long now = SystemClock.elapsedRealtime();
