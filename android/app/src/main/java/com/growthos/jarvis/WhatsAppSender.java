@@ -170,25 +170,25 @@ public final class WhatsAppSender extends AccessibilityService {
 
     static boolean running() { return instance != null; }
 
-    /** Scrolls the main list of the app on screen. */
+    /** Scrolls the main list of the app on screen; true doesn't mean that it moved ({@link ScrollMove#page} looks). */
     static boolean scroll(boolean down) {
         WhatsAppSender s = instance;
         if (s == null) return false;
         AccessibilityNodeInfo root = s.appRoot();
         if (root == null) return false;
         AccessibilityNodeInfo list = biggestScrollable(root, 0);
-        if (list != null && list.performAction(down ? AccessibilityNodeInfo.ACTION_SCROLL_FORWARD : AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)) return true;
+        if (list != null && !ScrollMove.needsSwipe(root, list) && list.performAction(down ? AccessibilityNodeInfo.ACTION_SCROLL_FORWARD : AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)) return true;
         // Fallback: a finger swipe in the middle of the screen.
         Rect r = new Rect();
         root.getBoundsInScreen(r);
-        Path p = new Path();
-        float x = r.centerX(), top = r.top + r.height() * 0.3f, bottom = r.top + r.height() * 0.75f;
-        p.moveTo(x, down ? bottom : top);
-        p.lineTo(x, down ? top : bottom);
-        return s.dispatchGesture(new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(p, 0, 300)).build(), null, null);
+        int[] y = ScrollMove.finger(r.top, r.bottom, new ArrayList<>(), down, false);
+        return ScrollMove.swipe(s, r.centerX(), y[0], y[1], 300);
     }
 
-    private static final Pattern VIDEO = Pattern.compile("(?is).*(play video|\\d[\\d.,]*\\s*[kmb]?\\s+views|\\d+\\s+(?:seconds?|minutes?|hours?)\\b.*go to channel).*");
+    private static final Pattern VIDEO = Pattern.compile("(?is).*(play video|\\d[\\d.,]*\\s*(?:[kmb]|lakhs?|crores?|thousand|million|billion)?\\s+views|\\d+\\s+(?:seconds?|minutes?|hours?)\\b.*go to channel).*");
+
+    /** An advert among the results: never "the first video". */
+    private static final Pattern AD = Pattern.compile("(?i)\\bsponsored\\b|^\\s*ad\\s*(?:[-·:]|$)");
 
     /** Taps the n-th video (1 = top) visible in YouTube. */
     static String playVideo(int n) {
@@ -228,7 +228,7 @@ public final class WhatsAppSender extends AccessibilityService {
     private static void collectVideos(AccessibilityNodeInfo n, List<AccessibilityNodeInfo> out, int depth) {
         if (n == null || depth > 40) return;
         CharSequence d = n.getContentDescription();
-        if (d != null && n.isVisibleToUser() && VIDEO.matcher(d).matches()) {
+        if (d != null && n.isVisibleToUser() && VIDEO.matcher(d).matches() && !AD.matcher(d).find()) {
             Rect r = new Rect(); n.getBoundsInScreen(r);
             if (r.height() > 80) { out.add(n); return; }
         }
@@ -677,34 +677,6 @@ public final class WhatsAppSender extends AccessibilityService {
         if (list != null) return list.performAction(down ? AccessibilityNodeInfo.ACTION_SCROLL_FORWARD : AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD);
         return scroll(down);
     }
-
-
-
-
-
-
-
-
-
-    // ---------- the screen like a person: tap anywhere, zoom, copy what is shown, enter, keyboard, screenshots ----------
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
     // ---------- "clear all apps": the recent apps screen ----------
 

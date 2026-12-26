@@ -357,6 +357,9 @@ final class Learning {
 
     static synchronized void miss(Context c, String heard) { load(c).miss(heard); save(c); }
 
+    /** The sentences that weren't understood ("clear history"); learned names, jobs and corrections stay. */
+    static synchronized void forgetMisses(Context c) { load(c).misses.clear(); save(c); }
+
     static synchronized String speak(Context c) { return speak(load(c)); }
 
     static synchronized void doubt(Context c, String when, String what) { if (load(c).doubt(when, what)) save(c); }

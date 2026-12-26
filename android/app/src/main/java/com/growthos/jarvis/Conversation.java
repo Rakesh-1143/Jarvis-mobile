@@ -61,7 +61,7 @@ final class Conversation {
         boolean meant = !s.softWake || s.sessionListen || s.softWakeHadName; // not an unsure wake that may be the TV
         // Conversation mode also hears the TV: talk that is no command is never noted as the request a correction fixes,
         // and only a lesson for exactly these words may answer it (no "should I use your lesson?" over the room).
-        boolean background = s.sessionListen && !text.isEmpty() && VoiceCommand.parse(text).type == VoiceCommand.Type.UNKNOWN && !ActiveSession.worthAnswering(text, false);
+        boolean background = s.sessionListen && !text.isEmpty() && VoiceCommand.parse(text).type == VoiceCommand.Type.UNKNOWN && !ActiveSession.forTheAi(text);
         // "Write a Python program for ...", and with code on screen "make the button blue", "undo", "copy it" (CodeTalk).
         if (!text.isEmpty() && meant && CodeTalk.handle(s, text)) return;
         if (!text.isEmpty() && meant && s.lessons.command(text, guesses, background)) { s.session.touch(SystemClock.elapsedRealtime()); return; }
@@ -274,9 +274,10 @@ final class Conversation {
             s.endInteraction();
             return;
         }
-        // Conversation mode also hears the TV and other people: a short sentence that is no command is ignored.
+        // Conversation mode also hears the TV and other people: a short sentence that is no command and no request is ignored.
         // A bare "good night" there is most likely people saying it to each other (not "good night jarvis").
-        if (s.sessionListen && (c.type == VoiceCommand.Type.UNKNOWN && !ActiveSession.worthAnswering(text, false) || Daily12.overheard(c, text))) {
+        // With a video playing out loud, only what sounds like a request or a question goes to the AI: the rest is the video.
+        if (s.sessionListen && (c.type == VoiceCommand.Type.UNKNOWN && (!ActiveSession.forTheAi(text) || s.sound.loud() && !RequestWords.request(text)) || Daily12.overheard(c, text))) {
             s.remember(text, "ignored in conversation mode (not a command)");
             s.pending.clear();
             s.endInteraction();
@@ -418,10 +419,13 @@ final class Conversation {
         s.commands.execute(text, c, java.util.Collections.singletonList(text), null, true);
     }
 
-    /** A quiet listen heard nothing: end silently (conversation mode then listens again, slower after many misses). */
+    /** When the quiet listen of conversation mode began, and the command that got its "go on" beep. */
+    private long listeningSince, beepedFor;
+
+    /** A quiet listen heard nothing: end silently (conversation mode then listens again, slower when it keeps failing at once). */
     void quietMiss() {
         s.followUps = 0;
-        if (s.sessionListen) s.nextSessionDelay = s.session.missed();
+        if (s.sessionListen) s.nextSessionDelay = s.session.missed(SystemClock.elapsedRealtime() - listeningSince);
         s.endInteraction();
     }
 
@@ -435,6 +439,13 @@ final class Conversation {
         if (!ListenPolicy.micHears(s.audioMode(), WhatsAppSender.running()) || s.phoneLocked()) { s.session.end(); return false; }
         long pausedFor = WakeWordService.prefs(s).getLong(WakeWordService.KEY_PAUSED_UNTIL, 0) - System.currentTimeMillis();
         if (pausedFor > 0) { s.session.end(); return false; }
+        // A video or music out loud drowns the next command, and its own talk can be taken for one. So for a short while it is
+        // lowered, and after that "Hey Jarvis" is needed again: the wake word is heard over it better than a sentence is.
+        boolean loud = s.sound.loud();
+        if (loud && s.session.quietFor(now) > ActiveSession.LOUD_MS) { s.remember("", "a video or music is playing: say \"Hey Jarvis\" for the next command"); s.session.end(); return false; }
+        s.sound.duck(loud && !aboutSound(s.lastStep, s.lastActionHeard));
+        boolean cue = goOn(s.lastStep) && s.lastActionAt != beepedFor && s.lastActionAt > s.speech.endedAt; // done without a word: a beep says "go on"
+        if (cue) beepedFor = s.lastActionAt;
         s.refreshVoiceSettings(); // voice ID, noisy place mode or interrupting may have changed in setup since "Hey Jarvis"
         Speed.warmUp(s); // a follow-up after minutes of local-only commands: the AI's connection reopens while the owner talks
         if (!ListenPolicy.conversationWithoutWake(s.owner != null, s.fastOn)) { s.remember("", "voice ID on without fast listening: say \"Hey Jarvis\" for each command"); s.session.end(); return false; }
@@ -454,6 +465,8 @@ final class Conversation {
         s.main.postDelayed(() -> {
             if (myTurn != s.turn || s.mode != WakeWordService.Mode.RESPONDING || s.stopping) return;
             if (!s.session.active(SystemClock.elapsedRealtime())) { s.endInteraction(); return; }
+            listeningSince = SystemClock.elapsedRealtime();
+            if (cue) s.ears.beep();
             s.listen(r -> {
                 if (r.isEmpty() || r.get(0) == null || r.get(0).trim().isEmpty()) { quietMiss(); return; }
                 handleCommand(r);
@@ -461,6 +474,15 @@ final class Conversation {
         }, delay);
         return true;
     }
+
+    /** Commands about the sound itself: it isn't lowered right after them, or "play a song" and "volume up" would seem not to work. */
+    static boolean aboutSound(VoiceCommand.Type t, String heard) {
+        if (t == VoiceCommand.Type.SEARCH) return heard != null && VoiceCommand.wantsPlay(heard);
+        return t == VoiceCommand.Type.MEDIA || t == VoiceCommand.Type.PLAY_ITEM || t == VoiceCommand.Type.VOLUME || t == VoiceCommand.Type.VOLUME_SET || t == VoiceCommand.Type.STREAM_VOLUME;
+    }
+
+    /** Jobs on the screen that people ask for again and again ("scroll down", "scroll down"). */
+    static boolean goOn(VoiceCommand.Type t) { return t == VoiceCommand.Type.SCROLL || t == VoiceCommand.Type.TAP || t == VoiceCommand.Type.BACK || t == VoiceCommand.Type.SCREEN_CMD; }
 
     /** Runs the next queued step, if any. Returns true if one was started. */
     boolean runPending() {

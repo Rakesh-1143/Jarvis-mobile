@@ -20,7 +20,13 @@ import java.util.List;
 final class PhoneRecognizer {
     private final WakeWordService s;
 
+    /** The listen that is running, or the last one. */
+    private SpeechRoute.Listen listen;
+
     PhoneRecognizer(WakeWordService s) { this.s = s; }
+
+    /** The recognizer listened, but gave no answer at all in the time it has. */
+    void noAnswer() { if (listen != null) SpeechRoute.nothing(s, listen, true, "no answer"); }
 
     void startRecognizer(java.util.function.Consumer<List<String>> handler, int attempt, boolean quiet) { startRecognizer(handler, attempt, quiet, s.secretListen && offlineOnly(s) ? OFFLINE_ONLY : 0); }
 
@@ -91,6 +97,7 @@ final class PhoneRecognizer {
                     s.remember("", "empty final result, using the partial words");
                     r = new ArrayList<>(); r.add(partial[0]);
                 }
+                if (r.isEmpty()) SpeechRoute.nothing(s, listen, began[0], "empty result"); else SpeechRoute.words(s, listen, r.get(0));
                 if (r != null && !r.isEmpty() && r.get(0) != null) { VoiceBus.heard(VoiceUnlockFlow.shown(s, r.get(0))); VoiceBus.state("Thinking"); }
                 handler.accept(r == null ? new ArrayList<>() : r);
             }
@@ -102,6 +109,7 @@ final class PhoneRecognizer {
                     String words = partial[0];
                     s.ears.releaseRecognizer();
                     s.remember("", "speech miss " + e + " but partial words heard, using them");
+                    SpeechRoute.words(s, listen, words);
                     ArrayList<String> r = new ArrayList<>(); r.add(words);
                     VoiceBus.heard(VoiceUnlockFlow.shown(s, words)); VoiceBus.state("Thinking");
                     handler.accept(r);
@@ -115,20 +123,29 @@ final class PhoneRecognizer {
                     return;
                 }
                 s.ears.releaseRecognizer();
+                SpeechRoute.nothing(s, listen, e == SpeechRecognizer.ERROR_NO_MATCH || miss && began[0] || noLanguage(e), "error " + e);
+                // No connection to Google's online engine: the one on the phone hears this command (again, when it was already said).
+                if (ListenRecovery.offline(e) && SpeechRoute.noNetwork(listen) && s.mode == WakeWordService.Mode.RESPONDING && myTurn == s.turn && !s.stopping) {
+                    s.remember("", "online speech engine: " + speechError(e) + ", using the one on the phone");
+                    if (began[0] && !quiet) s.say("Sorry Boss, please say that again.", () -> s.listen(handler, attempt, false));
+                    else startRecognizer(handler, attempt, quiet);
+                    return;
+                }
                 if (ListenRecovery.offline(e) && s.mode == WakeWordService.Mode.RESPONDING && myTurn == s.turn && !s.stopping
                         && s.ears.fastTakesOver(EarsChoice.Failure.NO_INTERNET, handler, attempt, quiet)) return;
                 // A quiet (conversation-mode) listen never speaks: background noise or a dropped network must not make
                 // Jarvis talk over the room again and again. No internet ends conversation mode instead of retrying.
                 if (quiet) {
                     boolean offline = ListenRecovery.offline(e);
-                    s.remember("", "quiet listen: speech " + (miss ? "miss " : "error ") + e + (offline ? ", conversation mode ended" : ""));
+                    s.remember("", "quiet listen (" + listen.engine() + "): speech " + (miss ? "miss " : "error ") + e + " after " + (SystemClock.elapsedRealtime() - startedAt) + " ms" + (began[0] ? " (heard a voice)" : "")
+                            + (s.sound.loud() ? ", sound playing" : "") + (offline ? ", conversation mode ended" : ""));
                     if (offline) s.session.end();
                     s.talk.quietMiss();
                     return;
                 }
                 if (miss && attempt < 2) {
                     long ms = SystemClock.elapsedRealtime() - startedAt;
-                    s.remember("", "speech miss " + e + " after " + ms + " ms" + (began[0] ? " (heard voice)" : "") + ", listening again");
+                    s.remember("", "speech miss " + e + " (" + listen.engine() + ") after " + ms + " ms" + (began[0] ? " (heard voice)" : "") + ", listening again");
                     if (began[0]) s.say("Sorry Boss, please say that again.", () -> s.listen(handler, attempt + 1, quiet));
                     else { final int myTurn = s.turn; s.main.postDelayed(() -> { if (s.mode == WakeWordService.Mode.RESPONDING && myTurn == s.turn && s.recognizer == null && !s.stopping) startRecognizer(handler, attempt + 1, quiet); }, 400); }
                     return;
@@ -194,10 +211,7 @@ final class PhoneRecognizer {
         i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
         i.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, s.getPackageName());
         silence(i);
-        // Prefer the phone's own (offline) engine. On a moto g31 Google's online result came back empty ("0 hypothesis")
-        // for most commands while the offline engine had heard them ("1 hyp"), so the command was lost. It is also
-        // faster, and keeps the spoken password on the phone. Without an offline language pack Google still goes online.
-        i.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true);
+        listen = SpeechRoute.start(s, i, delegate, s.secretListen);
         try { s.recognizer.startListening(i); }
         catch (Exception e) { tryNext.run(); return; }
         s.main.postDelayed(s.notReady, WakeWordService.READY_TIMEOUT_MS);
@@ -224,11 +238,14 @@ final class PhoneRecognizer {
     /** Silence after which the command may be complete. */
     static final int MAYBE_END_SILENCE_MS = 1000;
 
-    /** End-of-speech timing hints. Recognizers that don't support them ignore them. */
+    /** End-of-speech timing hints, as whole numbers: Google's engine takes a long for 0. Recognizers that don't support them ignore them. */
     static void silence(Intent i) {
-        i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, (long) END_SILENCE_MS);
-        i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, (long) MAYBE_END_SILENCE_MS);
+        i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, END_SILENCE_MS);
+        i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, MAYBE_END_SILENCE_MS);
     }
+
+    /** The engine has no language pack for our language: it can't hear anything. */
+    private static boolean noLanguage(int e) { return e == ListenRecovery.ERROR_LANGUAGE_NOT_SUPPORTED || e == ListenRecovery.ERROR_LANGUAGE_UNAVAILABLE; }
 
     /**
      * What Jarvis says when the phone's recognizer fails (fast listening is off whenever this recognizer runs), so each

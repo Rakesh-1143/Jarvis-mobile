@@ -207,7 +207,7 @@ final class AiVoice {
         }
         return "Saved keys: " + String.join(", ", names) + (other == null
                 ? " · say \"which model are you using\". Save another AI's key too, and it answers when this one fails."
-                : " · say \"switch to " + other.label + "\" to change. If a key fails, your question goes to your next saved key (Gemini first) and Jarvis tells you.");
+                : " · say \"switch to " + other.label + "\" to change. If a key is busy or fails, your question goes to your next saved key by itself (Gemini first).");
     }
 
     /** Plain reason for a key that failed. */
@@ -226,7 +226,7 @@ final class AiVoice {
         }
     }
 
-    /** Said when another key stands in; "check it in setup" only when the owner can do something about it. */
+    /** Said when another key stands in for one that needs the owner ("check it in setup"); a busy one is passed over silently. */
     static String fallbackWords(AiProvider failed, GeminiClient.Problem why, AiProvider used) {
         String using = " Using your " + used.label + " key for now.";
         switch (why) {
@@ -239,7 +239,7 @@ final class AiVoice {
     // ---- Said once: the key in use at the start, or a fallback ----
 
     private static String pending = "";
-    /** When it was last said that this key stands in for that one ("OPENROUTER GEMINI"). */
+    /** When it was last said that this key stands in for that one ("OPENROUTER GEMINI"), or is the only one ("only GROQ"). */
     private static final Map<String, Long> notedAt = new HashMap<>();
     static final long NOTE_AGAIN_MS = 10 * 60 * 1000L;
 
@@ -258,14 +258,27 @@ final class AiVoice {
 
     private static synchronized void note(String words, boolean replace) { if (replace || pending.isEmpty()) pending = words; }
 
-    /** Another saved key answered for the one in use (NextKey): said with the answer, at most every {@link #NOTE_AGAIN_MS}. */
+    /**
+     * Another saved key answered for the one in use (NextKey). Nothing is said about a limit, a busy or a slow service: that
+     * is what the other keys are for. A key the owner has to fix is told with the answer, at most every {@link #NOTE_AGAIN_MS}.
+     */
     static synchronized void standsIn(AiProvider inUse, GeminiClient.Problem why, AiProvider used) {
-        String change = inUse + " " + used;
+        if (!NextKey.passes(why) && now(inUse + " " + used)) note(fallbackWords(inUse, why, used), true);
+    }
+
+    /** Added now and then when the only saved key is at its limit; else "". */
+    static synchronized String addAnother(AiProvider only, GeminiClient.Problem why) {
+        if (why != GeminiClient.Problem.RATE_LIMIT && why != GeminiClient.Problem.DAILY_LIMIT || !now("only " + only)) return "";
+        return " Only " + (only == AiProvider.CUSTOM ? "one AI" : "your " + only.label) + " key is saved. Add another AI's key in Jarvis setup, and I'll switch to it by myself.";
+    }
+
+    /** True when this wasn't said in the last {@link #NOTE_AGAIN_MS}; it then counts as said. */
+    private static boolean now(String what) {
         long now = System.currentTimeMillis();
-        Long was = notedAt.get(change);
-        if (was != null && now - was <= NOTE_AGAIN_MS) return;
-        notedAt.put(change, now);
-        note(fallbackWords(inUse, why, used), true);
+        Long was = notedAt.get(what);
+        if (was != null && now - was <= NOTE_AGAIN_MS) return false;
+        notedAt.put(what, now);
+        return true;
     }
 
     /** Jarvis started listening: the key in use is named in the first reply. Off the main thread. */

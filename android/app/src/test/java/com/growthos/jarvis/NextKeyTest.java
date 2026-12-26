@@ -13,7 +13,7 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
-/** Several saved AI keys: when the one in use fails, the next saved one answers, quickly, and the owner is told. No network. */
+/** Several saved AI keys: when the one in use fails, the next saved one answers, quickly and without a word about it. No network. */
 public class NextKeyTest {
     private static final AiProvider ROUTER = AiProvider.OPENROUTER, GEMINI = AiProvider.GEMINI, CLAUDE = AiProvider.CLAUDE, GROQ = AiProvider.GROQ, OWN = AiProvider.CUSTOM;
 
@@ -22,11 +22,17 @@ public class NextKeyTest {
     /** What each service does: its words, or the problem it fails with; and how long that takes. */
     private final Map<AiProvider, Object> does = new EnumMap<>(AiProvider.class);
     private final Map<AiProvider, Long> takes = new EnumMap<>(AiProvider.class);
+    /** When a service's limit is over, for those that say so. */
+    private final Map<AiProvider, Long> clears = new EnumMap<>(AiProvider.class);
     private final List<AiProvider> asked = new ArrayList<>();
     private final List<Long> given = new ArrayList<>();
+    /** The waits for a limit: heard of by the caller, and really waited. */
+    private final List<Long> waited = new ArrayList<>(), paused = new ArrayList<>();
+    private final java.util.function.LongPredicate usualPause = NextKey.pause;
 
     @Before public void fresh() {
         NextKey.clock = () -> now;
+        NextKey.pause = ms -> { now += ms; paused.add(ms); return true; };
         NextKey.startOver();
         AiVoice.clearNote();
     }
@@ -34,6 +40,7 @@ public class NextKeyTest {
     @After public void leaveNothingBehind() {
         fresh();
         NextKey.clock = android.os.SystemClock::elapsedRealtime;
+        NextKey.pause = usualPause;
     }
 
     private void works(AiProvider p, String words, long ms) { does.put(p, words); takes.put(p, ms); }
@@ -43,9 +50,12 @@ public class NextKeyTest {
     private String ask(long budgetMs, AiProvider inUse, AiProvider... others) { return ask(budgetMs, false, inUse, others); }
 
     private String ask(long budgetMs, boolean search, AiProvider inUse, AiProvider... others) {
-        asked.clear(); given.clear();
-        return NextKey.ask(inUse, Arrays.asList(others), search, 20_000, budgetMs, () -> online, (p, readMs, budget) -> {
+        asked.clear(); given.clear(); waited.clear(); paused.clear();
+        return NextKey.ask(inUse, Arrays.asList(others), search, 20_000, budgetMs, () -> online, waited::add, (p, readMs, budget, alone) -> {
             asked.add(p); given.add(budget);
+            assertEquals("only a key that is alone waits for its own limit", others.length == 0, alone);
+            Long limit = clears.get(p);
+            if (!alone && limit != null) assertTrue(NextKey.goesOn(NextKey.NO_WAIT, limit - now));
             now += Math.min(takes.get(p), Math.min(readMs, budget));
             Object d = does.get(p);
             boolean slow = takes.get(p) > Math.min(readMs, budget);
@@ -237,18 +247,87 @@ public class NextKeyTest {
 
     // ---- What Jarvis says ----
 
-    @Test public void theOwnerIsToldOnceWhichKeyAnswers() {
-        fails(ROUTER, Problem.RATE_LIMIT, 300);
+    @Test public void aBusyKeyOrOneAtItsLimitIsPassedOverSilently() {
+        works(GEMINI, "Hi.", 300);
+        for (Problem why : Arrays.asList(Problem.RATE_LIMIT, Problem.DAILY_LIMIT, Problem.BUSY, Problem.TIMEOUT, Problem.EMPTY)) {
+            NextKey.startOver();
+            fails(GROQ, why, 300);
+            assertEquals("Hi.", ask(24_000, GROQ, GEMINI));
+            assertEquals(why.name(), "Hi.", AiVoice.withNote("Hi."));
+            NextKey.startOver();
+            assertTrue(stream(GROQ, GEMINI).equals("Hi."));
+            assertEquals("streamed: " + why, "Hi.", AiVoice.withNote("Hi."));
+        }
+        assertEquals("asked which AI is used, Jarvis still says it", " Groq isn't answering: it didn't answer, so your Gemini key answers for now.", AiVoice.standInWords(GROQ, GEMINI));
+    }
+
+    @Test public void aKeyTheOwnerHasToFixIsToldOnce() {
+        fails(ROUTER, Problem.NO_CREDIT, 300);
         works(GEMINI, "Hi.", 300);
         ask(24_000, ROUTER, GEMINI);
-        assertEquals("Boss, OpenRouter isn't answering: too many requests right now. Using your Gemini key for now. Hi.", AiVoice.withNote("Hi."));
+        assertEquals("Boss, your OpenRouter key isn't working: the account is out of credit. Using your Gemini key for now. Check the OpenRouter key in setup under AI service and key. Hi.", AiVoice.withNote("Hi."));
         ask(24_000, ROUTER, GEMINI);
         assertEquals("not with every answer", "Hi.", AiVoice.withNote("Hi."));
-        assertEquals(" OpenRouter isn't answering: too many requests right now, so your Gemini key answers for now.", AiVoice.standInWords(ROUTER, GEMINI));
-        assertTrue(AiVoice.savedLine(ROUTER, list(GEMINI, ROUTER)).startsWith("Saved keys: Gemini, OpenRouter (too many requests right now) · say \"switch to Gemini\""));
+        assertEquals(" OpenRouter isn't answering: the account is out of credit, so your Gemini key answers for now.", AiVoice.standInWords(ROUTER, GEMINI));
+        assertTrue(AiVoice.savedLine(ROUTER, list(GEMINI, ROUTER)).startsWith("Saved keys: Gemini, OpenRouter (the account is out of credit) · say \"switch to Gemini\""));
         NextKey.startOver();
         assertEquals("", AiVoice.standInWords(ROUTER, ROUTER));
         assertTrue("one key only", AiVoice.savedLine(ROUTER, list(ROUTER)).contains("Save another AI's key too"));
+    }
+
+    // ---- Every key busy or at its limit ----
+
+    @Test public void theKeyWhoseLimitClearsFirstIsWaitedFor() {
+        fails(GROQ, Problem.RATE_LIMIT, 200);
+        fails(GEMINI, Problem.RATE_LIMIT, 200);
+        fails(ROUTER, Problem.DAILY_LIMIT, 200);
+        long start = now;
+        clears.put(GROQ, start + 40_000);
+        clears.put(GEMINI, start + 7000);
+        NextKey.pause = ms -> { now += ms; paused.add(ms); works(GEMINI, "Hi.", 200); return true; };
+        assertEquals("Hi.", ask(24_000, GROQ, GEMINI, ROUTER));
+        assertEquals("nobody waited before every key was asked", list(GROQ, GEMINI, ROUTER, GEMINI), asked);
+        assertEquals(1, paused.size());
+        assertEquals("the caller hears of the wait", paused, waited);
+        assertTrue("it was back after 7 seconds: " + (now - start), now - start >= 7000 && now - start < 8000);
+        assertEquals("nothing is said about it", "Hi.", AiVoice.withNote("Hi."));
+    }
+
+    @Test public void nothingIsWaitedForLongerThanThereIsTime() {
+        fails(GROQ, Problem.RATE_LIMIT, 200);
+        fails(GEMINI, Problem.DAILY_LIMIT, 200);
+        clears.put(GROQ, now + 40_000);
+        assertNull(ask(24_000, GROQ, GEMINI));
+        assertEquals(list(GROQ, GEMINI), asked);
+        assertTrue(paused.isEmpty());
+        assertEquals("Boss, all your AI keys are busy or at their limit right now: Groq and Gemini. Please try again in a minute.", GeminiClient.problemText());
+    }
+
+    @Test public void aBusyServiceIsAskedAgainWhileThereIsTime() {
+        fails(GROQ, Problem.BUSY, 200);
+        fails(GEMINI, Problem.BAD_KEY, 200);
+        assertNull(ask(24_000, GROQ, GEMINI));
+        assertEquals("a refused key isn't asked twice", list(GROQ, GEMINI, GROQ, GROQ), asked);
+        assertEquals("a second and a half after it failed, then twice that", Arrays.asList(1300L, 3000L), paused);
+        assertEquals("a short pause isn't worth telling", Arrays.asList(3000L), waited);
+        assertEquals("Boss, I couldn't reach Groq right now. Your Gemini key didn't answer either.", GeminiClient.problemText());
+    }
+
+    @Test public void allLimitsUsedUpForToday() {
+        for (AiProvider p : list(GROQ, GEMINI, ROUTER)) fails(p, Problem.DAILY_LIMIT, 200);
+        assertNull(ask(24_000, GROQ, GEMINI, ROUTER));
+        assertEquals("Boss, today's limit is used up for all your AI keys: Groq, Gemini and OpenRouter. They answer again tomorrow.", GeminiClient.problemText());
+    }
+
+    @Test public void theOnlyKeyAtItsLimitAsksForAnotherOne() {
+        fails(GROQ, Problem.RATE_LIMIT, 200);
+        assertNull(ask(24_000, GROQ));
+        String said = "Boss, Groq has too many requests right now. Try again in a minute.";
+        assertEquals(said + " Only your Groq key is saved. Add another AI's key in Jarvis setup, and I'll switch to it by myself.", GeminiClient.problemText());
+        assertNull(ask(24_000, GROQ));
+        assertEquals("not every time", said, GeminiClient.problemText());
+        GeminiClient.lastProblem = Problem.OFFLINE;
+        assertEquals("the call after that never reached a key", "Boss, internet is unavailable.", GeminiClient.problemText());
     }
 
     @Test public void whenNothingAnswersTheKeyInUseIsNamedFirst() {

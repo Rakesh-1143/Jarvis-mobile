@@ -126,7 +126,7 @@ public final class VoiceCommand {
     private static final Pattern THANKS = Pattern.compile("^(?:ok(?:ay)?\\s+|no\\s+)?(?:thank you|thanks|thank u|thanks a lot|thank you so much|that's all|thats all|that's it|thats it|dhanyavadalu|nothing else)(?:\\s+(?:jarvis|kalki|boss|buddy|so much|very much|a lot|for now))*$");
     private static final Pattern CANCEL = Pattern.compile("^(?:cancel|nothing|never mind|nevermind|no|stop)$");
 
-    public static VoiceCommand parse(String text) { return Reword12.fix(text, parse(text, true)); }
+    public static VoiceCommand parse(String text) { return ScrollWords.orOther(text, Reword12.fix(text, parse(text, true))); }
 
     /** The sentence as a command for right now: "after 10 minutes" is not looked for (used inside {@link ScheduledMessages}). */
     static VoiceCommand parseNow(String text) { return parse(text, false); }
@@ -144,9 +144,9 @@ public final class VoiceCommand {
         // "louder please", "what's the time right now", "call nanna for me": the ending adds nothing.
         // A message's own last words stay: "reply saying thanks", "tell ravi thank you".
         t = VoicePatterns.withoutEmptyEnding(t, THANKS);
+        VoiceCommand first = ClearHistory.command(t); if (first == null) first = ScrollWords.command(t); if (first != null) return first; // "clear my history" is no job for the AI, "scroll on youtube" no search for "scroll"
         // Routines are read with their commas: "lights out, turn off the torch, mute and lock the phone".
-        String withCommas = VoicePatterns.WAKE_START_COMMA.matcher(VoicePatterns.plainWithCommas(text))
-                .replaceFirst("");
+        String withCommas = VoicePatterns.WAKE_START_COMMA.matcher(VoicePatterns.plainWithCommas(text)).replaceFirst("");
         withCommas = VoicePatterns.stripRepeated(withCommas, POLITE_START_COMMA);
         VoiceCommand routine = routineDefinition(Hindi14.routineWords(withCommas));
         if (routine != null) return routine;

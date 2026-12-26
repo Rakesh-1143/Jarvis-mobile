@@ -350,6 +350,29 @@
         told.clear();
     }
 
+    // How keys start, so several pasted together are told apart, with or without a space between them.
+    const KEY_STARTS = /(?=sk-ant-|sk-or-|sk-proj-|AIza|AQ\.|gsk_|xai-)/;
+    const KEY_SHAPES = [["Gemini", /^(?:AIza|AQ\.)[\w-]{20,96}$/], ["Claude", /^sk-ant-(?!admin)[\w-]{20,200}$/], ["OpenRouter", /^sk-or-[\w-]{20,200}$/]];
+    const OTHER_AIS = [["Groq", /^gsk_[\w-]{20,}$/], ["Grok", /^xai-[\w-]{20,}$/], ["ChatGPT", /^sk-proj-[\w-]{20,}$/]]; // only voice Jarvis uses these
+
+    /** The keys in a pasted text: { keys: [{ ai, key }] in the order they are asked, elsewhere: the AIs this page can't use }. */
+    function keysIn(text) {
+        const words = String(text || "").split(KEY_STARTS).map((part) => (part.match(/^[\w.-]+/) || [""])[0].replace(/\.+$/, ""));
+        const last = (shape) => words.filter((w) => shape.test(w)).pop();
+        return { keys: KEY_SHAPES.map(([ai, shape]) => ({ ai, key: last(shape) })).filter((k) => k.key), elsewhere: OTHER_AIS.filter(([, shape]) => last(shape)).map(([ai]) => ai) };
+    }
+
+    /** Settings, Save key: several keys pasted together are each kept under their own AI (Gemini is asked first). False when it isn't several keys; say(text, state) tells the result. */
+    function saveSeveral(text, say) {
+        const { keys, elsewhere } = keysIn(text);
+        if (!keys.length || keys.length + elsewhere.length < 2) return false;
+        try { for (const { key } of [...keys].reverse()) saveKey(key); }
+        catch (_) { say("Could not save in this browser. Check device storage settings and try again.", "error"); return true; }
+        say(`Saved locally: ${keys.map((k) => k.ai).join(", ")} · format looks plausible only; nobody has verified the keys.${sparesText()}`
+            + (elsewhere.length ? ` This chat can't use ${elsewhere.join(" or ")} keys: paste them in Jarvis setup in the Android app.` : ""), "saved");
+        return true;
+    }
+
     /** Settings, Clear saved keys: every key is deleted from this device. */
     function clearKeys() {
         root.localStorage.removeItem(KEY_IN_USE);
@@ -362,8 +385,12 @@
         return spares.length ? ` If it fails, your ${spares.join(" or ")} key answers.` : "";
     }
 
-    /** Says which AI answered instead, at most every 10 minutes. */
+    // A key or an account the user has to fix. A limit, a busy or a slow AI passes by itself: the other keys are for that.
+    const TO_FIX = /key (?:isn't working|was refused)|out of credit|privacy settings|check your key|aren't available right now/i;
+
+    /** Says which AI answered instead when there is something to fix, at most every 10 minutes. */
     function tell(inUse, ai, why) {
+        if (!TO_FIX.test(why)) return;
         const change = `${inUse} ${ai}`, now = Date.now();
         if (now - (told.get(change) || -Infinity) < 10 * 60 * 1000) return;
         told.set(change, now);
@@ -458,7 +485,7 @@
     }
 
     const api = { ask, geminiErrorText, attachmentProblem, sseParser, textOf, thinkingFor, MODEL_NAMES, isClaudeKey, claudeMessages, claudeDelta, CLAUDE_MODEL,
-        aiName, isOpenRouterKey, openRouterMessages, openRouterErrorText, OPENROUTER_MODELS, savedKeys, saveKey, clearKeys, sparesText };
+        aiName, isOpenRouterKey, openRouterMessages, openRouterErrorText, OPENROUTER_MODELS, savedKeys, saveKey, clearKeys, sparesText, keysIn, saveSeveral };
     if (typeof module === "object" && module.exports) module.exports = api;
     else { root.KalkiGemini = api; savedKeys(); } // without a key in use, the others are deleted right away
 })(typeof window !== "undefined" ? window : globalThis);

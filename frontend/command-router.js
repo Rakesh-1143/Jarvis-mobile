@@ -239,6 +239,19 @@
         return String(result.say || "").trim() || "Done.";
     }
 
+    // "clear history", "can you delete my chat", "history clear karo", "హిస్టరీ క్లియర్ చెయ్యి": the chat on this page is cleared
+    // here. The AI can't do that, and said so or pretended to. Another history ("clear my browser history") isn't meant.
+    const CHAT_NOUN = "(?:(?:chats?|conversations?)\\s+(?:history|log)|history|chats?|conversations?)";
+    const CLEAR_END = "(?:\\s+(?:please|now|completely|fully|karo|kar\\s*d[oe]|karna|cheyy?i|chey|chey+andi|chese?yy?i))*[\\s.!?]*$";
+    const CLEAR_CHAT = new RegExp(`${LEAD}(?:i\\s+want\\s+(?:you\\s+)?to\\s+)?(?:clear|delete|erase|wipe|remove|reset)(?:\\s+(?:out|up))?\\s+(?:(?:all|of|my|the|this|that|our|your|full|whole|entire|old|previous)\\s+)*${CHAT_NOUN}(?:\\s+with\\s+you)?${CLEAR_END}`
+        + `|${LEAD}(?:(?:my|meri|mera|apni|sari|saari|puri|poori|naa?|motham|all)\\s+)*${CHAT_NOUN}(?:\\s+(?:ko|ni|nu|mott?ham|anni|sab))*\\s+(?:clear|delete|erase|remove|mita(?:\\s*do|o)|hata(?:\\s*do|o)|uda\\s*do|the?eseyy?i|te?eseyy?i|tudich\\w+|cherip\\w+)${CLEAR_END}`, "i");
+    const CLEAR_CHAT_SCRIPT = /^\s*(?:\S+\s+){0,2}(?:हिस्ट्री|चैट|बातचीत|హిస్టరీ|హిస్టరీని|చాట్|చాట్‌ని|చాట్‌ను)\s+(?:\S+\s+)?(?:क्लियर|डिलीट|मिटा|मिटाओ|हटा|हटाओ|साफ|क्लीन|క్లియర్|డిలీట్|తీసేయ్|తీసెయ్|తీసేయి|తుడిచేయ్|చెరిపేయ్)(?:\s+\S+){0,2}\s*$/u;
+    const CLEAR_NOT = /ना |मत |नहीं|వద్దు|(?:యకు|యొద్దు|యవద్దు)/u; // "చాట్ డిలీట్ చెయ్యకు": don't
+    function asksToClear(text) {
+        const t = String(text || "").normalize("NFC").trim();
+        return t.length <= 80 && (CLEAR_CHAT.test(t) || (CLEAR_CHAT_SCRIPT.test(t) && !CLEAR_NOT.test(t)));
+    }
+
     // Voice mode: a network or busy recognizer would otherwise retry about once a second forever.
     const VOICE_RETRY_LIMIT = 2;
     function voiceErrorKind(code) {
@@ -291,7 +304,7 @@
     }
 
     const api = { SKILL_REGISTRY, detectSkill, normalizeVoiceStopPhrase, detectEverydayTool, parseCurrency, normalizeCommand, isExplicitAction, isExplicitToolRequest, parseWhatsAppSend, askWhatToSay, requestContext,
-        scheduleHint, looksLikePhoneAction, isNoteCommand, quickLink, tryNativeCommand, voiceErrorKind, voiceStopMessage, aiErrorText, backendErrorText, isNetworkFailure, OFFLINE };
+        scheduleHint, looksLikePhoneAction, isNoteCommand, quickLink, tryNativeCommand, asksToClear, voiceErrorKind, voiceStopMessage, aiErrorText, backendErrorText, isNetworkFailure, OFFLINE };
     if (typeof module === "object" && module.exports) module.exports = api;
     else root.KalkiRouter = api;
 })(typeof window !== "undefined" ? window : globalThis);

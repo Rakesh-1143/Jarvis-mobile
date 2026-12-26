@@ -252,6 +252,7 @@ final class ClaudeClient {
                     if (check == null || check.ok(text)) { GeminiClient.lastProblem = GeminiClient.Problem.NONE; return text; }
                 } catch (Exception ex) { ErrorLog.ignored("ClaudeClient.generate", ex); }
                 worst = GeminiClient.Problem.EMPTY;
+                if (NextKey.goesOn(onWait, 0)) break;
                 continue;
             }
             GeminiClient.Problem p = problemFor(r.code, r.body);
@@ -262,6 +263,7 @@ final class ClaudeClient {
             if (p != null) worst = p;
             else worst = r.offline ? GeminiClient.Problem.OFFLINE : GeminiClient.Problem.BUSY;
             long wait = r.retryAfterMs > 0 ? r.retryAfterMs : 1500L * (attempt + 1);
+            if (NextKey.goesOn(onWait, wait)) break; // another saved key is asked now
             now = android.os.SystemClock.elapsedRealtime();
             if (now + wait > deadline - 3000) break;
             if (onWait != null && wait >= 3000) onWait.waiting(wait);

@@ -162,19 +162,25 @@ final class SelfTest {
         h.postDelayed(() -> {
             String fg = WhatsAppSender.foregroundApp();
             check("live: YouTube on screen after search", WhatsAppSender.YOUTUBE.equals(fg), "screen: " + WhatsAppSender.describeScreen());
-            int n = WhatsAppSender.countVideos();
-            check("live: videos found in results", n > 0, n + " videos");
-            boolean scrolled = WhatsAppSender.scroll(true);
-            check("live: scroll down", scrolled, null);
-            h.postDelayed(() -> {
-                check("live: scroll up", WhatsAppSender.scroll(false), null);
-                String text = WhatsAppSender.readScreen();
-                check("live: read screen", text != null && !text.isEmpty(), text == null ? "" : text.length() + " characters");
-                h.postDelayed(() -> {
-                    a.startActivity(new Intent(a, AssistantSetupActivity.class).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_NEW_TASK));
-                    finish(done);
-                }, 1500);
-            }, 2000);
+            int first = WhatsAppSender.countVideos();
+            // Looks whether the screen really moves, three times: "scroll down" once worked only the first time.
+            ScrollMove.page(true, d1 -> {
+                int n = Math.max(first, WhatsAppSender.countVideos());
+                check("live: videos found in results", n > 0, n + " videos" + (first == 0 ? ", none on the first screen" : ""));
+                check("live: scroll down moves the screen", d1 == ScrollMove.MOVED, null);
+                ScrollMove.page(true, d2 -> {
+                    check("live: scroll down moves it again", d2 == ScrollMove.MOVED, null);
+                    ScrollMove.page(false, up -> {
+                        check("live: scroll up moves the screen", up == ScrollMove.MOVED, null);
+                        String text = WhatsAppSender.readScreen();
+                        check("live: read screen", text != null && !text.isEmpty(), text == null ? "" : text.length() + " characters");
+                        h.postDelayed(() -> {
+                            a.startActivity(new Intent(a, AssistantSetupActivity.class).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_NEW_TASK));
+                            finish(done);
+                        }, 1500);
+                    });
+                });
+            });
         }, 6000);
     }
 

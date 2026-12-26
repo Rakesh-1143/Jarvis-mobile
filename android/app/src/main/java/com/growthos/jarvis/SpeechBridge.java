@@ -29,6 +29,9 @@ final class SpeechBridge {
     private String pendingText, pendingLang;
     /** The last partial words of the current listen. */
     private String partial;
+    private SpeechRoute.Listen listen;
+    private String listenLang;
+    private boolean voice;
 
     SpeechBridge(Activity activity, Sink sink) { this.activity = activity; this.sink = sink; }
 
@@ -51,10 +54,9 @@ final class SpeechBridge {
         i.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, activity.getPackageName());
         // Partial words are kept: on a moto g31 the final result sometimes came back empty although words were heard.
         i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
-        // The phone's own engine heard commands that Google's online one returned empty (see PhoneRecognizer).
-        i.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true);
+        listen = SpeechRoute.start(activity, i, null, false);
         PhoneRecognizer.silence(i);
-        partial = null;
+        partial = null; listenLang = lang; voice = false;
         try { active = true; recognizer.startListening(i); }
         catch (Exception e) { active = false; emit("error", null, "audio-capture"); emit("end", null, null); }
         warmVoice(); // after the mic is asked for, so listening isn't held up; the answer is then spoken the moment it comes
@@ -219,7 +221,7 @@ final class SpeechBridge {
             String text = list == null || list.isEmpty() || list.get(0) == null ? "" : list.get(0).trim();
             if (text.isEmpty() && partial != null) text = partial;
             partial = null;
-            if (!text.isEmpty()) emit("result", text, null);
+            if (text.isEmpty()) SpeechRoute.nothing(activity, listen, voice, "empty result"); else { SpeechRoute.words(activity, listen, text); emit("result", text, null); }
             emit("end", null, null);
         }
         @Override public void onError(int e) {
@@ -227,10 +229,12 @@ final class SpeechBridge {
             if (e == SpeechRecognizer.ERROR_CLIENT && !wasActive) return; // our own cancel/stop
             String heard = partial; partial = null;
             // "No speech" although words came in as partial results: use them.
-            if (heard != null && (e == SpeechRecognizer.ERROR_NO_MATCH || e == SpeechRecognizer.ERROR_SPEECH_TIMEOUT)) { emit("result", heard, null); emit("end", null, null); return; }
+            if (heard != null && (e == SpeechRecognizer.ERROR_NO_MATCH || e == SpeechRecognizer.ERROR_SPEECH_TIMEOUT)) { SpeechRoute.words(activity, listen, heard); emit("result", heard, null); emit("end", null, null); return; }
+            SpeechRoute.nothing(activity, listen, voice || e == SpeechRecognizer.ERROR_NO_MATCH, "error " + e);
+            if (ListenRecovery.offline(e) && SpeechRoute.noNetwork(listen)) { start(listenLang); return; } // the engine on the phone needs no connection
             emit("error", null, errorCode(e)); emit("end", null, null);
         }
-        @Override public void onBeginningOfSpeech() { }
+        @Override public void onBeginningOfSpeech() { voice = true; }
         @Override public void onEndOfSpeech() { }
         @Override public void onPartialResults(Bundle b) {
             ArrayList<String> p = b == null ? null : b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);

@@ -18,7 +18,8 @@ final class EverydayJobs {
     /** "fun:...", "handy:...", "daily12:...", "extra12:...", "more:...": the round 12 answers (null: no). */
     static boolean isRound12(String target) {
         return target != null && (target.startsWith("fun:") || target.startsWith("handy:") || target.startsWith("daily12:")
-                || target.startsWith("extra12:") || target.startsWith("more:") || target.startsWith("voice13:") || target.startsWith("moto14:"));
+                || target.startsWith("extra12:") || target.startsWith("more:") || target.startsWith("voice13:") || target.startsWith("moto14:")
+                || target.equals(ClearHistory.TARGET));
     }
 
     /**
@@ -36,6 +37,7 @@ final class EverydayJobs {
             else if (t.startsWith("daily12:")) Daily12Jobs.run(s, heard, t, done);
             else if (t.startsWith("voice13:")) Voice13.run(s, heard, t, msg, done);
             else if (t.startsWith("moto14:")) Moto14.run(s, heard, t, msg, done);
+            else if (t.equals(ClearHistory.TARGET)) ClearHistory.ask(s, heard, done);
             else if (t.startsWith("extra12:")) { s.remember(heard, t.substring(8)); s.say(Extra12.answer(t, msg, java.time.LocalDateTime.now()), done); }
             else { s.remember(heard, t.substring(5)); s.say(MoreAnswers.answer(t, heard, java.time.LocalDate.now()), done); }
         } catch (RuntimeException ex) {
@@ -223,7 +225,7 @@ final class EverydayJobs {
     private void timerLeft(String heard) {
         android.content.SharedPreferences p = WakeWordService.prefs(s);
         String today = java.time.LocalDate.now().toString(), log = p.getString(WakeWordService.KEY_COMMAND_LOG, "");
-        // The log keeps 5 lines, so the timer's line is kept too (for today) and read after the newer lines.
+        // The log keeps 50 lines, so the timer's line is kept too (for today) and read after the newer lines.
         String kept = p.getString(TimerLeft.KEY_KEPT, "");
         String line = TimerLeft.timerLine(log);
         if (line != null) p.edit().putString(TimerLeft.KEY_KEPT, today + "|" + line).apply();

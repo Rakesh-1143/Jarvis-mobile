@@ -8,7 +8,7 @@ import java.util.regex.Pattern;
  * "off cheyyi" after the torch or wifi, "aur badhao" after the volume, "close" after opening an app, "cancel" after a
  * timer, "stop" after a song, "adi teesey" after an alarm, "send the same to priya" and "priya ko bhi bhejo" after a
  * message, "what about london" after a time, "and tomorrow" after the weather, "times 2" after a sum, "also eggs"
- * after a shopping list. Everything it returns runs as if said in full, so messages and deletions still ask first.
+ * after a shopping list, "more" and "back up" after a scroll. Everything it returns runs as if said in full, so messages and deletions still ask first.
  * Pure Java; {@link Conversation} calls it before the other follow-ups.
  */
 final class AfterThat {
@@ -59,6 +59,7 @@ final class AfterThat {
                 if (!alone || !more && !LESS.matcher(t).matches()) return null;
                 return new VoiceCommand(last.type == VoiceCommand.Type.BRIGHTNESS || last.type == VoiceCommand.Type.SCREEN_TIMEOUT ? last.type : VoiceCommand.Type.VOLUME, more ? "up" : "down");
             }
+            case SCROLL: return alone || now.type == VoiceCommand.Type.SCROLL || now.type == VoiceCommand.Type.AGAIN ? ScrollWords.after(t, last) : null;
             case OPEN_APP:
                 return now.type != VoiceCommand.Type.CANCEL && CLOSE.matcher(t).matches() ? new VoiceCommand(VoiceCommand.Type.CLOSE_APP, last.target) : null;
             case ALARM:

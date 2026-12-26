@@ -91,6 +91,13 @@ final class AiSetupDialogs {
         if (!keyNote(p).isEmpty()) box.note(keyNote(p));
         box.note("The key stays on this phone, encrypted, and is sent only to " + AiProvider.keyHosts(p, hostOf(where)) + ".");
         box.show(own ? "Key for your AI" : "Your " + p.label + " key", "Save", typed -> {
+            KeyPaste.Found all = KeyPaste.read(own ? "" : typed);
+            if (all.keys.size() > 1) { // all the keys pasted here at once: each goes to its own service
+                KeyPaste.keep(a, all.keys, all.keys.containsKey(p) ? p : null);
+                Toast.makeText(a, KeyPaste.saved(all), Toast.LENGTH_LONG).show();
+                done.run();
+                return null;
+            }
             String key = typed.isEmpty() && canKeep ? saved : typed;
             String why = AiKeys.problem(key, p);
             if (why != null) return why;

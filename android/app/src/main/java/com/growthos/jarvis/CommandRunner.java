@@ -40,7 +40,6 @@ final class CommandRunner {
         else s.endInteraction();
     }
 
-    /** Runs a saved routine's steps one after another (the same queue as multi-step commands). */
     /** Runs search once the app that was just opened is in front. On a slow phone it waits a second time, then runs tooSlow instead. */
     private void searchOnceOpen(String pkg, String before, boolean again, Runnable search, Runnable tooSlow) {
         final int turn = s.turn;
@@ -75,21 +74,57 @@ final class CommandRunner {
         Intent search = Searches.intent(s, pkg, query);
         if (search == null) return false;
         s.remember(heard, "play on YouTube: " + query);
-        QuickAct.open(s, "Playing " + query + ".", search, () -> { s.endInteraction(); tapFirstVideo(heard, query, 0); });
+        QuickAct.open(s, "Playing " + query + ".", search, () -> { s.endInteraction(); PlayVideos.first(s, heard, query); });
         return true;
     }
 
-    /** Taps the first YouTube video once the results for query are on screen; tries for about 10 seconds. */
-    private void tapFirstVideo(String heard, String query, int tries) {
-        s.main.postDelayed(() -> {
-            boolean ready = Searches.YOUTUBE.equals(WhatsAppSender.foregroundApp()) && Searches.showsResultsFor(ScreenGestures.shownText(), query);
-            String title = ready ? WhatsAppSender.playVideo(1) : null;
-            if (title != null) { s.remember(heard, "played first video: " + title); return; }
-            if (tries < 12) tapFirstVideo(heard, query, tries + 1);
-            else s.remember(heard, "results shown, could not start a video; screen: " + WhatsAppSender.describeScreen());
-        }, tries == 0 ? 1500 : 700);
+    private void playing(String heard, int n, String title) {
+        s.remember(heard, "played video " + n + ": " + title);
+        s.say("Playing " + (title.isEmpty() ? "the video" : title) + ".", s::endInteraction);
     }
 
+    /** "Play the second video", "open the first one". below = with only an advert on this screen of YouTube, look under it. */
+    private void playItem(String heard, VoiceCommand c, boolean below) {
+        if (!WhatsAppSender.running()) { s.remember(heard, "play: Jarvis control is off"); s.say("Boss, turn on Jarvis control under Basics to get started in Jarvis setup so I can play videos.", s::endInteraction); return; }
+        int n = Integer.parseInt(c.target);
+        String noun = c.message.isEmpty() ? "one" : c.message;
+        if (noun.matches("one|item|message|result|email|mail") && MailJobs.inboxShown()) { s.mail.run(heard, new VoiceCommand(VoiceCommand.Type.MAIL, "open:" + n)); return; } // after the mail titles
+        String title = noun.matches("one|video|result") ? WhatsAppSender.playVideo(n) : null; // YouTube only
+        if (title != null) { playing(heard, n, title); return; }
+        if (below && noun.matches("one|video|result") && WhatsAppSender.countVideos() == 0) { PlayVideos.below(s, n, t -> { if (t == null) playItem(heard, c, false); else playing(heard, n, t); }); return; }
+        if (noun.equals("link")) { // a web link written on screen (in a chat, a page): open it in the browser
+            String link = ScreenControl.linkOn(ScreenGestures.shownText(), n);
+            if (link != null) {
+                s.remember(heard, "opened link " + n);
+                AppOpener.open(s, new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(link)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                s.endInteraction();
+                return;
+            }
+        }
+        // Any other list: the n-th chat, result, product, song, setting...
+        String row = WhatsAppSender.nthLabel(n);
+        if (row == null) {
+            s.remember(heard, "no item " + n + "; screen: " + WhatsAppSender.describeScreen());
+            s.say(n == 1 ? "Boss, I can't see a list on the screen." : "Boss, I can't see " + n + " " + (noun.equals("one") ? "items" : noun + "s") + " here.", s::endInteraction);
+            return;
+        }
+        Runnable tapIt = () -> {
+            String hit = WhatsAppSender.tapNth(n);
+            s.remember(heard, hit == null ? "could not tap item " + n : "tapped item " + n + ": " + hit);
+            if (hit == null) s.say("Boss, I couldn't open it.", s::endInteraction); else s.endInteraction();
+        };
+        if (row.length() <= 30 && (ScreenSteps.risky(row) || AgentRules.sensitive(row))) { // a button like Delete or Pay: ask first
+            s.say("Tap " + row + ", Boss?", () -> s.listen(r -> {
+                for (String g : r) if (g != null && VoiceCommand.isYes(g)) { tapIt.run(); return; }
+                s.remember(heard, "not tapped " + row + " (no yes)");
+                s.say("Okay Boss, not tapped.", s::endInteraction);
+            }));
+            return;
+        }
+        tapIt.run();
+    }
+
+    /** Runs a saved routine's steps one after another (the same queue as multi-step commands). */
     void runRoutine(String heard, List<String> stepTexts, List<String> guesses) {
         List<VoiceCommand> steps = new ArrayList<>();
         for (String st : stepTexts) {
@@ -103,6 +138,9 @@ final class CommandRunner {
         s.pendingHeard = heard; s.pendingGuesses = guesses;
         execute(stepTexts.get(0), steps.get(0), java.util.Collections.singletonList(stepTexts.get(0)), null, true);
     }
+
+    /** The online AI can be asked what the words mean. */
+    private boolean aiReady() { return GeminiClient.hasKey(s) && GeminiClient.online(s); }
 
     /** Runs one allowed command. fromBrain = the command came from Gemini's reading of the words. */
     void execute(final String heard, VoiceCommand asHeard, List<String> guesses, List<AppMatcher.App> apps, boolean fromBrain) {
@@ -308,6 +346,7 @@ final class CommandRunner {
                 String pkg; String label;
                 if (c.target.isEmpty()) { pkg = WhatsAppSender.foregroundApp(); label = pkg == null ? null : s.appLabel(pkg); }
                 else { AppMatcher.App a = AppMatcher.match(c.target, s.launcherApps()); pkg = a == null ? null : a.packageName; label = a == null ? null : a.label; }
+                if (pkg == null && !c.target.isEmpty() && !fromBrain && aiReady()) { brain(heard, guesses, apps); return; } // "close the comments" is no app
                 s.remember(heard, "close " + (pkg == null ? c.target : pkg));
                 if (pkg == null) { s.say(c.target.isEmpty() ? "Boss, turn on Jarvis control so I can see which app is open." : "Boss, I couldn't find an app called " + c.target + ".", s::endInteraction); return; }
                 if (pkg.equals(s.getPackageName())) { s.say("Boss, I can't close myself. Say: stop listening.", s::endInteraction); return; }
@@ -451,7 +490,7 @@ final class CommandRunner {
                 for (String w : AppMatcher.takeContradicted()) if (Learning.forgetApp(s, w)) s.remember(heard, "forgot learned \"" + w + "\": that is another app's name"); // "cloud" once learned as the Clock
                 if (app == null) app = AppMatcher.tolerant(c.target, apps); // "open settigns", "open ola cabs": a speech slip, one clear app (never a money app) // "open youtube shorts", "whatsapp status"
                 // "open cloud" with no Claude installed: say so, never let the AI pick (and learn) a sound-alike like the Clock.
-                if (app == null && !fromBrain && !AppMatcher.aliasMissing(c.target, apps) && GeminiClient.hasKey(s) && GeminiClient.online(s)) { brain(heard, guesses, apps); return; }
+                if (app == null && !fromBrain && !AppMatcher.aliasMissing(c.target, apps) && aiReady()) { brain(heard, guesses, apps); return; }
                 if (app == null) { s.remember(heard, "app not found: " + c.target); s.say("Boss, I could not find " + c.target + ". That application is not installed.", s::endInteraction); return; }
                 Intent launch = s.getPackageManager().getLaunchIntentForPackage(app.packageName);
                 if (launch == null) { s.remember(heard, app.label + " cannot be opened"); s.say("Boss, " + app.label + " cannot be opened.", s::endInteraction); return; }
@@ -462,58 +501,11 @@ final class CommandRunner {
                 QuickAct.open(s, "Opening " + app.label + "." + (learned ? " I'll remember that " + said + " means " + app.label + "." : ""), launch); // opens at once, while Jarvis says it
                 return;
             }
-            case SCROLL: {
-                boolean down = !"up".equals(c.target);
-                if (!WhatsAppSender.running()) { s.remember(heard, "scroll: Jarvis control is off"); s.say("Boss, turn on Jarvis control under Basics to get started in Jarvis setup so I can scroll.", s::endInteraction); return; }
-                boolean ok = WhatsAppSender.scroll(down);
-                s.remember(heard, ok ? "scrolled " + c.target : "could not scroll; screen: " + WhatsAppSender.describeScreen());
-                if (ok) s.endInteraction(); else s.say("Boss, I can't scroll here.", s::endInteraction);
-                return;
-            }
-            case PLAY_ITEM: {
-                if (!WhatsAppSender.running()) { s.remember(heard, "play: Jarvis control is off"); s.say("Boss, turn on Jarvis control under Basics to get started in Jarvis setup so I can play videos.", s::endInteraction); return; }
-                int n = Integer.parseInt(c.target);
-                String noun = c.message.isEmpty() ? "one" : c.message;
-                if (noun.matches("one|item|message|result|email|mail") && MailJobs.inboxShown()) { s.mail.run(heard, new VoiceCommand(VoiceCommand.Type.MAIL, "open:" + n)); return; } // after the mail titles
-                String title = noun.matches("one|video|result") ? WhatsAppSender.playVideo(n) : null; // YouTube only
-                if (title != null) {
-                    s.remember(heard, "played video " + n + ": " + title);
-                    s.say("Playing " + (title.isEmpty() ? "the video" : title) + ".", s::endInteraction);
-                    return;
-                }
-                if (noun.equals("link")) { // a web link written on screen (in a chat, a page): open it in the browser
-                    String link = ScreenControl.linkOn(ScreenGestures.shownText(), n);
-                    if (link != null) {
-                        s.remember(heard, "opened link " + n);
-                        AppOpener.open(s, new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(link)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-                        s.endInteraction();
-                        return;
-                    }
-                }
-                // Any other list: the n-th chat, result, product, song, setting...
-                String row = WhatsAppSender.nthLabel(n);
-                if (row == null) {
-                    s.remember(heard, "no item " + n + "; screen: " + WhatsAppSender.describeScreen());
-                    s.say(n == 1 ? "Boss, I can't see a list on the screen." : "Boss, I can't see " + n + " " + (noun.equals("one") ? "items" : noun + "s") + " here.", s::endInteraction);
-                    return;
-                }
-                Runnable tapIt = () -> {
-                    String hit = WhatsAppSender.tapNth(n);
-                    s.remember(heard, hit == null ? "could not tap item " + n : "tapped item " + n + ": " + hit);
-                    if (hit == null) s.say("Boss, I couldn't open it.", s::endInteraction); else s.endInteraction();
-                };
-                if (row.length() <= 30 && (ScreenSteps.risky(row) || AgentRules.sensitive(row))) { // a button like Delete or Pay: ask first
-                    s.say("Tap " + row + ", Boss?", () -> s.listen(r -> {
-                        for (String g : r) if (g != null && VoiceCommand.isYes(g)) { tapIt.run(); return; }
-                        s.remember(heard, "not tapped " + row + " (no yes)");
-                        s.say("Okay Boss, not tapped.", s::endInteraction);
-                    }));
-                    return;
-                }
-                tapIt.run();
-                return;
-            }
+            case SCROLL: if (c.message.equals(ScrollWords.ONE) && !fromBrain && !ScrollJobs.clear() && aiReady()) brain(heard, guesses, apps); else ScrollJobs.run(s, heard, c); return;
+            case PLAY_ITEM: playItem(heard, c, true); return;
             case MEDIA: {
+                if (ScrollJobs.isReel(c)) { ScrollJobs.reel(s, heard, c.target.equals("next")); return; }
+                if (c.target.matches("next|previous") && ScrollJobs.pages()) { ScrollJobs.item(s, heard, c.target.equals("next")); return; } // a photo or a story, not the next song
                 s.remember(heard, "media " + c.target);
                 // After Jarvis gives the sound back; the playing app's own media session, whatever the app (MediaKeys).
                 final String what = c.target;
@@ -550,6 +542,8 @@ final class CommandRunner {
                     return;
                 }
                 String label = WhatsAppSender.tap(c.target);
+                // "Go to my profile", with no such button here: what is meant is for the AI. "Tap profile" looks for the button itself.
+                if (label == null && !fromBrain && aiReady() && !heard.toLowerCase(Locale.ROOT).matches(".*\\b(?:tap|click|press|touch|hit)\\b.*")) { s.remember(heard, "nothing called '" + c.target + "' on screen: asking the AI"); brain(heard, guesses, apps); return; }
                 s.remember(heard, label == null ? "nothing called '" + c.target + "' on screen; screen: " + WhatsAppSender.describeScreen() : "tapped " + label);
                 if (label != null) { s.endInteraction(); return; }
                 // Not visible: the screen agent can scroll and look for it.
@@ -905,7 +899,9 @@ final class CommandRunner {
             names.add(a.label);
             if (a.packageName.equals(fg)) onScreen = a.label;
         }
-        final String screenApp = onScreen;
+        String kind = onScreen.isEmpty() ? "" : ScrollJobs.kind();
+        final String screenApp = kind.isEmpty() ? onScreen : onScreen + " (" + kind + ")";
+        final boolean overheard = s.sessionListen && !secondTry, asked = !overheard || RequestWords.request(heard);
         final List<AppMatcher.App> appList = apps;
         final String name = WakeWordService.prefs(s).getString(WakeWordService.KEY_NAME, "Boss"), city = WakeWordService.prefs(s).getString(WakeWordService.KEY_CITY, "Hyderabad");
         final String facts = s.phoneLocked() ? "" : Memory.forPrompt(s), lessons = s.phoneLocked() ? "" : Lessons.forPrompt(s, heard), // facts and lessons stay out while locked
@@ -918,19 +914,24 @@ final class CommandRunner {
         final Runnable tooSlow = () -> {
             if (s.mode != WakeWordService.Mode.RESPONDING || myTurn != s.turn) return;
             late[0] = true;
-            s.remember(heard, "brain unavailable: too slow");
-            s.say(GeminiClient.problemText(GeminiClient.Problem.TIMEOUT, AiProvider.currentProvider(s)), s::endInteraction);
+            s.remember(heard, "brain unavailable: too slow" + (asked ? "" : "; nothing said, it may be talk in the room"));
+            if (asked) s.say(GeminiClient.problemText(GeminiClient.Problem.TIMEOUT, AiProvider.currentProvider(s)), s::endInteraction); else s.endInteraction();
         };
-        s.main.postDelayed(tooSlow, NetAnswer.AI_LIMIT_MS);
+        s.main.postDelayed(tooSlow, asked ? NetAnswer.AI_LIMIT_MS : 8000); // Jarvis can't hear the next command while it waits for the AI
         new Thread(() -> {
-            GeminiClient.Brain r = GeminiClient.understand(s, guesses, names, screenApp, name, city, facts, lessons);
+            GeminiClient.Brain r = GeminiClient.understand(s, guesses, names, screenApp, name, city, facts, lessons, overheard);
             // A web answer comes back once its first sentence is in; the rest streams while Jarvis speaks.
             final LiveText liveAnswer = Speed.liveAnswer(s, r, early, heard, name, city, () -> s.main.post(() -> s.updateNotification("Searching the web…", false)));
             s.main.post(() -> {
                 s.main.removeCallbacks(tooSlow);
                 if (late[0] || s.mode != WakeWordService.Mode.RESPONDING || myTurn != s.turn) { if (liveAnswer != null) liveAnswer.cancel(); if (r != null && r.spoken != null) r.spoken.cancel(); return; } // interrupted by a new command
                 if (r != null && r.spoken != null) { s.remember(heard, "answered (spoken as it arrived)"); s.speech.live(r.spoken, () -> s.followUp(appList)); return; } if (r == null && liveAnswer != null) { s.remember(heard, "answered (live, brain unavailable)"); s.speech.live(liveAnswer, () -> s.followUp(appList)); return; }
-                if (r == null) { s.remember(heard, "brain unavailable: " + GeminiClient.lastProblem); s.say(GeminiClient.problemText(), s::endInteraction); return; }
+                if (r == null) {
+                    s.remember(heard, "brain unavailable: " + GeminiClient.lastProblem + (asked ? "" : "; nothing said, it may be talk in the room"));
+                    if (asked) s.say(GeminiClient.problemText(), s::endInteraction); else s.endInteraction();
+                    return;
+                }
+                if (r.notForMe()) { s.remember(heard, "ignored: the AI says it wasn't meant for Jarvis"); s.endInteraction(); return; }
                 List<VoiceCommand> steps = new ArrayList<>();
                 int invalid = 0;
                 for (String[] x : r.actions) {
@@ -938,6 +939,8 @@ final class CommandRunner {
                     if (bc == null) { s.remember(heard, "brain gave invalid step " + x[0] + " " + x[1]); invalid++; continue; }
                     steps.add(bc);
                 }
+                // It chose something Jarvis has no action for: the screen agent looks at the screen and does it there.
+                if (steps.isEmpty() && invalid > 0 && r.answer.isEmpty() && !overheard && WhatsAppSender.running() && !AgentRules.saysSecret(heard)) { steps.add(new VoiceCommand(VoiceCommand.Type.SCREEN_TASK, "", heard)); invalid = 0; }
                 // The AI asked its own question (it needs a name, a time, an amount ...): ask it, then think again with the answer.
                 if (steps.isEmpty() && invalid == 0 && !r.question.isEmpty() && liveAnswer == null) {
                     if (secondTry) { s.remember(heard, "still unclear after asking"); s.say("Sorry Boss, I'm still not sure. Please say the whole request again.", s::endInteraction); return; }

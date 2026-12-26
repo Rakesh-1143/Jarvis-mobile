@@ -46,7 +46,7 @@ public final class WakeWordService extends Service {
     public static final String ACTION_STOP = "com.growthos.jarvis.STOP_WAKE";
     public static final String ACTION_PAUSE = "com.growthos.jarvis.PAUSE_WAKE";
     public static final String ACTION_RESUME = "com.growthos.jarvis.RESUME_WAKE";
-    /** Skip the wake word and take one command now (assist gesture). */
+    /** Skip the wake word and listen now (assist gesture, tile, shortcut). */
     public static final String ACTION_LISTEN_NOW = "com.growthos.jarvis.LISTEN_NOW";
     /** Run one automation now (from its "tap to run" notification when Hey Jarvis was off). */
     public static final String ACTION_RUN_AUTOMATION = "com.growthos.jarvis.RUN_AUTOMATION";
@@ -643,6 +643,7 @@ public final class WakeWordService extends Service {
         softWake = soft;
         softWakeHadName = false;
         if (soft) session.end();
+        else if (commandOnly && !isEnabled(this)) session.start(SystemClock.elapsedRealtime(), ActiveSession.BUTTON_WINDOW_MS);
         else session.start(SystemClock.elapsedRealtime()); // conversation mode: 10 minutes without the wake word
         pending.clear();
         if (score >= 0) prefs(this).edit().putLong(KEY_LAST_WAKE, System.currentTimeMillis()).putFloat(KEY_LAST_SCORE, score).apply();
@@ -704,7 +705,7 @@ public final class WakeWordService extends Service {
     Runnable notReady = () -> { };
     static final long READY_TIMEOUT_MS = 4000L;
 
-    final Runnable commandTimeout = () -> { if (recognizer != null) { remember("", "no answer from speech recognizer in 12 s"); ears.releaseRecognizer(); endInteraction(); } };
+    final Runnable commandTimeout = () -> { if (recognizer != null) { remember("", "no answer from speech recognizer in 12 s"); phoneRecognizer.noAnswer(); ears.releaseRecognizer(); endInteraction(); } };
 
     /** The last thing Jarvis did, for "do it again", "undo that", "turn it off" (15 minutes). */
     VoiceCommand lastAction;
@@ -733,9 +734,7 @@ public final class WakeWordService extends Service {
         long now = SystemClock.elapsedRealtime();
         if (now - headsetSince < 3000) return; // the first callback lists devices already connected
         for (android.media.AudioDeviceInfo d : devices) {
-            int t = d.getType();
-            boolean buds = d.isSink() && (t == android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET || t == android.media.AudioDeviceInfo.TYPE_WIRED_HEADPHONES
-                    || t == android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || t == android.media.AudioDeviceInfo.TYPE_USB_HEADSET || t == 26 /* BLE headset */);
+            boolean buds = d.isSink() && PhoneSound.earphones(d.getType());
             if (buds && now - lastHeadsetEvent > 5000) { lastHeadsetEvent = now; Automations.onEvent(this, trigger); return; }
         }
     }
@@ -816,14 +815,7 @@ public final class WakeWordService extends Service {
     void remember(String heard, String result) {
         if (result != null && heard != null && !heard.isEmpty() && !secretListen) lastResult = result; // diagnostics ("speech miss") aren't what Jarvis did
         if (heard != null && !heard.isEmpty() && !secretListen && Learning.isMiss(result)) Learning.miss(this, heard);
-        SharedPreferences p = prefs(this);
-        String line = new java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT).format(new java.util.Date())
-                + " \"" + (heard.isEmpty() ? "(nothing)" : VoiceUnlockFlow.shown(this, heard)) + "\" -> " + result;
-        String old = p.getString(KEY_COMMAND_LOG, "");
-        String[] lines = old.isEmpty() ? new String[0] : old.split("\n");
-        StringBuilder b = new StringBuilder(line);
-        for (int i = 0; i < Math.min(4, lines.length); i++) b.append('\n').append(lines[i]);
-        p.edit().putString(KEY_LAST_COMMAND, VoiceUnlockFlow.shown(this, heard)).putString(KEY_COMMAND_LOG, b.toString()).apply();
+        CommandLog.add(this, heard == null ? "" : VoiceUnlockFlow.shown(this, heard), result);
     }
 
     // ---------- voice unlock ----------
@@ -853,9 +845,11 @@ public final class WakeWordService extends Service {
         ears.releaseRecognizer();
         afterSpeech = null;
         if (talk.runPending()) return;
-        if (commandOnly && !isEnabled(this)) { session.end(); stopSelf(); return; }
-        commandOnly = false;
+        // Started with the button while "Hey Jarvis" is off: a minute for the next command, then the microphone closes.
+        boolean button = commandOnly && !isEnabled(this);
+        if (!button) commandOnly = false;
         if (talk.continueConversation()) return;
+        if (button) { session.end(); stopSelf(); return; }
         sessionListen = false;
         startWaiting();
     }

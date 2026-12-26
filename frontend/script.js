@@ -179,6 +179,7 @@ document.addEventListener("DOMContentLoaded", () => {
             apiKeyInput?.focus();
             return;
         }
+        if (window.KalkiGemini.saveSeveral?.(value, setApiKeyStatus)) { if (apiKeyInput) apiKeyInput.value = ""; return; } // all the keys pasted at once
         // Shape check only. This neither contacts the AI service nor authenticates the key.
         const plausibleGeminiKey = /^(?:AIza[A-Za-z0-9_-]{20,96}|AQ\.[A-Za-z0-9_-]{20,96})$/.test(value);
         const plausibleClaudeKey = /^sk-ant-(?!admin)[A-Za-z0-9_-]{20,200}$/.test(value);
@@ -408,6 +409,7 @@ document.addEventListener("DOMContentLoaded", () => {
             }
         }
 
+        if (window.KalkiRouter.asksToClear?.(userText)) { clearChat(); finishVoiceTurn(); return; } // here, with an Undo: the AI can't clear anything
         showMessage("YOU", userText, "user");
         messageInput.value = "";
 
@@ -548,8 +550,8 @@ document.addEventListener("DOMContentLoaded", () => {
         if (chatBox) chatBox.replaceChildren();
         document.body.classList.remove("has-conversation");
         if (messageInput) messageInput.value = "";
-        // Five seconds to take it back.
-        if (saved && saved !== "[]") window.KalkiExtras?.toast("Conversation cleared.", "Undo", () => {
+        if (!saved || saved === "[]") { window.KalkiExtras?.toast("There is no chat to clear."); return; }
+        window.KalkiExtras?.toast("Conversation cleared.", "Undo", () => { // five seconds to take it back
             if (readMemory().length) return; // Something new was said since: keep it.
             try { localStorage.setItem(MEMORY_KEY, saved); } catch (_) { return; }
             if (chatBox) chatBox.replaceChildren();
