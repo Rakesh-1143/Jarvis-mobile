@@ -70,25 +70,57 @@ final class ScreenGrid {
     /** Does one action on square a.n; then the next round (round >= 0) or the end of the turn (round < 0). */
     private static void act(ScreenNumberWords.Act a, VoiceBus.Turn turn, int round) {
         WhatsAppSender s = WhatsAppSender.service();
-        AccessibilityNodeInfo root = WhatsAppSender.controlRoot();
-        int[] b = box;
-        if (b == null && s != null) { int[] sz = ScreenGestures.screenSize(s); b = new int[]{0, 0, sz[0], sz[1]}; } // the grid went with the old screen
+        int[] b = gridBox(s);
         int[] cell = b == null ? null : ScreenNumberWords.cell(a.n, COLS, ROWS, b[0], b[1], b[2], b[3]);
         if (cell == null) { turn.say("Boss, there is no square " + a.n + ". Say 1 to " + (COLS * ROWS) + "."); return; }
-        if (s == null || root == null || ScreenGestures.offLimitsOnScreen(s)) { hide(); turn.say("Boss, I don't touch this screen."); return; }
+        AccessibilityNodeInfo[] seen = new AccessibilityNodeInfo[1];
+        if (!look(s, cell, a, turn, seen)) return;
+        AccessibilityNodeInfo under = seen[0];
+        if (under == null || !TapNumbers.risky(under)) { go(s, a, cell, b, turn, round); return; }
+        String label = labelOf(under);
+        TapRecheck before = TapRecheck.of(under);
+        turn.ask("That is " + (label.isEmpty() ? "a button that can't be undone" : label) + ". Shall I do it, Boss?", ans -> {
+            if (!VoiceCommand.isYes(ans)) { turn.say("Okay Boss, left it."); return; }
+            // The screen may have changed while Jarvis asked: look again, and only touch the same thing.
+            int[] b2 = gridBox(s);
+            int[] cell2 = b2 == null ? null : ScreenNumberWords.cell(a.n, COLS, ROWS, b2[0], b2[1], b2[2], b2[3]);
+            AccessibilityNodeInfo[] again = new AccessibilityNodeInfo[1];
+            if (cell2 != null && !look(s, cell2, a, turn, again)) return;
+            AccessibilityNodeInfo now = again[0];
+            if (now == null || !TapRecheck.same(before, TapRecheck.of(now))) {
+                if (round >= 0) turn.sayThen(TapRecheck.CHANGED, () -> round(turn, round)); // grid back on, "Next square?"
+                else turn.say(gridView != null ? TapRecheck.CHANGED : "Boss, the screen changed, so I didn't tap. Say show grid again.");
+                return;
+            }
+            go(s, a, cell2, b2, turn, round);
+        });
+    }
+
+    /** The grid on screen, or the whole screen when the grid went with the old screen. */
+    private static int[] gridBox(WhatsAppSender s) {
+        if (box != null) return box;
+        if (s == null) return null;
+        int[] sz = ScreenGestures.screenSize(s);
+        return new int[]{0, 0, sz[0], sz[1]};
+    }
+
+    /**
+     * Looks at the screen now: out[0] = the smallest thing under the middle of the square (null: nothing). False, after
+     * saying why, when this screen is off-limits (money or password apps, split screen too) or the square is on a password box.
+     */
+    private static boolean look(WhatsAppSender s, int[] cell, ScreenNumberWords.Act a, VoiceBus.Turn turn, AccessibilityNodeInfo[] out) {
+        AccessibilityNodeInfo root = WhatsAppSender.controlRoot();
+        if (s == null || root == null || ScreenGestures.offLimitsOnScreen(s)) { hide(); turn.say("Boss, I don't touch this screen."); return false; }
         int[] mid = ScreenNumberWords.middle(cell);
         AccessibilityNodeInfo under = at(root, mid[0], mid[1], 0);
-        if (under != null && under.isPassword()) { turn.say("Boss, square " + a.n + " is on a password box. I don't touch those."); return; }
-        final int[] fb = b;
-        Runnable go = () -> {
-            boolean ok = gesture(s, a, cell, fb);
-            if (!ok) { turn.say("Boss, I couldn't do that on square " + a.n + "."); return; }
-            if (round < 0) turn.done(); else main().postDelayed(() -> round(turn, round), 1000);
-        };
-        String label = under == null ? "" : labelOf(under);
-        if (under != null && TapNumbers.risky(under)) {
-            turn.ask("That is " + (label.isEmpty() ? "a button that can't be undone" : label) + ". Shall I do it, Boss?", ans -> { if (VoiceCommand.isYes(ans)) go.run(); else turn.say("Okay Boss, left it."); });
-        } else go.run();
+        if (under != null && under.isPassword()) { turn.say("Boss, square " + a.n + " is on a password box. I don't touch those."); return false; }
+        out[0] = under;
+        return true;
+    }
+
+    private static void go(WhatsAppSender s, ScreenNumberWords.Act a, int[] cell, int[] b, VoiceBus.Turn turn, int round) {
+        if (!gesture(s, a, cell, b)) { turn.say("Boss, I couldn't do that on square " + a.n + "."); return; }
+        if (round < 0) turn.done(); else main().postDelayed(() -> round(turn, round), 1000);
     }
 
     private static boolean gesture(WhatsAppSender s, ScreenNumberWords.Act a, int[] cell, int[] b) {

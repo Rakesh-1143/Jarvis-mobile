@@ -123,10 +123,22 @@ final class TapNumbers {
         if (hold > list.size()) { turn.say("Boss, there is no number " + hold + "."); return true; }
         AccessibilityNodeInfo n = list.get(hold - 1);
         String label = labelOf(n);
-        Runnable press = () -> { boolean ok = n.refresh() && WhatsAppSender.controlRoot() != null && WhatsAppSender.longPressNode(n); hide(); if (ok) turn.done(); else turn.say("Boss, I couldn't press number " + hold + "."); };
-        if (risky(n)) turn.ask("That is " + label + ". Shall I press it, Boss?", ans -> { if (VoiceCommand.isYes(ans)) press.run(); else turn.say("Okay Boss, not pressed."); });
-        else press.run();
+        if (risky(n)) {
+            TapRecheck before = TapRecheck.of(n);
+            turn.ask("That is " + label + ". Shall I press it, Boss?", ans -> {
+                if (!VoiceCommand.isYes(ans)) { turn.say("Okay Boss, not pressed."); return; }
+                AccessibilityNodeInfo now = still(n, before); // the screen may have changed while Jarvis asked
+                if (now == null) { hide(); turn.say("Boss, the screen changed, so I didn't press it. Say show numbers again."); return; }
+                longPress(now, hold, turn);
+            });
+        } else longPress(n, hold, turn);
         return true;
+    }
+
+    private static void longPress(AccessibilityNodeInfo n, int k, VoiceBus.Turn turn) {
+        boolean ok = n.refresh() && !n.isPassword() && WhatsAppSender.controlRoot() != null && WhatsAppSender.longPressNode(n);
+        hide();
+        if (ok) turn.done(); else turn.say("Boss, I couldn't press number " + k + ".");
     }
 
     /** Scrolls the list that number n is in (or is). Null when it worked, else what to say. */
@@ -198,14 +210,42 @@ final class TapNumbers {
         AccessibilityNodeInfo n = list.get(k - 1);
         hide();
         String label = labelOf(n);
-        Runnable tap = () -> {
-            boolean ok = n.refresh() && !n.isPassword() && WhatsAppSender.controlRoot() != null && WhatsAppSender.clickNode(n);
-            if (!ok) { turn.say("Boss, I couldn't tap number " + k + "."); return; }
-            if (round < 0) turn.done(); else main.postDelayed(() -> numbersRound(turn, round), 1200);
-        };
         if (risky(n)) {
-            turn.ask("That is " + label + ". Shall I tap it, Boss?", ans -> { if (VoiceCommand.isYes(ans)) tap.run(); else turn.say("Okay Boss, not tapped."); });
-        } else tap.run();
+            TapRecheck before = TapRecheck.of(n);
+            turn.ask("That is " + label + ". Shall I tap it, Boss?", ans -> {
+                if (!VoiceCommand.isYes(ans)) { turn.say("Okay Boss, not tapped."); return; }
+                AccessibilityNodeInfo now = still(n, before); // the screen may have changed while Jarvis asked
+                if (now != null) tap(now, k, turn, round);
+                else if (round >= 0) turn.sayThen(TapRecheck.CHANGED, () -> numbersRound(turn, round)); // fresh numbers, "Next number?"
+                else turn.say("Boss, the screen changed, so I didn't tap. Say it again.");
+            });
+        } else tap(n, k, turn, round);
+    }
+
+    private static void tap(AccessibilityNodeInfo n, int k, VoiceBus.Turn turn, int round) {
+        boolean ok = n.refresh() && !n.isPassword() && WhatsAppSender.controlRoot() != null && WhatsAppSender.clickNode(n);
+        if (!ok) { turn.say("Boss, I couldn't tap number " + k + "."); return; }
+        if (round < 0) turn.done(); else main.postDelayed(() -> numbersRound(turn, round), 1200);
+    }
+
+    /**
+     * After the owner's yes: the asked-about thing as it is on screen now, or null when the screen changed (it is gone,
+     * a list row now shows something else, or it moved). If the app drew it anew, the one thing with the same words in
+     * the same place counts. Never a password box, and null when Jarvis may not control this app.
+     */
+    private static AccessibilityNodeInfo still(AccessibilityNodeInfo n, TapRecheck before) {
+        AccessibilityNodeInfo root = WhatsAppSender.controlRoot();
+        if (root == null) return null;
+        if (n.refresh()) return !n.isPassword() && n.isVisibleToUser() && TapRecheck.same(before, TapRecheck.of(n)) ? n : null;
+        List<AccessibilityNodeInfo> hits = new ArrayList<>();
+        findSame(root, before, hits, 0);
+        return hits.size() == 1 ? hits.get(0) : null;
+    }
+
+    private static void findSame(AccessibilityNodeInfo n, TapRecheck before, List<AccessibilityNodeInfo> out, int depth) {
+        if (n == null || depth > 40 || out.size() > 1) return;
+        if (n.isVisibleToUser() && !n.isPassword() && TapRecheck.same(before, TapRecheck.of(n))) out.add(n);
+        for (int i = 0; i < n.getChildCount(); i++) findSame(n.getChild(i), before, out, depth + 1);
     }
 
     /** A send, pay, delete, call... button: its own words, or those of the button it sits in. Asks first. */
