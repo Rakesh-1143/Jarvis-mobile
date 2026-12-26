@@ -551,11 +551,11 @@ final class CommandRunner {
                     final int myTurn = s.turn; final List<AppMatcher.App> appsNow = apps;
                     if (PlayerControls.later(s.main, c.target, myTurn, () -> { if (s.mode == WakeWordService.Mode.RESPONDING && myTurn == s.turn) execute(heard, c, guesses, appsNow, fromBrain); })) return;
                     if (PlayerControls.noSkip(c.target, myTurn)) { s.remember(heard, "no Skip button on the screen"); s.say("Boss, I see no skip button.", s::endInteraction); return; }
+                    // "Mute this chat", with no such button here: what is meant is for the AI, at once. "Tap mute" gets the numbers below.
+                    if (!fromBrain && aiReady() && !heard.toLowerCase(Locale.ROOT).matches(".*\\b(?:tap|click|press|touch|hit)\\b.*")) { s.remember(heard, "nothing called '" + c.target + "' on screen: asking the AI"); brain(heard, guesses, apps); return; }
                 }
-                if (!fromBrain && TapChoice.handle(s, heard, c.target)) return; // two or more on screen, or none: numbers to pick from, never an AI guess
+                if (!fromBrain && TapChoice.handle(s, heard, c.target)) return; // two or more on screen, or "tap X" with none: numbers to pick from, never an AI guess
                 String label = WhatsAppSender.tap(c.target);
-                // "Go to my profile", with no such button here: what is meant is for the AI. "Tap profile" looks for the button itself.
-                if (label == null && !fromBrain && aiReady() && !heard.toLowerCase(Locale.ROOT).matches(".*\\b(?:tap|click|press|touch|hit)\\b.*")) { s.remember(heard, "nothing called '" + c.target + "' on screen: asking the AI"); brain(heard, guesses, apps); return; }
                 s.remember(heard, label == null ? "nothing called '" + c.target + "' on screen; screen: " + WhatsAppSender.describeScreen() : "tapped " + label);
                 if (label != null) { s.endInteraction(); return; }
                 // Not visible: the screen agent can scroll and look for it.
