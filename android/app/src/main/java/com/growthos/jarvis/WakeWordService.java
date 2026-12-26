@@ -445,7 +445,7 @@ public final class WakeWordService extends Service {
                 // In a call only Jarvis control (accessibility) still gets sound from the mic; without it, let go.
                 if (mode == Mode.RESPONDING && ++callChecks % 12 == 0 && !ListenPolicy.micHears(audioMode, WhatsAppSender.running())) break;
                 long t0 = SystemClock.elapsedRealtimeNanos();
-                float score = engine.process(chunk);
+                float score = engine.process(chunk, threshold);
                 liveDb = engine.lastRms <= 1f ? -90f : (float) (20 * Math.log10(engine.lastRms / 32768.0));
                 liveScore = score;
                 long t1 = SystemClock.elapsedRealtimeNanos();

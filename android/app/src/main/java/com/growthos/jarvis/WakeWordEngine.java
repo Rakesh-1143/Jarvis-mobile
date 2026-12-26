@@ -65,8 +65,8 @@ public final class WakeWordEngine implements AutoCloseable {
      * listening would have seen. Only quiet stretches that no decision ever looks at are saved.
      */
     private float background = -1f;
-    /** The previous chunk's own score (0 while warming up or skipped), for {@link CloseLook}. */
-    private float lastScore;
+    /** The previous chunk's own score, and the one before it (0 while warming up or skipped), for {@link CloseLook}. */
+    private float lastScore, earlierScore;
     /** Features at the in-between 10 ms steps, by absolute mel index; a close look on the next chunk reuses most of them. */
     private final java.util.LinkedHashMap<Long, float[]> between = new java.util.LinkedHashMap<Long, float[]>() {
         @Override protected boolean removeEldestEntry(java.util.Map.Entry<Long, float[]> e) { return size() > CloseLook.STEPS * (FEATURE_WINDOW + 2); }
@@ -128,7 +128,7 @@ public final class WakeWordEngine implements AutoCloseable {
     public void reset() throws OrtException {
         rawFilled = 0;
         quietChunks = 0;
-        lastScore = 0f;
+        lastScore = earlierScore = 0f;
         between.clear();
         java.util.Arrays.fill(melRing, null);
         melTotal = 0;
@@ -155,8 +155,15 @@ public final class WakeWordEngine implements AutoCloseable {
     /** Start-up features from noise; the arrays are never changed after they are made. */
     private float[][] noiseFeatures;
 
-    /** Processes one 80 ms chunk and returns the wake score (0..1). */
-    public float process(short[] pcm) throws OrtException {
+    /** Processes one 80 ms chunk and returns the wake score (0..1), at the default sensitivity. */
+    public float process(short[] pcm) throws OrtException { return process(pcm, WakeGate.DEFAULT_THRESHOLD); }
+
+    /**
+     * Processes one 80 ms chunk and returns the wake score (0..1).
+     *
+     * @param wakeAt the score that wakes Jarvis now: a chunk that reaches it is answered at once, without a {@link CloseLook}
+     */
+    public float process(short[] pcm, float wakeAt) throws OrtException {
         if (pcm.length != CHUNK) throw new IllegalArgumentException("chunk must be " + CHUNK + " samples");
         int keep = Math.min(rawFilled, MEL_CONTEXT - CHUNK);
         System.arraycopy(raw, rawFilled - keep, raw, 0, keep);
@@ -180,7 +187,7 @@ public final class WakeWordEngine implements AutoCloseable {
             skippedChunks++;
             predictions++;
             lastSkipped = true;
-            lastScore = 0f;
+            lastScore = earlierScore = 0f;
             return 0f;
         }
 
@@ -191,23 +198,26 @@ public final class WakeWordEngine implements AutoCloseable {
         embNanos += System.nanoTime() - t1;
 
         float score = predict(lastWindow());
-        if (predictions++ < WARMUP_PREDICTIONS) { lastScore = 0f; return 0f; }
-        float previous = lastScore;
+        if (predictions++ < WARMUP_PREDICTIONS) { lastScore = earlierScore = 0f; return 0f; }
+        float previous = lastScore, before = earlierScore;
+        earlierScore = previous;
         lastScore = score;
-        // Live listening only (training wants just the features): look at the 10 ms steps a near miss may hide in.
-        if (skipSilence && CloseLook.wanted(score, previous)) { closeLooks++; return CloseLook.score(previous, scoresBetween(), score); }
+        // Live listening only (training wants just the features): look at the 10 ms steps a near miss may hide in, one chunk
+        // late, so a clear "Hey Jarvis" is answered at once (see CloseLook).
+        if (skipSilence && CloseLook.wanted(score, wakeAt, previous, before)) { closeLooks++; return Math.max(score, CloseLook.score(before, scoresBetween(), previous)); }
         return score;
     }
 
     /**
-     * Wake scores at the {@link CloseLook#STEPS} mel frames between the previous chunk's end and this one's, oldest
+     * Wake scores at the {@link CloseLook#STEPS} mel frames between the ends of the two chunks before this one, oldest
      * first. Each needs the 16 feature rows at its own offset; a row that would start before the sound began (just after
      * reset) uses the next older chunk's row, as the start-up rows do.
      */
     private float[] scoresBetween() throws OrtException {
-        ensureReal(FEATURE_WINDOW + 1);
-        Slot[] last = new Slot[FEATURE_WINDOW + 1]; // last[0] = newest
+        ensureReal(FEATURE_WINDOW + 2);
+        Slot[] last = new Slot[FEATURE_WINDOW + 1]; // last[0] = the previous chunk's
         java.util.Iterator<Slot> it = features.descendingIterator();
+        it.next(); // this chunk's own: the steps before it get their look with the next chunk
         for (int j = 0; j < last.length; j++) last[j] = it.next();
         float[] out = new float[CloseLook.STEPS];
         float[] in = new float[FEATURE_WINDOW * FEATURES];

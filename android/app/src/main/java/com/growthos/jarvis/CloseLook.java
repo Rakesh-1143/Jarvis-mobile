@@ -13,6 +13,11 @@ package com.growthos.jarvis;
  * 5 dB signal-to-noise 270 of 780 times instead of 255, at 10 dB 409 instead of 392, clean 54 of 78 instead of 53. No
  * new false wake on 113 clips of speech without the name (clean and in every noise at 20, 10, 5 and 0 dB), 30 s of
  * each noise, or 100 minutes of that speech back to back in noise. A margin of 0.25 let one "hey darling" through.
+ *
+ * The look comes one chunk late, and not at all when that next chunk wakes Jarvis by itself. A first look takes 112 model
+ * runs, and a clear "Hey Jarvis" often scores 0.1-0.7 one chunk before it wakes him. Looking at once, 14 of 77 clean and
+ * 103 of 348 noisy (10 dB) wakes were answered 0.2-0.5 s later on a phone 3.5 times slower than the test computer. One
+ * chunk late, the same clips wake him, no clean one waits, and only those that need the look itself take longer.
  */
 final class CloseLook {
     private CloseLook() { }
@@ -29,6 +34,12 @@ final class CloseLook {
         // A score this high already wakes Jarvis at any sensitivity a closer look could add to.
         return score < 1f - MARGIN && (score >= LOOK_FROM || previous >= LOOK_FROM);
     }
+
+    /**
+     * True when the steps between the chunk before the previous one and the previous one are worth a look now. Not when
+     * this chunk reaches wakeAt (the score that wakes Jarvis): then he answers at once.
+     */
+    static boolean wanted(float score, float wakeAt, float previous, float before) { return score < wakeAt && wanted(previous, before); }
 
     /**
      * The score to use for this chunk: the higher of its own score and the best in-between peak, lowered by
