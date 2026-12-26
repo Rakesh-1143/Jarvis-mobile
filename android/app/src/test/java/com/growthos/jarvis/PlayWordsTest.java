@@ -73,4 +73,12 @@ public class PlayWordsTest {
         assertNull(AfterThat.next(VoiceCommand.search("amazon", "shoes"), "search shoes on amazon", "play it", play, ""));
         assertEquals(VoiceCommand.Type.MEDIA, AfterThat.next(search, "youtube pe believer chalao", "stop", VoiceCommand.parse("stop"), "").type);
     }
+
+    @Test public void searchAndPlayAResultStaysOnThePhone() {
+        for (String t : new String[] {"open youtube search telugu songs and play the first one", "Open YouTube and search believer and play the first video", "search lofi on youtube and play the second one, please", "open youtube, search lofi, then play the third video"}) {
+            assertTrue(t, PlayWords.playsResult(t));
+            assertEquals(t, 2, VoiceCommand.stepTexts(t).size());
+        }
+        for (String t : new String[] {"open amazon search shoes and open the first one", "open netflix search dark and play the first one", "open youtube and play believer", "search tom and jerry on youtube", null}) assertFalse(String.valueOf(t), PlayWords.playsResult(t));
+    }
 }

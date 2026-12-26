@@ -36,6 +36,8 @@
         <intent><action android:name="android.speech.RecognitionService" /></intent>
         <!-- Lets Jarvis see apps that have an app-drawer icon, so "open WhatsApp" can find them. -->
         <intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent>
+        <!-- The home screen has no app-drawer icon of its own. Without this, Android 11+ names Settings as the home app. -->
+        <intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.HOME" /></intent>
         <intent><action android:name="android.intent.action.WEB_SEARCH" /></intent>
         <intent><action android:name="android.intent.action.SEARCH" /></intent>
         <intent><action android:name="android.intent.action.SEND" /><data android:mimeType="text/plain" /></intent>

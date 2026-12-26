@@ -266,7 +266,10 @@ final class CommandRunner {
             }
             case OPEN_CHAT: {
                 if (s.phoneLocked()) { s.say("Boss, please unlock your phone first.", s::endInteraction); return; }
-                s.people.openChat(heard, c.target, Everyday.attachHint(c.message));
+                String who = c.target.matches("(?:him|her|them)") ? s.recentPerson() : c.target, hint = Everyday.attachHint(c.message);
+                if (who == null) { s.remember(heard, "nobody known for " + c.target); s.say("Boss, I don't know who you mean. Please say the name.", s::endInteraction); return; }
+                if (!hint.isEmpty() && who.equals(WhatsAppChats.openPerson())) { s.remember(heard, "the chat with " + who + " is open"); s.say(hint, s::endInteraction); return; }
+                s.people.openChat(heard, who, hint);
                 return;
             }
             case MONEY: {
@@ -636,6 +639,7 @@ final class CommandRunner {
                 return;
             }
             case WHATSAPP_CALL:
+                if (c.target.matches("(?:him|her|them)") && s.recentPerson() != null) { execute(heard, new VoiceCommand(c.type, s.recentPerson().equals(WhatsAppChats.openPerson()) ? "" : s.recentPerson(), c.message), guesses, apps, fromBrain); return; } // "video call him": the open chat's own button, else the person last named
                 if (!fromBrain && s.people.unknownPerson(c, guesses)) { brain(heard, guesses, apps); return; }
                 s.people.whatsappCall(heard, c);
                 return;
@@ -796,7 +800,7 @@ final class CommandRunner {
                 if (noApp) s.remember(heard, "app not found: " + c.target);
                 final String query = noApp ? c.message + " in " + c.target : c.message;
                 // Which app: the one named ("... on WhatsApp"), else the one on screen, else the web.
-                String pkg = app != null ? app.packageName : c.target.isEmpty() && !SearchPlace.web(heard) && !AgentPrivacy.home(s).equals(fg) ? fg : null;
+                String pkg = app != null ? app.packageName : c.target.isEmpty() && !SearchPlace.web(heard) && !AgentPrivacy.isHome(s, fg) ? fg : null;
                 String where = app != null ? app.label : pkg != null ? s.appLabel(pkg) : "Google";
                 if (VoiceCommand.wantsPlay(heard) && play(heard, c, pkg, query)) return;
                 Intent search = Searches.knownApp(pkg) || pkg == null ? Searches.intent(s, pkg, query) : null;
