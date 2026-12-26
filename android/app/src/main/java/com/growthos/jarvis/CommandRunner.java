@@ -873,6 +873,7 @@ final class CommandRunner {
                     }
                 }
                 if (heard.isEmpty()) { s.remember(heard, "nothing understood"); s.say("Sorry Boss, I didn't catch that.", s::endInteraction); return; }
+                if (c.type == VoiceCommand.Type.UNKNOWN && NearCommand.take(s, heard, asHeard, guesses, apps, fromBrain)) return; // a known command heard slightly wrong ("turn of the torch"): no AI
                 if (asHeard.askBrain) { brain(asHeard.target, java.util.Collections.singletonList(c.target), apps); return; }
                 if (fromBrain) { s.remember(heard, "not understood"); s.say("Sorry Boss, I didn't understand that.", s::endInteraction); return; }
                 brain(heard, guesses, apps);
