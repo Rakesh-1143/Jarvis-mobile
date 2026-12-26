@@ -38,10 +38,10 @@ function typedJobs() {
 function typedYouTube() {
   const calls = [];
   const app = { runCommand: (t) => { calls.push(t); return JSON.stringify({ handled: true, say: 'On it, Boss.' }); } };
-  const mine = ['play believer on youtube', 'Jarvis, please play lofi beats on YouTube', 'search cooking videos in yt', 'can you play arijit singh songs on you tube please', 'open youtube and play believer'];
+  const mine = ['play believer on youtube', 'Jarvis, please play lofi beats on YouTube', 'watch cooking videos in yt', 'can you play arijit singh songs on you tube please', 'open youtube and play believer'];
   for (const t of mine) assert.equal(router.tryNativeCommand(t, app), 'On it, Boss.', `"${t}" is for the app`);
   assert.deepEqual(calls, mine, 'in the words typed');
-  for (const t of ['how do I play music on youtube', 'what should I search on youtube', 'tell me how to upload on youtube', 'who is popular on youtube', 'write a script to play a video on youtube', 'is youtube free', ''])
+  for (const t of ['how do I play music on youtube', 'what should I search on youtube', 'tell me how to upload on youtube', 'who is popular on youtube', 'write a script to play a video on youtube', 'is youtube free', 'search cats on youtube', ''])
     assert.equal(router.tryNativeCommand(t, app), '', `"${t}" is chat`);
   assert.equal(calls.length, mine.length);
   assert.equal(router.tryNativeCommand('play believer on youtube', { runCommand: () => JSON.stringify({ handled: false }) }), '', 'an older app leaves it to the server');

@@ -11,10 +11,19 @@ public class ChatWordsTest {
     }
 
     @Test public void aChatWithWhatsAppNamed() {
-        for (String s : new String[] {"open sandeep chat in whatsapp", "open Sandeep's chat on WhatsApp please", "open sandeep in whatsapp", "open whatsapp and open sandeep chat", "open whatsapp and go to sandeep's chat",
-                "open whatsapp then show me sandeep chat", "whatsapp lo sandeep chat open chey", "whatsapp me sandeep ka chat kholo", "open chat with sandeep on whatsapp", "in whatsapp open sandeep chat", "whatsapp lo sandeep open chey"}) assertEquals(s, "sandeep", chat(s));
-        for (String s : new String[] {"open the family group in whatsapp", "open whatsapp and open the family group", "whatsapp mein family group kholo", "whatsapp lo family group open cheyyi", "family group whatsapp lo open chey"}) assertEquals(s, "family group", chat(s));
+        for (String s : new String[] {"open sandeep chat in whatsapp", "open Sandeep's chat on WhatsApp please", "open sandeep in whatsapp", "whatsapp lo sandeep chat open chey", "whatsapp me sandeep ka chat kholo", "open chat with sandeep on whatsapp", "in whatsapp open sandeep chat", "whatsapp lo sandeep open chey"}) assertEquals(s, "sandeep", chat(s));
+        for (String s : new String[] {"open the family group in whatsapp", "whatsapp mein family group kholo", "whatsapp lo family group open cheyyi", "family group whatsapp lo open chey"}) assertEquals(s, "family group", chat(s));
         assertEquals("ravi kumar", chat("open ravi kumar's chat on whatsapp"));
+    }
+
+    /** "Open WhatsApp and open Ravi's chat" asked what to say to Ravi. The parser still reads a message without words; now the chat opens. */
+    @Test public void whatsAppFirstThenTheChat() {
+        for (String s : new String[] {"open whatsapp and open sandeep chat", "open whatsapp and go to sandeep's chat", "Open WhatsApp then show me Sandeep's chat", "open whatsapp and open sandeep", "open whatsapp and find the name sandeep", "go to whatsapp and open chat with sandeep"}) {
+            assertEquals(s, "SEND_MESSAGE sandeep", chat(s));
+            assertTrue(s, ChatWords.onlyOpens("hey jarvis please " + s));
+        }
+        assertEquals("SEND_MESSAGE family group", chat("open whatsapp and open the family group"));
+        for (String s : new String[] {"open whatsapp and send a message to sandeep", "open whatsapp and find sandeep and tell him hi", "message sandeep", "send a whatsapp message to sandeep", "open whatsapp", "", null}) assertFalse(s, ChatWords.onlyOpens(s));
     }
 
     /** "Open WhatsApp and search Ravi" asked what to write to Ravi. */

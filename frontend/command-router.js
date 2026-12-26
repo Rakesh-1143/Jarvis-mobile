@@ -224,8 +224,8 @@
     // "Call of Duty tips", "call stack overflow", "ring a bell": chat about a call, not a call. The app also refuses
     // anything that is not a phone number or a contact's whole name, so this only keeps obvious chat on the page.
     const CHAT_ABOUT_CALLS = /^(?:call|dial|ring)\s+(?:of\b|stacks?\b|a\s+bell\b|centers?\b|centres?\b|graphs?\b|logs?\b)|\b(?:tips|tricks|guide|tutorial|overflow)\b/i;
-    // "play believer on youtube": the app opens YouTube itself and starts the first video. Without the app the server looks it up.
-    const ON_YOUTUBE = /^(?:(?:hey|ok|okay)\s+)?(?:(?:jarvis|kalki)[,\s]+)?(?:please\s+)?(?:(?:can|could|will)\s+you\s+)?(?:play|watch|put\s+on|search(?:\s+for)?)\s+\S.*\s(?:on|in)\s+(?:you\s?tube|yt)(?:\s+(?:please|now|for\s+me))?[\s.!]*$|^(?:please\s+)?(?:open|launch)\s+(?:you\s?tube|yt)\s+(?:and|then)\s+(?:play|search(?:\s+for)?)\s+\S/i;
+    // "play believer on youtube": the app opens YouTube itself and starts the first video. Without the app the server looks it up, as it does for "search cats on youtube".
+    const ON_YOUTUBE = /^(?:(?:hey|ok|okay)\s+)?(?:(?:jarvis|kalki)[,\s]+)?(?:please\s+)?(?:(?:can|could|will)\s+you\s+)?(?:play|watch|put\s+on)\s+\S.*\s(?:on|in)\s+(?:you\s?tube|yt)(?:\s+(?:please|now|for\s+me))?[\s.!]*$|^(?:please\s+)?(?:open|launch)\s+(?:you\s?tube|yt)\s+(?:and|then)\s+play\s+\S/i;
     function looksLikePhoneAction(text) {
         const t = String(text || "").trim();
         if (!t || t.length > 100 || t.split(/\s+/).length > 10 || NOT_PHONE_ACTION.test(t) || CHAT_ABOUT_CALLS.test(t)) return false;

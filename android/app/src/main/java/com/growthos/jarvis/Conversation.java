@@ -109,6 +109,7 @@ final class Conversation {
         if (meant && !text.isEmpty()) {
             long since = SystemClock.elapsedRealtime() - s.lastActionAt;
             VoiceCommand then = since > (s.sessionListen ? AfterThat.QUIET_MS : AfterThat.SOON_MS) ? null : AfterThat.next(s.lastAction, s.lastActionHeard, text, c, s.lastSpoken);
+            if (then != null && then.type == VoiceCommand.Type.PLAY_ITEM && !Searches.YOUTUBE.equals(WhatsAppSender.foregroundApp())) then = null; // YouTube's results are no longer on the screen
             if (then != null) {
                 s.remember(text, "about the last " + s.lastAction.type + ": " + then.type + " " + then.target);
                 s.softWake = false;

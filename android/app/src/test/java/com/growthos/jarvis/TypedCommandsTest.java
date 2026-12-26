@@ -24,7 +24,7 @@ public class TypedCommandsTest {
     }
 
     @Test public void everythingElseStaysWithTheChat() {
-        String[] chat = {"send message to ravi saying hi", "search cats on google", "tell me a joke",
+        String[] chat = {"send message to ravi saying hi", "search cats on youtube", "tell me a joke",
                 "which phone has the best battery for gaming", "delete all reminders", "remind me to call amma at 5 pm",
                 "call him", "call this number", "turn on wifi", "what is the weather", ""};
         for (String t : chat) assertNull(t, TypedCommands.allowed(t));
@@ -67,7 +67,7 @@ public class TypedCommandsTest {
 
     /** The page asked a server that sleeps for it: "play believer on youtube" is the app's own job. */
     @Test public void youTubeIsOpenedByTheApp() {
-        for (String t : new String[] {"play believer on youtube", "Hey Jarvis, play believer on YouTube please", "search believer on youtube", "open youtube and play believer", "play believer on yt"}) {
+        for (String t : new String[] {"play believer on youtube", "Hey Jarvis, play believer on YouTube please", "open youtube and play believer", "play believer on yt"}) {
             VoiceCommand c = TypedCommands.allowed(t);
             assertNotNull(t, c);
             assertEquals(t, VoiceCommand.Type.SEARCH, c.type);

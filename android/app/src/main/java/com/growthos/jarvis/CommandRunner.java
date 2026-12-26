@@ -833,6 +833,7 @@ final class CommandRunner {
                 return;
             }
             case SEND_MESSAGE:
+                if (c.message.isEmpty() && ChatWords.onlyOpens(heard)) { s.notePerson(c.target); s.people.openChat(heard, c.target, ""); return; } // "open WhatsApp and open Ravi's chat"
                 // "tell him I'm coming" right after reading or messaging someone means that person.
                 if (c.target.matches("(?:him|her|them)") && s.recentPerson() != null) { execute(heard, VoiceCommand.message(s.recentPerson(), c.message), guesses, apps, true); return; }
                 if (NotificationReply.offer(s, heard, c)) return; // "reply to rahul saying yes": his notification's Reply box, asked first

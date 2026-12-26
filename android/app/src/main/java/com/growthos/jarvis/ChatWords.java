@@ -39,7 +39,9 @@ final class ChatWords {
     /** With one of these a name alone is no chat: "open the link in WhatsApp", "whatsapp open karo", "Ravi's profile". */
     private static final Pattern THING = Pattern.compile("'s\\s|\\b(?:links?|pdfs?|files?|docs?|documents?|photos?|pics?|pictures?|images?|videos?|audios?|songs?|locations?|profile|dp|status|story|settings?|numbers?|stickers?|gifs?|polls?|bio|about|from|with|and|then|or|who|what|which|how|where|when"
             + "|open|close|search|send|type|call|read|play|turn|karo|kar|karna|do|kholo|khol|kholna|dikhao|band|chey\\w*|ch[ei]y\\w*|chupinchu|choopinchu|pettu|petu)\\b");
-    private static final Pattern LOOK_UP = Pattern.compile("^(?:find|search|look\\s+up)\\s.*");
+    private static final Pattern LOOK_UP = Pattern.compile("^(?:find|search|look\\s+up)\\s.*"), BY_NAME = Pattern.compile("^(?:the\\s+)?(?:name|contact|person)\\s+(.+)$");
+    /** Words of a message, or a wish to write one. */
+    private static final Pattern WRITES = Pattern.compile("\\b(?:messages?|msg|text|send|tell|say(?:ing)?|reply|write|type)\\b"), OPENED_FIRST = Pattern.compile("\\bwhatsapp\\s+(?:(?:and|then|aur|phir)\\s+)*" + OPEN + "\\s");
 
     private static String plain(String t) { return t.trim().toLowerCase(Locale.ROOT).replace("whats app", "whatsapp").replace("what's app", "whatsapp").replace("watsapp", "whatsapp").replaceAll("\\s+", " "); }
 
@@ -52,18 +54,30 @@ final class ChatWords {
         Matcher search = APP_SEARCH.matcher(t);
         if (search.matches()) return VoiceCommand.search("whatsapp", search.group(1)); // "open whatsapp and search ravi" asked what to write to Ravi
         Matcher app = APP_FIRST.matcher(t);
-        t = app.find() ? t.substring(app.end()) : APP_AT_START.matcher(t).replaceFirst("");
+        boolean opensFirst = app.find();
+        t = opensFirst ? t.substring(app.end()) : APP_AT_START.matcher(t).replaceFirst("");
         Matcher m = VERB_FIRST.matcher(t);
         boolean verbLast = !m.matches();
         if (verbLast) { m = VERB_LAST.matcher(t); if (!m.matches()) return null; }
         String rest = bare(m.group(1)), who = named(rest);
         if (who == null) { // "open sandeep in whatsapp", "find hotel in whatsapp": a name or a word alone
+            Matcher name = BY_NAME.matcher(rest);
+            if (opensFirst && name.matches()) return withoutWords(person(name.group(1).replaceFirst("'s$", ""))); // "open whatsapp and find the name ravi"
             String word = rest.replaceFirst("'s$", "").replaceFirst("^(?:the\\s+)?(?:words?|name|message)\\s+(?=\\S)", "").replaceFirst("\\s+in$", "");
             if (word.contains("whatsapp") || THING.matcher(word).find() || verbLast && !INSIDE.matcher(plain(text)).find()) return null;
             who = person(word);
             if (who != null && LOOK_UP.matcher(t).matches()) return VoiceCommand.search("whatsapp", who);
         }
-        return who == null ? null : new VoiceCommand(VoiceCommand.Type.OPEN_CHAT, who, "");
+        return opensFirst ? withoutWords(who) : who == null ? null : new VoiceCommand(VoiceCommand.Type.OPEN_CHAT, who, "");
+    }
+
+    /** "Open WhatsApp and open Ravi's chat" is a message to Ravi that has no words yet, as it always was; {@link #onlyOpens} tells that the chat is all that was asked for. */
+    private static VoiceCommand withoutWords(String who) { return who == null ? null : new VoiceCommand(VoiceCommand.Type.SEND_MESSAGE, who, ""); }
+
+    /** "Open WhatsApp and open Ravi's chat": nothing about writing, so Jarvis opens the chat instead of asking what to say to Ravi. */
+    static boolean onlyOpens(String heard) {
+        String t = heard == null ? "" : plain(heard);
+        return OPENED_FIRST.matcher(t).find() && !WRITES.matcher(t).find();
     }
 
     /**

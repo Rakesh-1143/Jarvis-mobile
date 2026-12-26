@@ -78,7 +78,7 @@ final class MultiTask {
         t = Voice13.moveAlarm(t); // "move my 6 am alarm to 7": delete it, then set the new one // "copy this and paste it in whatsapp": copy, open WhatsApp, paste
         VoiceCommand whole = VoiceCommand.parse(t);
         if (whole.type == VoiceCommand.Type.SEND_MESSAGE) { List<String> two = messageThen(t); if (two != null) return two; }
-        if (WHOLE.contains(whole.type)) return none;
+        if (WHOLE.contains(whole.type) || PlayWords.oneJob(t)) return none;
         // "open swiggy and order biryani", "open the calculator and add 25 and 30": one job in that app, not "open" + "open order biryani".
         if ((whole.type == VoiceCommand.Type.CALCULATE || whole.type == VoiceCommand.Type.SEARCH) && t.startsWith("open ") && !Phrasings.rewrite(t).equals(t)) return none;
         // English "and / then / ,", Hindi "aur / phir", Telugu "chesi / tarvata": each joining word is kept for the

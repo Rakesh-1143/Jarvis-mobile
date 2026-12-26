@@ -42,7 +42,7 @@ final class TypedCommands {
             case OPEN_APP: return c.target == null || c.target.trim().isEmpty() ? null : c;
             case TORCH: case ALARM: case TIMER: case VOLUME: return c;
             case BATTERY: return AppMatcher.norm(t).matches(BATTERY_ASK) ? c : null;
-            case SEARCH: return c.target != null && c.target.matches("youtube|yt") && !c.message.trim().isEmpty() ? c : null; // "play believer on youtube"
+            case SEARCH: return c.target != null && c.target.matches("youtube|yt") && !c.message.trim().isEmpty() && VoiceCommand.wantsPlay(t) ? c : null; // "play believer on youtube"; a search stays in the chat
             default: return null;
         }
     }
@@ -96,12 +96,11 @@ final class TypedCommands {
         }
     }
 
-    /** "play believer on youtube", "search yoga on youtube": the results in the YouTube app, and the first video when Jarvis control can tap it. */
+    /** "play believer on youtube": the results in the YouTube app, and the first video when Jarvis control can tap it. */
     private static String youtube(Context c, String text, String query, Consumer<Intent> starter) {
         if (!Searches.installed(c, Searches.YOUTUBE)) return notHandled(); // the page looks the video up
-        boolean play = VoiceCommand.wantsPlay(text);
-        WakeWordService s = play && WhatsAppSender.running() ? WakeWordService.running() : null;
-        String said = open(c, Searches.intent(c, Searches.YOUTUBE, query), s != null ? "Opening " + query + " on YouTube and starting the first video." : "Opening " + query + " on YouTube." + (play ? " Tap the one you want." : ""), starter);
+        WakeWordService s = WhatsAppSender.running() ? WakeWordService.running() : null;
+        String said = open(c, Searches.intent(c, Searches.YOUTUBE, query), "Opening " + query + " on YouTube" + (s != null ? " and starting the first video." : ". Tap the one you want."), starter);
         if (s != null) PlayVideos.first(s, text, query);
         return said;
     }
