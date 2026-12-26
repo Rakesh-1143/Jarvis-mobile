@@ -101,6 +101,12 @@ final class NearCommand {
         return new Fit(total <= 0 ? 0 : 1 - d[n][m] / total, hard[n][m]);
     }
 
+    /** True when any reading of what was heard has a risky word (send, pay, delete, post...): the match is then never run alone. */
+    static boolean anySensitive(List<String> heard) {
+        if (heard != null) for (String h : heard) if (AgentRules.sensitive(h)) return true;
+        return false;
+    }
+
     /** Kinds of command that only look, or change something the owner can change straight back: these may run at once. */
     static boolean runsAlone(String phrase, VoiceCommand c) {
         if (c == null || AgentRules.sensitive(phrase)) return false;
@@ -136,7 +142,7 @@ final class NearCommand {
         final VoiceCommand v = VoiceCommand.parse(m.phrase);
         if (v.type == VoiceCommand.Type.UNKNOWN) return false;
         final String phrase = m.phrase;
-        if (AgentRules.sensitive(m.heard) && runsAlone(phrase, v)) return false; // "post the video" is never turned into "pause the video"
+        if (anySensitive(tried) && runsAlone(phrase, v)) return false; // "post the video" is never turned into "pause the video", even by a lower guess
         if (runsAlone(phrase, v)) {
             s.remember(said, "heard '" + m.heard + "', matched '" + phrase + "'");
             s.commands.execute(phrase, v, Collections.singletonList(phrase), apps, part);
@@ -163,7 +169,7 @@ final class NearCommand {
         try {
             List<String> appNames = new ArrayList<>();
             for (AppMatcher.App a : s.launcherApps()) if (!WhatsAppSender.blocked(a.packageName)) appNames.add(a.label); // never a bank's name
-            i.putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS, CommandCatalog.hints(appNames, s.phoneLocked() ? null : s.people.labels()));
+            i.putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS, CommandCatalog.hints(appNames, null)); // contact names are never hints: not read here
         } catch (RuntimeException e) { ErrorLog.ignored("NearCommand.bias", e); }
     }
 }

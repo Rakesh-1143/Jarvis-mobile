@@ -92,11 +92,13 @@ final class HearingRecorder {
             if (micOn != null) micOn.run();
             double background = -1;
             boolean spoke = false;
-            int quietBlocks = 0;
+            int quietBlocks = 0, empty = 0;
             short[] block = new short[BLOCK];
             while (got + BLOCK <= out.length && !cancelled.getAsBoolean()) {
                 int n = rec.read(block, 0, BLOCK, AudioRecord.READ_BLOCKING);
                 if (n < 0) throw new IllegalStateException("microphone error " + n);
+                if (n == 0) { if (++empty >= 20) throw new IllegalStateException("microphone busy"); continue; } // a mic that gives nothing would loop forever
+                empty = 0;
                 System.arraycopy(block, 0, out, got, n);
                 got += n;
                 double r = HearingNoise.rms(n == BLOCK ? block : java.util.Arrays.copyOf(block, n));

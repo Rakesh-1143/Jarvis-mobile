@@ -164,6 +164,18 @@ public class NearCommandTest {
         assertTrue("risky words heard are checked too", AgentRules.sensitive("post the video") && AgentRules.sensitive("delete the torch"));
     }
 
+    @Test public void aRiskyWordInAnyGuessStopsARunAlone() {
+        // "post the video" heard first, "pause the video" only as a lower guess: never paused on its own
+        List<String> guesses = Arrays.asList("post the video", "pause the video");
+        NearCommand.Match m = NearCommand.best(guesses, CATALOG, false);
+        assertNotNull(m);
+        assertEquals("pause the video", m.heard);
+        assertFalse("the matched guess itself is harmless", AgentRules.sensitive(m.heard));
+        assertTrue(NearCommand.anySensitive(guesses));
+        assertFalse(NearCommand.anySensitive(Arrays.asList("turn of the torch", "turn off the torch")));
+        assertFalse(NearCommand.anySensitive(null));
+    }
+
     @Test public void theMatchedCallIsAnAskNotARun() {
         NearCommand.Match m = near("call ravee");
         assertNotNull(m);
@@ -223,7 +235,8 @@ public class NearCommandTest {
         assertTrue("before the AI for an unknown sentence", hook < runner.indexOf("if (asHeard.askBrain) { brain("));
         String near = new String(Files.readAllBytes(Paths.get("src/main/java/com/growthos/jarvis/NearCommand.java")), StandardCharsets.UTF_8);
         assertTrue(near.contains("Build.VERSION.SDK_INT < 33"));
-        assertTrue("a risky word in what was heard never runs a near match", near.contains("AgentRules.sensitive(m.heard) && runsAlone("));
+        assertTrue("a risky word in what was heard never runs a near match", near.contains("anySensitive(tried) && runsAlone("));
+        assertFalse("contact names are never read for hints", near.substring(near.indexOf("static void bias(")).contains("people.labels()"));
         String rec = new String(Files.readAllBytes(Paths.get("src/main/java/com/growthos/jarvis/PhoneRecognizer.java")), StandardCharsets.UTF_8);
         assertTrue(rec.contains("NearCommand.bias(s, i)"));
     }

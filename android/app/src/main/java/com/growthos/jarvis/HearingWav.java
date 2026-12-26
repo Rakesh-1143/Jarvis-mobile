@@ -62,7 +62,9 @@ final class HearingWav {
                 for (int i = 0; i < frames; i++) pcm[i] = b.getShort(body + i * 2 * channels);
                 return new Clip(pcm, rate);
             }
-            pos = body + size + (size & 1); // chunks are padded to an even length
+            long next = (long) body + size + (size & 1); // chunks are padded to an even length
+            if (next > wav.length) break; // a chunk said to run past the end (a huge size must not wrap round to a negative position)
+            pos = (int) next;
         }
         throw new IOException("no sound in the file");
     }

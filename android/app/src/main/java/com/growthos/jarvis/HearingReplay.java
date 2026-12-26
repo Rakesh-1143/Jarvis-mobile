@@ -124,9 +124,15 @@ final class HearingReplay {
                     ComponentName pick = firstRecognizer(c);
                     rec[0] = pick != null ? SpeechRecognizer.createSpeechRecognizer(c, pick) : SpeechRecognizer.createSpeechRecognizer(c);
                     rec[0].setRecognitionListener(new Listener(got, done) {
+                        private boolean started;
                         @Override public void onReadyForSpeech(Bundle b) {
-                            if (writeEnd != null) feed(writeEnd, pcm);
-                            else track[0] = play(c, am, pcm);
+                            if (started) return; // some engines say "ready" twice: one clip, one AudioTrack
+                            started = true;
+                            // On the main thread: an AudioTrack Android can't make must end this line, not crash the app.
+                            try {
+                                if (writeEnd != null) feed(writeEnd, pcm);
+                                else track[0] = play(c, am, pcm);
+                            } catch (RuntimeException e) { ErrorLog.ignored("HearingReplay.ready", e); got[2] = e.getClass().getSimpleName(); done.countDown(); }
                         }
                     });
                     rec[0].startListening(i);

@@ -9,6 +9,9 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Paths;
 import org.junit.Test;
 
 public class HearingWavTest {
@@ -32,6 +35,24 @@ public class HearingWavTest {
         assertEquals("data", new String(w, 36, 4));
         assertEquals(200, b.getInt(40));
         assertEquals((short) -16000, b.getShort(44));
+    }
+
+    @Test public void aHugeChunkSizeIsABadFileNotACrash() {
+        byte[] w = new byte[12 + 8 + 4];
+        ByteBuffer b = ByteBuffer.wrap(w).order(ByteOrder.LITTLE_ENDIAN);
+        b.put(new byte[]{'R', 'I', 'F', 'F'}).putInt(w.length - 8).put(new byte[]{'W', 'A', 'V', 'E'});
+        b.put(new byte[]{'L', 'I', 'S', 'T'}).putInt(0x7ffffff0); // body + size wraps past Integer.MAX_VALUE
+        try { HearingWav.decode(w); fail("a broken file must be refused"); }
+        catch (IOException expected) { /* refused as it should be */ }
+    }
+
+    @Test public void theReplayAndRecorderNeverCrashOrHang() throws IOException {
+        String replay = new String(Files.readAllBytes(Paths.get("src/main/java/com/growthos/jarvis/HearingReplay.java")), StandardCharsets.UTF_8);
+        int ready = replay.indexOf("public void onReadyForSpeech(Bundle b) {\n                            if (started) return;");
+        assertTrue("one clip per listen, even when the engine says ready twice", ready > 0);
+        assertTrue("an AudioTrack that can't be made ends the line, on the main thread", replay.indexOf("catch (RuntimeException e) { ErrorLog.ignored(\"HearingReplay.ready\"", ready) > ready);
+        String rec = new String(Files.readAllBytes(Paths.get("src/main/java/com/growthos/jarvis/HearingRecorder.java")), StandardCharsets.UTF_8);
+        assertTrue("a microphone that gives nothing stops the recording", rec.contains("if (++empty >= 20)"));
     }
 
     @Test public void roundTrip() throws IOException {
