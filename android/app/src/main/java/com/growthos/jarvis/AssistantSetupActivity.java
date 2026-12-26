@@ -71,9 +71,10 @@ public final class AssistantSetupActivity extends Activity {
         setContentView(scroll);
         try { tts = new TextToSpeech(this, status -> runOnUiThread(() -> { ttsStatus = describeTts(status); render(); })); }
         catch (Exception e) { ttsStatus = "Not available"; }
+        HearingTest.fromIntent(this, getIntent()); // --es hearing_test run|synthetic (scripts/hearing-test.sh)
     }
 
-    @Override protected void onNewIntent(Intent intent) { super.onNewIntent(intent); setIntent(intent); focus = intent.getStringExtra(EXTRA_SECTION); }
+    @Override protected void onNewIntent(Intent intent) { super.onNewIntent(intent); setIntent(intent); focus = intent.getStringExtra(EXTRA_SECTION); HearingTest.fromIntent(this, intent); }
 
     @Override protected void onResume() { super.onResume(); ExactAlarms.recheck(this); render(); } // back from the alarms page: on time now
 
@@ -470,6 +471,10 @@ public final class AssistantSetupActivity extends Activity {
         });
         String st = SelfTest.last(this);
         if (st != null) row("Last self-test", st.trim(), st.contains("\nFAIL ") || st.startsWith("FAIL") ? Boolean.FALSE : Boolean.TRUE);
+        note("Hearing test: record everyday commands once in your own voice (or use a computer voice), then Jarvis replays them to the speech engine and counts what it understood. Recordings stay on this phone.");
+        button("Hearing test", v -> new HearingTest(this).show());
+        String ht = HearingTest.last(this);
+        if (ht != null) row("Last hearing test", ht.split("\n", 2)[0], null);
 
         section("Share results");
         button("Copy report", v -> copyReport());

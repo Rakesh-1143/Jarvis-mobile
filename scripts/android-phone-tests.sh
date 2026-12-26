@@ -203,6 +203,10 @@ run_tests SpeedOnPhoneTest
 adb shell input keyevent KEYCODE_HOME
 adb shell input keyevent KEYCODE_HOME
 
+echo "== \"Hey Jarvis\" on real sound: synthetic clips, clean and with noise at 20/10/5 dB, and noise or speech without the name =="
+run_tests WakeWordOnAudioTest
+grep -o "jarvis-perf=wake_[a-z0-9_]*=[0-9]*" "$OUT/WakeWordOnAudioTest.txt" | sed 's/jarvis-perf=/  /' | tee -a "$OUT/summary.txt" || true
+
 echo "== All offline speech with Jarvis's own small speech libraries: my voice, wake word, fast listening, voice ID =="
 VOICE=$(mktemp -d)
 if curl -fsSL --retry 4 https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-en_US-amy-low.tar.bz2 | tar xj -C "$VOICE" --strip-components=1; then
