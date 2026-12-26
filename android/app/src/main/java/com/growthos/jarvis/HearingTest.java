@@ -51,6 +51,8 @@ final class HearingTest {
         String m = i == null ? null : i.getStringExtra(EXTRA);
         if (m == null) return;
         i.removeExtra(EXTRA);
+        // Only test builds (the APK the phone tests install) run it from outside; the release app ignores the extra.
+        if ((a.getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) == 0) return;
         HearingTest t = new HearingTest(a);
         t.show();
         t.run("synthetic".equals(m), i.getBooleanExtra(EXTRA_NOISE, false));

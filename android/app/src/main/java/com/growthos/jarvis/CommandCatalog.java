@@ -50,8 +50,8 @@ final class CommandCatalog {
 
     /** How many fixed wordings go to the recognizer as hints. */
     static final int HINT_FIXED = 40;
-    /** At most this many app and contact names go to the recognizer as hints. */
-    static final int HINT_APPS = 40, HINT_PEOPLE = 20;
+    /** At most this many app names go to the recognizer as hints. */
+    static final int HINT_APPS = 40;
     /** Contacts looked at, so a phone with thousands of contacts stays quick. */
     static final int MAX_PEOPLE = 2000;
 
@@ -87,12 +87,11 @@ final class CommandCatalog {
     private static List<String> lastApps, lastPeople;
     private static List<Entry> lastAll;
 
-    /** Hints for the speech recognizer: the most asked wordings, then app names, then contact names (no repeats). */
+    /** Hints for the speech recognizer: the most asked wordings, then app names (no repeats). Contact names stay on the phone: the recognizer may send hints to its server. */
     static ArrayList<String> hints(List<String> apps, List<String> people) {
         Set<String> out = new LinkedHashSet<>();
         for (int i = 0; i < FIXED.length && i < HINT_FIXED; i++) out.add(FIXED[i]);
         out.addAll(names(apps, HINT_APPS));
-        out.addAll(names(people, HINT_PEOPLE));
         return new ArrayList<>(out);
     }
 

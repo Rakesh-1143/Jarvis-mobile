@@ -193,8 +193,8 @@ public class NearCommandTest {
         List<String> hints = CommandCatalog.hints(APPS, PEOPLE);
         assertTrue(hints.contains("what is the time"));
         assertTrue(hints.contains("youtube"));
-        assertTrue(hints.contains("ravi"));
-        assertTrue(hints.size() <= CommandCatalog.HINT_FIXED + CommandCatalog.HINT_APPS + CommandCatalog.HINT_PEOPLE);
+        assertFalse(hints.contains("ravi")); // contact names never go to the recognizer
+        assertTrue(hints.size() <= CommandCatalog.HINT_FIXED + CommandCatalog.HINT_APPS);
         assertEquals(hints.size(), new java.util.HashSet<>(hints).size());
         assertTrue(CommandCatalog.hints(null, null).size() > 0);
     }
