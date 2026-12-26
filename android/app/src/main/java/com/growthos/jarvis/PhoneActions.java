@@ -198,6 +198,7 @@ final class PhoneActions {
     /** Opens the camera ready to take a photo; asks for the front camera for a selfie (not all camera apps honour it). */
     static Intent camera(boolean selfie) {
         Intent i = new Intent(android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA);
+        ScreenShare.photoAt = android.os.SystemClock.elapsedRealtime();
         if (selfie) i.putExtra("android.intent.extras.CAMERA_FACING", 1).putExtra("android.intent.extras.LENS_FACING_FRONT", 1).putExtra("android.intent.extra.USE_FRONT_CAMERA", true);
         return i;
     }

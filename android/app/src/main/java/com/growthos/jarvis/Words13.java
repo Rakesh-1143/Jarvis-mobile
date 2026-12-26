@@ -129,6 +129,8 @@ final class Words13 {
             {"^([a-z]+(?:\\s[a-z]+)?)\\s+(?:ela|yela)\\s+vellali$", "how to go to $1"},
             {"^(?:raasuko|rasuko|raasko|rasko|note chesuko)\\s+(.+)$", "note $1"},
             {"^recharge\\s+" + DO + "$", "recharge my phone"},
+            {"^go back to\\s+(youtube|whatsapp|instagram|facebook|telegram|chrome|gmail|maps|google maps|settings|spotify|snapchat|netflix|hotstar|jiohotstar|play store|camera|gallery|photos)$", "open $1"},
+            {"^(?:ok(?:ay)?\\s+)?bye$", "goodbye"},
             {"^([a-z]+(?:\\s[a-z]+)?)\\s+(?:jaana hai|jana hai|vellali)\\s+(?:rasta|raasta|route|daari|dari)\\s+(?:batao|bata do|dikhao|cheppu|chupinchu)$", "navigate to $1"},
             {"^(\\d+)\\s+(?:ni|ko)\\s+(\\d+)\\s+(?:ki|tho|se)\\s+(?:divide|bhaag)\\s+" + DO + "$", "$1 divided by $2"},
             {"^(?:oka|ek|one)\\s+(dollar|euro|pound|dirham)\\s+(?:entha|enta|kitna|kitne)\\s+(?:rupayalu|rupees|rupaye|rupaya)(?:\\s+(?:hai|ka hai))?$", "1 $1 in rupees"},

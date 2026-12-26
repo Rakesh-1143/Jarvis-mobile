@@ -22,7 +22,12 @@ final class PartHour {
             + "(?:at\\s+|by\\s+|around\\s+)?(\\d{1,2})(?:[:. ]([0-5]\\d))?(?:\\s*o'?\\s?clock)?" + AFTER);
     /** "at 5 30 tomorrow morning": the engine often writes the minutes apart. */
     private static final Pattern APART = Pattern.compile("\\b(at|for|by)\\s+(\\d{1,2}) ([0-5]\\d)(?=\\s+(?:(?:today|tomorrow|this|in the)\\s+)?(?:morning|afternoon|evening|night)\\b)");
-    private static final Pattern JOB = Pattern.compile("\\b(?:alarm|wake me|wake up|get me up|remind me|reminder|schedule|meeting|appointment|event|calendar|call|ring|phone|dial)\\b");
+    /** "tonight 11 30", "one and half hour", "2 hours later". */
+    private static final Pattern TONIGHT_APART = Pattern.compile("\\btonight\\s+(?:at\\s+)?(\\d{1,2}) ([0-5]\\d)" + AFTER);
+    private static final Pattern AND_HALF = Pattern.compile("\\b(one|two|three|four|five|[1-9]) and half (hours?|minutes?)\\b");
+    private static final Pattern LATER = Pattern.compile("\\bremind me ((?:half an|an|one|two|three|\\d{1,3}) (?:minutes?|mins?|hours?)) later\\b");
+    private static final Pattern ALARM = Pattern.compile("\\b(?:alarm|wake me|wake up|get me up)\\b");
+    private static final Pattern JOB = Pattern.compile("\\b(?:alarm|timer|wake me|wake up|get me up|remind me|reminder|schedule|meeting|appointment|event|calendar|call|ring|phone|dial)\\b");
     private static final Pattern MESSAGE = Pattern.compile("\\b(?:message|msg|text|whatsapp|tell|email|mail|sms|saying)\\b");
     /** "tomorrow at 5 am alarm": the job said last. */
     private static final Pattern ALARM_LAST = Pattern.compile("^((?:(?:hey|ok|okay|please|jarvis|kalki)\\s+)*)(?:(today|tomorrow|on [a-z]+day)\\s+)?(?:at\\s+|for\\s+)?(\\d{1,2}(?::\\d{2})?\\s?(?:am|pm))\\s+(?:(?:an?|ka|ki)\\s+)?alarm(?:\\s+(?:please|set|on))?$");
@@ -34,15 +39,16 @@ final class PartHour {
         String head = words < 0 ? t : t.substring(0, words), rest = words < 0 ? "" : t.substring(words);
         boolean message = MESSAGE.matcher(head).find();
         if (message ? rest.isEmpty() : !JOB.matcher(head).find()) return t;
-        head = APART.matcher(head).replaceAll("$1 $2:$3");
+        head = TONIGHT_APART.matcher(APART.matcher(head).replaceAll("$1 $2:$3")).replaceAll("tonight at $1:$2");
+        head = LATER.matcher(AND_HALF.matcher(head).replaceAll("$1 and a half $2")).replaceAll("remind me after $1");
         Matcher m = SAID.matcher(head);
         if (m.find()) {
             String time = clock(m.group(3), Integer.parseInt(m.group(4)), m.group(5), m.group(2) != null);
-            int start = m.start(), end = m.end();
-            if (time == null || m.find()) return t; // "morning 8 and night 9": two times, for the online AI
-            m.find(start);
-            head = head.substring(0, start) + when(m.group(1), m.group(2), time) + head.substring(end);
+            String said = time == null ? null : head.substring(0, m.start()) + when(m.group(1), m.group(2), time) + head.substring(m.end());
+            if (said == null || m.find()) return t; // "morning 8 and night 9": two times, for the online AI
+            head = said;
         }
+        if (ALARM.matcher(head).find()) head = head.replaceFirst("\\bfor today at (?=\\d)", "for ").replaceFirst("\\btoday at (?=\\d)", "at "); // an alarm is for the next such hour
         Matcher last = ALARM_LAST.matcher(head);
         if (last.matches()) head = last.group(1) + "set an alarm for " + (last.group(2) == null ? "" : last.group(2) + " at ") + last.group(3);
         return head + rest;

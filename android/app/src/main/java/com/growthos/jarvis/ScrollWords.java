@@ -58,6 +58,8 @@ final class ScrollWords {
             + "|^(?:go\\s+)?(?:(?:one|1|a)\\s+(?:video\\s+|reel\\s+|short\\s+)?(?:(forward|ahead|aage)|back|before|peeche)|back\\s+(?:one|1)(?:\\s+(?:video|reel|short))?)" + DO
             + "|^(one more)" + DO);
     /** A place, an app or a video named only by where it is on screen: nothing to look for on a map or in YouTube. */
+    /** "play it at double speed": how the video plays, not a video called "at double speed". */
+    private static final Pattern SPEED = Pattern.compile("^(?:(?:it|this|(?:the|this) video|video)\\s+)?(?:(?:at|in|on|with)\\s+)?(?:double|half|normal|slow|slower|fast|faster|\\d(?:\\.\\d+)?\\s?x?)\\s+speed$");
     private static final Pattern POINTS = Pattern.compile("(?:(?:the|a|an|this|that|these|those|it|its|same|other|another|one|ones|before|after|next|previous|prev|last|first|second|third|earlier|above|below|here|there|back|to|of|me|again"
             + "|video|videos|reel|reels|short|shorts|clip|post|story|photo|picture|page|screen|chat|message|start|beginning|end|top|bottom|middle|please|now)\\s*)+");
 
@@ -75,7 +77,7 @@ final class ScrollWords {
             for (int i = 1; i <= m.groupCount(); i++) next |= m.group(i) != null;
             return scroll(next, ONE);
         }
-        boolean lost = c.type == VoiceCommand.Type.NAVIGATE && POINTS.matcher(c.target).matches() || c.type == VoiceCommand.Type.SEARCH && c.target.matches("|youtube|instagram") && POINTS.matcher(c.message).matches();
+        boolean lost = c.type == VoiceCommand.Type.NAVIGATE && POINTS.matcher(c.target).matches() || c.type == VoiceCommand.Type.SEARCH && c.target.matches("|youtube|instagram") && (POINTS.matcher(c.message).matches() || SPEED.matcher(c.message).matches());
         return lost ? new VoiceCommand(VoiceCommand.Type.UNKNOWN, t) : c;
     }
 

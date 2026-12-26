@@ -142,6 +142,10 @@ final class PeopleActions {
 
     /** "send this screen to Ravi": picture first (what you see now), then "yes?", then into Ravi's WhatsApp chat and Send. */
     void shareScreen(String heard, String who) {
+        if (!who.isEmpty() && ScreenShare.photoMeant(heard, android.os.SystemClock.elapsedRealtime())) {
+            openChat(heard, who, "Tap the clip, then Gallery, Boss. Your photo is the first one.");
+            return;
+        }
         final int myTurn = s.turn;
         String pkg = Contacts.whatsappPackage(s);
         AppMatcher.App p = who.isEmpty() || pkg == null || !Contacts.allowed(s) ? null : AppMatcher.matchName(who, Contacts.withNumbers(s));

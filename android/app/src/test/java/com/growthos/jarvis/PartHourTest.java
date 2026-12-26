@@ -20,6 +20,10 @@ public class PartHourTest {
         for (String s : new String[]{"set alarm for tomorrow morning 5 30", "set alarm tomorrow morning at 5 30", "wake me up at 5 30 tomorrow morning"}) is(s, VoiceCommand.Type.ALARM, "05:30");
         is("alarm evening 6", VoiceCommand.Type.ALARM, "18:00");
         is("wake me up at night 2", VoiceCommand.Type.ALARM, "02:00");
+        is("set alarm for today night 11 30", VoiceCommand.Type.ALARM, "23:30");
+        is("wake me up today evening 5", VoiceCommand.Type.ALARM, "17:00");
+        is("wake me up after one and half hour", VoiceCommand.Type.TIMER, "5400");
+        is("timer one and half hour", VoiceCommand.Type.TIMER, "5400");
         assertEquals("06:00", VoiceCommand.parse("set alarm for monday morning 6").target);
     }
 
@@ -32,6 +36,11 @@ public class PartHourTest {
         is("remind me every morning 5 to drink water", VoiceCommand.Type.REMINDER_PLAN, "daily 05:00", "drink water"); // was once, "every to drink water"
         is("call ravi tomorrow morning 9", VoiceCommand.Type.REMINDER_PLAN, "tomorrow 09:00", "call ravi"); // was 8, "9 to call ravi"
         is("call ravi today evening 6", VoiceCommand.Type.REMINDER, "18:00", "call ravi"); // was a call to "ravi today evening 6"
+        is("remind me tonight 11 30 to lock the door", VoiceCommand.Type.REMINDER, "23:30", "lock the door"); // was 8 pm, "11 30 to lock the door"
+        is("remind me today night 9 to lock the door", VoiceCommand.Type.REMINDER, "21:00", "lock the door");
+        is("remind me 2 hours later to eat", VoiceCommand.Type.REMINDER, "+7200", "eat");
+        is("remind me half an hour later to call amma", VoiceCommand.Type.REMINDER, "+1800", "call amma");
+        is("schedule a meeting today evening 5", VoiceCommand.Type.CAL_ADD, "today 17:00", "Meeting");
         is("add meeting tomorrow evening 4", VoiceCommand.Type.CAL_ADD, "tomorrow 16:00", "Meeting"); // was 6 pm, "Meeting 4"
     }
 
@@ -66,6 +75,9 @@ public class PartHourTest {
         is("vaartalu cheppu", VoiceCommand.Type.NEWS, "");
         is("india ka score", VoiceCommand.Type.SEARCH, "", "india score today");
         is("charminar ela vellali", VoiceCommand.Type.NAVIGATE, "charminar");
+        is("go back to youtube", VoiceCommand.Type.OPEN_APP, "youtube");
+        assertEquals(VoiceCommand.Type.UNKNOWN, VoiceCommand.parse("go back to school").type);
+        is("play it at double speed", VoiceCommand.Type.UNKNOWN, "play it at double speed"); // was a search for "at double speed"
         is("raasuko paalu teesukuravali", VoiceCommand.Type.NOTE, "", "paalu teesukuravali");
     }
 }
