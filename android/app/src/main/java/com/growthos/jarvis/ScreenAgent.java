@@ -93,6 +93,7 @@ final class ScreenAgent implements VoiceBus.Handler {
             else { AgentMark.show(s.nodes.get(i), 4000); turn.say("Here it is, Boss, circled in green."); }
             return true;
         }
+        if (PlayWords.playsResult(heard) || OpenWords.part(heard) != null) return false; // the phone does these itself: "open Instagram and go to reels"
         // Simple chains ("open youtube then scroll down") run on the phone even with Gemini: faster, no free-limit
         // problems, and they wait for each app. Saying "agent ..." still hands the job to Gemini.
         WhatsAppSender svc = WhatsAppSender.service();

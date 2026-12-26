@@ -26,10 +26,29 @@ final class OpenWords {
             + "(\\S+(?:\\s+dot\\s+\\S+)*)(?:\\s+(?:web\\s*site|site|page))?(?:\\s+(?:in|on|with|using)\\s+(?:the\\s+|my\\s+)?(?:(?:google\\s+)?chrome|browser|internet|web|google))?$");
     private static final Pattern IN_CHROME = Pattern.compile("(?i).*\\b(?:in|on|with|using)\\s+(?:google\\s+)?chrome\\W*$");
 
-    /** "Go to google.com", "open facebook.com in Chrome": that address, never a search for "open facebook.com". Null for anything else. Pure (unit-tested). */
+    private static final Pattern AND_GO = Pattern.compile("^(?:open|launch|start|go\\s+to)\\s+(?:the\\s+|my\\s+)?(.+?)(?:\\s+app)?(?:\\s*,|\\s+(?:and\\s+then|and|then|aur|phir))?\\s+(?:go\\s+to|open|show(?:\\s+me)?|check|click(?:\\s+on)?|tap(?:\\s+on)?|press)"
+            + "\\s+(?:the\\s+|my\\s+)?(.+?)(?:\\s+(?:tab|page|section|screen))?$");
+    /** The parts of an app that are one tap away. "Messages" in WhatsApp is no part of it: "check my messages" reads them. */
+    private static final String[][] PARTS = {
+            {"whats\\s?app", "calls?|call\\s+(?:logs?|history)|status(?:es)?|updates?|communities"},
+            {"instagram|insta", "reels?|explore|messages|dms?|direct\\s+messages"},
+            {"youtube|you\\s?tube|yt", "shorts?|subscriptions?|history|watch\\s+later"},
+            {"facebook|fb", "reels?|marketplace|friends|groups"}};
+
+    /** "Go to google.com", "open facebook.com in Chrome": that address, never a search for "open facebook.com"; "open WhatsApp and go to calls". Null for anything else. Pure (unit-tested). */
     static VoiceCommand command(String t) {
         Matcher m = t == null ? null : VISIT.matcher(t);
-        return m == null || !m.matches() || url(m.group(1)) == null ? null : new VoiceCommand(VoiceCommand.Type.OPEN_APP, m.group(1));
+        if (m != null && m.matches() && url(m.group(1)) != null) return new VoiceCommand(VoiceCommand.Type.OPEN_APP, m.group(1));
+        String part = part(t);
+        return part == null ? null : new VoiceCommand(VoiceCommand.Type.OPEN_APP, part);
+    }
+
+    /** "Open Instagram and go to reels" → "instagram reels", opened as one thing (AppPlaces) and not a job for the AI; null when that app has no such part. Pure (unit-tested). */
+    static String part(String t) {
+        Matcher m = t == null ? null : AND_GO.matcher(t.toLowerCase(Locale.ROOT).trim());
+        if (m == null || !m.matches()) return null;
+        for (String[] p : PARTS) if (m.group(1).matches(p[0]) && m.group(2).matches(p[1])) return (p[0].startsWith("whats") ? "whatsapp" : p[0].split("\\|")[0]) + " " + m.group(2).replaceFirst("^(?:direct\\s+messages|dms?)$", "messages").replaceFirst("^(short|reel|subscription)$", "$1s");
+        return null;
     }
 
     /** True for "a new message", "new text", "a new chat". Pure (unit-tested). */

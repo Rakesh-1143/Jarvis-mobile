@@ -46,15 +46,17 @@ final class AgentPrivacy {
     static String refuse(Context c, AccessibilityNodeInfo root) {
         if (c == null || root == null || root.getPackageName() == null) return null;
         String pkg = root.getPackageName().toString();
-        return refusal(pkg, privateApp(c), excluded(c), pkg.equals(home(c)) || pkg.equals(c.getPackageName()));
+        return refusal(pkg, privateApp(c), excluded(c), isHome(c, pkg) || pkg.equals(c.getPackageName()));
     }
 
-    /** The home screen's package name, or "" when the phone doesn't say. */
-    static String home(Context c) {
+    /** True when pkg is the home screen (a launcher). Settings has a stand-in for it, shown only while the phone starts: not counted. */
+    static boolean isHome(Context c, String pkg) {
+        if (pkg == null || pkg.equals("com.android.settings")) return false;
         try {
-            ResolveInfo ri = c.getPackageManager().resolveActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0);
-            return ri == null || ri.activityInfo == null ? "" : ri.activityInfo.packageName;
-        } catch (Exception e) { return ""; }
+            for (ResolveInfo r : c.getPackageManager().queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0))
+                if (r.activityInfo != null && pkg.equals(r.activityInfo.packageName)) return true;
+            return false;
+        } catch (RuntimeException e) { return false; }
     }
 
     // ---------- pure ----------
