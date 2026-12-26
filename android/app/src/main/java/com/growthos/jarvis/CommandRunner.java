@@ -514,6 +514,7 @@ final class CommandRunner {
             case MEDIA: {
                 if (ScrollJobs.isReel(c)) { ScrollJobs.reel(s, heard, c.target.equals("next")); return; }
                 if (c.target.matches("next|previous") && ScrollJobs.pages()) { ScrollJobs.item(s, heard, c.target.equals("next")); return; } // a photo or a story, not the next song
+                if (MusicAsk.needed(s, heard, c.target)) { MusicAsk.start(s, heard); return; } // "play a song" with no player open
                 s.remember(heard, "media " + c.target);
                 // After Jarvis gives the sound back; the playing app's own media session, whatever the app (MediaKeys).
                 final String what = c.target;
@@ -590,6 +591,7 @@ final class CommandRunner {
                 return;
             }
             case READ_SCREEN: {
+                if (heard != null && heard.matches("(?i).*\\b(?:messages?|msgs?)\\b.*") && !PeopleActions.inChatApp()) { execute(heard, new VoiceCommand(VoiceCommand.Type.READ_NOTIFICATIONS, ""), guesses, apps, fromBrain); return; } // "read my messages": those on the screen only in a chat app
                 if (!WhatsAppSender.running()) { s.remember(heard, "Jarvis control is off"); s.say(WakeWordService.CONTROL_OFF, s::endInteraction); return; }
                 String seen = WhatsAppSender.readScreen();
                 s.remember(heard, seen == null ? "read: app not allowed" : "read screen");
