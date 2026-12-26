@@ -159,7 +159,7 @@ final class EverydayJobs {
                 } else if (!dest.isEmpty()) { // no cab app: the route in Maps
                     go = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=" + android.net.Uri.encode(dest)));
                 } else go = null;
-                if (go == null) { s.say("Boss, " + (want.isEmpty() ? "no cab app" : want) + " isn't installed.", done); return; }
+                if (go == null) { s.say("Boss, " + (want.isEmpty() ? "no cab app is" : want + " isn't") + " installed.", done); return; }
                 s.remember(heard, "ride " + (pick == null ? "maps" : pick) + " to " + dest);
                 AppOpener.open(s, go.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
                 String app = pick == null ? "Maps" : pick.substring(0, 1).toUpperCase(Locale.ROOT) + pick.substring(1);

@@ -49,7 +49,8 @@ final class AgentPrivacy {
         return refusal(pkg, privateApp(c), excluded(c), pkg.equals(home(c)) || pkg.equals(c.getPackageName()));
     }
 
-    private static String home(Context c) {
+    /** The home screen's package name, or "" when the phone doesn't say. */
+    static String home(Context c) {
         try {
             ResolveInfo ri = c.getPackageManager().resolveActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0);
             return ri == null || ri.activityInfo == null ? "" : ri.activityInfo.packageName;

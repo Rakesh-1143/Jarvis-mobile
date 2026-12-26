@@ -59,6 +59,7 @@ Everything below is understood on the phone itself: fast, and it works offline. 
 | "where is my phone", "naa phone ekkada" | Rings loudly for 10 seconds even on silent, flashes the torch, then puts the volume back |
 | "select all", "copy", "cut", "paste", "clear the text" | **Text boxes** in any app (never password boxes; Jarvis control) |
 | "type hello in the search bar", "write nice photo in the comment box", "search for biryani here", "press enter" | **Typing like a person**: finds the box by its name (taps the search icon first if needed); never password boxes |
+| "search red shoes", "who won the match", "what's the gold rate today", "google biryani recipe" | **Search**: "search ..." looks in the app on screen (on the home screen: Google), a question or "google ..." goes to Google. When the app has no search, Jarvis asks before it searches online |
 | "scroll to the top", "go to the bottom of the chat", "scroll right", "swipe left", "next photo", "zoom in", "refresh", "hide the keyboard" | **Moving around any screen** (Jarvis control) |
 | "click copy", "long press the hello message", "press and hold on Ravi", "double tap the photo" | **Touching** what's on screen by its words; Jarvis looks at a screenshot for icons with no label |
 | "open the first chat", "select the second result", "tap the third product", "choose the top restaurant" | **Picks from any list** by position (YouTube videos too); asks first if it's a button like Delete or Pay |
