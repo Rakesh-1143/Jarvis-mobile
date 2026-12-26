@@ -144,7 +144,7 @@ public final class VoiceCommand {
         // "louder please", "what's the time right now", "call nanna for me": the ending adds nothing.
         // A message's own last words stay: "reply saying thanks", "tell ravi thank you".
         t = VoicePatterns.withoutEmptyEnding(t, THANKS);
-        VoiceCommand first = ClearHistory.command(t); if (first == null) first = ScrollWords.command(t); if (first != null) return first; // "clear my history" is no job for the AI, "scroll on youtube" no search for "scroll"
+        VoiceCommand first = ClearHistory.command(t); if (first == null) first = ScrollWords.command(t); if (first == null) first = ChatWords.command(t); if (first != null) return first; // "clear my history" is no job for the AI, "scroll on youtube" no search for "scroll", "open Ravi's chat in WhatsApp" no app
         // Routines are read with their commas: "lights out, turn off the torch, mute and lock the phone".
         String withCommas = VoicePatterns.WAKE_START_COMMA.matcher(VoicePatterns.plainWithCommas(text)).replaceFirst("");
         withCommas = VoicePatterns.stripRepeated(withCommas, POLITE_START_COMMA);

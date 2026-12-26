@@ -180,47 +180,58 @@ final class PeopleActions {
     }
 
     /**
-     * "open Ravi's chat": a chat app on screen → find Ravi in its list (scrolling) and open it; otherwise the WhatsApp chat
-     * with that contact. Groups and people not in contacts work when WhatsApp's chat list is on screen.
+     * "open Ravi's chat": a chat app on screen → find Ravi in its list and open it; otherwise the WhatsApp chat with that
+     * contact, or the group or person that WhatsApp's own search finds (ChatOpen).
+     * hint: what to tap next, said after the chat opens ("Tap the clip, then Location").
      */
-    /** hint: what to tap next, said after the chat opens ("Tap the clip, then Location"). */
-    void openChat(String heard, String who, String hint) {
+    void openChat(String heard, String said, String hint) {
+        final String who = ChatWords.who(said);
+        if (who == null) { noOnesChat(heard, said, hint); return; }
         String fg = WhatsAppSender.foregroundApp();
-        boolean otherChatApp = fg != null && fg.matches("org\\.telegram\\.messenger|com\\.google\\.android\\.apps\\.messaging|com\\.instagram\\.android|com\\.facebook\\.orca|com\\.samsung\\.android\\.messaging|com\\.discord|com\\.Slack|com\\.microsoft\\.teams");
-        final int myTurn = s.turn;
-        java.util.function.Consumer<String> open = what -> {
-            String hit = WhatsAppSender.tap(what);
-            s.remember(heard, hit == null ? "could not open chat " + who : "opened chat " + hit);
-            if (hit == null) s.say("Boss, I couldn't open " + who + "'s chat.", s::endInteraction);
-            else if (hint.isEmpty()) s.endInteraction(); else s.say(hint, s::endInteraction);
-        };
-        boolean canLook = WhatsAppSender.running() && WhatsAppSender.controlRoot() != null;
-        if (otherChatApp && canLook) { // Telegram, Messages, Instagram...: find the name in the list on screen
+        if (fg != null && CHAT_APPS.matcher(fg).matches() && WhatsAppSender.controlRoot() != null) { // Telegram, Messages, Instagram...: find the name in the list on screen
             s.updateNotification("Looking for " + who + "…", false);
-            s.screens.findOnScreen(who, true, true, 0, myTurn, open);
+            SelfScroll.find(s, heard, who, true, what -> {
+                String hit = WhatsAppSender.tap(what);
+                s.remember(heard, hit == null ? "could not open chat " + who : "opened chat " + hit);
+                if (hit == null) s.say("Boss, I couldn't open " + who + "'s chat.", s::endInteraction);
+                else if (hint.isEmpty()) s.endInteraction(); else s.say(hint, s::endInteraction);
+            });
             return;
         }
         String pkg = Contacts.whatsappPackage(s);
-        AppMatcher.App p = pkg != null && Contacts.allowed(s) ? AppMatcher.matchName(who, Contacts.withNumbers(s)) : null;
+        AppMatcher.App p = pkg != null && Contacts.allowed(s) && !ChatNames.saysGroup(who) ? AppMatcher.matchName(who, Contacts.withNumbers(s)) : null;
         if (p != null) { // straight into the WhatsApp chat
             s.remember(heard, "opened WhatsApp chat with " + p.label);
             AppOpener.open(s, Contacts.whatsappChat(pkg, p.packageName, ""));
             if (hint.isEmpty()) s.endInteraction(); else s.say(hint, s::endInteraction);
             return;
         }
-        if (pkg != null && WhatsAppSender.running()) { // a group, or someone not in contacts: look in WhatsApp's chat list
-            s.remember(heard, "open WhatsApp and look for " + who);
-            boolean onList = pkg.equals(fg);
-            if (!onList) {
-                Intent launch = s.getPackageManager().getLaunchIntentForPackage(pkg);
-                if (launch != null) AppOpener.open(s, launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-            }
-            s.updateNotification("Looking for " + who + "…", false);
-            s.main.postDelayed(() -> s.screens.findOnScreen(who, true, true, 0, myTurn, open), onList ? 0 : 2500);
-            return;
-        }
+        if (pkg != null && WhatsAppSender.running()) { new ChatOpen(s, heard, pkg, who, hint).start(); return; }
         s.remember(heard, "chat not found: " + who);
-        s.say(pkg == null ? "Boss, WhatsApp is not installed." : !Contacts.allowed(s) ? "Boss, please allow contacts under Basics to get started in Jarvis setup, then ask me again." : "Boss, I couldn't find " + who + " in your contacts.", s::endInteraction);
+        s.say(pkg == null ? "Boss, WhatsApp is not installed." : !Contacts.allowed(s) ? "Boss, please allow contacts under Basics to get started in Jarvis setup, then ask me again." : "Boss, I couldn't find " + who + " in your contacts."
+                + (ChatNames.saysGroup(who) ? " To open groups, turn on Jarvis control under Basics to get started in Jarvis setup." : ""), s::endInteraction);
+    }
+
+    private static final java.util.regex.Pattern CHAT_APPS = java.util.regex.Pattern.compile("org\\.telegram\\.messenger|com\\.google\\.android\\.apps\\.messaging|com\\.instagram\\.android|com\\.facebook\\.orca|com\\.samsung\\.android\\.messaging|com\\.discord|com\\.Slack|com\\.microsoft\\.teams");
+    /** Apps with groups or chats of their own: a name said there isn't looked up in WhatsApp. */
+    private static final java.util.regex.Pattern OWN_GROUPS = java.util.regex.Pattern.compile("com\\.facebook\\.katana|com\\.linkedin\\.android|com\\.reddit\\.frontpage");
+
+    /** "Open the family group chat", "sandeep chat kholo": no app has that name, but it is somebody's chat. */
+    boolean chatNotApp(String name) {
+        String fg = WhatsAppSender.foregroundApp();
+        return ChatWords.named(name) != null && Contacts.whatsappPackage(s) != null && (fg == null || !OWN_GROUPS.matcher(fg).matches());
+    }
+
+    /** "Open new chat": that button when it is on screen, else Jarvis asks whose chat. It never looks for a chat named "new". */
+    private void noOnesChat(String heard, String said, String hint) {
+        String hit = WhatsAppSender.running() && said != null && !said.trim().isEmpty() ? WhatsAppSender.tap(said.contains("chat") ? said : said + " chat") : null;
+        if (hit != null) { s.remember(heard, "tapped " + hit); s.endInteraction(); return; }
+        s.remember(heard, "whose chat?");
+        s.say("Whose chat, Boss?", () -> s.listen(r -> {
+            String name = r.isEmpty() || r.get(0) == null ? "" : r.get(0).trim();
+            if (ChatWords.who(name) == null || VoiceCommand.isNo(name) || VoiceCommand.parse(name).type == VoiceCommand.Type.CANCEL) { s.remember(heard, "no chat named"); s.say("Okay Boss.", s::endInteraction); }
+            else openChat(heard + " " + name, name, hint);
+        }));
     }
 
     /** "WhatsApp video call Ravi": confirm by voice, open the chat, Jarvis control taps the call button. */

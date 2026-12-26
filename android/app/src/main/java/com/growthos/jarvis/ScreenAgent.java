@@ -115,9 +115,10 @@ final class ScreenAgent implements VoiceBus.Handler {
         return false;
     }
 
-    /** "open YouTube and search X": Jarvis's normal command already does this well. */
+    /** "open YouTube and search X", "open WhatsApp and open Ravi's chat": Jarvis's normal command already does this well. */
     private static boolean builtIn(List<ScreenSteps.Step> st) {
-        return st.size() == 2 && st.get(0).kind == ScreenSteps.Kind.OPEN && st.get(1).kind == ScreenSteps.Kind.SEARCH;
+        return st.size() == 2 && st.get(0).kind == ScreenSteps.Kind.OPEN && (st.get(1).kind == ScreenSteps.Kind.SEARCH
+                || st.get(1).kind == ScreenSteps.Kind.OPEN && ChatWords.named(st.get(1).arg) != null && st.get(0).arg.replace(" ", "").equalsIgnoreCase("whatsapp"));
     }
 
     /** Any lock (swipe, PIN, pattern): the agent never works on the lock screen. */
@@ -361,7 +362,15 @@ final class ScreenAgent implements VoiceBus.Handler {
         switch (st.kind) {
             case OPEN: {
                 AppMatcher.App app = AppMatcher.match(st.arg, WakeWordService.launcherApps(s));
-                if (app == null) { finish(j, "Boss, I could not find " + st.arg + "."); return; }
+                if (app == null) {
+                    String who = ChatWords.named(st.arg), wa = who == null ? null : Contacts.whatsappPackage(s);
+                    if (wa == null || !inFront(wa)) { stuck(j, st, "no app has that name", "Boss, I could not find " + st.arg + "."); return; }
+                    WhatsAppChats.openOnly(s, wa, who, ok -> { // "open whatsapp, open the family group and scroll up"
+                        if (!alive(j)) return;
+                        if (ok) later(j, 500); else stuck(j, st, "not one clear chat of that name in the search results", "Boss, I couldn't find one chat named " + who + " in WhatsApp, so I stopped.");
+                    });
+                    return;
+                }
                 if (WhatsAppSender.blocked(app.packageName) || WhatsAppSender.payApp(app.packageName)) { finish(j, "Boss, I don't open money or password apps. Please do that part yourself."); return; }
                 Intent launch = s.getPackageManager().getLaunchIntentForPackage(app.packageName);
                 if (launch == null) { finish(j, "Boss, " + app.label + " cannot be opened."); return; }
@@ -438,12 +447,10 @@ final class ScreenAgent implements VoiceBus.Handler {
                 return;
             case SCROLL_DOWN: case SCROLL_UP: {
                 boolean down = st.kind == ScreenSteps.Kind.SCROLL_DOWN;
-                ScrollMove.page(down, r -> {
-                    if (!alive(j)) return;
+                scrollPage(j, down, r -> {
                     if (r != ScrollMove.NONE) { later(j, 500); return; }
                     // The page may still be loading: try once more a moment later.
-                    main.postDelayed(() -> { if (alive(j)) ScrollMove.page(down, again -> {
-                        if (!alive(j)) return;
+                    main.postDelayed(() -> { if (alive(j)) scrollPage(j, down, again -> {
                         if (again != ScrollMove.NONE) later(j, 500); else stuck(j, st, "nothing here scrolled", "Boss, I can't scroll here, so I stopped.");
                     }); }, 1200);
                 });
@@ -459,6 +466,17 @@ final class ScreenAgent implements VoiceBus.Handler {
             }
             default: finish(j, "Boss, I couldn't do that step.");
         }
+    }
+
+    /** One page down or up. The owner's own touch meanwhile ends the job: Jarvis doesn't scroll against a finger. */
+    private static void scrollPage(Job j, boolean down, java.util.function.IntConsumer then) {
+        int watch = TouchWatch.start();
+        ScrollMove.page(down, r -> {
+            boolean hand = TouchWatch.touched();
+            TouchWatch.stop(watch);
+            if (!alive(j)) return;
+            if (hand) finish(j, AgentFind.TOUCHED); else then.accept(r);
+        });
     }
 
     /** A step can't be done the simple way: with an AI key the AI goes on from this screen, else Jarvis says why it stopped. */
@@ -706,8 +724,7 @@ final class ScreenAgent implements VoiceBus.Handler {
             case "scroll": {
                 String d = dir.matches("down|up|left|right") ? dir : "down";
                 if (node == null && d.matches("down|up")) { // looks whether the screen really moved, and swipes when it didn't
-                    ScrollMove.page(d.equals("down"), r -> {
-                        if (!alive(j)) return;
+                    scrollPage(j, d.equals("down"), r -> {
                         j.log.add("Scrolled " + d + (r == ScrollMove.MOVED ? "" : r == ScrollMove.END ? ": already at the end" : " (failed)"));
                         later(j, 500);
                     });

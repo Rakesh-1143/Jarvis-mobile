@@ -40,7 +40,7 @@ final class ClearHistory {
 
     /** "clear my chat history", "delete our conversation", "clear history karo", "delete everything I said to you". */
     private static final Pattern VERB_FIRST = Pattern.compile("^(?:(?:let's|lets|kindly|quickly|also|and|then|just)\\s+)*(?:" + CLEAR + "(?:\\s+(?:up|out|off))?|wipe out|get rid of|forget)(?:\\s+" + DO + ")?\\s+"
-            + OWN + "(?:" + HISTORY + "|" + CHAT + "|" + COMMANDS + ")" + WITH + END + "$|^" + CLEAR + "\\s+(?:everything|all|what)(?:\\s+that)?\\s+(?:i|i've|i have|we|we've|we have)\\s+(?:said|asked|told|talked|spoke|spoken)(?:\\s+(?:to|with)\\s+you)?" + END + "$");
+            + OWN + "(?:" + HISTORY + "|" + CHAT + "|" + COMMANDS + ")" + WITH + END + "$|^" + CLEAR + "\\s+(?:everything|all|what)(?:\\s+that)?\\s+(?:i|i've|i have|we|we've|we have)\\s+(?:said|asked|told|talked|spoke|spoken)(?:\\s+(?:(?:to|with)\\s+)?you)?" + END + "$");
     /** "history clear karo", "meri chat history delete kar do", "naa history teeseyi", "history clear". Never with a no in it ("history delete cheyyaku"). */
     private static final Pattern NOUN_FIRST = Pattern.compile("^" + OWN + "(?:" + HISTORY + "|" + CHAT + ")" + WHOLE + "\\s+(?!\\S*(?:aku|akandi|aka|vaddu|oddu)\\b)(?:" + CLEAR + "(?:\\s+" + DO + ")?"
             + "|(?:mita|hata|uda|saa?f|saph|khali|nikaa?l)(?:\\s+(?:do|dena|de|dijiye|daa?lo|" + DO + "))?|(?:mita|hata|uda)(?:o|do|na|iye)"

@@ -668,16 +668,6 @@ public final class WhatsAppSender extends AccessibilityService {
         return r != null && click(s, r) ? rowLabel(r) : null;
     }
 
-    /** Scrolls the main list one page; false at its end (so "scroll to the top" and "scroll down to X" know when to stop). */
-    static boolean scrollMain(boolean down) {
-        WhatsAppSender s = instance;
-        AccessibilityNodeInfo root = s == null ? null : s.appRoot();
-        if (root == null) return false;
-        AccessibilityNodeInfo list = biggestScrollable(root, 0);
-        if (list != null) return list.performAction(down ? AccessibilityNodeInfo.ACTION_SCROLL_FORWARD : AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD);
-        return scroll(down);
-    }
-
     // ---------- "clear all apps": the recent apps screen ----------
 
     private static final Pattern CLEAR_ALL = Pattern.compile("(?i)\\s*(?:clear|close|remove|dismiss)\\s+all(?:\\s+apps)?\\s*");

@@ -24,7 +24,7 @@ public class TypedCommandsTest {
     }
 
     @Test public void everythingElseStaysWithTheChat() {
-        String[] chat = {"send message to ravi saying hi", "search cats on youtube", "tell me a joke",
+        String[] chat = {"send message to ravi saying hi", "search cats on google", "tell me a joke",
                 "which phone has the best battery for gaming", "delete all reminders", "remind me to call amma at 5 pm",
                 "call him", "call this number", "turn on wifi", "what is the weather", ""};
         for (String t : chat) assertNull(t, TypedCommands.allowed(t));
@@ -63,5 +63,16 @@ public class TypedCommandsTest {
     @Test public void asksWhichOneForSharedNames() {
         java.util.List<AppMatcher.App> two = java.util.Arrays.asList(new AppMatcher.App("Ravi Teja", "1"), new AppMatcher.App("Ravi Kumar", "2"));
         assertEquals("Boss, I have 2 contacts called ravi: Ravi Teja or Ravi Kumar. Type the full name.", TypedCommands.whichOne("ravi ", two));
+    }
+
+    /** The page asked a server that sleeps for it: "play believer on youtube" is the app's own job. */
+    @Test public void youTubeIsOpenedByTheApp() {
+        for (String t : new String[] {"play believer on youtube", "Hey Jarvis, play believer on YouTube please", "search believer on youtube", "open youtube and play believer", "play believer on yt"}) {
+            VoiceCommand c = TypedCommands.allowed(t);
+            assertNotNull(t, c);
+            assertEquals(t, VoiceCommand.Type.SEARCH, c.type);
+            assertEquals(t, "believer", c.message);
+        }
+        for (String t : new String[] {"search for a job", "search ravi in whatsapp", "search shoes on amazon", "play chess with me", "how do I search on youtube"}) assertNull(t, TypedCommands.allowed(t));
     }
 }

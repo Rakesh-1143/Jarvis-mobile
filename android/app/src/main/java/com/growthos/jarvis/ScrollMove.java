@@ -30,26 +30,30 @@ final class ScrollMove {
     static final float ENOUGH = 0.4f;
     /** Fewer pixels than this is no move; {@link #PAGE} = other items are there now; {@link #UNKNOWN} = no words to compare. */
     static final int MIN_PX = 24, PAGE = Integer.MAX_VALUE, UNKNOWN = -1;
-    private static final long LOOK_MS = 450, AGAIN_MS = 250, SWIPE_MS = 350, REEL_MS = 220;
+    private static final long LOOK_MS = 450, FAST_LOOK_MS = 280, AGAIN_MS = 250, SWIPE_MS = 350, FLICK_MS = 110, REEL_MS = 220;
     private static final int MAX_NODES = 400;
 
     /** Lists whose "scroll" was caught not moving (app and list id). */
     private static final Set<String> lazy = new HashSet<>();
 
     /** Scrolls one page, then says what came of it. */
-    static void page(boolean down, IntConsumer done) {
+    static void page(boolean down, IntConsumer done) { page(down, false, done); }
+
+    /** fast: on the way to the top or the end of a list, with shorter looks and a flick instead of a slow swipe. */
+    static void page(boolean down, boolean fast, IntConsumer done) {
         WhatsAppSender s = WhatsAppSender.service();
         AccessibilityNodeInfo root = s == null ? null : s.appRoot();
         if (root == null) { done.accept(NONE); return; }
         AccessibilityNodeInfo list = WhatsAppSender.biggestScrollable(root, 0);
         if (onReels(root) && small(list, root)) { reel(down, done); return; }
-        new Move(s, root, list, down, done).start();
+        new Move(s, root, list, down, fast, done).start();
     }
 
     /** One page: Android's scroll, a look, and up to two swipes when that wasn't enough. */
     private static final class Move {
         final WhatsAppSender s;
         final boolean down, isList, atEnd;
+        final long lookMs, swipeMs;
         final IntConsumer done;
         final Rect area;
         final String name;
@@ -57,8 +61,10 @@ final class ScrollMove {
         Map<String, int[]> before;
         boolean asked, little;
 
-        Move(WhatsAppSender s, AccessibilityNodeInfo root, AccessibilityNodeInfo list, boolean down, IntConsumer done) {
+        Move(WhatsAppSender s, AccessibilityNodeInfo root, AccessibilityNodeInfo list, boolean down, boolean fast, IntConsumer done) {
             this.s = s; this.down = down; this.done = done;
+            lookMs = fast ? FAST_LOOK_MS : LOOK_MS;
+            swipeMs = fast ? FLICK_MS : SWIPE_MS;
             isList = list != null;
             area = area(list, root);
             name = name(root, list);
@@ -70,7 +76,7 @@ final class ScrollMove {
 
         void start() {
             if (atEnd && !down) done.accept(END); // a finger pulling down at the top would reload the page
-            else if (asked) look(LOOK_MS, m -> {
+            else if (asked) look(lookMs, m -> {
                 if (enough(m, area.height()) || m == UNKNOWN) { done.accept(MOVED); return; }
                 // Nothing yet may only be a slow app: one more look before the finger does it, so it never goes two pages.
                 look(m > 0 ? 0 : AGAIN_MS, again -> {
@@ -85,8 +91,8 @@ final class ScrollMove {
         private void swipe(int nth) {
             before = words(listNow());
             int[] y = finger(area.top, area.bottom, inner, down, nth > 1);
-            boolean sent = ScrollMove.swipe(s, area.centerX(), y[0], y[1], SWIPE_MS);
-            look(SWIPE_MS + LOOK_MS, m -> {
+            boolean sent = ScrollMove.swipe(s, area.centerX(), y[0], y[1], swipeMs);
+            look(swipeMs + LOOK_MS, m -> {
                 if (m == 0 && nth < 2 && !atEnd) { swipe(2); return; } // the first one can be lost on a list inside the list
                 if (m > 0 && asked && lazy.add(name)) CommandLog.logcat("scroll: " + name + " moves only by swipe");
                 done.accept(m > 0 || little || m == UNKNOWN && sent ? MOVED : isList ? END : NONE);

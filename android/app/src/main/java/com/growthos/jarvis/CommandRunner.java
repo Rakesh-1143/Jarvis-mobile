@@ -286,7 +286,7 @@ final class CommandRunner {
                 if (WhatsAppSender.controlRoot() == null) { s.remember(heard, c.type + ": app not allowed"); s.say(WebGuard.why("Boss, I don't touch this app."), s::endInteraction); return; }
                 s.remember(heard, c.type + " " + c.target);
                 final List<AppMatcher.App> appsNow = apps;
-                s.screens.screenJob(c, what -> execute(heard, VoiceCommand.tap(what), guesses, appsNow, false));
+                s.screens.screenJob(heard, c, what -> execute(heard, VoiceCommand.tap(what), guesses, appsNow, false));
                 return;
             }
             case FIND_PHONE: {
@@ -489,6 +489,7 @@ final class CommandRunner {
                 AppMatcher.App app = AppMatcher.match(c.target, apps); if (app == null && AppPlaces.open(s, heard, c.target, apps)) return;
                 for (String w : AppMatcher.takeContradicted()) if (Learning.forgetApp(s, w)) s.remember(heard, "forgot learned \"" + w + "\": that is another app's name"); // "cloud" once learned as the Clock
                 if (app == null) app = AppMatcher.tolerant(c.target, apps); // "open settigns", "open ola cabs": a speech slip, one clear app (never a money app) // "open youtube shorts", "whatsapp status"
+                if (app == null && s.people.chatNotApp(c.target) && !AppMatcher.aliasMissing(c.target, apps)) { s.people.openChat(heard, c.target, ""); return; } // "open the family group chat"
                 // "open cloud" with no Claude installed: say so, never let the AI pick (and learn) a sound-alike like the Clock.
                 if (app == null && !fromBrain && !AppMatcher.aliasMissing(c.target, apps) && aiReady()) { brain(heard, guesses, apps); return; }
                 if (app == null) { s.remember(heard, "app not found: " + c.target); s.say("Boss, I could not find " + c.target + ". That application is not installed.", s::endInteraction); return; }

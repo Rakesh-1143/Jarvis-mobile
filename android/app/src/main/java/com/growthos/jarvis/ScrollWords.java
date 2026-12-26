@@ -83,6 +83,7 @@ final class ScrollWords {
     static VoiceCommand command(String t) {
         if (t == null) return null;
         t = t.replaceAll("\\b(scroll|swipe)(down|up|back)\\b", "$1 $2").replace("you tube", "youtube").replace("whats app", "whatsapp").replace("what's app", "whatsapp").replace("face book", "facebook");
+        t = t.replaceFirst("^(?:slide|flick)\\b(?=.*\\b(?:up|down|back)\\b)", "swipe");
         if (STOP.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.CANCEL, "");
         Matcher m = NEXT_REEL.matcher(t);
         if (m.matches()) return scroll(m.group(1) != null || m.group(3) != null, SHORTS);
@@ -100,6 +101,29 @@ final class ScrollWords {
             else if (!FILLER.contains(x)) return null;
         }
         return scrolls != 1 || ups > 0 && downs > 0 ? null : scroll(ups == 0, app);
+    }
+
+    private static final Set<String> FINGER = set("swipe swiping swiped slide sliding flick"), LOOK = set("scroll scrolling scrolled move moving"),
+            LEFT = set("left leftside baaye baayen baayein bayen edama"), RIGHT = set("right rightside daaye daayen daayein dayen kudi"),
+            SIDE_FILLER = set("photo photos picture pictures pic image images story stories card cards direction towards hand finger with your tab tabs");
+
+    /**
+     * The way the finger goes, "left" or "right", for "swipe left", "slide the photo to the right", "left lo swipe chey". "Scroll
+     * right" shows what is on the right, so there the finger goes left. Null for anything else.
+     */
+    static String sideways(String text) {
+        if (text == null) return null;
+        String[] w = text.trim().toLowerCase(java.util.Locale.ROOT).replace("right now", "now").split("[\\s,]+");
+        if (w.length < 2 || w.length > 9) return null;
+        int finger = 0, look = 0, left = 0, right = 0;
+        for (String x : w) {
+            if (FINGER.contains(x)) finger++;
+            else if (LOOK.contains(x)) look++;
+            else if (LEFT.contains(x)) left++;
+            else if (RIGHT.contains(x)) right++;
+            else if (!FILLER.contains(x) && !SIDE_FILLER.contains(x)) return null;
+        }
+        return finger + look != 1 || left + right != 1 ? null : (finger == 1) == (left == 1) ? "left" : "right";
     }
 
     private static VoiceCommand scroll(boolean down, String message) { return new VoiceCommand(VoiceCommand.Type.SCROLL, down ? "down" : "up", message); }

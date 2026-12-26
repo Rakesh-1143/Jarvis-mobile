@@ -91,7 +91,7 @@ final class Searches {
         return i;
     }
 
-    private static boolean installed(Context c, String pkg) {
+    static boolean installed(Context c, String pkg) {
         try { c.getPackageManager().getPackageInfo(pkg, 0); return true; } catch (Exception ex) { return false; }
     }
 

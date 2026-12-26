@@ -107,10 +107,11 @@ final class CommandLog {
             {"^not a known command|^not understood|^nothing understood|^brain gave invalid step|^still unclear|^missing part not given|^no clear answer", "not understood"},
             {"^app not |^no app called|not installed|\\bno (?:food |grocery )?app\\b", "app not found"},
             {"^contact n|\\bno contact\\b|^chat not found|^no whatsapp chat|^not found", "person or chat not found"},
+            {"^not on screen", "not found on the screen"},
             {"^ignored", "ignored"},
             {"phone (?:is )?locked|lock screen", "the phone is locked"},
             {"not allowed|needs access|access off|reading is off|permission", "not allowed on this phone"},
-            {"\\bcould ?n[o']t\\b|\\bcould not\\b|can't scroll|did ?n[o']t move|did not move|^nothing called|^no item|not tapped|not found\\b|\\bfailed\\b|too slow", "the step didn't work"}};
+            {"\\bcould ?n[o']t\\b|\\bcould not\\b|can't scroll|(?:did ?n[o']t|did not) (?:move|open|come)|^nothing called|^no item|not tapped|not found\\b|\\bfailed\\b|too slow", "the step didn't work"}};
     private static final Pattern[] WHY_P = new Pattern[WHY.length];
     static { for (int i = 0; i < WHY.length; i++) WHY_P[i] = Pattern.compile(WHY[i][0]); }
 

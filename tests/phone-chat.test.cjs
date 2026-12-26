@@ -34,6 +34,20 @@ function typedJobs() {
   assert.equal(router.tryNativeCommand('agent: open youtube', undefined), '', 'in a browser');
 }
 
+/** Typed "play X on YouTube": the app opens YouTube and starts the first video. Questions about YouTube stay in the chat. */
+function typedYouTube() {
+  const calls = [];
+  const app = { runCommand: (t) => { calls.push(t); return JSON.stringify({ handled: true, say: 'On it, Boss.' }); } };
+  const mine = ['play believer on youtube', 'Jarvis, please play lofi beats on YouTube', 'search cooking videos in yt', 'can you play arijit singh songs on you tube please', 'open youtube and play believer'];
+  for (const t of mine) assert.equal(router.tryNativeCommand(t, app), 'On it, Boss.', `"${t}" is for the app`);
+  assert.deepEqual(calls, mine, 'in the words typed');
+  for (const t of ['how do I play music on youtube', 'what should I search on youtube', 'tell me how to upload on youtube', 'who is popular on youtube', 'write a script to play a video on youtube', 'is youtube free', ''])
+    assert.equal(router.tryNativeCommand(t, app), '', `"${t}" is chat`);
+  assert.equal(calls.length, mine.length);
+  assert.equal(router.tryNativeCommand('play believer on youtube', { runCommand: () => JSON.stringify({ handled: false }) }), '', 'an older app leaves it to the server');
+  assert.equal(router.tryNativeCommand('play this on youtube', app, true), '', 'a message with a file goes to the AI');
+}
+
 function whatIsAsked() {
   const kind = (t, before) => phone.asks(t, before)?.kind || '';
   for (const [k, texts] of Object.entries({
@@ -129,6 +143,6 @@ function thePage() {
 }
 
 (async () => {
-  typedJobs(); whatIsAsked(); falseClaims(); whatTheAiReads(); await keysOfTheApp(); thePage();
+  typedJobs(); typedYouTube(); whatIsAsked(); falseClaims(); whatTheAiReads(); await keysOfTheApp(); thePage();
   console.log('phone-chat: ok');
 })().catch((error) => { console.error(error); process.exit(1); });

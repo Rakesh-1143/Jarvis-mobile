@@ -90,6 +90,8 @@ final class SelfTest {
         check("Microphone permission", perm(Manifest.permission.RECORD_AUDIO), null);
         check("Speech recognition available", SpeechRecognizer.isRecognitionAvailable(a), String.valueOf(JarvisRecognitionService.findDelegate(a)));
         check("Voice trained", TemplateMatcher.file(a).exists(), null);
+        String hearing = SpeechRoute.summary(WakeWordService.prefs(a).getString(CommandLog.KEY_EVENTS, ""));
+        info("last commands heard", hearing == null ? "none yet" : hearing);
         // Permissions for commands
         check("Contacts permission", perm(Manifest.permission.READ_CONTACTS), Contacts.allowed(a) ? Contacts.withNumbers(a).size() + " contacts with numbers" : "");
         check("Call permission", perm(Manifest.permission.CALL_PHONE), "without it Jarvis opens the dialer");

@@ -208,6 +208,7 @@ public final class AssistantSetupActivity extends Activity {
         row("Always-on listening", on ? (WakeWordService.running ? WakeWordService.state : "On, but not running") : "Off", on ? (Boolean) WakeWordService.running : null);
         button(on ? "Turn off Hey Jarvis" : "Turn on Hey Jarvis", v -> toggleWake());
         note("When on, the phone checks for \"Hey Jarvis\" on the phone itself. That audio is never saved or sent. After you say it, your command goes to the phone's speech recognizer (Google app).");
+        note("After a command Jarvis goes on listening, so the next one needs no \"Hey Jarvis\". That ends when you say \"stop Jarvis\", after 10 quiet minutes, and always when the screen goes dark: a locked phone needs \"Hey Jarvis\" first.");
 
         section("Only my voice");
         boolean idModel = OwnerVoice.installed(this), idSet = OwnerVoice.enrolled(this), idOn = OwnerVoice.on(this);
@@ -275,6 +276,8 @@ public final class AssistantSetupActivity extends Activity {
         if (log != null && !log.isEmpty()) row("Recent commands", CommandLog.newest(log, SHOWN), log, null);
         String events = sp.getString(CommandLog.KEY_EVENTS, "");
         if (!events.isEmpty()) row("Microphone (listens without words today: " + CommandLog.countToday(sp.getString(CommandLog.KEY_UNHEARD, "")) + ")", CommandLog.newest(events, 4), events, null);
+        String hearing = SpeechRoute.summary(events);
+        if (hearing != null) row("Commands heard by each speech engine", hearing + " · the online one is always asked first when there is internet", null);
         float cpu = sp.getFloat(WakeWordService.KEY_CPU, 0);
         if (cpu > 0) row("Wake word work per 80 ms of audio", String.format(Locale.US, "%.1f ms (%.0f%% of one CPU core)", cpu, cpu / 80f * 100f), null);
         long started = sp.getLong(WakeWordService.KEY_STARTED_AT, 0);
