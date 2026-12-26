@@ -25,8 +25,22 @@ final class BrainCommands {
         return plan == null || !plan[1].equalsIgnoreCase(what) ? null : new VoiceCommand(VoiceCommand.Type.REMINDER_PLAN, plan[0], what);
     }
 
+    /** One finger swipe, for anything no rule knows: the next or previous thing on screen, or the way the finger moves. */
+    private static VoiceCommand swipe(String way) {
+        switch (way) {
+            case "next": case "forward": return new VoiceCommand(VoiceCommand.Type.SCROLL, "down", ScrollWords.ITEM);
+            case "previous": case "prev": case "back": case "last": return new VoiceCommand(VoiceCommand.Type.SCROLL, "up", ScrollWords.ITEM);
+            case "up": return new VoiceCommand(VoiceCommand.Type.SCROLL, "down"); // the finger moves up, the page goes on
+            case "down": return new VoiceCommand(VoiceCommand.Type.SCROLL, "up");
+            case "left": return new VoiceCommand(VoiceCommand.Type.SCREEN_CMD, "scroll_right");
+            case "right": return new VoiceCommand(VoiceCommand.Type.SCREEN_CMD, "scroll_left");
+            default: return null;
+        }
+    }
+
     public static VoiceCommand fromBrain(String action, String target, String message) {
         if (action == null) return null;
+        if (action.trim().equalsIgnoreCase("SWIPE")) return swipe(target == null ? "" : target.trim().toLowerCase(Locale.ROOT));
         VoiceCommand.Type type;
         try { type = VoiceCommand.Type.valueOf(action.trim().toUpperCase(Locale.ROOT)); } catch (IllegalArgumentException e) { return null; }
         String t = target == null ? "" : target.trim(), m = message == null ? "" : message.trim();

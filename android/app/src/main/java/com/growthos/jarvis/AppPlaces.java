@@ -23,7 +23,7 @@ final class AppPlaces {
     private static final Pattern FRONT_CAMERA = Pattern.compile("^(?:the\\s+)?(?:front|selfie)\\s+camera$|^camera\\s+(?:in|on)\\s+(?:selfie|front)(?:\\s+mode)?$");
     private static final Pattern CALL_LOG = Pattern.compile("^(?:the\\s+|my\\s+)?(?:call\\s+logs?|call\\s+history|calls?\\s+list|recent\\s+calls|recents)$");
     /** Words a place name never has: pressing them would do something, not go somewhere. */
-    private static final Pattern NOT_A_PLACE = Pattern.compile("\\b(?:pay|send|delete|remove|uninstall|buy|order|call|post|block|report|log ?out|sign ?out|reset|clear|forward|share|install|update|accept|decline|confirm|transfer|withdraw)\\b|\\d");
+    private static final Pattern NOT_A_PLACE = Pattern.compile("\\b(?:pay|send|delete|remove|uninstall|buy|order|call|post|block|report|log ?out|sign ?out|reset|clear|forward|share|install|update|accept|decline|confirm|transfer|withdraw)\\b|\\d|^(?:tab|button|icon|option|section|page)$"); // "the calls tab" is no tab in the phone app
     private static final List<String> FILLER = Arrays.asList("my", "the", "a", "all", "for", "of", "in", "on", "to", "and");
 
     /** Web links the app itself opens at that place (no tap needed). */
@@ -100,7 +100,7 @@ final class AppPlaces {
         final String place = parts[1];
         s.remember(heard, "opened " + app.label + ", then " + place);
         AppOpener.open(s, launch);
-        InApp.tapWhenShown(s, heard, InApp.OPEN_DELAY_MS, app.packageName, "Here's " + place + ", Boss.", "Here's " + app.label + ", Boss. I couldn't find " + place + " on the screen.", place);
+        InApp.tapWhenShown(s, heard, InApp.OPEN_DELAY_MS, app.packageName, "Here's " + place + ", Boss.", "Here's " + app.label + ", Boss. I couldn't find " + place + " on the screen.", OnScreen.names(place).toArray(new String[0]));
         return true;
     }
 

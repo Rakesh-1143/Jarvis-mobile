@@ -73,4 +73,19 @@ public class BrainPlanTest {
         assertNotNull(BrainCommands.fromBrain("alarm", "7:05", ""));            // case and a one-digit hour are fine
         assertEquals("07:05", BrainCommands.fromBrain("alarm", "7:05", "").target);
     }
+
+    /** One finger swipe, the online AI's way to do what no rule knows ("take me to the one before that"). */
+    @Test public void theAiCanSwipe() {
+        for (String[] w : new String[][] {{"next", "down", ScrollWords.ITEM}, {"previous", "up", ScrollWords.ITEM}, {"Back", "up", ScrollWords.ITEM}, {"up", "down", ""}, {"down", "up", ""}}) {
+            VoiceCommand c = BrainCommands.fromBrain("SWIPE", w[0], "");
+            assertEquals(w[0], VoiceCommand.Type.SCROLL, c.type);
+            assertEquals(w[0], w[1], c.target);
+            assertEquals(w[0], w[2], c.message);
+        }
+        assertEquals("scroll_right", BrainCommands.fromBrain("SWIPE", "left", "").target);
+        assertEquals("scroll_left", BrainCommands.fromBrain("SWIPE", "right", "").target);
+        assertNull(BrainCommands.fromBrain("SWIPE", "sideways", ""));
+        assertNull(BrainCommands.fromBrain("SWIPE", null, ""));
+        assertNull("words that weren't meant for Jarvis are no command", BrainCommands.fromBrain(GeminiClient.NOT_FOR_ME, "", ""));
+    }
 }

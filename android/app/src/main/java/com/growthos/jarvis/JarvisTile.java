@@ -10,7 +10,7 @@ import android.service.quicksettings.Tile;
 import android.service.quicksettings.TileService;
 
 /**
- * The "KALKI" Quick Settings tile: one tap and Jarvis says "Yes Boss?" and takes one command, like the "Talk to KALKI"
+ * The "KALKI" Quick Settings tile: one tap and Jarvis says "Yes Boss?" and takes commands until a minute has passed without one, like the "Talk to KALKI"
  * launcher shortcut, even when "Hey Jarvis" is off. The tile is lit while "Hey Jarvis" is running.
  *
  * A tap opens {@link TalkActivity} (invisible; it starts {@link WakeWordService} with ACTION_LISTEN_NOW and closes)

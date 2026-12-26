@@ -18,6 +18,7 @@ import java.util.Set;
 /** Reads phone contacts (name + number) on the phone only, and builds WhatsApp chat links. */
 final class Contacts {
     static final String[] WHATSAPP = {"com.whatsapp", "com.whatsapp.w4b"};
+    static boolean whatsapp(String pkg) { return WHATSAPP[0].equals(pkg) || WHATSAPP[1].equals(pkg); }
 
     static boolean allowed(Context c) {
         return c.checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED;

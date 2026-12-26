@@ -66,16 +66,33 @@ const plain = (value) => JSON.parse(JSON.stringify(value)); // objects from the 
     assert.deepEqual(plain(p.ai.savedKeys()), { Claude: KEYS.Claude }, broken);
   }
 
+  // ---- Several keys pasted together ----
+  const three = [{ ai: 'Gemini', key: KEYS.Gemini }, { ai: 'Claude', key: KEYS.Claude }, { ai: 'OpenRouter', key: KEYS.OpenRouter }];
+  for (const text of [`${KEYS.OpenRouter}\n${KEYS.Gemini}\n${KEYS.Claude}`, `Claude: ${KEYS.Claude}, Gemini: ${KEYS.Gemini}. OpenRouter "${KEYS.OpenRouter}".`, KEYS.Claude + KEYS.OpenRouter + KEYS.Gemini])
+    assert.deepEqual(plain(p.ai.keysIn(text)), { keys: three, elsewhere: [] }, text);
+  assert.deepEqual(plain(p.ai.keysIn(`${KEYS.Gemini} gsk_${'a1'.repeat(20)}`)), { keys: [three[0]], elsewhere: ['Groq'] }, 'this page has no Groq');
+  assert.deepEqual(plain(p.ai.keysIn(`sk-ant-admin01-${'a'.repeat(30)} my notes AIzaShort`)), { keys: [], elsewhere: [] }, 'an admin key or a cut-off key is no key');
+
+  p = page({});
+  const said = [];
+  assert.equal(p.ai.saveSeveral(KEYS.Claude, (...x) => said.push(x)), false, 'a single key is checked and saved the usual way');
+  assert.equal(p.store.size, 0);
+  assert.equal(p.ai.saveSeveral(`${KEYS.OpenRouter} gsk_${'a1'.repeat(20)} ${KEYS.Gemini}`, (...x) => said.push(x)), true);
+  assert.equal(p.store.get('jarvis_api_key'), KEYS.Gemini, 'Gemini is asked first');
+  assert.deepEqual(plain(p.ai.savedKeys()), { Gemini: KEYS.Gemini, OpenRouter: KEYS.OpenRouter });
+  assert.deepEqual(said, [["Saved locally: Gemini, OpenRouter · format looks plausible only; nobody has verified the keys. If it fails, your OpenRouter key answers. This chat can't use Groq keys: paste them in Jarvis setup in the Android app.", 'saved']]);
+
   // ---- Every failure moves to the next key, and the next message goes straight to the one that works ----
   for (const failure of [401, 402, 403, 404, 429, 500, 503, 'silent', 'blocked', '']) {
     p = pasted({ OpenRouter: failure, Gemini: 'Gemini here.', Claude: 'never' }, 'Claude', 'Gemini', 'OpenRouter');
     assert.equal(await p.ask(), 'Gemini here.', String(failure));
     assert.equal(p.take().pop(), 'Gemini', String(failure));
-    assert.equal(p.toasts.length, 1);
-    assert.match(p.toasts[0], /^Gemini answered, because OpenRouter didn’t\. \S/);
+    const toFix = [401, 402, 403, 404].includes(failure); // a limit, a busy or a silent AI passes by itself: nothing is said
+    assert.equal(p.toasts.length, toFix ? 1 : 0, String(failure));
+    if (toFix) assert.match(p.toasts[0], /^Gemini answered, because OpenRouter didn’t\. \S/);
     assert.equal(await p.ask(), 'Gemini here.');
     assert.deepEqual(p.take(), ['Gemini'], 'nobody waits for the broken one again');
-    assert.equal(p.toasts.length, 1, 'said once, not at every message');
+    assert.equal(p.toasts.length, toFix ? 1 : 0, 'said once, not at every message');
   }
   p.clock.now += 3 * 60 * 1000; // a few minutes later the key in use is asked first again
   assert.equal(await p.ask(), 'Gemini here.');
@@ -104,7 +121,7 @@ const plain = (value) => JSON.parse(JSON.stringify(value)); // objects from the 
   assert.deepEqual(p.take(), ['OpenRouter', 'Gemini'], 'two that can’t be reached: it is the connection');
   p = pasted({ OpenRouter: 'blocked', Gemini: 'Gemini here.' }, 'Gemini', 'OpenRouter'); // only OpenRouter is blocked on this network
   assert.equal(await p.ask(), 'Gemini here.');
-  assert.deepEqual(p.toasts, ['Gemini answered, because OpenRouter didn’t. OpenRouter couldn’t be reached.']);
+  assert.deepEqual(p.toasts, []);
   p = pasted({ OpenRouter: 'blocked', Gemini: 401 }, 'Gemini', 'OpenRouter');
   await assert.rejects(p.ask(), { message: 'OpenRouter couldn’t be reached. Your Gemini key didn’t answer either.' });
   p = pasted({ OpenRouter: 'blocked' }, 'OpenRouter');

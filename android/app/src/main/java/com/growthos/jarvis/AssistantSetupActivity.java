@@ -208,6 +208,7 @@ public final class AssistantSetupActivity extends Activity {
         row("Always-on listening", on ? (WakeWordService.running ? WakeWordService.state : "On, but not running") : "Off", on ? (Boolean) WakeWordService.running : null);
         button(on ? "Turn off Hey Jarvis" : "Turn on Hey Jarvis", v -> toggleWake());
         note("When on, the phone checks for \"Hey Jarvis\" on the phone itself. That audio is never saved or sent. After you say it, your command goes to the phone's speech recognizer (Google app).");
+        note("After a command Jarvis goes on listening, so the next one needs no \"Hey Jarvis\". That ends when you say \"stop Jarvis\", after 10 quiet minutes, and always when the screen goes dark: a locked phone needs \"Hey Jarvis\" first.");
 
         section("Only my voice");
         boolean idModel = OwnerVoice.installed(this), idSet = OwnerVoice.enrolled(this), idOn = OwnerVoice.on(this);
@@ -270,7 +271,13 @@ public final class AssistantSetupActivity extends Activity {
         String lastCmd = sp.getString(WakeWordService.KEY_LAST_COMMAND, null);
         row("Last command heard", lastCmd == null ? "None yet" : lastCmd.isEmpty() ? "(nothing understood)" : lastCmd, null);
         String log = sp.getString(WakeWordService.KEY_COMMAND_LOG, null);
-        if (log != null && !log.isEmpty()) row("Recent commands", log, null);
+        java.util.List<String> failed = CommandLog.failed(log);
+        if (!failed.isEmpty()) row("Commands that didn't work", String.join("\n", failed.subList(0, Math.min(SHOWN, failed.size()))), false);
+        if (log != null && !log.isEmpty()) row("Recent commands", CommandLog.newest(log, SHOWN), log, null);
+        String events = sp.getString(CommandLog.KEY_EVENTS, "");
+        if (!events.isEmpty()) row("Microphone (listens without words today: " + CommandLog.countToday(sp.getString(CommandLog.KEY_UNHEARD, "")) + ")", CommandLog.newest(events, 4), events, null);
+        String hearing = SpeechRoute.summary(events);
+        if (hearing != null) row("Commands heard by each speech engine", hearing + " · the online one is always asked first when there is internet", null);
         float cpu = sp.getFloat(WakeWordService.KEY_CPU, 0);
         if (cpu > 0) row("Wake word work per 80 ms of audio", String.format(Locale.US, "%.1f ms (%.0f%% of one CPU core)", cpu, cpu / 80f * 100f), null);
         long started = sp.getLong(WakeWordService.KEY_STARTED_AT, 0);
@@ -488,6 +495,7 @@ public final class AssistantSetupActivity extends Activity {
                 : "No key yet · add one so Jarvis can answer any question. Google Gemini's key is free.", ai);
         if (ai) row(AiVoice.label(aiChoice.provider), AiVoice.savedLine(this, aiChoice.provider), true);
         int others = ai ? AiSetupDialogs.otherSaved(this, aiChoice.provider).size() : 0;
+        button("Paste all my AI keys", v -> KeyPaste.ask(this, this::render));
         button(ai ? "Change AI service" : "Choose AI and paste key", v -> AiSetupDialogs.chooseService(this, this::render));
         if (ai) button("Change " + aiChoice.provider.label + " model", v -> AiSetupDialogs.chooseModel(this, aiChoice.provider, this::render));
         if (ai) button("Change " + aiChoice.provider.label + " key", v -> AiSetupDialogs.askKey(this, aiChoice.provider, this::render));
@@ -858,8 +866,14 @@ public final class AssistantSetupActivity extends Activity {
 
     private void note(String s) { TextView t = text(s, 13, MUTED); t.setPadding(0, dp(4), 0, dp(4)); target.addView(t); }
 
+    /** Lines of the command log on the screen; the copied report has all {@link CommandLog#MAX}. */
+    private static final int SHOWN = 12;
+
     /** ok: true = green, false = amber, null = neutral. */
-    private void row(String label, String value, Boolean ok) {
+    private void row(String label, String value, Boolean ok) { row(label, value, value, ok); }
+
+    /** The same with more in the copied report than on the screen. */
+    private void row(String label, String value, String forReport, Boolean ok) {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setBackgroundColor(CARD);
@@ -869,7 +883,7 @@ public final class AssistantSetupActivity extends Activity {
         card.addView(text(label, 13, MUTED));
         card.addView(text((ok == null ? "" : ok ? "✓ " : "! ") + value, 16, ok == null ? TEXT : ok ? GOOD : BAD));
         target.addView(card, lp);
-        report.append(label).append(": ").append(value).append('\n');
+        report.append(label).append(": ").append(forReport).append('\n');
     }
 
     private void button(String label, View.OnClickListener l) {

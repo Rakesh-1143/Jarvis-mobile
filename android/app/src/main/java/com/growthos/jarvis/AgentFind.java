@@ -36,10 +36,11 @@ final class AgentFind {
     }
 
     /**
-     * Scrolls allowed on the way back after turning round: the list has an end, so this trip is bounded by its length;
-     * stopping short only to have the AI ask "find" again (each costs a round trip) was the slow part.
+     * Scrolls allowed on the way back after turning round: twice the way there, enough for a list of 80 rows that was at its end
+     * already. It was three times as many, and in a long list (WhatsApp's chats) that looked like the phone scrolling by itself.
      */
-    static final int BACK_SCROLLS = 3 * MAX_SCROLLS;
+    static final int BACK_SCROLLS = 2 * MAX_SCROLLS;
+    static final String TOUCHED = "Okay Boss, you touched the screen, so I stopped.";
 
     /**
      * At the list's end with nothing found: whether to turn round. Only once, and only when the asked way was mostly
@@ -160,14 +161,15 @@ final class AgentFind {
     static void run(String text, String dir, AgentMore.Host h) {
         String w = words(text);
         if (w.isEmpty()) { h.log("find: no words given"); h.later(200); return; }
-        look(w, direction(dir), 0, 0, false, 0, h);
+        look(w, direction(dir), 0, 0, false, 0, TouchWatch.start(), h);
     }
 
-    /** done = scrolls before turning round (counted in the note); turned = already looking the other way. */
-    private static void look(String w, String dir, int tries, int fpBefore, boolean turned, int done, AgentMore.Host h) {
-        if (!h.alive()) return;
+    /** done = scrolls before turning round (counted in the note); turned = already looking the other way; watch = {@link TouchWatch}'s number. */
+    private static void look(String w, String dir, int tries, int fpBefore, boolean turned, int done, int watch, AgentMore.Host h) {
+        if (!h.alive()) { TouchWatch.stop(watch); return; }
+        if (TouchWatch.touched()) { TouchWatch.stop(watch); h.finish(TOUCHED); return; } // the owner takes over
         AccessibilityNodeInfo root = WhatsAppSender.controlRoot();
-        if (root == null) { h.log("find: I don't control this screen"); h.later(0); return; }
+        if (root == null) { end(watch, "find: I don't control this screen", h); return; }
         h.working();
         AgentScreen.Snapshot s = AgentScreen.snapshot(root);
         int i = s.find(w);
@@ -175,15 +177,20 @@ final class AgentFind {
         int d = decide(i >= 0, tries, fpBefore, fp, turned ? backLimit(dir, done) : MAX_SCROLLS);
         if (d == FOUND) {
             AgentMark.show(s.nodes.get(i), 1200);
-            h.log(note(FOUND, w, s.labels.get(i), done + tries));
-            h.later(0);
+            end(watch, note(FOUND, w, s.labels.get(i), done + tries), h);
             return;
         }
         if (d == SCROLL && tries == 0 && !turned && stuck(root, dir)) d = END; // already at the end: no wasted swipe
-        if (turnRound(d, turned, tries)) { look(w, other(dir), 0, 0, true, done + tries, h); return; }
-        if (d != SCROLL) { h.log(note(d, w, "", done + tries) + (turned ? "; the list was already at its end going " + other(dir) + ", so I looked " + dir + " too" : "")); h.later(0); return; }
-        if (!ScreenGestures.scrollNode(null, dir)) { h.log("Could not scroll to look for \"" + w + "\" (failed); try another way"); h.later(0); return; }
-        ScreenSettle.then(main(), 1000, fp, after -> look(w, dir, tries + 1, fp, turned, done, h));
+        if (turnRound(d, turned, tries)) { look(w, other(dir), 0, 0, true, done + tries, watch, h); return; }
+        if (d != SCROLL) { end(watch, note(d, w, "", done + tries) + (turned ? "; the list was already at its end going " + other(dir) + ", so I looked " + dir + " too" : ""), h); return; }
+        if (!ScreenGestures.scrollNode(null, dir)) { end(watch, "Could not scroll to look for \"" + w + "\" (failed); try another way", h); return; }
+        ScreenSettle.then(main(), 1000, fp, after -> look(w, dir, tries + 1, fp, turned, done, watch, h));
+    }
+
+    private static void end(int watch, String note, AgentMore.Host h) {
+        TouchWatch.stop(watch);
+        h.log(note);
+        h.later(0);
     }
 
     private static synchronized Handler main() {

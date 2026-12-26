@@ -69,3 +69,12 @@ assert.equal(R.isExplicitToolRequest('my old alarm clock is broken', 'timer'), f
 assert.equal(R.detectSkill('summarize the main message of the gita'), 'whatsapp');
 assert.equal(R.detectSkill('messages are nice'), null, 'the word must match whole');
 console.log('Timer and WhatsApp keyword tests passed.');
+
+// "Clear history" typed on the page clears this chat; another app's or person's history doesn't.
+for (const said of ['clear history', 'Clear chat.', 'can you clear my chat history?', 'Hey Jarvis, clear the chat', 'please delete my conversation', 'delete all my chats', 'I want to clear history',
+  'history clear karo', 'meri chat history delete kar do', 'naa chat history delete cheyyi', 'हिस्ट्री क्लियर करो', 'मेरी चैट डिलीट कर दो', 'హిస్టరీ క్లియర్ చెయ్యి', 'నా చాట్ హిస్టరీ క్లియర్ చెయ్యి'])
+  assert.equal(R.asksToClear(said), true, said);
+for (const said of ['clear my browser history', 'clear youtube history', 'how do I clear history in chrome', 'delete the chat with ravi', 'clear my schedule', 'tell me about indian history', "don't clear history",
+  'history homework delete', 'चैट डिलीट मत करो', 'చాట్ డిలీట్ చెయ్యకు', '', null])
+  assert.equal(R.asksToClear(said), false, String(said));
+console.log('Clear chat wording tests passed.');

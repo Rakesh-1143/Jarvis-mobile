@@ -22,7 +22,7 @@
   }
   // With an AI key: the AI writes the steps. Without one (or if it fails): the server's plan preview.
   async function planWithAi(text) {
-    if (!apiKey() || !window.KalkiGemini?.ask) return null;
+    if (!(apiKey() || window.KalkiGemini?.appAis?.()) || !window.KalkiGemini?.ask) return null;
     try {
       const reply = await window.KalkiGemini.ask({ apiKey: apiKey(), contents: [{ role: 'user', parts: [{ text: `Break this task into 3 to 7 short, concrete steps the user can follow. One step per line, no numbering, no extra text.\n\nTask: ${text}` }] }], system: 'You are a careful planning assistant. You only describe steps; you never claim to have done anything.' });
       const steps = String(reply).split('\n').map((l) => l.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, '').trim()).filter(Boolean).slice(0, 10);

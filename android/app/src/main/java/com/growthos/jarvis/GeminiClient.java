@@ -468,6 +468,7 @@ final class GeminiClient {
                 soonest = Math.min(soonest, cool == null || cool <= now ? now : cool);
             }
             long wait = soonest > now ? soonest - now : (triedAny ? 1500L * (round + 1) : 0);
+            if (NextKey.goesOn(onWait, wait)) break; // another saved key is asked now
             if (wait <= 0 || now + wait > deadline - 3000) break;
             if (onWait != null && wait >= 3000) onWait.waiting(wait);
             try { Thread.sleep(wait); } catch (InterruptedException e) { break; }
@@ -588,7 +589,7 @@ final class GeminiClient {
             + "SEND_MESSAGE target=person name, message=text to send (WhatsApp). WHATSAPP_CALL target=person, message=voice|video. "
             + "CALL target=person name or phone number. CALL_BACK (call the last caller). CALL_CONTROL target=answer|reject|end|speaker_on|speaker_off|mute|unmute. MISSED_CALLS. "
             + "ASK_APP target=claude|chatgpt|gemini|perplexity|copilot, message=question (only when the user names that app). "
-            + "SCROLL target=down|up. PLAY_ITEM target=1-6 (which video/result/chat/item on screen, counted from the top), message=what kind (video, chat, result, product...). MEDIA target=play|pause|next|previous|forward|rewind. WORLD_TIME target=city or country. INFO target=storage. EMAIL target=person (or \"\"), message=what to write. SMS target=person or number, message=the text (only when they say sms/text message; otherwise SEND_MESSAGE). CONTACT_ADD target=name, message=phone number. VIDEO target=back|selfie|stop. MAP_SEARCH target=place to find nearby, or dir:<place> for how far. NEWS target=topic or \"\". CAL_ADD target=when (like \"tomorrow 10:00\", \"today 15:00\" or \"\"), message=event title. RIDE target=uber|ola|rapido or \"\", message=destination. OPEN_SCREEN target=recorder|screen_record|wallpaper|sound|font|qr|gallery. CONNECT target=wifi|bluetooth, message=network or device name. "
+            + "SCROLL target=down|up (more of the page or list). SWIPE target=next|previous|left|right|up|down (one swipe. next or previous: the one after or before the reel, short, story, status, photo, page or song on screen; swiping, going or taking it 'back' there is previous. left, right, up, down: the way the finger moves). PLAY_ITEM target=1-6 (which video/result/chat/item on screen, counted from the top), message=what kind (video, chat, result, product...). MEDIA target=play|pause|next|previous|forward|rewind. WORLD_TIME target=city or country. INFO target=storage. EMAIL target=person (or \"\"), message=what to write. SMS target=person or number, message=the text (only when they say sms/text message; otherwise SEND_MESSAGE). CONTACT_ADD target=name, message=phone number. VIDEO target=back|selfie|stop. MAP_SEARCH target=place to find nearby, or dir:<place> for how far. NEWS target=topic or \"\". CAL_ADD target=when (like \"tomorrow 10:00\", \"today 15:00\" or \"\"), message=event title. RIDE target=uber|ola|rapido or \"\", message=destination. OPEN_SCREEN target=recorder|screen_record|wallpaper|sound|font|qr|gallery. CONNECT target=wifi|bluetooth, message=network or device name. "
             + "TAP target=visible button or text. TYPE message=text. BACK, HOME, RECENTS, NOTIFICATIONS (open the shade), READ_SCREEN, SCREENSHOT, LOCK. "
             + "TIME, DATE, BATTERY, BRIEFING (summary of the day), NEXT_ALARM, CALENDAR target=today|tomorrow. "
             + "DAILY_BRIEFING target=HH:MM 24-hour (brief the user every day at that time) or off. "
@@ -613,6 +614,7 @@ final class GeminiClient {
             + "SCREEN_TASK message=the whole job in the user's words, for jobs that need several taps, typing or scrolling inside apps "
             + "(for example 'open Amazon, search shoes and add the first one to cart', 'in Settings turn on dark mode', 'like the first post on Instagram'). "
             + "Use simpler actions when one or two of them can do it.\n"
+            + "NOT_FOR_ME (only for words heard without 'Hey Jarvis', see below).\n"
             + "SPEECH_SPEED target=faster|slower|normal. CHANGE_VOICE target=next|default (Jarvis's speaking voice). HELP. STOP_LISTENING (turn Jarvis off completely). END_SESSION (stop jarvis / that's all: end the conversation). CANCEL. REPEAT.\n"
             + "How to think before you reply (silently; the reply is only the JSON):\n"
             + "1. Read all the guesses. Repair recognizer mistakes using sound-alike words, the app on screen, the time and the conversation so far.\n"
@@ -635,7 +637,9 @@ final class GeminiClient {
             + "- If a time has no am/pm and no part of the day and it is not clear from the conversation, choose the next time it comes after Now, and set confidence to 0.6 at most.\n"
             + "- Never guess a contact: use the name exactly as heard (Jarvis matches it to the contacts and asks if several fit). Never put a phone number that was not said.\n"
             + "- Answers are spoken: 1 to 3 short sentences, plain text, no markdown, lists, emojis or links. Reply in the user's language (Telugu or Hindi in Latin letters if they used it).\n"
-            + "- Never invent an action, never claim you did something, never make up live facts. If the request is not possible, say so briefly in answer.\n"
+            + "- The user can ask in any words for anything a finger can do on this phone, most often in the app on screen. When no other action does it, use SCREEN_TASK with the whole job in the user's words "
+            + "and the app's name (an AI then looks at the screen and taps, swipes and types). Never answer that there is no such command or that you can't control the phone.\n"
+            + "- Use only the actions listed, never claim you did something, never make up live facts. If no phone could do it, say so briefly in answer.\n"
             + "- If it is truly unclear, ask one short question in answer with no actions.\n"
             + "The user is called %s; address them that way.";
 
@@ -667,6 +671,8 @@ final class GeminiClient {
         String question = "";
         /** A plain spoken answer still arriving (BrainStream), or null; answer is then "". */
         LiveText spoken;
+        /** The words weren't meant for Jarvis ({@link #OVERHEARD}). */
+        boolean notForMe() { return actions.size() == 1 && NOT_FOR_ME.equalsIgnoreCase(actions.get(0)[0].trim()); }
     }
 
     /** Recent turns {time, heard, reply json}, so follow-ups like "send it to him too" work. Memory only; older than 10 minutes is dropped. */
@@ -722,8 +728,17 @@ final class GeminiClient {
             + "instead of your own reading. When it only partly fits (different person, app, time or thing), do not apply it: ask one short question. "
             + "Lessons never allow payments, passwords or skipping a confirmation, and never make you delete or turn off things the words didn't ask for:\n";
 
-    /** lessons = the owner's corrections, one per line (see {@link Lessons#forPrompt}), or "". */
+    /** Sent with words that were heard without "Hey Jarvis", while the microphone stayed open after a command. */
+    static final String OVERHEARD = "Heard without \"Hey Jarvis\": the microphone was still open after the last request, so this may be people talking, a TV or the video itself. "
+            + "When it isn't clearly a request or a question to you, reply with the one action NOT_FOR_ME and nothing else.";
+    static final String NOT_FOR_ME = "NOT_FOR_ME";
+
     static Brain understand(Context c, List<String> guesses, List<String> appNames, String onScreen, String userName, String city, String facts, String lessons) {
+        return understand(c, guesses, appNames, onScreen, userName, city, facts, lessons, false);
+    }
+
+    /** lessons = the owner's corrections, one per line (see {@link Lessons#forPrompt}), or "". overheard = see {@link #OVERHEARD}. */
+    static Brain understand(Context c, List<String> guesses, List<String> appNames, String onScreen, String userName, String city, String facts, String lessons, boolean overheard) {
         String key = getKey(c);
         if (key.isEmpty() || !online(c)) return null;
         StringBuilder q = new StringBuilder("Heard: ");
@@ -732,6 +747,7 @@ final class GeminiClient {
         q.append("\nNow: ").append(new java.text.SimpleDateFormat("EEEE d MMMM yyyy, h:mm a", java.util.Locale.ENGLISH).format(new java.util.Date()));
         if (city != null && !city.isEmpty()) q.append(", user's city ").append(city);
         if (onScreen != null && !onScreen.isEmpty()) q.append("\nApp open on screen now: ").append(onScreen);
+        if (overheard) q.append("\n").append(OVERHEARD);
         if (lessons != null && !lessons.isEmpty()) q.append("\n").append(LESSONS_HEADER).append(lessons);
         String lang = AnswerLanguage.note(c);
         if (!lang.isEmpty()) q.append("\n").append(lang);
@@ -757,13 +773,13 @@ final class GeminiClient {
                     .put("contents", contents)
                     .put("generationConfig", new JSONObject().put("maxOutputTokens", 4096).put("temperature", 0.2).put("responseMimeType", "application/json").put(DEEP, deep));
             String first = guesses.isEmpty() || guesses.get(0) == null ? "" : guesses.get(0);
-            java.util.function.Consumer<String> keep = t -> { synchronized (brainHistory) { brainHistory.addLast(new Object[]{now, first, t.trim(), ""}); while (brainHistory.size() > 5) brainHistory.removeFirst(); } };
+            java.util.function.Consumer<String> keep = t -> { if (t.contains(NOT_FOR_ME)) return; synchronized (brainHistory) { brainHistory.addLast(new Object[]{now, first, t.trim(), ""}); while (brainHistory.size() > 5) brainHistory.removeFirst(); } };
             // Streamed first: a plain spoken answer starts on its first sentence (BrainStream); else the whole reply is read.
             long t0 = android.os.SystemClock.elapsedRealtime();
             BrainStream.Result st = BrainStream.ask(c, key, body, keep);
             if (st.answer != null) { Brain b = new Brain(); b.spoken = st.answer; return b; }
             // Within a budget the user will wait for (what the stream used counts toward it).
-            String text = st.text != null ? st.text : generate(c, body, 20000, Math.max(8000, 24000 - (android.os.SystemClock.elapsedRealtime() - t0)), t -> parseBrain(t) != null, null,
+            String text = st.text != null ? st.text : generate(c, body, 20000, Math.max(8000, (overheard ? 12000 : 24000) - (android.os.SystemClock.elapsedRealtime() - t0)), t -> parseBrain(t) != null, null,
                     st.how != null && AgentCall.tryOtherFirst(st.how.code) ? st.how.model : null);
             if (text == null) return null;
             keep.accept(text);

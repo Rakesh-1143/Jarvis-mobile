@@ -53,7 +53,8 @@ final class OpenAiClient {
         JSONArray sp = si == null ? null : si.optJSONArray("parts");
         if (sp != null) for (int i = 0; i < sp.length(); i++) add(sys, sp.getJSONObject(i).optString("text", ""));
         JSONObject cfg = g.optJSONObject("generationConfig");
-        if (cfg != null && "application/json".equals(cfg.optString("responseMimeType"))) add(sys, "Reply with only the JSON object: no other words and no code fences.");
+        boolean json = cfg != null && "application/json".equals(cfg.optString("responseMimeType"));
+        if (json) add(sys, "Reply with only the JSON object: no other words and no code fences.");
         if (wantsSearch(g)) add(sys, NO_SEARCH_NOTE);
 
         JSONArray messages = new JSONArray();
@@ -86,6 +87,9 @@ final class OpenAiClient {
         // think. It then needs no extra room, and OpenRouter only asks models that can write as much as the limit says.
         boolean noThinking = AiProvider.free(o.provider, o.model) && !o.drop.contains(MUST_THINK);
         if (noThinking) room = Math.max(2048, visible);
+        // Groq counts the length asked for against a free key's few tokens a minute. A command or a spoken answer is short, so
+        // asking for less keeps room for the next question; code (CodeWriter) needs all of it.
+        if (o.provider == AiProvider.GROQ && think == Think.EFFORT && (json || visible <= PageChat.USUAL)) room = json || visible <= 1024 ? 2048 : 4096;
         if (o.cap > 0) room = Math.min(room, o.cap);
         // OpenAI's own service and its reasoning models elsewhere (an own address such as Azure) take only
         // max_completion_tokens; every other service takes max_tokens.
@@ -541,6 +545,7 @@ final class OpenAiClient {
                     if (check == null || check.ok(text)) { GeminiClient.lastProblem = GeminiClient.Problem.NONE; return text; }
                 } catch (Exception ex) { ErrorLog.ignored("OpenAiClient.generate", ex); }
                 worst = GeminiClient.Problem.EMPTY;
+                if (NextKey.goesOn(onWait, 0)) break;
                 continue;
             }
             if (!moved && otherGrokAddress(ch.provider, r.code, r.unreachable)) { moved = true; AiProvider.leaveGrokAddress(sentTo); attempt--; continue; }
@@ -556,6 +561,7 @@ final class OpenAiClient {
             if (p != null) worst = p;
             else worst = r.offline ? GeminiClient.Problem.OFFLINE : GeminiClient.Problem.BUSY;
             long wait = r.retryAfterMs > 0 ? r.retryAfterMs : 1500L * (attempt + 1);
+            if (NextKey.goesOn(onWait, wait)) break; // another saved key is asked now
             now = android.os.SystemClock.elapsedRealtime();
             if (now + wait > deadline - 3000) break;
             if (onWait != null && wait >= 3000) onWait.waiting(wait);

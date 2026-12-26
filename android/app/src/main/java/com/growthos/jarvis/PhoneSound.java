@@ -37,13 +37,27 @@ final class PhoneSound {
             if (on && duckRequest == null && ListenPolicy.duckMedia(am.isMusicActive(), am.getMode())) {
                 duckRequest = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
                         .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
-                        .setOnAudioFocusChangeListener(change -> { }).build();
+                        .setOnAudioFocusChangeListener(change -> { if (change == AudioManager.AUDIOFOCUS_LOSS) duckRequest = null; }, s.main).build(); // a video started: it can be lowered again
                 if (am.requestAudioFocus(duckRequest) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) duckRequest = null;
             } else if (!on && duckRequest != null) {
                 am.abandonAudioFocusRequest(duckRequest);
                 duckRequest = null;
             }
         } catch (Exception ex) { ErrorLog.ignored("PhoneSound.duck", ex); duckRequest = null; }
+    }
+
+    /** A video or music comes out of the phone's own speaker now, so the microphone hears it over the owner's words. */
+    boolean loud() {
+        AudioManager am = (AudioManager) s.getSystemService(Context.AUDIO_SERVICE);
+        if (am == null || !ListenPolicy.duckMedia(am.isMusicActive(), am.getMode())) return false;
+        for (android.media.AudioDeviceInfo d : am.getDevices(AudioManager.GET_DEVICES_OUTPUTS)) if (earphones(d.getType())) return false;
+        return true;
+    }
+
+    /** Wired, USB and Bluetooth earphones (26 = Bluetooth LE). */
+    static boolean earphones(int t) {
+        return t == android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET || t == android.media.AudioDeviceInfo.TYPE_WIRED_HEADPHONES
+                || t == android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || t == android.media.AudioDeviceInfo.TYPE_USB_HEADSET || t == 26;
     }
 
     /** True while Android gives Jarvis's recording only silence because another app has the mic. */

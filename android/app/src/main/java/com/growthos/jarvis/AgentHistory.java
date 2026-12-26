@@ -52,6 +52,7 @@ final class AgentHistory {
             if (!on(c) || AgentPrivacy.privateApp(c) != null) return;
             JSONObject e = entry(goal, k, say, steps, aiCalls, ms, System.currentTimeMillis(), log);
             WakeWordService.prefs(c).edit().putString(KEY, add(all(c), e, MAX).toString()).apply();
+            if (FAILED.equals(k) || LIMIT.equals(k)) CommandLog.add(c, e.optString("goal"), "screen job failed after " + plural(steps, "step") + ": " + e.optString("say"));
         } catch (Exception ex) { ErrorLog.ignored("AgentHistory.record", ex); }
     }
 

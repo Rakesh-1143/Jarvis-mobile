@@ -203,6 +203,9 @@ public class SpokenCommandsOnPhoneTest {
 
         t = say("go home", 8000);
         check("go home", !settings.equals(front()) && t.did.startsWith("done"), "in front: " + front() + "; " + t);
+
+        t = say("search for cricket score", 15000); // the home screen is no app to search in
+        check("search from the home screen", t.did.startsWith("searched Google for"), t + "; screen: " + WhatsAppSender.describeScreen());
         done();
     }
 

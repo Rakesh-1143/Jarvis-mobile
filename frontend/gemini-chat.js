@@ -350,6 +350,29 @@
         told.clear();
     }
 
+    // How keys start, so several pasted together are told apart, with or without a space between them.
+    const KEY_STARTS = /(?=sk-ant-|sk-or-|sk-proj-|AIza|AQ\.|gsk_|xai-)/;
+    const KEY_SHAPES = [["Gemini", /^(?:AIza|AQ\.)[\w-]{20,96}$/], ["Claude", /^sk-ant-(?!admin)[\w-]{20,200}$/], ["OpenRouter", /^sk-or-[\w-]{20,200}$/]];
+    const OTHER_AIS = [["Groq", /^gsk_[\w-]{20,}$/], ["Grok", /^xai-[\w-]{20,}$/], ["ChatGPT", /^sk-proj-[\w-]{20,}$/]]; // only voice Jarvis uses these
+
+    /** The keys in a pasted text: { keys: [{ ai, key }] in the order they are asked, elsewhere: the AIs this page can't use }. */
+    function keysIn(text) {
+        const words = String(text || "").split(KEY_STARTS).map((part) => (part.match(/^[\w.-]+/) || [""])[0].replace(/\.+$/, ""));
+        const last = (shape) => words.filter((w) => shape.test(w)).pop();
+        return { keys: KEY_SHAPES.map(([ai, shape]) => ({ ai, key: last(shape) })).filter((k) => k.key), elsewhere: OTHER_AIS.filter(([, shape]) => last(shape)).map(([ai]) => ai) };
+    }
+
+    /** Settings, Save key: several keys pasted together are each kept under their own AI (Gemini is asked first). False when it isn't several keys; say(text, state) tells the result. */
+    function saveSeveral(text, say) {
+        const { keys, elsewhere } = keysIn(text);
+        if (!keys.length || keys.length + elsewhere.length < 2) return false;
+        try { for (const { key } of [...keys].reverse()) saveKey(key); }
+        catch (_) { say("Could not save in this browser. Check device storage settings and try again.", "error"); return true; }
+        say(`Saved locally: ${keys.map((k) => k.ai).join(", ")} · format looks plausible only; nobody has verified the keys.${sparesText()}`
+            + (elsewhere.length ? ` This chat can't use ${elsewhere.join(" or ")} keys: paste them in Jarvis setup in the Android app.` : ""), "saved");
+        return true;
+    }
+
     /** Settings, Clear saved keys: every key is deleted from this device. */
     function clearKeys() {
         root.localStorage.removeItem(KEY_IN_USE);
@@ -362,21 +385,65 @@
         return spares.length ? ` If it fails, your ${spares.join(" or ")} key answers.` : "";
     }
 
-    /** Says which AI answered instead, at most every 10 minutes. */
+    // A key or an account the user has to fix. A limit, a busy or a slow AI passes by itself: the other keys are for that.
+    const TO_FIX = /key (?:isn't working|was refused)|out of credit|privacy settings|check your key|aren't available right now/i;
+
+    /** Says which AI answered instead when there is something to fix, at most every 10 minutes. */
     function tell(inUse, ai, why) {
+        if (!TO_FIX.test(why)) return;
         const change = `${inUse} ${ai}`, now = Date.now();
         if (now - (told.get(change) || -Infinity) < 10 * 60 * 1000) return;
         told.set(change, now);
         root.KalkiExtras?.toast?.(`${ai} answered, because ${inUse} didn’t. ${why}`, "", null, 9000);
     }
 
+    // ---------- the Android app's AIs: the keys saved in Jarvis setup, which never come to this page ----------
+    const native = () => window.JarvisNative;
+    /** The names of the AIs with a key in Jarvis setup ("Gemini, Groq"); "" in a browser, in an older app, and without a key. */
+    function appAis() {
+        try { return typeof native().askAi === "function" ? String(native().aiNames() || "") : ""; } catch (_) { return ""; }
+    }
+    /** A long reply is asked for (an essay, code): the app then allows one. */
+    const wantsLong = (text) => /\b(?:essay|article|story|script|code|program|letter|report|speech|detail(?:s|ed)?|long|full|complete|\d{3,}\s*words?)\b/i.test(String(text || ""));
+
+    // The app gives up by itself after a minute or so. This is for an answer that never arrives (the app was closed meanwhile).
+    const APP_SILENT_MS = 100000;
+    const appAnswers = new Map(); // question id → its handler
+    root.addEventListener?.("jarvis-native-ai", (event) => {
+        let answer = {};
+        try { answer = JSON.parse(event.detail || "{}"); } catch (_) { return; }
+        appAnswers.get(answer.id)?.(answer);
+    });
+
+    /** Asks the app, which asks its keys one after another. onPartial gets the text so far. */
+    function askApp({ contents, system, onPartial = null, long = false, silentMs = APP_SILENT_MS }) {
+        return new Promise((resolve, reject) => {
+            const id = `q${Date.now()}${Math.random().toString(36).slice(2, 8)}`;
+            let timer = null;
+            const end = (finish, value) => { clearTimeout(timer); appAnswers.delete(id); finish(value); };
+            const wait = () => { clearTimeout(timer); timer = setTimeout(() => end(reject, new Error(TIMED_OUT)), silentMs); };
+            appAnswers.set(id, ({ type, text }) => {
+                if (type === "part") { wait(); if (typeof onPartial === "function") onPartial(String(text || "")); }
+                else if (type === "done" && text) end(resolve, String(text));
+                else end(reject, new Error(String(text || "") || "The AI sent an empty reply. Please try again."));
+            });
+            wait();
+            try { native().askAi(id, JSON.stringify({ system, contents, long })); } catch (e) { end(reject, e); }
+        });
+    }
+
     /**
-     * Asks the AI behind apiKey for a chat reply and, when it fails, the other saved keys one after another. Resolves with
-     * the full reply text. options: { apiKey, contents, system, onPartial, only, fetchImpl, models, stallMs }.
-     * only: true asks this one key (Test key). Streams when onPartial is given and the browser supports it.
+     * Asks for a chat reply. In the Android app the keys saved in Jarvis setup answer; elsewhere, and when none of those does,
+     * the AI behind apiKey and then the other keys saved on this page. Resolves with the full reply text.
+     * options: { apiKey, contents, system, onPartial, long, only, fetchImpl, models, stallMs }. only: true asks this one key
+     * (Test key). long: a long reply is wanted (an essay, code). Streams when onPartial is given and the browser supports it.
      */
     async function ask(options) {
         const { apiKey, only = false } = options;
+        if (!only && appAis()) {
+            try { return await askApp(options); }
+            catch (e) { if (!apiKey) throw e; } // a key saved here may be one the app doesn't have
+        }
         if (!apiKey) throw new Error("No AI key is set. Add your Gemini, Claude or OpenRouter key in Settings.");
         const inUse = aiName(apiKey), keys = { ...(only ? {} : savedKeys()), [inUse]: apiKey };
         const rests = (ai) => (rest.get(ai)?.until || 0) > Date.now();
@@ -458,7 +525,7 @@
     }
 
     const api = { ask, geminiErrorText, attachmentProblem, sseParser, textOf, thinkingFor, MODEL_NAMES, isClaudeKey, claudeMessages, claudeDelta, CLAUDE_MODEL,
-        aiName, isOpenRouterKey, openRouterMessages, openRouterErrorText, OPENROUTER_MODELS, savedKeys, saveKey, clearKeys, sparesText };
+        aiName, isOpenRouterKey, openRouterMessages, openRouterErrorText, OPENROUTER_MODELS, appAis, wantsLong, savedKeys, saveKey, clearKeys, sparesText, keysIn, saveSeveral };
     if (typeof module === "object" && module.exports) module.exports = api;
     else { root.KalkiGemini = api; savedKeys(); } // without a key in use, the others are deleted right away
 })(typeof window !== "undefined" ? window : globalThis);

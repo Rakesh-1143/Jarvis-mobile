@@ -93,6 +93,7 @@ final class ScreenAgent implements VoiceBus.Handler {
             else { AgentMark.show(s.nodes.get(i), 4000); turn.say("Here it is, Boss, circled in green."); }
             return true;
         }
+        if (PlayWords.playsResult(heard) || OpenWords.part(heard) != null) return false; // the phone does these itself: "open Instagram and go to reels"
         // Simple chains ("open youtube then scroll down") run on the phone even with Gemini: faster, no free-limit
         // problems, and they wait for each app. Saying "agent ..." still hands the job to Gemini.
         WhatsAppSender svc = WhatsAppSender.service();
@@ -115,9 +116,10 @@ final class ScreenAgent implements VoiceBus.Handler {
         return false;
     }
 
-    /** "open YouTube and search X": Jarvis's normal command already does this well. */
+    /** "open YouTube and search X", "open WhatsApp and open Ravi's chat": Jarvis's normal command already does this well. */
     private static boolean builtIn(List<ScreenSteps.Step> st) {
-        return st.size() == 2 && st.get(0).kind == ScreenSteps.Kind.OPEN && st.get(1).kind == ScreenSteps.Kind.SEARCH;
+        return st.size() == 2 && st.get(0).kind == ScreenSteps.Kind.OPEN && (st.get(1).kind == ScreenSteps.Kind.SEARCH
+                || st.get(1).kind == ScreenSteps.Kind.OPEN && ChatWords.named(st.get(1).arg) != null && st.get(0).arg.replace(" ", "").equalsIgnoreCase("whatsapp"));
     }
 
     /** Any lock (swipe, PIN, pattern): the agent never works on the lock screen. */
@@ -319,7 +321,7 @@ final class ScreenAgent implements VoiceBus.Handler {
     private static void record(Job j, String say, String kind) { AgentHistory.record(WhatsAppSender.service(), j.goal, j.steps, j.looks, j.startedAt, j.log, say, kind); }
 
     /** Runs simple steps one by one on the phone, without Gemini. */
-    private static void runChain(String heard, List<ScreenSteps.Step> steps, VoiceBus.Turn turn) {
+    static void runChain(String heard, List<ScreenSteps.Step> steps, VoiceBus.Turn turn) {
         WhatsAppSender s = WhatsAppSender.service();
         if (s == null) { turn.say(WakeWordService.CONTROL_OFF); return; }
         if (locked(s)) { turn.say("Boss, please unlock your phone first."); return; }
@@ -361,7 +363,15 @@ final class ScreenAgent implements VoiceBus.Handler {
         switch (st.kind) {
             case OPEN: {
                 AppMatcher.App app = AppMatcher.match(st.arg, WakeWordService.launcherApps(s));
-                if (app == null) { finish(j, "Boss, I could not find " + st.arg + "."); return; }
+                if (app == null) {
+                    String who = ChatWords.named(st.arg), wa = who == null ? null : Contacts.whatsappPackage(s);
+                    if (wa == null || !inFront(wa)) { stuck(j, st, "no app has that name", "Boss, I could not find " + st.arg + "."); return; }
+                    WhatsAppChats.openOnly(s, wa, who, ok -> { // "open whatsapp, open the family group and scroll up"
+                        if (!alive(j)) return;
+                        if (ok) later(j, 500); else stuck(j, st, "not one clear chat of that name in the search results", "Boss, I couldn't find one chat named " + who + " in WhatsApp, so I stopped.");
+                    });
+                    return;
+                }
                 if (WhatsAppSender.blocked(app.packageName) || WhatsAppSender.payApp(app.packageName)) { finish(j, "Boss, I don't open money or password apps. Please do that part yourself."); return; }
                 Intent launch = s.getPackageManager().getLaunchIntentForPackage(app.packageName);
                 if (launch == null) { finish(j, "Boss, " + app.label + " cannot be opened."); return; }
@@ -400,11 +410,12 @@ final class ScreenAgent implements VoiceBus.Handler {
                         else { j.retry = 3; later(j, 0); }
                         return;
                     }
-                    finish(j, "Boss, I can't find " + st.arg + " on the screen, so I stopped.");
+                    stuck(j, st, "not on this screen by that name", "Boss, I can't find " + st.arg + " on the screen, so I stopped.");
                     return;
                 }
                 j.retry = 0;
                 int other = snap.tie(st.arg, i);
+                if (other >= 0 && AgentCall.canAsk(s)) { stuck(j, st, "two of them on this screen, pick the right one", ""); return; }
                 if (other >= 0) { // two equally good matches: ask, don't guess (TwoMatches)
                     Rect ri = new Rect(), ro = new Rect();
                     snap.nodes.get(i).getBoundsInScreen(ri); snap.nodes.get(other).getBoundsInScreen(ro);
@@ -424,7 +435,7 @@ final class ScreenAgent implements VoiceBus.Handler {
             case TYPE: {
                 if (AgentRules.looksSecret(st.arg)) { handOff(j, HandOff.CODE); return; }
                 AccessibilityNodeInfo box = snapshot(WhatsAppSender.controlRoot()).firstBox();
-                if (box == null || !ScreenGestures.typeInto(box, st.arg, false)) { finish(j, "Boss, there is no text box I can type in, so I stopped."); return; }
+                if (box == null || !ScreenGestures.typeInto(box, st.arg, false)) { stuck(j, st, "no text box here", "Boss, there is no text box I can type in, so I stopped."); return; }
                 later(j, 900);
                 return;
             }
@@ -432,18 +443,18 @@ final class ScreenAgent implements VoiceBus.Handler {
                 WhatsAppSender.searchInApp(st.arg, r -> {
                     if (!alive(j)) return;
                     if ("searched".equals(r) || "asked".equals(r)) later(j, 1800);
-                    else finish(j, "Boss, I couldn't search here, so I stopped.");
+                    else stuck(j, st, "no search box found", "Boss, I couldn't search here, so I stopped.");
                 });
                 return;
             case SCROLL_DOWN: case SCROLL_UP: {
                 boolean down = st.kind == ScreenSteps.Kind.SCROLL_DOWN;
-                if (WhatsAppSender.scroll(down)) { later(j, 1000); return; }
-                // The page may still be loading: try once more a moment later.
-                main.postDelayed(() -> {
-                    if (!alive(j)) return;
-                    if (WhatsAppSender.scroll(down)) later(j, 1000);
-                    else finish(j, "Boss, I can't scroll here, so I stopped.");
-                }, 1200);
+                scrollPage(j, down, r -> {
+                    if (r != ScrollMove.NONE) { later(j, 500); return; }
+                    // The page may still be loading: try once more a moment later.
+                    main.postDelayed(() -> { if (alive(j)) scrollPage(j, down, again -> {
+                        if (again != ScrollMove.NONE) later(j, 500); else stuck(j, st, "nothing here scrolled", "Boss, I can't scroll here, so I stopped.");
+                    }); }, 1200);
+                });
                 return;
             }
             case BACK: WhatsAppSender.back(); later(j, 1200); return;
@@ -457,6 +468,31 @@ final class ScreenAgent implements VoiceBus.Handler {
             default: finish(j, "Boss, I couldn't do that step.");
         }
     }
+
+    /** One page down or up. The owner's own touch meanwhile ends the job: Jarvis doesn't scroll against a finger. */
+    private static void scrollPage(Job j, boolean down, java.util.function.IntConsumer then) {
+        int watch = TouchWatch.start();
+        ScrollMove.page(down, r -> {
+            boolean hand = TouchWatch.touched();
+            TouchWatch.stop(watch);
+            if (!alive(j)) return;
+            if (hand) finish(j, AgentFind.TOUCHED); else then.accept(r);
+        });
+    }
+
+    /** A step can't be done the simple way: with an AI key the AI goes on from this screen, else Jarvis says why it stopped. */
+    private static void stuck(Job j, ScreenSteps.Step step, String note, String why) {
+        WhatsAppSender s = WhatsAppSender.service();
+        if (s == null || !AgentCall.canAsk(s)) { finish(j, why); return; }
+        for (ScreenSteps.Step d : j.chain.subList(0, j.index - 1)) j.log.add("Done: " + words(d));
+        j.log.add("Now to do: " + words(step) + " (" + note + ")");
+        j.chain = null;
+        j.hint = Learning.jobHint(s, j.goal);
+        String notice = AgentModes.opening(s, false, false); // the first time ever it also says what goes to the AI
+        if (notice.endsWith(AgentModes.NOTICE)) startWhileSpeaking(j, notice); else next(j);
+    }
+
+    private static String words(ScreenSteps.Step d) { return d.kind.name().toLowerCase(Locale.ROOT).replace('_', ' ') + (d.arg.isEmpty() ? "" : " \"" + d.arg + "\""); }
 
     private static void next(Job j) {
         if (!alive(j)) return;
@@ -556,7 +592,7 @@ final class ScreenAgent implements VoiceBus.Handler {
             + "- sensitive = true when the step sends, posts, shares, pays, buys, orders, books, deletes, calls, installs, "
             + "changes an account, privacy or security setting, or cannot be undone. The owner will be asked first.\n"
             + "- One step per reply. Only when the next 1 or 2 steps are certain from this same screen (like tap the search box, then type), "
-            + "add \"then\":[{...},{...}] with them (tap, type, scroll or back only, same element numbers, never sensitive), written last in the object. Prefer the most direct path. If an element isn't visible, scroll to find it. Don't repeat a step that didn't work; try another way.\n"
+            + "add \"then\":[{...},{...}] with them (tap, type, scroll or back only, same element numbers, never sensitive), written last in the object. Prefer the most direct path. If an element isn't visible, scroll to find it. A video hides its buttons: tap the video once to show them. Don't repeat a step that didn't work; try another way.\n"
             + "- Never act in banking, UPI, payment, wallet or password apps. Never type passwords, OTPs, PINs, card or account numbers; "
             + "if the job needs them, or a captcha, fingerprint or sign-in, use hand_to_user with say = what the owner should do; you go on after they finish. [number] and [email] mean hidden text.\n"
             + "- \"(Then the owner said: ...)\" in the job is the owner changing direction midway: follow the newest words.\n"
@@ -688,6 +724,13 @@ final class ScreenAgent implements VoiceBus.Handler {
             }
             case "scroll": {
                 String d = dir.matches("down|up|left|right") ? dir : "down";
+                if (node == null && d.matches("down|up")) { // looks whether the screen really moved, and swipes when it didn't
+                    scrollPage(j, d.equals("down"), r -> {
+                        j.log.add("Scrolled " + d + (r == ScrollMove.MOVED ? "" : r == ScrollMove.END ? ": already at the end" : " (failed)"));
+                        later(j, 500);
+                    });
+                    return;
+                }
                 boolean ok = ScreenGestures.scrollNode(node, d);
                 j.log.add("Scrolled " + d + (ok ? "" : " (failed)"));
                 later(j, 1000);

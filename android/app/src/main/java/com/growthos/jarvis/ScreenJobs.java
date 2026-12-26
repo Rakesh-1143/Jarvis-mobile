@@ -15,7 +15,7 @@ final class ScreenJobs {
     ScreenJobs(WakeWordService s) { this.s = s; }
 
     /** Screen commands said in one sentence: type in a named box, press enter, scroll to an edge, zoom, copy, look. */
-    void screenJob(VoiceCommand c, java.util.function.Consumer<String> tapIt) {
+    void screenJob(String heard, VoiceCommand c, java.util.function.Consumer<String> tapIt) {
         final int myTurn = s.turn;
         switch (c.type) {
             case TYPE_IN: {
@@ -45,7 +45,7 @@ final class ScreenJobs {
                     else s.say(r.equals("password") ? "Boss, I don't touch password boxes." : r.equals("none") ? "Boss, I don't see that box on the screen." : "Boss, pasting didn't work here. Is something copied?", s::endInteraction);
                     return;
                 }
-                if (op.equals("read_all")) { readOn(new java.util.HashSet<>(), 0, myTurn); return; }
+                if (op.equals("read_all")) { SelfScroll.read(s, heard); return; }
                 if (op.startsWith("save_number") || op.equals("wa_number") || op.equals("open_link")) {
                     List<String> shown = ScreenGestures.shownText();
                     if (op.equals("open_link")) {
@@ -97,7 +97,7 @@ final class ScreenJobs {
                 }
                 if (op.startsWith("find:") || op.startsWith("findtap:")) {
                     s.updateNotification("Looking for it…", false);
-                    findOnScreen(op.substring(op.indexOf(':') + 1), op.startsWith("findtap:"), true, 0, myTurn, tapIt);
+                    SelfScroll.find(s, heard, op.substring(op.indexOf(':') + 1), op.startsWith("findtap:"), tapIt);
                     return;
                 }
                 if (op.startsWith("long:") || op.startsWith("double:")) {
@@ -109,7 +109,7 @@ final class ScreenJobs {
                     return;
                 }
                 switch (op) {
-                    case "scroll_top": case "scroll_bottom": scrollToEdge(op.equals("scroll_top") ? "up" : "down", 0, myTurn); return;
+                    case "scroll_top": case "scroll_bottom": SelfScroll.toEdge(s, heard, op.equals("scroll_bottom")); return;
                     case "scroll_left": case "scroll_right": { boolean ok = ScreenGestures.scrollNode(null, op.substring(7)); if (ok) s.endInteraction(); else s.say("Boss, I can't scroll that way here.", s::endInteraction); return; }
                     case "refresh": { boolean ok = ScreenGestures.pullToRefresh(); if (ok) s.endInteraction(); else s.say("Boss, I can't refresh this screen.", s::endInteraction); return; }
                     case "zoom_in": case "zoom_out": { boolean ok = ScreenGestures.zoom(op.equals("zoom_in")); if (ok) s.endInteraction(); else s.say("Boss, I can't zoom here.", s::endInteraction); return; }
@@ -223,51 +223,6 @@ final class ScreenJobs {
                 s.say(h == null ? "Boss, I opened quick settings. Tap Screen record." : "Tap start when Android asks, Boss.", s::endInteraction);
             }, first != null ? 100 : 700);
         }, 900);
-    }
-
-    /** Reads what's on screen, scrolls, and reads the new lines, until the end (or 25 pages). "Hey Jarvis" stops it. */
-    void readOn(java.util.Set<String> done, int page, int myTurn) {
-        if (s.mode != WakeWordService.Mode.RESPONDING || myTurn != s.turn) return;
-        s.main.removeCallbacks(s.watchdog); // reading a long page takes a while
-        s.main.postDelayed(s.watchdog, WakeWordService.RESPONSE_WATCHDOG_MS + 60000);
-        String part = ScreenControl.unread(ScreenGestures.shownText(), done);
-        if (part.isEmpty()) {
-            boolean moved = page < 25 && WhatsAppSender.scrollMain(true);
-            if (!moved) { s.say(page == 0 ? "Boss, I see nothing to read here." : "That's the end, Boss.", s::endInteraction); return; }
-            s.main.postDelayed(() -> readOn(done, page + 1, myTurn), 600);
-            return;
-        }
-        s.say(part, () -> {
-            if (s.mode != WakeWordService.Mode.RESPONDING || myTurn != s.turn) return;
-            boolean moved = page < 25 && WhatsAppSender.scrollMain(true);
-            if (!moved) { readOn(done, 25, myTurn); return; } // read what's left on this screen, then stop
-            s.main.postDelayed(() -> readOn(done, page + 1, myTurn), 600);
-        });
-    }
-
-    /** Scrolls down (then back up) until the words are on screen, like a thumb looking through a list. */
-    void findOnScreen(String what, boolean tap, boolean down, int n, int myTurn, java.util.function.Consumer<String> tapIt) {
-        if (s.mode != WakeWordService.Mode.RESPONDING || myTurn != s.turn) return;
-        s.main.removeCallbacks(s.watchdog); // still working: a long list can take ~20 s
-        s.main.postDelayed(s.watchdog, WakeWordService.RESPONSE_WATCHDOG_MS);
-        String seen = WhatsAppSender.peek(what);
-        if (seen != null) {
-            if (tap) tapIt.accept(what); // the usual tap, which asks first for Send, Delete, Pay...
-            else s.say("Here it is, Boss: " + (seen.isEmpty() || seen.length() > 50 ? what : seen) + ".", s::endInteraction);
-            return;
-        }
-        boolean moved = n < 25 && WhatsAppSender.scrollMain(down);
-        if (!moved && down) { s.main.postDelayed(() -> findOnScreen(what, tap, false, 0, myTurn, tapIt), 300); return; } // not below: look above
-        if (!moved) { s.say("Boss, I couldn't find " + what + " on this screen.", s::endInteraction); return; }
-        s.main.postDelayed(() -> findOnScreen(what, tap, down, n + 1, myTurn, tapIt), 450);
-    }
-
-    /** Scrolls until the list stops moving (or 15 times). */
-    void scrollToEdge(String dir, int n, int myTurn) {
-        if (s.mode != WakeWordService.Mode.RESPONDING || myTurn != s.turn) return;
-        boolean moved = dir.equals("up") || dir.equals("down") ? WhatsAppSender.scrollMain(dir.equals("down")) : ScreenGestures.scrollNode(null, dir);
-        if (!moved || n >= 14) { s.endInteraction(); return; }
-        s.main.postDelayed(() -> scrollToEdge(dir, n + 1, myTurn), 350);
     }
 
     /**

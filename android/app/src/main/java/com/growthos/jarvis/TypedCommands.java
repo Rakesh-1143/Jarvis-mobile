@@ -12,7 +12,7 @@ import org.json.JSONObject;
 
 /**
  * Phone actions typed in the app's chat ("call amma", "open camera", "battery", "torch on", "alarm 6:30", "timer 5 minutes",
- * "volume up"), done by the phone instead of going to the AI. Only this short list: anything else (messages, payments,
+ * "volume up", "play believer on youtube"), done by the phone instead of going to the AI. Only this short list: anything else (messages, payments,
  * screen taps, settings) is left to the chat. A call only opens the dialer with the number, so the dialer is the
  * confirmation: nothing is rung without the user's tap. A typed call is done only for a phone number or a contact's
  * whole name ("Call of Duty tips" and "call ravi tomorrow" are chat), and money or password apps are never opened.
@@ -42,6 +42,7 @@ final class TypedCommands {
             case OPEN_APP: return c.target == null || c.target.trim().isEmpty() ? null : c;
             case TORCH: case ALARM: case TIMER: case VOLUME: return c;
             case BATTERY: return AppMatcher.norm(t).matches(BATTERY_ASK) ? c : null;
+            case SEARCH: return c.target != null && c.target.matches("youtube|yt") && !c.message.trim().isEmpty() && VoiceCommand.wantsPlay(t) ? c : null; // "play believer on youtube"; a search stays in the chat
             default: return null;
         }
     }
@@ -54,7 +55,7 @@ final class TypedCommands {
 
     static String run(Context c, String text, Consumer<Intent> starter) {
         // "agent: order milk on blinkit" typed: the screen agent does it, the same as when spoken (questions get a Yes/No card)
-        String agent = AgentRules.typedGoal(text) == null ? null : AgentTyped.start(text);
+        String agent = AgentTyped.start(text);
         if (agent != null) return handled(agent);
         AgentExtras.Result extra = AgentExtras.typed(c, text); // "what did you do last time", "dry run ...", "run the last job again"
         if (extra != null) return handled(extra.goal == null ? extra.say : AgentTyped.startJob(extra.goal, extra.dry));
@@ -86,12 +87,22 @@ final class TypedCommands {
                     String len = secs % 3600 == 0 ? secs / 3600 + " hour" + (secs == 3600 ? "" : "s") : secs % 60 == 0 ? secs / 60 + " minute" + (secs == 60 ? "" : "s") : secs + " seconds";
                     return open(c, PhoneActions.timer(secs), "Timer for " + len + ", Boss.", starter);
                 }
+                case SEARCH: return youtube(c, text, cmd.message.trim(), starter);
                 default: return notHandled();
             }
         } catch (RuntimeException e) {
             ErrorLog.ignored("TypedCommands.run", e);
             return notHandled();
         }
+    }
+
+    /** "play believer on youtube": the results in the YouTube app, and the first video when Jarvis control can tap it. */
+    private static String youtube(Context c, String text, String query, Consumer<Intent> starter) {
+        if (!Searches.installed(c, Searches.YOUTUBE)) return notHandled(); // the page looks the video up
+        WakeWordService s = WhatsAppSender.running() ? WakeWordService.running() : null;
+        String said = open(c, Searches.intent(c, Searches.YOUTUBE, query), "Opening " + query + " on YouTube" + (s != null ? " and starting the first video." : ". Tap the one you want."), starter);
+        if (s != null) PlayVideos.first(s, text, query);
+        return said;
     }
 
     /** "call amma mobile" / "call 98765 43210": opens the dialer with the number; the user taps Call. Anything else: the chat. */

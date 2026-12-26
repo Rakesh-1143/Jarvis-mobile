@@ -54,6 +54,17 @@ final class Searches {
                 || pkg.equals(INSTAGRAM_LITE));
     }
 
+    /** The app on screen has no search Jarvis can use: offers the web. Asked first, because the words may be a name meant for a private app. */
+    static void offerWeb(WakeWordService s, String heard, String q, String where) {
+        s.say("Boss, I see no search in " + where + ". Should I search Google for " + q + "?", () -> s.listen(r -> {
+            boolean yes = false;
+            for (String g : r) if (g != null && VoiceCommand.isYes(g)) { yes = true; break; }
+            if (!yes) { s.remember(heard, "no search in " + where + ", and no yes to a web search"); s.say("Okay Boss.", s::endInteraction); return; }
+            s.remember(heard, "searched Google for: " + q + " (no search found in " + where + ")");
+            QuickAct.open(s, "Searching " + q + " on Google.", intent(s, null, q));
+        }));
+    }
+
     /** pkg null = search the web. Returns null when the app has no search Jarvis can open. */
     static Intent intent(Context c, String pkg, String q) {
         String e = Uri.encode(q);
@@ -91,7 +102,7 @@ final class Searches {
         return i;
     }
 
-    private static boolean installed(Context c, String pkg) {
+    static boolean installed(Context c, String pkg) {
         try { c.getPackageManager().getPackageInfo(pkg, 0); return true; } catch (Exception ex) { return false; }
     }
 
