@@ -119,9 +119,9 @@ final class Interpreter implements Interpret.Host {
         if (screen != front) return;
         screen = null;
         WakeWordService s = WakeWordService.running();
-        if (s == null || current == null) return;
+        if (s == null) return;
         s.session.end();
-        WakeWordService.interruptNow();
+        if (current != null) WakeWordService.interruptNow();
     }
 
     /** The voice is silent at once; what comes next is spoken again. */
@@ -134,18 +134,28 @@ final class Interpreter implements Interpret.Host {
 
     /** The translator's ears, or null when the phone has no speaker for it now. Audio thread. */
     static Hearing open(WakeWordService s, VoiceLevel level) {
-        try { return (current = new Interpreter(s, level)).talk; }
+        Interpreter t;
+        try { current = t = new Interpreter(s, level); }
         catch (RuntimeException e) {
             ErrorLog.ignored("Interpreter.open", e);
-            s.main.post(() -> stopped("The phone's speaker is busy."));
+            s.main.post(() -> { stopped("The phone's speaker is busy."); deaf(s); });
             return null;
         }
+        if (screen == null) s.main.post(() -> deaf(s)); // it was closed in this very moment
+        return t.talk;
+    }
+
+    /** Nothing more is heard until "Hey Jarvis". Main thread. */
+    private static void deaf(WakeWordService s) {
+        s.session.end();
+        WakeWordService.interruptNow();
     }
 
     /** It ended by itself. Main thread. */
     static void ended(WakeWordService s, Interpret t) {
         if (current == null || current.talk != t) return;
         current = null;
+        s.session.end(); // the two may go on talking, and none of that is a command
         boolean here = s.mode == WakeWordService.Mode.RESPONDING && !s.stopping;
         if (t.why() != null) {
             String why = "Translation stopped: " + LiveEars.reason(t.why()) + ".";
