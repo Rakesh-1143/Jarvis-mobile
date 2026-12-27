@@ -19,7 +19,7 @@ import java.util.function.LongSupplier;
  */
 final class LiveHearing implements Hearing {
     /** What went wrong with the live service. */
-    enum Why { BAD_KEY, LIMIT, NOT_SERVED, REFUSED, NO_CONNECTION, SLOW, DROPPED }
+    enum Why { BAD_KEY, LIMIT, NOT_SERVED, REFUSED, NO_CONNECTION, SLOW, DROPPED, /** Only {@link LiveTalk}. */ NO_SPEAKER }
 
     /** One thing the service said. */
     static final class News {

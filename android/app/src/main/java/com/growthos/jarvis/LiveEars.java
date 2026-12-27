@@ -37,6 +37,7 @@ final class LiveEars {
         String now = inUse ? GeminiClient.getKey(c) : GeminiClient.sealedKeyFor(c, AiProvider.GEMINI);
         if (now.equals(seen)) return key;
         key = inUse ? now : NextKey.key(c, AiProvider.GEMINI);
+        if (!AiKeys.looksValid(key)) key = ""; // other letters can't be sent, and an error about them would show the key
         seen = now;
         print = AiKeys.fingerprint(key);
         return key;
@@ -111,6 +112,7 @@ final class LiveEars {
             case NOT_SERVED: return "Google doesn't offer it for this Gemini key";
             case REFUSED: return "Google didn't accept the request";
             case SLOW: return "the internet is too slow";
+            case NO_SPEAKER: return "the phone has no speaker free for it";
             default: return "no connection to Google";
         }
     }

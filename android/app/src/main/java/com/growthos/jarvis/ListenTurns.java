@@ -42,7 +42,9 @@ final class ListenTurns {
 
     /** The ears of the listen that starts now, or null when none can start. Audio thread. */
     Hearing open() {
-        if (talk) return LiveTalk.open(s, level);
+        Hearing t = talk ? LiveTalk.open(s, level) : null;
+        if (t != null) return t;
+        if (talk) { talk = false; live = live(); } // no speaker for it: live mode answers one question after another
         if (live) return LiveEars.open(s, level, what);
         com.k2fsa.sherpa.onnx.OnlineRecognizer r = FastEars.recognizer(s);
         return r == null ? null : new FastEars.Session(r);
@@ -259,6 +261,7 @@ final class ListenTurns {
         s.fastHandler = null;
         final boolean asked = answersQuestion;
         s.remember("", (talk ? "real-time talk" : "live listening") + " stopped (" + LiveEars.reason(why) + "), the phone's own ears take over");
+        if (talk) LiveTalk.stop();
         if (h == null || s.mode != WakeWordService.Mode.RESPONDING || s.stopping || s.fastTurn != s.turn) return;
         final int attempt = s.fastAttempt;
         final boolean quiet = s.fastQuiet;

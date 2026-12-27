@@ -50,18 +50,28 @@ final class LiveTalk implements Talk.Host {
     /** Live mode began: connects in the background while Jarvis still says so. True when it will be real-time talk. */
     static boolean start(WakeWordService s) {
         if (!ready(s)) return false;
-        Speed.AI.execute(() -> { synchronized (LiveTalk.class) { if (current == null && LiveMode.isOn()) current = new LiveTalk(s, s.ears.level); } });
+        Speed.AI.execute(() -> { synchronized (LiveTalk.class) { if (current == null && LiveMode.isOn()) current = make(s, s.ears.level); } });
         return true;
     }
 
-    /** The talk goes on, or begins. Audio thread. */
+    /** The talk goes on, or begins; null when Android has no speaker for it now. Audio thread. */
     static synchronized Hearing open(WakeWordService s, VoiceLevel level) {
-        if (current == null || current.talk.gaveUp()) current = new LiveTalk(s, level);
+        if (current == null) current = make(s, level);
+        if (current == null) return null;
         current.talk.begin(current.outcome());
         return current.talk;
     }
 
-    /** Live mode is over. */
+    private static LiveTalk make(WakeWordService s, VoiceLevel level) {
+        try { return new LiveTalk(s, level); }
+        catch (RuntimeException e) {
+            ErrorLog.ignored("LiveTalk.make", e);
+            rest.failed(LiveHearing.Why.NO_SPEAKER, LiveEars.print(s), SystemClock.elapsedRealtime());
+            return null;
+        }
+    }
+
+    /** Live mode is over, or goes on without this because it gave up. */
     static synchronized void stop() {
         if (current != null) current.talk.hangUp();
         current = null;

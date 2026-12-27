@@ -162,6 +162,14 @@ public class LiveLineTest {
         assertEquals(LiveHearing.Why.NO_CONNECTION, wait(new LiveLine("k", LiveLine.MODELS[0], null)).why);
     }
 
+    /** An odd letter in a key (pasted with an invisible one) is an error whose text holds the key, and the listening loop would log it. */
+    @Test public void aKeyThatCantBeSentIsNeverTried() throws Exception {
+        for (String odd : new String[]{"AIzaSyFakeFakeFakeFakeFake\u200bFakeFake", "AIzaSyFakeFakeFakeFakeFake\nFakeFake", ""}) assertFalse(AiKeys.looksValid(odd));
+        String ears = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get("src/main/java/com/growthos/jarvis/LiveEars.java")), java.nio.charset.StandardCharsets.UTF_8);
+        int read = ears.indexOf("key = inUse ?"), checked = ears.indexOf("if (!AiKeys.looksValid(key)) key = \"\";"), used = ears.indexOf("print = AiKeys.fingerprint(key)");
+        assertTrue(read > 0 && checked > read && used > checked);
+    }
+
     @Test public void theRealAddressIsGooglesOwnAndEncrypted() {
         assertTrue(before.startsWith("https://generativelanguage.googleapis.com/"));
     }
