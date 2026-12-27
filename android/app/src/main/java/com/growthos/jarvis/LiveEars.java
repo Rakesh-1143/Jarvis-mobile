@@ -114,6 +114,7 @@ final class LiveEars {
     static String reason(LiveHearing.Why why) {
         switch (why) {
             case BAD_KEY: return "Google refused the Gemini key";
+            case UNVERIFIED: return AiKeys.VERIFY;
             case LIMIT: return "the free limit of the Gemini key is used up for now";
             case NOT_SERVED: return "Google doesn't offer it for this Gemini key";
             case REFUSED: return "Google didn't accept the request";

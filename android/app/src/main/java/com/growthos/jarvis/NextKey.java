@@ -72,7 +72,7 @@ final class NextKey {
     /** Longest when the owner has to do something about it, shortest for a limit that is counted by the minute. */
     static long restMs(Problem why) {
         switch (why) {
-            case RATE_LIMIT: case EMPTY: return 60_000;
+            case RATE_LIMIT: case EMPTY: case UNVERIFIED: return 60_000; // verified in a minute, and it works
             case BAD_KEY: case NO_CREDIT: case DAILY_LIMIT: case NO_MODEL: case PRIVACY: return 10 * 60_000;
             default: return 5 * 60_000; // too slow, busy or down
         }

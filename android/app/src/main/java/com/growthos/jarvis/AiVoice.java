@@ -215,6 +215,7 @@ final class AiVoice {
         if (p == null) return "it didn't answer";
         switch (p) {
             case BAD_KEY: return "it was refused";
+            case UNVERIFIED: return AiKeys.VERIFY;
             case NO_CREDIT: return "the account is out of credit";
             case RATE_LIMIT: return "too many requests right now";
             case DAILY_LIMIT: return "today's limit is used up";
@@ -230,6 +231,7 @@ final class AiVoice {
     static String fallbackWords(AiProvider failed, GeminiClient.Problem why, AiProvider used) {
         String using = " Using your " + used.label + " key for now.";
         switch (why) {
+            case UNVERIFIED: return "Boss, " + reason(why) + "." + using;
             case BAD_KEY: case NO_CREDIT: case NO_MODEL: case PRIVACY:
                 return "Boss, your " + failed.label + " key isn't working: " + reason(why) + "." + using + " Check the " + failed.label + " key in setup under AI service and key.";
             default: return "Boss, " + failed.label + " isn't answering: " + reason(why) + "." + using;

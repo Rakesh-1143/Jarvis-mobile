@@ -1,5 +1,6 @@
 package com.growthos.jarvis;
 
+import java.io.IOException;
 import java.util.Base64;
 import java.util.Locale;
 import java.util.concurrent.TimeUnit;
@@ -87,7 +88,15 @@ abstract class LiveSocket extends WebSocketListener {
 
     @Override public final void onClosing(WebSocket s, int code, String reason) { end(s, why(code, reason)); }
 
-    @Override public final void onFailure(WebSocket s, Throwable t, Response r) { end(s, r == null ? LiveHearing.Why.NO_CONNECTION : whyHttp(r.code())); }
+    @Override public final void onFailure(WebSocket s, Throwable t, Response r) {
+        end(s, r == null ? LiveHearing.Why.NO_CONNECTION : r.code() == 403 && AiKeys.unverified(403, start(r)) ? LiveHearing.Why.UNVERIFIED : whyHttp(r.code()));
+    }
+
+    /** The first words of a refusal. */
+    private static String start(Response r) {
+        try { return r.peekBody(4000).string(); }
+        catch (IOException e) { ErrorLog.ignored("LiveSocket.start", e); return ""; }
+    }
 
     /** What a refused connection means. A bad key is told after connecting ({@link #why}), so a plain "no" comes from the network in between (a login page on public Wi-Fi). */
     static LiveHearing.Why whyHttp(int code) { return code == 429 ? LiveHearing.Why.LIMIT : code == 404 ? LiveHearing.Why.NOT_SERVED : LiveHearing.Why.NO_CONNECTION; }
@@ -95,6 +104,7 @@ abstract class LiveSocket extends WebSocketListener {
     /** What a closed connection means, from the reason Google gives. */
     static LiveHearing.Why why(int code, String reason) {
         String r = reason == null ? "" : reason.toLowerCase(Locale.ROOT);
+        if (r.contains("must be verified") || r.contains("verification_required")) return LiveHearing.Why.UNVERIFIED;
         if (r.contains("api key") || r.contains("api_key") || r.contains("permission") || r.contains("unauthenticated") || r.contains("credential") || r.contains("suspended") || r.contains("blocked")) return LiveHearing.Why.BAD_KEY;
         if (r.contains("quota") || r.contains("exhausted") || r.contains("rate limit") || r.contains("too many") || r.contains("credits")) return LiveHearing.Why.LIMIT;
         if (r.contains("not found") || r.contains("not supported") || r.contains("not available") || r.contains("location") || r.contains("billing")) return LiveHearing.Why.NOT_SERVED;

@@ -17,6 +17,15 @@ public class LiveRestTest {
         assertNull("a new key gets its own chance", r.resting("b", 2000));
     }
 
+    @Test public void aProjectToVerifyIsTriedAgainSoonWithTheSameKey() {
+        LiveRest r = new LiveRest();
+        for (long t = 0; t < 5 * MIN; t += MIN) {
+            r.failed(LiveHearing.Why.UNVERIFIED, "a", t);
+            assertEquals(LiveHearing.Why.UNVERIFIED, r.resting("a", t + MIN - 1));
+            assertNull(r.resting("a", t + MIN));
+        }
+    }
+
     @Test public void noConnectionRestsLongerEachTimeAndWordsEndIt() {
         LiveRest r = new LiveRest();
         long t = 0;

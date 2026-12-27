@@ -4,6 +4,17 @@ import java.util.regex.Pattern;
 
 /** Shape check for a pasted AI key (never contacts any AI service). Plain Java, unit-tested. */
 final class AiKeys {
+    /** Said when a free Gemini key is right but its project isn't verified yet. https://aistudio.google.com/docs/verification */
+    static final String VERIFY = "Google wants the project of your Gemini key verified once: open aistudio.google.com/projects and tap Verify project";
+
+    /** Google's answer in that case. */
+    static boolean unverified(int code, String body) { return code == 403 && body != null && (body.contains("VERIFICATION_REQUIRED") || body.contains("must be verified")); }
+
+    /** Why Google refused the key, or null when it's no matter of the key. A project to verify is a "permission denied", too. */
+    static GeminiClient.Problem refused(int code, String body) {
+        return unverified(code, body) ? GeminiClient.Problem.UNVERIFIED : GeminiClient.keyProblem(code, body) ? GeminiClient.Problem.BAD_KEY : null;
+    }
+
     private static final Pattern GEMINI = Pattern.compile("^(?:AIza[A-Za-z0-9_-]{20,96}|AQ\\.[A-Za-z0-9_-]{20,96})$");
     private static final Pattern CLAUDE = Pattern.compile("^sk-ant-[A-Za-z0-9_-]{20,200}$");
     /** Other services' keys: letters, digits and - _ . only (xai-…, gsk_…, sk-or-…, sk-…, Mistral's plain keys). */

@@ -121,6 +121,7 @@ public class LiveLineTest {
 
     @Test public void eachRefusalIsUnderstood() throws Exception {
         assertEquals(LiveHearing.Why.BAD_KEY, closedWith(1007, "API key not valid. Please pass a valid API key.")); // Google's own words
+        assertEquals(LiveHearing.Why.UNVERIFIED, closedWith(1008, "Project 123456789 must be verified before it can use the Gemini API Free tier. Permission denied."));
         assertEquals(LiveHearing.Why.LIMIT, closedWith(1011, "You exceeded your current quota, please check your plan and billing details."));
         assertEquals(LiveHearing.Why.NOT_SERVED, closedWith(1008, "models/gemini-transcribe-live-1 is not found for API version v1beta, or is not supported for bidiGenerateContent."));
         assertEquals(LiveHearing.Why.NOT_SERVED, closedWith(1007, "User location is not supported for the API use."));
@@ -155,6 +156,13 @@ public class LiveLineTest {
             LiveHearing.News n = wait(new LiveLine("k", LiveLine.MODELS[0], null));
             assertEquals("HTTP " + c[0], c[1], n.why.ordinal());
         }
+    }
+
+    @Test public void aProjectToVerifyIsNoWrongKey() throws Exception {
+        server.enqueue(new MockResponse().setResponseCode(403).setBody("{\"error\":{\"code\":403,\"status\":\"PERMISSION_DENIED\",\"details\":[{\"reason\":\"FREE_TIER_VERIFICATION_REQUIRED\"}]}}"));
+        assertEquals(LiveHearing.Why.UNVERIFIED, wait(new LiveLine("k", LiveLine.MODELS[0], null)).why);
+        server.enqueue(new MockResponse().setResponseCode(403).setBody("<html>Log in to use this Wi-Fi</html>"));
+        assertEquals(LiveHearing.Why.NO_CONNECTION, wait(new LiveLine("k", LiveLine.MODELS[0], null)).why);
     }
 
     @Test public void noServerAtAllIsNoConnection() throws Exception {

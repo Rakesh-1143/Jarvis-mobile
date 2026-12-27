@@ -20,6 +20,7 @@ final class LiveRest {
         since = now;
         switch (w) {
             case BAD_KEY: forMs = Long.MAX_VALUE; break;
+            case UNVERIFIED: forMs = MINUTE; break; // once the owner has done it, it works
             case NOT_SERVED: case REFUSED: forMs = 6 * 60 * MINUTE; break;
             case LIMIT: forMs = 10 * MINUTE * inRow; break; // the free limit: per minute, or per day
             default: forMs = MINUTE << inRow - 1; // no internet to speak of: 1, 2, 4, 8, 16 minutes

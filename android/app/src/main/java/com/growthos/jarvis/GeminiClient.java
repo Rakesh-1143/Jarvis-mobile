@@ -219,7 +219,7 @@ final class GeminiClient {
 
     // ---- Reliable calls: retries, free-tier limits, clear reasons ----
 
-    enum Problem { NONE, NO_KEY, OFFLINE, BAD_KEY, RATE_LIMIT, DAILY_LIMIT, BUSY, TIMEOUT, NO_MODEL, EMPTY, NO_CREDIT, PRIVACY }
+    enum Problem { NONE, NO_KEY, OFFLINE, BAD_KEY, UNVERIFIED, RATE_LIMIT, DAILY_LIMIT, BUSY, TIMEOUT, NO_MODEL, EMPTY, NO_CREDIT, PRIVACY }
 
     /** Why the last Gemini call failed (NONE after a good answer). */
     static volatile Problem lastProblem = Problem.NONE;
@@ -304,6 +304,7 @@ final class GeminiClient {
             case NO_KEY: return "Boss, I need your AI key. Paste a key from Gemini, ChatGPT, Claude, Grok or another AI in Jarvis setup, under AI service and key.";
             case OFFLINE: return "Boss, internet is unavailable.";
             case BAD_KEY: return "Boss, your " + ai + " key isn't working: it was refused. Check it in Jarvis setup under AI service and key.";
+            case UNVERIFIED: return claude ? otherProblemText(p, ai) : "Boss, " + AiKeys.VERIFY + ".";
             case RATE_LIMIT: return claude ? "Boss, Claude is getting too many requests from your key. Try again in a minute." : "Boss, Gemini's free limit is full for a minute.";
             case DAILY_LIMIT: return claude ? otherProblemText(p, ai) : "Boss, Gemini's free limit for today is used up. It resets tomorrow, or you can paste another key.";
             case TIMEOUT: return "Boss, " + ai + " is too slow right now.";
@@ -439,7 +440,8 @@ final class GeminiClient {
                     worst = Problem.EMPTY;
                     continue;
                 }
-                if (keyProblem(r.code, r.body)) { lastProblem = Problem.BAD_KEY; return null; }
+                Problem refused = AiKeys.refused(r.code, r.body);
+                if (refused != null) { lastProblem = refused; return null; }
                 if (modelMissing(r.code, r.body)) { missing.add(model); continue; }
                 if (r.code == 429) {
                     if (!OpenAiClient.wantsSearch(body)) coolUntil.put(model, android.os.SystemClock.elapsedRealtime() + coolMs(r.body)); // else see HeadlineAnswer
