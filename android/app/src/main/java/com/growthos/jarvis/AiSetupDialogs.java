@@ -112,7 +112,7 @@ final class AiSetupDialogs {
         });
     }
 
-    private static void openKeyPage(Activity a, AiProvider p) {
+    static void openKeyPage(Activity a, AiProvider p) {
         try { a.startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(p.keyPage()))); }
         catch (android.content.ActivityNotFoundException e) { Toast.makeText(a, "Open " + p.keyWhere + " in your browser.", Toast.LENGTH_LONG).show(); }
     }

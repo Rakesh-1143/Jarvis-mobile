@@ -76,12 +76,23 @@ final class KeyPaste {
 
     /** The box in setup. The service in use stays in use; without one, the first of the new keys is used (Gemini first). */
     static void ask(Activity a, Runnable done) {
-        SetupBox box = new SetupBox(a).say("Copy all your keys at once (from a note, one below the other is fine), tap Paste, then Save. Jarvis puts each key under its own AI.")
+        show(a, "Paste all my AI keys", new SetupBox(a).say("Copy all your keys at once (from a note, one below the other is fine), tap Paste, then Save. Jarvis puts each key under its own AI.")
                 .field("Gemini, Groq, OpenRouter… keys", true)
-                .note("When one AI is busy or at its limit, the next one answers by itself.")
-                .note("The keys stay on this phone, encrypted. Each one is sent only to its own AI.")
+                .note("When one AI is busy or at its limit, the next one answers by itself."), done);
+    }
+
+    /** The box for the one key that everything live needs. The service in use stays in use. */
+    static void askGemini(Activity a, Runnable done) {
+        show(a, "Your free Gemini key", new SetupBox(a).say("1. Tap the button, sign in with your Google account, make a key and copy it.\n2. Come back here, tap Paste, then Save.")
+                .button("Get a free key", () -> AiSetupDialogs.openKeyPage(a, AiProvider.GEMINI)) // the box stays open meanwhile
+                .field(AiProvider.GEMINI.keyHint, true)
+                .note("It is for everything live: hearing you, real-time talk, the translator, the eyes and typing." + (GeminiClient.hasKey(a) ? " " + AiProvider.currentProvider(a).label + " goes on answering your questions." : "")), done);
+    }
+
+    private static void show(Activity a, String title, SetupBox box, Runnable done) {
+        box.note("The keys stay on this phone, encrypted. Each one is sent only to its own AI.")
                 .note("With a Gemini key Jarvis hears your commands live: your voice goes to Google from \"Hey Jarvis\" until you stop talking. Setup, Real-time voice, turns it off.");
-        box.show("Paste all my AI keys", "Save", typed -> {
+        box.show(title, "Save", typed -> {
             Found f = read(typed);
             String why = problem(typed, f);
             if (why != null) return why;

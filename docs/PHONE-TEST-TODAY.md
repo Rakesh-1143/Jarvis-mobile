@@ -14,6 +14,7 @@ Calls, messages, sends and taps on Book/Pay/Delete always ask "yes?" first. Say 
 - [ ] "Turn on wifi and after that lock the phone" -> two steps, in order.
 
 ## Real time (needs a Gemini key and internet)
+- [ ] Without a Gemini key: Jarvis setup -> "Add a free Gemini key" -> "Get a free key" opens Google's page. Copy the key there, come back, Paste, Save -> the yellow lines under Real-time voice turn green, and the AI used before still answers.
 - [ ] Jarvis setup -> Real-time voice says "Live listening: On".
 - [ ] "Turn on the torch" -> the torch is on about a second after your last word.
 - [ ] "టార్చ్ ఆన్ చెయ్యి", "टॉर्च बंद करो" -> the same, said in Telugu and Hindi.

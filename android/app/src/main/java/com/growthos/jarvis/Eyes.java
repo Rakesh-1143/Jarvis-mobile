@@ -79,6 +79,9 @@ final class Eyes {
         return open && !LiveTalk.running() && (c.type == VoiceCommand.Type.SCREEN_LOOK || c.type == VoiceCommand.Type.READ_SCREEN || LiveMode.asksScreen(true, c.type == VoiceCommand.Type.UNKNOWN, text));
     }
 
+    /** Only a Gemini key is missing: no AI yet, or one that can't see. */
+    static boolean needsKey(Context c) { return LiveEars.key(c).isEmpty() && (!GeminiClient.hasKey(c) || !AiRoute.seesImages(c)); }
+
     /** Why they can't work now, for people, or null. */
     static String problem(Context c) {
         if (!GeminiClient.hasKey(c) && LiveEars.key(c).isEmpty()) return "To see, I need an AI key. A Gemini key is free: add it in Jarvis setup under AI service and key.";

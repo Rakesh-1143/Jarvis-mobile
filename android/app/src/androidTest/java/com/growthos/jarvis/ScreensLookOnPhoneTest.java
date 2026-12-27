@@ -1,5 +1,6 @@
 package com.growthos.jarvis;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
@@ -8,6 +9,7 @@ import android.app.UiAutomation;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
+import android.os.Bundle;
 import android.os.SystemClock;
 import android.view.View;
 import android.view.ViewGroup;
@@ -184,6 +186,7 @@ public class ScreensLookOnPhoneTest {
         box("06-own-address", x -> AiSetupDialogs.askBaseUrl(x, base -> { }));
         box("07-own-address-key", x -> AiSetupDialogs.askKey(x, AiProvider.CUSTOM, "https://api.example.com/v1", () -> { }));
         key(AiProvider.CLAUDE, CLAUDE_KEY);
+        geminiBesideTheAiInUse();
         key(AiProvider.GEMINI, GEMINI_KEY);
         a = setup("ai");
         shot("08-ai-with-key");
@@ -191,6 +194,21 @@ public class ScreensLookOnPhoneTest {
         box("09-gemini-key-saved", x -> AiSetupDialogs.askKey(x, AiProvider.GEMINI, () -> { }));
         box("10-model", x -> AiSetupDialogs.chooseModel(x, AiProvider.OPENROUTER, () -> { }));
         box("11-switch", x -> AiSetupDialogs.switchSaved(x, () -> { }));
+    }
+
+    /** "Add a free Gemini key", which everything live needs: it is saved, and the AI in use goes on answering. */
+    private void geminiBesideTheAiInUse() throws Exception {
+        Activity a = setup("ai");
+        in.runOnMainSync(() -> KeyPaste.askGemini(a, () -> { }));
+        shot("12-free-gemini-key");
+        AccessibilityNodeInfo root = ua().getRootInActiveWindow(), field = root == null ? null : root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
+        Bundle typed = new Bundle();
+        typed.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, GEMINI_KEY);
+        assertTrue("the key can be put in: " + seen(), field != null && field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, typed));
+        assertTrue("Save can be tapped: " + seen(), soon(() -> tap("Save")));
+        assertTrue("the Gemini key is saved", soon(() -> GEMINI_KEY.equals(LiveEars.key(ctx))));
+        assertEquals("the AI in use stays", AiProvider.CLAUDE, AiProvider.currentProvider(ctx));
+        close(a);
     }
 
     private void codeScreen() throws Exception {

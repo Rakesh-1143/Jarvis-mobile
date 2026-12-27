@@ -189,7 +189,7 @@ public final class InterpreterActivity extends Activity implements Interpreter.S
     /** Silence, or on again after a pause. */
     private void tapped() {
         if (!paused) Interpreter.hush();
-        else if (LiveEars.key(this).isEmpty()) KeyPaste.ask(this, this::ready);
+        else if (LiveEars.key(this).isEmpty()) KeyPaste.askGemini(this, this::ready);
         else ready();
     }
 
@@ -223,7 +223,7 @@ public final class InterpreterActivity extends Activity implements Interpreter.S
         paused = true;
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); // the phone may go to sleep
         state.setTextColor(WARN);
-        state.setText(why + (LiveEars.key(this).isEmpty() ? " Tap to paste a key." : " Tap to go on."));
+        state.setText(LiveEars.key(this).isEmpty() ? "Live translation needs a Gemini key. It is free. Tap to add it." : why + " Tap to go on.");
     }
 
     private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }

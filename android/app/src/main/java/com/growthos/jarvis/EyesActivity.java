@@ -89,12 +89,12 @@ public final class EyesActivity extends Activity implements VoiceBus.Listener, T
         box.addView(view, new FrameLayout.LayoutParams(1, 1, Gravity.CENTER));
         // The whole picture, as large as fits above the words: what is seen here is what Jarvis sees.
         box.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> { if (r - l != or - ol || b - t != ob - ot) main.post(this::fit); });
-        box.setOnClickListener(v -> { if (paused) begin(); });
+        box.setOnClickListener(v -> tapped());
         all.addView(box, new LinearLayout.LayoutParams(-1, 0, 5));
         state = text(14, ACCENT);
         state.setTypeface(Typeface.DEFAULT_BOLD);
         state.setPadding(dp(16), dp(8), dp(16), 0);
-        state.setOnClickListener(v -> { if (paused) begin(); });
+        state.setOnClickListener(v -> tapped());
         all.addView(state);
         LinearLayout talk = new LinearLayout(this);
         talk.setOrientation(LinearLayout.VERTICAL);
@@ -140,11 +140,15 @@ public final class EyesActivity extends Activity implements VoiceBus.Listener, T
         else begin();
     }
 
+    private void tapped() {
+        if (paused && Eyes.needsKey(this)) KeyPaste.askGemini(this, this::begin); else if (paused) begin();
+    }
+
     /** The camera and the talk begin, or go on. */
     private void begin() {
         if (!allowed(Eyes.PERMISSION) || !allowed(Manifest.permission.RECORD_AUDIO)) { requestPermissions(new String[]{Eyes.PERMISSION, Manifest.permission.RECORD_AUDIO}, 1); return; }
-        String no = Eyes.problem(this);
-        if (no != null) { paused(no + " Tap to try again."); return; }
+        String no = Eyes.needsKey(this) ? "To see, I need a Gemini key. It is free. Tap to add it." : Eyes.problem(this);
+        if (no != null) { paused(Eyes.needsKey(this) ? no : no + " Tap to try again."); return; }
         say(ACCENT, "Connecting…");
         VoiceBus.addListener(this);
         see();

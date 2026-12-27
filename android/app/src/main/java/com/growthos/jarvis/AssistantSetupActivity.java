@@ -301,7 +301,7 @@ public final class AssistantSetupActivity extends Activity {
         section("Real-time voice");
         boolean liveUse = LiveEars.on(this), liveKey = !LiveEars.key(this).isEmpty();
         row("Live listening (online)", LiveEars.status(this), liveUse ? (Boolean) LiveEars.usable(this) : null);
-        if (liveUse && !liveKey) button("Paste a Gemini key", v -> KeyPaste.ask(this, this::render));
+        if (!liveKey) button("Add a free Gemini key", v -> KeyPaste.askGemini(this, this::render));
         button(liveUse ? "Turn off live listening" : "Turn on live listening", v -> { LiveEars.setOn(this, !liveUse); restartWake(); render(); });
         note("Google's real-time speech service hears English, Hindi and Telugu and writes your words while you speak, with your own Gemini key. It gets your voice only from \"Hey Jarvis\" (and the second before it) until you stop talking, never while Jarvis waits. With a free key, Google may use what it hears to improve its products.");
         boolean talks = LiveTalk.on(this), talk = LiveTalk.usable(this);
@@ -527,6 +527,7 @@ public final class AssistantSetupActivity extends Activity {
                 : "No key yet · add one so Jarvis can answer any question. Google Gemini's key is free.", ai);
         if (ai) row(AiVoice.label(aiChoice.provider), AiVoice.savedLine(this, aiChoice.provider), true);
         int others = ai ? AiSetupDialogs.otherSaved(this, aiChoice.provider).size() : 0;
+        if (LiveEars.key(this).isEmpty()) button("Add a free Gemini key", v -> KeyPaste.askGemini(this, this::render)); // everything live needs it
         button("Paste all my AI keys", v -> KeyPaste.ask(this, this::render));
         button(ai ? "Change AI service" : "Choose AI and paste key", v -> AiSetupDialogs.chooseService(this, this::render));
         if (ai) button("Change " + aiChoice.provider.label + " model", v -> AiSetupDialogs.chooseModel(this, aiChoice.provider, this::render));
