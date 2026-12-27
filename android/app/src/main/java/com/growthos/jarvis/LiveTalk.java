@@ -98,11 +98,18 @@ final class LiveTalk implements Talk.Host {
         s.lastStep = null;
         s.sessionListen = false; // clearly meant for Jarvis, not the TV
         s.softWake = false;
-        LiveMode.touch();
+        goesOn(s);
         VoiceBus.heard(job.words);
         VoiceBus.state("Thinking");
         if (job.screen) s.commands.execute(job.words, new VoiceCommand(VoiceCommand.Type.SCREEN_LOOK, job.words), Collections.singletonList(job.words), null, false);
         else s.talk.handleCommand(Collections.singletonList(job.words));
+    }
+
+    /** Someone just spoke. The conversation stays open as long as live mode, also when it began with a button (a minute after each command). */
+    private static void goesOn(WakeWordService s) {
+        if (!LiveMode.isOn()) return;
+        LiveMode.touch();
+        s.session.start(SystemClock.elapsedRealtime());
     }
 
     /** The job wasn't done, and why. */
@@ -182,7 +189,7 @@ final class LiveTalk implements Talk.Host {
         if (watch) watchedAt = now;
         if (watch || quietMs < 1500) s.main.post(() -> {
             if (!s.asrWanted || s.mode != WakeWordService.Mode.RESPONDING) return; // it ended meanwhile
-            if (quietMs < 1500) LiveMode.touch();
+            if (quietMs < 1500) goesOn(s);
             s.main.removeCallbacks(s.watchdog); // a long talk isn't cut off
             s.main.postDelayed(s.watchdog, WakeWordService.RESPONSE_WATCHDOG_MS);
         });
