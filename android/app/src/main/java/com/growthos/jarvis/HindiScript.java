@@ -85,10 +85,17 @@ final class HindiScript {
 
     /** The words in Latin letters (the same words when there is no Devanagari). */
     static String latin(String s) {
-        if (!has(s)) return s;
-        StringBuilder b = new StringBuilder();
-        for (int[] w : spans(s)) b.append(b.length() == 0 ? "" : " ").append(word(s.substring(w[0], w[1])));
-        return b.toString();
+        return has(s) ? String.join(" ", words(s, spans(s))) : s;
+    }
+
+    /** Each word of a sentence in Latin letters. */
+    private static String[] words(String s, java.util.List<int[]> at) {
+        String[] own = new String[at.size()], latin = new String[own.length];
+        for (int i = 0; i < own.length; i++) {
+            own[i] = s.substring(at.get(i)[0], at.get(i)[1]);
+            latin[i] = word(own[i]);
+        }
+        return NativeEnglish.inOrder(own, latin);
     }
 
     private static boolean devaDigit(char ch) { return ch >= '\u0966' && ch <= '\u096F'; }
@@ -134,8 +141,8 @@ final class HindiScript {
     static String original(String said, String latinWords) {
         if (!has(said) || latinWords == null || latinWords.trim().isEmpty()) return latinWords;
         java.util.List<int[]> sp = spans(said);
-        String[] lat = new String[sp.size()];
-        for (int i = 0; i < lat.length; i++) lat[i] = word(said.substring(sp.get(i)[0], sp.get(i)[1])).toLowerCase(java.util.Locale.ROOT);
+        String[] lat = words(said, sp);
+        for (int i = 0; i < lat.length; i++) lat[i] = lat[i].toLowerCase(java.util.Locale.ROOT);
         String[] want = latinWords.trim().toLowerCase(java.util.Locale.ROOT).split("\\s+");
         for (int start = lat.length - want.length; start >= 0; start--) {
             boolean same = true;
@@ -170,7 +177,7 @@ final class HindiScript {
         return v;
     }
 
-    /** One word: from the list, else letter by letter; a Latin word or a number stays as it is. */
+    /** One word: from the lists, else letter by letter; a Latin word or a number stays as it is. */
     static String word(String w) {
         if (!has(w)) return w;
         StringBuilder clean = new StringBuilder();
@@ -178,6 +185,7 @@ final class HindiScript {
         // One form for letters with a dot below ("ज़" as one character or as "ज" and a dot), as in the word list.
         String n = java.text.Normalizer.normalize(clean, java.text.Normalizer.Form.NFC);
         String known = WORDS.get(n);
+        if (known == null) known = NativeEnglish.word(n);
         if (known != null) return known;
         StringBuilder d = new StringBuilder();
         for (int i = 0; i < n.length(); i++) {
