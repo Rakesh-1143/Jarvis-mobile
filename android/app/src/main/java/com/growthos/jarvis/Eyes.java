@@ -97,6 +97,7 @@ final class Eyes {
             s.say(was ? "Okay Boss, my eyes are closed." : "My eyes are closed, Boss.", s::endInteraction);
             return true;
         }
+        if (open) EyesActivity.again();
         if (open && LiveTalk.running()) { LiveTalk.tell(SEES); s.say("I'm looking, Boss.", s::endInteraction); return true; }
         if (open) { answer(s, text); return true; }
         String no = s.phoneLocked() ? "Please unlock your phone first." : problem(s);

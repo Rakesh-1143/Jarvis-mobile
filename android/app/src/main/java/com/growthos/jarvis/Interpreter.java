@@ -69,7 +69,10 @@ final class Interpreter implements Interpret.Host {
     /** Other languages from now on, also in the middle of a talk. */
     static void languages(Context c, String owner, String other) {
         WakeWordService.prefs(c).edit().putString(KEY_OWNER, owner).putString(KEY_OTHER, other).apply();
-        if (current != null) WakeWordService.interruptNow(); // the next listen begins with them
+        WakeWordService s = WakeWordService.running();
+        if (current == null || s == null) return;
+        s.session.start(SystemClock.elapsedRealtime()); // it may have been open for hours
+        WakeWordService.interruptNow(); // the next listen begins with them
     }
 
     static boolean aloud(Context c) { return aloud = WakeWordService.prefs(c).getBoolean(KEY_ALOUD, true); }

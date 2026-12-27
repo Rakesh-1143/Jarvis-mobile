@@ -3,6 +3,7 @@ package com.growthos.jarvis;
 import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Typeface;
 import android.os.Bundle;
@@ -151,6 +152,17 @@ public final class InterpreterActivity extends Activity implements Interpreter.S
 
     @Override protected void onStart() {
         super.onStart();
+        ready();
+    }
+
+    /** "Translate live between Tamil and Hindi" while it is in front already. */
+    @Override protected void onNewIntent(Intent asked) {
+        super.onNewIntent(asked);
+        if (mine.earlier.isEmpty()) hint(); else buttons();
+        if (paused) ready();
+    }
+
+    private void ready() {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) begin();
         else requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 1);
     }
@@ -177,8 +189,8 @@ public final class InterpreterActivity extends Activity implements Interpreter.S
     /** Silence, or on again after a pause. */
     private void tapped() {
         if (!paused) Interpreter.hush();
-        else if (LiveEars.key(this).isEmpty()) KeyPaste.ask(this, this::begin);
-        else begin();
+        else if (LiveEars.key(this).isEmpty()) KeyPaste.ask(this, this::ready);
+        else ready();
     }
 
     private void choose(int whose) {

@@ -51,6 +51,14 @@ public final class EyesActivity extends Activity implements VoiceBus.Listener, T
     /** "Close your eyes." Main thread. */
     static void close() { if (front != null) front.finish(); }
 
+    /** "Open your eyes" while its screen is in front: a camera that was busy is tried again. Main thread. */
+    static void again() {
+        if (front == null || !front.paused || !front.allowed(Eyes.PERMISSION) || Eyes.problem(front) != null) return;
+        VoiceBus.addListener(front);
+        front.say(ACCENT, "Looking…");
+        front.see();
+    }
+
     private final Handler main = new Handler(Looper.getMainLooper());
     private TextureView view;
     private TextView state, words, answer;
@@ -185,7 +193,7 @@ public final class EyesActivity extends Activity implements VoiceBus.Listener, T
     }
 
     /** A call, music out loud, a minute and a half without a word: Jarvis waits for his name, and "Hey Jarvis" opens the eyes again. */
-    private final Runnable sleep = () -> { paused("Paused. Tap, or say \"Hey Jarvis\", to go on."); asleep = true; };
+    private final Runnable sleep = () -> { paused(WakeWordService.isEnabled(this) ? "Paused. Tap, or say \"Hey Jarvis\", to go on." : "Paused. Tap to go on."); asleep = true; };
 
     // ---- The camera ----
 
