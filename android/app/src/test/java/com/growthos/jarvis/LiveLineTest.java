@@ -9,8 +9,10 @@ import static org.junit.Assert.assertTrue;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import okhttp3.Response;
 import okhttp3.WebSocket;
 import okhttp3.WebSocketListener;
@@ -125,6 +127,26 @@ public class LiveLineTest {
         assertEquals(LiveHearing.Why.REFUSED, closedWith(1007, "Invalid JSON payload received. Unknown name \"customVocabulary\""));
         assertEquals(LiveHearing.Why.DROPPED, closedWith(1011, "Internal error encountered."));
         assertEquals(LiveHearing.Why.DROPPED, closedWith(1000, ""));
+    }
+
+    @Test public void soundThatWasNotSentYetNeverGoesOut() throws Exception {
+        CountDownLatch slow = new CountDownLatch(1), gone = new CountDownLatch(1);
+        AtomicInteger arrived = new AtomicInteger();
+        server.enqueue(new MockResponse().withWebSocketUpgrade(new WebSocketListener() {
+            @Override public void onMessage(WebSocket s, String text) {
+                try { slow.await(5, TimeUnit.SECONDS); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+                arrived.incrementAndGet();
+            }
+            @Override public void onClosing(WebSocket s, int code, String reason) { s.close(code, null); gone.countDown(); }
+            @Override public void onFailure(WebSocket s, Throwable t, Response r) { gone.countDown(); }
+        }));
+        LiveLine l = new LiveLine("k", LiveLine.MODELS[0], null);
+        for (int i = 0; i < 14; i++) l.sound(new short[400_000]); // 15 MB: more than the network in between holds
+        assertTrue(l.waiting() > 1_000_000);
+        l.close();
+        slow.countDown();
+        assertTrue(gone.await(10, TimeUnit.SECONDS));
+        assertTrue("only what was on its way arrives: " + arrived.get(), arrived.get() < 14);
     }
 
     @Test public void aPlainNoComesFromTheNetworkInBetween() throws Exception {

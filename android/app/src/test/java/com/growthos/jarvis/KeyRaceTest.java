@@ -21,7 +21,10 @@ public class KeyRaceTest {
     /** What each service does: silent for ms, then its words one after another, or a problem. */
     private static final class Does {
         final long silentMs; final Problem fails; final String[] words;
+        /** It doesn't notice that it was told to stop. */
+        boolean goesOn;
         Does(long silentMs, Problem fails, String... words) { this.silentMs = silentMs; this.fails = fails; this.words = words; }
+        Does goesOn() { goesOn = true; return this; }
     }
 
     private final Map<AiProvider, Does> does = new EnumMap<>(AiProvider.class);
@@ -44,9 +47,9 @@ public class KeyRaceTest {
             Does d = does.get(p);
             Streamed s = new Streamed();
             s.model = p.name();
-            for (long end = System.nanoTime() + d.silentMs * 1_000_000; System.nanoTime() < end; sleep(5)) if (to.cancelled()) { stopped.add(p); s.got = true; return new NextKey.Tried(s, null); }
+            for (long end = System.nanoTime() + d.silentMs * 1_000_000; System.nanoTime() < end; sleep(5)) if (to.cancelled() && !d.goesOn) { stopped.add(p); s.got = true; return new NextKey.Tried(s, null); }
             for (String w : d.words) {
-                if (to.cancelled()) { stopped.add(p); s.got = true; return new NextKey.Tried(s, null); }
+                if (to.cancelled() && !d.goesOn) { stopped.add(p); s.got = true; return new NextKey.Tried(s, null); }
                 to.add(w);
                 s.got = true; s.code = 200;
                 sleep(20);
@@ -96,6 +99,13 @@ public class KeyRaceTest {
             String t = hear(false, GEMINI, GROQ);
             assertTrue(t, t.equals("aaaaaa") || t.equals("bbbbbb"));
         }
+    }
+
+    @Test public void wordsOfADroppedOneAreNotHeard() {
+        does.put(GEMINI, new Does(ALONE + 100, null, "a", "a").goesOn()); // its words were already on the way
+        does.put(GROQ, new Does(40, null, "b", "b", "b", "b", "b", "b", "b", "b"));
+        assertEquals("bbbbbbbb", hear(true, GEMINI, GROQ));
+        assertEquals("it said them all the same", Collections.emptyList(), stopped);
     }
 
     @Test public void theFirstOneMayStillWin() {

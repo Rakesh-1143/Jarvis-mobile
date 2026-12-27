@@ -65,10 +65,12 @@ public class TalkEchoTest {
         return s;
     }
 
-    private boolean over(double ownerDb) {
+    private boolean over(double ownerDb) { return over(owner, ownerDb, 0); }
+
+    private boolean over(double[] who, double db, float volume) {
         float[] played = SoundBands.of(hum(jarvis, -20));
-        echo.hear(mix(air(), hum(jarvis, -40), hum(owner, ownerDb)));
-        return echo.owner(played, 0, -30);
+        echo.hear(mix(air(), hum(jarvis, -40 + volume), hum(who, db)));
+        return echo.owner(played, volume, -30);
     }
 
     private void room() { for (int i = 0; i < 20; i++) echo.hear(air()); }
@@ -88,12 +90,21 @@ public class TalkEchoTest {
         assertTrue("then a voice in other parts is not Jarvis's, even one that was there all the time", over(-45));
     }
 
+    @Test public void aQuietPhoneIsNoReasonToMissTheOwner() {
+        room();
+        for (int i = 0; i < 20; i++) assertFalse(over(jarvis, -90, -15)); // Jarvis arrives at -55 dB
+        assertFalse(over(jarvis, -42, -15) | over(jarvis, -42, -15));
+        assertTrue("13 dB louder than Jarvis, in the same parts", over(jarvis, -42, -15));
+    }
+
     @Test public void afterMistakesItAsksForMoreButStillHears() {
         room();
         for (int i = 0; i < 20; i++) over(-80);
+        assertFalse(over(-54) | over(-54));
+        assertTrue("a soft voice", over(-54));
         for (int i = 0; i < 9; i++) echo.mistaken();
         echo.begin();
-        for (int i = 0; i < 6; i++) assertFalse(over(-58));
+        for (int i = 0; i < 6; i++) assertFalse("not after it was wrong so often", over(-54));
         echo.begin();
         assertFalse(over(-35) | over(-35));
         assertTrue(over(-35));
