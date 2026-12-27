@@ -930,7 +930,7 @@ public final class WakeWordService extends Service {
         MyVoice.release();
         try { unregisterReceiver(unlockReceiver); } catch (Exception ex) { ErrorLog.ignored("WakeWordService.onDestroy", ex); }
         try { unregisterReceiver(powerReceiver); } catch (Exception ex) { ErrorLog.ignored("WakeWordService.onDestroy", ex); }
-        stopping = true;
+        stopping = true; sound.duck(false); // music that was lowered for a command is loud again
         running = false; LiveCaption.stop(); LiveMode.set(false); LiveTyping.cut("Jarvis was turned off"); VoiceBus.state("Waiting"); // the eyes, the page and setup hear that nobody listens now
         state = "Off";
         mode = Mode.WAITING;
