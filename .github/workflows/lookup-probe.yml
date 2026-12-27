@@ -1,0 +1,14 @@
+name: Look-up probe
+# A short check of what the free look-up sites send back. Runs only on this scratch branch.
+on:
+  push:
+    branches: [claude/lookup-probe]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 probe.py
