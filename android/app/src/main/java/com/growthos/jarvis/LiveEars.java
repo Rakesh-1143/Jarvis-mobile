@@ -42,8 +42,17 @@ final class LiveEars {
         return key;
     }
 
+    /** That key's fingerprint, for {@link LiveRest}. */
+    static synchronized String print(Context c) {
+        key(c);
+        return print;
+    }
+
+    /** True when live listening is switched on, has a Gemini key that works, and sound may leave the phone. */
+    static boolean usable(Context c) { return on(c) && !phoneOnly(c) && !key(c).isEmpty() && rest.resting(print, SystemClock.elapsedRealtime()) == null; }
+
     /** True when live listening can hear a command now. */
-    static boolean ready(Context c) { return on(c) && GeminiClient.online(c) && !key(c).isEmpty() && rest.resting(print, SystemClock.elapsedRealtime()) == null; }
+    static boolean ready(Context c) { return usable(c) && GeminiClient.online(c); }
 
     private static boolean warm;
 
@@ -82,12 +91,16 @@ final class LiveEars {
         return out;
     }
 
+    /** The owner chose "Use fast listening for every command": no sound leaves the phone. */
+    static boolean phoneOnly(Context c) { return FastEars.on(c) && WakeWordService.prefs(c).getBoolean(EarsChoice.KEY_ALWAYS_FAST, false); }
+
     /** For Jarvis setup: how live listening is doing now. */
     static String status(Context c) {
         if (!on(c)) return "Off";
+        if (phoneOnly(c)) return "Not used, as fast listening hears everything on the phone";
         if (key(c).isEmpty()) return "Needs a Gemini key (free, under \"AI key\")";
         LiveHearing.Why why = rest.resting(print, SystemClock.elapsedRealtime());
-        return why == null ? "On" : "Resting: " + reason(why) + ". Until then your phone's own speech engine hears you";
+        return why == null ? "On" + (GeminiClient.online(c) ? "" : " · no internet now, so your phone's own speech engine hears you") : "Resting: " + reason(why) + ". Until then your phone's own speech engine hears you";
     }
 
     /** Why it can't be used, for people. */

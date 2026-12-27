@@ -62,6 +62,9 @@ final class VoiceLevel {
     /** 80 ms chunks since the last one that was part of a voice. */
     int quietFor() { return quiet; }
 
+    /** Loudness of the last chunk in dBFS. */
+    float db() { return before; }
+
     /** The room without anyone talking, in dBFS. */
     float roomDb() {
         float r = inBlock;
@@ -71,10 +74,17 @@ final class VoiceLevel {
 
     /** Loudness of one chunk in dBFS after the low rumble is taken out. */
     private float level(short[] pcm) {
+        float db = level(pcm, last);
+        if (pcm.length > 0) last = pcm[pcm.length - 1];
+        return db;
+    }
+
+    /** The same for any 16 kHz sound; before = the sample before it. */
+    static float level(short[] pcm, float before) {
         double sum = 0;
         for (short v : pcm) {
-            double y = v - RUMBLE * last;
-            last = v;
+            double y = v - RUMBLE * before;
+            before = v;
             sum += y * y;
         }
         return (float) (10 * Math.log10(sum / Math.max(1, pcm.length) / (32768.0 * 32768.0) + 1e-12));

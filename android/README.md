@@ -124,7 +124,7 @@ Say "agent ..." or a job with several steps ("open amazon, search shoes and open
 - **Faster:** obvious next steps (tap the search box, then type) come in one AI reply; with a Gemini key the first step starts while the reply is still arriving.
 - **Stop any time:** the red Stop button, "Hey Jarvis", or press **Volume Down twice** quickly. (After updating, Android may need Jarvis control turned off and on once for the volume stop; setup says so.)
 - **Your settings:** steps per job (10/15/25/40) and your own instructions for screen jobs, in setup.
-- **Live mode:** say "start live mode" (or the setup button). Jarvis listens without the wake word and answers questions about the screen; a LIVE button shows while it's on. Tap it, say "stop live mode", or stay quiet for 90 seconds to end it.
+- **Live mode:** say "start live mode" (or the setup button). Jarvis listens without the wake word: a real-time conversation with a Gemini key (see [Real-time voice](#real-time-voice)), otherwise it answers questions about the screen one by one. A LIVE button shows while it's on. Tap it, say "stop live mode", or stay quiet for 90 seconds to end it.
 
 Never in banking, UPI, wallet or password apps; sending, paying, deleting and other risky steps always ask first.
 
@@ -174,6 +174,17 @@ No bundled Porcupine/Vosk/wake-word model was added: shipping one would require 
   **What is sent:** at most 1.6 s from before the wake word was noticed, then the command; in conversation mode nothing
   until a voice near the phone is heard; app names as spelling hints, never contacts or bank apps. On Google's free
   tier the sound may be used to improve Google's products; the setup screen and the key box say so.
+- **Real-time talk in live mode (on by default with a Gemini key):** Google's real-time voice model (`gemini-4-live`, also
+  free) hears the owner and answers by voice over one open connection, about a second after the last word, and stops
+  when the owner talks over it or says "Hey Jarvis". Pieces: `Talk` (whose turn it is, plain Java), `TalkLine` (the
+  connection), `TalkVoice` (plays the voice and knows how loud it is right now), `TalkEcho` (Jarvis's own voice in the
+  microphone, or the owner? Compared in 12 bands of the sound, learned while it plays) and `LiveTalk` (joins it to the
+  phone). **Jobs** (torch, calls, messages, reminders, alarms, "what's on my screen") come back as a `phone_command` and run
+  like any command, so everything that asks "yes?" still asks. The model can't touch the phone itself.
+  **What is sent:** sound only while somebody talks near the phone, the owner's name, city and remembered facts, and
+  what Jarvis said about a job (long numbers hidden). It has no Google Search (not part of Google's free real-time
+  service), so fresh facts go to the phone as a job. When it can't be used, live mode answers one question after another.
+  Switch: Jarvis setup → Real-time voice.
 - **English in Telugu or Hindi letters:** a speech service that takes the owner's English for Telugu writes "టర్న్ ఆన్ ద
   టార్చ్". `NativeEnglish` reads those words back as English.
 - **Fast listening (optional, 44 MB download):** sherpa-onnx streaming Zipformer (Apache-2.0). Words appear while you

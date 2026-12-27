@@ -7,9 +7,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Hearing one command for {@link WakeWordService}: live online listening ({@link LiveEars}) or fast listening on the phone,
- * both fed by the microphone that is already open, with the phone's own recognizer as the fallback, and the short beep
- * that says "I'm listening". Main thread only, unless a method says otherwise.
+ * Hearing one command for {@link WakeWordService}: live online listening ({@link LiveEars}), real-time talk in live mode
+ * ({@link LiveTalk}) or fast listening on the phone, all fed by the microphone that is already open, with the phone's own
+ * recognizer as the fallback, and the short beep that says "I'm listening". Main thread only, unless a method says otherwise.
  */
 final class ListenTurns {
     private final WakeWordService s;
@@ -18,8 +18,8 @@ final class ListenTurns {
 
     /** How loud the room is and whether someone talks: it hears all sound of the microphone. Audio thread only. */
     final VoiceLevel level = new VoiceLevel();
-    /** This listen is heard live online; what it is for. Set before the audio thread opens the ears. */
-    private volatile boolean live;
+    /** This listen is heard live online, or is real-time talk; what it is for. Set before the audio thread opens the ears. */
+    private volatile boolean live, talk;
     private volatile LiveHearing.For what = LiveHearing.For.COMMAND;
 
     /** True when the next command can be heard live online: never the spoken password, never in a call. */
@@ -35,12 +35,14 @@ final class ListenTurns {
     /** "Hey Jarvis" was heard (audio thread): true when the ears that get this microphone's sound can start at once. */
     boolean wake() {
         live = live();
+        talk = false;
         what = LiveHearing.For.COMMAND;
         return live || s.fastOn;
     }
 
     /** The ears of the listen that starts now, or null when none can start. Audio thread. */
     Hearing open() {
+        if (talk) return LiveTalk.open(s, level);
         if (live) return LiveEars.open(s, level, what);
         com.k2fsa.sherpa.onnx.OnlineRecognizer r = FastEars.recognizer(s);
         return r == null ? null : new FastEars.Session(r);
@@ -51,7 +53,8 @@ final class ListenTurns {
 
     void listenFast(java.util.function.Consumer<List<String>> handler, int attempt, boolean quiet) {
         if (TestHooks.answered(s, handler)) return; // phone tests only (null in the app)
-        live = live();
+        talk = quiet && s.sessionListen && LiveTalk.ready(s);
+        live = talk || live();
         if (!live && !(s.fastOn && fastHears())) { // the phone's recognizer understands Indian English far better (EarsChoice)
             s.asrWanted = false; // the wake may already have started fast listening
             s.fastHandler = null;
@@ -211,7 +214,8 @@ final class ListenTurns {
      * or the live service couldn't hear it. sound = the command's own sound, len = how much of it.
      */
     void ended(Hearing ears, short[] sound, int len, float backgroundDb) {
-        if (ears.gaveUp()) { LiveHearing l = (LiveHearing) ears; s.main.post(() -> liveFailed(l.why(), l.heardVoice())); return; }
+        if (ears.gaveUp()) { final LiveHearing.Why why = ears.why(); final boolean spoken = ears.heardVoice(); s.main.post(() -> liveFailed(why, spoken)); return; }
+        if (ears instanceof Talk) { talked((Talk) ears, backgroundDb); return; }
         final String words = ears.text(), note = ears.note();
         // Voice ID: was this command the owner's? (NaN = not checked: voice ID off, or too little sound.)
         SpeakerCheck.Profile p = s.owner;
@@ -223,6 +227,29 @@ final class ListenTurns {
         });
     }
 
+    /** Real-time talk ended this listen (audio thread): it has a job for the phone, or live mode is over. */
+    private void talked(Talk t, float backgroundDb) {
+        final Talk.Job job = t.job();
+        SpeakerCheck.Profile p = s.owner;
+        final short[] own = p == null || job == null ? new short[0] : t.lastWords();
+        final float need = p == null ? 0f : OwnerVoice.needed(p, own, own.length, backgroundDb);
+        final float voice = p == null || job == null ? Float.NaN : OwnerVoice.commandScore(s, p, own, own.length, need);
+        s.main.post(() -> {
+            java.util.function.Consumer<List<String>> h = s.fastHandler;
+            s.fastHandler = null;
+            if (h == null || s.mode != WakeWordService.Mode.RESPONDING || s.stopping || s.fastTurn != s.turn) return;
+            if (job == null) { s.talk.quietMiss(); return; }
+            // Voice ID: anyone may talk in live mode, but only the owner's voice gives the phone a job. "Stop Jarvis" is always fine.
+            if (!Float.isNaN(voice) && !SpeakerCheck.commandOk(voice, need, false) && !VoiceCommand.endsWithStop(job.words)) {
+                s.remember(job.words, String.format(java.util.Locale.US, "not done in live mode: not the owner's voice (match %.2f, needs %.2f)", voice, need));
+                LiveTalk.refuse("that wasn't the owner's voice, and only the owner may use the phone.");
+                s.talk.quietMiss();
+                return;
+            }
+            LiveTalk.run(s, job);
+        });
+    }
+
     /**
      * The live service couldn't hear this command (no connection, the key's free limit): the phone's own ears take over at
      * once, silently when nothing was said yet. {@link LiveEars} rests meanwhile, so the next commands don't wait for it.
@@ -231,11 +258,11 @@ final class ListenTurns {
         java.util.function.Consumer<List<String>> h = s.fastHandler;
         s.fastHandler = null;
         final boolean asked = answersQuestion;
-        s.remember("", "live listening stopped (" + LiveEars.reason(why) + "), the phone's own ears take over");
+        s.remember("", (talk ? "real-time talk" : "live listening") + " stopped (" + LiveEars.reason(why) + "), the phone's own ears take over");
         if (h == null || s.mode != WakeWordService.Mode.RESPONDING || s.stopping || s.fastTurn != s.turn) return;
         final int attempt = s.fastAttempt;
         final boolean quiet = s.fastQuiet;
-        if (spoken && !quiet) s.say("Sorry Boss, please say that again.", () -> { s.listen(h, attempt, false); answersQuestion = shortAnswer = asked; });
+        if (spoken && (talk || !quiet)) s.say("Sorry Boss, please say that again.", () -> { s.listen(h, attempt, quiet); answersQuestion = shortAnswer = asked; });
         else { s.listen(h, attempt, quiet); answersQuestion = shortAnswer = asked; }
     }
 

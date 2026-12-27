@@ -248,11 +248,9 @@ final class LiveHearing implements Hearing {
 
     @Override public boolean gaveUp() { return why != null && !complete; }
 
-    /** Why the live service couldn't hear this command, or null. */
-    Why why() { return why; }
+    @Override public Why why() { return why; }
 
-    /** True when someone spoke after the listen began (then the owner has to say it again if these ears gave up). */
-    boolean heardVoice() { return voiced > 3; }
+    @Override public boolean heardVoice() { return voiced > 3; }
 
     @Override public String note() {
         if (text.isEmpty() || readyMs < 0) return null;

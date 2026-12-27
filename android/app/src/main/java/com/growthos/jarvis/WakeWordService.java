@@ -419,6 +419,7 @@ public final class WakeWordService extends Service {
                     }
                 }
                 if (asr != null) {
+                    if (asr.speaking() && engine.process(chunk, 0f) >= threshold) asr.interrupt(); // live mode: "Hey Jarvis" over Jarvis's own voice
                     boolean end = asr.feed(chunk, ears.shortAnswer);
                     if (owner != null && cmdLen + chunk.length <= cmd.length) { System.arraycopy(chunk, 0, cmd, cmdLen, chunk.length); cmdLen += chunk.length; }
                     String words = asr.text();
@@ -649,6 +650,7 @@ public final class WakeWordService extends Service {
         main.postDelayed(watchdog, RESPONSE_WATCHDOG_MS);
         refreshVoiceSettings();
         Speed.warmUp(this); // while the user speaks: app list, AI key and the AI's connection get ready on a background thread
+        if (!soft && score < 0 && LiveTalk.ready(this)) { endInteraction(); return; } // "Start live mode" in Jarvis setup: the talk begins at once
         if (fastOn || ears.live()) { ears.listenFast(talk::handleCommand, 0, false); return; } // a short beep instead of "Yes Boss?"
         // A short beep, then listen at once. Saying "Yes Boss?" first kept the mic closed for ~3.6 s on a moto g31
         // (cold text-to-speech), so "Hey Jarvis, what time is it" said in one breath was lost.
@@ -686,7 +688,7 @@ public final class WakeWordService extends Service {
      */
     /** quiet = a miss ends the conversation silently (used for follow-ups). */
     void listen(java.util.function.Consumer<List<String>> handler, int attempt, boolean quiet) {
-        if (fastOn || ears.live()) { ears.listenFast(handler, attempt, quiet); return; }
+        if (fastOn || ears.live() || quiet && LiveTalk.ready(this)) { ears.listenFast(handler, attempt, quiet); return; }
         if (!ListenPolicy.phoneRecognizerHears(audioMode())) {
             // Android gives the phone's recognizer (another app) only silence during a call.
             remember("", "in a call without fast listening");
@@ -927,7 +929,7 @@ public final class WakeWordService extends Service {
         try { unregisterReceiver(unlockReceiver); } catch (Exception ex) { ErrorLog.ignored("WakeWordService.onDestroy", ex); }
         try { unregisterReceiver(powerReceiver); } catch (Exception ex) { ErrorLog.ignored("WakeWordService.onDestroy", ex); }
         stopping = true;
-        running = false; LiveCaption.stop();
+        running = false; LiveCaption.stop(); LiveMode.set(false);
         state = "Off";
         mode = Mode.WAITING;
         main.removeCallbacksAndMessages(null);

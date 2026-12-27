@@ -2,7 +2,8 @@ package com.growthos.jarvis;
 
 /**
  * One spoken command while it is being heard. The audio thread feeds it 80 ms of sound at a time: on the phone
- * ({@link FastEars.Session}) or live online ({@link LiveHearing}). Used only by the audio thread.
+ * ({@link FastEars.Session}), live online ({@link LiveHearing}), or in the real-time talk of live mode ({@link Talk}).
+ * Used only by the audio thread.
  */
 interface Hearing {
     /** 80 ms of sound from before this listen began, oldest first ("Hey Jarvis" itself and the words said with it). */
@@ -21,6 +22,17 @@ interface Hearing {
 
     /** True when these ears could not hear the command at all, so others should (never just "nothing was said"). */
     default boolean gaveUp() { return false; }
+
+    /** Why, or null. */
+    default LiveHearing.Why why() { return null; }
+
+    /** True when someone spoke that these ears lost: the owner has to say it again. */
+    default boolean heardVoice() { return false; }
+
+    /** Jarvis speaks while it listens ({@link Talk}), so "Hey Jarvis" can cut it short ({@link #interrupt}). */
+    default boolean speaking() { return false; }
+
+    default void interrupt() { }
 
     /** A line for the activity log about how this command was heard, or null. */
     default String note() { return null; }

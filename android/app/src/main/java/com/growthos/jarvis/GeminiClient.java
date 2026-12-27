@@ -697,13 +697,23 @@ final class GeminiClient {
     static void noteLocal(String heard, String action, String target, String message) {
         if (heard == null || heard.trim().isEmpty() || action == null) return;
         try {
-            String json = new JSONObject().put("actions", new JSONArray().put(new JSONObject().put("action", action)
-                    .put("target", target == null ? "" : target).put("message", message == null ? "" : message))).put("answer", "").toString();
-            synchronized (brainHistory) {
-                brainHistory.addLast(new Object[]{System.currentTimeMillis(), heard.trim(), json, ""});
-                while (brainHistory.size() > 5) brainHistory.removeFirst();
-            }
+            note(heard, new JSONArray().put(new JSONObject().put("action", action).put("target", target == null ? "" : target).put("message", message == null ? "" : message)), "");
         } catch (Exception ignored) { /* only context for the next question: losing it changes nothing */ }
+    }
+
+    /** The same for a question that was answered in real-time talk ({@link LiveTalk}). */
+    static void noteAnswered(String heard, String answer) {
+        if (heard == null || heard.trim().isEmpty()) return;
+        try { note(heard, new JSONArray(), answer.length() > 300 ? answer.substring(0, 300) : answer); }
+        catch (Exception ignored) { /* only context for the next question: losing it changes nothing */ }
+    }
+
+    private static void note(String heard, JSONArray actions, String answer) throws Exception {
+        String json = new JSONObject().put("actions", actions).put("answer", answer).toString();
+        synchronized (brainHistory) {
+            brainHistory.addLast(new Object[]{System.currentTimeMillis(), heard.trim(), json, ""});
+            while (brainHistory.size() > 5) brainHistory.removeFirst();
+        }
     }
 
     /** Adds what Jarvis itself said (for example an action's reply) to the last turn, so follow-ups have context. */

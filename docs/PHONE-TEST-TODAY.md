@@ -20,6 +20,11 @@ Calls, messages, sends and taps on Book/Pay/Delete always ask "yes?" first. Say 
 - [ ] Say a long message with a short pause in the middle -> Jarvis waits for the rest.
 - [ ] While you talk, your words show at the bottom of the screen; then "Thinking…", then what Jarvis says.
 - [ ] The same in WhatsApp: the words don't cover the message box, and taps still work.
+- [ ] "Start live mode" -> "Just talk to me"; ask "What time is it?" without "Hey Jarvis" -> a spoken answer in about a second.
+- [ ] While Jarvis answers in live mode, talk over it -> it stops and answers the new question. The same with the volume at full.
+- [ ] Let Jarvis give a long answer in live mode and stay quiet -> it speaks to the end and never stops itself.
+- [ ] In live mode: "turn on the torch", then "message amma I'm late" -> the torch is on; Jarvis asks before it sends. Say "no".
+- [ ] "Stop live mode" -> "Live mode off, Boss."
 - [ ] Airplane mode on, then a command -> Jarvis still answers, with the phone's own ears.
 
 ## Voice: Hinglish and Hindi

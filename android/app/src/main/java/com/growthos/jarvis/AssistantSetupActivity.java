@@ -295,10 +295,14 @@ public final class AssistantSetupActivity extends Activity {
 
         section("Real-time voice");
         boolean liveUse = LiveEars.on(this), liveKey = !LiveEars.key(this).isEmpty();
-        row("Live listening (online)", LiveEars.status(this), liveUse ? (Boolean) LiveEars.ready(this) : null);
+        row("Live listening (online)", LiveEars.status(this), liveUse ? (Boolean) LiveEars.usable(this) : null);
         if (liveUse && !liveKey) button("Paste a Gemini key", v -> KeyPaste.ask(this, this::render));
         button(liveUse ? "Turn off live listening" : "Turn on live listening", v -> { LiveEars.setOn(this, !liveUse); restartWake(); render(); });
         note("Google's real-time speech service hears English, Hindi and Telugu and writes your words while you speak, with your own Gemini key. It gets your voice only from \"Hey Jarvis\" (and the second before it) until you stop talking, never while Jarvis waits. With a free key, Google may use what it hears to improve its products.");
+        boolean talks = LiveTalk.on(this), talk = LiveTalk.usable(this);
+        row("Real-time talk (live mode)", LiveTalk.status(this), talks ? (Boolean) talk : null);
+        button(talks ? "Turn off real-time talk" : "Turn on real-time talk", v -> { LiveTalk.setOn(this, !talks); render(); });
+        note("Say \"start live mode\", then just talk, as on a phone call. Jarvis still asks before it sends or calls. While live mode is on, Google hears whoever talks near the phone and gets what you asked Jarvis to remember, with your Gemini key. \"Stop live mode\" or 90 quiet seconds end it.");
         boolean caption = LiveCaption.on(this);
         row("Live words on the screen", !caption ? "Off" : sender ? "On · your words, \"Thinking…\" and what Jarvis says, at the bottom of any app while you talk; never on the lock screen or over money apps" : "Needs Jarvis control (under \"Basics to get started\")", caption ? (Boolean) sender : null);
         button(caption ? "Turn off live words" : "Turn on live words", v -> { LiveCaption.setOn(this, !caption); render(); });
@@ -348,8 +352,8 @@ public final class AssistantSetupActivity extends Activity {
             button("Steps per job: " + steps + " (tap to change)", v -> { sp.edit().putInt(AgentSettings.KEY_STEPS, AgentSettings.nextSteps(steps)).apply(); render(); });
             button(rules.isEmpty() ? "Add instructions for screen jobs" : "Change instructions for screen jobs", v -> askAgentRules(rules));
             boolean live = LiveMode.isOn();
-            row("Live mode", live ? "On · Jarvis listens without the wake word and answers about your screen; ends after 90 seconds of quiet"
-                    : "Off · say \"start live mode\" or tap below; your voice goes to speech recognition and each question, with the screen, to your AI", live);
+            row("Live mode", live ? "On · " + (talk ? "just talk, Jarvis answers by voice" : "Jarvis listens without the wake word and answers about your screen") + "; ends after 90 seconds of quiet"
+                    : "Off · say \"start live mode\" or tap below; " + (talk ? "then just talk: Google hears you in real time" : "your voice goes to speech recognition and each question, with the screen, to your AI"), live);
             button(live ? "Stop live mode" : "Start live mode", v -> {
                 LiveMode.set(!live);
                 // Starting: Jarvis begins listening at once (as after "Hey Jarvis") and keeps listening while live mode is on.

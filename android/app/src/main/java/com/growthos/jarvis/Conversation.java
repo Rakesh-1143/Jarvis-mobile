@@ -49,7 +49,7 @@ final class Conversation {
             s.remember(text, live ? "live mode on" : "live mode off");
             if (live) {
                 s.session.start(SystemClock.elapsedRealtime());
-                s.say("Live mode on, Boss. Ask me anything about your screen. Say stop live mode, or tap the live button, to end it.", () -> s.followUp(s.launcherApps()));
+                s.say(LiveTalk.start(s) ? "Live mode on, Boss. Just talk to me." : "Live mode on, Boss. Ask me anything about your screen. Say stop live mode, or tap the live button, to end it.", () -> s.followUp(s.launcherApps()));
             } else s.say("Live mode off, Boss.", s::endInteraction);
             return;
         }
@@ -152,7 +152,8 @@ final class Conversation {
         }
         if (meant && (c.type == VoiceCommand.Type.REPLY || c.type == VoiceCommand.Type.UNKNOWN && text.length() < 40) && Contacts.allowed(s)) c = Reword13.replyTo(text, c, this::isContact);
         // Live mode: a question that is no command is answered with the screen in view (text, and a screenshot if allowed).
-        if (meant && LiveMode.asksScreen(LiveMode.isOn(), c.type == VoiceCommand.Type.UNKNOWN, text)) c = new VoiceCommand(VoiceCommand.Type.SCREEN_LOOK, text);
+        // In real-time talk a question about the screen comes as one (LiveTalk.run); other words are a job for the phone.
+        if (meant && !LiveTalk.running() && LiveMode.asksScreen(LiveMode.isOn(), c.type == VoiceCommand.Type.UNKNOWN, text)) c = new VoiceCommand(VoiceCommand.Type.SCREEN_LOOK, text);
         // "send good morning to amma every 2 days at 7", "roju 9 ki amma ki call chey": not possible, so never done once or now instead.
         final String cant = meant ? SetTimes.cant(text, c) : null;
         if (cant != null) { s.pending.clear(); s.remember(text, "can't repeat that: nothing done"); s.say(cant, s::endInteraction); return; }
@@ -451,7 +452,7 @@ final class Conversation {
         if (cue) beepedFor = s.lastActionAt;
         s.refreshVoiceSettings(); // voice ID, noisy place mode or interrupting may have changed in setup since "Hey Jarvis"
         Speed.warmUp(s); // a follow-up after minutes of local-only commands: the AI's connection reopens while the owner talks
-        if (!ListenPolicy.conversationWithoutWake(s.owner != null, s.fastOn || s.ears.live())) { s.remember("", "voice ID on without fast listening: say \"Hey Jarvis\" for each command"); s.session.end(); return false; }
+        if (!ListenPolicy.conversationWithoutWake(s.owner != null, s.fastOn || s.ears.live() || LiveTalk.ready(s))) { s.remember("", "voice ID on without fast listening: say \"Hey Jarvis\" for each command"); s.session.end(); return false; }
         s.sessionListen = true;
         s.primeWithPreroll = false;
         s.followUps = 0;

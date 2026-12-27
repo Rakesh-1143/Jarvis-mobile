@@ -215,6 +215,9 @@ run_tests SpeedOnPhoneTest
 adb shell input keyevent KEYCODE_HOME
 adb shell input keyevent KEYCODE_HOME
 
+echo "== Jarvis's voice in real-time talk: starts soon, says it all, stops at once =="
+run_tests TalkVoiceOnPhoneTest
+
 echo "== \"Hey Jarvis\" on real sound: synthetic clips, clean and with noise at 20/10/5 dB, and noise or speech without the name =="
 run_tests WakeWordOnAudioTest
 grep -o "jarvis-perf=wake_[a-z0-9_]*=[0-9]*" "$OUT/WakeWordOnAudioTest.txt" | sed 's/jarvis-perf=/  /' | tee -a "$OUT/summary.txt" || true

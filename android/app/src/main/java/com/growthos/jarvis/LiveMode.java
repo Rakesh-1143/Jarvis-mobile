@@ -6,9 +6,10 @@ import java.util.regex.Pattern;
 
 /**
  * Live mode, like Skyfall's and DroidDive's live sessions: the owner turns it on ("start live mode"), then talks
- * without the wake word, and questions that aren't commands are answered with the screen in view (its text, and a
- * screenshot when "Jarvis sees the screen" is on; never in money or password apps). A LIVE pill shows while it is on;
- * tap it, say "stop live mode", or stay quiet for IDLE_MS and it ends.
+ * without the wake word. With a Gemini key that is a real-time conversation ({@link LiveTalk}); without one, questions
+ * that aren't commands are answered one by one with the screen in view (its text, and a screenshot when "Jarvis sees the
+ * screen" is on; never in money or password apps). A LIVE pill shows while it is on; tap it, say "stop live mode", or
+ * stay quiet for IDLE_MS and it ends.
  */
 final class LiveMode {
     static final long IDLE_MS = 90_000;
@@ -56,6 +57,7 @@ final class LiveMode {
         on = want;
         lastAt = SystemClock.elapsedRealtime();
         if (was != want) ScreenInk.live(want);
+        if (!want) LiveTalk.stop();
         if (was && !want) handler().post(() -> { // stopping live mode also stops listening without the wake word
             WakeWordService w = WakeWordService.running();
             if (w != null) w.session.end();
