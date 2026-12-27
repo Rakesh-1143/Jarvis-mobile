@@ -46,7 +46,7 @@ online_answers() { # waits for slow and silent web services on purpose, about 12
 
 if [ -n "${ONLY:-}" ]; then # started by hand for a few classes
   for c in $ONLY; do
-    case "$c" in ScreensLookOnPhoneTest|LiveCaptionOnPhoneTest|EyesOnPhoneTest|InterpreterOnPhoneTest) run_with_pictures "$c" ;; *) run_tests "$c" ;; esac
+    case "$c" in ScreensLookOnPhoneTest|LiveCaptionOnPhoneTest|LiveTypingOnPhoneTest|EyesOnPhoneTest|InterpreterOnPhoneTest) run_with_pictures "$c" ;; *) run_tests "$c" ;; esac
   done
   exit $FAIL
 fi
@@ -139,6 +139,10 @@ adb shell input keyevent KEYCODE_HOME
 
 echo "== The live words over an app: listening, the owner's words, thinking, what Jarvis says; not in Jarvis's screenshots =="
 run_with_pictures LiveCaptionOnPhoneTest
+adb shell input keyevent KEYCODE_HOME
+
+echo "== Live typing: the words are in another app's text box while they are said, never in a password box; its pill ends it =="
+run_with_pictures LiveTypingOnPhoneTest
 adb shell input keyevent KEYCODE_HOME
 
 echo "== More real apps by voice: Chrome, Phone, Contacts, Messages, dark mode, Bluetooth, brightness, volume, ringer, torch =="

@@ -316,6 +316,8 @@ public final class AssistantSetupActivity extends Activity {
         row("Live translator", noTranslation == null ? "Ready · you and someone else talk, each in your own language, and each reads and hears the other" : noTranslation, noTranslation == null);
         button("Open the live translator", v -> startActivity(new Intent(this, InterpreterActivity.class)));
         note("Say \"translate live between Telugu and Hindi\", \"be my interpreter\" or \"help me talk to him in Tamil\". While its screen is open, Google hears whoever talks near the phone, with your Gemini key. Say \"stop translating\" or close it to end.");
+        row("Live typing", sender ? "Ready · your words appear in the text box of any app while you speak" : "Needs Jarvis control (under \"Basics to get started\")", sender);
+        note("Tap a message box and say \"start typing\", then just speak. \"New line\", \"delete that\", \"undo\" and \"clear everything\" are done, not typed. \"Send it\" asks you first, \"stop typing\" ends it. It never types into password or card boxes or bank apps, and never a code or a password.");
         boolean caption = LiveCaption.on(this);
         row("Live words on the screen", !caption ? "Off" : sender ? "On · your words, \"Thinking…\" and what Jarvis says, at the bottom of any app while you talk; never on the lock screen or over money apps" : "Needs Jarvis control (under \"Basics to get started\")", caption ? (Boolean) sender : null);
         button(caption ? "Turn off live words" : "Turn on live words", v -> { LiveCaption.setOn(this, !caption); render(); });

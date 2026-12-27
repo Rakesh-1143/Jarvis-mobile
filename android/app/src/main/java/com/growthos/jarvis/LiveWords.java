@@ -6,18 +6,27 @@ import java.util.regex.Pattern;
  * Puts a live transcript together. The service sends a guess for the part being said, again and again, each one whole
  * (so it replaces the one before), and the finished words of that part once there is a pause. One command can have
  * several parts ("call ... amma"). The words come out the way the phone's own recognizer writes them (no full stops or
- * commas), because every rule in Jarvis was made for that. Plain Java, unit-tested.
+ * commas), because every rule in Jarvis was made for that; only what is typed as it is said keeps them. Plain Java,
+ * unit-tested.
  */
 final class LiveWords {
+    private final boolean asWritten;
     private String done = "", now = "";
     private int finals;
 
+    LiveWords() { this(false); }
+
+    /** asWritten = with full stops, commas and "um", as the service writes them. */
+    LiveWords(boolean asWritten) { this.asWritten = asWritten; }
+
+    private String words(String text) { return !asWritten ? clean(text) : text == null ? "" : SOUNDS.matcher(text.replace('\u2019', '\'').replace('\u00a0', ' ')).replaceAll(" ").replaceAll("\\s+", " ").trim(); }
+
     /** The guess for the part being said now. */
-    void guess(String text) { now = clean(text); }
+    void guess(String text) { now = words(text); }
 
     /** A part is finished: these words are final. */
     void finished(String text) {
-        done = join(done, clean(text));
+        done = join(done, words(text));
         now = "";
         finals++;
     }
@@ -39,11 +48,13 @@ final class LiveWords {
         String[] d = done.split(" "), n = now.split(" ");
         for (int k = Math.min(4, Math.min(d.length, n.length)); k > 0; k--) {
             boolean same = true;
-            for (int i = 0; i < k && same; i++) same = d[d.length - k + i].equalsIgnoreCase(n[i]);
+            for (int i = 0; i < k && same; i++) same = bare(d[d.length - k + i]).equalsIgnoreCase(bare(n[i]));
             if (same) return String.join(" ", java.util.Arrays.copyOfRange(n, k, n.length));
         }
         return now;
     }
+
+    private static String bare(String word) { return word.replaceAll("[.,!?;:\u0964]+$", ""); }
 
     /** Notes about sounds, "[music]" or "<noise>". */
     private static final Pattern SOUNDS = Pattern.compile("\\[[^\\]]*\\]|<[^>]*>");

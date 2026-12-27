@@ -176,7 +176,7 @@ final class ScreenJobs {
     }
 
     /** "Send \"hi\", Boss?": only a spoken yes taps send, once; anything else leaves the words typed and unsent. */
-    private void confirmTypedSend() {
+    void confirmTypedSend() {
         s.say(TypeSend.question(), () -> s.listen(r -> {
             if (!InApp.anyYes(r)) { TypeSend.dropTyped(); s.remember("", "typed, not sent (no yes)"); s.say("Okay Boss, not sent. It's typed if you want to change it.", s::endInteraction); return; }
             String done = TypeSend.sendTyped();

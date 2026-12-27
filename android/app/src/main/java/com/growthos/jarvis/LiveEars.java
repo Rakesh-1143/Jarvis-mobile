@@ -66,10 +66,16 @@ final class LiveEars {
     }
 
     /** The ears for one command. Audio thread. */
-    static LiveHearing open(WakeWordService s, VoiceLevel level, LiveHearing.For what) {
+    static LiveHearing open(WakeWordService s, VoiceLevel level, LiveHearing.For what) { return new LiveHearing(service(s), level, what, SystemClock::elapsedRealtime); }
+
+    /** The ears for live typing. Audio thread. */
+    static TypingEars typing(WakeWordService s, VoiceLevel level, TypingEars.Page page) { return new TypingEars(() -> service(s), level, page, SystemClock::elapsedRealtime); }
+
+    /** Google's service, for one command or sentence. */
+    private static LiveHearing.Exchange service(WakeWordService s) {
         final String k = key(s), p = print;
         final List<String> names = names(s.launcherApps());
-        return new LiveHearing(new LiveHearing.Exchange() {
+        return new LiveHearing.Exchange() {
             private boolean again;
             @Override public LiveHearing.Line open() { return new LiveLine(k, LiveLine.MODELS[model], plain ? null : names); }
             @Override public boolean failed(LiveHearing.Why why, boolean more) {
@@ -80,7 +86,7 @@ final class LiveEars {
                 return false;
             }
             @Override public void worked() { rest.worked(); }
-        }, level, what, SystemClock::elapsedRealtime);
+        };
     }
 
     /** Words the service should expect: the name and the apps on this phone, never a bank's or a person's name. */

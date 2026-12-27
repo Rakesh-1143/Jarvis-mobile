@@ -72,7 +72,7 @@ final class PhoneRecognizer {
         final Runnable[] earlyEnd = {null};
         // Right after Jarvis's own open question ("What should the message say?") the answer is free words, not a command:
         // "go home" there is a message that may go on after a breath, so a clear command does not end that listen early.
-        final boolean commandEnds = clearCommandMayEnd(s.lastSpoken, SystemClock.elapsedRealtime() - s.speech.endedAt);
+        final boolean commandEnds = !LiveTyping.on() && clearCommandMayEnd(s.lastSpoken, SystemClock.elapsedRealtime() - s.speech.endedAt);
         final Runnable tryNext = () -> {
             s.remember("", "speech recognizer " + (offline ? "on this phone" : delegate == null ? "default" : delegate.getPackageName()) + " did not start" + (more ? ", trying the next one" : ""));
             s.ears.releaseRecognizer();

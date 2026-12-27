@@ -71,7 +71,10 @@ final class LiveCaption implements VoiceBus.Listener {
 
     // ---- What happens in a conversation (any thread) ----
 
-    @Override public void onPartial(String words) { run(() -> { main.removeCallbacks(think); now.heard(words); show(); }); }
+    @Override public void onPartial(String words) {
+        if (LiveTyping.on()) return; // they are in the box already
+        run(() -> { main.removeCallbacks(think); now.heard(words); show(); });
+    }
 
     @Override public void onHeard(String words) { onPartial(words); }
 

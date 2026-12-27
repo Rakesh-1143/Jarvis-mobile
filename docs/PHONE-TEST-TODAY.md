@@ -28,6 +28,11 @@ Calls, messages, sends and taps on Book/Pay/Delete always ask "yes?" first. Say 
 - [ ] Open Jarvis, tap the mic and just talk -> your words and the answers appear in the chat while they are spoken. Tap ⏹ -> it stops.
 - [ ] With Jarvis open, say "Hey Jarvis, what time is it" -> the question and the answer appear in the chat.
 - [ ] Airplane mode on, then a command -> Jarvis still answers, with the phone's own ears.
+- [ ] "Translate live between Telugu and Hindi" -> the translator opens; say a Telugu sentence -> Hindi words and a Hindi voice before you have finished. Then a Hindi sentence -> the same in Telugu. "Stop translating" -> it closes.
+- [ ] "Open your eyes" -> the first time it asks for the camera (allow it), then the camera picture. Point it at something and ask "What is this?" -> a spoken answer in about 2 seconds. "Close your eyes" -> the camera is off.
+- [ ] Open a WhatsApp chat, tap the message box, "start typing", then talk -> your words appear in the box while you speak. "New line", "delete that" and "undo" are done, not typed.
+- [ ] While it types: "send it" -> it reads the message and asks. Say "no" -> nothing is sent, the text stays. "Stop typing" (or a tap on the TYPING button) ends it.
+- [ ] "Start typing" with the cursor in a password box -> it refuses.
 
 ## Voice: Hinglish and Hindi
 - [ ] "Yaar call rahul" -> calls Rahul (filler dropped), asks first.

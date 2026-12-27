@@ -107,7 +107,7 @@ public final class VoiceBus {
     }
 
     static void partial(String text) {
-        try { EarlyOpen.heard(text); } catch (Throwable ex) { ErrorLog.ignored("VoiceBus.earlyOpen", ex); }
+        if (!LiveTyping.on()) try { EarlyOpen.heard(text); } catch (Throwable ex) { ErrorLog.ignored("VoiceBus.earlyOpen", ex); }
         for (Listener l : listeners) try { l.onPartial(text); } catch (Throwable ex) { ErrorLog.ignored("VoiceBus.dispatch", ex); } }
     static void heard(String text) { for (Listener l : listeners) try { l.onHeard(text); } catch (Throwable ex) { ErrorLog.ignored("VoiceBus.dispatch", ex); } }
     static void saying(String sentence, int saidTo) { for (Listener l : listeners) try { l.onSaying(sentence, saidTo); } catch (Throwable ex) { ErrorLog.ignored("VoiceBus.dispatch", ex); } }

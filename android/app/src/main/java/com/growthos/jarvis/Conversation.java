@@ -17,6 +17,7 @@ final class Conversation {
 
     /** The recognizer gives up to 3 guesses of what was said; use the first one that makes sense. */
     void handleCommand(List<String> heard) {
+        if (LiveTyping.takes(s, heard)) return; // the words of live typing, when they aren't heard live
         // "open YouTube hey Jarvis", "so hey Jarvis turn on the torch": the wake phrase can be anywhere.
         List<String> guesses = new ArrayList<>();
         boolean onlyWake = false;
@@ -57,7 +58,7 @@ final class Conversation {
         String[] two = InterpretWords.start(text, Interpreter.owner(s), Interpreter.other(s));
         if (two != null) { Interpreter.ask(s, text, two); return; }
         if (InterpretWords.stop(text)) { s.remember(text, "the live translator is off already"); s.say("I'm not translating now, Boss.", s::endInteraction); return; }
-        if (Eyes.handle(s, text)) return; // "open your eyes", "look at this", "close your eyes"
+        if (Eyes.handle(s, text) || LiveTyping.handle(s, text)) return; // "open your eyes", "look at this"; "start typing", "type what I say"
         if (LiveMode.isOn() && !text.isEmpty()) LiveMode.touch();
         // A command restarts the 10 minutes; in conversation mode only once it is known not to be background talk.
         if (!text.isEmpty() && !s.sessionListen) s.session.touch(SystemClock.elapsedRealtime());

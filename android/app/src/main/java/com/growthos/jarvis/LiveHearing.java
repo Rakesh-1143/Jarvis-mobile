@@ -59,7 +59,8 @@ final class LiveHearing implements Hearing {
         /** A command after "Hey Jarvis", or an answer. */ COMMAND(false, NOTHING, LONGEST),
         /** The words of a message or a note, which go on after a breath. */ MESSAGE(false, NOTHING, LONGEST),
         /** A few seconds after an answer: is there another question? */ FOLLOW_UP(true, NOTHING, LONGEST_OPEN),
-        /** Conversation mode: 10 minutes without the wake word. */ CONVERSATION(true, 250, LONGEST_OPEN);
+        /** Conversation mode: 10 minutes without the wake word. */ CONVERSATION(true, 250, LONGEST_OPEN),
+        /** A sentence that is typed as it is said ({@link TypingEars}): with its commas and full stops, up to two minutes long. */ TYPING(true, 250, 1500);
 
         /** Waits for a voice first. */
         final boolean waits;
@@ -104,7 +105,7 @@ final class LiveHearing implements Hearing {
     private final LongSupplier clock;
     private final List<short[]> sound = new ArrayList<>();
     private Line line;
-    private LiveWords words = new LiveWords();
+    private LiveWords words;
     private boolean ready;
     private Why why;
     private String text = "";
@@ -122,6 +123,7 @@ final class LiveHearing implements Hearing {
         this.level = level;
         this.what = what;
         this.clock = clock;
+        words = noWords();
         level.begin();
         if (!what.waits) dial(); // connects while the owner is still speaking
     }
@@ -154,11 +156,13 @@ final class LiveHearing implements Hearing {
         return why != null || over(shortAnswer);
     }
 
+    private LiveWords noWords() { return new LiveWords(what == For.TYPING); }
+
     private void dial() {
         tries++;
         ready = false;
         sent = 0;
-        words = new LiveWords();
+        words = noWords();
         askedAt = finalAt = -1;
         answered = askedStill = false;
         dialedMs = clock.getAsLong();
@@ -175,7 +179,7 @@ final class LiveHearing implements Hearing {
                 default: lost(n.why);
             }
         }
-        String t = WakePhrase.misheardNameAtStart(words.text());
+        String t = what == For.TYPING ? words.text() : WakePhrase.misheardNameAtStart(words.text());
         if (!t.equals(text)) { text = t; changedAt = now; }
     }
 
@@ -189,7 +193,7 @@ final class LiveHearing implements Hearing {
 
     /** The words without the name; "" while only "Hey Jarvis" was heard. */
     private String command() {
-        String c = WakePhrase.afterSoftWake(text);
+        String c = what == For.TYPING ? null : WakePhrase.afterSoftWake(text);
         return c == null ? text : c;
     }
 
@@ -211,7 +215,7 @@ final class LiveHearing implements Hearing {
         int quiet = level.quietFor(), still = now - changedAt;
         String said = command();
         boolean any = !said.isEmpty();
-        boolean clear = what != For.MESSAGE && !shortAnswer && ClearCommand.complete(said);
+        boolean clear = what == For.TYPING ? any && TypingWords.complete(said) : what != For.MESSAGE && !shortAnswer && ClearCommand.complete(said);
         if (ready && voiceAt > 0) {
             // The owner paused: the final words now, not when the service notices the pause itself (about a second).
             if (askedAt < voiceAt && quiet >= (shortAnswer ? ASK_SHORT : clear ? ASK - 1 : ASK) && !settled()) ask(false);
@@ -232,7 +236,7 @@ final class LiveHearing implements Hearing {
         tries = 0;
         voiceAt = 0;
         sound.clear();
-        words = new LiveWords();
+        words = noWords();
         text = "";
         level.begin();
         return now >= what.nothing;
@@ -240,8 +244,8 @@ final class LiveHearing implements Hearing {
 
     private int pause(String said, boolean shortAnswer, boolean clear) {
         if (shortAnswer && ShortAnswer.complete(said)) return ShortAnswer.stableChunksNeeded(said);
-        if (ListenRecovery.dangling(said)) return PAUSE + ListenRecovery.DANGLING_EXTRA_CHUNKS; // "call ..."
-        return what == For.MESSAGE ? MESSAGE_PAUSE : clear ? CLEAR : PAUSE;
+        if (what != For.TYPING && ListenRecovery.dangling(said)) return PAUSE + ListenRecovery.DANGLING_EXTRA_CHUNKS; // "call ..."
+        return clear ? CLEAR : what == For.MESSAGE || what == For.TYPING ? MESSAGE_PAUSE : PAUSE;
     }
 
     @Override public String text() { return command().isEmpty() ? "" : text; }
@@ -255,6 +259,14 @@ final class LiveHearing implements Hearing {
     @Override public String note() {
         if (text.isEmpty() || readyMs < 0) return null;
         return String.format(java.util.Locale.ROOT, "heard live: connected in %.1f s%s, done %.1f s after the last sound", readyMs / 1000f, tries > 1 ? " (try " + tries + ")" : "", (now - voiceAt) * CHUNK_MS / 1000f);
+    }
+
+    /** The end of its sound, at most 10 s of it: was this the owner's voice? */
+    short[] lastSound() {
+        List<short[]> last = sound.subList(Math.max(0, sound.size() - 10_000 / CHUNK_MS), sound.size());
+        short[] all = new short[last.size() * WakeWordEngine.CHUNK];
+        for (int i = 0; i < last.size(); i++) System.arraycopy(last.get(i), 0, all, i * WakeWordEngine.CHUNK, WakeWordEngine.CHUNK);
+        return all;
     }
 
     @Override public void close() { if (line != null) line.close(); }

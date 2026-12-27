@@ -931,7 +931,7 @@ public final class WakeWordService extends Service {
         try { unregisterReceiver(unlockReceiver); } catch (Exception ex) { ErrorLog.ignored("WakeWordService.onDestroy", ex); }
         try { unregisterReceiver(powerReceiver); } catch (Exception ex) { ErrorLog.ignored("WakeWordService.onDestroy", ex); }
         stopping = true;
-        running = false; LiveCaption.stop(); LiveMode.set(false);
+        running = false; LiveCaption.stop(); LiveMode.set(false); LiveTyping.cut("Jarvis was turned off");
         state = "Off";
         mode = Mode.WAITING;
         main.removeCallbacksAndMessages(null);

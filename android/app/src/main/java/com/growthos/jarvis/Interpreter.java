@@ -79,7 +79,7 @@ final class Interpreter implements Interpret.Host {
     /** Why it can't work now, for people, or null. */
     static String problem(Context c) {
         if (LiveEars.phoneOnly(c)) return "Live translation needs Google, and you chose that every word is heard on the phone only (fast listening for every command, in Jarvis setup).";
-        if (LiveEars.key(c).isEmpty()) return "Live translation needs a Gemini key. It is free: add it in Jarvis setup under AI key.";
+        if (LiveEars.key(c).isEmpty()) return "Live translation needs a Gemini key. It is free: add it in Jarvis setup under AI service and key.";
         return GeminiClient.online(c) ? null : "Live translation needs the internet.";
     }
 

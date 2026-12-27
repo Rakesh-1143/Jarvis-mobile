@@ -42,6 +42,8 @@ final class WarmWords {
             Eyes.command(said, true, true);
             InterpretWords.start(said, "en", "hi");
             InterpretWords.stop(said);
+            TypingWords.starts(said);
+            TypingWords.stops(said);
             Lessons.talk(said);
             ActiveSession.worthAnswering(said, false);
             Heard.fix(said);

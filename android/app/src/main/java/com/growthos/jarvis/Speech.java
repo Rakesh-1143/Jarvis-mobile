@@ -17,6 +17,7 @@ final class Speech {
 
     /** Stops speech, listening and queued steps of the current command. Nothing pending is sent. */
     void stopTalking() {
+        LiveTyping.cut("interrupted");
         generation++;
         s.afterSpeech = null;
         s.fastHandler = null;

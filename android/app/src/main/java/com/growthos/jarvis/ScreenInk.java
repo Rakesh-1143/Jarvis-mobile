@@ -13,13 +13,14 @@ import android.widget.TextView;
 
 /**
  * Drawing on screen, like DroidDive's and Freedive's ink: a box with a short label around an element, over any app,
- * without blocking touches; it goes after SHOW_MS. Also the LIVE pill shown while live mode is on (tap it to stop).
+ * without blocking touches; it goes after SHOW_MS. Also the pill shown while live mode or live typing is on (tap it to stop).
  * Accessibility overlays need no extra permission and are never read as part of the app's screen.
  */
 final class ScreenInk {
     static final long SHOW_MS = 4000;
     private static final Handler main = new Handler(Looper.getMainLooper());
     private static View ink, livePill;
+    private static volatile boolean live, typing;
     private static final Runnable expire = ScreenInk::clear;
 
     private ScreenInk() { }
@@ -51,15 +52,27 @@ final class ScreenInk {
 
     /** Shows or hides the LIVE pill. */
     static void live(boolean on) {
+        live = on;
+        pill();
+    }
+
+    /** The same for live typing, which comes first when both are on. */
+    static void typing(boolean on) {
+        typing = on;
+        pill();
+    }
+
+    private static void pill() {
         main.post(() -> {
             WhatsAppSender s = WhatsAppSender.service();
             View old = livePill;
             livePill = null;
             if (old != null && s != null) try { ScreenAgent.wm(s).removeView(old); } catch (Exception ex) { ErrorLog.ignored("ScreenInk.live", ex); }
-            if (!on || s == null) return;
+            final boolean types = typing;
+            if (!types && !live || s == null) return;
             float dp = s.getResources().getDisplayMetrics().density;
             TextView t = new TextView(s);
-            t.setText("● LIVE  ■");
+            t.setText(types ? "● TYPING  ■" : "● LIVE  ■");
             t.setTextColor(0xFFFFFFFF);
             t.setTextSize(12);
             t.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
@@ -68,8 +81,8 @@ final class ScreenInk {
             bg.setColor(0xE6000000);
             bg.setCornerRadius(16 * dp);
             t.setBackground(bg);
-            t.setContentDescription("Live mode is on. Tap to stop.");
-            t.setOnClickListener(v -> { LiveMode.set(false); VoiceBus.speak("Live mode off, Boss."); });
+            t.setContentDescription(types ? "Jarvis types what you say. Tap to stop." : "Live mode is on. Tap to stop.");
+            t.setOnClickListener(v -> { if (types) { VoiceBus.interrupt(); return; } LiveMode.set(false); VoiceBus.speak("Live mode off, Boss."); });
             WindowManager.LayoutParams lp = ScreenAgent.overlayParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT, 0);
             lp.gravity = Gravity.TOP | Gravity.START;
             lp.x = (int) (12 * dp);
