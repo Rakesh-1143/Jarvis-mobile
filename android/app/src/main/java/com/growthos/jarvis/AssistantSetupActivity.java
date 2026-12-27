@@ -53,7 +53,12 @@ public final class AssistantSetupActivity extends Activity {
     private TextView liveView;
     private String liveText;
     private final android.os.Handler ui = new android.os.Handler(android.os.Looper.getMainLooper());
-    private final Runnable liveTick = this::updateLive;
+    private final Runnable liveTick = this::updateLive, refresh = this::render;
+    /** The rows follow Jarvis while this screen is open: after each command, and when live mode begins or ends. */
+    private final VoiceBus.Listener turns = new VoiceBus.Listener() {
+        @Override public void onState(String state) { if ("Ready".equals(state) || "Waiting".equals(state)) onLive(false); }
+        @Override public void onLive(boolean on) { ui.removeCallbacks(refresh); ui.postDelayed(refresh, 400); }
+    };
     private TextToSpeech tts;
     private String ttsStatus = "Checking…";
     private final StringBuilder report = new StringBuilder();
@@ -76,7 +81,7 @@ public final class AssistantSetupActivity extends Activity {
 
     @Override protected void onNewIntent(Intent intent) { super.onNewIntent(intent); setIntent(intent); focus = intent.getStringExtra(EXTRA_SECTION); HearingTest.fromIntent(this, intent); }
 
-    @Override protected void onResume() { super.onResume(); ExactAlarms.recheck(this); render(); } // back from the alarms page: on time now
+    @Override protected void onResume() { super.onResume(); ExactAlarms.recheck(this); render(); VoiceBus.addListener(turns); } // back from the alarms page: on time now
 
     @Override protected void onDestroy() { if (tts != null) tts.shutdown(); super.onDestroy(); }
 
@@ -508,7 +513,7 @@ public final class AssistantSetupActivity extends Activity {
         AiProvider.Choice aiChoice = ai ? AiProvider.current(this) : null;
         row("Your AI", ai
                 ? aiChoice.provider.title + " · model " + (aiChoice.provider == AiProvider.GEMINI && aiChoice.model.equals(aiChoice.provider.defaultModel()) ? "automatic (newest Flash first)" : aiChoice.model)
-                        + " · key saved encrypted on this phone; only your words" + (aiChoice.provider == AiProvider.GEMINI && LiveEars.on(this) ? ", your voice while you give a command" : "") + " (and a screenshot for screen jobs) go to " + AiProvider.keyHosts(aiChoice.provider, AiProvider.host(aiChoice))
+                        + " · key saved encrypted on this phone; only your words" + (aiChoice.provider == AiProvider.GEMINI && (LiveEars.on(this) || LiveTalk.on(this)) ? ", your voice while you give a command or talk in live mode" : "") + " (and a screenshot for screen jobs) go to " + AiProvider.keyHosts(aiChoice.provider, AiProvider.host(aiChoice))
                 : "No key yet · add one so Jarvis can answer any question. Google Gemini's key is free.", ai);
         if (ai) row(AiVoice.label(aiChoice.provider), AiVoice.savedLine(this, aiChoice.provider), true);
         int others = ai ? AiSetupDialogs.otherSaved(this, aiChoice.provider).size() : 0;
@@ -536,7 +541,7 @@ public final class AssistantSetupActivity extends Activity {
         ui.postDelayed(liveTick, 500);
     }
 
-    @Override protected void onPause() { ui.removeCallbacks(liveTick); super.onPause(); }
+    @Override protected void onPause() { VoiceBus.removeListener(turns); ui.removeCallbacks(liveTick); ui.removeCallbacks(refresh); super.onPause(); }
 
     /** Opens the page (or asks the permission) for one checklist item. */
     private void fixItem(String key) {

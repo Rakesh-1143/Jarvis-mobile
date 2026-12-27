@@ -71,6 +71,7 @@ final class PageVoice implements VoiceBus.Listener {
     /** The page is on screen (again): it gets the words from now on, and learns whether real-time talk is going on. */
     void shown() {
         onScreen = true;
+        mine &= LiveMode.isOn(); // it may have ended while another app was on the screen
         able(able);
         VoiceBus.addListener(this);
         WakeWordService s = WakeWordService.running();
