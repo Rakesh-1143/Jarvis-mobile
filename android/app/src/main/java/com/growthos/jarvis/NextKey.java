@@ -19,7 +19,8 @@ import org.json.JSONObject;
  * Several saved AI keys work as one. When the key in use fails (refused, no credit, at its limit, too slow, down, or no
  * answer), the same question goes to the next saved key until one answers: Gemini first, then the others in
  * {@link AiVoice#ORDER}. A key that failed while another one answered rests for a few minutes, so the next question goes
- * straight to the key that works; after that the owner's own choice is asked first again. The choice itself never changes
+ * straight to the key that works; after that the owner's own choice is asked first again. A streamed command or answer
+ * doesn't wait for a silent key either: the next one is asked too, and the first to speak is heard ({@link KeyRace}). The choice itself never changes
  * here. A key that is only busy, slow or at its limit is passed over without a word and without waiting for it; Jarvis
  * speaks when none of them answers. Each key is only ever sent to its own service, and an own address is never tried on its own.
  * The order, the waiting and the resting are plain Java (NextKeyTest).
@@ -279,11 +280,26 @@ final class NextKey {
      */
     static Streamed stream(AiProvider inUse, List<AiProvider> others, LiveText out, int readMs, Stream one) { return stream(inUse, others, out, readMs, false, one); }
 
-    static Streamed stream(AiProvider inUse, List<AiProvider> others, LiveText out, int readMs, boolean command, Stream one) {
+    static Streamed stream(AiProvider inUse, List<AiProvider> others, LiveText out, int readMs, boolean command, Stream one) { return stream(inUse, others, out, readMs, command, 0, one); }
+
+    /** aloneMs = after this long without a word from one key the next one is asked too, and the first to speak is heard ({@link KeyRace}); 0 = one after another. */
+    static Streamed stream(AiProvider inUse, List<AiProvider> others, LiveText out, int readMs, boolean command, long aloneMs, Stream one) {
         long start = clock.getAsLong();
         List<AiProvider> order = order(inUse, others, command);
         int ready = ready(order);
         Map<AiProvider, Problem> failed = new EnumMap<>(AiProvider.class);
+        if (aloneMs > 0 && ready > 1) return new KeyRace(out, one, new KeyRace.Score() {
+            @Override public void won(AiProvider p, long ms, List<AiProvider> slower, List<Long> silentMs) {
+                GeminiClient.lastProvider = p;
+                if (command) took(p, ms);
+                for (int i = 0; command && i < slower.size(); i++) took(slower.get(i), SLOW_MS + silentMs.get(i)); // the faster one goes first for a while
+                answered(p, inUse, why(inUse, failed));
+            }
+            @Override public void failed(AiProvider p, Problem why) {
+                failed.put(p, why);
+                NextKey.failed(p, why);
+            }
+        }).run(order.subList(0, ready), aloneMs);
         Streamed last = new Streamed();
         for (int i = 0; i < order.size(); i++) {
             AiProvider p = order.get(i);
@@ -297,6 +313,16 @@ final class NextKey {
             if (i + 1 >= ready || clock.getAsLong() - start > readMs * 2 / 3) return last;
         }
         return last;
+    }
+
+    /**
+     * How long a service may be silent before the next saved key is asked too: a command waits for nobody, an answer stays a
+     * little longer with the owner's own choice. 0 = never: a question for the web, a picture or a long piece of work isn't for
+     * just any service.
+     */
+    static long aloneMs(JSONObject body, int readMs, boolean hard) {
+        if (hard || readMs > SHORT_JOB_MS / 2 || OpenAiClient.wantsSearch(body) || body.toString().contains("\"inlineData\"")) return 0;
+        return isCommand(body) ? 1500 : 3000;
     }
 
     /** A job with no more time than this is a command, a screen step or a short answer: the owner is waiting for it. */
@@ -372,7 +398,7 @@ final class NextKey {
     static Streamed stream(Context c, String key, JSONObject body, LiveText out, int readMs) {
         AiProvider.Choice ch = AiProvider.current(c);
         boolean hard = GeminiClient.deep(body);
-        return stream(ch.provider, others(c, ch.provider), out, readMs, isCommand(body), (p, to, another) -> {
+        return stream(ch.provider, others(c, ch.provider), out, readMs, isCommand(body), aloneMs(body, readMs, hard), (p, to, another) -> {
             AiProvider.Choice with = p == ch.provider ? ch : AiProvider.choiceFor(c, p);
             String k = p == ch.provider ? key : key(c, p);
             if (k.isEmpty()) return null;

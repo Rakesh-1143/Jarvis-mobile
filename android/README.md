@@ -183,6 +183,9 @@ No bundled Porcupine/Vosk/wake-word model was added: shipping one would require 
   fast listening takes over in calls, with voice ID on and when Google's fails, or for every command if chosen in setup.
 - **Interrupt (barge-in):** say "Hey Jarvis" while Jarvis talks or waits for Gemini; it stops and listens. Echo
   cancelling is turned on where the phone supports it.
+- **A slow AI never holds up a command:** with more than one AI key saved, the next key is asked too when the first
+  hasn't said a word after 1.5 s (3 s for an answer to hear or read), and the first to speak is heard (`KeyRace`). The
+  faster one is then asked first for ten minutes. Web questions, pictures and long jobs stay with one AI at a time.
 - **Speaking:** long answers are spoken sentence by sentence, so the first words start sooner.
 - **Live words on the screen:** `LiveCaption` shows the conversation at the bottom of any app: "Listening…", the owner's
   words while they speak, "Thinking…", then what Jarvis says, word by word. It is an accessibility overlay (needs Jarvis
