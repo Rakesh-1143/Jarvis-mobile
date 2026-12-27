@@ -92,14 +92,15 @@ final class GeminiClient {
 
     /** The key saved earlier for this service, or "". */
     static String keyFor(Context c, AiProvider p) {
-        String enc = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_ENC + "_" + p.name(), "");
+        String enc = sealedKeyFor(c, p);
         try { return enc.isEmpty() ? "" : SAFE.decrypt(enc); } catch (Exception e) { return ""; }
     }
 
+    /** That key as it is saved, still encrypted ("" when there is none): shows that it changed without decrypting it. */
+    static String sealedKeyFor(Context c, AiProvider p) { return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_ENC + "_" + p.name(), ""); }
+
     /** True when a key is saved for this service (nothing is decrypted). */
-    static boolean hasKeyFor(Context c, AiProvider p) {
-        return !c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_ENC + "_" + p.name(), "").isEmpty();
-    }
+    static boolean hasKeyFor(Context c, AiProvider p) { return !sealedKeyFor(c, p).isEmpty(); }
 
     /**
      * Keys saved before each service kept its own (or copied from KALKI's page): the key in use is also kept under its

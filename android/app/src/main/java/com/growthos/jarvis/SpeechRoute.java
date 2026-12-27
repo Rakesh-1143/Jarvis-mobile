@@ -68,6 +68,12 @@ final class SpeechRoute {
     /** No words. voice = the engine heard somebody talk: then it is the engine's fault, a quiet room isn't. */
     static void nothing(Context c, Listen l, boolean voice, String why) { ended(c, l, voice ? Boolean.FALSE : null, "nothing (" + why + (voice ? ", heard a voice)" : ")")); }
 
+    /** A command heard live ({@link LiveEars}): only how many words and how fast. */
+    static void live(Context c, String words, String how) {
+        int n = words.isEmpty() ? 0 : words.trim().split("\\s+").length;
+        note(c, "live: " + n + (n == 1 ? " word, " : " words, ") + how);
+    }
+
     /** The online engine has no connection: true when the one on the phone should hear this command instead, now and for a minute. */
     static boolean noNetwork(Listen l) {
         if (l.onPhone) return false;
@@ -76,10 +82,14 @@ final class SpeechRoute {
     }
 
     private static synchronized void ended(Context c, Listen l, Boolean heard, String result) {
-        SharedPreferences p = WakeWordService.prefs(c);
-        String line = new SimpleDateFormat("HH:mm:ss", Locale.ROOT).format(new Date()) + " " + l.engine() + ": " + result + String.format(Locale.ROOT, " in %.1f s, ", l.ms() / 1000f) + l.app;
-        p.edit().putString(KEY_LISTENS, CommandLog.push(p.getString(KEY_LISTENS, ""), line, MAX_LISTENS)).apply();
+        note(c, l.engine() + ": " + result + String.format(Locale.ROOT, " in %.1f s, ", l.ms() / 1000f) + l.app);
         if (heard != null) online.result(l.onPhone, heard, l.what, SystemClock.elapsedRealtime());
+    }
+
+    private static synchronized void note(Context c, String listen) {
+        SharedPreferences p = WakeWordService.prefs(c);
+        String line = new SimpleDateFormat("HH:mm:ss", Locale.ROOT).format(new Date()) + " " + listen;
+        p.edit().putString(KEY_LISTENS, CommandLog.push(p.getString(KEY_LISTENS, ""), line, MAX_LISTENS)).apply();
         CommandLog.logcat("listen " + line);
     }
 

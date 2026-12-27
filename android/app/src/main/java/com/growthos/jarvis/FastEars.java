@@ -241,7 +241,7 @@ final class FastEars {
      * "open YouTube hey Jarvis" is heard whole. Hearing only the wake phrase and then a pause does not end
      * the command: Jarvis keeps listening for the words that follow.
      */
-    static final class Session {
+    static final class Session implements Hearing {
         private final OnlineRecognizer r;
         private final OnlineStream s;
         private boolean closed;
@@ -250,6 +250,8 @@ final class FastEars {
         /** Words of earlier parts that ended while priming (older talk, kept only for the wake check). */
         private String earlier = "";
         private long fed;
+        /** However long the talk (the engine itself ends after 15 s of it): then what was heard is the command. */
+        private static final long LONGEST_MS = 18000;
         /** 80 ms chunks of pause already allowed after a sentence that stops mid-way ("call ..."), and its words. */
         private int danglingChunks;
         private String danglingText = "";
@@ -282,7 +284,7 @@ final class FastEars {
          * Feeds 80 ms of sound from before the wake word. A pause inside it starts a new part, so talk from
          * several seconds earlier ("...and then. Hey Jarvis") is not glued to the command.
          */
-        void prime(short[] pcm) {
+        @Override public void prime(short[] pcm) {
             if (decode(pcm)) { earlier = (earlier + " " + text).trim(); restart(); }
         }
 
@@ -293,7 +295,7 @@ final class FastEars {
          * The same; shortAnswer = Jarvis just asked a yes/no question, so a clear "yes"/"haan"/"vaddu" followed by a short
          * pause ends the listen without waiting the full 0.8 s ({@link ShortAnswer}).
          */
-        boolean feed(short[] pcm, boolean shortAnswer) { return feed(pcm, shortAnswer, true); }
+        @Override public boolean feed(short[] pcm, boolean shortAnswer) { return feed(pcm, shortAnswer, true) || millis() > LONGEST_MS; }
 
         /** commandListen = Jarvis's own command listen (not interrupt listening), where a clear closed command ends early. */
         private boolean feed(short[] pcm, boolean shortAnswer, boolean commandListen) {
@@ -315,14 +317,14 @@ final class FastEars {
         }
 
         /** Words heard so far, lower case. */
-        String text() { return text; }
+        @Override public String text() { return text; }
 
         /** Everything heard, including parts that ended while priming (for confirming a soft wake). */
         String everything() { return (earlier + " " + text).trim(); }
 
         long millis() { return fed * 1000L / SAMPLE_RATE; }
 
-        void close() {
+        @Override public void close() {
             if (closed) return;
             closed = true;
             try { s.release(); } catch (Throwable t) { android.util.Log.w("JarvisFastEars", "stream release failed", t); }

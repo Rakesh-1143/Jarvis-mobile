@@ -7,17 +7,52 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Hearing one command for {@link WakeWordService}: fast on-phone listening (words appear while you speak) with the
- * phone's own recognizer as the fallback, and the short beep that says "I'm listening". Main thread only.
+ * Hearing one command for {@link WakeWordService}: live online listening ({@link LiveEars}) or fast listening on the phone,
+ * both fed by the microphone that is already open, with the phone's own recognizer as the fallback, and the short beep
+ * that says "I'm listening". Main thread only, unless a method says otherwise.
  */
 final class ListenTurns {
     private final WakeWordService s;
 
     ListenTurns(WakeWordService s) { this.s = s; }
 
+    /** How loud the room is and whether someone talks: it hears all sound of the microphone. Audio thread only. */
+    final VoiceLevel level = new VoiceLevel();
+    /** This listen is heard live online; what it is for. Set before the audio thread opens the ears. */
+    private volatile boolean live;
+    private volatile LiveHearing.For what = LiveHearing.For.COMMAND;
+
+    /** True when the next command can be heard live online: never the spoken password, never in a call. */
+    boolean live() {
+        return !s.secretListen && !alwaysFast() && !ListenPolicy.inCall(s.audioMode()) && LiveEars.ready(s);
+    }
+
+    /** The last listen was heard live: the microphone stays open for the next one. */
+    boolean usesLive() { return live; }
+
+    private boolean alwaysFast() { return s.fastOn && WakeWordService.prefs(s).getBoolean(EarsChoice.KEY_ALWAYS_FAST, false); }
+
+    /** "Hey Jarvis" was heard (audio thread): true when the ears that get this microphone's sound can start at once. */
+    boolean wake() {
+        live = live();
+        what = LiveHearing.For.COMMAND;
+        return live || s.fastOn;
+    }
+
+    /** The ears of the listen that starts now, or null when none can start. Audio thread. */
+    Hearing open() {
+        if (live) return LiveEars.open(s, level, what);
+        com.k2fsa.sherpa.onnx.OnlineRecognizer r = FastEars.recognizer(s);
+        return r == null ? null : new FastEars.Session(r);
+    }
+
+    /** A half-confirmed wake was checked with fast listening, which already holds the sentence: true when it may go on with it. */
+    boolean keeps(FastEars.Session checked) { return checked != null && !live; }
+
     void listenFast(java.util.function.Consumer<List<String>> handler, int attempt, boolean quiet) {
         if (TestHooks.answered(s, handler)) return; // phone tests only (null in the app)
-        if (!fastHears()) { // the phone's recognizer understands Indian English far better (EarsChoice)
+        live = live();
+        if (!live && !(s.fastOn && fastHears())) { // the phone's recognizer understands Indian English far better (EarsChoice)
             s.asrWanted = false; // the wake may already have started fast listening
             s.fastHandler = null;
             listenGoogle(handler, attempt, quiet);
@@ -27,8 +62,10 @@ final class ListenTurns {
         s.main.postDelayed(s.watchdog, WakeWordService.RESPONSE_WATCHDOG_MS);
         s.fastHandler = handler; s.fastAttempt = attempt; s.fastQuiet = quiet; s.fastTurn = s.turn;
         // Listening that starts the moment a yes/no question ends is its answer (a later "Hey Jarvis" is a new command).
-        answersQuestion = !quiet && AnswerYesNo.yesNoQuestion(s.lastSpoken) && SystemClock.elapsedRealtime() - s.speech.endedAt < 1000;
+        boolean asked = !quiet && SystemClock.elapsedRealtime() - s.speech.endedAt < 1000;
+        answersQuestion = asked && AnswerYesNo.yesNoQuestion(s.lastSpoken);
         shortAnswer = answersQuestion;
+        what = LiveHearing.For.of(quiet, s.sessionListen, asked ? s.lastSpoken : null);
         WakeWordService.state = "Listening to your command";
         s.updateNotification("Listening…", false);
         VoiceBus.state("Listening");
@@ -42,7 +79,7 @@ final class ListenTurns {
     private long phoneFailedAt;
 
     private boolean fastHears() {
-        return EarsChoice.fast(WakeWordService.prefs(s).getBoolean(EarsChoice.KEY_ALWAYS_FAST, false), ListenPolicy.inCall(s.audioMode()), s.owner != null,
+        return EarsChoice.fast(alwaysFast(), ListenPolicy.inCall(s.audioMode()), s.owner != null,
                 phoneFailure, SystemClock.elapsedRealtime() - phoneFailedAt, GeminiClient.online(s));
     }
 
@@ -87,6 +124,8 @@ final class ListenTurns {
 
     void fastPartial(String words) {
         if (s.fastHandler == null || words.isEmpty()) return;
+        s.main.removeCallbacks(s.watchdog); // still talking: a long message isn't cut off
+        s.main.postDelayed(s.watchdog, WakeWordService.RESPONSE_WATCHDOG_MS);
         s.updateNotification("Heard: " + VoiceUnlockFlow.shown(s, words), false);
         if (!s.secretListen) VoiceBus.partial(words);
     }
@@ -165,6 +204,39 @@ final class ListenTurns {
         r.add(words);
         if (plain != null && !afterQuestion) r.add(plain);
         return r;
+    }
+
+    /**
+     * The command is over (audio thread): its words go to {@link #fastResult}, with the voice ID check when that is on;
+     * or the live service couldn't hear it. sound = the command's own sound, len = how much of it.
+     */
+    void ended(Hearing ears, short[] sound, int len, float backgroundDb) {
+        if (ears.gaveUp()) { LiveHearing l = (LiveHearing) ears; s.main.post(() -> liveFailed(l.why(), l.heardVoice())); return; }
+        final String words = ears.text(), note = ears.note();
+        // Voice ID: was this command the owner's? (NaN = not checked: voice ID off, or too little sound.)
+        SpeakerCheck.Profile p = s.owner;
+        final float need = p == null ? 0f : OwnerVoice.needed(p, sound, len, backgroundDb);
+        final float voice = p == null || words.isEmpty() ? Float.NaN : OwnerVoice.commandScore(s, p, sound, len, need);
+        s.main.post(() -> {
+            if (note != null) SpeechRoute.live(s, words, note);
+            fastResult(words, voice, need);
+        });
+    }
+
+    /**
+     * The live service couldn't hear this command (no connection, the key's free limit): the phone's own ears take over at
+     * once, silently when nothing was said yet. {@link LiveEars} rests meanwhile, so the next commands don't wait for it.
+     */
+    private void liveFailed(LiveHearing.Why why, boolean spoken) {
+        java.util.function.Consumer<List<String>> h = s.fastHandler;
+        s.fastHandler = null;
+        final boolean asked = answersQuestion;
+        s.remember("", "live listening stopped (" + LiveEars.reason(why) + "), the phone's own ears take over");
+        if (h == null || s.mode != WakeWordService.Mode.RESPONDING || s.stopping || s.fastTurn != s.turn) return;
+        final int attempt = s.fastAttempt;
+        final boolean quiet = s.fastQuiet;
+        if (spoken && !quiet) s.say("Sorry Boss, please say that again.", () -> { s.listen(h, attempt, false); answersQuestion = shortAnswer = asked; });
+        else { s.listen(h, attempt, quiet); answersQuestion = shortAnswer = asked; }
     }
 
     /** Fast listening could not run: use the phone's recognizer for this and later commands. */
