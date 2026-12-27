@@ -285,6 +285,9 @@ public class RealAppsOnPhoneTest {
 
         t = say("go back", 8000);
         check("go back (chrome)", t.did.startsWith("done"), t + "; in front: " + front());
+        // The virtual phone's YouTube app passes youtube.com on to Chrome by itself, now and then about ten seconds late:
+        // Chrome then came up over the app that the next test had opened. Once stopped, it can't.
+        if (ytApp) shell("am force-stop com.google.android.youtube");
         home();
         done();
     }
