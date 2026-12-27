@@ -90,7 +90,6 @@ public final class InterpreterActivity extends Activity implements Interpreter.S
 
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         mine = new Half(Interpret.OWNER);
         theirs = new Half(Interpret.OTHER);
         LinearLayout all = new LinearLayout(this);
@@ -165,6 +164,7 @@ public final class InterpreterActivity extends Activity implements Interpreter.S
         String no = Interpreter.problem(this);
         if (no != null) { ended(no); return; }
         paused = false;
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         state(Interpret.State.CONNECTING);
         Interpreter.begin(this, this);
     }
@@ -209,6 +209,7 @@ public final class InterpreterActivity extends Activity implements Interpreter.S
     @Override public void ended(String why) {
         if (why == null) { finish(); return; }
         paused = true;
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); // the phone may go to sleep
         state.setTextColor(WARN);
         state.setText(why + (LiveEars.key(this).isEmpty() ? " Tap to paste a key." : " Tap to go on."));
     }
