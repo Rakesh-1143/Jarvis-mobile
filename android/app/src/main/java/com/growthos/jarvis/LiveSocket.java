@@ -35,7 +35,7 @@ abstract class LiveSocket extends WebSocketListener {
     static void warmUp() { client(); }
 
     private final String setup;
-    private WebSocket socket;
+    private volatile WebSocket socket;
     /** Closed here, or already reported as lost: nothing later counts. */
     private volatile boolean over;
 
@@ -58,7 +58,7 @@ abstract class LiveSocket extends WebSocketListener {
     /** No more is being said for now: the service finishes the words at once. More sound may follow. */
     public void finish() { send("{\"realtimeInput\":{\"audioStreamEnd\":true}}"); }
 
-    final void send(String json) { if (!over && !socket.send(json)) end(LiveHearing.Why.DROPPED); }
+    final void send(String json) { if (!over && !socket.send(json)) end(socket, LiveHearing.Why.DROPPED); }
 
     public long waiting() { return socket.queueSize(); }
 
@@ -67,9 +67,10 @@ abstract class LiveSocket extends WebSocketListener {
         if (socket.queueSize() > 0 || !socket.close(1000, null)) socket.cancel(); // sound that was not sent yet never goes out
     }
 
-    private void end(LiveHearing.Why why) {
+    /** s = this connection: it can fail before {@link #connect} has returned. */
+    private void end(WebSocket s, LiveHearing.Why why) {
         synchronized (this) { if (over) return; over = true; }
-        socket.cancel();
+        s.cancel();
         lost(why);
     }
 
@@ -84,9 +85,9 @@ abstract class LiveSocket extends WebSocketListener {
     /** Google sends its JSON as binary messages. */
     @Override public final void onMessage(WebSocket s, ByteString bytes) { onMessage(s, bytes.utf8()); }
 
-    @Override public final void onClosing(WebSocket s, int code, String reason) { end(why(code, reason)); }
+    @Override public final void onClosing(WebSocket s, int code, String reason) { end(s, why(code, reason)); }
 
-    @Override public final void onFailure(WebSocket s, Throwable t, Response r) { end(r == null ? LiveHearing.Why.NO_CONNECTION : whyHttp(r.code())); }
+    @Override public final void onFailure(WebSocket s, Throwable t, Response r) { end(s, r == null ? LiveHearing.Why.NO_CONNECTION : whyHttp(r.code())); }
 
     /** What a refused connection means. A bad key is told after connecting ({@link #why}), so a plain "no" comes from the network in between (a login page on public Wi-Fi). */
     static LiveHearing.Why whyHttp(int code) { return code == 429 ? LiveHearing.Why.LIMIT : code == 404 ? LiveHearing.Why.NOT_SERVED : LiveHearing.Why.NO_CONNECTION; }

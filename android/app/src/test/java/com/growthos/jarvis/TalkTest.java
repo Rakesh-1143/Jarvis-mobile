@@ -191,7 +191,7 @@ public class TalkTest {
     private final class Phone implements Talk.Host {
         final List<Call> calls = new ArrayList<>();
         final ArrayDeque<Reply> replies = new ArrayDeque<>();
-        final List<String> turns = new ArrayList<>(), said = new ArrayList<>();
+        final List<String> turns = new ArrayList<>(), said = new ArrayList<>(), late = new ArrayList<>();
         final List<LiveHearing.Why> failures = new ArrayList<>();
         int thinking, quiet, retries = 9;
         long after = -1;
@@ -205,6 +205,7 @@ public class TalkTest {
         @Override public void thinking() { thinking++; }
         @Override public void quiet() { quiet++; }
         @Override public void saying(String words, int to) { said.add(words.substring(0, to)); }
+        @Override public void late(String owner) { late.add(owner); }
         @Override public void turn(String owner, String jarvis, long afterMs) { turns.add(owner + " / " + jarvis); after = afterMs; }
         @Override public boolean goOn(long quietMs) { return goOn; }
         Call line() { return calls.get(calls.size() - 1); }
@@ -264,6 +265,7 @@ public class TalkTest {
         assertEquals(1, phone.turns.size());
         assertEquals("Jarvis, what time is it? / " + JARVIS_SAYS, phone.turns.get(0));
         assertTrue("about a second: " + phone.after, phone.after > 500 && phone.after <= 1200);
+        assertEquals("all the owner's words came before the answer", Arrays.asList(), phone.late);
         assertEquals("the words follow the voice to the end", JARVIS_SAYS, phone.said.get(phone.said.size() - 1));
         assertTrue("word by word", phone.said.size() > 40);
         for (int i = 1; i < phone.said.size(); i++) assertTrue(phone.said.get(i).startsWith(phone.said.get(i - 1)));
@@ -525,6 +527,52 @@ public class TalkTest {
         assertNull(talk.job());
         assertEquals("", talk.text());
         assertFalse(talk.gaveUp());
+    }
+
+    /** Google promises no order: the owner's words may come only after the answer has begun. The screen gets them all the same. */
+    @Test public void theOwnersWordsMayComeAfterTheAnswerHasBegun() throws Exception {
+        start();
+        go(5);
+        reply("", JARVIS_SAYS, "speech_amma", "speech_youtube", "speech_torch");
+        say("speech_time", -28);
+        untilJarvisSpeaks();
+        assertEquals("", talk.text());
+        go(5);
+        phone.line().news.add(Talk.News.owner("What time"));
+        go(5);
+        phone.line().news.add(Talk.News.owner(" is it?"));
+        go(5);
+        assertEquals(Arrays.asList("What time", "What time is it?"), phone.late);
+        assertEquals("these are not the next question", "", talk.text());
+        untilQuiet();
+        assertEquals(0, speaker.stops);
+        assertEquals("What time is it? / " + JARVIS_SAYS, phone.turns.get(0));
+        go(5);
+        assertEquals(2, phone.late.size());
+    }
+
+    /** A new connection is told of the talk until now: one long answer doesn't push the rest out. */
+    @Test public void aLongAnswerIsShortInWhatANewConnectionIsTold() throws Exception {
+        start();
+        go(5);
+        reply("Who is Amma?", "Your mother, Boss.", "speech_hello");
+        say("speech_amma", -28);
+        untilJarvisSpeaks();
+        untilQuiet();
+        go(5);
+        StringBuilder story = new StringBuilder("Once upon a time");
+        while (story.length() < 3000) story.append(" and then the king went on");
+        reply("Tell me a story", story.toString(), "speech_amma", "speech_youtube", "speech_torch");
+        say("speech_youtube", -28);
+        untilJarvisSpeaks();
+        untilQuiet();
+        for (int i = 0; i < 110; i++) go(1); // the connection was a good one
+        phone.line().news.add(Talk.News.lost(LiveHearing.Why.DROPPED));
+        go(10);
+        assertEquals(2, phone.calls.size());
+        String told = phone.line().soFar;
+        assertTrue(told, told.startsWith("Owner: Who is Amma?\nJarvis: Your mother, Boss.\nOwner: Tell me a story\nJarvis: Once upon a time and then the king"));
+        assertTrue("it has " + told.length() + " letters", told.length() < 700 && told.endsWith("…"));
     }
 
     @Test public void wordsInPiecesAndWordsSentWhole() {

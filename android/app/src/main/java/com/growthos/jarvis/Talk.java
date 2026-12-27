@@ -83,6 +83,8 @@ final class Talk implements Hearing {
         void quiet();
         /** Jarvis says this; its voice has got to the letter at to. */
         void saying(String words, int to);
+        /** All the owner's words of this question so far, of which some came only after the answer had begun. */
+        void late(String owner);
         /** One question and its answer are over; Jarvis began to speak so long after the owner stopped. */
         void turn(String owner, String jarvis, long afterMs);
         /** Asked about once a second: false ends this listen (a call, a locked phone). quietMs = nobody spoke for so long. */
@@ -108,7 +110,7 @@ final class Talk implements Hearing {
     /** Connections tried in a row; one that lasted this long (8 s) was a good one. */
     static final int TRIES = 3, GOOD = 100;
     /** What a new connection is told of the talk until now, in letters. */
-    static final int SO_FAR = 1500;
+    static final int SO_FAR = 1500, OF_ONE = 500;
     /** 24 kHz, 16 bits. */
     private static final int BYTES_PER_MS = 48;
 
@@ -140,8 +142,8 @@ final class Talk implements Hearing {
     private boolean asking, answered, open, drop;
     /** The owner spoke over Jarvis; "Hey Jarvis" was heard over it; the owner spoke at all since the last answer. */
     private boolean overIt, called, spoke;
-    /** The owner's words, as much of them as the screen shows, Jarvis's words, and the answer that was cut short. */
-    private String owner = "", shown = "", said = "", cut = "";
+    /** The owner's words, as many of them as {@link #text} and {@link Host#late} gave out, Jarvis's words, and the answer that was cut short. */
+    private String owner = "", shown = "", told = "", said = "", cut = "";
     private long received;
     private int toldTo;
     private Job job, owed;
@@ -168,6 +170,7 @@ final class Talk implements Hearing {
         sent = voiced = loud = 0;
         asking = overIt = called = spoke = false;
         owner = shown = said = "";
+        told = "";
         activeAt = now;
         listenFrom = now + TAIL;
         if (line == null && why == null) dial();
@@ -198,7 +201,8 @@ final class Talk implements Hearing {
         else if (state == Now.JARVIS && !open) answerOver();
         else if (state == Now.OWNER) ownerSpeaks(pcm);
         else listen();
-        if (state != Now.JARVIS) shown = plain(owner);
+        if (state != Now.JARVIS) shown = told = plain(owner);
+        else if (!owner.isEmpty() && !plain(owner).equals(told)) host.late(told = plain(owner));
         send();
         return why != null;
     }
@@ -409,7 +413,7 @@ final class Talk implements Hearing {
     }
 
     private void note(String lines) {
-        soFar.add(lines);
+        soFar.add(lines.length() > OF_ONE ? lines.substring(0, OF_ONE) + "…" : lines);
         int n = 0;
         for (int i = soFar.size() - 1; i >= 0; i--) if ((n += soFar.get(i).length()) > SO_FAR) { soFar.subList(0, i + 1).clear(); return; }
     }

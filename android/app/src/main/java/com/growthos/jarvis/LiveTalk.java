@@ -85,6 +85,7 @@ final class LiveTalk implements Talk.Host {
     static void run(WakeWordService s, Talk.Job job) {
         LiveTalk t = current;
         if (t != null) t.saidBefore = s.lastSpoken;
+        s.lastStep = null;
         s.sessionListen = false; // clearly meant for Jarvis, not the TV
         s.softWake = false;
         LiveMode.touch();
@@ -100,15 +101,23 @@ final class LiveTalk implements Talk.Host {
         if (t != null) t.refused = why;
     }
 
-    /** What came of the last job, for the other side: what Jarvis said about it, without codes and numbers that are private. */
+    /** What came of the last job, for the other side. */
     private String outcome() {
-        String no = refused, said = s.lastSpoken;
+        String no = refused;
         refused = null;
-        if (talk.job() == null) return null;
-        if (no != null) return "Not done: " + no;
+        return talk.job() == null ? null : no != null ? "Not done: " + no : told(s.lastStep, s.lastSpoken, saidBefore);
+    }
+
+    /**
+     * What the other side is told about a job that is over, so it can go on from there: what the phone said, without long
+     * numbers. Nothing of what the phone read out from messages, notes, the calendar or the screen. step = the last thing
+     * it did, null when it isn't known. Plain Java, unit-tested.
+     */
+    static String told(VoiceCommand.Type step, String said, String saidBefore) {
         if (said.isEmpty() || said.equals(saidBefore)) return "Done.";
-        said = ScreenControl.maskForAi(said);
-        return "The phone told the owner: " + (said.length() > TOLD ? said.substring(0, TOLD) + "…" : said);
+        if (step == null || step == VoiceCommand.Type.REPEAT || VoiceCommand.isPrivate(step)) return "The phone answered the owner itself. What it said is private.";
+        String masked = ScreenControl.maskForAi(said);
+        return "The phone told the owner: " + (masked.length() > TOLD ? masked.substring(0, TOLD) + "…" : masked);
     }
 
     // ---- For the talk (audio thread) ----
@@ -141,6 +150,8 @@ final class LiveTalk implements Talk.Host {
     @Override public void quiet() { s.main.post(() -> VoiceBus.state("Ready")); }
 
     @Override public void saying(String words, int to) { s.main.post(() -> VoiceBus.saying(words, to)); }
+
+    @Override public void late(String owner) { s.main.post(() -> VoiceBus.late(owner)); }
 
     @Override public void turn(String owner, String jarvis, long afterMs) {
         s.main.post(() -> {

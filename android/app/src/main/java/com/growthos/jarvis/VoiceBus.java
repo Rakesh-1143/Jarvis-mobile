@@ -62,6 +62,8 @@ public final class VoiceBus {
         default void onPartial(String text) { }
         /** Final words of one command. */
         default void onHeard(String text) { }
+        /** In real-time talk: all the words of the question that Jarvis is already answering, when some of them came late. */
+        default void onLate(String text) { }
         /**
          * "Listening" (for one command now), "Ready" (in a conversation: the next command needs no "Hey Jarvis"),
          * "Thinking", "Speaking", "Waiting" (for "Hey Jarvis").
@@ -109,6 +111,7 @@ public final class VoiceBus {
         for (Listener l : listeners) try { l.onPartial(text); } catch (Throwable ex) { ErrorLog.ignored("VoiceBus.dispatch", ex); } }
     static void heard(String text) { for (Listener l : listeners) try { l.onHeard(text); } catch (Throwable ex) { ErrorLog.ignored("VoiceBus.dispatch", ex); } }
     static void saying(String sentence, int saidTo) { for (Listener l : listeners) try { l.onSaying(sentence, saidTo); } catch (Throwable ex) { ErrorLog.ignored("VoiceBus.dispatch", ex); } }
+    static void late(String text) { for (Listener l : listeners) try { l.onLate(text); } catch (Throwable ex) { ErrorLog.ignored("VoiceBus.dispatch", ex); } }
     static void live(boolean on) { for (Listener l : listeners) try { l.onLive(on); } catch (Throwable ex) { ErrorLog.ignored("VoiceBus.dispatch", ex); } }
     static void state(String s) { for (Listener l : listeners) try { l.onState(s); } catch (Throwable ex) { ErrorLog.ignored("VoiceBus.dispatch", ex); } }
 }

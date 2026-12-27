@@ -68,12 +68,13 @@ final class PageVoice implements VoiceBus.Listener {
         showing = able && onScreen;
     }
 
-    /** The page is on screen (again): it gets the words from now on, and learns whether live mode is on. */
+    /** The page is on screen (again): it gets the words from now on, and learns whether real-time talk is going on. */
     void shown() {
         onScreen = true;
         able(able);
         VoiceBus.addListener(this);
-        send(state(LiveMode.isOn() ? "Ready" : "Waiting"));
+        WakeWordService s = WakeWordService.running();
+        send(state(s != null && s.mode == WakeWordService.Mode.RESPONDING ? "Ready" : "Waiting"));
     }
 
     /** The page left the screen. Without the LIVE pill nobody would see that Jarvis still listens, so a talk begun on the page ends then. */
@@ -93,6 +94,9 @@ final class PageVoice implements VoiceBus.Listener {
         words = event("words", "text", own);
         soon();
     }
+
+    /** They go above the answer in the chat. {@link LiveCaption}, with room for one of them, stays with the answer. */
+    @Override public void onLate(String text) { onPartial(text); }
 
     @Override public void onHeard(String text) {
         spoken = true;
@@ -120,7 +124,7 @@ final class PageVoice implements VoiceBus.Listener {
 
     private static JSONObject state(String state) {
         JSONObject o = event("state", "state", state);
-        put(o, "talk", LiveMode.isOn());
+        put(o, "talk", !"Waiting".equals(state) && LiveMode.isOn()); // a call or music may have stopped the talk: tapping the microphone goes on
         return o;
     }
 

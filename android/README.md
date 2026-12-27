@@ -184,7 +184,7 @@ No bundled Porcupine/Vosk/wake-word model was added: shipping one would require 
   phone). **Jobs** (torch, calls, messages, reminders, alarms, "what's on my screen") come back as a `phone_command` and run
   like any command, so everything that asks "yes?" still asks. The model can't touch the phone itself.
   **What is sent:** sound only while somebody talks near the phone, the owner's name, city and remembered facts, and
-  what Jarvis said about a job (long numbers hidden). It has no Google Search (not part of Google's free real-time
+  what Jarvis said about a job (long numbers hidden, and nothing it read out from messages, notes or the screen). It has no Google Search (not part of Google's free real-time
   service), so fresh facts go to the phone as a job. When it can't be used, live mode answers one question after another.
   Switch: Jarvis setup → Real-time voice.
 - **English in Telugu or Hindi letters:** a speech service that takes the owner's English for Telugu writes "టర్న్ ఆన్ ద
