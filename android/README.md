@@ -202,6 +202,11 @@ No bundled Porcupine/Vosk/wake-word model was added: shipping one would require 
   words while they speak, "Thinking…", then what Jarvis says, word by word. It is an accessibility overlay (needs Jarvis
   control, no other permission), touches pass through it, and it never shows on the lock screen, over money apps or in
   a screenshot Jarvis takes. The spoken unlock password is never shown. Switch: Jarvis setup → Real-time voice.
+- **On Jarvis's own page:** the microphone button starts the same real-time talk (`PageVoice`); without a Gemini key the
+  page listens and answers in turns, and shows the words so far. Everything said, "Hey Jarvis" commands included, appears
+  in the chat while it is spoken (`frontend/live-voice.js`), so the live words aren't laid over that page. These
+  bubbles are not saved. A talk begun there ends when the app is left, unless Jarvis control is on and shows the LIVE
+  button. A long written answer is read aloud as soon as the part that is read out has arrived.
 - **"Hey Jarvis" anywhere in a sentence:** the microphone keeps the last ~3 s of sound in memory (never saved,
   thrown away while Jarvis waits). On a wake, its end goes into live or fast listening first, so "open YouTube hey Jarvis" and "hey Jarvis open
   YouTube" both work (when live or fast listening hears the command). The wake phrase is removed from wherever it was said (`WakePhrase`). Words after it win; if

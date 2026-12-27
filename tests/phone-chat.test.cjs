@@ -137,7 +137,7 @@ function thePage() {
   assert.ok(index.indexOf('phone-honesty.js?v=') > 0 && index.indexOf('phone-honesty.js?v=') < index.indexOf('script.js?v='), 'loaded before script.js');
   assert.match(script, /const phoneAsk = window\.KalkiPhone\.asks\(userText, readMemory\(\)\.slice\(0, -1\)\)/);
   assert.match(script, /askGemini\(interaction, phoneAsk \? null :/, 'a claim is never seen while it is being written');
-  assert.match(script, /showMessage\("KALKI", truth \? truth\.text : reply, "ai", true, truth \? "app" : "ai"\)/);
+  assert.match(script, /showMessage\("KALKI", truth \? truth\.text : reply, "ai", true, truth \? "app" : "ai", spoken\)/);
   assert.match(script, /const contents = window\.KalkiPhone\.contents\(readMemory\(\)\)/);
   assert.ok(!/scrollTop\s*=/.test(script), 'the page scrolls, not the chat box: KalkiExtras.showNewest');
 }

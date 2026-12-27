@@ -23,6 +23,8 @@ import org.junit.runner.RunWith;
 
 import java.io.File;
 import java.io.FileOutputStream;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
@@ -146,5 +148,36 @@ public class LiveCaptionOnPhoneTest {
         } finally { LiveCaption.setOn(ctx, true); }
         main(() -> VoiceBus.state("Waiting"));
         assertEquals("nothing is left on the screen", null, LiveCaption.showing());
+    }
+
+    /** Jarvis's own page has the conversation in its chat, so the words aren't laid over it as well. */
+    @Test public void jarvisOwnPageShowsItInTheChat() {
+        List<String> sent = new CopyOnWriteArrayList<>();
+        PageVoice[] page = new PageVoice[1];
+        main(() -> { page[0] = new PageVoice(ctx, sent::add); page[0].shown(); VoiceBus.partial("turn on the"); });
+        try {
+            assertTrue("a page that can't show them", shows("Turn on the", 2000));
+            assertTrue("it knows that live mode is off: " + sent, sent.get(0).contains("\"state\":\"Waiting\"") && sent.get(0).contains("\"talk\":false"));
+            SystemClock.sleep(200);
+            sent.clear();
+            main(() -> {
+                page[0].able(true);
+                for (String words : new String[]{"turn on", "turn on the", "turn on the torch"}) VoiceBus.partial(words);
+                VoiceBus.heard("turn on the torch");
+                VoiceBus.state("Thinking");
+                for (int to = 1; to < 10; to++) VoiceBus.saying("The torch is on, Boss.", to);
+            });
+            assertTrue("the answer: " + sent, until(() -> sent.size() >= 4 && sent.get(sent.size() - 1).contains("\"to\":9"), 2000));
+            StringBuilder types = new StringBuilder();
+            for (String s : sent) types.append(s.replaceAll(".*\"type\":\"(\\w+)\".*", "$1 "));
+            assertEquals("in order, and not one by one", "words heard state saying ", types.toString());
+            assertNull("not twice", LiveCaption.showing());
+        } finally { main(() -> page[0].hidden()); }
+        sent.clear();
+        main(() -> VoiceBus.saying("Your battery is low, Boss.", -1));
+        assertTrue("another app is on the screen", shows("Your battery is low, Boss.", 2000));
+        assertTrue("nothing goes to a page that isn't on the screen: " + sent, sent.isEmpty());
+        main(() -> VoiceBus.state("Waiting"));
+        until(() -> LiveCaption.showing() == null, 4000);
     }
 }

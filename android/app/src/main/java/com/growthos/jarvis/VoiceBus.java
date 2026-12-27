@@ -69,6 +69,8 @@ public final class VoiceBus {
         default void onState(String state) { }
         /** Jarvis is saying this sentence; its voice has got to saidTo in it (-1 when the voice doesn't tell). */
         default void onSaying(String sentence, int saidTo) { }
+        /** Live mode began or ended (main thread). */
+        default void onLive(boolean on) { }
     }
 
     private static final CopyOnWriteArrayList<Handler> handlers = new CopyOnWriteArrayList<>();
@@ -107,5 +109,6 @@ public final class VoiceBus {
         for (Listener l : listeners) try { l.onPartial(text); } catch (Throwable ex) { ErrorLog.ignored("VoiceBus.dispatch", ex); } }
     static void heard(String text) { for (Listener l : listeners) try { l.onHeard(text); } catch (Throwable ex) { ErrorLog.ignored("VoiceBus.dispatch", ex); } }
     static void saying(String sentence, int saidTo) { for (Listener l : listeners) try { l.onSaying(sentence, saidTo); } catch (Throwable ex) { ErrorLog.ignored("VoiceBus.dispatch", ex); } }
+    static void live(boolean on) { for (Listener l : listeners) try { l.onLive(on); } catch (Throwable ex) { ErrorLog.ignored("VoiceBus.dispatch", ex); } }
     static void state(String s) { for (Listener l : listeners) try { l.onState(s); } catch (Throwable ex) { ErrorLog.ignored("VoiceBus.dispatch", ex); } }
 }

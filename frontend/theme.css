@@ -692,6 +692,10 @@ body[data-voice="listening"] .orb-hint, body[data-voice="thinking"] .orb-hint, b
 .msg:not(.user) > strong:first-child::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--grad); }
 .msg.user { border: 0; border-radius: 20px 20px 6px 20px; background: var(--grad); color: #fff; box-shadow: 0 6px 20px rgba(106, 139, 255, .22); }
 .msg.user > strong { display: none; }
+/* The spoken conversation, live (live-voice.js): a caret while words come, and dim what the voice hasn't said yet. */
+.live-ahead { opacity: .5; }
+.msg.live .live-now::after { content: ""; display: inline-block; width: 2px; height: 1em; margin: 0 1px; vertical-align: -2px; border-radius: 1px; background: currentColor; animation: live-caret 1s steps(2, jump-none) infinite; }
+@keyframes live-caret { from { opacity: 1; } to { opacity: 0; } }
 .speak-button { gap: 6px; min-height: 30px; margin-top: 10px; padding: 5px 11px; border: 1px solid var(--line-strong); border-radius: 999px; background: rgba(255,255,255,.04); color: #c6cbe0; font-size: 11.5px; }
 .speak-button:hover, .speak-button[aria-pressed="true"] { border-color: rgba(143,125,255,.5); background: rgba(143,125,255,.12); color: #fff; }
 .desktop-action-card { border-color: rgba(143,125,255,.35); background: var(--surface-2); }
@@ -817,7 +821,7 @@ body[data-voice="listening"] .orb-hint, body[data-voice="thinking"] .orb-hint, b
   .composer-wrap { padding-left: 34px !important; padding-right: 34px !important; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .orb-glow, .orb-core, .orb-ring, #mic-btn, .voice-mode-status.is-active::before { animation: none !important; }
+  .orb-glow, .orb-core, .orb-ring, #mic-btn, .voice-mode-status.is-active::before, .msg.live .live-now::after { animation: none !important; }
 }
 
 /* ===== lite-mode ===== */

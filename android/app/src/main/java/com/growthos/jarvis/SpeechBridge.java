@@ -15,7 +15,7 @@ import java.util.Locale;
 /**
  * Android WebView does not support the Web Speech API (webkitSpeechRecognition),
  * so the in-app mic uses Android's own SpeechRecognizer and sends results to the page
- * as "jarvis-native-speech" events: {type:"start"|"result"|"error"|"end", text, error}.
+ * as "jarvis-native-speech" events: {type:"start"|"partial"|"result"|"error"|"end", text, error}. "partial" has the words so far.
  */
 final class SpeechBridge {
     interface Sink { void send(String json); }
@@ -238,7 +238,9 @@ final class SpeechBridge {
         @Override public void onEndOfSpeech() { }
         @Override public void onPartialResults(Bundle b) {
             ArrayList<String> p = b == null ? null : b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
-            if (p != null && !p.isEmpty() && p.get(0) != null && !p.get(0).trim().isEmpty()) partial = p.get(0).trim();
+            if (p == null || p.isEmpty() || p.get(0) == null || p.get(0).trim().isEmpty() || p.get(0).trim().equals(partial)) return;
+            partial = p.get(0).trim();
+            if (active) emit("partial", partial, null); // the page shows them while the owner speaks
         }
         @Override public void onBufferReceived(byte[] b) { }
         @Override public void onEvent(int t, Bundle b) { }

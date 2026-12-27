@@ -102,7 +102,7 @@ document.addEventListener("DOMContentLoaded", () => {
         saveMemory(memory);
     }
 
-    function showMessage(sender, text, type, save = true, from = type === "ai" ? "app" : undefined) { // from: "ai", "app" or "job" (phone-honesty.js)
+    function showMessage(sender, text, type, save = true, from = type === "ai" ? "app" : undefined, spoken = false) { // from: "ai", "app" or "job" (phone-honesty.js)
         if (!chatBox) return;
 
         const message = document.createElement("div");
@@ -134,7 +134,8 @@ document.addEventListener("DOMContentLoaded", () => {
         document.body.classList.toggle("has-conversation", chatBox.children.length > 0);
         window.KalkiExtras?.showNewest(true);
         if (save) addToMemory(sender, text, type, from);
-        if (save && canSpeak && from !== "job" && (ttsAutoRead?.checked || voiceConversationActive)) speak(text, speakButton);
+        if (spoken) { if (nativeSpeaking) markSpeaking(speakButton); } // its voice began while it was still being written
+        else if (save && canSpeak && from !== "job" && readsAloud()) speak(text, speakButton);
     }
 
     function loadSavedChat() {
@@ -267,6 +268,12 @@ document.addEventListener("DOMContentLoaded", () => {
         if (resumeVoice && voiceConversationActive) scheduleVoiceListening(350);
     }
 
+    const readsAloud = () => Boolean(ttsAutoRead?.checked || voiceConversationActive);
+    function markSpeaking(button) {
+        activeSpeakButton = button;
+        if (button) { button.textContent = "⏹ Stop"; button.setAttribute("aria-pressed", "true"); }
+    }
+
     function speak(text, button = null) {
         if (hasNativeTts()) {
             stopSpeaking(false);
@@ -275,8 +282,7 @@ document.addEventListener("DOMContentLoaded", () => {
             }
             const telugu = /[\u0C00-\u0C7F]/.test(String(text));
             nativeSpeaking = true;
-            activeSpeakButton = button;
-            if (button) { button.textContent = "⏹ Stop"; button.setAttribute("aria-pressed", "true"); }
+            markSpeaking(button);
             window.JarvisNative.speak(String(text), telugu ? "te-IN" : (voiceInputLanguage?.value || "en-IN"));
             return;
         }
@@ -304,11 +310,7 @@ document.addEventListener("DOMContentLoaded", () => {
         }
         utterance.rate = 0.96;
         activeUtterance = utterance;
-        activeSpeakButton = button;
-        if (button) {
-            button.textContent = "⏹ Stop";
-            button.setAttribute("aria-pressed", "true");
-        }
+        markSpeaking(button);
         utterance.onend = () => {
             if (activeUtterance !== utterance) return;
             resetSpeakButton();
@@ -516,7 +518,7 @@ document.addEventListener("DOMContentLoaded", () => {
         sendButton.textContent = "...";
         publishKalkiAssistantState("solving");
 
-        let live = null; // The reply bubble while it streams in; replaced by the finished message.
+        let live = null, spoken = false; // The reply bubble while it streams in; replaced by the finished message.
         try {
             const interaction = analyzeInteraction(userText);
             if (interaction?.clarification?.question) { showMessage("KALKI", interaction.clarification.question, "ai"); return; }
@@ -524,10 +526,12 @@ document.addEventListener("DOMContentLoaded", () => {
             const reply = await askGemini(interaction, phoneAsk ? null : (text) => {
                 if (!live && chatBox) { live = chatBox.appendChild(document.createElement("div")); live.className = "msg"; live.setAttribute("aria-busy", "true"); }
                 if (live) { live.textContent = `KALKI: ${text}`; window.KalkiExtras?.showNewest(); }
+                // The app reads the start of a long answer aloud (SayClean.forScreenReply): once that is here, don't wait for the rest.
+                if (!spoken && text.length > 450 && hasNativeTts() && readsAloud()) { spoken = true; speak(text); }
             }, window.KalkiGemini.wantsLong(userText) || conversationPreferences().style === "detailed");
             live?.remove();
             const truth = window.KalkiPhone.honest(phoneAsk, reply);
-            showMessage("KALKI", truth ? truth.text : reply, "ai", true, truth ? "app" : "ai");
+            showMessage("KALKI", truth ? truth.text : reply, "ai", true, truth ? "app" : "ai", spoken);
             if (truth?.doIt) window.KalkiExtras?.addAction("Do it on my phone", () => showMessage("KALKI", window.KalkiPhone.run(window.JarvisNative, truth.doIt) || "I couldn't start that on your phone.", "ai"));
         } catch (error) {
             live?.remove();
@@ -559,11 +563,12 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
 
-    function setVoiceModeStatus(message, active = voiceConversationActive) {
+    // now: what the app's real-time talk is doing (live-voice.js); without it, this page's own voice chat.
+    function setVoiceModeStatus(message, active = voiceConversationActive, now = null) {
         const voiceState = {
             active: Boolean(active),
-            listening: Boolean(active && isListening && !voiceTurnPending),
-            processing: Boolean(active && voiceTurnPending),
+            listening: now === null ? Boolean(active && isListening && !voiceTurnPending) : now === "listening",
+            processing: now === null ? Boolean(active && voiceTurnPending) : now === "thinking",
             status: String(message || "")
         };
         window.kalkiVoiceState = voiceState;
@@ -640,37 +645,18 @@ document.addEventListener("DOMContentLoaded", () => {
         if (recognition && recognitionMayBeActive) {
             try { recognition.stop(); } catch (_) { /* Already stopped by the browser. */ }
         }
+        window.KalkiLiveVoice?.clear();
         if (!keepSpeech) stopSpeaking(false);
         setVoiceModeStatus(statusMessage, false);
     }
 
     function toggleVoice() {
         if (voiceConversationActive) stopVoiceConversation();
-        else startVoiceConversation();
-    }
-
-    // Android app: WebView has no working Web Speech API, so use the native
-    // Android recognizer through the JarvisNative bridge with the same interface.
-    function createNativeRecognition() {
-        const bridge = window.JarvisNative;
-        if (!bridge || typeof bridge.startListening !== "function") return null;
-        try { if (typeof bridge.speechAvailable === "function" && !bridge.speechAvailable()) return null; } catch (_) { return null; }
-        const rec = { lang: "en-IN", continuous: false, interimResults: false, onstart: null, onresult: null, onerror: null, onend: null,
-            start() { bridge.startListening(this.lang || "en-IN"); },
-            stop() { bridge.stopListening(); } };
-        window.addEventListener("jarvis-native-speech", (event) => {
-            let data = {};
-            try { data = JSON.parse(event.detail || "{}"); } catch (_) { return; }
-            if (data.type === "start") rec.onstart?.();
-            else if (data.type === "result") rec.onresult?.({ results: [Object.assign([{ transcript: data.text || "" }], { isFinal: true })] });
-            else if (data.type === "error") rec.onerror?.({ error: data.error || "unknown" });
-            else if (data.type === "end") rec.onend?.();
-        });
-        return rec;
+        else if (!window.KalkiLiveVoice?.toggle()) startVoiceConversation(); // the app's real-time talk, when it can
     }
 
     function setupVoice() {
-        const NativeRecognition = createNativeRecognition();
+        const NativeRecognition = window.KalkiLiveVoice?.recognition(); // the app's microphone: null in a browser
         const SpeechRecognition = NativeRecognition ? function () { return NativeRecognition; } : (window.SpeechRecognition || window.webkitSpeechRecognition);
         if (!SpeechRecognition) {
             setVoiceModeStatus("Voice chat needs a browser with speech recognition, such as Chrome or Edge.", false);
@@ -680,7 +666,7 @@ document.addEventListener("DOMContentLoaded", () => {
         recognition = new SpeechRecognition();
         recognition.lang = voiceInputLanguage?.value || "en-IN";
         recognition.continuous = false;
-        recognition.interimResults = false;
+        recognition.interimResults = true;
 
         recognition.onstart = () => {
             recognitionStarting = false;
@@ -693,11 +679,12 @@ document.addEventListener("DOMContentLoaded", () => {
         };
 
         recognition.onresult = (event) => {
-            const text = Array.from(event.results || [])
-                .filter((result) => result.isFinal)
-                .map((result) => result[0]?.transcript || "")
-                .join(" ").trim();
-            if (!text || !messageInput || !voiceConversationActive) return;
+            const results = Array.from(event.results || []);
+            const wordsOf = (some) => some.map((result) => result[0]?.transcript || "").join(" ").trim();
+            const text = wordsOf(results.filter((result) => result.isFinal));
+            if (!voiceConversationActive || !messageInput || voiceTurnPending) return;
+            if (!text) { window.KalkiLiveVoice?.words(wordsOf(results)); return; } // still talking: the words so far
+            window.KalkiLiveVoice?.clear(); // sendMessage shows them for good
             messageInput.value = text;
             voiceTurnPending = true; voiceNetErrors = 0;
             setVoiceModeStatus("Heard you. KALKI is thinking…", true);
@@ -910,6 +897,7 @@ document.addEventListener("DOMContentLoaded", () => {
     installAndroidSharePreview();
     initializeVoiceControls();
     setupVoice();
+    window.KalkiLiveVoice?.connect({ status: setVoiceModeStatus, hush: () => stopSpeaking(false) });
     loadSavedChat();
     // Website reminders that came due while the page was closed are shown once, then removed (frontend/automation.js).
     (window.kalkiAutomation?.takeMissed?.() || []).forEach((r) => showMessage("KALKI", `⏰ Missed reminder: ${r.text} (was due ${new Date(r.at).toLocaleString([], { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })})`, "ai"));

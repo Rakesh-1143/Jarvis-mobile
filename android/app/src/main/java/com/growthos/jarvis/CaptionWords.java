@@ -33,11 +33,17 @@ final class CaptionWords {
         over = true;
     }
 
+    /** What a screen may show of the owner's words: without "Hey Jarvis". Null for the spoken password (VoiceUnlockFlow.shown). */
+    static String shown(String heard) {
+        String own = WakePhrase.command(heard);
+        own = (own == null ? heard == null ? "" : heard : own).trim();
+        return own.startsWith("(password") ? null : own;
+    }
+
     /** The owner's words so far, or all of them. */
     void heard(String text) {
-        String own = WakePhrase.command(text);
-        own = (own == null ? text == null ? "" : text : own).trim();
-        if (own.startsWith("(password")) { who = Who.NOBODY; words = ""; return; } // VoiceUnlockFlow.shown
+        String own = shown(text);
+        if (own == null) { who = Who.NOBODY; words = ""; return; }
         if (own.isEmpty()) return;
         set(Who.OWNER);
         words = own;

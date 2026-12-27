@@ -56,7 +56,7 @@ final class LiveMode {
         boolean was = on;
         on = want;
         lastAt = SystemClock.elapsedRealtime();
-        if (was != want) ScreenInk.live(want);
+        if (was != want) { ScreenInk.live(want); handler().post(() -> VoiceBus.live(want)); }
         if (!want) LiveTalk.stop();
         if (was && !want) handler().post(() -> { // stopping live mode also stops listening without the wake word
             WakeWordService w = WakeWordService.running();
