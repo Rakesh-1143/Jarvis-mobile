@@ -53,12 +53,17 @@ final class LiveTalk implements Talk.Host {
     /** True when the next listen of live mode can be real-time talk. */
     static boolean ready(Context c) { return LiveMode.isOn() && usable(c) && GeminiClient.online(c); }
 
-    /** Live mode began: connects in the background while Jarvis still says so. True when it will be real-time talk. */
-    static boolean start(WakeWordService s) {
-        if (!ready(s)) return false;
+    /** Live mode began: connects in the background while Jarvis still says so. What he says. */
+    static String start(WakeWordService s) {
+        if (!ready(s)) return "Live mode on, Boss. Ask me anything about your screen. " + (needsKey(s) ? KEY_HINT : "Say stop live mode, or tap the live button, to end it.");
         Speed.AI.execute(() -> { synchronized (LiveTalk.class) { if (current == null && LiveMode.isOn()) current = make(s, s.ears.level); } });
-        return true;
+        return "Live mode on, Boss. Just talk to me.";
     }
+
+    static final String KEY_HINT = "With a free Gemini key I can also talk with you in real time and translate live. Add it in Jarvis setup under AI service and key.";
+
+    /** Only a Gemini key is missing for it: the owner uses another AI, or none yet. */
+    static boolean needsKey(Context c) { return on(c) && !LiveEars.phoneOnly(c) && LiveEars.key(c).isEmpty(); }
 
     /** The talk goes on, or begins; null when Android has no speaker for it now. Audio thread. */
     static synchronized Hearing open(WakeWordService s, VoiceLevel level) {
@@ -91,7 +96,7 @@ final class LiveTalk implements Talk.Host {
     static String status(Context c) {
         if (!on(c)) return "Off · live mode answers one question after another, with the phone's voice";
         if (LiveEars.phoneOnly(c)) return "Not used, as fast listening hears everything on the phone";
-        if (LiveEars.key(c).isEmpty()) return "Needs a Gemini key (free, under \"AI key\")";
+        if (LiveEars.key(c).isEmpty()) return "Needs a Gemini key (free, under \"AI service and key\")";
         LiveHearing.Why why = rest.resting(LiveEars.print(c), SystemClock.elapsedRealtime());
         return why == null ? "On · in live mode Jarvis answers by voice within about a second, and you can talk over it"
                 : "Resting: " + LiveEars.reason(why) + ". Until then live mode answers one question after another";

@@ -37,7 +37,7 @@ final class SpokenHelpJobs {
         }
         if (!SpokenHelp.fixMode(target, heard)) {
             s.remember(heard, "setup check: " + (SetupHealth.steps(items).isEmpty() ? "all ready" : SetupHealth.steps(items).size() + " missing"));
-            s.say(SetupHealth.spokenCheck(items), s::endInteraction);
+            s.say(SetupHealth.spokenCheck(items) + (SetupHealth.sectionToOpen(items).isEmpty() && LiveTalk.needsKey(s) ? " " + LiveTalk.KEY_HINT : ""), s::endInteraction);
             return;
         }
         List<Readiness.Item> todo = SetupHealth.spokenOrder(items);

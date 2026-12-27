@@ -50,7 +50,7 @@ final class Conversation {
             s.remember(text, live ? "live mode on" : "live mode off");
             if (live) {
                 s.session.start(SystemClock.elapsedRealtime());
-                s.say(LiveTalk.start(s) ? "Live mode on, Boss. Just talk to me." : "Live mode on, Boss. Ask me anything about your screen. Say stop live mode, or tap the live button, to end it.", () -> s.followUp(s.launcherApps()));
+                s.say(LiveTalk.start(s), () -> s.followUp(s.launcherApps()));
             } else s.say("Live mode off, Boss.", s::endInteraction);
             return;
         }

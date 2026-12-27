@@ -105,7 +105,7 @@ final class LiveEars {
     static String status(Context c) {
         if (!on(c)) return "Off";
         if (phoneOnly(c)) return "Not used, as fast listening hears everything on the phone";
-        if (key(c).isEmpty()) return "Needs a Gemini key (free, under \"AI key\")";
+        if (key(c).isEmpty()) return "Needs a Gemini key (free, under \"AI service and key\")";
         LiveHearing.Why why = rest.resting(print, SystemClock.elapsedRealtime());
         return why == null ? "On" + (GeminiClient.online(c) ? "" : " · no internet now, so your phone's own speech engine hears you") : "Resting: " + reason(why) + ". Until then your phone's own speech engine hears you";
     }
