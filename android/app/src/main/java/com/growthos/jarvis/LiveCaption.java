@@ -98,7 +98,7 @@ final class LiveCaption implements VoiceBus.Listener {
         WhatsAppSender s = WhatsAppSender.service();
         WakeWordService w = WakeWordService.running();
         main.removeCallbacks(leave);
-        if (s == null || w == null || now.who() == CaptionWords.Who.NOBODY || !on(w) || w.phoneLocked() || PageVoice.showing() || SystemClock.elapsedRealtime() < notBefore) { hide(); return; }
+        if (s == null || w == null || now.who() == CaptionWords.Who.NOBODY || !on(w) || w.phoneLocked() || PageVoice.showing() || Eyes.open() || SystemClock.elapsedRealtime() < notBefore) { hide(); return; }
         if (SystemClock.elapsedRealtime() - lookedAt > LOOK_MS) {
             look(s);
             if (box == null) return; // the look draws it

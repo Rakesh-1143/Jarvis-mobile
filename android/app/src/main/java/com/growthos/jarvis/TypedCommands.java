@@ -59,6 +59,8 @@ final class TypedCommands {
         if (agent != null) return handled(agent);
         AgentExtras.Result extra = AgentExtras.typed(c, text); // "what did you do last time", "dry run ...", "run the last job again"
         if (extra != null) return handled(extra.goal == null ? extra.say : AgentTyped.startJob(extra.goal, extra.dry));
+        String live = live(c, text, starter);
+        if (live != null) return live;
         VoiceCommand cmd = allowed(text);
         if (cmd == null) return notHandled();
         // A page calling again and again (a loop, a bad script) gets one phone action a second at most.
@@ -94,6 +96,18 @@ final class TypedCommands {
             ErrorLog.ignored("TypedCommands.run", e);
             return notHandled();
         }
+    }
+
+    /** "open your eyes", "translate live between Telugu and Hindi": opens the screen for it, as when it is spoken. Null for other words. */
+    private static String live(Context c, String text, Consumer<Intent> starter) {
+        boolean eyes = Boolean.TRUE.equals(Eyes.command(text, false, false));
+        if (!eyes && InterpretWords.start(text, "en", "hi") == null) return null;
+        String no = eyes ? Eyes.problem(c) : Interpreter.problem(c);
+        if (no != null) return handled(no);
+        String[] two = eyes ? null : InterpretWords.start(text, Interpreter.owner(c), Interpreter.other(c));
+        if (two != null) Interpreter.languages(c, two[0], two[1]);
+        starter.accept(new Intent(c, eyes ? EyesActivity.class : InterpreterActivity.class));
+        return handled(eyes ? "Show me, Boss." : "Okay Boss. Just talk, I'll translate.");
     }
 
     /** "play believer on youtube": the results in the YouTube app, and the first video when Jarvis control can tap it. */

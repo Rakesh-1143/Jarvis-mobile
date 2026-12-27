@@ -307,7 +307,11 @@ public final class AssistantSetupActivity extends Activity {
         boolean talks = LiveTalk.on(this), talk = LiveTalk.usable(this);
         row("Real-time talk (live mode)", LiveTalk.status(this), talks ? (Boolean) talk : null);
         button(talks ? "Turn off real-time talk" : "Turn on real-time talk", v -> { LiveTalk.setOn(this, !talks); render(); });
-        note("Say \"start live mode\", then just talk, as on a phone call. Jarvis still asks before it sends or calls. While live mode is on, Google hears whoever talks near the phone and gets what you asked Jarvis to remember, with your Gemini key. \"Stop live mode\" or 90 quiet seconds end it.");
+        note("Say \"start live mode\", then just talk, as on a phone call. Jarvis still asks before it sends or calls. While live mode is on, Google hears whoever talks near the phone and gets what you asked Jarvis to remember, and a picture of the screen when you ask about it, with your Gemini key. \"Stop live mode\" or 90 quiet seconds end it.");
+        String blind = Eyes.problem(this);
+        row("Jarvis's eyes (camera)", blind == null ? "Ready · point the camera at anything and talk with Jarvis about it" : blind, blind == null);
+        button("Open Jarvis's eyes", v -> startActivity(new Intent(this, EyesActivity.class)));
+        note("Say \"open your eyes\" or \"look at this\", then ask: \"What is this?\", \"Read this for me\", \"How do I use it?\" While its screen is open, the AI gets a picture about once a second while you speak. No picture is saved. Say \"close your eyes\" or close it to end.");
         String noTranslation = Interpreter.problem(this);
         row("Live translator", noTranslation == null ? "Ready · you and someone else talk, each in your own language, and each reads and hears the other" : noTranslation, noTranslation == null);
         button("Open the live translator", v -> startActivity(new Intent(this, InterpreterActivity.class)));
@@ -517,7 +521,7 @@ public final class AssistantSetupActivity extends Activity {
         AiProvider.Choice aiChoice = ai ? AiProvider.current(this) : null;
         row("Your AI", ai
                 ? aiChoice.provider.title + " · model " + (aiChoice.provider == AiProvider.GEMINI && aiChoice.model.equals(aiChoice.provider.defaultModel()) ? "automatic (newest Flash first)" : aiChoice.model)
-                        + " · key saved encrypted on this phone; only your words" + (aiChoice.provider == AiProvider.GEMINI && (LiveEars.on(this) || LiveTalk.on(this)) ? ", your voice while you give a command or talk in live mode" : "") + " (and a screenshot for screen jobs) go to " + AiProvider.keyHosts(aiChoice.provider, AiProvider.host(aiChoice))
+                        + " · key saved encrypted on this phone; only your words" + (aiChoice.provider == AiProvider.GEMINI && (LiveEars.on(this) || LiveTalk.on(this)) ? ", your voice while you give a command or talk in live mode" : "") + " (and a screenshot for screen jobs, and what you show Jarvis's eyes) go to " + AiProvider.keyHosts(aiChoice.provider, AiProvider.host(aiChoice))
                 : "No key yet · add one so Jarvis can answer any question. Google Gemini's key is free.", ai);
         if (ai) row(AiVoice.label(aiChoice.provider), AiVoice.savedLine(this, aiChoice.provider), true);
         int others = ai ? AiSetupDialogs.otherSaved(this, aiChoice.provider).size() : 0;

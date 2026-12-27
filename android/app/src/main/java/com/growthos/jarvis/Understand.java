@@ -106,13 +106,13 @@ final class Understand {
     }
 
     /**
-     * "run the last job again", "show my job history", "start agent mode", "start live mode": screen-agent words (handled
-     * by the agent when Jarvis control is on, live mode before any parsing) must never open or close an app called "the
-     * last job again" or "live mode", or forget a memory.
+     * "run the last job again", "show my job history", "start agent mode", "start live mode", "open your eyes": screen-agent
+     * words (handled by the agent when Jarvis control is on, live mode and the eyes before any parsing) must never open or
+     * close an app called "the last job again" or "your eyes", or forget a memory.
      */
     private static boolean agentWords(VoiceCommand c, String t) {
         if (c.type != VoiceCommand.Type.OPEN_APP && c.type != VoiceCommand.Type.FORGET && c.type != VoiceCommand.Type.CLOSE_APP) return false;
-        return AgentExtras.parse(t) != null || AgentRules.startsMode(t) || LiveMode.command(t) != null; // "start live mode", "live mode band karo"
+        return AgentExtras.parse(t) != null || AgentRules.startsMode(t) || LiveMode.command(t) != null || Eyes.command(t, false, false) != null; // "start live mode", "live mode band karo"
     }
 
     private static final Pattern CALL_TAIL = Pattern.compile("^(.+?)\\s+(?:again|back|once more|one more time|now|right now|immediately|quickly|urgently)$");

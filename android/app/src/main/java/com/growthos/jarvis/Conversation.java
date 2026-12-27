@@ -57,6 +57,7 @@ final class Conversation {
         String[] two = InterpretWords.start(text, Interpreter.owner(s), Interpreter.other(s));
         if (two != null) { Interpreter.ask(s, text, two); return; }
         if (InterpretWords.stop(text)) { s.remember(text, "the live translator is off already"); s.say("I'm not translating now, Boss.", s::endInteraction); return; }
+        if (Eyes.handle(s, text)) return; // "open your eyes", "look at this", "close your eyes"
         if (LiveMode.isOn() && !text.isEmpty()) LiveMode.touch();
         // A command restarts the 10 minutes; in conversation mode only once it is known not to be background talk.
         if (!text.isEmpty() && !s.sessionListen) s.session.touch(SystemClock.elapsedRealtime());
@@ -157,6 +158,7 @@ final class Conversation {
         if (meant && (c.type == VoiceCommand.Type.REPLY || c.type == VoiceCommand.Type.UNKNOWN && text.length() < 40) && Contacts.allowed(s)) c = Reword13.replyTo(text, c, this::isContact);
         // Live mode: a question that is no command is answered with the screen in view (text, and a screenshot if allowed).
         // In real-time talk a question about the screen comes as one (LiveTalk.run); other words are a job for the phone.
+        if (meant && Eyes.asked(c, text)) { Eyes.answer(s, text); return; }
         if (meant && !LiveTalk.running() && LiveMode.asksScreen(LiveMode.isOn(), c.type == VoiceCommand.Type.UNKNOWN, text)) c = new VoiceCommand(VoiceCommand.Type.SCREEN_LOOK, text);
         // "send good morning to amma every 2 days at 7", "roju 9 ki amma ki call chey": not possible, so never done once or now instead.
         final String cant = meant ? SetTimes.cant(text, c) : null;

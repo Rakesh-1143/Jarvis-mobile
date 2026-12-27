@@ -31,15 +31,9 @@ run_tests() { # class
   grep -o "jarvis-perf=[a-z_]*=[0-9-]*" "$OUT/$1.txt" | sed 's/jarvis-perf=//' >> "$OUT/numbers.txt" || true
 }
 
-screens() { # pictures of the AI key boxes and the code screen, kept in $OUT/look
-  run_tests ScreensLookOnPhoneTest
-  adb exec-out run-as $PKG tar cf - -C files look | tar xf - -C "$OUT" || fail "no pictures of the screens"
-  adb shell run-as $PKG rm -rf files/look
-}
-
-caption() { # the live words over an app, with pictures in $OUT/look
-  run_tests LiveCaptionOnPhoneTest
-  adb exec-out run-as $PKG tar cf - -C files look | tar xf - -C "$OUT" || fail "no pictures of the live words"
+run_with_pictures() { # class: a test that also takes pictures of the screen, kept in $OUT/look
+  run_tests "$1"
+  adb exec-out run-as $PKG tar cf - -C files look | tar xf - -C "$OUT" || fail "$1 left no pictures"
   adb shell run-as $PKG rm -rf files/look
 }
 
@@ -52,7 +46,7 @@ online_answers() { # waits for slow and silent web services on purpose, about 12
 
 if [ -n "${ONLY:-}" ]; then # started by hand for a few classes
   for c in $ONLY; do
-    case "$c" in ScreensLookOnPhoneTest) screens ;; LiveCaptionOnPhoneTest) caption ;; *) run_tests "$c" ;; esac
+    case "$c" in ScreensLookOnPhoneTest|LiveCaptionOnPhoneTest|EyesOnPhoneTest|InterpreterOnPhoneTest) run_with_pictures "$c" ;; *) run_tests "$c" ;; esac
   done
   exit $FAIL
 fi
@@ -144,7 +138,7 @@ grep -oE "jarvis-e2e=(PASS|FAIL|SKIP) .*" "$OUT/SpokenCommandsOnPhoneTest.txt" |
 adb shell input keyevent KEYCODE_HOME
 
 echo "== The live words over an app: listening, the owner's words, thinking, what Jarvis says; not in Jarvis's screenshots =="
-caption
+run_with_pictures LiveCaptionOnPhoneTest
 adb shell input keyevent KEYCODE_HOME
 
 echo "== More real apps by voice: Chrome, Phone, Contacts, Messages, dark mode, Bluetooth, brightness, volume, ringer, torch =="
@@ -203,7 +197,7 @@ grep -oE "jarvis-e2e=(PASS|FAIL|SKIP) .*" "$OUT/CodeByVoiceOnPhoneTest.txt" | se
 adb shell input keyevent KEYCODE_HOME
 
 echo "== How the AI key boxes and the code screen look, with normal, large and the largest text (made-up keys) =="
-screens
+run_with_pictures ScreensLookOnPhoneTest
 adb shell input keyevent KEYCODE_HOME
 
 echo "== How soon Jarvis answers after the last spoken word (a pretend recognizer gives the words) =="
@@ -217,6 +211,14 @@ adb shell input keyevent KEYCODE_HOME
 
 echo "== Jarvis's voice in real-time talk: starts soon, says it all, stops at once =="
 run_tests TalkVoiceOnPhoneTest
+
+echo "== Jarvis's eyes: what the phone's camera sees, a question about it (made-up AI), and the camera is free again =="
+run_with_pictures EyesOnPhoneTest
+adb shell input keyevent KEYCODE_HOME
+
+echo "== The live translator's screen: two people, two languages, the microphone given back =="
+run_with_pictures InterpreterOnPhoneTest
+adb shell input keyevent KEYCODE_HOME
 
 echo "== \"Hey Jarvis\" on real sound: synthetic clips, clean and with noise at 20/10/5 dB, and noise or speech without the name =="
 run_tests WakeWordOnAudioTest

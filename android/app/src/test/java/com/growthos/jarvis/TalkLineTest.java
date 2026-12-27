@@ -85,7 +85,8 @@ public class TalkLineTest {
         JSONObject setup = next().getJSONObject("setup");
         assertFalse(setup.getJSONObject("generationConfig").has("speechConfig"));
         assertFalse(setup.toString().contains("behavior"));
-        l.done(new Talk.Job("7", false, "torch on"), "Done.");
+        assertFalse(setup.has("contextWindowCompression"));
+        l.done(new Talk.Job("7", false, "torch on"), "Done.", false);
         assertFalse(next().toString().contains("scheduling"));
         l.close();
     }
@@ -132,7 +133,7 @@ public class TalkLineTest {
         assertTrue(job.screen);
         assertEquals("what is this", job.words);
         assertEquals("no words: Talk refuses it", "", wait(l).job.words);
-        l.done(job, "The phone told the owner: \"a \u0C2A\"");
+        l.done(job, "The phone told the owner: \"a \u0C2A\"", false);
         JSONObject f = next().getJSONObject("toolResponse").getJSONArray("functionResponses").getJSONObject(0);
         assertEquals("f2", f.getString("id"));
         assertEquals("look_at_screen", f.getString("name"));
@@ -144,6 +145,26 @@ public class TalkLineTest {
         assertEquals(Talk.News.Kind.LOST, n.kind);
         assertEquals(LiveHearing.Why.LIMIT, n.why);
         assertNull(l.next());
+    }
+
+    @Test public void whatTheOwnerShowsGoesAsAPictureAndTheTalkAnswersAboutIt() throws Exception {
+        TalkLine l = new TalkLine("k", RULES, false);
+        JSONObject setup = next().getJSONObject("setup");
+        assertTrue("with pictures Google ends a talk after two minutes without this", setup.getJSONObject("contextWindowCompression").has("slidingWindow"));
+        WebSocket s = open.poll(5, TimeUnit.SECONDS);
+        s.send("{\"setupComplete\":{}}");
+        assertEquals(Talk.News.Kind.READY, wait(l).kind);
+        byte[] jpeg = {(byte) 0xff, (byte) 0xd8, 1, 2, 3};
+        l.picture(jpeg);
+        JSONObject in = next().getJSONObject("realtimeInput");
+        assertFalse(in.has("audio"));
+        assertEquals("image/jpeg", in.getJSONObject("video").getString("mimeType"));
+        assertArrayEquals(jpeg, Base64.getDecoder().decode(in.getJSONObject("video").getString("data")));
+        l.done(new Talk.Job("s1", true, "what is this"), "The picture is their screen now.", true);
+        JSONObject f = next().getJSONObject("toolResponse").getJSONArray("functionResponses").getJSONObject(0);
+        assertEquals("answer now, about the picture", "INTERRUPT", f.getString("scheduling"));
+        assertFalse("beside the result, not in it", f.getJSONObject("response").has("scheduling"));
+        l.close();
     }
 
     @Test public void withoutFactsOrACityNothingIsSaidAboutThem() {

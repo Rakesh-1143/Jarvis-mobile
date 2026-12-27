@@ -109,6 +109,8 @@ public final class WakeWordService extends Service {
     volatile boolean noisyOn;
     /** The audio thread should start a fast listening session now. */
     volatile boolean asrWanted;
+    /** Goes up when the listening that runs now must end, also when the next one is wanted before the audio thread has looked. */
+    volatile int listenNo;
     /** The phone's (Google) recognizer needs the microphone: the audio thread lets go of it. */
     volatile boolean micForRecognizer;
     java.util.function.Consumer<List<String>> fastHandler;
@@ -358,7 +360,7 @@ public final class WakeWordService extends Service {
         } catch (SecurityException e) { fail("Microphone permission is missing"); return; }
         if (rec.getState() != AudioRecord.STATE_INITIALIZED) { rec.release(); retryLater("Microphone is busy. Trying again."); return; }
         AudioFilters filters = new AudioFilters(rec.getAudioSessionId());
-        Hearing asr = null;
+        Hearing asr = null; int asrNo = 0;
         SoftWakeCheck soft = new SoftWakeCheck();
         String lastPartial = "";
         // The command's own sound, for the voice ID check (only while voice ID is on). At most 10 s.
@@ -406,7 +408,7 @@ public final class WakeWordService extends Service {
                 filters.set(ListenPolicy.filters(mode == Mode.RESPONDING, musicOn, audioMode, noisyOn));
                 // ----- live or fast listening: words appear while you speak; ends after a short pause -----
                 if (asr == null && asrWanted && !stopping && mode == Mode.RESPONDING) {
-                    asr = ears.open();
+                    asrNo = listenNo; asr = ears.open();
                     if (asr == null) { asrWanted = false; main.post(ears::fastFailed); continue; }
                     lastPartial = "";
                     cmdLen = 0;
@@ -424,10 +426,10 @@ public final class WakeWordService extends Service {
                     if (owner != null && cmdLen + chunk.length <= cmd.length) { System.arraycopy(chunk, 0, cmd, cmdLen, chunk.length); cmdLen += chunk.length; }
                     String words = asr.text();
                     if (!words.equals(lastPartial)) { lastPartial = words; final String w = words; main.post(() -> ears.fastPartial(w)); }
-                    boolean cancelled = !asrWanted || stopping || mode != Mode.RESPONDING;
+                    boolean old = asrNo != listenNo, cancelled = old || !asrWanted || stopping || mode != Mode.RESPONDING;
                     if (end || cancelled) {
                         asr.close();
-                        asrWanted = false;
+                        if (!old) asrWanted = false;
                         preroll.clear(); // that sound was used; never prime a later command with it
                         engine.reset(); // forget the old "Hey Jarvis" so it doesn't fire again
                         gate.quietFrom(SystemClock.elapsedRealtime());
@@ -487,7 +489,7 @@ public final class WakeWordService extends Service {
                     // Compare-and-set: the main thread may pause or stop Jarvis at this same moment, and that must win.
                     if (MODE.compareAndSet(this, Mode.WAITING, Mode.RESPONDING)) {
                         final boolean atOnce = ears.wake();
-                        if (ears.keeps(confirmed)) { asr = confirmed; lastPartial = ""; preroll.clear(); asrWanted = true; } // already holds the sentence
+                        if (ears.keeps(confirmed)) { asr = confirmed; asrNo = listenNo; lastPartial = ""; preroll.clear(); asrWanted = true; } // already holds the sentence
                         else if (atOnce) { asrWanted = true; primeWithPreroll = true; } // hear the command at once, with the words just before
                         final boolean unsure = confirmed != null; // only half-confirmed: the speech engine heard something like the name
                         main.post(() -> { if (mode == Mode.RESPONDING && !stopping) onWake(s, unsure); });

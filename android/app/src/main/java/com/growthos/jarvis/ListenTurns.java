@@ -249,7 +249,7 @@ final class ListenTurns {
             // Voice ID: anyone may talk in live mode, but only the owner's voice gives the phone a job. "Stop Jarvis" is always fine.
             if (!Float.isNaN(voice) && !SpeakerCheck.commandOk(voice, need, false) && !VoiceCommand.endsWithStop(job.words)) {
                 s.remember(job.words, String.format(java.util.Locale.US, "not done in live mode: not the owner's voice (match %.2f, needs %.2f)", voice, need));
-                LiveTalk.refuse("that wasn't the owner's voice, and only the owner may use the phone.");
+                LiveTalk.tell("Not done: that wasn't the owner's voice, and only the owner may use the phone.");
                 s.talk.quietMiss();
                 return;
             }

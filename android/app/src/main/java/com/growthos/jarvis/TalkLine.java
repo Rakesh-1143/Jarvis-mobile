@@ -42,11 +42,14 @@ final class TalkLine extends LiveSocket implements Talk.Line {
                             "words", "The whole request in the owner's own words, with \"it\", \"him\" or \"the same\" replaced by what they mean", plain))
                     .put(function(SCREEN, "Looks at the phone's screen and tells the owner about it.",
                             "question", "What the owner wants to know about the screen, in their own words", plain));
-            return new JSONObject().put("setup", new JSONObject().put("model", "models/" + MODEL)
+            JSONObject setup = new JSONObject().put("model", "models/" + MODEL)
                     .put("generationConfig", speak)
                     .put("systemInstruction", new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("text", rules))))
                     .put("tools", new JSONArray().put(new JSONObject().put("functionDeclarations", jobs)))
-                    .put("inputAudioTranscription", new JSONObject()).put("outputAudioTranscription", new JSONObject())).toString();
+                    .put("inputAudioTranscription", new JSONObject()).put("outputAudioTranscription", new JSONObject());
+            // Without it Google ends a talk after 15 minutes, and after 2 when there are pictures in it.
+            if (!plain) setup.put("contextWindowCompression", new JSONObject().put("slidingWindow", new JSONObject()));
+            return new JSONObject().put("setup", setup).toString();
         } catch (JSONException e) { throw new IllegalStateException(e); } // only text and lists go in: can't happen
     }
 
@@ -69,7 +72,9 @@ final class TalkLine extends LiveSocket implements Talk.Line {
                 .append("- The phone can open and use apps, call, send messages, set alarms, timers and reminders, play music and videos, change settings, read notifications, emails and notes, keep lists, ")
                 .append("and look up what is new: weather, news, sports, prices. For any of that, and for anything you can't know for sure because it changes, call ").append(PHONE)
                 .append(" at once with the whole request, all its parts in one call, and say nothing yourself: the phone answers.\n")
-                .append("- For a question about what is on their screen call ").append(SCREEN).append(" and say nothing yourself.\n")
+                .append("- For a question about what is on their screen call ").append(SCREEN).append(" and say nothing until you have seen it.\n")
+                .append("- A picture that comes with their words is what their phone's camera sees now. Use it when they ask about something they show you: say what it is, read it, count, compare or help. Say nothing about it unasked, and never say who a person is.\n")
+                .append("- When they want to show you something (\"look at this\", \"what am I holding\") and no picture came with it, call ").append(PHONE).append(" with \"open your eyes\".\n")
                 .append("- Never say that you did or will do something on the phone, and never claim to know what it did beyond what it told you.\n")
                 .append("- When you don't know something, say so; never make up facts. Never ask for passwords, PINs, codes or card numbers.\n")
                 .append("- When they only say stop or okay, or clearly talk to someone else, or it is a TV, say nothing.\n")
@@ -107,11 +112,14 @@ final class TalkLine extends LiveSocket implements Talk.Line {
         if (c.optBoolean("turnComplete")) news.add(Talk.News.DONE);
     }
 
-    /** What came of a job the model asked for. It only has to know it: the phone has told the owner already. */
-    @Override public void done(Talk.Job job, String result) {
+    /** As a frame of a video, which is how Google takes pictures here. */
+    @Override public void picture(byte[] jpeg) { send("{\"realtimeInput\":{\"video\":{\"data\":\"" + Base64.getEncoder().encodeToString(jpeg) + "\",\"mimeType\":\"image/jpeg\"}}}"); }
+
+    /** What came of a job the model asked for. Mostly it only has to know it: the phone has told the owner already. */
+    @Override public void done(Talk.Job job, String result, boolean speak) {
         try {
             JSONObject r = new JSONObject().put("id", job.id).put("name", job.screen ? SCREEN : PHONE).put("response", new JSONObject().put("result", result));
-            if (!plain) r.put("scheduling", "SILENT");
+            if (!plain) r.put("scheduling", speak ? "INTERRUPT" : "SILENT"); // beside the response: inside it, it is ignored
             send(new JSONObject().put("toolResponse", new JSONObject().put("functionResponses", new JSONArray().put(r))).toString());
         } catch (JSONException e) { throw new IllegalStateException(e); } // only text goes in: can't happen
     }

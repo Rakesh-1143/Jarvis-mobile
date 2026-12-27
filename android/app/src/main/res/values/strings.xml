@@ -4,6 +4,8 @@
     <string name="setup_long">Jarvis setup and diagnostics</string>
     <string name="talk_short">Talk to KALKI</string>
     <string name="talk_long">Talk to KALKI now</string>
+    <string name="eyes_short">Jarvis\'s eyes</string>
+    <string name="eyes_long">Show Jarvis something</string>
     <string name="translate_short">Translate live</string>
     <string name="translate_long">Translate a conversation live</string>
     <string name="whatsapp_sender_label">Jarvis control</string>

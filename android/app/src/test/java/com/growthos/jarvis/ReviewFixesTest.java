@@ -156,8 +156,12 @@ public class ReviewFixesTest {
         assertEquals("TIMER [3600] []", said("wake me up in 1 hour from now"));
     }
 
-    // 12. Nothing uses the camera directly (photos go through the camera app), so CAMERA is not declared.
-    @Test public void noCameraPermission() throws Exception {
-        assertFalse(source("AndroidManifest.xml").contains("android.permission.CAMERA"));
+    // 12. Only Jarvis's eyes use the camera directly. Android opens the camera app for an app that declares CAMERA only once
+    // the owner allowed it, so the page's "take a photo" asks for it first.
+    @Test public void theCameraIsAskedForBeforeAPhotoIsTaken() throws Exception {
+        assertTrue(source("AndroidManifest.xml").contains("android.permission.CAMERA"));
+        String picker = source("java/com/growthos/jarvis/FilePicker.java");
+        assertTrue(picker.indexOf("requestPermissions(new String[]{Eyes.PERMISSION}") > 0);
+        assertTrue(source("java/com/growthos/jarvis/MainActivity.java").contains("filePicker.onAnswer(c)"));
     }
 }

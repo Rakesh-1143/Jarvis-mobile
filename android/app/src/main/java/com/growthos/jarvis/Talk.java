@@ -8,8 +8,9 @@ import java.util.function.LongSupplier;
  * Real-time talk in live mode: over one open connection the owner's voice goes out while they speak, and Jarvis's own
  * voice comes back about a second after they stop. The owner can talk over Jarvis at any time: it stops at once.
  *
- * What leaves the phone: the owner's voice, from just before it begins until a short pause after it. Nothing is sent
- * while the room is quiet, nor while Jarvis speaks, unless the owner talks over it ({@link TalkEcho}).
+ * What leaves the phone: the owner's voice, from just before it begins until a short pause after it, and with it what they
+ * show to the camera while Jarvis's eyes are open ({@link Eyes}). Nothing is sent while the room is quiet, nor while Jarvis
+ * speaks, unless the owner talks over it ({@link TalkEcho}).
  *
  * The other side can only talk. A job for the phone ("turn on the torch") ends this listen like a command that was heard:
  * {@link ListenTurns} gives its words to {@link Conversation}, which asks before it sends or calls anything, as always,
@@ -45,7 +46,10 @@ final class Talk implements Hearing {
         void sound(short[] pcm);
         /** The owner paused: answer now. */
         void finish();
-        void done(Job job, String result);
+        /** Something the owner shows, with their words. */
+        void picture(byte[] jpeg);
+        /** speak = the other side answers with this now; else it only has to know it. */
+        void done(Job job, String result, boolean speak);
         /** The next news, or null when there is none now. */
         News next();
         /** Bytes that are still waiting to be sent. */
@@ -76,6 +80,8 @@ final class Talk implements Hearing {
         /** Connected after so long; something came back. */
         void connected(long ms);
         void worked();
+        /** What the owner shows now (the camera is open), or null. Asked while they speak, about once a second. */
+        byte[] look();
         /** Words the phone acts on itself, without waiting for the other side ("stop live mode"). */
         boolean own(String words);
         /** The owner finished speaking; nobody speaks any more. */
@@ -109,6 +115,9 @@ final class Talk implements Hearing {
     static final long CONNECT_MS = 4000, TOO_MUCH = 220_000;
     /** Connections tried in a row; one that lasted this long (8 s) was a good one. */
     static final int TRIES = 3, GOOD = 100;
+    /** While the owner speaks, a new picture of what they show goes out about once a second (Google takes no more), and not while this many bytes wait. */
+    static final int LOOK = 12;
+    static final long BUSY = 60_000;
     /** What a new connection is told of the talk until now, in letters. */
     static final int SO_FAR = 1500, OF_ONE = 500;
     /** 24 kHz, 16 bits. */
@@ -148,6 +157,9 @@ final class Talk implements Hearing {
     private int toldTo;
     private Job job, owed;
     private String result;
+    /** The screen the owner asked about: the other side answers when it has seen it. */
+    private byte[] seen;
+    private int lookedAt;
 
     Talk(Host host, Voice voice, VoiceLevel level, LongSupplier clock) {
         this.host = host;
@@ -157,11 +169,17 @@ final class Talk implements Hearing {
         dial(); // while Jarvis still says that live mode is on
     }
 
-    /** A listen begins, the first or the next one. did = what came of the job that ended the last one, or null. */
-    void begin(String did) {
+    /**
+     * A listen begins, the first or the next one. did = what came of the job that ended the last one, or null. picture =
+     * the screen that job asked for: then the answer comes from the other side, else null.
+     */
+    void begin(String did, byte[] picture) {
+        String question = "";
+        seen = null;
         if (job != null) {
-            note("Owner: " + job.words + "\nThe phone: " + (did == null ? "done" : did));
-            if (job.id != null) { owed = job; result = did == null ? "Done." : did; }
+            if (picture == null) note("Owner: " + job.words + "\nThe phone: " + (did == null ? "done" : did));
+            else question = job.words;
+            if (job.id != null) { owed = job; result = did == null ? "Done." : did; seen = picture; }
             job = null;
         }
         state = Now.QUIET;
@@ -169,10 +187,11 @@ final class Talk implements Hearing {
         utterance.clear();
         sent = voiced = loud = 0;
         asking = overIt = called = spoke = false;
-        owner = shown = said = "";
-        told = "";
-        activeAt = now;
+        owner = shown = question;
+        said = told = "";
+        activeAt = askedAt = pausedAt = now;
         listenFrom = now + TAIL;
+        if (seen != null) { state = Now.WAITING; answered = false; }
         if (line == null && why == null) dial();
     }
 
@@ -235,6 +254,7 @@ final class Talk implements Hearing {
         asking = false;
         spoke = true;
         activeAt = now;
+        lookedAt = now - LOOK;
     }
 
     private void ownerSpeaks(short[] pcm) {
@@ -321,6 +341,7 @@ final class Talk implements Hearing {
         ready = leaving = open = drop = false;
         sent = 0;
         owed = null;
+        seen = null;
         dialedMs = clock.getAsLong();
         line = host.open(String.join("\n", soFar));
         if (over) line.close(); // live mode ended in this very moment
@@ -328,7 +349,14 @@ final class Talk implements Hearing {
 
     private void send() {
         if (!ready || line == null) return;
-        if (owed != null) { line.done(owed, result); owed = null; }
+        if (seen != null) line.picture(seen);
+        if (owed != null) line.done(owed, result, seen != null);
+        owed = null;
+        seen = null;
+        if ((state == Now.OWNER && now - lookedAt >= LOOK || asking && now - lookedAt >= LOOK / 2) && line.waiting() < BUSY) {
+            byte[] view = host.look();
+            if (view != null) { line.picture(view); lookedAt = now; }
+        }
         while (sent < utterance.size()) line.sound(utterance.get(sent++));
         if (asking) { asking = drop = false; askedAt = now; line.finish(); }
         if (line.waiting() > TOO_MUCH) lost(LiveHearing.Why.SLOW);
@@ -370,8 +398,8 @@ final class Talk implements Hearing {
                     break;
                 case JOB:
                     good();
-                    if (n.job.words.isEmpty() || !spoke) { line.done(n.job, "Not done: the owner didn't ask for it."); break; }
-                    if (job != null) { line.done(n.job, "Done with the first one."); job = new Job(job.id, job.screen, job.words + " and then " + n.job.words); break; }
+                    if (n.job.words.isEmpty() || !spoke) { line.done(n.job, "Not done: the owner didn't ask for it.", false); break; }
+                    if (job != null) { line.done(n.job, "Done with the first one.", false); job = new Job(job.id, job.screen, job.words + " and then " + n.job.words); break; }
                     job = n.job;
                     open = drop = true; // the phone answers
                     break;

@@ -5,6 +5,7 @@ import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ContentValues;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.provider.MediaStore;
@@ -23,7 +24,9 @@ import java.util.function.Function;
  * {@code createIntent()} honours only the first accept type, so a PDF or a text file could not be picked; this builds the
  * picker with every type, allows several files when the input does, and opens the camera when the input asks for a photo.
  * The photo goes to a new Pictures entry made by the app (no permission needed on Android 10+); it is removed again if the
- * photo is cancelled. No camera app, or Android 9 and older: the picker instead (the app holds no CAMERA permission).
+ * photo is cancelled. No camera app, or Android 9 and older: the picker instead. Jarvis's eyes ({@link EyesActivity}) use the
+ * camera themselves, and Android opens the camera app for such an app only once the owner has allowed it the camera: so
+ * that is asked here too, and the picker comes after a no.
  */
 final class FilePicker {
     private final Activity activity;
@@ -31,6 +34,8 @@ final class FilePicker {
     private ValueCallback<Uri[]> callback;
     /** The Pictures entry the camera writes to, while a photo is being taken. */
     private Uri photo;
+    /** What to pick once the owner has answered whether KALKI may use the camera. */
+    private Runnable afterAsking;
 
     FilePicker(Activity activity, int requestCode) { this.activity = activity; this.requestCode = requestCode; }
 
@@ -39,13 +44,34 @@ final class FilePicker {
         cancel();
         callback = cb;
         String[] types = mimeTypes(p.getAcceptTypes(), FilePicker::byExtension);
-        if (p.isCaptureEnabled() && wantsImage(types) && Build.VERSION.SDK_INT >= 29 && startCamera()) return true;
+        boolean several = p.getMode() == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE;
+        if (p.isCaptureEnabled() && wantsImage(types) && Build.VERSION.SDK_INT >= 29) {
+            if (activity.checkSelfPermission(Eyes.PERMISSION) != PackageManager.PERMISSION_GRANTED) {
+                afterAsking = () -> { if ((activity.checkSelfPermission(Eyes.PERMISSION) != PackageManager.PERMISSION_GRANTED || !startCamera()) && !pick(types, several)) cancel(); };
+                activity.requestPermissions(new String[]{Eyes.PERMISSION}, requestCode);
+                return true;
+            }
+            if (startCamera()) return true;
+        }
+        if (pick(types, several)) return true;
+        callback = null;
+        return false;
+    }
+
+    /** The owner answered whether KALKI may use the camera. */
+    void onAnswer(int code) {
+        Runnable go = afterAsking;
+        if (code != requestCode || go == null) return;
+        afterAsking = null;
+        if (callback != null) go.run();
+    }
+
+    private boolean pick(String[] types, boolean several) {
         try {
-            activity.startActivityForResult(picker(types, p.getMode() == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE), requestCode);
+            activity.startActivityForResult(picker(types, several), requestCode);
             return true;
         } catch (RuntimeException e) {
             ErrorLog.ignored("FilePicker.show", e);
-            callback = null;
             return false;
         }
     }

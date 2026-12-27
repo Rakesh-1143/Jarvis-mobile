@@ -21,6 +21,7 @@ final class Speech {
         s.afterSpeech = null;
         s.fastHandler = null;
         s.asrWanted = false;
+        s.listenNo++;
         s.pending.clear();
         s.ears.releaseRecognizer();
         MyVoice.stop();

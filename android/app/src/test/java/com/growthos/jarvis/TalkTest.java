@@ -145,6 +145,11 @@ public class TalkTest {
         final String soFar;
         final ArrayDeque<Talk.News> news = new ArrayDeque<>();
         final List<String> done = new ArrayList<>();
+        /** What the owner showed, and when; what the other side must answer itself. */
+        final List<byte[]> pictures = new ArrayList<>();
+        final List<Integer> shownAt = new ArrayList<>();
+        final List<Boolean> answers = new ArrayList<>();
+        long waiting;
         final List<Integer> sent = new ArrayList<>(), asked = new ArrayList<>();
         final int opened = now;
         int voiced, answerAt = -1, at, readyAfter = 4;
@@ -163,8 +168,13 @@ public class TalkTest {
             if (!dead && voiced > 3 && !phone.replies.isEmpty()) { reply = phone.replies.poll(); answerAt = now + 3; at = 0; }
             voiced = 0;
         }
-        @Override public void done(Talk.Job job, String result) { done.add(job.id + ": " + result); }
-        @Override public long waiting() { return 0; }
+        @Override public void picture(byte[] jpeg) { pictures.add(jpeg); shownAt.add(now); }
+        @Override public void done(Talk.Job job, String result, boolean speak) {
+            done.add(job.id + ": " + result);
+            answers.add(speak);
+            if (speak && !phone.replies.isEmpty()) { reply = phone.replies.poll(); answerAt = now + 3; at = 0; }
+        }
+        @Override public long waiting() { return waiting; }
         @Override public void close() { closed = true; }
 
         @Override public Talk.News next() {
@@ -196,11 +206,14 @@ public class TalkTest {
         int thinking, quiet, retries = 9;
         long after = -1;
         boolean goOn = true;
+        /** What the camera sees; null = it is closed. */
+        byte[] view;
 
         @Override public Talk.Line open(String soFar) { Call c = new Call(soFar); calls.add(c); return c; }
         @Override public boolean failed(LiveHearing.Why why, boolean more) { failures.add(why); return more && failures.size() <= retries; }
         @Override public void connected(long ms) { }
         @Override public void worked() { }
+        @Override public byte[] look() { return view; }
         @Override public boolean own(String words) { return words.equals("stop live mode"); }
         @Override public void thinking() { thinking++; }
         @Override public void quiet() { quiet++; }
@@ -214,7 +227,7 @@ public class TalkTest {
     private void start() {
         talk = new Talk(phone, speaker, level, () -> now * 80L);
         run(20);
-        talk.begin(null);
+        talk.begin(null, null);
     }
 
     /** 80 ms; true when the listen is over. */
@@ -405,7 +418,7 @@ public class TalkTest {
         run(40); // the phone does it, and says so with its own voice
         Call c = phone.line();
         int sent = c.sent.size();
-        talk.begin("The phone told the owner: Torch on, Boss.");
+        talk.begin("The phone told the owner: Torch on, Boss.", null);
         reply("Thank you", "Any time, Boss.", "speech_hello");
         go(12);
         assertEquals("[call-7: The phone told the owner: Torch on, Boss.]", c.done.toString());
@@ -420,6 +433,67 @@ public class TalkTest {
         assertEquals("a new connection in a quiet moment", 2, phone.calls.size());
         assertTrue(c.closed);
         assertEquals("it knows the talk until now", "Owner: turn on the torch\nThe phone: The phone told the owner: Torch on, Boss.\nOwner: Thank you\nJarvis: Any time, Boss.", phone.line().soFar);
+    }
+
+    @Test public void whatTheOwnerShowsGoesAlongWhileTheySpeak() throws Exception {
+        start();
+        phone.view = new byte[]{1};
+        go(30);
+        Call c = phone.line();
+        assertEquals("nobody speaks: nothing leaves the phone", 0, c.pictures.size());
+        reply("What is this?", "A cup, Boss.", "speech_hello");
+        int from = now;
+        int end = say("speech_time", -28);
+        phone.view = new byte[]{2};
+        untilJarvisSpeaks();
+        int n = c.pictures.size();
+        assertTrue("one with the first words", c.shownAt.get(0) - from < 12);
+        assertTrue("it is there before the question is asked", c.shownAt.get(n - 1) <= c.asked.get(0));
+        for (int i = 1; i < n; i++) assertTrue("Google takes one a second", c.shownAt.get(i) - c.shownAt.get(i - 1) >= (i == n - 1 ? Talk.LOOK / 2 : Talk.LOOK));
+        assertTrue(n + " pictures in " + (end - from) * 80 + " ms", n >= 2 && n <= 2 + (end - from) / Talk.LOOK);
+        untilQuiet();
+        go(20);
+        assertEquals("none while Jarvis speaks, none in the quiet after it", n, c.pictures.size());
+    }
+
+    @Test public void aSlowConnectionGetsTheVoiceFirst() throws Exception {
+        start();
+        phone.view = new byte[]{1};
+        go(8);
+        Call c = phone.line();
+        c.waiting = Talk.BUSY;
+        reply("What is this?", "A cup, Boss.", "speech_hello");
+        say("speech_time", -28);
+        untilJarvisSpeaks();
+        assertEquals(0, c.pictures.size());
+        assertTrue(c.sent.size() > 10);
+    }
+
+    @Test public void theTalkAnswersAboutTheScreenWhenItHasSeenIt() throws Exception {
+        start();
+        phone.replies.add(new Reply("What does this message say?", null, null, new Talk.Job("s1", true, "what does this message say")));
+        go(5);
+        say("speech_time", -28);
+        int n = 0;
+        while (!step()) assertTrue(n++ < 80);
+        assertTrue(talk.job().screen);
+        talk.close();
+        run(6); // the phone takes the picture, and says nothing
+        phone.replies.add(new Reply("", "It's from Amma: she's home.", spoken("speech_hello"), null));
+        talk.begin("The picture is their screen now.", new byte[]{7});
+        assertEquals("the question stays on the screen meanwhile", "what does this message say", talk.text());
+        untilJarvisSpeaks();
+        Call c = phone.line();
+        assertEquals("[s1: The picture is their screen now.]", c.done.toString());
+        assertEquals("the answer comes from the talk", "[true]", c.answers.toString());
+        assertEquals(1, c.pictures.size());
+        assertEquals(7, c.pictures.get(0)[0]);
+        untilQuiet();
+        assertEquals("[what does this message say / It's from Amma: she's home.]", phone.turns.toString());
+        reply("Thank you", "Any time.", "speech_hello");
+        say("speech_torch", -28);
+        untilJarvisSpeaks();
+        assertEquals("shown once", 1, c.pictures.size());
     }
 
     @Test public void twoJobsAreOneRequestAndNoneComesUnasked() throws Exception {
@@ -450,7 +524,7 @@ public class TalkTest {
         talk.hangUp();
         assertTrue(phone.line().closed);
         assertTrue(speaker.released);
-        talk.begin("done");
+        talk.begin("done", null);
         assertTrue("over", step());
         assertFalse("that is no failure", talk.gaveUp());
     }
