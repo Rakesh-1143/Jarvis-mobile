@@ -47,7 +47,7 @@ final class CommandLog {
     }
 
     static synchronized void clear(Context c) {
-        WakeWordService.prefs(c).edit().remove(WakeWordService.KEY_COMMAND_LOG).remove(WakeWordService.KEY_LAST_COMMAND).remove(KEY_EVENTS).apply();
+        WakeWordService.prefs(c).edit().remove(WakeWordService.KEY_COMMAND_LOG).remove(WakeWordService.KEY_LAST_COMMAND).remove(KEY_EVENTS).remove(SpeechRoute.KEY_LISTENS).apply();
     }
 
     // ---- Plain Java (CommandLogTest) ----

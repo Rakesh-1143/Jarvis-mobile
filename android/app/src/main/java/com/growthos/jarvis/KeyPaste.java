@@ -79,7 +79,8 @@ final class KeyPaste {
         SetupBox box = new SetupBox(a).say("Copy all your keys at once (from a note, one below the other is fine), tap Paste, then Save. Jarvis puts each key under its own AI.")
                 .field("Gemini, Groq, OpenRouter… keys", true)
                 .note("When one AI is busy or at its limit, the next one answers by itself.")
-                .note("The keys stay on this phone, encrypted. Each one is sent only to its own AI.");
+                .note("The keys stay on this phone, encrypted. Each one is sent only to its own AI.")
+                .note("With a Gemini key Jarvis hears your commands live: your voice goes to Google from \"Hey Jarvis\" until you stop talking. Setup, Real-time voice, turns it off.");
         box.show("Paste all my AI keys", "Save", typed -> {
             Found f = read(typed);
             String why = problem(typed, f);

@@ -116,18 +116,24 @@ final class SpeechRoute {
         }
     }
 
-    /** "online 12 of 14 heard, on the phone 0 of 5", from the kept listens; quiet rooms don't count. Null when there are none. */
+    /** "live 9 heard, online 12 of 14 heard, on the phone 0 of 5", from the kept listens; quiet rooms don't count. Null when there are none. */
     static String summary(String listens) {
         int[] heard = new int[2], all = new int[2];
+        int live = 0;
         for (String l : listens.split("\n")) {
+            if (l.contains(" live: ")) live++;
             int e = l.contains(" online: ") ? 0 : l.contains(" on the phone: ") ? 1 : -1;
             boolean words = l.matches(".*: \\d+ words? (?:\\(\\d+% sure\\) )?in .*");
             if (e < 0 || !words && !l.contains("heard a voice")) continue;
             all[e]++;
             if (words) heard[e]++;
         }
-        if (all[0] + all[1] == 0) return null;
+        if (all[0] + all[1] + live == 0) return null;
         String online = all[0] == 0 ? "" : "online " + heard[0] + " of " + all[0] + " heard", phone = all[1] == 0 ? "" : "on the phone " + heard[1] + " of " + all[1] + " heard";
-        return online + (online.isEmpty() || phone.isEmpty() ? "" : ", ") + phone;
+        java.util.StringJoiner out = new java.util.StringJoiner(", ");
+        if (live > 0) out.add("live " + live + " heard");
+        if (!online.isEmpty()) out.add(online);
+        if (!phone.isEmpty()) out.add(phone);
+        return out.toString();
     }
 }

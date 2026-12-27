@@ -119,6 +119,8 @@ final class AiSetupDialogs {
 
     /** What a free key gives and costs, said before it is saved; "" for a service with nothing to add. */
     static String keyNote(AiProvider p) {
+        if (p == AiProvider.GEMINI) return "Jarvis also uses this key to hear your commands live: your voice then goes to Google from \"Hey Jarvis\" until you stop talking. "
+                + "With a free key Google may use what you send to improve its products. Turn live listening off under Real-time voice.";
         return p != AiProvider.OPENROUTER ? "" : "A free key gives 50 requests a day, 20 a minute (1,000 a day after you buy $10 of credit). A question uses one or two, a job on the screen "
                 + "one for each step. The companies running the free models may keep what Jarvis sends them, your screen included, to improve their AI.";
     }

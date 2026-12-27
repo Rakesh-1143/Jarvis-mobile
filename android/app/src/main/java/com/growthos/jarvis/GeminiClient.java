@@ -20,7 +20,7 @@ import org.json.JSONObject;
  * Answers general questions with the AI service the owner picked (see AiProvider and AiRoute: Gemini, Claude, ChatGPT,
  * Grok, OpenRouter, Groq, DeepSeek, Mistral or an OpenAI-compatible address), using the owner's own key that they saved
  * in Jarvis setup or the KALKI app (never hardcoded, only sent to that service).
- * Only the recognized words are sent, never audio. Call ask() off the main thread.
+ * Only the recognized words are sent from here, never audio ({@link LiveEars} is what hears commands). Call ask() off the main thread.
  */
 final class GeminiClient {
     static final String PREFS = "jarvis_ai", KEY = "gemini_key";

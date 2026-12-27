@@ -905,7 +905,7 @@ final class CommandRunner {
     /**
      * The "brain": Gemini reads what was said (all recognizer guesses) and picks one of Jarvis's
      * allowed actions, or answers the question. Its choice is checked by VoiceCommand.fromBrain, and
-     * risky actions still ask first (calls, messages). Only words and app names are sent, never audio.
+     * risky actions still ask first (calls, messages). Only words and app names are sent from here, never audio.
      */
     void brain(String heard, List<String> guesses, List<AppMatcher.App> apps) { brain(heard, guesses, apps, false); }
 

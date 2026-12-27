@@ -208,7 +208,7 @@ public final class AssistantSetupActivity extends Activity {
         section("Hey Jarvis");
         row("Always-on listening", on ? (WakeWordService.running ? WakeWordService.state : "On, but not running") : "Off", on ? (Boolean) WakeWordService.running : null);
         button(on ? "Turn off Hey Jarvis" : "Turn on Hey Jarvis", v -> toggleWake());
-        note("When on, the phone checks for \"Hey Jarvis\" on the phone itself. That audio is never saved or sent. After you say it, your command goes to the phone's speech recognizer (Google app).");
+        note("When on, the phone checks for \"Hey Jarvis\" on the phone itself. That audio is never saved or sent. After you say it, your command goes to Google's live speech service (with your Gemini key; see Real-time voice) or to the phone's own speech recognizer (Google app).");
         note("After a command Jarvis goes on listening, so the next one needs no \"Hey Jarvis\". That ends when you say \"stop Jarvis\", after 10 quiet minutes, and always when the screen goes dark: a locked phone needs \"Hey Jarvis\" first.");
 
         section("Only my voice");
@@ -277,8 +277,8 @@ public final class AssistantSetupActivity extends Activity {
         if (log != null && !log.isEmpty()) row("Recent commands", CommandLog.newest(log, SHOWN), log, null);
         String events = sp.getString(CommandLog.KEY_EVENTS, "");
         if (!events.isEmpty()) row("Microphone (listens without words today: " + CommandLog.countToday(sp.getString(CommandLog.KEY_UNHEARD, "")) + ")", CommandLog.newest(events, 4), events, null);
-        String hearing = SpeechRoute.summary(events);
-        if (hearing != null) row("Commands heard by each speech engine", hearing + " · the online one is always asked first when there is internet", null);
+        String listens = sp.getString(SpeechRoute.KEY_LISTENS, ""), hearing = SpeechRoute.summary(listens);
+        if (hearing != null) row("Commands heard by each speech engine", hearing + " · live listening is asked first, then the phone's own", listens, null);
         float cpu = sp.getFloat(WakeWordService.KEY_CPU, 0);
         if (cpu > 0) row("Wake word work per 80 ms of audio", String.format(Locale.US, "%.1f ms (%.0f%% of one CPU core)", cpu, cpu / 80f * 100f), null);
         long started = sp.getLong(WakeWordService.KEY_STARTED_AT, 0);
@@ -294,6 +294,11 @@ public final class AssistantSetupActivity extends Activity {
         button(barge ? "Turn off interrupting" : "Turn on interrupting", v -> { sp.edit().putBoolean(WakeWordService.KEY_BARGE, !barge).apply(); restartWake(); render(); });
 
         section("Real-time voice");
+        boolean liveUse = LiveEars.on(this), liveKey = !LiveEars.key(this).isEmpty();
+        row("Live listening (online)", LiveEars.status(this), liveUse ? (Boolean) LiveEars.ready(this) : null);
+        if (liveUse && !liveKey) button("Paste a Gemini key", v -> KeyPaste.ask(this, this::render));
+        button(liveUse ? "Turn off live listening" : "Turn on live listening", v -> { LiveEars.setOn(this, !liveUse); restartWake(); render(); });
+        note("Google's real-time speech service hears English, Hindi and Telugu and writes your words while you speak, with your own Gemini key. It gets your voice only from \"Hey Jarvis\" (and the second before it) until you stop talking, never while Jarvis waits. With a free key, Google may use what it hears to improve its products.");
         boolean fastReady = FastEars.installed(this);
         boolean fastUse = FastEars.on(this);
         boolean fastAlways = WakeWordService.prefs(this).getBoolean(EarsChoice.KEY_ALWAYS_FAST, false);
@@ -322,7 +327,7 @@ public final class AssistantSetupActivity extends Activity {
                 render();
             });
         }
-        note("Fast listening is English only and best for short commands. Google's recognizer can be better with names and Indian accents; switch any time.");
+        note("Fast listening is English only and best for short commands. Google understands names and Indian accents better; switch any time.");
 
         // ---------- 4. Screen jobs ----------
         group("screen", "Screen jobs", false);
@@ -496,7 +501,7 @@ public final class AssistantSetupActivity extends Activity {
         AiProvider.Choice aiChoice = ai ? AiProvider.current(this) : null;
         row("Your AI", ai
                 ? aiChoice.provider.title + " · model " + (aiChoice.provider == AiProvider.GEMINI && aiChoice.model.equals(aiChoice.provider.defaultModel()) ? "automatic (newest Flash first)" : aiChoice.model)
-                        + " · key saved encrypted on this phone; only your words (and a screenshot for screen jobs) go to " + AiProvider.keyHosts(aiChoice.provider, AiProvider.host(aiChoice))
+                        + " · key saved encrypted on this phone; only your words" + (aiChoice.provider == AiProvider.GEMINI && LiveEars.on(this) ? ", your voice while you give a command" : "") + " (and a screenshot for screen jobs) go to " + AiProvider.keyHosts(aiChoice.provider, AiProvider.host(aiChoice))
                 : "No key yet · add one so Jarvis can answer any question. Google Gemini's key is free.", ai);
         if (ai) row(AiVoice.label(aiChoice.provider), AiVoice.savedLine(this, aiChoice.provider), true);
         int others = ai ? AiSetupDialogs.otherSaved(this, aiChoice.provider).size() : 0;

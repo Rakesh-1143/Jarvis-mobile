@@ -13,6 +13,13 @@ Calls, messages, sends and taps on Book/Pay/Delete always ask "yes?" first. Say 
 - [ ] "Open settigns" -> opens Settings despite the typo.
 - [ ] "Turn on wifi and after that lock the phone" -> two steps, in order.
 
+## Real time (needs a Gemini key and internet)
+- [ ] Jarvis setup -> Real-time voice says "Live listening: On".
+- [ ] "Turn on the torch" -> the torch is on about a second after your last word.
+- [ ] "టార్చ్ ఆన్ చెయ్యి", "टॉर्च बंद करो" -> the same, said in Telugu and Hindi.
+- [ ] Say a long message with a short pause in the middle -> Jarvis waits for the rest.
+- [ ] Airplane mode on, then a command -> Jarvis still answers, with the phone's own ears.
+
 ## Voice: Hinglish and Hindi
 - [ ] "Yaar call rahul" -> calls Rahul (filler dropped), asks first.
 - [ ] "Wifi ko band kar do" -> Wi-Fi off.

@@ -93,6 +93,8 @@ public class SpeechRouteTest {
                 + "09:29:40 on the phone: nothing (error 7, heard a voice) in 8.0 s, com.google.android.tts\n09:29:01 online: 1 word (87% sure) in 1.4 s, com.google.android.tts\n"
                 + "09:28:40 online: nothing (empty result, heard a voice) in 3.2 s, com.google.android.tts\n09:28:20 online: nothing (error 6) in 5.0 s, com.google.android.tts"));
         assertEquals("online 1 of 1 heard", SpeechRoute.summary("09:30:01 online: 4 words in 2.1 s, default"));
+        assertEquals("live 2 heard", SpeechRoute.summary("09:31:01 live: 4 words, heard live: connected in 0.4 s, done 0.8 s after the last sound\n09:30:40 live: 1 word, heard live: connected in 0.4 s, done 0.8 s after the last sound"));
+        assertEquals("live 1 heard, online 1 of 1 heard", SpeechRoute.summary("09:31:01 live: 4 words, heard live\n09:30:01 online: 4 words in 2.1 s, default"));
     }
 
     /** Google's engine reads the silence times as whole numbers and took a long for 0. */

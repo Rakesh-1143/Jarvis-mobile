@@ -161,17 +161,32 @@ No bundled Porcupine/Vosk/wake-word model was added: shipping one would require 
 ## Real-time voice
 
 - **Wake word:** openWakeWord "Hey Jarvis", on the phone (already in the app).
+- **Live listening (online, on by default with a Gemini key):** `LiveEars` streams a command's sound over a WebSocket
+  to Google's real-time speech service (`gemini-transcribe-live-1`, free with the owner's own Gemini key; English,
+  Hindi and Telugu, even mixed). The words come back while the owner speaks, and the command starts about 0.8 s after
+  the last one. The microphone is Jarvis's own all the time, so there is no hand-over to another app and no lost first
+  word. Pieces: `Hearing` (what every engine here can do), `VoiceLevel` (is somebody talking, by loudness),
+  `LiveHearing` (one command: when to send, when it is over, plain Java), `LiveSocket` and `LiveLine` (the
+  connection), `LiveWords` (the words so far), `LiveRest` (after a failure it rests, so the next commands don't wait).
+  **When it is used:** a Gemini key is saved (whichever AI answers the questions), there is internet, and it is not
+  switched off (Jarvis setup → Real-time voice). A wrong key, the free limit or a lost connection hands the same
+  command to the phone's recognizer.
+  **What is sent:** at most 1.6 s from before the wake word was noticed, then the command; in conversation mode nothing
+  until a voice near the phone is heard; app names as spelling hints, never contacts or bank apps. On Google's free
+  tier the sound may be used to improve Google's products; the setup screen and the key box say so.
+- **English in Telugu or Hindi letters:** a speech service that takes the owner's English for Telugu writes "టర్న్ ఆన్ ద
+  టార్చ్". `NativeEnglish` reads those words back as English.
 - **Fast listening (optional, 44 MB download):** sherpa-onnx streaming Zipformer (Apache-2.0). Words appear while you
   speak and the command ends after a 0.8 s pause. The microphone stays open for the whole conversation, so there is
   no hand-over delay. Turn it on in Jarvis setup → Real-time voice.
-  Google's recognizer hears commands by default even then, as it understands Indian English far better (`EarsChoice`);
+  Google hears commands by default even then, as it understands Indian English far better (`EarsChoice`);
   fast listening takes over in calls, with voice ID on and when Google's fails, or for every command if chosen in setup.
 - **Interrupt (barge-in):** say "Hey Jarvis" while Jarvis talks or waits for Gemini; it stops and listens. Echo
   cancelling is turned on where the phone supports it.
 - **Speaking:** long answers are spoken sentence by sentence, so the first words start sooner.
-- **"Hey Jarvis" anywhere in a sentence:** the microphone keeps the last ~3 s of sound in memory (never saved or
-  sent). On a wake, that sound goes into fast listening first, so "open YouTube hey Jarvis" and "hey Jarvis open
-  YouTube" both work (when fast listening hears the command). The wake phrase is removed from wherever it was said (`WakePhrase`). Words after it win; if
+- **"Hey Jarvis" anywhere in a sentence:** the microphone keeps the last ~3 s of sound in memory (never saved,
+  thrown away while Jarvis waits). On a wake, its end goes into live or fast listening first, so "open YouTube hey Jarvis" and "hey Jarvis open
+  YouTube" both work (when live or fast listening hears the command). The wake phrase is removed from wherever it was said (`WakePhrase`). Words after it win; if
   nothing follows, the words just before it are used.
 - **Two-stage wake:** inside a fast sentence the wake model scores only 0.3-0.45. A score from 0.25 is checked by
   fast listening on the last 3 s, and wakes Jarvis only if it really heard "Jarvis".
@@ -192,7 +207,7 @@ Jarvis setup → **Only my voice**.
 - **Voice ID (optional, 30 MB download):** the owner says 6 short phrases once (`OwnerVoiceActivity`). Each is turned
   into a voiceprint by the 3D-Speaker CAM++ speaker model (Apache-2.0) running in sherpa-onnx, which is already in
   the app; the sound is dropped and only the numbers are kept. After that every "Hey Jarvis" (the last 1.6 s of
-  sound) is compared with them and ignored when it isn't the owner. With fast listening on, each command is checked
+  sound) is compared with them and ignored when it isn't the owner. With live or fast listening, each command is checked
   too: in conversation mode other people talking are ignored silently; after the owner's own "Hey Jarvis" only a
   clearly different voice is turned away. Sensitivity: Relaxed / Normal / Strict; it can be switched off or deleted.
   Rules and numbers: `SpeakerCheck` (unit-tested).
@@ -204,7 +219,7 @@ Jarvis setup → **Only my voice**.
   reached 0.37 and loud noise pulls the owner down to about 0.43. A sibling, a recording of the owner, or a very
   loud room can fool it or make it miss the owner. With the Google recognizer, Android doesn't give the command's
   sound to apps, so only the "Hey Jarvis" before it can be checked; that is why conversation mode (commands without
-  "Hey Jarvis") is off while voice ID is on without fast listening. A check that can't run (model missing, too little
+  "Hey Jarvis") is off while voice ID is on without live or fast listening. A check that can't run (model missing, too little
   speech) lets the sound through, so a problem never makes Jarvis deaf.
 - **Tuning from the test recordings:** in a loud room (voice less than 15 dB above the room) the bar drops by 0.04: the
   owner's noisy 1.6 s wakes then pass 86% instead of 71%, strangers 2% instead of 0%. Commands with 2.5 s or more of
