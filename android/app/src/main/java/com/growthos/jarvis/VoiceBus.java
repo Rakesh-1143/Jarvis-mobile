@@ -58,12 +58,17 @@ public final class VoiceBus {
 
     /** Live updates, for a screen that shows what Jarvis hears. All methods are optional. */
     public interface Listener {
-        /** Words so far, while the user is still speaking (fast listening only). */
+        /** Words so far, while the user is still speaking. */
         default void onPartial(String text) { }
         /** Final words of one command. */
         default void onHeard(String text) { }
-        /** Short state like "Listening", "Thinking", "Speaking", "Waiting". */
+        /**
+         * "Listening" (for one command now), "Ready" (in a conversation: the next command needs no "Hey Jarvis"),
+         * "Thinking", "Speaking", "Waiting" (for "Hey Jarvis").
+         */
         default void onState(String state) { }
+        /** Jarvis is saying this sentence; its voice has got to saidTo in it (-1 when the voice doesn't tell). */
+        default void onSaying(String sentence, int saidTo) { }
     }
 
     private static final CopyOnWriteArrayList<Handler> handlers = new CopyOnWriteArrayList<>();
@@ -101,5 +106,6 @@ public final class VoiceBus {
         try { EarlyOpen.heard(text); } catch (Throwable ex) { ErrorLog.ignored("VoiceBus.earlyOpen", ex); }
         for (Listener l : listeners) try { l.onPartial(text); } catch (Throwable ex) { ErrorLog.ignored("VoiceBus.dispatch", ex); } }
     static void heard(String text) { for (Listener l : listeners) try { l.onHeard(text); } catch (Throwable ex) { ErrorLog.ignored("VoiceBus.dispatch", ex); } }
+    static void saying(String sentence, int saidTo) { for (Listener l : listeners) try { l.onSaying(sentence, saidTo); } catch (Throwable ex) { ErrorLog.ignored("VoiceBus.dispatch", ex); } }
     static void state(String s) { for (Listener l : listeners) try { l.onState(s); } catch (Throwable ex) { ErrorLog.ignored("VoiceBus.dispatch", ex); } }
 }

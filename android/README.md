@@ -184,6 +184,10 @@ No bundled Porcupine/Vosk/wake-word model was added: shipping one would require 
 - **Interrupt (barge-in):** say "Hey Jarvis" while Jarvis talks or waits for Gemini; it stops and listens. Echo
   cancelling is turned on where the phone supports it.
 - **Speaking:** long answers are spoken sentence by sentence, so the first words start sooner.
+- **Live words on the screen:** `LiveCaption` shows the conversation at the bottom of any app: "Listening…", the owner's
+  words while they speak, "Thinking…", then what Jarvis says, word by word. It is an accessibility overlay (needs Jarvis
+  control, no other permission), touches pass through it, and it never shows on the lock screen, over money apps or in
+  a screenshot Jarvis takes. The spoken unlock password is never shown. Switch: Jarvis setup → Real-time voice.
 - **"Hey Jarvis" anywhere in a sentence:** the microphone keeps the last ~3 s of sound in memory (never saved,
   thrown away while Jarvis waits). On a wake, its end goes into live or fast listening first, so "open YouTube hey Jarvis" and "hey Jarvis open
   YouTube" both work (when live or fast listening hears the command). The wake phrase is removed from wherever it was said (`WakePhrase`). Words after it win; if

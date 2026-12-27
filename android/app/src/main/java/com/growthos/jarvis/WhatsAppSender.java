@@ -754,6 +754,7 @@ public final class WhatsAppSender extends AccessibilityService {
     /** Home, recent apps, notifications. These work on any screen. */
     static boolean global(int action) {
         WhatsAppSender s = instance;
+        if (action == GLOBAL_ACTION_TAKE_SCREENSHOT) LiveCaption.outOf(() -> { }); // the picture is the app's, without Jarvis's words
         return s != null && s.performGlobalAction(action);
     }
 

@@ -299,6 +299,9 @@ public final class AssistantSetupActivity extends Activity {
         if (liveUse && !liveKey) button("Paste a Gemini key", v -> KeyPaste.ask(this, this::render));
         button(liveUse ? "Turn off live listening" : "Turn on live listening", v -> { LiveEars.setOn(this, !liveUse); restartWake(); render(); });
         note("Google's real-time speech service hears English, Hindi and Telugu and writes your words while you speak, with your own Gemini key. It gets your voice only from \"Hey Jarvis\" (and the second before it) until you stop talking, never while Jarvis waits. With a free key, Google may use what it hears to improve its products.");
+        boolean caption = LiveCaption.on(this);
+        row("Live words on the screen", !caption ? "Off" : sender ? "On · your words, \"Thinking…\" and what Jarvis says, at the bottom of any app while you talk; never on the lock screen or over money apps" : "Needs Jarvis control (under \"Basics to get started\")", caption ? (Boolean) sender : null);
+        button(caption ? "Turn off live words" : "Turn on live words", v -> { LiveCaption.setOn(this, !caption); render(); });
         boolean fastReady = FastEars.installed(this);
         boolean fastUse = FastEars.on(this);
         boolean fastAlways = WakeWordService.prefs(this).getBoolean(EarsChoice.KEY_ALWAYS_FAST, false);

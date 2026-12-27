@@ -42,7 +42,7 @@ final class PhoneRecognizer {
      * never connected, so the command after "Hey Jarvis" was lost), Jarvis tries the next one.
      */
     void startRecognizer(java.util.function.Consumer<List<String>> handler, int attempt, boolean quiet, int pick) {
-        VoiceBus.state("Listening");
+        VoiceBus.state(quiet ? "Ready" : "Listening");
         s.micForRecognizer = true; // keep the audio thread off the mic, also when trying the next recognizer
         final List<ComponentName> choices = QuickRecognizers.get(s, SystemClock.elapsedRealtime()); // kept a minute: the mic opens sooner
         final boolean offline = pick == OFFLINE_ONLY;

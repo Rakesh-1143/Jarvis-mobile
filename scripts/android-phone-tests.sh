@@ -37,6 +37,12 @@ screens() { # pictures of the AI key boxes and the code screen, kept in $OUT/loo
   adb shell run-as $PKG rm -rf files/look
 }
 
+caption() { # the live words over an app, with pictures in $OUT/look
+  run_tests LiveCaptionOnPhoneTest
+  adb exec-out run-as $PKG tar cf - -C files look | tar xf - -C "$OUT" || fail "no pictures of the live words"
+  adb shell run-as $PKG rm -rf files/look
+}
+
 online_answers() { # waits for slow and silent web services on purpose, about 12 minutes
   echo "== Weather, news, prices, AI answers and Jarvis control when the internet, the AI key or the control is missing (fake web, made-up keys) =="
   run_tests OnlineAnswersOnPhoneTest
@@ -45,7 +51,9 @@ online_answers() { # waits for slow and silent web services on purpose, about 12
 }
 
 if [ -n "${ONLY:-}" ]; then # started by hand for a few classes
-  for c in $ONLY; do if [ "$c" = ScreensLookOnPhoneTest ]; then screens; else run_tests "$c"; fi; done
+  for c in $ONLY; do
+    case "$c" in ScreensLookOnPhoneTest) screens ;; LiveCaptionOnPhoneTest) caption ;; *) run_tests "$c" ;; esac
+  done
   exit $FAIL
 fi
 
@@ -133,6 +141,10 @@ adb shell input keyevent KEYCODE_HOME
 echo "== Spoken commands end to end (the words the microphone hands over): Settings, Clock, Calculator, wifi, the test screen =="
 run_tests SpokenCommandsOnPhoneTest
 grep -oE "jarvis-e2e=(PASS|FAIL|SKIP) .*" "$OUT/SpokenCommandsOnPhoneTest.txt" | sed 's/jarvis-e2e=/  /' | tee -a "$OUT/summary.txt" || true
+adb shell input keyevent KEYCODE_HOME
+
+echo "== The live words over an app: listening, the owner's words, thinking, what Jarvis says; not in Jarvis's screenshots =="
+caption
 adb shell input keyevent KEYCODE_HOME
 
 echo "== More real apps by voice: Chrome, Phone, Contacts, Messages, dark mode, Bluetooth, brightness, volume, ringer, torch =="

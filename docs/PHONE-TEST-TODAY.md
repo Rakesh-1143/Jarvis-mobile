@@ -18,6 +18,8 @@ Calls, messages, sends and taps on Book/Pay/Delete always ask "yes?" first. Say 
 - [ ] "Turn on the torch" -> the torch is on about a second after your last word.
 - [ ] "టార్చ్ ఆన్ చెయ్యి", "टॉर्च बंद करो" -> the same, said in Telugu and Hindi.
 - [ ] Say a long message with a short pause in the middle -> Jarvis waits for the rest.
+- [ ] While you talk, your words show at the bottom of the screen; then "Thinking…", then what Jarvis says.
+- [ ] The same in WhatsApp: the words don't cover the message box, and taps still work.
 - [ ] Airplane mode on, then a command -> Jarvis still answers, with the phone's own ears.
 
 ## Voice: Hinglish and Hindi

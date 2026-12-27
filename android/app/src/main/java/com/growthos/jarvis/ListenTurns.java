@@ -68,7 +68,7 @@ final class ListenTurns {
         what = LiveHearing.For.of(quiet, s.sessionListen, asked ? s.lastSpoken : null);
         WakeWordService.state = "Listening to your command";
         s.updateNotification("Listening…", false);
-        VoiceBus.state("Listening");
+        VoiceBus.state(quiet ? "Ready" : "Listening");
         if (!quiet) beep(); // conversation mode listens again and again: a beep every few seconds would annoy
         s.asrWanted = true;
         s.micForRecognizer = false;

@@ -460,7 +460,7 @@ final class Conversation {
         final int myTurn = s.turn;
         WakeWordService.state = "Active: say \"Stop Jarvis\" to end";
         s.updateNotification("Active for " + s.session.minutesLeft(now) + " more min. Just talk, or say \"Stop Jarvis\".", false);
-        VoiceBus.state("Listening");
+        VoiceBus.state("Ready");
         long delay = s.nextSessionDelay;
         s.nextSessionDelay = 150;
         s.main.removeCallbacks(s.watchdog);

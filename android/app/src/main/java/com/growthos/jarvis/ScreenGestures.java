@@ -454,6 +454,10 @@ final class ScreenGestures {
     static void capture(java.util.function.Consumer<byte[]> done, int width, int quality, List<android.graphics.Rect> marks) {
         WhatsAppSender s = WhatsAppSender.instance;
         if (android.os.Build.VERSION.SDK_INT < 30 || !shotAllowed(s)) { done.accept(null); return; }
+        LiveCaption.outOf(() -> shoot(s, done, width, quality, marks));
+    }
+
+    private static void shoot(WhatsAppSender s, java.util.function.Consumer<byte[]> done, int width, int quality, List<android.graphics.Rect> marks) {
         final java.util.concurrent.Executor main = s.getMainExecutor();
         try {
             s.takeScreenshot(android.view.Display.DEFAULT_DISPLAY, ShotWork.executor(), new AccessibilityService.TakeScreenshotCallback() {

@@ -223,7 +223,7 @@ public final class WakeWordService extends Service {
         super.onCreate();
         instance = this;
         MyVoice.warmUp(this);
-        FastEars.warmUp(this); WarmWords.start(); // the first command is understood as quickly as the later ones
+        FastEars.warmUp(this); LiveCaption.start(); WarmWords.start(); // the first command is understood as quickly as the later ones
         // A scheduled WhatsApp message interrupted when Android killed the app: carry on (Jarvis control may be off).
         try { ScheduledSender.resume(this); } catch (Exception ex) { ErrorLog.ignored("WakeWordService.resume", ex); }
         try { registerReceiver(unlockReceiver, new android.content.IntentFilter(Intent.ACTION_USER_PRESENT)); } catch (Exception ex) { ErrorLog.ignored("WakeWordService.onCreate", ex); }
@@ -256,7 +256,8 @@ public final class WakeWordService extends Service {
             voices.applySavedVoice();
             tts.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
             tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
-                @Override public void onStart(String id) { }
+                @Override public void onStart(String id) { main.post(() -> speech.saying(id, 0)); }
+                @Override public void onRangeStart(String id, int start, int end, int frame) { main.post(() -> speech.saying(id, end)); }
                 @Override public void onDone(String id) { main.post(() -> speech.spokenPartDone(id)); }
                 @Override public void onError(String id) { main.post(() -> speech.spokenPartDone(id)); }
                 @Override public void onStop(String id, boolean interrupted) { }
@@ -875,7 +876,7 @@ public final class WakeWordService extends Service {
             // The user's own voice (offline). If it fails, fall back to the phone voice.
             if (tts != null) try { tts.stop(); } catch (Exception ex) { ErrorLog.ignored("WakeWordService.say", ex); }
             final String said = text;
-            final Runnable then2 = then;
+            final Runnable then2 = then; VoiceBus.saying(said, -1);
             MyVoice.speak(this, said, prefs(this).getFloat(KEY_RATE, 1.0f), ok -> {
                 if (afterSpeech != then2) return; // something newer is being said
                 if (ok) speech.speechFinished(); else speech.phoneVoice(said);
@@ -926,7 +927,7 @@ public final class WakeWordService extends Service {
         try { unregisterReceiver(unlockReceiver); } catch (Exception ex) { ErrorLog.ignored("WakeWordService.onDestroy", ex); }
         try { unregisterReceiver(powerReceiver); } catch (Exception ex) { ErrorLog.ignored("WakeWordService.onDestroy", ex); }
         stopping = true;
-        running = false;
+        running = false; LiveCaption.stop();
         state = "Off";
         mode = Mode.WAITING;
         main.removeCallbacksAndMessages(null);

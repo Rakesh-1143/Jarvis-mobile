@@ -24,6 +24,7 @@ final class Speech {
         s.pending.clear();
         s.ears.releaseRecognizer();
         MyVoice.stop();
+        sentences.clear();
         if (s.tts != null) try { s.tts.stop(); } catch (Exception ex) { ErrorLog.ignored("Speech.stopTalking", ex); }
         s.speakingId = null;
         restoreEnglish();
@@ -92,7 +93,27 @@ final class Speech {
         if (parts.isEmpty()) { s.main.post(this::speechFinished); return; }
         String base = "jarvis-" + SystemClock.elapsedRealtime() + "-";
         s.speakingId = base + (parts.size() - 1);
-        for (int k = 0; k < parts.size(); k++) s.tts.speak(parts.get(k), k == 0 ? TextToSpeech.QUEUE_FLUSH : TextToSpeech.QUEUE_ADD, new Bundle(), base + k);
+        for (int k = 0; k < parts.size(); k++) speak(parts.get(k), k == 0 ? TextToSpeech.QUEUE_FLUSH : TextToSpeech.QUEUE_ADD, base + k);
+    }
+
+    /** The sentences given to the phone voice, by their id, for {@link LiveCaption}. */
+    private final java.util.Map<String, String> sentences = new java.util.HashMap<>();
+    /** This voice tells which word it is at (most do). */
+    private boolean tellsWords;
+
+    /** Hands one sentence to the phone voice. */
+    void speak(String sentence, int queue, String id) {
+        if (queue == TextToSpeech.QUEUE_FLUSH) sentences.clear();
+        sentences.put(id, sentence);
+        s.tts.speak(sentence, queue, new Bundle(), id);
+    }
+
+    /** The phone voice begins a sentence (to = 0), or got to a word that ends at to. */
+    void saying(String id, int to) {
+        String sentence = sentences.get(id);
+        if (sentence == null) return; // cut off meanwhile
+        tellsWords |= to > 0;
+        VoiceBus.saying(sentence, tellsWords ? to : -1);
     }
 
     /**
@@ -131,7 +152,7 @@ final class Speech {
                 s.main.post(() -> {
                     if (gen != generation || s.afterSpeech != then || s.tts == null) { answer.cancel(); return; } // stopped, turned off, or something newer is being said
                     for (String part : SpeechText.parts(useLanguage(SayClean.forVoiceOnly(p))))
-                        s.tts.speak(part, k[0] == 0 ? TextToSpeech.QUEUE_FLUSH : TextToSpeech.QUEUE_ADD, new Bundle(), base + k[0]++);
+                        speak(part, k[0] == 0 ? TextToSpeech.QUEUE_FLUSH : TextToSpeech.QUEUE_ADD, base + k[0]++);
                 });
             }
             s.main.post(() -> {
