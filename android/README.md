@@ -187,6 +187,23 @@ No bundled Porcupine/Vosk/wake-word model was added: shipping one would require 
   what Jarvis said about a job (long numbers hidden, and nothing it read out from messages, notes or the screen). It has no Google Search (not part of Google's free real-time
   service), so fresh facts go to the phone as a job. When it can't be used, live mode answers one question after another.
   Switch: Jarvis setup → Real-time voice.
+- **Live translator:** "translate live between Telugu and Hindi", "be my interpreter", "help me talk to him in Tamil", or the
+  shortcut on Jarvis's icon. Two people talk, each in their own language, and each reads and hears the other while they
+  speak, on a screen split in two, the upper half turned round for the person opposite. Google's live translation model
+  (`gemini-4-live-translate`) hears both, over one connection for each direction. Pieces: `InterpretWords` (the words that
+  start and stop it, and the languages), `Interpret` (whose sentence it is, and which voice may speak, plain Java),
+  `InterpretLine` (a connection), `Interpreter` (joins it to the microphone) and `InterpreterActivity` (its screen). It is on
+  only while that screen is in front, saves nothing, and nothing said in it can do anything on the phone.
+- **Jarvis's eyes:** "open your eyes", "look at this", "what am I holding", or the shortcut. `EyesActivity` shows the camera,
+  and in real-time talk a picture goes along about once a second while the owner speaks (`Eyes`, `Talk`, `TalkLine`); with
+  another AI each question gets one picture. In live mode a question about the screen gets a picture of the screen the
+  same way. No picture is saved, and the camera is off as soon as its screen is gone.
+- **Live typing:** put the cursor in any text box and say "start typing". What is said appears there while it is being said.
+  "New line", "delete that", "undo", "clear everything", "send it" (asks first) and "stop typing" are done, not typed, also
+  in Hindi and Telugu. Pieces: `TypingWords` (what is a command and what is text), `TypedText` (what the box should hold, also
+  when the owner changes it by hand), `TypingEars` (one sentence after another over one connection; without it the
+  conversation's own ears) and `LiveTyping` (joins them to the box, through Jarvis control). It never types into password,
+  code or card boxes or in money apps, and never a code or a password. The activity log says only how many sentences.
 - **English in Telugu or Hindi letters:** a speech service that takes the owner's English for Telugu writes "టర్న్ ఆన్ ద
   టార్చ్". `NativeEnglish` reads those words back as English.
 - **Fast listening (optional, 44 MB download):** sherpa-onnx streaming Zipformer (Apache-2.0). Words appear while you

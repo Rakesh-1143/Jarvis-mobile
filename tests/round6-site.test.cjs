@@ -47,7 +47,7 @@ assert.match(beta, /never auto-replies/);
 assert.match(beta, /records your email as approved/);
 const privacy = read('privacy.html');
 assert.match(privacy, /Last updated: December 2026/);
-for (const word of ['Hey Jarvis', 'Contacts', 'Call log', 'Calendar', 'Notification access', 'Accessibility', 'Voice ID', 'Record my voice',
+for (const word of ['Hey Jarvis', 'Live translator', 'Live typing', 'Camera:', 'Contacts', 'Call log', 'Calendar', 'Notification access', 'Accessibility', 'Voice ID', 'Record my voice',
   'Google tokens', 'Telegram', 'Beta access', 'Disconnect', 'Clear local personal data'])
   assert.ok(privacy.includes(word), `privacy mentions ${word}`);
 assert.match(read('support.html'), /Disconnect a service yourself/);

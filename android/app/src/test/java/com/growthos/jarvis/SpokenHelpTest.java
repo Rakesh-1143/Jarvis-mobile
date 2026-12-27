@@ -70,11 +70,12 @@ public class SpokenHelpTest {
             for (int i = 1; i < g.length; i++) {
                 VoiceCommand c = VoiceCommand.parse(g[i]);
                 boolean bigJob = g[0].startsWith("AI"); // questions and many-step jobs go to the AI: not a parsed command
-                if (!bigJob && c.type == VoiceCommand.Type.UNKNOWN) wrong.add(g[i]);
+                boolean live = LiveMode.command(g[i]) != null || InterpretWords.start(g[i], "te", "hi") != null || Eyes.command(g[i], false, true) != null || TypingWords.starts(g[i]);
+                if (g[0].startsWith("Live") ? !live : !bigJob && c.type == VoiceCommand.Type.UNKNOWN) wrong.add(g[i]);
             }
         assertEquals("card examples not understood: " + wrong, 0, wrong.size());
         String text = SpokenHelp.cardText();
-        assertTrue(text.startsWith("Phone: call Amma · ") && text.contains("\nMessages: ") && text.contains("\nScreen: ") && text.contains("\nAI (needs an AI key): ") && text.contains("\nSetup: "));
+        assertTrue(text.startsWith("Phone: call Amma · ") && text.contains("\nMessages: ") && text.contains("\nScreen: ") && text.contains("\nLive (needs a Gemini key): ") && text.contains("\nAI (needs an AI key): ") && text.contains("\nSetup: "));
     }
 
     @Test public void sectionsMatchTheSetupScreen() throws Exception {
