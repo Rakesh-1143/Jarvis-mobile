@@ -79,6 +79,8 @@
         </service>
         <!-- The code Jarvis wrote by voice: shown, copied, shared or saved, never run. -->
         <activity android:name=".CodeActivity" android:exported="false" android:label="Jarvis code" android:launchMode="singleTop" />
+        <!-- The live translator: two people read and hear each other in their own language. It listens only while it is in front. -->
+        <activity android:name=".InterpreterActivity" android:exported="false" android:label="Live translator" android:launchMode="singleTop" android:screenOrientation="portrait" />
         <activity android:name=".VoiceRecordActivity" android:exported="false" android:label="Record my voice" android:screenOrientation="portrait" />
         <activity android:name=".VoiceTrainingActivity" android:exported="false" android:label="Train my voice" android:screenOrientation="portrait" />
         <activity android:name=".OwnerVoiceActivity" android:exported="false" android:label="Voice ID" android:screenOrientation="portrait" />

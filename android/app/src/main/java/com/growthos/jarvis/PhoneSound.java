@@ -49,9 +49,13 @@ final class PhoneSound {
     /** A video or music comes out of the phone's own speaker now, so the microphone hears it over the owner's words. */
     boolean loud() {
         AudioManager am = (AudioManager) s.getSystemService(Context.AUDIO_SERVICE);
-        if (am == null || !ListenPolicy.duckMedia(am.isMusicActive(), am.getMode())) return false;
-        for (android.media.AudioDeviceInfo d : am.getDevices(AudioManager.GET_DEVICES_OUTPUTS)) if (earphones(d.getType())) return false;
-        return true;
+        return am != null && ListenPolicy.duckMedia(am.isMusicActive(), am.getMode()) && !earphones(am);
+    }
+
+    /** Earphones are connected, so the microphone doesn't hear what the phone plays. */
+    static boolean earphones(AudioManager am) {
+        for (android.media.AudioDeviceInfo d : am.getDevices(AudioManager.GET_DEVICES_OUTPUTS)) if (earphones(d.getType())) return true;
+        return false;
     }
 
     /** Wired, USB and Bluetooth earphones (26 = Bluetooth LE). */

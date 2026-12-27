@@ -308,6 +308,10 @@ public final class AssistantSetupActivity extends Activity {
         row("Real-time talk (live mode)", LiveTalk.status(this), talks ? (Boolean) talk : null);
         button(talks ? "Turn off real-time talk" : "Turn on real-time talk", v -> { LiveTalk.setOn(this, !talks); render(); });
         note("Say \"start live mode\", then just talk, as on a phone call. Jarvis still asks before it sends or calls. While live mode is on, Google hears whoever talks near the phone and gets what you asked Jarvis to remember, with your Gemini key. \"Stop live mode\" or 90 quiet seconds end it.");
+        String noTranslation = Interpreter.problem(this);
+        row("Live translator", noTranslation == null ? "Ready · you and someone else talk, each in your own language, and each reads and hears the other" : noTranslation, noTranslation == null);
+        button("Open the live translator", v -> startActivity(new Intent(this, InterpreterActivity.class)));
+        note("Say \"translate live between Telugu and Hindi\", \"be my interpreter\" or \"help me talk to him in Tamil\". While its screen is open, Google hears whoever talks near the phone, with your Gemini key. Say \"stop translating\" or close it to end.");
         boolean caption = LiveCaption.on(this);
         row("Live words on the screen", !caption ? "Off" : sender ? "On · your words, \"Thinking…\" and what Jarvis says, at the bottom of any app while you talk; never on the lock screen or over money apps" : "Needs Jarvis control (under \"Basics to get started\")", caption ? (Boolean) sender : null);
         button(caption ? "Turn off live words" : "Turn on live words", v -> { LiveCaption.setOn(this, !caption); render(); });

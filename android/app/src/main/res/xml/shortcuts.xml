@@ -9,6 +9,14 @@
             android:targetPackage="com.growthos.jarvis"
             android:targetClass="com.growthos.jarvis.TalkActivity" />
     </shortcut>
+    <shortcut android:shortcutId="translate_live" android:enabled="true"
+        android:icon="@drawable/kalki_logo"
+        android:shortcutShortLabel="@string/translate_short"
+        android:shortcutLongLabel="@string/translate_long">
+        <intent android:action="android.intent.action.VIEW"
+            android:targetPackage="com.growthos.jarvis"
+            android:targetClass="com.growthos.jarvis.InterpreterActivity" />
+    </shortcut>
     <shortcut android:shortcutId="assistant_setup" android:enabled="true"
         android:icon="@drawable/kalki_logo"
         android:shortcutShortLabel="@string/setup_short"

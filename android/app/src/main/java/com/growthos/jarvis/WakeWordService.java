@@ -650,7 +650,7 @@ public final class WakeWordService extends Service {
         main.postDelayed(watchdog, RESPONSE_WATCHDOG_MS);
         refreshVoiceSettings();
         Speed.warmUp(this); // while the user speaks: app list, AI key and the AI's connection get ready on a background thread
-        if (!soft && score < 0 && LiveTalk.ready(this)) { endInteraction(); return; } // "Start live mode" in Jarvis setup: the talk begins at once
+        if (!soft && score < 0 && ears.talks()) { endInteraction(); return; } // "Start live mode" in Jarvis setup, the translator's screen: it begins at once
         if (fastOn || ears.live()) { ears.listenFast(talk::handleCommand, 0, false); return; } // a short beep instead of "Yes Boss?"
         // A short beep, then listen at once. Saying "Yes Boss?" first kept the mic closed for ~3.6 s on a moto g31
         // (cold text-to-speech), so "Hey Jarvis, what time is it" said in one breath was lost.
@@ -688,7 +688,7 @@ public final class WakeWordService extends Service {
      */
     /** quiet = a miss ends the conversation silently (used for follow-ups). */
     void listen(java.util.function.Consumer<List<String>> handler, int attempt, boolean quiet) {
-        if (fastOn || ears.live() || quiet && LiveTalk.ready(this)) { ears.listenFast(handler, attempt, quiet); return; }
+        if (fastOn || ears.live() || quiet && ears.talks()) { ears.listenFast(handler, attempt, quiet); return; }
         if (!ListenPolicy.phoneRecognizerHears(audioMode())) {
             // Android gives the phone's recognizer (another app) only silence during a call.
             remember("", "in a call without fast listening");

@@ -8,7 +8,7 @@ import java.util.List;
 
 /**
  * Hearing one command for {@link WakeWordService}: live online listening ({@link LiveEars}), real-time talk in live mode
- * ({@link LiveTalk}) or fast listening on the phone, all fed by the microphone that is already open, with the phone's own
+ * ({@link LiveTalk}), the live translator ({@link Interpreter}) or fast listening on the phone, all fed by the microphone that is already open, with the phone's own
  * recognizer as the fallback, and the short beep that says "I'm listening". Main thread only, unless a method says otherwise.
  */
 final class ListenTurns {
@@ -18,8 +18,8 @@ final class ListenTurns {
 
     /** How loud the room is and whether someone talks: it hears all sound of the microphone. Audio thread only. */
     final VoiceLevel level = new VoiceLevel();
-    /** This listen is heard live online, or is real-time talk; what it is for. Set before the audio thread opens the ears. */
-    private volatile boolean live, talk;
+    /** This listen is heard live online, or is real-time talk, or the live translator's; what it is for. Set before the audio thread opens the ears. */
+    private volatile boolean live, talk, translates;
     private volatile LiveHearing.For what = LiveHearing.For.COMMAND;
 
     /** True when the next command can be heard live online: never the spoken password, never in a call. */
@@ -30,21 +30,24 @@ final class ListenTurns {
     /** The last listen was heard live: the microphone stays open for the next one. */
     boolean usesLive() { return live; }
 
+    /** The next listen of a conversation is the live translator's, or real-time talk. */
+    boolean talks() { return Interpreter.on() || LiveTalk.ready(s); }
+
     private boolean alwaysFast() { return s.fastOn && WakeWordService.prefs(s).getBoolean(EarsChoice.KEY_ALWAYS_FAST, false); }
 
     /** "Hey Jarvis" was heard (audio thread): true when the ears that get this microphone's sound can start at once. */
     boolean wake() {
         live = live();
-        talk = false;
+        talk = translates = false;
         what = LiveHearing.For.COMMAND;
         return live || s.fastOn;
     }
 
     /** The ears of the listen that starts now, or null when none can start. Audio thread. */
     Hearing open() {
-        Hearing t = talk ? LiveTalk.open(s, level) : null;
+        Hearing t = translates ? Interpreter.open(s, level) : talk ? LiveTalk.open(s, level) : null;
         if (t != null) return t;
-        if (talk) { talk = false; live = live(); } // no speaker for it: live mode answers one question after another
+        if (talk || translates) { talk = translates = false; live = live(); } // no speaker for it: live mode answers one question after another
         if (live) return LiveEars.open(s, level, what);
         com.k2fsa.sherpa.onnx.OnlineRecognizer r = FastEars.recognizer(s);
         return r == null ? null : new FastEars.Session(r);
@@ -55,8 +58,9 @@ final class ListenTurns {
 
     void listenFast(java.util.function.Consumer<List<String>> handler, int attempt, boolean quiet) {
         if (TestHooks.answered(s, handler)) return; // phone tests only (null in the app)
-        talk = quiet && s.sessionListen && LiveTalk.ready(s);
-        live = talk || live();
+        translates = quiet && s.sessionListen && Interpreter.on();
+        talk = !translates && quiet && s.sessionListen && LiveTalk.ready(s);
+        live = talk || translates || live();
         if (!live && !(s.fastOn && fastHears())) { // the phone's recognizer understands Indian English far better (EarsChoice)
             s.asrWanted = false; // the wake may already have started fast listening
             s.fastHandler = null;
@@ -216,6 +220,7 @@ final class ListenTurns {
      * or the live service couldn't hear it. sound = the command's own sound, len = how much of it.
      */
     void ended(Hearing ears, short[] sound, int len, float backgroundDb) {
+        if (ears instanceof Interpret) { s.main.post(() -> Interpreter.ended(s, (Interpret) ears)); return; }
         if (ears.gaveUp()) { final LiveHearing.Why why = ears.why(); final boolean spoken = ears.heardVoice(); s.main.post(() -> liveFailed(why, spoken)); return; }
         if (ears instanceof Talk) { talked((Talk) ears, backgroundDb); return; }
         final String words = ears.text(), note = ears.note();

@@ -53,6 +53,10 @@ final class Conversation {
             } else s.say("Live mode off, Boss.", s::endInteraction);
             return;
         }
+        // "Translate live between Telugu and Hindi", "be my interpreter": the live translator, on its own screen.
+        String[] two = InterpretWords.start(text, Interpreter.owner(s), Interpreter.other(s));
+        if (two != null) { Interpreter.ask(s, text, two); return; }
+        if (InterpretWords.stop(text)) { s.remember(text, "the live translator is off already"); s.say("I'm not translating now, Boss.", s::endInteraction); return; }
         if (LiveMode.isOn() && !text.isEmpty()) LiveMode.touch();
         // A command restarts the 10 minutes; in conversation mode only once it is known not to be background talk.
         if (!text.isEmpty() && !s.sessionListen) s.session.touch(SystemClock.elapsedRealtime());
@@ -452,7 +456,7 @@ final class Conversation {
         if (cue) beepedFor = s.lastActionAt;
         s.refreshVoiceSettings(); // voice ID, noisy place mode or interrupting may have changed in setup since "Hey Jarvis"
         Speed.warmUp(s); // a follow-up after minutes of local-only commands: the AI's connection reopens while the owner talks
-        if (!ListenPolicy.conversationWithoutWake(s.owner != null, s.fastOn || s.ears.live() || LiveTalk.ready(s))) { s.remember("", "voice ID on without fast listening: say \"Hey Jarvis\" for each command"); s.session.end(); return false; }
+        if (!ListenPolicy.conversationWithoutWake(s.owner != null, s.fastOn || s.ears.live() || s.ears.talks())) { s.remember("", "voice ID on without fast listening: say \"Hey Jarvis\" for each command"); s.session.end(); return false; }
         s.sessionListen = true;
         s.primeWithPreroll = false;
         s.followUps = 0;
