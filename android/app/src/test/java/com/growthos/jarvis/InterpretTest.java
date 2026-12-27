@@ -248,6 +248,7 @@ public class InterpretTest {
         line(Interpret.OTHER).mute = true;
         run(end + 90);
         assertEquals("one new connection", 3, google.size());
+        assertEquals("it hears the sentence from its beginning", line(Interpret.OWNER).voiced(), line(Interpret.OTHER).voiced());
         assertEquals(TELUGU + " | " + HINDI, phone.shown.get(0));
         assertEquals(800 * 48, speaker.all);
         assertNull(talk.why());

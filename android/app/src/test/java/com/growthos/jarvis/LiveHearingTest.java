@@ -46,6 +46,8 @@ public class LiveHearingTest {
     }
 
     private double roomDb = -62;
+    /** So many chunks later than usual the final words come; so many bytes of sound don't get through. */
+    private int late, unsent;
 
     private short[] chunk(int k) {
         for (Word w : said) if (k >= w.from && k <= w.to) return noise(-25, k);
@@ -72,8 +74,8 @@ public class LiveHearingTest {
         final ArrayDeque<LiveHearing.News> news = new ArrayDeque<>();
 
         @Override public void sound(short[] pcm) { got.add((int) pcm[0]); }
-        @Override public void finish() { asks++; pending = now + FINAL; }
-        @Override public long waiting() { return 0; }
+        @Override public void finish() { asks++; pending = now + FINAL + late; }
+        @Override public long waiting() { return unsent + (got.isEmpty() ? 0 : 3500); } // the newest chunk is always on its way
         @Override public void close() { closed = true; }
 
         private String words(int from, int to) { // said in the sound that came, from word number .. up to chunk
@@ -140,6 +142,24 @@ public class LiveHearingTest {
         assertEquals(1, service.worked);
         assertTrue(service.last().closed);
         assertTrue(r.ears.note(), r.ears.note().contains("done 0."));
+    }
+
+    /** The final words don't come, though all of the sound went out: the guess counts after 0.8 s. */
+    @Test public void lateFinalWordsDontHoldItUp() {
+        late = 100;
+        Result r = say(3, "turn", "on", "the", "torch").listen(COMMAND, false, 0);
+        assertEquals("turn on the torch", r.text);
+        assertTrue(r.after * 80 + " ms after the last sound", r.after <= 17);
+        assertFalse(r.ears.gaveUp());
+    }
+
+    /** Part of the sound is still on the phone: the guess can't hold all that was said, so the final words are waited for. */
+    @Test public void aSlowUploadIsWaitedFor() {
+        late = 30;
+        unsent = 20_000;
+        Result r = say(3, "turn", "on", "the", "torch").listen(COMMAND, false, 0);
+        assertEquals("turn on the torch", r.text);
+        assertTrue(r.after * 80 + " ms after the last sound", r.after >= 30);
     }
 
     @Test public void clearCommandsAndShortAnswersAreQuicker() {

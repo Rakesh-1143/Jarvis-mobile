@@ -39,7 +39,7 @@ public class TypingEarsTest {
         final List<Integer> got = new ArrayList<>();
         final ArrayDeque<LiveHearing.News> news = new ArrayDeque<>();
         boolean ready, closed, lost;
-        int asked = -1, dropAt = Integer.MAX_VALUE, given;
+        int asked = -1, dropAt = Integer.MAX_VALUE, given, late;
         String guess = "";
 
         @Override public void sound(short[] pcm) { got.add((int) pcm[0]); }
@@ -60,7 +60,7 @@ public class TypingEarsTest {
             if (!ready) { if (now - opened < CONNECT) return null; ready = true; return LiveHearing.News.READY; }
             if (!got.isEmpty()) {
                 int last = got.get(got.size() - 1);
-                if (asked >= 0 && now >= asked + FINAL) {
+                if (asked >= 0 && now >= asked + FINAL + late) {
                     asked = -1;
                     String w = words(last);
                     if (!w.isEmpty()) { given = last; guess = ""; news.add(LiveHearing.News.words(w)); }
@@ -156,9 +156,16 @@ public class TypingEarsTest {
         doorAt = 20;
         say(150, "Go home.");
         TypingEars e = ears();
+        listen(e, 25);
+        lines.get(0).news.add(LiveHearing.News.guess("Go"));
+        listen(e, 27);
+        assertEquals(Arrays.asList("~Go"), page);
+        lines.get(0).news.add(LiveHearing.News.words("")); // it was no word
+        listen(e, 30);
+        assertEquals(Arrays.asList("~Go", "~"), page);
         listen(e, 220);
         assertEquals(Arrays.asList("Go home."), sentences());
-        assertFalse(lines.get(lines.size() - 1).got.contains(20) && lines.size() > 1);
+        assertEquals(1, lines.size());
     }
 
     /** Google closes a connection after a while: the next sentence gets a new one and loses nothing. */
@@ -217,5 +224,18 @@ public class TypingEarsTest {
         lines.get(0).news.add(LiveHearing.News.words("Hello."));
         listen(e, 120);
         assertEquals(Arrays.asList("Hello.", "Bye."), sentences());
+    }
+
+    /** The final words took too long, so the guess was taken: what still comes from that connection isn't wanted. */
+    @Test public void wordsThatCameTooLateAreNotTypedAgain() {
+        say(10, "Hello there Ravi.");
+        say(80, "Bye now.");
+        TypingEars e = ears();
+        listen(e, 12);
+        lines.get(0).late = 60;
+        listen(e, 160);
+        assertEquals(Arrays.asList("Hello there Ravi.", "Bye now."), sentences());
+        assertTrue(lines.get(0).closed);
+        assertEquals(2, lines.size());
     }
 }

@@ -96,6 +96,8 @@ final class LiveHearing implements Hearing {
     static final long CONNECT_MS = 3000, FINAL_MS = 800, FIRST_MS = 1500;
     /** This much unsent sound (5 s) means the internet is too slow for live listening. */
     static final long TOO_MUCH = 220_000;
+    /** The newest two chunks can still be on their way out; with more than that, the service hasn't heard the end yet. */
+    private static final long NEWEST = 8000;
     /** Connections tried for one command. */
     static final int TRIES = 3;
 
@@ -200,7 +202,7 @@ final class LiveHearing implements Hearing {
     /** The final words for the last thing said have come, or took too long. */
     private boolean settled() {
         if (askedAt < voiceAt && !askedStill) return finalAt > voiceAt + 2 && !words.guessing(); // the service noticed the pause itself
-        return answered || line.waiting() == 0 && clock.getAsLong() - askedMs >= (text.isEmpty() ? FIRST_MS : FINAL_MS);
+        return answered || line.waiting() < NEWEST && clock.getAsLong() - askedMs >= (text.isEmpty() ? FIRST_MS : FINAL_MS);
     }
 
     private void ask(boolean still) {
