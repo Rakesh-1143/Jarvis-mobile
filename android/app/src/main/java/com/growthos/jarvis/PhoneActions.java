@@ -55,6 +55,7 @@ final class PhoneActions {
     }
 
     static String torch(Context c, boolean on) {
+        if (EyesActivity.light(on)) return on ? "Torch on, Boss." : "Torch off, Boss.";
         CameraManager cm = (CameraManager) c.getSystemService(Context.CAMERA_SERVICE);
         try {
             for (String id : cm.getCameraIdList()) {

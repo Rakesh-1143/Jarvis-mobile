@@ -59,6 +59,14 @@ public final class EyesActivity extends Activity implements VoiceBus.Listener, T
         front.see();
     }
 
+    /** "Turn on the torch" while the camera is open, which has the light then. False when it isn't open, or has no light on this side. */
+    static boolean light(boolean on) {
+        if (Looper.myLooper() != Looper.getMainLooper() || front == null || front.session == null || !front.light.isEnabled()) return false;
+        front.lit = on;
+        front.stream();
+        return true;
+    }
+
     private final Handler main = new Handler(Looper.getMainLooper());
     private TextureView view;
     private TextView state, words, answer;

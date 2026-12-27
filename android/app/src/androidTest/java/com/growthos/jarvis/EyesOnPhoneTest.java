@@ -177,6 +177,14 @@ public class EyesOnPhoneTest {
 
         tap(eyes, "Light"); // with or without a light: nothing breaks
         look(Eyes.look(), "no picture after the light");
+        String[] torch = new String[2];
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+            Button light = button(eyes.getWindow().getDecorView(), "Light off");
+            if (light == null || !light.isEnabled()) return; // this virtual camera has no light
+            torch[0] = PhoneActions.torch(ctx, false);
+            torch[1] = light.getText().toString();
+        });
+        if (torch[0] != null) assertEquals("\"turn off the torch\" is the camera's light now", "Torch off, Boss. Light", torch[0] + " " + torch[1]);
         if (button(eyes.getWindow().getDecorView(), "Turn camera").isEnabled()) {
             tap(eyes, "Turn camera");
             SystemClock.sleep(3500); // older pictures don't count any more
