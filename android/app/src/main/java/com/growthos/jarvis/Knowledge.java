@@ -97,16 +97,17 @@ final class Knowledge {
     private static String without(Context c, String heard, String city, AskAi.Done how) {
         Facts.Fact f = fact(c, heard);
         String words = f != null ? f.words : GeminiClient.online(c) ? LookUp.spoken(heard, city) : "";
-        return words.isEmpty() ? "" : how.replied ? words : words + why();
+        return words.isEmpty() ? "" : how.replied ? words : words + why(f == null);
     }
 
     private static String told = "";
     private static long toldAt;
     private static final long TELL_MS = 10 * 60_000;
 
-    /** Why the AI itself didn't answer, said now and then: the owner can mend a key that is refused. */
-    private static synchronized String why() {
-        String problem = GeminiClient.problemText().replaceFirst("^Boss, ", "");
+    /** Why the AI itself didn't answer, said now and then: the owner can mend a key that is refused. web = the web did answer, so it isn't the internet. */
+    private static synchronized String why(boolean web) {
+        GeminiClient.Problem p = web && GeminiClient.lastProblem == GeminiClient.Problem.OFFLINE ? GeminiClient.Problem.BUSY : GeminiClient.lastProblem;
+        String problem = NextKey.withOthers(GeminiClient.problemText(p, GeminiClient.lastProvider)).replaceFirst("^Boss, ", "");
         long now = SystemClock.elapsedRealtime();
         if (problem.equals(told) && now - toldAt < TELL_MS) return "";
         told = problem;

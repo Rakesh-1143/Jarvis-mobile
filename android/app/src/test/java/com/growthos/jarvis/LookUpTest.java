@@ -38,13 +38,27 @@ public class LookUpTest {
 
     @Test public void onlyWhatIsInTheNewsIsSearchedThere() {
         for (String t : new String[]{"who invented the telephone", "what is photosynthesis", "capital of japan"}) assertNull(t, news(t, "Hyderabad"));
-        for (String t : new String[]{"what's happening in the world", "latest news", "today's headlines", "any news today"}) assertEquals(t, "", news(t, "Hyderabad"));
-        assertEquals("a match without a name is India's cricket", "india cricket won the match yesterday when:3d", news("who won the match yesterday", "Hyderabad"));
+        for (String t : new String[]{"what's happening in the world", "latest news", "today's headlines", "any news today", "what is the news today"}) assertEquals(t, "", news(t, "Hyderabad"));
+        for (String t : new String[]{"who won the match yesterday", "did india win yesterday", "how many runs did kohli score yesterday", "who took the most wickets last night"}) assertEquals("a match without a name is India's cricket: " + t, "india cricket when:3d", news(t, "Hyderabad"));
+        assertEquals("india cricket when:2d", news("what's the score", "Hyderabad"));
+        assertEquals("one to come needs its own words", "india cricket next match", news("when is the next match", "Hyderabad"));
+        assertEquals("won the football match when:3d", news("who won the football match last night", "Hyderabad"));
+        assertEquals("india win the world cup", news("did india win the world cup", "Hyderabad"));
+        assertEquals("isro when:60d", news("latest news about isro", "Hyderabad"));
+        assertEquals("hyderabad when:2d", news("what happened in hyderabad today", "Hyderabad"));
+        assertEquals("petrol price hyderabad when:2d", news("petrol price going up this week", "Hyderabad"));
+        assertEquals("the AI's words with their day", "india vs sri lanka 3rd t20 result when:3d", LookUp.newsWords("who won the match yesterday", LookUp.words("India vs Sri Lanka 3rd T20 27 December 2026 result", NOW), "Hyderabad"));
         assertEquals("india vs australia score when:2d", news("india vs australia score", "Hyderabad"));
         assertEquals("prices of the town", "gold rate today hyderabad when:2d", news("gold rate today", "Hyderabad"));
         assertEquals("gold rate in chennai when:2d", news("gold rate in chennai", "Hyderabad"));
         assertEquals("gold rate today when:2d", news("gold rate today", ""));
-        assertEquals("the iphone has one price", "iphone 17 price when:2d", news("how much is the iphone 17", "Hyderabad"));
+        assertEquals("the iphone has one price, and it is no news of today", "iphone 17 price when:90d", news("how much is the iphone 17", "Hyderabad"));
+    }
+
+    @Test public void aSearchThatBroughtNothingIsMadeWider() {
+        String[][] all = {{"won ipl 2026", "ipl 2026"}, {"india vs australia score when:2d", "india vs australia when:7d"}, {"gold rate today hyderabad when:2d", "gold rate hyderabad when:7d"}, {"won the nobel peace prize 2026", "nobel peace prize 2026"},
+                {"pushpa 3 release date", "pushpa 3"}, {"isro when:60d", "isro when:90d"}, {"died when:2d", "died when:2d"}, {"ratan tata", "ratan tata"}};
+        for (String[] a : all) assertEquals(a[0], a[1], LookUp.wider(a[0]));
     }
 
     @Test public void wikipediaGetsTheWordsThatMatter() {
@@ -89,6 +103,23 @@ public class LookUpTest {
         for (String s : l) out.add(s.replaceFirst("(\\d:\\d\\d) ?am:", "$1 AM:").replaceFirst("(\\d:\\d\\d) ?pm:", "$1 PM:"));
         return out;
     }
+
+    @Test public void amongAllCricketHeadlinesTheResultIsFound() {
+        StringBuilder xml = new StringBuilder("<rss><channel>");
+        for (int i = 0; i < 20; i++) xml.append(item("Selectors meet to talk about player number " + i + " - Paper " + i, "Sun, 27 Dec 2026 18:00:00 GMT"));
+        xml.append(item("IND vs SL Dream11 prediction, who will win the third match - Some Site", "Sun, 27 Dec 2026 08:00:00 GMT")).append(item("Live Cricket Match Predictions &amp; Win Probability - Cricbuzz", "Sun, 27 Dec 2026 21:25:00 GMT"))
+                .append(item("INDU19 vs PAKU19, Final, U19 Asia Cup 2026 - Commentary - Cricbuzz", "Sun, 27 Dec 2026 20:38:00 GMT")).append(item("India vs Sri Lanka: when and where to watch the match - Site", "Sun, 27 Dec 2026 09:00:00 GMT"))
+                .append(item("India beat Sri Lanka by six wickets in the third T20 - The Hindu", "Sun, 27 Dec 2026 17:50:00 GMT")).append("</channel></rss>");
+        List<String> h = LookUp.headlines(xml.toString(), "who won the match yesterday", AT, 3);
+        assertTrue(h.toString(), h.toString().contains("India beat Sri Lanka by six wickets"));
+        assertFalse("guesses and guides are no news: " + h, h.toString().matches(".*(?:Dream11|Predictions|Commentary|watch).*"));
+        assertTrue("asked for, they are", LookUp.headlines(xml.toString(), "where can i watch the match", AT, 3).toString().contains("when and where to watch"));
+        assertEquals("only what fits is said", "[27 Dec 2026, 5:50 PM: India beat Sri Lanka by six wickets in the third T20 (The Hindu)]", utc(LookUp.headlines(xml.toString(), "who won the match yesterday", AT, 2, LookUp.matters("won the match yesterday"))));
+        assertTrue("nothing about something else", LookUp.headlines("<rss>" + item("Rain in the city - The Paper", "Sun, 27 Dec 2026 17:50:00 GMT") + "</rss>", "is the petrol price going up", AT, 2, LookUp.matters("petrol price going up")).isEmpty());
+    }
+
+    /** The headlines with their time as the test's machine writes it. */
+    private static String utc(List<String> lines) { return lines.toString().replace("\u202f", " ").replaceAll("\\d{1,2} Dec 2026, \\d{1,2}:\\d{2} [APap][Mm]", "27 Dec 2026, 5:50 PM"); }
 
     @Test public void aPriceQuestionPrefersHeadlinesWithANumber() {
         String gold = "<rss>" + item("Gold rate today in Hyderabad, December 27: Check 22K and 24K gold prices - Hyderabad Mail", "Sun, 27 Dec 2026 09:33:00 GMT")

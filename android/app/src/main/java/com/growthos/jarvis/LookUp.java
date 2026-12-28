@@ -50,13 +50,24 @@ final class LookUp {
             + "|happen(?:ed|ing|s)?|going on|scores?|won|win|wins|winner|winning|lost|beat|match|matches|ipl|t20|odi|cricket|football|world cup|olympics?|elections?|results?|prices?|rates?|costs?|how much|share|shares|stocks?|sensex|nifty"
             + "|petrol|diesel|gold|silver|bitcoin|releas\\w+|launch\\w*|coming out|box office|trending|viral|alive|died|dead|killed|arrested|resign\\w*|upcoming|next"
             + "|president|prime minister|pm|cm|chief minister|minister|governor|mayor|pope|king|queen|ceo|chairman|captain|coach|head of|new|strike|storm|cyclone|earthquake|floods?|war)\\b");
-    private static final Pattern VERY_FRESH = Pattern.compile("\\b(?:today'?s?|tonight|now|currently|live|scores?|prices?|rates?|sensex|nifty|petrol|diesel|gold|silver|stocks?|shares?|happening|going on|winning)\\b");
+    private static final Pattern VERY_FRESH = Pattern.compile("\\b(?:today'?s?|tonight|now|currently|live|scores?|sensex|nifty|petrol|diesel|cng|lpg|crude|gold|silver|stocks?|shares?|bitcoin|dollar|rupee|onions?|tomato(?:es)?|vegetables?|happening|going on|winning)\\b");
     private static final Pattern PRICE = Pattern.compile("\\b(?:prices?|rates?|costs?|how much|scores?|sensex|nifty|shares?|stocks?|petrol|diesel|gold|silver|worth|salary|by how many)\\b");
     /** Prices that differ from town to town. */
     private static final Pattern LOCAL = Pattern.compile("\\b(?:petrol|diesel|gold|silver|cng|lpg|gas cylinder)\\b");
-    private static final Pattern ALL_NEWS = Pattern.compile("(?:.*\\b(?:happening|going on|happened)\\b(?: (?:in|around) (?:the |this )?(?:world|india|country|news))?(?: (?:today|now|right now|yesterday|this week|these days))*|.*\\b(?:latest|today'?s|top|any) (?:news|headlines)(?: today| now| please)?|(?:the )?(?:news|headlines)(?: today| now)?)");
-    private static final Pattern MATCH = Pattern.compile("\\b(?:match|game|score)\\b");
+    private static final Pattern ALL_NEWS = Pattern.compile("(?:.*\\b(?:happening|going on|happened)\\b(?: (?:in|around) (?:the |this )?(?:world|india|country|news))?(?: (?:today|now|right now|yesterday|this week|these days))*|.*\\b(?:latest|today'?s|top|any) (?:news|headlines)(?: today| now| please)?|(?:what(?:'s| is| are) )?(?:the )?(?:news|headlines)(?: today| now)?)");
+    private static final Pattern MATCH = Pattern.compile("\\b(?:match|game|score|(?:most|many|highest) (?:runs|wickets|sixes))\\b");
+    /** "Did India win", "did we lose yesterday": cricket, when no other game is named. */
+    private static final Pattern WE_PLAYED = Pattern.compile("\\b(?:india|team india|we|our team) (?:win|won|lose|lost)\\b(?!.*\\b(?:vs|versus|between|against|football|kabaddi|tennis|hockey|badminton|chess|cup|trophy|medals?|olympics?|games|war|series|independence)\\b)");
     private static final Pattern NAMED_MATCH = Pattern.compile("\\b(?:vs|versus|v|between|against|football|soccer|kabaddi|tennis|hockey|badminton|chess|basketball|ipl|wpl|world cup|asia cup|league|cup|final|super bowl|formula|f1|india|australia|england|pakistan|new zealand|south africa|sri lanka|bangladesh|west indies|test|exam|box office)\\b");
+
+    /** Words that only make a news search narrower: the time is asked for with "when:". */
+    private static final Pattern IDLE = Pattern.compile("\\b(?:currently|right now|now|at the moment|exactly|please|latest|yesterday'?s?|last night'?s?|tonight'?s?|this (?:week|weekend|month)|(?:go|goes|going) (?:up|down)|rising|falling)\\b");
+    /** "News about isro", "happened in hyderabad today": the name is what to search for. */
+    private static final Pattern ABOUT = Pattern.compile("^(?:the )?(?:news|headlines?|updates?|happen(?:ed|ing|s)?|going on)(?: (?:about|on|of|from|in|for|to|at|with))?\\s+| (?:news|headlines?|today)$");
+    private static final String MONTH = "(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)";
+    private static final Pattern DAY = Pattern.compile("\\b(?:\\d{1,2}(?:st|nd|rd|th)? " + MONTH + "|" + MONTH + " \\d{1,2})(?: 20\\d\\d)?\\b");
+    /** A match that is still to come. */
+    private static final Pattern TO_COME = Pattern.compile("\\b(?:next|upcoming|tomorrow|schedule|when|where|start|starts|begin|begins)\\b");
 
     /** True when the news can help with this question. */
     static boolean inTheNews(String question) { return NEWS.matcher(lower(question)).find(); }
@@ -91,13 +102,27 @@ final class LookUp {
         String q = lower(question);
         if (!inTheNews(q) && !inTheNews(words)) return null;
         if (ALL_NEWS.matcher(q.replaceAll("[?!.,]+", "").trim()).matches()) return "";
-        String w = words.replaceAll("\\b(?:currently|right now|now|at the moment|exactly|please|latest)\\b", " ").replaceAll("\\s+", " ").trim();
-        String all = q + " " + w;
-        if (MATCH.matcher(all).find() && !NAMED_MATCH.matcher(all).find()) w = "india cricket " + w;
+        String w = IDLE.matcher(words).replaceAll(" ").replaceAll("\\s+", " ").trim(), all = q + " " + words, name = PRICE.matcher(all).find() ? w : ABOUT.matcher(w).replaceAll("").trim();
+        if (!name.isEmpty()) w = name;
+        // "Who won the match": India's cricket. All its headlines are asked for, and the ones that say who won are picked out here.
+        boolean match = MATCH.matcher(all).find() && !NAMED_MATCH.matcher(all).find() || WE_PLAYED.matcher(all).find(), over = match && !TO_COME.matcher(q).find();
+        if (match) w = over ? "india cricket" : "india cricket " + w;
         if (LOCAL.matcher(all).find() && city != null && !city.isEmpty() && !w.matches(".*\\b(?:in|at)\\s+[a-z].*") && !w.contains(lower(city))) w += " " + lower(city);
         String when = q.contains("yesterday") || q.contains("last night") ? " when:3d" : VERY_FRESH.matcher(all).find() ? " when:2d"
-                : q.matches(".*\\bthis (?:week|weekend)\\b.*") ? " when:8d" : q.matches(".*\\b(?:latest|recent|recently|new|this month)\\b.*") ? " when:60d" : "";
-        return w + when;
+                : q.matches(".*\\bthis (?:week|weekend)\\b.*") ? " when:8d" : over ? " when:3d" : PRICE.matcher(all).find() ? " when:90d" : q.matches(".*\\b(?:latest|recent|recently|new|this month)\\b.*") ? " when:60d" : "";
+        if (!when.isEmpty()) w = DAY.matcher(w).replaceAll(" ").replaceAll("\\s+", " ").trim();
+        return (w.isEmpty() ? words : w) + when;
+    }
+
+    private static final Pattern WHEN = Pattern.compile(" when:(\\d+)d$"), WHAT_HAPPENED = Pattern.compile("\\b(?:won|win|wins|winner|winning|lost|beat|releas\\w+|launch\\w*|happen\\w*|died|dead|alive|results?|scores?|says?|said|new|today'?s?|current|date|the|an?|in|of|at|on|for|to|by|with|and|between|is|are|was|were|has|have|had|did|does|do)\\b");
+
+    /** A search that brings more, for when this one brought next to nothing: its names only, over a longer time. The same one when there is nothing to leave out. */
+    static String wider(String search) {
+        Matcher m = WHEN.matcher(search);
+        int days = m.find() ? Integer.parseInt(m.group(1)) : 0;
+        String[] w = WHAT_HAPPENED.matcher(m.replaceFirst("")).replaceAll(" ").trim().split("\\s+");
+        String names = String.join(" ", java.util.Arrays.copyOf(w, Math.min(w.length, 4)));
+        return names.isEmpty() ? search : names + (days == 0 ? "" : " when:" + (days < 8 ? 7 : 90) + "d");
     }
 
     /** Wikipedia's search words: without the words that only say "now", and without small words in a long search (it wants every word on the page). */
@@ -112,7 +137,7 @@ final class LookUp {
     private static final long KEEP_MS = 3 * 60_000L;
     /** The last few pages, by address: the same question again, or {@link #spoken} after an AI at its limit, doesn't ask for them again. */
     private static final Map<String, Object[]> kept = new LinkedHashMap<String, Object[]>() {
-        @Override protected boolean removeEldestEntry(Map.Entry<String, Object[]> e) { return size() > 4; }
+        @Override protected boolean removeEldestEntry(Map.Entry<String, Object[]> e) { return size() > 6; }
     };
 
     private static Future<String> ask(String url, String agent) {
@@ -138,8 +163,21 @@ final class LookUp {
         String news = searchWords != null && !inTheNews(question + " " + searchWords) ? searchWords : newsWords(question, words, city), wiki = "".equals(news) || noPage(words) ? null : wikiWords(words);
         long at = System.currentTimeMillis();
         Future<String> n = news == null ? null : ask(Everyday.newsUrl(news), BROWSER), w = wiki == null ? null : ask(wikiUrl(wiki), AGENT);
-        String xml = Speed.result(n, WAIT_MS), json = Speed.result(w, Math.max(1, WAIT_MS - (System.currentTimeMillis() - at)));
-        return lines(headlines(xml, question + " " + words, at, HEADLINES), pages(json, question + " " + words));
+        List<String> heads = headlines(n, news, question + " " + words, at + WAIT_MS, HEADLINES, null);
+        return lines(heads, pages(Speed.result(w, left(at + WAIT_MS)), question + " " + words));
+    }
+
+    private static long left(long until) { return Math.max(1, until - System.currentTimeMillis()); }
+
+    /** The headlines of a search that is on its way, and of a {@link #wider} one when it brought next to nothing and there is time. */
+    private static List<String> headlines(Future<String> page, String search, String question, long until, int max, List<Pattern> must) {
+        long now = System.currentTimeMillis();
+        String xml = Speed.result(page, left(until));
+        List<String> found = headlines(xml, question, now, max, must);
+        String wide = xml == null || search.isEmpty() || found.size() >= Math.min(3, max) ? search : wider(search);
+        if (wide.equals(search) || left(until) < 500) return found;
+        String more = Speed.result(ask(Everyday.newsUrl(wide), BROWSER), left(until));
+        return more == null ? found : headlines(xml + more, question, now, max, must);
     }
 
     /** The news itself is the answer ("who won yesterday"); who holds an office is on Wikipedia first. */
@@ -154,14 +192,15 @@ final class LookUp {
     static String spoken(String question, String city) {
         Calendar now = Calendar.getInstance();
         String words = words(question, now), q = lower(question), news = Questions.fresh(question) == Questions.NEEDED ? newsWords(question, words, city) : null;
-        boolean first = news != null && (news.isEmpty() || VERY_FRESH.matcher(q).find() || IN_HEADLINES.matcher(q).find());
+        boolean first = news != null && (news.isEmpty() || VERY_FRESH.matcher(q).find() || PRICE.matcher(q).find() || IN_HEADLINES.matcher(q).find());
         boolean page = !"".equals(news) && !noPage(q) && !noPage(words);
         long at = System.currentTimeMillis();
         Future<String> n = news == null ? null : ask(Everyday.newsUrl(news), BROWSER), w = !page ? null : ask(wikiUrl(wikiWords(words)), AGENT);
         for (int i = 0; i < 2; i++) {
             boolean papers = first == (i == 0);
-            String text = Speed.result(papers ? n : w, Math.max(1, SPOKEN_MS - (System.currentTimeMillis() - at)));
-            String said = text == null ? "" : papers ? fromNews(headlines(text, question + " " + words, at, PRICE.matcher(q).find() ? 1 : 2)) : fromPages(text, words);
+            if (papers ? n == null : w == null) continue;
+            String said = !papers ? fromPages(Speed.result(w, left(at + SPOKEN_MS)), words)
+                    : fromNews(headlines(n, news, question + " " + words, at + SPOKEN_MS, PRICE.matcher(q).find() ? 1 : 2, news.isEmpty() ? null : matters(words))); // nothing about something else
             if (!said.isEmpty()) return said;
         }
         return "";
@@ -189,11 +228,20 @@ final class LookUp {
 
     /** The best page as words to say, or "" when it is about something else than was asked. Plain Java. */
     static String fromPage(String page, String words) {
-        List<Pattern> want = matters(words);
-        int found = 0;
-        for (Pattern w : want) if (w.matcher(page).find()) found++;
         String line = page.replaceFirst("^[^:]{1,80}?: ", ""); // without the page's title
-        return line.startsWith("…") || found * 2 < want.size() || found == 0 ? "" : "Boss, from Wikipedia: " + line;
+        return line.startsWith("…") || !fits(page, matters(words)) ? "" : "Boss, from Wikipedia: " + line;
+    }
+
+    private static int count(String text, List<Pattern> want) {
+        int found = 0;
+        for (Pattern w : want) if (w.matcher(text).find()) found++;
+        return found;
+    }
+
+    /** True when the text has at least half of the words that matter: it is about what was asked. */
+    static boolean fits(String text, List<Pattern> want) {
+        int found = count(text, want);
+        return found > 0 && found * 2 >= want.size();
     }
 
     /** One request for both: the introductions of the three best pages, and the lines where the next ones name the words. */
@@ -237,15 +285,20 @@ final class LookUp {
 
     private static final Pattern ITEM = Pattern.compile("(?s)<item>.*?<title>(.*?)</title>(.*?)</item>"), DATE = Pattern.compile("<pubDate>(.*?)</pubDate>");
     private static final Pattern NUMBER = Pattern.compile("(?:₹|\\brs\\.?|\\binr|\\$)\\s*\\d|\\d[\\d,]*\\.\\d+|\\d,\\d{3}|\\d+/\\d+|\\b\\d+(?:-\\d+)?\\s*(?:lakh|crore|per cent|percent|%|points|runs?|wickets?|goals?)|\\b\\d+-\\d+\\b", Pattern.CASE_INSENSITIVE);
-    /** Pages that are no news: a team's own page ("zimbabwe women"), offers of a stolen live stream. */
-    private static final Pattern JUNK = Pattern.compile("(?i)free (?:live )?streams?|livestreams?\\b.*(?:free|updates)|scorecards, news and statistics|\\bpoints table\\b.{0,12}$");
+    /** Pages that are no news: a team's own page ("zimbabwe women"), offers of a stolen live stream, guesses before a match. */
+    private static final Pattern JUNK = Pattern.compile("(?i)free (?:live )?streams?|livestreams?\\b.*(?:free|updates)|scorecards, news and statistics|\\bpoints table\\b.{0,12}$|\\bcommentary$|win probability|match predictions?\\b|\\bdream ?11\\b|fantasy (?:tips|team|cricket)|(?:predicted|probable) (?:xi|11|playing)|pitch report");
+    private static final Pattern HOW_TO_WATCH = Pattern.compile("(?i)live streaming|live telecast|(?:when|where|how) (?:and (?:when|where|how) )?to watch"), WATCH = Pattern.compile("\\b(?:watch|stream\\w*|telecast|channel|where|when|time)\\b");
 
     /** The headlines that help most, newest first: "27 Dec, 11:20 pm: India win the third T20 (Arab News)". */
-    static List<String> headlines(String xml, String question, long now, int max) {
+    static List<String> headlines(String xml, String question, long now, int max) { return headlines(xml, question, now, max, null); }
+
+    /** must = only headlines that {@link #fits fit} these words, or null for all. */
+    static List<String> headlines(String xml, String question, long now, int max, List<Pattern> must) {
         List<Object[]> all = new ArrayList<>(); // {points, time, words}
         if (xml == null) return new ArrayList<>();
         String q = lower(question);
-        boolean number = PRICE.matcher(q).find(), fresh = VERY_FRESH.matcher(q).find() || q.contains("yesterday") || q.contains("last night");
+        boolean number = PRICE.matcher(q).find(), fresh = VERY_FRESH.matcher(q).find() || q.contains("yesterday") || q.contains("last night"), watch = WATCH.matcher(q).find();
+        List<Pattern> want = matters(question);
         SimpleDateFormat from = new SimpleDateFormat("EEE, d MMM yyyy HH:mm:ss zzz", Locale.ENGLISH), to = new SimpleDateFormat("d MMM yyyy, h:mm a", Locale.ENGLISH);
         Set<String> seen = new HashSet<>();
         Matcher m = ITEM.matcher(xml);
@@ -253,12 +306,12 @@ final class LookUp {
             String title = plain(m.group(1)), source = "";
             int dash = title.lastIndexOf(" - ");
             if (dash > 0 && title.length() - dash < 45) { source = title.substring(dash + 3).trim(); title = title.substring(0, dash).trim(); }
-            if (title.split("\\s+").length < 4 || JUNK.matcher(title).find() || !seen.add(title.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", ""))) continue;
+            if (title.split("\\s+").length < 4 || JUNK.matcher(title).find() || !watch && HOW_TO_WATCH.matcher(title).find() || must != null && !fits(title, must) || !seen.add(title.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", ""))) continue;
             long at = 0;
             Matcher d = DATE.matcher(m.group(2));
             if (d.find()) try { at = from.parse(d.group(1).trim()).getTime(); } catch (ParseException e) { at = 0; }
             double days = at == 0 ? 30 : (now - at) / 86_400_000.0;
-            int points = -rank + (number && NUMBER.matcher(title).find() ? 40 : 0) + (!fresh ? 0 : days < 1.5 ? 12 : days < 4 ? 6 : days > 45 ? -25 : 0);
+            int points = -rank + 30 * count(title, want) + (number && NUMBER.matcher(title).find() ? 80 : 0) + (!fresh ? 0 : days < 1.5 ? 24 : days < 4 ? 12 : days > 45 ? -50 : 0);
             if (title.length() > 170) title = title.substring(0, 170) + "…";
             all.add(new Object[]{points, at, (at == 0 ? "" : to.format(new Date(at)) + ": ") + title + (source.isEmpty() ? "" : " (" + source + ")")});
         }
@@ -278,8 +331,8 @@ final class LookUp {
     }
 
     private static final Set<String> SMALL = new HashSet<>(java.util.Arrays.asList(("who whom whose what whats which when where why how is are was were be been will would can could should does do did has have had the a an of in on at to for from by with and or not "
-            + "it its this that these those he she they his her their there here i me my we our you your tell about please many much old tall high long far big most more any some now today currently current latest exactly people live jarvis boss").split(" ")));
-    private static final String[][] SAME = {{"won|win|winner|winning|champion", "won|win|winner|defeated|beat|champion|title"}, {"cm", "chief minister"}, {"pm", "prime minister"}, {"ipl", "indian premier league|ipl"}, {"ceo", "chief executive|ceo"},
+            + "it its this that these those he she they his her their there here i me my we our you your tell about please many much old tall high long far big most more any some now today currently current latest exactly people live jarvis boss yesterday tonight last night week month going down news happen happened happening").split(" ")));
+    private static final String[][] SAME = {{"won|win|wins|winner|winning|champion|lost|lose|beat", "won|win|beat|defeat|champion|title|victor|clinch|thrash|crush|lost|lose|loss"}, {"cm", "chief minister"}, {"pm", "prime minister"}, {"ipl", "indian premier league|ipl"}, {"ceo", "chief executive|ceo"},
             {"old|age|born|birthday", "born"}, {"wife|husband|married|spouse", "wife|husband|married|marri|spouse"}, {"tall|height|high", "height|metres|meters|tall|high"}, {"population|people", "population|populous|inhabitants"},
             {"died|dead|die|alive", "died|death"}, {"rich|richest|worth", "wealth|richest|net worth|billion"}, {"invented|inventor", "invent|patent"}, {"wrote|writer|author", "wrote|written|author|novel"}, {"far|distance", "distance|kilometres|km|miles"},
             {"release|released|releasing", "release|released|premiere"}, {"founder|founded|started", "founded|founder|established"}};
@@ -321,9 +374,7 @@ final class LookUp {
             JSONArray hits = q.optJSONArray("search");
             for (int i = 0, more = 0; hits != null && i < hits.length() && more < 3; i++) {
                 String title = hits.getJSONObject(i).optString("title"), line = plain(hits.getJSONObject(i).optString("snippet", ""));
-                int found = 0;
-                for (Pattern w : want) if (w.matcher(line).find()) found++;
-                if (found < Math.min(2, want.size()) || titles.contains(title) && !NOW_WORDS.matcher(line).find()) continue;
+                if (count(line, want) < Math.min(2, want.size()) || titles.contains(title) && !NOW_WORDS.matcher(line).find()) continue;
                 out.add(title + ": …" + line + "…");
                 more++;
             }

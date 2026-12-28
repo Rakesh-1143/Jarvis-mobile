@@ -317,7 +317,7 @@ public class OnlineAnswersOnPhoneTest {
      * question about today, a follow-up goes with the talk, and with the limit used up the news itself is the answer.
      */
     @Test public void g_groqKnowsWhatHappenedToday() {
-        key(AiProvider.GROQ, "gsk-test-not-real");
+        key(AiProvider.GROQ, "gsk_not-a-real-key");
         FakeWeb.all(FakeWeb.Site.unreachable());
         FakeWeb.answer("api.groq.com", sent -> FakeWeb.Site.code(500, "not to be asked"));
         hear("Groq, own fact", "what is the capital of japan", 4, "tokyo");
