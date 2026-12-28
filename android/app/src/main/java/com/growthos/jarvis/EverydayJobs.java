@@ -120,7 +120,7 @@ final class EverydayJobs {
                     try { return Everyday.newsWords(topic, Everyday.headlines(Everyday.page(Everyday.newsUrl(topic)), 5)); }
                     catch (java.io.IOException e) {
                         ErrorLog.ignored("EverydayJobs.news", e);
-                        return Weather.offline(e) || e instanceof java.net.SocketTimeoutException ? NetAnswer.why(e) : Everyday.newsWords(topic, java.util.Collections.emptyList());
+                        return Weather.offline(e) || e instanceof java.net.SocketTimeoutException ? NetAnswer.why(e) : Everyday.newsWords(topic, Everyday.headlines(LookUp.instead(topic), 5));
                     }
                 }, said -> {
                     s.remember(heard, "news " + topic + (said == null ? ": too slow" : ""));

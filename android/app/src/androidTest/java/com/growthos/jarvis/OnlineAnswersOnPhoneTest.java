@@ -333,6 +333,10 @@ public class OnlineAnswersOnPhoneTest {
         hear("Groq, a follow-up", "and what about the second one", 10, "won that too");
         FakeWeb.answer("api.groq.com", sent -> FakeWeb.Site.code(429, "{\"error\":{\"message\":\"Rate limit reached for model in organization on tokens per minute (TPM). Please try again in 40s.\",\"code\":\"rate_limit_exceeded\"}}"));
         hear("Groq, limit used up", "who won the match last night", 12, "from the news: india win the third t20");
+        // Google's news turns searches away when too many ask from one address: the day's headlines stand in, and only what fits.
+        FakeWeb.site("news.google.com/rss/search", FakeWeb.Site.code(429, "<html>Sorry</html>"));
+        FakeWeb.site("news.google.com/rss/headlines/section/topic/BUSINESS", FakeWeb.Site.ok("<rss><channel><item><title>Onion price falls in Hyderabad - Mint</title></item><item><title>Gold prices today: 24K at 12,710 rupees a gram - Mint</title></item></channel></rss>"));
+        hear("Groq, news search turned away", "gold rate today", 12, "from the news: gold prices today: 24k at 12,710 rupees");
         done();
     }
 

@@ -102,6 +102,32 @@ public class LookUpTest {
     @Test public void wikipediaIsLeftOutWhenItCantKnow() {
         for (String t : new String[]{"won the match", "best phone under 20000", "write a poem about rain", "how to make tea", "should i buy gold", "my wife"}) assertTrue(t, LookUp.noPage(t));
         for (String t : new String[]{"chief minister of telangana", "india vs australia score", "won ipl 2026", "population of india", "virat kohli", "nearest star"}) assertFalse(t, LookUp.noPage(t));
+        for (String t : new String[]{"gold rate today", "gold price", "petrol price in hyderabad", "price of gold", "rate of 10 grams of gold", "sensex today", "tomato price"}) assertTrue("another price every day: " + t, LookUp.noPage(t));
+        for (String t : new String[]{"gold", "gst rate on gold", "gold price in 1990", "highest gold price ever", "price of iphone 17", "stock exchange"}) assertFalse(t, LookUp.noPage(t));
+    }
+
+    /** Google's news turns a search away when too many ask from one address. Its pages with the day's headlines still come. */
+    @Test public void aRefusedSearchReadsTheDaysHeadlines() {
+        String[][] all = {{"india cricket when:3d", "SPORTS"}, {"gold rate today hyderabad when:2d", "BUSINESS"}, {"pushpa 3 release date", "ENTERTAINMENT"}, {"iphone 18 price when:90d", "TECHNOLOGY"}, {"google share price when:2d", "BUSINESS"},
+                {"instagram down when:2d", "TECHNOLOGY"}, {"tesla car price when:90d", "BUSINESS"}, {"prime minister of japan", "WORLD"}};
+        for (String[] a : all) assertEquals(a[0], "https://news.google.com/rss/headlines/section/topic/" + a[1] + "?hl=en-IN&gl=IN&ceid=IN:en", LookUp.section(a[0]));
+        assertEquals("the rest is in the top stories", Everyday.newsUrl(""), LookUp.section("chief minister of telangana"));
+        String day = "<rss><channel><title>Sports - Latest - Google News</title>" + item("Arsenal beat Chelsea 2-0 - BBC", "Sun, 27 Dec 2026 19:00:00 GMT") + item("India win high-scoring third T20 to sweep series - Arab News", "Sun, 27 Dec 2026 17:50:00 GMT")
+                + item("Cricket board names new selectors - The Hindu", "Sun, 27 Dec 2026 18:30:00 GMT") + "</channel></rss>";
+        String mine = LookUp.only(day, "india cricket");
+        assertFalse("another game", mine.contains("Arsenal"));
+        assertEquals("[27 Dec 2026, 5:50 PM: India win high-scoring third T20 to sweep series (Arab News)]", utc(LookUp.headlines(mine, "who won the match yesterday", AT, 2, "won the match yesterday")));
+        assertEquals("", LookUp.only("<html>Sorry</html>", "india cricket"));
+        assertEquals("the top stories themselves have no stand-in", "", LookUp.instead(""));
+    }
+
+    @Test public void aHeadlineSaysItInOtherWords() {
+        String[][] yes = {{"gold rate today hyderabad", "Gold prices today: check 22K and 24K"}, {"prime minister of japan", "Japan PM Takaichi visits Delhi"}, {"chief minister of telangana", "Telangana CM opens new metro line"}, {"india cricket", "India beat Sri Lanka by six wickets"},
+                {"won the match yesterday", "India win high-scoring third T20"}, {"tcs share price", "TCS stock jumps three per cent"}, {"tomato price", "Tomatoes cost more after rain"}, {"ceo of google", "Google CEO Sundar Pichai on AI"}, {"pushpa 3 release date", "Pushpa 3 to release in August"}};
+        for (String[] y : yes) assertTrue(y[0] + " / " + y[1], LookUp.isAbout(y[1], y[0]));
+        String[][] no = {{"petrol price hyderabad", "Gold prices today in Hyderabad: 24K at ₹12,710"}, {"prime minister of japan", "PM Modi meets chief minister in Delhi"}, {"president of india", "India win the third T20"}, {"iphone 18 price", "Samsung cuts price of its new phone"},
+                {"tcs share price", "Reliance shares: price target raised"}, {"won the election in bihar", "BJP won the election in Assam"}, {"captain of india", "India announce tour dates"}};
+        for (String[] n : no) assertFalse(n[0] + " / " + n[1], LookUp.isAbout(n[1], n[0]));
     }
 
     // ---------- the news ----------
@@ -143,8 +169,8 @@ public class LookUpTest {
         assertTrue(h.toString(), h.toString().contains("India beat Sri Lanka by six wickets"));
         assertFalse("guesses and guides are no news: " + h, h.toString().matches(".*(?:Dream11|Predictions|Commentary|watch).*"));
         assertTrue("asked for, they are", LookUp.headlines(xml.toString(), "where can i watch the match", AT, 3).toString().contains("when and where to watch"));
-        assertEquals("only what fits is said", "[27 Dec 2026, 5:50 PM: India beat Sri Lanka by six wickets in the third T20 (The Hindu)]", utc(LookUp.headlines(xml.toString(), "who won the match yesterday", AT, 2, LookUp.matters("won the match yesterday"))));
-        assertTrue("nothing about something else", LookUp.headlines("<rss>" + item("Rain in the city - The Paper", "Sun, 27 Dec 2026 17:50:00 GMT") + "</rss>", "is the petrol price going up", AT, 2, LookUp.matters("petrol price going up")).isEmpty());
+        assertEquals("only what fits is said", "[27 Dec 2026, 5:50 PM: India beat Sri Lanka by six wickets in the third T20 (The Hindu)]", utc(LookUp.headlines(xml.toString(), "who won the match yesterday", AT, 2, "won the match yesterday")));
+        assertTrue("nothing about something else", LookUp.headlines("<rss>" + item("Rain in the city - The Paper", "Sun, 27 Dec 2026 17:50:00 GMT") + "</rss>", "is the petrol price going up", AT, 2, "petrol price going up").isEmpty());
     }
 
     /** The headlines with their time as the test's machine writes it. */

@@ -147,18 +147,76 @@ final class LookUp {
         @Override protected boolean removeEldestEntry(Map.Entry<String, Object[]> e) { return size() > 6; }
     };
 
-    private static Future<String> ask(String url, String agent) {
+    /** {@link #get}, or the same page from a moment ago. */
+    private static String page(String url, String agent) throws IOException {
+        long now = System.currentTimeMillis();
+        synchronized (kept) {
+            Object[] was = kept.get(url);
+            if (was != null && now - (Long) was[0] < KEEP_MS) return (String) was[1];
+        }
+        String page = get(url, agent);
+        synchronized (kept) { kept.put(url, new Object[]{now, page}); }
+        return page;
+    }
+
+    private static Future<String> askWikipedia(String words) { return Speed.AI.submit(() -> page(wikiUrl(words), AGENT)); }
+
+    /** Google's news just turned a search away: it isn't asked for another one while this question is answered. */
+    private static final long REST_NANOS = 15_000_000_000L;
+    private static volatile Long refusedAt;
+
+    /** The news for these words; "" = its search was turned away, and the day's headlines have nothing about it. */
+    private static Future<String> askNews(String search) {
         return Speed.AI.submit(() -> {
-            long now = System.currentTimeMillis();
-            synchronized (kept) {
-                Object[] was = kept.get(url);
-                if (was != null && now - (Long) was[0] < KEEP_MS) return (String) was[1];
+            long start = System.nanoTime();
+            Long refused = refusedAt;
+            if (refused != null && start - refused < REST_NANOS && !search.isEmpty()) return instead(search);
+            try { return page(Everyday.newsUrl(search), BROWSER); }
+            catch (IOException e) {
+                ErrorLog.ignored("LookUp.askNews", e);
+                if (Weather.offline(e) || System.nanoTime() - start > 1_500_000_000L) throw e; // the internet itself is away or slow
+                refusedAt = start;
+                return instead(search);
             }
-            String page = get(url, agent);
-            synchronized (kept) { kept.put(url, new Object[]{now, page}); }
-            return page;
         });
     }
+
+    // ---------- when the news search is turned away ----------
+
+    /** Google's news pages for one kind of news, and the words that belong there; the rest is looked for in the top stories. */
+    private static final String[][] SECTIONS = {
+            {"SPORTS", "cricket|match(?:es)?|t20s?|odis?|ipl|wpl|world cup|asia cup|trophy|football|fifa|hockey|kabaddi|tennis|badminton|chess|olympics?|medals?|formula|f1|captain|coach|sports?"},
+            {"ENTERTAINMENT", "movies?|films?|box office|ott|trailer|teaser|songs?|actor|actress|hero|heroine|serial|bigg boss|netflix|release date"},
+            {"BUSINESS", "gold|silver|petrol|diesel|cng|lpg|crude|sensex|nifty|shares?|stocks?|market|rupee|dollar|bitcoin|crypto\\w*|gst|tax(?:es)?|loan|interest|repo|rbi|banks?|onions?|tomato(?:es)?|budget"},
+            {"TECHNOLOGY", "iphones?|samsung|phones?|android|whatsapp|instagram|facebook|youtube|google|apple|chatgpt|ai|outage|down|jio|airtel"},
+            {"BUSINESS", "prices?|rates?|ceo"},
+            {"WORLD", "world|america|us|usa|trump|china|pakistan|bangladesh|nepal|japan|korea|russia|ukraine|israel|iran|gaza|uk|britain|france|germany|canada|australia|war|pope|king"}};
+
+    /** The page with the day's headlines of the search's kind. Plain Java. */
+    static String section(String search) {
+        for (String[] s : SECTIONS) if (Pattern.compile("\\b(?:" + s[1] + ")\\b").matcher(lower(search)).find()) return "https://news.google.com/rss/headlines/section/topic/" + s[0] + "?hl=en-IN&gl=IN&ceid=IN:en";
+        return Everyday.newsUrl("");
+    }
+
+    /** Of a page with all kinds of headlines, the ones about these words. Plain Java. */
+    static String only(String xml, String words) {
+        StringBuilder b = new StringBuilder();
+        Matcher m = ITEM.matcher(xml);
+        while (m.find()) if (isAbout(plain(m.group(1)), words)) b.append(m.group());
+        return b.toString();
+    }
+
+    /**
+     * Google's news turns searches away now and then ("too many requests", when many phones share an address), but hardly
+     * ever its pages with the day's headlines: the ones about it, or "". Blocking.
+     */
+    static String instead(String search) {
+        if (search.isEmpty()) return "";
+        try { return only(page(section(search), BROWSER), WHEN.matcher(search).replaceFirst("")); }
+        catch (IOException e) { ErrorLog.ignored("LookUp.instead", e); return ""; }
+    }
+
+    // ---------- the look-ups ----------
 
     /**
      * What the news and Wikipedia say about it, as lines for the AI, or "" when neither had anything in time. searchWords =
@@ -169,7 +227,7 @@ final class LookUp {
         String words = searchWords != null ? words(searchWords, now) : words(question, now);
         String news = searchWords != null && !inTheNews(question + " " + searchWords) ? searchWords : newsWords(question, words, city), wiki = "".equals(news) || noPage(words) ? null : wikiWords(words);
         long at = System.currentTimeMillis();
-        Future<String> n = news == null ? null : ask(Everyday.newsUrl(news), BROWSER), w = wiki == null ? null : ask(wikiUrl(wiki), AGENT);
+        Future<String> n = news == null ? null : askNews(news), w = wiki == null ? null : askWikipedia(wiki);
         List<String> heads = headlines(n, news, about(question, words, news, city), at + WAIT_MS, HEADLINES, null);
         return lines(heads, pages(Speed.result(w, left(at + WAIT_MS)), question + " " + words));
     }
@@ -182,14 +240,14 @@ final class LookUp {
     private static long left(long until) { return Math.max(1, until - System.currentTimeMillis()); }
 
     /** The headlines of a search that is on its way, and of a {@link #wider} one when it brought next to nothing and there is time. */
-    static List<String> headlines(Future<String> page, String search, String question, long until, int max, List<Pattern> must) {
+    static List<String> headlines(Future<String> page, String search, String question, long until, int max, String must) {
         if (page == null) return new ArrayList<>(); // only Wikipedia was asked
         long now = System.currentTimeMillis();
         String xml = Speed.result(page, left(until));
         List<String> found = headlines(xml, question, now, max, must);
         String wide = xml == null || search.isEmpty() || found.size() >= Math.min(3, max) ? search : wider(search);
         if (wide.equals(search) || left(until) < 500) return found;
-        String more = Speed.result(ask(Everyday.newsUrl(wide), BROWSER), left(until));
+        String more = Speed.result(askNews(wide), left(until));
         return more == null ? found : headlines(xml + more, question, now, max, must);
     }
 
@@ -198,8 +256,14 @@ final class LookUp {
     /** A poem, advice, or something about the owner: no page holds the answer. */
     private static final Pattern NO_PAGE = Pattern.compile("^(?:please |can you |could you )*(?:how (?:to|do i|do you|do we|can i|should i)|should|write|translate|suggest|recommend|make up|compose|give me|solve|summari[sz]e)\\b|\\b(?:poem|story|stories|jokes?|riddle|shayari|essay|caption|quotes?|wishes|tips|ideas?|advice|my|mine|i|you|your|we|our|best|better)\\b");
 
-    /** Wikipedia has nothing for these words: see {@link #NO_PAGE}, a long text, or a match without a name ("who won the match"). Plain Java. */
-    static boolean noPage(String words) { return Questions.isText(words) || NO_PAGE.matcher(words).find() || MATCH.matcher(words).find() && !NAMED_MATCH.matcher(words).find(); }
+    private static final String TRADED = "(?:gold|silver|petrol|diesel|cng|lpg|crude|cylinder|onions?|tomato(?:es)?|vegetables?|dollar|euro|pound|rupee|bitcoin|shares?|stocks?|sensex|nifty)\\b";
+    /** What it costs today: another price every day. */
+    private static final Pattern DAYS_PRICE = Pattern.compile("^(?!.*\\b(?:\\d{4}|history|ever|why)\\b)(?:.*\\b" + TRADED + ".*\\b(?:prices?|rates?|costs?|today|now)\\b|.*\\b(?:prices?|rates?|costs?) (?:of|for) (?:.* )?" + TRADED + ")");
+
+    /** Wikipedia has nothing for these words: see {@link #NO_PAGE} and {@link #DAYS_PRICE}, a long text, or a match without a name ("who won the match"). Plain Java. */
+    static boolean noPage(String words) {
+        return Questions.isText(words) || NO_PAGE.matcher(words).find() || DAYS_PRICE.matcher(words).find() || MATCH.matcher(words).find() && !NAMED_MATCH.matcher(words).find();
+    }
 
     /** Without an AI: the newest headlines, or Wikipedia's best line, as words to say; "" when there is nothing that fits. Blocking. */
     static String spoken(String question, String city) {
@@ -208,12 +272,12 @@ final class LookUp {
         boolean first = news != null && (news.isEmpty() || VERY_FRESH.matcher(q).find() || PRICE.matcher(q).find() || IN_HEADLINES.matcher(q).find());
         boolean page = !"".equals(news) && !noPage(q) && !noPage(words);
         long at = System.currentTimeMillis();
-        Future<String> n = news == null ? null : ask(Everyday.newsUrl(news), BROWSER), w = !page ? null : ask(wikiUrl(wikiWords(words)), AGENT);
+        Future<String> n = news == null ? null : askNews(news), w = !page ? null : askWikipedia(wikiWords(words));
         for (int i = 0; i < 2; i++) {
             boolean papers = first == (i == 0);
             if (papers ? n == null : w == null) continue;
             String said = !papers ? fromPages(Speed.result(w, left(at + SPOKEN_MS)), words)
-                    : fromNews(headlines(n, news, about(question, words, news, city), at + SPOKEN_MS, PRICE.matcher(q).find() ? 1 : 2, news.isEmpty() ? null : matters(words))); // nothing about something else
+                    : fromNews(headlines(n, news, about(question, words, news, city), at + SPOKEN_MS, PRICE.matcher(q).find() ? 1 : 2, news.isEmpty() ? null : words)); // nothing about something else
             if (!said.isEmpty()) return said;
         }
         return "";
@@ -242,7 +306,7 @@ final class LookUp {
     /** The best page as words to say, or "" when it is about something else than was asked. Plain Java. */
     static String fromPage(String page, String words) {
         String line = page.replaceFirst("^[^:]{1,80}?: ", ""); // without the page's title
-        return line.startsWith("…") || !fits(page, matters(words)) ? "" : "Boss, from Wikipedia: " + line;
+        return line.startsWith("…") || !isAbout(page, words) ? "" : "Boss, from Wikipedia: " + line;
     }
 
     private static int count(String text, List<Pattern> want) {
@@ -251,10 +315,34 @@ final class LookUp {
         return found;
     }
 
-    /** True when the text has at least half of the words that matter: it is about what was asked. */
-    static boolean fits(String text, List<Pattern> want) {
+    private static final Pattern GOODS = Pattern.compile("\\b(?:gold|silver|petrol|diesel|cng|lpg|crude|onions?|tomato(?:es)?|dollar|euro|pound|bitcoin|sensex|nifty)\\b"),
+            OFFICE = Pattern.compile("\\b(?:president|(?:prime |chief )?minister|governor|mayor|captain|coach|ceo|cm|pm)\\b");
+    /** Words that many headlines share: they don't say whom or what one is about. */
+    private static final Pattern COMMON = Pattern.compile("\\b(?:prices?|rates?|costs?|shares?|stocks?|won|win|wins|winners?|winning|lost|lose|beat|match(?:es)?|games?|scores?|results?|releas\\w+|dates?|latest|movies?|films?|phones?|elections?|last|next|first|new)\\b");
+
+    /**
+     * True when the text is about these words: it has at least half of the ones that matter, and what was asked for is
+     * among them. The gold price is no answer to "petrol price", and India's president none to "president of France".
+     */
+    static boolean isAbout(String text, String words) {
+        String w = lower(words), goods = all(GOODS, w);
+        List<Pattern> want = matters(w);
         int found = count(text, want);
-        return found > 0 && found * 2 >= want.size();
+        if (found == 0 || found * 2 < want.size()) return false;
+        return !goods.isEmpty() ? names(text, goods) : names(text, all(OFFICE, w)) && names(text, OFFICE.matcher(COMMON.matcher(w).replaceAll(" ")).replaceAll(" "));
+    }
+
+    /** True when the text has one of these words, or none of them matters. */
+    private static boolean names(String text, String words) {
+        List<Pattern> want = matters(words);
+        return want.isEmpty() || count(text, want) > 0;
+    }
+
+    private static String all(Pattern p, String text) {
+        StringBuilder b = new StringBuilder();
+        Matcher m = p.matcher(text);
+        while (m.find()) b.append(m.group()).append(' ');
+        return b.toString();
     }
 
     /** One request for both: the introductions of the three best pages, and the lines where the next ones name the words. */
@@ -305,8 +393,8 @@ final class LookUp {
     /** The headlines that help most, newest first: "27 Dec, 11:20 pm: India win the third T20 (Arab News)". */
     static List<String> headlines(String xml, String question, long now, int max) { return headlines(xml, question, now, max, null); }
 
-    /** must = only headlines that {@link #fits fit} these words, or null for all. */
-    static List<String> headlines(String xml, String question, long now, int max, List<Pattern> must) {
+    /** must = only headlines that {@link #isAbout are about} these words, or null for all. */
+    static List<String> headlines(String xml, String question, long now, int max, String must) {
         List<Object[]> all = new ArrayList<>(); // {points, time, words}
         if (xml == null) return new ArrayList<>();
         String q = topic(question);
@@ -319,7 +407,7 @@ final class LookUp {
             String title = plain(m.group(1)), source = "";
             int dash = title.lastIndexOf(" - ");
             if (dash > 0 && title.length() - dash < 45) { source = title.substring(dash + 3).trim(); title = title.substring(0, dash).trim(); }
-            if (title.split("\\s+").length < 4 || JUNK.matcher(title).find() || !watch && HOW_TO_WATCH.matcher(title).find() || must != null && !fits(title, must) || !seen.add(title.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", ""))) continue;
+            if (title.split("\\s+").length < 4 || JUNK.matcher(title).find() || !watch && HOW_TO_WATCH.matcher(title).find() || must != null && !isAbout(title, must) || !seen.add(title.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", ""))) continue;
             long at = 0;
             Matcher d = DATE.matcher(m.group(2));
             if (d.find()) try { at = from.parse(d.group(1).trim()).getTime(); } catch (ParseException e) { at = 0; }
@@ -348,7 +436,7 @@ final class LookUp {
     private static final String[][] SAME = {{"won|win|wins|winner|winning|champion|lost|lose|beat", "won|win|beat|defeat|champion|title|victor|clinch|thrash|crush|lost|lose|loss"}, {"cm", "chief minister"}, {"pm", "prime minister"}, {"ipl", "indian premier league|ipl"}, {"ceo", "chief executive|ceo"},
             {"old|age|born|birthday", "born"}, {"wife|husband|married|spouse", "wife|husband|married|marri|spouse"}, {"tall|height|high", "height|metres|meters|tall|high"}, {"population|people", "population|populous|inhabitants"},
             {"died|dead|die|alive", "died|death"}, {"rich|richest|worth", "wealth|richest|net worth|billion"}, {"invented|inventor", "invent|patent"}, {"wrote|writer|author", "wrote|written|author|novel"}, {"far|distance", "distance|kilometres|km|miles"},
-            {"release|released|releasing", "release|released|premiere"}, {"founder|founded|started", "founded|founder|established"}};
+            {"release|released|releasing", "release|released|premiere"}, {"prices?|rates?|costs?", "price|rate|cost"}, {"shares?|stocks?", "share|stock"}, {"tomato(?:es)?", "tomato"}, {"prime", "prime|pm"}, {"chief", "chief|cm"}, {"minister", "minister|pm|cm"}, {"founder|founded|started", "founded|founder|established"}};
     private static final Pattern NOW_WORDS = Pattern.compile("\\b(?:incumbent|current|currently|as of|since|present|assumed office|sworn in)\\b");
 
     /** The words of the question that matter, each as a pattern that also finds its near synonyms. */

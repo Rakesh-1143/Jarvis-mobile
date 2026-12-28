@@ -53,6 +53,7 @@ public class RealLookUpsOnPhoneTest {
         long now = System.currentTimeMillis();
         site("news about cricket", Everyday.newsUrl("india cricket when:8d"), "Mozilla/5.0 (Android) KALKI", "\\d{4}, \\d{1,2}:\\d{2}", p -> String.join(" / ", LookUp.headlines(p, "india cricket match", now, 8)));
         site("the top news", Everyday.newsUrl(""), "Mozilla/5.0 (Android) KALKI", "Boss, from the news: .+", p -> LookUp.fromNews(LookUp.headlines(p, "news today", now, 2)));
+        site("the day's sport", LookUp.section("india cricket"), "Mozilla/5.0 (Android) KALKI", "\\d{4}, \\d{1,2}:\\d{2}", p -> String.join(" / ", LookUp.headlines(p, "india cricket match", now, 3))); // read when a search is turned away
         site("Wikipedia, an office", LookUp.wikiUrl("chief minister of telangana"), LookUp.AGENT, "Telangana", p -> String.join(" / ", LookUp.pages(p, "who is the chief minister of telangana")));
         site("Wikipedia, a person", LookUp.wikiUrl("anirudh ravichander"), LookUp.AGENT, "Anirudh", p -> { List<String> l = LookUp.pages(p, "anirudh ravichander"); return l.isEmpty() ? "" : LookUp.fromPage(l.get(0), "anirudh ravichander"); });
         site("Wiktionary", "https://en.wiktionary.org/api/rest_v1/page/definition/serendipity", LookUp.AGENT, " means: ", p -> FreeAnswers.wiktionaryWords("serendipity", p));
