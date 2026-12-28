@@ -41,6 +41,10 @@ public class QuestionsTest {
                 "how old is shah rukh khan", "who won the 2026 world cup", "best phone under 20000", "who is the ceo of google"}) assertEquals(t, Questions.NEEDED, Questions.fresh(t));
         for (String t : new String[]{"who is virat kohli", "tell me about isro", "virat kohli net worth", "rrr director"}) assertTrue(t, Questions.fresh(t) != Questions.NO);
         for (String t : new String[]{"who invented the telephone", "why is the sky blue", "what is photosynthesis", "write a poem about rain", "how to make tea", "tell me a story", "what is the capital of france", "who are you"}) assertEquals(t, Questions.NO, Questions.fresh(t));
+        for (String t : new String[]{"what day is today special", "is today a special day"}) assertTrue(t, Questions.asksNumber(t, "what is special about today"));
+        assertFalse("the page itself was asked for", Questions.asksNumber("google what is special about today", "what is special about today"));
+        assertFalse(Questions.asksNumber("check pnr status", "pnr status"));
+        assertEquals("a score that is no match's", Questions.NO, Questions.fresh("how to check cibil score"));
         // in other languages the AI names the search words
         assertEquals(Questions.NO, Questions.fresh("telangana cm evaru"));
         assertEquals(Questions.NO, Questions.fresh("भारत की राजधानी क्या है"));

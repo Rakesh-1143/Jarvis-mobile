@@ -49,16 +49,19 @@ final class LookUp {
     private static final Pattern NEWS = Pattern.compile("\\b(?:news|headlines?|today'?s?|tonight|yesterday'?s?|tomorrow|now|currently|current|latest|recent(?:ly)?|live|this (?:week|month|weekend)|last (?:night|week|month|match|game)"
             + "|happen(?:ed|ing|s)?|going on|scores?|won|win|wins|winner|winning|lost|beat|match|matches|ipl|t20|odi|cricket|football|world cup|olympics?|elections?|results?|prices?|rates?|costs?|how much|share|shares|stocks?|sensex|nifty"
             + "|petrol|diesel|gold|silver|bitcoin|releas\\w+|launch\\w*|coming out|box office|trending|viral|alive|died|dead|killed|arrested|resign\\w*|upcoming|next"
-            + "|president|prime minister|pm|cm|chief minister|minister|governor|mayor|pope|king|queen|ceo|chairman|captain|coach|head of|new|strike|storm|cyclone|earthquake|floods?|war|last date|due date|deadline|exam date|schedule|vacanc(?:y|ies)|recruitment|cut ?off|market|holidays?|bandh)\\b");
-    private static final Pattern VERY_FRESH = Pattern.compile("\\b(?:today'?s?|tonight|now|currently|live|scores?|sensex|nifty|petrol|diesel|cng|lpg|crude|gold|silver|stocks?|shares?|bitcoin|dollar|rupee|onions?|tomato(?:es)?|vegetables?|happening|going on|winning)\\b");
+            + "|president|prime minister|pm|cm|chief minister|minister|governor|mayor|pope|king|queen|ceo|chairman|captain|coach|head of|new|strike|storm|cyclone|earthquake|floods?|war|last date|due date|deadline|exam date|schedule|vacanc(?:y|ies)|recruitment|cut ?off|market|holidays?|bandh|outage|down$|customer care|helpline|toll free)\\b");
+    private static final Pattern VERY_FRESH = Pattern.compile("\\b(?:today'?s?|tonight|now|currently|live|scores?|sensex|nifty|petrol|diesel|cng|lpg|crude|gold|silver|stocks?|shares?|bitcoin|dollar|rupee|onions?|tomato(?:es)?|vegetables?|happening|going on|winning|outage|down$)\\b");
     private static final Pattern PRICE = Pattern.compile("\\b(?:prices?|rates?|costs?|how much|scores?|sensex|nifty|shares?|stocks?|petrol|diesel|gold|silver|worth|salary|by how many)\\b");
+    /** "Who won gold for India": a medal, not the metal's price. */
+    private static final Pattern MEDAL = Pattern.compile("\\b(?:won|win|wins|winning|got|get) (?:(?:a|the|first|second|his|her|olympic) )*(?:gold|silver)\\b|\\b(?:gold|silver) (?:medal(?:s|lists?|ists?)?|winners?)\\b");
     /** Prices that differ from town to town. */
     private static final Pattern LOCAL = Pattern.compile("\\b(?:petrol|diesel|gold|silver|cng|lpg|gas cylinder)\\b");
+    private static final Pattern TAX = Pattern.compile("\\b(?:gst|tax(?:es)?|import duty|customs duty|loan|interest)\\b");
     private static final Pattern ALL_NEWS = Pattern.compile("(?:.*\\b(?:happening|going on|happened)\\b(?: (?:in|around) (?:the |this )?(?:world|india|country|news))?(?: (?:today|now|right now|yesterday|this week|these days))*|.*\\b(?:latest|today'?s|top|any) (?:news|headlines)(?: today| now| please)?|(?:what(?:'s| is| are) )?(?:the )?(?:news|headlines)(?: today| now)?|what(?:'s| is) new (?:today|in (?:the world|india)))");
     private static final Pattern MATCH = Pattern.compile("\\b(?:match|game|score|(?:most|many|highest) (?:runs|wickets|sixes))\\b");
     /** "Did India win", "did we lose yesterday": cricket, when no other game is named. */
-    private static final Pattern WE_PLAYED = Pattern.compile("\\b(?:india|our team|(?:did|have) we) (?:win|won|lose|lost)\\b(?!.*\\b(?:vs|versus|between|against|football|kabaddi|tennis|hockey|badminton|chess|cup|trophy|medals?|olympics?|games|war|series|independence)\\b)");
-    private static final Pattern NAMED_MATCH = Pattern.compile("\\b(?:vs|versus|v|between|against|football|soccer|kabaddi|tennis|hockey|badminton|chess|basketball|ipl|wpl|world cup|asia cup|league|cup|final|super bowl|formula|f1|india|australia|england|pakistan|new zealand|south africa|sri lanka|bangladesh|west indies|test|exam|box office)\\b");
+    private static final Pattern WE_PLAYED = Pattern.compile("^(?!.*\\b(?:vs|versus|between|against|football|kabaddi|tennis|hockey|badminton|chess|cups?|troph(?:y|ies)|titles?|medals?|gold|silver|olympics?|games|war|series|independence)\\b).*\\b(?:india|our team|(?:did|have) we) (?:win|won|lose|lost)\\b");
+    private static final Pattern NAMED_MATCH = Pattern.compile("\\b(?:vs|versus|v|between|against|football|soccer|kabaddi|tennis|hockey|badminton|chess|basketball|ipl|wpl|world cup|asia cup|league|cup|final|super bowl|formula|f1|india|australia|england|pakistan|new zealand|south africa|sri lanka|bangladesh|west indies|test|exam|box office|cibil|credit|iq)\\b");
 
     /** Words that only make a news search narrower: the time is asked for with "when:". */
     private static final Pattern IDLE = Pattern.compile("\\b(?:currently|right now|now|at the moment|exactly|please|latest|yesterday'?s?|last night'?s?|tonight'?s?|this (?:week|weekend|month)|(?:go|goes|going) (?:up|down)|rising|falling)\\b");
@@ -70,9 +73,12 @@ final class LookUp {
     private static final Pattern TO_COME = Pattern.compile("\\b(?:next|upcoming|tomorrow|schedule|when|where|start|starts|begin|begins)\\b");
 
     /** True when the news can help with this question. */
-    static boolean inTheNews(String question) { return NEWS.matcher(lower(question)).find(); }
+    static boolean inTheNews(String question) { return NEWS.matcher(topic(question)).find(); }
 
     private static String lower(String s) { return s == null ? "" : s.toLowerCase(Locale.ROOT); }
+
+    /** What it is about, for the rules here: gold as a medal is no price. */
+    private static String topic(String s) { return MEDAL.matcher(lower(s)).replaceAll("won medal"); }
 
     private static final Pattern FRAME = Pattern.compile("^(?:(?:please|jarvis|hey|ok|okay|so|and|but|can you|could you|will you|would you|do you know|you know|i want to know|i need to know|tell me|tell us|let me know|find out"
             + "|explain|describe|give me|show me|check|search(?: for)?|look up|about|information|info|details|something|more|a little|exactly)\\s+)+");
@@ -99,16 +105,17 @@ final class LookUp {
 
     /** The news search: null = this isn't one for the news, "" = the top stories. */
     static String newsWords(String question, String words, String city) {
-        String q = lower(question);
+        String q = topic(question);
         if (!inTheNews(q) && !inTheNews(words)) return null;
         if (ALL_NEWS.matcher(q.replaceAll("[?!.,]+", "").trim()).matches()) return "";
-        String w = IDLE.matcher(words).replaceAll(" ").replaceAll("\\s+", " ").trim(), all = q + " " + words, name = PRICE.matcher(all).find() ? w : ABOUT.matcher(w).replaceAll("").trim();
+        String w = IDLE.matcher(words).replaceAll(" ").replaceAll("\\s+", " ").trim(), all = q + " " + topic(words), name = PRICE.matcher(all).find() ? w : ABOUT.matcher(w).replaceAll("").trim();
         if (!name.isEmpty()) w = name;
         // "Who won the match": India's cricket. All its headlines are asked for, and the ones that say who won are picked out here.
         boolean match = MATCH.matcher(all).find() && !NAMED_MATCH.matcher(all).find() || WE_PLAYED.matcher(all).find(), over = match && !TO_COME.matcher(q).find();
         if (match) w = over ? "india cricket" : "india cricket " + w;
-        if (LOCAL.matcher(all).find() && city != null && !city.isEmpty() && !w.matches(".*\\b(?:in|at)\\s+[a-z].*") && !w.contains(lower(city))) w += " " + lower(city);
-        String when = q.contains("yesterday") || q.contains("last night") ? " when:3d" : VERY_FRESH.matcher(all).find() ? " when:2d"
+        boolean tax = TAX.matcher(all).find(); // "gst rate on gold" is the same everywhere, and for months
+        if (!tax && LOCAL.matcher(all).find() && city != null && !city.isEmpty() && !w.matches(".*\\b(?:in|at)\\s+[a-z].*") && !w.contains(lower(city))) w += " " + lower(city);
+        String when = tax ? "" : q.contains("yesterday") || q.contains("last night") ? " when:3d" : VERY_FRESH.matcher(all).find() ? " when:2d"
                 : q.matches(".*\\bthis (?:week|weekend)\\b.*") ? " when:8d" : over ? " when:3d" : PRICE.matcher(all).find() ? " when:90d" : q.matches(".*\\b(?:latest|recent|recently|new|this month)\\b.*") ? " when:60d" : "";
         if (!when.isEmpty()) w = DAY.matcher(w).replaceAll(" ").replaceAll("\\s+", " ").trim();
         return (w.isEmpty() ? words : w) + when;
@@ -197,7 +204,7 @@ final class LookUp {
     /** Without an AI: the newest headlines, or Wikipedia's best line, as words to say; "" when there is nothing that fits. Blocking. */
     static String spoken(String question, String city) {
         Calendar now = Calendar.getInstance();
-        String words = words(question, now), q = lower(question), news = Questions.fresh(question) == Questions.NEEDED ? newsWords(question, words, city) : null;
+        String words = words(question, now), q = topic(question), news = Questions.fresh(question) == Questions.NEEDED ? newsWords(question, words, city) : null;
         boolean first = news != null && (news.isEmpty() || VERY_FRESH.matcher(q).find() || PRICE.matcher(q).find() || IN_HEADLINES.matcher(q).find());
         boolean page = !"".equals(news) && !noPage(q) && !noPage(words);
         long at = System.currentTimeMillis();
@@ -302,7 +309,7 @@ final class LookUp {
     static List<String> headlines(String xml, String question, long now, int max, List<Pattern> must) {
         List<Object[]> all = new ArrayList<>(); // {points, time, words}
         if (xml == null) return new ArrayList<>();
-        String q = lower(question);
+        String q = topic(question);
         boolean number = PRICE.matcher(q).find(), fresh = VERY_FRESH.matcher(q).find() || q.contains("yesterday") || q.contains("last night"), watch = WATCH.matcher(q).find();
         List<Pattern> want = matters(question);
         SimpleDateFormat from = new SimpleDateFormat("EEE, d MMM yyyy HH:mm:ss zzz", Locale.ENGLISH), to = new SimpleDateFormat("d MMM yyyy, h:mm a", Locale.ENGLISH);

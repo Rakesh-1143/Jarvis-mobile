@@ -47,6 +47,8 @@ final class Reword7 {
     private static final Pattern NOT_A_NAME = Pattern.compile("(?:me|us|him|her|them|it|this|that|the|a|an|my|your|to|and|for|on|in|all|everyone|everybody|someone|somebody|back|again|last|latest)");
     /** A question: what, why, how to, how do I... ("can you tell me how" too). */
     private static final Pattern QUESTION = Pattern.compile("^(?:what|what's|whats|why|how|which|explain|is\\s+it|should\\s+i|does|do\\s+you\\s+know|tell\\s+me\\s+(?:how|what|why))\\b");
+    /** "How to get a job in google", "how to earn money on youtube", "what is new in whatsapp": a question about it, not words to search for there. */
+    private static final Pattern ABOUT_APP = Pattern.compile("^(?:who|why|when|is|are|does|how (?:many|do|does|old|long)|how to (?:get|earn|make money|become|join|apply|work|grow|gain|increase|go|start)|what (?:is|are) (?:new|the (?:salary|package|use|difference|age limit|minimum age)))\\b");
     /** A Hindi question at the end: "call option kya hota hai", "upi kaise kaam karta hai", "ye kyun hota hai". */
     private static final Pattern HINDI_QUESTION = Pattern.compile("\\b(?:kya|kaise|kaisa|kyu|kyun|kyon)\\s+(?:hota|hoti|hote|hai|hain|he|karta|karti|karte|kaam\\s+karta|kaam\\s+karti)(?:\\s+(?:hai|hain|he))?$|\\bkya\\s+(?:hai|he|hota\\s+hai)$");
     /** "instagram pe rahul ko search karo": "ko" says who is searched for, it is no part of the name. */
@@ -73,6 +75,7 @@ final class Reword7 {
         boolean question = QUESTION.matcher(t).find() || type != VoiceCommand.Type.SEND_MESSAGE && HINDI_QUESTION.matcher(t).find();
         if (question && asksNotDoes(type, c)) return new VoiceCommand(VoiceCommand.Type.UNKNOWN, t);
         if (type == VoiceCommand.Type.SEARCH) {
+            if (!c.target.isEmpty() && ABOUT_APP.matcher(t).find()) return new VoiceCommand(VoiceCommand.Type.UNKNOWN, t);
             if (SearchPlace.moneyApp(c.target)) return VoiceCommand.search("", c.message + " " + prep(t, c.target) + " " + c.target.trim());
             if (c.message.endsWith(" ko") && KO_SEARCH.matcher(t).find()) return VoiceCommand.search(c.target, c.message.substring(0, c.message.length() - 3).trim());
         }

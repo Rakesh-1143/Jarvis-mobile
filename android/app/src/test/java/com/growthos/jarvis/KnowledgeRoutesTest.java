@@ -35,6 +35,15 @@ public class KnowledgeRoutesTest {
         assertEquals("NAVIGATE|home", said("how do i get home"));
     }
 
+    /** Asked about an app, not to be searched for in it. */
+    @Test public void aQuestionAboutAnApp() {
+        for (String t : new String[]{"how to get a job in google", "how to earn money on youtube", "what is new in youtube", "who earns the most on youtube", "is bahubali on netflix"}) assertEquals(t, VoiceCommand.Type.UNKNOWN, VoiceCommand.parse(t).type);
+        assertEquals("SEARCH|youtube", said("how to make biryani on youtube"));
+        assertEquals("SEARCH|youtube", said("biryani recipe in youtube"));
+        assertEquals("SEARCH|youtube", said("search how to get rich on youtube"));
+        assertEquals("SEARCH|amazon", said("how much is iphone 17 on amazon"));
+    }
+
     @Test public void batteriesOfTheWorldAndThisOne() {
         for (String t : new String[]{"who invented the battery", "how does a battery work", "how to save battery", "car battery price", "what is a lithium battery"}) assertEquals(t, VoiceCommand.Type.UNKNOWN, VoiceCommand.parse(t).type);
         for (String t : new String[]{"battery", "how much battery is left", "what is the battery level", "how is my battery", "is my battery ok", "battery percentage"}) assertEquals(t, VoiceCommand.Type.BATTERY, VoiceCommand.parse(t).type);

@@ -75,6 +75,14 @@ public class LookUpTest {
         assertTrue(LookUp.headlines(null, null, "who is allu arjun", System.currentTimeMillis() + 100, 8, null).isEmpty());
     }
 
+    @Test public void taxesAndOutages() {
+        assertEquals("the same in every town, and for months", "gst rate on gold", news("what is gst rate on gold", "Hyderabad"));
+        assertEquals("gold rate hyderabad when:2d", news("what is the gold rate", "Hyderabad"));
+        assertEquals("instagram down when:2d", news("is instagram down", "Hyderabad"));
+        assertEquals("a medal is no price", "won gold for india in olympics", news("who won gold for india in olympics", "Hyderabad"));
+        assertFalse("the cup isn't the last match", news("how many world cups has india won", "Hyderabad").startsWith("india cricket"));
+    }
+
     @Test public void howMuch() {
         assertEquals("gold price", LookUp.words("how much is the gold", NOW));
         assertEquals("iphone 17 price", LookUp.words("how much does the iphone 17 cost", NOW));
