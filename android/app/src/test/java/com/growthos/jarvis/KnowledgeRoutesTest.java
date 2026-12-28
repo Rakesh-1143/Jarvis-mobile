@@ -27,6 +27,27 @@ public class KnowledgeRoutesTest {
         assertNotNull(GuideMode.goal("show me how to send a photo on whatsapp"));
     }
 
+    @Test public void howToGetSomethingIsNoPlace() {
+        for (String t : new String[]{"how to get a driving licence", "how to get good marks", "how to go viral on instagram", "how do i get rid of ants"}) assertEquals(t, VoiceCommand.Type.UNKNOWN, VoiceCommand.parse(t).type);
+        assertEquals("NAVIGATE|tirupati", said("how to get to tirupati"));
+        assertEquals("NAVIGATE|charminar", said("how to go to charminar"));
+        assertEquals("NAVIGATE|tirupati", said("how do i reach tirupati"));
+        assertEquals("NAVIGATE|home", said("how do i get home"));
+    }
+
+    @Test public void batteriesOfTheWorldAndThisOne() {
+        for (String t : new String[]{"who invented the battery", "how does a battery work", "how to save battery", "car battery price", "what is a lithium battery"}) assertEquals(t, VoiceCommand.Type.UNKNOWN, VoiceCommand.parse(t).type);
+        for (String t : new String[]{"battery", "how much battery is left", "what is the battery level", "how is my battery", "is my battery ok", "battery percentage"}) assertEquals(t, VoiceCommand.Type.BATTERY, VoiceCommand.parse(t).type);
+    }
+
+    @Test public void sumsAndBanks() {
+        assertEquals("CALCULATE|", said("what is the square root of 144"));
+        assertEquals("CALCULATE|", said("what is half of 350"));
+        assertEquals("INFO|moto14:fest", said("are banks open tomorrow"));
+        assertEquals("SEARCH|", said("is the pharmacy open now"));
+        assertEquals("SEARCH|", said("stock market today"));
+    }
+
     @Test public void daysThatMove() {
         assertEquals("INFO|moto14:fest", said("when is the next holiday"));
         assertEquals("INFO|moto14:moon", said("when is the next full moon"));

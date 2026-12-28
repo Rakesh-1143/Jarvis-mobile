@@ -27,7 +27,7 @@ final class FoodOrder {
         String dish = m.group(1) != null ? m.group(1) : m.group(2);
         if (dish == null) dish = "food";
         dish = dish.trim().replaceFirst("^(?:khana|khaana|bhojanam|annam|something to eat|something|anything|something good)$", "food");
-        if (NOT_FOOD.matcher(" " + dish + " ").matches()) return null;
+        if (dish.startsWith("of ") || NOT_FOOD.matcher(" " + dish + " ").matches()) return null; // "order of planets"
         return new String[]{"INFO", "moto14:food", dish};
     }
 

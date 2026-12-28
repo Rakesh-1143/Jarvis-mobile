@@ -107,6 +107,8 @@ final class FreeAnswers {
             case "motivate": s.remember(heard, "a motivational line"); s.say(nextQuote(), done); return;
             default: break;
         }
+        // An AI says a word's meaning in simple words, and in the owner's language; without one the dictionary does (see dictionary()).
+        if (p[0].equals("meaning") && GeminiClient.hasKey(s) && GeminiClient.online(s)) { s.commands.brain(heard, java.util.Collections.singletonList(heard), s.launcherApps()); return; }
         // "Define gst": no dictionary has it, the phone's own facts do.
         final Facts.Fact own = !p[0].equals("meaning") ? null : Facts.get(s).find("what is " + p[1], java.util.Calendar.getInstance());
         if (!GeminiClient.online(s)) { s.remember(heard, p[0] + " (offline)"); s.say(own != null ? own.words : "Boss, I need internet for that.", done); return; }
@@ -134,7 +136,16 @@ final class FreeAnswers {
         }
     }
 
-    /** The page, or null when the site says it has no such word or name. No internet is never "I couldn't find it". */
+    /** "What is the meaning of resilient" when no AI answers: the dictionary's words, or "" when it isn't that or no dictionary has it. Blocking. */
+    static String dictionary(String heard) {
+        String[] p = parse(heard == null ? null : heard.toLowerCase(Locale.ROOT).replaceAll("[?!.]+$", "").trim());
+        if (p == null || !p[2].startsWith("meaning|")) return "";
+        try {
+            String words = meaning(p[2].substring(8));
+            return words.contains(" means: ") ? words : "";
+        } catch (java.io.IOException e) { ErrorLog.ignored("FreeAnswers.dictionary", e); return ""; }
+    }
+
     /** Two dictionaries: the first one was down for two weeks in October 2026. */
     private static String meaning(String word) throws java.io.IOException {
         String w = java.net.URLEncoder.encode(word, "UTF-8"), first = null;

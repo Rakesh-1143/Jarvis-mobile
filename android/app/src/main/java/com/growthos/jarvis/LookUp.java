@@ -49,15 +49,15 @@ final class LookUp {
     private static final Pattern NEWS = Pattern.compile("\\b(?:news|headlines?|today'?s?|tonight|yesterday'?s?|tomorrow|now|currently|current|latest|recent(?:ly)?|live|this (?:week|month|weekend)|last (?:night|week|month|match|game)"
             + "|happen(?:ed|ing|s)?|going on|scores?|won|win|wins|winner|winning|lost|beat|match|matches|ipl|t20|odi|cricket|football|world cup|olympics?|elections?|results?|prices?|rates?|costs?|how much|share|shares|stocks?|sensex|nifty"
             + "|petrol|diesel|gold|silver|bitcoin|releas\\w+|launch\\w*|coming out|box office|trending|viral|alive|died|dead|killed|arrested|resign\\w*|upcoming|next"
-            + "|president|prime minister|pm|cm|chief minister|minister|governor|mayor|pope|king|queen|ceo|chairman|captain|coach|head of|new|strike|storm|cyclone|earthquake|floods?|war)\\b");
+            + "|president|prime minister|pm|cm|chief minister|minister|governor|mayor|pope|king|queen|ceo|chairman|captain|coach|head of|new|strike|storm|cyclone|earthquake|floods?|war|last date|due date|deadline|exam date|schedule|vacanc(?:y|ies)|recruitment|cut ?off|market|holidays?|bandh)\\b");
     private static final Pattern VERY_FRESH = Pattern.compile("\\b(?:today'?s?|tonight|now|currently|live|scores?|sensex|nifty|petrol|diesel|cng|lpg|crude|gold|silver|stocks?|shares?|bitcoin|dollar|rupee|onions?|tomato(?:es)?|vegetables?|happening|going on|winning)\\b");
     private static final Pattern PRICE = Pattern.compile("\\b(?:prices?|rates?|costs?|how much|scores?|sensex|nifty|shares?|stocks?|petrol|diesel|gold|silver|worth|salary|by how many)\\b");
     /** Prices that differ from town to town. */
     private static final Pattern LOCAL = Pattern.compile("\\b(?:petrol|diesel|gold|silver|cng|lpg|gas cylinder)\\b");
-    private static final Pattern ALL_NEWS = Pattern.compile("(?:.*\\b(?:happening|going on|happened)\\b(?: (?:in|around) (?:the |this )?(?:world|india|country|news))?(?: (?:today|now|right now|yesterday|this week|these days))*|.*\\b(?:latest|today'?s|top|any) (?:news|headlines)(?: today| now| please)?|(?:what(?:'s| is| are) )?(?:the )?(?:news|headlines)(?: today| now)?)");
+    private static final Pattern ALL_NEWS = Pattern.compile("(?:.*\\b(?:happening|going on|happened)\\b(?: (?:in|around) (?:the |this )?(?:world|india|country|news))?(?: (?:today|now|right now|yesterday|this week|these days))*|.*\\b(?:latest|today'?s|top|any) (?:news|headlines)(?: today| now| please)?|(?:what(?:'s| is| are) )?(?:the )?(?:news|headlines)(?: today| now)?|what(?:'s| is) new (?:today|in (?:the world|india)))");
     private static final Pattern MATCH = Pattern.compile("\\b(?:match|game|score|(?:most|many|highest) (?:runs|wickets|sixes))\\b");
     /** "Did India win", "did we lose yesterday": cricket, when no other game is named. */
-    private static final Pattern WE_PLAYED = Pattern.compile("\\b(?:india|team india|we|our team) (?:win|won|lose|lost)\\b(?!.*\\b(?:vs|versus|between|against|football|kabaddi|tennis|hockey|badminton|chess|cup|trophy|medals?|olympics?|games|war|series|independence)\\b)");
+    private static final Pattern WE_PLAYED = Pattern.compile("\\b(?:india|our team|(?:did|have) we) (?:win|won|lose|lost)\\b(?!.*\\b(?:vs|versus|between|against|football|kabaddi|tennis|hockey|badminton|chess|cup|trophy|medals?|olympics?|games|war|series|independence)\\b)");
     private static final Pattern NAMED_MATCH = Pattern.compile("\\b(?:vs|versus|v|between|against|football|soccer|kabaddi|tennis|hockey|badminton|chess|basketball|ipl|wpl|world cup|asia cup|league|cup|final|super bowl|formula|f1|india|australia|england|pakistan|new zealand|south africa|sri lanka|bangladesh|west indies|test|exam|box office)\\b");
 
     /** Words that only make a news search narrower: the time is asked for with "when:". */
@@ -76,11 +76,11 @@ final class LookUp {
 
     private static final Pattern FRAME = Pattern.compile("^(?:(?:please|jarvis|hey|ok|okay|so|and|but|can you|could you|will you|would you|do you know|you know|i want to know|i need to know|tell me|tell us|let me know|find out"
             + "|explain|describe|give me|show me|check|search(?: for)?|look up|about|information|info|details|something|more|a little|exactly)\\s+)+");
-    private static final Pattern START = Pattern.compile("^(?:who|whom|whose|what|which|when|where|why|how)(?:'s|s|'re)?\\s+(?:(?:is|are|was|were|will|does|do|did|has|have|had|can|should|would)\\s+)?(?:(?:the|a|an)\\s+)?|^(?:is|are|was|were|will|does|do|did|has|have|the)\\s+");
+    private static final Pattern START = Pattern.compile("^(?:who|whom|whose|what|which|when|where|why|how)(?:'s|s|'re)?\\s+(?:(?:is|are|was|were|will|does|do|did|has|have|had|can|should|would)\\s+)?(?:(?:the|a|an)\\s+)?|^(?:is|are|was|were|will|does|do|did|has|have|the)\\s+(?:there\\s+)?(?:(?:any|an?)\\s+)?");
     private static final String[][] BETTER = {
             {"^how (?:old|tall|high|long|big|deep|heavy|wide|far|rich) (?:is|are|was|were)\\s+(?:the\\s+)?(.+?)(?: from (?:the )?(?:earth|here))?$", "$1"},
             {"^how many people (?:live|are|are there|are living) in\\s+(.+)$", "population of $1"},
-            {"^how much (?:is|are|does|do)\\s+(?:the\\s+|an?\\s+)?(.+?)(?: costs?| sell for)?$", "$1 price"},
+            {"^how much (?:is|are)\\s+(?:the\\s+|an?\\s+)?(.+?)$|^how much (?:does|do)\\s+(?:the\\s+|an?\\s+)?(.+?) (?:costs?|sell for)$", "$1$2 price"}, {"^how much (?:does|do)\\s+", ""},
             {"^when (?:was|were|did)\\s+(.+?)\\s+(?:born|die|died)$", "$1"},
             {"^when (?:is|will|does)\\s+(?:the\\s+)?(.+?)\\s+(?:be\\s+)?(?:releas\\w+|com\\w+ out|launch\\w*|come out)$", "$1 release date"},
             {"^(?:is|are)\\s+(.+?)\\s+(?:still\\s+)?(?:alive|dead|married|single)$", "$1"},
@@ -163,14 +163,20 @@ final class LookUp {
         String news = searchWords != null && !inTheNews(question + " " + searchWords) ? searchWords : newsWords(question, words, city), wiki = "".equals(news) || noPage(words) ? null : wikiWords(words);
         long at = System.currentTimeMillis();
         Future<String> n = news == null ? null : ask(Everyday.newsUrl(news), BROWSER), w = wiki == null ? null : ask(wikiUrl(wiki), AGENT);
-        List<String> heads = headlines(n, news, question + " " + words, at + WAIT_MS, HEADLINES, null);
+        List<String> heads = headlines(n, news, about(question, words, news, city), at + WAIT_MS, HEADLINES, null);
         return lines(heads, pages(Speed.result(w, left(at + WAIT_MS)), question + " " + words));
+    }
+
+    /** What the headlines should be about: also the owner's town, when it was searched for ("gold rate today"). Plain Java. */
+    static String about(String question, String words, String news, String city) {
+        return question + " " + words + (news != null && city != null && !city.isEmpty() && news.contains(lower(city)) ? " " + city : "");
     }
 
     private static long left(long until) { return Math.max(1, until - System.currentTimeMillis()); }
 
     /** The headlines of a search that is on its way, and of a {@link #wider} one when it brought next to nothing and there is time. */
-    private static List<String> headlines(Future<String> page, String search, String question, long until, int max, List<Pattern> must) {
+    static List<String> headlines(Future<String> page, String search, String question, long until, int max, List<Pattern> must) {
+        if (page == null) return new ArrayList<>(); // only Wikipedia was asked
         long now = System.currentTimeMillis();
         String xml = Speed.result(page, left(until));
         List<String> found = headlines(xml, question, now, max, must);
@@ -200,7 +206,7 @@ final class LookUp {
             boolean papers = first == (i == 0);
             if (papers ? n == null : w == null) continue;
             String said = !papers ? fromPages(Speed.result(w, left(at + SPOKEN_MS)), words)
-                    : fromNews(headlines(n, news, question + " " + words, at + SPOKEN_MS, PRICE.matcher(q).find() ? 1 : 2, news.isEmpty() ? null : matters(words))); // nothing about something else
+                    : fromNews(headlines(n, news, about(question, words, news, city), at + SPOKEN_MS, PRICE.matcher(q).find() ? 1 : 2, news.isEmpty() ? null : matters(words))); // nothing about something else
             if (!said.isEmpty()) return said;
         }
         return "";

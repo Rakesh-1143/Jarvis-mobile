@@ -41,11 +41,29 @@ public class FestivalsTest {
 
     @Test public void isItAHoliday() {
         assertArrayEquals(new String[]{"INFO", "moto14:fest", "today"}, Festivals.parse("is today a holiday"));
-        assertArrayEquals(new String[]{"INFO", "moto14:fest", "tomorrow"}, Festivals.parse("is tomorrow a bank holiday"));
+        for (String t : new String[]{"is tomorrow a public holiday", "is there any holiday tomorrow", "any holiday tomorrow", "is it a holiday tomorrow"}) assertArrayEquals(t, new String[]{"INFO", "moto14:fest", "tomorrow"}, Festivals.parse(t));
         assertEquals("Yes Boss. Today is Diwali.", Festivals.words("today", day(2027, 10, 29)));
         assertEquals("Yes Boss. Tomorrow is New Year's Day.", Festivals.words("tomorrow", day(2026, 12, 31)));
         assertEquals("Today isn't on my list of holidays, Boss. Next come New Year's Day on Friday, 1 January, Sankranti on Friday, 15 January, and Republic Day on Tuesday, 26 January. Your state or office may have others too.", Festivals.words("today", day(2026, 12, 28)));
         assertEquals("Today is a Sunday, Boss, but no festival or national holiday on my list.", Festivals.words("today", day(2026, 12, 27)).replaceFirst(" Next come .*", ""));
+    }
+
+    @Test public void whenBanksAreOpen() {
+        for (String t : new String[]{"are banks open tomorrow", "is the bank open tomorrow", "will banks be closed tomorrow", "is tomorrow a bank holiday", "bank holiday tomorrow", "kal bank khula hai kya", "repu bank untunda"}) assertArrayEquals(t, new String[]{"INFO", "moto14:fest", "banks tomorrow"}, Festivals.parse(t));
+        assertEquals("Banks should be open tomorrow, Boss. Your state may have a holiday that isn't on my list.", Festivals.words("banks tomorrow", day(2026, 12, 28)));
+        assertEquals("Banks are closed today, Boss. It's a Sunday.", Festivals.words("banks today", day(2026, 12, 27)));
+        assertEquals("Banks are closed tomorrow, Boss. It's the second Saturday of the month.", Festivals.words("banks tomorrow", day(2027, 1, 8)));
+        assertEquals("the first Saturday", "Banks should be open today, Boss.", Festivals.words("banks today", day(2027, 1, 2)).replaceFirst(" Your state.*", ""));
+        assertEquals("Banks are closed today, Boss. It's Republic Day.", Festivals.words("banks today", day(2027, 1, 26)));
+        assertEquals("Boss, today is Ugadi. Banks are closed for it in many states, so ask your branch.", Festivals.words("banks today", day(2027, 4, 7)));
+    }
+
+    @Test public void theHolidaysOfAMonth() {
+        for (String t : new String[]{"holidays in january", "what are the holidays in january 2027", "how many holidays in january", "festivals in january", "list of public holidays in january"}) assertArrayEquals(t, new String[]{"INFO", "moto14:fest", "in january"}, Festivals.parse(t));
+        assertEquals("Boss, in January 2027 there's New Year's Day on Friday, 1, Sankranti on Friday, 15 and Republic Day on Tuesday, 26. Your state or office may have others too.", Festivals.words("in january", day(2026, 12, 28)));
+        assertEquals("Boss, in October 2027 there's Gandhi Jayanti on Saturday, 2, Dussehra on Saturday, 9, Karva Chauth on Monday, 18, Diwali on Friday, 29 and Bhai Dooj on Sunday, 31. Your state or office may have others too.", Festivals.words("in october", day(2026, 12, 28)));
+        assertEquals("Boss, my list has no festival or national holiday in July. Your state or office may have one.", Festivals.words("in july", day(2026, 12, 28)));
+        assertEquals("next month, asked in December", Festivals.words("in january", day(2026, 12, 28)), Festivals.words("in next month", day(2026, 12, 28)));
     }
 
     @Test public void theDayItself() {

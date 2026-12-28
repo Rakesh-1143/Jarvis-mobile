@@ -23,6 +23,7 @@ public class FoodOrderTest {
         assertNull(FoodOrder.parse("order milk"));
         assertNull(FoodOrder.parse("order food on swiggy"));
         assertNull(FoodOrder.parse("i am hungry"));
+        assertNull("a question, not a dish", FoodOrder.parse("order of planets"));
         assertEquals(VoiceCommand.Type.SEARCH, VoiceCommand.parse("order biryani on zomato").type);
         assertEquals(VoiceCommand.Type.RIDE, VoiceCommand.parse("book a cab home").type);
     }

@@ -56,7 +56,9 @@ final class Festivals {
             + "|^" + NAMES + "\\s+(?:date|kab hai|ki date)$|^(?:days|how long)\\s+(?:left\\s+|is it\\s+)?(?:until|till|to|for)\\s+" + NAMES + "$");
 
     private static final Pattern NEXT = Pattern.compile("^(?:(?:when(?:'s| is)|what(?:'s| is)|which is) (?:the |our |my )?)?(?:next|upcoming|coming) (?:public |bank |national |government |govt )?(?:holiday|festival)s?(?: in india)?$|^(?:agla|agli) (?:tyohar|tyohaar|chutti|holiday|festival) kab(?: hai)?$|^(?:tarvata|next) (?:pandaga|selavu) (?:eppudu|enti)$"),
-            IS_IT = Pattern.compile("^is (today|tomorrow) an? (?:public |bank |national |government |govt )?(?:holiday|festival)$|^(aaj|kal|ee roju|repu) (?:chutti|holiday|tyohar|selavu|pandaga)(?: hai| aa| undaa)?(?: kya)?$");
+            IS_IT = Pattern.compile("^(?:is (today|tomorrow) an? |(?:is there |is it |do we have )?(?:an? |any )?(?=.*(today|tomorrow)$))(?:public |national |government |govt )?(?:holidays?|festivals?)(?: today| tomorrow)?$|^(aaj|kal|ee roju|repu) (?:chutti|holiday|tyohar|selavu|pandaga)(?: hai| aa| undaa)?(?: kya)?$"),
+            BANKS = Pattern.compile("^(?:(?:are|is|will) (?:the )?banks? (?:be )?(?:open|closed|shut|working)(?: on)? (today|tomorrow)|is (today|tomorrow) a bank holiday|(?:is there |is it )?(?:an? |any )?bank holidays? (today|tomorrow)|(aaj|kal|ee roju|repu) banks? (?:(?:khula|khule|khuli|band|open|holiday|closed)(?: hai| hain| hoga| rahega| rahenge| aa| untaya| untunda| undaa)?|untunda|undaa)(?: kya)?)$"),
+            IN_MONTH = Pattern.compile("^(?:(?:what|which|when)(?: are| is|'s)? |list(?: of)? |tell me |show me |any |how many )?(?:the )?(?:public |bank |national |government |govt )?(?:holidays?|festivals?) (?:are |do we have )?(?:there )?(?:(?:in|for|of) )?(" + String.join("|", Dates.MONTHS) + "|this month|next month)(?: 20\\d\\d)?$");
     /** The same date every year. */
     private static final String[][] FIXED = {{"New Year's Day", "01-01"}, {"Republic Day", "01-26"}, {"Ambedkar Jayanti", "04-14"}, {"May Day", "05-01"}, {"Independence Day", "08-15"}, {"Gandhi Jayanti", "10-02"}, {"Christmas", "12-25"}};
 
@@ -78,6 +80,35 @@ final class Festivals {
         for (String[] f : coming(now)) if (f[1].equals(day)) return "Yes Boss. " + when + " is " + f[0] + ".";
         boolean sunday = c.get(Calendar.DAY_OF_WEEK) == Calendar.SUNDAY;
         return (sunday ? when + " is a Sunday, Boss, but no festival or national holiday on my list." : when + " isn't on my list of holidays, Boss.") + " " + next(now).replaceFirst("^Boss, next come", "Next come");
+    }
+
+    /** "Are banks open tomorrow": all banks of India close on Sundays, on the second and fourth Saturday, and on the three national days. Plain Java (unit-tested). */
+    static String banks(boolean tomorrow, long now) {
+        Calendar c = Calendar.getInstance();
+        c.setTimeInMillis(now);
+        if (tomorrow) c.add(Calendar.DAY_OF_MONTH, 1);
+        String day = key(c), when = tomorrow ? "tomorrow" : "today", closed = "Banks are closed " + when + ", Boss. It's ", name = "";
+        int nth = (c.get(Calendar.DAY_OF_MONTH) + 6) / 7;
+        for (String[] f : coming(now)) if (f[1].equals(day) && !name.matches("Republic Day|Independence Day|Gandhi Jayanti")) name = f[0];
+        if (c.get(Calendar.DAY_OF_WEEK) == Calendar.SUNDAY) return closed + "a Sunday.";
+        if (c.get(Calendar.DAY_OF_WEEK) == Calendar.SATURDAY && nth % 2 == 0) return closed + "the " + (nth == 2 ? "second" : "fourth") + " Saturday of the month.";
+        if (name.matches("Republic Day|Independence Day|Gandhi Jayanti")) return closed + name + ".";
+        if (!name.isEmpty()) return "Boss, " + when + " is " + name + ". Banks are closed for it in many states, so ask your branch.";
+        return "Banks should be open " + when + ", Boss. Your state may have a holiday that isn't on my list.";
+    }
+
+    /** "Holidays in January": the ones on the list in the next month of that name (1 to 12). Plain Java (unit-tested). */
+    static String inMonth(int month, long now) {
+        List<String> found = new ArrayList<>();
+        String year = "", in = cap(Dates.MONTHS[month - 1]);
+        for (String[] f : coming(now)) {
+            if (Integer.parseInt(f[1].substring(5, 7)) != month || !year.isEmpty() && !f[1].startsWith(year)) continue;
+            year = f[1].substring(0, 4);
+            found.add(f[0] + " on " + day(f[1]).replace(" " + in, ""));
+        }
+        if (found.isEmpty()) return "Boss, my list has no festival or national holiday in " + in + ". Your state or office may have one.";
+        String last = found.remove(found.size() - 1);
+        return "Boss, in " + in + " " + year + " there's " + (found.isEmpty() ? "" : String.join(", ", found) + " and ") + last + ". Your state or office may have others too.";
     }
 
     /** {name, yyyy-mm-dd} from today on, the first one first. */
@@ -108,19 +139,34 @@ final class Festivals {
         if (t == null || t.length() > 70) return null;
         if (NEXT.matcher(t).matches()) return new String[]{"INFO", "moto14:fest", "next"};
         Matcher is = IS_IT.matcher(t);
-        if (is.matches()) return new String[]{"INFO", "moto14:fest", (is.group(1) == null ? is.group(2) : is.group(1)).matches("tomorrow|kal|repu") ? "tomorrow" : "today"};
+        if (is.matches()) return new String[]{"INFO", "moto14:fest", first(is).matches("tomorrow|kal|repu") ? "tomorrow" : "today"};
+        if ((is = BANKS.matcher(t)).matches()) return new String[]{"INFO", "moto14:fest", first(is).matches("tomorrow|kal|repu") ? "banks tomorrow" : "banks today"};
+        if ((is = IN_MONTH.matcher(t)).matches()) return new String[]{"INFO", "moto14:fest", "in " + is.group(1)};
         Matcher m = ASK.matcher(t);
         if (!m.matches()) return null;
-        String heard = null;
-        for (int i = 1; i <= m.groupCount() && heard == null; i++) heard = m.group(i);
+        String heard = first(m);
         for (String[] f : LIST) if (heard.matches("(?:" + f[0] + ")")) return new String[]{"INFO", "moto14:fest", f[1]};
         return null;
+    }
+
+    /** The first group that matched. */
+    private static String first(Matcher m) {
+        for (int i = 1; i <= m.groupCount(); i++) if (m.group(i) != null) return m.group(i);
+        return "";
     }
 
     /** "Boss, Diwali is in 318 days, on Friday, 29 October 2027." Plain Java (unit-tested). */
     static String words(String name, long now) {
         if (name.equals("next")) return next(now);
         if (name.equals("today") || name.equals("tomorrow")) return isHoliday(name.equals("tomorrow"), now);
+        if (name.startsWith("banks ")) return banks(name.endsWith("tomorrow"), now);
+        if (name.startsWith("in ")) {
+            Calendar c = Calendar.getInstance();
+            c.setTimeInMillis(now);
+            if (name.equals("in next month")) c.add(Calendar.MONTH, 1);
+            int named = java.util.Arrays.asList(Dates.MONTHS).indexOf(name.substring(3));
+            return inMonth(named < 0 ? c.get(Calendar.MONTH) + 1 : named + 1, now);
+        }
         Calendar today = Calendar.getInstance();
         today.setTimeInMillis(now);
         String todayKey = String.format(Locale.ROOT, "%04d-%02d-%02d", today.get(Calendar.YEAR), today.get(Calendar.MONTH) + 1, today.get(Calendar.DAY_OF_MONTH));

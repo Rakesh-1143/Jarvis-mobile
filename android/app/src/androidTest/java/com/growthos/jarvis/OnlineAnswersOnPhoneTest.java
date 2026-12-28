@@ -324,6 +324,9 @@ public class OnlineAnswersOnPhoneTest {
         hear("Groq, about itself", "do you work without internet", 4, "facts i carry");
         if (FakeWeb.asked.contains("api.groq.com/openai/v1/chat/completions")) failures.add("the AI was asked for what the phone knows");
         FakeWeb.site("news.google.com", FakeWeb.Site.ok(THIRD_T20));
+        FakeWeb.site("en.wikipedia.org", FakeWeb.Site.ok("{\"query\":{\"pages\":[{\"title\":\"Allu Arjun\",\"index\":1,\"description\":\"Indian actor\",\"extract\":\"Allu Arjun is an Indian actor who works in Telugu cinema.\"}]}}"));
+        FakeWeb.answer("api.groq.com", sent -> groq(sent, sent.contains("who works in Telugu cinema") ? "He acts in Telugu films, Boss." : "nothing was looked up"));
+        hear("Groq, a person", "who is allu arjun", 10, "acts in telugu films");
         FakeWeb.answer("api.groq.com", sent -> groq(sent, sent.contains("and what about the second one") ? sent.contains("They won it by six wickets") ? "They won that too, Boss." : "Which one, Boss?"
                 : sent.contains("India win the third T20") ? "They won it by six wickets, Boss." : "SEARCH: india third t20"));
         hear("Groq, today", "who won the match yesterday", 10, "by six wickets, boss");

@@ -49,8 +49,8 @@ public class QuestionsTest {
     /** Only search words leave the phone for the news and Wikipedia, never a letter or the owner's own day. The AI still asks for a look-up when it needs one. */
     @Test public void privateWordsAndLongTextsAreNotSearchedFor() {
         for (String t : new String[]{"write a leave letter to my teacher because i have fever today", "i have a headache now what should i do", "translate i am not coming today into telugu", "my wife is angry with me now what should i do",
-                "our daughter is sick today", "write a poem about today's sunset", "should i buy gold now"}) assertEquals(t, Questions.NO, Questions.fresh(t));
-        for (String t : new String[]{"who is our prime minister now", "i want to know the gold rate today", "can you tell me who won the match yesterday", "give me the latest news about isro"}) assertEquals(t, Questions.NEEDED, Questions.fresh(t));
+                "our daughter is sick today", "write a poem about today's sunset", "should i buy gold now", "can we win the case against ramesh", "how much gold can we buy now"}) assertEquals(t, Questions.NO, Questions.fresh(t));
+        for (String t : new String[]{"who is our prime minister now", "i want to know the gold rate today", "can you tell me who won the match yesterday", "give me the latest news about isro", "did we win yesterday", "will we win the match tomorrow"}) assertEquals(t, Questions.NEEDED, Questions.fresh(t));
         StringBuilder letter = new StringBuilder("What do you think of this? Dear Ravi, today the president of the club resigned.");
         for (int i = 0; i < 12; i++) letter.append(" The latest results came in now.");
         assertEquals(Questions.NO, Questions.fresh(letter.toString()));

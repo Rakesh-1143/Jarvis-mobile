@@ -38,6 +38,8 @@ Calls, messages, sends and taps on Book/Pay/Delete always ask "yes?" first. Say 
 ## What Jarvis knows
 - [ ] Airplane mode on, then "How tall is Mount Everest", "Who wrote Ramayana", "Opposite of brave", "How to make biryani", "India capital enti" -> an answer at once each time, without internet and without a key.
 - [ ] "When is the next holiday", "When is the next full moon" -> the day and how far away it is, also in airplane mode.
+- [ ] "What is the square root of 144", "Is 97 a prime number", "LCM of 12 and 18", "Are banks open tomorrow", "Holidays in January" -> an answer at once, also in airplane mode.
+- [ ] "How to get a driving licence", "Who invented the battery" -> an answer. Before, the first one opened the map and the second one said how full the battery is.
 - [ ] With internet and any AI key (Groq's free key too): "Who won the match yesterday", "Latest news about ISRO" -> an answer from today's news, not from last year.
 - [ ] Then ask on: "And where was it played?" -> Jarvis knows what you are still talking about.
 - [ ] "What is the price of gold today" -> a price from today's news; when Jarvis can't find one, it says so and opens Google.

@@ -39,7 +39,7 @@ public class LookUpTest {
     @Test public void onlyWhatIsInTheNewsIsSearchedThere() {
         for (String t : new String[]{"who invented the telephone", "what is photosynthesis", "capital of japan"}) assertNull(t, news(t, "Hyderabad"));
         for (String t : new String[]{"what's happening in the world", "latest news", "today's headlines", "any news today", "what is the news today"}) assertEquals(t, "", news(t, "Hyderabad"));
-        for (String t : new String[]{"who won the match yesterday", "did india win yesterday", "how many runs did kohli score yesterday", "who took the most wickets last night"}) assertEquals("a match without a name is India's cricket: " + t, "india cricket when:3d", news(t, "Hyderabad"));
+        for (String t : new String[]{"who won the match yesterday", "did india win yesterday", "did we win yesterday", "how many runs did kohli score yesterday", "who took the most wickets last night"}) assertEquals("a match without a name is India's cricket: " + t, "india cricket when:3d", news(t, "Hyderabad"));
         assertEquals("india cricket when:2d", news("what's the score", "Hyderabad"));
         assertEquals("one to come needs its own words", "india cricket next match", news("when is the next match", "Hyderabad"));
         assertEquals("won the football match when:3d", news("who won the football match last night", "Hyderabad"));
@@ -59,6 +59,27 @@ public class LookUpTest {
         String[][] all = {{"won ipl 2026", "ipl 2026"}, {"india vs australia score when:2d", "india vs australia when:7d"}, {"gold rate today hyderabad when:2d", "gold rate hyderabad when:7d"}, {"won the nobel peace prize 2026", "nobel peace prize 2026"},
                 {"pushpa 3 release date", "pushpa 3"}, {"isro when:60d", "isro when:90d"}, {"died when:2d", "died when:2d"}, {"ratan tata", "ratan tata"}};
         for (String[] a : all) assertEquals(a[0], a[1], LookUp.wider(a[0]));
+    }
+
+    /** Gold costs more in one town than in another: the owner's own comes before the others. */
+    @Test public void theOwnersTownComesFirst() {
+        String xml = "<rss><channel>" + item("Gold Rate Today in Kolkata, 28 Dec 2026: 22K ₹11,665, 24K ₹12,726 - Paper", "Sun, 27 Dec 2026 14:21:00 GMT") + item("Gold Rate Today in Hyderabad, 28 Dec 2026: 22K ₹11,650, 24K ₹12,710 - Paper", "Sun, 27 Dec 2026 11:00:00 GMT") + "</channel></rss>";
+        String about = LookUp.about("gold rate today", "gold rate today", news("gold rate today", "Hyderabad"), "Hyderabad");
+        assertTrue(LookUp.headlines(xml, about, AT, 1).get(0).contains("Hyderabad"));
+        assertEquals("who won the match won the match", LookUp.about("who won the match", "won the match", "india cricket when:3d", "Hyderabad"));
+        assertEquals("a b", LookUp.about("a", "b", null, null));
+    }
+
+    /** "Who is allu arjun" asks only Wikipedia. An error here would keep the question from the AI. */
+    @Test public void withoutANewsSearchThereAreNoHeadlines() {
+        assertTrue(LookUp.headlines(null, null, "who is allu arjun", System.currentTimeMillis() + 100, 8, null).isEmpty());
+    }
+
+    @Test public void howMuch() {
+        assertEquals("gold price", LookUp.words("how much is the gold", NOW));
+        assertEquals("iphone 17 price", LookUp.words("how much does the iphone 17 cost", NOW));
+        assertEquals("india spend on defence", LookUp.words("how much does india spend on defence", NOW));
+        assertEquals("holiday tomorrow", LookUp.words("is there any holiday tomorrow", NOW));
     }
 
     @Test public void wikipediaGetsTheWordsThatMatter() {

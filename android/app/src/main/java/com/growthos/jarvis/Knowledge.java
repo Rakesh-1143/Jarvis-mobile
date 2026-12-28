@@ -20,6 +20,7 @@ final class Knowledge {
     /** What the phone itself knows about it, or null. */
     private static Facts.Fact fact(Context c, String heard) {
         String word = WordFacts.answer(heard); // "opposite of hot", "past tense of go"
+        if (word == null) word = NumberFacts.answer(heard); // "is 97 a prime number"
         return word != null ? new Facts.Fact(word, true) : Facts.get(c).find(heard, Calendar.getInstance());
     }
 
@@ -96,7 +97,8 @@ final class Knowledge {
     /** The answer when the AI has none: what the phone knows, else the news and Wikipedia; "" = none. Blocking. */
     private static String without(Context c, String heard, String city, AskAi.Done how) {
         Facts.Fact f = fact(c, heard);
-        String words = f != null ? f.words : GeminiClient.online(c) ? LookUp.spoken(heard, city) : "";
+        String words = f != null ? f.words : GeminiClient.online(c) ? FreeAnswers.dictionary(heard) : "";
+        if (words.isEmpty() && GeminiClient.online(c)) words = LookUp.spoken(heard, city);
         return words.isEmpty() ? "" : how.replied ? words : words + why(f == null);
     }
 
