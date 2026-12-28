@@ -38,6 +38,9 @@ run_with_pictures() { # class: a test that also takes pictures of the screen, ke
 }
 
 online_answers() { # waits for slow and silent web services on purpose, about 12 minutes
+  echo "== The real news, Wikipedia, dictionary and exchange rate, read by the app =="
+  run_tests RealLookUpsOnPhoneTest
+  grep -oE "jarvis-e2e=(PASS|FAIL|SKIP|NOTE) .*" "$OUT/RealLookUpsOnPhoneTest.txt" | sed 's/jarvis-e2e=/  /' | tee -a "$OUT/summary.txt" || true
   echo "== Weather, news, prices, AI answers and Jarvis control when the internet, the AI key or the control is missing (fake web, made-up keys) =="
   run_tests OnlineAnswersOnPhoneTest
   grep -oE "jarvis-e2e=(PASS|FAIL|SKIP) .*" "$OUT/OnlineAnswersOnPhoneTest.txt" | sed 's/jarvis-e2e=/  /' | tee -a "$OUT/summary.txt" || true

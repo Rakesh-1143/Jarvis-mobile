@@ -56,7 +56,7 @@ public final class VoiceCommand {
     private static final Pattern VERB_TO = Pattern.compile("^(?:please\\s+)?(?:message|text|whatsapp|whats app|tell|ping)\\s+(?:to\\s+)?(?!(?:pe|par|lo|mein|pai)\\s)(.+?)" + SAYING + "(.+)$");
     private static final String IN_APP = "\\s+(?:in|on|from|at|using|inside)\\s+(?:the\\s+)?(.+?)(?:\\s+(?:app|application))?";
     // "search latest movies on YouTube", "play Leo songs on YouTube", "find pizza near me in maps"
-    private static final Pattern SEARCH_IN = Pattern.compile("^(?:please\\s+)?(?:can you\\s+)?(?:search|search for|find|look up|look for|play|show me|show|watch)\\s+(?:for\\s+)?(.+?)" + IN_APP + "$");
+    private static final Pattern SEARCH_IN = Pattern.compile("^(?:please\\s+)?(?:can you\\s+)?(?!show me how\\b)(?:search|search for|find|look up|look for|play|show me|show|watch)\\s+(?:for\\s+)?(.+?)" + IN_APP + "$");
     // "open YouTube and search latest movies", "YouTube search latest movies"
     private static final Pattern OPEN_AND_SEARCH = Pattern.compile("^(?:(?:open|go to|launch)\\s+)?(.+?)(?:\\s+and\\s+(?:search|find|play|look for)|\\s+search)\\s+(?:for\\s+)?(.+)$");
     // "search latest movies" (web)
@@ -75,7 +75,7 @@ public final class VoiceCommand {
     // "send hi to Ravi"
     private static final Pattern SEND_WORDS = Pattern.compile("^(?:please\\s+)?send\\s+(.+?)\\s+to\\s+(.+)$");
 
-    private static final Pattern OPEN = Pattern.compile("^(?:please\\s+)?(?:can you\\s+)?(?:open|launch|start|run|show)\\s+(?:up\\s+)?(.+?)(?:\\s+(?:app|application))?(?:\\s+please)?$");
+    private static final Pattern OPEN = Pattern.compile("^(?:please\\s+)?(?:can you\\s+)?(?!show me (?:how|(?:a |the )?(?:recipe|way|steps))\\b)(?:open|launch|start|run|show)\\s+(?:up\\s+)?(.+?)(?:\\s+(?:app|application))?(?:\\s+please)?$");
     private static final Pattern OPEN_SUFFIX = Pattern.compile("^(?!(?:is|are|was|will|when|kab|kya)\\s)(.+?)\\s+(?:open|kholo|open karo|open cheyyi|open chey)$"); // "is the bank open" is a question
     /** Switches the always-on listening off completely ("turn off Jarvis", "disable wake word"). */
     private static final Pattern STOP = Pattern.compile("^(?:turn off|switch off|disable|shut down)\\s+(?:the\\s+)?(?:listening|jarvis|kalki|wake word|hey jarvis|always on listening)$");
@@ -134,7 +134,7 @@ public final class VoiceCommand {
 
     private static VoiceCommand parse(String text, boolean later) { VoiceCommand listed = NameList.command(text, later); if (listed != null) return listed; if (HindiScript.has(text)) return HindiScript.ownWords(text, parse(HindiScript.latin(text), later)); if (TeluguScript.has(text)) return TeluguScript.ownWords(text, parse(TeluguScript.latin(text), later)); try { return NameList.orSentence(text, Reword11.fix(text, Reword10.fix(text, Reword9.fix(text, Reword8.fix(text, Reword7.fix(text, Reword6.fix(text, Reword5.fix(text, Reword4.fix(text, Reword3.fix(text, Understand.fix(text, parseGuarded(text, later)))))))))))); } catch (NumberFormatException | ArithmeticException e) { ErrorLog.ignored("VoiceCommand.parse: number too long", e); return new VoiceCommand(Type.UNKNOWN, text == null ? "" : text.trim()); } } private static VoiceCommand parseGuarded(String text, boolean later) {
         // Punctuation goes, except a dot inside a number ("99.50 rupees", "6.30").
-        String t = HeardCleanup.tidy(text); if (CareLine.parse(t) != null) return new VoiceCommand(Type.INFO, "moto14:care", ""); // first: "i want to die" must never become "die" or "kill" = close an app
+        String t = HeardCleanup.tidy(text); if (CareLine.parse(t) != null) return new VoiceCommand(Type.INFO, "moto14:care", ""); String[] about = AboutJarvis.parse(t); if (about != null) return new VoiceCommand(Type.INFO, about[1], about[2]); // first: "i want to die" must never become "die" or "kill" = close an app
         if (isEndSession(t)) return new VoiceCommand(Type.END_SESSION, "");
         if (isTurnOff(t)) return new VoiceCommand(Type.STOP_LISTENING, "");
         t = VoicePatterns.WAKE_START.matcher(t).replaceFirst("");

@@ -28,7 +28,6 @@ final class PageChat {
     /** The reply's length in tokens: a usual one, and one the user asked to be long (an essay, code). */
     static final int USUAL = 2048, LONG = 8192;
     private static final int READ_MS = 20_000, FILE_READ_MS = 45_000;
-    private static final long BUDGET_MS = 40_000;
     /** The words so far go to the page at most this often. */
     private static final long EVERY_MS = 120;
     static final String CUT_OFF = "\n\n(The answer was cut off here. Ask me to go on.)";
@@ -78,8 +77,7 @@ final class PageChat {
     /** Streamed, so the words are seen as they are written; else the whole answer at once. Null: no key answered. */
     private static String withWords(Context c, JSONObject body, String id, Consumer<String> page) {
         String key = GeminiClient.getKey(c);
-        if (key.isEmpty()) { GeminiClient.lastProblem = Problem.NO_KEY; return null; }
-        if (!GeminiClient.online(c)) { GeminiClient.lastProblem = Problem.OFFLINE; return null; }
+        if (key.isEmpty() || !GeminiClient.online(c)) { GeminiClient.lastProblem = key.isEmpty() ? Problem.NO_KEY : Problem.OFFLINE; return Knowledge.offline(c, question(body)); }
         LiveText out = new LiveText() {
             private long told;
 
@@ -91,9 +89,11 @@ final class PageChat {
                 tell(page, id, "part", text());
             }
         };
-        GeminiClient.Streamed s = AiRoute.stream(c, key, body, out, READ_MS);
-        if (!out.isEmpty()) return s.code == 200 ? out.text() : out.text() + CUT_OFF;
-        return GeminiClient.generate(c, body, READ_MS, BUDGET_MS, t -> !t.trim().isEmpty(), null);
+        try {
+            AskAi.Done done = Knowledge.chat(c, key, body, READ_MS, out); // with today's news and Wikipedia when the answer may have changed
+            if (!out.isEmpty()) return done.cut ? out.text() + CUT_OFF : out.text();
+            return done.mark.isEmpty() ? null : done.mark; // the answer was the one word itself
+        } catch (JSONException e) { ErrorLog.ignored("PageChat.withWords", e); return null; }
     }
 
     /** A photo or PDF goes only to an AI that can read it, the one in use first. Null: none could (NO_KEY), or the last problem. */
@@ -114,7 +114,7 @@ final class PageChat {
     }
 
     private static boolean reads(AiProvider.Choice ch, String type) {
-        return type.startsWith("image/") ? AiRoute.seesImages(ch) : type.equals("application/pdf") && ch.provider.kind != AiProvider.Kind.OPENAI;
+        return type.startsWith("image/") ? AiRoute.looks(ch) : type.equals("application/pdf") && ch.provider.kind != AiProvider.Kind.OPENAI;
     }
 
     private static String noReader(String type) {
@@ -158,6 +158,26 @@ final class PageChat {
         }
     }
 
+    /** The words asked last. */
+    static String question(JSONObject body) {
+        JSONArray turns = body.optJSONArray("contents"), parts = turns.optJSONObject(turns.length() - 1).optJSONArray("parts");
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < parts.length(); i++) b.append(b.length() == 0 ? "" : " ").append(parts.optJSONObject(i).optString("text", ""));
+        return b.toString().trim();
+    }
+
+    /** The page's instructions, or "". */
+    static String system(JSONObject body) {
+        JSONObject s = body.optJSONObject("systemInstruction");
+        return s == null ? "" : s.optJSONArray("parts").optJSONObject(0).optString("text", "");
+    }
+
+    /** The same request with these instructions. */
+    static JSONObject with(JSONObject body, String system) throws JSONException {
+        return new JSONObject().put("contents", body.getJSONArray("contents")).put("generationConfig", body.getJSONObject("generationConfig"))
+                .put("systemInstruction", new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("text", system.trim()))));
+    }
+
     /** A text file's words, which every AI can read; "" for a photo or PDF. */
     private static String words(JSONObject file) {
         return file.optString("mimeType").startsWith("text/") ? new String(Base64.getMimeDecoder().decode(file.optString("data")), StandardCharsets.UTF_8) : "";
@@ -166,9 +186,9 @@ final class PageChat {
     /** The type of the photo or PDF in the messages, or null. */
     static String fileType(JSONObject body) {
         JSONArray turns = body.optJSONArray("contents");
-        for (int i = turns.length() - 1; i >= 0; i--) {
+        for (int i = turns == null ? -1 : turns.length() - 1; i >= 0; i--) {
             JSONArray parts = turns.optJSONObject(i).optJSONArray("parts");
-            for (int k = 0; k < parts.length(); k++) {
+            for (int k = 0; parts != null && k < parts.length(); k++) {
                 JSONObject file = parts.optJSONObject(k).optJSONObject("inlineData");
                 if (file != null) return file.optString("mimeType");
             }

@@ -156,7 +156,7 @@ final class Everyday {
         if (READ_MAIL.matcher(t).matches()) return new String[]{"READ_NOTIFICATIONS", "gmail", ""};
         // "how long to go" / "how long to get there" name no place, and "how long does it take to get ready / a passport" is
         // no trip: left for the fallbacks. A bare "get" / "go" is a route only to home ("how long to get home").
-        if ((m = HOW_FAR.matcher(t)).matches() && !m.group(1).trim().matches("(?:go|get|reach|there|it|this|that|here|back|(?:get|go|be|become)\\s.*)")) return new String[]{"MAP_SEARCH", "dir:" + m.group(1).trim(), ""};
+        if ((m = HOW_FAR.matcher(t)).matches() && !m.group(1).trim().matches("(?:go|get|reach|there|it|this|that|here|back|(?:get|go|be|become)\\s.*|(?:the )?(?:moon|sun|stars?|sky|space|mercury|venus|mars|jupiter|saturn|uranus|neptune|pluto|(?:nearest|closest) (?:star|planet|galaxy)|andromeda.*|proxima.*|chand|chanda mama|suraj|chandrudu|suryudu)(?: from (?:the )?earth)?)")) return new String[]{"MAP_SEARCH", "dir:" + m.group(1).trim(), ""};
         if ((m = NEAREST.matcher(t)).matches()) {
             String what = (m.group(1) != null ? m.group(1) : m.group(2)).trim();
             if (!what.isEmpty() && what.split(" ").length <= 5 && !what.matches("(?:me|my .*|it|this|that|you)")) return new String[]{"MAP_SEARCH", what, ""};

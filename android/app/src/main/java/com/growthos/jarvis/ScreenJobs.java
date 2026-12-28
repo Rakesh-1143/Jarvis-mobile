@@ -137,11 +137,11 @@ final class ScreenJobs {
                 final String question = c.target;
                 final String text = ScreenControl.maskForAi(WhatsAppSender.readScreen());
                 java.util.function.Consumer<byte[]> withShot = jpeg -> { if (myTurn == s.turn) NetAnswer.ask(s, "jarvis-look", NetAnswer.AI_LIMIT_MS, () -> {
-                    String blind = nothingToSee(jpeg != null && AiRoute.seesImages(s), text);
+                    String blind = nothingToSee(jpeg != null && AiRoute.looks(s), text);
                     String ans = blind != null ? blind : GeminiClient.look(s, question, jpeg, text);
                     return ans == null ? GeminiClient.problemText() : ans;
                 }, said -> s.say(said == null ? GeminiClient.problemText(GeminiClient.Problem.TIMEOUT, AiProvider.currentProvider(s)) : said, () -> s.followUp(s.launcherApps()))); };
-                if (ScreenAgent.seeing(s) && AiRoute.seesImages(s)) ScreenGestures.screenshot(withShot); else withShot.accept(null); // a text-only model: no screenshot to wait for
+                if (ScreenAgent.seeing(s) && AiRoute.looks(s)) ScreenGestures.screenshot(withShot); else withShot.accept(null); // a text-only model: no screenshot to wait for
             }
         }
     }

@@ -32,10 +32,6 @@ final class GeminiClient {
     private static final String[] DEFAULT_MODELS = {"gemini-3.6-flash", "gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite",
             "gemini-flash-latest", "gemini-flash-lite-latest", "gemini-2.5-flash", "gemini-2.5-flash-lite"};
     private static volatile String[] MODELS = DEFAULT_MODELS;
-    private static final String SYSTEM = "You are KALKI (Jarvis), a voice assistant on the user's Android phone. The user is called Boss. "
-            + "Your reply is spoken aloud: answer in 1 to 3 short sentences of plain text, no markdown, lists, emojis or links. "
-            + "Use Telugu or Teluglish only if the user does. If you don't know a live fact (news, prices, weather), say so briefly. "
-            + "Never claim you did an action on the phone.";
 
     static final String KEY_ENC = "gemini_key_enc";
     private static final KeySafe SAFE = new KeySafe("kalki_gemini_key");
@@ -57,7 +53,7 @@ final class GeminiClient {
         AiProvider.forget();
         // A new key has its own free limits and models: forget what the old key was told.
         coolUntil.clear();
-        HeadlineAnswer.noSearchUntil = 0;
+        AskAi.noSearchUntil = 0;
         missing.clear();
         MODELS = DEFAULT_MODELS;
         preferred = 0;
@@ -444,7 +440,7 @@ final class GeminiClient {
                 if (refused != null) { lastProblem = refused; return null; }
                 if (modelMissing(r.code, r.body)) { missing.add(model); continue; }
                 if (r.code == 429) {
-                    if (!OpenAiClient.wantsSearch(body)) coolUntil.put(model, android.os.SystemClock.elapsedRealtime() + coolMs(r.body)); // else see HeadlineAnswer
+                    if (!OpenAiClient.wantsSearch(body)) coolUntil.put(model, android.os.SystemClock.elapsedRealtime() + coolMs(r.body)); // else see AskAi.noSearchUntil
                     worst = limitProblem(worst, dailyLimit(r.body));
                     continue;
                 }
@@ -576,12 +572,13 @@ final class GeminiClient {
             + "You get what the speech recognizer heard (up to 3 guesses, best first; expect mistakes, Indian accent, Telugu, Hindi or Teluglish words), "
             + "the time, the app on screen, installed app names, and facts the user asked you to remember. "
             + "Work out what the user really wants and reply with ONE JSON object only:\n"
-            + "{\"actions\":[{\"action\":\"...\",\"target\":\"...\",\"message\":\"...\"}],\"live\":false,\"question\":\"\",\"answer\":\"...\",\"confidence\":0.9}\n"
+            + "{\"actions\":[{\"action\":\"...\",\"target\":\"...\",\"message\":\"...\"}],\"live\":false,\"search\":\"\",\"question\":\"\",\"answer\":\"...\",\"confidence\":0.9}\n"
             + "Write the fields in exactly this order.\n" // BrainStream: a plain answer is spoken while it is still arriving
             + "actions: 0 to 6 steps, run in order (for example 'set alarm at 6 and turn on torch' = 2 steps). Every job the user asked for "
             + "becomes its own action: never drop or merge one. Use \"\" for unused fields. "
             + "answer: what to say. With no actions it is the full spoken reply. With actions leave it \"\" (each action speaks for itself).\n"
-            + "live: true only when the answer needs fresh facts from the internet (news, scores, prices, today's events, opening hours).\n"
+            + "live: true only when the answer needs fresh facts from the internet (news, scores, prices, today's events, opening hours, who holds an office now). "
+            + "search: with live, the best web search words in English, with full names and the year; otherwise \"\".\n"
             + "confidence: 0 to 1, how sure you are that the actions are exactly what the user wants (the words, the person, the app, the time and the numbers). "
             + "Be honest: 0.9+ only when every detail was clearly said; below 0.5 when you had to guess a name, a time, a number or which app. "
             + "question: when you are below 0.5 or something the action needs was not said (who, when, how long, how much), one short question that would settle it "
@@ -666,7 +663,7 @@ final class GeminiClient {
     /** One reading of what was said. */
     static final class Brain {
         final List<String[]> actions = new java.util.ArrayList<>(); // {action, target, message}
-        String answer = "";
+        String answer = "", search = "";
         boolean live;
         /** The AI's own 0..1 confidence in the actions (1 when it didn't say). */
         double confidence = 1.0;
@@ -716,6 +713,21 @@ final class GeminiClient {
             brainHistory.addLast(new Object[]{System.currentTimeMillis(), heard.trim(), json, ""});
             while (brainHistory.size() > 5) brainHistory.removeFirst();
         }
+    }
+
+    /** The last turns in plain words, oldest first: {what was heard, what Jarvis said or did}. For an AI that isn't asked in the brain's way. */
+    static List<String[]> recentTurns(int max) {
+        List<String[]> out = new java.util.ArrayList<>();
+        synchronized (brainHistory) {
+            for (Object[] t : brainHistory) {
+                if (System.currentTimeMillis() - (Long) t[0] > HISTORY_MS) continue;
+                Brain b = parseBrain((String) t[2]);
+                String said = !((String) t[3]).isEmpty() ? (String) t[3] : b == null ? "" : b.answer;
+                if (said.isEmpty() && b != null && !b.actions.isEmpty()) said = "(Done on the phone: " + String.join(" ", b.actions.get(0)).trim() + ")";
+                if (!said.isEmpty()) out.add(new String[]{(String) t[1], said});
+            }
+        }
+        return out.size() > max ? out.subList(out.size() - max, out.size()) : out;
     }
 
     /** Adds what Jarvis itself said (for example an action's reply) to the last turn, so follow-ups have context. */
@@ -824,7 +836,7 @@ final class GeminiClient {
     private static String look(Context c, String text, String system, byte[] jpeg) {
         try {
             // A model that takes text only gets the screen's text only (no picture, no note about one).
-            JSONObject user = jpeg != null && AiRoute.seesImages(c) ? withImage(text, jpeg) : turn("user", text);
+            JSONObject user = jpeg != null && AiRoute.looks(c) ? withImage(text, jpeg) : turn("user", text);
             JSONObject body = new JSONObject()
                     .put("systemInstruction", new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("text", system))))
                     .put("contents", new JSONArray().put(user))
@@ -847,6 +859,7 @@ final class GeminiClient {
             Brain b = new Brain();
             b.answer = clean(o.optString("answer", ""));
             b.live = o.optBoolean("live", false);
+            b.search = o.optString("search", "").trim();
             double conf = o.optDouble("confidence", 1.0);
             b.confidence = Double.isNaN(conf) ? 1.0 : Math.max(0, Math.min(1, conf));
             b.question = clean(o.optString("question", "")).trim();
@@ -865,55 +878,6 @@ final class GeminiClient {
             if (b.actions.isEmpty() && b.answer.isEmpty() && b.question.isEmpty() && !b.live) return null; // "live" alone is enough: the web answer follows
             return b;
         } catch (Exception ex) { return null; }
-    }
-
-    /**
-     * A spoken answer that uses Google Search for fresh facts (news, scores, prices). Uses the same free key;
-     * returns null when search isn't available on the key or model, so the caller keeps the normal answer.
-     */
-    static String askLive(Context c, String question, String userName, String city) {
-        String key = getKey(c);
-        if (key.isEmpty() || !online(c)) return null;
-        try {
-            String text = generate(c, liveBody(c, question, userName, city), 20000, 18000, t -> !clean(t).isEmpty(), null);
-            return text == null ? null : clean(text);
-        } catch (Exception e) { return null; }
-    }
-
-    static JSONObject liveBody(Context c, String question, String userName, String city) throws Exception {
-        String sys = SYSTEM.replace("Boss", userName == null || userName.isEmpty() ? "Boss" : userName)
-                + " Today is " + new java.text.SimpleDateFormat("EEEE d MMMM yyyy", java.util.Locale.ENGLISH).format(new java.util.Date())
-                + (city == null || city.isEmpty() ? "" : "; the user is in " + city) + ". Search the web for current facts when you can, and give the key fact first. " + AnswerLanguage.note(c);
-        return new JSONObject()
-                .put("systemInstruction", new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("text", sys))))
-                .put("contents", new JSONArray().put(turn("user", question)))
-                .put("tools", new JSONArray().put(new JSONObject().put("google_search", new JSONObject())))
-                .put("generationConfig", new JSONObject().put("maxOutputTokens", 1024));
-    }
-
-    /**
-     * The same web answer, streamed into out as the AI writes it (every service streams, see AiRoute), so the voice can
-     * start on the first sentence while the rest is still coming. When streaming fails before any words arrive, the
-     * whole answer is fetched the usual way ({@link #askLive}) and added in one go. out is always finished. Blocking.
-     */
-    static void askLiveStream(Context c, String question, String userName, String city, LiveText out) {
-        try {
-            String key = getKey(c);
-            if (key.isEmpty() || !online(c)) return;
-            if (NextKey.first(c).provider == AiProvider.GEMINI && android.os.SystemClock.elapsedRealtime() < HeadlineAnswer.noSearchUntil) { HeadlineAnswer.answer(c, key, question, userName, city, out); return; }
-            Streamed s = AiRoute.stream(c, key, liveBody(c, question, userName, city), out, 20000);
-            if (s.got || out.cancelled() || !out.isEmpty()) return; // answered, stopped, or part of the answer already arrived
-            boolean gemini = NextKey.first(c).provider == AiProvider.GEMINI; // also when it stands in for another key that just failed
-            String all = gemini && s.code == 429 ? null : askLive(c, question, userName, city);
-            if (all != null) { out.add(all); return; }
-            // The plain request works where the search was refused: this key has no web search, so don't ask for it again soon.
-            if (gemini && (s.code == 429 || lastProblem == Problem.RATE_LIMIT || lastProblem == Problem.DAILY_LIMIT) && HeadlineAnswer.answer(c, key, question, userName, city, out) && lastProvider == AiProvider.GEMINI)
-                HeadlineAnswer.noSearchUntil = android.os.SystemClock.elapsedRealtime() + 6 * 60 * 60 * 1000L;
-        } catch (Exception e) {
-            ErrorLog.ignored("GeminiClient.askLiveStream", e);
-        } finally {
-            out.finish();
-        }
     }
 
     /** How a streamed call went: words arrived (got), the HTTP code (-1 failed, -2 too slow), the model asked and the error text. */

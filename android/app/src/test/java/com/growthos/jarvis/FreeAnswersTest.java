@@ -37,8 +37,8 @@ public class FreeAnswersTest {
         assertEquals("Boss, I could not find the word zzq.", FreeAnswers.meaningWords("zzq", "{\"title\":\"No Definitions Found\"}"));
         assertEquals("Boss, I could not find the word zzq.", FreeAnswers.meaningWords("zzq", null));
         assertEquals("Boss, 100 US dollars is about 8,512 rupees, at the reference rate of 2026-12-14.",
-                FreeAnswers.moneyWords("100", "USD", "INR", "{\"amount\":100.0,\"base\":\"USD\",\"date\":\"2026-12-14\",\"rates\":{\"INR\":8512.3}}"));
-        assertEquals("Boss, 1 US dollar is about 85.12 rupees.", FreeAnswers.moneyWords("1", "USD", "INR", "{\"rates\":{\"INR\":85.123}}"));
+                FreeAnswers.moneyWords("100", "USD", "INR", "{\"date\":\"2026-12-14\",\"base\":\"USD\",\"quote\":\"INR\",\"rate\":85.123}"));
+        assertEquals("Boss, 1 US dollar is about 85.12 rupees.", FreeAnswers.moneyWords("1", "USD", "INR", "{\"rate\":85.123}"));
         assertEquals("Boss, the exchange rate service isn't answering right now.", FreeAnswers.moneyWords("1", "USD", "INR", null));
         assertEquals("Boss, Bitcoin is about 85,40,123 rupees right now, from CoinGecko.", FreeAnswers.coinWords("bitcoin", "{\"bitcoin\":{\"inr\":8540123}}"));
         assertEquals("Boss, the price service isn't answering right now.", FreeAnswers.coinWords("bitcoin", "{\"error\":\"rate limited\"}"));

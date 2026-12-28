@@ -1,0 +1,70 @@
+package com.growthos.jarvis;
+
+import static org.junit.Assert.assertTrue;
+
+import android.content.Context;
+import android.os.Bundle;
+import android.os.SystemClock;
+
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+
+import org.junit.Assume;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * The real Google News, Wikipedia, Wiktionary and exchange rates, asked by the app's own code. Every other test uses a
+ * pretend web; this one shows that the real sites still answer in the form the app reads. A site that doesn't answer at
+ * all is only noted: that isn't the app's doing.
+ */
+@RunWith(AndroidJUnit4.class)
+public class RealLookUpsOnPhoneTest {
+    private static final Context ctx = InstrumentationRegistry.getInstrumentation().getTargetContext();
+    private final List<String> failures = new ArrayList<>();
+
+    private static void report(String line) {
+        android.util.Log.i("jarvis-e2e", line);
+        Bundle b = new Bundle();
+        b.putString("jarvis-e2e", line);
+        InstrumentationRegistry.getInstrumentation().sendStatus(0, b);
+    }
+
+    private interface Read { String from(String page); }
+
+    private void site(String name, String url, String agent, String mustHave, Read app) {
+        String page;
+        long start = SystemClock.elapsedRealtime();
+        try { page = LookUp.get(url, agent); }
+        catch (IOException e) { report("SKIP " + name + ": the site didn't answer (" + e.getMessage() + ")"); return; }
+        long took = SystemClock.elapsedRealtime() - start;
+        String words = app.from(page).replaceAll("\\s+", " ");
+        boolean ok = words.matches(".*(?:" + mustHave + ").*");
+        report((ok ? "PASS " : "FAIL ") + name + ", " + page.length() + " characters in " + took + " ms: " + (words.length() > 400 ? words.substring(0, 400) + "…" : words));
+        if (!ok) failures.add(name + " answered, but the app read: " + words);
+    }
+
+    @Test public void theRealSitesAnswerInTheFormTheAppReads() {
+        Assume.assumeTrue("no internet on this phone", GeminiClient.online(ctx));
+        long now = System.currentTimeMillis();
+        site("news about cricket", Everyday.newsUrl("india cricket when:8d"), "Mozilla/5.0 (Android) KALKI", "\\d{4}, \\d{1,2}:\\d{2}", p -> String.join(" / ", LookUp.headlines(p, "india cricket match", now, 8)));
+        site("the top news", Everyday.newsUrl(""), "Mozilla/5.0 (Android) KALKI", "Boss, from the news: .+", p -> LookUp.fromNews(LookUp.headlines(p, "news today", now, 2)));
+        site("Wikipedia, an office", LookUp.wikiUrl("chief minister of telangana"), LookUp.AGENT, "Telangana", p -> String.join(" / ", LookUp.pages(p, "who is the chief minister of telangana")));
+        site("Wikipedia, a person", LookUp.wikiUrl("anirudh ravichander"), LookUp.AGENT, "Anirudh", p -> { List<String> l = LookUp.pages(p, "anirudh ravichander"); return l.isEmpty() ? "" : LookUp.fromPage(l.get(0), "anirudh ravichander"); });
+        site("Wiktionary", "https://en.wiktionary.org/api/rest_v1/page/definition/serendipity", LookUp.AGENT, " means: ", p -> FreeAnswers.wiktionaryWords("serendipity", p));
+        site("exchange rate", "https://api.frankfurter.dev/v2/rate/USD/INR", LookUp.AGENT, "rupees", p -> FreeAnswers.moneyWords("100", "USD", "INR", p));
+        // Together, as a question asks for them; how long it takes counts, the words were checked above.
+        for (String q : new String[]{"who is the prime minister of japan", "who won the match yesterday", "gold rate today"}) {
+            long start = SystemClock.elapsedRealtime();
+            String found = LookUp.find(q, null, "Hyderabad");
+            long took = SystemClock.elapsedRealtime() - start;
+            report("NOTE for the AI: \"" + q + "\" brought " + found.length() + " characters in " + took + " ms: " + (found.length() > 500 ? found.substring(0, 500) + "…" : found).replace("\n", " "));
+            if (took > LookUp.WAIT_MS + 1500) failures.add(q + " kept the owner waiting for " + took + " ms");
+        }
+        assertTrue(String.join("\n", failures), failures.isEmpty());
+    }
+}

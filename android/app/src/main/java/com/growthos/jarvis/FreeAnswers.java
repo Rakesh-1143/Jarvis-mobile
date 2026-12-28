@@ -12,7 +12,7 @@ import org.json.JSONObject;
 
 /**
  * The same free tools as KALKI on the computer, now spoken on the phone with no AI key: a word's meaning
- * (dictionaryapi.dev), money in rupees (Frankfurter reference rates), the Bitcoin price (CoinGecko), a strong password
+ * (dictionaryapi.dev, and Wiktionary when that is down), money in rupees (Frankfurter reference rates), the Bitcoin price (CoinGecko), a strong password
  * (made on the phone, copied, never spoken or stored) and a motivational line. Each one only runs when asked; when a
  * site doesn't answer, Jarvis says so and makes nothing up.
  */
@@ -107,9 +107,14 @@ final class FreeAnswers {
             case "motivate": s.remember(heard, "a motivational line"); s.say(nextQuote(), done); return;
             default: break;
         }
-        if (!GeminiClient.online(s)) { s.say("Boss, I need internet for that.", done); return; }
+        // "Define gst": no dictionary has it, the phone's own facts do.
+        final Facts.Fact own = !p[0].equals("meaning") ? null : Facts.get(s).find("what is " + p[1], java.util.Calendar.getInstance());
+        if (!GeminiClient.online(s)) { s.remember(heard, p[0] + " (offline)"); s.say(own != null ? own.words : "Boss, I need internet for that.", done); return; }
         s.updateNotification("Looking it up…", false);
-        NetAnswer.ask(s, "jarvis-free-answer", () -> answer(p), said -> {
+        NetAnswer.ask(s, "jarvis-free-answer", () -> {
+            String words = answer(p);
+            return own != null && !words.contains(" means: ") ? own.words : words;
+        }, said -> {
             s.remember(heard, p[0] + (said == null ? " look-up too slow" : " looked up"));
             s.say(said == null ? NetAnswer.TOO_SLOW : said, done);
         });
@@ -118,9 +123,9 @@ final class FreeAnswers {
     private static String answer(String[] p) {
         try {
             switch (p[0]) {
-                case "meaning": return meaningWords(p[1], page("https://api.dictionaryapi.dev/api/v2/entries/en/" + java.net.URLEncoder.encode(p[1], "UTF-8")));
-                case "money": return moneyWords(p[1], p[2], p[3], Everyday.page("https://api.frankfurter.app/latest?amount=" + p[1] + "&from=" + p[2] + "&to=" + p[3]));
-                case "wiki": return wikiWords(p[1], page("https://en.wikipedia.org/api/rest_v1/page/summary/" + java.net.URLEncoder.encode(title(p[1]), "UTF-8").replace("+", "_")));
+                case "meaning": return meaning(p[1]);
+                case "money": return moneyWords(p[1], p[2], p[3], Everyday.page("https://api.frankfurter.dev/v2/rate/" + p[2] + "/" + p[3]));
+                case "wiki": return wiki(p[1]);
                 default: return coinWords(p[1], Everyday.page("https://api.coingecko.com/api/v3/simple/price?ids=" + p[1] + "&vs_currencies=inr"));
             }
         } catch (Exception e) {
@@ -130,8 +135,41 @@ final class FreeAnswers {
     }
 
     /** The page, or null when the site says it has no such word or name. No internet is never "I couldn't find it". */
-    private static String page(String url) throws java.io.IOException {
-        try { return Everyday.page(url); } catch (NetAnswer.NotThere e) { return null; }
+    /** Two dictionaries: the first one was down for two weeks in October 2026. */
+    private static String meaning(String word) throws java.io.IOException {
+        String w = java.net.URLEncoder.encode(word, "UTF-8"), first = null;
+        try { first = LookUp.get("https://api.dictionaryapi.dev/api/v2/entries/en/" + w, LookUp.AGENT); }
+        catch (NetAnswer.NotThere e) { first = null; } // not in this one
+        catch (java.io.IOException e) { if (Weather.offline(e)) throw e; ErrorLog.ignored("FreeAnswers.meaning", e); }
+        String said = meaningWords(word, first);
+        if (said.contains(" means: ")) return said;
+        try { return wiktionaryWords(word, LookUp.get("https://en.wiktionary.org/api/rest_v1/page/definition/" + w, LookUp.AGENT)); }
+        catch (NetAnswer.NotThere e) { return said; }
+    }
+
+    /** The page with this title, else the best one Wikipedia's search finds ("abdul kalam birthplace"). */
+    static String wiki(String what) throws java.io.IOException {
+        String json = null;
+        try { json = LookUp.get("https://en.wikipedia.org/api/rest_v1/page/summary/" + java.net.URLEncoder.encode(title(what), "UTF-8").replace("+", "_"), LookUp.AGENT); }
+        catch (NetAnswer.NotThere e) { json = null; } // no page has this very title
+        if (NoKeyAnswer.found(json)) return wikiWords(what, json);
+        String found = LookUp.fromWikipedia(what);
+        return found.isEmpty() ? wikiWords(what, json) : found;
+    }
+
+    /** Pure: the first meaning from Wiktionary's answer. */
+    static String wiktionaryWords(String word, String json) {
+        try {
+            JSONArray parts = new JSONObject(json).getJSONArray("en");
+            for (int i = 0; i < parts.length(); i++) {
+                JSONArray all = parts.getJSONObject(i).getJSONArray("definitions");
+                for (int k = 0; k < all.length(); k++) {
+                    String def = LookUp.plain(all.getJSONObject(k).optString("definition", ""));
+                    if (!def.isEmpty()) return "Boss, " + word + ", " + parts.getJSONObject(i).optString("partOfSpeech", "word").toLowerCase(Locale.ROOT) + ", means: " + def.replaceAll("[.:]$", "") + ".";
+                }
+            }
+        } catch (org.json.JSONException e) { ErrorLog.ignored("FreeAnswers.wiktionaryWords", e); }
+        return "Boss, I could not find the word " + word + ".";
     }
 
     /** Pure: the first meaning from the dictionary's answer. */
@@ -153,7 +191,7 @@ final class FreeAnswers {
     static String moneyWords(String amount, String from, String to, String json) {
         try {
             if (json == null) return "Boss, the exchange rate service isn't answering right now.";
-            double v = new JSONObject(json).getJSONObject("rates").getDouble(to);
+            double v = Double.parseDouble(amount) * new JSONObject(json).getDouble("rate");
             String date = new JSONObject(json).optString("date", "");
             return "Boss, " + plainNumber(amount) + " " + name(from, amount) + " is about " + money(v, to) + " " + name(to, "2") + (date.isEmpty() ? "" : ", at the reference rate of " + date) + ".";
         } catch (Exception e) {

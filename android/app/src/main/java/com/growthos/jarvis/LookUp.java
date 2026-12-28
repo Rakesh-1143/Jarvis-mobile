@@ -1,0 +1,359 @@
+package com.growthos.jarvis;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLEncoder;
+import java.text.ParseException;
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.Date;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.Future;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/**
+ * Today's facts for a question, with no key: Google News headlines with their times, and the lines of Wikipedia that
+ * answer it. They go to the AI together with the question ({@link AskAi}), so every AI service knows yesterday's match,
+ * today's prices and who holds an office now; most of them learned what they know long ago and can't search the web.
+ * Only the search words are sent. What to ask for, and which lines to keep, is plain Java (LookUpTest).
+ */
+final class LookUp {
+    private LookUp() { }
+
+    /** Jarvis's honest name for Wikipedia, which turns away programs that call themselves a browser. Nothing about the owner. */
+    static final String AGENT = "VoiceAssistantApp/1.0 (Android)";
+    private static final String BROWSER = "Mozilla/5.0 (Android) KALKI"; // for Google News
+    /** The answer waits for the two sites, asked side by side, no longer than this. */
+    static final long WAIT_MS = 3500;
+    /** With no AI they are the answer, so slow internet gets a little more time. */
+    private static final long SPOKEN_MS = 5000;
+    /** A page that trickles in is given up after this: each small piece resets the connection's own time limit. */
+    private static final long GET_MS = 6000;
+    private static final int MAX_BYTES = 200 * 1024, HEADLINES = 8;
+
+    // ---------- what to search for (plain Java) ----------
+
+    /** Asks for something that changes from day to day: the news knows it. */
+    private static final Pattern NEWS = Pattern.compile("\\b(?:news|headlines?|today'?s?|tonight|yesterday'?s?|tomorrow|now|currently|current|latest|recent(?:ly)?|live|this (?:week|month|weekend)|last (?:night|week|month|match|game)"
+            + "|happen(?:ed|ing|s)?|going on|scores?|won|win|wins|winner|winning|lost|beat|match|matches|ipl|t20|odi|cricket|football|world cup|olympics?|elections?|results?|prices?|rates?|costs?|how much|share|shares|stocks?|sensex|nifty"
+            + "|petrol|diesel|gold|silver|bitcoin|releas\\w+|launch\\w*|coming out|box office|trending|viral|alive|died|dead|killed|arrested|resign\\w*|upcoming|next"
+            + "|president|prime minister|pm|cm|chief minister|minister|governor|mayor|pope|king|queen|ceo|chairman|captain|coach|head of|new|strike|storm|cyclone|earthquake|floods?|war)\\b");
+    private static final Pattern VERY_FRESH = Pattern.compile("\\b(?:today'?s?|tonight|now|currently|live|scores?|prices?|rates?|sensex|nifty|petrol|diesel|gold|silver|stocks?|shares?|happening|going on|winning)\\b");
+    private static final Pattern PRICE = Pattern.compile("\\b(?:prices?|rates?|costs?|how much|scores?|sensex|nifty|shares?|stocks?|petrol|diesel|gold|silver|worth|salary|by how many)\\b");
+    /** Prices that differ from town to town. */
+    private static final Pattern LOCAL = Pattern.compile("\\b(?:petrol|diesel|gold|silver|cng|lpg|gas cylinder)\\b");
+    private static final Pattern ALL_NEWS = Pattern.compile("(?:.*\\b(?:happening|going on|happened)\\b(?: (?:in|around) (?:the |this )?(?:world|india|country|news))?(?: (?:today|now|right now|yesterday|this week|these days))*|.*\\b(?:latest|today'?s|top|any) (?:news|headlines)(?: today| now| please)?|(?:the )?(?:news|headlines)(?: today| now)?)");
+    private static final Pattern MATCH = Pattern.compile("\\b(?:match|game|score)\\b");
+    private static final Pattern NAMED_MATCH = Pattern.compile("\\b(?:vs|versus|v|between|against|football|soccer|kabaddi|tennis|hockey|badminton|chess|basketball|ipl|wpl|world cup|asia cup|league|cup|final|super bowl|formula|f1|india|australia|england|pakistan|new zealand|south africa|sri lanka|bangladesh|west indies|test|exam|box office)\\b");
+
+    /** True when the news can help with this question. */
+    static boolean inTheNews(String question) { return NEWS.matcher(lower(question)).find(); }
+
+    private static String lower(String s) { return s == null ? "" : s.toLowerCase(Locale.ROOT); }
+
+    private static final Pattern FRAME = Pattern.compile("^(?:(?:please|jarvis|hey|ok|okay|so|and|but|can you|could you|will you|would you|do you know|you know|i want to know|i need to know|tell me|tell us|let me know|find out"
+            + "|explain|describe|give me|show me|check|search(?: for)?|look up|about|information|info|details|something|more|a little|exactly)\\s+)+");
+    private static final Pattern START = Pattern.compile("^(?:who|whom|whose|what|which|when|where|why|how)(?:'s|s|'re)?\\s+(?:(?:is|are|was|were|will|does|do|did|has|have|had|can|should|would)\\s+)?(?:(?:the|a|an)\\s+)?|^(?:is|are|was|were|will|does|do|did|has|have|the)\\s+");
+    private static final String[][] BETTER = {
+            {"^how (?:old|tall|high|long|big|deep|heavy|wide|far|rich) (?:is|are|was|were)\\s+(?:the\\s+)?(.+?)(?: from (?:the )?(?:earth|here))?$", "$1"},
+            {"^how many people (?:live|are|are there|are living) in\\s+(.+)$", "population of $1"},
+            {"^how much (?:is|are|does|do)\\s+(?:the\\s+|an?\\s+)?(.+?)(?: costs?| sell for)?$", "$1 price"},
+            {"^when (?:was|were|did)\\s+(.+?)\\s+(?:born|die|died)$", "$1"},
+            {"^when (?:is|will|does)\\s+(?:the\\s+)?(.+?)\\s+(?:be\\s+)?(?:releas\\w+|com\\w+ out|launch\\w*|come out)$", "$1 release date"},
+            {"^(?:is|are)\\s+(.+?)\\s+(?:still\\s+)?(?:alive|dead|married|single)$", "$1"},
+            {"\\bcm\\b", "chief minister"}, {"\\bpm\\b", "prime minister"}, {"\\bwho all\\b", "who"}};
+
+    /** The question without its frame ("can you tell me who is the ..."), "this year" as a number. now = the phone's date. */
+    static String words(String question, Calendar now) {
+        String t = lower(question).replaceAll("[?!,\"]+|\\.(?=\\s|$)", " ").replaceAll("\\s+", " ").trim();
+        int y = now.get(Calendar.YEAR);
+        t = t.replaceAll("\\b(?:this|current) (?:year|season)(?:'s)?\\b", String.valueOf(y)).replaceAll("\\b(?:last|previous) (?:year|season)(?:'s)?\\b", String.valueOf(y - 1)).replaceAll("\\bnext (?:year|season)(?:'s)?\\b", String.valueOf(y + 1));
+        t = FRAME.matcher(t).replaceFirst("");
+        for (String[] b : BETTER) t = t.replaceFirst(b[0], b[1]);
+        String cut = START.matcher(t).replaceFirst("").trim();
+        return cut.isEmpty() ? t : cut;
+    }
+
+    /** The news search: null = this isn't one for the news, "" = the top stories. */
+    static String newsWords(String question, String words, String city) {
+        String q = lower(question);
+        if (!inTheNews(q) && !inTheNews(words)) return null;
+        if (ALL_NEWS.matcher(q.replaceAll("[?!.,]+", "").trim()).matches()) return "";
+        String w = words.replaceAll("\\b(?:currently|right now|now|at the moment|exactly|please|latest)\\b", " ").replaceAll("\\s+", " ").trim();
+        String all = q + " " + w;
+        if (MATCH.matcher(all).find() && !NAMED_MATCH.matcher(all).find()) w = "india cricket " + w;
+        if (LOCAL.matcher(all).find() && city != null && !city.isEmpty() && !w.matches(".*\\b(?:in|at)\\s+[a-z].*") && !w.contains(lower(city))) w += " " + lower(city);
+        String when = q.contains("yesterday") || q.contains("last night") ? " when:3d" : VERY_FRESH.matcher(all).find() ? " when:2d"
+                : q.matches(".*\\bthis (?:week|weekend)\\b.*") ? " when:8d" : q.matches(".*\\b(?:latest|recent|recently|new|this month)\\b.*") ? " when:60d" : "";
+        return w + when;
+    }
+
+    /** Wikipedia's search words: without the words that only say "now", and without small words in a long search (it wants every word on the page). */
+    static String wikiWords(String words) {
+        String w = words.replaceAll("\\b(?:today'?s?|tonight|yesterday'?s?|currently|current|right now|now|latest|live|at the moment|exactly|please|online)\\b", " ").replaceAll("\\s+", " ").trim();
+        if (w.split(" ").length > 3) w = w.replaceAll("\\b(?:the|a|an|of|in|on|at|to|for|is|are|was|were|did|does|do|by|from|with|and|it|be|has|have)\\b", " ").replaceAll("\\s+", " ").trim();
+        return w.isEmpty() ? words : w;
+    }
+
+    // ---------- asking the two sites ----------
+
+    private static final long KEEP_MS = 3 * 60_000L;
+    /** The last few pages, by address: the same question again, or {@link #spoken} after an AI at its limit, doesn't ask for them again. */
+    private static final Map<String, Object[]> kept = new LinkedHashMap<String, Object[]>() {
+        @Override protected boolean removeEldestEntry(Map.Entry<String, Object[]> e) { return size() > 4; }
+    };
+
+    private static Future<String> ask(String url, String agent) {
+        return Speed.AI.submit(() -> {
+            long now = System.currentTimeMillis();
+            synchronized (kept) {
+                Object[] was = kept.get(url);
+                if (was != null && now - (Long) was[0] < KEEP_MS) return (String) was[1];
+            }
+            String page = get(url, agent);
+            synchronized (kept) { kept.put(url, new Object[]{now, page}); }
+            return page;
+        });
+    }
+
+    /**
+     * What the news and Wikipedia say about it, as lines for the AI, or "" when neither had anything in time. searchWords =
+     * the AI's own search words, or null to take them from the question. Blocking; off the main thread.
+     */
+    static String find(String question, String searchWords, String city) {
+        Calendar now = Calendar.getInstance();
+        String words = searchWords != null ? words(searchWords, now) : words(question, now);
+        String news = searchWords != null && !inTheNews(question + " " + searchWords) ? searchWords : newsWords(question, words, city), wiki = "".equals(news) || noPage(words) ? null : wikiWords(words);
+        long at = System.currentTimeMillis();
+        Future<String> n = news == null ? null : ask(Everyday.newsUrl(news), BROWSER), w = wiki == null ? null : ask(wikiUrl(wiki), AGENT);
+        String xml = Speed.result(n, WAIT_MS), json = Speed.result(w, Math.max(1, WAIT_MS - (System.currentTimeMillis() - at)));
+        return lines(headlines(xml, question + " " + words, at, HEADLINES), pages(json, question + " " + words));
+    }
+
+    /** The news itself is the answer ("who won yesterday"); who holds an office is on Wikipedia first. */
+    private static final Pattern IN_HEADLINES = Pattern.compile("\\b(?:yesterday|last night|match|matches|won|win|winner|lost|beat|results?|news|headlines?|latest|happened|releas\\w+|launch\\w*|strike|storm|cyclone|earthquake|floods?|war|elections?)\\b");
+    /** A poem, advice, or something about the owner: no page holds the answer. */
+    private static final Pattern NO_PAGE = Pattern.compile("^(?:please |can you |could you )*(?:how (?:to|do i|do you|do we|can i|should i)|should|write|translate|suggest|recommend|make up|compose|give me|solve|summari[sz]e)\\b|\\b(?:poem|story|stories|jokes?|riddle|shayari|essay|caption|quotes?|wishes|tips|ideas?|advice|my|mine|i|you|your|we|our|best|better)\\b");
+
+    /** Wikipedia has nothing for these words: see {@link #NO_PAGE}, a long text, or a match without a name ("who won the match"). Plain Java. */
+    static boolean noPage(String words) { return Questions.isText(words) || NO_PAGE.matcher(words).find() || MATCH.matcher(words).find() && !NAMED_MATCH.matcher(words).find(); }
+
+    /** Without an AI: the newest headlines, or Wikipedia's best line, as words to say; "" when there is nothing that fits. Blocking. */
+    static String spoken(String question, String city) {
+        Calendar now = Calendar.getInstance();
+        String words = words(question, now), q = lower(question), news = Questions.fresh(question) == Questions.NEEDED ? newsWords(question, words, city) : null;
+        boolean first = news != null && (news.isEmpty() || VERY_FRESH.matcher(q).find() || IN_HEADLINES.matcher(q).find());
+        boolean page = !"".equals(news) && !noPage(q) && !noPage(words);
+        long at = System.currentTimeMillis();
+        Future<String> n = news == null ? null : ask(Everyday.newsUrl(news), BROWSER), w = !page ? null : ask(wikiUrl(wikiWords(words)), AGENT);
+        for (int i = 0; i < 2; i++) {
+            boolean papers = first == (i == 0);
+            String text = Speed.result(papers ? n : w, Math.max(1, SPOKEN_MS - (System.currentTimeMillis() - at)));
+            String said = text == null ? "" : papers ? fromNews(headlines(text, question + " " + words, at, PRICE.matcher(q).find() ? 1 : 2)) : fromPages(text, words);
+            if (!said.isEmpty()) return said;
+        }
+        return "";
+    }
+
+    /** "Boss, from the news: India win the third T20, says Arab News." Plain Java. */
+    static String fromNews(List<String> lines) {
+        StringBuilder b = new StringBuilder();
+        for (String l : lines) {
+            Matcher m = LINE.matcher(l);
+            if (m.matches()) b.append(b.length() == 0 ? "Boss, from the news: " : " ").append(m.group(1)).append(m.group(2) == null ? "." : ", says " + m.group(2) + ".");
+        }
+        return b.toString();
+    }
+
+    private static final Pattern LINE = Pattern.compile("^(?:\\d{1,2} \\w{3} \\d{4}, \\d{1,2}:\\d{2} \\w\\w: )?(.+?)[.…]?(?: \\(([^()]+)\\))?$", Pattern.CASE_INSENSITIVE);
+
+    /** "Boss, from Wikipedia: …", the best page's lines about it; "" when it finds none. Blocking. */
+    static String fromWikipedia(String words) throws IOException { return fromPages(get(wikiUrl(wikiWords(words)), AGENT), words); }
+
+    private static String fromPages(String json, String words) {
+        List<String> pages = pages(json, words);
+        return pages.isEmpty() ? "" : fromPage(pages.get(0), words);
+    }
+
+    /** The best page as words to say, or "" when it is about something else than was asked. Plain Java. */
+    static String fromPage(String page, String words) {
+        List<Pattern> want = matters(words);
+        int found = 0;
+        for (Pattern w : want) if (w.matcher(page).find()) found++;
+        String line = page.replaceFirst("^[^:]{1,80}?: ", ""); // without the page's title
+        return line.startsWith("…") || found * 2 < want.size() || found == 0 ? "" : "Boss, from Wikipedia: " + line;
+    }
+
+    /** One request for both: the introductions of the three best pages, and the lines where the next ones name the words. */
+    static String wikiUrl(String words) {
+        String q;
+        try { q = URLEncoder.encode(words, "UTF-8"); } catch (java.io.UnsupportedEncodingException e) { q = ""; }
+        return "https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&redirects=1&generator=search&gsrlimit=3&gsrsearch=" + q
+                + "&prop=extracts%7Cdescription&exintro=1&explaintext=1&exlimit=3&list=search&srlimit=6&srprop=snippet&srsearch=" + q;
+    }
+
+    /** The page, or its start when it is long. Quick limits: the answer waits for it. */
+    static String get(String url, String agent) throws IOException {
+        long start = System.nanoTime();
+        HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
+        h.setConnectTimeout(3000); h.setReadTimeout(4000);
+        h.setRequestProperty("User-Agent", agent);
+        try {
+            int code = h.getResponseCode();
+            if (code == 404) throw new NetAnswer.NotThere();
+            if (code < 200 || code >= 300) throw new IOException("HTTP " + code);
+            try (InputStream in = h.getInputStream()) {
+                ByteArrayOutputStream b = new ByteArrayOutputStream();
+                byte[] buf = new byte[8192];
+                for (int n; b.size() < MAX_BYTES && (n = in.read(buf)) > 0; ) {
+                    b.write(buf, 0, n);
+                    if (System.nanoTime() - start > GET_MS * 1_000_000L) throw new java.net.SocketTimeoutException("still arriving");
+                }
+                return b.toString("UTF-8");
+            }
+        } finally { h.disconnect(); }
+    }
+
+    // ---------- which lines to keep (plain Java) ----------
+
+    static String lines(List<String> news, List<String> wiki) {
+        StringBuilder b = new StringBuilder();
+        if (!news.isEmpty()) b.append("Headlines, newest first:\n- ").append(String.join("\n- ", news));
+        if (!wiki.isEmpty()) b.append(b.length() > 0 ? "\n" : "").append("Wikipedia:\n- ").append(String.join("\n- ", wiki));
+        return b.toString();
+    }
+
+    private static final Pattern ITEM = Pattern.compile("(?s)<item>.*?<title>(.*?)</title>(.*?)</item>"), DATE = Pattern.compile("<pubDate>(.*?)</pubDate>");
+    private static final Pattern NUMBER = Pattern.compile("(?:₹|\\brs\\.?|\\binr|\\$)\\s*\\d|\\d[\\d,]*\\.\\d+|\\d,\\d{3}|\\d+/\\d+|\\b\\d+(?:-\\d+)?\\s*(?:lakh|crore|per cent|percent|%|points|runs?|wickets?|goals?)|\\b\\d+-\\d+\\b", Pattern.CASE_INSENSITIVE);
+    /** Pages that are no news: a team's own page ("zimbabwe women"), offers of a stolen live stream. */
+    private static final Pattern JUNK = Pattern.compile("(?i)free (?:live )?streams?|livestreams?\\b.*(?:free|updates)|scorecards, news and statistics|\\bpoints table\\b.{0,12}$");
+
+    /** The headlines that help most, newest first: "27 Dec, 11:20 pm: India win the third T20 (Arab News)". */
+    static List<String> headlines(String xml, String question, long now, int max) {
+        List<Object[]> all = new ArrayList<>(); // {points, time, words}
+        if (xml == null) return new ArrayList<>();
+        String q = lower(question);
+        boolean number = PRICE.matcher(q).find(), fresh = VERY_FRESH.matcher(q).find() || q.contains("yesterday") || q.contains("last night");
+        SimpleDateFormat from = new SimpleDateFormat("EEE, d MMM yyyy HH:mm:ss zzz", Locale.ENGLISH), to = new SimpleDateFormat("d MMM yyyy, h:mm a", Locale.ENGLISH);
+        Set<String> seen = new HashSet<>();
+        Matcher m = ITEM.matcher(xml);
+        for (int rank = 0; m.find() && rank < 100; rank++) {
+            String title = plain(m.group(1)), source = "";
+            int dash = title.lastIndexOf(" - ");
+            if (dash > 0 && title.length() - dash < 45) { source = title.substring(dash + 3).trim(); title = title.substring(0, dash).trim(); }
+            if (title.split("\\s+").length < 4 || JUNK.matcher(title).find() || !seen.add(title.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", ""))) continue;
+            long at = 0;
+            Matcher d = DATE.matcher(m.group(2));
+            if (d.find()) try { at = from.parse(d.group(1).trim()).getTime(); } catch (ParseException e) { at = 0; }
+            double days = at == 0 ? 30 : (now - at) / 86_400_000.0;
+            int points = -rank + (number && NUMBER.matcher(title).find() ? 40 : 0) + (!fresh ? 0 : days < 1.5 ? 12 : days < 4 ? 6 : days > 45 ? -25 : 0);
+            if (title.length() > 170) title = title.substring(0, 170) + "…";
+            all.add(new Object[]{points, at, (at == 0 ? "" : to.format(new Date(at)) + ": ") + title + (source.isEmpty() ? "" : " (" + source + ")")});
+        }
+        all.sort((a, b) -> Integer.compare((Integer) b[0], (Integer) a[0]));
+        if (all.size() > max) all = all.subList(0, max);
+        all = new ArrayList<>(all);
+        all.sort((a, b) -> Long.compare((Long) b[1], (Long) a[1]));
+        List<String> out = new ArrayList<>();
+        for (Object[] x : all) out.add((String) x[2]);
+        return out;
+    }
+
+    /** Words without marks: entities and tags of a web page gone. */
+    static String plain(String s) {
+        return s.replaceAll("(?s)<!\\[CDATA\\[(.*?)]]>", "$1").replaceAll("<[^>]*>", "").replace("&quot;", "\"").replace("&#39;", "'").replace("&#039;", "'").replace("&apos;", "'").replace("&nbsp;", " ")
+                .replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&").replaceAll("\\s+", " ").trim();
+    }
+
+    private static final Set<String> SMALL = new HashSet<>(java.util.Arrays.asList(("who whom whose what whats which when where why how is are was were be been will would can could should does do did has have had the a an of in on at to for from by with and or not "
+            + "it its this that these those he she they his her their there here i me my we our you your tell about please many much old tall high long far big most more any some now today currently current latest exactly people live jarvis boss").split(" ")));
+    private static final String[][] SAME = {{"won|win|winner|winning|champion", "won|win|winner|defeated|beat|champion|title"}, {"cm", "chief minister"}, {"pm", "prime minister"}, {"ipl", "indian premier league|ipl"}, {"ceo", "chief executive|ceo"},
+            {"old|age|born|birthday", "born"}, {"wife|husband|married|spouse", "wife|husband|married|marri|spouse"}, {"tall|height|high", "height|metres|meters|tall|high"}, {"population|people", "population|populous|inhabitants"},
+            {"died|dead|die|alive", "died|death"}, {"rich|richest|worth", "wealth|richest|net worth|billion"}, {"invented|inventor", "invent|patent"}, {"wrote|writer|author", "wrote|written|author|novel"}, {"far|distance", "distance|kilometres|km|miles"},
+            {"release|released|releasing", "release|released|premiere"}, {"founder|founded|started", "founded|founder|established"}};
+    private static final Pattern NOW_WORDS = Pattern.compile("\\b(?:incumbent|current|currently|as of|since|present|assumed office|sworn in)\\b");
+
+    /** The words of the question that matter, each as a pattern that also finds its near synonyms. */
+    static List<Pattern> matters(String question) {
+        List<Pattern> out = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        String q = lower(question);
+        for (String w : q.replaceAll("[^a-z0-9\\u0900-\\u0D7F ]", " ").trim().split("\\s+")) {
+            String alt = null;
+            for (String[] s : SAME) if (w.matches(s[0])) alt = s[1];
+            if (alt == null && (w.length() < 3 || SMALL.contains(w))) continue;
+            String p = alt != null ? alt : Pattern.quote(w.length() > 4 && w.endsWith("s") ? w.substring(0, w.length() - 1) : w);
+            if (seen.add(p)) out.add(Pattern.compile("\\b(?:" + p + ")", Pattern.CASE_INSENSITIVE));
+        }
+        return out;
+    }
+
+    /** The lines of Wikipedia's answer that say something about the question: "Title (what it is): …". */
+    static List<String> pages(String json, String question) {
+        List<String> out = new ArrayList<>();
+        if (json == null) return out;
+        try {
+            JSONObject q = new JSONObject(json).optJSONObject("query");
+            if (q == null) return out;
+            List<Pattern> want = matters(question);
+            List<JSONObject> pages = new ArrayList<>();
+            JSONArray a = q.optJSONArray("pages");
+            for (int i = 0; a != null && i < a.length(); i++) pages.add(a.getJSONObject(i));
+            pages.sort((x, y) -> Integer.compare(x.optInt("index", 99), y.optInt("index", 99)));
+            Set<String> titles = new HashSet<>();
+            for (JSONObject p : pages) {
+                String title = p.optString("title"), what = p.optString("description", ""), text = best(p.optString("extract", ""), want, out.isEmpty() ? 620 : 420);
+                titles.add(title);
+                if (!text.isEmpty()) out.add(title + (what.isEmpty() ? "" : " (" + what + ")") + ": " + text);
+            }
+            JSONArray hits = q.optJSONArray("search");
+            for (int i = 0, more = 0; hits != null && i < hits.length() && more < 3; i++) {
+                String title = hits.getJSONObject(i).optString("title"), line = plain(hits.getJSONObject(i).optString("snippet", ""));
+                int found = 0;
+                for (Pattern w : want) if (w.matcher(line).find()) found++;
+                if (found < Math.min(2, want.size()) || titles.contains(title) && !NOW_WORDS.matcher(line).find()) continue;
+                out.add(title + ": …" + line + "…");
+                more++;
+            }
+        } catch (Exception e) { ErrorLog.ignored("LookUp.pages", e); }
+        return out;
+    }
+
+    /** Between two sentences, but not after an initial or a title ("C. Joseph Vijay", "Dr. Ambedkar"). */
+    private static final Pattern SENTENCE = Pattern.compile("(?<=[.!?]|[.!?]\")(?<!\\b[A-Z]\\.)(?<!\\b(?:Dr|Mr|Mrs|Ms|St|Sr|Jr|No|vs|Lt|Col|Gen|Inc|Ltd|Co|Prof|Rs)\\.)\\s+(?=[\"'(\\[]?[A-Z0-9])|\\n+");
+
+    /** The first sentence and the ones that name the question's words, in their own order, no longer than max. */
+    static String best(String text, List<Pattern> want, int max) {
+        String[] s = SENTENCE.split(text == null ? "" : text.trim());
+        int[] points = new int[s.length];
+        for (int i = 0; i < s.length; i++) {
+            for (Pattern w : want) if (w.matcher(s[i]).find()) points[i] += 2;
+            if (NOW_WORDS.matcher(s[i].toLowerCase(Locale.ROOT)).find()) points[i] += 3;
+            if (s[i].matches(".*\\d.*")) points[i]++;
+        }
+        boolean[] keep = new boolean[s.length];
+        int used = 0;
+        for (int n = 0; n < s.length; n++) {
+            int top = n == 0 ? 0 : -1;
+            for (int i = 0; n > 0 && i < s.length; i++) if (!keep[i] && points[i] > 2 && (top < 0 || points[i] > points[top])) top = i;
+            if (top < 0 || used + s[top].length() > max && used > 0) break;
+            keep[top] = true;
+            used += s[top].length() + 1;
+        }
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < s.length; i++) if (keep[i]) b.append(b.length() == 0 ? "" : " ").append(s[i].trim());
+        return b.length() > max ? b.substring(0, max) + "…" : b.toString();
+    }
+}

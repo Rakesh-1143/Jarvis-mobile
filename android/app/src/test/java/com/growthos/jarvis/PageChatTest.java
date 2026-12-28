@@ -33,6 +33,20 @@ public class PageChatTest {
         assertFalse("an answer to read, not a command: the key in use goes first", NextKey.isCommand(b));
     }
 
+    /** What was looked up goes into the instructions; the page's own ones and the talk stay as they are. */
+    @Test public void theLookUpGoesIntoTheInstructions() throws Exception {
+        JSONObject b = PageChat.body(page("{\"text\":\"Who won\"},{\"text\":\"the match?\"}"));
+        assertEquals("Who won the match?", PageChat.question(b));
+        String system = PageChat.system(b);
+        assertFalse(system.isEmpty());
+        JSONObject with = PageChat.with(b, system + "\nLooked up: India won.");
+        assertEquals(system + "\nLooked up: India won.", PageChat.system(with));
+        assertEquals(b.getJSONArray("contents").toString(), with.getJSONArray("contents").toString());
+        assertEquals(b.getJSONObject("generationConfig").toString(), with.getJSONObject("generationConfig").toString());
+        assertEquals("the first request stays as it was", system, PageChat.system(b));
+        assertEquals("", PageChat.system(PageChat.body("{\"contents\":[{\"role\":\"user\",\"parts\":[{\"text\":\"hi\"}]}]}")));
+    }
+
     @Test public void whatIsNoQuestionIsRefused() {
         for (String bad : new String[] {null, "", "x", "[]", "{}", "{\"contents\":[]}", "{\"contents\":[{\"role\":\"user\"}]}", "{\"contents\":[{\"role\":\"user\",\"parts\":[{\"text\":\"\"}]}]}"})
             assertNull(bad, PageChat.body(bad));

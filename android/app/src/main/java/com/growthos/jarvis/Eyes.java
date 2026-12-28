@@ -80,12 +80,12 @@ final class Eyes {
     }
 
     /** Only a Gemini key is missing: no AI yet, or one that can't see. */
-    static boolean needsKey(Context c) { return LiveEars.key(c).isEmpty() && (!GeminiClient.hasKey(c) || !AiRoute.seesImages(c)); }
+    static boolean needsKey(Context c) { return LiveEars.key(c).isEmpty() && (!GeminiClient.hasKey(c) || !AiRoute.looks(c)); }
 
     /** Why they can't work now, for people, or null. */
     static String problem(Context c) {
         if (!GeminiClient.hasKey(c) && LiveEars.key(c).isEmpty()) return "To see, I need an AI key. A Gemini key is free: add it in Jarvis setup under AI service and key.";
-        if (!LiveTalk.usable(c) && !AiRoute.seesImages(c)) return "The AI you use can't see pictures. A Gemini key is free and can: add it in Jarvis setup under AI service and key.";
+        if (!LiveTalk.usable(c) && !AiRoute.looks(c)) return "The AI you use can't see pictures. A Gemini key is free and can: add it in Jarvis setup under AI service and key.";
         return GeminiClient.online(c) ? null : "To see, I need the internet.";
     }
 

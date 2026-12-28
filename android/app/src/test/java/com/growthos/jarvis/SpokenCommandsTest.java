@@ -167,7 +167,7 @@ public class SpokenCommandsTest {
             {"what is love", "UNKNOWN", "*", "*"},
             {"how are you", "UNKNOWN", "*", "*"},
             {"explain quantum computing in simple words", "UNKNOWN", "*", "*"},
-            {"nuvvu evaru", "UNKNOWN", "*", "*"},
+            {"nuvvu evaru", "INFO", "moto14:about", "*"},
             {"naku oka joke cheppu", "INFO", "moto14:joke", "*"},
             {"what is the capital of france", "UNKNOWN", "*", "*"},
     };

@@ -35,6 +35,17 @@ Calls, messages, sends and taps on Book/Pay/Delete always ask "yes?" first. Say 
 - [ ] While it types: "send it" -> it reads the message and asks. Say "no" -> nothing is sent, the text stays. "Stop typing" (or a tap on the TYPING button) ends it.
 - [ ] "Start typing" with the cursor in a password box -> it refuses.
 
+## What Jarvis knows
+- [ ] Airplane mode on, then "How tall is Mount Everest", "Who wrote Ramayana", "Opposite of brave", "How to make biryani", "India capital enti" -> an answer at once each time, without internet and without a key.
+- [ ] "When is the next holiday", "When is the next full moon" -> the day and how far away it is, also in airplane mode.
+- [ ] With internet and any AI key (Groq's free key too): "Who won the match yesterday", "Latest news about ISRO" -> an answer from today's news, not from last year.
+- [ ] Then ask on: "And where was it played?" -> Jarvis knows what you are still talking about.
+- [ ] "What is the price of gold today" -> a price from today's news; when Jarvis can't find one, it says so and opens Google.
+- [ ] "How do I change your voice", "Do you listen all the time", "How do I add an AI key" -> what to do in Jarvis, in one or two sentences.
+- [ ] Use a free key until its limit is reached, then ask "Who is Virat Kohli" -> still an answer (own facts, news or Wikipedia), and now and then "By the way" with the problem.
+- [ ] "Who is the wife of the president" -> never an answer about somebody else.
+- [ ] Only a Groq key saved: "Open your eyes", point the camera at something, "What is this?" -> a spoken answer. Then a photo in the page's chat -> the same.
+
 ## Voice: Hinglish and Hindi
 - [ ] "Yaar call rahul" -> calls Rahul (filler dropped), asks first.
 - [ ] "Wifi ko band kar do" -> Wi-Fi off.
@@ -67,7 +78,7 @@ Calls, messages, sends and taps on Book/Pay/Delete always ask "yes?" first. Say 
 - [ ] Pick Grok, paste an xai- key -> "Who wrote Romeo and Juliet?" gets an answer.
 - [ ] Pick ChatGPT (gpt-6-luna) -> an answer and an agent job both work, no settings error.
 - [ ] Pick OpenRouter with the recommended (free) model, paste a key that has no credit -> an answer, and "What's on my screen" works too.
-- [ ] Pick Groq with llama-3.3-70b (text-only) -> "What's on my screen" answers from text, no screenshot.
+- [ ] Pick Groq -> "What's on my screen" answers from a picture of the screen (Groq's qwen model looks at it; other questions go to gpt-oss).
 - [ ] Paste a wrong key -> Jarvis says the key was refused, names the service.
 - [ ] Save a working Gemini key and a wrong OpenRouter key (saved last, so it is the one in use), then ask something -> Jarvis answers with the Gemini key and says once that the OpenRouter key was refused. The next answers come without a wait.
 - [ ] Paste a Gemini key and an OpenRouter key on KALKI's Settings page, one after the other -> "Test keys" checks both, and Jarvis setup lists both under "Saved keys".

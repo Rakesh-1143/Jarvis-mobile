@@ -23,7 +23,7 @@ public class TimeLaterAndMoneyWordsTest {
         assertEquals("EXPENSE_ADD|500|petrol", said("add 500 rupees petrol expense"));
         assertEquals("EXPENSE_ADD|300|auto", said("add expense of 300 for auto"));
         assertEquals("DAYS_UNTIL|01-01|New Year's Day", said("countdown to new year"));
-        assertEquals("SEARCH||is today a holiday", said("is today a holiday"));
+        assertEquals("INFO|moto14:fest|today", said("is today a holiday"));
         assertEquals("SEARCH||next long weekend", said("next long weekend"));
     }
 }

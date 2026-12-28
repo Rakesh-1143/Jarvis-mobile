@@ -36,6 +36,11 @@ final class AiRoute {
 
     static boolean seesImages(AiProvider.Choice ch) { return ch.provider.kind != AiProvider.Kind.OPENAI || OpenAiClient.seesImages(ch); }
 
+    /** True when a question about a picture can be answered: on Groq another model than the picked one looks at it. The screen agent's steps stay with the picked one ({@link #seesImages}). */
+    static boolean looks(Context c) { return looks(NextKey.first(c)); }
+
+    static boolean looks(AiProvider.Choice ch) { return ch.provider.kind != AiProvider.Kind.OPENAI || OpenAiClient.looks(ch); }
+
     /**
      * One streamed request to the picked service, or to the next saved key when that one fails (NextKey); the words go
      * into out as they arrive (out is not finished here).

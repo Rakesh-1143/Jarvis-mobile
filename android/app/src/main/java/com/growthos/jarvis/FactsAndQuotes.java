@@ -11,7 +11,8 @@ final class FactsAndQuotes {
 
     private static final Pattern FACT = Pattern.compile("^(?:(?:can you |could you |please )?(?:tell|give|say)(?: me| us)? (?:a |another |one more |one |an )?"
             + "(?:fun |random |interesting |cool )?fact|(?:another|one more|a) (?:fun |random )?fact(?: please)?|fun fact|did you know"
-            + "|(?:ek |koi )?(?:fun |interesting )?fact (?:sunao|batao)|oka fact cheppu)$");
+            + "|(?:ek |koi )?(?:fun |interesting )?fact (?:sunao|batao)|oka fact cheppu"
+            + "|(?:tell|teach|surprise)(?: me)?(?: with)? something (?:new|interesting|cool|fun|amazing|i don't know)(?: today)?|(?:kuch|koi) (?:naya|interesting|mazedar) (?:batao|sunao|baat batao))$");
     private static final Pattern QUOTE = Pattern.compile("^(?:(?:can you |could you |please )?(?:tell|give|say|read)(?: me| us)? (?:a |another |one more |one |the )?"
             + "(?:motivational |inspiring |inspirational |good )?(?:quote|thought)(?: of the day| for today)?|(?:another|one more|a) (?:motivational )?quote(?: please)?"
             + "|(?:quote|thought) (?:of the day|for today)|motivate me|(?:ek |koi )?(?:motivational )?(?:quote|thought) (?:sunao|batao)|oka quote cheppu)$");
@@ -48,7 +49,7 @@ final class FactsAndQuotes {
     /** {"INFO", "moto14:fact" or "moto14:quote", ""} for such an ask, else null. */
     static String[] parse(String t) {
         if (t == null || t.length() > 60) return null;
-        if ((t.contains("fact") || t.contains("did you know")) && FACT.matcher(t).matches()) return new String[]{"INFO", "moto14:fact", ""};
+        if ((t.contains("fact") || t.contains("did you know") || t.contains("something") || t.contains("kuch ") || t.contains("koi ")) && FACT.matcher(t).matches()) return new String[]{"INFO", "moto14:fact", ""};
         if ((t.contains("quote") || t.contains("thought") || t.contains("motivate")) && QUOTE.matcher(t).matches()) return new String[]{"INFO", "moto14:quote", ""};
         return null;
     }

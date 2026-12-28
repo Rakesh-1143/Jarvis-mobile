@@ -813,8 +813,8 @@ final class CommandRunner {
                     return;
                 }
                 if (search != null) {
-                    s.remember(heard, "searched " + where + " for: " + query);
-                    QuickAct.open(s, "Searching " + query + " on " + where + ".", search);
+                    Runnable page = () -> { s.remember(heard, "searched " + where + " for: " + query); QuickAct.open(s, "Searching " + query + " on " + where + ".", search); };
+                    if (pkg != null || noApp || !Knowledge.number(s, heard, query, apps, page)) page.run(); // "gold rate today": the number is said
                     return;
                 }
                 if (!WhatsAppSender.running()) {
@@ -911,6 +911,7 @@ final class CommandRunner {
 
     /** secondTry = the AI already asked its one question for this request, so it doesn't ask again. */
     void brain(String heard, List<String> guesses, List<AppMatcher.App> apps, final boolean secondTry) {
+        if (!secondTry && Knowledge.known(s, heard, guesses, apps)) return; // "capital of japan": the phone's own facts, with and without internet
         if (!GeminiClient.hasKey(s)) { NoKeyAnswer.handle(s, heard); return; } // "who is virat kohli": Wikipedia; other questions: Google
         if (!GeminiClient.online(s)) { s.remember(heard, "not a known command (offline)"); s.say("Boss, internet is unavailable. I can still perform offline actions.", s::endInteraction); return; }
         s.updateNotification("Thinking…", false);
@@ -932,7 +933,9 @@ final class CommandRunner {
                 lessonFacts = s.phoneLocked() ? "" : Lessons.forCheck(s, guesses); // only the lesson for these words vouches for names and numbers
         final int myTurn = s.turn;
         VoiceBus.state("Thinking");
-        final LiveText early = Speed.searchEarly(s, heard, name, city); // a clear live question: search beside the brain
+        final Runnable searching = () -> s.main.post(() -> s.updateNotification("Searching the web…", false));
+        final Knowledge.Moment m = new Knowledge.Moment(name, city, facts, searching); m.lessons = lessons; m.lessonFacts = lessonFacts; m.app = screenApp; m.guesses = guesses; m.apps = names; m.overheard = overheard; m.again = secondTry;
+        final LiveText early = Knowledge.takes(heard, m) ? null : Speed.searchEarly(s, heard, name, city); // a clear live question: search beside the brain
         s.ensureMic(); // "Hey Jarvis" can interrupt while waiting for Gemini
         final boolean[] late = {false}; // on very slow internet Jarvis says so, instead of the watchdog ending the turn without a word
         final Runnable tooSlow = () -> {
@@ -943,9 +946,9 @@ final class CommandRunner {
         };
         s.main.postDelayed(tooSlow, asked ? NetAnswer.AI_LIMIT_MS : 8000); // Jarvis can't hear the next command while it waits for the AI
         new Thread(() -> {
-            GeminiClient.Brain r = GeminiClient.understand(s, guesses, names, screenApp, name, city, facts, lessons, overheard);
+            GeminiClient.Brain r = Knowledge.understand(s, heard, m); // a question the short way, everything else to the brain
             // A web answer comes back once its first sentence is in; the rest streams while Jarvis speaks.
-            final LiveText liveAnswer = Speed.liveAnswer(s, r, early, heard, name, city, () -> s.main.post(() -> s.updateNotification("Searching the web…", false)));
+            final LiveText liveAnswer = Speed.liveAnswer(s, r, early, heard, name, city, searching);
             s.main.post(() -> {
                 s.main.removeCallbacks(tooSlow);
                 if (late[0] || s.mode != WakeWordService.Mode.RESPONDING || myTurn != s.turn) { if (liveAnswer != null) liveAnswer.cancel(); if (r != null && r.spoken != null) r.spoken.cancel(); return; } // interrupted by a new command

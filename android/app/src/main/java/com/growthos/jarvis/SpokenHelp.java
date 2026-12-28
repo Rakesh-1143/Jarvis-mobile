@@ -94,7 +94,7 @@ final class SpokenHelp {
         return "Boss, I open apps, call and message people, set alarms and reminders, and control your phone and screen. "
                 + "Try: call Amma, set an alarm for 6 AM, send a WhatsApp to Ravi saying I'm coming, or scroll down. "
                 + (hasKey ? "You can also ask me anything, or give bigger jobs like open Amazon and search shoes. "
-                        : "Add an AI key under AI service and key in Jarvis setup, and I'll answer anything and do bigger jobs. ")
+                        : "I know thousands of facts too, like the capital of Japan. Add an AI key under AI service and key in Jarvis setup, and I'll answer anything and do bigger jobs. ")
                 + (card ? "I've put more examples in your notifications. Say is everything set up to check me." : "Say give me some examples for more, or is everything set up to check me.");
     }
 
@@ -105,8 +105,9 @@ final class SpokenHelp {
             {"Phone", "call Amma", "set an alarm for 6 AM", "remind me at 8 PM to take medicine", "turn on Bluetooth", "brightness 50 percent", "silent for 2 hours", "where is my phone"},
             {"Messages", "send a WhatsApp message to Ravi saying I'm coming", "any messages from Ravi", "read my notifications", "missed calls"},
             {"Screen", "scroll down", "go back", "type hello in the search bar", "read the screen", "what am I looking at"},
-            {"Live (needs a Gemini key)", "start live mode", "translate live between Telugu and Hindi", "open your eyes", "start typing"},
-            {"AI (needs an AI key)", "what is the capital of Japan", "summarize this page", "write a Python program for prime numbers", "open Amazon, search shoes and add the first one to cart"},
+            {"Facts (no key or internet needed)", "what is the capital of Japan", "who won the world cup in 2011", "how to make tea", "when is the next holiday"},
+            {"Live (needs a Gemini key)", "start live mode", "translate live between Telugu and Hindi", "start typing"},
+            {"AI (needs an AI key)", "who won the match yesterday", "open your eyes", "summarize this page", "write a Python program for prime numbers", "open Amazon, search shoes and add the first one to cart"},
             {"Setup", "is everything set up", "open Jarvis setup", "what can you do"},
     };
 

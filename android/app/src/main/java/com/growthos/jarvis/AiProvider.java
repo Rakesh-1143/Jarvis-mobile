@@ -32,8 +32,9 @@ enum AiProvider {
     OPENROUTER("OpenRouter", "OpenRouter (free models, one key)", Kind.OPENAI, "https://openrouter.ai/api/v1", "sk-or-…", "openrouter.ai/keys",
             "nvidia/nemotron-3.5-super-vl:free", "nvidia/nemotron-3-ultra-550b-a55b:free", AiProvider.ANY_FREE,
             "openai/gpt-6-luna", "anthropic/claude-sonnet-5.5", "anthropic/claude-haiku-5.5", "x-ai/grok-4.7", "deepseek/deepseek-v4.1-flash"),
+    /** The models a free key can use (December 2026). Each has its own limit a minute and a day, so the next one goes on when one is full. */
     GROQ("Groq", "Groq (very fast)", Kind.OPENAI, "https://api.groq.com/openai/v1", "gsk_…", "console.groq.com/keys",
-            "openai/gpt-oss-120b", "llama-3.3-70b-versatile", "openai/gpt-oss-20b", "llama-3.1-8b-instant"),
+            "openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"),
     DEEPSEEK("DeepSeek", "DeepSeek", Kind.OPENAI, "https://api.deepseek.com", "sk-…", "platform.deepseek.com/api_keys",
             "deepseek-flash", "deepseek-v4-pro"),
     MISTRAL("Mistral", "Mistral AI", Kind.OPENAI, "https://api.mistral.ai/v1", "your Mistral key", "console.mistral.ai/api-keys",
@@ -94,7 +95,7 @@ enum AiProvider {
         String m = model == null ? "" : model.toLowerCase(Locale.ROOT);
         if (p.kind == Kind.OPENAI && p != GROQ && p != DEEPSEEK && textOnly(m.substring(m.lastIndexOf('/') + 1))) return false;
         switch (p) {
-            case GROQ: return m.contains("llama-4") || m.contains("vision") || m.contains("scout") || m.contains("maverick");
+            case GROQ: return m.contains("qwen3.8") || m.contains("llama-4") || m.contains("vision") || m.contains("scout") || m.contains("maverick");
             case DEEPSEEK: return !m.contains("pro") && !m.contains("reasoner") && !m.equals("deepseek-chat");
             case MISTRAL: return !m.contains("codestral") && !m.contains("ministral-3b");
             default: return true;

@@ -153,7 +153,7 @@ final class Moto14 {
         String[] move = ReminderMove.parse(t); if (move != null) return move; // "move my 5 pm reminder to 6"
         String[] shop = Groceries.parse(t); if (shop != null) return shop; // "order groceries", "sabzi mangao"
         String[] food = FoodOrder.parse(t); if (food != null) return food; // "order biryani", "khana order karo"
-        String[] fest = Festivals.parse(t); if (fest != null) return fest; // "how many days until diwali", "holi kab hai"
+        String[] fest = Festivals.parse(t); if (fest == null) fest = Moon.parse(t); if (fest != null) return fest; // "how many days until diwali", "holi kab hai", "next full moon"
         String[] sky = SkyInfo.parse(t); if (sky != null) return sky; // "what time is sunset", "air quality", "weather this week"
         String[] page = PhonePages.parse(t); if (page != null) return page; // "always on display", "long screenshot", "is my phone secure"
         String[] place = PlaceReminder.parse(t); if (place != null) return place; // "remind me to call ravi when i reach home"
@@ -199,6 +199,7 @@ final class Moto14 {
         if (what.equals("monthly")) { MonthlyReminder.run(s, heard, payload, done); return; }
         if (what.equals("nag")) { Nag.run(s, heard, payload, done); return; }
         if (what.equals("nagdone")) { Nag.done(s, heard, done); return; }
+        if (what.equals("about")) { AboutJarvis.run(s, heard, payload, done); return; }
         if (what.equals("newfeatures")) { s.remember(heard, "what's new"); s.say(NewFeatures.WORDS, done); return; }
         if (what.equals("fix")) { FixIt.run(s, heard, payload, done); return; }
         if (what.equals("food")) { FoodOrder.run(s, heard, payload, done); return; }
@@ -210,6 +211,7 @@ final class Moto14 {
         if (what.equals("later")) { s.remember(heard, "time later"); s.say(TimeLater.words(Integer.parseInt(payload), java.time.LocalDateTime.now()), done); return; }
         if (what.equals("water")) { WaterLog.run(s, payload, w -> { s.remember(heard, "water log"); s.say(w, done); }); return; }
         if (what.equals("life")) { LifeLog.run(s, heard, payload, done); return; }
+        if (what.equals("moon")) { s.remember(heard, "the moon"); s.say(Moon.words(payload, System.currentTimeMillis()), done); return; }
         if (what.equals("fest")) { s.remember(heard, "days until " + payload); s.say(Festivals.words(payload, System.currentTimeMillis()), done); return; }
         if (what.equals("sky")) { SkyInfo.run(s, heard, payload, done); return; }
         if (what.equals("page")) { PhonePages.run(s, heard, payload, done); return; }

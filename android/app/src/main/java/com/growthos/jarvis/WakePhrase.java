@@ -68,6 +68,9 @@ final class WakePhrase {
         // hi"): when the words after the first wake phrase start one, they win over any later wake phrase.
         int[] first = firstWake(heard);
         String afterFirst = tidy(heard.substring(first[1]));
+        // "How do I turn on Hey Jarvis" asks about the name itself.
+        if (AboutJarvis.parse(afterFirst) != null) return afterFirst;
+        if (first[0] > 0 && AboutJarvis.parse(tidy(heard)) != null) return tidy(heard);
         if (first[0] != wake[0] && dictatedBefore(heard, first[1], wake[0])) return afterFirst;
         String after = tidy(heard.substring(wake[1]));
         // "jarvis jarvis open camera": a repeated name right after the wake phrase is part of it.

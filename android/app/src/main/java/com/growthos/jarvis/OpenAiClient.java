@@ -89,7 +89,7 @@ final class OpenAiClient {
         if (noThinking) room = Math.max(2048, visible);
         // Groq counts the length asked for against a free key's few tokens a minute. A command or a spoken answer is short, so
         // asking for less keeps room for the next question; code (CodeWriter) needs all of it.
-        if (o.provider == AiProvider.GROQ && think == Think.EFFORT && (json || visible <= PageChat.USUAL)) room = json || visible <= 1024 ? 2048 : 4096;
+        if (o.provider == AiProvider.GROQ && think == Think.EFFORT && (json || visible <= PageChat.USUAL)) room = !json && visible <= AskAi.LENGTH ? 1536 : json || visible <= 1024 ? 2048 : 4096;
         if (o.cap > 0) room = Math.min(room, o.cap);
         // OpenAI's own service and its reasoning models elsewhere (an own address such as Azure) take only
         // max_completion_tokens; every other service takes max_tokens.
@@ -111,7 +111,7 @@ final class OpenAiClient {
      * How a model thinks, which decides the request's settings. OPENAI: OpenAI's reasoning models (o-series, gpt-5 and
      * newer; also on an own address): max_completion_tokens and reasoning_effort, no temperature. EFFORT: thinks by
      * default and takes reasoning_effort (Grok 4.5 and newer, which think at "high" unless told; DeepSeek, which thinks
-     * at "high" unless told; gpt-oss on Groq). ROUTER: OpenRouter's own "reasoning" setting, which it passes to models
+     * at "high" unless told; gpt-oss and Qwen on Groq). ROUTER: OpenRouter's own "reasoning" setting, which it passes to models
      * that think and ignores for the rest. NONE: none of these. Plain Java.
      */
     enum Think { NONE, OPENAI, EFFORT, ROUTER }
@@ -122,7 +122,7 @@ final class OpenAiClient {
             case OPENAI: case CUSTOM: return openAiReasoner(m) ? Think.OPENAI : Think.NONE;
             case GROK: return grokThinks(m) ? Think.EFFORT : Think.NONE;
             case DEEPSEEK: return m.startsWith("deepseek-chat") ? Think.NONE : Think.EFFORT; // deepseek-chat: the old name for not thinking
-            case GROQ: return m.startsWith("gpt-oss") ? Think.EFFORT : Think.NONE;
+            case GROQ: return m.startsWith("gpt-oss") || m.startsWith("qwen3") ? Think.EFFORT : Think.NONE;
             case OPENROUTER: return Think.ROUTER;
             default: return Think.NONE;
         }
@@ -164,6 +164,7 @@ final class OpenAiClient {
             case EFFORT:
                 if (p == AiProvider.DEEPSEEK) return deep ? "high" : "low"; // DeepSeek takes low, high or max
                 if (bare(model).startsWith("grok-3-mini")) return deep ? "high" : "low"; // grok-3-mini takes low or high
+                if (bare(model).startsWith("qwen")) return "none"; // it would write its thinking into the answer
                 return deep ? "medium" : "low";
             default: return null;
         }
@@ -280,7 +281,7 @@ final class OpenAiClient {
 
     static boolean modelMissing(int code, String lowerBody) {
         return code == 404 || lowerBody.contains("model_not_found") || lowerBody.contains("does not exist") || lowerBody.contains("invalid model") || lowerBody.contains("not a valid model")
-                || lowerBody.contains("no endpoints found") || lowerBody.contains("unknown model") || lowerBody.contains("model not found");
+                || lowerBody.contains("no endpoints found") || lowerBody.contains("unknown model") || lowerBody.contains("model not found") || lowerBody.contains("decommissioned");
     }
 
     /** A request setting this 400 reply complains about, which can be left out and asked again, or null. */
@@ -363,7 +364,8 @@ final class OpenAiClient {
     /**
      * The models to try: the chosen one, then the service's default (when the chosen one doesn't exist or is busy). On
      * OpenRouter a free one is followed by free ones only, which never cost money, and a paid one by a paid one only:
-     * the companies behind free models may keep what they are sent, and the owner didn't pick one of those.
+     * the companies behind free models may keep what they are sent, and the owner didn't pick one of those. On Groq every
+     * other model follows, because each has its own free limit: a key answers about three times as many questions.
      */
     static String[] models(AiProvider p, String chosen) {
         String first = chosen == null || chosen.isEmpty() ? p.defaultModel() : chosen;
@@ -371,13 +373,14 @@ final class OpenAiClient {
         ms.add(first);
         ms.add(p == AiProvider.OPENROUTER && !AiProvider.free(p, first) ? AiProvider.PAID_BACKUP : p.defaultModel());
         if (AiProvider.free(p, first)) ms.add(AiProvider.ANY_FREE);
+        if (p == AiProvider.GROQ) ms.addAll(java.util.Arrays.asList(p.models));
         ms.remove("");
         return ms.toArray(new String[0]);
     }
 
-    /** Free models that were just busy, too slow or gone, and until when: they are asked last so nobody waits for them again. */
+    /** Models that were just busy, too slow, at their limit or gone, and until when: they are asked last so nobody waits for them again. */
     static final java.util.Map<String, Long> resting = new ConcurrentHashMap<>(); // package-private for OpenRouterFreeKeyTest
-    static final long REST_MS = 60_000;
+    static final long REST_MS = 60_000, REST_DAY_MS = 60 * 60_000L;
 
     /** The same models, the resting ones last. Plain Java. */
     static String[] restedLast(String[] ms, java.util.Map<String, Long> resting, long now) {
@@ -389,11 +392,13 @@ final class OpenAiClient {
 
     /**
      * True when the next model is asked at once: the service doesn't have this one, the owner's privacy settings on
-     * OpenRouter leave it out, or it is busy, too slow or at its own limit. A free model then rests for a minute.
+     * OpenRouter leave it out, or it is busy, too slow or at its own limit. A free model then rests for a minute; one of
+     * Groq's that is gone, or has used up its day, for an hour.
      */
     private static boolean moveOn(AiProvider who, String model, GeminiClient.Problem p, int code, String body) {
-        boolean next = gone(p) || fallsBack(p, code, body);
-        if (next && AiProvider.free(who, model)) resting.put(model, android.os.SystemClock.elapsedRealtime() + REST_MS);
+        boolean next = gone(p) || fallsBack(p, code, body), groq = who == AiProvider.GROQ;
+        if (next && (groq || AiProvider.free(who, model)))
+            resting.put(model, android.os.SystemClock.elapsedRealtime() + (groq && (gone(p) || p == GeminiClient.Problem.DAILY_LIMIT) ? REST_DAY_MS : REST_MS));
         return next;
     }
 
@@ -407,6 +412,23 @@ final class OpenAiClient {
     static boolean seesImages(AiProvider.Choice ch) {
         String model = ch.model == null || ch.model.isEmpty() ? ch.provider.defaultModel() : ch.model;
         return AiProvider.seesImages(ch.provider, model) && !blind.contains(ch.provider + "/" + model);
+    }
+
+    /** True when a picture can be looked at with this key: by the model in use, or on Groq by another of its models. */
+    static boolean looks(AiProvider.Choice ch) { return ch.provider == AiProvider.GROQ ? seeing(ch).length > 0 : seesImages(ch); }
+
+    /** The models of this key that take pictures and haven't refused one. */
+    private static String[] seeing(AiProvider.Choice ch) {
+        java.util.List<String> see = new java.util.ArrayList<>();
+        for (String m : models(ch.provider, ch.model)) if (seesImages(new AiProvider.Choice(ch.provider, m, ch.baseUrl))) see.add(m);
+        return see.toArray(new String[0]);
+    }
+
+    /** The models to ask for this request, the resting ones last. Groq's models for words can't see, so a picture goes only to the one that can. */
+    static String[] asked(AiProvider.Choice ch, JSONObject gemini) {
+        String file = ch.provider == AiProvider.GROQ ? PageChat.fileType(gemini) : null;
+        String[] see = file != null && file.startsWith("image/") ? seeing(ch) : new String[0];
+        return restedLast(see.length > 0 ? see : models(ch.provider, ch.model), resting, android.os.SystemClock.elapsedRealtime());
     }
 
     private static Opts opts(AiProvider.Choice ch, String model, boolean stream) {
@@ -527,7 +549,7 @@ final class OpenAiClient {
     static String generate(AiProvider.Choice ch, String key, JSONObject gemini, int readMs, long budgetMs, GeminiClient.Check check, GeminiClient.WaitListener onWait) {
         long deadline = android.os.SystemClock.elapsedRealtime() + budgetMs;
         GeminiClient.Problem worst = GeminiClient.Problem.BUSY;
-        String[] ms = restedLast(models(ch.provider, ch.model), resting, android.os.SystemClock.elapsedRealtime());
+        String[] ms = asked(ch, gemini);
         int mi = 0, fixes = 0;
         boolean moved = false;
         for (int attempt = 0; attempt < 3 && mi < ms.length; attempt++) {
@@ -573,13 +595,13 @@ final class OpenAiClient {
 
     /**
      * A streamed answer: the words go into out as they arrive. A free model often refuses within a second, so on
-     * OpenRouter the next one is streamed at once; elsewhere, and when the time is up, the usual call that follows asks
-     * the other model. Never finishes out; the caller does.
+     * OpenRouter and Groq the next one is streamed at once; elsewhere, and when the time is up, the usual call that
+     * follows asks the other model. Never finishes out; the caller does.
      */
     static GeminiClient.Streamed stream(AiProvider.Choice ch, String key, JSONObject gemini, LiveText out, int readMs) {
-        if (ch.provider != AiProvider.OPENROUTER) return stream(ch, ch.model.isEmpty() ? ch.provider.defaultModel() : ch.model, key, gemini, out, readMs);
+        if (ch.provider != AiProvider.OPENROUTER && ch.provider != AiProvider.GROQ) return stream(ch, ch.model.isEmpty() ? ch.provider.defaultModel() : ch.model, key, gemini, out, readMs);
         long start = android.os.SystemClock.elapsedRealtime();
-        String[] ms = restedLast(models(ch.provider, ch.model), resting, start);
+        String[] ms = asked(ch, gemini);
         for (int i = 0; ; i++) {
             GeminiClient.Streamed res = stream(ch, ms[i], key, gemini, out, readMs);
             if (res.code == 200 || res.got || out.cancelled() || i + 1 == ms.length) return res;
