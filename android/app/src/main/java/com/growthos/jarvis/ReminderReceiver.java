@@ -71,7 +71,7 @@ public final class ReminderReceiver extends BroadcastReceiver {
     private static void quietOver(Context c) {
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE); if (nm == null) return;
         nm.createNotificationChannel(new NotificationChannel("kalki_quiet", "KALKI quiet time", NotificationManager.IMPORTANCE_LOW));
-        Notification n = new Notification.Builder(c, "kalki_quiet").setSmallIcon(android.R.drawable.ic_lock_silent_mode_off)
+        Notification n = new Notification.Builder(c, "kalki_quiet").setSmallIcon(R.drawable.ic_jarvis).setColor(Look.EMBER_DEEP)
             .setContentTitle("Quiet time is over").setContentText("KALKI turned the sound back on.").setAutoCancel(true).build();
         try { nm.notify(Quiet.ID.hashCode(), n); } catch (SecurityException ex) { ErrorLog.ignored("ReminderReceiver.quietOver", ex); }
     }
@@ -82,7 +82,7 @@ public final class ReminderReceiver extends BroadcastReceiver {
         Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent tap = PendingIntent.getActivity(c, 0, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Notification n = new Notification.Builder(c, CHANNEL)
-            .setSmallIcon(android.R.drawable.ic_popup_reminder)
+            .setSmallIcon(R.drawable.ic_jarvis).setColor(Look.EMBER_DEEP)
             .setContentTitle("none".equals(repeat) ? "KALKI reminder" : "KALKI routine (" + (Intervals.minutes(repeat) > 0 ? Intervals.name(Intervals.minutes(repeat)) : MoreRepeats.is(repeat) ? MoreRepeats.name(repeat) : repeat.replaceFirst(":.*", "")) + ")")
             .setContentText(text + late).setStyle(new Notification.BigTextStyle().bigText(text + late))
             .setCategory(Notification.CATEGORY_REMINDER).setAutoCancel(true).setContentIntent(tap)

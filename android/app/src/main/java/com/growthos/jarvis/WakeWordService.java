@@ -399,7 +399,7 @@ public final class WakeWordService extends Service {
                     musicOn = am != null && am.isMusicActive();
                     sound.noteSilenced(rec);
                     float chosen = prefs(this).getFloat(KEY_THRESHOLD, WakeGate.DEFAULT_THRESHOLD);
-                    if (chosen != threshold) { // "Change sensitivity" on the setup screen: use it now, the mic may stay open for days
+                    if (chosen != threshold) { // "Sensitivity" on the setup screen: use it now, the mic may stay open for days
                         threshold = chosen;
                         gate.setThreshold(threshold);
                         if (personal != null) personalLimit = WakeGate.personalLimit(personal.threshold, threshold);
@@ -652,7 +652,7 @@ public final class WakeWordService extends Service {
         main.postDelayed(watchdog, RESPONSE_WATCHDOG_MS);
         refreshVoiceSettings();
         Speed.warmUp(this); // while the user speaks: app list, AI key and the AI's connection get ready on a background thread
-        if (!soft && score < 0 && ears.talks()) { endInteraction(); return; } // "Start live mode" in Jarvis setup, the translator's screen: it begins at once
+        if (!soft && score < 0 && ears.talks()) { endInteraction(); return; } // The "Live mode" switch in Jarvis setup, the translator's screen: it begins at once
         if (fastOn || ears.live()) { ears.listenFast(talk::handleCommand, 0, false); return; } // a short beep instead of "Yes Boss?"
         // A short beep, then listen at once. Saying "Yes Boss?" first kept the mic closed for ~3.6 s on a moto g31
         // (cold text-to-speech), so "Hey Jarvis, what time is it" said in one breath was lost.

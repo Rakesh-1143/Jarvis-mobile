@@ -74,7 +74,7 @@ final class SpokenHelpJobs {
             PendingIntent open = PendingIntent.getActivity(c, NOTIFICATION_ID, new Intent(c, AssistantSetupActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                     PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
             String text = SpokenHelp.cardText();
-            Notification n = new Notification.Builder(c, CHANNEL).setSmallIcon(R.drawable.kalki_logo)
+            Notification n = new Notification.Builder(c, CHANNEL).setSmallIcon(R.drawable.ic_jarvis).setColor(Look.EMBER_DEEP)
                     .setContentTitle(SpokenHelp.CARD_TITLE).setContentText(text).setStyle(new Notification.BigTextStyle().bigText(text))
                     .setContentIntent(open).setAutoCancel(true).build();
             nm.notify(NOTIFICATION_ID, n);

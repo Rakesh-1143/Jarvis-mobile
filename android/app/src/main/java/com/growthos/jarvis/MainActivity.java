@@ -17,13 +17,15 @@ public final class MainActivity extends Activity {
     private static final int AUDIO_REQUEST=41, WAKE_REQUEST=42, FILE_REQUEST=43, SPEECH_REQUEST=44, CONTACTS_REQUEST=45, WAKE_NOTIFY_REQUEST=46;
     private WebView webView; private PermissionRequest pendingPermissionRequest; private FilePicker filePicker;
     private String pendingShareJson; private String pendingWhatsApp; private String pendingCall; private SpeechBridge speech; private PageVoice voice; private String pendingSpeechLang;
-    @Override protected void onCreate(Bundle state){ super.onCreate(state); ClearHistory.page=this::syncAiKey; AgentTyped.page=say->{if(onAppPage)dispatch("jarvis-native-job",say);}; getWindow().setStatusBarColor(0xff02070d); getWindow().setNavigationBarColor(0xff02070d);
-        filePicker=new FilePicker(this,FILE_REQUEST); root=new android.widget.FrameLayout(this); offlineView=OfflineView.build(this,this::retryLoad,this::openTalk); offlineView.setVisibility(android.view.View.GONE); root.addView(offlineView); setContentView(root);
+    @Override protected void onCreate(Bundle state){ super.onCreate(state); ClearHistory.page=this::syncAiKey; AgentTyped.page=say->{if(onAppPage)dispatch("jarvis-native-job",say);};
+        filePicker=new FilePicker(this,FILE_REQUEST); root=new android.widget.FrameLayout(this); offlineView=OfflineView.build(this,this::retryLoad,this::openTalk); offlineView.setVisibility(android.view.View.GONE); opening=OfflineView.opening(this); root.addView(opening); root.addView(offlineView); setContentView(root);
         speech=new SpeechBridge(this,json->dispatch("jarvis-native-speech",json)); voice=new PageVoice(this,json->{if(onAppPage)dispatch("jarvis-native-voice",json);});
         String url=BuildConfig.JARVIS_START_URL; if(!url.startsWith("https://")){Toast.makeText(this,"KALKI URL must use HTTPS",Toast.LENGTH_LONG).show();return;} openWeb(url); handleIntent(getIntent()); watchNetwork(); }
     private android.widget.FrameLayout root;
+    /** The K of the logo, over the page until it has something to show. */
+    private android.view.View opening;
     /** Makes the page's WebView (under the offline screen) and loads url: at start, and again after Android closed the page's process. */
-    private void openWeb(String url){ mainFrameFailed=false; webView=new WebView(this); root.addView(webView,0); WebSettings s=webView.getSettings(); s.setCacheMode(cacheModeNow()); s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setMediaPlaybackRequiresUserGesture(true); s.setAllowFileAccess(false); s.setAllowContentAccess(true); s.setAllowFileAccessFromFileURLs(false); s.setAllowUniversalAccessFromFileURLs(false); s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW); s.setSafeBrowsingEnabled(true);
+    private void openWeb(String url){ mainFrameFailed=false; webView=new WebView(this); webView.setBackgroundColor(android.graphics.Color.BLACK); opening.setVisibility(android.view.View.VISIBLE); root.addView(webView,0); WebSettings s=webView.getSettings(); s.setCacheMode(cacheModeNow()); s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setMediaPlaybackRequiresUserGesture(true); s.setAllowFileAccess(false); s.setAllowContentAccess(true); s.setAllowFileAccessFromFileURLs(false); s.setAllowUniversalAccessFromFileURLs(false); s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW); s.setSafeBrowsingEnabled(true);
         // Off screen, Android may close the page's process (often 100 MB or more) when other apps need the memory.
         webView.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT,true);
         webView.addJavascriptInterface(new NativeBridge(),"JarvisNative");
@@ -31,7 +33,8 @@ public final class MainActivity extends Activity {
             @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){return r.isForMainFrame()&&openExternalIfNeeded(r.getUrl());}
             @Override public boolean shouldOverrideUrlLoading(WebView v,String u){return openExternalIfNeeded(Uri.parse(u));}
             @Override public void onPageStarted(WebView v,String u,android.graphics.Bitmap f){pageReady=false;mainFrameFailed=false;voice.able(false);onAppPage=u!=null&&isAppPage(Uri.parse(u));super.onPageStarted(v,u,f);}
-            @Override public void onPageFinished(WebView v,String u){onAppPage=!mainFrameFailed&&u!=null&&isAppPage(Uri.parse(u));super.onPageFinished(v,u);if(mainFrameFailed)return;offlineView.setVisibility(android.view.View.GONE);v.getSettings().setCacheMode(cacheModeNow());pageReady=true;dispatchPendingShare();syncAiKey();if(onScreen)voice.shown();}
+            @Override public void onPageCommitVisible(WebView v,String u){opening.setVisibility(android.view.View.GONE);}
+            @Override public void onPageFinished(WebView v,String u){opening.setVisibility(android.view.View.GONE);onAppPage=!mainFrameFailed&&u!=null&&isAppPage(Uri.parse(u));super.onPageFinished(v,u);if(mainFrameFailed)return;offlineView.setVisibility(android.view.View.GONE);v.getSettings().setCacheMode(cacheModeNow());pageReady=true;dispatchPendingShare();syncAiKey();if(onScreen)voice.shown();}
             // The page itself could not load (offline, no cache yet): the native fallback, never the browser's error page.
             // The error page is not the app page, so the bridges ignore it.
             @Override public void onReceivedError(WebView v,WebResourceRequest r,WebResourceError e){if(r==null||!r.isForMainFrame())return;mainFrameFailed=true;onAppPage=false;pageReady=false;

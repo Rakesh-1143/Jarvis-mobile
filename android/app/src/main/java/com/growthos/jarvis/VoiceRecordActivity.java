@@ -5,7 +5,6 @@ import android.app.Activity;
 import android.content.ContentValues;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
-import android.graphics.Typeface;
 import android.media.AudioFormat;
 import android.media.AudioRecord;
 import android.media.MediaPlayer;
@@ -16,7 +15,6 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.MediaStore;
-import android.view.Gravity;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -43,13 +41,15 @@ import java.util.zip.ZipOutputStream;
  */
 public final class VoiceRecordActivity extends Activity {
     static final int RATE = 22050;
-    private static final int TEXT = 0xffe6f7ff, MUTED = 0xff8aa4b4, ACCENT = 0xff00e5ff, GOOD = 0xff4ade80, BAD = 0xffff6b6b, BG = 0xff02070d;
+    /** Blades that show how many of the sentences are recorded. */
+    private static final int BLADES = 28;
     private static final String PREFS = "jarvis_voice_record", KEY_INDEX = "index";
 
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final List<String> sentences = new ArrayList<>();
     private int index;
     private TextView progress, sentence, status;
+    private WaveView wave, done;
     private Button recordButton;
     private volatile boolean recording;
     private Thread recorder;
@@ -60,34 +60,48 @@ public final class VoiceRecordActivity extends Activity {
         super.onCreate(state);
         loadSentences();
         index = Math.min(getSharedPreferences(PREFS, MODE_PRIVATE).getInt(KEY_INDEX, 0), Math.max(0, sentences.size() - 1));
-        LinearLayout l = new LinearLayout(this);
-        l.setOrientation(LinearLayout.VERTICAL);
-        l.setBackgroundColor(BG);
-        int p = dp(20);
-        l.setPadding(p, p, p, p);
-        TextView title = text("Record my voice", 24, TEXT); title.setTypeface(Typeface.DEFAULT_BOLD); l.addView(title);
-        l.addView(text("Read each sentence clearly in your normal voice, in a quiet room, with the phone about 20 cm from your mouth. "
+        LinearLayout page = Look.page(this, "Record my voice"), l = Look.column(this);
+        l.setPadding(dp(16), dp(4), dp(16), dp(24));
+        TextView intro = Look.text(this, "Read each sentence clearly in your normal voice, in a quiet room, with the phone about 20 cm from your mouth. "
                 + "Tap Record, read, then tap Stop. About 30 minutes for all. You can stop any time and continue later. "
-                + "Recordings stay on this phone until you tap Export.", 14, MUTED));
-        progress = text("", 15, ACCENT); progress.setPadding(0, dp(16), 0, 0); l.addView(progress);
-        sentence = text("", 26, TEXT); sentence.setTypeface(Typeface.DEFAULT_BOLD); sentence.setPadding(0, dp(20), 0, dp(20)); l.addView(sentence);
-        status = text("", 14, MUTED); l.addView(status);
-        recordButton = button("Record", v -> toggle());
-        l.addView(recordButton);
+                + "Recordings stay on this phone until you tap Export.", 14, Look.MUTED);
+        intro.setPadding(dp(4), 0, dp(4), 0);
+        l.addView(intro);
+        LinearLayout stage = Look.card(this);
+        stage.setPadding(dp(20), dp(20), dp(20), dp(14));
+        done = WaveView.meter(this, BLADES, 0);
+        stage.addView(done, new LinearLayout.LayoutParams(-1, dp(16)));
+        progress = Look.strong(this, "", 14, Look.MUTED);
+        stage.addView(progress, Look.wide(dp(10)));
+        sentence = Look.heading(this, "", 24);
+        stage.addView(sentence, Look.wide(dp(16)));
+        wave = new WaveView(this);
+        LinearLayout.LayoutParams at = Look.wide(dp(14));
+        at.height = dp(72);
+        stage.addView(wave, at);
+        status = Look.text(this, "", 14, Look.MUTED);
+        stage.addView(status, Look.wide(dp(8)));
+        recordButton = Look.main(Look.button(this, "Record", v -> toggle()));
+        LinearLayout.LayoutParams wide = Look.wide(dp(12));
+        wide.leftMargin = wide.rightMargin = -dp(4);
+        stage.addView(recordButton, wide);
         LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.addView(button("◀ Back", v -> move(-1)), new LinearLayout.LayoutParams(0, -2, 1));
-        row.addView(button("▶ Play", v -> play()), new LinearLayout.LayoutParams(0, -2, 1));
-        row.addView(button("Next ▶", v -> move(1)), new LinearLayout.LayoutParams(0, -2, 1));
-        l.addView(row);
-        l.addView(button("Go to first sentence not recorded", v -> { for (int i = 0; i < sentences.size(); i++) if (!wav(i).exists()) { index = i; break; } show(); }));
-        TextView gap = text("When finished", 15, ACCENT); gap.setPadding(0, dp(24), 0, 0); l.addView(gap);
-        l.addView(button("Export recordings to Downloads", v -> export()));
-        l.addView(button("Delete all recordings", v -> deleteAll()));
+        tool(row, "Back", R.drawable.ic_back, v -> move(-1));
+        tool(row, "Play", R.drawable.ic_play, v -> play());
+        tool(row, "Next", R.drawable.ic_next, v -> move(1));
+        stage.addView(row, Look.wide(0));
+        l.addView(stage, Look.wide(dp(18)));
+        LinearLayout more = Look.card(this);
+        more.addView(Look.row(this, "Go to first sentence not recorded", Look.TEXT, v -> { for (int i = 0; i < sentences.size(); i++) if (!wav(i).exists()) { index = i; break; } show(); }));
+        more.addView(Look.line(this));
+        more.addView(Look.row(this, Look.twoLines(this, "Export recordings to Downloads", "When finished"), Look.TEXT, v -> export()));
+        more.addView(Look.line(this));
+        more.addView(Look.row(this, "Delete all recordings", Look.BAD, v -> deleteAll()));
+        l.addView(more, Look.wide(dp(12)));
         ScrollView sv = new ScrollView(this);
-        sv.setBackgroundColor(BG);
         sv.addView(l);
-        setContentView(sv);
+        page.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1));
+        setContentView(page);
         show();
     }
 
@@ -119,11 +133,13 @@ public final class VoiceRecordActivity extends Activity {
     private int recordedCount() { int n = 0; for (int i = 0; i < sentences.size(); i++) if (wav(i).exists()) n++; return n; }
 
     private void show() {
-        progress.setText(String.format(Locale.US, "Sentence %d of %d · %d recorded", index + 1, sentences.size(), recordedCount()));
+        int have = recordedCount();
+        progress.setText(String.format(Locale.US, "Sentence %d of %d · %d recorded", index + 1, sentences.size(), have));
+        done.progress(BLADES, have == 0 ? 0 : Math.max(1, have * BLADES / sentences.size()));
         sentence.setText(sentences.get(index));
-        boolean done = wav(index).exists();
-        status.setText(done ? "✓ Recorded. Tap Play to check, Record to redo, or Next." : "Not recorded yet.");
-        status.setTextColor(done ? GOOD : MUTED);
+        boolean yes = wav(index).exists();
+        status.setText(yes ? "✓ Recorded. Tap Play to check, Record to redo, or Next." : "Not recorded yet.");
+        status.setTextColor(yes ? Look.GREEN : Look.MUTED);
     }
 
     private void move(int d) {
@@ -140,8 +156,9 @@ public final class VoiceRecordActivity extends Activity {
         final int at = index;
         recording = true;
         recordButton.setText("■ Stop");
+        wave.alive(true);
         status.setText("Recording… read the sentence now.");
-        status.setTextColor(BAD);
+        status.setTextColor(Look.EMBER);
         recorder = new Thread(() -> record(out, at), "jarvis-voice-record");
         recorder.start();
     }
@@ -151,8 +168,10 @@ public final class VoiceRecordActivity extends Activity {
         Thread t = recorder;
         if (t != null) { try { t.join(2000); } catch (InterruptedException ex) { ErrorLog.ignored("VoiceRecordActivity.stopRecording", ex); } }
         recorder = null;
-        if (recordButton != null) recordButton.setText("Record");
+        stopped();
     }
+
+    private void stopped() { recordButton.setText("Record"); wave.alive(false); }
 
     private void record(File out, int at) {
         int min = AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
@@ -162,7 +181,7 @@ public final class VoiceRecordActivity extends Activity {
         // A busy or refused microphone gives an uninitialized recorder (no exception): say so, not "too quiet".
         if (rec == null || rec.getState() != AudioRecord.STATE_INITIALIZED) {
             if (rec != null) rec.release();
-            ui.post(() -> { recording = false; recordButton.setText("Record"); status.setText("Microphone is busy. Close other apps using it and try again."); status.setTextColor(BAD); });
+            ui.post(() -> { recording = false; stopped(); status.setText("Microphone is busy. Close other apps using it and try again."); status.setTextColor(Look.BAD); });
             return;
         }
         short[] buf = new short[RATE / 10];
@@ -174,6 +193,7 @@ public final class VoiceRecordActivity extends Activity {
                 int n = rec.read(buf, 0, buf.length);
                 if (n < 0) break;
                 all.add(buf, n);
+                wave.level(WaveView.loudness(buf, 0, n));
             }
         } catch (Exception ex) { ErrorLog.ignored("VoiceRecordActivity.record", ex);
         } finally { try { rec.stop(); } catch (Exception ex) { ErrorLog.ignored("VoiceRecordActivity.record", ex); } rec.release(); }
@@ -184,10 +204,10 @@ public final class VoiceRecordActivity extends Activity {
         else { writeWav(out, pcm); result = null; }
         ui.post(() -> {
             recording = false;
-            recordButton.setText("Record");
+            stopped();
             if (result == null && index == at && index < sentences.size() - 1) index++; // saved: go to the next sentence
             show();
-            if (result != null) { status.setText(result); status.setTextColor(BAD); }
+            if (result != null) { status.setText(result); status.setTextColor(Look.BAD); }
         });
     }
 
@@ -275,7 +295,7 @@ public final class VoiceRecordActivity extends Activity {
                 msg = "Saved \"jarvis-voice-data.zip\" (" + count + " sentences) in Downloads. Next: upload it to your Google Drive.";
             } catch (Exception e) { msg = "Export failed: " + e.getMessage(); }
             final String m = msg;
-            ui.post(() -> { status.setText(m); status.setTextColor(ACCENT); });
+            ui.post(() -> { status.setText(m); status.setTextColor(Look.TEXT); });
         }, "jarvis-voice-export").start();
     }
 
@@ -303,9 +323,11 @@ public final class VoiceRecordActivity extends Activity {
         short[] toArray() { return java.util.Arrays.copyOf(a, n); }
     }
 
-    private Button button(String label, android.view.View.OnClickListener l) { Button b = new Button(this); b.setText(label); b.setAllCaps(false); b.setOnClickListener(l); return b; }
+    private void tool(LinearLayout row, String label, int icon, android.view.View.OnClickListener l) {
+        Button b = Look.tool(Look.button(this, label, l), icon);
+        b.setBackgroundResource(R.drawable.button_plain);
+        row.addView(b, new LinearLayout.LayoutParams(0, -2, 1));
+    }
 
-    private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
-
-    private TextView text(String s, int sp, int color) { TextView t = new TextView(this); t.setText(s); t.setTextSize(sp); t.setTextColor(color); t.setGravity(Gravity.START); return t; }
+    private int dp(int v) { return Look.dp(this, v); }
 }

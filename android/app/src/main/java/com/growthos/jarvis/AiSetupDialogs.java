@@ -19,7 +19,7 @@ final class AiSetupDialogs {
         String[] items = new String[all.length];
         for (int i = 0; i < all.length; i++) items[i] = (all[i] == now ? "✓ " : "") + all[i].title + (all[i] == AiProvider.GEMINI ? " · free, easiest" : "");
         new AlertDialog.Builder(a).setTitle("Which AI should Jarvis use?")
-                .setItems(items, (d, which) -> {
+                .setAdapter(Look.choices(a, items), (d, which) -> {
                     AiProvider p = all[which];
                     // An own address is only saved with its key: cancelled halfway, the key in use never goes there.
                     if (p == AiProvider.CUSTOM) askBaseUrl(a, base -> chooseModel(a, p, () -> askKey(a, p, base, done)));
@@ -39,7 +39,7 @@ final class AiSetupDialogs {
         items[p.models.length] = "Type another model name…";
         final String current = cur;
         new AlertDialog.Builder(a).setTitle(p.label + " model")
-                .setItems(items, (d, which) -> {
+                .setAdapter(Look.choices(a, items), (d, which) -> {
                     if (which == p.models.length) { typeModel(a, p, current, then); return; }
                     AiProvider.chooseModel(a, p, which == 0 ? "" : p.models[which]);
                     then.run();
@@ -140,7 +140,7 @@ final class AiSetupDialogs {
         String[] items = new String[saved.size()];
         for (int i = 0; i < items.length; i++) items[i] = saved.get(i).title + " · model " + AiProvider.choiceFor(a, saved.get(i)).model;
         new AlertDialog.Builder(a).setTitle(now == null ? "Use which saved key?" : "Switch from " + now.label + " to")
-                .setItems(items, (d, which) -> {
+                .setAdapter(Look.choices(a, items), (d, which) -> {
                     AiProvider p = saved.get(which);
                     boolean ok = AiProvider.switchTo(a, p);
                     Toast.makeText(a, ok ? AiVoice.switchedWords(p, AiProvider.choiceFor(a, p).model)

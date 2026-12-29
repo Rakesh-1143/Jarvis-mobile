@@ -104,7 +104,7 @@ public final class WhatsAppSender extends AccessibilityService {
                 android.content.Intent open = new android.content.Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
                 android.app.PendingIntent pi = android.app.PendingIntent.getActivity(this, 0, open, android.app.PendingIntent.FLAG_IMMUTABLE | android.app.PendingIntent.FLAG_UPDATE_CURRENT);
                 android.app.Notification n = new android.app.Notification.Builder(this, PAY_CHANNEL)
-                        .setSmallIcon(android.R.drawable.ic_lock_idle_lock)
+                        .setSmallIcon(R.drawable.ic_jarvis).setColor(Look.EMBER_DEEP)
                         .setContentTitle("Jarvis control turned off for your payment app")
                         .setContentText("So UPI and bank apps work safely. After paying, tap here to turn it back on.")
                         .setStyle(new android.app.Notification.BigTextStyle().bigText("Payment apps like PhonePe, Paytm and Google Pay block payments while a screen helper is on, so Jarvis switched its control off. Your other Jarvis features still work. After paying, tap here and switch on \"Jarvis control\" again."))

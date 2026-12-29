@@ -203,7 +203,7 @@ run_tests CodeByVoiceOnPhoneTest
 grep -oE "jarvis-e2e=(PASS|FAIL|SKIP) .*" "$OUT/CodeByVoiceOnPhoneTest.txt" | sed 's/jarvis-e2e=/  /' | tee -a "$OUT/summary.txt" || true
 adb shell input keyevent KEYCODE_HOME
 
-echo "== How the AI key boxes and the code screen look, with normal, large and the largest text (made-up keys) =="
+echo "== How Jarvis setup, the AI key boxes, the code and the voice screens look, with normal, large and the largest text (made-up keys); its switches turn =="
 run_with_pictures ScreensLookOnPhoneTest
 adb shell input keyevent KEYCODE_HOME
 

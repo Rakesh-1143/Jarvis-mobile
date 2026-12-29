@@ -74,7 +74,7 @@ final class CodeOut {
             if (nm == null || !nm.areNotificationsEnabled()) return false;
             nm.createNotificationChannel(new NotificationChannel(CHANNEL, "Code Jarvis wrote", NotificationManager.IMPORTANCE_DEFAULT));
             PendingIntent open = PendingIntent.getActivity(c, 0, CodeTalk.screen(c), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-            nm.notify(NOTICE, new Notification.Builder(c, CHANNEL).setSmallIcon(R.drawable.kalki_logo).setContentTitle("Your code is ready")
+            nm.notify(NOTICE, new Notification.Builder(c, CHANNEL).setSmallIcon(R.drawable.ic_jarvis).setColor(Look.EMBER_DEEP).setContentTitle("Your code is ready")
                     .setContentText(v.name).setContentIntent(open).setAutoCancel(true).setVisibility(Notification.VISIBILITY_PRIVATE).build());
             return true;
         } catch (RuntimeException e) { ErrorLog.ignored("CodeOut.notice", e); return false; }

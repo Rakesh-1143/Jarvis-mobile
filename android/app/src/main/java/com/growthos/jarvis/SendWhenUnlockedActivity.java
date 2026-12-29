@@ -2,10 +2,8 @@ package com.growthos.jarvis;
 
 import android.app.Activity;
 import android.app.KeyguardManager;
-import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
-import android.view.Gravity;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -59,33 +57,26 @@ public final class SendWhenUnlockedActivity extends Activity {
         JSONObject r = ScheduledSender.activeMessage(id);
         if (r == null) { finish(); return; } // already sent, cancelled, or Jarvis was restarted
 
-        int pad = Math.round(20 * getResources().getDisplayMetrics().density);
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(pad, pad, pad, pad);
-        box.setGravity(Gravity.CENTER_HORIZONTAL);
-        TextView title = new TextView(this);
-        title.setText("Send WhatsApp message to " + r.optString("to") + "?");
-        title.setTextSize(20);
-        title.setTextColor(Color.WHITE);
-        TextView why = new TextView(this);
-        why.setText("It's time for your scheduled message. Your phone is locked, so Android needs you to unlock it first. "
-                + "Touch the fingerprint sensor or tap Unlock and send.");
-        why.setTextSize(15);
-        why.setTextColor(0xFFCCCCCC);
+        LinearLayout box = Look.column(this);
+        int pad = Look.dp(this, 20);
+        box.setPadding(pad, pad + Look.dp(this, 4), pad, Look.dp(this, 12));
+        android.widget.ImageView logo = new android.widget.ImageView(this);
+        logo.setImageResource(R.drawable.kalki);
+        box.addView(logo, new LinearLayout.LayoutParams(Look.dp(this, 56), Look.dp(this, 44)));
+        box.addView(Look.heading(this, "Send WhatsApp message to " + r.optString("to") + "?", 24), Look.wide(Look.dp(this, 20)));
+        TextView why = Look.text(this, "It's time for your scheduled message. Your phone is locked, so Android needs you to unlock it first. "
+                + "Touch the fingerprint sensor or tap Unlock and send.", 15, Look.MUTED);
         why.setPadding(0, pad / 2, 0, pad);
-        Button send = new Button(this);
-        send.setText("Unlock and send");
-        send.setOnClickListener(v -> unlockAndSend());
-        Button cancel = new Button(this);
-        cancel.setText("Don't send");
-        cancel.setOnClickListener(v -> { ScheduledSender.cancel(getApplicationContext(), id); finish(); });
-        Button later = new Button(this);
-        later.setText("Later (send when I unlock)");
-        later.setOnClickListener(v -> finish());
-        box.addView(title); box.addView(why); box.addView(send); box.addView(cancel); box.addView(later);
-        box.setBackgroundColor(0xEE101820);
-        setContentView(box);
+        box.addView(why);
+        box.addView(Look.main(Look.button(this, "Unlock and send", v -> unlockAndSend())), Look.wide(0));
+        box.addView(Look.button(this, "Later (send when I unlock)", v -> finish()), Look.wide(0));
+        Button cancel = Look.button(this, "Don't send", v -> { ScheduledSender.cancel(getApplicationContext(), id); finish(); });
+        Look.ground(cancel, R.drawable.button_plain);
+        cancel.setTextColor(Look.BAD);
+        box.addView(cancel, Look.wide(0));
+        android.widget.ScrollView all = new android.widget.ScrollView(this); // large text on a small phone
+        all.addView(box);
+        setContentView(all);
     }
 
     @Override protected void onResume() {

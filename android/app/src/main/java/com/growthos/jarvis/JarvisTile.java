@@ -52,7 +52,7 @@ public final class JarvisTile extends TileService {
         boolean on = QuickTile.active(WakeWordService.running, WakeWordService.isEnabled(this));
         t.setState(on ? Tile.STATE_ACTIVE : Tile.STATE_INACTIVE);
         t.setLabel(QuickTile.LABEL);
-        t.setIcon(Icon.createWithResource(this, android.R.drawable.ic_btn_speak_now));
+        t.setIcon(Icon.createWithResource(this, R.drawable.ic_jarvis));
         if (Build.VERSION.SDK_INT >= 29) t.setSubtitle(QuickTile.SUBTITLE);
         if (Build.VERSION.SDK_INT >= 30) t.setStateDescription(QuickTile.state(on));
         t.setContentDescription(QuickTile.LABEL + ", " + QuickTile.SUBTITLE);

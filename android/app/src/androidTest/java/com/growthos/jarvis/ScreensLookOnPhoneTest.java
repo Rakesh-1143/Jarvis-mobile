@@ -8,13 +8,17 @@ import android.app.Instrumentation;
 import android.app.UiAutomation;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.graphics.Bitmap;
+import android.graphics.Rect;
 import android.os.Bundle;
 import android.os.SystemClock;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.Button;
+import android.widget.Switch;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -30,8 +34,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Pictures of the AI key boxes and the code screen at a normal phone size, with normal, large and the largest text, kept
- * with the run (files/look, copied out by scripts/android-phone-tests.sh). The keys are made up and nothing is sent.
+ * Pictures of Jarvis setup, the AI key boxes, the code screen and the voice screens at a normal phone size, with normal, large
+ * and the largest text, kept with the run (files/look, copied out by scripts/android-phone-tests.sh). The keys are made up,
+ * nothing is recorded and nothing is sent.
  */
 @RunWith(AndroidJUnit4.class)
 public class ScreensLookOnPhoneTest {
@@ -157,6 +162,70 @@ public class ScreensLookOnPhoneTest {
         SystemClock.sleep(2000);
         setupBoxes();
         codeScreen();
+        for (String group : new String[]{"basics", "voice", "always"}) {
+            Activity a = setup(group);
+            shot("30-setup-" + group);
+            close(a);
+        }
+        screen("31-train-my-voice", VoiceTrainingActivity.class);
+        screen("32-voice-id", OwnerVoiceActivity.class);
+        screen("33-record-my-voice", VoiceRecordActivity.class);
+    }
+
+    private void screen(String name, Class<? extends Activity> which) throws Exception {
+        Activity a = in.startActivitySync(new Intent(ctx, which).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        shot(name);
+        close(a);
+    }
+
+    /** The switches of Jarvis setup turn with a tap, and with a push of the knob. */
+    @Test public void switchesTurnByTapAndByPush() {
+        SharedPreferences p = WakeWordService.prefs(ctx);
+        boolean was = p.getBoolean(WakeWordService.KEY_GREET, true);
+        Activity a = setup("basics");
+        try {
+            in.runOnMainSync(() -> greeting(a).performClick());
+            assertTrue("a tap turns it", soon(() -> p.getBoolean(WakeWordService.KEY_GREET, true) == !was));
+            in.waitForIdleSync();
+            push(a, was);
+            assertTrue("a push turns it back", soon(() -> p.getBoolean(WakeWordService.KEY_GREET, true) == was));
+        } finally {
+            p.edit().putBoolean(WakeWordService.KEY_GREET, was).apply();
+            close(a);
+        }
+    }
+
+    private static Switch greeting(Activity a) { return switchOf(a.getWindow().getDecorView(), "\"Hello Boss!\""); }
+
+    private static Switch switchOf(View v, String name) {
+        if (v instanceof Switch && ((Switch) v).getText().toString().startsWith(name)) return (Switch) v;
+        if (v instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) {
+            Switch s = switchOf(((ViewGroup) v).getChildAt(i), name);
+            if (s != null) return s;
+        }
+        return null;
+    }
+
+    /** A finger takes the knob to the other side. */
+    private static void push(Activity a, boolean on) {
+        Rect knob = new Rect();
+        in.runOnMainSync(() -> { Switch s = greeting(a); s.requestRectangleOnScreen(new Rect(0, 0, s.getWidth(), s.getHeight()), true); });
+        SystemClock.sleep(900);
+        in.runOnMainSync(() -> {
+            Switch s = greeting(a);
+            int[] at = new int[2];
+            s.getLocationOnScreen(at);
+            knob.set(s.getThumbDrawable().getBounds());
+            knob.offset(at[0], at[1]);
+        });
+        long t = SystemClock.uptimeMillis();
+        for (int i = 0; i <= 10; i++) {
+            float x = knob.centerX() + (on ? 1 : -1) * knob.width() * Math.min(1f, i / 8f);
+            MotionEvent e = MotionEvent.obtain(t, SystemClock.uptimeMillis(), i == 0 ? MotionEvent.ACTION_DOWN : i == 10 ? MotionEvent.ACTION_UP : MotionEvent.ACTION_MOVE, x, knob.centerY(), 0);
+            in.sendPointerSync(e);
+            e.recycle();
+            SystemClock.sleep(30);
+        }
     }
 
     private void setupBoxes() throws Exception {

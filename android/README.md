@@ -119,7 +119,7 @@ Say "agent ..." or a job with several steps ("open amazon, search shoes and open
 
 - **Waits for the screen, not the clock:** each step goes on as soon as the screen stops changing (never slower than the old fixed pause).
 - **Opens the app mid-sentence:** "open youtube and ..." opens YouTube while you're still speaking. It only opens the app; nothing is tapped early.
-- **Sees icons:** when buttons have no words, a small screenshot goes with the step, each element's number drawn on it. Screens fully described by text go without one (faster). Turn screenshots off in setup with "Don't send screenshots".
+- **Sees icons:** when buttons have no words, a small screenshot goes with the step, each element's number drawn on it. Screens fully described by text go without one (faster). Turn screenshots off in setup with the switch "Jarvis sees the screen".
 - **Checks each tap:** the button must still be where it was, saying the same, right before the tap (also after you say yes); a tap that changed nothing makes Jarvis try another way. A tap on a screenshot spot snaps to the button there.
 - **Asks between equals:** two "Like" buttons? Jarvis asks "the first one or the second one?".
 - **Points things out:** the AI can draw a labelled box over an element to show you, without tapping.

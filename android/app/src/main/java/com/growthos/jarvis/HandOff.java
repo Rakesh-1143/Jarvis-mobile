@@ -12,7 +12,7 @@ import java.util.regex.Pattern;
 
 /**
  * Handing one step to the owner, like Skyfall's hand_to_user: a password, an OTP, a PIN, a captcha or a sign-in, which
- * Jarvis never types. Jarvis says what to do and the job waits, up to WAIT_MS. It goes on when the owner taps the green
+ * Jarvis never types. Jarvis says what to do and the job waits, up to WAIT_MS. It goes on when the owner taps the silver
  * Continue button or says "Hey Jarvis, done" (or "carry on"); "Hey Jarvis, stop", the ✕ or two Volume Down presses end it.
  * Jarvis never reads what the owner typed: after Continue it only looks at the screen again.
  */
@@ -58,34 +58,24 @@ final class HandOff {
             hide();
             WhatsAppSender s = WhatsAppSender.service();
             if (s == null) return;
-            float dp = s.getResources().getDisplayMetrics().density;
             android.widget.LinearLayout row = new android.widget.LinearLayout(s);
-            row.addView(button(s, "▶ Continue KALKI", 0xE62E7D32, dp, () -> { hide(); go.run(); }));
-            row.addView(button(s, "✕", 0xE6616161, dp, () -> { hide(); cancel.run(); }));
+            row.addView(button(s, "▶ Continue KALKI", true, () -> { hide(); go.run(); }));
+            row.addView(button(s, "✕", false, () -> { hide(); cancel.run(); }));
             WindowManager.LayoutParams lp = ScreenAgent.overlayParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT, 0);
             lp.gravity = Gravity.START | Gravity.CENTER_VERTICAL;
-            lp.x = (int) (4 * dp);
+            lp.x = Look.dp(s, 6);
             try { ScreenAgent.wm(s).addView(row, lp); pill = row; } catch (Exception ex) { ErrorLog.ignored("HandOff.show", ex); }
             main().postDelayed(expire, WAIT_MS);
         });
     }
 
-    private static TextView button(WhatsAppSender s, String label, int color, float dp, Runnable tap) {
-        TextView t = new TextView(s);
-        t.setText(label);
-        t.setTextColor(0xFFFFFFFF);
-        t.setTextSize(14);
-        t.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        t.setPadding((int) (12 * dp), (int) (9 * dp), (int) (12 * dp), (int) (9 * dp));
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(color);
-        bg.setCornerRadius(20 * dp);
-        t.setBackground(bg);
+    private static TextView button(WhatsAppSender s, String label, boolean main, Runnable tap) {
+        TextView t = Look.floatingButton(s, label, main ? new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xffffffff, 0xffcfcfd6}) : Look.floating(s, 22), main ? Look.INK : Look.TEXT);
         t.setContentDescription(label.replace("▶ ", "").replace("✕", "Stop"));
         t.setOnClickListener(v -> tap.run());
         android.widget.LinearLayout.LayoutParams lp = new android.widget.LinearLayout.LayoutParams(android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
                 android.widget.LinearLayout.LayoutParams.WRAP_CONTENT);
-        lp.rightMargin = (int) (6 * dp);
+        lp.rightMargin = Look.dp(s, 6);
         t.setLayoutParams(lp);
         return t;
     }

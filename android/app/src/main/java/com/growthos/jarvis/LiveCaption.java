@@ -2,7 +2,9 @@ package com.growthos.jarvis;
 
 import android.content.Context;
 import android.content.res.Configuration;
-import android.graphics.drawable.GradientDrawable;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Path;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -10,6 +12,7 @@ import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.style.ForegroundColorSpan;
 import android.text.style.LeadingMarginSpan;
+import android.text.style.ReplacementSpan;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
@@ -30,7 +33,6 @@ final class LiveCaption implements VoiceBus.Listener {
     private static final int LOOK_MS = 2000;
     /** A screenshot is made within this time: nothing is drawn meanwhile. */
     private static final int SHOT_MS = 1200, GONE_MS = 60;
-    private static final int WHITE = 0xFFFFFFFF, PALE = 0xFF9AA4B2, BLUE = 0xFF5B9DFF, AMBER = 0xFFFFC107, GREEN = 0xFF2ED573;
 
     private static final LiveCaption ONE = new LiveCaption();
 
@@ -131,16 +133,17 @@ final class LiveCaption implements VoiceBus.Listener {
     private CharSequence words() {
         String line = now.line();
         CaptionWords.Who who = now.who();
-        int dot = who == CaptionWords.Who.JARVIS ? GREEN : who == CaptionWords.Who.THINKING ? AMBER : BLUE;
-        SpannableStringBuilder b = new SpannableStringBuilder("●  ").append(line);
-        color(b, 0, 1, dot);
-        // The lines start under the words, not under the dot.
+        // Red while the microphone is open, silver while Jarvis speaks.
+        int blade = who == CaptionWords.Who.JARVIS ? 0xffffffff : who == CaptionWords.Who.THINKING ? Look.AMBER : Look.EMBER;
+        SpannableStringBuilder b = new SpannableStringBuilder("|  ").append(line);
+        b.setSpan(new Blade(blade), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        // The lines start under the words, not under the blade.
         int in = (int) text.getPaint().measureText(b, 0, b.length() - line.length()), second = b.toString().indexOf('\n') + 1;
         b.setSpan(new LeadingMarginSpan.Standard(0, in), 0, second == 0 ? b.length() : second, Spanned.SPAN_INCLUSIVE_INCLUSIVE);
         if (second > 0) b.setSpan(new LeadingMarginSpan.Standard(in), second, b.length(), Spanned.SPAN_INCLUSIVE_INCLUSIVE);
         int from = b.length() - line.length();
-        if (who == CaptionWords.Who.THINKING) color(b, b.length() - CaptionWords.THINKING.length(), b.length(), AMBER);
-        else color(b, from + now.saidOfLine(), b.length(), PALE);
+        if (who == CaptionWords.Who.THINKING) color(b, b.length() - CaptionWords.THINKING.length(), b.length(), Look.AMBER);
+        else color(b, from + now.saidOfLine(), b.length(), Look.MUTED);
         return b;
     }
 
@@ -148,19 +151,36 @@ final class LiveCaption implements VoiceBus.Listener {
         if (from < to) b.setSpan(new ForegroundColorSpan(color), from, to, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
     }
 
+    /** A blade of the logo's K before the first word: whose turn it is. */
+    private static final class Blade extends ReplacementSpan {
+        private final int color;
+
+        Blade(int color) { this.color = color; }
+
+        @Override public int getSize(Paint p, CharSequence t, int from, int to, Paint.FontMetricsInt m) { return Math.round(p.getTextSize() * .28f); }
+
+        @Override public void draw(Canvas c, CharSequence t, int from, int to, float x, int top, int y, int bottom, Paint p) {
+            float w = p.getTextSize() * .26f, rise = w * .4f, high = y - p.getTextSize() * .74f, low = y + p.getTextSize() * .06f;
+            Path b = new Path();
+            b.moveTo(x, high + rise);
+            b.lineTo(x + w, high);
+            b.lineTo(x + w, low - rise);
+            b.lineTo(x, low);
+            b.close();
+            int was = p.getColor();
+            p.setColor(color);
+            c.drawPath(b, p);
+            p.setColor(was);
+        }
+    }
+
     private boolean add(WhatsAppSender s) {
         android.util.DisplayMetrics m = s.getResources().getDisplayMetrics();
         float dp = m.density;
-        TextView t = new TextView(s);
-        t.setTextColor(WHITE);
-        t.setTextSize(16);
+        TextView t = Look.text(s, "", 17, Look.TEXT);
         t.setMaxLines(6);
-        t.setPadding((int) (16 * dp), (int) (11 * dp), (int) (18 * dp), (int) (12 * dp));
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(0xF50E1420);
-        bg.setCornerRadius(22 * dp);
-        bg.setStroke((int) Math.max(1, dp), 0x33FFFFFF);
-        t.setBackground(bg);
+        t.setPadding((int) (18 * dp), (int) (12 * dp), (int) (20 * dp), (int) (13 * dp));
+        t.setBackground(Look.floating(s, 24));
         FrameLayout f = new FrameLayout(s);
         f.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS); // it only repeats what is heard; screen jobs must not read it
         f.addView(t, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL));

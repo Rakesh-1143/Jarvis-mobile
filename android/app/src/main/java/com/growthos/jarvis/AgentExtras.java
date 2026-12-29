@@ -62,7 +62,7 @@ final class AgentExtras {
             {Kind.PRIVACY, "^(?:what are )?(?:your |my |the )?(?:agent |screen job |screen )?privacy settings$|^which apps (?:are (?:excluded|blocked|private)|can't you use)(?: in screen jobs)?$|^is private mode on$"},
             {Kind.SENT, "^what (?:do|does|will) (?:you|jarvis|kalki|the agent) (?:send|share|upload)(?: to (?:the )?(?:ai|gemini|claude|cloud|internet|server))?$"
                     + "|^what leaves (?:my|the) phone$|^(?:is|are) (?:my )?(?:screen|screenshots) (?:saved|stored|sent|kept)(?: anywhere)?$"},
-            {Kind.CLEAR_INK, "^(?:clear|remove|erase|hide) (?:the )?(?:ink|drawing|drawings|highlight|marks|green box)(?: on (?:the )?screen)?$"},
+            {Kind.CLEAR_INK, "^(?:clear|remove|erase|hide) (?:the )?(?:ink|drawing|drawings|highlight|marks|(?:green|yellow|red) box)(?: on (?:the )?screen)?$"},
     };
     private static final Pattern[] PATTERNS = new Pattern[RULES.length];
     static { for (int i = 0; i < RULES.length; i++) PATTERNS[i] = Pattern.compile((String) RULES[i][1]); }

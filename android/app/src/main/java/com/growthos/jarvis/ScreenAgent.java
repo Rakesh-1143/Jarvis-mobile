@@ -856,28 +856,18 @@ final class ScreenAgent implements VoiceBus.Handler {
         WhatsAppSender s = WhatsAppSender.service();
         if (s == null) return;
         JobNotice.show(s, j.goal); // Stop in the notification shade too
-        float dp = s.getResources().getDisplayMetrics().density;
-        TextView t = new TextView(s);
-        t.setText("■ Stop KALKI");
-        t.setTextColor(0xFFFFFFFF);
-        t.setTextSize(13);
-        t.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        t.setPadding((int) (12 * dp), (int) (8 * dp), (int) (12 * dp), (int) (8 * dp));
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(0xE6D32F2F);
-        bg.setCornerRadius(20 * dp);
-        t.setBackground(bg);
+        TextView t = Look.floatingButton(s, "■ Stop KALKI", new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xffe5301d, Look.EMBER_DEEP}), 0xffffffff);
         t.setContentDescription("Stop KALKI");
         t.setOnClickListener(v -> stop(j));
         WindowManager.LayoutParams lp = overlayParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT, 0);
         lp.gravity = Gravity.START | Gravity.CENTER_VERTICAL;
-        lp.x = (int) (4 * dp);
+        lp.x = Look.dp(s, 6);
         try { wm(s).addView(t, lp); pill = t; } catch (Exception ex) { ErrorLog.ignored("ScreenAgent.showPill", ex); }
     }
 
     /** Puts the current step on the Stop button, so the owner can watch what Jarvis is doing. */
     private static void caption(String what) {
-        main.post(() -> { View v = pill; if (v instanceof TextView) ((TextView) v).setText("■ Stop KALKI\n" + what); });
+        main.post(() -> { View v = pill; if (v instanceof TextView) ((TextView) v).setText(Look.small("■ Stop KALKI", what)); });
     }
 
     private static void hidePill() {

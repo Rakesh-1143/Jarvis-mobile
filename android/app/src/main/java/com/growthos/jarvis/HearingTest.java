@@ -4,7 +4,6 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
-import android.graphics.Typeface;
 import android.text.InputType;
 import android.util.Log;
 import android.view.View;
@@ -31,7 +30,6 @@ import java.util.Locale;
  */
 final class HearingTest {
     static final String EXTRA = "hearing_test", EXTRA_NOISE = "hearing_noise", TAG = "JarvisHearing", KEY_LAST = "hearing_last";
-    private static final int TEXT = 0xffe6f7ff, MUTED = 0xff8aa4b4, GOOD = 0xff4ade80, BAD = 0xfffbbf24, BG = 0xff02070d;
     private static volatile boolean busy;
 
     private final Activity a;
@@ -60,36 +58,31 @@ final class HearingTest {
 
     void show() {
         ScrollView scroll = new ScrollView(a);
-        LinearLayout box = new LinearLayout(a);
-        box.setOrientation(LinearLayout.VERTICAL);
-        int p = dp(16);
-        box.setPadding(p, p, p, p);
-        box.setBackgroundColor(BG);
+        LinearLayout box = Look.column(a);
+        box.setPadding(dp(24), dp(8), dp(24), dp(8));
         scroll.addView(box);
         box.addView(text("Record each command once in your normal voice, then run the test. Jarvis plays them to the speech engine and counts what it understood. "
-                + "Recordings stay on this phone in Jarvis's private storage and are never uploaded. Nothing is run: no call, alarm or message.", 13, MUTED));
-        box.addView(text("Commands (one per line, edit and save)", 15, TEXT));
+                + "Recordings stay on this phone in Jarvis's private storage and are never uploaded. Nothing is run: no call, alarm or message.", 14, Look.MUTED));
+        box.addView(text("Commands (one per line, edit and save)", 15, Look.TEXT));
         listBox = new EditText(a);
         listBox.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
-        listBox.setTextColor(TEXT);
         listBox.setText(String.join("\n", HearingRecorder.commands(a)));
         box.addView(listBox);
         box.addView(button("Save list", v -> saveList()));
-        lineBox = new LinearLayout(a);
-        lineBox.setOrientation(LinearLayout.VERTICAL);
+        lineBox = Look.column(a);
         box.addView(lineBox);
-        status = text("", 14, TEXT);
-        box.addView(button("Run the test", v -> run(false, false)));
+        status = text("", 14, Look.TEXT);
+        box.addView(Look.main(button("Run the test", v -> run(false, false))));
         noiseBox = new CheckBox(a);
         noiseBox.setText("Add background noise to the computer voice");
-        noiseBox.setTextColor(MUTED);
+        noiseBox.setTextColor(Look.MUTED);
         box.addView(button("Run with a computer voice (synthetic)", v -> run(true, noiseBox.isChecked())));
         box.addView(noiseBox);
         box.addView(button("Delete my recordings", v -> new AlertDialog.Builder(a).setMessage("Delete all your hearing test recordings from this phone?")
                 .setPositiveButton("Delete", (d, w) -> { int n = HearingRecorder.deleteAll(a); status.setText(n + " recording(s) deleted."); lines(); })
                 .setNegativeButton("Cancel", null).show()));
         box.addView(status);
-        results = text(last(a) == null ? "" : "Last result:\n" + last(a), 13, TEXT);
+        results = text(last(a) == null ? "" : "Last result:\n" + last(a), 13, Look.TEXT);
         results.setTextIsSelectable(true);
         box.addView(results);
         lines();
@@ -113,8 +106,9 @@ final class HearingTest {
         for (int i = 0; i < l.size(); i++) {
             final int idx = i;
             LinearLayout row = new LinearLayout(a);
-            row.setOrientation(LinearLayout.HORIZONTAL);
-            TextView t = text((i + 1) + ". " + l.get(i) + (HearingRecorder.has(a, i) ? "  ✓ recorded" : "  · not recorded"), 13, HearingRecorder.has(a, i) ? GOOD : MUTED);
+            row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            TextView t = text("", 14, Look.TEXT);
+            t.setText(Look.twoLines(a, (i + 1) + ". " + l.get(i), HearingRecorder.has(a, i) ? "✓ Recorded" : "Not recorded"));
             row.addView(t, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
             row.addView(button("Record", v -> record(idx, l.get(idx))));
             lineBox.addView(row);
@@ -226,22 +220,12 @@ final class HearingTest {
     private void ui(Runnable r) { a.runOnUiThread(() -> { if (status != null) r.run(); }); }
 
     private TextView text(String s, int sp, int color) {
-        TextView t = new TextView(a);
-        t.setText(s);
-        t.setTextSize(sp);
-        t.setTextColor(color);
-        t.setPadding(0, dp(4), 0, dp(4));
-        if (sp >= 15) t.setTypeface(Typeface.DEFAULT_BOLD);
+        TextView t = sp >= 15 ? Look.strong(a, s, sp, color) : Look.text(a, s, sp, color);
+        t.setPadding(0, dp(sp >= 15 ? 14 : 4), 0, dp(sp >= 15 ? 6 : 4));
         return t;
     }
 
-    private Button button(String label, View.OnClickListener l) {
-        Button b = new Button(a);
-        b.setText(label);
-        b.setAllCaps(false);
-        b.setOnClickListener(l);
-        return b;
-    }
+    private Button button(String label, View.OnClickListener l) { return Look.button(a, label, l); }
 
     private int dp(int v) { return Math.round(v * a.getResources().getDisplayMetrics().density); }
 }

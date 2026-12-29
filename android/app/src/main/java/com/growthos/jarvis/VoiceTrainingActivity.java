@@ -3,13 +3,10 @@ package com.growthos.jarvis;
 import android.Manifest;
 import android.app.Activity;
 import android.content.pm.PackageManager;
-import android.graphics.Typeface;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.InputType;
-import android.view.Gravity;
-import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -24,38 +21,26 @@ import java.io.InputStream;
 public final class VoiceTrainingActivity extends Activity {
     private static final int SAMPLES = 6;
     private static final String SENTENCE = "Today I will check the weather, open my messages, and call my brother in the evening.";
-    private static final int TEXT = 0xffe6f7ff, MUTED = 0xff8aa4b4, ACCENT = 0xff00e5ff, GOOD = 0xff4ade80, BG = 0xff02070d;
 
     private final Handler ui = new Handler(Looper.getMainLooper());
-    private TextView step, big, info;
+    private VoiceStage stage;
     private EditText phraseInput;
-    private Button startButton;
     private volatile boolean cancelled;
     private boolean wasListening;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
-        LinearLayout l = new LinearLayout(this);
-        l.setOrientation(LinearLayout.VERTICAL);
-        l.setBackgroundColor(BG);
-        int p = dp(20);
-        l.setPadding(p, p, p, p);
-        TextView title = text("Train my voice", 24, TEXT); title.setTypeface(Typeface.DEFAULT_BOLD); l.addView(title);
-        l.addView(text("You will say your wake phrase " + SAMPLES + " times, then read one sentence. It takes about 1 minute. "
-                + "Recordings are not saved; only numbers that describe your voice stay on this phone.", 14, MUTED));
-        l.addView(text("Wake phrase", 13, MUTED));
         phraseInput = new EditText(this);
         phraseInput.setText(WakeWordService.prefs(this).getString(WakeWordService.KEY_PHRASE, "Hey Jarvis"));
-        phraseInput.setTextColor(TEXT);
         phraseInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
-        l.addView(phraseInput);
-        step = text("", 15, ACCENT); step.setPadding(0, dp(16), 0, 0); l.addView(step);
-        big = text("", 28, TEXT); big.setGravity(Gravity.CENTER); big.setTypeface(Typeface.DEFAULT_BOLD); big.setPadding(0, dp(24), 0, dp(24)); l.addView(big);
-        info = text("Use a quiet place. Hold the phone as you normally do.", 14, MUTED); l.addView(info);
-        startButton = new Button(this); startButton.setText("Start"); startButton.setAllCaps(false);
-        startButton.setOnClickListener(v -> start());
-        l.addView(startButton);
-        setContentView(l);
+        LinearLayout phrase = Look.column(this);
+        TextView name = Look.strong(this, "Wake phrase", 14, Look.MUTED);
+        name.setPadding(Look.dp(this, 4), 0, 0, Look.dp(this, 6));
+        phrase.addView(name);
+        phrase.addView(phraseInput, Look.wide(0));
+        stage = new VoiceStage(this, "Train my voice", "You will say your wake phrase " + SAMPLES + " times, then read one sentence. It takes about 1 minute. "
+                + "Recordings are not saved; only numbers that describe your voice stay on this phone.", phrase,
+                "Ready when you are", "Use a quiet place. Hold the phone as you normally do.", SAMPLES, this::start);
     }
 
     private void start() {
@@ -63,8 +48,9 @@ public final class VoiceTrainingActivity extends Activity {
         String phrase = phraseInput.getText().toString().trim();
         if (phrase.isEmpty()) phrase = "Hey Jarvis";
         final String wake = phrase;
-        startButton.setEnabled(false);
+        stage.start.setEnabled(false);
         phraseInput.setEnabled(false);
+        stage.learned(0);
         cancelled = false;
         // Free the microphone: pause the always-on listener while training.
         wasListening = WakeWordService.running;
@@ -80,7 +66,7 @@ public final class VoiceTrainingActivity extends Activity {
             while (i <= SAMPLES && !cancelled) {
                 show("Sample " + i + " of " + SAMPLES, "Get ready…", "");
                 short[] audio = record(3500, "Say: \"" + phrase + "\"");
-                if (trainer.addWakeSample(audio)) { i++; tries = 0; }
+                if (trainer.addWakeSample(audio)) { final int said = i++; ui.post(() -> stage.learned(said)); tries = 0; }
                 else if (++tries >= 3) { fail("I couldn't hear you. Check the microphone and try again."); return; }
                 else show("Sample " + i + " of " + SAMPLES, "Again, a bit louder", "I didn't hear the phrase.");
                 Thread.sleep(400);
@@ -96,10 +82,8 @@ public final class VoiceTrainingActivity extends Activity {
             m.save(TemplateMatcher.file(this));
             WakeWordService.prefs(this).edit().putString(WakeWordService.KEY_PHRASE, phrase).putLong(WakeWordService.KEY_TRAINED_AT, System.currentTimeMillis()).apply();
             ui.post(() -> {
-                step.setText("Done");
-                big.setText("Learned \"" + phrase + "\"");
-                big.setTextColor(GOOD);
-                info.setText("Jarvis will now wake when you say it. If it misses you or wakes by mistake, use Change sensitivity in Jarvis setup under Hey Jarvis and your voice, or train again.");
+                stage.show("Done", "Learned \"" + phrase + "\"", "Jarvis will now wake when you say it. If it misses you or wakes by mistake, change Sensitivity in Jarvis setup under Hey Jarvis and your voice, or train again.");
+                stage.big.setTextColor(Look.GREEN);
                 finishTraining();
             });
         } catch (Throwable t) {
@@ -107,18 +91,17 @@ public final class VoiceTrainingActivity extends Activity {
         }
     }
 
-    /** Records {@code ms} of audio; after {@code promptAfterMs} shows the prompt. Audio stays in memory. */
-    /** Records, showing {@code prompt} (or nothing) once the microphone is really on. */
+    /** Records {@code ms} of audio, which stays in memory; shows {@code prompt} (or nothing new) once the microphone is really on. */
     private short[] record(int ms, String prompt) {
-        short[] audio = VoiceSample.record(ms, 600, prompt == null ? null : () -> ui.post(() -> { big.setText(prompt); big.setTextColor(GOOD); }), () -> cancelled);
-        ui.post(() -> big.setTextColor(TEXT));
+        short[] audio = VoiceSample.record(ms, 600, () -> ui.post(() -> stage.listening(prompt)), () -> cancelled, stage::loud);
+        ui.post(stage::quiet);
         return audio;
     }
 
-    private void show(String s, String b, String i) { ui.post(() -> { step.setText(s); big.setText(b); info.setText(i); }); }
+    private void show(String s, String b, String i) { ui.post(() -> stage.show(s, b, i)); }
 
     private void fail(String why) {
-        ui.post(() -> { step.setText("Not finished"); big.setText(""); info.setText(why); startButton.setText("Try again"); startButton.setEnabled(true); phraseInput.setEnabled(true); finishTraining(); });
+        ui.post(() -> { stage.quiet(); stage.show("Not finished", "", why); stage.start.setText("Try again"); stage.start.setEnabled(true); phraseInput.setEnabled(true); finishTraining(); });
     }
 
     private void finishTraining() {
@@ -140,7 +123,4 @@ public final class VoiceTrainingActivity extends Activity {
         }
     }
 
-    private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
-
-    private TextView text(String s, int sp, int color) { TextView t = new TextView(this); t.setText(s); t.setTextSize(sp); t.setTextColor(color); return t; }
 }

@@ -10,7 +10,6 @@ import android.content.ComponentName;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
-import android.graphics.Typeface;
 import android.net.ConnectivityManager;
 import android.net.NetworkCapabilities;
 import android.net.Uri;
@@ -21,9 +20,7 @@ import android.provider.Settings;
 import android.service.voice.VoiceInteractionService;
 import android.speech.SpeechRecognizer;
 import android.speech.tts.TextToSpeech;
-import android.view.Gravity;
 import android.view.View;
-import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -42,15 +39,12 @@ public final class AssistantSetupActivity extends Activity {
     private static final String SETUP_PREFS = "jarvis_setup";
     /** A section key (SetupHealth.SEC_*) to open and scroll to, from "open Jarvis setup AI key" or the setup check. */
     static final String EXTRA_SECTION = "section";
-    private static final int TEXT = 0xffe6f7ff, MUTED = 0xff8aa4b4, GOOD = 0xff4ade80, BAD = 0xfffbbf24, BG = 0xff02070d, CARD = 0xff0b1722;
 
     private LinearLayout list;
-    private ScrollView scroll;
-    /** The section asked for by voice: opened, and scrolled to once after it is drawn. */
-    private String focus;
-    /** Where rows, notes and buttons go: the open group, or the screen itself above the groups. */
-    private LinearLayout target;
+    /** What the list shows, and the report behind "Copy report". */
+    private SetupList rows;
     private TextView liveView;
+    private WaveView liveWave;
     private String liveText;
     private final android.os.Handler ui = new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable liveTick = this::updateLive, refresh = this::render;
@@ -61,25 +55,24 @@ public final class AssistantSetupActivity extends Activity {
     };
     private TextToSpeech tts;
     private String ttsStatus = "Checking…";
-    private final StringBuilder report = new StringBuilder();
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
-        focus = getIntent().getStringExtra(EXTRA_SECTION);
-        scroll = new ScrollView(this);
-        scroll.setBackgroundColor(BG);
-        list = new LinearLayout(this);
-        list.setOrientation(LinearLayout.VERTICAL);
-        int p = dp(16);
-        list.setPadding(p, p, p, p);
+        ScrollView scroll = new ScrollView(this);
+        list = Look.column(this);
+        list.setPadding(dp(16), dp(4), dp(16), dp(24));
         scroll.addView(list);
-        setContentView(scroll);
+        rows = new SetupList(this, scroll, list, getSharedPreferences(SETUP_PREFS, MODE_PRIVATE));
+        rows.focus = getIntent().getStringExtra(EXTRA_SECTION);
+        LinearLayout page = Look.page(this, "Jarvis setup");
+        page.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        setContentView(page);
         try { tts = new TextToSpeech(this, status -> runOnUiThread(() -> { ttsStatus = describeTts(status); render(); })); }
         catch (Exception e) { ttsStatus = "Not available"; }
         HearingTest.fromIntent(this, getIntent()); // --es hearing_test run|synthetic (scripts/hearing-test.sh)
     }
 
-    @Override protected void onNewIntent(Intent intent) { super.onNewIntent(intent); setIntent(intent); focus = intent.getStringExtra(EXTRA_SECTION); HearingTest.fromIntent(this, intent); }
+    @Override protected void onNewIntent(Intent intent) { super.onNewIntent(intent); setIntent(intent); rows.focus = intent.getStringExtra(EXTRA_SECTION); HearingTest.fromIntent(this, intent); }
 
     @Override protected void onResume() { super.onResume(); ExactAlarms.recheck(this); render(); VoiceBus.addListener(turns); } // back from the alarms page: on time now
 
@@ -89,34 +82,21 @@ public final class AssistantSetupActivity extends Activity {
     private void render() {
         try { renderChecks(); }
         catch (Throwable t) {
-            target = list;
+            rows.outside();
             note("Error while checking: " + t);
-            report.append("\nERROR: ").append(t).append('\n');
+            rows.report.append("\nERROR: ").append(t).append('\n');
             button("Copy report", v -> copyReport());
         }
     }
 
     /**
      * One place to see what is missing: AI key, permissions, battery, accessibility and listening,
-     * then numbered steps, each with what to tap on the Android page and a button that opens it.
+     * then the steps left, the first with what to tap on the Android page and a button that opens it.
      */
     private void healthCheck() {
         java.util.List<Readiness.Item> ready = Readiness.check(this);
-        java.util.List<Readiness.Item> steps = SetupHealth.steps(ready);
-        section("Health check");
-        row("Setup", SetupHealth.headline(ready), steps.isEmpty());
-        for (SetupHealth.Group g : SetupHealth.groups(ready)) row(g.name, g.line(), g.ready());
-        if (!steps.isEmpty()) {
-            section("What to do next");
-            note("Do these in order. Each button opens the right Android page. Come back here afterwards and this list updates by itself. You can also say \"what do you still need\".");
-            for (int i = 0; i < steps.size(); i++) {
-                final Readiness.Item s = steps.get(i);
-                row(SetupHealth.stepTitle(i, steps.size(), s), Character.toUpperCase(s.why.charAt(0)) + s.why.substring(1), Boolean.FALSE);
-                note(SetupHealth.howTo(s.key));
-                button(SetupHealth.buttonLabel(s.key), v -> fixStep(s.key));
-            }
-        }
-        note("Below: your AI service and key first, then the rest in groups, most used first. Tap a heading to open or close it.");
+        rows.health(ready);
+        rows.steps(SetupHealth.steps(ready), this::fixStep);
     }
 
     /** Like fixItem, but when Android has stopped showing a permission dialog, opens the app's settings page instead of doing nothing. */
@@ -137,12 +117,7 @@ public final class AssistantSetupActivity extends Activity {
     }
 
     private void renderChecks() {
-        list.removeAllViews();
-        target = list;
-        report.setLength(0);
-        title("Jarvis setup");
-        note("Status of this phone. Nothing here listens to the microphone or changes settings by itself.");
-
+        rows.begin("Jarvis setup");
         healthCheck();
 
         boolean isDefault = JarvisVoiceInteractionService.isDefaultAssistant(this);
@@ -158,10 +133,12 @@ public final class AssistantSetupActivity extends Activity {
         boolean sender = WhatsAppSender.isOn(this);
 
         // ---------- 1. AI service and key ----------
+        rows.icon = R.drawable.ic_key;
         group("ai", "AI service and key", true);
         aiSection();
 
         // ---------- 2. Basics to get started ----------
+        rows.icon = R.drawable.ic_basics;
         group("basics", "Basics to get started", true);
         section("Must have");
         boolean mic = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
@@ -170,13 +147,12 @@ public final class AssistantSetupActivity extends Activity {
         boolean contacts = Contacts.allowed(this);
         row("Contacts permission (for \"send message to …\")", contacts ? "Allowed · names are read on the phone only" : "Not allowed", contacts);
         if (!contacts) button("Allow contacts", v -> requestPermissions(new String[]{Manifest.permission.READ_CONTACTS}, CONTACTS_REQUEST));
-        row("Jarvis control (accessibility)", sender ? "On · tap, type, scroll in apps; never money apps or password boxes; turns itself off when you open a UPI or bank app; WhatsApp sends only after you say yes" : "Off · no tapping, typing or scrolling by voice", sender);
-        button(sender ? "Turn off Jarvis control" : "Turn on Jarvis control", v -> {
+        toggle("Jarvis control", sender ? "On · tap, type, scroll in apps; never money apps or password boxes; turns itself off when you open a UPI or bank app; WhatsApp sends only after you say yes" : "Off · no tapping, typing or scrolling by voice", sender, sender, v -> {
             Toast.makeText(this, "Tap \"Jarvis control\" (it may be under Installed apps or Downloaded apps)", Toast.LENGTH_LONG).show();
             try { startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)); } catch (Exception ex) { ErrorLog.ignored("AssistantSetupActivity.button", ex); }
         });
-        row("Default digital assistant", (isDefault || roleHeld) ? "Yes, KALKI is selected" : "No", isDefault || roleHeld);
         row("Assistant service", assistantServiceDeclared() ? (readyAt > 0 ? "Registered · last started " + time(readyAt) : "Registered · not started yet") : "Missing", assistantServiceDeclared());
+        row("Default digital assistant", (isDefault || roleHeld) ? "Yes, KALKI is selected" : "No", isDefault || roleHeld);
         button("Choose KALKI as default assistant", v -> openAssistantSettings());
         note("Android shows its own page. Tap \"Digital assistant app\" (or \"Default digital assistant app\") and pick KALKI. You can change it back any time.");
         section("Nice to have");
@@ -191,8 +167,7 @@ public final class AssistantSetupActivity extends Activity {
         row("Call history (for \"missed calls\", \"call back\")", callLog ? "Allowed · read on the phone only" : "Not allowed", callLog);
         if (!callLog) button("Allow call history", v -> requestPermissions(new String[]{Manifest.permission.READ_CALL_LOG}, CONTACTS_REQUEST + 3));
         boolean notif = JarvisNotifications.isOn(this);
-        row("Read notifications aloud", notif ? "On · never reads OTPs, codes or bank messages" : "Off", notif);
-        button(notif ? "Turn off notification reading" : "Turn on notification reading", v -> {
+        toggle("Read notifications aloud", notif ? "On · never reads OTPs, codes or bank messages" : "Off · Jarvis can't read new messages to you", notif, notif, v -> {
             Toast.makeText(this, "Tap KALKI and allow notification access", Toast.LENGTH_LONG).show();
             try { startActivity(new Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)); } catch (Exception ex) { ErrorLog.ignored("AssistantSetupActivity.button", ex); }
         });
@@ -205,29 +180,27 @@ public final class AssistantSetupActivity extends Activity {
         row("Voice speed", String.format(Locale.US, "%.1fx · say \"speak faster\" or \"speak slower\"", sp.getFloat(WakeWordService.KEY_RATE, 1.0f)), null);
         row("Weather city", sp.getString(WakeWordService.KEY_CITY, "Hyderabad") + " · say \"my city is …\" to change", null);
         boolean greet = sp.getBoolean(WakeWordService.KEY_GREET, true);
-        row("\"Hello Boss!\" when you unlock", greet ? "On · skipped during calls, silent mode and music" : "Off", null);
-        button(greet ? "Turn off unlock greeting" : "Turn on unlock greeting", v -> { sp.edit().putBoolean(WakeWordService.KEY_GREET, !greet).apply(); render(); });
+        toggle("\"Hello Boss!\" when you unlock", greet ? "On · skipped during calls, silent mode and music" : "Off", greet, null, v -> { sp.edit().putBoolean(WakeWordService.KEY_GREET, !greet).apply(); render(); });
 
         // ---------- 3. Hey Jarvis and your voice ----------
+        rows.icon = R.drawable.ic_voice;
         group("voice", "Hey Jarvis and your voice", false);
         section("Hey Jarvis");
-        row("Always-on listening", on ? (WakeWordService.running ? WakeWordService.state : "On, but not running") : "Off", on ? (Boolean) WakeWordService.running : null);
-        button(on ? "Turn off Hey Jarvis" : "Turn on Hey Jarvis", v -> toggleWake());
+        toggle("Listen for \"Hey Jarvis\"", on ? (WakeWordService.running ? WakeWordService.state : "On, but not running") : "Off", on, on ? (Boolean) WakeWordService.running : null, v -> toggleWake());
         note("When on, the phone checks for \"Hey Jarvis\" on the phone itself. That audio is never saved or sent. After you say it, your command goes to Google's live speech service (with your Gemini key; see Real-time voice) or to the phone's own speech recognizer (Google app).");
         note("After a command Jarvis goes on listening, so the next one needs no \"Hey Jarvis\". That ends when you say \"stop Jarvis\", after 10 quiet minutes, and always when the screen goes dark: a locked phone needs \"Hey Jarvis\" first.");
 
         section("Only my voice");
         boolean idModel = OwnerVoice.installed(this), idSet = OwnerVoice.enrolled(this), idOn = OwnerVoice.on(this);
         SpeakerCheck.Level idLevel = OwnerVoice.level(this);
-        row("Voice ID", !idSet ? (OwnerVoice.downloading() ? "Downloading model… " + OwnerVoice.progress + "%" : "Not set up · Jarvis answers anyone who says \"Hey Jarvis\"")
+        String idSaid = !idSet ? (OwnerVoice.downloading() ? "Downloading model… " + OwnerVoice.progress + "%" : "Not set up · Jarvis answers anyone who says \"Hey Jarvis\"")
                 : !idModel ? "Model missing · set up again to download it"
-                : idOn ? "On · set up " + time(sp.getLong(OwnerVoice.KEY_AT, 0)) + " · Jarvis ignores other people's voices" : "Off · Jarvis answers anyone",
-                idSet && idModel ? (Boolean) idOn : null);
+                : idOn ? "On · set up " + time(sp.getLong(OwnerVoice.KEY_AT, 0)) + " · Jarvis ignores other people's voices" : "Off · Jarvis answers anyone";
+        if (idSet && idModel) toggle("Voice ID", idSaid, idOn, idOn ? Boolean.TRUE : null, v -> { OwnerVoice.setOn(this, !idOn); restartWake(); render(); });
+        else row("Voice ID", idSaid, null);
         button(idSet ? "Set up voice ID again" : "Set up voice ID (say 6 phrases)", v -> startActivity(new Intent(this, OwnerVoiceActivity.class)));
         if (idSet && idModel) {
-            button(idOn ? "Turn off voice ID (answer anyone)" : "Turn on voice ID", v -> { OwnerVoice.setOn(this, !idOn); restartWake(); render(); });
-            row("How strict", SpeakerCheck.label(idLevel), null);
-            button("Change how strict", v -> { OwnerVoice.setLevel(this, SpeakerCheck.next(OwnerVoice.level(this))); restartWake(); render(); });
+            rows.change("How strict", SpeakerCheck.label(idLevel), v -> { OwnerVoice.setLevel(this, SpeakerCheck.next(OwnerVoice.level(this))); restartWake(); render(); });
             button("Delete my voice ID", v -> { OwnerVoice.forget(this); OwnerVoice.removeModel(this); restartWake(); render(); });
         }
         if (idOn && !FastEars.on(this)) {
@@ -239,9 +212,8 @@ public final class AssistantSetupActivity extends Activity {
                 + "itself can't be checked (Android doesn't give its sound to apps), only the \"Hey Jarvis\" before it. "
                 + "It is good, not perfect: a close family member, a recording of your voice, or a very noisy room can fool it or make it miss you.");
         boolean noisy = OwnerVoice.noisy(this);
-        row("Noisy place mode", noisy ? "On · noise filter always on; Jarvis wakes only for a voice clearly louder than the room (speak close to the phone)"
-                : "Off · noise filter only while Jarvis talks, listens, or music plays", noisy ? Boolean.TRUE : null);
-        button(noisy ? "Turn off noisy place mode" : "Turn on noisy place mode", v -> { OwnerVoice.setNoisy(this, !noisy); restartWake(); render(); });
+        toggle("Noisy place mode", noisy ? "On · noise filter always on; Jarvis wakes only for a voice clearly louder than the room (speak close to the phone)"
+                : "Off · noise filter only while Jarvis talks, listens, or music plays", noisy, noisy ? Boolean.TRUE : null, v -> { OwnerVoice.setNoisy(this, !noisy); restartWake(); render(); });
         note("Use it in a loud room, a bus or a shop. On some phones the noise filter makes \"Hey Jarvis\" harder to catch in a quiet room, so turn it off at home if Jarvis starts missing you.");
 
         section("Train and tune the wake word");
@@ -256,8 +228,7 @@ public final class AssistantSetupActivity extends Activity {
             render();
         });
         float threshold = sp.getFloat(WakeWordService.KEY_THRESHOLD, 0.5f);
-        row("Sensitivity", threshold <= 0.36f ? "High (wakes more easily)" : threshold >= 0.64f ? "Low (fewer false wakes)" : "Normal", null);
-        button("Change sensitivity", v -> {
+        rows.change("Sensitivity", threshold <= 0.36f ? "High (wakes more easily)" : threshold >= 0.64f ? "Low (fewer false wakes)" : "Normal", v -> {
             float t = sp.getFloat(WakeWordService.KEY_THRESHOLD, 0.5f);
             float next = t <= 0.36f ? 0.65f : t >= 0.64f ? 0.5f : 0.35f;
             sp.edit().putFloat(WakeWordService.KEY_THRESHOLD, next).apply();
@@ -265,11 +236,16 @@ public final class AssistantSetupActivity extends Activity {
             render();
         });
         if (WakeWordService.running) {
-            liveView = text("", 15, TEXT);
-            liveView.setPadding(dp(12), dp(10), dp(12), dp(10));
-            liveView.setBackgroundColor(CARD);
-            target.addView(liveView);
-            note("Live check: say your wake phrase now. Mic level should jump when you talk. Built-in model above " + String.format(Locale.US, "%.2f", threshold) + ", or your voice match at 1.00, wakes Jarvis.");
+            LinearLayout.LayoutParams wave = new LinearLayout.LayoutParams(-1, dp(64));
+            wave.setMargins(dp(16), dp(16), dp(16), 0);
+            liveWave = new WaveView(this);
+            liveWave.setLayoutParams(wave);
+            liveWave.alive(true);
+            rows.add(liveWave);
+            liveView = Look.text(this, "", 14, Look.TEXT);
+            liveView.setPadding(dp(16), dp(10), dp(16), dp(6));
+            rows.add(liveView);
+            note("Live check: say your wake phrase now. The blades should jump when you talk. Built-in model above " + String.format(Locale.US, "%.2f", threshold) + ", or your voice match at 1.00, wakes Jarvis.");
             updateLive();
         } else liveView = null;
         long lastWake = sp.getLong(WakeWordService.KEY_LAST_WAKE, 0);
@@ -295,18 +271,15 @@ public final class AssistantSetupActivity extends Activity {
         String err = sp.getString(WakeWordService.KEY_ERROR, null);
         if (err != null) row("Last problem", err, Boolean.FALSE);
         boolean barge = sp.getBoolean(WakeWordService.KEY_BARGE, true);
-        row("Interrupt Jarvis", barge ? "On · say \"Hey Jarvis\" while it talks or thinks to stop it and give a new command" : "Off · wait until Jarvis finishes", null);
-        button(barge ? "Turn off interrupting" : "Turn on interrupting", v -> { sp.edit().putBoolean(WakeWordService.KEY_BARGE, !barge).apply(); restartWake(); render(); });
+        toggle("Interrupt Jarvis", barge ? "On · say \"Hey Jarvis\" while it talks or thinks to stop it and give a new command" : "Off · wait until Jarvis finishes", barge, null, v -> { sp.edit().putBoolean(WakeWordService.KEY_BARGE, !barge).apply(); restartWake(); render(); });
 
         section("Real-time voice");
         boolean liveUse = LiveEars.on(this), liveKey = !LiveEars.key(this).isEmpty();
-        row("Live listening (online)", LiveEars.status(this), liveUse ? (Boolean) LiveEars.usable(this) : null);
-        if (!liveKey) button("Add a free Gemini key", v -> KeyPaste.askGemini(this, this::render));
-        button(liveUse ? "Turn off live listening" : "Turn on live listening", v -> { LiveEars.setOn(this, !liveUse); restartWake(); render(); });
+        toggle("Live listening (online)", LiveEars.status(this), liveUse, liveUse ? (Boolean) LiveEars.usable(this) : null, v -> { LiveEars.setOn(this, !liveUse); restartWake(); render(); });
+        if (!liveKey) rows.mainButton("Add a free Gemini key", v -> KeyPaste.askGemini(this, this::render));
         note("Google's real-time speech service hears English, Hindi and Telugu and writes your words while you speak, with your own Gemini key. It gets your voice only from \"Hey Jarvis\" (and the second before it) until you stop talking, never while Jarvis waits. With a free key, Google may use what it hears to improve its products.");
         boolean talks = LiveTalk.on(this), talk = LiveTalk.usable(this);
-        row("Real-time talk (live mode)", LiveTalk.status(this), talks ? (Boolean) talk : null);
-        button(talks ? "Turn off real-time talk" : "Turn on real-time talk", v -> { LiveTalk.setOn(this, !talks); render(); });
+        toggle("Real-time talk (live mode)", LiveTalk.status(this), talks, talks ? (Boolean) talk : null, v -> { LiveTalk.setOn(this, !talks); render(); });
         note("Say \"start live mode\", then just talk, as on a phone call. Jarvis still asks before it sends or calls. While live mode is on, Google hears whoever talks near the phone and gets what you asked Jarvis to remember, and a picture of the screen when you ask about it, with your Gemini key. \"Stop live mode\" or 90 quiet seconds end it.");
         String blind = Eyes.problem(this);
         row("Jarvis's eyes (camera)", blind == null ? "Ready · point the camera at anything and talk with Jarvis about it" : blind, blind == null);
@@ -319,16 +292,17 @@ public final class AssistantSetupActivity extends Activity {
         row("Live typing", sender ? "Ready · your words appear in the text box of any app while you speak" : "Needs Jarvis control (under \"Basics to get started\")", sender);
         note("Tap a message box and say \"start typing\", then just speak. \"New line\", \"delete that\", \"undo\" and \"clear everything\" are done, not typed. \"Send it\" asks you first, \"stop typing\" ends it. It never types into password or card boxes or bank apps, and never a code or a password.");
         boolean caption = LiveCaption.on(this);
-        row("Live words on the screen", !caption ? "Off" : sender ? "On · your words, \"Thinking…\" and what Jarvis says, at the bottom of any app while you talk; never on the lock screen or over money apps" : "Needs Jarvis control (under \"Basics to get started\")", caption ? (Boolean) sender : null);
-        button(caption ? "Turn off live words" : "Turn on live words", v -> { LiveCaption.setOn(this, !caption); render(); });
+        toggle("Live words on the screen", !caption ? "Off" : sender ? "On · your words, \"Thinking…\" and what Jarvis says, at the bottom of any app while you talk; never on the lock screen or over money apps" : "Needs Jarvis control (under \"Basics to get started\")", caption, caption ? (Boolean) sender : null, v -> { LiveCaption.setOn(this, !caption); render(); });
         boolean fastReady = FastEars.installed(this);
         boolean fastUse = FastEars.on(this);
         boolean fastAlways = WakeWordService.prefs(this).getBoolean(EarsChoice.KEY_ALWAYS_FAST, false);
         String fastErr = FastEars.lastError;
-        row("Fast listening (on the phone, no internet)", FastEars.downloading() ? "Downloading… " + FastEars.progress + "%"
-                : fastReady ? (fastUse ? (fastAlways ? "On for every command · Jarvis acts about half a second after you stop" : "On · used in calls, without internet and with voice ID; Google hears the rest, as it understands Indian accents better") : "Downloaded · off (using the Google speech recognizer)")
-                : "Not downloaded · one-time download of " + (FastEars.totalBytes() / 1_000_000) + " MB (use Wi-Fi). Until then Jarvis uses the Google speech recognizer.",
-                fastReady ? (Boolean) fastUse : null);
+        String fastSaid = FastEars.downloading() ? "Downloading… " + FastEars.progress + "%"
+                : !fastReady ? "Not downloaded · one-time download of " + (FastEars.totalBytes() / 1_000_000) + " MB (use Wi-Fi). Until then Jarvis uses the Google speech recognizer."
+                : !fastUse ? "Off · downloaded; Google hears your commands"
+                : fastAlways ? "On for every command · Jarvis acts about half a second after you stop" : "On · used in calls, without internet and with voice ID; Google hears the rest, as it understands Indian accents better";
+        if (!fastReady) row("Fast listening (on the phone, no internet)", fastSaid, null);
+        else toggle("Use fast listening", fastSaid, fastUse, fastUse ? Boolean.TRUE : null, v -> { FastEars.setOn(this, !fastUse); restartWake(); render(); });
         if (fastErr != null && !fastReady && !FastEars.downloading()) row("Last download problem", fastErr, Boolean.FALSE);
         if (!fastReady && !FastEars.downloading()) button("Download fast listening (" + (FastEars.totalBytes() / 1_000_000) + " MB)", v -> {
             WakeWordService.prefs(this).edit().putBoolean(WakeWordService.KEY_AUTO_FAST, true).apply();
@@ -337,8 +311,7 @@ public final class AssistantSetupActivity extends Activity {
             render();
         });
         if (fastReady) {
-            button(fastUse ? "Turn off fast listening" : "Use fast listening", v -> { FastEars.setOn(this, !fastUse); restartWake(); render(); });
-            if (fastUse) button(fastAlways ? "Use Google for commands (more accurate)" : "Use fast listening for every command", v -> {
+            if (fastUse) toggle("Use fast listening for every command", fastAlways ? "On · quickest, and your voice stays on the phone" : "Off · Google hears your commands (more accurate)", fastAlways, null, v -> {
                 WakeWordService.prefs(this).edit().putBoolean(EarsChoice.KEY_ALWAYS_FAST, !fastAlways).apply();
                 render();
             });
@@ -352,24 +325,25 @@ public final class AssistantSetupActivity extends Activity {
         note("Fast listening is English only and best for short commands. Google understands names and Indian accents better; switch any time.");
 
         // ---------- 4. Screen jobs ----------
+        rows.icon = R.drawable.ic_screen;
         group("screen", "Screen jobs", false);
         boolean sees = ScreenAgent.seeing(this);
-        row("Jarvis sees the screen", !sender ? "Needs Jarvis control" : sees ? "On · during screen jobs and \"what am I looking at\", a screenshot goes to Gemini (never in money or password apps, never with a password box on screen)"
-                : "Off · Jarvis reads only the text on the screen", sender ? (Boolean) sees : null);
-        if (!sender) note("Turn on Jarvis control under \"Basics to get started\" first; then the screen job settings show here.");
-        if (sender) button(sees ? "Don't send screenshots" : "Let Jarvis see the screen", v -> { sp.edit().putBoolean(ScreenAgent.KEY_VISION, !sees).apply(); render(); });
+        if (!sender) {
+            row("Jarvis sees the screen", "Needs Jarvis control", null);
+            note("Turn on Jarvis control under \"Basics to get started\" first; then the screen job settings show here.");
+        } else toggle("Jarvis sees the screen", sees ? "On · during screen jobs and \"what am I looking at\", a screenshot goes to Gemini (never in money or password apps, never with a password box on screen)"
+                : "Off · Jarvis reads only the text on the screen", sees, sees ? Boolean.TRUE : null, v -> { sp.edit().putBoolean(ScreenAgent.KEY_VISION, !sees).apply(); render(); });
         if (sender) {
             int steps = AgentSettings.maxSteps(this);
             String rules = AgentSettings.rules(this);
             boolean keys = WhatsAppSender.keysAllowed();
             row("Screen jobs", "Up to " + steps + " steps per job · " + (rules.isEmpty() ? "no instructions of your own" : "your instructions: " + rules)
                     + (keys ? " · press Volume Down twice to stop a job" : " · to stop jobs with Volume Down twice, turn Jarvis control off and on once (Android asks after an update)"), keys);
-            button("Steps per job: " + steps + " (tap to change)", v -> { sp.edit().putInt(AgentSettings.KEY_STEPS, AgentSettings.nextSteps(steps)).apply(); render(); });
+            rows.change("Steps per job", String.valueOf(steps), v -> { sp.edit().putInt(AgentSettings.KEY_STEPS, AgentSettings.nextSteps(steps)).apply(); render(); });
             button(rules.isEmpty() ? "Add instructions for screen jobs" : "Change instructions for screen jobs", v -> askAgentRules(rules));
             boolean live = LiveMode.isOn();
-            row("Live mode", live ? "On · " + (talk ? "just talk, Jarvis answers by voice" : "Jarvis listens without the wake word and answers about your screen") + "; ends after 90 seconds of quiet"
-                    : "Off · say \"start live mode\" or tap below; " + (talk ? "then just talk: Google hears you in real time" : "your voice goes to speech recognition and each question, with the screen, to your AI"), live);
-            button(live ? "Stop live mode" : "Start live mode", v -> {
+            toggle("Live mode", live ? "On · " + (talk ? "just talk, Jarvis answers by voice" : "Jarvis listens without the wake word and answers about your screen") + "; ends after 90 seconds of quiet"
+                    : "Off · say \"start live mode\" or switch it on here; " + (talk ? "then just talk: Google hears you in real time" : "your voice goes to speech recognition and each question, with the screen, to your AI"), live, live ? Boolean.TRUE : null, v -> {
                 LiveMode.set(!live);
                 // Starting: Jarvis begins listening at once (as after "Hey Jarvis") and keeps listening while live mode is on.
                 if (!live) try { startActivity(new Intent(this, TalkActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception ex) { ErrorLog.ignored("AssistantSetupActivity.live", ex); }
@@ -378,6 +352,7 @@ public final class AssistantSetupActivity extends Activity {
         }
 
         // ---------- 5. Always on ----------
+        rows.icon = R.drawable.ic_always;
         group("always", "Always on", false);
         section("Battery and background");
         row("Background listening service", WakeWordService.running ? "Running" : "Not running", null);
@@ -393,11 +368,9 @@ public final class AssistantSetupActivity extends Activity {
         button("Open KALKI battery settings", v -> openAppDetails());
         note("Tap Battery, then choose Unrestricted. Motorola may otherwise stop Jarvis in the background.");
         boolean save = sp.getBoolean(WakeWordService.KEY_SAVE_BATTERY, true);
-        row("Sleep on low battery", save ? "On · stops listening at " + WakeWordService.LOW_BATTERY + "% or with Battery Saver (long-press Home still works)" : "Off · listens even when battery is low", null);
-        button(save ? "Keep listening on low battery" : "Sleep on low battery", v -> { sp.edit().putBoolean(WakeWordService.KEY_SAVE_BATTERY, !save).apply(); restartWake(); render(); });
+        toggle("Sleep on low battery", save ? "On · stops listening at " + WakeWordService.LOW_BATTERY + "% or with Battery Saver (long-press Home still works)" : "Off · listens even when battery is low", save, null, v -> { sp.edit().putBoolean(WakeWordService.KEY_SAVE_BATTERY, !save).apply(); restartWake(); render(); });
         boolean screenOff = sp.getBoolean(WakeWordService.KEY_SCREEN_OFF, true);
-        row("Listen while screen is off", screenOff ? "On · works when locked; uses more battery" : "Off · listens only while the screen is on (saves battery)", null);
-        button(screenOff ? "Listen only when screen is on" : "Listen while screen is off too", v -> { sp.edit().putBoolean(WakeWordService.KEY_SCREEN_OFF, !screenOff).apply(); restartWake(); render(); });
+        toggle("Listen while screen is off", screenOff ? "On · works when locked; uses more battery" : "Off · listens only while the screen is on (saves battery)", screenOff, null, v -> { sp.edit().putBoolean(WakeWordService.KEY_SCREEN_OFF, !screenOff).apply(); restartWake(); render(); });
 
         section("Always on (24/7)");
         long lastCheck = sp.getLong(KeepAlive.KEY_LAST_CHECK, 0L);
@@ -419,7 +392,7 @@ public final class AssistantSetupActivity extends Activity {
         if (saver) button("Open Battery Saver", v -> fixItem("saver"));
         boolean pause = Readiness.mayPauseUnused(this);
         if (Build.VERSION.SDK_INT >= 30) row("Keep permissions if unused", pause ? "Not yet · Android may remove the microphone permission if KALKI looks unused. Turn off \"Pause app activity if unused\"." : "Kept", !pause);
-        if (pause) button("Keep KALKI's permissions (stop Android removing the microphone)", v -> {
+        if (pause) button("Keep KALKI's permissions", v -> {
             Toast.makeText(this, "Turn off \"Pause app activity if unused\" (or \"Remove permissions if app isn't used\")", Toast.LENGTH_LONG).show();
             fixItem("unused");
         });
@@ -433,14 +406,17 @@ public final class AssistantSetupActivity extends Activity {
         if (PhoneTips.isMoto(Build.MANUFACTURER)) note(PhoneTips.MOTO);
 
         // ---------- 6. Jarvis speaking in your voice ----------
+        rows.icon = R.drawable.ic_person;
         group("myvoice", "Jarvis speaking in your voice", false);
         java.io.File[] recs = VoiceRecordActivity.dir(this).listFiles();
         int recCount = recs == null ? 0 : recs.length;
         row("Jarvis speaking in your voice (step 1: record)", recCount == 0 ? "Not started · read about 140 sentences (30 min); recorded only on that screen" : recCount + " sentences recorded · stored on this phone until you export", recCount >= 100 ? Boolean.TRUE : null);
         button(recCount == 0 ? "Record my voice for Jarvis" : "Continue recording my voice", v -> startActivity(new Intent(this, VoiceRecordActivity.class)));
         boolean mine = MyVoice.installed(this);
-        row("Jarvis speaking in your voice (step 3: use it)", !mine ? "No voice file yet · after the Colab training, tap Use my voice and pick jarvis-my-voice.zip"
-                : (MyVoice.on(this) ? "On · " : "Off · ") + MyVoice.label(this) + " · runs offline on this phone", mine ? (Boolean) MyVoice.on(this) : null);
+        String myVoiceSaid = !mine ? "No voice file yet · after the Colab training, tap Use my voice and pick jarvis-my-voice.zip"
+                : (MyVoice.on(this) ? "On · " : "Off · ") + MyVoice.label(this) + " · runs offline on this phone";
+        if (mine) toggle("Jarvis speaking in your voice (step 3: use it)", myVoiceSaid, MyVoice.on(this), MyVoice.on(this) ? Boolean.TRUE : null, v -> { MyVoice.setOn(this, !MyVoice.on(this)); render(); });
+        else row("Jarvis speaking in your voice (step 3: use it)", myVoiceSaid, null);
         button(mine ? "Load a different voice file" : "Use my voice (pick the voice zip)", v -> {
             Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
                     .putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"application/zip", "application/x-zip-compressed", "application/octet-stream"});
@@ -449,11 +425,11 @@ public final class AssistantSetupActivity extends Activity {
         if (mine) {
             button("Say hello in my voice", v -> MyVoice.speak(this, "Hello " + WakeWordService.prefs(this).getString(WakeWordService.KEY_NAME, "Boss") + ", this is your voice. How do I sound?", 1.0f,
                     ok -> { if (!ok) Toast.makeText(this, "Your voice file couldn't be loaded. Please load it again.", Toast.LENGTH_LONG).show(); }));
-            button(MyVoice.on(this) ? "Use the phone voice instead" : "Turn my voice back on", v -> { MyVoice.setOn(this, !MyVoice.on(this)); render(); });
             button("Remove my voice file", v -> { MyVoice.remove(this); render(); });
         }
 
         // ---------- 7. Memory and lessons ----------
+        rows.icon = R.drawable.ic_memory;
         group("memory", "Memory and lessons", false);
         int factCount = Memory.all(this).size();
         row("Things Jarvis remembers about you", factCount == 0 ? "Nothing yet · say \"remember that …\"" : factCount + " · say \"what do you remember\" or \"forget …\"; kept on the phone, shared with your AI service only to understand you", null);
@@ -470,6 +446,7 @@ public final class AssistantSetupActivity extends Activity {
         if (lessonCount > 0) button("See and edit lessons", v -> showLessons());
 
         // ---------- 8. Advanced ----------
+        rows.icon = R.drawable.ic_advanced;
         group("advanced", "Advanced", false);
         section("Phone");
         row("Android version", Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")", null);
@@ -510,8 +487,8 @@ public final class AssistantSetupActivity extends Activity {
         voiceUnlockSection(sender);
         scheduledWhatsAppSection();
 
-        target = list;
-        button("Refresh", v -> render());
+        rows.outside();
+        rows.alone("Refresh", v -> render());
     }
 
     /**
@@ -527,9 +504,9 @@ public final class AssistantSetupActivity extends Activity {
                 : "No key yet · add one so Jarvis can answer any question. Google Gemini's key is free.", ai);
         if (ai) row(AiVoice.label(aiChoice.provider), AiVoice.savedLine(this, aiChoice.provider), true);
         int others = ai ? AiSetupDialogs.otherSaved(this, aiChoice.provider).size() : 0;
-        if (LiveEars.key(this).isEmpty()) button("Add a free Gemini key", v -> KeyPaste.askGemini(this, this::render)); // everything live needs it
-        button("Paste all my AI keys", v -> KeyPaste.ask(this, this::render));
+        if (LiveEars.key(this).isEmpty()) rows.mainButton("Add a free Gemini key", v -> KeyPaste.askGemini(this, this::render)); // everything live needs it
         button(ai ? "Change AI service" : "Choose AI and paste key", v -> AiSetupDialogs.chooseService(this, this::render));
+        button("Paste all my AI keys", v -> KeyPaste.ask(this, this::render));
         if (ai) button("Change " + aiChoice.provider.label + " model", v -> AiSetupDialogs.chooseModel(this, aiChoice.provider, this::render));
         if (ai) button("Change " + aiChoice.provider.label + " key", v -> AiSetupDialogs.askKey(this, aiChoice.provider, this::render));
         if (others > 0) button("Switch to another saved key", v -> AiSetupDialogs.switchSaved(this, this::render));
@@ -548,8 +525,9 @@ public final class AssistantSetupActivity extends Activity {
         if (id == SpeakerCheck.TOO_SHORT) s += "\nVoice ID, last check: too short to tell, ignored (say \"Hey Jarvis\" a little slower)";
         else if (!Float.isNaN(id)) s += String.format(Locale.US, "\nVoice ID, last check: %.2f · %s", id, OwnerVoice.lastAccepted ? "you" : "not you, ignored");
         liveView.setText(s);
+        liveWave.level(WaveView.ofDb(WakeWordService.liveDb));
         liveText = s.replace("\n", " · ");
-        ui.postDelayed(liveTick, 500);
+        ui.postDelayed(liveTick, 250);
     }
 
     @Override protected void onPause() { VoiceBus.removeListener(turns); ui.removeCallbacks(liveTick); ui.removeCallbacks(refresh); super.onPause(); }
@@ -640,7 +618,7 @@ public final class AssistantSetupActivity extends Activity {
     private void copyReport() {
         ClipboardManager cb = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
         if (cb == null) return;
-        String text = report.toString() + (liveView != null && liveText != null ? "\n[Live]\n" + liveText + "\n" : "");
+        String text = rows.report.toString() + (liveView != null && liveText != null ? "\n[Live]\n" + liveText + "\n" : "");
         cb.setPrimaryClip(ClipData.newPlainText("Jarvis report", text));
         Toast.makeText(this, "Report copied", Toast.LENGTH_SHORT).show();
     }
@@ -739,7 +717,7 @@ public final class AssistantSetupActivity extends Activity {
             note("What happened (newest first):");
             StringBuilder all = new StringBuilder();
             for (String l : log) { note(l); all.append(l).append('\n'); }
-            report.append("\nScheduled WhatsApp log:\n").append(all);
+            rows.report.append("\nScheduled WhatsApp log:\n").append(all);
             button("Copy this log", v -> {
                 android.content.ClipboardManager cb = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
                 java.util.List<String> lines = ScheduledLog.lines(this, ScheduledLog.MAX);
@@ -758,7 +736,7 @@ public final class AssistantSetupActivity extends Activity {
                 : "Off";
         row("Unlock by voice (\"Hey Jarvis, unlock my phone\")", state + (control || VoiceUnlock.MODE_OFF.equals(m) ? "" : " · needs Jarvis control"),
                 VoiceUnlock.MODE_OFF.equals(m) ? null : control);
-        note("Security warning: voice unlock is weaker than your lock screen. Anyone nearby can hear what you say, and a "
+        rows.warning("Security warning: voice unlock is weaker than your lock screen. Anyone nearby can hear what you say, and a "
                 + "recording of your voice can be played back to unlock the phone. Keep it off unless you need it hands-free, "
                 + "and never use it in public.");
         note("Works only with a number PIN lock. After a restart Android always asks for the PIN once. After "
@@ -780,7 +758,7 @@ public final class AssistantSetupActivity extends Activity {
     private void secretDialog() {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(dp(20), dp(8), dp(20), 0);
+        box.setPadding(dp(24), dp(4), dp(24), 0);
         android.widget.EditText word = new android.widget.EditText(this);
         word.setHint("Secret password, e.g. blue mango");
         word.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
@@ -790,7 +768,7 @@ public final class AssistantSetupActivity extends Activity {
         android.widget.EditText pin2 = new android.widget.EditText(this);
         pin2.setHint("PIN again");
         pin2.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD);
-        box.addView(word); box.addView(pin); box.addView(pin2);
+        for (android.view.View f : new android.view.View[]{word, pin, pin2}) box.addView(f, Look.wide(dp(8)));
         boolean onPhone = FastEars.on(this) || PhoneRecognizer.offlineOnly(this);
         android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(this)
                 .setTitle("Secret password")
@@ -815,22 +793,16 @@ public final class AssistantSetupActivity extends Activity {
         android.widget.EditText box = new android.widget.EditText(this);
         box.setHint("For example: prefer YouTube Music for songs; always use dark mode");
         box.setText(now);
-        box.setPadding(dp(16), dp(12), dp(16), dp(12));
         new android.app.AlertDialog.Builder(this)
                 .setTitle("Instructions for screen jobs")
                 .setMessage("Jarvis follows these during screen jobs. Safety rules still win: money apps stay off, and sending, paying or deleting still asks you first.")
-                .setView(box)
+                .setView(Look.inBox(box))
                 .setPositiveButton("Save", (d, w) -> {
                     WakeWordService.prefs(this).edit().putString(AgentSettings.KEY_RULES, AgentSettings.cleanRules(box.getText().toString())).apply();
                     render();
                 })
                 .setNegativeButton("Cancel", null)
                 .show();
-    }
-
-    private void title(String s) {
-        TextView t = text(s, 24, TEXT); t.setTypeface(Typeface.DEFAULT_BOLD); target.addView(t);
-        report.append(s).append(" report\n");
     }
 
     /** The lessons, newest first: tap one to change its right steps or delete it. */
@@ -841,7 +813,7 @@ public final class AssistantSetupActivity extends Activity {
         String[] items = new String[all.size()];
         for (int i = 0; i < all.size(); i++) items[i] = all.get(i).id + ". \"" + all.get(i).when + "\" → " + all.get(i).describe();
         new android.app.AlertDialog.Builder(this).setTitle("Lessons")
-                .setItems(items, (d, which) -> editLesson(all.get(which)))
+                .setAdapter(Look.choices(this, items), (d, which) -> editLesson(all.get(which)))
                 .setNegativeButton("Close", null)
                 .setNeutralButton("Delete all", (d, w) -> new android.app.AlertDialog.Builder(this).setMessage("Delete all " + all.size() + " lessons?")
                         .setPositiveButton("Delete", (d2, w2) -> { Lessons.clear(this); recreate(); }).setNegativeButton("Cancel", null).show())
@@ -853,7 +825,7 @@ public final class AssistantSetupActivity extends Activity {
         box.setText(l.replays() ? String.join(", then ", l.steps) : l.meaning);
         new android.app.AlertDialog.Builder(this).setTitle("When I say \"" + l.when + "\"")
                 .setMessage(l.wrong.isEmpty() ? "What Jarvis should do:" : "Wrong before: " + l.wrong + "\nWhat Jarvis should do:")
-                .setView(box)
+                .setView(Look.inBox(box))
                 .setPositiveButton("Save", (d, w) -> {
                     Lessons.Taught t = Lessons.edit(this, l, box.getText().toString().replace(", then ", " and then "));
                     Toast.makeText(this, t.refused != null ? t.refused : "Saved", Toast.LENGTH_LONG).show();
@@ -863,74 +835,24 @@ public final class AssistantSetupActivity extends Activity {
                 .setNegativeButton("Cancel", null).show();
     }
 
-    private void section(String s) {
-        TextView t = text(s, 15, 0xff00e5ff); t.setTypeface(Typeface.DEFAULT_BOLD); t.setPadding(0, dp(20), 0, dp(6)); target.addView(t);
-        report.append("\n[").append(s).append("]\n");
-    }
+    // ---- the list (SetupList) ----
 
-    /**
-     * A group with a heading: tap the heading to open or close it; the choice is kept (SETUP_PREFS "open_" + key).
-     * Closed groups are still checked and still in the copied report; only their rows are hidden.
-     */
-    private void group(String key, String name, boolean openByDefault) {
-        SharedPreferences prefs = getSharedPreferences(SETUP_PREFS, MODE_PRIVATE);
-        boolean open = key.equals(focus) || prefs.getBoolean("open_" + key, openByDefault);
-        TextView head = text((open ? "▾ " : "▸ ") + name, 19, TEXT);
-        head.setTypeface(Typeface.DEFAULT_BOLD);
-        head.setPadding(dp(12), dp(14), dp(12), dp(14));
-        head.setBackgroundColor(CARD);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        lp.topMargin = dp(18);
-        list.addView(head, lp);
-        LinearLayout body = new LinearLayout(this);
-        body.setOrientation(LinearLayout.VERTICAL);
-        body.setVisibility(open ? View.VISIBLE : View.GONE);
-        list.addView(body);
-        head.setOnClickListener(v -> {
-            boolean now = body.getVisibility() != View.VISIBLE;
-            body.setVisibility(now ? View.VISIBLE : View.GONE);
-            head.setText((now ? "▾ " : "▸ ") + name);
-            prefs.edit().putBoolean("open_" + key, now).apply();
-        });
-        target = body;
-        report.append("\n== ").append(name).append(" ==\n");
-        if (key.equals(focus)) { focus = null; prefs.edit().putBoolean("open_" + key, true).apply(); scroll.post(() -> scroll.smoothScrollTo(0, head.getTop())); }
-    }
+    private void section(String name) { rows.section(name); }
 
-    private void note(String s) { TextView t = text(s, 13, MUTED); t.setPadding(0, dp(4), 0, dp(4)); target.addView(t); }
+    private void group(String key, String name, boolean openByDefault) { rows.group(key, name, openByDefault); }
+
+    private void note(String words) { rows.note(words); }
 
     /** Lines of the command log on the screen; the copied report has all {@link CommandLog#MAX}. */
     private static final int SHOWN = 12;
 
-    /** ok: true = green, false = amber, null = neutral. */
-    private void row(String label, String value, Boolean ok) { row(label, value, value, ok); }
+    /** ok: true = fine, false = it needs a look, null = only to know. */
+    private void row(String label, String value, Boolean ok) { rows.row(label, value, value, ok); }
 
     /** The same with more in the copied report than on the screen. */
-    private void row(String label, String value, String forReport, Boolean ok) {
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackgroundColor(CARD);
-        card.setPadding(dp(12), dp(10), dp(12), dp(10));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        lp.bottomMargin = dp(6);
-        card.addView(text(label, 13, MUTED));
-        card.addView(text((ok == null ? "" : ok ? "✓ " : "! ") + value, 16, ok == null ? TEXT : ok ? GOOD : BAD));
-        target.addView(card, lp);
-        report.append(label).append(": ").append(forReport).append('\n');
-    }
+    private void row(String label, String value, String forReport, Boolean ok) { rows.row(label, value, forReport, ok); }
 
-    private void button(String label, View.OnClickListener l) {
-        Button b = new Button(this);
-        b.setText(label);
-        b.setAllCaps(false);
-        b.setGravity(Gravity.CENTER);
-        b.setOnClickListener(l);
-        target.addView(b);
-    }
+    private void toggle(String label, String value, boolean on, Boolean ok, View.OnClickListener tap) { rows.toggle(label, value, on, ok, tap); }
 
-    private TextView text(String s, int sp, int color) {
-        TextView t = new TextView(this);
-        t.setText(s); t.setTextSize(sp); t.setTextColor(color);
-        return t;
-    }
+    private void button(String label, View.OnClickListener tap) { rows.button(label, tap); }
 }

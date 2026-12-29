@@ -14,8 +14,8 @@ Calls, messages, sends and taps on Book/Pay/Delete always ask "yes?" first. Say 
 - [ ] "Turn on wifi and after that lock the phone" -> two steps, in order.
 
 ## Real time (needs a Gemini key and internet)
-- [ ] Without a Gemini key: Jarvis setup -> "Add a free Gemini key" -> "Get a free key" opens Google's page. Copy the key there, come back, Paste, Save -> the yellow lines under Real-time voice turn green, and the AI used before still answers.
-- [ ] Jarvis setup -> Real-time voice says "Live listening: On".
+- [ ] Without a Gemini key: Jarvis setup -> "Add a free Gemini key" -> "Get a free key" opens Google's page. Copy the key there, come back, Paste, Save -> the yellow lines under Real-time voice turn grey, and the AI used before still answers.
+- [ ] Jarvis setup -> under Real-time voice the switch "Live listening (online)" is on.
 - [ ] "Turn on the torch" -> the torch is on about a second after your last word.
 - [ ] "టార్చ్ ఆన్ చెయ్యి", "टॉर्च बंद करो" -> the same, said in Telugu and Hindi.
 - [ ] Say a long message with a short pause in the middle -> Jarvis waits for the rest.
@@ -110,3 +110,14 @@ Calls, messages, sends and taps on Book/Pay/Delete always ask "yes?" first. Say 
 - [ ] Telugu: "wifi off cheyyi" or "వైఫై ఆపు" -> wifi turns off.
 - [ ] "Open youtube.com" -> opens the site; "open hdfcbank.com" -> refused.
 - [ ] During a phone call, tap Talk to Jarvis -> a message says the microphone is busy.
+
+## New look (Dec 29)
+- [ ] The app icon is the silver and red K on black. Opening KALKI shows the K, then the page, without a white flash.
+- [ ] The small K stands in the status bar while Jarvis listens.
+- [ ] Jarvis setup -> a switch turns with a tap and with a push of its knob. "Jarvis control" opens Android's page, and the switch is right when you come back.
+- [ ] Jarvis setup -> Train my voice -> Start: the wave turns red and moves with your voice, and a blade lights up for each phrase.
+- [ ] "What time is it?" in any app -> the words at the bottom have a red blade while the microphone is open, yellow while Jarvis thinks, white while he speaks.
+- [ ] During a screen job: the red "Stop KALKI" button, and a red line around the button Jarvis is about to tap.
+- [ ] "Show numbers" -> white numbers on black, easy to read on a light and on a dark page.
+- [ ] Long-press the app icon -> four shortcuts, each with its own picture.
+- [ ] With the phone's text size on large: no words are cut off in Jarvis setup, the translator and the eyes.

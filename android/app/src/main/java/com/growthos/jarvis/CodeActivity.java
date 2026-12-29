@@ -17,8 +17,6 @@ import android.widget.Toast;
  * shows text: nothing is run. While it is in front, sentences like "make the button blue" are about this code.
  */
 public final class CodeActivity extends Activity {
-    private static final int TEXT = 0xffe6f7ff, MUTED = 0xff8aa4b4, ACCENT = 0xff00e5ff, WARN = 0xffffc14d, BG = 0xff02070d, PANEL = 0xff0a1622;
-
     /** The screen in front, or null. Main thread only, like everything here. */
     private static CodeActivity front;
     /** The reply so far while the AI writes, or null. */
@@ -37,63 +35,67 @@ public final class CodeActivity extends Activity {
     static void close() { if (front != null) front.finish(); }
 
     private TextView name, status, code;
+    private WaveView wave;
     private ScrollView scroll;
     private Button copy, share, save, undo, talk;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
-        LinearLayout l = new LinearLayout(this);
-        l.setOrientation(LinearLayout.VERTICAL);
-        l.setBackgroundColor(BG);
-        l.setPadding(dp(16), dp(16), dp(16), dp(8));
-        name = text(20, TEXT);
-        name.setTypeface(Typeface.DEFAULT_BOLD);
+        LinearLayout l = Look.page(this, "Jarvis code");
+        name = Look.title(l);
         name.setSingleLine(true);
         name.setEllipsize(TextUtils.TruncateAt.MIDDLE);
-        l.addView(name);
-        status = text(14, MUTED);
-        status.setPadding(0, dp(4), 0, dp(12));
-        l.addView(status);
-        code = text(13, TEXT);
+        LinearLayout how = new LinearLayout(this);
+        how.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        how.setPadding(dp(20), 0, dp(20), dp(14));
+        wave = new WaveView(this);
+        LinearLayout.LayoutParams beside = new LinearLayout.LayoutParams(dp(64), dp(22));
+        beside.rightMargin = dp(12);
+        how.addView(wave, beside);
+        status = Look.text(this, "", 14, Look.MUTED);
+        how.addView(status, new LinearLayout.LayoutParams(0, -2, 1));
+        l.addView(how);
+        code = new TextView(this);
+        code.setTextSize(13);
+        code.setTextColor(Look.TEXT);
         code.setTypeface(Typeface.MONOSPACE);
         code.setTextIsSelectable(true);
-        code.setPadding(dp(12), dp(12), dp(12), dp(12));
+        code.setPadding(dp(16), dp(16), dp(16), dp(16));
         HorizontalScrollView wide = new HorizontalScrollView(this); // lines are never wrapped: indentation stays readable
         wide.setFillViewport(true);
         wide.setHorizontalFadingEdgeEnabled(true); // a line that goes on past the edge fades there: swipe to read it
         wide.setFadingEdgeLength(dp(32));
         wide.addView(code);
         scroll = new ScrollView(this);
-        scroll.setBackgroundColor(PANEL);
+        scroll.setBackground(Look.round(this, Look.S1, 20));
+        scroll.setClipToOutline(true);
         scroll.setFillViewport(true);
         scroll.addView(wide);
-        l.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        LinearLayout.LayoutParams at = new LinearLayout.LayoutParams(-1, 0, 1);
+        at.leftMargin = at.rightMargin = dp(12);
+        l.addView(scroll, at);
         LinearLayout row = new LinearLayout(this);
-        row.setPadding(0, dp(8), 0, 0);
-        copy = button(row, "Copy", v -> toast(CodeOut.copy(this, desk().now)));
-        share = button(row, "Share", v -> startActivity(CodeOut.share(desk().now)));
+        row.setPadding(dp(8), dp(6), dp(8), 0);
+        copy = tool(row, "Copy", R.drawable.ic_copy, v -> toast(CodeOut.copy(this, desk().now)));
+        share = tool(row, "Share", R.drawable.ic_share, v -> startActivity(CodeOut.share(desk().now)));
         // Four in a row only while the words fit; with very large text two and two.
         LinearLayout second = row;
         if (getResources().getConfiguration().screenWidthDp / getResources().getConfiguration().fontScale < 250) {
             l.addView(row);
             second = new LinearLayout(this);
+            second.setPadding(dp(8), 0, dp(8), 0);
         }
-        save = button(second, "Save", v -> CodeOut.save(this, desk().now, this::toast));
-        undo = button(second, "Undo", v -> { if (desk().undo()) { desk().save(this); show(); } });
+        save = tool(second, "Save", R.drawable.ic_save, v -> CodeOut.save(this, desk().now, this::toast));
+        undo = tool(second, "Undo", R.drawable.ic_undo, v -> { if (desk().undo()) { desk().save(this); show(); } });
         l.addView(second);
-        LinearLayout last = new LinearLayout(this);
-        talk = button(last, "Talk to Jarvis", v -> {
+        talk = Look.main(Look.button(this, "Talk to Jarvis", v -> {
             if (draft != null) { VoiceBus.interrupt(); writing(null); }
             else if (!VoiceBus.listenNow(this)) toast("Allow the microphone in Jarvis setup first, Boss.");
-        });
-        talk.setBackgroundTintList(android.content.res.ColorStateList.valueOf(ACCENT)); // the main button
-        talk.setTextColor(BG);
-        l.addView(last);
-        // Android 15 draws apps behind the system bars: keep clear of them.
-        l.setOnApplyWindowInsetsListener((v, in) -> {
-            v.setPadding(dp(16) + in.getSystemWindowInsetLeft(), dp(16) + in.getSystemWindowInsetTop(), dp(16) + in.getSystemWindowInsetRight(), dp(8) + in.getSystemWindowInsetBottom());
-            return in.consumeSystemWindowInsets();
-        });
+        }));
+        LinearLayout.LayoutParams main = Look.wide(dp(2));
+        main.leftMargin = main.rightMargin = dp(8);
+        main.bottomMargin = dp(12);
+        l.addView(talk, main);
         setContentView(l);
     }
 
@@ -118,7 +120,9 @@ public final class CodeActivity extends Activity {
         String body = r != null && r.code != null ? r.code : now == null ? "" : now.code;
         name.setText(r != null && r.code != null ? r.file : now == null ? "Jarvis code" : now.name);
         boolean cut = !busy && now != null && !now.complete;
-        status.setTextColor(busy ? ACCENT : cut ? WARN : MUTED);
+        status.setTextColor(busy ? Look.TEXT : cut ? Look.AMBER : Look.MUTED);
+        wave.alive(busy);
+        wave.setVisibility(busy ? View.VISIBLE : View.GONE);
         if (busy) status.setText(r.code == null ? "Thinking…" : "Writing… " + count(body));
         else if (now == null) status.setText("Tell Jarvis what to write, for example \"write a calculator in HTML\".");
         else if (cut) status.setText(count(body) + ". Cut off before the end: say \"continue the code\".");
@@ -137,20 +141,11 @@ public final class CodeActivity extends Activity {
 
     private void toast(String words) { Toast.makeText(this, words, Toast.LENGTH_SHORT).show(); }
 
-    private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
+    private int dp(int v) { return Look.dp(this, v); }
 
-    private TextView text(int sp, int color) {
-        TextView t = new TextView(this);
-        t.setTextSize(sp);
-        t.setTextColor(color);
-        return t;
-    }
-
-    private Button button(LinearLayout row, String label, View.OnClickListener tap) {
-        Button b = new Button(this);
-        b.setText(label);
-        b.setAllCaps(false);
-        b.setOnClickListener(tap);
+    private Button tool(LinearLayout row, String label, int icon, View.OnClickListener tap) {
+        Button b = Look.tool(Look.button(this, label, tap), icon);
+        b.setBackgroundResource(R.drawable.button_plain);
         row.addView(b, new LinearLayout.LayoutParams(0, -2, 1));
         return b;
     }

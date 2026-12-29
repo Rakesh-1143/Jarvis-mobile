@@ -1,7 +1,6 @@
 package com.growthos.jarvis;
 
 import android.graphics.Rect;
-import android.graphics.drawable.GradientDrawable;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -260,7 +259,7 @@ final class TapNumbers {
 
     private static int showNumbers() { return showNumbers(null); }
 
-    /** Puts a yellow number on each button, box and switch on screen (or on just these). Returns how many. */
+    /** Puts a number on each button, box and switch on screen (or on just these). Returns how many. */
     private static int showNumbers(List<AccessibilityNodeInfo> only) {
         removeNumbersView();
         ScreenGrid.hide();
@@ -272,21 +271,10 @@ final class TapNumbers {
         else for (AccessibilityNodeInfo n : only) if (n != null && n.isVisibleToUser() && !n.isPassword() && targets.size() < 60) targets.add(n);
         if (targets.isEmpty()) return 0;
         FrameLayout layer = new FrameLayout(s);
-        float dp = s.getResources().getDisplayMetrics().density;
         for (int i = 0; i < targets.size(); i++) {
             Rect r = new Rect();
             targets.get(i).getBoundsInScreen(r);
-            TextView b = new TextView(s);
-            b.setText(String.valueOf(i + 1));
-            b.setTextColor(0xFF000000);
-            b.setTextSize(13);
-            b.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-            b.setPadding((int) (5 * dp), (int) (1 * dp), (int) (5 * dp), (int) (1 * dp));
-            GradientDrawable bg = new GradientDrawable();
-            bg.setColor(0xF2FFD54F);
-            bg.setCornerRadius(6 * dp);
-            bg.setStroke((int) dp, 0xFF000000);
-            b.setBackground(bg);
+            TextView b = Look.number(s, i + 1, 13);
             FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT);
             lp.leftMargin = Math.max(0, r.left);
             lp.topMargin = Math.max(0, r.top);

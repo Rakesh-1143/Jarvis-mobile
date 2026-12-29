@@ -7,7 +7,6 @@ import android.content.ClipboardManager;
 import android.text.InputType;
 import android.view.View;
 import android.view.WindowManager;
-import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -20,8 +19,6 @@ import android.widget.TextView;
  * Android 12 and later, and used to come after the box had closed).
  */
 final class SetupBox {
-    private static final int TEXT = 0xffffffff, MUTED = 0xffc4ced6, WRONG = 0xffffc14d;
-
     interface Check { /** Null when done (the box closes), else what is wrong. */ String problem(String typed); }
 
     private final Activity a;
@@ -32,19 +29,16 @@ final class SetupBox {
 
     SetupBox(Activity a) {
         this.a = a;
-        list = new LinearLayout(a);
-        list.setOrientation(LinearLayout.VERTICAL);
+        list = Look.column(a);
         list.setPadding(dp(24), dp(12), dp(24), dp(4));
     }
 
-    SetupBox say(String words) { list.addView(text(words, 16, TEXT)); return this; }
+    SetupBox say(String words) { list.addView(Look.text(a, words, 16, Look.TEXT)); return this; }
 
-    SetupBox note(String words) { TextView t = text(words, 14, MUTED); t.setPadding(0, dp(10), 0, 0); list.addView(t); return this; }
+    SetupBox note(String words) { TextView t = Look.text(a, words, 14, Look.MUTED); t.setPadding(0, dp(10), 0, 0); list.addView(t); return this; }
 
     SetupBox button(String label, Runnable tap) {
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-        lp.topMargin = dp(8);
-        list.addView(button(label, v -> tap.run()), lp);
+        list.addView(Look.button(a, label, v -> tap.run()), edges(dp(10)));
         return this;
     }
 
@@ -54,32 +48,45 @@ final class SetupBox {
         field = new EditText(a);
         field.setHint(hint);
         field.setSingleLine(true);
-        field.setInputType(InputType.TYPE_CLASS_TEXT | (secret ? InputType.TYPE_TEXT_VARIATION_PASSWORD : InputType.TYPE_TEXT_VARIATION_URI));
-        field.setMinHeight(dp(48));
+        type(secret ? InputType.TYPE_TEXT_VARIATION_PASSWORD : InputType.TYPE_TEXT_VARIATION_URI);
         if (secret) field.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO); // the phone never offers to save the key as a password
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-        lp.topMargin = dp(8);
-        list.addView(field, lp);
-        wrong = text("", 14, WRONG);
+        list.addView(field, Look.wide(dp(10)));
+        wrong = Look.text(a, "", 14, Look.AMBER);
+        wrong.setPadding(dp(4), dp(6), dp(4), dp(2));
         wrong.setVisibility(View.GONE);
         wrong.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         list.addView(wrong);
         if (secret) {
             LinearLayout row = new LinearLayout(a);
-            row.addView(button("Paste", v -> paste()), new LinearLayout.LayoutParams(0, -2, 1));
+            row.setBaselineAligned(false); // large text: "Show key" on two lines, neither cut
+            row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            row.addView(Look.button(a, "Paste", v -> paste()), new LinearLayout.LayoutParams(0, -2, 1));
             CheckBox show = new CheckBox(a);
             show.setText("Show key");
             show.setMinHeight(dp(48));
             show.setOnCheckedChangeListener((v, on) -> {
-                field.setInputType(InputType.TYPE_CLASS_TEXT | (on ? InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD : InputType.TYPE_TEXT_VARIATION_PASSWORD));
+                type(on ? InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD : InputType.TYPE_TEXT_VARIATION_PASSWORD);
                 field.setSelection(field.length());
             });
             LinearLayout.LayoutParams right = new LinearLayout.LayoutParams(0, -2, 1);
-            right.leftMargin = dp(8);
+            right.leftMargin = dp(12);
             row.addView(show, right);
-            list.addView(row);
+            list.addView(row, edges(dp(4)));
         }
         return this;
+    }
+
+    /** Password kinds would change the typeface too. */
+    private void type(int kind) {
+        field.setInputType(InputType.TYPE_CLASS_TEXT | kind);
+        field.setTypeface(Look.face(a, R.font.anek));
+    }
+
+    /** A button's ground has 4 dp of air: out by that much, it lines up with the field. */
+    private LinearLayout.LayoutParams edges(int top) {
+        LinearLayout.LayoutParams lp = Look.wide(top);
+        lp.leftMargin = lp.rightMargin = -dp(4);
+        return lp;
     }
 
     SetupBox fill(String text) { field.setText(text); field.setSelection(field.length()); return this; }
@@ -115,22 +122,6 @@ final class SetupBox {
         if (copied == null || copied.toString().trim().isEmpty()) { wrong("Nothing is copied yet. Copy your key first."); return; }
         wrong.setVisibility(View.GONE);
         fill(copied.toString().trim());
-    }
-
-    private Button button(String label, View.OnClickListener tap) {
-        Button b = new Button(a);
-        b.setText(label);
-        b.setAllCaps(false);
-        b.setOnClickListener(tap);
-        return b;
-    }
-
-    private TextView text(String words, int sp, int color) {
-        TextView t = new TextView(a);
-        t.setText(words);
-        t.setTextSize(sp);
-        t.setTextColor(color);
-        return t;
     }
 
     private int dp(int v) { return Math.round(v * a.getResources().getDisplayMetrics().density); }

@@ -1,6 +1,5 @@
 package com.growthos.jarvis;
 
-import android.graphics.drawable.GradientDrawable;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -8,7 +7,6 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.LinearLayout;
-import android.widget.TextView;
 import java.util.List;
 import java.util.function.Consumer;
 
@@ -109,48 +107,21 @@ final class AgentTyped {
             closeCard();
             WhatsAppSender s = WhatsAppSender.service();
             if (s == null || !active || pending == null) return;
-            float dp = s.getResources().getDisplayMetrics().density;
-            LinearLayout box = new LinearLayout(s);
-            box.setOrientation(LinearLayout.VERTICAL);
-            box.setPadding((int) (16 * dp), (int) (14 * dp), (int) (16 * dp), (int) (12 * dp));
-            GradientDrawable bg = new GradientDrawable();
-            bg.setColor(0xF2202124);
-            bg.setCornerRadius(16 * dp);
-            box.setBackground(bg);
-            TextView q = new TextView(s);
-            q.setText(question);
-            q.setTextColor(0xFFFFFFFF);
-            q.setTextSize(15);
-            box.addView(q);
-            LinearLayout row = new LinearLayout(s);
+            android.content.Context c = Look.over(s);
+            LinearLayout box = Look.column(c);
+            box.setPadding(Look.dp(c, 20), Look.dp(c, 18), Look.dp(c, 16), Look.dp(c, 12));
+            box.setBackground(Look.floating(c, 24));
+            box.addView(new WaveView(c), new LinearLayout.LayoutParams(Look.dp(c, 84), Look.dp(c, 24)));
+            box.addView(Look.text(c, question, 17, Look.TEXT), Look.wide(Look.dp(c, 12)));
+            LinearLayout row = new LinearLayout(c);
             row.setGravity(Gravity.END);
-            row.setPadding(0, (int) (10 * dp), 0, 0);
-            row.addView(button(s, "No", 0xFF5F6368, () -> reply("no"), dp));
-            row.addView(button(s, "Yes", 0xFF1A73E8, () -> reply("yes"), dp));
-            box.addView(row);
-            WindowManager.LayoutParams lp = ScreenAgent.overlayParams((int) (320 * dp), WindowManager.LayoutParams.WRAP_CONTENT, 0);
+            row.addView(Look.button(c, "No", v -> reply("no")));
+            row.addView(Look.main(Look.button(c, "Yes", v -> reply("yes"))));
+            box.addView(row, Look.wide(Look.dp(c, 12)));
+            WindowManager.LayoutParams lp = ScreenAgent.overlayParams(Math.min(Look.dp(c, 340), c.getResources().getDisplayMetrics().widthPixels - Look.dp(c, 24)), WindowManager.LayoutParams.WRAP_CONTENT, 0);
             lp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
-            lp.y = (int) (96 * dp);
+            lp.y = Look.dp(c, 96);
             try { ScreenAgent.wm(s).addView(box, lp); card = box; } catch (Exception ex) { ErrorLog.ignored("AgentTyped.showCard", ex); }
-        }
-
-        private static TextView button(WhatsAppSender s, String label, int color, Runnable tap, float dp) {
-            TextView b = new TextView(s);
-            b.setText(label);
-            b.setTextColor(0xFFFFFFFF);
-            b.setTextSize(15);
-            b.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-            b.setPadding((int) (18 * dp), (int) (8 * dp), (int) (18 * dp), (int) (8 * dp));
-            GradientDrawable bg = new GradientDrawable();
-            bg.setColor(color);
-            bg.setCornerRadius(18 * dp);
-            b.setBackground(bg);
-            b.setContentDescription(label);
-            b.setOnClickListener(v -> tap.run());
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            lp.leftMargin = (int) (10 * dp);
-            b.setLayoutParams(lp);
-            return b;
         }
 
         private void closeCard() {

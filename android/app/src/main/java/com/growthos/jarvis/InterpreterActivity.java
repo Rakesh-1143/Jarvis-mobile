@@ -5,7 +5,6 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.pm.PackageManager;
-import android.graphics.Typeface;
 import android.os.Bundle;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
@@ -26,7 +25,6 @@ import java.util.ArrayDeque;
  * The translator listens only while this screen is in front. Nothing of the talk is kept when it closes.
  */
 public final class InterpreterActivity extends Activity implements Interpreter.Screen {
-    private static final int TEXT = 0xffe6f7ff, MUTED = 0xff8aa4b4, ACCENT = 0xff00e5ff, WARN = 0xffffc14d, BG = 0xff02070d, PANEL = 0xff0a1622;
     /** Earlier paragraphs that stay readable. */
     private static final int EARLIER = 8;
 
@@ -35,37 +33,37 @@ public final class InterpreterActivity extends Activity implements Interpreter.S
         final int whose;
         final LinearLayout box = new LinearLayout(InterpreterActivity.this);
         final ScrollView scroll = new ScrollView(InterpreterActivity.this);
-        final TextView words = new TextView(InterpreterActivity.this);
+        final TextView words = Look.text(InterpreterActivity.this, "", 26, Look.TEXT);
         final Button language = new Button(InterpreterActivity.this);
         final ArrayDeque<CharSequence> earlier = new ArrayDeque<>();
 
         Half(int whose) {
             this.whose = whose;
             box.setOrientation(LinearLayout.VERTICAL);
-            box.setBackgroundColor(whose == Interpret.OWNER ? BG : PANEL);
-            box.setPadding(dp(16), dp(8), dp(16), dp(4));
-            words.setTextColor(TEXT);
-            words.setTextSize(26);
+            box.setBackgroundColor(whose == Interpret.OWNER ? android.graphics.Color.BLACK : Look.S1);
+            box.setPadding(dp(20), dp(16), dp(20), dp(10));
             words.setOnClickListener(v -> tapped());
             scroll.setFillViewport(true);
             scroll.setOnClickListener(v -> tapped());
             scroll.addView(words);
             box.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
-            language.setAllCaps(false);
-            language.setTextSize(16);
             language.setOnClickListener(v -> choose(whose));
-            box.addView(language, new LinearLayout.LayoutParams(-2, -2));
+            language.setCompoundDrawables(null, null, Look.icon(InterpreterActivity.this, R.drawable.ic_down, Look.MUTED, 18), null);
+            language.setCompoundDrawablePadding(dp(8));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+            lp.leftMargin = -dp(4);
+            box.addView(language, lp);
             if (whose == Interpret.OTHER) box.setRotation(180); // for the person opposite
         }
 
         void show(String own, String others, boolean over) {
             SpannableStringBuilder all = new SpannableStringBuilder();
             for (CharSequence c : earlier) all.append(c).append("\n\n");
-            all.append(paragraph(own, others, TEXT, 26));
+            all.append(paragraph(own, others, Look.TEXT, 26));
             words.setText(all);
             scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN)); // follow the talk
             if (!over) return;
-            earlier.add(paragraph(own, others, MUTED, 18));
+            earlier.add(paragraph(own, others, Look.MUTED, 18));
             if (earlier.size() > EARLIER) earlier.poll();
         }
 
@@ -77,7 +75,7 @@ public final class InterpreterActivity extends Activity implements Interpreter.S
             if (others.isEmpty() || others.equals(own)) return b;
             int from = b.length();
             b.append("\n").append(others);
-            b.setSpan(new ForegroundColorSpan(MUTED), from, b.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            b.setSpan(new ForegroundColorSpan(Look.MUTED), from, b.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             b.setSpan(new AbsoluteSizeSpan(sp(14)), from, b.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             return b;
         }
@@ -85,6 +83,7 @@ public final class InterpreterActivity extends Activity implements Interpreter.S
 
     private Half mine, theirs;
     private TextView state;
+    private WaveView wave;
     private Button voice;
     /** It isn't listening; a tap goes on. */
     private boolean paused;
@@ -93,17 +92,12 @@ public final class InterpreterActivity extends Activity implements Interpreter.S
         super.onCreate(saved);
         mine = new Half(Interpret.OWNER);
         theirs = new Half(Interpret.OTHER);
-        LinearLayout all = new LinearLayout(this);
-        all.setOrientation(LinearLayout.VERTICAL);
-        all.setBackgroundColor(BG);
+        LinearLayout all = Look.column(this);
+        all.setBackgroundColor(android.graphics.Color.BLACK);
         all.addView(theirs.box, new LinearLayout.LayoutParams(-1, 0, 1));
         all.addView(bar(), new LinearLayout.LayoutParams(-1, -2));
         all.addView(mine.box, new LinearLayout.LayoutParams(-1, 0, 1));
-        // Android 15 draws apps behind the system bars: keep clear of them.
-        all.setOnApplyWindowInsetsListener((v, in) -> {
-            v.setPadding(in.getSystemWindowInsetLeft(), in.getSystemWindowInsetTop(), in.getSystemWindowInsetRight(), in.getSystemWindowInsetBottom());
-            return in.consumeSystemWindowInsets();
-        });
+        Look.clearOfBars(all);
         setContentView(all);
         hint();
     }
@@ -111,43 +105,49 @@ public final class InterpreterActivity extends Activity implements Interpreter.S
     private View bar() {
         LinearLayout row = new LinearLayout(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(dp(8), 0, dp(8), 0);
-        voice = new Button(this);
-        voice.setAllCaps(false);
-        voice.setOnClickListener(v -> { Interpreter.setAloud(this, !Interpreter.aloud(this)); buttons(); });
-        row.addView(voice, new LinearLayout.LayoutParams(-2, -2));
-        state = new TextView(this);
-        state.setTextSize(14);
-        state.setTypeface(Typeface.DEFAULT_BOLD);
+        row.setBackgroundColor(Look.S2);
+        voice = tool(row, "Voice on", R.drawable.ic_speaker, v -> { Interpreter.setAloud(this, !Interpreter.aloud(this)); buttons(); });
+        LinearLayout middle = Look.column(this);
+        middle.setGravity(Gravity.CENTER_HORIZONTAL);
+        middle.setPadding(dp(4), dp(12), dp(4), dp(10));
+        middle.setOnClickListener(v -> tapped());
+        wave = new WaveView(this);
+        middle.addView(wave, new LinearLayout.LayoutParams(dp(112), dp(30)));
+        state = Look.strong(this, "", 14, Look.TEXT);
         state.setGravity(Gravity.CENTER);
-        state.setPadding(dp(8), dp(8), dp(8), dp(8));
-        state.setOnClickListener(v -> tapped());
-        row.addView(state, new LinearLayout.LayoutParams(0, -2, 1));
-        Button stop = new Button(this);
-        stop.setAllCaps(false);
-        stop.setText("Close");
-        stop.setOnClickListener(v -> finish());
-        row.addView(stop, new LinearLayout.LayoutParams(-2, -2));
+        state.setPadding(0, dp(6), 0, 0);
+        middle.addView(state);
+        row.addView(middle, new LinearLayout.LayoutParams(0, -2, 1));
+        tool(row, "Close", R.drawable.ic_close, v -> finish());
         return row;
+    }
+
+    private Button tool(LinearLayout row, String label, int icon, View.OnClickListener tap) {
+        Button b = Look.tool(Look.button(this, label, tap), icon);
+        b.setBackgroundResource(R.drawable.button_plain);
+        b.setMinWidth(dp(88));
+        row.addView(b, new LinearLayout.LayoutParams(-2, -2));
+        return b;
     }
 
     /** What to do, before anyone has spoken. */
     private void hint() {
         String a = InterpretWords.name(Interpreter.owner(this)), b = InterpretWords.name(Interpreter.other(this));
-        mine.words.setTextColor(MUTED);
+        mine.words.setTextColor(Look.MUTED);
         mine.words.setText("Speak " + a + ". The person opposite speaks " + b + ". Each of you reads and hears the other here.\n\nGoogle hears you both and translates, with your Gemini key.");
         mine.words.setTextSize(18);
-        theirs.words.setTextColor(MUTED);
+        theirs.words.setTextColor(Look.MUTED);
         theirs.words.setText(InterpretWords.ownName(Interpreter.other(this)));
         buttons();
     }
 
     private void buttons() {
-        mine.language.setText(InterpretWords.ownName(Interpreter.owner(this)) + " ▾");
-        theirs.language.setText(InterpretWords.ownName(Interpreter.other(this)) + " ▾");
+        mine.language.setText(InterpretWords.ownName(Interpreter.owner(this)));
+        theirs.language.setText(InterpretWords.ownName(Interpreter.other(this)));
         mine.language.setContentDescription("My language: " + InterpretWords.name(Interpreter.owner(this)));
         theirs.language.setContentDescription("Their language: " + InterpretWords.name(Interpreter.other(this)));
         voice.setText(Interpreter.aloud(this) ? "Voice on" : "Voice off");
+        Look.tool(voice, Interpreter.aloud(this) ? R.drawable.ic_speaker : R.drawable.ic_silent);
     }
 
     @Override protected void onStart() {
@@ -194,9 +194,9 @@ public final class InterpreterActivity extends Activity implements Interpreter.S
     }
 
     private void choose(int whose) {
-        CharSequence[] names = new CharSequence[InterpretWords.LANGUAGES.length];
+        String[] names = new String[InterpretWords.LANGUAGES.length];
         for (int i = 0; i < names.length; i++) { String[] l = InterpretWords.LANGUAGES[i]; names[i] = l[1].equals(l[2]) ? l[1] : l[1] + " · " + l[2]; }
-        new AlertDialog.Builder(this).setTitle(whose == Interpret.OWNER ? "My language" : "Their language").setItems(names, (d, i) -> {
+        new AlertDialog.Builder(this).setTitle(whose == Interpret.OWNER ? "My language" : "Their language").setAdapter(Look.choices(this, names), (d, i) -> {
             String owner = Interpreter.owner(this), other = Interpreter.other(this), now = InterpretWords.LANGUAGES[i][0];
             if (whose == Interpret.OWNER) { if (now.equals(other)) other = owner; owner = now; }
             else { if (now.equals(owner)) owner = other; other = now; }
@@ -214,7 +214,8 @@ public final class InterpreterActivity extends Activity implements Interpreter.S
     }
 
     @Override public void state(Interpret.State now) {
-        state.setTextColor(now == Interpret.State.CONNECTING ? MUTED : ACCENT);
+        state.setTextColor(now == Interpret.State.CONNECTING ? Look.MUTED : Look.TEXT);
+        wave.alive(now != Interpret.State.CONNECTING);
         state.setText(now == Interpret.State.CONNECTING ? "Connecting…" : now == Interpret.State.LISTENING ? "Listening" : now == Interpret.State.HEARING ? "Hearing you…" : "Speaking · tap for silence");
     }
 
@@ -222,11 +223,12 @@ public final class InterpreterActivity extends Activity implements Interpreter.S
         if (why == null) { finish(); return; }
         paused = true;
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); // the phone may go to sleep
-        state.setTextColor(WARN);
+        state.setTextColor(Look.AMBER);
+        wave.alive(false);
         state.setText(LiveEars.key(this).isEmpty() ? "Live translation needs a Gemini key. It is free. Tap to add it." : why + " Tap to go on.");
     }
 
-    private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
+    private int dp(int v) { return Look.dp(this, v); }
 
     private int sp(int v) { return Math.round(v * getResources().getDisplayMetrics().scaledDensity); }
 }

@@ -1,9 +1,81 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.Jarvis" parent="android:style/Theme.Material.NoActionBar">
-        <item name="android:fontFamily">sans</item><item name="android:colorAccent">#00e5ff</item>
-        <item name="android:navigationBarColor">#02070d</item><item name="android:statusBarColor">#02070d</item>
+    <!-- The KALKI look for the app's own screens. Every plain Button, EditText, CheckBox, Switch and AlertDialog gets it from
+         here, so a new screen looks right by itself; Look.java has the cards, headings and marks. -->
+    <style name="Theme.Jarvis.Base" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">@font/anek</item>
+        <item name="android:colorAccent">@color/text</item><item name="android:colorPrimary">@android:color/black</item>
+        <item name="android:colorControlHighlight">@color/press</item><item name="android:colorControlNormal">@color/muted</item>
+        <item name="android:textColorPrimary">@color/text</item><item name="android:textColorSecondary">@color/muted</item>
+        <item name="android:textColorHint">@color/dim</item><item name="android:textColorHighlight">#55ffffff</item>
+        <item name="android:buttonStyle">@style/Look.Button</item><item name="android:editTextStyle">@style/Look.Field</item>
+        <item name="android:checkboxStyle">@style/Look.Tick</item><item name="android:switchStyle">@style/Look.Switch</item>
+        <item name="android:windowBackground">@android:color/black</item><item name="android:colorBackground">@android:color/black</item>
+        <item name="android:navigationBarColor">@android:color/black</item><item name="android:statusBarColor">@android:color/black</item>
         <item name="android:windowLightStatusBar">false</item><item name="android:windowActionModeOverlay">true</item>
         <item name="android:windowNoTitle">true</item>
+        <item name="android:alertDialogTheme">@style/Theme.Jarvis.Box</item>
+    </style>
+
+    <style name="Theme.Jarvis" parent="Theme.Jarvis.Base" />
+
+    <!-- The pop-up boxes. -->
+    <style name="Theme.Jarvis.Box" parent="android:style/Theme.Material.Dialog.Alert">
+        <item name="android:fontFamily">@font/anek</item>
+        <item name="android:colorAccent">@color/text</item><item name="android:colorPrimary">@android:color/black</item>
+        <item name="android:colorControlHighlight">@color/press</item><item name="android:colorControlNormal">@color/muted</item>
+        <item name="android:textColorPrimary">@color/text</item><item name="android:textColorSecondary">@color/muted</item>
+        <item name="android:textColorHint">@color/dim</item><item name="android:textColorHighlight">#55ffffff</item>
+        <item name="android:buttonStyle">@style/Look.Button</item><item name="android:editTextStyle">@style/Look.Field</item>
+        <item name="android:checkboxStyle">@style/Look.Tick</item><item name="android:switchStyle">@style/Look.Switch</item>
+        <item name="android:windowBackground">@drawable/box</item><item name="android:colorBackground">@color/s2</item>
+        <item name="android:windowTitleStyle">@style/Look.BoxTitle</item>
+        <item name="android:buttonBarPositiveButtonStyle">@style/Look.Button.Silver</item>
+        <item name="android:buttonBarNegativeButtonStyle">@style/Look.Button.Plain</item>
+        <item name="android:buttonBarNeutralButtonStyle">@style/Look.Button.Plain</item>
+        <item name="android:listPreferredItemHeightSmall">56dp</item>
+    </style>
+
+    <!-- A message over the lock screen: a box like them, with its own heading. -->
+    <style name="Theme.Jarvis.Message" parent="Theme.Jarvis.Box">
+        <item name="android:windowNoTitle">true</item><item name="android:windowActionBar">false</item>
+    </style>
+
+    <style name="Look.BoxTitle" parent="android:style/TextAppearance.Material">
+        <item name="android:fontFamily">@font/anek_wide</item><item name="android:textSize">19sp</item><item name="android:textColor">@color/text</item>
+    </style>
+
+    <!-- Steel for most buttons, silver for the one main thing, words only for Cancel. 48dp high, and 4dp of air on each side. -->
+    <style name="Look" />
+    <style name="Look.Button" parent="android:style/Widget.Material.Button">
+        <item name="android:background">@drawable/button_steel</item><item name="android:textColor">@color/on_steel</item>
+        <item name="android:fontFamily">@font/anek</item><item name="android:textStyle">bold</item><item name="android:textSize">15sp</item>
+        <item name="android:textAllCaps">false</item><item name="android:letterSpacing">0</item><item name="android:stateListAnimator">@null</item>
+        <item name="android:minHeight">56dp</item><item name="android:minWidth">72dp</item>
+        <item name="android:paddingLeft">20dp</item><item name="android:paddingRight">20dp</item><item name="android:paddingTop">12dp</item><item name="android:paddingBottom">12dp</item>
+    </style>
+    <style name="Look.Button.Silver">
+        <item name="android:background">@drawable/button_silver</item><item name="android:textColor">@color/on_silver</item>
+    </style>
+    <style name="Look.Button.Plain">
+        <item name="android:background">@drawable/button_plain</item><item name="android:textColor">@color/muted</item>
+    </style>
+
+    <style name="Look.Field" parent="android:style/Widget.Material.EditText">
+        <item name="android:background">@drawable/field</item><item name="android:textSize">16sp</item>
+        <item name="android:minHeight">52dp</item><item name="android:paddingLeft">16dp</item><item name="android:paddingRight">16dp</item>
+        <item name="android:paddingTop">12dp</item><item name="android:paddingBottom">12dp</item>
+    </style>
+
+    <style name="Look.Tick" parent="android:style/Widget.Material.CompoundButton.CheckBox">
+        <item name="android:button">@drawable/tick</item><item name="android:background">@null</item>
+        <item name="android:paddingLeft">12dp</item><item name="android:textSize">15sp</item>
+    </style>
+
+    <style name="Look.Switch" parent="android:style/Widget.Material.CompoundButton.Switch">
+        <item name="android:track">@drawable/switch_track</item><item name="android:thumb">@drawable/switch_thumb</item>
+        <item name="android:splitTrack">false</item>
+        <item name="android:switchMinWidth">52dp</item><item name="android:switchPadding">16dp</item><item name="android:showText">false</item>
+        <item name="android:background">?android:attr/selectableItemBackground</item>
     </style>
 </resources>

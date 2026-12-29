@@ -39,10 +39,11 @@ public class SetupLayoutTest {
     }
 
     @Test public void closedGroupsStayInTheReportAndRememberTheirState() throws Exception {
-        String s = read(SETUP);
-        int g = s.indexOf("private void group(");
+        String s = read("src/main/java/com/growthos/jarvis/SetupList.java");
+        int g = s.indexOf("    void group(");
         String group = s.substring(g, s.indexOf("\n    }\n", g));
-        assertTrue(group.contains("\"open_\" + key") && group.contains("View.GONE") && group.contains("report.append"));
-        assertTrue("rows go to the open group", s.contains("target.addView(card, lp)") && s.contains("target.addView(b)"));
+        assertTrue(group.contains("\"open_\" + key") && group.contains("report.append"));
+        assertTrue("a closed group is filled like an open one, only not shown", s.contains("body.setVisibility(open ? View.VISIBLE : View.GONE);"));
+        assertTrue("rows go to the open group", group.contains("into = body;") && s.contains("into.addView(card, "));
     }
 }

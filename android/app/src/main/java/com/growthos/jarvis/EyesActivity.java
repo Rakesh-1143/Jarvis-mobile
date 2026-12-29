@@ -7,7 +7,6 @@ import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.Matrix;
 import android.graphics.SurfaceTexture;
-import android.graphics.Typeface;
 import android.hardware.camera2.CameraAccessException;
 import android.hardware.camera2.CameraCaptureSession;
 import android.hardware.camera2.CameraCharacteristics;
@@ -39,7 +38,6 @@ import java.util.Collections;
  * the talk begun here end when this screen goes. Pictures stay in memory and are never saved.
  */
 public final class EyesActivity extends Activity implements VoiceBus.Listener, TextureView.SurfaceTextureListener {
-    private static final int TEXT = 0xffe6f7ff, MUTED = 0xff8aa4b4, ACCENT = 0xff00e5ff, WARN = 0xffffc14d, BG = 0xff02070d;
     /** Jarvis's pictures: small enough for a slow connection, large enough to read a label. */
     static final int LONG_SIDE = 960, QUALITY = 65;
     private static final long EVERY_MS = 700;
@@ -55,7 +53,7 @@ public final class EyesActivity extends Activity implements VoiceBus.Listener, T
     static void again() {
         if (front == null || !front.paused || !front.allowed(Eyes.PERMISSION) || Eyes.problem(front) != null) return;
         VoiceBus.addListener(front);
-        front.say(ACCENT, "Looking…");
+        front.say(Look.TEXT, "Looking…");
         front.see();
     }
 
@@ -70,6 +68,7 @@ public final class EyesActivity extends Activity implements VoiceBus.Listener, T
     private final Handler main = new Handler(Looper.getMainLooper());
     private TextureView view;
     private TextView state, words, answer;
+    private WaveView wave;
     private ScrollView scroll;
     private Button flip, light;
     private HandlerThread thread;
@@ -87,10 +86,13 @@ public final class EyesActivity extends Activity implements VoiceBus.Listener, T
 
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
-        LinearLayout all = new LinearLayout(this);
-        all.setOrientation(LinearLayout.VERTICAL);
-        all.setBackgroundColor(BG);
+        LinearLayout all = Look.column(this);
+        all.setBackgroundColor(android.graphics.Color.BLACK);
         view = new TextureView(this);
+        view.setOutlineProvider(new android.view.ViewOutlineProvider() {
+            @Override public void getOutline(View v, android.graphics.Outline o) { o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), Look.dp(v.getContext(), 24)); }
+        });
+        view.setClipToOutline(true);
         view.setSurfaceTextureListener(this);
         view.setContentDescription("What Jarvis sees");
         FrameLayout box = new FrameLayout(this);
@@ -98,36 +100,40 @@ public final class EyesActivity extends Activity implements VoiceBus.Listener, T
         // The whole picture, as large as fits above the words: what is seen here is what Jarvis sees.
         box.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> { if (r - l != or - ol || b - t != ob - ot) main.post(this::fit); });
         box.setOnClickListener(v -> tapped());
-        all.addView(box, new LinearLayout.LayoutParams(-1, 0, 5));
-        state = text(14, ACCENT);
-        state.setTypeface(Typeface.DEFAULT_BOLD);
-        state.setPadding(dp(16), dp(8), dp(16), 0);
-        state.setOnClickListener(v -> tapped());
-        all.addView(state);
-        LinearLayout talk = new LinearLayout(this);
-        talk.setOrientation(LinearLayout.VERTICAL);
-        talk.setPadding(dp(16), dp(4), dp(16), 0);
-        words = text(16, MUTED);
-        answer = text(20, TEXT);
+        LinearLayout.LayoutParams at = new LinearLayout.LayoutParams(-1, 0, 5);
+        at.setMargins(dp(12), dp(8), dp(12), 0);
+        all.addView(box, at);
+        LinearLayout now = new LinearLayout(this);
+        now.setGravity(Gravity.CENTER_VERTICAL);
+        now.setPadding(dp(20), dp(16), dp(20), dp(4));
+        now.setOnClickListener(v -> tapped());
+        wave = new WaveView(this);
+        LinearLayout.LayoutParams beside = new LinearLayout.LayoutParams(dp(72), dp(26));
+        beside.rightMargin = dp(14);
+        now.addView(wave, beside);
+        state = Look.strong(this, "", 15, Look.TEXT);
+        now.addView(state, new LinearLayout.LayoutParams(0, -2, 1));
+        all.addView(now);
+        LinearLayout talk = Look.column(this);
+        talk.setPadding(dp(20), dp(6), dp(20), dp(8));
+        words = Look.text(this, "Point the camera at something and ask: \"What is this?\", \"Read this for me\", \"How do I use it?\"", 15, Look.MUTED);
+        answer = Look.text(this, "", 20, Look.TEXT);
         talk.addView(words);
-        talk.addView(answer);
+        talk.addView(answer, Look.wide(dp(6)));
         scroll = new ScrollView(this);
         scroll.addView(talk);
+        scroll.setVerticalFadingEdgeEnabled(true); // a long answer goes on below
         all.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 3));
-        LinearLayout row = new LinearLayout(this);
-        row.setPadding(dp(8), 0, dp(8), dp(4));
-        flip = button(row, "Turn camera", v -> { back = !back; lit = false; open(); });
-        light = button(row, "Light", v -> { lit = !lit; stream(); });
-        button(row, "Close", v -> finish());
-        all.addView(row);
-        // Android 15 draws apps behind the system bars: keep clear of them.
-        all.setOnApplyWindowInsetsListener((v, in) -> {
-            v.setPadding(in.getSystemWindowInsetLeft(), in.getSystemWindowInsetTop(), in.getSystemWindowInsetRight(), in.getSystemWindowInsetBottom());
-            return in.consumeSystemWindowInsets();
-        });
+        LinearLayout row = Look.card(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        flip = tool(row, "Turn camera", R.drawable.ic_turn, v -> { back = !back; lit = false; open(); });
+        light = tool(row, "Light", R.drawable.ic_light, v -> { lit = !lit; stream(); });
+        tool(row, "Close", R.drawable.ic_close, v -> finish());
+        LinearLayout.LayoutParams below = Look.wide(0);
+        below.setMargins(dp(12), dp(8), dp(12), dp(12));
+        all.addView(row, below);
+        Look.clearOfBars(all);
         setContentView(all);
-        words.setText("Point the camera at something and ask: \"What is this?\", \"Read this for me\", \"How do I use it?\"");
-        answer.setText("");
     }
 
     // ---- On and off ----
@@ -157,7 +163,7 @@ public final class EyesActivity extends Activity implements VoiceBus.Listener, T
         if (!allowed(Eyes.PERMISSION) || !allowed(Manifest.permission.RECORD_AUDIO)) { requestPermissions(new String[]{Eyes.PERMISSION, Manifest.permission.RECORD_AUDIO}, 1); return; }
         String no = Eyes.needsKey(this) ? "To see, I need a Gemini key. It is free. Tap to add it." : Eyes.problem(this);
         if (no != null) { paused(Eyes.needsKey(this) ? no : no + " Tap to try again."); return; }
-        say(ACCENT, "Connecting…");
+        say(Look.MUTED, "Connecting…");
         VoiceBus.addListener(this);
         see();
         talk();
@@ -201,7 +207,7 @@ public final class EyesActivity extends Activity implements VoiceBus.Listener, T
         main.removeCallbacks(look);
         shut();
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        say(WARN, why);
+        say(Look.AMBER, why);
     }
 
     /** A call, music out loud, a minute and a half without a word: Jarvis waits for his name, and "Hey Jarvis" opens the eyes again. */
@@ -357,7 +363,7 @@ public final class EyesActivity extends Activity implements VoiceBus.Listener, T
 
     @Override public void onSaying(String sentence, int saidTo) {
         if (sentence.contentEquals(answer.getText())) return;
-        if (!paused) say(ACCENT, "Speaking…");
+        if (!paused) say(Look.TEXT, "Speaking…");
         answer.setText(sentence);
         scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN));
     }
@@ -371,30 +377,23 @@ public final class EyesActivity extends Activity implements VoiceBus.Listener, T
             see();
         }
         if (waiting) main.postDelayed(sleep, PAUSE_MS);
-        else say(ACCENT, "Ready".equals(now) || "Listening".equals(now) ? "I see. Just ask." : now + "…");
+        else say(Look.TEXT, "Ready".equals(now) || "Listening".equals(now) ? "I see. Just ask." : now + "…");
     }
 
+    /** TEXT = Jarvis is there: the blades move. Else it is being connected, or it waits for a tap. */
     private void say(int color, String text) {
         state.setTextColor(color);
         state.setText(text);
+        wave.alive(color == Look.TEXT);
     }
 
     // ---- Views ----
 
-    private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
+    private int dp(int v) { return Look.dp(this, v); }
 
-    private TextView text(int sp, int color) {
-        TextView t = new TextView(this);
-        t.setTextSize(sp);
-        t.setTextColor(color);
-        return t;
-    }
-
-    private Button button(LinearLayout row, String label, View.OnClickListener tap) {
-        Button b = new Button(this);
-        b.setText(label);
-        b.setAllCaps(false);
-        b.setOnClickListener(tap);
+    private Button tool(LinearLayout row, String label, int icon, View.OnClickListener tap) {
+        Button b = Look.tool(Look.button(this, label, tap), icon);
+        b.setBackgroundResource(R.drawable.button_plain);
         row.addView(b, new LinearLayout.LayoutParams(0, -2, 1));
         return b;
     }
