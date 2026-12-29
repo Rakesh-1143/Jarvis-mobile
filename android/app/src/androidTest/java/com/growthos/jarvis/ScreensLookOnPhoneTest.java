@@ -137,7 +137,9 @@ public class ScreensLookOnPhoneTest {
     @BeforeClass public static void phoneSize() {
         TestHooks.pictures = true;
         shell("wm size 1080x2400");
-        shell("wm density 440"); // 393 dp wide, like most phones today
+        // 393 dp wide, like most phones today. GitHub's virtual phone (320x640) allows only twice its own size, so there it
+        // becomes 233 dp, tighter than any real phone.
+        shell("wm density 440");
         shell("settings put secure show_ime_with_hard_keyboard 1");
         SystemClock.sleep(3000);
     }
@@ -206,7 +208,7 @@ public class ScreensLookOnPhoneTest {
         return null;
     }
 
-    /** A finger takes the knob to the other side. */
+    /** A finger takes the knob to the other side, and lifts while it still moves: a stop at the end can count as a small flick back. */
     private static void push(Activity a, boolean on) {
         Rect knob = new Rect();
         in.runOnMainSync(() -> { Switch s = greeting(a); s.requestRectangleOnScreen(new Rect(0, 0, s.getWidth(), s.getHeight()), true); });
@@ -220,7 +222,7 @@ public class ScreensLookOnPhoneTest {
         });
         long t = SystemClock.uptimeMillis();
         for (int i = 0; i <= 10; i++) {
-            float x = knob.centerX() + (on ? 1 : -1) * knob.width() * Math.min(1f, i / 8f);
+            float x = knob.centerX() + (on ? 1 : -1) * knob.width() * i / 10f;
             MotionEvent e = MotionEvent.obtain(t, SystemClock.uptimeMillis(), i == 0 ? MotionEvent.ACTION_DOWN : i == 10 ? MotionEvent.ACTION_UP : MotionEvent.ACTION_MOVE, x, knob.centerY(), 0);
             in.sendPointerSync(e);
             e.recycle();
@@ -302,7 +304,7 @@ public class ScreensLookOnPhoneTest {
         shot("24-code-cut-off");
         List<String> broken = new ArrayList<>();
         in.runOnMainSync(() -> fits(CodeActivity.root(), broken));
-        assertTrue("buttons on two lines with text " + size + ": " + broken, broken.isEmpty());
+        assertTrue("buttons on two lines with text " + size + ", " + a.getResources().getConfiguration().screenWidthDp + " dp wide: " + broken, broken.isEmpty());
         close(a);
     }
 }

@@ -92,6 +92,7 @@ public final class CodeActivity extends Activity {
             if (draft != null) { VoiceBus.interrupt(); writing(null); }
             else if (!VoiceBus.listenNow(this)) toast("Allow the microphone in Jarvis setup first, Boss.");
         }));
+        talk.setPadding(dp(12), talk.getPaddingTop(), dp(12), talk.getPaddingBottom()); // on one line with the largest text too
         LinearLayout.LayoutParams main = Look.wide(dp(2));
         main.leftMargin = main.rightMargin = dp(8);
         main.bottomMargin = dp(12);

@@ -18,7 +18,7 @@ final class AiSetupDialogs {
         AiProvider[] all = AiProvider.values();
         String[] items = new String[all.length];
         for (int i = 0; i < all.length; i++) items[i] = (all[i] == now ? "✓ " : "") + all[i].title + (all[i] == AiProvider.GEMINI ? " · free, easiest" : "");
-        new AlertDialog.Builder(a).setTitle("Which AI should Jarvis use?")
+        new AlertDialog.Builder(a).setTitle("Choose an AI")
                 .setAdapter(Look.choices(a, items), (d, which) -> {
                     AiProvider p = all[which];
                     // An own address is only saved with its key: cancelled halfway, the key in use never goes there.
