@@ -20,7 +20,7 @@ for (const f of PAGES) {
   assert.match(s, /<body[^>]*><a class="skip" href="#main">Skip to main content<\/a>/, `${f}: skip link first`);
   assert.equal((s.match(/<main[^>]*\bid="main"/g) || []).length, 1, `${f}: one main#main`);
   // Pages without site.css carry the skip and focus styles inline.
-  if (s.includes('site.css')) assert.match(s, /href="site\.css\?v=2"/, `${f}: new site.css tag`);
+  if (s.includes('site.css')) assert.match(s, /href="site\.css\?v=3"/, `${f}: new site.css tag`);
   else assert.match(s, /\.skip\{[^}]*left:-999px[^}]*\}\.skip:focus\{left:12px\}:focus-visible\{/, `${f}: inline skip/focus styles`);
   // Inline scripts parse.
   for (const m of s.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)) new vm.Script(m[1], { filename: f });
@@ -36,7 +36,7 @@ assert.match(mid, /\.nav-toggle\{display:block\}/, 'menu button from 920 px');
 assert.match(mid, /\.nav-links\{display:none;position:absolute;top:100%/, 'links move into the menu');
 assert.match(mid, /\.nav-links\.open\{display:flex\}/, 'the menu opens (site.js toggles .open)');
 assert.match(read('site.js'), /links\.classList\.toggle\('open', open\)/);
-assert.match(css, /:focus-visible\{outline:2px solid var\(--mint\)/);
+assert.match(css, /:focus-visible\{outline:2px solid #fff/);
 
 // Statements that were no longer true.
 const beta = read('beta.html');
