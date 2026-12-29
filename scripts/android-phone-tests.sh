@@ -24,10 +24,20 @@ adb shell 'while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 1; done'
 adb install -r -g app/build/outputs/apk/debug/app-debug.apk || fail "install"
 adb install -r -g app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk || fail "install tests"
 
+why() { # class: which tests failed and their first lines, on one line, so the run's own page says it
+  tr -d '\r' < "$OUT/$1.txt" | awk '
+    /^INSTRUMENTATION_STATUS: test=/ { t = substr($0, 30) }
+    /^INSTRUMENTATION_STATUS: stack=/ { s = substr($0, 31); keep = 1; at = 0; next }
+    /^INSTRUMENTATION_/ { keep = 0 }
+    keep && /^Caused by|at com\.growthos/ && at < 4 { sub(/^[ \t]*/, ""); s = s " | " $0; at++ }
+    /^INSTRUMENTATION_STATUS_CODE: -[12]/ { printf "%s: %s; ", t, substr(s, 1, 900) }
+    /^INSTRUMENTATION_RESULT: (shortMsg|longMsg)=/ { printf "%s; ", substr($0, 25, 600) }'
+}
+
 run_tests() { # class
   adb shell am instrument -w -r -e class "$PKG.$1" "$PKG.test/androidx.test.runner.AndroidJUnitRunner" > "$OUT/$1.txt" 2>&1
   grep -E "jarvis-perf|OK \(|FAILURES|Tests run|AssumptionViolated|Assumption|Error|at com.growthos" "$OUT/$1.txt" | head -40
-  if grep -q "^OK (" "$OUT/$1.txt" && ! grep -q "FAILURES!!!" "$OUT/$1.txt"; then note "$1: passed"; else fail "$1 failed (see $OUT/$1.txt)"; fi
+  if grep -q "^OK (" "$OUT/$1.txt" && ! grep -q "FAILURES!!!" "$OUT/$1.txt"; then note "$1: passed"; else fail "$1 failed: $(why "$1")(see $OUT/$1.txt)"; fi
   grep -o "jarvis-perf=[a-z_]*=[0-9-]*" "$OUT/$1.txt" | sed 's/jarvis-perf=//' >> "$OUT/numbers.txt" || true
 }
 
