@@ -208,7 +208,10 @@ public class ScreensLookOnPhoneTest {
         return null;
     }
 
-    /** A finger takes the knob to the other side, and lifts while it still moves: a stop at the end can count as a small flick back. */
+    /**
+     * A finger takes the knob to the other side and a little past it, as a real one does. One knob's width is too little: on a
+     * slow virtual phone that ends at half the way, where Android's switch goes back.
+     */
     private static void push(Activity a, boolean on) {
         Rect knob = new Rect();
         in.runOnMainSync(() -> { Switch s = greeting(a); s.requestRectangleOnScreen(new Rect(0, 0, s.getWidth(), s.getHeight()), true); });
@@ -222,7 +225,7 @@ public class ScreensLookOnPhoneTest {
         });
         long t = SystemClock.uptimeMillis();
         for (int i = 0; i <= 10; i++) {
-            float x = knob.centerX() + (on ? 1 : -1) * knob.width() * i / 10f;
+            float x = knob.centerX() + (on ? 2 : -2) * knob.width() * i / 10f;
             MotionEvent e = MotionEvent.obtain(t, SystemClock.uptimeMillis(), i == 0 ? MotionEvent.ACTION_DOWN : i == 10 ? MotionEvent.ACTION_UP : MotionEvent.ACTION_MOVE, x, knob.centerY(), 0);
             in.sendPointerSync(e);
             e.recycle();
