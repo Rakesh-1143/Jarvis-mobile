@@ -226,6 +226,7 @@ public class ScreensLookOnPhoneTest {
             MotionEvent e = MotionEvent.obtain(t, SystemClock.uptimeMillis(), i == 0 ? MotionEvent.ACTION_DOWN : i == 10 ? MotionEvent.ACTION_UP : MotionEvent.ACTION_MOVE, x, knob.centerY(), 0);
             in.sendPointerSync(e);
             e.recycle();
+            if (i == 5) in.runOnMainSync(((AssistantSetupActivity) a)::render); // the list may draw itself anew at any time
             SystemClock.sleep(30);
         }
     }

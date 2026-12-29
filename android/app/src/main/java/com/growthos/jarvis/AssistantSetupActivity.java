@@ -20,6 +20,7 @@ import android.provider.Settings;
 import android.service.voice.VoiceInteractionService;
 import android.speech.SpeechRecognizer;
 import android.speech.tts.TextToSpeech;
+import android.view.MotionEvent;
 import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -74,12 +75,26 @@ public final class AssistantSetupActivity extends Activity {
 
     @Override protected void onNewIntent(Intent intent) { super.onNewIntent(intent); setIntent(intent); rows.focus = intent.getStringExtra(EXTRA_SECTION); HearingTest.fromIntent(this, intent); }
 
-    @Override protected void onResume() { super.onResume(); ExactAlarms.recheck(this); render(); VoiceBus.addListener(turns); } // back from the alarms page: on time now
+    @Override protected void onResume() { super.onResume(); touched = false; ExactAlarms.recheck(this); render(); VoiceBus.addListener(turns); } // back from the alarms page: on time now
 
     @Override protected void onDestroy() { if (tts != null) tts.shutdown(); super.onDestroy(); }
 
+    /**
+     * The list draws itself anew at any time: while a model downloads, when the phone's voice is ready, after each command.
+     * Under a finger that would lose its tap or its push on a switch, so it waits until the finger lifts.
+     */
+    private boolean touched, late;
+
+    @Override public boolean dispatchTouchEvent(MotionEvent e) {
+        touched = e.getActionMasked() != MotionEvent.ACTION_UP && e.getActionMasked() != MotionEvent.ACTION_CANCEL;
+        boolean used = super.dispatchTouchEvent(e);
+        if (!touched && late) { late = false; ui.post(refresh); } // after what the finger did
+        return used;
+    }
+
     /** Never close the screen on an error: show it instead, so it can be copied and reported. */
-    private void render() {
+    void render() {
+        if (touched) { late = true; return; }
         try { renderChecks(); }
         catch (Throwable t) {
             rows.outside();
