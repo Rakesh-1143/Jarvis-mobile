@@ -1,10 +1,64 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-QoSxvq9Fq4U5YQu6FNH1tmgR11wB/dH6EEoGQEgWWP0='; connect-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>KALKI — Settings</title><link rel="stylesheet" href="style.css"><style>
-.settings-page{max-width:760px;margin:0 auto;padding:20px 16px 48px}.settings-top{display:flex;align-items:center;gap:14px;margin-bottom:24px}.settings-top a{color:var(--accent);text-decoration:none}.settings-top img{width:44px;height:44px;object-fit:contain;border-radius:12px;background:#181c25;padding:5px}.settings-top h1{margin:0;color:var(--accent)}.settings-card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:18px;margin:14px 0}.settings-card h2{margin:0 0 8px}.settings-card p,.settings-help{color:var(--muted);font-size:13px}.setting-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid var(--line)}.setting-row:last-child{border-bottom:0}.setting-row label{display:flex;flex-direction:column;gap:5px;flex:1}.setting-row input,.setting-row select,.setting-card textarea{background:var(--surface-2);border:1px solid var(--line);color:var(--text);border-radius:9px;padding:10px}.setting-card button{background:var(--accent);color:#111;border:0;border-radius:9px;padding:10px 14px;font-weight:700;margin-top:10px}.setting-card button.quiet{background:transparent;color:var(--text);border:1px solid var(--line)}.settings-nav{display:flex;gap:10px;flex-wrap:wrap}.settings-nav a{color:var(--text);border:1px solid var(--line);border-radius:9px;padding:10px 12px;text-decoration:none}.status{color:var(--muted);font-size:13px;min-height:20px}
-</style></head><body><main class="settings-page"><header class="settings-top"><a id="back-link" href="index.html">← Back</a><img src="kalki-logo-256.png" alt="KALKI logo"><div><h1>KALKI</h1><small>Settings & privacy</small></div></header>
-<section class="settings-card"><h2>Voice & wake word</h2><p>“Hey Jarvis” is off by default. Turn it on only when you want KALKI to listen for it.</p><div class="setting-row"><label><strong>Wake word</strong><span id="wake-status">Off</span></label><input id="wake-word-toggle" type="checkbox" aria-label="Wake word: listen for Hey Jarvis"></div><p class="status" id="wake-note">No microphone permission is requested until you enable this.</p></section>
-<section class="settings-card"><h2>Personality</h2><div class="setting-row"><label>Response language<select id="pref-language"><option value="auto">Auto</option><option value="english">English</option><option value="telugu">తెలుగు</option><option value="teluglish">Teluglish</option></select></label><label>Response style<select id="pref-style"><option value="short">Short & direct</option><option value="detailed">Detailed</option></select></label></div><div class="setting-row"><label>How should KALKI address you?<input id="pref-name" maxlength="60" placeholder="Optional name or alias"></label></div><button id="save-preferences">Save preferences</button><button id="clear-data" class="quiet">Clear local personal data</button><label class="settings-help" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input id="clear-keys" type="checkbox"> Also remove my AI and personal keys</label><p class="status" id="settings-status">Saved locally on this device.</p></section>
-<section class="settings-card"><h2>Conversation mode</h2><p>KALKI can acknowledge statements, ask useful follow-ups, and use the recent chat shown on this device. It never sends background messages or performs actions without your explicit command.</p><div class="setting-row"><label><strong>Helpful follow-ups</strong><span>Ask one relevant question when context is incomplete</span></label><input id="followups-toggle" type="checkbox" checked aria-label="Helpful follow-ups"></div><div class="setting-row"><label><strong>Opt-in greeting preview</strong><span>Preview only; no scheduler, notification, calendar, or task data is assumed</span></label><input id="greeting-toggle" type="checkbox" aria-label="Opt-in greeting preview"></div><p class="status" id="conversation-status" role="status">These controls are stored locally on this device.</p></section><section class="settings-card"><h2>Navigation</h2><p>Open the rest of KALKI from here.</p><nav class="settings-nav"><a href="connectors.html">Connectors</a><a href="admin.html">Admin</a><a href="../beta.html">Pricing & Beta</a></nav></section>
-</main><script>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-QoSxvq9Fq4U5YQu6FNH1tmgR11wB/dH6EEoGQEgWWP0='; connect-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <title>KALKI — Settings</title>
+  <link rel="icon" href="kalki-mark.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/anek-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="theme.css?v=4">
+  <style>
+    .settings-card { margin-top: 12px; }
+    .settings-card h2 { margin-bottom: 6px; font-size: 20px; }
+    .setting-row { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding-top: 18px; }
+    .setting-row label { flex: 1; display: grid; gap: 2px; line-height: 1.4; }
+    .setting-row label span { color: var(--muted); font-size: 14px; }
+    .field { display: grid; gap: 6px; margin-top: 16px; color: var(--muted); font-size: 14px; }
+    .status { min-height: 20px; margin-top: 14px; font-size: 14px !important; line-height: 1.45; }
+    .settings-card .btn { width: 100%; margin-top: 18px; }
+    .settings-card .agree { display: flex; align-items: center; gap: 12px; margin: 16px 0 2px; font-size: 15px; }
+    .settings-nav a { display: flex; align-items: center; justify-content: space-between; min-height: 54px; border-bottom: 1px solid var(--line); text-decoration: none; }
+    .settings-nav a:last-child { border-bottom: 0; }
+    .settings-nav .i { width: 20px; height: 20px; color: var(--dim); }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="page-top"><a id="back-link" class="icon-button" href="index.html" aria-label="Back"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></a><h1>You and privacy</h1></header>
+
+    <section class="card settings-card"><h2>About you</h2>
+      <label class="field">What should KALKI call you?<input id="pref-name" maxlength="60" placeholder="Your name (optional)" autocomplete="off"></label>
+      <label class="field">Language of the answers<select id="pref-language"><option value="auto">The language I write in</option><option value="english">English</option><option value="telugu">తెలుగు</option><option value="teluglish">Teluglish</option></select></label>
+      <label class="field">Length of the answers<select id="pref-style"><option value="short">Short and direct</option><option value="detailed">Detailed</option></select></label>
+      <button id="save-preferences" class="btn main" type="button">Save</button>
+      <p class="status" id="settings-status" role="status">Saved locally on this device.</p>
+    </section>
+
+    <section class="card settings-card"><h2>“Hey Jarvis”</h2><p>Off by default. Turn it on only when you want KALKI to listen for it.</p>
+      <div class="setting-row"><label for="wake-word-toggle"><strong>Wake word</strong><span id="wake-status">Off</span></label><input id="wake-word-toggle" type="checkbox" aria-label="Wake word: listen for Hey Jarvis"></div>
+      <p class="status" id="wake-note">No microphone permission is requested until you enable this.</p>
+    </section>
+
+    <section class="card settings-card"><h2>Conversation</h2><p>KALKI never sends messages in the background and does nothing without your clear command.</p>
+      <div class="setting-row"><label for="followups-toggle"><strong>Helpful follow-ups</strong><span>Asks one question when something is missing</span></label><input id="followups-toggle" type="checkbox" checked aria-label="Helpful follow-ups"></div>
+      <div class="setting-row"><label for="greeting-toggle"><strong>Greeting once a day</strong><span>A short hello when you open KALKI</span></label><input id="greeting-toggle" type="checkbox" aria-label="Greeting once a day"></div>
+      <p class="status" id="conversation-status" role="status">These switches are saved on this device.</p>
+    </section>
+
+    <section class="card settings-card"><h2>Your data</h2><p>Your chat, reminders and preferences are kept only on this device.</p>
+      <label class="agree"><input id="clear-keys" type="checkbox"> Also remove my AI and personal keys</label>
+      <button id="clear-data" class="btn bad" type="button">Clear local personal data</button>
+    </section>
+
+    <nav class="card settings-card settings-nav" aria-label="More pages">
+      <a href="connectors.html">Connectors<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></a>
+      <a href="admin.html">Admin dashboard<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></a>
+      <a href="../beta.html">Pricing and beta<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></a>
+    </nav>
+  </main>
+  <script>
 const get=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch{return d}};const set=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
 const prefs=get('kalki.preferences',{language:'auto',style:'short',name:''});const conv=get('kalki.conversation',{followUps:true,greetingOptIn:false});
 document.getElementById('followups-toggle').checked=conv.followUps!==false;document.getElementById('greeting-toggle').checked=conv.greetingOptIn===true;document.getElementById('pref-language').value=prefs.language||'auto';document.getElementById('pref-style').value=prefs.style||'short';document.getElementById('pref-name').value=prefs.name||'';
@@ -39,4 +93,6 @@ document.getElementById('clear-data').onclick=()=>{const withKeys=document.getEl
 })();
 // "← Back" returns in history when we came from KALKI, so it matches the phone's Back button; the link stays as a fallback.
 document.getElementById('back-link').addEventListener('click',e=>{try{if(document.referrer&&new URL(document.referrer).origin===location.origin&&history.length>1){e.preventDefault();history.back();}}catch(_){/* Bad referrer: let the link work. */}});
-</script></body></html>
+</script>
+</body>
+</html>

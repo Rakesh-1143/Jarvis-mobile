@@ -90,7 +90,7 @@ function realTimeTalk() {
   assert.deepEqual(calls.splice(0), ['shows'], 'the app needn\'t lay the words over this page');
   assert.equal(p.api.toggle(), true, 'the microphone button starts it');
   assert.equal(p.hushed(), 1, 'the page stops reading aloud');
-  assert.deepEqual(p.status.pop(), { message: 'Listening… just talk. Tap ⏹ to stop.', active: true, now: 'listening' });
+  assert.deepEqual(p.status.pop(), { message: 'Listening… just talk.', active: true, now: 'listening' });
   const long = 'It is half past eight in London, Boss. It is cloudy there and about six degrees.';
   p.voice({ type: 'state', state: 'Ready', talk: true });
   p.voice({ type: 'words', text: 'What is the time' });

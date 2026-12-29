@@ -69,13 +69,13 @@
     $('creator-output-title').textContent = `${topic} · ${length}`;
     output.hidden = false; approval.checked = false; exportButton.disabled = true; plan = null;
     if (hasAi()) {
-      state.textContent = 'WRITING WITH AI…'; if (submit) submit.disabled = true; renderCards([]);
+      state.textContent = 'Writing with AI…'; if (submit) submit.disabled = true; renderCards([]);
     }
     const fromAi = await aiCards(brief, $('creator-context').value.trim());
     if (submit) submit.disabled = false;
     plan = { ...brief, cards: fromAi || template(brief) };
     renderCards(plan.cards);
-    state.textContent = fromAi ? 'BRIEF READY · AI' : 'BRIEF READY';
+    state.textContent = fromAi ? 'Brief ready, written by AI' : 'Brief ready';
     $('creator-workflow').textContent = `Brief → ${lang} script + hook → approved/licensed assets → ${style} edit plan → review-only preview → explicit export approval. Upload/publish remains unavailable.`;
     stages(5);
   });

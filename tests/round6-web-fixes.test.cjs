@@ -97,10 +97,10 @@ function slowFetch() {
   const index = read('frontend/index.html'), connectorsPage = read('frontend/connectors.html');
   for (const page of [index, connectorsPage]) {
     assert.ok(page.indexOf('backend-fetch.js') > 0 && page.indexOf('backend-fetch.js') < page.indexOf('personal-connectors.js'), 'loaded before its callers');
-    assert.match(page, /personal-connectors\.js\?v=tg-notion-4/);
+    assert.match(page, /personal-connectors\.js\?v=tg-notion-5/);
   }
-  assert.match(index, /script\.js\?v=byok-claude-12/); assert.match(index, /command-router\.js\?v=router-9/);
-  assert.match(connectorsPage, /connectors\.js\?v=wake-1/);
+  assert.match(index, /script\.js\?v=byok-claude-13/); assert.match(index, /command-router\.js\?v=router-9/);
+  assert.match(connectorsPage, /connectors\.js\?v=wake-2/);
 
   // 6. Maps and Spotify links without an AI key.
   const maps = (t) => R.quickLink(t)?.url;

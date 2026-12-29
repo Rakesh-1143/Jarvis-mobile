@@ -97,7 +97,7 @@
     button.disabled = false;
   });
 
-  // ---------- chip with the picked attachment's name; ✕ removes it ----------
+  // ---------- chip with the picked attachment's name; × removes it ----------
   const chip = document.getElementById("attachment-chip");
   let pendingFile = window.kalkiPendingFile || null;
   function renderChip() {
@@ -105,8 +105,8 @@
     chip.replaceChildren();
     chip.hidden = !pendingFile;
     if (!pendingFile) return;
-    const name = document.createElement("span"); name.textContent = `📎 ${pendingFile.name || "Attached file"}`;
-    const remove = document.createElement("button"); remove.type = "button"; remove.textContent = "✕";
+    const name = document.createElement("span"); name.textContent = pendingFile.name || "Attached file";
+    const remove = document.createElement("button"); remove.type = "button"; remove.textContent = "×";
     remove.setAttribute("aria-label", `Remove ${pendingFile.name || "the attached file"}`);
     remove.addEventListener("click", () => {
       const input = document.getElementById("msg"), status = document.getElementById("voice-mode-status");

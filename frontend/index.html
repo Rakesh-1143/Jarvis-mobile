@@ -4,23 +4,15 @@
   <meta charset="UTF-8">
   <!-- Only this site's own scripts run here, and they can talk only to these addresses, so a saved key can't be sent anywhere else.
        After changing an inline script below, run tests/page-protection.test.cjs: it prints the new sha256. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-qgPKH67m6z7u2Y6h3fRHlQKfZtyGHf57cDNbAgUnYW4=' 'sha256-HfsLyFi2v/4CxhA/bUz8AUUhV6KQDNkzfXpgDcn18uo=' 'sha256-HZcAZ1Cz19boBthdXEA5bcb0gh2HUyxozxsxMd0Npbg='; connect-src 'self' https://jarvis-backend-s5xl.onrender.com https://generativelanguage.googleapis.com https://api.anthropic.com https://openrouter.ai http://127.0.0.1:43187; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-3Aog3zS36x1Y0sWC6PUt4SGA+7luYYzsbndllZRJfSY=' 'sha256-HfsLyFi2v/4CxhA/bUz8AUUhV6KQDNkzfXpgDcn18uo=' 'sha256-e9WUODgKEtyhLgCiYYPr2PNWjZuZVMbsXG6yrCnBXAA='; connect-src 'self' https://jarvis-backend-s5xl.onrender.com https://generativelanguage.googleapis.com https://api.anthropic.com https://openrouter.ai http://127.0.0.1:43187; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#07080d">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" media="print">
+  <meta name="theme-color" content="#000000">
   <title>KALKI — Personal AI Assistant</title>
-  <link rel="stylesheet" href="style.css?v=gemini-key-settings-1">
-  <link rel="stylesheet" href="layers-base.css?v=1">
-  <link rel="stylesheet" href="social-agent.css?v=local-preview-1">
-  <link rel="stylesheet" href="theme.css?v=3">
+  <link rel="icon" href="kalki-mark.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/anek-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="theme.css?v=4">
+  <link rel="stylesheet" href="chat.css?v=1">
   <script>
-    // The web font is loaded without holding up the page, and used once it is there.
-    (() => {
-      const font = document.querySelector('link[media="print"]'), use = () => { font.media = 'all'; };
-      if (font.sheet) use(); else font.addEventListener('load', use);
-    })();
     // Light mode for slow phones. Saved choice wins; otherwise on when the phone has 4 GB RAM or less.
     (() => {
       let saved = null;
@@ -29,39 +21,44 @@
       if (saved === '1' || (saved === null && slow)) document.documentElement.classList.add('kalki-lite');
     })();
   </script>
-  <style>.advanced-intelligence-panel{margin:18px auto 0;max-width:760px;border:1px solid rgba(176,164,255,.28);border-radius:18px;background:linear-gradient(145deg,rgba(25,29,42,.92),rgba(12,15,24,.9));box-shadow:0 14px 40px #0004;overflow:hidden}.ai-panel-head{display:flex;justify-content:space-between;align-items:center;padding:14px 16px}.ai-panel-head strong,.ai-panel-head small{display:block}.ai-panel-head small{color:var(--muted);font-size:10px;margin-top:4px}.ai-collapse{border:1px solid var(--line);border-radius:10px;background:transparent;color:var(--text);font-size:18px}.ai-panel-body{padding:0 16px 16px}.ai-status-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}.ai-status-grid span{padding:8px;border:1px solid var(--line);border-radius:10px;background:#ffffff05}.ai-status-grid b,.ai-status-grid em{display:block;font-size:10px}.ai-status-grid b{text-transform:capitalize;color:var(--muted)}.ai-status-grid em{font-style:normal;color:#f0b48c;margin-top:3px}.ai-status-grid em.on{color:var(--green)}.ai-actions{display:flex;gap:7px;flex-wrap:wrap;margin:12px 0}.ai-actions button,.ai-plan button{border:1px solid var(--line);border-radius:10px;padding:9px;background:#ffffff08;color:var(--text);font-size:11px}.ai-plan label{display:block;color:var(--muted);font-size:11px;margin-bottom:5px}.ai-plan textarea{width:100%;box-sizing:border-box;resize:vertical;border:1px solid var(--line);border-radius:10px;padding:9px;background:#090b11;color:var(--text);font:inherit;font-size:12px}.ai-plan button{margin-top:7px}.ai-unavailable{color:var(--muted);font-size:10px;line-height:1.4;margin:12px 0 0}@media(max-width:560px){.ai-status-grid{grid-template-columns:repeat(2,1fr)}.ai-actions button{flex:1 1 45%}}</style>
 </head>
 <body>
   <div class="app-shell">
     <header class="app-header">
       <button class="icon-button menu-button" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="side-menu"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
       <div class="brand-lockup">
-        <div class="brand-mark" aria-hidden="true"><img src="kalki-logo-256.png" alt="KALKI"></div>
-        <div><h1>KALKI</h1><p><span class="status-dot"></span> <span class="status-text">Online · ready to help</span></p></div>
+        <div class="brand-mark" aria-hidden="true"><img src="kalki-mark.svg" alt=""></div>
+        <div><h1>KALKI</h1><p><span class="status-dot"></span><span class="status-text">Ready to help</span></p></div>
       </div>
       <button id="clear-btn" class="icon-button" type="button" aria-label="Clear conversation" title="Clear conversation"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg></button>
     </header>
 
     <main class="assistant-main">
       <section class="welcome" aria-label="Welcome">
-        <button id="voice-orb" class="voice-orb" type="button" aria-label="Start voice conversation">
-          <span class="orb-glow"></span><span class="orb-ring"></span><span class="orb-ring orb-ring-2"></span><span class="orb-core"></span>
-          <span class="orb-mic"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></span>
+        <h2><span id="greeting">Hello</span> <em>How can I help?</em></h2>
+        <button id="voice-orb" class="talk" type="button" aria-label="Start voice conversation">
+          <span class="wave" aria-hidden="true"><i style="--h:.05"></i><i style="--h:.09"></i><i style="--h:.2"></i><i style="--h:.38"></i><i style="--h:.62"></i><i style="--h:.8"></i><i style="--h:.7"></i><i style="--h:.46"></i><i style="--h:.27"></i><i style="--h:.14"></i><i style="--h:.07"></i><i style="--h:.05"></i><i class="wake" style="--h:.24"></i><i class="core" style="--h:.54"></i><i class="core" style="--h:.86"></i><i class="core" style="--h:1"></i><i class="core" style="--h:.93"></i><i class="core" style="--h:.78"></i><i class="core" style="--h:.66"></i><i class="core" style="--h:.5"></i><i class="core" style="--h:.33"></i><i class="core" style="--h:.2"></i><i style="--h:.3"></i><i style="--h:.46"></i><i style="--h:.6"></i><i style="--h:.5"></i><i style="--h:.36"></i><i style="--h:.27"></i><i style="--h:.37"></i><i style="--h:.3"></i><i style="--h:.22"></i><i style="--h:.14"></i><i style="--h:.09"></i><i style="--h:.06"></i><i style="--h:.04"></i></span>
+          <span class="talk-pill"><svg class="i mic" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg><svg class="i stop" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg><span id="orb-hint">Tap to talk</span></span>
         </button>
-        <p class="orb-hint" id="orb-hint">Tap to talk</p>
-        <p class="eyebrow">KALKI · YOUR AI ASSISTANT</p>
-        <h2>How can I help you <em>today?</em></h2>
-        <p class="welcome-copy">Speak naturally or type a message. KALKI listens only while voice mode is on.</p>
+        <div class="tools" aria-label="Tools">
+          <button type="button" class="tool" data-open="start the live translator" hidden><span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h10M8 3v3M11 6c-.8 4-3.5 7-7.5 8.5M5.5 9c1 2.5 3 4.3 6 5.5M13 21l4-10 4 10M14.5 17.5h5"/></svg></span>Translator</button>
+          <button type="button" class="tool" data-open="open your eyes" hidden><span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></span>Eyes</button>
+          <button type="button" class="tool" data-open="photo"><span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM4 16l5-5 4.5 4.5L16 13l4 4"/><path d="M15.5 8.5h.01"/></svg></span>Photo or file</button>
+          <button type="button" class="tool" data-open="setup" hidden><span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.5"/><circle cx="8" cy="17" r="2.5"/></svg></span>Setup</button>
+        </div>
         <div class="suggestions" aria-label="Suggestions">
-          <button type="button" class="suggestion-card" data-suggest="Help me plan my day"><span class="sc-icon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span><span class="sc-text"><strong>Plan my day</strong><small>Build a simple schedule</small></span></button>
-          <button type="button" class="suggestion-card" data-suggest="Search the web for "><span class="sc-icon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span><span class="sc-text"><strong>Search the web</strong><small>Find answers fast</small></span></button>
-          <button type="button" class="suggestion-card" data-suggest="Tell me a joke"><span class="sc-icon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/></svg></span><span class="sc-text"><strong>Tell me a joke</strong><small>Something to smile about</small></span></button>
-          <button type="button" class="suggestion-card" data-suggest="Give me motivation"><span class="sc-icon"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></svg></span><span class="sc-text"><strong>Motivate me</strong><small>A quick boost of energy</small></span></button>
+          <h3>Try saying</h3>
+          <button type="button" class="suggestion-card" data-suggest="Call Amma" data-where="app" hidden><span>Call Amma</span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 7 7 17M15 17H7V9"/></svg></button>
+          <button type="button" class="suggestion-card" data-suggest="Set an alarm for 6 am" data-where="app" hidden><span>Set an alarm for 6 am</span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 7 7 17M15 17H7V9"/></svg></button>
+          <button type="button" class="suggestion-card" data-suggest="Play Kesariya on YouTube" data-where="app" hidden><span>Play Kesariya on YouTube</span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 7 7 17M15 17H7V9"/></svg></button>
+          <button type="button" class="suggestion-card" data-suggest="Help me plan my day" data-where="web"><span>Help me plan my day</span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 7 7 17M15 17H7V9"/></svg></button>
+          <button type="button" class="suggestion-card" data-suggest="Search the web for " data-where="web"><span>Search the web for…</span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 7 7 17M15 17H7V9"/></svg></button>
+          <button type="button" class="suggestion-card" data-suggest="Explain in Telugu: " data-where="web"><span>Explain in Telugu…</span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 7 7 17M15 17H7V9"/></svg></button>
         </div>
       </section>
 
       <section id="kalki-share-preview" class="share-preview" hidden aria-label="Shared content preview">
-        <div class="share-preview-head"><strong>SHARED WITH KALKI</strong><button id="share-dismiss" type="button" aria-label="Dismiss shared content">×</button></div>
+        <div class="share-preview-head"><strong>Shared with KALKI</strong><button id="share-dismiss" type="button" aria-label="Dismiss shared content">×</button></div>
         <p id="share-summary" class="share-summary"></p>
         <div id="share-files" class="share-files"></div>
         <div class="share-actions" role="group" aria-label="Choose a draft action">
@@ -73,23 +70,26 @@
         <small>Preview only. Choose an action to prepare a draft; nothing is sent or executed without your approval.</small>
       </section>
       <section id="chat" class="chat" aria-live="polite" aria-label="Conversation"></section>
+      <div class="thinking" role="img" aria-label="KALKI is thinking"><span class="wave"><i style="--h:.4"></i><i style="--h:.75"></i><i style="--h:1"></i><i style="--h:.6"></i><i style="--h:.8"></i><i style="--h:.35"></i></span></div>
       <section id="creator-agent-panel" class="creator-agent-panel" hidden aria-labelledby="creator-agent-title">
-        <div class="creator-agent-head"><div><p class="eyebrow">KALKI CREATOR AGENT</p><h2 id="creator-agent-title">Short-video studio</h2><p>Prepare a Telugu/Teluglish creator brief in stages. Nothing is rendered, uploaded, or published here.</p></div><span class="creator-safe-badge">EXPLICIT ONLY</span></div>
-        <div class="creator-stagebar" role="list" aria-label="Creator workflow stages"><span class="is-active" data-creator-stage="brief">1 Brief</span><span data-creator-stage="script">2 Script</span><span data-creator-stage="assets">3 Assets</span><span data-creator-stage="edit">4 Edit plan</span><span data-creator-stage="preview">5 Preview</span><span data-creator-stage="export">6 Export</span></div>
+        <button class="surface-back" type="button"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Back to chat</button>
+        <div class="creator-agent-head"><div><h2 id="creator-agent-title">Short-video studio</h2><p>Prepare a Telugu/Teluglish creator brief in stages. Nothing is rendered, uploaded, or published here.</p></div><span class="creator-safe-badge">Plans only, nothing is published</span></div>
+        <div class="creator-stagebar" role="list" aria-label="Creator workflow stages"><span class="is-active" data-creator-stage="brief">1. Brief</span><span data-creator-stage="script">2. Script</span><span data-creator-stage="assets">3. Assets</span><span data-creator-stage="edit">4. Edit plan</span><span data-creator-stage="preview">5. Preview</span><span data-creator-stage="export">6. Export</span></div>
         <form id="creator-agent-form" class="creator-form">
           <label>Topic or keyword<input id="creator-topic" required placeholder="e.g. AI tools for Telugu creators"></label>
           <div class="creator-two-col"><label>Audience / platform<input id="creator-audience" placeholder="Telugu beginners · YouTube Shorts"></label><label>Length<select id="creator-length"><option>30 seconds</option><option>45 seconds</option><option>60 seconds</option></select></label></div>
           <div class="creator-two-col"><label>Language<select id="creator-language"><option>Telugu</option><option>Teluglish</option><option>English</option></select></label><label>Style<select id="creator-style"><option>Faceless tutorial</option><option>News/explainer</option><option>Storytelling</option><option>Hook-first short</option></select></label></div>
           <label>Context pack / notes<textarea id="creator-context" rows="2" placeholder="Reuse approved context packs, brand notes, or a source link (optional)"></textarea></label>
-          <button class="creator-primary" type="submit">Prepare creator brief →</button>
+          <button class="creator-primary" type="submit">Prepare creator brief</button>
         </form>
-        <section id="creator-output" class="creator-output" hidden aria-live="polite"><div class="creator-output-head"><strong id="creator-output-title">Creator plan</strong><span id="creator-output-state">BRIEF READY</span></div><div id="creator-cards" class="creator-cards"></div><div class="creator-preview"><div><strong>Workflow preview</strong><p id="creator-workflow"></p></div><div class="creator-boundary">No video rendering worker or provider is configured. Asset search terms are planning-only; use original, licensed, or permissioned footage/music.</div></div><div class="creator-approval"><label><input id="creator-approval" type="checkbox"> I explicitly approve exporting this planning package (no upload or publish).</label><button id="creator-export" type="button" disabled>Download plan</button><button id="creator-reset" type="button" class="creator-secondary">Start over</button></div></section>
+        <section id="creator-output" class="creator-output" hidden aria-live="polite"><div class="creator-output-head"><strong id="creator-output-title">Creator plan</strong><span id="creator-output-state">Brief ready</span></div><div id="creator-cards" class="creator-cards"></div><div class="creator-preview"><div><strong>Workflow preview</strong><p id="creator-workflow"></p></div><div class="creator-boundary">No video rendering worker or provider is configured. Asset search terms are planning-only; use original, licensed, or permissioned footage/music.</div></div><div class="creator-approval"><label><input id="creator-approval" type="checkbox"> I explicitly approve exporting this planning package (no upload or publish).</label><button id="creator-export" type="button" disabled>Download plan</button><button id="creator-reset" type="button" class="creator-secondary">Start over</button></div></section>
       </section>
       <section id="social-agent-panel" class="social-agent-panel" hidden aria-labelledby="social-agent-title">
-        <header class="social-head"><div><p class="eyebrow">KALKI · AGENTS</p><h2 id="social-agent-title">Social Automation Agent</h2><p>Build and test Instagram automation rules privately. This workspace stores drafts and simulation records in this browser only.</p></div><span id="social-agent-connection-state" class="social-pending">INSTAGRAM · PENDING</span></header>
+        <button class="surface-back" type="button"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Back to chat</button>
+        <header class="social-head"><div><h2 id="social-agent-title">Social Automation Agent</h2><p>Build and test Instagram automation rules privately. This workspace stores drafts and simulation records in this browser only.</p></div><span id="social-agent-connection-state" class="social-pending">Instagram is not connected</span></header>
         <p class="social-boundary"><strong>Safe preview mode:</strong> no Meta OAuth is configured, and this agent has no Instagram API, webhook, or send capability. “Start” enables only the local simulator. Every DM remains a draft; confirming approval records consent locally and <strong>never sends or publishes</strong>.</p>
         <div id="social-agent-metrics" class="social-metrics" aria-label="Local preview metrics"></div>
-        <section class="social-card" aria-labelledby="social-rule-builder-title"><h3 id="social-rule-builder-title">1 · Automation builder</h3><p>Build the two-step flow: a comment gets one private CTA asking the person to follow and DM the agreed keyword; only that inbound DM can unlock the profile check. Rules are saved paused. A non-empty username allowlist and explicit approval are always required.</p>
+        <section class="social-card" aria-labelledby="social-rule-builder-title"><h3 id="social-rule-builder-title">Automation builder</h3><p>Build the two-step flow: a comment gets one private CTA asking the person to follow and DM the agreed keyword; only that inbound DM can unlock the profile check. Rules are saved paused. A non-empty username allowlist and explicit approval are always required.</p>
           <form id="social-agent-form"><div class="social-form-grid">
             <label>Rule name<input name="name" required maxlength="60" placeholder="e.g. Product info comment reply"></label>
             <label>Trigger<select name="trigger"><option value="comment">Post comment → one private reply CTA</option><option value="keyword">Incoming DM keyword → follow check</option><option value="story">Story reply DM → follow check</option></select></label>
@@ -99,40 +99,42 @@
             <label class="social-full">Comment private-reply CTA / non-follower reminder<textarea name="reply" required maxlength="1000" placeholder="Thanks! Follow @growthos_telugu, then DM {keyword} to get the resource."></textarea></label>
             <label>Agreed DM keyword<input name="dmKeyword" required maxlength="40" value="GUIDE" placeholder="GUIDE"></label><label>Resource URL (PDF / link)<input name="resourceUrl" type="url" required placeholder="https://..." autocomplete="off"></label><label class="social-full">WhatsApp community invite URL (optional)<input name="inviteUrl" type="url" placeholder="https://chat.whatsapp.com/..." autocomplete="off"></label>
             <label class="social-full">Allowlist · Instagram usernames<input name="allowlist" required placeholder="creator_one, customer.two (comma, space or line separated)"></label>
-          </div><label class="social-check"><input type="checkbox" checked disabled> Require explicit approval for every external action (locked on; external sending is not implemented)</label><button class="social-primary" type="submit">Save local rule · paused</button></form>
+          </div><label class="social-check"><input type="checkbox" checked disabled> Require explicit approval for every external action (locked on; external sending is not implemented)</label><button class="social-primary" type="submit">Save rule (paused)</button></form>
         </section>
-        <section class="social-card" aria-labelledby="social-rule-list-title"><h3 id="social-rule-list-title">2 · Rules and controls</h3><p>Status: <strong id="social-agent-running">PAUSED / STOPPED</strong>. Enable individual rules for local simulations, then start or pause the simulator. This does not activate Instagram triggers.</p><div class="social-row"><button id="social-agent-toggle" class="social-primary" type="button">Start simulator</button><button id="social-agent-stop" class="social-danger" type="button">Stop all</button></div><div id="social-agent-rules" class="social-rule-list"></div></section>
-        <section class="social-card" aria-labelledby="social-sim-title"><h3 id="social-sim-title">3 · Simulate an incoming event</h3><p>Comment samples can only produce the single private CTA; comment events alone cannot authorize profile lookup. For an incoming DM/story reply, choose the simulated follow result. A link preview requires a confirmed follower result; non-followers get a follow reminder and must DM the agreed keyword again. This local simulation does not call Meta.</p><form id="social-simulate-form"><div class="social-form-grid"><label>Sample trigger<select name="trigger"><option value="comment">Post comment</option><option value="keyword">Incoming DM / agreed keyword</option><option value="story">Story reply DM</option></select></label><label>Profile check result (only after inbound DM)<select name="profileStatus"><option value="unknown">Unknown (block resource preview)</option><option value="follower">Follows @growthos_telugu</option><option value="notFollower">Does not follow</option></select></label><label>Sample username<input name="username" required maxlength="30" placeholder="allowlisted_username"></label><label class="social-full">Sample comment / DM / story reply<textarea name="eventText" required maxlength="1000" placeholder="Type sample event content, e.g. send me the guide"></textarea></label></div><div class="social-row"><button class="social-primary" type="submit">Generate local preview</button></div></form><p id="social-agent-status" class="social-status" role="status" aria-live="polite"></p></section>
-        <section id="social-agent-pending" class="social-preview" hidden aria-labelledby="social-preview-title"><h3 id="social-preview-title">Preview only</h3><p id="social-preview-detail"></p><p id="social-preview-action"></p><p class="social-boundary">Approval below acknowledges the displayed draft only. The Instagram send action is intentionally unavailable; no request will be made.</p><label class="social-check"><input id="social-preview-check" type="checkbox"> I reviewed this exact preview and explicitly approve recording my approval locally (not sending).</label><button id="social-preview-confirm" type="button" class="social-primary" disabled>Confirm local approval · no send</button></section>
+        <section class="social-card" aria-labelledby="social-rule-list-title"><h3 id="social-rule-list-title">Rules and controls</h3><p>Status: <strong id="social-agent-running">Paused</strong>. Enable individual rules for local simulations, then start or pause the simulator. This does not activate Instagram triggers.</p><div class="social-row"><button id="social-agent-toggle" class="social-primary" type="button">Start simulator</button><button id="social-agent-stop" class="social-danger" type="button">Stop all</button></div><div id="social-agent-rules" class="social-rule-list"></div></section>
+        <section class="social-card" aria-labelledby="social-sim-title"><h3 id="social-sim-title">Simulate an incoming event</h3><p>Comment samples can only produce the single private CTA; comment events alone cannot authorize profile lookup. For an incoming DM/story reply, choose the simulated follow result. A link preview requires a confirmed follower result; non-followers get a follow reminder and must DM the agreed keyword again. This local simulation does not call Meta.</p><form id="social-simulate-form"><div class="social-form-grid"><label>Sample trigger<select name="trigger"><option value="comment">Post comment</option><option value="keyword">Incoming DM / agreed keyword</option><option value="story">Story reply DM</option></select></label><label>Profile check result (only after inbound DM)<select name="profileStatus"><option value="unknown">Unknown (block resource preview)</option><option value="follower">Follows @growthos_telugu</option><option value="notFollower">Does not follow</option></select></label><label>Sample username<input name="username" required maxlength="30" placeholder="allowlisted_username"></label><label class="social-full">Sample comment / DM / story reply<textarea name="eventText" required maxlength="1000" placeholder="Type sample event content, e.g. send me the guide"></textarea></label></div><div class="social-row"><button class="social-primary" type="submit">Generate local preview</button></div></form><p id="social-agent-status" class="social-status" role="status" aria-live="polite"></p></section>
+        <section id="social-agent-pending" class="social-preview" hidden aria-labelledby="social-preview-title"><h3 id="social-preview-title">Preview only</h3><p id="social-preview-detail"></p><p id="social-preview-action"></p><p class="social-boundary">Approval below acknowledges the displayed draft only. The Instagram send action is intentionally unavailable; no request will be made.</p><label class="social-check"><input id="social-preview-check" type="checkbox"> I reviewed this exact preview and explicitly approve recording my approval locally (not sending).</label><button id="social-preview-confirm" type="button" class="social-primary" disabled>Confirm approval (nothing is sent)</button></section>
         <section class="social-audit" aria-labelledby="social-audit-title"><div class="social-row"><h3 id="social-audit-title">Local audit log</h3><button id="social-agent-clear-audit" type="button" class="social-secondary">Clear local log</button></div><p>Browser-local record of rule changes, blocked samples, previews and approvals. No live Instagram metrics are available.</p><div id="social-agent-audit" class="social-audit-list" aria-live="polite"></div></section>
         <p class="social-boundary"><strong>Follow-check boundary:</strong> Meta user-profile consent is granted only after an inbound message or an icebreaker/persistent-menu interaction; a post comment alone is insufficient. A verified follower preview uses the `is_user_follow_business` profile field only after that consent. Meta allows a response for 24 hours after an inbound message; no timer/recheck is implemented here. If they follow later, ask them to DM the agreed keyword again so the app can check within a fresh messaging window. A comment private reply is a one-time CTA (within the platform comment-reply window); never send a second private reply for the same event. Real connection still requires Meta app/account setup, server-only App ID/secret, exact OAuth redirect URI, HTTPS webhook, current messaging/comment permissions and app review/advanced access. Secrets never belong in this page or repository.</p>
       </section>
     </main>
 
     <div class="composer-wrap">
+      <div class="wave voice-strip" aria-hidden="true"><i style="--h:.05"></i><i style="--h:.09"></i><i style="--h:.2"></i><i style="--h:.38"></i><i style="--h:.62"></i><i style="--h:.8"></i><i style="--h:.7"></i><i style="--h:.46"></i><i style="--h:.27"></i><i style="--h:.14"></i><i style="--h:.07"></i><i style="--h:.05"></i><i class="wake" style="--h:.24"></i><i style="--h:.54"></i><i style="--h:.86"></i><i style="--h:1"></i><i style="--h:.93"></i><i style="--h:.78"></i><i style="--h:.66"></i><i style="--h:.5"></i><i style="--h:.33"></i><i style="--h:.2"></i><i style="--h:.3"></i><i style="--h:.46"></i><i style="--h:.6"></i><i style="--h:.5"></i><i style="--h:.36"></i><i style="--h:.27"></i><i style="--h:.37"></i><i style="--h:.3"></i><i style="--h:.22"></i><i style="--h:.14"></i><i style="--h:.09"></i><i style="--h:.06"></i><i style="--h:.04"></i></div>
       <div class="composer" role="group" aria-label="Message composer">
         <button id="attach-btn" class="composer-icon" type="button" aria-label="Attach a file" aria-expanded="false" aria-haspopup="menu" aria-controls="attachment-menu"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
         <input id="img-input" type="file" accept="image/*,.pdf,.txt" hidden>
         <input id="camera-input" type="file" accept="image/*" capture="environment" hidden>
-        <input id="msg" type="text" aria-label="Message KALKI" placeholder="Talk or message KALKI..." autocomplete="off" enterkeyhint="send">
-        <button id="mic-btn" class="composer-icon voice-conversation-toggle" type="button" aria-label="Start voice conversation" title="Start voice conversation" aria-pressed="false">🎙</button>
-        <button id="send" class="send-button" type="button" aria-label="Send message">↑</button>
+        <input id="msg" type="text" aria-label="Message KALKI" placeholder="Message KALKI" autocomplete="off" enterkeyhint="send">
+        <button id="mic-btn" class="composer-icon voice-conversation-toggle" type="button" aria-label="Start voice conversation" title="Start voice conversation" aria-pressed="false">Talk</button>
+        <button id="send" class="send-button" type="button" aria-label="Send message">Send</button>
       <div id="attachment-menu" class="attachment-menu" hidden role="menu" aria-label="Attach"><button id="cam-btn" type="button" role="menuitem" tabindex="-1"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg> Take a photo</button><button id="file-btn" type="button" role="menuitem" tabindex="-1"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4"/></svg> Choose an image or file</button></div>
       </div>
       <div id="attachment-chip" class="attachment-chip" hidden></div>
-      <p id="voice-mode-status" class="voice-mode-status" role="status" aria-live="polite">Tap the mic or the orb to start talking.</p>
-      <p class="safe-note">KALKI only takes action when you explicitly ask.</p>
+      <p id="voice-mode-status" class="voice-mode-status" role="status" aria-live="polite"></p>
     </div>
   </div>
 
   <aside id="side-menu" class="side-sheet" aria-label="Navigation" inert aria-hidden="true">
-    <button class="sheet-close" type="button" aria-label="Close menu">×</button>
-    <p class="eyebrow">KALKI</p><h2>Assistant</h2>
+    <div class="sheet-top"><img src="kalki-mark.svg" alt=""><h2>KALKI</h2><button class="sheet-close icon-button" type="button" aria-label="Close menu"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
     <button id="new-chat-link" class="sheet-link" type="button"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>New conversation</span></button>
     <button id="back-to-chat-link" class="sheet-link" type="button" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Back to chat</span></button>
     <a class="sheet-link" href="settings.html"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>Your name, language and privacy</span></a>
     <a class="sheet-link" href="connectors.html"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7V3M15 7V3M7 7h10v4a5 5 0 0 1-10 0zM12 16v5"/></svg><span>Connectors</span></a>
-    <a class="sheet-link" href="#creator-agent-panel" id="creator-agent-link"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/></svg><span>Creator Agent</span></a><a class="sheet-link" href="#social-agent-panel" id="social-agent-link"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/></svg><span>Social Automation Agent</span></a><button id="settings-toggle" class="sheet-link" type="button" aria-expanded="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg><span>Settings</span></button>
+    <div class="sheet-line"></div>
+    <a class="sheet-link" href="#creator-agent-panel" id="creator-agent-link"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/></svg><span>Creator Agent</span></a><a class="sheet-link" href="#social-agent-panel" id="social-agent-link"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/></svg><span>Social Automation Agent</span></a>
+    <div class="sheet-line"></div>
+    <button id="settings-toggle" class="sheet-link" type="button" aria-expanded="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg><span>Settings</span></button>
     <section id="voice-settings" class="voice-settings" hidden aria-label="Settings">
       <section id="phone-assistant-settings" class="voice-output-settings" hidden aria-labelledby="phone-assistant-title">
         <div class="voice-setting-heading"><strong id="phone-assistant-title">Phone assistant</strong><small>Set up Jarvis to work outside this app.</small></div>
@@ -178,23 +180,26 @@
       <div id="tools-panel-host"></div>
     </section>
     <a class="sheet-link" href="admin.html"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg><span>Admin dashboard</span></a>
+    <p class="safe-note">KALKI only takes action when you explicitly ask.</p>
   </aside>
   <div class="sheet-backdrop"></div>
 
   <script src="vendor/chrono.min.js"></script>
   <script src="automation.js?v=automation-2"></script>
   <script src="backend-fetch.js?v=1"></script>
-  <script src="personal-connectors.js?v=tg-notion-4"></script>
+  <script src="personal-connectors.js?v=tg-notion-5"></script>
   <script src="gemini-chat.js?v=byok-claude-8"></script>
   <script src="command-router.js?v=router-9"></script>
   <script src="phone-honesty.js?v=1"></script>
   <script src="interaction-brain.js?v=1"></script>
   <script src="desktop-link.js?v=pairing-3"></script>
-  <script src="live-voice.js?v=1"></script>
-  <script src="script.js?v=byok-claude-12"></script>
-  <script src="kalki-extras.js?v=6"></script>
-  <script src="share-attach.js?v=2"></script>
-  <script src="creator-agent.js?v=2"></script>
+  <script src="live-voice.js?v=2"></script>
+  <script src="rich-text.js?v=1"></script>
+  <script src="script.js?v=byok-claude-13"></script>
+  <script src="kalki-extras.js?v=7"></script>
+  <script src="share-attach.js?v=3"></script>
+  <script src="home.js?v=1"></script>
+  <script src="creator-agent.js?v=3"></script>
   <script>
     // Only the Android app has the native setup screen.
     (() => {
@@ -205,7 +210,7 @@
     })();
   </script>
   <script src="advanced-intelligence.js?v=2"></script>
-  <script src="social-agent.js?v=local-preview-1"></script>
+  <script src="social-agent.js?v=local-preview-2"></script>
   <script>
     (() => {
       const box = document.getElementById('kalki-lite-toggle');
@@ -322,7 +327,7 @@
       if (!/^image\/|^application\/pdf$|^text\/plain$/.test(type)) { window.kalkiPendingFile = null; if (status) status.textContent = `${file.name}: only images, PDF and .txt files can be read. Word files are not supported.`; return; }
       if (file.size > 15 * 1024 * 1024) { window.kalkiPendingFile = null; if (status) status.textContent = `${file.name} is too big. Please pick a file under 15 MB.`; return; }
       const reader = new FileReader();
-      reader.onload = () => { window.kalkiPendingFile = { name: file.name, mimeType: type, data: String(reader.result).split(',')[1] || '' }; input.value = `Please look at this file (${file.name}) and tell me what it says.`; input.focus(); if (status) status.textContent = `📎 ${file.name} attached. Edit the question if you like, then press Send.`; };
+      reader.onload = () => { window.kalkiPendingFile = { name: file.name, mimeType: type, data: String(reader.result).split(',')[1] || '' }; input.value = `Please look at this file (${file.name}) and tell me what it says.`; input.focus(); if (status) status.textContent = `${file.name} attached. Edit the question if you like, then press Send.`; };
       reader.onerror = () => { window.kalkiPendingFile = null; if (status) status.textContent = 'Could not read that file. Please try another one.'; };
       reader.readAsDataURL(file);
     }

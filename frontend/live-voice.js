@@ -8,7 +8,7 @@
     const TAIL = 25; // the voice tells where it is word by word: so many letters left over at the end were spoken too
     const native = () => window.JarvisNative || null;
     const STATUS = {
-        listening: "Listening… just talk. Tap ⏹ to stop.",
+        listening: "Listening… just talk.",
         thinking: "Heard you. Jarvis is thinking…",
         speaking: "Jarvis is talking. You can talk over it."
     };

@@ -102,25 +102,32 @@ document.addEventListener("DOMContentLoaded", () => {
         saveMemory(memory);
     }
 
+    /** The words of a reply, formatted (rich-text.js). writing: more of it is still coming. */
+    function writeReply(message, text, writing = false) {
+        const box = message.querySelector(".msg-text") || message.appendChild(Object.assign(document.createElement("div"), { className: "msg-text" }));
+        if (window.KalkiText) window.KalkiText.render(box, text, writing); else box.textContent = text;
+    }
+
     function showMessage(sender, text, type, save = true, from = type === "ai" ? "app" : undefined, spoken = false) { // from: "ai", "app" or "job" (phone-honesty.js)
         if (!chatBox) return;
 
         const message = document.createElement("div");
-        message.className = type === "user" ? "msg user" : "msg";
+        message.className = type === "user" ? "msg user" : sender === "SYSTEM" ? "msg notice" : "msg";
 
         const senderElement = document.createElement("strong");
         const displaySender = sender === "J.A.R.V.I.S" ? "KALKI" : sender;
         senderElement.textContent = `${displaySender}: `;
 
         message.appendChild(senderElement);
-        message.appendChild(document.createTextNode(text));
+        if (type === "user") message.appendChild(document.createTextNode(text)); // the owner's own words stay as typed
+        else writeReply(message, text);
         const canSpeak = type === "ai" && sender !== "SYSTEM" && sender !== "YOU";
         let speakButton = null;
         if (canSpeak) {
             speakButton = document.createElement("button");
             speakButton.type = "button";
             speakButton.className = "speak-button";
-            speakButton.textContent = "🔊 Read aloud";
+            speakButton.textContent = "Read aloud";
             speakButton.setAttribute("aria-label", `Read ${displaySender}'s reply aloud`);
             speakButton.setAttribute("aria-pressed", "false");
             speakButton.addEventListener("click", () => {
@@ -242,7 +249,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function resetSpeakButton() {
         if (activeSpeakButton?.isConnected) {
-            activeSpeakButton.textContent = "🔊 Read aloud";
+            activeSpeakButton.textContent = "Read aloud";
             activeSpeakButton.setAttribute("aria-pressed", "false");
         }
         activeSpeakButton = null;
@@ -271,7 +278,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const readsAloud = () => Boolean(ttsAutoRead?.checked || voiceConversationActive);
     function markSpeaking(button) {
         activeSpeakButton = button;
-        if (button) { button.textContent = "⏹ Stop"; button.setAttribute("aria-pressed", "true"); }
+        if (button) { button.textContent = "Stop reading"; button.setAttribute("aria-pressed", "true"); }
     }
 
     function speak(text, button = null) {
@@ -515,7 +522,6 @@ document.addEventListener("DOMContentLoaded", () => {
         }
         messageInput.disabled = true;
         sendButton.disabled = true;
-        sendButton.textContent = "...";
         publishKalkiAssistantState("solving");
 
         let live = null, spoken = false; // The reply bubble while it streams in; replaced by the finished message.
@@ -525,7 +531,7 @@ document.addEventListener("DOMContentLoaded", () => {
             const phoneAsk = window.KalkiPhone.asks(userText, readMemory().slice(0, -1)); // the reply is checked before it is shown: the AI can't do anything on the phone
             const reply = await askGemini(interaction, phoneAsk ? null : (text) => {
                 if (!live && chatBox) { live = chatBox.appendChild(document.createElement("div")); live.className = "msg"; live.setAttribute("aria-busy", "true"); }
-                if (live) { live.textContent = `KALKI: ${text}`; window.KalkiExtras?.showNewest(); }
+                if (live) { writeReply(live, text, true); window.KalkiExtras?.showNewest(); }
                 // The app reads the start of a long answer aloud (SayClean.forScreenReply): once that is here, don't wait for the rest.
                 if (!spoken && text.length > 450 && hasNativeTts() && readsAloud()) { spoken = true; speak(text); }
             }, window.KalkiGemini.wantsLong(userText) || conversationPreferences().style === "detailed");
@@ -541,7 +547,6 @@ document.addEventListener("DOMContentLoaded", () => {
             publishKalkiAssistantState("idle");
             messageInput.disabled = false;
             sendButton.disabled = false;
-            sendButton.textContent = "↑";
             finishVoiceTurn();
             if (!voiceConversationActive) messageInput.focus();
         }
@@ -553,6 +558,7 @@ document.addEventListener("DOMContentLoaded", () => {
         localStorage.removeItem(MEMORY_KEY);
         if (chatBox) chatBox.replaceChildren();
         document.body.classList.remove("has-conversation");
+        window.scrollTo({ top: 0 });
         if (messageInput) messageInput.value = "";
         if (!saved || saved === "[]") { window.KalkiExtras?.toast("There is no chat to clear."); return; }
         window.KalkiExtras?.toast("Conversation cleared.", "Undo", () => { // five seconds to take it back
@@ -578,7 +584,7 @@ document.addEventListener("DOMContentLoaded", () => {
             voiceModeStatus.classList.toggle("is-active", active);
         }
         if (micButton) {
-            micButton.textContent = active ? "⏹" : "🎙";
+            micButton.textContent = active ? "Stop" : "Talk"; // the picture on it comes from chat.css
             micButton.setAttribute("aria-label", active ? "Stop voice conversation" : "Start voice conversation");
             micButton.setAttribute("title", active ? "Stop voice conversation" : "Start voice conversation");
             micButton.setAttribute("aria-pressed", String(active));
@@ -675,7 +681,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 try { recognition.stop(); } catch (_) { /* Stop a late start after the user has exited voice mode. */ }
                 return;
             }
-            setVoiceModeStatus("Listening… speak naturally. Tap ⏹ to stop.", true);
+            setVoiceModeStatus("Listening… speak naturally.", true);
         };
 
         recognition.onresult = (event) => {
@@ -754,7 +760,7 @@ document.addEventListener("DOMContentLoaded", () => {
             if (files) {
                 files.replaceChildren(...(Array.isArray(shared.files) ? shared.files.map((file) => {
                     const row = document.createElement("div");
-                    row.textContent = `📎 ${file.name || "Shared item"} · ${file.mimeType || type}`;
+                    row.textContent = `${file.name || "Shared item"} · ${file.mimeType || type}`;
                     return row;
                 }) : []));
             }

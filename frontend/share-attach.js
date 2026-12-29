@@ -48,8 +48,8 @@
         const label = KIND_LABEL[c.kind];
         const draft = `Here's a shared ${label}: ${name}. What would you like me to do with it?`;
         const status = cut
-            ? `📎 ${name} attached (the first ${TEXT_SEND_LIMIT.toLocaleString("en-US")} characters). Edit the question if you like, then press Send.`
-            : `📎 ${name} attached. Edit the question if you like, then press Send.`;
+            ? `${name} attached (the first ${TEXT_SEND_LIMIT.toLocaleString("en-US")} characters). Edit the question if you like, then press Send.`
+            : `${name} attached. Edit the question if you like, then press Send.`;
         return { file: { name, mimeType: c.mimeType, data, draft, source: "share" }, draft, status };
     }
 
