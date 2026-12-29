@@ -147,7 +147,7 @@ public final class InterpreterActivity extends Activity implements Interpreter.S
         mine.language.setContentDescription("My language: " + InterpretWords.name(Interpreter.owner(this)));
         theirs.language.setContentDescription("Their language: " + InterpretWords.name(Interpreter.other(this)));
         voice.setText(Interpreter.aloud(this) ? "Voice on" : "Voice off");
-        Look.tool(voice, Interpreter.aloud(this) ? R.drawable.ic_speaker : R.drawable.ic_silent);
+        Look.tool(voice, Interpreter.aloud(this) ? R.drawable.ic_speaker : R.drawable.ic_silent).setMinWidth(dp(88)); // as wide as Close: the wave stays in the middle
     }
 
     @Override protected void onStart() {
