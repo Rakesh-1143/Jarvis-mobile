@@ -9,9 +9,14 @@ function redisClient() {
   if (!clientPromise) {
     clientPromise = (async () => {
       const { createClient } = require('redis');
-      const client = createClient({ url: process.env.REDIS_URL, socket: { connectTimeout: 5000, reconnectStrategy: (n) => (n > 3 ? new Error('Token storage unreachable') : n * 200) } });
+      const reconnectStrategy = (n) => {
+        if (n <= 3) return n * 200;
+        // Given up: this client stays closed for good (the package sends no 'end' event), so the next use makes a new one.
+        clientPromise = null;
+        return new Error('Token storage unreachable');
+      };
+      const client = createClient({ url: process.env.REDIS_URL, socket: { connectTimeout: 5000, reconnectStrategy } });
       client.on('error', (e) => console.error('Token storage error:', e.message));
-      client.on('end', () => { clientPromise = null; }); // reconnect on next use
       await client.connect();
       return client;
     })().catch((e) => { clientPromise = null; throw e; });
