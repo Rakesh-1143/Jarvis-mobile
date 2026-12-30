@@ -19,7 +19,7 @@ import org.json.JSONObject;
  */
 final class ClaudeClient {
     static final String URL_MESSAGES = "https://api.anthropic.com/v1/messages";
-    static final String MODEL = "claude-opus-5-5";
+    static final String MODEL = "claude-opus-5-6";
     /** Refused requests are retried by Anthropic on a model picked for that kind of refusal. */
     static final String FALLBACK_BETA = "server-side-fallback-2026-07-01";
 

@@ -19,7 +19,7 @@ enum AiProvider {
     GEMINI("Gemini", "Google Gemini", Kind.GEMINI, "https://generativelanguage.googleapis.com/v1beta", "AQ.… or AIza…", "aistudio.google.com/app/apikey",
             "gemini-3.6-flash", "gemini-3.8-flash", "gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-flash-latest"),
     CLAUDE("Claude", "Anthropic Claude", Kind.CLAUDE, "https://api.anthropic.com/v1", "sk-ant-…", "console.anthropic.com → API keys",
-            ClaudeClient.MODEL, "claude-sonnet-5-5", "claude-haiku-5-5"),
+            ClaudeClient.MODEL, "claude-sonnet-5-6", "claude-haiku-5-5"),
     OPENAI("ChatGPT", "OpenAI (ChatGPT)", Kind.OPENAI, "https://api.openai.com/v1", "sk-…", "platform.openai.com/api-keys",
             "gpt-6-luna", "gpt-6.1-terra", "gpt-6.2-sol", "gpt-6.3-astra", "gpt-5.4-mini"),
     GROK("Grok", "xAI Grok", Kind.OPENAI, "https://api.grok.com/v1", "xai-…", "console.x.ai → API keys",
