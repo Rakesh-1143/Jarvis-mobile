@@ -24,14 +24,12 @@ final class ScreenControl {
     /** "press enter" presses the keyboard key; "tap search" still taps the search button (TAP). */
     private static final Pattern ENTER = Pattern.compile("^(?:press|hit)\\s+(?:the\\s+)?(enter|go|done|submit|return)(?:\\s+(?:key|button))?$|^submit(?: it)?$");
     private static final Pattern EDGE = Pattern.compile("^(?:scroll|go|jump|move|take me)\\s+(?:(?:down|up)\\s+)?(?:all the way\\s+)?(?:back\\s+)?(?:to\\s+)?(?:the\\s+)?(top|bottom|end|start|beginning)(?:\\s+of\\s+(?:the\\s+)?(?:page|list|chat|screen|feed))?$|^scroll all the way (up|down)$");
-    private static final Pattern SIDE = Pattern.compile("^(?:scroll|move|slide)\\s+(?:to the\\s+)?(left|right)$");
     private static final Pattern ZOOM = Pattern.compile("^zoom\\s+(in|out)(?:\\s+(?:a bit|a little|more))?$|^make (?:it|the (?:text|page|picture|photo|map|image)) (bigger|smaller)$");
     private static final Pattern KEYBOARD = Pattern.compile("^(?:hide|close|dismiss|remove|put away)\\s+(?:the\\s+)?keyboard$");
     private static final Pattern LONG = Pattern.compile("^(?:long press|long-press|long tap|long click|press and hold|tap and hold|touch and hold)(?:\\s+(?:on\\s+)?(?:the\\s+)?(.+?))?(?:\\s+(?:button|icon|message|chat))?$");
     private static final Pattern DOUBLE = Pattern.compile("^(?:double tap|double-tap|double click|double press)(?:\\s+(?:on\\s+)?(?:the\\s+)?(.+?))?$");
     private static final Pattern REFRESH = Pattern.compile("^(?:refresh|reload|pull to refresh|pull down to refresh|swipe down to refresh)(?:\\s+(?:the|this|my))?(?:\\s+(?:page|screen|feed|app|list|it|chats?|inbox|mails?|emails?|website|site))?$");
     /** A finger swipe: "swipe left" brings the next photo/page, like a thumb does. */
-    private static final Pattern SWIPE = Pattern.compile("^swipe\\s+(?:to the\\s+)?(left|right)$");
     private static final Pattern NEXT = Pattern.compile("^(?:(?:go to|show(?: me)?) (?:the )?)?(next|previous|prev)\\s+(?:photo|picture|pic|image|slide|card)$");
     /** "scroll down to Ravi", "scroll until you see Settings", "find Wi-Fi on the screen" (+ "and tap it"). */
     private static final Pattern FIND = Pattern.compile("^(?:(?:scroll|swipe)(?:\\s+(?:down|up))?|go (?:down|up)|keep scrolling)\\s+(?:to|till|until|untill)\\s+(?:you\\s+(?:see|find|reach|get to)\\s+|i\\s+see\\s+)?(?:the\\s+)?(.+?)$"
@@ -232,7 +230,8 @@ final class ScreenControl {
         }
         String find = find(t);
         if (find != null) return new String[]{"SCREEN_CMD", find, ""};
-        if ((m = SIDE.matcher(t)).matches()) return new String[]{"SCREEN_CMD", "scroll_" + m.group(1), ""};
+        String side = ScrollWords.sideways(t);
+        if (side != null) return new String[]{"SCREEN_CMD", side.equals("left") ? "scroll_right" : "scroll_left", ""};
         if ((m = ZOOM.matcher(t)).matches()) {
             String w = m.group(1) != null ? m.group(1) : m.group(2);
             return new String[]{"SCREEN_CMD", w.equals("in") || w.equals("bigger") ? "zoom_in" : "zoom_out", ""};
@@ -241,7 +240,6 @@ final class ScreenControl {
         if ((m = LONG.matcher(t)).matches()) return new String[]{"SCREEN_CMD", "long:" + (m.group(1) == null || m.group(1).matches("it|this|that|here") ? "" : m.group(1)), ""};
         if ((m = DOUBLE.matcher(t)).matches()) return new String[]{"SCREEN_CMD", "double:" + (m.group(1) == null || m.group(1).matches("it|this|that|here|the screen|screen") ? "" : m.group(1)), ""};
         if (REFRESH.matcher(t).matches()) return new String[]{"SCREEN_CMD", "refresh", ""};
-        if ((m = SWIPE.matcher(t)).matches()) return new String[]{"SCREEN_CMD", m.group(1).equals("left") ? "scroll_right" : "scroll_left", ""};
         if ((m = NEXT.matcher(t)).matches()) return new String[]{"SCREEN_CMD", m.group(1).equals("next") ? "scroll_right" : "scroll_left", ""};
         if ((m = LOOK.matcher(t)).matches()) {
             String q = m.group(1) != null ? m.group(1) : m.group(2) != null ? m.group(2) : "";

@@ -6,7 +6,7 @@ import android.os.Bundle;
 import android.widget.Toast;
 
 /**
- * The "Talk to KALKI" launcher shortcut: says "Yes Boss?" and takes one command, like the assist gesture
+ * The "Talk to KALKI" launcher shortcut: says "Yes Boss?" and takes commands until a minute has passed without one, like the assist gesture
  * ({@link JarvisSessionService}), even when "Hey Jarvis" is off. Shows nothing and closes at once. While it is on
  * screen KALKI is in the foreground, so Android lets it start the microphone service.
  */

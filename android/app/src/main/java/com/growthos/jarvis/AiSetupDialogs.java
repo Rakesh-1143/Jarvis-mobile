@@ -18,8 +18,8 @@ final class AiSetupDialogs {
         AiProvider[] all = AiProvider.values();
         String[] items = new String[all.length];
         for (int i = 0; i < all.length; i++) items[i] = (all[i] == now ? "✓ " : "") + all[i].title + (all[i] == AiProvider.GEMINI ? " · free, easiest" : "");
-        new AlertDialog.Builder(a).setTitle("Which AI should Jarvis use?")
-                .setItems(items, (d, which) -> {
+        new AlertDialog.Builder(a).setTitle("Choose an AI")
+                .setAdapter(Look.choices(a, items), (d, which) -> {
                     AiProvider p = all[which];
                     // An own address is only saved with its key: cancelled halfway, the key in use never goes there.
                     if (p == AiProvider.CUSTOM) askBaseUrl(a, base -> chooseModel(a, p, () -> askKey(a, p, base, done)));
@@ -39,7 +39,7 @@ final class AiSetupDialogs {
         items[p.models.length] = "Type another model name…";
         final String current = cur;
         new AlertDialog.Builder(a).setTitle(p.label + " model")
-                .setItems(items, (d, which) -> {
+                .setAdapter(Look.choices(a, items), (d, which) -> {
                     if (which == p.models.length) { typeModel(a, p, current, then); return; }
                     AiProvider.chooseModel(a, p, which == 0 ? "" : p.models[which]);
                     then.run();
@@ -91,6 +91,13 @@ final class AiSetupDialogs {
         if (!keyNote(p).isEmpty()) box.note(keyNote(p));
         box.note("The key stays on this phone, encrypted, and is sent only to " + AiProvider.keyHosts(p, hostOf(where)) + ".");
         box.show(own ? "Key for your AI" : "Your " + p.label + " key", "Save", typed -> {
+            KeyPaste.Found all = KeyPaste.read(own ? "" : typed);
+            if (all.keys.size() > 1) { // all the keys pasted here at once: each goes to its own service
+                KeyPaste.keep(a, all.keys, all.keys.containsKey(p) ? p : null);
+                Toast.makeText(a, KeyPaste.saved(all), Toast.LENGTH_LONG).show();
+                done.run();
+                return null;
+            }
             String key = typed.isEmpty() && canKeep ? saved : typed;
             String why = AiKeys.problem(key, p);
             if (why != null) return why;
@@ -105,13 +112,15 @@ final class AiSetupDialogs {
         });
     }
 
-    private static void openKeyPage(Activity a, AiProvider p) {
+    static void openKeyPage(Activity a, AiProvider p) {
         try { a.startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(p.keyPage()))); }
         catch (android.content.ActivityNotFoundException e) { Toast.makeText(a, "Open " + p.keyWhere + " in your browser.", Toast.LENGTH_LONG).show(); }
     }
 
     /** What a free key gives and costs, said before it is saved; "" for a service with nothing to add. */
     static String keyNote(AiProvider p) {
+        if (p == AiProvider.GEMINI) return "Jarvis also uses this key to hear your commands live: your voice then goes to Google from \"Hey Jarvis\" until you stop talking. "
+                + "With a free key Google may use what you send to improve its products. Turn live listening off under Real-time voice.";
         return p != AiProvider.OPENROUTER ? "" : "A free key gives 50 requests a day, 20 a minute (1,000 a day after you buy $10 of credit). A question uses one or two, a job on the screen "
                 + "one for each step. The companies running the free models may keep what Jarvis sends them, your screen included, to improve their AI.";
     }
@@ -131,7 +140,7 @@ final class AiSetupDialogs {
         String[] items = new String[saved.size()];
         for (int i = 0; i < items.length; i++) items[i] = saved.get(i).title + " · model " + AiProvider.choiceFor(a, saved.get(i)).model;
         new AlertDialog.Builder(a).setTitle(now == null ? "Use which saved key?" : "Switch from " + now.label + " to")
-                .setItems(items, (d, which) -> {
+                .setAdapter(Look.choices(a, items), (d, which) -> {
                     AiProvider p = saved.get(which);
                     boolean ok = AiProvider.switchTo(a, p);
                     Toast.makeText(a, ok ? AiVoice.switchedWords(p, AiProvider.choiceFor(a, p).model)

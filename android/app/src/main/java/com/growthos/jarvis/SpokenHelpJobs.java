@@ -37,7 +37,7 @@ final class SpokenHelpJobs {
         }
         if (!SpokenHelp.fixMode(target, heard)) {
             s.remember(heard, "setup check: " + (SetupHealth.steps(items).isEmpty() ? "all ready" : SetupHealth.steps(items).size() + " missing"));
-            s.say(SetupHealth.spokenCheck(items), s::endInteraction);
+            s.say(SetupHealth.spokenCheck(items) + (SetupHealth.sectionToOpen(items).isEmpty() && LiveTalk.needsKey(s) ? " " + LiveTalk.KEY_HINT : ""), s::endInteraction);
             return;
         }
         List<Readiness.Item> todo = SetupHealth.spokenOrder(items);
@@ -74,7 +74,7 @@ final class SpokenHelpJobs {
             PendingIntent open = PendingIntent.getActivity(c, NOTIFICATION_ID, new Intent(c, AssistantSetupActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                     PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
             String text = SpokenHelp.cardText();
-            Notification n = new Notification.Builder(c, CHANNEL).setSmallIcon(R.drawable.kalki_logo)
+            Notification n = new Notification.Builder(c, CHANNEL).setSmallIcon(R.drawable.ic_jarvis).setColor(Look.EMBER_DEEP)
                     .setContentTitle(SpokenHelp.CARD_TITLE).setContentText(text).setStyle(new Notification.BigTextStyle().bigText(text))
                     .setContentIntent(open).setAutoCancel(true).build();
             nm.notify(NOTIFICATION_ID, n);

@@ -28,7 +28,7 @@ final class MailJobs {
             return;
         }
         final int myTurn = s.turn;
-        if (what.equals("read")) { s.remember(heard, "read the open mail"); s.screens.readOn(new java.util.HashSet<>(), 0, myTurn); return; }
+        if (what.equals("read")) { s.remember(heard, "read the open mail"); SelfScroll.read(s, heard); return; }
         keepAlive();
         if (inboxShown()) { onInbox(heard, what, myTurn); return; }
         Intent gmail = s.getPackageManager().getLaunchIntentForPackage(Mail.GMAIL);
@@ -79,7 +79,7 @@ final class MailJobs {
         // Reads once the mail is on screen and still (usually already, after the words), at most the old 1.2 s later.
         s.say("Opening the mail from " + title[0] + ".", () -> ScreenSettle.afterChange(s.main, before, 1200, () -> {
             if (s.mode != WakeWordService.Mode.RESPONDING || myTurn != s.turn) return;
-            s.screens.readOn(new java.util.HashSet<>(), 0, myTurn);
+            SelfScroll.read(s, heard);
         }));
     }
 
@@ -94,7 +94,7 @@ final class MailJobs {
         }
         s.remember(heard, "opened mail notification " + opened);
         // Gmail opening: reads once its screen replaced this one and settled, at most the old 2 s later.
-        ScreenSettle.afterChange(s.main, before, 2000, () -> { if (s.mode == WakeWordService.Mode.RESPONDING && myTurn == s.turn) s.screens.readOn(new java.util.HashSet<>(), 0, myTurn); });
+        ScreenSettle.afterChange(s.main, before, 2000, () -> { if (s.mode == WakeWordService.Mode.RESPONDING && myTurn == s.turn) SelfScroll.read(s, heard); });
     }
 
     /** Opening Gmail and finding the inbox takes longer than a normal answer. */

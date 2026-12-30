@@ -93,9 +93,13 @@ dependencies {
     // loads with the ONNX Runtime version it was built with, so change them only together (see ../speech-engine/README.md).
     implementation(files("../speech-engine/java/onnxruntime-1.23.2.jar", "../speech-engine/java/sherpa-onnx-1.12.33.jar"))
     implementation("org.jetbrains.kotlin:kotlin-stdlib:1.9.24")
+    // Live connections (WebSocket) for live listening and live talk; Android has no WebSocket of its own. Apache-2.0.
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
     testImplementation("junit:junit:4.13.2")
     // Real org.json for plain-Java tests (Android's copy is only stubs off the phone).
     testImplementation("org.json:json:20240303")
+    // A pretend live service for the live listening tests.
+    testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
     // Only in the test app that runs on the (virtual) phone; nothing here goes into Jarvis itself.
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")

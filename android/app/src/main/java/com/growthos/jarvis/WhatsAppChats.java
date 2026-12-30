@@ -19,7 +19,7 @@ import java.util.function.Consumer;
 final class WhatsAppChats {
     private WhatsAppChats() { }
 
-    static final long OPEN_MS = 2500L, RESULTS_MS = 1500L, CHAT_MS = 1800L;
+    static final long OPEN_MS = 2500L, RESULTS_MS = 1500L, CHAT_MS = 1800L, BACK_MS = 600L;
 
     /**
      * Opens WhatsApp if needed, searches for the spoken name and gives the matching chat titles exactly as they read
@@ -28,7 +28,7 @@ final class WhatsAppChats {
     static void find(Context c, String pkg, String spoken, Consumer<List<String>> done) {
         inFront(c, pkg, ok -> {
             if (!ok) { done.accept(null); return; }
-            WhatsAppSender.searchInApp(ChatNames.query(spoken), r -> {
+            toList(pkg, 0, () -> WhatsAppSender.searchInApp(ChatNames.query(spoken), r -> {
                 if (!"searched".equals(r) || !pkg.equals(WhatsAppSender.foregroundApp())) { done.accept(null); return; }
                 WhatsAppSender.main.postDelayed(() -> {
                     List<String> m = ChatNames.matches(spoken, titles(pkg));
@@ -36,8 +36,51 @@ final class WhatsAppChats {
                     // Results can be slow on a busy phone: one more look.
                     WhatsAppSender.main.postDelayed(() -> done.accept(ChatNames.matches(spoken, titles(pkg))), RESULTS_MS);
                 }, RESULTS_MS);
-            });
+            }));
         });
+    }
+
+    /** Out of an open chat, back to the list with the search bar (the first Back may only close the keyboard). */
+    private static void toList(String pkg, int tries, Runnable then) {
+        if (tries >= 3 || openTitle(pkg) == null || !WhatsAppSender.back()) { then.run(); return; }
+        WhatsAppSender.main.postDelayed(() -> toList(pkg, tries + 1, then), BACK_MS);
+    }
+
+    /** Finds the chat and opens it when exactly one fits; false otherwise. */
+    static void openOnly(Context c, String pkg, String spoken, Consumer<Boolean> done) {
+        find(c, pkg, spoken, titles -> { if (titles != null && titles.size() == 1) open(pkg, titles.get(0), done); else done.accept(false); });
+    }
+
+    /** The chat titles in WhatsApp's list on screen, top first; none inside a chat, where rows are messages. */
+    static List<String> listed(String pkg) {
+        List<String> out = new ArrayList<>();
+        AccessibilityNodeInfo root = WhatsAppSender.controlRoot();
+        if (root != null && root.getPackageName() != null && pkg.contentEquals(root.getPackageName())) for (AccessibilityNodeInfo n : rowTitles(root, pkg)) out.add(n.getText().toString().trim());
+        return out;
+    }
+
+    /** The name at the top of the chat that is open, or null. */
+    static String openTitle(String pkg) {
+        AccessibilityNodeInfo root = WhatsAppSender.controlRoot();
+        if (root == null || root.getPackageName() == null || !pkg.contentEquals(root.getPackageName())) return null;
+        AccessibilityNodeInfo head = first(root.findAccessibilityNodeInfosByViewId(pkg + ":id/conversation_contact_name"));
+        return head == null || head.getText() == null || !head.isVisibleToUser() ? null : head.getText().toString().trim();
+    }
+
+    /** Whose WhatsApp chat is open in front (a person or a group), or null. */
+    static String openPerson() {
+        String app = WhatsAppSender.foregroundApp();
+        return Contacts.whatsapp(app) ? openTitle(app) : null;
+    }
+
+    /** Taps the row titled exactly {@code title}, in the chat list or the search results, and tells whether that chat came up. */
+    static void open(String pkg, String title, Consumer<Boolean> done) {
+        AccessibilityNodeInfo row = rowTitled(pkg, title);
+        if (row == null || !WhatsAppSender.clickNode(row)) { done.accept(false); return; }
+        WhatsAppSender.main.postDelayed(() -> {
+            if (inChat(WhatsAppSender.controlRoot(), pkg, title)) { done.accept(true); return; }
+            WhatsAppSender.main.postDelayed(() -> done.accept(inChat(WhatsAppSender.controlRoot(), pkg, title)), RESULTS_MS); // a slow phone
+        }, CHAT_MS / 2);
     }
 
     /**

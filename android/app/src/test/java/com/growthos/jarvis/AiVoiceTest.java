@@ -93,6 +93,8 @@ public class AiVoiceTest {
     @Test public void saysWhichKeyStandsIn() { // which one that is: NextKeyTest
         assertEquals("Boss, your Gemini key isn't working: it was refused. Using your Claude key for now. Check the Gemini key in setup under AI service and key.",
                 AiVoice.fallbackWords(AiProvider.GEMINI, GeminiClient.Problem.BAD_KEY, AiProvider.CLAUDE));
+        assertEquals("the key is right, its project needs a tap", "Boss, " + AiKeys.VERIFY + ". Using your Groq key for now.",
+                AiVoice.fallbackWords(AiProvider.GEMINI, GeminiClient.Problem.UNVERIFIED, AiProvider.GROQ));
         assertEquals("nothing to do in setup about a slow service", "Boss, Gemini isn't answering: it's too slow. Using your Claude key for now.",
                 AiVoice.fallbackWords(AiProvider.GEMINI, GeminiClient.Problem.TIMEOUT, AiProvider.CLAUDE));
         assertEquals("Boss, your Grok key isn't working: it was refused. Check it in Jarvis setup under AI service and key.",

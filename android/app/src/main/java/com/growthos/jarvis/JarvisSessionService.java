@@ -34,7 +34,7 @@ public final class JarvisSessionService extends VoiceInteractionSessionService {
                 handler.postDelayed(this::hide, 60000L); // safety net; LaunchActivity hides it when done
                 return;
             }
-            // Assist gesture: "Yes Boss?" and one command, even if the wake word is off.
+            // Assist gesture: Jarvis listens now, even if the wake word is off (then until a minute has passed without a command).
             if (!WakeWordService.start(getContext(), WakeWordService.ACTION_LISTEN_NOW)) {
                 // No microphone permission, or Android refused: open setup so the owner sees why, instead of nothing.
                 Intent setup = new Intent(getContext(), AssistantSetupActivity.class);

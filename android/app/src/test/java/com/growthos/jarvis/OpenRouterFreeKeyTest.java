@@ -280,7 +280,8 @@ public class OpenRouterFreeKeyTest {
     @Test public void setupSaysWhatAFreeKeyGives() {
         assertTrue(AiSetupDialogs.keyNote(AiProvider.OPENROUTER).contains("50 requests a day"));
         assertTrue(AiSetupDialogs.keyNote(AiProvider.OPENROUTER).contains("may keep what Jarvis sends"));
-        assertEquals("", AiSetupDialogs.keyNote(AiProvider.GEMINI));
+        assertTrue("the voice goes to Google", AiSetupDialogs.keyNote(AiProvider.GEMINI).contains("your voice then goes to Google"));
+        assertEquals("", AiSetupDialogs.keyNote(AiProvider.CLAUDE));
         assertEquals("https://openrouter.ai/api/v1/key", Speed.warmUrl(picked(USUAL), "g"));
     }
 

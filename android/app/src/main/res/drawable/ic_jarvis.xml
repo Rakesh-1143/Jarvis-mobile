@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The K in one colour, for the status bar, the Quick Settings tile and themed home screens. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <group android:scaleX="0.119" android:scaleY="0.119" android:translateX="1" android:translateY="3.4">
+        <path android:pathData="M0 21.5L30.6 9v70L104 10.6Q106 9 108.6 9H144.5L35.4 106Q30.6 110 30.6 116v15.5L0 144.3ZM63 90.6L83.5 73Q88 69 94 69t10.5 4.6L170 145.8C150 145.3 131 141 121 132.5L91.5 101C83 92 76 90.6 63 90.6ZM164 .5C165.3 13 172.5 21 184.5 22.5C172.5 24 165.3 32 164 44.5C162.7 32 155.5 24 143.5 22.5C155.5 21 162.7 13 164 .5Z" android:fillColor="#ffffff" />
+    </group>
+</vector>

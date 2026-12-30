@@ -1,8 +1,9 @@
 package com.growthos.jarvis;
 
 /**
- * The last ~3 s of microphone sound, kept in memory only (never saved or sent), so words said just before
- * "Hey Jarvis" ("open YouTube, hey Jarvis") can still be heard. Audio thread only.
+ * The last ~3 s of microphone sound, kept in memory only and thrown away while Jarvis waits, so words said just before
+ * "Hey Jarvis" ("open YouTube, hey Jarvis") can still be heard. Never saved. After "Hey Jarvis" its last 1.6 s go to
+ * the engine that hears the command: with {@link LiveEars}, that is Google's. Audio thread only.
  */
 final class Preroll {
     /** 38 chunks of 80 ms. */

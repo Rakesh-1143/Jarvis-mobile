@@ -444,7 +444,7 @@ final class ScheduledSender {
     private static Notification.Builder builder(Context c, String title, String text, boolean ongoing, PendingIntent tap) {
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm != null) nm.createNotificationChannel(new NotificationChannel(CHANNEL, "KALKI scheduled WhatsApp", NotificationManager.IMPORTANCE_HIGH));
-        return new Notification.Builder(c, CHANNEL).setSmallIcon(R.drawable.kalki_logo)
+        return new Notification.Builder(c, CHANNEL).setSmallIcon(R.drawable.ic_jarvis).setColor(Look.EMBER_DEEP)
                 .setContentTitle(title).setContentText(text).setStyle(new Notification.BigTextStyle().bigText(text))
                 .setCategory(Notification.CATEGORY_MESSAGE).setOngoing(ongoing).setAutoCancel(!ongoing).setContentIntent(tap);
     }

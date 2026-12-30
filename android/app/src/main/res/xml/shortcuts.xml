@@ -2,15 +2,31 @@
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Long-press the KALKI icon: "Talk to KALKI" takes one command now, even when "Hey Jarvis" is off. -->
     <shortcut android:shortcutId="talk_now" android:enabled="true"
-        android:icon="@drawable/kalki_logo"
+        android:icon="@drawable/shortcut_talk"
         android:shortcutShortLabel="@string/talk_short"
         android:shortcutLongLabel="@string/talk_long">
         <intent android:action="android.intent.action.VIEW"
             android:targetPackage="com.growthos.jarvis"
             android:targetClass="com.growthos.jarvis.TalkActivity" />
     </shortcut>
+    <shortcut android:shortcutId="eyes" android:enabled="true"
+        android:icon="@drawable/shortcut_eyes"
+        android:shortcutShortLabel="@string/eyes_short"
+        android:shortcutLongLabel="@string/eyes_long">
+        <intent android:action="android.intent.action.VIEW"
+            android:targetPackage="com.growthos.jarvis"
+            android:targetClass="com.growthos.jarvis.EyesActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="translate_live" android:enabled="true"
+        android:icon="@drawable/shortcut_translate"
+        android:shortcutShortLabel="@string/translate_short"
+        android:shortcutLongLabel="@string/translate_long">
+        <intent android:action="android.intent.action.VIEW"
+            android:targetPackage="com.growthos.jarvis"
+            android:targetClass="com.growthos.jarvis.InterpreterActivity" />
+    </shortcut>
     <shortcut android:shortcutId="assistant_setup" android:enabled="true"
-        android:icon="@drawable/kalki_logo"
+        android:icon="@drawable/shortcut_setup"
         android:shortcutShortLabel="@string/setup_short"
         android:shortcutLongLabel="@string/setup_long">
         <intent android:action="android.intent.action.VIEW"

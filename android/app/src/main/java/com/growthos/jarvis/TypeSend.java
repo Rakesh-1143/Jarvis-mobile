@@ -149,25 +149,41 @@ final class TypeSend {
         if (refusal(words) != null) { done.accept("secret"); return; }
         AccessibilityNodeInfo root = WhatsAppSender.controlRoot();
         if (root == null) { done.accept("blocked"); return; }
+        seek(root, bottom, stillMine, box -> { if (box == null) done.accept("none"); else typeInto(box, words, send, stillMine, done); });
+    }
+
+    /** The box to type into, or null when the screen has none. */
+    static void seek(AccessibilityNodeInfo root, boolean bottom, BooleanSupplier stillMine, Consumer<AccessibilityNodeInfo> found) {
         AccessibilityNodeInfo box = findBox(root, bottom);
-        if (box != null) { typeInto(box, words, send, stillMine, done); return; }
+        if (box != null) { found.accept(box); return; }
         // No text box yet: Compose and web chat apps often show a "Message" placeholder that becomes one when tapped.
         AccessibilityNodeInfo place = findPlaceholder(root, bottom);
-        if (place == null || !WhatsAppSender.clickNode(place)) { done.accept("none"); return; }
+        if (place == null || !WhatsAppSender.clickNode(place)) { found.accept(null); return; }
         WhatsAppSender.main.postDelayed(() -> {
             if (!stillMine.getAsBoolean()) return;
-            AccessibilityNodeInfo r = WhatsAppSender.controlRoot();
-            AccessibilityNodeInfo f = r == null ? null : r.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
-            AccessibilityNodeInfo b = f != null && f.isEditable() ? f : r == null ? null : findBox(r, bottom);
-            if (b == null) done.accept("none"); else typeInto(b, words, send, stillMine, done);
+            AccessibilityNodeInfo r = WhatsAppSender.controlRoot(), f = r == null ? null : focused(r);
+            found.accept(f != null || r == null ? f : findBox(r, bottom));
         }, 700);
     }
 
+    /** The box the cursor is in, or null. */
+    static AccessibilityNodeInfo focused(AccessibilityNodeInfo root) {
+        AccessibilityNodeInfo f = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
+        return f != null && f.isEditable() ? f : null;
+    }
+
+    /** A box for a password, a code, a PIN or a card number: never typed into. */
+    static boolean secret(AccessibilityNodeInfo box) { return box.isPassword() || AgentClip.pasteRefusal(boxLabel(box), true) != null; }
+
+    /** What the box holds; "" when it is empty and shows a hint. */
+    static String holds(AccessibilityNodeInfo box) {
+        CharSequence t = box.getText();
+        return emptyBox(t, box.getHintText(), box.isShowingHintText()) ? "" : t.toString();
+    }
+
     private static void typeInto(AccessibilityNodeInfo box, String words, boolean send, BooleanSupplier stillMine, Consumer<String> done) {
-        if (box.isPassword() || AgentClip.pasteRefusal(boxLabel(box), true) != null) { done.accept("password"); return; }
-        CharSequence old = box.getText();
-        boolean empty = emptyBox(old, box.getHintText(), box.isShowingHintText());
-        String now = empty ? words : old + " " + words;
+        if (secret(box)) { done.accept("password"); return; }
+        String old = holds(box), now = old.isEmpty() ? words : old + " " + words;
         WhatsAppSender.setText(box, now); // click, focus, set the text
         WhatsAppSender.main.postDelayed(() -> {
             if (!stillMine.getAsBoolean()) return;
@@ -177,7 +193,7 @@ final class TypeSend {
                 if (!has(box, words)) { done.accept("notyped"); return; }
                 if (!send) { done.accept("typed"); return; }
                 box.refresh();
-                synchronized (TypeSend.class) { readyBox = box; readyWords = words; readyText = box.getText() == null ? words : box.getText().toString(); }
+                ready(box, words, box.getText() == null ? words : box.getText().toString());
                 done.accept("ready"); // sending waits for the owner's yes to "Send ..., Boss?" (as every other send)
             }, 450); // the send button often appears only once there is text
         }, 250);
@@ -186,6 +202,13 @@ final class TypeSend {
     /** The box that was typed into and waits for a yes to send, its words, and all the text it holds. */
     private static AccessibilityNodeInfo readyBox;
     private static String readyWords = "", readyText = "";
+
+    /** This box waits for the owner's yes to {@link #question}. words = what was typed, text = all it holds. */
+    static synchronized void ready(AccessibilityNodeInfo box, String words, String text) {
+        readyBox = box;
+        readyWords = words;
+        readyText = text;
+    }
 
     /** "Send \"hi\", Boss?": the whole text the box holds (a draft that was already there too), so the owner hears what goes. */
     static synchronized String question() { return question(readyText); }
@@ -219,7 +242,8 @@ final class TypeSend {
         return t != null && !box.isShowingHintText() && t.toString().contains(words);
     }
 
-    private static void paste(AccessibilityNodeInfo box, String words) {
+    /** For a box that ignores ACTION_SET_TEXT: the words go in where the cursor is. */
+    static void paste(AccessibilityNodeInfo box, String words) {
         Context c = WhatsAppSender.service();
         ClipboardManager cb = c == null ? null : (ClipboardManager) c.getSystemService(Context.CLIPBOARD_SERVICE);
         if (cb == null) return;

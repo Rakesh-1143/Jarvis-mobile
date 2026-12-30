@@ -26,6 +26,18 @@ public class GeminiErrorsTest {
         assertFalse(GeminiClient.modelMissing(500, ""));
     }
 
+    @Test public void aProjectToVerifyIsNoWrongKey() {
+        String google = "{\"error\":{\"code\":403,\"message\":\"Project 123456789 must be verified before it can use the Gemini API Free tier.\",\"status\":\"PERMISSION_DENIED\"}}";
+        assertEquals(GeminiClient.Problem.UNVERIFIED, AiKeys.refused(403, google));
+        assertEquals(GeminiClient.Problem.UNVERIFIED, AiKeys.refused(403, "{\"reason\":\"FREE_TIER_VERIFICATION_REQUIRED\"}"));
+        assertEquals(GeminiClient.Problem.BAD_KEY, AiKeys.refused(403, "{\"status\":\"PERMISSION_DENIED\"}"));
+        assertEquals(GeminiClient.Problem.BAD_KEY, AiKeys.refused(400, "{\"reason\":\"API_KEY_INVALID\"}"));
+        assertNull(AiKeys.refused(503, google));
+        assertNull(AiKeys.refused(403, null));
+        assertEquals("the same key works a minute later", 60_000, NextKey.restMs(GeminiClient.Problem.UNVERIFIED));
+        assertTrue(GeminiClient.problemText(GeminiClient.Problem.UNVERIFIED), GeminiClient.problemText(GeminiClient.Problem.UNVERIFIED).contains("aistudio.google.com/projects"));
+    }
+
     @Test public void everyProblemHasWords() {
         for (GeminiClient.Problem p : GeminiClient.Problem.values()) assertFalse(GeminiClient.problemText(p).isEmpty());
     }

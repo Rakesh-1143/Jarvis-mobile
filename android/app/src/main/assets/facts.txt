@@ -1,0 +1,1858 @@
+# What Jarvis knows without internet (Facts.java). Only things that don't change, or that carry their date.
+# Checked on 27 December 2026 against Wikipedia's lists (capitals, currencies, states, winners, office holders).
+[country] name=other names|capital|currency|continent
+Afghanistan|Kabul|afghani|Asia
+Albania|Tirana|lek|Europe
+Algeria|Algiers|dinar|Africa
+Andorra|Andorra la Vella|euro|Europe
+Angola|Luanda|kwanza|Africa
+Antigua and Barbuda=antigua|Saint John's|East Caribbean dollar|North America
+Argentina|Buenos Aires|peso|South America
+Armenia|Yerevan|dram|Asia
+Australia|Canberra|Australian dollar|Oceania
+Austria|Vienna|euro|Europe
+Azerbaijan|Baku|manat|Asia
+the Bahamas|Nassau|Bahamian dollar|North America
+Bahrain|Manama|dinar|Asia
+Bangladesh|Dhaka|taka|Asia
+Barbados|Bridgetown|Barbadian dollar|North America
+Belarus|Minsk|rouble|Europe
+Belgium|Brussels|euro|Europe
+Belize|Belmopan|Belize dollar|North America
+Benin|Porto-Novo|CFA franc|Africa
+Bhutan|Thimphu|ngultrum|Asia
+Bolivia|!Bolivia has two capitals: Sucre is the constitutional one, and the government sits in La Paz.|boliviano|South America
+Bosnia and Herzegovina=bosnia|Sarajevo|convertible mark|Europe
+Botswana|Gaborone|pula|Africa
+Brazil|Brasilia|real|South America
+Brunei|Bandar Seri Begawan|Brunei dollar|Asia
+Bulgaria|Sofia|euro|Europe
+Burkina Faso|Ouagadougou|CFA franc|Africa
+Burundi|Gitega|franc|Africa
+Cambodia|Phnom Penh|riel|Asia
+Cameroon|Yaounde|CFA franc|Africa
+Canada|Ottawa|Canadian dollar|North America
+Cape Verde=cabo verde|Praia|escudo|Africa
+the Central African Republic|Bangui|CFA franc|Africa
+Chad|N'Djamena|CFA franc|Africa
+Chile|Santiago|peso|South America
+China|Beijing|yuan|Asia
+Colombia|Bogota|peso|South America
+the Comoros|Moroni|franc|Africa
+the Democratic Republic of the Congo=dr congo,drc|Kinshasa|Congolese franc|Africa
+the Republic of the Congo=congo|Brazzaville|CFA franc|Africa
+Costa Rica|San Jose|colon|North America
+Croatia|Zagreb|euro|Europe
+Cuba|Havana|peso|North America
+Cyprus|Nicosia|euro|Europe
+the Czech Republic=czechia|Prague|koruna|Europe
+Denmark|Copenhagen|krone|Europe
+Djibouti|Djibouti City|franc|Africa
+Dominica|Roseau|East Caribbean dollar|North America
+the Dominican Republic|Santo Domingo|peso|North America
+East Timor=timor leste|Dili|US dollar|Asia
+Ecuador|Quito|US dollar|South America
+Egypt|Cairo|Egyptian pound|Africa
+El Salvador|San Salvador|US dollar|North America
+Equatorial Guinea|Ciudad de la Paz, since 2026; before that it was Malabo|CFA franc|Africa
+Eritrea|Asmara|nakfa|Africa
+Estonia|Tallinn|euro|Europe
+Eswatini=swaziland|Mbabane|lilangeni|Africa
+Ethiopia|Addis Ababa|birr|Africa
+Fiji|Suva|Fijian dollar|Oceania
+Finland|Helsinki|euro|Europe
+France|Paris|euro|Europe
+Gabon|Libreville|CFA franc|Africa
+the Gambia|Banjul|dalasi|Africa
+Georgia|Tbilisi|lari|Asia
+Germany|Berlin|euro|Europe
+Ghana|Accra|cedi|Africa
+Greece|Athens|euro|Europe
+Grenada|Saint George's|East Caribbean dollar|North America
+Guatemala|Guatemala City|quetzal|North America
+Guinea|Conakry|franc|Africa
+Guinea-Bissau|Bissau|CFA franc|Africa
+Guyana|Georgetown|Guyanese dollar|South America
+Haiti|Port-au-Prince|gourde|North America
+Honduras|Tegucigalpa|lempira|North America
+Hungary|Budapest|forint|Europe
+Iceland|Reykjavik|krona|Europe
+India|New Delhi|Indian rupee|Asia
+Indonesia|Jakarta. A new capital, Nusantara, is being built|rupiah|Asia
+Iran|Tehran|rial|Asia
+Iraq|Baghdad|dinar|Asia
+Ireland|Dublin|euro|Europe
+Israel|Jerusalem|shekel|Asia
+Italy|Rome|euro|Europe
+Ivory Coast=cote d ivoire|Yamoussoukro; the largest city is Abidjan|CFA franc|Africa
+Jamaica|Kingston|Jamaican dollar|North America
+Japan|Tokyo|yen|Asia
+Jordan|Amman|dinar|Asia
+Kazakhstan|Astana|tenge|Asia
+Kenya|Nairobi|shilling|Africa
+Kiribati|South Tarawa|Australian dollar|Oceania
+Kosovo|Pristina|euro|Europe
+Kuwait|Kuwait City|dinar|Asia
+Kyrgyzstan|Bishkek|som|Asia
+Laos|Vientiane|kip|Asia
+Latvia|Riga|euro|Europe
+Lebanon|Beirut|Lebanese pound|Asia
+Lesotho|Maseru|loti|Africa
+Liberia|Monrovia|Liberian dollar|Africa
+Libya|Tripoli|dinar|Africa
+Liechtenstein|Vaduz|Swiss franc|Europe
+Lithuania|Vilnius|euro|Europe
+Luxembourg|Luxembourg City|euro|Europe
+Madagascar|Antananarivo|ariary|Africa
+Malawi|Lilongwe|kwacha|Africa
+Malaysia|Kuala Lumpur; the government works in Putrajaya|ringgit|Asia
+the Maldives=maldive|Male|rufiyaa|Asia
+Mali|Bamako|CFA franc|Africa
+Malta|Valletta|euro|Europe
+the Marshall Islands|Majuro|US dollar|Oceania
+Mauritania|Nouakchott|ouguiya|Africa
+Mauritius|Port Louis|Mauritian rupee|Africa
+Mexico|Mexico City|peso|North America
+Micronesia|Palikir|US dollar|Oceania
+Moldova|Chisinau|leu|Europe
+Monaco|Monaco|euro|Europe
+Mongolia|Ulaanbaatar|tugrik|Asia
+Montenegro|Podgorica|euro|Europe
+Morocco|Rabat|dirham|Africa
+Mozambique|Maputo|metical|Africa
+Myanmar=burma|Naypyidaw|kyat|Asia
+Namibia|Windhoek|Namibian dollar|Africa
+Nauru|Yaren|Australian dollar|Oceania
+Nepal|Kathmandu|Nepalese rupee|Asia
+the Netherlands=holland|Amsterdam; the government sits in The Hague|euro|Europe
+New Zealand|Wellington|New Zealand dollar|Oceania
+Nicaragua|Managua|cordoba|North America
+Niger|Niamey|CFA franc|Africa
+Nigeria|Abuja|naira|Africa
+North Korea|Pyongyang|won|Asia
+North Macedonia=macedonia|Skopje|denar|Europe
+Norway|Oslo|krone|Europe
+Oman|Muscat|rial|Asia
+Pakistan|Islamabad|Pakistani rupee|Asia
+Palau|Ngerulmud|US dollar|Oceania
+Panama|Panama City|balboa, and the US dollar|North America
+Papua New Guinea|Port Moresby|kina|Oceania
+Paraguay|Asuncion|guarani|South America
+Peru|Lima|sol|South America
+the Philippines=philippine|Manila|peso|Asia
+Poland|Warsaw|zloty|Europe
+Portugal|Lisbon|euro|Europe
+Qatar|Doha|riyal|Asia
+Romania|Bucharest|leu|Europe
+Russia|Moscow|rouble|Europe and Asia
+Rwanda|Kigali|franc|Africa
+Saint Kitts and Nevis|Basseterre|East Caribbean dollar|North America
+Saint Lucia|Castries|East Caribbean dollar|North America
+Saint Vincent and the Grenadines|Kingstown|East Caribbean dollar|North America
+Samoa|Apia|tala|Oceania
+San Marino|San Marino|euro|Europe
+Sao Tome and Principe|Sao Tome|dobra|Africa
+Saudi Arabia=saudi|Riyadh|riyal|Asia
+Senegal|Dakar|CFA franc|Africa
+Serbia|Belgrade|dinar|Europe
+Seychelles|Victoria|Seychellois rupee|Africa
+Sierra Leone|Freetown|leone|Africa
+Singapore|Singapore; it is a city and a country|Singapore dollar|Asia
+Slovakia|Bratislava|euro|Europe
+Slovenia|Ljubljana|euro|Europe
+the Solomon Islands|Honiara|Solomon Islands dollar|Oceania
+Somalia|Mogadishu|shilling|Africa
+South Africa|!South Africa has three capitals: Pretoria for the government, Cape Town for the parliament and Bloemfontein for the high court.|rand|Africa
+South Korea|Seoul|won|Asia
+South Sudan|Juba|South Sudanese pound|Africa
+Spain|Madrid|euro|Europe
+Sri Lanka=srilanka,ceylon|Sri Jayawardenepura Kotte; the largest city is Colombo|Sri Lankan rupee|Asia
+Sudan|Khartoum|Sudanese pound|Africa
+Suriname|Paramaribo|Surinamese dollar|South America
+Sweden|Stockholm|krona|Europe
+Switzerland|Bern|Swiss franc|Europe
+Syria|Damascus|Syrian pound|Asia
+Taiwan|Taipei|New Taiwan dollar|Asia
+Tajikistan|Dushanbe|somoni|Asia
+Tanzania|Dodoma|shilling|Africa
+Thailand|Bangkok|baht|Asia
+Togo|Lome|CFA franc|Africa
+Tonga|Nuku'alofa|pa'anga|Oceania
+Trinidad and Tobago|Port of Spain|Trinidad and Tobago dollar|North America
+Tunisia|Tunis|dinar|Africa
+Turkey=turkiye|Ankara|lira|Europe and Asia
+Turkmenistan|Ashgabat|manat|Asia
+Tuvalu|Funafuti|Australian dollar|Oceania
+Uganda|Kampala|shilling|Africa
+Ukraine|Kyiv|hryvnia|Europe
+the United Arab Emirates=uae|Abu Dhabi|dirham|Asia
+the United Kingdom=uk|London|pound sterling|Europe
+the United States=usa|Washington, D.C.|US dollar|North America
+Uruguay|Montevideo|peso|South America
+Uzbekistan|Tashkent|sum|Asia
+Vanuatu|Port Vila|vatu|Oceania
+Vatican City=vatican|Vatican City|euro|Europe
+Venezuela|Caracas|bolivar|South America
+Vietnam|Hanoi|dong|Asia
+Yemen|Sanaa|rial|Asia
+Zambia|Lusaka|kwacha|Africa
+Zimbabwe|Harare|Zimbabwe gold|Africa
+Scotland|Edinburgh|pound sterling|Europe
+Wales|Cardiff|pound sterling|Europe
+Northern Ireland|Belfast|pound sterling|Europe
+
+[state] name=other names|capital|main language|chief minister (Wikipedia, December 2026)
+Andhra Pradesh=andhra,ap|Amaravati|Telugu|N. Chandrababu Naidu
+Arunachal Pradesh=arunachal|Itanagar|English is the official one; many local languages are spoken|Pema Khandu
+Assam|Dispur, a part of Guwahati|Assamese|Himanta Biswa Sarma
+Bihar|Patna|Hindi|Samrat Choudhary
+Chhattisgarh=chattisgarh|Raipur|Hindi and Chhattisgarhi|Vishnu Deo Sai
+Goa|Panaji|Konkani|Pramod Sawant
+Gujarat|Gandhinagar|Gujarati|Bhupendrabhai Patel
+Haryana|Chandigarh|Hindi|Nayab Singh Saini
+Himachal Pradesh=himachal|Shimla; in winter Dharamshala|Hindi|Sukhvinder Singh Sukhu
+Jharkhand|Ranchi|Hindi|Hemant Soren
+Karnataka|Bengaluru|Kannada|D. K. Shivakumar
+Kerala=keralam|Thiruvananthapuram|Malayalam|V. D. Satheesan
+Madhya Pradesh=mp|Bhopal|Hindi|Mohan Yadav
+Maharashtra|Mumbai; in winter Nagpur|Marathi|Devendra Fadnavis
+Manipur|Imphal|Meitei, also called Manipuri|Yumnam Khemchand Singh
+Meghalaya|Shillong|Khasi, Garo and English|Conrad Sangma
+Mizoram|Aizawl|Mizo|Lalduhoma
+Nagaland|Kohima|English is the official one; the Naga languages are spoken|Neiphiu Rio
+Odisha=orissa|Bhubaneswar|Odia|Mohan Charan Majhi
+Punjab|Chandigarh|Punjabi|Bhagwant Mann
+Rajasthan|Jaipur|Hindi|Bhajan Lal Sharma
+Sikkim|Gangtok|Nepali|Prem Singh Tamang
+Tamil Nadu=tamilnadu,tn|Chennai|Tamil|C. Joseph Vijay
+Telangana=ts|Hyderabad|Telugu, and Urdu|Revanth Reddy
+Tripura|Agartala|Bengali and Kokborok|Manik Saha
+Uttar Pradesh=up|Lucknow|Hindi|Yogi Adityanath
+Uttarakhand|Dehradun; in summer Bhararisain near Gairsain|Hindi|Pushkar Singh Dhami
+West Bengal=bengal|Kolkata|Bengali|Suvendu Adhikari
+Delhi|New Delhi; it is the capital of India|Hindi|Rekha Gupta
+Jammu and Kashmir=kashmir,jammu|Srinagar in summer and Jammu in winter|Kashmiri, Dogri, Urdu, Hindi and English|Omar Abdullah
+Puducherry=pondicherry|Puducherry|Tamil|N. Rangaswamy
+Ladakh|Leh; in winter Kargil|Ladakhi|
+the Andaman and Nicobar Islands=andaman,andaman nicobar|Port Blair, now called Sri Vijaya Puram|Hindi, Bengali and Tamil|
+Lakshadweep|Kavaratti|Malayalam|
+
+[won] name;other names=year winner, year winner
+ipl=2008 Rajasthan Royals,2009 Deccan Chargers,2010 Chennai Super Kings,2011 Chennai Super Kings,2012 Kolkata Knight Riders,2013 Mumbai Indians,2014 Kolkata Knight Riders,2015 Mumbai Indians,2016 Sunrisers Hyderabad,2017 Mumbai Indians,2018 Chennai Super Kings,2019 Mumbai Indians,2020 Mumbai Indians,2021 Chennai Super Kings,2022 Gujarat Titans,2023 Chennai Super Kings,2024 Kolkata Knight Riders,2025 Royal Challengers Bengaluru,2026 Royal Challengers Bengaluru
+cricket worldcup;odi worldcup;icc worldcup=1975 West Indies,1979 West Indies,1983 India,1987 Australia,1992 Pakistan,1996 Sri Lanka,1999 Australia,2003 Australia,2007 Australia,2011 India,2015 Australia,2019 England,2023 Australia
+t20 worldcup;t20 cricket worldcup;world t20=2007 India,2009 Pakistan,2010 England,2012 West Indies,2014 Sri Lanka,2016 West Indies,2021 Australia,2022 England,2024 India,2026 India
+football worldcup;fifa worldcup;fifa=1930 Uruguay,1934 Italy,1938 Italy,1950 Uruguay,1954 West Germany,1958 Brazil,1962 Brazil,1966 England,1970 Brazil,1974 West Germany,1978 Argentina,1982 Italy,1986 Argentina,1990 West Germany,1994 Brazil,1998 France,2002 Brazil,2006 Italy,2010 Spain,2014 Germany,2018 France,2022 Argentina,2026 Spain
+women cricket worldcup;women worldcup;women odi worldcup=1973 England,1978 Australia,1982 Australia,1988 Australia,1993 England,1997 Australia,2000 New Zealand,2005 Australia,2009 England,2013 Australia,2017 England,2022 Australia,2025 India
+championstrophy;icc championstrophy=1998 South Africa,2000 New Zealand,2002 India and Sri Lanka together,2004 West Indies,2006 Australia,2009 Australia,2013 India,2017 Pakistan,2025 India
+asia cup;cricket asia cup=2010 India,2012 Pakistan,2014 Sri Lanka,2016 India,2018 India,2022 Sri Lanka,2023 India,2025 India
+worldcup=1975 West Indies,1979 West Indies,1983 India,1987 Australia,1992 Pakistan,1996 Sri Lanka,1999 Australia,2003 Australia,2007 Australia,2011 India,2015 Australia,2019 England,2023 Australia,2010 Spain won the football one and England the T20 cricket one,2014 Germany won the football one and Sri Lanka the T20 cricket one,2016 the West Indies won the T20 cricket one,2018 France won the football one,2021 Australia won the T20 cricket one,2022 Argentina won the football one and England the T20 cricket one,2024 India won the T20 cricket one,2026 Spain won the football one and India the T20 cricket one
+
+[born] name;other names|born|where|died
+Mahatma Gandhi;gandhi;gandhiji;mohandas karamchand gandhi|1869-10-02|in Porbandar, Gujarat|1948-01-30
+Jawaharlal Nehru;nehru|1889-11-14|in Prayagraj|1964-05-27
+B. R. Ambedkar;ambedkar;dr ambedkar;babasaheb ambedkar|1891-04-14|in Mhow, Madhya Pradesh|1956-12-06
+A. P. J. Abdul Kalam;abdul kalam;apj abdul kalam;kalam|1931-10-15|in Rameswaram, Tamil Nadu|2015-07-27
+Sardar Vallabhbhai Patel;sardar patel;vallabhbhai patel|1875-10-31|in Nadiad, Gujarat|1950-12-15
+Subhas Chandra Bose;netaji;subhash chandra bose|1897-01-23|in Cuttack, Odisha|
+Bhagat Singh|1907-09-28|in Banga, Punjab|1931-03-23
+Rabindranath Tagore;tagore|1861-05-07|in Kolkata|1941-08-07
+Swami Vivekananda;vivekananda|1863-01-12|in Kolkata|1902-07-04
+Indira Gandhi|1917-11-19|in Prayagraj|1984-10-31
+Rajiv Gandhi|1944-08-20|in Mumbai|1991-05-21
+Atal Bihari Vajpayee;vajpayee|1924-12-25|in Gwalior|2018-08-16
+C. V. Raman;cv raman|1888-11-07|in Tiruchirappalli|1970-11-21
+Srinivasa Ramanujan;ramanujan|1887-12-22|in Erode, Tamil Nadu|1920-04-26
+Mother Teresa|1910-08-26|in Skopje|1997-09-05
+Narendra Modi;modi;pm modi|1950-09-17|in Vadnagar, Gujarat|
+Albert Einstein;einstein|1879-03-14|in Ulm, Germany|1955-04-18
+Isaac Newton;newton|1643-01-04|in Woolsthorpe, England|1727-03-31
+Nikola Tesla|1856-07-10|in Smiljan, in today's Croatia|1943-01-07
+Thomas Edison;edison|1847-02-11|in Milan, Ohio|1931-10-18
+Charles Darwin;darwin|1809-02-12|in Shrewsbury, England|1882-04-19
+Stephen Hawking|1942-01-08|in Oxford|2018-03-14
+William Shakespeare;shakespeare|1564-04-26|in Stratford-upon-Avon; that is the day of the baptism|1616-04-23
+Abraham Lincoln|1809-02-12|in Kentucky|1865-04-15
+Nelson Mandela|1918-07-18|in Mvezo, South Africa|2013-12-05
+Steve Jobs|1955-02-24|in San Francisco|2011-10-05
+Bill Gates|1955-10-28|in Seattle|
+Elon Musk|1971-06-28|in Pretoria, South Africa|
+Mark Zuckerberg|1984-05-14|in White Plains, New York|
+Mukesh Ambani|1957-04-19|in Aden, Yemen|
+Ratan Tata|1937-12-28|in Mumbai|2024-10-09
+Sundar Pichai|1972-06-10|in Madurai|
+Satya Nadella|1967-08-19|in Hyderabad|
+Donald Trump;trump|1946-06-14|in New York|
+Sachin Tendulkar;sachin|1973-04-24|in Mumbai|
+Virat Kohli;kohli|1988-11-05|in Delhi|
+MS Dhoni;dhoni;mahendra singh dhoni|1981-07-07|in Ranchi|
+Rohit Sharma|1987-04-30|in Nagpur|
+Jasprit Bumrah;bumrah|1993-12-06|in Ahmedabad|
+Lionel Messi;messi|1987-06-24|in Rosario, Argentina|
+Cristiano Ronaldo;ronaldo|1985-02-05|in Funchal, Portugal|
+P. V. Sindhu;pv sindhu|1995-07-05|in Hyderabad|
+Amitabh Bachchan|1942-10-11|in Prayagraj|
+Shah Rukh Khan;shahrukh khan;srk|1965-11-02|in New Delhi|
+Salman Khan|1965-12-27|in Indore|
+Aamir Khan|1965-03-14|in Mumbai|
+Rajinikanth|1950-12-12|in Bengaluru|
+Chiranjeevi|1955-08-22|in Mogalthur, Andhra Pradesh|
+Prabhas|1979-10-23|in Chennai|
+Mahesh Babu|1975-08-09|in Chennai|
+Allu Arjun|1982-04-08|in Chennai|
+Ram Charan|1985-03-27|in Chennai|
+Jr NTR;junior ntr|1983-05-20|in Hyderabad|
+Deepika Padukone|1986-01-05|in Copenhagen|
+A. R. Rahman;ar rahman|1967-01-06|in Chennai|
+Lata Mangeshkar|1929-09-28|in Indore|2022-02-06
+S. P. Balasubrahmanyam;sp balasubrahmanyam;sp balu|1946-06-04|in Nellore district|2020-09-25
+
+[full] short form;other form|what it stands for
+ATM|Automated Teller Machine
+PIN|Personal Identification Number
+OTP|One Time Password
+UPI|Unified Payments Interface
+NPCI|National Payments Corporation of India
+IFSC|Indian Financial System Code
+MICR|Magnetic Ink Character Recognition
+NEFT|National Electronic Funds Transfer
+RTGS|Real Time Gross Settlement
+IMPS|Immediate Payment Service
+KYC|Know Your Customer
+PAN|Permanent Account Number
+EMI|Equated Monthly Instalment
+SIP|Systematic Investment Plan
+CIBIL|Credit Information Bureau (India) Limited
+RBI|Reserve Bank of India
+SBI|State Bank of India
+HDFC|Housing Development Finance Corporation
+ICICI|Industrial Credit and Investment Corporation of India
+LIC|Life Insurance Corporation
+SEBI|Securities and Exchange Board of India
+BSE|Bombay Stock Exchange
+NSE|National Stock Exchange
+NIFTY|National Fifty, from the words National Stock Exchange and Fifty
+IPO|Initial Public Offering
+GST|Goods and Services Tax
+TDS|Tax Deducted at Source
+ITR|Income Tax Return
+GDP|Gross Domestic Product
+GNP|Gross National Product
+EPF|Employees' Provident Fund
+PPF|Public Provident Fund
+MSP|Minimum Support Price
+FDI|Foreign Direct Investment
+CEO|Chief Executive Officer
+CFO|Chief Financial Officer
+CTO|Chief Technology Officer
+COO|Chief Operating Officer
+HR|Human Resources
+MD|Managing Director, or for a doctor, Doctor of Medicine
+IAS|Indian Administrative Service
+IPS|Indian Police Service
+IFS|Indian Foreign Service, and also Indian Forest Service
+IRS|Indian Revenue Service
+UPSC|Union Public Service Commission
+APPSC|Andhra Pradesh Public Service Commission
+TSPSC;TGPSC|Telangana Public Service Commission
+SSC|Secondary School Certificate, and also Staff Selection Commission
+CBSE|Central Board of Secondary Education
+ICSE|Indian Certificate of Secondary Education
+NCERT|National Council of Educational Research and Training
+UGC|University Grants Commission
+AICTE|All India Council for Technical Education
+IIT|Indian Institute of Technology
+NIT|National Institute of Technology
+IIM|Indian Institute of Management
+IIIT|Indian Institute of Information Technology
+JEE|Joint Entrance Examination
+NEET|National Eligibility cum Entrance Test
+GATE|Graduate Aptitude Test in Engineering
+CAT|Common Admission Test
+NDA|National Defence Academy. In politics it is the National Democratic Alliance
+BA|Bachelor of Arts
+BSC|Bachelor of Science
+BCOM|Bachelor of Commerce
+BTECH|Bachelor of Technology
+BE|Bachelor of Engineering
+MBA|Master of Business Administration
+MCA|Master of Computer Applications
+BCA|Bachelor of Computer Applications
+MBBS|Bachelor of Medicine and Bachelor of Surgery; the letters come from Latin
+BDS|Bachelor of Dental Surgery
+PHD|Doctor of Philosophy
+LLB|Bachelor of Laws
+CA|Chartered Accountant
+CID|Criminal Investigation Department
+CBI|Central Bureau of Investigation
+ED|Enforcement Directorate
+NIA|National Investigation Agency
+RAW|Research and Analysis Wing
+FIR|First Information Report
+BSF|Border Security Force
+CRPF|Central Reserve Police Force
+CISF|Central Industrial Security Force
+NSG|National Security Guard
+NCC|National Cadet Corps
+RTO|Regional Transport Office
+RTI|Right to Information
+PIL|Public Interest Litigation
+MLA|Member of the Legislative Assembly
+MLC|Member of the Legislative Council
+MP|Member of Parliament
+BJP|Bharatiya Janata Party
+INC|Indian National Congress
+TDP|Telugu Desam Party
+YSRCP|Yuvajana Sramika Rythu Congress Party
+BRS|Bharat Rashtra Samithi
+AAP|Aam Aadmi Party
+RSS|Rashtriya Swayamsevak Sangh
+DMK|Dravida Munnetra Kazhagam
+IT|Information Technology
+ISRO|Indian Space Research Organisation
+NASA|National Aeronautics and Space Administration
+ESA|European Space Agency
+DRDO|Defence Research and Development Organisation
+BARC|Bhabha Atomic Research Centre
+HAL|Hindustan Aeronautics Limited
+BHEL|Bharat Heavy Electricals Limited
+ONGC|Oil and Natural Gas Corporation
+BSNL|Bharat Sanchar Nigam Limited
+TRAI|Telecom Regulatory Authority of India
+IRCTC|Indian Railway Catering and Tourism Corporation
+PNR|Passenger Name Record
+RAC|Reservation Against Cancellation
+APSRTC|Andhra Pradesh State Road Transport Corporation
+TGSRTC;TSRTC|Telangana State Road Transport Corporation
+AIIMS|All India Institute of Medical Sciences
+ICMR|Indian Council of Medical Research
+WHO|World Health Organization
+UN|United Nations
+UNO|United Nations Organization
+UNESCO|United Nations Educational, Scientific and Cultural Organization
+UNICEF|United Nations Children's Fund. The letters come from its first name, United Nations International Children's Emergency Fund
+IMF|International Monetary Fund
+WTO|World Trade Organization
+NATO|North Atlantic Treaty Organization
+SAARC|South Asian Association for Regional Cooperation
+BRICS|Brazil, Russia, India, China and South Africa, its first members
+OPEC|Organization of the Petroleum Exporting Countries
+ASEAN|Association of Southeast Asian Nations
+EU|European Union
+USA|United States of America
+UK|United Kingdom
+UAE|United Arab Emirates
+FBI|Federal Bureau of Investigation
+CIA|Central Intelligence Agency
+KGB|Komitet Gosudarstvennoy Bezopasnosti, the Soviet Union's Committee for State Security
+IPL|Indian Premier League
+BCCI|Board of Control for Cricket in India
+ICC|International Cricket Council
+FIFA|Federation Internationale de Football Association, the world football body
+ODI|One Day International
+LBW|Leg Before Wicket
+CSK|Chennai Super Kings
+RCB|Royal Challengers Bengaluru
+SRH|Sunrisers Hyderabad
+KKR|Kolkata Knight Riders
+WWE|World Wrestling Entertainment
+MRI|Magnetic Resonance Imaging
+CT|Computed Tomography
+ECG|Electrocardiogram
+ICU|Intensive Care Unit
+OPD|Outpatient Department
+BP|Blood Pressure
+BMI|Body Mass Index
+DNA|Deoxyribonucleic Acid
+RNA|Ribonucleic Acid
+HIV|Human Immunodeficiency Virus
+AIDS|Acquired Immunodeficiency Syndrome
+TB|Tuberculosis
+COVID|Coronavirus Disease
+ORS|Oral Rehydration Solution, or Salts
+CPR|Cardiopulmonary Resuscitation
+BPM|Beats Per Minute
+PCOD|Polycystic Ovarian Disease
+PCOS|Polycystic Ovary Syndrome
+RAM|Random Access Memory
+ROM|Read Only Memory
+CPU|Central Processing Unit
+GPU|Graphics Processing Unit
+SSD|Solid State Drive
+HDD|Hard Disk Drive
+USB|Universal Serial Bus
+LED|Light Emitting Diode
+LCD|Liquid Crystal Display
+OLED|Organic Light Emitting Diode
+AMOLED|Active Matrix Organic Light Emitting Diode
+CCTV|Closed Circuit Television
+GPS|Global Positioning System
+SIM|Subscriber Identity Module
+IMEI|International Mobile Equipment Identity
+SMS|Short Message Service
+MMS|Multimedia Messaging Service
+NFC|Near Field Communication
+RFID|Radio Frequency Identification
+QR|Quick Response
+WIFI|nothing: Wi-Fi is only a brand name, though many people say Wireless Fidelity
+LAN|Local Area Network
+WAN|Wide Area Network
+VPN|Virtual Private Network
+ISP|Internet Service Provider
+IP|Internet Protocol
+WWW|World Wide Web
+URL|Uniform Resource Locator
+HTTP|Hypertext Transfer Protocol
+HTTPS|Hypertext Transfer Protocol Secure
+HTML|Hypertext Markup Language
+CSS|Cascading Style Sheets
+SQL|Structured Query Language
+API|Application Programming Interface
+PDF|Portable Document Format
+JPEG;JPG|Joint Photographic Experts Group
+PNG|Portable Network Graphics
+GIF|Graphics Interchange Format
+AI|Artificial Intelligence
+ML|Machine Learning
+GPT|Generative Pre-trained Transformer
+LLM|Large Language Model
+IOT|Internet of Things
+LTE|Long Term Evolution
+VOLTE|Voice over Long Term Evolution
+CAPTCHA|Completely Automated Public Turing test to tell Computers and Humans Apart
+AC|Alternating Current, and at home Air Conditioner
+DC|Direct Current
+UPS|Uninterruptible Power Supply
+MCB|Miniature Circuit Breaker
+LPG|Liquefied Petroleum Gas
+CNG|Compressed Natural Gas
+PNG gas|Piped Natural Gas
+EV|Electric Vehicle
+ABS|Anti-lock Braking System
+SUV|Sport Utility Vehicle
+RPM|Revolutions Per Minute
+CC|Cubic Centimetres
+PUC|Pollution Under Control
+CNC|Computer Numerical Control
+AM|Ante Meridiem, Latin for before noon
+PM|Post Meridiem, Latin for after noon. In politics it is the Prime Minister
+IST|Indian Standard Time
+GMT|Greenwich Mean Time
+UTC|Coordinated Universal Time
+BC|Before Christ
+AD|Anno Domini, Latin for in the year of the Lord
+RIP|Rest In Peace
+FAQ|Frequently Asked Questions
+ASAP|As Soon As Possible
+DIY|Do It Yourself
+VIP|Very Important Person
+RSVP|Repondez s'il vous plait, French for please reply
+PS|Postscript
+ETC|Et Cetera, Latin for and the rest
+OK|probably "oll korrect", an old joke spelling of all correct
+LOL|Laughing Out Loud
+BTW|By The Way
+CV|Curriculum Vitae
+MRP|Maximum Retail Price
+COD|Cash On Delivery
+NGO|Non-Governmental Organization
+WPL|Women's Premier League
+SOS|nothing: it was picked because it is easy to send in Morse code
+NEWS|nothing: it is only the plural of new. The North, East, West, South story is made up
+ESIC|Employees' State Insurance Corporation
+ASHA|Accredited Social Health Activist
+CSR|Corporate Social Responsibility
+B2B|Business To Business
+ERP|Enterprise Resource Planning
+VFX|Visual Effects
+CGI|Computer-Generated Imagery
+OTT|Over The Top
+RRR|Rise, Roar, Revolt. In Telugu, Roudram, Ranam, Rudhiram
+
+[element]
+Hydrogen H,Helium He,Lithium Li,Beryllium Be,Boron B,Carbon C,Nitrogen N,Oxygen O,Fluorine F,Neon Ne,Sodium Na,Magnesium Mg,Aluminium Al,Silicon Si,Phosphorus P,Sulphur S,Chlorine Cl,Argon Ar,Potassium K,Calcium Ca,Scandium Sc,Titanium Ti,Vanadium V,Chromium Cr,Manganese Mn,Iron Fe,Cobalt Co,Nickel Ni,Copper Cu,Zinc Zn,Gallium Ga,Germanium Ge,Arsenic As,Selenium Se,Bromine Br,Krypton Kr,Rubidium Rb,Strontium Sr,Yttrium Y,Zirconium Zr,Niobium Nb,Molybdenum Mo,Technetium Tc,Ruthenium Ru,Rhodium Rh,Palladium Pd,Silver Ag,Cadmium Cd,Indium In,Tin Sn,Antimony Sb,Tellurium Te,Iodine I,Xenon Xe,Caesium Cs,Barium Ba,Lanthanum La,Cerium Ce,Praseodymium Pr,Neodymium Nd,Promethium Pm,Samarium Sm,Europium Eu,Gadolinium Gd,Terbium Tb,Dysprosium Dy,Holmium Ho,Erbium Er,Thulium Tm,Ytterbium Yb,Lutetium Lu,Hafnium Hf,Tantalum Ta,Tungsten W,Rhenium Re,Osmium Os,Iridium Ir,Platinum Pt,Gold Au,Mercury Hg,Thallium Tl,Lead Pb,Bismuth Bi,Polonium Po,Astatine At,Radon Rn,Francium Fr,Radium Ra,Actinium Ac,Thorium Th,Protactinium Pa,Uranium U,Neptunium Np,Plutonium Pu,Americium Am,Curium Cm,Berkelium Bk,Californium Cf,Einsteinium Es,Fermium Fm,Mendelevium Md,Nobelium No,Lawrencium Lr,Rutherfordium Rf,Dubnium Db,Seaborgium Sg,Bohrium Bh,Hassium Hs,Meitnerium Mt,Darmstadtium Ds,Roentgenium Rg,Copernicium Cn,Nihonium Nh,Flerovium Fl,Moscovium Mc,Livermorium Lv,Tennessine Ts,Oganesson Og
+
+[fact] question;another way to ask=answer
+largest country=Russia is the largest country in the world, at about 17 million square kilometres.
+second largest country=Canada is the second largest country, after Russia.
+smallest country=Vatican City is the smallest country in the world. It is inside Rome.
+largest continent=Asia is the largest continent, and the one with the most people.
+smallest continent=Australia is the smallest continent.
+largest ocean=The Pacific is the largest ocean. It covers about a third of the earth.
+smallest ocean=The Arctic is the smallest ocean.
+deepest ocean;deepest point;deepest place;deepest part ocean;depth mariana trench=The deepest place is the Challenger Deep in the Mariana Trench, in the Pacific Ocean. It goes down almost 11 kilometres.
+longest river=The Nile in Africa is usually called the longest river, at about 6,650 kilometres. The Amazon is close behind and carries the most water.
+largest river=The Amazon in South America is the largest river: it carries more water than any other.
+longest river india;largest river india=The Ganga is the longest river in India, at about 2,500 kilometres.
+longest river south india=The Godavari is the longest river of south India, at about 1,465 kilometres.
+tallest mountain;tallest peak;tallest point;tallest place=Mount Everest, on the border of Nepal and China, is the highest mountain in the world, at 8,849 metres.
+height everest;length everest=Mount Everest is 8,849 metres high.
+where everest=Mount Everest is in the Himalayas, on the border of Nepal and China.
+second tallest mountain;second tallest peak=K2 is the second highest mountain, at 8,611 metres.
+tallest mountain india;tallest peak india;tallest point india=Kangchenjunga, on the border of Sikkim and Nepal, is the highest mountain in India, at 8,586 metres.
+largest desert;largest hot desert=The Sahara in Africa is the largest hot desert. If cold ones count too, Antarctica is the largest of all.
+largest desert india=The Thar, mostly in Rajasthan, is the largest desert in India.
+largest lake=The Caspian Sea is the largest lake in the world. The largest fresh water lake is Lake Superior in North America.
+largest fresh water lake=Lake Superior in North America is the largest fresh water lake by area.
+deepest lake=Lake Baikal in Russia is the deepest lake, at about 1,640 metres.
+largest lake india=Chilika in Odisha is India's largest salt water lake, and Wular in Kashmir is its largest fresh water lake.
+largest island=Greenland is the largest island in the world.
+tallest waterfall=Angel Falls in Venezuela is the highest waterfall, at 979 metres.
+tallest building;height burj khalifa=The Burj Khalifa in Dubai is the tallest building in the world, at 828 metres.
+where burj khalifa=The Burj Khalifa is in Dubai, in the United Arab Emirates.
+count floor burj khalifa=The Burj Khalifa has 163 floors above the ground.
+tallest statue;tallest statue india;height statue unity=The Statue of Unity in Gujarat is the tallest statue in the world, at 182 metres. It shows Sardar Vallabhbhai Patel.
+where statue unity=The Statue of Unity is near Kevadia in Gujarat, beside the Narmada river.
+tallest tower=The Tokyo Skytree in Japan is the tallest tower, at 634 metres. The tallest building is the Burj Khalifa.
+largest animal;heaviest animal;largest mammal=The blue whale is the largest animal that has ever lived. It grows to about 30 metres.
+largest land animal=The African elephant is the largest land animal.
+tallest animal=The giraffe is the tallest animal, at up to about 5 and a half metres.
+fastest animal=The peregrine falcon is the fastest animal: it dives at over 300 kilometres an hour. On land it is the cheetah, at over 100.
+fastest land animal=The cheetah is the fastest land animal, at over 100 kilometres an hour.
+fastest bird=The peregrine falcon is the fastest bird. It dives at over 300 kilometres an hour.
+largest bird=The ostrich is the largest bird. It can't fly.
+smallest bird=The bee hummingbird of Cuba is the smallest bird, at about 5 centimetres.
+largest fish=The whale shark is the largest fish.
+longest snake;largest snake=The reticulated python is the longest snake, and the green anaconda is the heaviest.
+most venomous snake;most poisonous snake=The inland taipan of Australia has the strongest venom of all snakes.
+slowest animal=The three-toed sloth is the slowest mammal.
+largest flower=Rafflesia, from the forests of Southeast Asia, is the largest flower, about one metre wide.
+tallest tree=The tallest tree known is Hyperion, a coast redwood in California, at about 116 metres.
+country mostpeople;mostpeople=India has the most people of all countries, about 147 crore. China is next with about 141 crore.
+country fewestpeople=Vatican City has the fewest people of all countries, under a thousand.
+largest city;city mostpeople=By the United Nations' count of 2025, Jakarta is the largest city, with about 42 million people. Dhaka and Tokyo come next.
+largest state;largest state india=Rajasthan is the largest state of India by area. Uttar Pradesh has the most people.
+smallest state;smallest state india=Goa is the smallest state of India by area. Sikkim has the fewest people.
+mostpeople state;india mostpeople state=Uttar Pradesh has the most people of all Indian states.
+fewestpeople state;fewestpeople india state=Sikkim has the fewest people of all Indian states.
+newest state;newest state india=Telangana is India's newest state. It was formed on 2 June 2014.
+when telangana formed;telangana formation day=Telangana was formed on 2 June 2014.
+when andhra pradesh formed=Andhra Pradesh was formed on 1 November 1956.
+largest democracy=India is the largest democracy in the world.
+longest railway platform=The longest railway platform is at Hubballi in Karnataka, about one and a half kilometres.
+tallest railway bridge;tallest rail bridge=The Chenab bridge in Jammu and Kashmir is the highest railway bridge, about 359 metres above the river.
+largest stadium;largest cricket stadium;largest stadium india=The Narendra Modi Stadium in Ahmedabad is the largest cricket stadium, with room for about 1 lakh 32 thousand people.
+most spoken language=English has the most speakers in all, about 1 and a half billion. Mandarin Chinese has the most people who speak it from birth.
+most spoken language india=Hindi is the most spoken language in India.
+largest religion=Christianity has the most followers, and Islam is next.
+oldest religion=Hinduism is often called the oldest living religion.
+hardest material;hardest thing;hardest natural material;hardest substance;hardest natural substance=Diamond is the hardest natural material.
+lightest element;lightest gas=Hydrogen is the lightest element.
+lightest metal=Lithium is the lightest metal.
+liquid metal;which metal liquid room temperature=Mercury is the metal that is liquid at room temperature.
+best conductor electricity=Silver conducts electricity best. Copper is close, and much cheaper.
+largest dam;largest dam china=The Three Gorges Dam in China is the largest dam by the power it makes.
+tallest dam india;largest dam india=The Tehri dam in Uttarakhand is the highest dam in India, at about 260 metres. Hirakud in Odisha is the longest.
+longest dam;longest dam india=The Hirakud dam in Odisha is the longest dam in India, at about 25 kilometres with its side walls.
+largest temple=Angkor Wat in Cambodia is the largest temple site in the world.
+longest wall=The Great Wall of China is the longest wall. All its parts together are over 21,000 kilometres.
+rainiest place;wettest place;wettest place india=Mawsynram in Meghalaya gets the most rain in the world. Cherrapunji is close to it.
+hottest place=Death Valley in California holds the record: 56.7 degrees Celsius in 1913.
+coldest place=Antarctica is the coldest place. Minus 89.2 degrees Celsius was measured there in 1983.
+
+planet list;count planet;count planet solar system;planet list solar system;list eight planet=There are eight planets: Mercury, Venus, Earth, Mars, Jupiter, Saturn, Uranus and Neptune.
+largest planet=Jupiter is the largest planet. More than a thousand earths would fit inside it.
+second largest planet=Saturn is the second largest planet.
+smallest planet=Mercury is the smallest planet.
+nearest planet sun;first planet sun;first planet=Mercury is the planet closest to the sun.
+nearest planet earth;nearest planet=Venus comes closest to the earth. Over the whole year Mercury is nearest on average.
+farthest planet;farthest planet sun;last planet=Neptune is the planet farthest from the sun.
+hottest planet=Venus is the hottest planet, at about 465 degrees Celsius.
+coldest planet=Uranus has the lowest temperature measured on a planet, minus 224 degrees Celsius. Neptune is about as cold.
+red planet=Mars is the red planet. Rust in its soil makes it red.
+blue planet=The earth is called the blue planet, because water covers most of it.
+planet ring=Saturn is the planet with the big rings. Jupiter, Uranus and Neptune have thin ones.
+most moon planet=Saturn has the most moons: 293 are known, as of 2026.
+count moon saturn=Saturn has 293 known moons, as of 2026.
+count moon jupiter=Jupiter has 115 known moons, as of 2026.
+count moon mars=Mars has two small moons, Phobos and Deimos.
+count moon earth=The earth has one moon.
+count moon uranus=Uranus has 29 known moons, as of 2026.
+count moon neptune=Neptune has 16 known moons.
+count moon venus;count moon mercury=Mercury and Venus have no moon.
+largest moon;largest moon solar system=Ganymede, a moon of Jupiter, is the largest moon. It is bigger than Mercury.
+pluto planet;why pluto not planet;why pluto not planet anymore=Since 2006 Pluto counts as a dwarf planet, because it shares its path with many other small icy bodies.
+distance moon;distance moon earth=The moon is about 384,000 kilometres from the earth.
+distance sun;distance sun earth=The sun is about 150 million kilometres away, that is 15 crore kilometres. Its light takes a little over 8 minutes to reach us.
+distance mars;distance mars earth=Mars is about 225 million kilometres away on average. At its closest it comes to about 55 million.
+howlong light sun reach earth;howlong sunlight reach earth;howlong light sun earth=Sunlight takes about 8 minutes and 20 seconds to reach the earth.
+howlong earth go around sun;howlong earth take orbit sun;howlong earth take revolve around sun=The earth takes about 365 and a quarter days to go around the sun. That is why every fourth year is a leap year.
+howlong moon go around earth;howlong moon take orbit earth=The moon takes about 27 days to go around the earth. From one full moon to the next it is about 29 and a half days.
+howlong earth rotate;howlong day earth=The earth turns once in 23 hours and 56 minutes.
+size earth;diameter earth=The earth is about 12,742 kilometres across, and about 40,000 kilometres around.
+radius earth=The radius of the earth is about 6,371 kilometres.
+circumference earth=It is about 40,075 kilometres around the earth at the equator.
+size sun;diameter sun=The sun is about 14 lakh kilometres across. About 13 lakh earths would fit inside it.
+size moon;diameter moon=The moon is about 3,475 kilometres across, a little over a quarter of the earth.
+age earth=The earth is about 4 and a half billion years old.
+age sun=The sun is about 4.6 billion years old, about halfway through its life.
+age universe=The universe is about 13.8 billion years old.
+temperature sun=The surface of the sun is about 5,500 degrees Celsius. Its centre is about 15 million degrees.
+nearest star;nearest star earth=The sun is the nearest star. After it comes Proxima Centauri, about 4.2 light years away.
+nearest star sun=Proxima Centauri is the star nearest to the sun, about 4.2 light years away.
+nearest galaxy=Andromeda is the nearest big galaxy, about 25 lakh light years away.
+galaxy live;galaxy earth=We live in the Milky Way galaxy.
+is moon star=No, the moon is a ball of rock that goes around the earth. It shines because the sun lights it up.
+is sun star;is sun planet=The sun is a star, the one closest to us.
+is earth flat=No, the earth is a ball, a little flatter at the poles.
+is earth round=Yes, the earth is a ball, a little flatter at the poles.
+earth rotate east;which direction earth rotate=The earth turns from west to east. That is why the sun rises in the east.
+where sun rise=The sun rises in the east and sets in the west.
+where sun set=The sun sets in the west.
+first man moon;first person moon;first human moon;first moon=Neil Armstrong was the first person on the moon, on 20 July 1969, with Apollo 11. Buzz Aldrin followed him.
+second man moon;second person moon=Buzz Aldrin was the second person on the moon, right after Neil Armstrong.
+when moon land;man moon when;when first moon land;first man moon when;human moon when=People first landed on the moon on 20 July 1969, with Apollo 11.
+count moon people=Twelve people have walked on the moon, all between 1969 and 1972.
+first man space;first person space;first human space=Yuri Gagarin of the Soviet Union was the first person in space, on 12 April 1961.
+first woman space=Valentina Tereshkova of the Soviet Union was the first woman in space, in June 1963.
+first indian space;first indian astronaut=Rakesh Sharma was the first Indian in space, in April 1984, on a Soviet spacecraft.
+first indian woman space=Kalpana Chawla was the first woman born in India to go to space, in 1997.
+first indian space station;first indian international space station;first indian iss=Shubhanshu Shukla was the first Indian on the International Space Station, in June 2025.
+first animal space;first dog space=The dog Laika was the first animal to go around the earth, in 1957.
+first satellite;first satellite space=Sputnik 1, sent up by the Soviet Union on 4 October 1957, was the first satellite.
+first satellite india=Aryabhata was India's first satellite. It was launched on 19 April 1975.
+when chandrayaan 3 land;when chandrayaan land;chandrayaan 3 land date;india moon when=Chandrayaan 3 landed on the moon on 23 August 2023, near its south pole. India was the first country to land there.
+first country south pole moon;first country land south pole moon=India was the first country to land near the moon's south pole, with Chandrayaan 3 on 23 August 2023.
+when mangalyaan launched;when mars mission india=India's Mangalyaan was launched on 5 November 2013 and reached Mars on 24 September 2014.
+when isro founded;when isro started;when isro formed;who founded isro=ISRO was formed on 15 August 1969. Vikram Sarabhai is called the father of India's space programme.
+where isro;headquarters isro;where isro headquarters=ISRO's headquarters are in Bengaluru. Its rockets start from Sriharikota in Andhra Pradesh.
+where sriharikota=Sriharikota is an island on the coast of Andhra Pradesh, north of Chennai.
+when nasa founded;when nasa formed=NASA was founded in 1958.
+
+speed light=Light travels at about 3 lakh kilometres a second. The exact number is 299,792.
+speed sound=Sound travels at about 343 metres a second in air, that is about 1,235 kilometres an hour.
+speed earth;speed earth around sun=The earth goes around the sun at about 30 kilometres a second.
+value g;value gravity;acceleration due gravity;value acceleration due gravity=The acceleration due to gravity on earth is about 9.8 metres per second squared.
+boiling point water;water boil temperature=Water boils at 100 degrees Celsius at sea level, that is 212 Fahrenheit.
+freezing point water;melting point ice;water freeze temperature=Water freezes at 0 degrees Celsius, that is 32 Fahrenheit.
+absolute zero;value absolute zero=Absolute zero is minus 273.15 degrees Celsius. Nothing can be colder.
+value pi=Pi is about 3.14159. As a fraction, 22 by 7 is close.
+ph water;ph value water=Pure water has a pH of 7. It is neutral.
+ph blood=Blood has a pH of about 7.4.
+ph lemon;ph lemon juice=Lemon juice has a pH of about 2, so it is quite acidic.
+formula water=The formula of water is H2O: two hydrogen atoms and one oxygen atom.
+formula salt;formula common salt;formula sodium chloride;formula table salt=Common salt is sodium chloride, NaCl.
+formula carbon dioxide=Carbon dioxide is CO2: one carbon atom and two oxygen atoms.
+formula carbon monoxide=Carbon monoxide is CO.
+formula sulphuric acid=Sulphuric acid is H2SO4.
+formula hydrochloric acid=Hydrochloric acid is HCl.
+formula nitric acid=Nitric acid is HNO3.
+formula ammonia=Ammonia is NH3.
+formula methane=Methane is CH4.
+formula ozone=Ozone is O3: three oxygen atoms.
+formula oxygen=Oxygen gas is O2.
+formula glucose=Glucose is C6H12O6.
+formula sugar;formula table sugar=Table sugar, called sucrose, is C12H22O11.
+formula alcohol;formula ethanol=The alcohol in drinks and sanitizer is ethanol, C2H5OH.
+formula baking soda=Baking soda is sodium bicarbonate, NaHCO3.
+formula washing soda=Washing soda is sodium carbonate, Na2CO3.
+formula caustic soda=Caustic soda is sodium hydroxide, NaOH.
+formula hydrogen peroxide=Hydrogen peroxide is H2O2.
+formula limestone;formula chalk;formula marble=Limestone, chalk and marble are calcium carbonate, CaCO3.
+formula rust=Rust is iron oxide with water, Fe2O3.
+formula vinegar;formula acetic acid=Vinegar is acetic acid in water, CH3COOH.
+formula area circle;size circle=The area of a circle is pi times the radius squared.
+formula circumference circle;circumference circle=The circumference of a circle is 2 times pi times the radius.
+formula area triangle;size triangle=The area of a triangle is half of the base times the height.
+formula area rectangle;size rectangle=The area of a rectangle is length times breadth.
+formula area square;size square=The area of a square is its side times itself.
+formula volume sphere;volume sphere=The volume of a sphere is four thirds of pi times the radius cubed.
+formula volume cylinder;volume cylinder=The volume of a cylinder is pi times the radius squared, times the height.
+formula volume cone;volume cone=The volume of a cone is one third of pi times the radius squared, times the height.
+formula volume cube;volume cube=The volume of a cube is its side times itself, times itself again.
+formula speed=Speed is distance divided by time.
+formula density=Density is mass divided by volume.
+formula force=Force is mass times acceleration.
+formula simple interest;simple interest=Simple interest is principal times rate times time, divided by 100.
+formula compound interest=For compound interest, the amount is the principal times 1 plus the rate by 100, to the power of the number of years. Take away the principal and the interest is left.
+formula kinetic energy=Kinetic energy is half of the mass times the speed squared.
+pythagoras theorem;pythagorean theorem;formula pythagoras theorem;formula pythagoras=In a right-angled triangle, the square of the longest side is the sum of the squares of the other two sides.
+formula quadratic equation;quadratic formula=x is minus b, plus or minus the root of b squared minus 4 a c, all divided by 2 a.
+first law newton;first law motion;first law motion newton=Newton's first law: a thing stays still, or keeps moving straight at the same speed, until a force acts on it.
+second law newton;second law motion;second law motion newton=Newton's second law: force is mass times acceleration. The harder you push, or the lighter the thing, the faster it speeds up.
+third law newton;third law motion;third law motion newton=Newton's third law: for every action there is an equal and opposite reaction. A rocket goes up because its gas goes down.
+three law motion;three law newton;three law motion newton;law motion newton;list three law motion=One: a thing keeps its motion until a force acts on it. Two: force is mass times acceleration. Three: every action has an equal and opposite reaction.
+law ohm=Ohm's law: voltage is current times resistance.
+principle archimedes=A thing in water is pushed up with a force equal to the weight of the water it moves aside.
+mean e mc2;e mc2;e equal mc2;mean e equal mc2;e mc squared;e equal mc squared=It is Einstein's formula: energy is mass times the speed of light squared. A little mass holds a huge amount of energy.
+unit force=Force is measured in newtons.
+unit energy;unit work=Energy and work are measured in joules.
+unit power=Power is measured in watts.
+unit current;unit electric current=Electric current is measured in amperes.
+unit resistance=Resistance is measured in ohms.
+unit voltage=Voltage is measured in volts.
+unit temperature=The scientific unit of temperature is the kelvin. We use degrees Celsius every day.
+unit pressure=Pressure is measured in pascals.
+unit frequency=Frequency is measured in hertz.
+unit sound=The loudness of sound is measured in decibels.
+main gas air;most gas air;most common gas air;largest gas air=Air is about 78 percent nitrogen and 21 percent oxygen.
+percentage oxygen air;count oxygen air=Air is about 21 percent oxygen.
+percentage water earth;count earth water=Water covers about 71 percent of the earth.
+which gas plant take;gas plant need;gas plant absorb=Plants take in carbon dioxide and give off oxygen.
+gas we breathe=We breathe in oxygen and breathe out carbon dioxide.
+king fruit=The mango is called the king of fruits.
+king jungle;king forest=The lion is called the king of the jungle.
+scientific name human;scientific name man=The scientific name of humans is Homo sapiens.
+scientific name tiger=The scientific name of the tiger is Panthera tigris.
+scientific name lion=The scientific name of the lion is Panthera leo.
+scientific name dog=The scientific name of the dog is Canis familiaris.
+scientific name cat=The scientific name of the cat is Felis catus.
+scientific name peacock=The scientific name of the Indian peacock is Pavo cristatus.
+scientific name mango=The scientific name of the mango is Mangifera indica.
+scientific name rice=The scientific name of rice is Oryza sativa.
+scientific name wheat=The scientific name of wheat is Triticum aestivum.
+scientific name lotus=The scientific name of the lotus is Nelumbo nucifera.
+scientific name neem=The scientific name of neem is Azadirachta indica.
+scientific name tulsi=The scientific name of tulsi is Ocimum tenuiflorum.
+scientific name potato=The scientific name of the potato is Solanum tuberosum.
+scientific name tomato=The scientific name of the tomato is Solanum lycopersicum.
+scientific name onion=The scientific name of the onion is Allium cepa.
+powerhouse cell;power house cell=The mitochondria are the powerhouse of the cell. They turn food into energy.
+basic unit life=The cell is the basic unit of life.
+
+count bone human body;count bone body;count bone human;count bone;count bone adult=An adult has 206 bones. A baby is born with about 300; many grow together later.
+count bone baby=A baby is born with about 300 bones. Many grow together, so an adult has 206.
+count teeth;count teeth human;count teeth adult=An adult has 32 teeth, with the wisdom teeth. Children have 20 milk teeth.
+count muscle human body;count muscle body;count muscle=The human body has more than 600 muscles.
+count chromosome human;count chromosome;count chromosome human body;count chromosome human cell=Humans have 46 chromosomes, in 23 pairs.
+count rib;count rib human;count rib human body=We have 24 ribs, in 12 pairs.
+count chamber heart;count chamber human heart=The human heart has four chambers.
+count heart octopus=An octopus has three hearts.
+count litre blood human body;count blood human body;count blood body;count litre blood body;how much blood human body=An adult has about 5 litres of blood.
+largest organ;largest organ human body;largest organ body=The skin is the largest organ of the body. Inside the body it is the liver.
+longest bone;largest bone;longest bone human body;largest bone human body;strongest bone;strongest bone human body=The thigh bone, called the femur, is the longest and strongest bone.
+smallest bone;smallest bone human body;smallest bone body=The smallest bone is the stapes, in the ear. It is about 3 millimetres long.
+strongest muscle;strongest muscle human body=For its size, the jaw muscle, the masseter, is the strongest.
+normal temperature body;normal temperature human body;temperature human body;temperature body=Normal body temperature is about 37 degrees Celsius, or 98.6 Fahrenheit. From 38 degrees, that is 100.4, it is a fever.
+normal blood pressure;normal bp;normal blood pressure human;normal blood pressure level=Normal blood pressure is below 120 over 80. From 140 over 90 it is usually called high.
+normal heart rate;normal pulse;normal pulse rate;normal heartbeat;normal heart beat=A resting heart usually beats 60 to 100 times a minute.
+normal blood sugar;normal sugar level;normal blood sugar level;normal fasting sugar level;normal sugar=Before food, 70 to 99 is normal. Two hours after food, below 140. A doctor should look at higher numbers.
+normal bmi;healthy bmi;good bmi=A BMI from 18.5 to 24.9 is called normal. For Indians doctors often say up to 23.
+normal oxygen level;normal spo2;normal oxygen level blood=A normal oxygen level is 95 percent or more. Below 92, see a doctor soon.
+how much water should i drink;how much water should drink day;how much water drink day;count water should i drink day;count litre water should i drink day=About two to three litres a day suits most adults, more in the heat or when you exercise.
+how much sleep need;how much sleep should i get;count hour sleep need;count hour should i sleep;count hour sleep need day;how much sleep need day;count hour should sleep=Most adults need 7 to 9 hours of sleep. School children need 9 to 12.
+universal donor;universal donor blood group=O negative is the universal donor: anyone can receive it.
+universal receiver;universal recipient;universal recipient blood group;universal receiver blood group;universal acceptor=AB positive is the universal receiver: it can take blood of every group.
+count blood group;list blood group=There are eight common blood groups: A, B, AB and O, each positive or negative.
+vitamin sunlight;vitamin sun=Sunlight gives us vitamin D.
+vitamin orange;vitamin lemon;vitamin citrus fruit;vitamin amla=Oranges, lemons and amla give vitamin C.
+vitamin carrot=Carrots give vitamin A, which is good for the eyes.
+vitamin good eye;vitamin eye=Vitamin A is good for the eyes. Carrots, spinach, papaya, mango and eggs have it.
+lack vitamin c cause;scurvy cause;disease lack vitamin c=Too little vitamin C causes scurvy: bleeding gums and weakness.
+lack vitamin d cause;cause rickets;disease lack vitamin d=Too little vitamin D causes rickets in children and weak bones in adults.
+lack vitamin a cause;cause night blindness;disease lack vitamin a=Too little vitamin A causes night blindness.
+lack iron cause;disease lack iron=Too little iron causes anaemia: tiredness and pale skin.
+lack iodine cause;cause goitre;disease lack iodine=Too little iodine causes goitre, a swollen thyroid in the neck.
+count calorie egg;calorie egg;count calorie boiled egg;calorie boiled egg=One egg has about 75 calories and 6 grams of protein.
+count protein egg;protein egg;how much protein egg=One egg has about 6 grams of protein.
+count calorie banana;calorie banana=A banana has about 105 calories.
+count calorie apple;calorie apple=An apple has about 95 calories.
+count calorie roti;calorie roti=One roti has about 100 to 120 calories without ghee.
+count calorie rice;calorie rice;count calorie cup rice;calorie cup rice=A cup of cooked white rice has about 200 calories.
+count calorie idli;calorie idli=One idli has about 40 to 60 calories.
+count calorie dosa;calorie dosa=A plain dosa has about 130 to 170 calories. Masala dosa has about double.
+count calorie samosa;calorie samosa=One samosa has about 250 calories.
+count calorie milk;calorie milk;count calorie glass milk;calorie glass milk=A glass of full cream milk has about 150 calories.
+
+national animal;national animal india=The tiger is the national animal of India.
+national bird;national bird india=The peacock is the national bird of India.
+national flower;national flower india=The lotus is the national flower of India.
+national tree;national tree india=The banyan is the national tree of India.
+national fruit;national fruit india=The mango is the national fruit of India.
+national river;national river india=The Ganga is the national river of India.
+national aquatic animal;national aquatic animal india=The Ganges river dolphin is India's national aquatic animal.
+national heritage animal;national heritage animal india=The elephant is India's national heritage animal.
+national game;national sport;national game india;national sport india=India has no official national game. Many people name hockey.
+national language;national language india=India has no national language. Hindi and English are the official languages of the central government.
+official language;official language india=Hindi and English are the official languages of India's central government. The states choose their own.
+national anthem;national anthem india=Jana Gana Mana is the national anthem of India. Rabindranath Tagore wrote it.
+national song;national song india=Vande Mataram is the national song of India. Bankim Chandra Chatterjee wrote it.
+national calendar;national calendar india=The Saka calendar is the national calendar of India.
+national emblem;national emblem india=India's national emblem is the lion capital of Ashoka, from Sarnath.
+national motto;national motto india;motto india=India's motto is Satyameva Jayate: truth alone triumphs.
+mean satyameva jayate=Satyameva Jayate means: truth alone triumphs.
+wrote national anthem;wrote national anthem india;wrote jana gana mana=Rabindranath Tagore wrote India's national anthem, Jana Gana Mana.
+wrote national song;wrote national song india;wrote vande mataram=Bankim Chandra Chatterjee wrote Vande Mataram.
+wrote national pledge;wrote pledge india;wrote national pledge india=Pydimarri Venkata Subba Rao wrote the national pledge, in Telugu.
+howlong national anthem;length national anthem=The full national anthem takes about 52 seconds.
+designed national flag;made national flag;designed indian flag;designed national flag india;made indian flag=Pingali Venkayya designed the flag that India's national flag comes from.
+count spoke ashoka chakra;count spoke indian flag;count line ashoka chakra;count spoke national flag=The Ashoka Chakra has 24 spokes.
+colour indian flag;colour national flag;colour national flag india;count colour indian flag=India's flag is saffron, white and green, with a navy blue wheel in the middle.
+mean colour indian flag;mean colour national flag=Saffron stands for courage, white for peace and truth, and green for growth. The wheel stands for movement.
+designed rupee symbol;made rupee symbol;invented rupee symbol=Udaya Kumar designed the rupee sign, in 2010.
+father nation;father nation india;father india=Mahatma Gandhi is called the father of the nation.
+father indian constitution;wrote constitution india;father constitution;wrote constitution=B. R. Ambedkar led the committee that wrote India's constitution. He is called its father.
+iron man india;iron man=Sardar Vallabhbhai Patel is called the Iron Man of India. The film hero Iron Man is Tony Stark.
+missile man india;missile man=A. P. J. Abdul Kalam is called the Missile Man of India.
+nightingale india=Sarojini Naidu is called the Nightingale of India.
+iron lady india=Indira Gandhi is called the Iron Lady of India.
+metro man india;metro man=E. Sreedharan is called the Metro Man of India.
+birdman india;bird man india=Salim Ali is called the Birdman of India.
+father white revolution;father white revolution india;milk man india;milkman india=Verghese Kurien is the father of India's white revolution, which made it the biggest milk producer.
+father green revolution india=M. S. Swaminathan is the father of India's green revolution.
+father green revolution=Norman Borlaug is the father of the green revolution. In India it is M. S. Swaminathan.
+father indian space programme;father indian space=Vikram Sarabhai is the father of India's space programme.
+father indian nuclear programme=Homi Bhabha is the father of India's nuclear programme.
+father indian cinema=Dadasaheb Phalke is the father of Indian cinema.
+father telugu cinema=Raghupathi Venkaiah Naidu is called the father of Telugu cinema.
+father computer=Charles Babbage is called the father of the computer. Alan Turing is called the father of computer science.
+father computer science=Alan Turing is called the father of computer science.
+father internet=Vint Cerf and Bob Kahn are called the fathers of the internet.
+father artificial intelligence;father ai=John McCarthy is called the father of artificial intelligence.
+father physics;father modern physics=Galileo, Isaac Newton and Albert Einstein have all been called the father of physics.
+father chemistry;father modern chemistry=Antoine Lavoisier is called the father of modern chemistry.
+father biology=Aristotle is called the father of biology.
+father mathematics=Archimedes is called the father of mathematics.
+father geometry=Euclid is called the father of geometry.
+father medicine=Hippocrates is called the father of medicine.
+father surgery=Sushruta of ancient India is called the father of surgery.
+father ayurveda=Charaka is often called the father of Ayurveda.
+father yoga=Patanjali is called the father of yoga.
+father genetics=Gregor Mendel is called the father of genetics.
+father history=Herodotus is called the father of history.
+father economics=Adam Smith is called the father of economics.
+father modern india=Raja Ram Mohan Roy is called the father of modern India.
+father mobile phone=Martin Cooper is called the father of the mobile phone.
+flying sikh=Milkha Singh is called the Flying Sikh.
+god cricket=Sachin Tendulkar is called the god of cricket.
+captain cool=M. S. Dhoni is called Captain Cool.
+
+when independence;when country independence;when india independence;when india free;independence year india=India became independent on 15 August 1947.
+howlong british rule india;count year british rule india=The British ruled India for almost 200 years: the East India Company from 1757, and the Crown from 1858 to 1947.
+when india republic=India became a republic on 26 January 1950, when its constitution came into force.
+when constitution india adopted;when constitution adopted=India's constitution was adopted on 26 November 1949 and came into force on 26 January 1950.
+when constitution india force=India's constitution came into force on 26 January 1950.
+count article indian constitution;count article constitution=The constitution had 395 articles when it was written. Today it has about 450, in 25 parts and 12 schedules.
+count fundamental right;count fundamental right india;list fundamental right;fundamental right india;count fundamental right indian constitution=There are six: the rights to equality, to freedom, against exploitation, to freedom of religion, to culture and education, and to go to court for them.
+count fundamental duty;count fundamental duty india=There are 11 fundamental duties.
+count state india;count state;count state union territory india;count state union territory=India has 28 states and 8 union territories.
+count union territory india;count union territory;list union territory;union territory india list=India has 8 union territories: Delhi, Jammu and Kashmir, Ladakh, Puducherry, Chandigarh, Lakshadweep, the Andaman and Nicobar Islands, and Dadra and Nagar Haveli and Daman and Diu.
+count language india;count scheduled language india=India's constitution lists 22 languages. Hundreds more are spoken.
+count lok sabha seat;count mp lok sabha;count member lok sabha=The Lok Sabha has 543 elected seats.
+count sabha seat state;count member sabha state=The Rajya Sabha has 245 members. At most 250 are allowed.
+howlong lok sabha term;howlong primeminister term;howlong india primeminister term=The Lok Sabha and the government are elected for five years.
+minimum age vote india;age vote india;voting age india;minimum age voting india;legal voting age india;voting age=You can vote in India from the age of 18.
+legal age drive india;age driving licence india;minimum age driving licence;minimum age driving licence india=You can get a driving licence for a car or motorbike with gears at 18.
+first president india=Rajendra Prasad was the first president of India, from 1950.
+first india primeminister=Jawaharlal Nehru was the first prime minister of India, from 1947 to 1964.
+india primeminister second=Lal Bahadur Shastri was the second prime minister of India.
+first india primeminister woman=Indira Gandhi was India's first woman prime minister, from 1966.
+first woman president india=Pratibha Patil was India's first woman president, from 2007 to 2012.
+deputy first india primeminister;first home minister india=Sardar Vallabhbhai Patel was India's first home minister and deputy prime minister.
+first law minister india=B. R. Ambedkar was India's first law minister.
+first education minister india=Maulana Abul Kalam Azad was India's first education minister.
+first governor general india=Warren Hastings was the first governor-general, in 1773. C. Rajagopalachari was the first and only Indian one, from 1948.
+first woman ips officer;first woman ips officer india=Kiran Bedi was the first woman to join the Indian Police Service, in 1972.
+chiefminister first woman;chiefminister first india woman=Sucheta Kripalani was India's first woman chief minister, in Uttar Pradesh from 1963.
+first woman governor;first woman governor india=Sarojini Naidu was India's first woman governor, in Uttar Pradesh.
+first indian nobel prize;first indian win nobel prize=Rabindranath Tagore was the first Indian to win a Nobel Prize, for literature in 1913.
+first bharat ratna;first bharat ratna winner=The first Bharat Ratnas went to C. Rajagopalachari, Sarvepalli Radhakrishnan and C. V. Raman, in 1954.
+first climb everest;first person climb everest;first man climb everest;climbed everest first;first people climb everest=Edmund Hillary and Tenzing Norgay were the first to climb Mount Everest, on 29 May 1953.
+first indian woman climb everest=Bachendri Pal was the first Indian woman to climb Mount Everest, in 1984.
+first woman climb everest=Junko Tabei of Japan was the first woman to climb Mount Everest, in 1975.
+first film india=Raja Harishchandra, made by Dadasaheb Phalke in 1913, was the first Indian feature film.
+first talking film india;first indian sound film;first indian talkie=Alam Ara, in 1931, was the first Indian film with sound.
+first telugu movie;first telugu talkie=Bhakta Prahlada, in 1932, was the first Telugu film with sound.
+first train india;when first train india;first train run india=The first passenger train in India ran on 16 April 1853, from Bombay to Thane.
+first metro india;first metro train india=India's first metro opened in Kolkata in 1984.
+first president usa=George Washington was the first president of the United States, from 1789.
+first primeminister woman=Sirimavo Bandaranaike of Sri Lanka was the first woman prime minister in the world, in 1960.
+first computer programmer=Ada Lovelace is called the first computer programmer.
+when ww1;when ww1 start;when ww1 end;when ww1 happen=The First World War lasted from 28 July 1914 to 11 November 1918.
+when ww2;when ww2 start;when ww2 end;when ww2 happen=The Second World War lasted from 1 September 1939 to 2 September 1945.
+won ww2;won ww1=The Allies won, with Britain, France, the United States and Russia among them.
+howlong ww2=The Second World War lasted six years, from 1939 to 1945.
+howlong ww1=The First World War lasted a little over four years, from 1914 to 1918.
+why ww1 start;cause ww1=It started after Archduke Franz Ferdinand of Austria was shot in Sarajevo in June 1914. Alliances then pulled in one country after another.
+why ww2 start;cause ww2=It started when Hitler's Germany invaded Poland on 1 September 1939.
+when quit india movement;when quit india movement start=The Quit India Movement started on 8 August 1942.
+when salt march;when dandi march=The Dandi March went from 12 March to 6 April 1930.
+when jallianwala bagh;when jallianwala bagh massacre=The Jallianwala Bagh massacre was on 13 April 1919, in Amritsar.
+when first war independence;when revolt 1857;when sepoy mutiny=The revolt began on 10 May 1857 in Meerut.
+when battle plassey=The Battle of Plassey was in June 1757.
+when battle panipat;when first battle panipat=The three battles of Panipat were in 1526, 1556 and 1761.
+when titanic sink;when titanic sank=The Titanic sank on 15 April 1912.
+count people died titanic=About 1,500 people died when the Titanic sank.
+when berlin wall fall;when berlin wall fell=The Berlin Wall fell on 9 November 1989.
+when usa independence=The United States declared independence on 4 July 1776.
+when french revolution=The French Revolution began in 1789.
+when russian revolution=The Russian Revolution was in 1917.
+when dinosaur die;when dinosaur extinct;when dinosaur go extinct;howlong ago dinosaur die=The dinosaurs died out about 66 million years ago.
+why dinosaur die;how dinosaur die;why dinosaur extinct;how dinosaur extinct;how dinosaur go extinct=A huge rock from space hit the earth near Mexico about 66 million years ago. The dust blocked the sun for years.
+why gandhi killed;killed gandhi;killed mahatma gandhi;who shot gandhi=Nathuram Godse shot Mahatma Gandhi in Delhi on 30 January 1948.
+
+where taj mahal=The Taj Mahal is in Agra, in Uttar Pradesh, beside the Yamuna river.
+made taj mahal;why taj mahal made=The Mughal emperor Shah Jahan built the Taj Mahal as a tomb for his wife Mumtaz Mahal.
+when taj mahal built=The Taj Mahal was built from about 1632 to 1653.
+where red fort=The Red Fort is in Delhi. There is another in Agra.
+built red fort=Shah Jahan built the Red Fort in Delhi. It was finished in 1648.
+where qutub minar;height qutub minar=The Qutub Minar is in Delhi. It is about 73 metres high.
+built qutub minar=Qutb-ud-din Aibak started the Qutub Minar around 1199, and Iltutmish finished it.
+where charminar=The Charminar is in Hyderabad.
+built charminar;when charminar built=Muhammad Quli Qutb Shah built the Charminar in 1591, when he founded Hyderabad.
+where golconda fort=Golconda Fort is in Hyderabad.
+where india gate=India Gate is in New Delhi.
+built india gate;designed india gate=Edwin Lutyens designed India Gate. It was opened in 1931 for the soldiers who died in the First World War.
+where gateway india=The Gateway of India is in Mumbai, by the sea. It was opened in 1924.
+where hawa mahal=The Hawa Mahal is in Jaipur, Rajasthan.
+built hawa mahal=Maharaja Sawai Pratap Singh built the Hawa Mahal in 1799.
+where golden temple=The Golden Temple is in Amritsar, Punjab.
+where konark sun temple;where konark temple;where sun temple=The Sun Temple is at Konark in Odisha.
+where meenakshi temple;where meenakshi amman temple=The Meenakshi temple is in Madurai, Tamil Nadu.
+where jagannath temple=The Jagannath temple is in Puri, Odisha.
+where kashi vishwanath temple=The Kashi Vishwanath temple is in Varanasi, Uttar Pradesh.
+where somnath temple=The Somnath temple is in Gujarat, on the coast near Veraval.
+where kedarnath;where kedarnath temple=Kedarnath is in the Himalayas in Uttarakhand.
+where badrinath;where badrinath temple=Badrinath is in the Himalayas in Uttarakhand.
+where sabarimala;where sabarimala temple=Sabarimala is in the Pathanamthitta district of Kerala.
+where tirupati;where tirumala;where tirupati temple;where tirupati balaji temple;where tirumala temple=The Venkateswara temple is on the Tirumala hills at Tirupati, in Andhra Pradesh.
+where srisailam;where srisailam temple=Srisailam is in Andhra Pradesh, by the Krishna river.
+where ram mandir;where ram temple=The Ram temple is in Ayodhya, Uttar Pradesh.
+when ram mandir opened;when ram mandir built=The Ram temple in Ayodhya was opened on 22 January 2024.
+where ajanta cave;where ellora cave;where ajanta ellora cave=The Ajanta and Ellora caves are in Maharashtra, near Chhatrapati Sambhajinagar, the old Aurangabad.
+where hampi=Hampi is in Karnataka. It was the capital of the Vijayanagara empire.
+where khajuraho;where khajuraho temple=Khajuraho is in Madhya Pradesh.
+where mahabalipuram=Mahabalipuram is in Tamil Nadu, on the coast south of Chennai.
+where nagarjuna sagar;where nagarjuna sagar dam=The Nagarjuna Sagar dam is on the Krishna river, between Telangana and Andhra Pradesh.
+where eiffel tower=The Eiffel Tower is in Paris, the capital of France.
+height eiffel tower=The Eiffel Tower is 330 metres high.
+built eiffel tower;when eiffel tower built=Gustave Eiffel's company built the Eiffel Tower. It was finished in 1889.
+where statue liberty=The Statue of Liberty is in New York harbour. France gave it to the United States in 1886.
+where great wall china;where great wall=The Great Wall is in the north of China.
+length great wall china;howlong great wall china;howlong great wall;length great wall=All parts of the Great Wall together are over 21,000 kilometres long.
+where pyramid;where pyramid giza=The most famous pyramids are at Giza in Egypt, near Cairo.
+built pyramid=The ancient Egyptians built the pyramids as tombs for their kings, more than 4,500 years ago.
+where colosseum=The Colosseum is in Rome, Italy.
+where machu picchu=Machu Picchu is in Peru, high in the Andes.
+where petra=Petra is in Jordan.
+where christ redeemer=The statue of Christ the Redeemer is in Rio de Janeiro, Brazil.
+where big ben=Big Ben is in London.
+where leaning tower pisa=The Leaning Tower is in Pisa, Italy.
+where niagara fall=Niagara Falls is on the border of Canada and the United States.
+where silicon valley=Silicon Valley is in California, south of San Francisco.
+where white house=The White House is in Washington, D.C.
+where supreme court india;where supreme court=The Supreme Court of India is in New Delhi.
+where rbi;headquarters rbi;where headquarters rbi=The Reserve Bank of India has its head office in Mumbai.
+headquarters un;where un headquarters;headquarters united nation;where headquarters united nation=The United Nations has its headquarters in New York.
+seven wonder;list seven wonder;new seven wonder=The new seven wonders are the Taj Mahal, the Great Wall of China, Petra, the Colosseum, Machu Picchu, Chichen Itza and Christ the Redeemer.
+origin ganga;where ganga start;where ganga river start=The Ganga starts at the Gangotri glacier in Uttarakhand.
+origin godavari;where godavari start;where godavari river start=The Godavari starts at Trimbakeshwar near Nashik in Maharashtra.
+origin krishna river;where krishna river start=The Krishna river starts near Mahabaleshwar in Maharashtra.
+origin kaveri;where kaveri start;where kaveri river start=The Kaveri starts at Talakaveri in Karnataka.
+origin yamuna;where yamuna start=The Yamuna starts at Yamunotri in Uttarakhand.
+dakshina ganga=The Godavari is called the Dakshina Ganga, the Ganga of the south.
+pink city;pink city india=Jaipur is called the Pink City.
+garden city;garden city india=Bengaluru is called the Garden City of India.
+silicon valley india=Bengaluru is called the Silicon Valley of India.
+city pearl=Hyderabad is called the City of Pearls.
+city lake=Udaipur is called the City of Lakes.
+city joy=Kolkata is called the City of Joy.
+city nawab=Lucknow is called the City of Nawabs.
+city destiny=Visakhapatnam is called the City of Destiny.
+blue city;blue city india=Jodhpur is called the Blue City.
+golden city;golden city india=Jaisalmer is called the Golden City.
+steel city;steel city india=Jamshedpur is called the Steel City of India.
+diamond city;diamond city india=Surat is called the Diamond City.
+orange city;orange city india=Nagpur is called the Orange City.
+detroit india=Chennai is called the Detroit of India, for its car factories.
+manchester india=Ahmedabad is called the Manchester of India, for its cotton mills.
+financial capital india;commercial capital india=Mumbai is the financial capital of India.
+god own country=Kerala is called God's Own Country.
+land five river=Punjab is the land of five rivers.
+land rising sun;country rising sun=Japan is called the Land of the Rising Sun.
+land midnight sun;country midnight sun=Norway is called the Land of the Midnight Sun.
+rice bowl india=Andhra Pradesh is called the rice bowl of India.
+queen hill;queen hill station=Shimla and Mussoorie are both called the Queen of Hills.
+city seven hill=Rome is called the City of Seven Hills.
+chandigarh capital state;where chandigarh;chandigarh capital;which state chandigarh=Chandigarh is the capital of both Punjab and Haryana. It is a union territory of its own.
+new kerala;kerala keralam;why kerala called keralam=Kerala is officially called Keralam since August 2026. That is its name in Malayalam.
+capital andhra pradesh telangana=The capital of Andhra Pradesh is Amaravati, and the capital of Telangana is Hyderabad.
+count continent;count continent earth;list continent;list seven continent=There are seven continents: Asia, Africa, North America, South America, Antarctica, Europe and Australia.
+count ocean;count ocean earth;list ocean;list five ocean=There are five oceans: the Pacific, the Atlantic, the Indian, the Southern and the Arctic.
+count country;count country earth=There are 195 countries: 193 members of the United Nations, and Vatican City and Palestine.
+count country africa=Africa has 54 countries.
+count country asia=Asia has about 48 countries.
+count country europe=Europe has about 44 countries.
+count state usa=The United States has 50 states.
+neighbour india;count neighbour india;neighbouring country india;count neighbouring country india;border india;country border india;list neighbour india=India's neighbours on land are Pakistan, China, Nepal, Bhutan, Bangladesh and Myanmar, and it also claims a short border with Afghanistan. Sri Lanka and the Maldives are across the sea.
+
+invented telephone=Alexander Graham Bell invented the telephone, in 1876.
+when telephone invented=The telephone was invented in 1876, by Alexander Graham Bell.
+invented bulb;invented light bulb;invented electric bulb;invented electric light=Thomas Edison made the first light bulb that lasted, in 1879. Joseph Swan made one in England at about the same time.
+invented radio=Guglielmo Marconi is named for the radio. Jagadish Chandra Bose and Nikola Tesla did important early work on it.
+invented television;invented tv=John Logie Baird showed the first working television in 1926. Philo Farnsworth made the first all-electronic one, in 1927.
+invented aeroplane;invented flight;made first plane=The Wright brothers, Orville and Wilbur, made the first powered flight on 17 December 1903.
+when first flight;when airplane invented=The Wright brothers flew the first powered plane on 17 December 1903.
+invented car;invented first car;made first car=Karl Benz made the first real car, in Germany in 1886.
+invented steam engine=Thomas Newcomen built the first useful steam engine in 1712. James Watt made it far better in 1769.
+invented train;invented railway;invented locomotive=Richard Trevithick built the first steam locomotive in 1804. George Stephenson made railways practical.
+invented bicycle;invented cycle=Karl von Drais built the first two-wheeler in 1817. Pedals came later, in France in the 1860s.
+invented printing press=Johannes Gutenberg made the printing press in Europe, around 1440.
+invented paper=Paper was made in China about 2,000 years ago. Cai Lun is named for it.
+invented dynamite=Alfred Nobel invented dynamite, in 1867. The Nobel Prizes come from his money.
+invented penicillin=Alexander Fleming discovered penicillin in 1928.
+invented gravity;gave law gravity=Isaac Newton explained gravity. He published his law in 1687.
+invented relativity;gave theory relativity;invented theory relativity=Albert Einstein gave the theory of relativity, in 1905 and 1915.
+invented x ray;invented xray=Wilhelm Rontgen discovered X-rays in 1895.
+invented radium=Marie and Pierre Curie discovered radium in 1898.
+invented electricity=Nobody invented electricity: it is part of nature. Benjamin Franklin showed that lightning is electric, and Michael Faraday found how to make a current with magnets.
+invented electron=J. J. Thomson discovered the electron in 1897.
+invented proton=Ernest Rutherford discovered the proton.
+invented neutron=James Chadwick discovered the neutron in 1932.
+invented oxygen=Joseph Priestley and Carl Scheele both discovered oxygen, in the 1770s.
+invented hydrogen=Henry Cavendish discovered hydrogen, in 1766.
+invented zero;invented 0;who gave zero=Zero as a number comes from India. Brahmagupta wrote down the first rules for it in the year 628; Aryabhata is often named too.
+invented chess=Chess began in India about 1,500 years ago, as a game called chaturanga.
+invented cricket;cricket invented country=Cricket began in England, in the 1500s.
+invented football;country invented football=Modern football got its rules in England, in 1863.
+invented basketball=James Naismith invented basketball in 1891.
+invented volleyball=William Morgan invented volleyball in 1895.
+invented atm=John Shepherd-Barron is named for the first cash machine, in London in 1967.
+invented www;invented world wide web=Tim Berners-Lee invented the World Wide Web, in 1989.
+invented internet=Vint Cerf and Bob Kahn designed how the internet works, in the 1970s. Tim Berners-Lee added the web in 1989.
+invented email=Ray Tomlinson sent the first email between computers, in 1971.
+invented computer;made first computer;invented first computer=Charles Babbage designed the first computer in the 1830s. The first big electronic one, ENIAC, ran in 1945.
+invented mouse;invented computer mouse=Douglas Engelbart invented the computer mouse, in the 1960s.
+invented mobile phone;invented mobile;invented cell phone;invented cellphone;made first mobile phone;made first mobile call=Martin Cooper of Motorola made the first mobile phone call, on 3 April 1973.
+invented smartphone;first smartphone=The IBM Simon of 1994 is called the first smartphone. The iPhone came in 2007.
+invented iphone;when first iphone;when first iphone release;when iphone launch=Steve Jobs showed the first iPhone in January 2007.
+invented vaccine;first vaccine;made first vaccine=Edward Jenner made the first vaccine, against smallpox, in 1796.
+invented polio vaccine=Jonas Salk made the first polio vaccine, in 1955. Albert Sabin made the drops.
+invented rabies vaccine=Louis Pasteur made the rabies vaccine, in 1885.
+invented blood group=Karl Landsteiner discovered the blood groups in 1901.
+invented insulin=Frederick Banting and Charles Best discovered insulin in 1921.
+invented dna;invented structure dna=James Watson and Francis Crick worked out the shape of DNA in 1953, with the help of Rosalind Franklin's X-ray pictures.
+invented america;invented usa when=Christopher Columbus reached America on 12 October 1492. People had lived there for thousands of years.
+invented india;invented sea route india=Vasco da Gama was the first to reach India by sea from Europe, in 1498.
+invented telescope=Hans Lippershey made the first known telescope, in 1608. Galileo was the first to use one well on the sky.
+invented microscope=Dutch lens makers built the first microscopes around 1600. Antonie van Leeuwenhoek was the first to see bacteria.
+invented thermometer=Daniel Fahrenheit made the first mercury thermometer, in 1714.
+invented stethoscope=Rene Laennec invented the stethoscope in 1816.
+invented battery;invented electric battery=Alessandro Volta made the first battery, in 1800.
+invented camera;first photo;first photograph=Nicephore Niepce took the first photograph, around 1826.
+invented helicopter=Igor Sikorsky built the first helicopter that went into regular use, in 1939.
+invented calculator=Blaise Pascal built the first mechanical calculator, in 1642.
+invented raman effect=C. V. Raman discovered the Raman effect on 28 February 1928. It won him the Nobel Prize.
+invented periodic table;made periodic table=Dmitri Mendeleev made the periodic table, in 1869.
+invented qr code=Masahiro Hara of the Japanese company Denso Wave invented the QR code, in 1994.
+invented bluetooth=Jaap Haartsen of Ericsson led the work on Bluetooth, in the 1990s.
+invented upi;made upi=The National Payments Corporation of India made UPI. It started in 2016.
+invented python;made python;invented python programming language=Guido van Rossum made Python, in 1991.
+invented java;made java=James Gosling made Java at Sun Microsystems, in 1995.
+invented c language;invented c;made c language;invented c programming language=Dennis Ritchie made the C language, in the early 1970s.
+invented linux;made linux=Linus Torvalds made Linux, in 1991.
+invented android;made android;own android=Andy Rubin and others started Android in 2003. Google bought it in 2005.
+invented bitcoin;made bitcoin=Someone using the name Satoshi Nakamoto made Bitcoin, in 2009. Nobody knows who it was.
+invented chatgpt;made chatgpt;own chatgpt=OpenAI made ChatGPT. It came out on 30 November 2022.
+invented claude;made claude ai;made claude;own claude=Anthropic made Claude.
+invented gemini;made gemini ai;made gemini;own gemini=Google made Gemini.
+invented evolution;gave theory evolution;invented theory evolution=Charles Darwin gave the theory of evolution, in 1859. Alfred Wallace had the same idea.
+invented atom=John Dalton gave the first modern theory of atoms, around 1803.
+
+founded google=Larry Page and Sergey Brin founded Google, in 1998.
+founded microsoft=Bill Gates and Paul Allen founded Microsoft, in 1975.
+founded apple=Steve Jobs, Steve Wozniak and Ronald Wayne founded Apple, in 1976.
+founded facebook;founded meta;made facebook=Mark Zuckerberg founded Facebook with friends from Harvard, in 2004. The company is now called Meta.
+founded amazon=Jeff Bezos founded Amazon, in 1994.
+founded youtube;made youtube=Chad Hurley, Steve Chen and Jawed Karim founded YouTube, in 2005. Google bought it a year later.
+founded instagram;made instagram=Kevin Systrom and Mike Krieger founded Instagram, in 2010. Facebook bought it in 2012.
+founded whatsapp;made whatsapp=Jan Koum and Brian Acton founded WhatsApp, in 2009. Facebook bought it in 2014.
+own whatsapp;own instagram;own facebook=Meta, Mark Zuckerberg's company, owns WhatsApp, Instagram and Facebook.
+own youtube=Google owns YouTube.
+founded twitter;founded x=Jack Dorsey, Biz Stone, Evan Williams and Noah Glass founded Twitter, in 2006. Elon Musk bought it in 2022 and named it X.
+founded tesla=Martin Eberhard and Marc Tarpenning founded Tesla in 2003. Elon Musk joined in 2004 and has led it since 2008.
+founded spacex=Elon Musk founded SpaceX, in 2002.
+founded netflix=Reed Hastings and Marc Randolph founded Netflix, in 1997.
+founded wikipedia=Jimmy Wales and Larry Sanger started Wikipedia, in 2001.
+founded openai=Sam Altman, Elon Musk, Greg Brockman, Ilya Sutskever and others founded OpenAI, in 2015.
+founded anthropic=Dario and Daniela Amodei and others founded Anthropic, in 2021.
+founded telegram=Pavel and Nikolai Durov founded Telegram, in 2013.
+founded uber=Garrett Camp and Travis Kalanick founded Uber, in 2009.
+founded nvidia=Jensen Huang, Chris Malachowsky and Curtis Priem founded Nvidia, in 1993.
+founded samsung=Lee Byung-chul founded Samsung in South Korea, in 1938.
+founded sony=Masaru Ibuka and Akio Morita founded Sony in Japan, in 1946.
+founded xiaomi=Lei Jun and others founded Xiaomi in China, in 2010.
+founded motorola=The brothers Paul and Joseph Galvin founded Motorola, in 1928.
+founded reliance;founded reliance industry=Dhirubhai Ambani founded Reliance.
+founded tata;founded tata group;founded tata steel=Jamsetji Tata founded the Tata group, in 1868.
+founded infosys=N. R. Narayana Murthy and six others founded Infosys, in 1981.
+founded wipro=M. H. Hasham Premji founded Wipro, in 1945. His son Azim Premji made it an IT company.
+founded flipkart=Sachin Bansal and Binny Bansal founded Flipkart, in 2007.
+founded paytm=Vijay Shekhar Sharma founded Paytm, in 2010.
+founded phonepe=Sameer Nigam, Rahul Chari and Burzin Engineer founded PhonePe, in 2015.
+founded ola=Bhavish Aggarwal and Ankit Bhati founded Ola, in 2010.
+founded zomato=Deepinder Goyal and Pankaj Chaddah founded Zomato, in 2008.
+founded swiggy=Sriharsha Majety, Nandan Reddy and Rahul Jaimini founded Swiggy, in 2014.
+founded congress;founded indian national congress;founded congress party=Allan Octavian Hume helped to found the Indian National Congress, in 1885.
+founded bjp;first president bjp=The BJP was founded in 1980. Atal Bihari Vajpayee was its first president.
+founded rss=K. B. Hedgewar founded the RSS, in 1925.
+founded tdp;country invented party telugu=N. T. Rama Rao founded the Telugu Desam Party, in 1982.
+founded jana sena;founded janasena;founded jana sena party=Pawan Kalyan founded the Jana Sena Party, in 2014.
+founded brs;founded trs=K. Chandrashekar Rao founded the party in 2001, as TRS.
+founded aap;founded aam aadmi party=Arvind Kejriwal founded the Aam Aadmi Party, in 2012.
+founded arya samaj=Dayananda Saraswati founded the Arya Samaj, in 1875.
+founded brahmo samaj=Raja Ram Mohan Roy founded the Brahmo Samaj, in 1828.
+founded ramakrishna mission=Swami Vivekananda founded the Ramakrishna Mission, in 1897.
+founded sikhism=Guru Nanak founded Sikhism, around the year 1500.
+founded buddhism=Gautama Buddha founded Buddhism.
+founded maurya empire;founded mauryan empire=Chandragupta Maurya founded the Maurya empire, around 321 BC, with the help of Chanakya.
+founded mughal empire;first mughal emperor=Babur founded the Mughal empire, in 1526.
+last mughal emperor=Bahadur Shah Zafar was the last Mughal emperor.
+founded maratha empire=Shivaji Maharaj founded the Maratha empire. He was crowned in 1674.
+founded hyderabad;founded city hyderabad=Muhammad Quli Qutb Shah founded Hyderabad, in 1591.
+founded vijayanagara empire=The brothers Harihara and Bukka founded the Vijayanagara empire, in 1336.
+
+wrote ramayana=Valmiki wrote the Ramayana.
+wrote mahabharata=Vyasa wrote the Mahabharata.
+wrote bhagavad gita;wrote gita=The Bhagavad Gita is part of the Mahabharata, which Vyasa wrote. It is what Krishna told Arjuna.
+wrote ramcharitmanas=Tulsidas wrote the Ramcharitmanas.
+wrote telugu mahabharata;wrote andhra mahabharata;kavitrayam=Nannaya, Tikkana and Errana wrote the Telugu Mahabharata. They are called the Kavitrayam.
+wrote telugu bhagavatam=Bammera Pothana wrote the Telugu Bhagavatam.
+wrote maa telugu thalli;wrote maa telugu talliki=Sankarambadi Sundarachari wrote Maa Telugu Thalliki.
+wrote arthashastra=Chanakya, also called Kautilya, wrote the Arthashastra.
+wrote panchatantra=Vishnu Sharma wrote the Panchatantra.
+wrote thirukkural=Thiruvalluvar wrote the Thirukkural.
+wrote shakuntala;wrote abhijnana shakuntalam;wrote meghaduta=Kalidasa wrote it.
+wrote gitanjali=Rabindranath Tagore wrote Gitanjali. It won the Nobel Prize in 1913.
+wrote discovery india=Jawaharlal Nehru wrote The Discovery of India, in prison.
+wrote wing fire=A. P. J. Abdul Kalam wrote Wings of Fire, with Arun Tiwari.
+wrote story my experiments with truth;wrote my experiments with truth=Mahatma Gandhi wrote it. It is the story of his life.
+accha jahan saare wrote;acha jahan sare wrote=Muhammad Iqbal wrote Saare Jahan Se Accha, in 1904.
+wrote harry potter=J. K. Rowling wrote the Harry Potter books.
+wrote romeo juliet;wrote hamlet;wrote macbeth=William Shakespeare wrote it.
+wrote sherlock holmes=Arthur Conan Doyle wrote the Sherlock Holmes stories.
+wrote alchemist=Paulo Coelho wrote The Alchemist.
+wrote rich dad poor dad=Robert Kiyosaki wrote Rich Dad Poor Dad, with Sharon Lechter.
+wrote think grow rich=Napoleon Hill wrote Think and Grow Rich.
+wrote atomic habit=James Clear wrote Atomic Habits.
+wrote malgudi day=R. K. Narayan wrote Malgudi Days.
+wrote god small thing=Arundhati Roy wrote The God of Small Things. It won the Booker Prize in 1997.
+wrote origin species=Charles Darwin wrote On the Origin of Species, in 1859.
+said jai jawan jai kisan;gave slogan jai jawan jai kisan;slogan jai jawan jai kisan;gave jai jawan jai kisan=Lal Bahadur Shastri gave the slogan Jai Jawan Jai Kisan.
+said jai hind;gave slogan jai hind;gave jai hind=Subhas Chandra Bose made Jai Hind popular.
+gave slogan do die;said do die;gave slogan do or die=Mahatma Gandhi said Do or Die, in the Quit India Movement of 1942.
+said swaraj my birthright;gave slogan swaraj my birthright=Bal Gangadhar Tilak said it.
+said give me blood i give freedom=Subhas Chandra Bose said it.
+directed bahubali;directed rrr;directed magadheera;directed eega;made bahubali;made rrr=S. S. Rajamouli directed it.
+directed sholay=Ramesh Sippy directed Sholay, in 1975.
+directed kgf;directed salaar=Prashanth Neel directed it.
+directed pushpa=Sukumar directed Pushpa.
+directed titanic;directed avatar=James Cameron directed it.
+directed dangal=Nitesh Tiwari directed Dangal.
+directed 3 idiot;directed pk;directed munna bhai=Rajkumar Hirani directed it.
+directed lagaan=Ashutosh Gowariker directed Lagaan.
+hero bahubali=Prabhas plays Baahubali. Rana Daggubati, Anushka Shetty and Tamannaah are in it too.
+hero pushpa=Allu Arjun plays Pushpa.
+hero kgf=Yash is the hero of K.G.F.
+hero rrr=N. T. Rama Rao Junior and Ram Charan are the heroes of RRR.
+oscar rrr;rrr song oscar;won oscar rrr;first indian song oscar=Naatu Naatu from RRR won the Oscar for best song in March 2023. M. M. Keeravani and Chandrabose made it.
+paint mona lisa;painted mona lisa;made mona lisa=Leonardo da Vinci painted the Mona Lisa. It hangs in the Louvre in Paris.
+
+count player cricket team;count player cricket;count people cricket team=A cricket team has 11 players.
+count player football team;count player football;count people football team=A football team has 11 players on the field.
+count player kabaddi team;count player kabaddi=A kabaddi team has 7 players on the mat.
+count player volleyball team;count player volleyball=A volleyball team has 6 players on the court.
+count player basketball team;count player basketball=A basketball team has 5 players on the court.
+count player hockey team;count player hockey=A hockey team has 11 players on the field.
+count ball over;count ball one over;count ball over cricket=An over has 6 balls.
+count over t20;count over t20 match=A T20 match has 20 overs for each side.
+count over odi;count over odi match;count over one day match=A one-day match has 50 overs for each side.
+howlong test match;count day test match=A Test match lasts up to five days.
+howlong football match;count minute football match=A football match lasts 90 minutes, in two halves of 45.
+length cricket pitch;howlong cricket pitch=A cricket pitch is 22 yards long, that is about 20 metres.
+weight cricket ball=A cricket ball weighs about 156 to 163 grams.
+most century;most century cricket;most international century;most century international cricket=Sachin Tendulkar has the most: 100 international centuries.
+highest individual score odi;highest score odi=Rohit Sharma made the highest one-day score, 264 against Sri Lanka in 2014.
+highest individual score test;highest score test cricket=Brian Lara made the highest Test score, 400 not out against England in 2004.
+most wicket test;most wicket;most wicket test cricket;most wicket cricket=Muttiah Muralitharan of Sri Lanka has the most: 800 Test wickets.
+fastest century odi=A. B. de Villiers made the fastest one-day century, off 31 balls in 2015.
+hit six six over;hit six six one over;six six one over;hit 6 six 6 ball=Yuvraj Singh hit six sixes in an over against England, at the T20 World Cup of 2007.
+first double century odi;first 200 odi=Sachin Tendulkar made the first double century in men's one-day cricket, 200 against South Africa in 2010.
+won most olympic medal;most olympic medal;most olympic gold medal=The swimmer Michael Phelps has the most Olympic medals: 28, and 23 of them gold.
+fastest man;fastest human;fastest person;fastest runner=Usain Bolt of Jamaica holds the 100 metre record, 9.58 seconds, from 2009.
+first indian gold medal olympic;first indian individual gold medal olympic;first indian win gold olympic;first indian win gold medal olympic;first indian win individual gold olympic=Abhinav Bindra was the first Indian to win an Olympic gold alone, in shooting at Beijing in 2008.
+neeraj chopra gold medal;neeraj chopra gold;when neeraj chopra win gold=Neeraj Chopra won Olympic gold in the javelin at Tokyo in August 2021, and silver at Paris in 2024.
+count ring olympic;mean olympic ring=There are five Olympic rings. They stand for the five parts of the world.
+count event olympic decathlon=A decathlon has 10 events.
+where next olympic;when next olympic;next olympic;next summer olympic;where 2028 olympic=The next summer Olympics are in Los Angeles, in July 2028. Cricket is part of them. {2028-07}
+where 2032 olympic=The 2032 Olympics are in Brisbane, Australia.
+where 2024 olympic=The 2024 Olympics were in Paris.
+where first olympic;when first olympic;when first modern olympic;where first modern olympic=The first modern Olympics were in Athens, in 1896.
+when next fifa worldcup;when next football worldcup;where next fifa worldcup;where next football worldcup;next football worldcup;next fifa worldcup;where 2030 football worldcup;where 2030 fifa worldcup=The next football World Cup is in 2030, in Morocco, Portugal and Spain. {2030-06}
+when next cricket worldcup;where next cricket worldcup;next cricket worldcup;when next odi worldcup;where 2027 cricket worldcup;where 2027 worldcup;when 2027 worldcup=The next one-day World Cup is in October and November 2027, in South Africa, Zimbabwe and Namibia. {2027-11}
+when next t20 worldcup;where next t20 worldcup;next t20 worldcup;where 2028 t20 worldcup=The next men's T20 World Cup is in 2028, in Australia and New Zealand. {2028-10}
+most won worldcup=In football it is Brazil, with five. In one-day cricket it is Australia, with six.
+count square chess;count square chess board;count square chessboard=A chess board has 64 squares.
+count piece chess=Chess is played with 32 pieces, 16 for each side.
+count card deck;count card pack=A pack has 52 cards, without the jokers.
+
+count day year;howlong year;count day 1 year=A year has 365 days, and a leap year has 366.
+count day leap year=A leap year has 366 days.
+count day february;count day month february=February has 28 days, and 29 in a leap year.
+count week year;count week one year=A year has 52 weeks and one day.
+count month year=A year has 12 months.
+count hour day;count hour one day=A day has 24 hours.
+count hour week;count hour one week=A week has 168 hours.
+count minute day;count minute one day=A day has 1,440 minutes.
+count minute hour;count minute one hour=An hour has 60 minutes.
+count second hour;count second one hour=An hour has 3,600 seconds.
+count second day;count second one day=A day has 86,400 seconds.
+count second minute=A minute has 60 seconds.
+count year decade;howlong decade=A decade is 10 years.
+count year century;howlong century=A century is 100 years.
+count year millennium;howlong millennium=A millennium is 1,000 years.
+which month 31 day;list month 31 day=January, March, May, July, August, October and December have 31 days.
+which month 30 day=April, June, September and November have 30 days.
+count zero lakh=A lakh has 5 zeros.
+count zero crore=A crore has 7 zeros.
+count zero million=A million has 6 zeros.
+count zero billion=A billion has 9 zeros.
+count zero trillion=A trillion has 12 zeros.
+count lakh million;lakh million;how much lakh million;how lakh million=One million is 10 lakh.
+count lakh crore;lakh crore;how much lakh crore=One crore is 100 lakh.
+count crore billion;billion crore;how much billion crore=One billion is 100 crore.
+count million crore;million crore;how much million crore=One crore is 10 million.
+count crore trillion;trillion crore;how much trillion crore=One trillion is one lakh crore.
+count letter english alphabet;count letter english;count letter alphabet;count alphabet english;count alphabet=The English alphabet has 26 letters: 5 vowels and 21 consonants.
+count vowel english;count vowel;list vowel;vowel english;count vowel english alphabet=English has five vowels: a, e, i, o and u.
+count consonant english;count consonant;count consonant english alphabet=English has 21 consonants.
+count letter telugu;count letter telugu alphabet;count alphabet telugu=The Telugu alphabet has 56 letters.
+colour rainbow;count colour rainbow;list colour rainbow;seven colour rainbow=The rainbow has seven colours: violet, indigo, blue, green, yellow, orange and red.
+primary colour;list primary colour;count primary colour;three primary colour=The primary colours are red, yellow and blue in painting, and red, green and blue on a screen.
+blue yellow mix;blue yellow make;blue plus yellow;blue yellow colour=Blue and yellow make green.
+red blue mix;red blue make;red blue colour=Red and blue make purple.
+red yellow mix;red yellow make;red yellow colour=Red and yellow make orange.
+black white mix;black white make=Black and white make grey.
+count side triangle=A triangle has 3 sides.
+count side pentagon=A pentagon has 5 sides.
+count side hexagon=A hexagon has 6 sides.
+count side heptagon=A heptagon has 7 sides.
+count side octagon=An octagon has 8 sides.
+count side cube;count face cube=A cube has 6 faces, 12 edges and 8 corners.
+count degree circle=A circle has 360 degrees.
+sum angle triangle=The angles of a triangle add up to 180 degrees.
+smallest prime number;first prime number=2 is the smallest prime number, and the only even one.
+is 1 prime number=No, 1 is not a prime number: it has only one divisor.
+smallest whole number=0 is the smallest whole number, and 1 the smallest natural number.
+count wonder=There are seven wonders of the world.
+count veda;list veda;list four veda;four veda=There are four Vedas: Rig, Yajur, Sama and Atharva.
+count purana=There are 18 main Puranas.
+count chapter bhagavad gita;count chapter gita=The Bhagavad Gita has 18 chapters and 700 verses.
+count pandava;list pandava;list five pandava;five pandava=The five Pandavas are Yudhishthira, Bhima, Arjuna, Nakula and Sahadeva.
+count kaurava=There were 100 Kaurava brothers. Duryodhana was the eldest.
+count jyotirlinga=There are 12 Jyotirlingas.
+count zodiac sign;list zodiac sign;twelve zodiac sign=There are 12: Aries, Taurus, Gemini, Cancer, Leo, Virgo, Libra, Scorpio, Sagittarius, Capricorn, Aquarius and Pisces.
+wife rama;wife lord rama=Sita is the wife of Rama.
+father rama;father lord rama=King Dasharatha of Ayodhya is the father of Rama.
+mother rama;mother lord rama=Kausalya is the mother of Rama.
+brother rama;brother lord rama=Lakshmana, Bharata and Shatrughna are the brothers of Rama.
+wife ravana=Mandodari is the wife of Ravana.
+mother krishna;mother lord krishna=Devaki gave birth to Krishna, and Yashoda raised him.
+father krishna;father lord krishna=Vasudeva is the father of Krishna. Nanda raised him.
+mother karna=Kunti is the mother of Karna.
+father karna=Surya, the sun god, is the father of Karna.
+son arjuna=Abhimanyu is the best known son of Arjuna.
+howlong mahabharata war;howlong kurukshetra war;count day mahabharata war;count day kurukshetra war=The Kurukshetra war lasted 18 days.
+count day navratri=Navratri has nine nights. The tenth day is Dasara.
+why diwali celebrated;why we celebrate diwali;why diwali=Diwali marks Rama coming home to Ayodhya, and in the south Krishna's win over Narakasura. The lamps stand for light winning over darkness.
+why dasara celebrated;why celebrate dasara;why dussehra celebrated;why we celebrate dussehra=Dasara marks Rama's win over Ravana and Durga's win over Mahishasura: good winning over evil.
+why holi celebrated;why we celebrate holi=Holi welcomes spring, and remembers how Prahlada was saved and Holika burned.
+why ugadi celebrated;why we celebrate ugadi=Ugadi is the new year of Telugu and Kannada people. The Ugadi pachadi has six tastes, for all that a year may bring.
+why sankranti celebrated;why we celebrate sankranti=Sankranti is the harvest festival, when the sun starts its journey to the north.
+why christmas celebrated;why we celebrate christmas=Christmas celebrates the birth of Jesus.
+why eid celebrated;why we celebrate eid=Eid al-Fitr ends the fasting month of Ramadan. Eid al-Adha remembers how Ibrahim was ready to give what he loved most.
+why raksha bandhan celebrated;why celebrate raksha bandhan=On Raksha Bandhan a sister ties a thread on her brother's wrist, and he promises to protect her.
+why teacher day celebrated;why we celebrate teacher day=Teachers' Day, 5 September, is the birthday of Sarvepalli Radhakrishnan, a teacher who became president.
+why child day celebrated;why we celebrate children day=Children's Day, 14 November, is the birthday of Jawaharlal Nehru.
+
+why sky blue;how sky blue=The air scatters the blue part of sunlight far more than the red part, so blue light comes to us from the whole sky.
+why sunset red;why sun red sunset;why sky red sunset;why sky orange sunset=In the evening the light comes through much more air. The blue is scattered away on the way, and red and orange are left.
+why sea salty;why sea water salty;why sea water salt=Rain washes salts out of the rocks, and rivers carry them to the sea. The water goes up again as vapour, and the salt stays.
+why sea blue;why water blue=Water takes in the red part of sunlight and sends the blue part back. It also mirrors the sky.
+why we dream=Nobody is fully sure. Dreams come mostly in REM sleep, when the brain sorts memories and feelings of the day.
+why we sleep;why need sleep=In sleep the body repairs itself and the brain cleans up and stores what we learned.
+why we yawn=We yawn when we are tired or bored. It probably cools the brain and wakes us up a little. Seeing someone yawn is enough to start one.
+why we sneeze=A sneeze blows dust, germs or anything tickling out of the nose.
+why we hiccup=The breathing muscle under the lungs jumps, and the voice box snaps shut. Eating fast or fizzy drinks often start it.
+how stop hiccup;stop hiccup;hiccup cure=Hold your breath for ten seconds, or sip cold water slowly. If hiccups last more than two days, see a doctor.
+why we cry;why cry onion;why onion make cry;why we cry cut onion=Tears clean and wet the eyes. A cut onion lets out a gas that stings them.
+why leaf green;why plant green;why tree green;why grass green=Leaves are green because of chlorophyll, which catches sunlight for the plant and sends the green part back.
+why blood red=Blood is red because of haemoglobin, which holds iron and carries oxygen.
+why star twinkle=Starlight bends again and again in the moving air, so it seems to flicker.
+why it rain;how rain form;how rain come;how rain made=The sun turns water into vapour. High up it cools into tiny drops, a cloud. When the drops join and get heavy, they fall as rain.
+how cloud form;how cloud made=Warm wet air goes up and cools. The vapour turns into tiny drops of water or ice, and they float together as a cloud.
+how rainbow form;why rainbow form;how rainbow made=Sunlight bends inside raindrops and splits into its colours. You see it when the sun is behind you and the rain is in front.
+why lightning before thunder;why see lightning before thunder;why lightning first=Light is far faster than sound. Count the seconds between them and divide by three: that is about how many kilometres away it is.
+how lightning form;why lightning;how lightning happen;why lightning happen=Ice and drops rubbing in a storm cloud build up electric charge. Lightning is the huge spark that lets it go.
+why thunder;how thunder happen;why thunder happen=Lightning heats the air so fast that it bursts outwards. That bang is thunder.
+how earthquake happen;why earthquake happen;cause earthquake;why earthquake come=The plates of the earth's crust push against each other. When they slip suddenly, the ground shakes.
+how tsunami happen;why tsunami happen;cause tsunami;how tsunami form=A strong earthquake under the sea lifts the water, and the wave runs to the coast and grows there.
+how volcano erupt;why volcano erupt=Melted rock and gas push up from inside the earth, and break out where the crust is weak.
+why season change;how season change;why season;cause season=The earth's axis is tilted. For half of the year our side leans to the sun and it is warm, and then it leans away.
+how day night happen;why day night happen;cause day night;why day night;how day night=The earth turns once a day. It is day on the side that faces the sun, and night on the other.
+how solar eclipse happen;solar eclipse happen;why solar eclipse happen;when solar eclipse happen=A solar eclipse happens when the moon comes between the sun and the earth and hides the sun.
+how lunar eclipse happen;lunar eclipse happen;why lunar eclipse happen=A lunar eclipse happens when the earth comes between the sun and the moon, and its shadow falls on the moon.
+why moon change shape;how moon change shape=We see only the part of the moon that the sun lights up, and that part changes as the moon goes around us.
+why tide;cause tide;why tide happen;how tide happen=The moon's pull, and a little the sun's, lifts the water of the sea twice a day.
+how airplane fly;how flight fly=The engines push the plane forward, and the shape and tilt of the wings press the air down. That pushes the plane up.
+why ice float;why ice float water=Ice is lighter than the same amount of water, because water spreads out when it freezes.
+how bird fly=Birds push the air down with their wings. Their bones are light and their chest muscles strong.
+how fish breathe;how fish breathe water=Fish take oxygen out of the water with their gills.
+how bee make honey;how honey made=Bees collect sweet juice from flowers and thicken it in the hive with their wings, until it is honey.
+is bat bird=No, bats are mammals. They have fur and feed milk to their babies.
+is whale fish=No, whales are mammals. They breathe air and feed milk to their babies.
+is dolphin fish=No, dolphins are mammals. They breathe air.
+is tomato fruit;is tomato fruit vegetable;is tomato fruit or vegetable;is tomato vegetable=By science a tomato is a fruit, because it holds seeds. In the kitchen we treat it as a vegetable.
+is penguin bird=Yes, penguins are birds, though they can't fly.
+is spider insect=No, a spider has eight legs. Insects have six.
+count leg spider=A spider has 8 legs.
+count leg insect=Insects have 6 legs.
+can dog eat chocolate;is chocolate bad dog;why dog can not eat chocolate=No, never. Chocolate is poison for dogs. If yours ate some, call a vet.
+can dog eat grape;can dog eat raisin;can dog eat onion=No. Grapes, raisins and onions are poison for dogs.
+is it safe drink tap water india;is tap water safe india;can drink tap water india=It is safer to boil or filter tap water in India before you drink it.
+egg chicken first=The egg. Animals laid eggs long before there were chickens.
+mean life;what is purpose life=People have asked that for thousands of years. Many answers come to the same: love people, do useful work, and enjoy the small things.
+
+emergency number;emergency number india=In India call 112 for every emergency. It is free, and works even on a locked phone.
+ambulance number;ambulance number india=Call 108 for an ambulance, or 112.
+police number;police number india;police emergency number=Call 100 or 112 for the police.
+fire number;fire brigade number;fire station number;fire engine number=Call 101 or 112 for the fire brigade.
+woman helpline number;woman helpline;woman helpline number india=The women's helpline is 1091, or 181. In danger call 112.
+child helpline number;child helpline;childline number=The child helpline is 1098.
+cyber crime number;cyber fraud number;cyber crime helpline;cyber crime helpline number;report cyber fraud;how report cyber fraud;online fraud helpline number=Call 1930 at once if someone took money from you online, and report it on cybercrime.gov.in. The sooner, the better the chance to stop it.
+road accident helpline number;highway helpline number;highway emergency number=Call 1033 on a national highway, or 112.
+railway helpline number;train helpline number;railway enquiry number=The railway helpline is 139.
+consumer helpline number;consumer helpline;consumer complaint number;national consumer helpline number=The National Consumer Helpline is 1915.
+mental health helpline number;mental health helpline;depression helpline number=The free mental health line is Tele-MANAS: call 14416, day or night.
+airtel customer care number;customer care number airtel;customer care airtel;airtel customer care;airtel helpline number;airtel complaint number=Airtel's customer care is 121 from an Airtel phone, and 198 for complaints.
+jio customer care number;customer care number jio;customer care jio;jio customer care;jio helpline number;jio complaint number=Jio's customer care is 199 from a Jio phone, and 198 for complaints. From any other phone call 1800 889 9999.
+vi customer care number;customer care number vi;customer care number vodafone;vi customer care;vi helpline number;vodafone idea customer care number;vodafone customer care number;idea customer care number=Vi's customer care is 199 from a Vi phone, and 198 for complaints.
+bsnl customer care number;customer care number bsnl;customer care bsnl;bsnl customer care;bsnl helpline number;bsnl complaint number=BSNL's customer care is 1503 from a BSNL phone, and 1800 180 1503 from any other.
+do snake bite;bite firstaid snake=Call 108 and get to a hospital that has antivenom. Keep still, and keep the bitten arm or leg still. Take off rings. Don't cut it, suck it or tie it tight.
+do dog bite;bite dog firstaid=Wash the bite with soap under running water for 15 minutes, and go to a doctor the same day for the rabies vaccine.
+do burn;burn firstaid;do minor burn;burn firstaid minor;do if burn hand;burnt my hand=Hold the burn under cool running water for 20 minutes. No ice, toothpaste or oil. Cover it with a clean cloth, and see a doctor if it is big, deep or on the face.
+stop nose bleed;stop nosebleed;do nosebleed;firstaid nosebleed;bleed firstaid nose;do nose bleed;how stop nose bleed;how stop nosebleed=Sit up, lean forward and pinch the soft part of the nose for ten minutes. If it still bleeds after 20 minutes, see a doctor.
+do choking;choking firstaid;how help someone choking=If they can't cough or speak: five hard slaps between the shoulder blades, then five quick pushes in and up above the navel. Repeat, and have someone call 108. For a baby under one, press the middle of the chest with two fingers instead of the belly.
+do cpr;how do cpr;cpr step;perform cpr;how perform cpr=Call 108 first and put the phone on speaker. Push hard and fast in the middle of the chest, two pushes a second and about 5 centimetres deep, until help comes.
+do heart attack;attack firstaid heart=Call 108 now. Let them sit and rest. If they aren't allergic, they can chew one 300 milligram aspirin. If they stop breathing, press hard and fast on the chest.
+symptom heart attack;how know heart attack=Pressure or pain in the chest, pain in the arm, jaw or back, sweating, short breath or feeling sick. Don't wait: call 108.
+symptom stroke;do stroke;firstaid stroke=The face drops on one side, one arm is weak, or speech is slurred. Call 108 at once and note the time it began.
+do electric shock;electric firstaid shock=Switch off the power first. Don't touch the person before that. Then call 108.
+do faint;faint firstaid;fainting firstaid;do fainting=Lay the person down and raise the legs. They usually wake up within a minute. If not, call 108.
+recipe ors;recipe ors home;how ors home;recipe ors water=Mix six level teaspoons of sugar and half a level teaspoon of salt into one litre of clean water. Drink it in small sips.
+next solar eclipse;next solar eclipse india;next solar eclipse visible india;when is the next solar eclipse;solar eclipse 2027;when is solar eclipse;solar eclipse date=There are two in 2027. The one on 6 February is seen from South America and West Africa. The one on 2 August is total in Spain, North Africa and Arabia, and India sees a part of it. {2027-07}
+next lunar eclipse;next lunar eclipse india;next lunar eclipse visible india;when is the next lunar eclipse;lunar eclipse 2027;when is lunar eclipse;lunar eclipse date=The lunar eclipses of 2027, on 21 February, 18 July and 17 August in Indian time, are so faint that you hardly notice them. The next total one is on 31 December 2028, and India can see it. {2027-07}
+next eclipse;next eclipse india;when is the next eclipse;eclipse 2027;next grahan;grahan 2027=On 6 February 2027 a solar eclipse is seen from South America and West Africa. On 2 August 2027 there is another, and India sees a part of that one. {2027-07}
+
+[now] true in December 2026; said only when Jarvis can't look it up. question;another way=answer
+president india=Droupadi Murmu is the president of India
+india primeminister=Narendra Modi is the prime minister of India
+india vicepresident=C. P. Radhakrishnan is the vice president of India
+home minister india;home minister=Amit Shah is India's home minister
+finance minister india;finance minister=Nirmala Sitharaman is India's finance minister
+defence minister india;defence minister;defense minister india=Rajnath Singh is India's defence minister
+external affairs minister;external affairs minister india;foreign minister india=S. Jaishankar is India's external affairs minister
+railway minister;railway minister india=Ashwini Vaishnaw is India's railway minister
+health minister india;health minister=J. P. Nadda is India's health minister
+chiefjustice india=Surya Kant is the Chief Justice of India
+rbi governor;governor reserve bank india=Sanjay Malhotra is the governor of the Reserve Bank of India
+isro chairman;isro chief;head isro=V. Narayanan is the chairman of ISRO
+governor telangana=Shiv Pratap Shukla is the governor of Telangana
+governor andhra pradesh=Syed Abdul Nazeer is the governor of Andhra Pradesh
+president usa=Donald Trump is the president of the United States
+primeminister uk=Andy Burnham is the prime minister of the United Kingdom
+king uk=Charles the Third is the king of the United Kingdom
+president russia=Vladimir Putin is the president of Russia
+president china=Xi Jinping is the president of China
+pakistan primeminister=Shehbaz Sharif is the prime minister of Pakistan
+president pakistan=Asif Ali Zardari is the president of Pakistan
+bangladesh primeminister=Tarique Rahman is the prime minister of Bangladesh
+nepal primeminister=Balen Shah is the prime minister of Nepal
+president sri lanka=Anura Kumara Dissanayake is the president of Sri Lanka
+president france=Emmanuel Macron is the president of France
+chancellor germany=Friedrich Merz is the chancellor of Germany
+japan primeminister=Sanae Takaichi is the prime minister of Japan
+australia primeminister=Anthony Albanese is the prime minister of Australia
+canada primeminister=Mark Carney is the prime minister of Canada
+italy primeminister=Giorgia Meloni is the prime minister of Italy
+israel primeminister=Benjamin Netanyahu is the prime minister of Israel
+president ukraine=Volodymyr Zelenskyy is the president of Ukraine
+president uae=Mohamed bin Zayed is the president of the United Arab Emirates
+king saudi arabia=Salman is the king of Saudi Arabia, and Mohammed bin Salman runs the government
+pope=Leo the Fourteenth is the pope
+ceo google=Sundar Pichai is the CEO of Google
+ceo microsoft=Satya Nadella is the CEO of Microsoft
+ceo apple=John Ternus is the CEO of Apple
+ceo tesla=Elon Musk is the CEO of Tesla
+ceo amazon=Andy Jassy is the CEO of Amazon
+ceo meta;ceo facebook=Mark Zuckerberg is the CEO of Meta
+ceo openai=Sam Altman is the CEO of OpenAI
+ceo nvidia=Jensen Huang is the CEO of Nvidia
+ceo youtube=Neal Mohan is the CEO of YouTube
+own twitter;own x=Elon Musk owns X, the old Twitter
+richest man;richest person=Elon Musk is the richest person in the world
+richest indian;richest man india;richest person india=Gautam Adani is the richest person in India, just ahead of Mukesh Ambani
+captain indian cricket team;indian cricket captain;captain team india=Shubman Gill leads India in Tests and one-day matches, and Shreyas Iyer in T20s
+coach indian cricket team;head coach indian cricket team=Gautam Gambhir is the head coach of the Indian cricket team
+world chess champion;won world chess championship=Javokhir Sindarov of Uzbekistan is the world chess champion. He beat D. Gukesh in December 2026
+population india=India has about 147 crore people
+population china=China has about 141 crore people
+population usa=The United States has about 35 crore people
+legal age marriage india;minimum age marriage india;marriage age india;age legal married;age legal marriage;minimum age marriage;age legal married india;marriage age=the legal age to marry in India is 21 for men and 18 for women
+worldpopulation;count worldpopulation=the world has about 8.3 billion people, that is 830 crore
+population pakistan=Pakistan has about 26 crore people
+population bangladesh=Bangladesh has about 18 crore people
+population japan=Japan has about 12 crore people
+population russia=Russia has about 14 crore people
+population brazil=Brazil has about 21 crore people
+population indonesia=Indonesia has about 29 crore people
+wife virat kohli;married virat kohli=Virat Kohli is married to the actress Anushka Sharma, since December 2017
+wife ms dhoni;wife dhoni=M. S. Dhoni is married to Sakshi
+wife rohit sharma=Rohit Sharma is married to Ritika Sajdeh
+wife sachin tendulkar=Sachin Tendulkar is married to Anjali
+wife mahesh babu=Mahesh Babu is married to Namrata Shirodkar
+wife shah rukh khan=Shah Rukh Khan is married to Gauri Khan
+wife ram charan=Ram Charan is married to Upasana
+wife allu arjun=Allu Arjun is married to Sneha Reddy
+wife mukesh ambani=Mukesh Ambani is married to Nita Ambani
+
+[is] what or who it is; said only when Jarvis can't ask the AI. name;another name=answer
+photosynthesis=Photosynthesis is how plants make their food from sunlight, water and carbon dioxide. They give off oxygen.
+gravity=Gravity is the pull between things that have mass. It keeps us on the ground and the moon around the earth.
+artificial intelligence;ai=Artificial intelligence means computer programs that do things that need thinking: understanding speech, seeing, answering and deciding.
+machine learning=Machine learning means that a program learns from examples instead of following fixed rules.
+computer=A computer is a machine that follows programs to store, work out and show information.
+internet=The internet is the worldwide network that joins computers and phones, so they can share information.
+software=Software is the programs that run on a computer or phone.
+hardware=Hardware is the parts of a computer you can touch.
+operating system=An operating system is the main program that runs a device and its apps, like Android or Windows.
+algorithm=An algorithm is a list of clear steps to solve a problem.
+programming;coding=Programming is writing instructions that a computer can follow.
+python programming language;python language=Python is a popular programming language that is easy to read. It is used for websites, data and AI.
+cloud computing;cloud storage=Cloud means using computers and storage over the internet, instead of on your own device.
+virus=A virus is a tiny germ that grows only inside living cells, like the flu. A computer virus is a program that spreads and does harm.
+bacteria=Bacteria are living things of a single cell. Many help us, and some make us ill.
+difference virus bacteria=Bacteria are living cells, and antibiotics kill them. Viruses are far smaller and need our cells to grow, so antibiotics don't work on them.
+dna=DNA is the long molecule in our cells that carries the instructions for building us.
+cell=A cell is the smallest living part of the body. We have about 30 trillion.
+atom=An atom is the smallest piece of an element. It has a nucleus with electrons around it.
+molecule=A molecule is two or more atoms joined together, like H2O.
+electron=An electron is the tiny part of an atom with a negative charge. Moving electrons are electric current.
+black hole=A black hole is a place where gravity is so strong that not even light gets out. Most form when a huge star collapses.
+galaxy=A galaxy is a huge group of stars, gas and dust. Ours is the Milky Way.
+star=A star is a huge ball of hot gas that makes its own light, like the sun.
+planet=A planet is a large round body that goes around a star.
+solar system=The solar system is the sun with its eight planets, their moons and many small bodies.
+big bang;big bang theory=The Big Bang is the idea that the universe began about 13.8 billion years ago, very small and hot, and has been spreading since.
+light year=A light year is how far light goes in one year: about 9.5 trillion kilometres.
+eclipse=In an eclipse one body in space hides another. The moon hides the sun, or the earth's shadow covers the moon.
+global warming;climate change=The earth is getting warmer, mostly because burning coal, oil and gas puts carbon dioxide into the air, which holds the heat in.
+greenhouse effect=Gases like carbon dioxide let sunlight in and hold the heat back, like the glass of a greenhouse.
+ozone layer=The ozone layer is high in the air and holds back harmful ultraviolet light from the sun.
+pollution=Pollution is harm to the air, water or soil by smoke, waste, chemicals or noise.
+evolution=Evolution is how living things change over many generations: those that fit their surroundings best have more young.
+ecosystem=An ecosystem is all the living things of a place together with their air, water and soil.
+monsoon=The monsoon is the wind that brings India most of its rain, from June to September.
+earthquake=An earthquake is a sudden shaking of the ground, when plates of the earth's crust slip.
+tsunami=A tsunami is a huge sea wave, usually made by an earthquake under the sea.
+volcano=A volcano is an opening in the earth where melted rock and gas come out.
+cyclone=A cyclone is a huge spinning storm that forms over warm sea.
+electricity=Electricity is the flow of tiny charged particles, the electrons.
+magnet=A magnet pulls iron, and has a north and a south pole.
+energy=Energy is what is needed to do work: to move, heat or light something.
+force=A force is a push or a pull.
+friction=Friction is the force that slows things rubbing against each other.
+relativity;theory relativity=Einstein's theory says that time and space are not fixed: a fast clock runs slower, and mass bends space, which we feel as gravity.
+quantum physics;quantum mechanics=Quantum physics describes the world of the very small. Particles there behave like waves too, and only chances can be worked out.
+acid=An acid is a sour, sharp chemical with a pH below 7, like lemon juice.
+ph=pH tells how acidic something is, from 0 to 14. Seven is neutral, below is acid, above is alkaline.
+vitamin=Vitamins are things the body needs in tiny amounts and mostly has to get from food.
+protein=Protein builds muscles and repairs the body. Dal, eggs, milk, fish, chicken and nuts have it.
+carbohydrate;carb=Carbohydrates are the sugars and starches in food, like rice and roti. They give quick energy.
+calorie=A calorie measures the energy in food. Most adults need about 2,000 to 2,500 a day.
+cholesterol=Cholesterol is a fat in the blood. The body needs some, but too much blocks the blood vessels.
+diabetes=Diabetes means there is too much sugar in the blood, because insulin is missing or doesn't work well.
+blood pressure=Blood pressure is how hard the blood pushes on the vessel walls. Below 120 over 80 is normal.
+cancer=Cancer is a disease in which cells grow without control and can spread.
+dengue=Dengue is a fever spread by day-biting mosquitoes: high fever, pain behind the eyes, joint pain and rash. See a doctor and drink a lot.
+malaria=Malaria is a disease spread by mosquitoes, with fever and shivering that come and go. It needs medicine from a doctor.
+symptom dengue=High fever, a bad headache, pain behind the eyes, joint and muscle pain, and later a rash. Bleeding gums or strong belly pain need a hospital at once.
+symptom malaria=Fever with shivering and sweating that comes and goes, headache and tiredness. A blood test shows it.
+symptom diabetes=Being very thirsty, passing urine often, tiredness, losing weight and slow healing wounds. A blood test shows it.
+fever=A fever is a body temperature above 38 degrees Celsius. Rest and drink a lot, and see a doctor if it lasts more than three days.
+yoga=Yoga is an old Indian practice of postures, breathing and meditation for body and mind.
+meditation=Meditation means sitting quietly and keeping the mind on one thing, like the breath.
+inflation=Inflation means that prices go up over time, so the same money buys less.
+gdp=GDP is the value of everything a country makes in a year.
+gst=GST is India's tax on goods and services. It replaced many older taxes in July 2017.
+income tax=Income tax is the part of what you earn that goes to the government.
+stock market;share market=The stock market is where shares of companies are bought and sold.
+share;stock=A share is a small part of a company. If the company does well, it is worth more.
+mutual fund=A mutual fund collects money from many people, and a manager invests it for them in shares or bonds.
+sip=A SIP puts a fixed amount into a mutual fund every month.
+sensex=The Sensex shows how the shares of 30 large companies on the Bombay Stock Exchange are doing.
+nifty=The Nifty shows how the shares of 50 large companies on the National Stock Exchange are doing.
+bitcoin=Bitcoin is digital money that no bank or country runs. Its price goes up and down a lot.
+cryptocurrency;crypto=Cryptocurrency is digital money kept safe by codes and recorded on many computers at once.
+blockchain=A blockchain is a list of records that many computers keep together, so nobody can change it secretly.
+insurance=With insurance you pay a small amount regularly, and the company pays when something bad happens.
+emi=An EMI is the fixed amount you pay back every month for a loan.
+credit score;cibil score=A credit score shows how well you pay back loans. In India it goes from 300 to 900; above 750 is good.
+upi=UPI is India's way to send money from bank to bank at once with a phone.
+aadhaar;aadhar=Aadhaar is India's 12 digit identity number, tied to your fingerprints and eyes.
+pan card;pan=PAN is the ten character number India's tax office uses for you.
+otp=An OTP is a code that works once. Never tell it to anyone, not even to someone who says they are from the bank.
+phishing=Phishing is a trick message or website that tries to steal your passwords or money.
+vpn=A VPN sends your internet traffic through a protected tunnel, so others on the network can't read it.
+5g=5G is the fifth generation of mobile networks. It is much faster than 4G.
+democracy=In a democracy the people choose their government by voting.
+constitution=A constitution is the highest law of a country. It says how it is governed and what rights people have.
+parliament;parliament india=India's Parliament makes the laws. It has the Lok Sabha, the Rajya Sabha and the president.
+lok sabha=The Lok Sabha is the lower house of India's Parliament. The people elect its 543 members.
+sabha state=The Rajya Sabha is the upper house of India's Parliament. The states' lawmakers elect most of its members.
+supreme court;supreme court india=The Supreme Court is the highest court in India.
+rbi;reserve bank india=The Reserve Bank of India is the central bank. It prints the notes and sets the interest rate.
+isro=ISRO is India's space agency. It sent Chandrayaan to the moon and Mangalyaan to Mars.
+nasa=NASA is the space agency of the United States. It put the first people on the moon.
+united nation;un=The United Nations is a group of 193 countries that work together for peace.
+taj mahal=The Taj Mahal is the white marble tomb in Agra that Shah Jahan built for his wife Mumtaz Mahal, from about 1632 to 1653.
+charminar=The Charminar is the monument with four towers in the middle of old Hyderabad, built in 1591.
+ramayana;story ramayana=The Ramayana is the story of Rama: he is sent to the forest, Ravana carries off his wife Sita, and Rama wins her back with the help of Hanuman. Valmiki wrote it.
+mahabharata;story mahabharata=The Mahabharata tells how the five Pandavas and their hundred Kaurava cousins fought for a kingdom at Kurukshetra. Vyasa wrote it.
+bhagavad gita;gita=The Bhagavad Gita is what Krishna told Arjuna before the war: do your duty without holding on to the result.
+hanuman=Hanuman is the monkey god who helped Rama, known for his strength and his love for Rama.
+buddha;gautama buddha=The Buddha was a prince who left his palace to find the end of suffering. He taught in north India about 2,500 years ago.
+virat kohli=Virat Kohli is one of India's greatest batsmen. He was captain of India, and has scored more than 80 international centuries.
+ms dhoni;dhoni;mahendra singh dhoni=M. S. Dhoni is the captain who won India the T20 World Cup in 2007, the World Cup in 2011 and the Champions Trophy in 2013.
+sachin tendulkar;sachin=Sachin Tendulkar is the batsman with the most runs in international cricket and 100 centuries. He got the Bharat Ratna in 2014.
+rohit sharma=Rohit Sharma is the Indian opening batsman who won the T20 World Cup of 2024 as captain.
+narendra modi;modi=Narendra Modi has been the prime minister of India since May 2014. Before that he led Gujarat.
+mahatma gandhi;gandhi;gandhiji=Mahatma Gandhi led India's struggle for freedom without violence. He was born in Porbandar in 1869 and was killed in 1948.
+jawaharlal nehru;nehru=Jawaharlal Nehru was the first prime minister of India, from 1947 to 1964.
+ambedkar;br ambedkar;dr ambedkar=B. R. Ambedkar led the writing of India's constitution and fought for the rights of Dalits.
+abdul kalam;apj abdul kalam;kalam=A. P. J. Abdul Kalam was the scientist who built India's missiles, and its president from 2002 to 2007.
+subhas chandra bose;netaji;subhash chandra bose=Subhas Chandra Bose led the Indian National Army against the British.
+bhagat singh=Bhagat Singh was a freedom fighter who was hanged by the British in 1931, at 23.
+sardar patel;vallabhbhai patel;sardar vallabhbhai patel=Sardar Patel was India's first home minister. He brought more than 500 princely states into India.
+rabindranath tagore;tagore=Rabindranath Tagore was the poet who wrote India's national anthem, and the first Asian to win a Nobel Prize.
+swami vivekananda;vivekananda=Swami Vivekananda was the monk who brought Indian thought to the West, with his speech in Chicago in 1893.
+alluri sitarama raju=Alluri Sitarama Raju led the tribal people of the Andhra hills against the British, from 1922 to 1924.
+ntr;nt rama rao;n t rama rao=N. T. Rama Rao was a great Telugu film star who founded the Telugu Desam Party and became chief minister of Andhra Pradesh.
+shivaji;chhatrapati shivaji=Shivaji was the king who founded the Maratha empire in the 1600s.
+ashoka;emperor ashoka=Ashoka was the Maurya emperor who ruled most of India about 2,250 years ago. After a terrible war he turned to Buddhism.
+chanakya=Chanakya was the teacher and adviser who helped Chandragupta Maurya to his throne. He wrote the Arthashastra.
+aryabhata=Aryabhata was the Indian mathematician of the year 500 who worked out pi and said that the earth turns.
+ramanujan;srinivasa ramanujan=Srinivasa Ramanujan was a mathematical genius from Tamil Nadu who found thousands of results almost on his own.
+albert einstein;einstein=Albert Einstein was the physicist who gave the theory of relativity. He won the Nobel Prize in 1921.
+isaac newton;newton=Isaac Newton was the English scientist who explained gravity and motion.
+nikola tesla=Nikola Tesla was the inventor behind the alternating current we use at home.
+elon musk=Elon Musk leads Tesla and SpaceX and owns X.
+bill gates=Bill Gates founded Microsoft, and now gives much of his money to health and education.
+steve jobs=Steve Jobs founded Apple and brought out the iPhone.
+mukesh ambani=Mukesh Ambani leads Reliance Industries, with Jio and Reliance Retail.
+ratan tata=Ratan Tata led the Tata group for more than 20 years and gave most of his wealth to charity. He died in 2024.
+sundar pichai=Sundar Pichai, born in Madurai, is the head of Google.
+prabhas=Prabhas is a Telugu film star, best known for Baahubali, Salaar and Kalki.
+allu arjun=Allu Arjun is a Telugu film star, best known for Pushpa.
+chiranjeevi=Chiranjeevi is the megastar of Telugu films, with more than 150 films.
+amitabh bachchan=Amitabh Bachchan is one of Hindi cinema's greatest actors, and hosts Kaun Banega Crorepati.
+shah rukh khan;srk=Shah Rukh Khan is the star called the King of Bollywood.
+recipe tea;recipe chai;recipe masala chai;recipe ginger tea=For one cup, boil half a cup of water with crushed ginger and cardamom and a spoon of tea leaves. Add half a cup of milk and sugar, let it rise twice, and strain it.
+recipe coffee;recipe filter coffee;recipe hot coffee=Heat a cup of milk, stir in a spoon of instant coffee and sugar, and pour it from glass to glass until it froths.
+recipe rice;how boil rice;how rice;boil rice;recipe white rice=Wash one cup of rice, add two cups of water and a little salt, and cook it covered on a low flame for 12 to 15 minutes. In a cooker, two whistles are enough.
+boil egg;howlong boil egg;how boil egg;recipe boiled egg;recipe egg=Put the egg in boiling water: 6 to 7 minutes for a soft one, 10 to 12 for a hard one. Then cool it in cold water.
+recipe omelette;recipe egg omelette;recipe omelet=Beat two eggs with salt, chopped onion, green chilli and coriander. Pour it into a hot oiled pan, and turn it once after two minutes.
+recipe maggi;how maggi=Boil one and a half cups of water, add the noodles and the masala, and cook for two minutes while you stir.
+biryani recipe;biryani chicken recipe;chicken dum biryani recipe=Marinate the chicken in curd, biryani masala, ginger garlic paste and fried onions for an hour. Boil basmati rice until it is three quarters done. Layer it over the chicken with mint, cover it tightly, and cook on a low flame for 35 minutes.
+biryani recipe veg;vegetable biryani recipe=Fry onions, ginger garlic paste, biryani masala and mixed vegetables, and stir in curd. Layer half cooked basmati rice over it with mint, cover it tightly, and cook on a low flame for 20 minutes.
+chicken curry recipe;chicken gravy recipe=Fry onions golden, add ginger garlic paste, tomatoes, chilli, turmeric and coriander powder. Add the chicken, fry it for five minutes, then cook it covered with a cup of water for 25 minutes.
+curry egg recipe;anda curry recipe=Boil the eggs. Fry onion, ginger garlic paste and tomato with chilli, turmeric and coriander powder, add a cup of water, and simmer the eggs in it for ten minutes.
+dal recipe;dal recipe tadka;dal fry recipe=Cook one cup of toor dal with turmeric and three cups of water for three whistles. Fry cumin, garlic, dry chilli and tomato in ghee, pour it over the dal, and add salt.
+recipe sambar=Cook toor dal until soft. Boil vegetables in tamarind water with sambar powder, turmeric and salt, add the dal, and simmer. Finish it with mustard seeds, curry leaves and dry chilli fried in oil.
+rasam recipe;charu recipe=Boil tamarind water with tomatoes, rasam powder, turmeric and salt for ten minutes. Take it off when it froths, and pour over mustard seeds, garlic and curry leaves fried in ghee.
+dosa recipe;batter dosa recipe=Soak three cups of rice and one cup of urad dal for five hours, grind them smooth, add salt, and leave it overnight to rise. Spread it thin on a hot pan with a little oil until it is crisp.
+idli recipe;batter idli recipe=Soak one cup of urad dal and two cups of idli rava apart for four hours. Grind the dal, mix both with salt, and leave it overnight to rise. Steam it in oiled moulds for 12 minutes.
+recipe upma=Roast one cup of rava. Fry mustard seeds, onion, green chilli and curry leaves in oil, add two and a half cups of water and salt, and boil it. Stir in the rava, and cover it for three minutes.
+poha recipe=Rinse the poha and let it drain. Fry mustard seeds, peanuts, onion and green chilli, add turmeric, salt and the poha, and cook for three minutes. Finish it with lemon and coriander.
+chapati recipe=Knead wheat flour with water and a little salt until it is soft, and let it rest for 20 minutes. Roll thin rounds, cook both sides on a hot pan, and let them puff up over the flame.
+aloo paratha recipe;paratha recipe=Fill wheat dough with mashed boiled potato, green chilli, coriander and salt. Roll it out, and cook it on a hot pan with a little ghee until both sides are brown.
+butter masala paneer recipe;curry paneer recipe=Fry onion, tomato, cashews and ginger garlic paste, and grind them smooth. Cook that in butter with chilli powder and garam masala, add cream and paneer cubes, and simmer for five minutes.
+paneer recipe;home paneer recipe=Boil a litre of milk, and stir in two spoons of lemon juice until it splits. Strain it through a cloth, rinse it, and press it under a weight for half an hour.
+fried recipe rice;egg fried rice recipe;veg fried rice recipe=Fry garlic, onion, carrot and beans on a high flame. Add cold cooked rice, soy sauce, pepper and salt, and toss it for three minutes. If you like egg, scramble it in the pan first.
+lemon recipe rice;pulihora recipe=Fry mustard seeds, peanuts, chana dal, chilli and curry leaves in oil with turmeric. Mix in cooked rice and salt, and add the lemon juice at the end, off the flame.
+curd recipe rice=Mash soft cooked rice, mix it with curd, a little milk and salt, and pour over mustard seeds, curry leaves, ginger and green chilli fried in oil.
+khichdi recipe=Wash half a cup of rice and half a cup of moong dal. Add cumin, turmeric, salt, ghee and three cups of water, and cook it for four whistles.
+pasta recipe=Boil the pasta in salted water for about ten minutes, and drain it. Fry garlic, onion and tomato in oil with salt and chilli flakes, and toss the pasta in it with some cheese.
+noodle recipe;noodle recipe veg=Boil the noodles for three minutes, drain them and rinse them cold. Fry garlic, onion, cabbage and carrot on a high flame, add the noodles, soy sauce, vinegar, pepper and salt, and toss.
+cake recipe;how to bake a cake;cake recipe sponge=Mix one and a half cups of flour, a cup of sugar and two teaspoons of baking powder with two eggs, half a cup of oil and half a cup of milk. Bake it at 180 degrees for about 35 minutes.
+kheer recipe;payasam recipe=Cook a quarter cup of rice in a litre of milk on a low flame until it is thick, about 40 minutes. Add half a cup of sugar, cardamom, and cashews and raisins fried in ghee.
+pakoda recipe;pakora recipe;bajji recipe=Mix gram flour, chilli powder, salt and water to a thick batter. Dip sliced onion or potato in it, and fry them in hot oil until they are golden.
+chutney coconut recipe;chutney recipe=Grind grated coconut, roasted chana dal, green chilli, ginger and salt with a little water. Pour over mustard seeds and curry leaves fried in oil.
+juice lemon recipe;nimbu recipe water;lemonade recipe;lemon water recipe=Squeeze a lemon into a glass of cold water, add two spoons of sugar and a pinch of salt, and stir.
+lassi recipe;buttermilk recipe=For lassi, blend a cup of curd with half a cup of water, two spoons of sugar and a pinch of cardamom. For buttermilk, use more water, and salt and roasted cumin instead of sugar.
+how to lose weight;how to lose belly fat;how to lose fat;how to burn fat;how to lose weight home;how do i lose weight fast;how to reduce weight;how to reduce belly fat;weight loss tips;tips to lose weight=Eat a little less than you burn: more vegetables, dal and other protein, less sugar, fried food and sweet drinks. Walk at least 30 minutes a day and sleep well. Half a kilo a week is a good pace.
+how to gain weight;how to put on weight=Eat more often, with milk, eggs, nuts, bananas, dal and rice, and do strength exercise so that it becomes muscle. If you lose weight without a reason, see a doctor.
+what should i eat for a cold;how to cure a cold;home remedy for cold;cold firstaid;what is good for a cold;how to get rid of a cold;home remedy for cough;cough firstaid;how to cure a cough;what should i take for a cough;what is good for cough=Rest, and drink warm water, soup, and ginger tea with honey. Breathe steam for a blocked nose. See a doctor when the fever lasts more than three days or breathing gets hard.
+firstaid sore throat;home remedy for sore throat;how to cure a sore throat;what is good for sore throat=Gargle with warm salt water, drink warm tea with honey, and rest your voice. See a doctor when it lasts more than a week or comes with high fever.
+firstaid headache;how to cure a headache;how to get rid of a headache;home remedy for headache;what is good for headache;how to stop a headache=Drink water, rest in a dark quiet room, and stay off the screen. Paracetamol helps. A sudden very strong headache, or one with fever and a stiff neck, needs a doctor at once.
+fever firstaid;how to reduce fever;home remedy for fever;how to bring down a fever;what is good for fever;how to cure fever=Rest, drink a lot, and wear light clothes. Paracetamol brings it down; keep to the dose on the pack. See a doctor above 39 and a half degrees, or when it lasts more than three days. A small baby with fever needs one the same day.
+firstaid loose motion;home remedy for loose motion;diarrhea firstaid;how to stop loose motions;what to eat for loose motion=Drink ORS in small sips, and eat curd rice, banana or khichdi, nothing oily. See a doctor when there is blood or high fever, or no relief in two days. A small child needs one sooner.
+acidity firstaid;how to cure acidity;home remedy for acidity;how to reduce acidity;home remedy for gas;firstaid gas;how to get rid of gas=Eat small meals with less spice and oil, and don't lie down for three hours after eating. Buttermilk or an antacid helps. Pain that goes into the chest or arm needs a doctor at once.
+constipation firstaid;home remedy for constipation;how to cure constipation=Drink more water, eat fruit, vegetables and whole grains, and walk every day. Soaked raisins or a warm glass of water in the morning help too. See a doctor when it goes on for weeks.
+how to sleep better;how to sleep fast;how to fall asleep;how to fall asleep fast;how to sleep quickly;tips for good sleep=Go to bed at the same time every day, and keep the phone away for an hour before it. No tea or coffee after 4 PM, and keep the room dark and cool. Slow breathing helps too: in for four, out for six.
+how to reduce stress;how to relieve stress;how to manage stress;how to calm down;how to relax=Breathe in for four seconds and out for six, for two minutes. Then take a walk, talk with someone you trust, and do one small thing at a time.
+how to reduce blood pressure;how to lower blood pressure;how to control blood pressure;how to control bp=Eat less salt, walk every day, lose some weight if you need to, don't smoke, and drink little alcohol. Take your tablets as the doctor said, and never stop them on your own.
+how to control sugar;how to control diabetes;how to reduce sugar level;how to lower blood sugar;how to reduce blood sugar=Less sugar, white rice and sweet drinks, more vegetables and dal, and a walk after each meal. Take your medicine as the doctor said, and check your sugar often.
+how to improve my english;how to learn english;how to speak english fluently;how to improve english speaking;how to improve spoken english=Listen and read a little every day, speak aloud even with mistakes, and learn new words in whole sentences. You can practise by talking with me, Boss.
+how to study better;how to concentrate on studies;how to study effectively;how to focus on studies;how to concentrate;how to study for exams;exam recipe;study tips;how to improve memory;how to remember what i study=Study for 25 minutes, then take a 5 minute break, with the phone away. Test yourself instead of only reading, and repeat it after a day and again after a week. Sleep well, because that is when it settles.
+how to remove a coffee stain;how to remove a tea stain=Dab it, don't rub. Rinse it from the back with cold water, work in a little dish soap with vinegar, wait ten minutes, and wash it.
+how to remove an oil stain;how to remove grease stains=Cover it with talcum powder or corn flour for 15 minutes and brush it off. Then rub in dish soap, and wash it in warm water.
+how to remove an ink stain;how ink remove;how to remove pen marks=Dab it with hand sanitizer on a cotton pad until it fades, with a cloth under it, and then wash it.
+how to remove a blood stain;blood how remove=Rinse it with cold water, never hot. Rub in soap, leave it for half an hour, and wash it cold.
+how to tie a tie;how to wear a tie=Let the wide end hang longer. Cross it over the thin end, take it under, across the front again, up through the loop at your neck, and down through the front knot. Then pull it tight.
+how to apply for a passport;how to get a passport=Register at passportindia.gov.in, fill in the form, pay, and book an appointment. Go to the Passport Seva Kendra with your originals. The police check comes after that.
+how to apply for a pan card;how do i get a pan card;how to apply for pan=With your Aadhaar you get a free e-PAN in minutes on the income tax website. For a card, apply on the Protean or UTIITSL website.
+how to download aadhaar;how to download aadhar card;how to download aadhaar card=Open uidai.gov.in, choose Download Aadhaar, and enter your number and the code that comes by SMS. The password of the file is the first four letters of your name in capitals and the year you were born.
+how to apply for driving licence;how to get a driving licence=Open parivahan.gov.in, pick your state, and apply for a learner's licence first. After 30 days, and within six months, take the driving test at the RTO.
+how to apply for voter id;how to get a voter id;how to get voter id card;how to apply for voter id card=Fill in Form 6 on voters.eci.gov.in or in the Voter Helpline app, with a photo and proof of age and address. You can apply from the age of 17 and get it at 18.
+how does a car engine work;how does an engine work;how do cars work=Fuel and air burn inside the cylinders. The hot gas pushes the pistons down, the crankshaft turns that into a spin, and the gears carry it to the wheels.
+how does the internet work=Your phone sends small packets of data by Wi-Fi or a mobile tower, and cables and routers carry them to a server. The server sends packets back, and your phone puts them together as a page.
+how does wifi work=The router turns data into radio waves. Your phone reads them and answers in the same way, and the router passes it on to the internet by cable.
+how does bluetooth work=Bluetooth is weak radio for short distances, about ten metres. Two devices are paired once, and then they hop together between many channels so that others don't disturb them.
+how does gps work=GPS satellites keep sending the exact time by radio. Your phone compares the signals of at least four of them, and from the tiny delays it works out where it is.
+how does a fridge work;how does a refrigerator work=A liquid turns into gas in pipes inside the box and takes the heat with it. A pump presses the gas back to liquid outside, and there the heat goes into the room.
+how does a microwave work;how does a microwave oven work=It sends waves that make the water in the food shake, and that shaking is heat.
+how does a battery work=Chemicals inside push electrons out at one end, through your device, and back in at the other. Charging turns the chemicals back.
+how do solar panels work;how does solar energy work=Sunlight knocks electrons loose in thin cells of silicon. That flow of electrons is electric current.
+how do vaccines work=A vaccine shows the body a harmless piece of a germ, so it learns to fight it before the real one comes.
+how does a computer work=A computer turns everything into ones and zeros. The processor works through simple steps, billions of them in a second, the memory holds what it is busy with, and the drive keeps it when the power is off.
+how does ai work;how does artificial intelligence work;how does chatgpt work=An AI like that has read a huge amount of text and learned which words fit after each other. It writes an answer one piece at a time, so it can sound sure and still be wrong.
+benefits of turmeric;uses of turmeric=Turmeric works mildly against swelling. It is good in food, best with a little pepper, but it doesn't replace medicine.
+benefits of ginger=Ginger helps against nausea and a sore throat, and it is good for digestion.
+benefits of honey=Honey soothes a cough and a sore throat, and gives quick energy. Never give it to a baby under one year.
+benefits of green tea=Green tea has antioxidants and a little caffeine. Two or three cups a day without sugar are good; it doesn't melt fat by itself.
+benefits of lemon water=Lemon water gives you vitamin C and makes you drink enough. It doesn't burn fat by itself.
+benefits of banana;benefits of eating banana=A banana gives quick energy, potassium and fibre, with about 105 calories. It is easy on the stomach.
+benefits of milk;benefits of drinking milk=Milk gives protein, calcium and vitamin B12, which bones, teeth and nerves need.
+benefits of eggs;benefits of eating eggs=Eggs give very good protein, vitamin B12 and choline for the brain. One a day is fine for most people.
+benefits of walking;benefits of morning walk;benefits of exercise=Half an hour a day is good for the heart, blood sugar, weight, sleep and mood.
+benefits of yoga;benefits of doing yoga=Yoga makes you supple and strong, calms the breath, and helps against stress and bad sleep.
+benefits of almonds;benefits of eating almonds=Almonds give good fats, protein, vitamin E and magnesium. A small handful a day is enough.
+benefits of curd;benefits of eating curd=Curd gives protein and calcium, and its good bacteria help digestion.
+benefits of garlic=Garlic can lower blood pressure and cholesterol a little. It adds to a good diet, but doesn't replace medicine.
+benefits of papaya=Papaya gives vitamins A and C and fibre, and it helps digestion.
+benefits of water;benefits of drinking water=Water keeps the kidneys, skin and digestion working, and helps against headache and tiredness.
+benefits of amla=Amla is very rich in vitamin C, which helps the skin and the body's defences.
+benefits of apple;benefits of eating apple=An apple gives fibre and vitamin C with few calories. Eat it with its skin.
+benefits of reading;benefits of reading books=Reading builds words, focus and imagination, and calms you before sleep.
+chicken fry recipe=Marinate the chicken with chilli, turmeric, ginger garlic paste, lemon and salt for half an hour. Fry onions and curry leaves in oil, add the chicken, and cook it covered for 20 minutes. Then open it and roast it dry.
+curry fish recipe;chepala pulusu recipe=Fry onion, green chilli and curry leaves, add tomato, chilli, turmeric and coriander powder, and pour in tamarind water. When it boils, put in the fish, and cook it for ten minutes without stirring.
+fish fry recipe=Rub the fish with chilli, turmeric, salt, ginger garlic paste and lemon, and leave it for 20 minutes. Fry it in a little hot oil for about four minutes on each side.
+curry mutton recipe;mutton gravy recipe=Brown onions in oil, add ginger garlic paste, the mutton, chilli, turmeric, coriander powder and tomatoes. Add water, and cook it in a cooker for six or seven whistles.
+biryani mutton recipe=Marinate the mutton in curd and biryani masala for some hours, and cook it until almost soft. Layer three quarters done basmati rice over it with mint and fried onions, cover it tightly, and cook on a low flame for 30 minutes.
+butter chicken recipe=Marinate the chicken in curd, chilli and garam masala, and fry it. Simmer tomato puree in butter with ginger garlic paste, add cream and a little sugar, and cook the chicken in it for ten minutes.
+65 chicken recipe=Mix small chicken pieces with chilli powder, ginger garlic paste, curd, corn flour, egg and salt, and leave it for an hour. Fry them until crisp, and toss them with curry leaves, garlic and green chilli.
+haleem recipe;haleem hyderabadi recipe=Soak broken wheat and lentils, and cook them with mutton, ginger garlic paste, green chilli and spices for some hours until everything is soft. Pound it to a paste, add ghee, and top it with fried onions, mint and lemon.
+pulao recipe;pulao recipe veg;jeera recipe rice=Fry cumin and whole spices in ghee, for pulao with onion and vegetables too. Add washed basmati rice, twice as much water, and salt, and cook it covered on a low flame for 15 minutes.
+palak paneer recipe=Boil spinach for two minutes and grind it. Fry onion, garlic, ginger and tomato with cumin and garam masala, add the spinach and paneer cubes, and simmer for five minutes.
+chole recipe;chana masala recipe=Soak chickpeas overnight and cook them soft. Fry onion, ginger garlic paste and tomato with chole masala, add the chickpeas with some of their water, and simmer for 15 minutes.
+rajma recipe=Soak the kidney beans overnight and cook them until very soft. Fry onion, ginger garlic paste, tomato and garam masala, add the beans with their water, and simmer for 15 minutes.
+aloo curry recipe;curry potato recipe;aloo fry recipe;fry potato recipe=Boil and peel potatoes. Fry mustard seeds, onion, green chilli and curry leaves, add turmeric, chilli and the potatoes, and mix. For a curry add tomato and a cup of water.
+chutney recipe tomato=Fry tomatoes, dry chilli, garlic and a little tamarind in oil until soft, and grind it with salt. Pour over mustard seeds and curry leaves fried in oil.
+recipe rice tomato=Fry whole spices, onion, ginger garlic paste and tomatoes with chilli powder. Add washed rice, twice as much water, and salt, and cook it for two whistles.
+recipe vada;medu recipe vada=Soak urad dal for three hours and grind it thick with very little water. Beat it until it is light, add pepper, curry leaves and salt, shape rings with wet hands, and fry them golden.
+puri recipe=Knead wheat flour with a little rava, salt and water to a firm dough. Roll small rounds, and fry them in very hot oil, pressing lightly so that they puff up.
+puri recipe water;golgappa recipe=Fill crisp puris with boiled potato and chickpeas. For the water, blend mint, coriander, green chilli, tamarind, black salt and cumin with cold water.
+recipe samosa=Make a firm dough of flour, oil and water. Fill cones of it with spiced potato and peas, close them, and fry them slowly in oil until golden.
+bhaji pav recipe=Boil and mash potato, cauliflower and peas. Fry onion, capsicum and tomato in butter with pav bhaji masala, add the mash, and simmer. Eat it with bread toasted in butter.
+momo recipe=Fill thin rounds of flour dough with chopped cabbage, carrot and garlic, or minced chicken. Fold them closed, and steam them for ten minutes.
+pizza recipe=Spread pizza base or dough with tomato sauce, add cheese and vegetables, and bake it as hot as the oven goes for 10 to 12 minutes. In a covered pan on a low flame it takes about the same.
+recipe sandwich;veg sandwich recipe=Butter two slices of bread, fill them with cucumber, tomato, onion, boiled potato, chutney and cheese, and toast it on both sides.
+burger recipe;veg burger recipe=Mash boiled potato and vegetables with spices and bread crumbs, shape flat rounds and fry them. Put one in a toasted bun with lettuce, tomato, onion and sauce.
+french fry recipe;chip potato recipe=Cut potatoes into sticks, soak them in cold water for half an hour, and dry them well. Fry them once until soft, let them cool, and fry them again in hot oil until crisp.
+popcorn recipe=Heat a spoon of oil in a deep pan, add a thin layer of corn, and cover it. Shake it until the popping slows down, then take it off and salt it.
+pancake recipe=Beat a cup of flour, a cup of milk, an egg, a spoon of sugar and a teaspoon of baking powder. Pour small rounds into a buttered pan, and turn them when bubbles show.
+milkshake recipe;banana milkshake recipe;mango milkshake recipe;recipe smoothie=Blend a glass of cold milk with a banana or a mango, a spoon of sugar and some ice until it froths.
+coffee cold recipe=Blend a glass of cold milk with a spoon of instant coffee, two spoons of sugar and some ice until it froths.
+green recipe tea=Pour hot, not boiling, water over the tea, wait two minutes, and take the leaves out. Add lemon or honey if you like.
+lemon recipe tea=Boil a cup of water with half a spoon of tea leaves for a minute, strain it, and add sugar and lemon juice.
+badam milk recipe=Soak and peel almonds, grind them, and boil them in milk with sugar, cardamom and saffron.
+recipe soup;recipe soup tomato;recipe soup vegetable=Boil tomatoes or mixed vegetables with garlic until soft, and blend them. Heat it with salt, pepper and a little butter.
+recipe salad;recipe salad vegetable=Chop cucumber, tomato, onion and carrot, and mix them with lemon juice, salt, pepper and coriander.
+raita recipe=Beat a cup of curd, and mix in chopped onion, cucumber, green chilli, roasted cumin and salt.
+halwa recipe;halwa recipe suji;kesari rava recipe;kesari recipe=Roast one cup of rava in ghee until it smells good. Pour in two and a half cups of hot water, add one cup of sugar and cardamom, and stir until it leaves the pan. Finish it with fried cashews.
+carrot halwa recipe;gajar halwa recipe=Cook grated carrots in milk until the milk is gone. Add sugar, ghee and cardamom, and stir until it shines. Top it with nuts.
+gulab jamun recipe=Knead milk powder with a little flour, ghee and milk to a soft dough, and roll small smooth balls. Fry them slowly on a low flame, and soak them in warm sugar syrup with cardamom.
+laddu recipe;besan laddu recipe=Roast gram flour in ghee on a low flame until it smells nutty. Let it cool a little, mix in powdered sugar and cardamom, and press it into balls.
+jalebi recipe=Mix flour, a little curd and water, and let it rise overnight. Press rings of it into hot ghee, fry them crisp, and dip them in warm sugar syrup for a minute.
+double meetha recipe=Fry slices of bread in ghee until golden, soak them in sugar syrup with cardamom, and pour thick boiled milk over them. Top it with nuts.
+bajji mirchi recipe=Slit big green chillies, and fill them with tamarind and cumin paste. Dip them in a batter of gram flour, salt and water, and fry them golden.
+cream ice recipe;kulfi recipe=Whip cold cream until it is thick, fold in condensed milk and vanilla or fruit, and freeze it for eight hours. For kulfi, boil milk down to half with sugar and cardamom, and freeze that.
+mango pickle recipe;avakaya recipe=Cut raw mangoes into dry pieces, and mix them with chilli powder, mustard powder, salt, garlic and sesame oil. Keep it in a clean dry jar for a few days, and stir it now and then.
+juice mango recipe;juice recipe;fruit juice recipe;juice orange recipe=Peel and cut the fruit, blend it with a little cold water, strain it if you like, and add a pinch of salt or sugar.
+firstaid pain stomach;home remedy for stomach pain;how to stop stomach pain;how to cure stomach pain=Sip warm water, eat light food like curd rice, and lay something warm on it. Go to a doctor for very strong pain, pain low on the right, blood, or fever with it.
+back firstaid pain;home remedy for back pain;how to reduce back pain;how to cure back pain=Keep moving gently, use something warm on it, and sit straight. Don't lift heavy things for some days. See a doctor when it goes down the leg, a leg feels weak or numb, or it lasts for weeks.
+firstaid pain teeth;firstaid toothache;home remedy for tooth pain;how to stop tooth pain;home remedy for toothache=Rinse with warm salt water, and put a clove on the tooth. Paracetamol helps until you see a dentist, and you should see one soon.
+firstaid vomiting;how to stop vomiting;home remedy for vomiting=Take small sips of ORS or water, and don't eat for an hour or two. Then start with rice or toast. See a doctor when there is blood, strong pain, or nothing stays down for a day.
+firstaid sprain;ankle firstaid sprained;ankle firstaid sprain=Rest it, cool it with ice in a cloth for 15 minutes at a time, wrap it, and keep it up. If you can't stand on it, let a doctor see it.
+cut firstaid;firstaid wound;bleeding firstaid;how to stop bleeding=Press a clean cloth on it firmly for ten minutes without looking. Then wash it with clean water and cover it. If it still bleeds, is deep or gapes, go to a doctor, and ask about a tetanus shot.
+bee firstaid sting;firstaid sting wasp=Take out the sting, wash the place and cool it with ice. If the face swells or breathing gets hard, call 108 at once.
+firstaid scorpion sting=Keep still, wash the place, and get to a hospital quickly, above all with a child. Don't cut it or suck it.
+firstaid heat stroke;symptoms of heat stroke=Hot skin, confusion or fainting in the heat is an emergency: call 108. Bring the person into the shade, take off extra clothes, and cool them with water and a fan.
+dehydration firstaid;symptoms of dehydration=Dry mouth, dark urine and dizziness are the signs. Drink ORS or water in small sips. If someone is confused or can't drink, go to a hospital.
+how to reduce cholesterol;how to lower cholesterol;how to control cholesterol=Less fried food, ghee and red meat, more oats, dal, vegetables and nuts, and a walk every day. Have it tested again after three months.
+how to stop hair fall;how to reduce hair fall;how to control hair fall;how to stop hair loss;home remedy for hair fall=Eat enough protein and iron, don't pull or heat the hair, and sleep well. Some hair every day is normal. If it falls in patches or for months, see a skin doctor.
+how to remove dandruff;how to get rid of dandruff;how to cure dandruff;home remedy for dandruff=Use a shampoo with ketoconazole or zinc two or three times a week, leave it on for five minutes, and rinse it well.
+how to remove pimples;how to get rid of pimples;how to cure pimples;home remedy for pimples;how to get rid of acne=Wash the face gently twice a day, don't press them, and use a cream with benzoyl peroxide. If they are deep or leave marks, see a skin doctor.
+how to get glowing skin;how to get clear skin;how to take care of skin;skin care tips=Drink water, sleep well, wash your face gently, and use sunscreen every morning. Go slow with creams, one new thing at a time.
+how to increase height;how to grow taller;how to become taller=Until about 18, good food, sleep and sport help. After that the bones don't grow, but standing straight can make you look a few centimetres taller.
+how to build muscle;how to gain muscle;how to build body=Train each muscle twice a week with weights that get heavier, eat protein with every meal, and sleep seven to nine hours.
+how to stop smoking;how to quit smoking=Pick a day, throw out what reminds you of it, and tell your friends. Each craving passes in about five minutes: walk or drink water. In India the free quitline is 1800 11 2356.
+how to save money;tips to save money;money saving tips=Put some money aside on the day it comes in, a tenth to start with. Write down what you spend, and wait a day before you buy anything big.
+how to invest money;how to start investing=First keep six months of costs in the bank and pay off costly loans. Then many people start with a small monthly SIP in an index fund. It can fall, so use only money you don't need for five years.
+interview recipe;interview tips=Read about the company, practise your answers aloud, and have three examples of your work ready. Sleep well, come ten minutes early, and ask a question at the end.
+how to be happy;how to stay happy=Good sleep, moving every day, people you like, and doing something useful help most. And be kind to yourself on bad days, Boss.
+how to become rich;how to earn money;currency recipe;how to earn money online=Learn something that others pay for, spend less than you earn, and invest the rest for many years. Whoever promises you fast money mostly wants yours.
+how to learn coding;how to learn programming;how to start coding=Start with Python and small projects you care about, half an hour every day. The free courses of freeCodeCamp and CS50 are very good.
+how to swim;how to learn swimming;how to learn to swim=Start in shallow water with a teacher. First breathe out under water, then float, then kick, and only then add the arms.
+how to drive a car;how to learn driving;how to learn to drive a car=Take lessons at a driving school with a learner's licence. In a manual car: clutch down, first gear, let the clutch up slowly, and add a little gas.
+how to ride a bike;how to ride a bicycle;how to learn cycling=Lower the seat so that both feet touch the ground. First roll and lift the feet, look far ahead, and then start to pedal.
+how to play chess;rules of chess=Each side has 16 pieces and moves in turn. The king goes one step, the queen any way, rooks straight, bishops slanting, and knights in an L. You win when the king can't escape: checkmate.
+how to play cricket;rules of cricket=Two teams of eleven. One bats and makes runs, the other bowls six balls an over and tries to get the batters out. Then they change, and whoever has more runs wins.
+how to grow plants;how to take care of plants=Give it a pot with a hole, good soil and enough light. Water it when the top of the soil feels dry, not every day by habit.
+how to remove rust;how to clean rust=Rub it with vinegar or lemon and salt, wait an hour, scrub it off, and dry it well.
+how to clean a white shirt;how to whiten clothes;how to wash white clothes=Soak them in warm water with baking soda and detergent for an hour, wash them apart from colours, and dry them in the sun.
+how to get rid of mosquitoes;how to kill mosquitoes;how to avoid mosquitoes=Empty standing water once a week, use nets on windows and bed, and a cream with DEET or picaridin on the skin.
+how to get rid of cockroaches;how to kill cockroaches=Keep the kitchen dry and food closed, seal the cracks, and put out gel bait. Sprays only drive them away for a while.
+how to get rid of rats;how to get rid of mice;how to kill rats=Close every hole wider than a finger, keep food in tins, and set traps along the walls.
+how to get rid of ants;how to kill ants=Wipe their trail with vinegar or soap, close the crack they come from, and put ant bait near it.
+how to get rid of lizards=Close gaps at windows and doors, and keep insects away, because that is what they come for. They are harmless.
+elephant=The elephant is the largest animal on land, up to six tonnes. It lives in families led by the oldest female, eats about 150 kilos of plants a day, and has a very good memory.
+tiger=The tiger is the biggest cat and India's national animal. It hunts alone, mostly at night, and no two have the same stripes. About three quarters of all wild tigers live in India.
+lion=The lion lives in families called prides, mostly in Africa. In Asia only the Gir forest in Gujarat has wild lions.
+cheetah=The cheetah is the fastest animal on land, about 110 kilometres an hour for a few hundred metres.
+leopard=The leopard is a strong spotted cat that hunts at night and pulls its food up into trees.
+giraffe=The giraffe is the tallest animal, up to five and a half metres. Its long neck has only seven bones, as many as yours.
+blue whale=The blue whale is the largest animal that ever lived, up to 30 metres long. It eats tiny shrimps called krill.
+dolphin=Dolphins are clever mammals of the sea. They breathe air, live in groups, and find fish with sound.
+shark=Sharks are fish whose skeleton is not bone but cartilage. They have been in the sea for more than 400 million years.
+octopus=The octopus has eight arms, three hearts and blue blood, and changes its colour to hide.
+crocodile=Crocodiles are big reptiles of rivers and lakes. They were there with the dinosaurs, and have one of the strongest bites of all.
+cobra;king cobra=The cobra spreads its hood when it feels in danger. The king cobra is the longest venomous snake, up to about five and a half metres.
+snake=Snakes are reptiles without legs. They smell with the tongue and swallow their food whole. In India the cobra, krait, Russell's viper and saw-scaled viper are the most dangerous.
+penguin=Penguins are birds of the southern seas. They can't fly, but swim very well, and the emperor penguin breeds in the Antarctic winter.
+peacock=The peacock is India's national bird. The male spreads its long shining feathers to win a female.
+parrot=Parrots are clever, colourful birds with a curved beak. Many can copy human words, and some live more than 50 years.
+eagle=Eagles are big birds of prey. They see about four or five times as sharply as we do.
+owl=Owls hunt at night. They fly almost without a sound and can turn the head about 270 degrees.
+kangaroo=The kangaroo lives in Australia. It hops on strong back legs, and its baby grows up in a pouch.
+panda=The giant panda lives in the mountains of China and eats almost nothing but bamboo.
+polar bear=The polar bear lives on the Arctic ice and hunts seals. Its fur looks white, but its skin is black.
+camel=The camel lives in deserts. Its hump holds fat, not water, and it can go for days without drinking.
+dog=The dog comes from the wolf and has lived with people for more than 15,000 years. Its nose is thousands of times better than ours.
+cat=Cats have lived with people for about 10,000 years. They sleep up to 16 hours a day and see well in the dark.
+cow=The cow gives milk and has a stomach with four parts, so that it can digest grass.
+horse=Horses can sleep standing up, and gallop at about 50 kilometres an hour.
+honey bee;bee=Bees live in hives with one queen. They carry pollen from flower to flower, and about a third of our food depends on animals that do that.
+butterfly=A butterfly starts as an egg, becomes a caterpillar, sleeps as a pupa, and comes out with wings. It tastes with its feet.
+ant=Ants live in colonies with a queen, and carry many times their own weight.
+dinosaur=Dinosaurs lived for more than 160 million years. They died out 66 million years ago, most likely after a huge rock from space hit the earth. Birds come from them.

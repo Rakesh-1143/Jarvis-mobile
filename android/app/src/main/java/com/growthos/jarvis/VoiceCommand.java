@@ -56,7 +56,7 @@ public final class VoiceCommand {
     private static final Pattern VERB_TO = Pattern.compile("^(?:please\\s+)?(?:message|text|whatsapp|whats app|tell|ping)\\s+(?:to\\s+)?(?!(?:pe|par|lo|mein|pai)\\s)(.+?)" + SAYING + "(.+)$");
     private static final String IN_APP = "\\s+(?:in|on|from|at|using|inside)\\s+(?:the\\s+)?(.+?)(?:\\s+(?:app|application))?";
     // "search latest movies on YouTube", "play Leo songs on YouTube", "find pizza near me in maps"
-    private static final Pattern SEARCH_IN = Pattern.compile("^(?:please\\s+)?(?:can you\\s+)?(?:search|search for|find|look up|look for|play|show me|show|watch)\\s+(?:for\\s+)?(.+?)" + IN_APP + "$");
+    private static final Pattern SEARCH_IN = Pattern.compile("^(?:please\\s+)?(?:can you\\s+)?(?!show me how\\b)(?:search|search for|find|look up|look for|play|show me|show|watch)\\s+(?:for\\s+)?(.+?)" + IN_APP + "$");
     // "open YouTube and search latest movies", "YouTube search latest movies"
     private static final Pattern OPEN_AND_SEARCH = Pattern.compile("^(?:(?:open|go to|launch)\\s+)?(.+?)(?:\\s+and\\s+(?:search|find|play|look for)|\\s+search)\\s+(?:for\\s+)?(.+)$");
     // "search latest movies" (web)
@@ -75,7 +75,7 @@ public final class VoiceCommand {
     // "send hi to Ravi"
     private static final Pattern SEND_WORDS = Pattern.compile("^(?:please\\s+)?send\\s+(.+?)\\s+to\\s+(.+)$");
 
-    private static final Pattern OPEN = Pattern.compile("^(?:please\\s+)?(?:can you\\s+)?(?:open|launch|start|run|show)\\s+(?:up\\s+)?(.+?)(?:\\s+(?:app|application))?(?:\\s+please)?$");
+    private static final Pattern OPEN = Pattern.compile("^(?:please\\s+)?(?:can you\\s+)?(?!show me (?:how|(?:a |the )?(?:recipe|way|steps))\\b)(?:open|launch|start|run|show)\\s+(?:up\\s+)?(.+?)(?:\\s+(?:app|application))?(?:\\s+please)?$");
     private static final Pattern OPEN_SUFFIX = Pattern.compile("^(?!(?:is|are|was|will|when|kab|kya)\\s)(.+?)\\s+(?:open|kholo|open karo|open cheyyi|open chey)$"); // "is the bank open" is a question
     /** Switches the always-on listening off completely ("turn off Jarvis", "disable wake word"). */
     private static final Pattern STOP = Pattern.compile("^(?:turn off|switch off|disable|shut down)\\s+(?:the\\s+)?(?:listening|jarvis|kalki|wake word|hey jarvis|always on listening)$");
@@ -126,14 +126,15 @@ public final class VoiceCommand {
     private static final Pattern THANKS = Pattern.compile("^(?:ok(?:ay)?\\s+|no\\s+)?(?:thank you|thanks|thank u|thanks a lot|thank you so much|that's all|thats all|that's it|thats it|dhanyavadalu|nothing else)(?:\\s+(?:jarvis|kalki|boss|buddy|so much|very much|a lot|for now))*$");
     private static final Pattern CANCEL = Pattern.compile("^(?:cancel|nothing|never mind|nevermind|no|stop)$");
 
-    public static VoiceCommand parse(String text) { return Reword12.fix(text, parse(text, true)); }
+    public static VoiceCommand parse(String text) { return ScrollWords.orOther(text, HimWords.fix(text, read(text))); }
+    static VoiceCommand read(String text) { return Reword12.fix(text, parse(text, true)); } // without {@link HimWords}, which calls this
 
     /** The sentence as a command for right now: "after 10 minutes" is not looked for (used inside {@link ScheduledMessages}). */
     static VoiceCommand parseNow(String text) { return parse(text, false); }
 
     private static VoiceCommand parse(String text, boolean later) { VoiceCommand listed = NameList.command(text, later); if (listed != null) return listed; if (HindiScript.has(text)) return HindiScript.ownWords(text, parse(HindiScript.latin(text), later)); if (TeluguScript.has(text)) return TeluguScript.ownWords(text, parse(TeluguScript.latin(text), later)); try { return NameList.orSentence(text, Reword11.fix(text, Reword10.fix(text, Reword9.fix(text, Reword8.fix(text, Reword7.fix(text, Reword6.fix(text, Reword5.fix(text, Reword4.fix(text, Reword3.fix(text, Understand.fix(text, parseGuarded(text, later)))))))))))); } catch (NumberFormatException | ArithmeticException e) { ErrorLog.ignored("VoiceCommand.parse: number too long", e); return new VoiceCommand(Type.UNKNOWN, text == null ? "" : text.trim()); } } private static VoiceCommand parseGuarded(String text, boolean later) {
         // Punctuation goes, except a dot inside a number ("99.50 rupees", "6.30").
-        String t = HeardCleanup.tidy(text); if (CareLine.parse(t) != null) return new VoiceCommand(Type.INFO, "moto14:care", ""); // first: "i want to die" must never become "die" or "kill" = close an app
+        String t = HeardCleanup.tidy(text); if (CareLine.parse(t) != null) return new VoiceCommand(Type.INFO, "moto14:care", ""); String[] about = AboutJarvis.parse(t); if (about != null) return new VoiceCommand(Type.INFO, about[1], about[2]); // first: "i want to die" must never become "die" or "kill" = close an app
         if (isEndSession(t)) return new VoiceCommand(Type.END_SESSION, "");
         if (isTurnOff(t)) return new VoiceCommand(Type.STOP_LISTENING, "");
         t = VoicePatterns.WAKE_START.matcher(t).replaceFirst("");
@@ -144,9 +145,13 @@ public final class VoiceCommand {
         // "louder please", "what's the time right now", "call nanna for me": the ending adds nothing.
         // A message's own last words stay: "reply saying thanks", "tell ravi thank you".
         t = VoicePatterns.withoutEmptyEnding(t, THANKS);
+        VoiceCommand first = ClearHistory.command(t); // "clear my history" is no job for the AI
+        if (first == null) first = ScrollWords.command(t); // "scroll on youtube" is no search for "scroll"
+        if (first == null) first = ChatWords.command(t); if (first == null) first = OpenWords.command(t); // "open Ravi's chat in WhatsApp" is no app, "go to google.com" no search
+        if (first == null) first = PlayWords.command(t); // "open YouTube and play believer" is more than a search
+        if (first != null) return first;
         // Routines are read with their commas: "lights out, turn off the torch, mute and lock the phone".
-        String withCommas = VoicePatterns.WAKE_START_COMMA.matcher(VoicePatterns.plainWithCommas(text))
-                .replaceFirst("");
+        String withCommas = VoicePatterns.WAKE_START_COMMA.matcher(VoicePatterns.plainWithCommas(text)).replaceFirst("");
         withCommas = VoicePatterns.stripRepeated(withCommas, POLITE_START_COMMA);
         VoiceCommand routine = routineDefinition(Hindi14.routineWords(withCommas));
         if (routine != null) return routine;
@@ -243,7 +248,7 @@ public final class VoiceCommand {
         String[] rest = STEP_SPLIT.split(next.trim());
         if (rest.length > 2) return null;
         List<String> out = new ArrayList<>();
-        out.add("search " + query.trim() + (app.isEmpty() ? "" : " on " + app));
+        out.add("search " + (app.isEmpty() ? query.trim() : query.trim().replaceFirst("\\s+(?:on|in)\\s+" + Pattern.quote(app) + "$", "") + " on " + app)); // never "believer on youtube on youtube"
         for (String r : rest) {
             VoiceCommand c = parse(r);
             if (r.isBlank() || !usableStep(c) || c.type == Type.OPEN_APP || c.type == Type.SEARCH) return null;
@@ -674,7 +679,7 @@ public final class VoiceCommand {
             + "|^do i have (?:a|any)\\s+notes?\\s+(?:about|on|for)\\s+(.+)$|^(?:search|look in|check)\\s+(?:my\\s+)?notes\\s+(?:for\\s+)?(.+)$");
     static final Pattern READ_NOTES = Pattern.compile("^(?:read|show|tell me|what are)\\s+(?:me\\s+)?(?:my\\s+|the\\s+)?notes?$|^my notes$");
     static final Pattern CLEAR_NOTES = Pattern.compile("^(?:delete|clear|remove|erase)\\s+(?:all\\s+)?(?:my\\s+|the\\s+)?notes?$");
-    static final Pattern NAVIGATE = Pattern.compile("^(?:navigate|navigation|directions|direction|take me|drive|route|show me the way)\\s+(?:me\\s+)?(?:to\\s+|for\\s+)?(.+)$|^how (?:do i|to|can i) (?:go|get|reach) (?:to\\s+)?(.+)$");
+    static final Pattern NAVIGATE = Pattern.compile("^(?:navigate|navigation|directions|direction|take me|drive|route|show me the way)\\s+(?:me\\s+)?(?:to\\s+|for\\s+)?(.+)$|^how (?:do i|to|can i) (?:(?:go|reach) (?:to\\s+)?|get (?:to\\s+|(?=(?:home|there|back)\\b)))(?!(?:live|viral|sleep|vegan|abroad|pro)\\b)(.+)$");
     static final Pattern WEATHER = Pattern.compile("^(?:what(?:'s|s| is)?\\s+|how(?:'s|s| is)?\\s+)?(?:the\\s+|today's\\s+)?weather(?:\\s+(?:like|today|now|outside|report|forecast))*(?:\\s+(?:in|at|for)\\s+(?!the (?:morning|afternoon|evening|night)$)(.+?))?(?:\\s+today)?(?:\\s+(?:in the|this|at) (?:morning|afternoon|evening|night))?$|^(?:will it|is it going to)\\s+rain(?:\\s+today)?(?:\\s+in\\s+(?!the (?:morning|afternoon|evening|night)$)(.+?))?(?:\\s+(?:in the|this|at) (?:morning|afternoon|evening|night))?$");
     static final Pattern FEELS = Pattern.compile("^(?:is it|will it be|how)\\s+(?:very\\s+|too\\s+|really\\s+)?(?:hot|cold|warm|humid|sunny|cloudy|windy|raining|rainy)(?:\\s+is it)?(?:\\s+(?:outside|out|today|now|right now|tomorrow|there))*$|^(?:what(?:'s|s| is)\\s+)?(?:the\\s+)?(?:temperature|temp)(?:\\s+(?:outside|today|now|right now))*$");
     static final Pattern PHOTO = Pattern.compile("^(?:take|click|capture|shoot)\\s+(?:a\\s+|my\\s+)?(photo|picture|pic|selfie|snap|snapshot)$");
@@ -812,17 +817,13 @@ public final class VoiceCommand {
         }
     }
 
-    private static final Pattern WANTS_PLAY = Pattern.compile("^(?:(?:hey|hi|ok|okay)\\s+)?(?:(?:jarvis|kalki)\\s*,?\\s+)?(?:please\\s+|can you\\s+|could you\\s+|just\\s+)*"
-            + "(?:play|put on|listen to|start playing|watch)\\b.*"
-            + "|.*\\b(?:song|songs|paata|paatalu|patalu|video)\\s+(?:pettu|play cheyyi|vinipinchu|chupinchu)$");
-
     /**
      * Did the user ask to play (not just find) it? "play believer", "put on some Arijit Singh songs", "watch Leo trailer
-     * on YouTube", "believer song pettu". Then Jarvis starts the first result instead of only showing the results.
+     * on YouTube", "believer song pettu", "open YouTube and play believer", "youtube pe believer chalao". Then Jarvis starts
+     * the first result instead of only showing the results. The words are in {@link PlayWords}.
      */
     static boolean wantsPlay(String heard) {
-        String t = heard == null ? "" : VoicePatterns.plain(heard);
-        return WANTS_PLAY.matcher(t).matches();
+        return PlayWords.wanted(heard);
     }
 
     static VoiceCommand search(String app, String query) {
@@ -891,7 +892,6 @@ public final class VoiceCommand {
 
     private static final Pattern HHMM = Pattern.compile("([01]?\\d|2[0-3]):([0-5]\\d)");
     static final Pattern SETTING_PAGES = Pattern.compile("wifi|bluetooth|mobile data|data|hotspot|location|gps|display|brightness|sound|battery|apps|storage|security|date and time|airplane mode|flight mode");
-
 
     /** The brain's chosen action as a checked command, or null (see {@link BrainCommands#fromBrain}). */
     public static VoiceCommand fromBrain(String action, String target, String message) { return BrainCommands.fromBrain(action, target, message); }

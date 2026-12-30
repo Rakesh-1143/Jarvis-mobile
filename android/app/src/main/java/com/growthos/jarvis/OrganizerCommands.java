@@ -169,9 +169,10 @@ final class OrganizerCommands {
                 return;
             }
             case RECALL: {
-                if (c.target.matches("(?:name|full name)")) { s.remember(heard, "said user's name"); s.say("You're " + WakeWordService.prefs(s).getString(WakeWordService.KEY_NAME, "Boss") + ", Boss.", s::endInteraction); return; }
+                if (c.target.matches("(?:name|full name)")) { String name = WakeWordService.prefs(s).getString(WakeWordService.KEY_NAME, ""); s.remember(heard, "said user's name"); s.say(name.isEmpty() || name.equals("Boss") ? "I call you Boss. For another name, say: call me, and the name." : "You're " + name + ", Boss.", s::endInteraction); return; }
                 String fact = Memory.recall(Memory.all(s), c.target);
                 if (fact != null) { s.remember(heard, "recalled a fact"); s.say("Boss, you told me: " + Memory.toYou(fact) + ".", s::endInteraction); return; }
+                if (!fromBrain && Knowledge.known(s, heard, guesses, apps)) return; // "where is the taj mahal" is no question about the owner's things
                 // Not something I was told: Gemini may still know (it also sees the saved facts).
                 if (!fromBrain && GeminiClient.hasKey(s) && GeminiClient.online(s)) { s.commands.brain(heard, guesses, apps); return; }
                 s.remember(heard, "nothing remembered about " + c.target);

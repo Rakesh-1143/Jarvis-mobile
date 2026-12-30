@@ -16,22 +16,25 @@ import java.util.*;
 public final class MainActivity extends Activity {
     private static final int AUDIO_REQUEST=41, WAKE_REQUEST=42, FILE_REQUEST=43, SPEECH_REQUEST=44, CONTACTS_REQUEST=45, WAKE_NOTIFY_REQUEST=46;
     private WebView webView; private PermissionRequest pendingPermissionRequest; private FilePicker filePicker;
-    private String pendingShareJson; private String pendingWhatsApp; private String pendingCall; private SpeechBridge speech; private String pendingSpeechLang;
-    @Override protected void onCreate(Bundle state){ super.onCreate(state); getWindow().setStatusBarColor(0xff02070d); getWindow().setNavigationBarColor(0xff02070d);
-        filePicker=new FilePicker(this,FILE_REQUEST); root=new android.widget.FrameLayout(this); offlineView=OfflineView.build(this,this::retryLoad,this::openTalk); offlineView.setVisibility(android.view.View.GONE); root.addView(offlineView); setContentView(root);
-        speech=new SpeechBridge(this,json->dispatch("jarvis-native-speech",json));
+    private String pendingShareJson; private String pendingWhatsApp; private String pendingCall; private SpeechBridge speech; private PageVoice voice; private String pendingSpeechLang;
+    @Override protected void onCreate(Bundle state){ super.onCreate(state); ClearHistory.page=this::syncAiKey; AgentTyped.page=say->{if(onAppPage)dispatch("jarvis-native-job",say);};
+        filePicker=new FilePicker(this,FILE_REQUEST); root=new android.widget.FrameLayout(this); offlineView=OfflineView.build(this,this::retryLoad,this::openTalk); offlineView.setVisibility(android.view.View.GONE); opening=OfflineView.opening(this); root.addView(opening); root.addView(offlineView); setContentView(root);
+        speech=new SpeechBridge(this,json->dispatch("jarvis-native-speech",json)); voice=new PageVoice(this,json->{if(onAppPage)dispatch("jarvis-native-voice",json);});
         String url=BuildConfig.JARVIS_START_URL; if(!url.startsWith("https://")){Toast.makeText(this,"KALKI URL must use HTTPS",Toast.LENGTH_LONG).show();return;} openWeb(url); handleIntent(getIntent()); watchNetwork(); }
     private android.widget.FrameLayout root;
+    /** The K of the logo, over the page until it has something to show. */
+    private android.view.View opening;
     /** Makes the page's WebView (under the offline screen) and loads url: at start, and again after Android closed the page's process. */
-    private void openWeb(String url){ mainFrameFailed=false; webView=new WebView(this); root.addView(webView,0); WebSettings s=webView.getSettings(); s.setCacheMode(cacheModeNow()); s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setMediaPlaybackRequiresUserGesture(true); s.setAllowFileAccess(false); s.setAllowContentAccess(true); s.setAllowFileAccessFromFileURLs(false); s.setAllowUniversalAccessFromFileURLs(false); s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW); s.setSafeBrowsingEnabled(true);
+    private void openWeb(String url){ mainFrameFailed=false; webView=new WebView(this); webView.setBackgroundColor(android.graphics.Color.BLACK); opening.setVisibility(android.view.View.VISIBLE); root.addView(webView,0); WebSettings s=webView.getSettings(); s.setCacheMode(cacheModeNow()); s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setMediaPlaybackRequiresUserGesture(true); s.setAllowFileAccess(false); s.setAllowContentAccess(true); s.setAllowFileAccessFromFileURLs(false); s.setAllowUniversalAccessFromFileURLs(false); s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW); s.setSafeBrowsingEnabled(true);
         // Off screen, Android may close the page's process (often 100 MB or more) when other apps need the memory.
         webView.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT,true);
         webView.addJavascriptInterface(new NativeBridge(),"JarvisNative");
         webView.addJavascriptInterface(new AutomationBridge(this,()->onAppPage),"JarvisAutomation"); webView.setWebViewClient(new WebViewClient(){
             @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){return r.isForMainFrame()&&openExternalIfNeeded(r.getUrl());}
             @Override public boolean shouldOverrideUrlLoading(WebView v,String u){return openExternalIfNeeded(Uri.parse(u));}
-            @Override public void onPageStarted(WebView v,String u,android.graphics.Bitmap f){pageReady=false;mainFrameFailed=false;onAppPage=u!=null&&isAppPage(Uri.parse(u));super.onPageStarted(v,u,f);}
-            @Override public void onPageFinished(WebView v,String u){onAppPage=!mainFrameFailed&&u!=null&&isAppPage(Uri.parse(u));super.onPageFinished(v,u);if(mainFrameFailed)return;offlineView.setVisibility(android.view.View.GONE);v.getSettings().setCacheMode(cacheModeNow());pageReady=true;dispatchPendingShare();syncAiKey();}
+            @Override public void onPageStarted(WebView v,String u,android.graphics.Bitmap f){pageReady=false;mainFrameFailed=false;voice.able(false);onAppPage=u!=null&&isAppPage(Uri.parse(u));super.onPageStarted(v,u,f);}
+            @Override public void onPageCommitVisible(WebView v,String u){opening.setVisibility(android.view.View.GONE);}
+            @Override public void onPageFinished(WebView v,String u){opening.setVisibility(android.view.View.GONE);onAppPage=!mainFrameFailed&&u!=null&&isAppPage(Uri.parse(u));super.onPageFinished(v,u);if(mainFrameFailed)return;offlineView.setVisibility(android.view.View.GONE);v.getSettings().setCacheMode(cacheModeNow());pageReady=true;dispatchPendingShare();syncAiKey();if(onScreen)voice.shown();}
             // The page itself could not load (offline, no cache yet): the native fallback, never the browser's error page.
             // The error page is not the app page, so the bridges ignore it.
             @Override public void onReceivedError(WebView v,WebResourceRequest r,WebResourceError e){if(r==null||!r.isForMainFrame())return;mainFrameFailed=true;onAppPage=false;pageReady=false;
@@ -116,9 +119,11 @@ public final class MainActivity extends Activity {
     /**
      * Keeps the phone's AI key (used by voice commands) in step with the key saved on KALKI's own page: a new key typed on
      * the page is copied to the phone, a key removed on the page is removed from the phone, and a key removed in Jarvis
-     * setup is removed from the page too. The key stays on this phone.
+     * setup is removed from the page too. The key stays on this phone. The page's chat is cleared here after a spoken
+     * "clear history" ({@link ClearHistory}).
      */
     private void syncAiKey(){if(webView==null||!pageReady)return;String u=webView.getUrl();if(u==null||!isAppPage(Uri.parse(u)))return;
+        if(ClearHistory.pageWaits(this))webView.evaluateJavascript(ClearHistory.ON_PAGE,v->ClearHistory.pageCleared(this)); // "clear history" was said to Jarvis
         if(GeminiClient.removedInSetup(this)){webView.evaluateJavascript(PageKeys.CLEAR,v->PageKeys.cleared(this));return;}
         webView.evaluateJavascript(PageKeys.READ,v->PageKeys.fromPage(this,v));}
     @Override protected void onPause(){syncAiKey();super.onPause();}
@@ -132,13 +137,13 @@ public final class MainActivity extends Activity {
     private void dispatch(String event,String value){final WebView w=webView;if(w==null)return;w.post(()->w.evaluateJavascript("window.dispatchEvent(new CustomEvent("+JSONObject.quote(event)+",{detail:"+JSONObject.quote(value)+"}));",null));}
     @Override protected void onStart(){onScreen=true;reopenPage();super.onStart();syncAiKey();warmCaches();
         // Back on screen: let the page's timers and animations run again (paused in onStop).
-        if(webView!=null){webView.onResume();webView.resumeTimers();webView.getSettings().setCacheMode(cacheModeNow());}
+        if(webView!=null){webView.onResume();webView.resumeTimers();webView.getSettings().setCacheMode(cacheModeNow());}voice.shown();
         // If "Hey Jarvis" was switched on but the listener died (app update, app disabled/re-enabled,
         // KALKI no longer the default assistant), opening the app brings it back. The app is in the
         // foreground here, so Android allows starting the microphone service.
         if(WakeWordService.isEnabled(this)&&!WakeWordService.running)WakeWordService.start(this,null);}
     @Override protected void onStop(){
-        onScreen=false;
+        onScreen=false;voice.hidden();
         // Off screen: stop the page's JavaScript timers and animations so they use no CPU or battery in the background.
         // "Hey Jarvis" keeps working: it runs in WakeWordService, not in the page.
         if(webView!=null){webView.onPause();webView.pauseTimers();}super.onStop();}
@@ -175,6 +180,11 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public void stopListening(){if(!onAppPage)return;runOnUiThread(()->{if(speech!=null)speech.stop();});}
         @JavascriptInterface public void speak(String text,String lang){if(!onAppPage)return;runOnUiThread(()->{if(speech!=null)speech.speak(text,lang);});}
         @JavascriptInterface public void stopSpeaking(){if(!onAppPage)return;runOnUiThread(()->{if(speech!=null)speech.stopSpeaking();});}
+        /** The page's microphone as a real-time conversation. False when it can't be one (no Gemini key or internet, switched off, no microphone yet): the page then listens and answers in turns. */
+        @JavascriptInterface public boolean startTalk(){if(!onAppPage||!PageVoice.canTalk(MainActivity.this))return false;runOnUiThread(()->{if(speech!=null)speech.stopSpeaking();voice.start();});return true;}
+        /** The page shows the spoken conversation itself (frontend/live-voice.js). */
+        @JavascriptInterface public void showsVoice(){if(!onAppPage)return;runOnUiThread(()->voice.able(true));}
+        @JavascriptInterface public void stopTalk(){if(!onAppPage)return;runOnUiThread(()->voice.stop());}
         @JavascriptInterface public void disableWakeWord(){if(!onAppPage)return;runOnUiThread(MainActivity.this::stopWakeService);}
         @JavascriptInterface public void openAssistantSetup(){if(!onAppPage)return;runOnUiThread(()->safeStart(()->startActivity(new Intent(MainActivity.this,AssistantSetupActivity.class))));}
         /** Opens a WhatsApp chat with the message typed. The user still taps Send. */
@@ -190,6 +200,10 @@ public final class MainActivity extends Activity {
             // "call amma" before Contacts is allowed: ask for it, then run the same text again (see onRequestPermissionsResult).
             if(TypedCommands.wantsContacts(r)){final String t=text;runOnUiThread(()->{boolean asking=pendingCall!=null||pendingWhatsApp!=null;pendingCall=t;if(!asking)requestPermissions(new String[]{Manifest.permission.READ_CONTACTS},CONTACTS_REQUEST);});}
             return r;}
+        /** The AIs whose keys are saved in Jarvis setup ("Gemini, Groq"), or "": the page's chat then asks the app (see PageChat). Names only, never a key. */
+        @JavascriptInterface public String aiNames(){return onAppPage?PageChat.ais(MainActivity.this):"";}
+        /** A question of the page's chat for those AIs. The answer comes back in jarvis-native-ai events. */
+        @JavascriptInterface public void askAi(String id,String json){if(!onAppPage)return;final Context app=getApplicationContext();new Thread(()->PageChat.ask(app,id,json,r->{if(onAppPage)dispatch("jarvis-native-ai",r);}),"kalki-page-chat").start();}
         /** Typed chat: the phone's own answer for world time, unit conversions and dates, or "" to let the chat carry on. */
         @JavascriptInterface public String offlineAnswer(String text){if(!onAppPage)return "";try{String a=TypedAnswers.answer(text,System.currentTimeMillis(),java.time.ZoneId.systemDefault());return a==null?"":a;}catch(RuntimeException e){return "";}}
     }
@@ -230,9 +244,9 @@ public final class MainActivity extends Activity {
         if(!same.isEmpty()){boolean alike=AppMatcher.notNamed(q,same);StringBuilder b=new StringBuilder(alike?"Couldn't find \"":"More than one contact is called \"").append(q).append(alike?"\". Did you mean ":"\": ");for(int i=0;i<same.size();i++)b.append(i==0?"":alike&&i==same.size()-1?" or ":", ").append(same.get(i).label);return new ContactPick(null,b.append(alike?"?":".").toString());}
         AppMatcher.App p=AppMatcher.matchName(q,people);return new ContactPick(p==null?null:p.packageName,null);
     }
-    @Override public void onRequestPermissionsResult(int c,String[] p,int[] r){super.onRequestPermissionsResult(c,p,r);if(c==CONTACTS_REQUEST){String j=pendingWhatsApp,call=pendingCall;pendingWhatsApp=null;pendingCall=null;if(j!=null)openWhatsAppForCandidates(j);if(call!=null)finishPendingCall(call);return;}if(c==SPEECH_REQUEST){String l=pendingSpeechLang;pendingSpeechLang=null;if(hasRecordAudioPermission())speech.start(l);else dispatch("jarvis-native-speech","{\"type\":\"error\",\"error\":\"not-allowed\"}");return;}if(c==AUDIO_REQUEST&&pendingPermissionRequest!=null){if(hasRecordAudioPermission()&&isTrustedOrigin(pendingPermissionRequest.getOrigin()))pendingPermissionRequest.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});else pendingPermissionRequest.deny();pendingPermissionRequest=null;}else if(c==WAKE_REQUEST){if(hasRecordAudioPermission()){startWakeService();wakeStateToPage("");askWakeNotifications();}else{Toast.makeText(this,"\u201cHey Jarvis\u201d needs the microphone. It stays off.",Toast.LENGTH_LONG).show();wakeStateToPage("mic-denied");}}
+    @Override public void onRequestPermissionsResult(int c,String[] p,int[] r){super.onRequestPermissionsResult(c,p,r);if(filePicker!=null)filePicker.onAnswer(c);if(c==CONTACTS_REQUEST){String j=pendingWhatsApp,call=pendingCall;pendingWhatsApp=null;pendingCall=null;if(j!=null)openWhatsAppForCandidates(j);if(call!=null)finishPendingCall(call);return;}if(c==SPEECH_REQUEST){String l=pendingSpeechLang;pendingSpeechLang=null;if(hasRecordAudioPermission())speech.start(l);else dispatch("jarvis-native-speech","{\"type\":\"error\",\"error\":\"not-allowed\"}");return;}if(c==AUDIO_REQUEST&&pendingPermissionRequest!=null){if(hasRecordAudioPermission()&&isTrustedOrigin(pendingPermissionRequest.getOrigin()))pendingPermissionRequest.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});else pendingPermissionRequest.deny();pendingPermissionRequest=null;}else if(c==WAKE_REQUEST){if(hasRecordAudioPermission()){startWakeService();wakeStateToPage("");askWakeNotifications();}else{Toast.makeText(this,"\u201cHey Jarvis\u201d needs the microphone. It stays off.",Toast.LENGTH_LONG).show();wakeStateToPage("mic-denied");}}
         else if(c==WAKE_NOTIFY_REQUEST&&!hasNotificationPermission()&&WakeWordService.isEnabled(this)){Toast.makeText(this,"\u201cHey Jarvis\u201d is on. Without notifications you won't see its status; turn it off in Jarvis setup or Settings.",Toast.LENGTH_LONG).show();wakeStateToPage("no-notifications");}}
     @Override public void onBackPressed(){if(webView!=null&&webView.canGoBack())webView.goBack();else super.onBackPressed();}
-    @Override protected void onDestroy(){/* Jarvis keeps listening after the app closes; turn it off in Jarvis setup or the notification. */if(netWatch!=null){try{((android.net.ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE)).unregisterNetworkCallback(netWatch);}catch(RuntimeException e){ErrorLog.ignored("MainActivity.onDestroy",e);}netWatch=null;}if(speech!=null)speech.destroy();if(filePicker!=null)filePicker.cancel();if(webView!=null){webView.removeJavascriptInterface("JarvisNative");webView.removeJavascriptInterface("JarvisAutomation");webView.destroy();}super.onDestroy();}
+    @Override protected void onDestroy(){ClearHistory.page=null;AgentTyped.page=null;/* Jarvis keeps listening after the app closes; turn it off in Jarvis setup or the notification. */if(netWatch!=null){try{((android.net.ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE)).unregisterNetworkCallback(netWatch);}catch(RuntimeException e){ErrorLog.ignored("MainActivity.onDestroy",e);}netWatch=null;}if(speech!=null)speech.destroy();if(filePicker!=null)filePicker.cancel();if(webView!=null){webView.removeJavascriptInterface("JarvisNative");webView.removeJavascriptInterface("JarvisAutomation");webView.destroy();}super.onDestroy();}
 }
 

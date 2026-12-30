@@ -29,6 +29,10 @@ final class GuideMode {
             + "(?:\\s+(?:to|how to|through|for|on how to))?\\s+(.{3,120})$"
             + "|^(?:mujhe\\s+)?(.{3,120}?)\\s+(?:kaise karte hain|kaise karu|kaise karun|kaise kare)\\s+(?:sikhao|dikhao|batao)$");
 
+    /** "Show me how to cook rice", "teach me Spanish": nothing to point at on the phone. */
+    private static final Pattern OFF_PHONE = Pattern.compile("\\b(?:cook|bake|boil|fry|roast|grill|steam|knit|sew|draw|paint|dance|swim|drive|sing|meditate|exercise|lose weight|gain weight|sleep better|tie an?|play (?:chess|cricket|football|guitar|piano|cards|carrom|badminton|tennis)"
+            + "|(?:make|prepare) (?:an? |some |the |good )?(?:tea|coffee|rice|biryani|dosa|idli|chapati|roti|curry|dal|sambar|cake|omelette|omelet|pasta|pizza|noodles|maggi|paneer|chicken|egg|eggs|juice|lassi|soup|salad|bread|paper))\\b"
+            + "|\\bteach me (?:about |some |a little |basic )?(?:english|hindi|telugu|tamil|spanish|french|german|japanese|korean|chinese|arabic|urdu|sanskrit|maths?|mathematics|physics|chemistry|biology|science|history|geography|economics|grammar|coding|programming|python|java|yoga|algebra|\\w+ology)\\b");
     private static final Pattern LONG_NUMBER = Pattern.compile("\\d[\\d -]{3,}\\d");
 
     /** "show me how to turn on dark mode", "guide me to the wifi settings": the goal to guide, or null. */
@@ -36,7 +40,7 @@ final class GuideMode {
         Matcher m = GUIDE.matcher(AgentRules.clean(heard));
         if (!m.matches()) return null;
         String g = (m.group(1) != null ? m.group(1) : m.group(2)).trim();
-        return g.matches("(?:it|this|that|me|here)") ? null : g;
+        return g.matches("(?:it|this|that|me|here)") || OFF_PHONE.matcher(heard.toLowerCase(Locale.ROOT)).find() ? null : g;
     }
 
     /** The steps the owner does themselves in guide mode; ask, show, wait, done and fail run as usual. */

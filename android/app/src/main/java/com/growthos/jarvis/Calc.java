@@ -7,7 +7,7 @@ import java.util.regex.Pattern;
 
 /**
  * Offline calculator for spoken maths: "25 times 4", "15 percent of 2000", "square root of 144",
- * "100 divided by 7", "5 squared", "(2 + 3) x 4". Pure Java, unit-tested. Returns null if the words
+ * "100 divided by 7", "5 squared", "the cube root of 27", "average of 10, 20 and 30", "(2 + 3) x 4". Pure Java, unit-tested. Returns null if the words
  * are not plain maths, so normal commands and questions are never taken as sums.
  */
 final class Calc {
@@ -37,6 +37,9 @@ final class Calc {
         if (spoken == null) return null;
         String t = " " + spoken.toLowerCase(Locale.ROOT).replace(",", "").replace("×", "*").replace("÷", "/").replace("−", "-") + " ";
         t = SPACES.matcher(t).replaceAll(" ");
+        if (!HAS_DIGIT.matcher(t).matches()) return null;
+        for (int i = 0; i < SAID.length; i++) t = SAID[i].matcher(t).replaceAll(IN_WORDS[i][1]);
+        t = total(t);
         String[][] words = {
                 {" square root of ", " r "}, {" root of ", " r "}, {" squared ", " ^2 "}, {" cubed ", " ^3 "},
                 {" to the power of ", " ^ "}, {" to the power ", " ^ "}, {" power ", " ^ "},
@@ -47,13 +50,32 @@ final class Calc {
                 {" point ", " . "}, {" open bracket ", " ( "}, {" close bracket ", " ) "}};
         for (String[] w : words) t = t.replace(w[0], w[1]);
         t = SPACED_POINT.matcher(t).replaceAll("$1.$2").trim();
-        if (!ONLY_MATHS.matcher(t).matches() || !HAS_DIGIT.matcher(t).matches()) return null;
+        if (!ONLY_MATHS.matcher(t).matches()) return null;
         // Must contain an operator: a lone number is not a sum.
         if (!HAS_OPERATOR.matcher(t).matches()) return null;
         return SPACES.matcher(t).replaceAll("");
     }
 
-    // Compiled once: toExpression() runs for every utterance that might be a sum.
+    private static final String N = "(\\d+(?:\\.\\d+)?)";
+    /** "The square root of 144", "the cube of 5", "half of 350", "25 square", "50 is what percent of 200". */
+    private static final String[][] IN_WORDS = {
+            {"^ (?:the )?(?:(?:value|answer|result) of )?", " "}, {" cube root of " + N + " ", " $1 ^ (1 / 3) "}, {" square of " + N + " ", " $1 ^2 "}, {" cube of " + N + " ", " $1 ^3 "},
+            {" " + N + " (?:ka )?square $", " $1 ^2 "}, {" " + N + " (?:ka )?cube $", " $1 ^3 "}, {" half of ", " 1 / 2 * "}, {" (?:a |one )?(?:quarter|fourth) of ", " 1 / 4 * "}, {" (?:a |one )?third of ", " 1 / 3 * "},
+            {" (?:double|twice)(?: of)? " + N + " ", " 2 * $1 "}, {" difference (?:between|of) " + N + " and " + N + " ", " $1 - $2 "}, {" product of " + N + " and " + N + " ", " $1 * $2 "},
+            {" what percent(?:age)? of " + N + " is " + N + " ", " $2 / $1 * 100 "}, {" " + N + " is what percent(?:age)? of " + N + " ", " $1 / $2 * 100 "}};
+    private static final Pattern[] SAID = new Pattern[IN_WORDS.length];
+    static { for (int i = 0; i < SAID.length; i++) SAID[i] = Pattern.compile(IN_WORDS[i][0]); }
+    private static final Pattern TOTAL = Pattern.compile(" (sum|total|average|mean|addition) of ((?:" + N + " (?:and )?){2,20})$");
+
+    /** "The sum of 45 and 55", "average of 10, 20 and 30". */
+    private static String total(String t) {
+        java.util.regex.Matcher m = TOTAL.matcher(t);
+        if (!m.find()) return t;
+        String[] n = m.group(2).replace("and ", "").trim().split(" ");
+        return t.substring(0, m.start()) + " (" + String.join(" + ", n) + ")" + (m.group(1).matches("average|mean") ? " / " + n.length : "") + " ";
+    }
+
+    // All compiled once: toExpression() runs for every utterance that might be a sum.
     private static final Pattern SPACES = Pattern.compile("\\s+");
     private static final Pattern SPACED_POINT = Pattern.compile("(\\d) \\. (\\d)");
     private static final Pattern ONLY_MATHS = Pattern.compile("[0-9.+\\-*/^()r% of\\s]+");

@@ -8,7 +8,7 @@ import java.util.regex.Pattern;
  * "off cheyyi" after the torch or wifi, "aur badhao" after the volume, "close" after opening an app, "cancel" after a
  * timer, "stop" after a song, "adi teesey" after an alarm, "send the same to priya" and "priya ko bhi bhejo" after a
  * message, "what about london" after a time, "and tomorrow" after the weather, "times 2" after a sum, "also eggs"
- * after a shopping list. Everything it returns runs as if said in full, so messages and deletions still ask first.
+ * after a shopping list, "more" and "back up" after a scroll. Everything it returns runs as if said in full, so messages and deletions still ask first.
  * Pure Java; {@link Conversation} calls it before the other follow-ups.
  */
 final class AfterThat {
@@ -26,6 +26,7 @@ final class AfterThat {
     private static final Pattern TAKE_BACK = Pattern.compile("^(?:cancel|delete|remove)\\s+(?:it|that|this|(?:that|this|the)\\s+(?:alarm|timer|reminder))$"
             + "|^(?:adi|daanni|danni|woh|wo|usko|use)\\s+(?:teesey|teeseyi|theesey|hatao|hata do|cancel " + DO + ")$");
     private static final Pattern STOP = Pattern.compile("^(?:stop|stop it|cancel|ruko|roko|rok do|aapu|aapey|band " + DO + ")$");
+    private static final Pattern PLAY = Pattern.compile("^(?:play|start)(?:\\s+(?:it|that|this|the\\s+(?:song|video)))?$|^(?:play\\s+" + DO + "|chalao|chala do|lagao|laga do|pettu|pettandi)$");
     private static final Pattern SAME_TO = Pattern.compile("^(?:(?:and\\s+)?send\\s+(?:the\\s+)?same(?:\\s+(?:thing|message))?|(?:and\\s+)?also)\\s+to\\s+(.+?)(?:\\s+(?:too|also|as well))?$"
             + "|^(.+?)\\s+(?:ko\\s+bhi|ki\\s+kuda|ku\\s+kuda)\\s+(?:same\\s+)?(?:message\\s+)?(?:bhejo|bhej do|pampu|pampinchu|pettu|send " + DO + ")$");
     private static final Pattern PLACE = Pattern.compile("^(?:and\\s+|aur\\s+)?(?:what about|how about|and|aur|in)\\s+(?:in\\s+)?([a-z ]+?)(?:\\s+(?:mein|lo))?$");
@@ -59,6 +60,7 @@ final class AfterThat {
                 if (!alone || !more && !LESS.matcher(t).matches()) return null;
                 return new VoiceCommand(last.type == VoiceCommand.Type.BRIGHTNESS || last.type == VoiceCommand.Type.SCREEN_TIMEOUT ? last.type : VoiceCommand.Type.VOLUME, more ? "up" : "down");
             }
+            case SCROLL: return alone || now.type == VoiceCommand.Type.SCROLL || now.type == VoiceCommand.Type.AGAIN ? ScrollWords.after(t, last) : null;
             case OPEN_APP:
                 return now.type != VoiceCommand.Type.CANCEL && CLOSE.matcher(t).matches() ? new VoiceCommand(VoiceCommand.Type.CLOSE_APP, last.target) : null;
             case ALARM:
@@ -68,7 +70,9 @@ final class AfterThat {
             case MEDIA:
                 return alone && !"pause".equals(last.target) && STOP.matcher(t).matches() ? new VoiceCommand(VoiceCommand.Type.MEDIA, "pause") : null;
             case SEARCH:
-                return alone && heard != null && VoiceCommand.wantsPlay(heard) && STOP.matcher(t).matches() ? new VoiceCommand(VoiceCommand.Type.MEDIA, "pause") : null;
+                // "search believer on youtube", then "play it": the first of the results on the screen, not the song that was paused.
+                if ("youtube".equals(last.target) && !VoiceCommand.wantsPlay(heard) && PLAY.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.PLAY_ITEM, "1", "video");
+                return alone && VoiceCommand.wantsPlay(heard) && STOP.matcher(t).matches() ? new VoiceCommand(VoiceCommand.Type.MEDIA, "pause") : null;
             case WORLD_TIME: return alone && (m = PLACE.matcher(t)).matches() && !TALK.matcher(m.group(1)).matches() ? only(VoiceCommand.Type.WORLD_TIME, "what time is it in " + m.group(1)) : null;
             case WEATHER:
                 if (!alone) return null;

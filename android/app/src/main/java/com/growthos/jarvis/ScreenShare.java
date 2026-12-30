@@ -16,6 +16,18 @@ import java.io.OutputStream;
 final class ScreenShare {
     private ScreenShare() { }
 
+    /** When Jarvis last took a photo (time since the phone started), 0 for never. */
+    static volatile long photoAt;
+    private static final long JUST_NOW = 3 * 60_000L;
+
+    /**
+     * "Take a photo and send it to Ravi": the photo is meant, not a picture of the camera on the screen. Android gives
+     * Jarvis no way to a photo another app took, so the chat is opened and the owner picks it.
+     */
+    static boolean photoMeant(String heard, long now) {
+        return photoAt > 0 && now - photoAt < JUST_NOW && heard != null && !heard.toLowerCase(java.util.Locale.ROOT).matches(".*\\bscreen ?(?:shot)?\\b.*");
+    }
+
     /** Saves the picture and returns its address, or null. */
     static Uri save(Context c, byte[] jpeg) {
         if (jpeg == null || Build.VERSION.SDK_INT < 29) return null;

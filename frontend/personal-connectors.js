@@ -59,20 +59,20 @@
     if (!grid) return;
     const box = document.createElement("section");
     box.className = "connectors-intro";
-    box.innerHTML = '<p class="eyebrow">PERSONAL KEY</p>'
+    box.innerHTML = '<h3>Personal key</h3>'
         + '<p>Telegram and Notion need your personal key. Paste the same value you set as <b>JARVIS_PERSONAL_KEY</b> on Render. It is saved only on this phone.</p>'
-        + '<input id="kalki-personal-key" type="password" autocomplete="off" placeholder="Paste personal key" style="width:100%;padding:10px;margin:8px 0;border-radius:8px;border:1px solid #444;background:#11141b;color:#f1f3f7">'
+        + '<input id="kalki-personal-key" type="password" autocomplete="off" placeholder="Paste personal key">'
         + '<button type="button" id="kalki-personal-key-save" class="verify">Save key</button> <span id="kalki-personal-key-status"></span>';
     grid.parentNode.insertBefore(box, grid);
     const input = box.querySelector("#kalki-personal-key");
     const status = box.querySelector("#kalki-personal-key-status");
-    status.textContent = getKey() ? "Key saved ✓" : "No key yet";
+    status.textContent = getKey() ? "Key saved" : "No key yet";
     // The key is saved, then checked with the server the same way commands send it (X-Jarvis-Key).
     async function checkKey(v) {
         try {
             const r = await (window.KalkiBackend ? window.KalkiBackend.fetch : fetch)(STATUS_URL, { cache: "no-store", headers: { "X-Jarvis-Key": v } });
             if (r.status === 401 || r.status === 403) return "That key was rejected. Check it matches JARVIS_PERSONAL_KEY on Render.";
-            return r.ok ? "Key saved ✓" : "Saved, but couldn't check it now.";
+            return r.ok ? "Key saved" : "Saved, but couldn't check it now.";
         } catch (error) {
             console.warn("Personal key check failed:", error && error.message);
             return "Saved, but couldn't check it now.";

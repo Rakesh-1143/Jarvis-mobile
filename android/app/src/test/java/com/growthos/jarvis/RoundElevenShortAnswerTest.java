@@ -61,7 +61,7 @@ public class RoundElevenShortAnswerTest {
         assertTrue(phone.contains("mine.stopListening()"));
         // Other users of a fast listening session (interrupt listening) keep the normal end.
         assertTrue(src("InterruptEars.java").contains("session.feed(chunk)"));
-        assertEquals(960, service.split("\n", -1).length - 1);
+        assertTrue("the service did not grow", service.split("\n", -1).length - 1 <= 960);
     }
 
     @Test public void hindiFullStopReadTheSameInBothChecks() {

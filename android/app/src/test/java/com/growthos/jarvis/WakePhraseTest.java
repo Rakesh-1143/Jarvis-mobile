@@ -61,6 +61,14 @@ public class WakePhraseTest {
         assertEquals("open maps", WakePhrase.command("Kalki open maps"));
     }
 
+    /** "How do I turn on Hey Jarvis" asks about the name: it isn't cut at it. */
+    @Test public void aQuestionAboutTheWakePhraseIsKeptWhole() {
+        assertEquals("how do I turn on hey Jarvis", WakePhrase.command("how do I turn on hey Jarvis"));
+        assertEquals("how do I turn on hey Jarvis", WakePhrase.command("hey Jarvis how do I turn on hey Jarvis"));
+        assertEquals("do I have to say hey Jarvis every time", WakePhrase.command("do I have to say hey Jarvis every time"));
+        assertEquals("open camera", WakePhrase.command("how do I look hey Jarvis open camera"));
+    }
+
     @Test public void aDictatedMessageMayContainTheName() {
         assertEquals("send a message to mom saying hi Jarvis says hi",
                 WakePhrase.command("hey Jarvis send a message to mom saying hi Jarvis says hi"));

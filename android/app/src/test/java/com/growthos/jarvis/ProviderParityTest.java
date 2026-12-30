@@ -73,6 +73,7 @@ public class ProviderParityTest {
 
         assertEquals("low", OpenAiClient.fromGemini(agentStep(), opts(AiProvider.GROQ, "openai/gpt-oss-120b")).getString("reasoning_effort"));
         assertFalse(OpenAiClient.fromGemini(agentStep(), opts(AiProvider.GROQ, "llama-3.3-70b-versatile")).has("reasoning_effort"));
+        assertEquals("Qwen would write its thinking into the answer", "none", OpenAiClient.fromGemini(agentStep(), opts(AiProvider.GROQ, "qwen/qwen3.8-27b")).getString("reasoning_effort"));
         assertFalse(OpenAiClient.fromGemini(agentStep(), opts(AiProvider.MISTRAL, "mistral-small-latest")).has("reasoning_effort"));
     }
 
@@ -163,8 +164,33 @@ public class ProviderParityTest {
     }
 
     @Test public void theFallbackModelIsTheServicesDefault() {
-        assertArrayEquals(new String[]{"llama-3.1-8b-instant", "openai/gpt-oss-120b"}, OpenAiClient.models(AiProvider.GROQ, "llama-3.1-8b-instant"));
+        // Each Groq model has its own free limit, so there the others follow too.
+        assertArrayEquals(new String[]{"llama-3.1-8b-instant", "openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"}, OpenAiClient.models(AiProvider.GROQ, "llama-3.1-8b-instant"));
+        assertArrayEquals(new String[]{"openai/gpt-oss-20b", "openai/gpt-oss-120b", "qwen/qwen3.8-27b"}, OpenAiClient.models(AiProvider.GROQ, "openai/gpt-oss-20b"));
         assertArrayEquals(new String[]{"deepseek-v4-pro", "deepseek-flash"}, OpenAiClient.models(AiProvider.DEEPSEEK, "deepseek-v4-pro"));
+    }
+
+    /** Groq's models for words can't see: a picture goes to the one that can, and words stay with the picked model. */
+    @Test public void aPictureGoesToTheGroqModelThatSees() throws Exception {
+        AiProvider.Choice groq = new AiProvider.Choice(AiProvider.GROQ, "openai/gpt-oss-120b", "");
+        assertFalse("the screen agent's steps stay with the picked model", AiRoute.seesImages(groq));
+        assertTrue(AiRoute.looks(groq));
+        assertFalse("a service without such a model", AiRoute.looks(new AiProvider.Choice(AiProvider.GROK, "grok-code-fast-1", "")));
+        JSONObject words = new JSONObject().put("contents", new JSONArray().put(GeminiClient.turn("user", "What is this?")));
+        assertEquals("openai/gpt-oss-120b", OpenAiClient.asked(groq, words)[0]);
+        JSONObject picture = new JSONObject().put("contents", new JSONArray().put(GeminiClient.withImage("What is this?", new byte[]{1, 2, 3})));
+        assertArrayEquals(new String[]{"qwen/qwen3.8-27b"}, OpenAiClient.asked(groq, picture));
+        JSONObject sent = OpenAiClient.fromGemini(picture, opts(AiProvider.GROQ, "qwen/qwen3.8-27b"));
+        assertEquals("data:image/jpeg;base64,AQID", sent.getJSONArray("messages").getJSONObject(0).getJSONArray("content").getJSONObject(1).getJSONObject("image_url").getString("url"));
+        assertEquals("another service keeps its models", "gpt-6-luna", OpenAiClient.asked(new AiProvider.Choice(AiProvider.OPENAI, "gpt-6-luna", ""), picture)[0]);
+        assertEquals("a request without messages", 3, OpenAiClient.asked(groq, new JSONObject()).length);
+    }
+
+    /** A model Groq has switched off is skipped like one that doesn't exist. */
+    @Test public void aSwitchedOffModelIsGone() {
+        assertEquals(GeminiClient.Problem.NO_MODEL, OpenAiClient.problemFor(400, "{\"error\":{\"message\":\"The model `llama-3.3-70b-versatile` has been decommissioned and is no longer supported.\",\"code\":\"model_decommissioned\"}}"));
+        assertTrue(AiProvider.seesImages(AiProvider.GROQ, "qwen/qwen3.8-27b"));
+        assertFalse(AiProvider.seesImages(AiProvider.GROQ, "openai/gpt-oss-120b"));
     }
 
     @Test public void modelsNamesMatchTheServicesLists() {

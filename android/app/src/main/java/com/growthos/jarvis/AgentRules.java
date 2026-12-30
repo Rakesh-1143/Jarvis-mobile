@@ -123,14 +123,12 @@ public final class AgentRules {
 
     // ---------- gestures ----------
 
-    private static final Pattern SWIPE = Pattern.compile("^(?:swipe|scroll|slide|move)\\s+(?:to\\s+(?:the\\s+)?)?(left|right)(?:\\s+(?:side|please))?$|^(?:next|previous)\\s+(?:photo|picture|image|page|tab|story)$");
+    private static final Pattern NEXT_PAGE = Pattern.compile("^(?:next|previous)\\s+(?:photo|picture|image|page|tab|story)$");
 
-    /** "swipe left" -> "left", "next photo" -> "left", "previous photo" -> "right". Null otherwise. */
+    /** The way the finger goes: "swipe left" -> "left", "scroll right" and "next photo" -> "left", "previous photo" -> "right". Null otherwise. */
     public static String swipe(String t) {
-        String c = clean(t);
-        Matcher m = SWIPE.matcher(c);
-        if (!m.matches()) return null;
-        if (m.group(1) != null) return m.group(1);
+        String c = clean(t), side = ScrollWords.sideways(c);
+        if (side != null || !NEXT_PAGE.matcher(c).matches()) return side;
         return c.startsWith("next") ? "left" : "right";
     }
 

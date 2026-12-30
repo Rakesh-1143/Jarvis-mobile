@@ -13,6 +13,42 @@ Calls, messages, sends and taps on Book/Pay/Delete always ask "yes?" first. Say 
 - [ ] "Open settigns" -> opens Settings despite the typo.
 - [ ] "Turn on wifi and after that lock the phone" -> two steps, in order.
 
+## Real time (needs a Gemini key and internet)
+- [ ] Without a Gemini key: Jarvis setup -> "Add a free Gemini key" -> "Get a free key" opens Google's page. Copy the key there, come back, Paste, Save -> the yellow lines under Real-time voice turn grey, and the AI used before still answers.
+- [ ] Jarvis setup -> under Real-time voice the switch "Live listening (online)" is on.
+- [ ] "Turn on the torch" -> the torch is on about a second after your last word.
+- [ ] "టార్చ్ ఆన్ చెయ్యి", "टॉर्च बंद करो" -> the same, said in Telugu and Hindi.
+- [ ] Say a long message with a short pause in the middle -> Jarvis waits for the rest.
+- [ ] While you talk, your words show at the bottom of the screen; then "Thinking…", then what Jarvis says.
+- [ ] The same in WhatsApp: the words don't cover the message box, and taps still work.
+- [ ] "Start live mode" -> "Just talk to me"; ask "What time is it?" without "Hey Jarvis" -> a spoken answer in about a second.
+- [ ] While Jarvis answers in live mode, talk over it -> it stops and answers the new question. The same with the volume at full.
+- [ ] Let Jarvis give a long answer in live mode and stay quiet -> it speaks to the end and never stops itself.
+- [ ] In live mode: "turn on the torch", then "message amma I'm late" -> the torch is on; Jarvis asks before it sends. Say "no".
+- [ ] "Stop live mode" -> "Live mode off, Boss."
+- [ ] Open Jarvis, tap the mic and just talk -> your words and the answers appear in the chat while they are spoken. Tap ⏹ -> it stops.
+- [ ] With Jarvis open, say "Hey Jarvis, what time is it" -> the question and the answer appear in the chat.
+- [ ] Airplane mode on, then a command -> Jarvis still answers, with the phone's own ears.
+- [ ] "Translate live between Telugu and Hindi" -> the translator opens; say a Telugu sentence -> Hindi words and a Hindi voice before you have finished. Then a Hindi sentence -> the same in Telugu. "Stop translating" -> it closes.
+- [ ] "Open your eyes" -> the first time it asks for the camera (allow it), then the camera picture. Point it at something and ask "What is this?" -> a spoken answer in about 2 seconds. "Close your eyes" -> the camera is off.
+- [ ] Open a WhatsApp chat, tap the message box, "start typing", then talk -> your words appear in the box while you speak. "New line", "delete that" and "undo" are done, not typed.
+- [ ] While it types: "send it" -> it reads the message and asks. Say "no" -> nothing is sent, the text stays. "Stop typing" (or a tap on the TYPING button) ends it.
+- [ ] "Start typing" with the cursor in a password box -> it refuses.
+
+## What Jarvis knows
+- [ ] Airplane mode on, then "How tall is Mount Everest", "Who wrote Ramayana", "Opposite of brave", "How to make biryani", "India capital enti" -> an answer at once each time, without internet and without a key.
+- [ ] "When is the next holiday", "When is the next full moon" -> the day and how far away it is, also in airplane mode.
+- [ ] "What is the square root of 144", "Is 97 a prime number", "LCM of 12 and 18", "Are banks open tomorrow", "Holidays in January" -> an answer at once, also in airplane mode.
+- [ ] "How to get a driving licence", "Who invented the battery", "How to get a job in Google" -> an answer. Before, they opened the map, said how full the battery is, and searched Google.
+- [ ] "Jio customer care number" (or Airtel, Vi, BSNL) -> the company's own number, also in airplane mode.
+- [ ] With internet and any AI key (Groq's free key too): "Who won the match yesterday", "Latest news about ISRO" -> an answer from today's news, not from last year.
+- [ ] Then ask on: "And where was it played?" -> Jarvis knows what you are still talking about.
+- [ ] "What is the price of gold today" -> a price from today's news; when Jarvis can't find one, it says so and opens Google.
+- [ ] "How do I change your voice", "Do you listen all the time", "How do I add an AI key" -> what to do in Jarvis, in one or two sentences.
+- [ ] Use a free key until its limit is reached, then ask "Who is Virat Kohli" -> still an answer (own facts, news or Wikipedia), and now and then "By the way" with the problem.
+- [ ] "Who is the wife of the president" -> never an answer about somebody else.
+- [ ] Only a Groq key saved: "Open your eyes", point the camera at something, "What is this?" -> a spoken answer. Then a photo in the page's chat -> the same.
+
 ## Voice: Hinglish and Hindi
 - [ ] "Yaar call rahul" -> calls Rahul (filler dropped), asks first.
 - [ ] "Wifi ko band kar do" -> Wi-Fi off.
@@ -45,7 +81,7 @@ Calls, messages, sends and taps on Book/Pay/Delete always ask "yes?" first. Say 
 - [ ] Pick Grok, paste an xai- key -> "Who wrote Romeo and Juliet?" gets an answer.
 - [ ] Pick ChatGPT (gpt-6-luna) -> an answer and an agent job both work, no settings error.
 - [ ] Pick OpenRouter with the recommended (free) model, paste a key that has no credit -> an answer, and "What's on my screen" works too.
-- [ ] Pick Groq with llama-3.3-70b (text-only) -> "What's on my screen" answers from text, no screenshot.
+- [ ] Pick Groq -> "What's on my screen" answers from a picture of the screen (Groq's qwen model looks at it; other questions go to gpt-oss).
 - [ ] Paste a wrong key -> Jarvis says the key was refused, names the service.
 - [ ] Save a working Gemini key and a wrong OpenRouter key (saved last, so it is the one in use), then ask something -> Jarvis answers with the Gemini key and says once that the OpenRouter key was refused. The next answers come without a wait.
 - [ ] Paste a Gemini key and an OpenRouter key on KALKI's Settings page, one after the other -> "Test keys" checks both, and Jarvis setup lists both under "Saved keys".
@@ -74,3 +110,14 @@ Calls, messages, sends and taps on Book/Pay/Delete always ask "yes?" first. Say 
 - [ ] Telugu: "wifi off cheyyi" or "వైఫై ఆపు" -> wifi turns off.
 - [ ] "Open youtube.com" -> opens the site; "open hdfcbank.com" -> refused.
 - [ ] During a phone call, tap Talk to Jarvis -> a message says the microphone is busy.
+
+## New look (Dec 29)
+- [ ] The app icon is the silver and red K on black. Opening KALKI shows the K, then the page, without a white flash.
+- [ ] The small K stands in the status bar while Jarvis listens.
+- [ ] Jarvis setup -> a switch turns with a tap and with a push of its knob. "Jarvis control" opens Android's page, and the switch is right when you come back.
+- [ ] Jarvis setup -> Train my voice -> Start: the wave turns red and moves with your voice, and a blade lights up for each phrase.
+- [ ] "What time is it?" in any app -> the words at the bottom have a red blade while the microphone is open, yellow while Jarvis thinks, white while he speaks.
+- [ ] During a screen job: the red "Stop KALKI" button, and a red line around the button Jarvis is about to tap.
+- [ ] "Show numbers" -> white numbers on black, easy to read on a light and on a dark page.
+- [ ] Long-press the app icon -> four shortcuts, each with its own picture.
+- [ ] With the phone's text size on large: no words are cut off in Jarvis setup, the translator and the eyes.

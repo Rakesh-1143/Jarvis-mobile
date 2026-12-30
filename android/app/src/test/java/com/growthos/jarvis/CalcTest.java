@@ -22,6 +22,27 @@ public class CalcTest {
         assertEquals("1500", f("1,000 + 500"));
     }
 
+    /** Sums said in words, the way they stand in a school book. */
+    @Test
+    public void sumsInWords() {
+        assertEquals("12", f("the square root of 144"));
+        assertEquals("3", f("cube root of 27"));
+        assertEquals("4", f("the cube root of 64"));
+        assertEquals("125", f("the cube of 5"));
+        assertEquals("144", f("square of 12"));
+        assertEquals("625", f("25 square"));
+        assertEquals("175", f("half of 350"));
+        assertEquals("25", f("a quarter of 100"));
+        assertEquals("90", f("double of 45"));
+        assertEquals("100", f("the sum of 45 and 55"));
+        assertEquals("20", f("average of 10, 20 and 30"));
+        assertEquals("48", f("the product of 6 and 8"));
+        assertEquals("45", f("the difference between 90 and 45"));
+        assertEquals("25", f("what percent of 200 is 50"));
+        assertEquals("25", f("50 is what percent of 200"));
+        assertEquals("Boss, that's 12.", Calc.answer("the square root of 144"));
+    }
+
     @Test
     public void notMaths() {
         assertNull(f("the weather"));
@@ -31,6 +52,10 @@ public class CalcTest {
         assertNull(f("10 divided by 0"));
         assertNull(f("call 9876543210"));
         assertNull(f("for"));
+        assertNull(f("half of the class"));
+        assertNull(f("25 square feet"));
+        assertNull(f("times square"));
+        assertNull(f("average of the class"));
     }
 
     @Test

@@ -19,7 +19,7 @@ final class ServiceNotice {
         PendingIntent open = PendingIntent.getActivity(s, 0, new Intent(s, AssistantSetupActivity.class), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         PendingIntent stop = PendingIntent.getService(s, 1, new Intent(s, WakeWordService.class).setAction(WakeWordService.ACTION_STOP), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         PendingIntent toggle = PendingIntent.getService(s, 2, new Intent(s, WakeWordService.class).setAction(paused ? WakeWordService.ACTION_RESUME : WakeWordService.ACTION_PAUSE), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        return new Notification.Builder(s, WakeWordService.CHANNEL).setSmallIcon(R.drawable.kalki_logo)
+        return new Notification.Builder(s, WakeWordService.CHANNEL).setSmallIcon(R.drawable.ic_jarvis).setColor(Look.EMBER_DEEP)
                 .setContentTitle(paused ? "Jarvis is paused" : "Jarvis is on")
                 .setContentText(text)
                 .setSubText(aiLabel())

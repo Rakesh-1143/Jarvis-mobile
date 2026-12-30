@@ -105,6 +105,7 @@ final class HeardCleanup {
         if (!t.contains(" saying ")) t = MESSAGE_SPLIT.matcher(t).replaceFirst("$1message $2 saying $3");
         java.util.regex.Matcher call = MAKE_CALL.matcher(t);
         if (call.matches() && !WHEN_WORDS.matcher(call.group(2)).find() && !MESSAGE_JOB.matcher(call.group(1)).find()) t = call.group(1) + "call " + call.group(2);
+        t = PartHour.fix(t); // "tomorrow morning 5", "today evening at 6"
         if (CLOCK_JOB.matcher(t).find() && !MESSAGE_JOB.matcher(t).find()) { // a message's own words stay as said
             t = TWELVE_TONIGHT.matcher(t).replaceAll("12$1 am"); // "12:30 tonight" is just after midnight
             t = NOON.matcher(MIDNIGHT.matcher(t).replaceAll("12 am")).replaceAll("12 pm");

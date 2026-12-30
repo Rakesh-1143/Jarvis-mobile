@@ -98,9 +98,9 @@ final class DailyBriefing {
             PendingIntent open = PendingIntent.getActivity(c, NOTIFICATION_ID, new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP),
                     PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
             // On the lock screen only "briefing ready" shows; the details need an unlock.
-            Notification hidden = new Notification.Builder(c, CHANNEL).setSmallIcon(R.drawable.kalki_logo)
+            Notification hidden = new Notification.Builder(c, CHANNEL).setSmallIcon(R.drawable.ic_jarvis).setColor(Look.EMBER_DEEP)
                     .setContentTitle("Your KALKI briefing is ready").setContentText("Unlock to read it.").build();
-            Notification n = new Notification.Builder(c, CHANNEL).setSmallIcon(R.drawable.kalki_logo)
+            Notification n = new Notification.Builder(c, CHANNEL).setSmallIcon(R.drawable.ic_jarvis).setColor(Look.EMBER_DEEP)
                     .setContentTitle("Your KALKI briefing").setContentText(text).setStyle(new Notification.BigTextStyle().bigText(text))
                     .setVisibility(Notification.VISIBILITY_PRIVATE).setPublicVersion(hidden)
                     .setCategory(Notification.CATEGORY_REMINDER).setContentIntent(open).setAutoCancel(true).build();

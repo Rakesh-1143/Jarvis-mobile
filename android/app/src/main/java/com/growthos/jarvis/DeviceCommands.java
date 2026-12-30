@@ -28,6 +28,9 @@ final class DeviceCommands {
 
     private DeviceCommands() { }
 
+    /** A question about batteries, not about this phone's level: "who invented the battery", "how to save battery", "car battery price". */
+    private static final Pattern ABOUT_BATTERIES = Pattern.compile("^(?:who|why|when (?:was|were)|how (?:to|does|do|are|can|should)|which|explain|define|tell me about|what (?:is|are) (?:an? |the (?:use|meaning|difference|best|price|cost|full form|life|lifespan)\\b|(?:\\w+ )?batter(?:y|ies)$))\\b.*|^(?!.*\\b(?:my|phone|left|level|percentage)\\b).*\\b(?:car|bike|inverter|laptop|lithium|solar|ups|scooter|electric|truck|cell|tv remote)\\b.*\\bbatter(?:y|ies)\\b.*|\\bbattery (?:price|cost|shop|acid|backup power)\\b");
+
     /** "set an alarm in 1 hour", "wake me up in 30 minutes", "alarm for 20 minutes from now". */
     static final Pattern ALARM_IN = Pattern.compile("^(?:set\\s+(?:an?\\s+|the\\s+|my\\s+)?alarm|wake me(?:\\s+up)?|alarm)\\s+(?:for\\s+)?(?:in\\s+|after\\s+)?(?:about\\s+)?(\\d{1,4}|a|an|one)\\s*(minutes?|mins?|hours?|hrs?)(?:\\s+from(?:\\s+now)?)?$"); // "now" is already cut from the end
     /** "weather tomorrow", "what's the weather like tomorrow in delhi", "tomorrow's forecast", "will it rain tomorrow". */
@@ -293,7 +296,7 @@ final class DeviceCommands {
         }
         m = VoiceCommand.SETTINGS.matcher(t);
         if (m.matches()) return new VoiceCommand(VoiceCommand.Type.SETTINGS, (m.group(1) != null ? m.group(1) : m.group(2)).replace("wi-fi", "wifi").replace("wi fi", "wifi"));
-        if (VoiceCommand.BATTERY.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.BATTERY, "");
+        if (VoiceCommand.BATTERY.matcher(t).matches() && !ABOUT_BATTERIES.matcher(t).find()) return new VoiceCommand(VoiceCommand.Type.BATTERY, "");
         m = VoiceCommand.ASK_APP.matcher(t);
         if (m.matches()) return new VoiceCommand(VoiceCommand.Type.ASK_APP, m.group(1).equals("cloud") ? "claude" : m.group(1), m.group(2).trim());
         if (VoiceCommand.HOME.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.HOME, "");

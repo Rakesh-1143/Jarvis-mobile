@@ -5,7 +5,6 @@ import android.net.ConnectivityManager;
 import android.net.NetworkCapabilities;
 import android.view.Gravity;
 import android.view.View;
-import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -17,34 +16,35 @@ final class OfflineView {
     private OfflineView() {}
 
     static View build(Context c, Runnable retry, Runnable talk) {
-        LinearLayout box = new LinearLayout(c);
-        box.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout box = Look.column(c);
         box.setGravity(Gravity.CENTER);
-        int pad = (int) (24 * c.getResources().getDisplayMetrics().density);
+        int pad = Look.dp(c, 24);
         box.setPadding(pad, pad, pad, pad);
-        box.setBackgroundColor(0xFF0B1020);
-        TextView title = new TextView(c);
-        title.setText("KALKI can't reach the internet");
-        title.setTextColor(0xFFFFFFFF);
-        title.setTextSize(20);
+        box.setBackgroundColor(android.graphics.Color.BLACK);
+        android.widget.ImageView logo = new android.widget.ImageView(c);
+        logo.setImageResource(R.drawable.kalki);
+        box.addView(logo, new LinearLayout.LayoutParams(Look.dp(c, 92), Look.dp(c, 72)));
+        TextView title = Look.heading(c, "KALKI can't reach the internet", 24);
         title.setGravity(Gravity.CENTER);
-        TextView body = new TextView(c);
-        body.setText(message());
-        body.setTextColor(0xFFB8C0D8);
-        body.setTextSize(15);
+        title.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_BALANCED);
+        box.addView(title, Look.wide(Look.dp(c, 28)));
+        TextView body = Look.text(c, message(), 15, Look.MUTED);
         body.setGravity(Gravity.CENTER);
         body.setPadding(0, pad / 2, 0, pad);
-        Button again = new Button(c);
-        again.setText("Retry");
-        again.setOnClickListener(v -> retry.run());
-        Button speak = new Button(c);
-        speak.setText("Talk to KALKI");
-        speak.setOnClickListener(v -> talk.run());
-        box.addView(title);
         box.addView(body);
-        box.addView(again);
-        box.addView(speak);
+        box.addView(Look.main(Look.button(c, "Retry", v -> retry.run())), Look.wide(0));
+        box.addView(Look.button(c, "Talk to KALKI", v -> talk.run()), Look.wide(0));
         return box;
+    }
+
+    /** While the page is on its way: the K where Android's own opening picture had it, as large. */
+    static View opening(Context c) {
+        android.widget.FrameLayout f = new android.widget.FrameLayout(c);
+        f.setBackgroundColor(android.graphics.Color.BLACK);
+        android.widget.ImageView logo = new android.widget.ImageView(c);
+        logo.setImageResource(R.drawable.kalki);
+        f.addView(logo, new android.widget.FrameLayout.LayoutParams(Look.dp(c, 139), Look.dp(c, 109), Gravity.CENTER));
+        return f;
     }
 
     /** What the screen says; kept apart so it can be tested without views. */

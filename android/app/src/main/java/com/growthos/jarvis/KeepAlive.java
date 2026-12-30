@@ -120,7 +120,7 @@ public final class KeepAlive extends BroadcastReceiver {
                 + (!mic ? "Allow the microphone under Basics to get started in Jarvis setup to turn \"Hey Jarvis\" back on."
                 : "Tap to turn \"Hey Jarvis\" back on." + (canStartInBackground(c) ? "" : " Choose KALKI as the default assistant and it restarts by itself."));
         Notification n = new Notification.Builder(c, CHANNEL)
-                .setSmallIcon(R.drawable.kalki_logo)
+                .setSmallIcon(R.drawable.ic_jarvis).setColor(Look.EMBER_DEEP)
                 .setContentTitle("KALKI stopped listening")
                 .setContentText(text).setStyle(new Notification.BigTextStyle().bigText(text))
                 .setContentIntent(tap).setAutoCancel(true).setOnlyAlertOnce(true)

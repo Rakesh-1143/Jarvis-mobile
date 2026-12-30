@@ -67,7 +67,7 @@ public class RewordTest {
     @Test public void assistantsAreNotPeopleToMessage() {
         assertNotEquals(VoiceCommand.Type.SEND_MESSAGE, VoiceCommand.parse("ask google what is the weather").type);
         assertNotEquals(VoiceCommand.Type.SEND_MESSAGE, VoiceCommand.parse("ask perplexity who won").type);
-        assertNotEquals(VoiceCommand.Type.SEND_MESSAGE, VoiceCommand.parse("ask him where he is").type);
+        assertEquals("him is nobody's name: it stays him, for the person named last", "SEND_MESSAGE|him|where are you", p("ask him where he is"));
     }
 
     @Test public void contactSplitsDropTheAppAndMessageTo() {

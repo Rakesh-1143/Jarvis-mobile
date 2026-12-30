@@ -1,5 +1,6 @@
 package com.growthos.jarvis;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
@@ -7,12 +8,17 @@ import android.app.Instrumentation;
 import android.app.UiAutomation;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.graphics.Bitmap;
+import android.graphics.Rect;
+import android.os.Bundle;
 import android.os.SystemClock;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.Button;
+import android.widget.Switch;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -28,8 +34,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Pictures of the AI key boxes and the code screen at a normal phone size, with normal, large and the largest text, kept
- * with the run (files/look, copied out by scripts/android-phone-tests.sh). The keys are made up and nothing is sent.
+ * Pictures of Jarvis setup, the AI key boxes, the code screen and the voice screens at a normal phone size, with normal, large
+ * and the largest text, kept with the run (files/look, copied out by scripts/android-phone-tests.sh). The keys are made up,
+ * nothing is recorded and nothing is sent.
  */
 @RunWith(AndroidJUnit4.class)
 public class ScreensLookOnPhoneTest {
@@ -130,7 +137,9 @@ public class ScreensLookOnPhoneTest {
     @BeforeClass public static void phoneSize() {
         TestHooks.pictures = true;
         shell("wm size 1080x2400");
-        shell("wm density 440"); // 393 dp wide, like most phones today
+        // 393 dp wide, like most phones today. GitHub's virtual phone (320x640) allows only twice its own size, so there it
+        // becomes 233 dp, tighter than any real phone.
+        shell("wm density 440");
         shell("settings put secure show_ime_with_hard_keyboard 1");
         SystemClock.sleep(3000);
     }
@@ -155,6 +164,74 @@ public class ScreensLookOnPhoneTest {
         SystemClock.sleep(2000);
         setupBoxes();
         codeScreen();
+        for (String group : new String[]{"basics", "voice", "always"}) {
+            Activity a = setup(group);
+            shot("30-setup-" + group);
+            close(a);
+        }
+        screen("31-train-my-voice", VoiceTrainingActivity.class);
+        screen("32-voice-id", OwnerVoiceActivity.class);
+        screen("33-record-my-voice", VoiceRecordActivity.class);
+    }
+
+    private void screen(String name, Class<? extends Activity> which) throws Exception {
+        Activity a = in.startActivitySync(new Intent(ctx, which).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        shot(name);
+        close(a);
+    }
+
+    /** The switches of Jarvis setup turn with a tap, and with a push of the knob. */
+    @Test public void switchesTurnByTapAndByPush() {
+        SharedPreferences p = WakeWordService.prefs(ctx);
+        boolean was = p.getBoolean(WakeWordService.KEY_GREET, true);
+        Activity a = setup("basics");
+        try {
+            in.runOnMainSync(() -> greeting(a).performClick());
+            assertTrue("a tap turns it", soon(() -> p.getBoolean(WakeWordService.KEY_GREET, true) == !was));
+            in.waitForIdleSync();
+            push(a, was);
+            assertTrue("a push turns it back", soon(() -> p.getBoolean(WakeWordService.KEY_GREET, true) == was));
+        } finally {
+            p.edit().putBoolean(WakeWordService.KEY_GREET, was).apply();
+            close(a);
+        }
+    }
+
+    private static Switch greeting(Activity a) { return switchOf(a.getWindow().getDecorView(), "\"Hello Boss!\""); }
+
+    private static Switch switchOf(View v, String name) {
+        if (v instanceof Switch && ((Switch) v).getText().toString().startsWith(name)) return (Switch) v;
+        if (v instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) {
+            Switch s = switchOf(((ViewGroup) v).getChildAt(i), name);
+            if (s != null) return s;
+        }
+        return null;
+    }
+
+    /**
+     * A finger takes the knob to the other side and a little past it, as a real one does. One knob's width is too little: on a
+     * slow virtual phone that ends at half the way, where Android's switch goes back.
+     */
+    private static void push(Activity a, boolean on) {
+        Rect knob = new Rect();
+        in.runOnMainSync(() -> { Switch s = greeting(a); s.requestRectangleOnScreen(new Rect(0, 0, s.getWidth(), s.getHeight()), true); });
+        SystemClock.sleep(900);
+        in.runOnMainSync(() -> {
+            Switch s = greeting(a);
+            int[] at = new int[2];
+            s.getLocationOnScreen(at);
+            knob.set(s.getThumbDrawable().getBounds());
+            knob.offset(at[0], at[1]);
+        });
+        long t = SystemClock.uptimeMillis();
+        for (int i = 0; i <= 10; i++) {
+            float x = knob.centerX() + (on ? 2 : -2) * knob.width() * i / 10f;
+            MotionEvent e = MotionEvent.obtain(t, SystemClock.uptimeMillis(), i == 0 ? MotionEvent.ACTION_DOWN : i == 10 ? MotionEvent.ACTION_UP : MotionEvent.ACTION_MOVE, x, knob.centerY(), 0);
+            in.sendPointerSync(e);
+            e.recycle();
+            if (i == 5) in.runOnMainSync(((AssistantSetupActivity) a)::render); // the list may draw itself anew at any time
+            SystemClock.sleep(30);
+        }
     }
 
     private void setupBoxes() throws Exception {
@@ -184,6 +261,7 @@ public class ScreensLookOnPhoneTest {
         box("06-own-address", x -> AiSetupDialogs.askBaseUrl(x, base -> { }));
         box("07-own-address-key", x -> AiSetupDialogs.askKey(x, AiProvider.CUSTOM, "https://api.example.com/v1", () -> { }));
         key(AiProvider.CLAUDE, CLAUDE_KEY);
+        geminiBesideTheAiInUse();
         key(AiProvider.GEMINI, GEMINI_KEY);
         a = setup("ai");
         shot("08-ai-with-key");
@@ -191,6 +269,21 @@ public class ScreensLookOnPhoneTest {
         box("09-gemini-key-saved", x -> AiSetupDialogs.askKey(x, AiProvider.GEMINI, () -> { }));
         box("10-model", x -> AiSetupDialogs.chooseModel(x, AiProvider.OPENROUTER, () -> { }));
         box("11-switch", x -> AiSetupDialogs.switchSaved(x, () -> { }));
+    }
+
+    /** "Add a free Gemini key", which everything live needs: it is saved, and the AI in use goes on answering. */
+    private void geminiBesideTheAiInUse() throws Exception {
+        Activity a = setup("ai");
+        in.runOnMainSync(() -> KeyPaste.askGemini(a, () -> { }));
+        shot("12-free-gemini-key");
+        AccessibilityNodeInfo root = ua().getRootInActiveWindow(), field = root == null ? null : root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
+        Bundle typed = new Bundle();
+        typed.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, GEMINI_KEY);
+        assertTrue("the key can be put in: " + seen(), field != null && field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, typed));
+        assertTrue("Save can be tapped: " + seen(), soon(() -> tap("Save")));
+        assertTrue("the Gemini key is saved", soon(() -> GEMINI_KEY.equals(LiveEars.key(ctx))));
+        assertEquals("the AI in use stays", AiProvider.CLAUDE, AiProvider.currentProvider(ctx));
+        close(a);
     }
 
     private void codeScreen() throws Exception {
@@ -215,7 +308,7 @@ public class ScreensLookOnPhoneTest {
         shot("24-code-cut-off");
         List<String> broken = new ArrayList<>();
         in.runOnMainSync(() -> fits(CodeActivity.root(), broken));
-        assertTrue("buttons on two lines with text " + size + ": " + broken, broken.isEmpty());
+        assertTrue("buttons on two lines with text " + size + ", " + a.getResources().getConfiguration().screenWidthDp + " dp wide: " + broken, broken.isEmpty());
         close(a);
     }
 }

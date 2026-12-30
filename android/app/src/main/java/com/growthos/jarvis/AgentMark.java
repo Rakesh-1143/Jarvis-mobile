@@ -9,7 +9,7 @@ import android.view.WindowManager;
 import android.view.accessibility.AccessibilityNodeInfo;
 
 /**
- * The green outline the screen agent draws, for under a second, around the button it is about to tap (like Skyfall's tap
+ * The red outline the screen agent draws, for under a second, around the button it is about to tap (like Skyfall's tap
  * rings). Touches pass through it, and as an accessibility overlay it needs no extra permission.
  */
 final class AgentMark {
@@ -32,12 +32,9 @@ final class AgentMark {
         if (r.width() <= 0 || r.height() <= 0) return;
         main().post(() -> {
             remove();
-            float dp = s.getResources().getDisplayMetrics().density;
             View box = new View(s);
-            GradientDrawable bg = new GradientDrawable();
-            bg.setColor(0x2200C853);
-            bg.setStroke((int) (3 * dp), 0xFF00C853);
-            bg.setCornerRadius(8 * dp);
+            GradientDrawable bg = Look.round(s, 0x26ff4a32, 10);
+            bg.setStroke(Look.dp(s, 3), Look.EMBER);
             box.setBackground(bg);
             WindowManager.LayoutParams lp = ScreenAgent.overlayParams(r.width(), r.height(), WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE);
             lp.x = r.left;

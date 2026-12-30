@@ -25,6 +25,11 @@ final class SearchPlace {
     private static final Pattern PLAY = Pattern.compile("(?:please\\s+)?(?:can you\\s+)?(?:play|watch)\\b");
     private static final Pattern TAIL = Pattern.compile("\\s+(?:app|application)$");
 
+    /** Words that ask to search: "search shoes" with no app named means the app on screen. */
+    private static final Pattern LOOK = Pattern.compile("\\b(?:search\\w*|find(?:ing)?(?!\\s+out\\b)|look(?:ing)?\\s+(?:up|for|here|in)|dh(?:oo|u|o)nd\\w*|khoj\\w*|tala+sh\\w*"
+            + "|ve(?:t|th|d|dh)[aiu]k(?!a\\b)\\w*)\\b");
+    private static final Pattern ONLINE = Pattern.compile("\\b(?:google|internet|online|web|net)\\b");
+
     /** The apps installed on the phone, once known (set by {@link LauncherApps}); null in tests and before the first read. */
     static volatile List<AppMatcher.App> installed;
 
@@ -47,6 +52,17 @@ final class SearchPlace {
         }
         if (name != null) return VoiceCommand.search(name, said.substring(0, cut).trim());
         return VoiceCommand.search(play ? "youtube" : "", said.trim());
+    }
+
+    /**
+     * Is a search that names no app for the web, not for the app on screen? Yes for a question that a web page answers
+     * ("who won the match", "gold rate today": typed into WhatsApp's search it finds nothing) and for "google biryani
+     * recipe" or "find it online". "search shoes" stays in the app on screen.
+     */
+    static boolean web(String heard) {
+        if (heard == null) return false;
+        String t = Reword12.plain(heard);
+        return !LOOK.matcher(t).find() || ONLINE.matcher(t).find();
     }
 
     private static boolean known(String words) {

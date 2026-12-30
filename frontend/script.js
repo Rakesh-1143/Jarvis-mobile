@@ -96,31 +96,38 @@ document.addEventListener("DOMContentLoaded", () => {
         );
     }
 
-    function addToMemory(sender, text, type) {
+    function addToMemory(sender, text, type, from) {
         const memory = readMemory();
-        memory.push({ sender, text, type });
+        memory.push({ sender, text, type, from });
         saveMemory(memory);
     }
 
-    function showMessage(sender, text, type, save = true) {
+    /** The words of a reply, formatted (rich-text.js). writing: more of it is still coming. */
+    function writeReply(message, text, writing = false) {
+        const box = message.querySelector(".msg-text") || message.appendChild(Object.assign(document.createElement("div"), { className: "msg-text" }));
+        if (window.KalkiText) window.KalkiText.render(box, text, writing); else box.textContent = text;
+    }
+
+    function showMessage(sender, text, type, save = true, from = type === "ai" ? "app" : undefined, spoken = false) { // from: "ai", "app" or "job" (phone-honesty.js)
         if (!chatBox) return;
 
         const message = document.createElement("div");
-        message.className = type === "user" ? "msg user" : "msg";
+        message.className = type === "user" ? "msg user" : sender === "SYSTEM" ? "msg notice" : "msg";
 
         const senderElement = document.createElement("strong");
         const displaySender = sender === "J.A.R.V.I.S" ? "KALKI" : sender;
         senderElement.textContent = `${displaySender}: `;
 
         message.appendChild(senderElement);
-        message.appendChild(document.createTextNode(text));
+        if (type === "user") message.appendChild(document.createTextNode(text)); // the owner's own words stay as typed
+        else writeReply(message, text);
         const canSpeak = type === "ai" && sender !== "SYSTEM" && sender !== "YOU";
         let speakButton = null;
         if (canSpeak) {
             speakButton = document.createElement("button");
             speakButton.type = "button";
             speakButton.className = "speak-button";
-            speakButton.textContent = "🔊 Read aloud";
+            speakButton.textContent = "Read aloud";
             speakButton.setAttribute("aria-label", `Read ${displaySender}'s reply aloud`);
             speakButton.setAttribute("aria-pressed", "false");
             speakButton.addEventListener("click", () => {
@@ -132,10 +139,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
         chatBox.appendChild(message);
         document.body.classList.toggle("has-conversation", chatBox.children.length > 0);
-        chatBox.scrollTop = chatBox.scrollHeight;
-
-        if (save) addToMemory(sender, text, type);
-        if (save && canSpeak && (ttsAutoRead?.checked || voiceConversationActive)) speak(text, speakButton);
+        window.KalkiExtras?.showNewest(true);
+        if (save) addToMemory(sender, text, type, from);
+        if (spoken) { if (nativeSpeaking) markSpeaking(speakButton); } // its voice began while it was still being written
+        else if (save && canSpeak && from !== "job" && readsAloud()) speak(text, speakButton);
     }
 
     function loadSavedChat() {
@@ -157,6 +164,7 @@ document.addEventListener("DOMContentLoaded", () => {
         try { return (localStorage.getItem(API_KEY_STORAGE) || "").trim(); }
         catch (_) { return ""; }
     }
+    const hasAi = () => Boolean(getApiKey() || window.KalkiGemini?.appAis?.()); // a key saved here, or in the app's Jarvis setup
 
     function setApiKeyStatus(message, state = "") {
         if (!apiKeyStatus) return;
@@ -167,9 +175,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function refreshApiKeyStatus() {
         if (apiKeyInput) apiKeyInput.value = ""; // Never place a saved secret back into the visible field.
-        setApiKeyStatus(getApiKey()
+        const inApp = window.KalkiGemini?.appAis?.();
+        setApiKeyStatus(inApp ? `The chat uses the keys saved in Jarvis setup: ${inApp}. When one is busy, the next one answers.` : getApiKey()
             ? `${window.KalkiGemini?.aiName?.(getApiKey()) || "AI"} key saved locally · not verified yet.${window.KalkiGemini?.sparesText?.() || ""}`
-            : "No key saved on this device.", getApiKey() ? "saved" : "");
+            : "No key saved on this device.", hasAi() ? "saved" : "");
     }
 
     function saveApiKey() {
@@ -179,6 +188,7 @@ document.addEventListener("DOMContentLoaded", () => {
             apiKeyInput?.focus();
             return;
         }
+        if (window.KalkiGemini.saveSeveral?.(value, setApiKeyStatus)) { if (apiKeyInput) apiKeyInput.value = ""; return; } // all the keys pasted at once
         // Shape check only. This neither contacts the AI service nor authenticates the key.
         const plausibleGeminiKey = /^(?:AIza[A-Za-z0-9_-]{20,96}|AQ\.[A-Za-z0-9_-]{20,96})$/.test(value);
         const plausibleClaudeKey = /^sk-ant-(?!admin)[A-Za-z0-9_-]{20,200}$/.test(value);
@@ -223,27 +233,23 @@ document.addEventListener("DOMContentLoaded", () => {
             || "Answer in the language the user writes in; use Telugu/Teluglish naturally when the user does.";
         const style = (prefs.style || interaction?.guidance?.style) === "detailed" ? "Give a helpful, complete explanation." : "Keep replies short and direct, like a friend talking.";
         const extra = interaction?.guidance?.tone && (!prefs.language || prefs.language === "auto") ? ` ${interaction.guidance.tone}` : "";
-        return `You are KALKI, a warm personal assistant who speaks naturally like a helpful friend, not a robotic list generator. ${name ? `The user's name is ${name}; call them ${name} now and then.` : ""} ${language} ${style}${extra} Acknowledge statements, show empathy for emotions, ${prefs.followUps === false ? "do not ask follow-up questions unless the request cannot be answered," : "ask at most one relevant follow-up when useful,"} and offer one sensible next step. Never invent calendar, task, weather, connector, or memory facts. Never claim durable memory beyond the conversation supplied. External actions remain explicit and confirmation-gated; do not send, schedule, or act in the background.`;
+        return `You are KALKI, a warm personal assistant who speaks naturally like a helpful friend, not a robotic list generator. ${name ? `The user's name is ${name}; call them ${name} now and then.` : ""} ${language} ${style}${extra} Acknowledge statements, show empathy for emotions, ${prefs.followUps === false ? "do not ask follow-up questions unless the request cannot be answered," : "ask at most one relevant follow-up when useful,"} and offer one sensible next step. Never invent calendar, task, weather, connector, or memory facts. Never claim durable memory beyond the conversation supplied. ${window.KalkiPhone?.rules() || ""}`;
     }
 
     // Gemini reply for the chat (frontend/gemini-chat.js). onPartial gets the text so far while it streams in.
-    async function askGemini(interaction = null, onPartial = null) {
-        const contents = readMemory()
-            .filter((item) => (item.type === "user" || item.type === "ai") && item.sender !== "SYSTEM")
-            .slice(-20)
-            .map((item) => ({ role: item.type === "user" ? "user" : "model", parts: [{ text: item.text }] }));
-        // A file picked with the + button is sent with this message so Gemini can read it.
-        const file = window.kalkiPendingFile;
+    async function askGemini(interaction = null, onPartial = null, long = false) {
+        const contents = window.KalkiPhone.contents(readMemory());
+        const file = window.kalkiPendingFile; // picked with the + button: it is sent with this message
         window.kalkiPendingFile = null;
         if (file && contents.length && contents[contents.length - 1].role === "user") {
             contents[contents.length - 1].parts.push({ inlineData: { mimeType: file.mimeType, data: file.data } });
         }
-        return window.KalkiGemini.ask({ apiKey: getApiKey(), contents, system: systemPrompt(conversationPreferences(), interaction), onPartial });
+        return window.KalkiGemini.ask({ apiKey: getApiKey(), contents, system: systemPrompt(conversationPreferences(), interaction), onPartial, long });
     }
 
     function resetSpeakButton() {
         if (activeSpeakButton?.isConnected) {
-            activeSpeakButton.textContent = "🔊 Read aloud";
+            activeSpeakButton.textContent = "Read aloud";
             activeSpeakButton.setAttribute("aria-pressed", "false");
         }
         activeSpeakButton = null;
@@ -269,6 +275,12 @@ document.addEventListener("DOMContentLoaded", () => {
         if (resumeVoice && voiceConversationActive) scheduleVoiceListening(350);
     }
 
+    const readsAloud = () => Boolean(ttsAutoRead?.checked || voiceConversationActive);
+    function markSpeaking(button) {
+        activeSpeakButton = button;
+        if (button) { button.textContent = "Stop reading"; button.setAttribute("aria-pressed", "true"); }
+    }
+
     function speak(text, button = null) {
         if (hasNativeTts()) {
             stopSpeaking(false);
@@ -277,8 +289,7 @@ document.addEventListener("DOMContentLoaded", () => {
             }
             const telugu = /[\u0C00-\u0C7F]/.test(String(text));
             nativeSpeaking = true;
-            activeSpeakButton = button;
-            if (button) { button.textContent = "⏹ Stop"; button.setAttribute("aria-pressed", "true"); }
+            markSpeaking(button);
             window.JarvisNative.speak(String(text), telugu ? "te-IN" : (voiceInputLanguage?.value || "en-IN"));
             return;
         }
@@ -306,11 +317,7 @@ document.addEventListener("DOMContentLoaded", () => {
         }
         utterance.rate = 0.96;
         activeUtterance = utterance;
-        activeSpeakButton = button;
-        if (button) {
-            button.textContent = "⏹ Stop";
-            button.setAttribute("aria-pressed", "true");
-        }
+        markSpeaking(button);
         utterance.onend = () => {
             if (activeUtterance !== utterance) return;
             resetSpeakButton();
@@ -408,6 +415,7 @@ document.addEventListener("DOMContentLoaded", () => {
             }
         }
 
+        if (window.KalkiRouter.asksToClear?.(userText)) { clearChat(); finishVoiceTurn(); return; } // here, with an Undo: the AI can't clear anything
         showMessage("YOU", userText, "user");
         messageInput.value = "";
 
@@ -486,7 +494,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 // Never for Gmail/Calendar/Drive, live values that are unavailable, or a WhatsApp send the user named.
                 const onlySoundedLikeSkill = result.executed === false && Boolean(result.skill) && !result.unavailable && !result.needsPersonalKey
                     && !googleIntent && !/\bwhatsapp\b/i.test(commandText) && (result.providerConnected === false || result.skill === "search");
-                if ((result.needsAI || onlySoundedLikeSkill) && getApiKey()) askAi = true;
+                if ((result.needsAI || onlySoundedLikeSkill) && hasAi()) askAi = true;
                 else {
                 showMessage("KALKI", result.message || result.reason || "Command received.", "ai");
                 if (result.url && result.executed) openLink(result.url);
@@ -505,7 +513,7 @@ document.addEventListener("DOMContentLoaded", () => {
         }
 
         if (handleLocalCommand(userText)) { finishVoiceTurn(); return; } // WhatsApp drafts, Maps and Spotify links
-        if (!getApiKey()) {
+        if (!hasAi()) {
             showMessage("KALKI", "I need an AI key (Gemini, Claude or OpenRouter) before I can generate an AI reply. Settings is open so you can add it on this device; no request was sent.", "ai");
             openApiKeySettings();
             if (voiceConversationActive) stopVoiceConversation(true, "Voice chat paused. Add your AI key in Settings to continue.");
@@ -514,19 +522,23 @@ document.addEventListener("DOMContentLoaded", () => {
         }
         messageInput.disabled = true;
         sendButton.disabled = true;
-        sendButton.textContent = "...";
         publishKalkiAssistantState("solving");
 
-        let live = null; // The reply bubble while it streams in; replaced by the finished message.
+        let live = null, spoken = false; // The reply bubble while it streams in; replaced by the finished message.
         try {
             const interaction = analyzeInteraction(userText);
             if (interaction?.clarification?.question) { showMessage("KALKI", interaction.clarification.question, "ai"); return; }
-            const reply = await askGemini(interaction, (text) => {
+            const phoneAsk = window.KalkiPhone.asks(userText, readMemory().slice(0, -1)); // the reply is checked before it is shown: the AI can't do anything on the phone
+            const reply = await askGemini(interaction, phoneAsk ? null : (text) => {
                 if (!live && chatBox) { live = chatBox.appendChild(document.createElement("div")); live.className = "msg"; live.setAttribute("aria-busy", "true"); }
-                if (live) { live.textContent = `KALKI: ${text}`; chatBox.scrollTop = chatBox.scrollHeight; }
-            });
+                if (live) { writeReply(live, text, true); window.KalkiExtras?.showNewest(); }
+                // The app reads the start of a long answer aloud (SayClean.forScreenReply): once that is here, don't wait for the rest.
+                if (!spoken && text.length > 450 && hasNativeTts() && readsAloud()) { spoken = true; speak(text); }
+            }, window.KalkiGemini.wantsLong(userText) || conversationPreferences().style === "detailed");
             live?.remove();
-            showMessage("KALKI", reply, "ai");
+            const truth = window.KalkiPhone.honest(phoneAsk, reply);
+            showMessage("KALKI", truth ? truth.text : reply, "ai", true, truth ? "app" : "ai", spoken);
+            if (truth?.doIt) window.KalkiExtras?.addAction("Do it on my phone", () => showMessage("KALKI", window.KalkiPhone.run(window.JarvisNative, truth.doIt) || "I couldn't start that on your phone.", "ai"));
         } catch (error) {
             live?.remove();
             console.error("JARVIS AI Error:", error);
@@ -535,7 +547,6 @@ document.addEventListener("DOMContentLoaded", () => {
             publishKalkiAssistantState("idle");
             messageInput.disabled = false;
             sendButton.disabled = false;
-            sendButton.textContent = "↑";
             finishVoiceTurn();
             if (!voiceConversationActive) messageInput.focus();
         }
@@ -547,9 +558,10 @@ document.addEventListener("DOMContentLoaded", () => {
         localStorage.removeItem(MEMORY_KEY);
         if (chatBox) chatBox.replaceChildren();
         document.body.classList.remove("has-conversation");
+        window.scrollTo({ top: 0 });
         if (messageInput) messageInput.value = "";
-        // Five seconds to take it back.
-        if (saved && saved !== "[]") window.KalkiExtras?.toast("Conversation cleared.", "Undo", () => {
+        if (!saved || saved === "[]") { window.KalkiExtras?.toast("There is no chat to clear."); return; }
+        window.KalkiExtras?.toast("Conversation cleared.", "Undo", () => { // five seconds to take it back
             if (readMemory().length) return; // Something new was said since: keep it.
             try { localStorage.setItem(MEMORY_KEY, saved); } catch (_) { return; }
             if (chatBox) chatBox.replaceChildren();
@@ -557,11 +569,12 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
 
-    function setVoiceModeStatus(message, active = voiceConversationActive) {
+    // now: what the app's real-time talk is doing (live-voice.js); without it, this page's own voice chat.
+    function setVoiceModeStatus(message, active = voiceConversationActive, now = null) {
         const voiceState = {
             active: Boolean(active),
-            listening: Boolean(active && isListening && !voiceTurnPending),
-            processing: Boolean(active && voiceTurnPending),
+            listening: now === null ? Boolean(active && isListening && !voiceTurnPending) : now === "listening",
+            processing: now === null ? Boolean(active && voiceTurnPending) : now === "thinking",
             status: String(message || "")
         };
         window.kalkiVoiceState = voiceState;
@@ -571,7 +584,7 @@ document.addEventListener("DOMContentLoaded", () => {
             voiceModeStatus.classList.toggle("is-active", active);
         }
         if (micButton) {
-            micButton.textContent = active ? "⏹" : "🎙";
+            micButton.textContent = active ? "Stop" : "Talk"; // the picture on it comes from chat.css
             micButton.setAttribute("aria-label", active ? "Stop voice conversation" : "Start voice conversation");
             micButton.setAttribute("title", active ? "Stop voice conversation" : "Start voice conversation");
             micButton.setAttribute("aria-pressed", String(active));
@@ -638,37 +651,18 @@ document.addEventListener("DOMContentLoaded", () => {
         if (recognition && recognitionMayBeActive) {
             try { recognition.stop(); } catch (_) { /* Already stopped by the browser. */ }
         }
+        window.KalkiLiveVoice?.clear();
         if (!keepSpeech) stopSpeaking(false);
         setVoiceModeStatus(statusMessage, false);
     }
 
     function toggleVoice() {
         if (voiceConversationActive) stopVoiceConversation();
-        else startVoiceConversation();
-    }
-
-    // Android app: WebView has no working Web Speech API, so use the native
-    // Android recognizer through the JarvisNative bridge with the same interface.
-    function createNativeRecognition() {
-        const bridge = window.JarvisNative;
-        if (!bridge || typeof bridge.startListening !== "function") return null;
-        try { if (typeof bridge.speechAvailable === "function" && !bridge.speechAvailable()) return null; } catch (_) { return null; }
-        const rec = { lang: "en-IN", continuous: false, interimResults: false, onstart: null, onresult: null, onerror: null, onend: null,
-            start() { bridge.startListening(this.lang || "en-IN"); },
-            stop() { bridge.stopListening(); } };
-        window.addEventListener("jarvis-native-speech", (event) => {
-            let data = {};
-            try { data = JSON.parse(event.detail || "{}"); } catch (_) { return; }
-            if (data.type === "start") rec.onstart?.();
-            else if (data.type === "result") rec.onresult?.({ results: [Object.assign([{ transcript: data.text || "" }], { isFinal: true })] });
-            else if (data.type === "error") rec.onerror?.({ error: data.error || "unknown" });
-            else if (data.type === "end") rec.onend?.();
-        });
-        return rec;
+        else if (!window.KalkiLiveVoice?.toggle()) startVoiceConversation(); // the app's real-time talk, when it can
     }
 
     function setupVoice() {
-        const NativeRecognition = createNativeRecognition();
+        const NativeRecognition = window.KalkiLiveVoice?.recognition(); // the app's microphone: null in a browser
         const SpeechRecognition = NativeRecognition ? function () { return NativeRecognition; } : (window.SpeechRecognition || window.webkitSpeechRecognition);
         if (!SpeechRecognition) {
             setVoiceModeStatus("Voice chat needs a browser with speech recognition, such as Chrome or Edge.", false);
@@ -678,7 +672,7 @@ document.addEventListener("DOMContentLoaded", () => {
         recognition = new SpeechRecognition();
         recognition.lang = voiceInputLanguage?.value || "en-IN";
         recognition.continuous = false;
-        recognition.interimResults = false;
+        recognition.interimResults = true;
 
         recognition.onstart = () => {
             recognitionStarting = false;
@@ -687,15 +681,16 @@ document.addEventListener("DOMContentLoaded", () => {
                 try { recognition.stop(); } catch (_) { /* Stop a late start after the user has exited voice mode. */ }
                 return;
             }
-            setVoiceModeStatus("Listening… speak naturally. Tap ⏹ to stop.", true);
+            setVoiceModeStatus("Listening… speak naturally.", true);
         };
 
         recognition.onresult = (event) => {
-            const text = Array.from(event.results || [])
-                .filter((result) => result.isFinal)
-                .map((result) => result[0]?.transcript || "")
-                .join(" ").trim();
-            if (!text || !messageInput || !voiceConversationActive) return;
+            const results = Array.from(event.results || []);
+            const wordsOf = (some) => some.map((result) => result[0]?.transcript || "").join(" ").trim();
+            const text = wordsOf(results.filter((result) => result.isFinal));
+            if (!voiceConversationActive || !messageInput || voiceTurnPending) return;
+            if (!text) { window.KalkiLiveVoice?.words(wordsOf(results)); return; } // still talking: the words so far
+            window.KalkiLiveVoice?.clear(); // sendMessage shows them for good
             messageInput.value = text;
             voiceTurnPending = true; voiceNetErrors = 0;
             setVoiceModeStatus("Heard you. KALKI is thinking…", true);
@@ -765,7 +760,7 @@ document.addEventListener("DOMContentLoaded", () => {
             if (files) {
                 files.replaceChildren(...(Array.isArray(shared.files) ? shared.files.map((file) => {
                     const row = document.createElement("div");
-                    row.textContent = `📎 ${file.name || "Shared item"} · ${file.mimeType || type}`;
+                    row.textContent = `${file.name || "Shared item"} · ${file.mimeType || type}`;
                     return row;
                 }) : []));
             }
@@ -908,10 +903,11 @@ document.addEventListener("DOMContentLoaded", () => {
     installAndroidSharePreview();
     initializeVoiceControls();
     setupVoice();
+    window.KalkiLiveVoice?.connect({ status: setVoiceModeStatus, hush: () => stopSpeaking(false) });
     loadSavedChat();
     // Website reminders that came due while the page was closed are shown once, then removed (frontend/automation.js).
     (window.kalkiAutomation?.takeMissed?.() || []).forEach((r) => showMessage("KALKI", `⏰ Missed reminder: ${r.text} (was due ${new Date(r.at).toLocaleString([], { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })})`, "ai"));
-    window.KalkiExtras?.greet((text) => showMessage("KALKI", text, "ai", false));
+    window.KalkiExtras?.greet((text, save = false, from = "app") => showMessage("KALKI", text, "ai", save, from));
     refreshApiKeyStatus();
     checkBackendStatus();
     console.log("JARVIS AI fallback system loaded successfully.");

@@ -63,10 +63,17 @@ final class TeluguScript {
 
     /** The words in Latin letters (the same words when there is no Telugu script). */
     static String latin(String s) {
-        if (!has(s)) return s;
-        StringBuilder b = new StringBuilder();
-        for (int[] w : spans(s)) b.append(b.length() == 0 ? "" : " ").append(word(s.substring(w[0], w[1])));
-        return b.toString();
+        return has(s) ? String.join(" ", words(s, spans(s))) : s;
+    }
+
+    /** Each word of a sentence in Latin letters. */
+    private static String[] words(String s, List<int[]> at) {
+        String[] own = new String[at.size()], latin = new String[own.length];
+        for (int i = 0; i < own.length; i++) {
+            own[i] = s.substring(at.get(i)[0], at.get(i)[1]);
+            latin[i] = word(own[i]);
+        }
+        return NativeEnglish.inOrder(own, latin);
     }
 
     /**
@@ -77,9 +84,10 @@ final class TeluguScript {
         if (!has(s) || s.indexOf(',') < 0) return latin(s);
         StringBuilder b = new StringBuilder();
         List<int[]> sp = spans(s);
+        String[] latin = words(s, sp);
         for (int i = 0; i < sp.size(); i++) {
             int[] w = sp.get(i);
-            b.append(b.length() == 0 ? "" : " ").append(word(s.substring(w[0], w[1])));
+            b.append(b.length() == 0 ? "" : " ").append(latin[i]);
             int next = i + 1 < sp.size() ? sp.get(i + 1)[0] : s.length();
             if (s.substring(w[1], next).indexOf(',') >= 0 && i + 1 < sp.size()) b.append(',');
         }
@@ -123,8 +131,8 @@ final class TeluguScript {
     static String original(String said, String latinWords) {
         if (!has(said) || latinWords == null || latinWords.trim().isEmpty()) return latinWords;
         List<int[]> sp = spans(said);
-        String[] lat = new String[sp.size()];
-        for (int i = 0; i < lat.length; i++) lat[i] = word(said.substring(sp.get(i)[0], sp.get(i)[1])).toLowerCase(Locale.ROOT);
+        String[] lat = words(said, sp);
+        for (int i = 0; i < lat.length; i++) lat[i] = lat[i].toLowerCase(Locale.ROOT);
         String[] want = latinWords.trim().toLowerCase(Locale.ROOT).split("\\s+");
         for (int start = lat.length - want.length; start >= 0; start--) {
             boolean same = true;
@@ -160,7 +168,7 @@ final class TeluguScript {
             // A place keeps its own spelling ("హైదరాబాద్"): the map reads Telugu script better than a guessed Latin one.
             // A known word ("ఆఫీస్" is "office", "ఇంటికి" is "home") stays as the parser read it.
             String place = original(said, c.target);
-            for (String w : place.split("\\s+")) if (WORDS.containsKey(clean(w))) return c;
+            for (String w : place.split("\\s+")) if (known(clean(w)) != null) return c;
             return place.equals(c.target) ? c : copy(c, place, c.message);
         }
         if (c == null || !OWN_WORDS.contains(c.type) && c.type != VoiceCommand.Type.SEARCH || c.message.isEmpty()) return c;
@@ -178,11 +186,16 @@ final class TeluguScript {
         return v;
     }
 
-    /** One word: from the list, else letter by letter; a Latin word or a number stays as it is. */
+    private static String known(String w) {
+        String own = WORDS.get(w);
+        return own != null ? own : NativeEnglish.word(w);
+    }
+
+    /** One word: from the lists, else letter by letter; a Latin word or a number stays as it is. */
     static String word(String w) {
         if (!has(w)) return w;
         String n = clean(w);
-        String known = WORDS.get(n);
+        String known = known(n);
         if (known != null) return known;
         StringBuilder b = new StringBuilder();
         for (int i = 0; i < n.length(); ) {
@@ -190,7 +203,7 @@ final class TeluguScript {
             boolean letters = telLetter(n.charAt(i));
             while (j < n.length() && telLetter(n.charAt(j)) == letters) j++;
             String part = n.substring(i, j);
-            if (letters) { String k = WORDS.get(part); b.append(k != null ? k : spell(part)); } // "కాల్." is "call."
+            if (letters) { String k = known(part); b.append(k != null ? k : spell(part)); } // "కాల్." is "call."
             else for (int k = 0; k < part.length(); k++) { char ch = part.charAt(k); b.append(telDigit(ch) ? (char) ('0' + (ch - '\u0C66')) : ch); }
             i = j;
         }

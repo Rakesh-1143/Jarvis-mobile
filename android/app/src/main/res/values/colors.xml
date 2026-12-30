@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The KALKI look: black, steel, silver and the red of the logo. The same values as Look.java and the page's frontend/theme.css. -->
+    <color name="s1">#0f0f12</color>
+    <color name="s2">#18181c</color>
+    <color name="s3">#26262c</color>
+    <color name="line">#2b2b32</color>
+    <color name="line_strong">#45454f</color>
+    <color name="text">#f4f4f6</color>
+    <color name="muted">#a9a9b4</color>
+    <color name="dim">#7f7f8b</color>
+    <color name="ink">#0a0a0c</color>
+    <color name="press">#33ffffff</color>
+</resources>

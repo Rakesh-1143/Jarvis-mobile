@@ -1,6 +1,5 @@
 package com.growthos.jarvis;
 
-import android.os.Bundle;
 import android.speech.tts.TextToSpeech;
 
 /**
@@ -72,6 +71,6 @@ final class WakeNote {
         }
         if (step == Step.DROP) { android.util.Log.i("JarvisWake", "note not spoken (in a call, stopped, busy too long or no voice)"); return; }
         w.speech.ownSound(speakingMs(text)); // its words must not wake Jarvis
-        w.tts.speak(SayClean.clean(text), TextToSpeech.QUEUE_ADD, new Bundle(), "jarvis-note");
+        w.speech.speak(SayClean.clean(text), TextToSpeech.QUEUE_ADD, "jarvis-note-" + android.os.SystemClock.elapsedRealtime());
     }
 }

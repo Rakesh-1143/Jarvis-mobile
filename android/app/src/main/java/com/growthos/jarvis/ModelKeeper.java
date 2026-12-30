@@ -21,6 +21,7 @@ final class ModelKeeper {
 
     /** Loads the models that are switched on, in the background. */
     void warmUp() {
+        LiveEars.warmUp(s);
         if (low) return;
         if (s.fastOn && !FastEars.loaded()) FastEars.warmUp(s);
         if (s.owner != null && !OwnerVoice.loaded()) OwnerVoice.warmUp(s);

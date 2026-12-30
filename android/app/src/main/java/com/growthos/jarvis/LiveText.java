@@ -1,7 +1,7 @@
 package com.growthos.jarvis;
 
 /**
- * An AI answer that is still arriving (streamed from the AI, see {@link GeminiClient#askLiveStream}). One thread adds
+ * An AI answer that is still arriving (streamed from the AI, see {@link AskAi}). One thread adds
  * the words as they come; the voice takes whole sentences with {@link #next}, so Jarvis can start speaking the first
  * sentence of a long web answer while the rest is still being written. Thread-safe.
  */

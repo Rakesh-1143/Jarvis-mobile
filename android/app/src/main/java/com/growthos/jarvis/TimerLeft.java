@@ -23,7 +23,7 @@ final class TimerLeft {
 
     /**
      * Logs a command like {@link WakeWordService#remember}, then keeps the timer line the moment a timer is SET (so "time left"
-     * still knows it after the 5-line log moves on) and forgets it when the timer is stopped ("-> alarm timer").
+     * still knows it after the 50-line log moves on) and forgets it when the timer is stopped ("-> alarm timer").
      */
     static void remember(WakeWordService s, String heard, String result) {
         s.remember(heard, result);

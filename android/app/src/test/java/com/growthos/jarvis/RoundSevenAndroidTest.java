@@ -142,6 +142,6 @@ public class RoundSevenAndroidTest {
         String main = source("java/com/growthos/jarvis/MainActivity.java");
         assertTrue(main.contains("filePicker.show(cb,p)"));
         assertFalse(main.contains("p.createIntent()"));
-        assertFalse(source("AndroidManifest.xml").contains("android.permission.CAMERA"));
+        assertTrue("asked for first: Android refuses the camera app otherwise", src.contains("checkSelfPermission(Eyes.PERMISSION)"));
     }
 }

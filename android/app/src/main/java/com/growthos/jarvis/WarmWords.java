@@ -39,6 +39,11 @@ final class WarmWords {
             WakePhrase.afterSoftWake(said);
             ReplyHush.isHush(said);
             LiveMode.command(said);
+            Eyes.command(said, true, true);
+            InterpretWords.start(said, "en", "hi");
+            InterpretWords.stop(said);
+            TypingWords.starts(said);
+            TypingWords.stops(said);
             Lessons.talk(said);
             ActiveSession.worthAnswering(said, false);
             Heard.fix(said);

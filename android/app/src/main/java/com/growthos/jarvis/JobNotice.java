@@ -43,7 +43,7 @@ final class JobNotice {
             nm.createNotificationChannel(new NotificationChannel(CHANNEL, "Screen jobs", NotificationManager.IMPORTANCE_LOW));
             PendingIntent stop = PendingIntent.getBroadcast(app, 0, new Intent(ACTION_STOP).setPackage(app.getPackageName()),
                     PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-            Notification n = new Notification.Builder(app, CHANNEL).setSmallIcon(R.drawable.kalki_logo)
+            Notification n = new Notification.Builder(app, CHANNEL).setSmallIcon(R.drawable.ic_jarvis).setColor(Look.EMBER_DEEP)
                     .setContentTitle("Jarvis is working on the screen")
                     .setContentText(text(goal))
                     .setOngoing(true).setOnlyAlertOnce(true).setCategory(Notification.CATEGORY_PROGRESS)

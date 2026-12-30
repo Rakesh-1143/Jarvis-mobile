@@ -97,10 +97,10 @@ function slowFetch() {
   const index = read('frontend/index.html'), connectorsPage = read('frontend/connectors.html');
   for (const page of [index, connectorsPage]) {
     assert.ok(page.indexOf('backend-fetch.js') > 0 && page.indexOf('backend-fetch.js') < page.indexOf('personal-connectors.js'), 'loaded before its callers');
-    assert.match(page, /personal-connectors\.js\?v=tg-notion-4/);
+    assert.match(page, /personal-connectors\.js\?v=tg-notion-5/);
   }
-  assert.match(index, /script\.js\?v=byok-claude-9/); assert.match(index, /command-router\.js\?v=router-7/);
-  assert.match(connectorsPage, /connectors\.js\?v=wake-1/);
+  assert.match(index, /script\.js\?v=byok-claude-13/); assert.match(index, /command-router\.js\?v=router-9/);
+  assert.match(connectorsPage, /connectors\.js\?v=wake-2/);
 
   // 6. Maps and Spotify links without an AI key.
   const maps = (t) => R.quickLink(t)?.url;
@@ -121,7 +121,7 @@ function slowFetch() {
   assert.match(script, /link = window\.KalkiRouter\.quickLink\?\.\(text\)/, 'handleLocalCommand opens the link');
   assert.match(script, /window\.KalkiExtras\?\.addAction\(link\.label, \(\) => openLink\(link\.url\)\)/, 'and leaves a button in case a pop-up was blocked');
   assert.match(script, /if \(!hasPendingFile && !window\.KalkiRouter\.quickLink\?\.\(commandText\) && \(googleIntent/, 'links skip the server');
-  assert.ok(script.indexOf('handleLocalCommand(userText)) { finishVoiceTurn(); return; }') < script.indexOf('if (!getApiKey()) {'), 'links come before the AI-key check');
+  assert.ok(script.indexOf('handleLocalCommand(userText)) { finishVoiceTurn(); return; }') < script.indexOf('if (!hasAi()) {'), 'links come before the AI-key check');
 
   // 7. "note buy milk" is a note, not a price lookup.
   for (const t of ['note buy milk', 'note: buy milk', 'Note: buy milk', 'take a note buy milk', 'add a note buy cheap rice', 'notes: compare prices', 'Kalki, note down buy milk']) {

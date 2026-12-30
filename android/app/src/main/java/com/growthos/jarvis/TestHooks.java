@@ -12,6 +12,8 @@ import java.util.function.Supplier;
 final class TestHooks {
     static volatile Consumer<String> said;
     static volatile Supplier<List<String>> answer;
+    /** How long the owner takes to say it. */
+    static volatile long answerMs = 300;
     /**
      * The screen agent's AI, replaced by a scripted one in phone tests (CI has no AI key): given the step's rules and
      * words (the job, the steps so far and the screen), it returns the reply JSON. Null in the app: AgentCall asks the
@@ -37,7 +39,7 @@ final class TestHooks {
         if (words == null) return false;
         s.main.removeCallbacks(s.watchdog);
         s.main.postDelayed(s.watchdog, WakeWordService.RESPONSE_WATCHDOG_MS);
-        s.main.postDelayed(() -> handler.accept(words), 300);
+        s.main.postDelayed(() -> handler.accept(words), answerMs);
         return true;
     }
 }

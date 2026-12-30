@@ -1,0 +1,162 @@
+package com.growthos.jarvis;
+
+import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * The words for the live translator ({@link Interpreter}): "translate live between Telugu and Hindi", "be my interpreter",
+ * "help me talk to him in Tamil", "translator chalu karo", "stop translating"; and the languages it knows. A sentence to
+ * translate once ("translate good morning to Hindi") is not for it. Plain Java, unit-tested.
+ */
+final class InterpretWords {
+    private InterpretWords() { }
+
+    /** {Google's code, name, how its speakers write it, other ways to say it...}. https://aistudio.google.com/docs/live-api/live-translate.md */
+    static final String[][] LANGUAGES = {
+            {"en", "English", "English", "angrezi", "inglish", "englis"},
+            {"hi", "Hindi", "हिन्दी", "hindhi"},
+            {"te", "Telugu", "తెలుగు", "telegu", "thelugu", "telgu"},
+            {"ta", "Tamil", "தமிழ்", "thamil", "tamizh"},
+            {"kn", "Kannada", "ಕನ್ನಡ", "kanada", "kannad"},
+            {"ml", "Malayalam", "മലയാളം", "malyalam"},
+            {"mr", "Marathi", "मराठी", "marati"},
+            {"bn", "Bengali", "বাংলা", "bangla", "bengoli"},
+            {"gu", "Gujarati", "ગુજરાતી", "gujrati"},
+            {"pa", "Punjabi", "ਪੰਜਾਬੀ", "panjabi"},
+            {"ur", "Urdu", "اردو"},
+            {"ne", "Nepali", "नेपाली"},
+            {"si", "Sinhala", "සිංහල", "sinhalese"},
+            {"ar", "Arabic", "العربية", "arabi"},
+            {"fa", "Persian", "فارسی", "farsi"},
+            {"fr", "French", "Français"},
+            {"de", "German", "Deutsch"},
+            {"es", "Spanish", "Español"},
+            {"it", "Italian", "Italiano"},
+            {"pt-BR", "Portuguese", "Português"},
+            {"nl", "Dutch", "Nederlands"},
+            {"ru", "Russian", "Русский"},
+            {"tr", "Turkish", "Türkçe"},
+            {"ja", "Japanese", "日本語"},
+            {"ko", "Korean", "한국어"},
+            {"zh-Hans", "Chinese", "中文", "mandarin"},
+            {"th", "Thai", "ไทย"},
+            {"vi", "Vietnamese", "Tiếng Việt"},
+            {"id", "Indonesian", "Indonesia"},
+            {"ms", "Malay", "Melayu"},
+            {"sw", "Swahili", "Kiswahili"},
+    };
+
+    private static final String LANG;
+    static {
+        StringBuilder b = new StringBuilder("(");
+        for (String[] l : LANGUAGES) for (int i = 1; i < l.length; i++) if (i != 2) b.append(b.length() > 1 ? "|" : "").append(l[i].toLowerCase(Locale.ROOT));
+        LANG = b.append(")").toString();
+    }
+
+    private static final String TOOL = "(?:translator|translation|translating|translate|interpreter|interpreting|interpretation|anuvad)(?: mode)?";
+    private static final String GO = "(?:start|begin|turn on|switch on|open|enable|launch|use|be|become|act as|act like)";
+    /** "between Telugu and Hindi", "from Hindi to Telugu", "in Tamil", "Hindi Telugu", or nothing. */
+    private static final String PAIR = "(?:(?: (?:in|into|to|for|from|between|with|of))? " + LANG + "(?: language)?(?: (?:and|to|into|aur|mariyu|se|nundi|with|or)(?: to)? " + LANG + ")?)?";
+    private static final String PERSON = "(?:him|her|them|this (?:person|man|woman|guy|lady|driver|shopkeeper|doctor|uncle|aunty)|the (?:driver|shopkeeper|doctor|person|man|woman)|these people|someone|somebody|people|my (?:driver|neighbou?r|friend|boss|teacher))";
+    private static final Pattern[] START = {
+            Pattern.compile("^" + GO + " (?:the |a |an |my |our )?(?:live |real time )?" + TOOL + PAIR + "(?: (?:for me|now|live))?$"),
+            Pattern.compile("^(?:live|real time) " + TOOL + PAIR + "(?: (?:on|start|now))?$"),
+            Pattern.compile("^(?:live )?(?:translator|interpreter|translation|anuvad)(?: mode)?" + PAIR + " (?:on|start|chalu|chaalu|shuru|modalu|aan)(?: (?:karo|kar do|kardo|karna|cheyyi|chey|cheyi|pettu))?$"),
+            Pattern.compile("^(?:translator|interpreter|translation) mode" + PAIR + "$"),
+            Pattern.compile("^(?:keep |start )?(?:translate|translating|interpret|interpreting) (?:live|in real time|continuously|everything|all the time|non stop|nonstop)" + PAIR + "(?: (?:for me|now))?$"),
+            Pattern.compile("^(?:translate|interpret)" + PAIR + " (?:live|in real time|continuously|non stop|nonstop)(?: (?:for me|now))?$"),
+            Pattern.compile("^(?:keep )?(?:translate|translating|interpret|interpreting) (?:everything |all )?(?:what(?:ever)? )?(?:(?:he|she|they|we|people|" + PERSON + ") (?:says?|speaks?|is saying|are saying|is speaking|are speaking|talks?|tells?(?: me)?))" + PAIR + "(?: (?:for me|now|live))?$"),
+            Pattern.compile("^(?:translate|interpret) (?:this|our|the|my|a) (?:conversation|talk|discussion|meeting|speech|lecture)(?: with " + PERSON + ")?" + PAIR + "(?: (?:for me|now|live))?$"),
+            Pattern.compile("^(?:please )?(?:translate|interpret|be (?:the|a|an|my|our) (?:translator|interpreter)) between " + LANG + " (?:and|or|to) " + LANG + "$"),
+            Pattern.compile("^(?:translate|interpret) for (?:me|us)" + PAIR + "$"),
+            Pattern.compile("^(?:please )?(?:help me|i want to|i need to|let me|i have to)(?: to)? (?:talk|speak|chat)(?: (?:to|with) " + PERSON + ")? in " + LANG + "$"),
+            Pattern.compile("^(?:" + LANG + " (?:mein|me|main|lo|loki|ki) )?live (?:translate|translation|anuvad) (?:karo|kar do|kardo|karte raho|karte rehna|cheyyi|chey|cheyi|cheyandi|chesthu undu|chestu undu)$"),
+            Pattern.compile("^(?:" + LANG + " (?:mein|me|main|lo|loki|ki) )?(?:translate|anuvad) (?:karte raho|karte rehna|karte jao|chesthu undu|chestu undu|chesthune undu|chestune undu)$"),
+    };
+    private static final Pattern STOP = Pattern.compile("(?:^|.* )(?:(?:stop|end|close|exit|quit|turn off|switch off|finish|no more|disable) (?:the |this |live |my )*(?:translator|translation|translating|translate|interpreter|interpreting|interpretation)(?: mode)?(?: now| please| jarvis)?"
+            + "|(?:translator|translation|translate|interpreter|anuvad)(?: mode)?(?: karna| karnaa| cheyadam| cheyyadam)? (?:off|stop|band|bandh|aapu|apu|aapandi|aapeyi|apeyi|vaddu)(?: (?:karo|kar do|kardo|karna|cheyyi|chey|cheyi|now|please|jarvis))?)$");
+
+    private static String plain(String heard) {
+        return heard == null ? "" : heard.toLowerCase(Locale.ROOT).replaceAll("[.!?,।]+", " ").replace("real-time", "real time").replaceAll("\\s+", " ")
+                .replaceAll("^ ?(?:(?:please|jarvis|okay|ok|now) )*(?:(?:can|could|will|would) you )?(?:please )?", "").replaceAll(" (?:please|jarvis|boss|yaar|na)$", "").trim();
+    }
+
+    /**
+     * {the owner's language, the other person's} when these words start the live translator, else null. mine and theirs =
+     * the ones used last, for what isn't said.
+     */
+    static String[] start(String heard, String mine, String theirs) {
+        String t = plain(heard);
+        if (t.length() > 90) return null;
+        for (Pattern p : START) {
+            Matcher m = p.matcher(t);
+            if (!m.matches()) continue;
+            String a = null, b = null;
+            for (int i = 1; i <= m.groupCount(); i++) if (m.group(i) != null) { if (a == null) a = code(m.group(i)); else b = code(m.group(i)); }
+            return pair(a, b, mine, theirs, t.contains("between "));
+        }
+        return null;
+    }
+
+    /**
+     * One language said: it is the other person's, or the owner's own. Two: "Hindi to Telugu" is spoken in Hindi and wanted
+     * in Telugu, unless Hindi is the owner's own; "between" says nothing about who speaks which.
+     */
+    private static String[] pair(String a, String b, String mine, String theirs, boolean between) {
+        if (a == null || a.equals(b)) return new String[]{mine, theirs};
+        if (b == null) return a.equals(mine) ? new String[]{mine, theirs} : new String[]{mine, a};
+        return a.equals(mine) || between && !b.equals(mine) ? new String[]{a, b} : new String[]{b, a};
+    }
+
+    /** "Stop translating", also at the end of a longer sentence. */
+    static boolean stop(String heard) { return STOP.matcher(plain(heard)).matches(); }
+
+    /** The code of a language said by name, or null. */
+    static String code(String name) {
+        String n = name == null ? "" : name.trim().toLowerCase(Locale.ROOT);
+        for (String[] l : LANGUAGES) for (int i = 1; i < l.length; i++) if (l[i].toLowerCase(Locale.ROOT).equals(n)) return l[0];
+        return null;
+    }
+
+    private static String[] of(String code) {
+        for (String[] l : LANGUAGES) if (l[0].equals(code)) return l;
+        return LANGUAGES[0];
+    }
+
+    static boolean knows(String code) { return of(code)[0].equals(code); }
+
+    /** "Telugu". */
+    static String name(String code) { return of(code)[1]; }
+
+    /** As its speakers write it: "తెలుగు". */
+    static String ownName(String code) { return of(code)[2]; }
+
+    /**
+     * Which of two languages a text is written in, told by its letters: true for a, false for b, null when the letters fit
+     * both or neither (English and French).
+     */
+    static Boolean writtenIn(String text, String a, String b) {
+        Character.UnicodeScript sa = script(ownName(a)), sb = script(ownName(b));
+        if (sa == sb) return null;
+        int na = 0, nb = 0;
+        for (int i = 0; i < text.length(); i += Character.charCount(text.codePointAt(i))) {
+            Character.UnicodeScript s = script(new String(Character.toChars(text.codePointAt(i))));
+            if (s == sa) na++;
+            if (s == sb) nb++;
+        }
+        // Indian and other languages are full of English words; English has no words in their letters.
+        if (sa == Character.UnicodeScript.LATIN && nb > 0) na = 0;
+        if (sb == Character.UnicodeScript.LATIN && na > 0) nb = 0;
+        return na == nb ? null : (Boolean) (na > nb);
+    }
+
+    /** The letters a text is written in; Japanese and Korean words may hold Chinese ones. */
+    private static Character.UnicodeScript script(String text) {
+        for (int i = 0; i < text.length(); i += Character.charCount(text.codePointAt(i))) {
+            Character.UnicodeScript s = Character.UnicodeScript.of(text.codePointAt(i));
+            if (s != Character.UnicodeScript.COMMON && s != Character.UnicodeScript.INHERITED) return s;
+        }
+        return Character.UnicodeScript.COMMON;
+    }
+}

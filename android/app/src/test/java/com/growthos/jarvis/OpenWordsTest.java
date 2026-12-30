@@ -34,6 +34,18 @@ public class OpenWordsTest {
         assertFalse(OpenWords.newMessage(null));
     }
 
+    /** "Open facebook.com in Chrome" searched the web for "open facebook.com". */
+    @Test public void visiting() {
+        for (String t : new String[] {"go to facebook.com", "open facebook.com in chrome", "visit facebook.com", "open facebook dot com", "open the website facebook.com", "Hey Jarvis, please go to facebook.com"}) {
+            VoiceCommand c = VoiceCommand.parse(t);
+            assertEquals(t, VoiceCommand.Type.OPEN_APP, c.type);
+            assertEquals(t, "https://facebook.com", OpenWords.url(c.target));
+        }
+        assertNull(OpenWords.command("open chrome"));
+        assertNull(OpenWords.command("search facebook.com"));
+        assertNull(OpenWords.command(null));
+    }
+
     @Test public void theCommandsReachIt() {
         VoiceCommand c = VoiceCommand.parse("open youtube.com");
         assertEquals(VoiceCommand.Type.OPEN_APP, c.type);
@@ -41,5 +53,18 @@ public class OpenWordsTest {
         c = VoiceCommand.parse("start a new message");
         assertEquals(VoiceCommand.Type.OPEN_APP, c.type);
         assertTrue(OpenWords.newMessage(c.target));
+    }
+
+    @Test public void aPartOfAnAppIsOneThing() {
+        String[][] said = {{"open whatsapp and go to calls", "whatsapp calls"}, {"Open WhatsApp then open the status tab", "whatsapp status"}, {"open instagram and go to reels", "instagram reels"},
+                {"open insta and show my messages", "instagram messages"}, {"open youtube and go to shorts", "youtube shorts"}, {"open youtube, go to subscriptions", "youtube subscriptions"}};
+        for (String[] s : said) {
+            assertEquals(s[0], s[1], OpenWords.part(s[0]));
+            assertEquals(s[0], VoiceCommand.Type.OPEN_APP, VoiceCommand.parse(s[0]).type);
+            assertEquals(s[0], s[1], VoiceCommand.parse(s[0]).target);
+            assertTrue(s[0] + " is one job", MultiTask.parts(s[0]).size() < 2);
+        }
+        for (String t : new String[] {"open whatsapp and check my messages", "open instagram and go to my profile", "open whatsapp and message ravi", "open chrome and go to google.com", "open settings and turn on dark mode", "open youtube"})
+            assertNull(t, OpenWords.part(t));
     }
 }

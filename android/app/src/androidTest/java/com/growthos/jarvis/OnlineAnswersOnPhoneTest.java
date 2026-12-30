@@ -41,10 +41,12 @@ public class OnlineAnswersOnPhoneTest {
             + "\"precipitation_probability_max\":[10,40],\"sunrise\":[\"2026-12-24T06:40\",\"2026-12-25T06:41\"],\"sunset\":[\"2026-12-24T17:48\",\"2026-12-25T17:49\"]}}";
     private static final String AIR = "{\"current\":{\"us_aqi\":168,\"pm2_5\":80.0}}";
     private static final String NEWS = "<rss><channel><title>x</title><item><title>Rain in the city - The Paper</title></item><item><title>New train starts - Daily</title></item></channel></rss>";
-    private static final String RATE = "{\"amount\":100.0,\"base\":\"USD\",\"date\":\"2026-12-23\",\"rates\":{\"INR\":8512.4}}";
+    private static final String RATE = "{\"date\":\"2026-12-23\",\"base\":\"USD\",\"quote\":\"INR\",\"rate\":85.124}";
     private static final String COIN = "{\"bitcoin\":{\"inr\":8540000}}";
     private static final String WORD = "[{\"word\":\"brave\",\"meanings\":[{\"partOfSpeech\":\"adjective\",\"definitions\":[{\"definition\":\"Ready to face danger.\"}]}]}]";
-    private static final String WIKI = "{\"type\":\"standard\",\"extract\":\"Virat Kohli is an Indian cricketer. He plays for Bangalore.\"}";
+    private static final String WIKI = "{\"type\":\"standard\",\"extract\":\"Anirudh Ravichander is an Indian composer. He works in Tamil films.\"}";
+    /** Questions the phone has no answer to of its own: they need the web or an AI. */
+    private static final String WHO = "who is anirudh ravichander", ASKED = "how tall is the cn tower";
     private static final String GEMINI = "generativelanguage.googleapis.com", OPENAI = "api.openai.com", CLAUDE = "api.anthropic.com";
     private static final String GEMINI_KEY = "test-key-not-real";
 
@@ -143,7 +145,7 @@ public class OnlineAnswersOnPhoneTest {
         FakeWeb.site("api.open-meteo.com", FakeWeb.Site.ok(SKY));
         FakeWeb.site("air-quality-api.open-meteo.com", FakeWeb.Site.ok(AIR));
         FakeWeb.site("news.google.com", FakeWeb.Site.ok(NEWS));
-        FakeWeb.site("api.frankfurter.app", FakeWeb.Site.ok(RATE));
+        FakeWeb.site("api.frankfurter.dev", FakeWeb.Site.ok(RATE));
         FakeWeb.site("api.coingecko.com", FakeWeb.Site.ok(COIN));
         FakeWeb.site("api.dictionaryapi.dev", FakeWeb.Site.ok(WORD));
         FakeWeb.site("en.wikipedia.org", FakeWeb.Site.ok(WIKI));
@@ -189,7 +191,9 @@ public class OnlineAnswersOnPhoneTest {
         hear("good web", "what is the bitcoin price", 10, "85,40,000");
         hear("good web", "convert 100 dollars to rupees", 10, "8,512");
         hear("good web", "what is the meaning of brave", 10, "ready to face danger");
-        hear("good web", "who is virat kohli", 10, "indian cricketer");
+        hear("good web", WHO, 10, "indian composer");
+        hear("good web, the phone's own fact", "who is virat kohli", 4, "batsmen");
+        hear("good web, the phone's own fact", "opposite of hot", 4, "cold");
         done();
     }
 
@@ -204,21 +208,21 @@ public class OnlineAnswersOnPhoneTest {
     @Test public void c_lookupsServerError() {
         noKey(); FakeWeb.all(FakeWeb.Site.code(503, "busy"));
         lookups("server error", 1, 10, TROUBLE);
-        hear("server error", "who is virat kohli", 10, "google");
+        hear("server error", WHO, 10, "google");
         done();
     }
 
     @Test public void d_lookupsHang() {
         noKey(); FakeWeb.all(FakeWeb.Site.hangs());
         lookups("no reply", 2, 22, TROUBLE);
-        hear("no reply", "who is virat kohli", 22, "google");
+        hear("no reply", WHO, 22, "google");
         done();
     }
 
     @Test public void e_lookupsVerySlow() {
         noKey(); FakeWeb.all(FakeWeb.Site.drips(PLACE + PLACE + NEWS + NEWS + NEWS));
         lookups("very slow", 3, 22, TROUBLE);
-        hear("very slow", "who is virat kohli", 22, "google");
+        hear("very slow", WHO, 22, "google");
         done();
     }
 
@@ -231,12 +235,17 @@ public class OnlineAnswersOnPhoneTest {
         try {
             noKey(); FakeWeb.all(FakeWeb.Site.unreachable());
             lookups("offline", 4, 4, "internet|battery is"); // the briefing just leaves the weather out
-            hear("offline, no key", "who is virat kohli", 4, "internet");
-            hear("offline, no key", "how tall is mount everest", 4, "internet");
+            hear("offline, no key", WHO, 4, "internet");
+            hear("offline, no key", ASKED, 4, "internet");
+            hear("offline, no key", "how tall is mount everest", 4, "8,849");
+            hear("offline, no key", "india capital enti", 4, "new delhi");
+            hear("offline, no key", "who is the prime minister of india", 4, "as of december 2026");
+            hear("offline, no key", "how do i add an ai key", 4, "paste all my ai keys");
             hear("offline, no key", "translate hello to hindi", 4, "internet");
             hear("offline, no key", "what time is it", 4, "am|pm");
             key(AiProvider.GEMINI, GEMINI_KEY);
-            hear("offline, key", "how tall is mount everest", 4, "internet");
+            hear("offline, key", ASKED, 4, "internet");
+            hear("offline, key", "how tall is mount everest", 4, "8,849");
             hear("offline, key", LIVE, 4, "internet");
             hear("offline, key", "who won the match today", 4, "internet");
             hear("offline, key", "set a timer for 1 minute", 6, "1 minute");
@@ -258,16 +267,16 @@ public class OnlineAnswersOnPhoneTest {
     private void ai(String when, FakeWeb.Site s, int seconds, String mustSay) {
         FakeWeb.all(s);
         GeminiClient.saveKey(ctx, GEMINI_KEY + "-" + when.replace(' ', '-')); // a new key: limits learned in the last case are forgotten
-        hear(when, "how tall is mount everest", seconds, mustSay);
+        hear(when, ASKED, seconds, mustSay);
         hear(when, LIVE, seconds + 21, mustSay);
     }
 
     @Test public void g_geminiAnswersAndFails() {
         key(AiProvider.GEMINI, GEMINI_KEY);
-        String brain = "{\"actions\":[],\"live\":false,\"question\":\"\",\"answer\":\"It is 8849 metres tall, Boss.\",\"confidence\":0.9}";
+        String brain = "{\"actions\":[],\"live\":false,\"question\":\"\",\"answer\":\"It is 553 metres tall, Boss.\",\"confidence\":0.9}";
         FakeWeb.all(FakeWeb.Site.ok(gemini(brain)));
         FakeWeb.site(GEMINI, FakeWeb.Site.ok(gemini(brain)));
-        hear("good AI", "how tall is mount everest", 15, "8849");
+        hear("good AI", ASKED, 15, "553");
         ai("refused key 400", FakeWeb.Site.code(400, "{\"error\":{\"code\":400,\"message\":\"API key not valid. Please pass a valid API key.\",\"status\":\"INVALID_ARGUMENT\",\"details\":[{\"reason\":\"API_KEY_INVALID\"}]}}"), 8, "key isn't working");
         ai("refused key 401", FakeWeb.Site.code(401, "{\"error\":{\"code\":401,\"message\":\"Request had invalid authentication credentials.\",\"status\":\"UNAUTHENTICATED\"}}"), 8, "key isn't working");
         ai("free limit full", FakeWeb.Site.code(429, "{\"error\":{\"code\":429,\"message\":\"quota\",\"details\":[{\"retryDelay\":\"40s\"}]}}"), 10, "free limit is full");
@@ -287,31 +296,67 @@ public class OnlineAnswersOnPhoneTest {
         FakeWeb.site("news.google.com", FakeWeb.Site.ok(NEWS));
         FakeWeb.answer(GEMINI, sent -> sent.contains("google_search") ? FakeWeb.Site.code(429, "{\"error\":{\"code\":429,\"message\":\"You exceeded your current quota\",\"status\":\"RESOURCE_EXHAUSTED\"}}")
                 : sent.contains("Rain in the city") ? FakeWeb.Site.ok(gemini("The news says there is rain in the city, Boss."))
-                : sent.contains(LIVE) && !sent.contains("how tall is mount everest") ? FakeWeb.Site.ok(gemini("{\"actions\":[],\"live\":true,\"question\":\"\",\"answer\":\"\",\"confidence\":0.9}"))
-                : FakeWeb.Site.ok(gemini("{\"actions\":[],\"live\":false,\"question\":\"\",\"answer\":\"It is 8849 metres tall, Boss.\",\"confidence\":0.9}")));
+                : sent.contains(LIVE) && !sent.contains(ASKED) ? FakeWeb.Site.ok(gemini("{\"actions\":[],\"live\":true,\"question\":\"\",\"answer\":\"\",\"confidence\":0.9}"))
+                : FakeWeb.Site.ok(gemini("{\"actions\":[],\"live\":false,\"question\":\"\",\"answer\":\"It is 553 metres tall, Boss.\",\"confidence\":0.9}")));
         hear("free key", LIVE, 8, "rain in the city");
         hear("free key, again", LIVE, 8, "rain in the city");
-        hear("free key, after a live question", "how tall is mount everest", 15, "8849");
+        hear("free key, after a live question", ASKED, 15, "553");
+        done();
+    }
+
+    private static final String THIRD_T20 = "<rss><channel><title>x</title><item><title>India win the third T20 by six wickets - Arab News</title></item></channel></rss>";
+
+    /** What Groq answers, in the form the request asks for. */
+    private static FakeWeb.Site groq(String sent, String text) {
+        String words = org.json.JSONObject.quote(text);
+        return FakeWeb.Site.ok(sent.contains("\"stream\":true") ? "data: {\"choices\":[{\"delta\":{\"content\":" + words + "}}]}\n\ndata: [DONE]\n\n" : "{\"choices\":[{\"message\":{\"content\":" + words + "}}]}");
+    }
+
+    /**
+     * A free Groq key, which has no web search: what the phone knows is said without asking, the news goes along with a
+     * question about today, a follow-up goes with the talk, and with the limit used up the news itself is the answer.
+     */
+    @Test public void g_groqKnowsWhatHappenedToday() {
+        key(AiProvider.GROQ, "gsk_not-a-real-key");
+        FakeWeb.all(FakeWeb.Site.unreachable());
+        FakeWeb.answer("api.groq.com", sent -> FakeWeb.Site.code(500, "not to be asked"));
+        hear("Groq, own fact", "what is the capital of japan", 4, "tokyo");
+        hear("Groq, about itself", "do you work without internet", 4, "facts i carry");
+        if (FakeWeb.asked.contains("api.groq.com/openai/v1/chat/completions")) failures.add("the AI was asked for what the phone knows");
+        FakeWeb.site("news.google.com", FakeWeb.Site.ok(THIRD_T20));
+        FakeWeb.site("en.wikipedia.org", FakeWeb.Site.ok("{\"query\":{\"pages\":[{\"title\":\"Allu Arjun\",\"index\":1,\"description\":\"Indian actor\",\"extract\":\"Allu Arjun is an Indian actor who works in Telugu cinema.\"}]}}"));
+        FakeWeb.answer("api.groq.com", sent -> groq(sent, sent.contains("who works in Telugu cinema") ? "He acts in Telugu films, Boss." : "nothing was looked up"));
+        hear("Groq, a person", "who is allu arjun", 10, "acts in telugu films");
+        FakeWeb.answer("api.groq.com", sent -> groq(sent, sent.contains("and what about the second one") ? sent.contains("They won it by six wickets") ? "They won that too, Boss." : "Which one, Boss?"
+                : sent.contains("India win the third T20") ? "They won it by six wickets, Boss." : "SEARCH: india third t20"));
+        hear("Groq, today", "who won the match yesterday", 10, "by six wickets, boss");
+        hear("Groq, a follow-up", "and what about the second one", 10, "won that too");
+        FakeWeb.answer("api.groq.com", sent -> FakeWeb.Site.code(429, "{\"error\":{\"message\":\"Rate limit reached for model in organization on tokens per minute (TPM). Please try again in 40s.\",\"code\":\"rate_limit_exceeded\"}}"));
+        hear("Groq, limit used up", "who won the match last night", 12, "from the news: india win the third t20");
+        // Google's news turns searches away when too many ask from one address: the day's headlines stand in, and only what fits.
+        FakeWeb.site("news.google.com/rss/search", FakeWeb.Site.code(429, "<html>Sorry</html>"));
+        FakeWeb.site("news.google.com/rss/headlines/section/topic/BUSINESS", FakeWeb.Site.ok("<rss><channel><item><title>Onion price falls in Hyderabad - Mint</title></item><item><title>Gold prices today: 24K at 12,710 rupees a gram - Mint</title></item></channel></rss>"));
+        hear("Groq, news search turned away", "gold rate today", 12, "from the news: gold prices today: 24k at 12,710 rupees");
         done();
     }
 
     @Test public void h_otherServicesFail() {
         key(AiProvider.OPENAI, "sk-proj-test-not-real");
         FakeWeb.all(FakeWeb.Site.code(401, "{\"error\":{\"message\":\"Incorrect API key provided\",\"code\":\"invalid_api_key\"}}"));
-        hear("ChatGPT refused key", "how tall is mount everest", 8, "chatgpt key isn't working|openai key isn't working");
+        hear("ChatGPT refused key", ASKED, 8, "chatgpt key isn't working|openai key isn't working");
         FakeWeb.all(FakeWeb.Site.code(429, "{\"error\":{\"message\":\"You exceeded your current quota\",\"code\":\"insufficient_quota\"}}"));
-        hear("ChatGPT no credit", "how tall is mount everest", 8, "out of credit");
+        hear("ChatGPT no credit", ASKED, 8, "out of credit");
         FakeWeb.all(FakeWeb.Site.unreachable());
-        hear("ChatGPT no web", "how tall is mount everest", 26, "internet");
+        hear("ChatGPT no web", ASKED, 26, "internet");
         FakeWeb.all(FakeWeb.Site.hangs());
-        hear("ChatGPT no reply", "how tall is mount everest", 32, "too slow");
+        hear("ChatGPT no reply", ASKED, 32, "too slow");
         key(AiProvider.CLAUDE, "sk-ant-test-not-real");
         FakeWeb.all(FakeWeb.Site.code(401, "{\"type\":\"error\",\"error\":{\"type\":\"authentication_error\",\"message\":\"invalid x-api-key\"}}"));
-        hear("Claude refused key", "how tall is mount everest", 8, "claude key isn't working");
+        hear("Claude refused key", ASKED, 8, "claude key isn't working");
         FakeWeb.all(FakeWeb.Site.unreachable());
-        hear("Claude no web", "how tall is mount everest", 26, "internet");
+        hear("Claude no web", ASKED, 26, "internet");
         FakeWeb.all(FakeWeb.Site.hangs());
-        hear("Claude no reply", "how tall is mount everest", 32, "too slow");
+        hear("Claude no reply", ASKED, 32, "too slow");
         done();
     }
 

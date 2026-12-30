@@ -70,6 +70,7 @@ final class Speed {
             // waits for the other; at normal priority, because a command that comes early waits for this same read.
             AI.execute(() -> {
                 try { Contacts.withNumbers(app); } catch (Throwable t) { ErrorLog.ignored("Speed.warmUp contacts", t); }
+                try { Facts.get(app); } catch (Throwable t) { ErrorLog.ignored("Speed.warmUp facts", t); } // half a second to read the first time
             });
         } catch (Exception e) { ErrorLog.ignored("Speed.warmUp", e); }
     }
@@ -150,13 +151,13 @@ final class Speed {
      * ("who won the match today"), so it runs beside the brain instead of after it. Null when it isn't one.
      */
     static LiveText searchEarly(Context c, String heard, String name, String city) {
-        return likelyLive(heard) ? startLive(c, heard, name, city) : null;
+        return likelyLive(heard) ? startLive(c, heard, "", name, city) : null;
     }
 
-    /** Starts a streamed web answer on a background thread; null if it couldn't start. */
-    static LiveText startLive(Context c, String heard, String name, String city) {
+    /** Starts a streamed web answer on a background thread (words = the AI's own search words, or ""); null if it couldn't start. */
+    static LiveText startLive(Context c, String heard, String words, String name, String city) {
         LiveText answer = new LiveText();
-        try { AI.submit(() -> GeminiClient.askLiveStream(c, heard, name, city, answer)); return answer; }
+        try { AI.submit(() -> AskAi.live(c, heard, words, name, city, answer)); return answer; }
         catch (Exception e) { ErrorLog.ignored("Speed.startLive", e); return null; }
     }
 
@@ -171,7 +172,7 @@ final class Speed {
             if (started(early)) return early;
             // No early search, or it failed: search now (once more), so a live question still gets its answer.
             if (searching != null) searching.run();
-            LiveText now = startLive(c, heard, name, city);
+            LiveText now = startLive(c, heard, brain.search, name, city);
             return started(now) ? now : null;
         }
         if (brain == null) return started(early) ? early : null; // the brain couldn't answer, the web search still can

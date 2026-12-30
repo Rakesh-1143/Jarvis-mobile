@@ -17,6 +17,11 @@ public class FactsAndQuotesTest {
         }
     }
 
+    @Test public void somethingNew() {
+        for (String t : new String[]{"tell me something new", "tell me something interesting", "teach me something new today", "kuch naya batao", "surprise me with something fun"}) assertEquals(t, "moto14:fact", FactsAndQuotes.parse(t)[1]);
+        for (String t : new String[]{"tell me something about space", "tell me something", "kuch gaana bajao", "something is wrong"}) assertNull(t, FactsAndQuotes.parse(t));
+    }
+
     @Test public void quotes() {
         for (String s : new String[]{"tell me a quote", "give me a motivational quote", "quote of the day", "thought of the day",
                 "motivate me", "ek quote sunao", "oka quote cheppu", "read me the thought for today"}) {

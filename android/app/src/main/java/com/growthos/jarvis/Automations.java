@@ -371,7 +371,7 @@ final class Automations {
         Intent run = new Intent(c, WakeWordService.class).setAction(WakeWordService.ACTION_RUN_AUTOMATION).putExtra("id", a.optString("id"));
         PendingIntent tap = PendingIntent.getForegroundService(c, a.optString("id").hashCode(), run, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         String what = describeSteps(stepsOf(a));
-        Notification n = new Notification.Builder(c, "kalki_automations").setSmallIcon(R.drawable.kalki_logo)
+        Notification n = new Notification.Builder(c, "kalki_automations").setSmallIcon(R.drawable.ic_jarvis).setColor(Look.EMBER_DEEP)
                 .setContentTitle("KALKI automation").setContentText("Tap to " + what).setStyle(new Notification.BigTextStyle().bigText("Tap to " + what + ". Turn on Hey Jarvis and it runs by itself."))
                 .setContentIntent(tap).setAutoCancel(true).build();
         try { nm.notify(a.optString("id").hashCode(), n); } catch (SecurityException ex) { ErrorLog.ignored("Automations.tapToRun", ex); }

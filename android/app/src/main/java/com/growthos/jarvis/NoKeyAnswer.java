@@ -88,7 +88,7 @@ final class NoKeyAnswer {
             return;
         }
         // "Save your AI key" would send the owner after the wrong thing: the question needs the internet first.
-        if (!GeminiClient.online(s) && (Everyday.isQuestion(heard) || subject(heard) != null || translateLink(heard) != null)) {
+        if (!GeminiClient.online(s) && (Everyday.isQuestion(heard) || Questions.general(heard, false) || subject(heard) != null || translateLink(heard) != null)) {
             s.remember(heard, "a question (offline, no AI key)");
             s.say("Boss, internet is unavailable, so I can't look that up. I can still perform offline actions.", s::endInteraction);
             return;
@@ -97,13 +97,13 @@ final class NoKeyAnswer {
         if (q != null) {
             s.updateNotification("Looking it up…", false);
             NetAnswer.ask(s, "jarvis-no-key-answer", () -> {
-                String json = null;
-                try { json = Everyday.page("https://en.wikipedia.org/api/rest_v1/page/summary/" + java.net.URLEncoder.encode(FreeAnswers.title(q), "UTF-8").replace("+", "_")); }
-                catch (Exception e) {
+                try {
+                    String words = FreeAnswers.wiki(q);
+                    return words.startsWith("Boss, from ") ? words : null;
+                } catch (java.io.IOException e) {
                     ErrorLog.ignored("NoKeyAnswer", e);
-                    if (Weather.offline(e)) return NetAnswer.NO_INTERNET; // Google can't open either
+                    return Weather.offline(e) ? NetAnswer.NO_INTERNET : null; // Google can't open either
                 }
-                return found(json) ? FreeAnswers.wikiWords(q, json) : null;
             }, said -> {
                 if (said == null) { google(s, heard); return; }
                 s.remember(heard, NetAnswer.NO_INTERNET.equals(said) ? "a question (no internet, no AI key)" : "answered from Wikipedia (no AI key)");
@@ -111,7 +111,16 @@ final class NoKeyAnswer {
             });
             return;
         }
-        if (ready && Everyday.isQuestion(heard)) { google(s, heard); return; }
+        if (ready && (Everyday.isQuestion(heard) || Questions.general(heard, false))) { // the headlines or Wikipedia, else the Google page
+            s.updateNotification("Looking it up…", false);
+            final String city = WakeWordService.prefs(s).getString(WakeWordService.KEY_CITY, "Hyderabad");
+            NetAnswer.ask(s, "jarvis-no-key-answer", () -> Questions.general(heard, false) ? LookUp.spoken(heard, city) : "", said -> {
+                if (said == null || said.isEmpty()) { google(s, heard); return; }
+                s.remember(heard, "answered from the web (no AI key)");
+                s.say(said, s::endInteraction);
+            });
+            return;
+        }
         s.remember(heard, "not a known command (no AI key)");
         s.say("Boss, I didn't understand that. Save your AI key (Gemini, ChatGPT, Claude, Grok or another) under AI service and key in Jarvis setup so I can understand more.", s::endInteraction);
     }

@@ -31,7 +31,7 @@ public class ReviewDec21Test {
 
     @Test public void screenshotsAndBlindTapsCheckEveryWindowOnScreen() throws Exception {
         String g = source("ScreenGestures.java");
-        String capture = between(g, "static void capture(", "\n    }\n");
+        String capture = between(g, "static void capture(", "\n    }\n") + between(g, "static void shoot(", "\n    }\n"); // the live caption goes off the screen in between
         assertTrue("checked before the picture", capture.indexOf("shotAllowed(s)") < capture.indexOf("takeScreenshot"));
         assertTrue("checked again before it is handed over", capture.contains("ShotWork.deliver(shot, () -> shotAllowed("));
         assertTrue("an out-of-memory still answers the caller", capture.contains("catch (Throwable"));

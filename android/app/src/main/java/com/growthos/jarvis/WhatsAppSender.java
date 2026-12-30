@@ -104,7 +104,7 @@ public final class WhatsAppSender extends AccessibilityService {
                 android.content.Intent open = new android.content.Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
                 android.app.PendingIntent pi = android.app.PendingIntent.getActivity(this, 0, open, android.app.PendingIntent.FLAG_IMMUTABLE | android.app.PendingIntent.FLAG_UPDATE_CURRENT);
                 android.app.Notification n = new android.app.Notification.Builder(this, PAY_CHANNEL)
-                        .setSmallIcon(android.R.drawable.ic_lock_idle_lock)
+                        .setSmallIcon(R.drawable.ic_jarvis).setColor(Look.EMBER_DEEP)
                         .setContentTitle("Jarvis control turned off for your payment app")
                         .setContentText("So UPI and bank apps work safely. After paying, tap here to turn it back on.")
                         .setStyle(new android.app.Notification.BigTextStyle().bigText("Payment apps like PhonePe, Paytm and Google Pay block payments while a screen helper is on, so Jarvis switched its control off. Your other Jarvis features still work. After paying, tap here and switch on \"Jarvis control\" again."))
@@ -170,25 +170,25 @@ public final class WhatsAppSender extends AccessibilityService {
 
     static boolean running() { return instance != null; }
 
-    /** Scrolls the main list of the app on screen. */
+    /** Scrolls the main list of the app on screen; true doesn't mean that it moved ({@link ScrollMove#page} looks). */
     static boolean scroll(boolean down) {
         WhatsAppSender s = instance;
         if (s == null) return false;
         AccessibilityNodeInfo root = s.appRoot();
         if (root == null) return false;
         AccessibilityNodeInfo list = biggestScrollable(root, 0);
-        if (list != null && list.performAction(down ? AccessibilityNodeInfo.ACTION_SCROLL_FORWARD : AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)) return true;
+        if (list != null && !ScrollMove.needsSwipe(root, list) && list.performAction(down ? AccessibilityNodeInfo.ACTION_SCROLL_FORWARD : AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)) return true;
         // Fallback: a finger swipe in the middle of the screen.
         Rect r = new Rect();
         root.getBoundsInScreen(r);
-        Path p = new Path();
-        float x = r.centerX(), top = r.top + r.height() * 0.3f, bottom = r.top + r.height() * 0.75f;
-        p.moveTo(x, down ? bottom : top);
-        p.lineTo(x, down ? top : bottom);
-        return s.dispatchGesture(new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(p, 0, 300)).build(), null, null);
+        int[] y = ScrollMove.finger(r.top, r.bottom, new ArrayList<>(), down, false);
+        return ScrollMove.swipe(s, r.centerX(), y[0], y[1], 300);
     }
 
-    private static final Pattern VIDEO = Pattern.compile("(?is).*(play video|\\d[\\d.,]*\\s*[kmb]?\\s+views|\\d+\\s+(?:seconds?|minutes?|hours?)\\b.*go to channel).*");
+    private static final Pattern VIDEO = Pattern.compile("(?is).*(play video|\\d[\\d.,]*\\s*(?:[kmb]|lakhs?|crores?|thousand|million|billion)?\\s+views|\\d+\\s+(?:seconds?|minutes?|hours?)\\b.*go to channel).*");
+
+    /** An advert among the results: never "the first video". */
+    private static final Pattern AD = Pattern.compile("(?i)\\bsponsored\\b|^\\s*ad\\s*(?:[-·:]|$)");
 
     /** Taps the n-th video (1 = top) visible in YouTube. */
     static String playVideo(int n) {
@@ -228,7 +228,7 @@ public final class WhatsAppSender extends AccessibilityService {
     private static void collectVideos(AccessibilityNodeInfo n, List<AccessibilityNodeInfo> out, int depth) {
         if (n == null || depth > 40) return;
         CharSequence d = n.getContentDescription();
-        if (d != null && n.isVisibleToUser() && VIDEO.matcher(d).matches()) {
+        if (d != null && n.isVisibleToUser() && VIDEO.matcher(d).matches() && !AD.matcher(d).find()) {
             Rect r = new Rect(); n.getBoundsInScreen(r);
             if (r.height() > 80) { out.add(n); return; }
         }
@@ -668,44 +668,6 @@ public final class WhatsAppSender extends AccessibilityService {
         return r != null && click(s, r) ? rowLabel(r) : null;
     }
 
-    /** Scrolls the main list one page; false at its end (so "scroll to the top" and "scroll down to X" know when to stop). */
-    static boolean scrollMain(boolean down) {
-        WhatsAppSender s = instance;
-        AccessibilityNodeInfo root = s == null ? null : s.appRoot();
-        if (root == null) return false;
-        AccessibilityNodeInfo list = biggestScrollable(root, 0);
-        if (list != null) return list.performAction(down ? AccessibilityNodeInfo.ACTION_SCROLL_FORWARD : AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD);
-        return scroll(down);
-    }
-
-
-
-
-
-
-
-
-
-    // ---------- the screen like a person: tap anywhere, zoom, copy what is shown, enter, keyboard, screenshots ----------
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
     // ---------- "clear all apps": the recent apps screen ----------
 
     private static final Pattern CLEAR_ALL = Pattern.compile("(?i)\\s*(?:clear|close|remove|dismiss)\\s+all(?:\\s+apps)?\\s*");
@@ -792,6 +754,7 @@ public final class WhatsAppSender extends AccessibilityService {
     /** Home, recent apps, notifications. These work on any screen. */
     static boolean global(int action) {
         WhatsAppSender s = instance;
+        if (action == GLOBAL_ACTION_TAKE_SCREENSHOT) LiveCaption.outOf(() -> { }); // the picture is the app's, without Jarvis's words
         return s != null && s.performGlobalAction(action);
     }
 

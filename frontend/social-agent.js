@@ -50,7 +50,7 @@
   }
   function render() {
     const running=$('social-agent-running');
-    if(running){running.textContent=state.running?'SIMULATOR ACTIVE · LOCAL ONLY':'PAUSED / STOPPED';running.setAttribute('aria-live','polite');}
+    if(running){running.textContent=state.running?'Simulator running, on this device only':'Paused';running.setAttribute('aria-live','polite');}
     const toggle=$('social-agent-toggle'); if(toggle) toggle.textContent=state.running?'Pause simulator':'Start simulator';
     const metrics=$('social-agent-metrics');
     if(metrics){

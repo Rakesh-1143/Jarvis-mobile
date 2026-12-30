@@ -24,20 +24,33 @@ adb shell 'while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 1; done'
 adb install -r -g app/build/outputs/apk/debug/app-debug.apk || fail "install"
 adb install -r -g app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk || fail "install tests"
 
+why() { # class: which tests failed and their first lines, on one line, so the run's own page says it
+  tr -d '\r' < "$OUT/$1.txt" | awk '
+    /^INSTRUMENTATION_STATUS: test=/ { t = substr($0, 30) }
+    /^INSTRUMENTATION_STATUS: stack=/ { s = substr($0, 31); keep = 1; at = 0; next }
+    /^INSTRUMENTATION_/ { keep = 0 }
+    keep && /^Caused by|at com\.growthos/ && at < 4 { sub(/^[ \t]*/, ""); s = s " | " $0; at++ }
+    /^INSTRUMENTATION_STATUS_CODE: -[12]/ { printf "%s: %s; ", t, substr(s, 1, 900) }
+    /^INSTRUMENTATION_RESULT: (shortMsg|longMsg)=/ { printf "%s; ", substr($0, 25, 600) }'
+}
+
 run_tests() { # class
   adb shell am instrument -w -r -e class "$PKG.$1" "$PKG.test/androidx.test.runner.AndroidJUnitRunner" > "$OUT/$1.txt" 2>&1
   grep -E "jarvis-perf|OK \(|FAILURES|Tests run|AssumptionViolated|Assumption|Error|at com.growthos" "$OUT/$1.txt" | head -40
-  if grep -q "^OK (" "$OUT/$1.txt" && ! grep -q "FAILURES!!!" "$OUT/$1.txt"; then note "$1: passed"; else fail "$1 failed (see $OUT/$1.txt)"; fi
+  if grep -q "^OK (" "$OUT/$1.txt" && ! grep -q "FAILURES!!!" "$OUT/$1.txt"; then note "$1: passed"; else fail "$1 failed: $(why "$1")(see $OUT/$1.txt)"; fi
   grep -o "jarvis-perf=[a-z_]*=[0-9-]*" "$OUT/$1.txt" | sed 's/jarvis-perf=//' >> "$OUT/numbers.txt" || true
 }
 
-screens() { # pictures of the AI key boxes and the code screen, kept in $OUT/look
-  run_tests ScreensLookOnPhoneTest
-  adb exec-out run-as $PKG tar cf - -C files look | tar xf - -C "$OUT" || fail "no pictures of the screens"
+run_with_pictures() { # class: a test that also takes pictures of the screen, kept in $OUT/look
+  run_tests "$1"
+  adb exec-out run-as $PKG tar cf - -C files look | tar xf - -C "$OUT" || fail "$1 left no pictures"
   adb shell run-as $PKG rm -rf files/look
 }
 
 online_answers() { # waits for slow and silent web services on purpose, about 12 minutes
+  echo "== The real news, Wikipedia, dictionary and exchange rate, read by the app =="
+  run_tests RealLookUpsOnPhoneTest
+  grep -oE "jarvis-e2e=(PASS|FAIL|SKIP|NOTE) .*" "$OUT/RealLookUpsOnPhoneTest.txt" | sed 's/jarvis-e2e=/  /' | tee -a "$OUT/summary.txt" || true
   echo "== Weather, news, prices, AI answers and Jarvis control when the internet, the AI key or the control is missing (fake web, made-up keys) =="
   run_tests OnlineAnswersOnPhoneTest
   grep -oE "jarvis-e2e=(PASS|FAIL|SKIP) .*" "$OUT/OnlineAnswersOnPhoneTest.txt" | sed 's/jarvis-e2e=/  /' | tee -a "$OUT/summary.txt" || true
@@ -45,7 +58,9 @@ online_answers() { # waits for slow and silent web services on purpose, about 12
 }
 
 if [ -n "${ONLY:-}" ]; then # started by hand for a few classes
-  for c in $ONLY; do if [ "$c" = ScreensLookOnPhoneTest ]; then screens; else run_tests "$c"; fi; done
+  for c in $ONLY; do
+    case "$c" in ScreensLookOnPhoneTest|LiveCaptionOnPhoneTest|LiveTypingOnPhoneTest|EyesOnPhoneTest|InterpreterOnPhoneTest) run_with_pictures "$c" ;; *) run_tests "$c" ;; esac
+  done
   exit $FAIL
 fi
 
@@ -135,6 +150,14 @@ run_tests SpokenCommandsOnPhoneTest
 grep -oE "jarvis-e2e=(PASS|FAIL|SKIP) .*" "$OUT/SpokenCommandsOnPhoneTest.txt" | sed 's/jarvis-e2e=/  /' | tee -a "$OUT/summary.txt" || true
 adb shell input keyevent KEYCODE_HOME
 
+echo "== The live words over an app: listening, the owner's words, thinking, what Jarvis says; not in Jarvis's screenshots =="
+run_with_pictures LiveCaptionOnPhoneTest
+adb shell input keyevent KEYCODE_HOME
+
+echo "== Live typing: the words are in another app's text box while they are said, never in a password box; its pill ends it =="
+run_with_pictures LiveTypingOnPhoneTest
+adb shell input keyevent KEYCODE_HOME
+
 echo "== More real apps by voice: Chrome, Phone, Contacts, Messages, dark mode, Bluetooth, brightness, volume, ringer, torch =="
 run_tests RealAppsOnPhoneTest
 grep -oE "jarvis-e2e=(PASS|FAIL|SKIP) .*" "$OUT/RealAppsOnPhoneTest.txt" | sed 's/jarvis-e2e=/  /' | tee -a "$OUT/summary.txt" || true
@@ -190,8 +213,8 @@ run_tests CodeByVoiceOnPhoneTest
 grep -oE "jarvis-e2e=(PASS|FAIL|SKIP) .*" "$OUT/CodeByVoiceOnPhoneTest.txt" | sed 's/jarvis-e2e=/  /' | tee -a "$OUT/summary.txt" || true
 adb shell input keyevent KEYCODE_HOME
 
-echo "== How the AI key boxes and the code screen look, with normal, large and the largest text (made-up keys) =="
-screens
+echo "== How Jarvis setup, the AI key boxes, the code and the voice screens look, with normal, large and the largest text (made-up keys); its switches turn =="
+run_with_pictures ScreensLookOnPhoneTest
 adb shell input keyevent KEYCODE_HOME
 
 echo "== How soon Jarvis answers after the last spoken word (a pretend recognizer gives the words) =="
@@ -202,6 +225,21 @@ sleep 3
 run_tests SpeedOnPhoneTest
 adb shell input keyevent KEYCODE_HOME
 adb shell input keyevent KEYCODE_HOME
+
+echo "== Jarvis's voice in real-time talk: starts soon, says it all, stops at once =="
+run_tests TalkVoiceOnPhoneTest
+
+echo "== Jarvis's eyes: what the phone's camera sees, a question about it (made-up AI), and the camera is free again =="
+run_with_pictures EyesOnPhoneTest
+adb shell input keyevent KEYCODE_HOME
+
+echo "== The live translator's screen: two people, two languages, the microphone given back =="
+run_with_pictures InterpreterOnPhoneTest
+adb shell input keyevent KEYCODE_HOME
+
+echo "== \"Hey Jarvis\" on real sound: synthetic clips, clean and with noise at 20/10/5 dB, and noise or speech without the name =="
+run_tests WakeWordOnAudioTest
+grep -o "jarvis-perf=wake_[a-z0-9_]*=[0-9]*" "$OUT/WakeWordOnAudioTest.txt" | sed 's/jarvis-perf=/  /' | tee -a "$OUT/summary.txt" || true
 
 echo "== All offline speech with Jarvis's own small speech libraries: my voice, wake word, fast listening, voice ID =="
 VOICE=$(mktemp -d)
