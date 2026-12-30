@@ -11,7 +11,7 @@ runs:
   using: composite
   steps:
     - id: cache
-      uses: actions/cache/restore@v4
+      uses: actions/cache/restore@v6
       with:
         path: android/speech-engine/libs/${{ inputs.abi }}
         key: speech-engine-${{ inputs.abi }}-${{ hashFiles('android/speech-engine/build-*.sh', 'android/speech-engine/required_operators.config') }}
@@ -37,7 +37,7 @@ runs:
         again "$S/build-sherpa.sh" "$ABI" "$O" "$O"
         cd / && rm -rf "$RUNNER_TEMP/speech" "$HOME/.gradle/init.d/maven-mirror.init.gradle"
     - if: steps.cache.outputs.cache-hit != 'true'
-      uses: actions/cache/save@v4
+      uses: actions/cache/save@v6
       with:
         path: android/speech-engine/libs/${{ inputs.abi }}
         key: ${{ steps.cache.outputs.cache-primary-key }}

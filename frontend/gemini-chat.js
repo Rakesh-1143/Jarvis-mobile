@@ -88,7 +88,7 @@
 
     // ---- Claude (the key starts with "sk-ant-") ----
     const CLAUDE_URL = "https://api.anthropic.com/v1/messages";
-    const CLAUDE_MODEL = "claude-opus-5-5";
+    const CLAUDE_MODEL = "claude-opus-5-6";
 
     function isClaudeKey(key) { return typeof key === "string" && key.trim().startsWith("sk-ant-"); }
 

@@ -97,7 +97,7 @@ public class AiProvidersTest {
             assertFalse(p + " models", p.defaultModel().isEmpty());
         }
         assertEquals(ClaudeClient.MODEL, AiProvider.CLAUDE.defaultModel());
-        assertTrue(Arrays.asList(AiProvider.CLAUDE.models).containsAll(Arrays.asList("claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5")));
+        assertTrue(Arrays.asList(AiProvider.CLAUDE.models).containsAll(Arrays.asList("claude-opus-5-6", "claude-sonnet-5-6", "claude-haiku-5-5")));
         assertFalse(AiProvider.seesImages(AiProvider.GROQ, "llama-3.3-70b-versatile"));
         assertFalse(AiProvider.seesImages(AiProvider.DEEPSEEK, "deepseek-v4-pro"));
         assertTrue(AiProvider.seesImages(AiProvider.DEEPSEEK, "deepseek-flash"));
