@@ -1,10 +1,11 @@
-Wake word models.
+Wake word models, packed small: numbers rounded to 16 bits, tables of sines and cosines left out (WakeModels.java puts
+them back). The full models are in android/wakeword-models of Jarvis's source code.
 
-- melspectrogram.onnx, embedding_model.onnx: unchanged from openWakeWord v0.5.1
+- melspectrogram, embedding_model: from openWakeWord v0.5.1
   (https://github.com/dscripka/openWakeWord) by David Scripka.
   Licence: Creative Commons Attribution-NonCommercial-ShareAlike 4.0
   (https://creativecommons.org/licenses/by-nc-sa/4.0/). Personal, non-commercial use only.
-- hey_jarvis_in_v2.onnx: trained for this app (December 2026) on top of the embedding model above,
+- hey_jarvis_in_v2: trained for this app (December 2026) on top of the embedding model above,
   to replace openWakeWord's hey_jarvis_v0.1.onnx. Personal, non-commercial use only. Training sound:
   - "Hey Jarvis" and similar phrases in synthetic voices: Piper (libritts_r, vctk, arctic, l2arctic,
     Hindi, Malayalam, Nepali and Urdu voices) and Kokoro v1.0

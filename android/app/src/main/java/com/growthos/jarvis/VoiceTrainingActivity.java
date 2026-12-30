@@ -10,8 +10,6 @@ import android.text.InputType;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
-import java.io.ByteArrayOutputStream;
-import java.io.InputStream;
 
 /**
  * "Train my voice": the user says the wake phrase 6 times and reads one sentence.
@@ -59,7 +57,7 @@ public final class VoiceTrainingActivity extends Activity {
     }
 
     private void run(String phrase) {
-        try (WakeWordEngine engine = new WakeWordEngine(asset("wakeword/melspectrogram.onnx"), asset("wakeword/embedding_model.onnx"), asset("wakeword/hey_jarvis_in_v2.onnx"))) {
+        try (WakeWordEngine engine = WakeModels.engine(this)) {
             Thread.sleep(500);
             VoiceTrainer trainer = new VoiceTrainer(engine);
             int i = 1, tries = 0;
@@ -113,14 +111,6 @@ public final class VoiceTrainingActivity extends Activity {
         cancelled = true;
         if (wasListening) finishTraining();
         super.onDestroy();
-    }
-
-    private byte[] asset(String name) throws java.io.IOException {
-        try (InputStream in = getAssets().open(name); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
-            byte[] b = new byte[65536]; int n;
-            while ((n = in.read(b)) > 0) out.write(b, 0, n);
-            return out.toByteArray();
-        }
     }
 
 }

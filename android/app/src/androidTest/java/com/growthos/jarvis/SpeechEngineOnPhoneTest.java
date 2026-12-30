@@ -17,8 +17,6 @@ import org.junit.Assume;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
-import java.io.ByteArrayOutputStream;
-import java.io.InputStream;
 import java.util.Arrays;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -50,21 +48,6 @@ public class SpeechEngineOnPhoneTest {
         Assume.assumeTrue(what + " download failed: " + err[0], err[0] == null);
     }
 
-    private byte[] asset(String name) throws Exception {
-        try (InputStream in = ctx.getAssets().open(name)) {
-            ByteArrayOutputStream o = new ByteArrayOutputStream();
-            byte[] b = new byte[65536];
-            for (int n; (n = in.read(b)) > 0; ) o.write(b, 0, n);
-            return o.toByteArray();
-        }
-    }
-
-    /** The one "Hey Jarvis" model the app ships, whatever its version. */
-    private String wakeModel() throws Exception {
-        for (String n : ctx.getAssets().list("wakeword")) if (n.startsWith("hey_jarvis") && n.endsWith(".onnx")) return n;
-        throw new AssertionError("no \"Hey Jarvis\" model in the app");
-    }
-
     /** The sentence in the test voice as 16 kHz sound, with a second of quiet before and after it. */
     private short[] say(String text) {
         OfflineTts tts = MyVoice.engine(ctx);
@@ -82,7 +65,7 @@ public class SpeechEngineOnPhoneTest {
         assertTrue("the test voice isn't on the phone", MyVoice.installed(ctx));
         short[] pcm = say("Hey Jarvis, open the calculator.");
 
-        try (WakeWordEngine wake = new WakeWordEngine(asset("wakeword/melspectrogram.onnx"), asset("wakeword/embedding_model.onnx"), asset("wakeword/" + wakeModel()))) {
+        try (WakeWordEngine wake = WakeModels.engine(ctx)) {
             float best = 0;
             long t0 = SystemClock.elapsedRealtime();
             for (int i = 0; i + WakeWordEngine.CHUNK <= pcm.length; i += WakeWordEngine.CHUNK) best = Math.max(best, wake.process(Arrays.copyOfRange(pcm, i, i + WakeWordEngine.CHUNK)));

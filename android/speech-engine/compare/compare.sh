@@ -24,7 +24,7 @@ javac -nowarn -cp "$CP" -d out "$HERE/Compare.java" "$APP/java/com/growthos/jarv
 # Taking turns evens out other load on the computer; the fastest round of each counts.
 : > off.txt; : > new.txt
 for i in 1 2 3; do for d in off new; do
-  LD_LIBRARY_PATH=$PWD/$d java -Xmx1g -Djava.library.path="$PWD/$d" -Donnxruntime.native.path="$PWD/$d" -cp "out:$CP:ort.jar" Compare "$PWD/models" "$APP/assets/wakeword" >> $d.txt 2>$d.err || { tail -20 $d.txt $d.err; exit 1; }
+  LD_LIBRARY_PATH=$PWD/$d java -Xmx1g -Djava.library.path="$PWD/$d" -Donnxruntime.native.path="$PWD/$d" -cp "out:$CP:ort.jar" Compare "$PWD/models" "$HERE/../../wakeword-models" >> $d.txt 2>$d.err || { tail -20 $d.txt $d.err; exit 1; }
 done; done
 grep -h INFO off.txt new.txt | sort -u
 ls -l off/libonnxruntime.so new/libonnxruntime.so

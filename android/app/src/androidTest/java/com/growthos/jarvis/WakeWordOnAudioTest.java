@@ -59,11 +59,6 @@ public class WakeWordOnAudioTest {
         return out;
     }
 
-    private String wakeModel() throws Exception {
-        for (String n : app.getAssets().list("wakeword")) if (n.startsWith("hey_jarvis") && n.endsWith(".onnx")) return n;
-        throw new AssertionError("no \"Hey Jarvis\" model in the app");
-    }
-
     /** Highest wake score over the clip, from a fresh start (as after each command). */
     private static float best(WakeWordEngine e, short[] pcm) throws Exception {
         e.reset();
@@ -78,7 +73,7 @@ public class WakeWordOnAudioTest {
         List<String> wakeNames = new ArrayList<>(), speechNames = new ArrayList<>(), noiseNames = new ArrayList<>();
         List<short[]> wake = clips("wake_", wakeNames), speech = clips("speech_", speechNames), noise = clips("noise_", noiseNames);
         assertTrue("too few clips: " + wake.size() + " " + speech.size() + " " + noise.size(), wake.size() >= 4 && speech.size() >= 3 && noise.size() >= 2);
-        try (WakeWordEngine e = new WakeWordEngine(read(app, "wakeword/melspectrogram.onnx"), read(app, "wakeword/embedding_model.onnx"), read(app, "wakeword/" + wakeModel()))) {
+        try (WakeWordEngine e = WakeModels.engine(app)) {
             int clean = 0;
             for (int i = 0; i < wake.size(); i++) {
                 float s = best(e, wake.get(i));
