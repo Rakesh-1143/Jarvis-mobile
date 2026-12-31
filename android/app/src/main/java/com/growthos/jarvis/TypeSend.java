@@ -121,7 +121,10 @@ final class TypeSend {
      * A button named "Send" anywhere near the box wins; else an icon with no name to the right of the box on its row (the
      * rightmost). Never a button named pay, delete, call, mic, attach... -1 when there is none.
      */
-    static int pickSend(String[] labels, int[][] rects, int[] box) {
+    static int pickSend(String[] labels, int[][] rects, int[] box) { return pickSend(labels, rects, box, false); }
+
+    /** post: "Post" counts as send, and beside the box "Comment" and "Reply" too (every comment above has a Reply of its own). */
+    static int pickSend(String[] labels, int[][] rects, int[] box, boolean post) {
         int named = -1, icon = -1;
         long namedDist = Long.MAX_VALUE;
         for (int i = 0; i < labels.length; i++) {
@@ -129,7 +132,7 @@ final class TypeSend {
             int[] r = rects[i];
             int cy = (r[1] + r[3]) / 2, boxH = Math.max(1, box[3] - box[1]);
             boolean sameRow = cy >= box[1] - boxH && cy <= box[3] + boxH;
-            if (!l.isEmpty() && SEND_WORD.matcher(l).matches() && !NOT_SEND.matcher(l).matches()) {
+            if (!l.isEmpty() && (SEND_WORD.matcher(l).matches() || post && l.matches(sameRow ? "(?i)(?:post|comment|reply|publish)\\b.{0,30}" : "(?i)post\\b.{0,30}")) && !NOT_SEND.matcher(l).matches()) {
                 long d = Math.abs((long) cy - (box[1] + box[3]) / 2) + (sameRow ? 0 : 100000L);
                 if (d < namedDist) { namedDist = d; named = i; }
                 continue;
@@ -181,7 +184,8 @@ final class TypeSend {
         return emptyBox(t, box.getHintText(), box.isShowingHintText()) ? "" : t.toString();
     }
 
-    private static void typeInto(AccessibilityNodeInfo box, String words, boolean send, BooleanSupplier stillMine, Consumer<String> done) {
+    /** Types into this box. done: as for {@link #run}. */
+    static void typeInto(AccessibilityNodeInfo box, String words, boolean send, BooleanSupplier stillMine, Consumer<String> done) {
         if (secret(box)) { done.accept("password"); return; }
         String old = holds(box), now = old.isEmpty() ? words : old + " " + words;
         WhatsAppSender.setText(box, now); // click, focus, set the text
@@ -219,12 +223,18 @@ final class TypeSend {
         return "Send \"" + t + "\", Boss?";
     }
 
+    /** All that the box waiting for a yes holds. */
+    static synchronized String typed() { return readyText.trim(); }
+
     /** After the owner's yes: taps the send button of the box just typed into, once. sent | nosend | gone. */
-    static String sendTyped() {
+    static String sendTyped() { return sendTyped(false); }
+
+    /** post: a comment's box, whose button may be called Post, Comment or Reply. */
+    static String sendTyped(boolean post) {
         AccessibilityNodeInfo box; String words;
         synchronized (TypeSend.class) { box = readyBox; words = readyWords; readyBox = null; }
         if (box == null || !has(box, words)) return "gone"; // already sent, or the owner changed the screen
-        return tapSend(box) ? "sent" : "nosend";
+        return tapSend(box, post) ? "sent" : "nosend";
     }
 
     /** Forgets the typed box (the owner said no): nothing is sent later by mistake. */
@@ -256,7 +266,7 @@ final class TypeSend {
         if (keep != null) WhatsAppSender.main.postDelayed(() -> { try { cb.setPrimaryClip(keep); } catch (RuntimeException e) { ErrorLog.ignored("TypeSend.restoreClip", e); } }, 1500);
     }
 
-    private static boolean tapSend(AccessibilityNodeInfo box) {
+    private static boolean tapSend(AccessibilityNodeInfo box, boolean post) {
         AccessibilityNodeInfo root = WhatsAppSender.controlRoot();
         if (root == null) return false;
         List<AccessibilityNodeInfo> buttons = new ArrayList<>();
@@ -271,7 +281,7 @@ final class TypeSend {
             rects[i] = new int[]{r.left, r.top, r.right, r.bottom};
         }
         Rect br = new Rect(); box.getBoundsInScreen(br);
-        int pick = pickSend(labels, rects, new int[]{br.left, br.top, br.right, br.bottom});
+        int pick = pickSend(labels, rects, new int[]{br.left, br.top, br.right, br.bottom}, post);
         if (pick >= 0) return WhatsAppSender.clickNode(buttons.get(pick));
         if (android.os.Build.VERSION.SDK_INT >= 30) { // no button: the keyboard's Send key
             try { return box.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.getId()); }

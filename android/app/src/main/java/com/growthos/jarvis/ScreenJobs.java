@@ -46,6 +46,8 @@ final class ScreenJobs {
                     return;
                 }
                 if (op.equals("read_all")) { SelfScroll.read(s, heard); return; }
+                if (op.equals(Comments.POST) || op.equals(Comments.READ)) { Comments.run(s, heard, op, c.message); return; }
+                if (op.startsWith("share:")) { ShareLink.to(s, heard, op.substring(6)); return; }
                 if (op.startsWith("save_number") || op.equals("wa_number") || op.equals("open_link")) {
                     List<String> shown = ScreenGestures.shownText();
                     if (op.equals("open_link")) {
@@ -117,6 +119,7 @@ final class ScreenJobs {
                 }
             }
             case COPY_TEXT: {
+                if (c.target.matches(".*\\b(?:link|url)\\b.*") && ShareLink.copyOnly(s, heard)) return;
                 String hit = ScreenGestures.copyShown(c.target);
                 if (hit == null) { s.say("Boss, I couldn't find " + c.target + " on the screen.", s::endInteraction); return; }
                 boolean secretish = hit.matches(".*\\d{4,}.*") || hit.contains("@");

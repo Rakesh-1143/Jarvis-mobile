@@ -19,7 +19,7 @@ import java.util.function.Consumer;
 final class WhatsAppChats {
     private WhatsAppChats() { }
 
-    static final long OPEN_MS = 2500L, RESULTS_MS = 1500L, CHAT_MS = 1800L, BACK_MS = 600L;
+    static final long OPEN_MS = 2500L, RESULTS_MS = 1500L, CHAT_MS = 1800L, BACK_MS = 600L, PASTE_CHAT_MS = 8000L, PREVIEW_MS = 1800L;
 
     /**
      * Opens WhatsApp if needed, searches for the spoken name and gives the matching chat titles exactly as they read
@@ -92,26 +92,66 @@ final class WhatsAppChats {
 
     /** Like above; {@code wanted} is asked again before the words are typed, so a message cancelled meanwhile is not sent. */
     static void send(Context c, String pkg, String title, String text, BooleanSupplier wanted, Consumer<Boolean> done) {
+        enter(c, pkg, title, wanted, () -> typeAndArm(pkg, title, text, wanted, done), done);
+    }
+
+    /** Opens the chat titled {@code title}, unless it is open already, and goes on with {@code then}; {@code done} hears false when it can't. */
+    private static void enter(Context c, String pkg, String title, BooleanSupplier wanted, Runnable then, Consumer<Boolean> done) {
         inFront(c, pkg, ok -> {
             if (!ok || !wanted.getAsBoolean()) { done.accept(false); return; }
             AccessibilityNodeInfo root = WhatsAppSender.controlRoot();
-            if (root != null && inChat(root, pkg, title)) { typeAndArm(pkg, title, text, wanted, done); return; } // already open
+            if (root != null && inChat(root, pkg, title)) { then.run(); return; }
             WhatsAppSender.searchInApp(ChatNames.query(title), r -> {
                 if (!"searched".equals(r)) { done.accept(false); return; }
-                WhatsAppSender.main.postDelayed(() -> openRow(pkg, title, text, wanted, done, 0), RESULTS_MS);
+                WhatsAppSender.main.postDelayed(() -> openRow(pkg, title, then, done, 0), RESULTS_MS);
             });
         });
     }
 
-    private static void openRow(String pkg, String title, String text, BooleanSupplier wanted, Consumer<Boolean> done, int attempt) {
+    private static void openRow(String pkg, String title, Runnable then, Consumer<Boolean> done, int attempt) {
         AccessibilityNodeInfo row = rowTitled(pkg, title);
         if (row == null) {
-            if (attempt == 0) WhatsAppSender.main.postDelayed(() -> openRow(pkg, title, text, wanted, done, 1), RESULTS_MS);
+            if (attempt == 0) WhatsAppSender.main.postDelayed(() -> openRow(pkg, title, then, done, 1), RESULTS_MS);
             else done.accept(false);
             return;
         }
         if (!WhatsAppSender.clickNode(row)) { done.accept(false); return; }
-        WhatsAppSender.main.postDelayed(() -> typeAndArm(pkg, title, text, wanted, done), CHAT_MS);
+        WhatsAppSender.main.postDelayed(then, CHAT_MS);
+    }
+
+    /**
+     * After the owner's yes: pastes what was copied last (a link, {@link ShareLink}) into the empty box of the chat of a saved
+     * number, or of the one titled {@code title} when that is null, and presses Send. Android lets only the app in front read
+     * the clipboard, so WhatsApp pastes it. {@code done} hears true only when it went.
+     */
+    static void sendCopied(Context c, String pkg, String title, String number, Consumer<Boolean> done) {
+        if (number == null) { enter(c, pkg, title, () -> true, () -> paste(pkg, title, done), done); return; }
+        AppOpener.open(c, Contacts.whatsappChat(pkg, number, ""));
+        WaitUntil.then(WhatsAppSender.main, PASTE_CHAT_MS, () -> entry(pkg, title) != null, () -> paste(pkg, title, done));
+    }
+
+    /** The message box of the open chat, when that is the one titled {@code title}; the chat that was open before may still show for a moment. */
+    private static AccessibilityNodeInfo entry(String pkg, String title) {
+        String open = openTitle(pkg);
+        AccessibilityNodeInfo box = open == null || !AppMatcher.norm(open).equals(AppMatcher.norm(title)) ? null : first(WhatsAppSender.controlRoot().findAccessibilityNodeInfosByViewId(pkg + ":id/entry"));
+        return box == null || box.isPassword() || !box.isEditable() ? null : box;
+    }
+
+    private static void paste(String pkg, String title, Consumer<Boolean> done) {
+        AccessibilityNodeInfo box = entry(pkg, title);
+        if (box == null || !TypeSend.holds(box).isEmpty()) { done.accept(false); return; } // words left there would go too
+        WhatsAppSender.clickNode(box);
+        WhatsAppSender.main.postDelayed(() -> {
+            box.performAction(AccessibilityNodeInfo.ACTION_FOCUS);
+            box.performAction(AccessibilityNodeInfo.ACTION_PASTE);
+            WhatsAppSender.main.postDelayed(() -> { // WhatsApp adds the picture and the title of the page meanwhile
+                AccessibilityNodeInfo now = entry(pkg, title);
+                String link = now == null ? "" : TypeSend.holds(now);
+                if (!link.contains("http")) { done.accept(false); return; }
+                TypeSend.ready(now, "http", link);
+                done.accept("sent".equals(TypeSend.sendTyped()));
+            }, PREVIEW_MS);
+        }, BACK_MS);
     }
 
     private static void typeAndArm(String pkg, String title, String text, BooleanSupplier wanted, Consumer<Boolean> done) {

@@ -100,7 +100,10 @@ final class Everyday {
         return "Boss, I never send money. Open Google Pay, PhonePe or Paytm and pay " + (target == null || target.isEmpty() ? "" : target + " ") + "yourself.";
     }
 
-    private static final Pattern SEND_THIS = Pattern.compile("^(?:send|share|forward)\\s+(?:this|that|it|this photo|this picture|this pic|this image|this page|this screen|this post|this video|this screenshot|this message)\\s+(?:to|with)\\s+(.+?)(?:\\s+on whatsapp)?$");
+    private static final String THIS = "(?:this|that|it)(?:\\s+(?:photo|picture|pic|image|page|screen|post|video|screenshot|message|reel|short|clip|song|track|playlist|album|movie|tweet|story|article|news|product|item|app|place))?";
+    private static final Pattern SEND_THIS = Pattern.compile("^(?:send|share|forward)\\s+" + THIS + "\\s+(?:to|with)\\s+(.+?)(?:\\s+on whatsapp)?$");
+    /** "Share this on WhatsApp": with no name, the owner picks the person there. */
+    private static final Pattern SHARE_ON = Pattern.compile("^(?:send|share|post|forward)\\s+" + THIS + "\\s+(?:on|in|via|through|using|to|with)\\s+(whatsapp|instagram|telegram|facebook|messenger|snapchat|twitter|gmail|messages|bluetooth|quick share)$");
     private static final Pattern SEND_LINK = Pattern.compile("^(?:send|share|forward)\\s+(?:this|the|that)\\s+(?:link|url|website)\\s+(?:to|with)\\s+(.+?)(?:\\s+on whatsapp)?$|^send\\s+(.+?)\\s+(?:this|the|that)\\s+(?:link|url)$");
     private static final Pattern SEND_THING = Pattern.compile("^(?:send|share)\\s+(?:my\\s+|the\\s+|a\\s+|an\\s+)?(live location|current location|location|voice note|voice message|audio message|audio|sticker|gif|photo|photos|picture|pic|selfie|video|videos|document|file|pdf|contact)\\s+(?:to|with)\\s+(.+?)(?:\\s+on whatsapp)?$");
 
@@ -108,6 +111,7 @@ final class Everyday {
     static String[] parse(String t) {
         Matcher m;
         String[] emoji = EmojiSend.parse(t); if (emoji != null) return emoji; // "send ravi a heart emoji"
+        String[] comment = Comments.parse(t); if (comment != null) return new String[]{"SCREEN_CMD", comment[0], comment[1]};
         if ((m = MONEY.matcher(t)).matches() && !ABOUT_MONEY.matcher(t).find()) {
             String who = m.group(2) != null ? m.group(2) : m.group(3) != null ? m.group(3) : m.group(5);
             String amount = m.group(1) != null ? m.group(1) : m.group(4) != null ? m.group(4) : "";
@@ -120,6 +124,7 @@ final class Everyday {
         }
         if ((m = PAY.matcher(t)).matches()) return new String[]{"MONEY", "", t.contains("balance") ? "balance" : t.contains("money") ? "" : "bill"};
         if ((m = SEND_LINK.matcher(t)).matches()) return new String[]{"SHARE_LINK", (m.group(1) != null ? m.group(1) : m.group(2)).trim(), ""};
+        if ((m = SHARE_ON.matcher(t)).matches()) return new String[]{"SCREEN_CMD", "share:" + m.group(1), ""};
         if ((m = SEND_THIS.matcher(t)).matches()) return new String[]{"SHARE_SCREEN", m.group(1).trim(), ""};
         if ((m = SEND_THING.matcher(t)).matches()) {
             String kind = m.group(1);

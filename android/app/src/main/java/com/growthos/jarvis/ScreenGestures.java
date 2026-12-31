@@ -341,7 +341,7 @@ final class ScreenGestures {
      */
     static String copiedFor(String heard) {
         String h = heard == null ? "" : heard.toLowerCase(java.util.Locale.ROOT);
-        if (h.matches(".*\\b(?:screen|screenshot|screen shot|page)\\b.*")) return null;
+        if (h.matches(".*\\b(?:screen|screenshot|screen shot|page|video|reel|short|clip|song|post|product|article|app)\\b.*")) return null;
         boolean asks = h.matches(".*\\b(?:copied|paste)\\b.*");
         return copiedText(asks, lastCopied, android.os.SystemClock.elapsedRealtime() - lastCopiedAt);
     }
