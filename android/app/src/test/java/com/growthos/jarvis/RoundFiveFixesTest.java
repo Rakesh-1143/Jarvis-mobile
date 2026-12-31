@@ -131,6 +131,17 @@ public class RoundFiveFixesTest {
         assertEquals("Sorry Boss, I couldn't listen just now.", PhoneRecognizer.errorWords(SpeechRecognizer.ERROR_CLIENT, false));
     }
 
+    /** Jarvis has the permission, but the recognizer's app has not, or Android keeps the microphone from Jarvis: setup would only say "Allowed". */
+    @Test public void aMicrophoneThatIsAllowedInSetupIsNotAskedForAgain() {
+        String missing = PhoneRecognizer.errorWords(SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS, true);
+        assertEquals(missing, PhoneRecognizer.errorWords(SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS, true, false));
+        String kept = PhoneRecognizer.errorWords(SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS, true, true);
+        assertFalse(kept, kept.contains("Jarvis setup"));
+        assertTrue(kept, kept.contains("Open Jarvis once") && kept.contains("the Google app"));
+        assertEquals("Sorry Boss, I didn't catch that.", PhoneRecognizer.errorWords(SpeechRecognizer.ERROR_NO_MATCH, false, true));
+        assertEquals("Boss, the microphone is busy with another app.", PhoneRecognizer.errorWords(SpeechRecognizer.ERROR_RECOGNIZER_BUSY, false, true));
+    }
+
     @Test public void theSetupButtonsNamedReallyExist() throws Exception {
         String setup = source("java/com/growthos/jarvis/AssistantSetupActivity.java");
         assertTrue(setup.contains("\"Use fast listening\""));
