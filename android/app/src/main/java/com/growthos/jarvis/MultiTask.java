@@ -108,6 +108,7 @@ final class MultiTask {
             String part = raw.get(i).trim();
             String sep = i == 0 ? " and " : raw.get(i - 1);
             if (part.isEmpty()) continue;
+            if (i + 2 < raw.size() && HimWords.looksUp(part + " and " + raw.get(i + 2).trim(), true)) { part += " and " + raw.get(i + 2).trim(); raw.set(i + 2, ""); } // "find sandeep and tell him hi": one job
             // "send hi to ravi saying let's meet and have lunch", "search tom and jerry on youtube": still the same job.
             if (!kinds.isEmpty() && FREE_TEXT.contains(kinds.get(kinds.size() - 1).type) && !STARTS_JOB.matcher(part).find()) {
                 int last = out.size() - 1;
@@ -118,6 +119,7 @@ final class MultiTask {
             String later = Automations.offLater(part, kinds.isEmpty() ? null : kinds.get(kinds.size() - 1)); // "… aur 5 minute baad band karo"
             if (later != null) part = later;
             VoiceCommand c = read(part);
+            if (c.type == VoiceCommand.Type.UNKNOWN && !Everyday.messageSplits(part).isEmpty()) c = VoiceCommand.message("someone", part); // "tell priya hi": the contacts know the name (Conversation)
             // "amma ki call chesi ravi ki hi ani pampu": "chesi" ("having done") carries the first job's verb "cheyi".
             if (c.type == VoiceCommand.Type.UNKNOWN && i + 1 < raw.size() && Pattern.matches("chesi|chesaka|chesi tarvata", raw.get(i + 1).trim())) {
                 VoiceCommand done = read(part + " cheyi");

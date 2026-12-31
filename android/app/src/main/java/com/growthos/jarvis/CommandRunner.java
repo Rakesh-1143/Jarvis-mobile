@@ -156,6 +156,8 @@ final class CommandRunner {
             return;
         }
         if (HimWords.unnamed(c)) { final List<AppMatcher.App> known = apps; s.people.askWho("Who do you mean, Boss?", heard, name -> execute(heard + " " + name, HimWords.named(c, name), guesses, known, fromBrain)); return; } // "message him at 5" with nobody named before
+        String him = s.quietRun ? null : HimWords.nowMeant(c, s.pending);
+        if (him != null) s.notePerson(him);
         // Remember what was done, for "do it again", "undo that" and "turn it off" (not during automations).
         if (VoiceCommand.remembered(c.type) && !s.quietRun && !"automation".equals(s.pendingHeard)) { s.lastAction = c; s.lastActionHeard = heard; s.lastActionAt = SystemClock.elapsedRealtime(); }
         if (s.lastAction == c) FixLast.before(s, c); // the level before a volume or brightness change, for "undo"

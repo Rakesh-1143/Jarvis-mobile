@@ -223,28 +223,7 @@ final class Conversation {
                 return;
             }
         }
-        // "message Amma I'm coming", "tell Ravi I'll be late": the contacts say where the name ends.
-        // "send whatsapp message to ravi hello how are you": no "saying", so the name ran into the words; the contacts split them.
-        boolean runOn = c.type == VoiceCommand.Type.SEND_MESSAGE && c.message.isEmpty() && c.target.trim().contains(" ");
-        // "send message to ravi happy birthday tomorrow at 9": the same, with the time taken off the end.
-        boolean runOnLater = c.type == VoiceCommand.Type.SEND_LATER && c.message.isEmpty() && c.target.trim().contains(" ");
-        if ((c.type == VoiceCommand.Type.UNKNOWN || runOn || runOnLater) && Contacts.allowed(s)) {
-            List<String[]> splits = Everyday.messageSplits(runOn ? "message " + c.target.trim().toLowerCase(Locale.ROOT) : text.toLowerCase(Locale.ROOT));
-            String[] pick = null;
-            List<AppMatcher.App> contacts = splits.isEmpty() ? null : Contacts.withNumbers(s);
-            if (runOn && contacts != null && AppMatcher.matchName(c.target, contacts) != null) splits.clear(); // "ravi kumar" is a saved name
-            if (!splits.isEmpty()) {
-                // A contact's full name said exactly wins ("ravi kumar"); otherwise the shortest name that matches,
-                // so no word of the message is lost ("ravi" + "i'm coming", not "ravi i'm" + "coming").
-                outer:
-                for (String[] sp : splits) for (AppMatcher.App p : contacts) if (AppMatcher.norm(p.label).equals(AppMatcher.norm(sp[0]))) { pick = sp; break outer; }
-                for (int i = splits.size() - 1; pick == null && i >= 0; i--) if (AppMatcher.matchName(splits.get(i)[0], contacts) != null) pick = splits.get(i);
-                if (pick == null && splits.size() == 1 && SomeonesKin.of(splits.get(0)[0]) != null) pick = splits.get(0); // "tell priya's dad ...": says that nobody is saved so
-            }
-            // "message amma and nanna happy anniversary": both names, not "and nanna …" sent to Amma.
-            if (pick != null && !runOn) { String[] all = Recipients.namesThenWords(splits.get(splits.size() - 1), s.people.labels()); if (all != null) pick = all; }
-            if (pick != null && (!runOnLater || !EndsInTime.timeOnly(pick[1]))) c = VoiceCommand.message(pick[0], pick[1]);
-        }
+        c = toContact(text, c);
         // Several jobs in one sentence (up to 6), every one done: "set an alarm for 6, turn off wifi and play believer".
         // Parts Jarvis can't read alone go to the AI one by one while the rest run at once.
         int plain = VoiceCommand.steps(text).size();
@@ -256,7 +235,7 @@ final class Conversation {
             if (jobs.size() >= 2 && !searchInApp) {
                 List<VoiceCommand> steps = new java.util.ArrayList<>();
                 for (String j : jobs) {
-                    VoiceCommand v = VoiceCommand.parse(j);
+                    VoiceCommand v = toContact(j, VoiceCommand.parse(j)); // "open whatsapp and tell priya hi"
                     if (v.type == VoiceCommand.Type.UNKNOWN) v.askBrain = true;
                     steps.add(v);
                 }
@@ -324,6 +303,33 @@ final class Conversation {
     private boolean isContact(String name) {
         for (String l : s.people.labels()) if (AppMatcher.norm(l).equals(AppMatcher.norm(name))) return true;
         return false;
+    }
+
+    /** The message to a contact that {@code text} is, when the parser alone ({@code c}) can't tell where the name ends. */
+    private VoiceCommand toContact(String text, VoiceCommand c) {
+        // "message Amma I'm coming", "tell Ravi I'll be late": the contacts say where the name ends.
+        // "send whatsapp message to ravi hello how are you": no "saying", so the name ran into the words; the contacts split them.
+        boolean runOn = c.type == VoiceCommand.Type.SEND_MESSAGE && c.message.isEmpty() && c.target.trim().contains(" ");
+        // "send message to ravi happy birthday tomorrow at 9": the same, with the time taken off the end.
+        boolean runOnLater = c.type == VoiceCommand.Type.SEND_LATER && c.message.isEmpty() && c.target.trim().contains(" ");
+        if ((c.type == VoiceCommand.Type.UNKNOWN || runOn || runOnLater) && Contacts.allowed(s)) {
+            List<String[]> splits = Everyday.messageSplits(runOn ? "message " + c.target.trim().toLowerCase(Locale.ROOT) : text.toLowerCase(Locale.ROOT));
+            String[] pick = null;
+            List<AppMatcher.App> contacts = splits.isEmpty() ? null : Contacts.withNumbers(s);
+            if (runOn && contacts != null && AppMatcher.matchName(c.target, contacts) != null) splits.clear(); // "ravi kumar" is a saved name
+            if (!splits.isEmpty()) {
+                // A contact's full name said exactly wins ("ravi kumar"); otherwise the shortest name that matches,
+                // so no word of the message is lost ("ravi" + "i'm coming", not "ravi i'm" + "coming").
+                outer:
+                for (String[] sp : splits) for (AppMatcher.App p : contacts) if (AppMatcher.norm(p.label).equals(AppMatcher.norm(sp[0]))) { pick = sp; break outer; }
+                for (int i = splits.size() - 1; pick == null && i >= 0; i--) if (AppMatcher.matchName(splits.get(i)[0], contacts) != null) pick = splits.get(i);
+                if (pick == null && splits.size() == 1 && SomeonesKin.of(splits.get(0)[0]) != null) pick = splits.get(0); // "tell priya's dad ...": says that nobody is saved so
+            }
+            // "message amma and nanna happy anniversary": both names, not "and nanna …" sent to Amma.
+            if (pick != null && !runOn) { String[] all = Recipients.namesThenWords(splits.get(splits.size() - 1), s.people.labels()); if (all != null) pick = all; }
+            if (pick != null && (!runOnLater || !EndsInTime.timeOnly(pick[1]))) c = VoiceCommand.message(pick[0], pick[1]);
+        }
+        return c;
     }
 
     /** Whoever Jarvis just called or messaged: "message her too" means them. */

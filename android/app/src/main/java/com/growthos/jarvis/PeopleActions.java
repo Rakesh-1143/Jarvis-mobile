@@ -208,6 +208,7 @@ final class PeopleActions {
         AppMatcher.App p = pkg != null && Contacts.allowed(s) && !ChatNames.saysGroup(who) ? AppMatcher.matchName(who, Contacts.withNumbers(s)) : null;
         if (p != null) { // straight into the WhatsApp chat
             s.remember(heard, "opened WhatsApp chat with " + p.label);
+            s.notePerson(p.label);
             AppOpener.open(s, Contacts.whatsappChat(pkg, p.packageName, ""));
             if (hint.isEmpty()) s.endInteraction(); else s.say(hint, s::endInteraction);
             return;

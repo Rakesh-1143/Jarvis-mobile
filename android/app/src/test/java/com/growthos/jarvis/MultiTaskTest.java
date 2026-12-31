@@ -49,4 +49,14 @@ public class MultiTaskTest {
         whole("send hi to ravi and call me later");
         whole("remind me at 7 to call amma and buy milk");
     }
+
+    /** Only the contacts know where the name ends in "tell priya hi", so it counted as no job and was left out or sent along. */
+    @Test public void aMessageWithoutSaying() {
+        assertEquals(Arrays.asList("open whatsapp", "tell priya hi"), MultiTask.parts("open whatsapp and tell priya hi"));
+        assertEquals(Arrays.asList("open whatsapp", "send priya good morning"), MultiTask.parts("open whatsapp and send priya good morning"));
+        assertEquals(Arrays.asList("call amma", "tell priya hi"), MultiTask.parts("call amma and tell priya hi"));
+        assertEquals(Arrays.asList("tell priya hi", "turn on the torch"), MultiTask.parts("tell priya hi and turn on the torch"));
+        assertEquals(Arrays.asList("open whatsapp", "find sandeep and tell him hi"), MultiTask.parts("open whatsapp and find sandeep and tell him hi"));
+        whole("tell priya hi and how are you");
+    }
 }

@@ -354,7 +354,7 @@ final class ThenThat {
     private static final Pattern MUTE = Pattern.compile("^(?:mute|silence)\\s+" + IT + "$|^mute\\s+" + DO + "$"), UNMUTE = Pattern.compile("^unmute\\s+" + IT + "$|^unmute\\s+" + DO + "$");
 
     private static List<VoiceCommand> level(VoiceCommand last, String t, VoiceCommand now) {
-        boolean light = last.type == VoiceCommand.Type.BRIGHTNESS;
+        boolean light = Pattern.matches(".*\\b(?:bright|dark|dim)\\b.*", t) || last.type == VoiceCommand.Type.BRIGHTNESS && !Pattern.matches(".*\\b(?:loud|quiet|soft)\\b.*", t); // "too bright" after the volume is about the screen
         VoiceCommand.Type type = light ? VoiceCommand.Type.BRIGHTNESS : VoiceCommand.Type.VOLUME;
         if (!light && now.type == VoiceCommand.Type.VOLUME) return null; // read right already
         String to = UP.matcher(t).matches() ? "up" : DOWN.matcher(t).matches() ? "down" : MAX.matcher(t).matches() ? "max" : light && MIN.matcher(t).matches() ? "min" : null;

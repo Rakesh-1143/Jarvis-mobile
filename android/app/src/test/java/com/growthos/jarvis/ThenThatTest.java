@@ -101,6 +101,8 @@ public class ThenThatTest {
 
     @Test public void volumeAndBrightness() {
         talk("volume 50", "too loud", "VOLUME down", "raise it", "VOLUME up", "make it full", "VOLUME max", "half", "VOLUME_SET 50", "mute it", "VOLUME mute", "unmute it", "VOLUME unmute", "it's fine", "-");
+        talk("volume 50", "too bright", "BRIGHTNESS down", "too loud", "VOLUME down");
+        talk("brightness 30 karo", "too loud", "VOLUME down", "too dark", "BRIGHTNESS up");
         talk("brightness 30 karo", "badhao", "BRIGHTNESS up", "kam karo", "BRIGHTNESS down", "full karo", "BRIGHTNESS max", "aadha kar do", "BRIGHTNESS set:50", "bahut zyada hai", "BRIGHTNESS down");
         talk("brightness 30 pettu", "penchu", "BRIGHTNESS up", "tagginchu", "BRIGHTNESS down", "chala ekkuva undi", "BRIGHTNESS down", "sagam pettu", "BRIGHTNESS set:50", "lowest", "BRIGHTNESS min");
     }

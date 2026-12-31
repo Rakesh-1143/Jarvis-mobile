@@ -223,7 +223,7 @@ public final class VoiceCommand {
      */
     static List<String> searchThen(String text) {
         VoiceCommand whole = parse(text);
-        if (whole.type != Type.SEARCH || whole.message.isEmpty()) return null;
+        if (whole.type != Type.SEARCH || whole.message.isEmpty() || HimWords.looksUp(text, false)) return null;
         // "search believer on youtube and play the second one": the step was read as part of the app's name.
         Matcher inApp = STEP_SPLIT.matcher(whole.target);
         if (inApp.find()) {

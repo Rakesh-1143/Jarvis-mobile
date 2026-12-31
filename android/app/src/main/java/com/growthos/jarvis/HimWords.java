@@ -59,12 +59,45 @@ final class HimWords {
     /** True for a timed message, an SMS, sharing and the like for him, her or them: it needs a name before it runs. */
     static boolean unnamed(VoiceCommand c) { return NEEDS_NAME.contains(c.type) && is(c.target); }
 
+    /** The person a command is about, as said; null when it names nobody. */
+    static String person(VoiceCommand c) {
+        String who = c.type == VoiceCommand.Type.INFO && (c.target.equals("moto14:num") || c.target.equals("moto14:card")) ? c.message.substring(c.message.indexOf('|') + 1) : FOR_SOMEONE.contains(c.type) ? c.target : "";
+        return is(who) || !Pattern.matches("\\p{L}.*", who.trim()) ? null : who.trim();
+    }
+
+    /**
+     * Who "him", "her" and "reply" mean from here on, now that {@code c} runs; null: as before. "Open Priya's chat", "Priya's
+     * number", "any message from Priya" name somebody for certain. Other names (a call, a message) count once the contact is
+     * found, but in one sentence at once: "call Priya and tell her hi" is never for the person of an earlier sentence.
+     */
+    static String nowMeant(VoiceCommand c, Iterable<VoiceCommand> then) {
+        String who = person(c);
+        if (who == null || c.type == VoiceCommand.Type.OPEN_CHAT || c.type == VoiceCommand.Type.MESSAGES_FROM || c.type == VoiceCommand.Type.INFO) return who;
+        for (VoiceCommand v : then) if (v.type == VoiceCommand.Type.REPLY || FOR_SOMEONE.contains(v.type) && is(v.target)) return who;
+        return null;
+    }
+
+    /** A name of up to three words, no app and no thing. */
+    private static final String ONE = "((?!(?:out|my|the|an?|this|that|these|those|it|him|her|them|me|us|some|any|all|more|one|someone|somebody|anyone|for|on|in|whatsapp|google|youtube|instagram|facebook|telegram|contacts?|chrome|maps|settings|weather|news|songs?|videos?|photos?|pictures?|numbers?|address|location|phone)\\b)[a-z]+(?:\\s+(?!(?:in|on|and|then|from|to|for|chat|contact|number|name|profile)\\b)[a-z]+){0,2}?)";
+    /** Somebody looked up only to write to or call them: "find Sandeep and tell him hi", "search Priya in whatsapp and call her". 1: who, 2: what to do. */
+    private static final Pattern LOOKED_UP = Pattern.compile("(?i)(?:(?:please|can you|hey|ok|okay|jarvis|kalki|just|now)\\s+)*(?:find|search(?:\\s+for)?|look\\s+(?:for|up)|select|choose|pick|open(?=\\s+\\S+(?:\\s+\\S+)?\\s+(?:contact|profile)\\b))\\s+(?:my\\s+(?:friend|brother|sister)\\s+)?" + ONE
+            + "(?:(?:'?s)?\\s+(?:chat|contact|number|name|profile))?(?:\\s+(?:in|on|from)\\s+(?:whatsapp|(?:(?:my|the)\\s+)?(?:contacts?|contact\\s+list|phone\\s*book|chats?)))?(?:\\s*,\\s*(?:and\\s+)?(?:then\\s+)?|\\s+and\\s+(?:then\\s+)?|\\s+then\\s+)((?:message|text|msg|whatsapp|tell|send|ask|(?:video\\s+)?call|ring|phone)\\s+(?:him|her)(?:\\s.*)?)");
+
+    /** The words are, or hold, somebody looked up and then written to or called: one job. */
+    static boolean looksUp(String t, boolean all) { Matcher m = LOOKED_UP.matcher(t); return all ? m.matches() : m.find(); }
+
     /** {@code c} for {@code who} (null: nobody is known) where it says him, her or them. */
     static VoiceCommand named(VoiceCommand c, String who) { return who == null || !unnamed(c) ? c : with(c, who, c.message); }
 
     /** What was meant when {@code c}, the parser's own reading, missed the person or took "a message" for the words. */
     static VoiceCommand fix(String text, VoiceCommand c) {
         if (text == null || text.length() > 300) return c;
+        Matcher up = LOOKED_UP.matcher(text);
+        if (up.matches()) {
+            VoiceCommand v = VoiceCommand.parse(up.group(2));
+            if (v.type == VoiceCommand.Type.REPLY) return VoiceCommand.message(up.group(1), v.message);
+            if (FOR_SOMEONE.contains(v.type) && is(v.target)) return with(v, up.group(1), v.message);
+        }
         boolean lost = c.type == VoiceCommand.Type.UNKNOWN || c.type == VoiceCommand.Type.TYPE || c.type == VoiceCommand.Type.SEND_MESSAGE && (c.target.endsWith(" back") || c.target.contains(" asking"))
                 || c.type == VoiceCommand.Type.CALL && Pattern.matches("(?:him|her|them)\\s.+", c.target), wrongWords = c.type == VoiceCommand.Type.REPLY && NOT_THE_WORDS.matcher(c.message).find();
         if (!lost && !wrongWords && c.type != VoiceCommand.Type.SEND_MESSAGE) return c;
