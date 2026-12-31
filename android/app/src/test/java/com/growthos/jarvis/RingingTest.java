@@ -45,4 +45,9 @@ public class RingingTest {
     @Test public void otherSentencesAreNotAboutTheSound() {
         all("null", "what time is it", "call amma", "stop navigation", "set a timer for 5 minutes", "turn off the light", "play a song", "stop reminding me to drink water", "cancel my order", "off the wifi", "remind me later", "", "wake me up at 7", "good night");
     }
+
+    @Test public void theTimersTab() {
+        for (String tab : new String[]{"Timer", " timers ", "Timer, tab 3 of 4", "Timer tab"}) assertEquals(tab, true, Ringing.timerTab(tab));
+        for (String other : new String[]{"Timer 1", "Set a timer", "Timer sound", "Stopwatch", "", null}) assertEquals(String.valueOf(other), false, Ringing.timerTab(other));
+    }
 }

@@ -15,13 +15,16 @@ import java.util.Locale;
 final class AlarmDays {
     private AlarmDays() { }
 
-    private static final Pattern ALARM = Pattern.compile("\\b(?:alarms?|alaram|alarmni|alarmnu|wake me|(?:wake|get)(?: me)? up)\\b");
+    private static final Pattern ALARM = Pattern.compile("\\b(?:alarms?|alaram|alarmni|alarmnu|wake (?:me|us)|(?:wake|get)(?: me)? up|lepu|leputhava|lepandi|jaga(?:na| dena| do| dijiye)|utha(?:na| dena| do| dijiye))\\b");
+    /** Said shorter or another way: "mon wed fri", "all days", "on office days", "only on weekdays". */
+    private static final String[] SAID = {"\\bmon\\b", "monday", "\\btues?\\b", "tuesday", "\\bwed\\b", "wednesday", "\\bthu(?:rs?)?\\b", "thursday", "\\bfri\\b", "friday", "\\bsat\\b", "saturday", "\\bsun\\b", "sunday",
+            "\\ball (?:the )?days\\b", "every day", "\\b(?:on |every )?(?:office|school|college|work) days?\\b", "on weekdays", "\\b(?:only|just)\\b", "", "\\bwake us\\b", "wake me", "\\s+", " "};
     private static final String[] NAMES = {"Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"};
 
     /** ALARM "06:00" with its days, or null when it isn't an alarm on days of the week. */
     static VoiceCommand parse(String t) {
         if (t == null || t.length() > 100 || !ALARM.matcher(t).find()) return null;
-        String[] days = MoreRepeats.weekDays(t);
+        String[] days = MoreRepeats.weekDays(Pattern.replaceAll(t, SAID));
         if (days == null) return null;
         VoiceCommand once = VoiceCommand.parse(days[1]);
         boolean plain = once.type == VoiceCommand.Type.ALARM && (once.message.isEmpty() || once.message.equals("daily")); // "a repeating alarm for 6 am": the days say when
@@ -42,7 +45,7 @@ final class AlarmDays {
 
     /** The days the AI names: "daily", "weekdays", "weekends" or "monday wednesday"; "" for once. */
     static String named(String days) {
-        String[] d = MoreRepeats.weekDays("every " + days.toLowerCase(Locale.ROOT).replace("every ", ""));
+        String[] d = MoreRepeats.weekDays(Pattern.replaceAll("every " + days.toLowerCase(Locale.ROOT).replace("every ", ""), SAID));
         return d == null ? "" : repeat(d[0]);
     }
 

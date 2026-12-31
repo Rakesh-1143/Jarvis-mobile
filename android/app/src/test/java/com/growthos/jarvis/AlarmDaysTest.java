@@ -35,9 +35,16 @@ public class AlarmDaysTest {
                 "somavaram budhavaram 6 ki alarm pettu", "06:00|weekly:24", "prati somavaram 6 ki alarm pettu", "06:00|weekly:2", "somavaram nunchi shanivaram varaku 5 ki alarm pettu", "05:00|weekly:234567");
     }
 
+    @Test public void saidShorterOrAnotherWay() {
+        reads("set alarm for 6 am mon wed fri", "06:00|weekly:246", "alarm for 6 am on tues and thurs", "06:00|weekly:35", "wake us up at 6 on tuesday and friday", "06:00|weekly:36",
+                "set alarm for 6 am all days except sunday", "06:00|weekly:234567", "wake me up at 6 except on sunday", "06:00|weekly:234567", "office days 7 am alarm", "07:00|weekdays",
+                "wake me up at 6 only on weekdays", "06:00|weekdays", "wake me up on weekdays only at 6", "06:00|weekdays",
+                "monday nunchi friday varaku 6 ki lepu", "06:00|weekdays", "somvar se shanivar tak 6 baje jaga dena", "06:00|weekly:234567");
+    }
+
     @Test public void onceOrSomethingElse() {
         reads("alarm for 6 am", "06:00|", "set an alarm for 6 am tomorrow", "06:00|", "alarm at 6 every day", "06:00|daily");
-        for (String said : new String[]{"cancel my alarm on monday and tuesday", "don't wake me up on saturday and sunday", "why did my alarm not ring on monday and tuesday", "is my alarm on from monday to friday",
+        for (String said : new String[]{"cancel my alarm on monday and tuesday", "don't wake me up on saturday and sunday", "don't wake me up on sunday", "why did my alarm not ring on monday and tuesday", "is my alarm on from monday to friday",
                 "set an alarm for 6 am on monday", "remind me every monday and thursday at 7 pm to take out the trash"}) assertNotEquals(said, VoiceCommand.Type.ALARM, VoiceCommand.parse(said).type);
     }
 

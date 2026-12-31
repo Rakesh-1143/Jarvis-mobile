@@ -115,7 +115,8 @@ final class MoreRepeats {
         if ((m = BUT.matcher(s)).find()) {
             String not = m.group(1) != null ? m.group(1) : m.group(2);
             s = MonthlyReminder.cut(s, m);
-            on = (m = MOST_DAYS.matcher(s)).find() ? without(m.group(1) != null ? "1234567" : "12345", not) : null;
+            if (!(m = MOST_DAYS.matcher(s)).find()) return (on = without("1234567", not)) == null ? null : new String[]{on.substring(3), s.trim()}; // "at 6 except on sunday"
+            on = without(m.group(1) != null ? "1234567" : "12345", not);
         } else if ((m = RANGE.matcher(s)).find()) {
             StringBuilder b = new StringBuilder("on:");
             for (int d = day(m.group(1)).getValue(), last = day(m.group(2)).getValue(); ; d = d % 7 + 1) { b.append(d); if (d == last || b.length() > 9) break; }

@@ -11,6 +11,7 @@ import java.util.Set;
  * <ul>
  * <li>"set alarms for 6, 6:15 and 6:30", "wake me up at 6 and also at 6 30": an alarm for each time;</li>
  * <li>"remind me at 5 to call ravi and at 6 to go to the gym": two reminders (it was one, with all the words in it);</li>
+ * <li>"remind me to take medicine at 8 am and 8 pm every day": the same reminder at each time (the second time was part of the task);</li>
  * <li>"message ravi i'm on the way and share my location with him": the second half was sent as part of the words;</li>
  * <li>"battery entha undi time entha ayindi", "repu 6 gantalaku alarm pettu amma ki good night ani message pampu",
  * "lower the brightness turn on battery saver": two complete jobs, one after the other.</li>
@@ -23,6 +24,7 @@ final class TwoJobs {
     /** The words of each job, or null when the sentence is none of these. t = small letters; whole = how it reads as one job. */
     static List<String> of(String t, VoiceCommand whole) {
         List<String> two = reminders(t);
+        if (two == null) two = reminderTimes(t);
         if (two == null) two = withLocation(t);
         return two != null ? two : listAndRead(t);
     }
@@ -92,6 +94,82 @@ final class TwoJobs {
         if (out != null) for (String s : out) { VoiceCommand.Type k = VoiceCommand.parse(s).type; if (k != VoiceCommand.Type.REMINDER && k != VoiceCommand.Type.REMINDER_PLAN) return null; }
         return out;
     }
+
+    private static final String DAY_PART = "(?:subah|savere|udayam|poddunna|poddunne|dopahar|madhyahnam|shaam|sham|saayantram|sayantram|raat|raatri|ratri|morning|afternoon|evening|night)(?:\\s+(?:ko|ki|ku))?";
+    private static final String CLOCK_TIME = "(?:at\\s+)?(?:" + DAY_PART + "\\s+(?:at\\s+)?)?\\d{1,2}(?:[: ]\\d{2})?(?!\\d)(?:\\s*(?:am|pm|o'?clock|baje|gantalaku|gantalaki|ki|ku)\\b)?(?:\\s+(?:in\\s+the\\s+(?:morning|afternoon|evening)|at\\s+(?:night|noon)))?";
+    private static final Pattern EACH_TIME = Pattern.compile(CLOCK_TIME), SEVERAL_TIMES = Pattern.compile("(?<![a-z\\d])(" + CLOCK_TIME + ")(?:(?:\\s*,\\s*(?:and\\s+)?|\\s+(?:and|aur|mariyu|inka)\\s+(?:also\\s+)?|\\s+(?=" + DAY_PART + "\\s+\\d))" + CLOCK_TIME + ")+(?=$|\\s)");
+    private static final Pattern REMINDS = Pattern.compile("\\b(?:remind(?:er)?|yaad\\s+(?:dila|karwa|karva)[a-z]*|gurth?u\\s+(?:chey|ches|pett)[a-z]*)\\b");
+    /** Said to be a time: "at 8", "8 pm", "8 baje", "udayam 8". */
+    private static final Pattern MARKED = Pattern.compile("^at\\b|^" + DAY_PART + "|\\b(?:am|pm|o'?clock|baje|gantalaku|gantalaki|ki|ku|morning|afternoon|evening|night|noon)\\b|\\d(?:am|pm)\\b");
+    /** What may follow the times in English; "at 5 and 6 people are coming" is one time. */
+    private static final Pattern AFTER_TIMES = Pattern.compile("^\\s*(?:$|(?:to|about|that|for|every|each|daily|everyday|today|tomorrow|tonight|on)\\b)");
+
+    /** "remind me to take medicine at 8 am and 8 pm every day", "roz subah 8 baje aur raat 8 baje dawai lene ki yaad dilana": the same reminder at each time, or null. */
+    static List<String> reminderTimes(String t) {
+        if (!REMINDS.matcher(t).find()) return null;
+        t = TIMES_A_DAY.matcher(t).replaceAll("every day");
+        boolean english = t.startsWith("remind");
+        for (Matcher m = SEVERAL_TIMES.matcher(t); m.find(); ) {
+            String before = t.substring(0, m.start()), after = t.substring(m.end());
+            if (!MARKED.matcher(m.group(1)).find() || english && !AFTER_TIMES.matcher(after).find()) continue;
+            List<String> at = new ArrayList<>(), out = new ArrayList<>();
+            for (Matcher o = EACH_TIME.matcher(m.group()); o.find(); ) at.add(o.group().trim());
+            if (at.size() > 5) return null;
+            if (english) halves(at, DAILY.matcher(t).find());
+            for (String a : at) out.add(before + (english && !a.startsWith("at ") ? "at " : "") + a + " " + after);
+            return sameTask(out);
+        }
+        Matcher m = SEVERAL_PARTS.matcher(t); // "tomorrow morning and evening", "subah aur shaam"
+        if (!m.find() || t.matches(".*\\d.*")) return null; // "about the evening and morning shift at 5 pm"
+        String before = t.substring(0, m.start()), after = t.substring(m.end());
+        if (english && !AFTER_TIMES.matcher(after).find()) return null;
+        boolean named = !english || NAMED_DAY.matcher(before).find(); // "tomorrow morning"; else "in the morning"
+        List<String> out = new ArrayList<>();
+        for (Matcher o = ONE_PART.matcher(m.group()); o.find(); ) out.add(before + (named ? "" : o.group().equals("night") ? "at " : "in the ") + o.group() + (english ? "" : hour(o.group())) + " " + after);
+        return out.size() > 5 ? null : sameTask(out);
+    }
+
+    private static final Pattern TIMES_A_DAY = Pattern.compile("\\b(?:once|twice|thrice|(?:two|three|four|five|[2-5])\\s+times)\\s+(?:a|per|every|each|in\\s+a)\\s+day\\b"), DAILY = Pattern.compile("\\b(?:every\\s?day|daily|each\\s+day)\\b");
+    private static final Pattern ONE_PART = Pattern.compile("\\b(?:subah|savere|udayam|poddunna|poddunne|dopahar|madhyahnam|shaam|sham|saayantram|sayantram|raat|raatri|ratri|morning|afternoon|evening|night)\\b");
+    private static final Pattern SEVERAL_PARTS = Pattern.compile("\\b(?:in\\s+the\\s+|at\\s+)?" + DAY_PART + "(?:(?:\\s*,\\s*(?:and\\s+)?|\\s+(?:and|aur|mariyu)\\s+|\\s+)(?:in\\s+the\\s+|at\\s+|every\\s+)?" + DAY_PART + ")+\\b(?!\\s+\\d)");
+    private static final Pattern NAMED_DAY = Pattern.compile("\\b(?:every|each|today|tomorrow|this|(?:mon|tues|wednes|thurs|fri|satur|sun)day)\\s+$");
+
+    /** "subah" is 8 in the morning, as "tomorrow morning" is. */
+    private static String hour(String part) {
+        char c = part.startsWith("sub") || part.startsWith("sav") || part.startsWith("u") || part.startsWith("p") ? '8' : part.startsWith("d") || part.startsWith("m") ? '1' : part.startsWith("s") ? '6' : '9';
+        return " " + c + (Pattern.matches("subah|savere|dopahar|shaam|sham|raat", part) ? " baje" : " ki");
+    }
+
+    /** The sentences when each is a reminder for the same task, else null. */
+    private static List<String> sameTask(List<String> said) {
+        List<String> out = new ArrayList<>();
+        Set<String> times = new java.util.HashSet<>();
+        String task = null;
+        for (String s : said) {
+            String one = Pattern.replaceAll(s, "\\s+", " ").trim();
+            VoiceCommand v = VoiceCommand.parse(one);
+            if (v.type != VoiceCommand.Type.REMINDER && v.type != VoiceCommand.Type.REMINDER_PLAN || task != null && !task.equals(v.message) || !times.add(v.target)) return null;
+            task = v.message;
+            out.add(one);
+        }
+        return out;
+    }
+
+    /** "8 am, 2 and 8 pm": 2 is in the afternoon; "10, 12 and 4 pm": 10 is in the morning. The times go forward through the day. With no "am" or "pm" at all they stay as said, but every day starts in the morning: "at 8, 2 and 9". */
+    private static void halves(List<String> at, boolean daily) {
+        int[] half = new int[at.size()], hour = new int[at.size()]; // half: 0 am, 1 pm, -1 not said, 2 said in words
+        for (int i = 0; i < half.length; i++) {
+            String a = at.get(i);
+            Matcher h = ONE.matcher(a);
+            hour[i] = h.find() ? Integer.parseInt(h.group(1)) % 12 : 0;
+            half[i] = Pattern.matches(".*\\d\\s*am\\b.*", a) ? 0 : Pattern.matches(".*\\d\\s*pm\\b.*", a) ? 1 : Pattern.matches(".*[a-z]{4,}.*", a) ? 2 : -1;
+        }
+        if (daily && Arrays.stream(half).allMatch(h -> h < 0)) half[0] = put(at, 0, hour[0] >= 5 ? 0 : 1);
+        for (int i = half.length - 2; i >= 0; i--) if (half[i] < 0 && (half[i + 1] == 0 || half[i + 1] == 1)) half[i] = put(at, i, hour[i] < hour[i + 1] ? half[i + 1] : 1 - half[i + 1]);
+        for (int i = 1; i < half.length; i++) if (half[i] < 0 && (half[i - 1] == 0 || half[i - 1] == 1)) half[i] = put(at, i, hour[i] > hour[i - 1] ? half[i - 1] : 1 - half[i - 1]);
+    }
+
+    private static int put(List<String> at, int i, int half) { at.set(i, at.get(i) + (half == 0 ? " am" : " pm")); return half; }
 
     // ---------- a message, and where I am ----------
 

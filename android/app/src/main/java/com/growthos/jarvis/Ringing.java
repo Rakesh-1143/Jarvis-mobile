@@ -161,8 +161,17 @@ final class Ringing {
                 s.say("Timer stopped, Boss.", s::endInteraction);
             });
         };
-        if (WhatsAppSender.running() && app != null) WaitUntil.then(s.main, 3000, () -> app.getPackageName().equals(WhatsAppSender.foregroundApp()) && timerKey() != null, press); else press.run();
+        if (!WhatsAppSender.running() || app == null) { press.run(); return; }
+        java.util.function.BooleanSupplier front = () -> app.getPackageName().equals(WhatsAppSender.foregroundApp()), shown = () -> front.getAsBoolean() && timerKey() != null;
+        WaitUntil.then(s.main, 1800, shown, () -> { // Android 11's Clock app opens on its alarms: its "Timer" tab first
+            String tab = front.getAsBoolean() && timerKey() == null ? WhatsAppSender.peek("Timer") : null;
+            if (timerTab(tab)) WhatsAppSender.tap(tab);
+            WaitUntil.then(s.main, 2000, shown, press);
+        });
     }
+
+    /** The tab "Timer", not "Timer 1" or "Set a timer". Plain Java (unit-tested). */
+    static boolean timerTab(String label) { return label != null && Pattern.matches("(?is)\\s*timers?(?:\\s*,.*|\\s+tab\\b.*)?\\s*", label); }
 
     private static void timerLeftOn(WakeWordService s, String heard) {
         s.remember(heard, "timer: showing the Clock app's timers");
