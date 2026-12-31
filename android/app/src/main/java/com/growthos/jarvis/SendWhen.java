@@ -19,7 +19,7 @@ final class SendWhen {
 
     private static final Pattern SENDS = Pattern.compile("\\b(?:send|schedule|message|msg|text|wish|whatsapp|pamp[a-z]+|pettu|bhej[a-z]*|bolo|bol|cheppu|cheppandi|kehna|bolna)\\b");
     private static final Pattern NEAR = Pattern.compile("^(?:(today|tonight|aaj|ivala|ivvala|ee ?roju)|(tomorrow|kal|repu))(?:\\s+(?:ko|ki))?(?![a-z\\d'])"), NEXT_WEEK = Pattern.compile("^(?:next week|agle hafte|agla hafta|vac+h+e vaa?ram)(?:\\s+(?:ko|ki|lo|mein|me))?(?![a-z\\d])");
-    private static final Pattern MIDNIGHT = Pattern.compile("^(?:at\\s+)?(?:ardha\\s?raa?tri|aa?dhi raat|(?:12\\s+)?midnight|(?:raat|raa?tri)\\s+(?:ke\\s+|ko\\s+)?(?:12|baarah|barah|pannendu|pannendinti)(?:\\s+(?:baje|gantalaku))?)(?:\\s+(?:ko|ki|ku|mein|me|lo))?(?![a-z\\d])");
+    private static final Pattern MIDNIGHT = Pattern.compile("^(?:at\\s+)?(?:ardha\\s?raa?tri|aa?dhi raat|(?:12\\s+)?midnight|((?:raat|raa?tri)\\s+(?:ke\\s+|ko\\s+)?(?:12|baarah|barah|pannendu|pannendinti)(?:\\s+(?:baje|gantalaku))?|night\\s+(?:at\\s+)?12(?![\\d:.])))(?:\\s+(?:ko|ki|ku|mein|me|lo))?(?![a-z\\d])");
     private static final Pattern PART = Pattern.compile("^(?:in the |at )?(subah|savere|udayam|poddunna|poddunne|morning|dopahar|madhyahnam|afternoon|shaam|sham|saa?yantram|evening|raat|raa?tri|night)(?:\\s+(?:ko|ki|lo|mein|me))?(?![a-z\\d])");
     private static final Pattern CLOCK = Pattern.compile("^(?:at\\s+(\\d{1,2}(?:[:. ]\\d{2})?)\\s*(am|pm)?(?:\\s+o'?clock)?|(\\d{1,2}(?:[:. ]\\d{2})?)\\s*(?:(am|pm)|baje|gantalaku|gantalaki|ki|ku))(?:\\s+(?:ko|ki|ku))?(?![a-z\\d])");
     private static final Pattern OFTEN = Pattern.compile("\\b(?:every|each|daily|weekly|monthly|har|roz|rozana|roju|prathi|prati)\\b(?<!\\bee roju)");
@@ -31,6 +31,8 @@ final class SendWhen {
     static final class When {
         LocalDate date;
         boolean today, week, midnight, beforeMessage;
+        /** The day has a name ("friday", "tomorrow"), and "raat 12 baje" is at the end of it. */
+        boolean named, twelve;
         String part, clock, half, rest;
         boolean any() { return date != null || today || week || midnight || part != null || clock != null; }
     }
@@ -59,15 +61,15 @@ final class SendWhen {
     private static int piece(String t, int p, When w, LocalDate today) {
         String s = t.substring(p);
         Matcher m;
-        if (!w.midnight && w.clock == null && (m = MIDNIGHT.matcher(s)).find()) { w.midnight = true; return p + m.end(); }
+        if (!w.midnight && w.clock == null && (m = MIDNIGHT.matcher(s)).find()) { w.midnight = true; w.twelve = m.group(1) != null; return p + m.end(); }
         if (w.date == null && !w.today && !w.week) {
             if ((m = NEAR.matcher(s)).find()) {
-                if (m.group(1) != null) { w.today = true; if (m.group(1).equals("tonight")) w.part = "night"; } else w.date = today.plusDays(1);
+                if (m.group(1) != null) { w.today = true; if (m.group(1).equals("tonight")) w.part = "night"; } else { w.date = today.plusDays(1); w.named = true; }
                 return p + m.end();
             }
             if ((m = NEXT_WEEK.matcher(s)).find()) { w.week = true; return p + m.end(); }
             LaterDay.Day d = LaterDay.find(t, today, p);
-            if (d != null && d.start == p && d.date != null && !d.date.isBefore(today)) { w.date = d.date; return d.end; }
+            if (d != null && d.start == p && d.date != null && !d.date.isBefore(today)) { w.date = d.date; w.named = d.weekday; return d.end; }
         }
         if (w.clock == null && !w.midnight && (m = CLOCK.matcher(s)).find()) { w.clock = m.group(1) != null ? m.group(1) : m.group(3); w.half = m.group(2) != null ? m.group(2) : m.group(4); return p + m.end(); }
         if (w.part == null && (m = PART.matcher(s)).find()) { w.part = m.group(1); return p + m.end(); }
@@ -92,10 +94,10 @@ final class SendWhen {
             VoiceCommand both = reader.apply(sent(more.rest));
             if (both != null && both.type == VoiceCommand.Type.SEND_MESSAGE) {
                 v = both;
-                if (w.date == null) w.date = more.date;
+                if (w.date == null) { w.date = more.date; w.named = more.named; }
                 if (w.clock == null) { w.clock = more.clock; w.half = more.half; }
                 if (w.part == null) w.part = more.part;
-                w.today |= more.today; w.week |= more.week; w.midnight |= more.midnight; w.beforeMessage |= more.beforeMessage;
+                w.today |= more.today; w.week |= more.week; w.midnight |= more.midnight; w.twelve |= more.twelve; w.beforeMessage |= more.beforeMessage;
             }
         }
         if (v == null || v.type != VoiceCommand.Type.SEND_MESSAGE || v.message.isEmpty() || Reword12.nobody(v.target) || v.target.isEmpty()) return null;
@@ -106,6 +108,7 @@ final class SendWhen {
         j.when = w;
         j.time = w.midnight ? "12 am" : w.clock != null ? AskUnclear.clock(w.clock + (w.half == null ? "" : " " + w.half), w.part) : w.part != null ? hour(w.part) : w.date != null ? own(words) : null;
         if (w.clock != null && j.time == null) return null;
+        if (w.named && (w.twelve || Midnight.night(w.part) && j.time != null && j.time.matches("12\\b.* am"))) w.date = w.date.plusDays(1); // "kal raat 12 baje"
         return j;
     }
 

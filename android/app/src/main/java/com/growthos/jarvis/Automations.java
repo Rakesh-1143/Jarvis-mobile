@@ -67,7 +67,7 @@ final class Automations {
     /** {trigger, "step | step"} for a new automation, or null. t is lower-case with commas kept. */
     static String[] parse(String t) {
         if (t == null) return null;
-        String s = Spoken.numbers(t);
+        String s = Midnight.fix(Spoken.numbers(t));
         Matcher m;
         String trigger = null, actions = null;
         if ((m = DAILY.matcher(s)).matches()) {
@@ -126,7 +126,7 @@ final class Automations {
         else if ((m = ONCE_AT_LAST.matcher(s)).matches()) { act = m.group(1); h = m.group(2); mm = m.group(3); ap = m.group(4); }
         else if ((m = ONCE_AT_SAID.matcher(s)).matches()) {
             String part = m.group(1);
-            ap = part == null ? null : part.matches("subah|poddunna|podduna") ? "am" : part.matches("dopahar|madhyanam") ? (Integer.parseInt(m.group(2)) == 12 ? "pm" : Integer.parseInt(m.group(2)) < 6 ? "pm" : "am") : "pm";
+            ap = part == null ? null : part.matches("subah|poddunna|podduna") ? "am" : part.matches("dopahar|madhyanam") ? (Integer.parseInt(m.group(2)) == 12 ? "pm" : Integer.parseInt(m.group(2)) < 6 ? "pm" : "am") : Midnight.night(part) && Integer.parseInt(m.group(2)) % 12 < 5 ? "am" : "pm"; // "raat 12 baje" was noon, "raat 2 baje" 2 in the afternoon
             h = m.group(2); mm = m.group(3); act = m.group(4);
         } else return null;
         String c = VoiceCommand.clock(h, mm, ap);
@@ -181,7 +181,7 @@ final class Automations {
     }
 
     private static String clock(String h, String m, String ap, String part) {
-        if (ap == null && part != null) ap = part.equals("morning") ? "am" : "pm";
+        if (ap == null && part != null) ap = part.equals("morning") || part.equals("night") && h.equals("12") ? "am" : "pm";
         return VoiceCommand.clock(h, m, ap == null ? "" : ap);
     }
 

@@ -791,8 +791,9 @@ public final class VoiceCommand {
     static String clock(String h, String m, String ap) {
         int hh = Integer.parseInt(h), mm = m == null ? 0 : Integer.parseInt(m);
         ap = ap == null ? "" : ap;
-        if (ap.startsWith("p") || ap.contains("evening") || ap.contains("night")) { if (hh < 12) hh += 12; }
-        else if (ap.startsWith("a") || ap.contains("morning")) { if (hh == 12) hh = 0; }
+        if (hh == 12 && ap.contains("night")) hh = 0; // "at 12 at night"
+        else if (ap.startsWith("p") || ap.contains("evening") || ap.contains("night")) { if (hh < 12) hh += 12; }
+        else if ((ap.startsWith("a") || ap.contains("morning")) && hh == 12) hh = 0;
         return hh > 23 || mm > 59 ? null : String.format(Locale.ROOT, "%02d:%02d", hh, mm);
     }
 

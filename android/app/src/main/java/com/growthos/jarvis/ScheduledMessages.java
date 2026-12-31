@@ -145,6 +145,14 @@ final class ScheduledMessages {
         return null;
     }
 
+    private static final Pattern MESSAGE_NEXT = Pattern.compile("^(?:message|msg|text|tell|whatsapp|wish|send)\\s+\\S+\\s+.+$");
+
+    /** "at 12 message ravi happy new year": a time and then a message whose name only the contacts can end ({@link Conversation}); null for anything else. */
+    static Found messageFirst(String text) {
+        Found f = find(Pattern.replaceAll(Reword12.plain(text), "\\bat (?:12 )?midnight\\b", "at 12 am", "\\bat (?:12 )?(?:noon|midday)\\b", "at 12 pm"));
+        return f != null && f.leading && MESSAGE_NEXT.matcher(f.rest).matches() ? f : null;
+    }
+
     private static final Pattern REL_P = Pattern.compile("^(?:after\\s+|in\\s+)?(\\d{1,4})\\s*" + UNIT + MORE_MIN + ".*$");
     private static final Pattern TE_REL_P = Pattern.compile("^" + TE_REL + "$");
     private static final Pattern ABS_P = Pattern.compile("^" + ABS + "$");
@@ -181,6 +189,7 @@ final class ScheduledMessages {
         if (hh > 23 || mm > 59) return null;
         boolean tomorrow = day != null && !today(day) && !day.equals("tonight");
         if (day != null && day.equals("tonight") && part == null) part = "night";
+        if (hh == 12 && (Midnight.night(part) || Midnight.night(ap))) return Midnight.spec(tomorrow, mm); // "tonight at 12" was noon
         String a = ap == null ? "" : ap.replace(" ", "");
         if (a.isEmpty() || a.startsWith("o")) a = part == null ? "" : english(part).equals("morning") ? "am" : "pm";
         else if (a.contains("morning")) a = "am";

@@ -43,13 +43,14 @@ final class LaterDay {
             + "|(?<dm>(?:on\\s+)?(?:the\\s+)?" + NTH + "\\s+(?:of\\s+)?" + MONTH + YEAR + KO + ")"
             + "|(?<md>(?:on\\s+)?" + MONTH + "\\s+(?:the\\s+)?" + NTH + "(?!\\s*(?::|am\\b|pm\\b|baje\\b))" + YEAR + KO + ")"
             + "|(?<first>(?:on\\s+)?" + MONTH + "\\s+(?:first|okati)" + KO + ")"
-            + "|(?<nth>(?:on\\s+)?(?:the\\s+)?(?:(\\d{1,2})\\s?(?:st|nd|rd|th)|(\\d{1,2})(?=\\s+(?:ko|ki)\\s+(?:subah|shaam|raat|dopahar|udayam|ratri|sayantram)\\s+(?:ko\\s+)?\\d{1,2}(?::\\d{2})?\\s+(?:baje|ki|gantalaku))|(\\d{1,2})\\s+" + DATE_WORD + ")" + KO + ")"
+            + "|(?<nth>(?:on\\s+)?(?:the\\s+)?(?:(\\d{1,2})\\s?(?:st|nd|rd|th)|(\\d{1,2})(?=\\s+(?:(?:ko|ki)\\s+|(?<=(?:1[3-9]|2\\d|3[01])\\s))(?:subah|shaam|raat|dopahar|udayam|ratri|sayantram)\\s+(?:ko\\s+)?\\d{1,2}(?::\\d{2})?\\s+(?:baje|ki|gantalaku))|(\\d{1,2})\\s+" + DATE_WORD + ")" + KO + ")"
             + "|(?<two>(?:on\\s+)?(?:the\\s+)?day after tomorrow|(?:parso|parson|parsoo)(?:\\s+ko)?|y?ell?u+ndi(?:\\s+ki)?)"
             + "|(?<rel>(?:after|in)\\s+" + COUNT + "\\s+(days?|weeks?)(?:\\s+time)?|" + COUNT + "\\s+(din|dino|dinon|days?|hafte|hafton|weeks?|rojula|rojulu|rojul|vaaraala|vaarala|vaaram)\\s*(?:" + AFTER + "))"
             + "|(?<yesterday>yesterday|ninna)"
+            + "|(?<eve>on\\s+(christmas|new\\s+year'?s?)\\s+eve)"
             + "|(?<xmas>on\\s+christmas(?:\\s+day)?|(?<!merry |happy )christmas\\s+(?:ko|ki|ku|roju|ke din))"
             + "|(?<ny>on\\s+new\\s+year'?s?(?:\\s+day)?|(?<!happy )new\\s+year\\s+(?:ko|ki|ku|roju|ke din))"
-            + "|(?<eve>on\\s+(christmas|new\\s+year'?s?)\\s+eve)"
+            + "|(?<fest>on\\s+" + Festivals.DAYS + "|(?<!happy )" + Festivals.DAYS + "\\s+(?:ko|roju|naadu|nadu|ke din))"
             + "|(?<wd>(?:on\\s+|(?:next|this|coming|agle|agla|is|va(?:c+h+)+e|ee)\\s+)*" + WEEKDAY + "(?:\\s+(?:ko|roju|naadu|nadu|ke din))?)"
             + ")(?![a-z\\d])");
     private static final Pattern EVERY = Pattern.compile(".*(?:^|\\s)(?:every|each|har|roz|roju|prathi|prati|prathee|daily|weekly|monthly|yearly)\\s*$");
@@ -93,6 +94,7 @@ final class LaterDay {
         if (m.group("eve") != null) return new Day(s, e, next(w.contains("christmas") ? 24 : 31, 12, 0, today), null, false);
         if (m.group("xmas") != null) return new Day(s, e, next(25, 12, 0, today), null, false);
         if (m.group("ny") != null) return new Day(s, e, next(1, 1, 0, today), null, false);
+        if (m.group("fest") != null) { date = Festivals.on(w, today); return date == null ? null : new Day(s, e, date, null, false); }
         if (m.group("rel") != null) {
             Matcher n = Pattern.compile("(?:^|\\s)" + COUNT + "\\s+([a-z]+)").matcher(w);
             if (!n.find()) return null;
@@ -149,18 +151,23 @@ final class LaterDay {
 
     /**
      * "tomorrow 09:00" on this day instead. A weekday that is today, with its time gone, is next week's, and "the 31st" next month's. Midnight at the
-     * end of 31 December is New Year.
+     * end of 31 December is New Year, and today's has passed: tonight's ({@link Midnight#start}).
      */
     static String on(Day d, String tomorrow, LocalDateTime now) {
         if (d == null || d.date == null || tomorrow == null || !tomorrow.startsWith("tomorrow")) return null;
         String[] p = tomorrow.split(" ");
         LocalTime at = LocalTime.parse(p[1]);
         if (p[0].endsWith("~") && at.getHour() <= 6) at = at.plusHours(12); // "at 5" is 5 PM, "at 9" is 9 AM, as for tomorrow
-        LocalDate date = d.date;
+        LocalDate date = at.equals(LocalTime.MIDNIGHT) ? Midnight.start(d.date, now.toLocalDate()) : d.date;
         if (!date.atTime(at).isAfter(now) && d.weekday) date = date.plusDays(7);
         if (!date.atTime(at).isAfter(now) && d.nth) date = MoreRepeats.onThe(date.getDayOfMonth(), date.plusDays(1)); // "the 31st at 9" said on the 31st at 10: next month's
-        if (at.equals(LocalTime.MIDNIGHT) && date.getMonthValue() == 12 && date.getDayOfMonth() == 31) date = date.plusDays(1);
         return "date:" + date + String.format(Locale.ROOT, " %02d:%02d", at.getHour(), at.getMinute());
+    }
+
+    /** The same for a time read as tomorrow's, "tomorrow night at 12" too: "friday ko raat 12 baje" is the night after Friday. Null for any other time. */
+    private static String then(Day d, String spec, LocalDateTime now) {
+        String at = Midnight.asTomorrow(spec, now.toLocalDate());
+        return on(d.weekday && d.date != null && at != null && !at.equals(spec) ? new Day(d.start, d.end, d.date.plusDays(1), null, true) : d, at, now);
     }
 
     /** "Monday, 28 December", with the year when it is not close. */
@@ -183,28 +190,34 @@ final class LaterDay {
         return true;
     }
 
+    /** What may stand before the day of a reminder ("remind me at 9 on christmas to ..."), and the day right at its time ("... on new year's eve at 9 pm"). */
+    private static final Pattern WHEN_FIRST = Pattern.compile("(?:please\\s+)?remind me\\s+(?:at\\s+\\d{1,2}(?:[:. ]\\d{2})?\\s*(?:am|pm)?\\s+)?"), AT_LAST = Pattern.compile(".*\\|\\s+at\\s+\\d{1,2}(?:[:. ]\\d{2})?\\s*(?:am|pm)?|.*\\sat\\s+\\d{1,2}(?:[:. ]\\d{2})?\\s*(?:am|pm)?\\s+\\|");
+    /** Words a reminder's day was cut out of: "friday ko raat 9 baje yaad dilana gate lock karna hai" was about "ko gate lock karna", "good friday" about "on good". */
+    private static final Pattern CUT = Pattern.compile("(?:ko|roju|naadu|nadu|on good)\\s.*|.*\\son good");
     private static final Pattern REMIND = Pattern.compile("\\b(?:yaad\\s+(?:dila|dilana|dilao)|gurth?u|remind me|reminder)\\b");
 
     /** The message or reminder for that day, or null when the sentence names none (or the day is part of the words). */
     static VoiceCommand read(String t, VoiceCommand c, LocalDateTime now) {
         boolean unknown = c.type == VoiceCommand.Type.UNKNOWN, message = c.type == VoiceCommand.Type.SEND_MESSAGE || c.type == VoiceCommand.Type.SEND_LATER && !RepeatingMessages.isRepeat(c.when);
-        boolean reminder = REMIND.matcher(t).find() && (unknown || c.type == VoiceCommand.Type.REMINDER || c.type == VoiceCommand.Type.REMINDER_PLAN && c.target.startsWith("tomorrow"));
+        boolean cut = c.type == VoiceCommand.Type.REMINDER_PLAN && c.message != null && CUT.matcher(c.message).matches();
+        boolean reminder = REMIND.matcher(t).find() && (unknown || cut || c.type == VoiceCommand.Type.REMINDER || c.type == VoiceCommand.Type.REMINDER_PLAN && c.target.startsWith("tomorrow"));
         if (!unknown && !message && !reminder) return null;
         for (Day d = find(t, now.toLocalDate(), 0); d != null; d = d.end >= t.length() ? null : find(t, now.toLocalDate(), d.end)) {
             if (d.date == null) continue;
             for (String word : TOMORROW) {
                 String said = as(t, d, word), later = reminder ? null : Reword12.sendLater(said);
                 VoiceCommand v = VoiceCommand.parse(later == null ? said : later);
-                if (v.type == VoiceCommand.Type.SEND_LATER && (unknown || message) && v.when.startsWith("tomorrow") && outside(v, t, word)) {
-                    String when = on(d, v.when, now);
+                if (v.type == VoiceCommand.Type.SEND_LATER && (unknown || message) && outside(v, t, word)) {
+                    String when = then(d, v.when, now);
                     if (when != null) { v.when = when; return v; }
                 }
-                // "remind me at 5 about the meeting on friday" keeps its day in the words, so only a day said first is taken from a reminder that was understood.
-                if (!reminder || !unknown && !t.substring(0, d.start).matches("(?:(?:mujhe|naku|naaku)\\s+)?")) continue;
+                // "remind me at 5 about the meeting on friday" keeps its day in the words, so only a day said first (or right at its time) is taken from a reminder that was understood.
+                String before = t.substring(0, d.start);
+                boolean left = c.type == VoiceCommand.Type.REMINDER && (WHEN_FIRST.matcher(before).matches() || AT_LAST.matcher(before + "|" + t.substring(d.end)).matches());
+                if (!reminder || !unknown && !cut && !left && !before.matches("(?:(?:mujhe|naku|naaku)\\s+)?")) continue;
                 if (v.type == VoiceCommand.Type.UNKNOWN) { String r = Reword12.reminder(said); if (r == null) r = Reword13.said(said); if (r != null) v = VoiceCommand.parse(r); }
-                if (v.type == VoiceCommand.Type.REMINDER_PLAN && v.target.startsWith("tomorrow ") && outside(v, t, word)) {
-                    String when = on(d, v.target, now);
-                    if (when == null) continue;
+                String when = v.type == VoiceCommand.Type.REMINDER_PLAN && outside(v, t, word) ? then(d, v.target, now) : null;
+                if (when != null) {
                     String[] at = when.split(" ");
                     // Reminders keep a date without its year: only the next one.
                     if (LocalDate.parse(at[0].substring(5)).isAfter(now.toLocalDate().plusDays(364))) continue;

@@ -350,7 +350,8 @@ final class Reword12 {
             else if (Pattern.matches(".*\\b(?:dopahar|madhyahnam)\\b.*", w)) half = hour == 11 ? " am" : " pm";
             else if (Pattern.matches(".*\\b(?:raat|raatri|ratri)\\b.*", w)) half = hour == 12 || hour < 5 ? " am" : " pm";
         }
-        String day = Pattern.matches("^(?:kal|repu)\\b.*", w) ? "tomorrow " : "";
+        String day = !Pattern.matches("^(?:kal|repu)\\b.*", w) ? "" : "tomorrow ";
+        if (!day.isEmpty() && hour == 12 && half.equals(" am")) { day = "tomorrow night "; half = ""; } // "kal raat 12 baje" is the night after tomorrow: see Midnight
         return day + "at " + hour + (h.group(2) == null ? "" : ":" + h.group(2)) + half;
     }
 
@@ -405,6 +406,8 @@ final class Reword12 {
 
     private static final String NTH = "(?:the\\s+)?(\\d{1,2})(?:st|nd|rd|th)";
     private static final Pattern ON_FIRST = Pattern.compile("^remind me on\\s+" + NTH + "(?:\\s+(at\\s+" + CLOCK + "\\s*(?:am|pm)?))?\\s+(to|about)\\s+(.+)$");
+    /** "remind me at 9 am on 5th to pay rent": it rang at the next 9, about "on 5th to pay rent". */
+    private static final Pattern ON_SECOND = Pattern.compile("^remind me\\s+(at\\s+" + CLOCK + "\\s*(?:am|pm)?)\\s+on\\s+" + NTH + "\\s+(to|about)\\s+(.+)$");
     private static final Pattern ON_LAST = Pattern.compile("^remind me (to|about)\\s+(.+?)\\s+on\\s+" + NTH + "(?:\\s+(at\\s+" + CLOCK + "\\s*(?:am|pm)?))?$");
 
     /** "remind me on 28th at 10 am to pay rent": the next 28th, today included. */
@@ -413,14 +416,17 @@ final class Reword12 {
         String nth, at, conn, what;
         if (m.matches()) { nth = m.group(1); at = m.group(2); conn = m.group(3); what = m.group(4); }
         else if ((m = ON_LAST.matcher(t)).matches()) { nth = m.group(3); at = m.group(4); conn = m.group(1); what = m.group(2); }
+        else if ((m = ON_SECOND.matcher(t)).matches()) { nth = m.group(2); at = m.group(1); conn = m.group(3); what = m.group(4); }
         else return null;
         int day = Integer.parseInt(nth);
         if (day < 1 || day > 31) return null;
         LocalDate first = today.withDayOfMonth(1);
-        boolean over = day == today.getDayOfMonth() && today.equals(LocalDate.now()) && over(at); // "on the 31st" said on the 31st, after that time: next month's
+        boolean midnight = at != null && at.matches("at 12(?:[:. ]00)?\\s*am");
+        boolean over = !midnight && day == today.getDayOfMonth() && today.equals(LocalDate.now()) && over(at); // "on the 31st" said on the 31st, after that time: next month's
         for (int i = 0; i < 12; i++, first = first.plusMonths(1)) {
             if (day > first.lengthOfMonth() || first.withDayOfMonth(day).isBefore(today) || over && first.withDayOfMonth(day).equals(today)) continue;
-            return "remind me on " + day + " " + first.getMonth().getDisplayName(TextStyle.FULL, Locale.ENGLISH).toLowerCase(Locale.ROOT)
+            LocalDate then = midnight ? Midnight.start(first.withDayOfMonth(day), today) : first.withDayOfMonth(day);
+            return "remind me on " + then.getDayOfMonth() + " " + then.getMonth().getDisplayName(TextStyle.FULL, Locale.ENGLISH).toLowerCase(Locale.ROOT)
                     + (at == null ? "" : " " + at) + " " + conn + " " + what;
         }
         return null;

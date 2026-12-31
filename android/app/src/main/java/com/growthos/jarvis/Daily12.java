@@ -56,6 +56,8 @@ final class Daily12 {
     static String[] parse(String t) {
         if (t == null || t.isEmpty()) return null;
         if (NIGHT.matcher(t).matches()) return new String[]{"INFO", "daily12:night", ""};
+        String wish = Wished.back(t);
+        if (wish != null) return new String[]{"INFO", "daily12:wish:" + wish, ""}; // "happy new year jarvis"
         if (MORNING.matcher(t).matches()) return new String[]{"BRIEFING", "", ""};
         if (VoiceCommand.NEXT_ALARM.matcher(t).matches()) return null; // "when is my next alarm" stays NEXT_ALARM
         if (ALARM_IN.matcher(t).matches()) return new String[]{"INFO", "daily12:alarm_in", ""};
@@ -66,11 +68,11 @@ final class Daily12 {
     }
 
     /**
-     * True for a bare "good night" / "shubh ratri" heard in conversation mode without Jarvis's name: at bedtime that is
+     * True for a bare "good night" / "shubh ratri" / "happy new year" heard in conversation mode without Jarvis's name: at bedtime that is
      * people saying it to each other or the TV, so it is not answered there ("good night jarvis" still is).
      */
     static boolean overheard(VoiceCommand c, String heard) {
-        if (c == null || c.type != VoiceCommand.Type.INFO || !"daily12:night".equals(c.target)) return false;
+        if (c == null || c.type != VoiceCommand.Type.INFO || !"daily12:night".equals(c.target) && !c.target.startsWith("daily12:wish:")) return false;
         String h = heard == null ? "" : heard.toLowerCase(Locale.ROOT);
         return !h.matches(".*\\b(?:jarvis|kalki)\\b.*");
     }

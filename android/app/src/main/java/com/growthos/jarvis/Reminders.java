@@ -82,6 +82,7 @@ final class Reminders {
         if ((m = TIME.matcher(rest)).find()) {
             String hh = m.group(1) != null ? m.group(1) : m.group(4), mm = m.group(1) != null ? m.group(2) : m.group(5), ap = m.group(1) != null ? m.group(3) : m.group(6);
             h = Integer.parseInt(hh); mi = mm == null ? 0 : Integer.parseInt(mm);
+            if (h == 12 && (Midnight.night(part) || Midnight.night(ap))) ap = "am"; // "every night at 12" was noon
             if (ap == null && part != null) ap = part.equals("morning") ? "am" : "pm";
             bare = ap == null || ap.startsWith("o");
             if (ap != null && (ap.startsWith("p") || ap.contains("evening") || ap.contains("night"))) { if (h < 12) h += 12; }
@@ -100,6 +101,7 @@ final class Reminders {
         // "remind me tomorrow at 9 am" with no task: a plain "reminder" at that time (never the day words as the task).
         if (task.isEmpty() && !allowEmpty) { if (!timed) return null; task = NO_TASK; }
         if (!timed && when.equals("tomorrow") && part == null) { h = 9; mi = 0; }
+        if (timed && h == 0 && mi == 0 && (dayTh > 0 || when.startsWith("d"))) { String d = Midnight.start(when, dayTh, java.time.LocalDate.now()); if (!d.equals(when)) { when = d; dayTh = 0; } } // "on 31 december at midnight" is New Year
         if (dayTh > 0) { String d = dayOfMonth(dayTh, h, mi, System.currentTimeMillis()); if (d == null) return null; when = "date:" + d; }
         return new String[]{when + String.format(Locale.ROOT, " %02d:%02d", h, mi), task, bare ? "1" : ""};
     }
@@ -174,6 +176,7 @@ final class Reminders {
                 h = part.contains("morning") ? 9 : part.contains("afternoon") ? 14 : part.contains("evening") ? 18 : 20;
                 flag = "default";
             } else {
+                if (h == 12 && (Midnight.night(part) || Midnight.night(ap))) ap = "am"; // "tonight at 12" was noon
                 if (ap == null && part != null) ap = part.contains("morning") ? "am" : "pm";
                 if (ap != null && (ap.startsWith("p") || ap.contains("evening") || ap.contains("night"))) { if (h < 12) h += 12; }
                 else if (ap != null && (ap.startsWith("a") || ap.contains("morning"))) { if (h == 12) h = 0; }

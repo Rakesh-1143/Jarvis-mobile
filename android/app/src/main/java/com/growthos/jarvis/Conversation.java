@@ -309,6 +309,11 @@ final class Conversation {
 
     /** The message to a contact that {@code text} is, when the parser alone ({@code c}) can't tell where the name ends. */
     private VoiceCommand toContact(String text, VoiceCommand c) {
+        ScheduledMessages.Found first = c.type == VoiceCommand.Type.UNKNOWN ? ScheduledMessages.messageFirst(text) : null;
+        if (first != null) {
+            VoiceCommand v = toContact(first.rest, VoiceCommand.parse(first.rest));
+            if (v.type == VoiceCommand.Type.SEND_MESSAGE && !v.message.isEmpty()) { v = new VoiceCommand(VoiceCommand.Type.SEND_LATER, v.target, v.message); v.when = first.spec; return v; }
+        }
         // "message Amma I'm coming", "tell Ravi I'll be late": the contacts say where the name ends.
         // "send whatsapp message to ravi hello how are you": no "saying", so the name ran into the words; the contacts split them.
         boolean runOn = c.type == VoiceCommand.Type.SEND_MESSAGE && c.message.isEmpty() && c.target.trim().contains(" ");

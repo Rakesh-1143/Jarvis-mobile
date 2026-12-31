@@ -83,7 +83,8 @@ final class EndsInTime {
         if (part != null && words.endsWith("good")) { words += " " + part; part = null; } // "good night at 10 pm": not "night at 10 pm"
         String at = AskUnclear.clock(clock + (half == null ? "" : " " + half), part);
         if (at == null) return null;
-        String d = day == null ? "" : day.matches("kal|repu") ? "tomorrow " : day.matches("aaj|ivala|ee roju|eeroju") ? "today " : day + " ";
+        String next = at.matches("12\\b.* am") && Midnight.night(part) ? Midnight.after(day) : null; // "friday night at 12" is Saturday's first minute
+        String d = next != null ? next + " " : day == null ? "" : day.matches("kal|repu") ? "tomorrow " : day.matches("aaj|ivala|ee roju|eeroju") ? "today " : day + " ";
         return new Late(words, d + "at " + at, part, wish(words));
     }
 
