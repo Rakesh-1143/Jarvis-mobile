@@ -651,13 +651,7 @@ final class CommandRunner {
                 catch (Exception e) { s.remember(heard, "note failed: " + e); s.say("Boss, I couldn't save the note.", s::endInteraction); }
                 return;
             case READ_NOTES: s.remember(heard, "read notes"); s.say("last".equals(c.target) ? Notes.last(s) : Notes.speak(s, 5), s::endInteraction); return;
-            case CLEAR_NOTES:
-                s.say("Delete all your notes, Boss?", () -> s.listen(r -> {
-                    boolean yes = false; for (String g : r) if (g != null && VoiceCommand.isYes(g)) { yes = true; break; }
-                    if (yes) { Notes.clear(s); s.remember(heard, "notes deleted"); s.say("All notes deleted, Boss.", s::endInteraction); }
-                    else { s.remember(heard, "notes kept"); s.say("Okay Boss, I kept them.", s::endInteraction); }
-                }));
-                return;
+            case CLEAR_NOTES: new NoteCommands(s).delete(heard, c.target); return;
             case NAVIGATE: {
                 final String place = c.target;
                 // "take me to instagram": an installed app by that exact name is meant, not a place on the map.

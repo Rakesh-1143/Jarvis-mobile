@@ -216,7 +216,9 @@ final class DeviceCommands {
         if (VoiceCommand.READ_NOTES.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.READ_NOTES, "");
         if (t.contains("note")) { // "read my last note", "what did i note down", "what's in my notes"
             if (LAST_NOTE.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.READ_NOTES, "last");
-            if (ALL_NOTES.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.READ_NOTES, "");
+            if (ALL_NOTES.matcher(t).matches() || NoteWords.counting(t)) return new VoiceCommand(VoiceCommand.Type.READ_NOTES, "");
+            String gone1 = NoteWords.deleting(t); // before the note itself: "note delete cheyyi" is no note
+            if (gone1 != null) return new VoiceCommand(VoiceCommand.Type.CLEAR_NOTES, gone1);
         }
         if (VoiceCommand.CLEAR_NOTES.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.CLEAR_NOTES, "");
         m = VoiceCommand.NOTE.matcher(t);

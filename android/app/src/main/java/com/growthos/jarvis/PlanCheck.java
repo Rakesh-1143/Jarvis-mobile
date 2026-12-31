@@ -480,7 +480,7 @@ final class PlanCheck {
             case VOLUME_SET: return "set the volume to " + t + " percent";
             case BRIGHTNESS: return t.startsWith("set:") ? "set the brightness to " + t.substring(4) + " percent" : "change the brightness";
             case RINGER: return "put the phone on " + t;
-            case CLEAR_NOTES: return "delete all your notes";
+            case CLEAR_NOTES: return t.isEmpty() ? "delete all your notes" : "delete a note";
             case FORGET: return t.equals("everything") ? "forget everything you told me" : "forget " + t;
             case LIST_CLEAR: return "clear your " + t + " list";
             case LIST_REMOVE: return "remove " + m.replace(" | ", ", ") + " from your list";

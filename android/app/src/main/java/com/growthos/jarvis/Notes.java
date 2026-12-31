@@ -39,6 +39,17 @@ final class Notes {
 
     static synchronized void clear(Context c) { file(c).delete(); }
 
+    /** Removes one note, as {@link #all} gave it. */
+    static synchronized void remove(Context c, String[] note) throws Exception {
+        List<String> lines = Files.readAllLines(file(c).toPath(), StandardCharsets.UTF_8);
+        int at = lines.lastIndexOf(note[0] + "|" + note[1]);
+        if (at < 0) return;
+        lines.remove(at);
+        File next = new File(c.getFilesDir(), "voice_notes.new"); // written beside the old file first: nothing is lost if the phone stops here
+        Files.write(next.toPath(), lines, StandardCharsets.UTF_8);
+        Files.move(next.toPath(), file(c).toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+    }
+
     /** "Read my last note": the newest note and when it was made. */
     static String last(Context c) { List<String[]> n = all(c); return lastWords(n.isEmpty() ? null : n.get(0)); }
 

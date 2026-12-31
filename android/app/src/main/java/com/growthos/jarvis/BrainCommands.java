@@ -212,8 +212,10 @@ final class BrainCommands {
                 return tl.matches("faster|slower|normal") ? new VoiceCommand(type, tl) : null;
             case READ_NOTIFICATIONS: case WEATHER:
                 return new VoiceCommand(type, t);
+            case CLEAR_NOTES: // always after a yes
+                return new VoiceCommand(type, tl.matches("|all|everything") ? NoteWords.ALL : tl.matches("last|[1-9]\\d?|about:.+") ? tl : "about:" + tl);
             case BACK: case HOME: case RECENTS: case NOTIFICATIONS: case READ_SCREEN: case TIME: case DATE: case BATTERY:
-            case READ_NOTES: case CLEAR_NOTES: case HELP: case STOP_LISTENING: case END_SESSION: case CANCEL: case REPEAT: case SCREENSHOT: case LOCK:
+            case READ_NOTES: case HELP: case STOP_LISTENING: case END_SESSION: case CANCEL: case REPEAT: case SCREENSHOT: case LOCK:
             case BRIEFING: case NEXT_ALARM: case MISSED_CALLS: case CALL_BACK: case READ_MEMORY:
                 return new VoiceCommand(type, "");
             default:

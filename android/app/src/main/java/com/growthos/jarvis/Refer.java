@@ -302,7 +302,7 @@ final class Refer {
 
     /** The undo of the last command: its opposite, or the level it had before (volume or brightness set to a number). */
     static VoiceCommand undo(VoiceCommand last, VoiceCommand levelFor, String before) {
-        VoiceCommand inv = VoiceCommand.inverse(last);
+        VoiceCommand inv = last != null && last.type == VoiceCommand.Type.NOTE ? new VoiceCommand(VoiceCommand.Type.CLEAR_NOTES, NoteWords.LAST) : VoiceCommand.inverse(last);
         if (inv != null || last == null || levelFor != last || before == null || before.isEmpty()) return inv;
         switch (last.type) {
             case VOLUME_SET: return before.matches("\\d{1,3}") ? new VoiceCommand(VoiceCommand.Type.VOLUME_SET, before) : null;
