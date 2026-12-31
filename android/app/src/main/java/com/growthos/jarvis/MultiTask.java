@@ -80,7 +80,7 @@ final class MultiTask {
                 "\\s+(?:both|both of them|dono|donon|dono ko|rendu|rendoo)(?=\\s+(?:on|off|band|chalu|bandh)\\b|$)", "");
         if (Reword14.onSpeaker(t) != null) return none; // "call amma and turn on the speaker"
         List<String> alarms = Reword12.twoAlarms(t);
-        if (alarms != null || (alarms = TwoJobs.alarms(t)) != null) return alarms;
+        if (alarms != null || (alarms = TwoJobs.alarms(t)) != null || (alarms = AlarmDays.two(t)) != null) return alarms;
         t = Voice13.copyPaste(t); // "copy this and paste it in whatsapp": copy, open WhatsApp, paste
         List<String> closing = VideoWords.closing(t); // "close the video"
         if (closing != null) return closing;

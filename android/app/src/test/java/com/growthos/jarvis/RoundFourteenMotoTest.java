@@ -662,8 +662,8 @@ public class RoundFourteenMotoTest {
             assertEquals(x[0], x[2], c.message);
         }
         assertEquals("", p("set an alarm for 6").message);
-        assertEquals(" every day", PhoneActions.repeatWords("daily"));
-        assertEquals("", PhoneActions.repeatWords(""));
+        assertEquals(" every day", AlarmDays.words("daily"));
+        assertEquals("", AlarmDays.words(""));
     }
 
     @Test public void hindiRulesThatCanStartWithAnyWordStillMatch() {

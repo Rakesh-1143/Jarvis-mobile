@@ -274,4 +274,21 @@ public class AlarmsOnPhoneTest {
         shell("cmd role remove-role-holder android.app.role.ASSISTANT " + ctx.getPackageName());
         done();
     }
+
+    /** A Clock app that has to start first is busy for seconds: the second alarm of a sentence must not get lost meanwhile. Then an alarm on two days of the week. */
+    @Test public void f_twoInOneSentenceAndSomeDays() {
+        shell("pm clear " + clock);
+        until(8000, () -> next().equals("none"));
+        String said = hear("set alarms for 5 and 5:30 am");
+        until(20000, () -> spoken.size() > 1 && WakeWordService.running().mode != WakeWordService.Mode.RESPONDING);
+        boolean one = until(10000, () -> next().equals("05:00"));
+        String off = hear("cancel my next alarm");
+        check("two alarms in one sentence", one && until(10000, () -> next().equals("05:30")), "the first was there: " + one + "; " + said + " | " + off + "; the next alarm is " + next());
+        hear("cancel my next alarm");
+        until(8000, () -> next().equals("none"));
+        String days = hear("alarm for 6 am every monday and wednesday");
+        LocalDateTime at = AlarmThere.rings("06:00", AlarmDays.of("weekly:24"), LocalDateTime.now());
+        check("an alarm on two days of the week", days.contains("every Monday and Wednesday") && until(8000, () -> at.equals(Extras.nextAlarmAt(ctx))), days + "; the next alarm is " + Extras.nextAlarmAt(ctx) + ", not " + at);
+        done();
+    }
 }

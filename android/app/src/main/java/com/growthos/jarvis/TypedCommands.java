@@ -82,7 +82,7 @@ final class TypedCommands {
                     String[] hm = cmd.target.split(":");
                     int h = Integer.parseInt(hm[0]), mi = Integer.parseInt(hm[1]);
                     String when = String.format(Locale.ENGLISH, "%d:%02d %s", h % 12 == 0 ? 12 : h % 12, mi, h < 12 ? "AM" : "PM");
-                    return open(c, PhoneActions.alarm(h, mi), "Alarm set for " + when + ", Boss.", starter);
+                    return open(c, PhoneActions.alarm(h, mi, cmd.message), "Alarm set for " + when + AlarmDays.words(cmd.message) + ", Boss.", starter);
                 }
                 case TIMER: {
                     int secs = Integer.parseInt(cmd.target);

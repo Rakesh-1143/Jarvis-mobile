@@ -105,6 +105,29 @@ final class MoreRepeats {
         return new String[]{"REMINDER_PLAN", "each" + n + unit + ":" + first + " " + rest[0], rest[1]};
     }
 
+    private static final Pattern RANGE = Pattern.compile("\\b(?:from |every )?(" + ANY_DAY + ") (?:to|through|till|se|nunchi|nundi) (" + ANY_DAY + ")(?: (?:tak|varaku))?\\b" + KO);
+    private static final Pattern ONE_DAY = Pattern.compile("\\b(?:(?:on )?(?:every|each|har|prati) (" + ANY_DAY + ")|on ((?:mon|tues|wednes|thurs|fri|satur|sun)days))\\b" + KO);
+
+    /** {"13", what is left} for the days of the week a sentence names for {@link AlarmDays}: "every monday and wednesday", "tuesday to saturday", "every day except sunday"; 1 = Monday. Null when it names none. */
+    static String[] weekDays(String s) {
+        Matcher m;
+        String on;
+        if ((m = BUT.matcher(s)).find()) {
+            String not = m.group(1) != null ? m.group(1) : m.group(2);
+            s = MonthlyReminder.cut(s, m);
+            on = (m = MOST_DAYS.matcher(s)).find() ? without(m.group(1) != null ? "1234567" : "12345", not) : null;
+        } else if ((m = RANGE.matcher(s)).find()) {
+            StringBuilder b = new StringBuilder("on:");
+            for (int d = day(m.group(1)).getValue(), last = day(m.group(2)).getValue(); ; d = d % 7 + 1) { b.append(d); if (d == last || b.length() > 9) break; }
+            on = b.toString();
+        } else if ((m = WEEKDAYS.matcher(s)).find()) on = "on:12345";
+        else if ((m = WEEKENDS.matcher(s)).find()) on = "on:67";
+        else if ((m = DAY_LIST.matcher(s)).find()) on = days(m.group(2));
+        else if ((m = ONE_DAY.matcher(s)).find()) on = "on:" + day(m.group(1) != null ? m.group(1) : m.group(2)).getValue();
+        else on = (m = MOST_DAYS.matcher(s)).find() ? "on:1234567" : null;
+        return on == null ? null : new String[]{on.substring(3), MonthlyReminder.cut(s, m).trim()};
+    }
+
     /** "the 2nd Saturday of every month", "every second Saturday"; "on the first Monday" alone is one day. */
     private static boolean monthly(String said) { return said.contains("month") || said.startsWith("every") || said.startsWith("each") || said.startsWith("har"); }
 

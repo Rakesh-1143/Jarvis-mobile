@@ -38,6 +38,17 @@ final class BrainCommands {
         }
     }
 
+    /** The weather of the day or the hours the brain names ("tomorrow", "sunday evening", "rain friday 17:00"), read as if said aloud; now when it names none or no day anyone knows. */
+    private static VoiceCommand weather(String city, String when) {
+        boolean rain = when.startsWith("rain");
+        String w = Pattern.replaceAll(rain ? when.substring(4) : when, "(?<!at |by )\\b(\\d{1,2}:\\d{2})\\b", "at $1").trim();
+        if (!w.isEmpty() && !w.equals("now") && !w.equals("today")) {
+            VoiceCommand c = VoiceCommand.parse((rain ? "will it rain " : "weather ") + w + (city.isEmpty() ? "" : " in " + Pattern.replaceFirst(city.toLowerCase(Locale.ROOT), ",.*", "")));
+            if (c.type == VoiceCommand.Type.WEATHER || c.type == VoiceCommand.Type.INFO && c.target.equals("moto14:sky")) return c;
+        }
+        return new VoiceCommand(VoiceCommand.Type.WEATHER, city);
+    }
+
     public static VoiceCommand fromBrain(String action, String target, String message) {
         if (action == null) return null;
         if (action.trim().equalsIgnoreCase("SWIPE")) return swipe(target == null ? "" : target.trim().toLowerCase(Locale.ROOT));
@@ -102,7 +113,7 @@ final class BrainCommands {
                 return VoiceCommand.SETTING_PAGES.matcher(tl).matches() ? new VoiceCommand(type, tl) : null;
             case ALARM: {
                 String c = VoiceCommand.hhmm(tl);
-                return c == null ? null : new VoiceCommand(type, c);
+                return c == null ? null : new VoiceCommand(type, c, AlarmDays.named(m));
             }
             case TIMER: {
                 int s = VoiceCommand.number(tl);
@@ -212,8 +223,10 @@ final class BrainCommands {
                 return t.isEmpty() || t.length() > 40 ? null : new VoiceCommand(type, t, m.equalsIgnoreCase("city") ? "city" : "");
             case SPEECH_SPEED:
                 return tl.matches("faster|slower|normal") ? new VoiceCommand(type, tl) : null;
-            case READ_NOTIFICATIONS: case WEATHER:
+            case READ_NOTIFICATIONS:
                 return new VoiceCommand(type, t);
+            case WEATHER:
+                return weather(t, m.toLowerCase(Locale.ROOT));
             case CLEAR_NOTES: // always after a yes
                 return new VoiceCommand(type, tl.matches("|all|everything") ? NoteWords.ALL : tl.matches("last|[1-9]\\d?|about:.+") ? tl : "about:" + tl);
             case BACK: case HOME: case RECENTS: case NOTIFICATIONS: case READ_SCREEN: case TIME: case DATE: case BATTERY:

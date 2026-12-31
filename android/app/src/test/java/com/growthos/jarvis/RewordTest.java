@@ -119,9 +119,9 @@ public class RewordTest {
         assertEquals("ALARM|19:30|weekly:6", p("set an alarm for every friday at 7:30 pm"));
         assertEquals("ALARM|09:00|weekly:2", p("set alarm for mondays at 9"));
         assertEquals(VoiceCommand.Type.UNKNOWN, VoiceCommand.parse("set an alarm for 8 am on monday").type); // next Monday only: not a weekly alarm
-        assertEquals(" every Monday", PhoneActions.repeatWords("weekly:2"));
-        assertEquals(2, PhoneActions.weekDay("weekly:2"));
-        assertEquals(0, PhoneActions.weekDay("daily"));
+        assertEquals(" every Monday", AlarmDays.words("weekly:2"));
+        assertArrayEquals(new int[]{2}, AlarmDays.of("weekly:2"));
+        assertEquals(7, AlarmDays.of("daily").length);
     }
 
     @Test public void screenAndAppWordings() {

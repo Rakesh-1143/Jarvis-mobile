@@ -93,4 +93,23 @@ public class WeatherWordsTest {
         assertEquals("Maybe, Boss. Tomorrow in Goa looks fine.", WeatherWords.after("Maybe, Boss. ", "Boss, tomorrow in Goa looks fine."));
         assertEquals("Boss, I couldn't get it.", WeatherWords.after("", "Boss, I couldn't get it."));
     }
+
+    private static String brain(String city, String when) {
+        VoiceCommand v = VoiceCommand.fromBrain("WEATHER", city, when);
+        return v.type + " " + v.target + "|" + v.message;
+    }
+
+    /** The AI names the day itself, for a sentence no rule knows: "should I take a jacket to the match on sunday". */
+    @Test public void aDayFromTheAi() {
+        assertEquals("WEATHER Goa|", brain("Goa", ""));
+        assertEquals("WEATHER Goa|", brain("Goa", "now"));
+        assertEquals("WEATHER Goa|", brain("Goa", "whenever")); // no day anyone knows: the weather now, which the answer says
+        assertEquals("WEATHER goa|tomorrow", brain("Goa", "tomorrow"));
+        assertEquals("WEATHER |tomorrow", brain("", "Rain tomorrow"));
+        LocalDate today = LocalDate.now(), later = today.plusDays(3);
+        assertEquals("INFO moto14:sky|days:" + today.plusDays(1) + ":5|0|new delhi", brain("New Delhi", "next 5 days"));
+        assertEquals("INFO moto14:sky|at:" + today.plusDays(1) + " 17-20|1|goa", brain("Goa, India", "rain tomorrow evening"));
+        assertEquals("INFO moto14:sky|at:" + today.plusDays(1) + " 17-17|0|goa", brain("Goa", "tomorrow 17:30"));
+        assertEquals("INFO moto14:sky|at:" + later + " 17-20|0|goa", brain("Goa", later.getDayOfWeek().name().toLowerCase(java.util.Locale.ROOT) + " evening"));
+    }
 }

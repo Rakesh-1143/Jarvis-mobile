@@ -256,6 +256,7 @@ final class Reword12 {
         if (said != null && (v = known(said)) != null) return v;
         if ((v = withBaje(t, c)) != c) return v;
         if (c.type != VoiceCommand.Type.UNKNOWN) return null;
+        if ((v = AlarmDays.parse(t)) != null) return v; // "wake me up at 6 from monday to friday"
         if ((said = AskUnclear.everyWeek(t)) != null && (v = known(said)) != null) return v;
         if ((said = alarm(t)) != null && (v = known(said)) != null) return v;
         if ((said = reminder(t)) != null && (v = known(said)) != null) return v;

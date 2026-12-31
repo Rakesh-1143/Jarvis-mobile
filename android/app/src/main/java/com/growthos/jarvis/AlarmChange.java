@@ -278,19 +278,22 @@ final class AlarmChange {
     static void run(WakeWordService s, String heard, String payload, Runnable done) {
         LocalDateTime now = LocalDateTime.now(), next = Extras.nextAlarmAt(s);
         Plan p = plan(payload, next, now);
+        AlarmThere.tells(s);
         s.remember(heard, "alarm: " + (p.set.isEmpty() ? "" : "set " + p.set + " ") + (p.off.isEmpty() ? "" : "off " + p.off));
         if (!p.set.isEmpty()) s.lastAction = new VoiceCommand(VoiceCommand.Type.ALARM, p.set, ""); // then "make it 7:15" is about the new one
         if (p.off.isEmpty() && p.set.isEmpty()) { s.say(p.words, done); return; }
         Runnable off = () -> AppOpener.open(s, SystemControl.alarmIntent("cancel:" + p.off).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
+        Runnable set = () -> AppOpener.open(s, PhoneActions.alarm(minute(p.set) / 60, minute(p.set) % 60));
         QuickAct.act(s, p.words, () -> {
             if (p.set.isEmpty()) { off.run(); return; }
-            AppOpener.open(s, PhoneActions.alarm(minute(p.set) / 60, minute(p.set) % 60));
+            set.run();
             if (!p.off.isEmpty()) s.main.postDelayed(off, 900); // the Clock app takes them one after the other
         }, () -> {
+            Runnable end = p.set.isEmpty() ? done : () -> AlarmThere.check(s, AlarmThere.rings(p.set, null, now), set, done); // the old one is off: the new one has to be there
             java.util.function.BooleanSupplier gone = () -> { LocalDateTime left = Extras.nextAlarmAt(s); return left == null || !left.equals(next) || !hhmm(left.getHour(), left.getMinute()).equals(p.off); };
-            if (p.off.isEmpty() || gone.getAsBoolean()) { done.run(); return; }
+            if (p.off.isEmpty() || gone.getAsBoolean()) { end.run(); return; }
             WaitUntil.then(s.main, OFF_MS, gone, () -> {
-                if (gone.getAsBoolean()) { done.run(); return; }
+                if (gone.getAsBoolean()) { end.run(); return; }
                 AppOpener.open(s, new android.content.Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
                 s.say("Boss, the Clock app still has the " + clock(p.off) + " alarm. I've opened it, please switch it off there.", done);
             });
