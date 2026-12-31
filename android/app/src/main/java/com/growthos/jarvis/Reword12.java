@@ -162,6 +162,9 @@ final class Reword12 {
             String repeat = often != null ? null : ChangedMind.reminder(asked); // "naku roju 7 ki yoga gurthu chey", "the daily standup tomorrow at 10"
             if (often == null) often = repeat == null ? ChangedMind.repeats(asked) : fixedReminder(asked, repeat, today);
             if (often != null) return telugu ? TeluguScript.ownWords(text, often) : hindi ? HindiScript.ownWords(text, often) : often;
+            VoiceCommand span = RepeatSpan.message(asked, today, s -> { VoiceCommand r = VoiceCommand.parse(s), b = better(s, r, today); return b != null ? b : r; }); // "good morning to amma every day at 7 for 5 days"
+            if (span != null) return telugu ? TeluguScript.ownWords(text, span) : hindi ? HindiScript.ownWords(text, span) : span;
+            if (!telugu && !hindi) c = Reword16.whole(asked, c); // "message amma skip my gym reminder"
             VoiceCommand v = Framed.fix(asked, c);
             if (v == null && c.type == VoiceCommand.Type.REMINDER_PLAN && MoreRepeats.is(Pattern.replaceFirst(c.target, " .*", ""))) return c; // "the 2nd saturday of every month": read whole
             String hours = v == null ? Reword13.joinedHours(asked) : asked; // "ratri tommidintiki mandulu gurthu chey"
@@ -225,6 +228,8 @@ final class Reword12 {
         }
         VoiceCommand worded = Reword14.worded(t, said -> { VoiceCommand often = ChangedMind.repeats(said), r = often != null ? often : VoiceCommand.parse(said), b = better(said, r, today); return b != null ? b : r; });
         if (worded != null) return worded;
+        VoiceCommand digits = Reword16.number(t, c, said -> { VoiceCommand r = VoiceCommand.parse(said), b = better(said, r, today); return b != null ? b : r; }); // "call 9876543210 tomorrow at 5"
+        if (digits != null) return digits;
         VoiceCommand seek = Seek.parse(t); // "skip 30 seconds", "video 2 minute se chalao", "how much of this video is left"
         if (seek != null) return seek;
         if ((seek = Plans.before(t)) != null || (seek = StopWay.parse(t)) != null || c.type != VoiceCommand.Type.ALARM_CONTROL && (seek = AlarmChange.parse(t)) != null || (seek = TimeApart.parse(t, c.type)) != null || (seek = EventPage.parse(t, today)) != null || (seek = ContactPage.parse(t)) != null) return seek; // "remind me 10 minutes before my meeting", "stop navigation", "change my alarm to 7", "how far behind is london", "cancel my meeting on friday", "edit ravi's contact"
@@ -248,6 +253,7 @@ final class Reword12 {
         // "every month on the 10th", "until I do it": already read whole, never one reminder on the next 10th.
         boolean whole = c.target != null && (c.target.startsWith("monthly:") || c.target.startsWith("yearly:") || c.target.startsWith("moto14:nag") || c.target.equals("moto14:monthly"));
         if (!whole && (v = LaterDay.read(t, c, today.equals(LocalDate.now()) ? java.time.LocalDateTime.now() : today.atStartOfDay())) != null) return v;
+        if (!whole && !WHEN_DEEP.get() && (v = sendWhen(t, c, today)) != null) return v; // "priya ko parso good morning bhejna"
         String said = whole ? null : onDate(t, today);
         if (said == null && c.type != VoiceCommand.Type.SEND_LATER) {
             said = sendLater(t);
@@ -257,12 +263,13 @@ final class Reword12 {
         if (said != null && (v = known(said)) != null) return v;
         if ((v = withBaje(t, c)) != c) return v;
         if (c.type != VoiceCommand.Type.UNKNOWN) return null;
+        if ((v = SendWhen.remindThem(t, today.equals(LocalDate.now()) ? java.time.LocalDateTime.now() : today.atStartOfDay())) != null) return v; // "remind amma to take medicine at 8 pm"
         if ((v = AlarmDays.parse(t)) != null) return v; // "wake me up at 6 from monday to friday"
         if ((said = ReminderPick.said(t)) != null && (v = known(said)) != null) return v.type == VoiceCommand.Type.REMINDER_DELETE && v.message.isEmpty() ? new VoiceCommand(v.type, v.target, ReminderPick.EACH) : v;
         if ((said = AskUnclear.everyWeek(t)) != null && (v = known(said)) != null) return v;
         if ((said = alarm(t)) != null && (v = known(said)) != null) return v;
         if ((said = reminder(t)) != null && (v = known(said)) != null) return v;
-        if ((v = first(t, SAID, SAID_P)) != null || (said = Reword13.said(t)) != null && (v = known(said)) != null || (said = Reword14.said(t)) != null && (v = known(said)) != null || (said = Reword15.said(t)) != null && (v = known(said)) != null) return v;
+        if ((v = first(t, SAID, SAID_P)) != null || (said = Reword13.said(t)) != null && (v = known(said)) != null || (said = Reword14.said(t)) != null && (v = known(said)) != null || (said = Reword15.said(t)) != null && (v = known(said)) != null || (said = Reword16.said(t)) != null && (v = known(said)) != null) return v;
         // Heard a little wrong, or a quarter past: put right, then read again from the start.
         for (String s : new String[]{EndWords.withoutObject(t), Reword14.dayFirst(t, today), Reword13.monthEnd(t, today), Reword13.tellTo(t), Reword13.nameKi(t), Reword13.quarters(t), Reword13.numbers(t), GROUP_IN.matcher(t).find() ? GROUP_IN.matcher(t).replaceAll("$1 ko ") : null, NO_AT.matcher(t).find() ? NO_AT.matcher(t).replaceAll("$1 at $2") : null, Reword13.heard(t), Reword13.verbFirst(t), Reword13.spokenTo(t)}) {
             if (s == null || s.equals(t)) continue;
@@ -280,6 +287,17 @@ final class Reword12 {
         VoiceCommand why = DEEP.get() ? null : reason(t, today);
         if (why != null) return why;
         return turned(t, today); // "weather batao hyderabad ka"
+    }
+
+    private static final ThreadLocal<Boolean> WHEN_DEEP = ReadOnce.mark();
+
+    private static VoiceCommand sendWhen(String t, VoiceCommand c, LocalDate today) {
+        WHEN_DEEP.set(true);
+        try {
+            return SendWhen.read(t, c, today.equals(LocalDate.now()) ? java.time.LocalDateTime.now() : today.atStartOfDay(), s -> { VoiceCommand r = VoiceCommand.parse(s), b = better(s, r, today); return b != null ? b : r; });
+        } finally {
+            WHEN_DEEP.set(false);
+        }
     }
 
     /** "family group lo good morning pettu", "office group mein bhejo": the group it goes to. */

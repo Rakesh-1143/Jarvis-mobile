@@ -61,12 +61,13 @@ public class EndsInTimeTest {
     }
 
     @Test public void aWishWithOnlyADayAsksTheTime() {
-        for (String s : new String[]{"happy birthday tomorrow", "kal happy birthday", "tomorrow happy birthday", "happy birthday repu", "happy birthday tomorrow morning"}) {
+        for (String s : new String[]{"happy birthday tomorrow", "kal happy birthday", "tomorrow happy birthday", "happy birthday repu"}) {
             assertEquals(s, "What time tomorrow, Boss?", ask(s).question);
             for (String a : new String[]{"9 am", "subah 9 baje", "udayam 9 ki"}) assertEquals(s, "SEND_LATER:happy birthday@tomorrow 09:00", is(ask(s).done(a)));
             assertNull(ask(s).done("hmm"));
         }
-        assertEquals("SEND_LATER:happy birthday@tomorrow 09:00", is(ask("happy birthday tomorrow morning").done("9")));
+        assertNull("a part of the day has its hour, read back before it is set", ask("happy birthday tomorrow morning").question);
+        assertEquals("SEND_LATER:happy birthday@tomorrow 08:00", is(ask("happy birthday tomorrow morning").done("")));
     }
 
     @Test public void aLaterDayIsUsed() {

@@ -251,6 +251,32 @@ final class RepeatSpan {
 
     private static boolean repeats(VoiceCommand v) { return v != null && v.type == VoiceCommand.Type.REMINDER_PLAN && !Reminders.repeatOf(v.target).equals("none"); }
 
+    private static final Pattern SENDS = Pattern.compile("^(?:please )?(?:send|schedule|message|msg|text|whatsapp|wish|every|daily)\\b|\\b(?:bhejo|bhejna|bhej do|bhej dena|pampu|pampandi|pampinchu)$"), SAYING = Pattern.compile("\\s(?:saying|that|ani|ki) "), EACH_DAY_FIRST = Pattern.compile("^(?:har roz|har din|rozana|roz|(?:prathi |prati )?roju|daily|every ?day) (.+)$");
+
+    /** "send good morning to amma every day at 7 am for 5 days", "priya ko 5 din tak roz good morning bhejo": the repeating message with its first and last day in its time ("daily 07:00 last:2027-01-04"), or null. */
+    static VoiceCommand message(String t, LocalDate today, Function<String, VoiceCommand> reader) {
+        if (t.length() > 170 || ASKED.matcher(t).find() || !SENDS.matcher(t).find() || !HINT.matcher(t).find()) return null;
+        TimeZone tz = TimeZone.getDefault();
+        long now = today.equals(LocalDate.now()) ? System.currentTimeMillis() : today.atStartOfDay(tz.toZoneId()).toInstant().toEpochMilli();
+        Cut c = cut(t, today, now);
+        if (c == null || c.end > 0 || !OFTEN.matcher(c.rest).find() && c.n == 0 && c.last == null) return null;
+        Matcher words = SAYING.matcher(t), rest = SAYING.matcher(c.rest);
+        if (words.find() && (!rest.find() || !t.substring(words.end()).equals(c.rest.substring(rest.end())))) return null; // the days are in what is said
+        VoiceCommand v = reader.apply(c.rest);
+        if (v == null || !(v.type == VoiceCommand.Type.SEND_LATER && RepeatingMessages.isRepeat(v.when))) {
+            Matcher m = v != null && v.type == VoiceCommand.Type.SEND_MESSAGE ? EACH_DAY_FIRST.matcher(Reword12.plain(v.message)) : null;
+            if (m != null && m.matches() && EndsInTime.wish(m.group(1))) { VoiceCommand each = new VoiceCommand(VoiceCommand.Type.SEND_LATER, v.target, m.group(1)); each.when = RepeatingMessages.spec("every day at " + SendWhen.usual(m.group(1))); v = each; }
+            else if (!OFTEN.matcher(c.rest).find() && v != null && (v.type == VoiceCommand.Type.SEND_MESSAGE || v.type == VoiceCommand.Type.SEND_LATER) && EndsInTime.wish(Reword12.plain(v.message))) v = reader.apply("every day " + c.rest);
+            else return null;
+        }
+        if (v == null || v.type != VoiceCommand.Type.SEND_LATER || !RepeatingMessages.isRepeat(v.when) || !EndsInTime.wish(Reword12.plain(v.message)) && !words.reset().find()) return null;
+        LocalDate first = ReminderSkip.date(RepeatingMessages.first(v.when, c.from == null ? now : Math.max(now, c.from.atStartOfDay(tz.toZoneId()).toInstant().toEpochMilli() - 1)), tz), last = c.n > 0 ? plus(first, c.n, c.unit).minusDays(1) : c.last;
+        if (last != null && last.isBefore(first)) return null;
+        VoiceCommand r = new VoiceCommand(v.type, v.target, v.message);
+        r.when = v.when + (c.from != null && c.from.isAfter(today) ? " from:" + c.from : "") + (last == null ? "" : " last:" + last);
+        return r;
+    }
+
     // ---------- what the command and the saved reminder carry ----------
 
     private static final Pattern KEPT = Pattern.compile("(from|last):(\\d{4}-\\d{2}-\\d{2})");

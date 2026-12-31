@@ -30,6 +30,8 @@ final class SetTimes {
     static String cant(String heard, VoiceCommand c) {
         if (heard == null || c == null || heard.length() > 160) return null;
         String t = Reword12.plain(heard);
+        String all = everyone(t, c);
+        if (all != null) return all;
         if (c.type == VoiceCommand.Type.CALL) {
             if (!CLOCK.matcher(t).find() || !ANY.matcher(t).find() && !MORE.matcher(t).find()) return null;
             int and = c.target.contains(" and ") ? t.indexOf(" and ") : -1; // "call amma and send good morning to nanna every 2 days": about the message
@@ -54,5 +56,18 @@ final class SetTimes {
         String s = t.replaceFirst("^(?:please )?(?:send|message|msg|text|whatsapp) ", "").replaceFirst(" (?:message )?(?:bhejo|bhejna|bhej do|pampu|pampandi|pampinchu)$", "").replaceFirst(" to [a-z]+(?: [a-z]+){0,4}$", "").trim();
         for (; !s.isEmpty(); s = s.contains(" ") ? s.substring(s.indexOf(' ') + 1) : "") if (EndsInTime.wish(s)) return true;
         return false;
+    }
+
+    private static final String ALL = "(?:everyone|everybody|(?:all|each)(?: of)?(?: my)? (?:contacts?|friends|people|numbers)|my (?:whole |entire )?contact list)";
+    private static final Pattern TO_ALL = Pattern.compile("^(?:please )?(?:(?:message|msg|text|whatsapp|tell|wish|inform|remind) " + ALL + "\\b.*|(?:send|forward) .+ to " + ALL + "(?: (?:in|on|except|but) .+| at .+| tomorrow.*)?|send " + ALL + " .+)$"),
+            TO_ALL_IN = Pattern.compile("(?!(?:message|msg|text|tell|ask|whatsapp|reply|remind) )(?:.* )?(?:sab ?ko|sabhi ko|sab logo(?:n)? ko|andari ?ki|andhari ?ki|andaru ki|vaa?llandariki) .*(?:bhejo|bhej do|bhej dena|bhejna|bolo|bol do|pampu|pampandi|pampinchu|cheppu|cheppandi|pettu)");
+    private static final Pattern UNTIL_REPLY = Pattern.compile("^(?:keep )?(?:send(?:ing)?|messag(?:e|ing)|text(?:ing)?) .+ (?:until|till) (?:he|she|they|[a-z]+) (?:replies|reply|answers?|responds?|sees?(?: it)?|reads?(?: it)?)$");
+
+    /** "send happy new year to everyone", "sabko happy diwali bhejo", "priya ko chhodkar sabko …" (it went to Priya); "until she replies": what Jarvis can do instead, or null. */
+    private static String everyone(String t, VoiceCommand c) {
+        if (UNTIL_REPLY.matcher(t).matches()) return "Boss, I can send it once, but I can't keep sending until they reply. I haven't sent anything.";
+        if (t.contains("group") || !TO_ALL.matcher(t).matches() && !TO_ALL_IN.matcher(t).matches()) return null;
+        if (c.type != VoiceCommand.Type.UNKNOWN && c.type != VoiceCommand.Type.SEND_MESSAGE && c.type != VoiceCommand.Type.SEND_LATER && c.type != VoiceCommand.Type.SMS && c.type != VoiceCommand.Type.REPLY) return null;
+        return "Boss, I can message up to 3 chats at a time, not everyone. Say their names, like: send happy new year to Amma and Ravi. Or send it to a group.";
     }
 }

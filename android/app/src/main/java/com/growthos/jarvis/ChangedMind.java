@@ -36,12 +36,21 @@ final class ChangedMind {
             + "|(?:call|phone)\\s+[a-z]+(?:\\s[a-z]+)?\\s+(?:don'?t(?:\\s+call)?|cancel(?: it)?|stop|leave it|never mind|forget it))$");
     private static final Pattern BACK_WISH = Pattern.compile("^(?:message|msg|text|whatsapp|send)\\s+(.+?)\\s+(?:don'?t|do not)\\s+send(?:\\s+(?:it|that))?$");
 
+    /** "message rahul cancel", "rahul ki call chey vaddu le": nothing is done. "tell rahul cancel it" and "message rahul saying cancel" are for Rahul. */
+    private static final Pattern BACK_AT_ONCE = Pattern.compile("^(?:message|msg|text|whatsapp|send (?:a )?(?:message|msg|text) to)\\s+[a-z]+(?:\\s(?!saying\\b|that\\b|to\\b|ki\\b|ani\\b)[a-z]+)?\\s+(?:cancel(?: it| that)?|never mind|forget it|rehne do|vaddu(?: le)?|vaddule)$"
+            + "|^[a-z]+(?:\\s[a-z]+)?\\s?(?:ko|ki|ku)\\s+(?:call|phone|message|msg)\\s+(?:karo|kar do|karna|lagao|chey|cheyyi|cheyi|bhejo|pampu|pettu)\\s+(?:vaddu(?: le)?|vaddule|oddu|nako|rehne do|mat karo|nahi|cancel(?: karo| chey)?|aagu|ruko)$");
+    /** "message rahul no priya hi": the second name, when the words after it start like a message. "Tell rahul no priya is late" stays for Rahul. */
+    private static final Pattern NO_NAME = Pattern.compile("^(message|msg|text|whatsapp|tell)\\s+((?:my\\s+)?[a-z]+(?:\\s[a-z]+)??)\\s+(?:(?:no|nahi|kaadu|sorry|wait)\\s+)+(?:to\\s+)?([a-z]+)\\s+((?:i|i'm|im|i'll|we|we're|please|pls|(?:can|could|will|are|did|do|have) (?:you|we)|what|where|when|why|how|come|call|send|bring|let's|lets|let|don't|ok|okay|you|your|good|happy|hi|hello|hey|thanks|thank|meet|wait|get|buy|take|give|tell|merry)\\b.*)$");
+    private static final Pattern NO_NAME_LAST = Pattern.compile("^(message|msg|text|whatsapp|tell)\\s+([a-z]+)\\s+(.+?)\\s+(?:(?:no|nahi|kaadu|wait|sorry)\\s+)+(?:to\\s+)?([a-z]+)$");
+    /** "tell rahul i am coming and priya to wait": the second person's part has no "tell" of its own. */
+    private static final Pattern AND_NAME = Pattern.compile("^((?:tell|message|msg|text|inform)\\s+(?:my\\s+)?([a-z]+)\\s+.+?)\\s+and\\s+((?:my\\s+)?([a-z]+)\\s+(?:to|that)\\s+\\S.*)$");
+
     /** The sentence as it was meant in the end; any other sentence as it is. contact = this name is in the contacts. */
     static String fix(String text, Predicate<String> contact) {
         if (text == null || text.length() > 200) return text;
         String t = Reword12.plain(text);
         Matcher m;
-        if (BACK.matcher(t).matches()) return NOTHING;
+        if (BACK.matcher(t).matches() || BACK_AT_ONCE.matcher(t).matches()) return NOTHING;
         if ((m = BACK_WISH.matcher(t)).matches()) for (String w = m.group(1).replaceFirst("\\s+to\\s+[a-z]+(?:\\s[a-z]+)?$", ""); ; w = w.substring(w.indexOf(' ') + 1)) {
             if (EndsInTime.wish(w)) return NOTHING;
             if (w.indexOf(' ') < 0) break;
@@ -50,6 +59,12 @@ final class ChangedMind {
         if ((m = MEAN.matcher(t)).matches() && contact.test(m.group(4))) return m.group(1) + " " + m.group(3);
         if ((m = MEAN_LAST.matcher(t)).matches() && contact.test(m.group(3))) return "send " + m.group(1) + " to " + m.group(3);
         if ((m = MEAN_END.matcher(t)).matches() && contact.test(m.group(2)) && contact.test(m.group(4))) return m.group(1) + " " + m.group(4) + " " + m.group(3);
+        if ((m = NO_NAME.matcher(t)).matches() && contact.test(m.group(3)) && contact.test(m.group(2))) return m.group(1) + " " + m.group(3) + " " + m.group(4);
+        if ((m = NO_NAME_LAST.matcher(t)).matches() && contact.test(m.group(2)) && contact.test(m.group(4))) { // "message rahul good morning no priya", "message ravi kumar good night no priya"
+            String words = m.group(3), less = words.replaceFirst("^[a-z]+ (?=.)", "");
+            if (EndsInTime.wish(words) || EndsInTime.wish(less)) return m.group(1) + " " + m.group(4) + " " + (EndsInTime.wish(words) ? words : less);
+        }
+        if ((m = AND_NAME.matcher(t)).matches() && contact.test(m.group(2)) && contact.test(m.group(4)) && !m.group(1).matches(".* (?:tell|ask) [a-z]+")) return m.group(1) + " and tell " + m.group(3);
         if ((m = NAME_LAST.matcher(t)).matches() && contact.test(m.group(3))) return m.group(3) + m.group(2);
         if ((m = AGAIN_IN.matcher(t)).matches() && contact.test(m.group(4))) {
             String job = m.group(3);
@@ -83,7 +98,7 @@ final class ChangedMind {
     /** "send hi to priya in the morning": the hour Jarvis uses for that part of the day, read back before it is set. */
     private static String inTheMorning(String t) {
         Matcher m = PART_LAST.matcher(t);
-        if (!m.matches() || m.group(1).matches("(?:a |the )?(?:message|msg|text)")) return null;
+        if (!m.matches() || m.group(1).matches("(?:a |the )?(?:message|msg|text)") || SendWhen.thing(m.group(1))) return null;
         String part = m.group(3) == null ? m.group(4) : m.group(3);
         return "schedule a message to " + m.group(2) + " " + (part.equals("morning") ? "at 8 am" : part.equals("afternoon") ? "at 2 pm" : part.equals("evening") ? "at 6 pm" : "at 9 pm") + " saying " + m.group(1);
     }
@@ -158,10 +173,16 @@ final class ChangedMind {
     private static final String PART = "(?:subah|savere|udayam|poddunna|morning|dopahar|madhyahnam|afternoon|shaam|sham|sayantram|saayantram|evening|raat|ratri|raatri|night)";
     private static final Pattern CLOCK = Pattern.compile("\\b(?:at\\s+)?(\\d{1,2}(?:[:. ]\\d{2})?)(?:\\s*(am|pm))?\\b(?:\\s+(?:o'?clock|baje|gantalaku|gantalaki|ki|ku))?"), IN_PART = Pattern.compile("\\b(?:in the |at )?(" + PART + ")\\b(?: (?:ko|ki)\\b)?");
     private static final Pattern CALL = Pattern.compile("^(?:(?:video|whatsapp|voice)\\s+)*(?:call|phone|ring|dial)\\s+(?:to\\s+)?([a-z]+\\s+(?:and|aur)\\s+[a-z]+|(?:my\\s+|the\\s+)?[a-z]{2,}(?:\\s[a-z]+)?)$|^" + NAME + "\\s?(?:ko|ki|ku)\\s+(?:(?:video|whatsapp|voice)\\s+)?(?:call|phone)\\s+(?:karo|kar do|karna|lagao|laga do|chey|cheyyi|cheyi|kottu)$");
+    static final Pattern NUMBER = Pattern.compile("(?<![\\d:])\\+?\\d[\\d ]{6,13}\\d(?![\\d:])");
     private static final Pattern SOME_DAY = Pattern.compile("\\b(?:next week|agle hafte|vachh?e vaa?ram|after (?:lunch|dinner|breakfast|work|office|some time|a while)|later)\\b");
 
     /** "call priya on 28 december at 5 pm": "remind me on 28 december at 5 pm to call priya", or null when the call is for now. */
     static String callThen(String t, LocalDate today) {
+        Matcher number = NUMBER.matcher(t);
+        if (number.find()) { // "call 9876543210 on friday at 5": the digits are no time
+            String then = callThen(t.substring(0, number.start()) + "qznumber" + t.substring(number.end()), today);
+            return then == null ? null : then.replace("qznumber", number.group());
+        }
         if (!t.matches(".*\\b(?:call|phone|ring|dial)\\b.*") || REPEATS.matcher(t).find()) return null;
         Matcher some = SOME_DAY.matcher(t);
         if (some.find()) {

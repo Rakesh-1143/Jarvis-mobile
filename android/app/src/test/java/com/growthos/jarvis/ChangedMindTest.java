@@ -30,6 +30,20 @@ public class ChangedMindTest {
         assertEquals("priya ki hi pampu", fix("rahul ki hi pampu kaadu priya ki pampu"));
     }
 
+    @Test public void aBareNoAndTheSecondName() {
+        assertEquals("message priya hi", fix("message rahul no priya hi"));
+        assertEquals("message priya hi", fix("message rahul no no priya hi"));
+        assertEquals("message priya good morning", fix("message rahul good morning no priya"));
+        assertEquals("message priya can you call me", fix("message rahul no priya can you call me"));
+        assertEquals("tell rahul i am coming and tell priya to wait", fix("tell rahul i am coming and priya to wait"));
+        same("message rahul no priya is late");
+        same("message rahul no priya today");
+        same("message rahul no problem");
+        same("tell rahul i know no priya");
+        same("tell rahul i am coming and want to eat");
+        same("tell rahul i am coming and tell priya to wait");
+    }
+
     @Test public void wordsForTheFirstNameStay() {
         same("tell rahul sorry i am late");
         same("tell rahul i mean it");
@@ -40,9 +54,11 @@ public class ChangedMindTest {
     }
 
     @Test public void takenBack() {
-        for (String s : new String[]{"send hi to rahul no don't", "message rahul hi wait don't send it", "message rahul hi don't send", "call rahul leave it", "call rahul cancel"}) assertEquals(s, ChangedMind.NOTHING, fix(s));
+        for (String s : new String[]{"send hi to rahul no don't", "message rahul hi wait don't send it", "message rahul hi don't send", "call rahul leave it", "call rahul cancel", "message rahul cancel", "rahul ki call chey vaddu le", "rahul ko call karo rehne do"}) assertEquals(s, ChangedMind.NOTHING, fix(s));
         assertEquals(VoiceCommand.Type.CANCEL, VoiceCommand.parse(ChangedMind.NOTHING).type);
         same("tell rahul don't send it");
+        same("tell rahul cancel it");
+        assertEquals("message rahul cancel", fix("message rahul saying cancel"));
         same("message rahul the photo is wrong don't send it");
     }
 

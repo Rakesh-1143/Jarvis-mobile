@@ -109,6 +109,10 @@ final class EndsInTime {
         if (l.when == null) {
             final LaterDay.Day d = LaterDay.find(l.day, today, 0);
             if (d != null && d.date == null) return null;
+            if (l.part != null) { // "good morning on friday morning": at that part's hour, read back first
+                final VoiceCommand then = d == null ? later(c.target, own, "tomorrow at " + SendWhen.hour(l.part)) : later(c.target, own, d, SendWhen.hour(l.part), now0);
+                if (then != null) return new Asked(null) { @Override VoiceCommand done(String a) { return then; } };
+            }
             return new Asked("What time " + (d == null ? "tomorrow" : "on " + LaterDay.name(d.date, today)) + ", Boss?") {
                 @Override VoiceCommand done(String a) {
                     String at = AskUnclear.clock(latin(a), l.part);

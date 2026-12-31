@@ -79,7 +79,7 @@ public class AskUnclearTest {
             assertNull(answer(s, "hmm"));
             assertNull(answer(s, "yes"));
         }
-        assertTrue(answer("kal shaam ravi ko message bhejo hi", "7").contains("tomorrow at 7 pm"));
+        assertEquals("in the evening: at 6 PM, read back first", "SEND_LATER tomorrow 18:00", VoiceCommand.parse("kal shaam ravi ko message bhejo hi").type + " " + VoiceCommand.parse("kal shaam ravi ko message bhejo hi").when);
         // the other person gets the words in the script they were said in
         assertTrue(answer("రేపు రవికి మెసేజ్ పంపు నేను వస్తాను", "9 am").endsWith("saying నేను వస్తాను"));
         assertEquals(VoiceCommand.Type.SEND_LATER, VoiceCommand.parse("kal subah 9 baje ravi ko message bhejo happy birthday").type);
@@ -159,7 +159,7 @@ public class AskUnclearTest {
 
     @Test public void theDayAfterTheNameIsNotLost() {
         assertEquals("SEND_LATER:amma:happy birthday@tomorrow 09:00", tomorrow("send happy birthday to amma tomorrow", "9 am"));
-        assertEquals("SEND_LATER:amma:happy birthday@tomorrow 09:00", tomorrow("send happy birthday to amma tomorrow morning", "9"));
+        assertEquals("tomorrow 08:00", VoiceCommand.parse("send happy birthday to amma tomorrow morning").when);
         assertEquals("SEND_LATER:amma:@tomorrow 09:00", tomorrow("send a message to amma tomorrow", "9 am"));
         assertEquals("SEND_LATER:amma:@tomorrow 09:00", tomorrow("kal amma ko message bhejo", "9 am"));
         assertEquals("SEND_LATER:amma aur nanna:hi@tomorrow 09:00", tomorrow("kal amma aur nanna ko message bhejo hi", "9 am"));

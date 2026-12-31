@@ -43,11 +43,12 @@ final class AskUnclear {
         if (heard == null || c == null) return null;
         String t = Reword12.plain(heard);
         if (t.isEmpty()) return null;
-        Ask a = null;
-        if (c.type == VoiceCommand.Type.UNKNOWN || c.type == VoiceCommand.Type.OPEN_APP) a = timer(t);
+        Ask a = c.type == VoiceCommand.Type.REMINDER || c.type == VoiceCommand.Type.REMINDER_PLAN ? null : SendWhen.thing(t, now); // "send the pdf to ravi tomorrow at 9"
+        if (a == null && (c.type == VoiceCommand.Type.UNKNOWN || c.type == VoiceCommand.Type.OPEN_APP)) a = timer(t);
         if (a == null && c.type == VoiceCommand.Type.UNKNOWN) a = screenTimeout(t);
         if (a == null && (c.type == VoiceCommand.Type.UNKNOWN || c.type == VoiceCommand.Type.SEND_MESSAGE)) a = messageTime(heard, t, c);
         if (a == null) a = LaterDay.ask(heard, t, c, now);
+        if (a == null) a = SendWhen.ask(heard, t, c, now); // "priya ki ellundi happy birthday cheppu"
         if (a == null && c.type == VoiceCommand.Type.UNKNOWN) a = LaterDay.alarm(t, now);
         if (a == null && (c.type == VoiceCommand.Type.UNKNOWN || c.type == VoiceCommand.Type.ALARM)) a = alarmDay(t, now);
         if (a == null && c.type == VoiceCommand.Type.UNKNOWN) a = reminderDay(t);
@@ -151,7 +152,7 @@ final class AskUnclear {
     /** The day after the name ("send happy birthday to amma tomorrow" lost it and went at once): 1 = the words, 2 = who, 3 = part of the day. */
     private static final Pattern NAME_THEN_DAY = Pattern.compile("^send\\s+(.+?)\\s+to\\s+(?:my\\s+)?" + WHO_EN + "\\s+tomorrow(?:\\s+(" + PART + "))?(?:\\s+on whatsapp)?$");
     /** No words yet: "message amma tomorrow", "kal amma ko message bhejo". */
-    private static final Pattern NO_WORDS = Pattern.compile("^(?:message|text|whatsapp|send\\s+(?:an?\\s+)?(?:whatsapp\\s+)?(?:message|text|msg)\\s+to)\\s+(?:my\\s+)?([a-z]+(?:\\s(?:and|aur|mariyu)\\s[a-z]+)?|(?<=to )[a-z]+\\s[a-z]+)\\s+tomorrow(?:\\s+(" + PART + "))?$");
+    private static final Pattern NO_WORDS = Pattern.compile("^(?:message|text|whatsapp|(?:send|schedule)\\s+(?:an?\\s+)?(?:whatsapp\\s+)?(?:message|text|msg)\\s+(?:to|for))\\s+(?:my\\s+)?([a-z]+(?:\\s(?:and|aur|mariyu)\\s[a-z]+)?|(?<=(?:to|for) )[a-z]+\\s[a-z]+)\\s+tomorrow(?:\\s+(" + PART + "))?$");
     private static final Pattern NO_WORDS_IN = Pattern.compile("^" + DAY + "\\s+" + NAME + "\\s+" + MSG + "\\s+" + SEND + "$");
     private static final Pattern NOT_WORDS = Pattern.compile("(?:(?:a |ek |oka )?(?:message|msg|whatsapp|sms|mail|email|photo|video)|(?:(?:na|naa|meri|my|apni) )?location|\\d+.*)");
 

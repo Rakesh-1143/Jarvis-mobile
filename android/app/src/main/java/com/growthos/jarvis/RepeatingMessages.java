@@ -19,6 +19,7 @@ import org.json.JSONObject;
  *   "weekly:1 10:00"   every Monday at 10 AM (1 = Monday … 7 = Sunday, as in {@link Reminders})
  *   "weekdays 08:00"   Monday to Friday at 8 AM
  *   "weekends 10:00"   Saturday and Sunday at 10 AM
+ * with " from:2027-01-04" and " last:2027-01-08" behind it when the owner said a first or last day ({@link RepeatSpan}).
  * Each saved occurrence is one alarm. When it fires, the next occurrence is saved straight away (see {@link #following}),
  * so a send that fails, is cancelled from the countdown or is missed while the phone was off never ends the series.
  */
@@ -49,7 +50,7 @@ final class RepeatingMessages {
     private static final Pattern SCHEDULE = Pattern.compile("^(?:schedule|plan|set|queue)\\s+(?:a\\s+|an\\s+)?(?:daily\\s+|weekly\\s+|repeating\\s+)?(?:whatsapp\\s+|whats app\\s+)?(message|msg|text)\\b(.*)$");
 
     /** True for a spec made here ("daily 09:00"), false for a one-time spec ("in 600", "today 17:00"). */
-    static boolean isRepeat(String spec) { return spec != null && Pattern.matches("(?:daily|weekly:[1-7]|weekdays|weekends) \\d{2}:\\d{2}", spec); }
+    static boolean isRepeat(String spec) { return spec != null && Pattern.matches("(?:daily|weekly:[1-7]|weekdays|weekends) \\d{2}:\\d{2}(?: from:\\S+)?(?: last:\\S+)?", spec); }
 
     /** True when the saved message repeats. */
     static boolean repeats(JSONObject r) { return r != null && isRepeat(r.optString("every", "")); }
@@ -160,6 +161,8 @@ final class RepeatingMessages {
     /** The first time after now that a spec happens, in millis. */
     static long next(String spec, long now) {
         String[] p = spec.split(" ");
+        java.time.LocalDate from = RepeatSpan.days(spec)[0];
+        if (from != null) now = Math.max(now, from.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli() - 1);
         if (p[0].equals("daily") || p[0].startsWith("weekly:")) return Reminders.next(spec, now)[0];
         String[] hm = p[1].split(":");
         Calendar c = Calendar.getInstance();
@@ -181,15 +184,17 @@ final class RepeatingMessages {
     /** "every day at 9:00 AM", "every Monday at 10:00 AM", "every weekday at 8:00 AM", "every Saturday and Sunday at 10:00 AM". */
     static String describe(String spec) {
         String[] p = spec.split(" ");
-        if (p[0].equals("daily") || p[0].startsWith("weekly:")) return Reminders.describe(spec);
+        java.time.LocalDate last = RepeatSpan.days(spec)[1];
+        String until = last == null ? "" : " until " + LaterDay.name(last, java.time.LocalDate.now());
+        if (p[0].equals("daily") || p[0].startsWith("weekly:")) return Reminders.describe(spec) + until;
         String[] hm = p[1].split(":");
         String at = "at " + DailyBriefing.spokenTime(Integer.parseInt(hm[0]), Integer.parseInt(hm[1]));
-        return (p[0].equals("weekdays") ? "every weekday " : "every Saturday and Sunday ") + at;
+        return (p[0].equals("weekdays") ? "every weekday " : "every Saturday and Sunday ") + at + until;
     }
 
     /**
      * The next occurrence of a repeating message that just fired (or was missed): the same person and words, a new id
-     * (so its notifications don't replace this one's) and the next time after now. Null for a one-time message.
+     * (so its notifications don't replace this one's) and the next time after now. Null for a one-time message, and after the last day.
      */
     static JSONObject following(JSONObject r, long now) {
         if (!repeats(r)) return null;
@@ -198,6 +203,7 @@ final class RepeatingMessages {
             for (String k : new String[]{"firedAt", "opened", "waitUnlock", "exact"}) n.remove(k);
             String series = r.optString("series", r.optString("id"));
             long at = next(r.optString("every"), Math.max(now, r.optLong("at"))); // never this same time again, even if fired a little early
+            if (over(r.optString("every"), at)) return null;
             n.put("series", series).put("id", series + "-" + at).put("at", at);
             return n;
         } catch (Exception ex) {
@@ -213,7 +219,13 @@ final class RepeatingMessages {
     static long retimed(JSONObject r, long now) {
         if (!repeats(r) || r.has("firedAt") || r.optLong("at") <= now) return -1;
         long at = first(r.optString("every"), now);
-        return at == r.optLong("at") ? -1 : at;
+        return at == r.optLong("at") || over(r.optString("every"), at) ? -1 : at;
+    }
+
+    /** True when this time is past the last day the owner said. */
+    private static boolean over(String spec, long at) {
+        java.time.LocalDate last = RepeatSpan.days(spec)[1];
+        return last != null && ReminderSkip.date(at, java.util.TimeZone.getDefault()).isAfter(last);
     }
 
     /** Which series a saved message belongs to (its own id for a one-time message). */

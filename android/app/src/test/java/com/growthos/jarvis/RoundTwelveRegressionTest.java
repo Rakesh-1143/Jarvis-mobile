@@ -25,12 +25,13 @@ public class RoundTwelveRegressionTest {
     }
 
     @Test public void aPhoneNumberAfterAtOrOnIsNeverTakenAsAReminderTime() {
-        for (String s : new String[]{"call ravi at 9876543210", "call ravi on 9876543210", "call 9876543210 at 5 pm",
+        for (String s : new String[]{"call ravi at 9876543210", "call ravi on 9876543210",
                 "call the office at 04023456789", "call ravi at home"}) {
             VoiceCommand c = VoiceCommand.parse(s);
             assertEquals(s, VoiceCommand.Type.CALL, c.type);
             assertNotEquals(s, VoiceCommand.Type.REMINDER, c.type);
         }
+        is("call 9876543210 at 5 pm", VoiceCommand.Type.REMINDER, "17:00", "call 9876543210"); // it looked for "9876543210 at 5 pm" in the contacts
     }
 
     @Test public void messagesKeepTheirNameAndWords() {

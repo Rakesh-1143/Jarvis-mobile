@@ -27,6 +27,15 @@ public class SetTimesTest {
         for (String t : new String[]{"call amma", "call ravi kumar", "amma ki call chey"}) assertNull(t, cant(t));
     }
 
+    @Test public void everyoneIsMoreThanJarvisCanMessage() {
+        for (String t : new String[]{"send happy new year to everyone", "message everyone happy new year", "wish everyone happy new year", "sabko happy new year bhejo", "andariki happy new year pampu", "priya ko chhodkar sabko happy new year bhejo", "tell everyone i am late"}) {
+            assertNotNull(t, cant(t));
+            assertTrue(t, cant(t).contains("up to 3 chats"));
+        }
+        assertTrue(cant("send hi to priya until she replies").contains("I haven't sent anything"));
+        for (String t : new String[]{"tell ravi everyone is coming", "message ravi sabko bolo", "send happy new year to the family group", "message everyone in the family group", "remind me to message everyone"}) assertNull(t, cant(t));
+    }
+
     @Test public void otherMessagesAreLeftAlone() {
         for (String t : new String[]{"send good morning to amma every weekday at 7 am", "send good morning to amma every day at 7 am", "every monday at 10 send good morning to ravi", "send amma happy birthday tomorrow at 9 am",
                 "message ravi saying i go to the gym every 2 days at 7 am", "message ravi i go to the gym every monday and thursday at 6", "send hi to ravi", "message ravi i go there every 2 days", "remind me every monday and thursday at 6 pm to go to the gym",

@@ -1,0 +1,45 @@
+package com.growthos.jarvis;
+
+/**
+ * Sixteenth look at a sentence: what the bug lists of the last days still had open. "I have to call priya", "cancel message
+ * rahul", and messages whose words went into the name ("message amma skip my gym reminder" was for "amma skip"). Each rule
+ * gives a sentence the parser already knows. Plain Java (Reword16Test).
+ */
+final class Reword16 {
+    private Reword16() { }
+
+    /** Nothing understood these. */
+    private static final WordRules SAID = new WordRules(new String[][]{
+            {"^i (?:have to|have got to|gotta|must|should|need to|forgot to|was supposed to|am supposed to|was going to) (call|phone|ring|message|text|whatsapp) ((?!me\\b|it\\b|this\\b|that\\b)(?!.*\\b(?:at|on|in|by|before|after|today|tomorrow|tonight|next|later|every|\\d+)\\b)[a-z].*)$", "$1 $2"}, // with a time Jarvis offers a reminder
+            {"^(?:cancel|delete|remove|stop) (?:the |that |this |my )?(?:message|msg)$", "cancel the scheduled message"},
+            {"^(?:cancel|delete|remove) (?:the |that |my )?(?:message|msg) (?!(?:to|for|from|of|in|about|at|on|saying|this|that)\\b)([a-z]+(?: [a-z]+)?)$", "cancel the message to $1"},
+    });
+
+    static String said(String t) { return SAID.say(t); }
+
+    /** Words that start what is said to somebody, never the end of a name. */
+    private static final String STARTS = "(?:skip|bring|buy|call|get|take|make|come|go|pick|drop|check|clean|cook|delete|pause|stop|open|close|start|cancel|finish|submit|pay|wake|eat|drink|order|book|keep|leave|meet|wait|read|write|wash|give|put|turn|switch|charge|feed|lock|iron|move|post|print|remove|return|share|show|sign|sleep"
+            + "|study|update|use|visit|walk|watch|wear|collect|complete|send|find|fix|help|forget|remember|see|hear|play|say|try|tell|ask|no|yes|ok|okay|please|sorry|don't)";
+    private static final Pattern TOLD = Pattern.compile("^(?:message|msg|text|whatsapp|tell|ask)\\s+(?:to\\s+)?(.+)$"), LAST_VERB = Pattern.compile("^(.+?)\\s+(" + STARTS + ")$");
+
+    /** The same message with every word it lost to the name, or left out ("tell rahul tell me tomorrow" sent "me tomorrow"). Any other command as it is. t = the sentence in small Latin letters. */
+    static VoiceCommand whole(String t, VoiceCommand c) {
+        if (c == null || c.type != VoiceCommand.Type.SEND_MESSAGE || c.message.isEmpty() || c.target.isEmpty()) return c;
+        Matcher told = TOLD.matcher(t);
+        String who = c.target.toLowerCase(java.util.Locale.ROOT), words = c.message;
+        if (!told.matches() || !told.group(1).startsWith(who + " ")) return c;
+        String rest = told.group(1).substring(who.length() + 1);
+        if (rest.equals("tell " + words.toLowerCase(java.util.Locale.ROOT))) words = "tell " + words;
+        else if (!rest.equals(words.toLowerCase(java.util.Locale.ROOT))) return c; // "ask ravi to call": the words were already changed on purpose
+        for (Matcher m = LAST_VERB.matcher(who); m.matches(); m = LAST_VERB.matcher(who)) { who = m.group(1); words = m.group(2) + " " + words; }
+        return words.equals(c.message) ? c : VoiceCommand.message(who, words);
+    }
+
+    /** "call 9876543210 tomorrow at 5" looked for that whole line in the contacts: read like a name's, a reminder with the number in it. Null when it is a call for now. */
+    static VoiceCommand number(String t, VoiceCommand c, java.util.function.Function<String, VoiceCommand> reader) {
+        Matcher m = c.type == VoiceCommand.Type.CALL ? ChangedMind.NUMBER.matcher(t) : null;
+        if (m == null || !m.find() || m.end() == t.length()) return null;
+        VoiceCommand v = reader.apply(t.substring(0, m.start()) + "qznumber" + t.substring(m.end()));
+        return v != null && (v.type == VoiceCommand.Type.REMINDER || v.type == VoiceCommand.Type.REMINDER_PLAN) && v.message.contains("qznumber") ? VoiceCommand.withMessage(v, v.message.replace("qznumber", m.group())) : null;
+    }
+}
