@@ -99,16 +99,17 @@ final class OrganizerCommands {
                 // "stop the reminder", "snooze the reminder", "delete that reminder": the one that just rang, else a named guess.
                 if (c.message.startsWith("rang:") || c.message.isEmpty() && Reminders.vague(c.target)) { thisOne(heard, c.message.startsWith("rang:") ? c.message.substring(5) : "delete"); return; }
                 org.json.JSONArray a = AutomationStore.all(s);
-                org.json.JSONObject hit = Reminders.toDelete(a, c.target, c.message, System.currentTimeMillis());
+                List<org.json.JSONObject> hits = ReminderPick.of(a, c.target, c.message, System.currentTimeMillis());
+                org.json.JSONObject hit = hits.isEmpty() ? null : hits.get(0);
                 if (hit == null && clockTimer != null && System.currentTimeMillis() < clockTimerEnds && Reminders.matches(clockTimer, c.target)) {
                     s.remember(heard, "that reminder runs as a Clock timer");
                     s.say("Boss, the first one is running as a timer in the Clock app. Please stop it there.", s::endInteraction);
                     return;
                 }
                 if (hit == null) { s.remember(heard, "no reminder " + c.target); s.say("Boss, I didn't find a reminder about " + c.target + ".", s::endInteraction); return; }
-                AutomationStore.remove(s, hit.optString("id"));
-                s.remember(heard, "reminder deleted");
-                s.say("Deleted the reminder " + Reminders.about(hit.optString("text")) + ", Boss.", s::endInteraction);
+                for (org.json.JSONObject o : hits) AutomationStore.remove(s, o.optString("id"));
+                s.remember(heard, hits.size() == 1 ? "reminder deleted" : hits.size() + " reminders deleted");
+                s.say(ReminderPick.words(hits), s::endInteraction);
                 return;
             }
             case CONVERT: {

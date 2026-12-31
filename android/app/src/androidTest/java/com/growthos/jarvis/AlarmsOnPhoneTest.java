@@ -107,6 +107,7 @@ public class AlarmsOnPhoneTest {
         WakeWordService s = WakeWordService.running();
         Assume.assumeTrue("the Jarvis service or a clock app is missing on this phone", s != null && WakeWordService.running && clock != null);
         spoken.clear();
+        java.util.concurrent.CountDownLatch begun = new java.util.concurrent.CountDownLatch(1);
         s.main.post(() -> {
             s.mode = WakeWordService.Mode.RESPONDING;
             s.sessionListen = false; s.softWake = false;
@@ -117,7 +118,9 @@ public class AlarmsOnPhoneTest {
             s.main.removeCallbacks(s.watchdog);
             s.main.postDelayed(s.watchdog, WakeWordService.RESPONSE_WATCHDOG_MS);
             s.talk.handleCommand(Collections.singletonList(sentence));
+            begun.countDown();
         });
+        try { begun.await(20, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException e) { Thread.currentThread().interrupt(); } // a busy phone starts late
         SystemClock.sleep(300);
         until(40000, () -> s.mode != WakeWordService.Mode.RESPONDING);
         String said = String.join(" | ", new ArrayList<>(spoken));

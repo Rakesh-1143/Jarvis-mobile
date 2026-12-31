@@ -31,12 +31,15 @@ final class AlarmThere {
     static void check(WakeWordService s, LocalDateTime at, Runnable setAgain, Runnable done) {
         BooleanSupplier there = () -> !missing(Extras.nextAlarmAt(s), at, LocalDateTime.now());
         if (tells(s) < 0 || there.getAsBoolean()) { done.run(); return; }
+        int turn = s.turn;
         WaitUntil.then(s.main, WAIT_MS, there, () -> {
+            if (turn != s.turn) return; // something else was asked meanwhile, "cancel it" perhaps
             int known = tells(s);
             if (there.getAsBoolean()) { done.run(); return; }
             if (known == 0) { WakeWordService.prefs(s).edit().putInt(KEY_TELLS, -1).apply(); done.run(); return; }
             setAgain.run();
             WaitUntil.then(s.main, WAIT_MS, there, () -> {
+                if (turn != s.turn) return;
                 if (there.getAsBoolean()) { done.run(); return; }
                 s.lastResult = "alarm not taken by the Clock app";
                 AppOpener.open(s, new android.content.Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS));
