@@ -43,6 +43,7 @@ final class Conversation {
             return;
         }
         String text = guesses.isEmpty() || guesses.get(0) == null ? "" : guesses.get(0);
+        if (Ringing.handle(s, text)) return; // "stop", "5 more minutes" while an alarm rings; "stop" while a call rings or music plays
         // "Chup", "khamosh", "bas bas": be quiet now, silently (not "Okay Boss", and never sent to the AI).
         if (ReplyHush.isHush(text)) { s.remember(text, "told to be quiet: stopped"); s.speech.stopTalking(); s.turn++; s.endInteraction(); return; }
         // Live mode (LiveMode): "start live mode" / "stop live mode"; while on, Jarvis keeps listening without the wake word.
@@ -249,11 +250,6 @@ final class Conversation {
         int plain = VoiceCommand.steps(text).size();
         boolean split = false;
         if (!VoiceCommand.runsAsSteps(text) && plain < 2 || plain >= 2 && MultiTask.parts(text).size() > plain) {
-            // "move my alarm to 7": the next alarm on the phone is the one that moves.
-            if (c.type == VoiceCommand.Type.UNKNOWN && text.toLowerCase(java.util.Locale.ROOT).contains("alarm")) {
-                String said = HeardCleanup.tidy(text), moved = Voice13.moveNextAlarm(said, Extras.nextAlarmClock(s));
-                if (!moved.equals(said)) text = moved;
-            }
             List<String> jobs = MultiTask.parts(text);
             // "open youtube and search arijit singh" is one search inside YouTube, not YouTube and then a search on Google.
             boolean searchInApp = jobs.size() == 2 && c.type == VoiceCommand.Type.SEARCH && !c.target.isEmpty() && !c.message.isEmpty() && VoiceCommand.parse(jobs.get(0)).type == VoiceCommand.Type.OPEN_APP && VoiceCommand.parse(jobs.get(1)).type == VoiceCommand.Type.SEARCH;

@@ -148,6 +148,9 @@ final class FlipToSilence {
         catch (Exception e) { ErrorLog.ignored("FlipToSilence.unmute", e); }
     }
 
+    /** "Stop" or "quiet" while a call rings: the ringer is off until it stops ringing ({@link #stopped}). */
+    static void quiet(Context c) { silence(c); }
+
     private static void silence(Context c) {
         if (muted) return;
         WakeWordService.interruptNow(); // stop "Ravi is calling…" too

@@ -66,7 +66,7 @@ public class RoundElevenFeaturesTest {
     @Test public void timerLeftMatchesWhatCommandRunnerRemembers() throws Exception {
         String runner = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(src("CommandRunner.java"))), "UTF-8");
         assertTrue("the TIMER line TimerLeft reads, kept when set", runner.contains("TimerLeft.remember(s, heard, \"timer \" + len)"));
-        assertTrue("the stop line TimerLeft reads, which forgets the kept line", runner.contains("TimerLeft.remember(s, heard, \"alarm \" + c.target)"));
+        assertTrue("the stop line TimerLeft reads, which forgets the kept line", new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(src("Ringing.java"))), "UTF-8").contains("TimerLeft.remember(s, heard, \"alarm timer\")"));
     }
 
     @Test public void timerLineIsKeptWhenSetAndForgottenWhenStopped() {

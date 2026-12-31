@@ -342,6 +342,42 @@ public final class JarvisNotifications extends NotificationListenerService {
         return false;
     }
 
+    /**
+     * The same for a clock app: its alarm or timer that rings now (that notification would also fill a locked screen), or
+     * with ringing false one that waits or runs, when also stands on another of its buttons ("+1 min" is only on a timer).
+     */
+    static boolean pressClock(boolean ringing, java.util.function.Predicate<CharSequence> also, java.util.function.Predicate<CharSequence> words) {
+        JarvisNotifications s = instance;
+        if (s == null) return false;
+        try {
+            StatusBarNotification[] all = s.getActiveNotifications();
+            if (all != null) for (StatusBarNotification n : all) {
+                Notification no = n.getNotification();
+                if (no.actions == null || !ofClock(s, n, ringing)) continue;
+                boolean right = also == null;
+                for (Notification.Action a : no.actions) right |= also != null && a.title != null && also.test(a.title);
+                if (right) for (Notification.Action a : no.actions) if (a.actionIntent != null && a.title != null && words.test(a.title)) { a.actionIntent.send(); return true; }
+            }
+        } catch (Exception e) { ErrorLog.ignored("JarvisNotifications.pressClock", e); }
+        return false;
+    }
+
+    /** A clock app's alarm or timer rings now, also one that only shakes the phone. False too when reading notifications is off. */
+    static boolean clockRings() {
+        JarvisNotifications s = instance;
+        if (s == null) return false;
+        try {
+            StatusBarNotification[] all = s.getActiveNotifications();
+            if (all != null) for (StatusBarNotification n : all) if (ofClock(s, n, true)) return true;
+        } catch (Exception e) { ErrorLog.ignored("JarvisNotifications.clockRings", e); }
+        return false;
+    }
+
+    private static boolean ofClock(JarvisNotifications s, StatusBarNotification n, boolean ringing) {
+        Notification no = n.getNotification();
+        return (no.fullScreenIntent != null) == ringing && !n.getPackageName().equals(s.getPackageName()) && (n.getPackageName().contains("clock") || ringing && Notification.CATEGORY_ALARM.equals(no.category));
+    }
+
     /** The one-to-one chat's name a notification can be replied to, or null (no Reply box, a group, a code, a summary). */
     private static String replyTitle(Notification no) {
         if (no == null || (no.flags & Notification.FLAG_GROUP_SUMMARY) != 0 || replyAction(no) == null) return null;

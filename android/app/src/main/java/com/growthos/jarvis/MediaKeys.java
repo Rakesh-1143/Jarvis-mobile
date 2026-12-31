@@ -39,6 +39,12 @@ final class MediaKeys {
         playingAtWake = now;
     }
 
+    /** Music or a video was playing when "Hey Jarvis" was heard, or plays now. */
+    static boolean wasPlaying(Context c) {
+        AudioManager am = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
+        return !playingAtWake.isEmpty() || am != null && am.isMusicActive();
+    }
+
     static List<MediaController> sessions(Context c) {
         try {
             if (!JarvisNotifications.isOn(c)) return new ArrayList<>();

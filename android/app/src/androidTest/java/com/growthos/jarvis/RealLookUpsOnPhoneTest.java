@@ -62,7 +62,7 @@ public class RealLookUpsOnPhoneTest {
     @Test public void theRealForecastForADayAndAnHour() {
         Assume.assumeTrue("no internet on this phone", GeminiClient.online(ctx));
         java.time.LocalDate today = java.time.LocalDate.now();
-        String lead = "(?:Yes Boss, rain is likely|Maybe, Boss|Probably not, Boss)\\. ", chance = " an? \\d+ percent chance of rain\\.";
+        String lead = "(?:Yes Boss, rain is likely|Maybe, Boss|Probably not, Boss)\\. ", chance = " (?:an? \\d+ percent|no) chance of rain\\.";
         forecast("three days ahead", "on:" + today.plusDays(3), 0, "Boss, \\w+ in Hyderabad looks [a-z ]+, with a high of \\d+ and a low of \\d+, and" + chance);
         forecast("rain in ten days", "on:" + today.plusDays(10), 1, lead + "\\w+ \\d+ \\w+ in Hyderabad looks [a-z ]+, with a high of \\d+ and a low of \\d+, and" + chance);
         forecast("the last day", "on:" + today.plusDays(WeatherWords.MOST), 0, "Boss, \\w+ \\d+ \\w+ in Hyderabad .*\\d+.*|Boss, there's no forecast for .+");

@@ -196,5 +196,5 @@ final class WeatherWords {
 
     private static String range(long a, long b) { return a == b ? String.valueOf(a) : a + " to " + b; }
     /** "a 40 percent", "an 80 percent" ("an 8", "an 11", "an 18"). */
-    static String percent(int n) { return (n == 8 || n == 11 || n == 18 || n >= 80 && n < 90 ? "an " : "a ") + n + " percent"; }
+    static String percent(int n) { return n == 0 ? "no" : (n == 8 || n == 11 || n == 18 || n >= 80 && n < 90 ? "an " : "a ") + n + " percent"; }
 }

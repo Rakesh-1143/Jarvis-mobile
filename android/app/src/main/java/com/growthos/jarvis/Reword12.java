@@ -228,7 +228,7 @@ final class Reword12 {
         if (worded != null) return worded;
         VoiceCommand seek = Seek.parse(t); // "skip 30 seconds", "video 2 minute se chalao", "how much of this video is left"
         if (seek != null) return seek;
-        if ((seek = Plans.before(t)) != null || (seek = StopWay.parse(t)) != null) return seek; // "remind me 10 minutes before my meeting", "stop navigation"
+        if ((seek = Plans.before(t)) != null || (seek = StopWay.parse(t)) != null || c.type != VoiceCommand.Type.ALARM_CONTROL && (seek = AlarmChange.parse(t)) != null) return seek; // "remind me 10 minutes before my meeting", "stop navigation", "change my alarm to 7"
         if ((seek = WeatherWords.parse(t, c, today)) != null && (c.type == VoiceCommand.Type.UNKNOWN || c.type == VoiceCommand.Type.INFO || seek.type != c.type || WeatherAsk.place(c.target) == null && !c.target.isEmpty())) return seek; // "will it rain on sunday", "weather this evening"
         VoiceCommand day = CalendarDays.parse(t, today); // "any meetings on friday", "am i free tomorrow at 5"
         if (day != null) return day;

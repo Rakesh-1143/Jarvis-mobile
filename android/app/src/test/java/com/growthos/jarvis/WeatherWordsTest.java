@@ -78,6 +78,7 @@ public class WeatherWordsTest {
         assertEquals("Boss, this evening in Pune it looks rainy, around 27 degrees, with a 65 percent chance of rain.", WeatherWords.hourWords("Pune", hours, THURSDAY, 17, 20, false, THURSDAY));
         assertEquals("Probably not, Boss. Tomorrow at 5 PM in Pune it looks partly cloudy, around 25 degrees, with a 10 percent chance of rain.", WeatherWords.hourWords("Pune", hours, THURSDAY.plusDays(1), 17, 17, true, THURSDAY));
         assertEquals("Boss, tonight in Pune it looks partly cloudy, around 30 degrees, with a 10 percent chance of rain.", WeatherWords.hourWords("Pune", hours, THURSDAY, 20, 23, false, THURSDAY));
+        assertEquals("no a 5 percent an 80 percent", WeatherWords.percent(0) + " " + WeatherWords.percent(5) + " " + WeatherWords.percent(80));
         assertEquals("Boss, there's no forecast for Sunday morning in Pune.", WeatherWords.hourWords("Pune", hours, THURSDAY.plusDays(3), 7, 11, false, THURSDAY));
     }
 

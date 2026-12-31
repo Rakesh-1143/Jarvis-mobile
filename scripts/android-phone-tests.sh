@@ -57,9 +57,15 @@ online_answers() { # waits for slow and silent web services on purpose, about 12
   adb shell input keyevent KEYCODE_HOME
 }
 
+alarms() { # waits for alarms to ring, about 5 minutes
+  echo "== Alarms and timers of the phone's own Clock app, changed by voice and stopped while they ring =="
+  run_tests AlarmsOnPhoneTest
+  grep -oE "jarvis-e2e=(PASS|FAIL|SKIP|NOTE) .*" "$OUT/AlarmsOnPhoneTest.txt" | sed 's/jarvis-e2e=/  /' | tee -a "$OUT/summary.txt" || true
+}
+
 if [ -n "${ONLY:-}" ]; then # started by hand for a few classes
   for c in $ONLY; do
-    case "$c" in ScreensLookOnPhoneTest|LiveCaptionOnPhoneTest|LiveTypingOnPhoneTest|EyesOnPhoneTest|InterpreterOnPhoneTest) run_with_pictures "$c" ;; *) run_tests "$c" ;; esac
+    case "$c" in AlarmsOnPhoneTest) alarms ;; ScreensLookOnPhoneTest|LiveCaptionOnPhoneTest|LiveTypingOnPhoneTest|EyesOnPhoneTest|InterpreterOnPhoneTest) run_with_pictures "$c" ;; *) run_tests "$c" ;; esac
   done
   exit $FAIL
 fi
@@ -69,6 +75,7 @@ fi
 if [ "${PART:-}" = web ]; then
   adb shell cmd notification allow_listener $PKG/$PKG.JarvisNotifications || note "could not give notification access"
   online_answers
+  alarms
   echo; echo "== Summary =="; cat "$OUT/summary.txt"
   exit $FAIL
 fi
@@ -206,7 +213,7 @@ echo "== Screen time for one app and data used today (usage access allowed by th
 run_tests ScreenTimeOnPhoneTest
 adb shell input keyevent KEYCODE_HOME
 
-[ "${PART:-}" = phone ] || online_answers
+[ "${PART:-}" = phone ] || { online_answers; alarms; }
 
 echo "== Code written and changed by talking: the code screen, cut-off answers, no key, no internet (fake web, made-up keys) =="
 run_tests CodeByVoiceOnPhoneTest

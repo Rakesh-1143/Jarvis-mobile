@@ -119,11 +119,12 @@ final class SystemControl {
         }
         Intent i = new Intent(AlarmClock.ACTION_DISMISS_ALARM);
         if (target.equals("all")) i.putExtra(AlarmClock.EXTRA_ALARM_SEARCH_MODE, AlarmClock.ALARM_SEARCH_MODE_ALL);
+        else if (target.equals("ringing")) i.putExtra(AlarmClock.EXTRA_ALARM_SEARCH_MODE, AlarmClock.ALARM_SEARCH_MODE_NEXT); // the one that rings, else the next one: only sent while one rings
         else if (target.startsWith("cancel:")) {
             String[] hm = target.substring(7).split(":");
             int h = Integer.parseInt(hm[0]);
             i.putExtra(AlarmClock.EXTRA_ALARM_SEARCH_MODE, AlarmClock.ALARM_SEARCH_MODE_TIME)
-                    .putExtra(AlarmClock.EXTRA_HOUR, h).putExtra(AlarmClock.EXTRA_MINUTES, Integer.parseInt(hm[1])).putExtra(AlarmClock.EXTRA_IS_PM, h >= 12);
+                    .putExtra(AlarmClock.EXTRA_HOUR, h > 12 ? h - 12 : h).putExtra(AlarmClock.EXTRA_MINUTES, Integer.parseInt(hm[1])).putExtra(AlarmClock.EXTRA_IS_PM, h >= 12); // with "is PM", the Clock app refuses 13 to 23
         }
         return i;
     }

@@ -300,12 +300,7 @@ final class CommandRunner {
                 s.say("I'm here, Boss!", () -> { SystemControl.ringPhone(s); s.endInteraction(); });
                 return;
             }
-            case ALARM_CONTROL: {
-                TimerLeft.remember(s, heard, "alarm " + c.target); // "stop the timer" also forgets the kept timer line
-                AppOpener.open(s, SystemControl.alarmIntent(c.target).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); // first: a ringing alarm stops at once
-                s.say(SystemControl.alarmWords(c.target), s::endInteraction);
-                return;
-            }
+            case ALARM_CONTROL: { AlarmChange.control(s, heard, c.target); return; }
             case NOTIF_CLEAR: {
                 int n = JarvisNotifications.clearAll();
                 s.remember(heard, "cleared notifications " + n);

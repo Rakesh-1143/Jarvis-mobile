@@ -501,17 +501,6 @@ public class RoundFifteenTest {
     }
 
     @Test
-    public void movingAnAlarmDeletesTheOldOneAndSetsTheNewOne() {
-        assertEquals("[delete the 6 am alarm, set an alarm for 7 am]", MultiTask.parts("move my 6 am alarm to 7 am").toString());
-        assertEquals("[delete the 6:30 alarm, set an alarm for 7]", MultiTask.parts("change the 6:30 alarm to 7").toString());
-        assertEquals("[delete the 6 alarm, set an alarm for 6:30]", MultiTask.parts("change my alarm from 6 to 6:30").toString());
-        assertEquals("[delete the 6 alarm, set an alarm for 7]", MultiTask.parts("6 baje ka alarm 7 baje kar do").toString());
-        assertEquals("[delete the 6 alarm, set an alarm for 7]", MultiTask.parts("6 alarm ni 7 ki marchu").toString());
-        assertEquals("ALARM_CONTROL|cancel:06:30", p("delete the 6:30 alarm").type.name() + "|" + p("delete the 6:30 alarm").target);
-        assertEquals("[]", MultiTask.parts("move my alarm to 7").toString()); // which alarm? not guessed
-    }
-
-    @Test
     public void plainHindiForVolumeAndSpending() {
         assertEquals("up", p("thoda tez karo").target);
         assertEquals("up", p("aawaz thodi tez karo").target);
@@ -683,17 +672,6 @@ public class RoundFifteenTest {
             assertEquals(w, VoiceCommand.Type.NAVIGATE, p(w).type);
             assertEquals(w, "home", p(w).target);
         }
-    }
-
-    @Test
-    public void movingTheAlarmWithNoOldTimeMovesTheNextAlarm() {
-        assertEquals("move my 6:30 am alarm to 7", Voice13.moveNextAlarm("move my alarm to 7", "6:30 am"));
-        assertEquals("move my 6:30 am alarm to 7", Voice13.moveNextAlarm("mera alarm 7 baje kar do", "6:30 am"));
-        assertEquals("move my 6:30 am alarm to 7", Voice13.moveNextAlarm("alarm ni 7 ki marchu", "6:30 am"));
-        assertEquals("move my alarm to 7", Voice13.moveNextAlarm("move my alarm to 7", null)); // no alarm on the phone: nothing to move
-        assertEquals("set my alarm to 7", Voice13.moveNextAlarm("set my alarm to 7", "6:30 am"));
-        assertEquals(java.util.Arrays.asList("delete the 6:30 am alarm", "set an alarm for 7"), MultiTask.parts(Voice13.moveNextAlarm("change my alarm to 7", "6:30 am")));
-        assertEquals("cancel:06:30", p("delete the 6:30 am alarm").target);
     }
 
     @Test

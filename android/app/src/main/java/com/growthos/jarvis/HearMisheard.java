@@ -32,7 +32,7 @@ final class HearMisheard {
     private static final Pattern KEEP_ALARM = Pattern.compile(P + "(?:put|keep|kept|place|create|add)\\s+(?:an?\\s+|the\\s+|my\\s+|one\\s+)?(alarm|timer)\\b"
             + "(?!\\s+(?:off|on|sound|tone|ringtone|volume|running|going|ringing|louder|quieter|softer|again)\\b)");
     /** "fix an alarm for 6" / "make a timer of 5 minutes" only with a time after: "fix the alarm", "make the alarm louder" keep their words. */
-    private static final Pattern FIX_ALARM = Pattern.compile(P + "(?:fix|make)\\s+(?:an?\\s+|the\\s+|my\\s+|one\\s+)?(alarm|timer)\\b(?=\\s+(?:for|at|of|in|by)\\s|\\s+\\d)");
+    private static final Pattern FIX_ALARM = Pattern.compile(P + "(?!make\\s+(?:my|the)\\s+alarm\\s+\\d)(?:fix|make)\\s+(?:an?\\s+|the\\s+|my\\s+|one\\s+)?(alarm|timer)\\b(?=\\s+(?:for|at|of|in|by)\\s|\\s+\\d)");
     private static final Pattern ALARM_KEEP = Pattern.compile(P + "(alarm|timer)\\s+(?:keep|put|kept)\\s+(?=(?:at|for|of)\\s)");
     private static final Pattern TIMER_OF = Pattern.compile("^(.*\\bset an? timer) of (?=\\d)");
 

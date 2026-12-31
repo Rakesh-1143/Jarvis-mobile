@@ -44,6 +44,13 @@ final class Extras {
         return a == null ? null : clock(a.getTriggerTime()) + " " + dayWord(a.getTriggerTime());
     }
 
+    /** When the next alarm rings, to the minute, or null when none is set. */
+    static java.time.LocalDateTime nextAlarmAt(Context c) {
+        AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+        AlarmManager.AlarmClockInfo a = am == null ? null : am.getNextAlarmClock();
+        return a == null ? null : java.time.LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(a.getTriggerTime()), java.time.ZoneId.systemDefault()).truncatedTo(java.time.temporal.ChronoUnit.MINUTES);
+    }
+
     /** Next alarm from the clock app, as Android reports it. */
     static String nextAlarm(Context c) {
         AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
