@@ -35,14 +35,14 @@ final class WakeModels {
         while (true) {
             int plain = in.getInt();
             out.put(small, in.position(), plain);
-            in.position(in.position() + plain);
+            ((java.nio.Buffer) in).position(in.position() + plain); // as Buffer: Android 8 has no ByteBuffer.position(int) of its own
             if (!in.hasRemaining()) return out.array();
             int kind = in.get(), n = in.getInt();
             if (kind != STEPS) { waves(out, kind == COS); continue; }
             float step = in.getFloat();
             int first = in.position(), second = first + n;
             for (int i = 0; i < n; i++) out.putFloat(step * (small[first + i] << 8 | small[second + i] & 255));
-            in.position(second + n);
+            ((java.nio.Buffer) in).position(second + n);
         }
     }
 

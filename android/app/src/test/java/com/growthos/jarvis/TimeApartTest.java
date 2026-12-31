@@ -56,6 +56,23 @@ public class TimeApartTest {
         assertEquals("In Sydney it's 1:45 PM, and in Perth 10:45 AM, Thursday.", WorldClock.say("australia", NOW, INDIA));
     }
 
+    private static String then(String first, String t) {
+        VoiceCommand last = VoiceCommand.parse(first);
+        java.util.List<VoiceCommand> n = ThenThat.next(last, first, t, VoiceCommand.parse(t), "");
+        return n == null ? "-" : TimeApart.JOB.equals(n.get(0).target) ? n.get(0).message : n.get(0).type + " " + n.get(0).target;
+    }
+
+    @Test public void thenAnotherPlaceOrHour() {
+        assertEquals("gap|dubai|india", then("what's the time difference between india and london", "and dubai"));
+        assertEquals("gap|new york|", then("how far behind is london", "what about new york"));
+        assertEquals("at|17:00||tokyo", then("what time will it be in london at 5 pm", "and in tokyo"));
+        assertEquals("at|18:00||london", then("what time will it be in london at 5 pm", "and at 6 pm"));
+        assertEquals("at|09:00|new york|", then("if it's 9 am in london what time is it here", "and new york"));
+        assertEquals("part|tokyo|night", then("is it night in new york", "tokyo lo"));
+        assertEquals("-", then("what's the time difference between india and london", "thanks"));
+        assertEquals("-", then("what's the time difference between india and london", "call amma"));
+    }
+
     @Test public void otherSentencesStay() {
         for (String t : new String[]{"remind me at 5 pm london time", "meeting at 5 pm est", "what's the difference between india and pakistan", "how many hours from india to london", "is india ahead of australia in the rankings", "how much time from india to london",
                 "wake time", "which day is christmas", "what time is it", "good night", "i'm going to london at 5 pm", "book a flight to dubai at 5 pm", "message ravi that it's 5 pm in london", "is the bank open now", "set an alarm for 5 pm", "what time is the match in london"})

@@ -97,6 +97,24 @@ final class TimeApart {
         return new VoiceCommand(VoiceCommand.Type.WORLD_TIME, String.join(" and ", places));
     }
 
+    private static final Pattern THEN_AT = Pattern.compile("^(?:(?:and|aur|what about|how about|or) )*(?:at |if it's |when it's )?(\\d{1,2}(?:[.: ][0-5]\\d)?(?: ?[ap]m| ?baje| ?o'clock)?|noon|midnight)(?: ki| ku| ko)?(?: kuda| bhi| too)?$");
+
+    /** "and dubai", "what about new york", "and at 6 pm" after such an answer: the same question about that place or that time. city: the place these words name, or null. */
+    static VoiceCommand next(String payload, String t, String city) {
+        String[] p = payload.split("\\|", -1);
+        if (city == null) {
+            Matcher m = THEN_AT.matcher(t);
+            if (!p[0].equals("at") || !m.matches()) return null;
+            VoiceCommand at = parse("what time is it in london at " + m.group(1), VoiceCommand.Type.UNKNOWN); // reads the hour
+            return at == null ? null : job("at", at.message.split("\\|")[1], p[2], p[3]);
+        }
+        if (p[0].equals("gap")) return job("gap", city, home(p[1]) ? p[1] : p[2]);
+        if (p[0].equals("at")) return p[3].isEmpty() || home(p[3]) && !home(p[2]) ? job("at", p[1], city, p[3]) : job("at", p[1], p[2], city);
+        p[1] = city;
+        return job(p);
+    }
+    private static boolean home(String place) { ZoneId z = place.isEmpty() ? null : WorldClock.zone(place); return z == null || z.getId().equals("Asia/Kolkata"); }
+
     private static VoiceCommand job(String... parts) { return new VoiceCommand(VoiceCommand.Type.INFO, JOB, String.join("|", parts)); }
 
     /** The sentence with "@1", "@2" for its places, which are added to the list ("" is here). */

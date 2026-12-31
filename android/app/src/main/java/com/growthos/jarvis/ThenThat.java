@@ -69,7 +69,8 @@ final class ThenThat {
             case OPEN_APP: case CLOSE_APP: return !last.target.isEmpty() && REOPEN.matcher(t).matches() ? one(new VoiceCommand(VoiceCommand.Type.OPEN_APP, last.target)) : null;
             case NOTE: case READ_NOTES: return note(last, t, now, alone);
             case SPELL: return word(last.target, t, true);
-            case INFO: if (last.target.equals("moto14:sky")) return alone || now.type == VoiceCommand.Type.INFO ? sky(last, heard, t, today) : null;
+            case INFO: if (last.target.equals(TimeApart.JOB)) { VoiceCommand v = TimeApart.next(last.message, t, city(t)); return v == null ? null : one(v); }
+                if (last.target.equals("moto14:sky")) return alone || now.type == VoiceCommand.Type.INFO ? sky(last, heard, t, today) : null;
                 return last.target.startsWith("handy:every:") ? STOP.matcher(t).matches() || REMOVE.matcher(t).matches() ? said("stop reminding me to " + last.message, VoiceCommand.Type.REMINDER_DELETE) : null : last.target.equals("timer_left") ? STOP.matcher(t).matches() || REMOVE.matcher(t).matches() ? one(new VoiceCommand(VoiceCommand.Type.ALARM_CONTROL, "timer")) : null : last.target.equals("moto14:free") && last.message.startsWith("meaning|") ? word(last.message.substring(8), t, false) : null;
             case QUIET_FOR: case DND: return alone ? quiet(last, t) : null;
             case TORCH: case TOGGLE: case ROTATE: { Matcher m = SWITCH.matcher(t); return m.matches() ? one(VoiceCommand.withState(last, "on".equals(first(m)) || "chalu".equals(first(m)))) : null; }
@@ -141,8 +142,13 @@ final class ThenThat {
 
     /** "new york lo", "dubai lo kuda", "tokyo": the time there. */
     private static List<VoiceCommand> place(String t) {
+        String city = city(t);
+        return city == null ? null : said("what time is it in " + city, VoiceCommand.Type.WORLD_TIME);
+    }
+
+    private static String city(String t) {
         Matcher m = THERE.matcher(t);
-        return !m.matches() || NOT_PLACE.matcher(m.group(1)).matches() || WorldClock.zone(m.group(1)) == null ? null : said("what time is it in " + m.group(1), VoiceCommand.Type.WORLD_TIME);
+        return !m.matches() || NOT_PLACE.matcher(m.group(1)).matches() || WorldClock.zone(m.group(1)) == null ? null : m.group(1);
     }
 
     /** "and on sunday", "aur mumbai mein", "in the evening", "ellundi", "vizag lo" after the weather: what is not said stays as it was asked (the place, the day, whether it is about rain). */

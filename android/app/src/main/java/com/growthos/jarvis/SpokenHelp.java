@@ -102,7 +102,9 @@ final class SpokenHelp {
 
     /** The examples card, by group. Every example is a sentence Jarvis understands today (SpokenHelpTest). */
     static final String[][] CARD = {
-            {"Phone", "call Amma", "set an alarm for 6 AM", "remind me at 8 PM to take medicine", "turn on Bluetooth", "brightness 50 percent", "silent for 2 hours", "where is my phone"},
+            {"Phone", "call Amma", "set an alarm for 6 AM", "postpone my alarm by 30 minutes", "remind me at 8 PM to take medicine", "turn on Bluetooth", "brightness 50 percent", "silent for 2 hours", "where is my phone"},
+            {"Your day", "what's on my calendar on Friday", "am I free tomorrow at 5", "will it rain on Sunday", "what's the time difference with London"},
+            {"Songs and videos", "play Kesariya", "skip 30 seconds", "go to 5 minutes", "play at 1.5 speed", "send this link to Ravi"},
             {"Messages", "send a WhatsApp message to Ravi saying I'm coming", "any messages from Ravi", "read my notifications", "missed calls"},
             {"Screen", "scroll down", "go back", "type hello in the search bar", "read the screen", "what am I looking at"},
             {"Facts (no key or internet needed)", "what is the capital of Japan", "who won the world cup in 2011", "how to make tea", "when is the next holiday"},
