@@ -127,7 +127,7 @@ public final class VoiceCommand {
     private static final Pattern CANCEL = Pattern.compile("^(?:cancel|nothing|never mind|nevermind|no|stop)$");
 
     public static VoiceCommand parse(String text) { return ScrollWords.orOther(text, HimWords.fix(text, read(text))); }
-    static VoiceCommand read(String text) { return Reword12.fix(text, parse(text, true)); } // without {@link HimWords}, which calls this
+    static VoiceCommand read(String text) { return EndWords.tidy(text, Reword12.fix(text, parse(text, true))); } // without {@link HimWords}, which calls this
 
     /** The sentence as a command for right now: "after 10 minutes" is not looked for (used inside {@link ScheduledMessages}). */
     static VoiceCommand parseNow(String text) { return parse(text, false); }

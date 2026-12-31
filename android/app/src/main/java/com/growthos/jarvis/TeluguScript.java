@@ -28,12 +28,12 @@ final class TeluguScript {
         w("bunk", "బంక్", "బంకు"); w("shot", "షాట్");
         // English words written in Telugu script
         w("call", "కాల్", "కాల్ల్", "కోల్"); w("calls", "కాల్స్"); w("phone", "ఫోన్", "ఫోను"); w("message", "మెసేజ్", "మెస్సేజ్", "మెసేజి", "మెసెజ్");
-        w("messages", "మెసేజ్లు", "మెసేజెస్"); w("whatsapp", "వాట్సాప్", "వాట్సప్", "వాట్సాప్ప్", "వాట్స్ యాప్", "వాట్సాప్లో"); w("video", "వీడియో", "విడియో");
+        w("messages", "మెసేజ్లు", "మెసేజెస్"); w("whatsapp", "వాట్సాప్", "వాట్సప్", "వాట్సాప్ప్", "వాట్స్ యాప్"); w("video", "వీడియో", "విడియో");
         w("alarm", "అలారం", "అలారమ్", "అలారాం", "అలార్మ్"); w("timer", "టైమర్"); w("timeout", "టైమౌట్", "టైమ్‌అవుట్", "టైమవుట్"); w("out", "అవుట్", "ఔట్"); w("reminder", "రిమైండర్"); w("wifi", "వైఫై", "వై-ఫై", "వైఫ్", "వైపై");
         w("bluetooth", "బ్లూటూత్", "బ్లూటూతు", "బ్లూటుత్"); w("torch", "టార్చ్", "టార్చి", "టార్చ్లైట్"); w("flashlight", "ఫ్లాష్లైట్"); w("flash", "ఫ్లాష్");
         w("light", "లైట్"); w("on", "ఆన్"); w("off", "ఆఫ్"); w("mobile", "మొబైల్"); w("data", "డేటా", "డాటా"); w("hotspot", "హాట్స్పాట్");
         w("volume", "వాల్యూమ్", "వాల్యూం", "వాల్యుమ్", "వాల్యూమ్ని"); w("sound", "సౌండ్", "సౌండు"); w("brightness", "బ్రైట్నెస్");
-        w("youtube", "యూట్యూబ్", "యుట్యూబ్", "యూట్యుబ్", "యూట్యూబ్లో"); w("open", "ఓపెన్", "ఓపన్"); w("camera", "కెమెరా", "కెమేరా", "కామెరా");
+        w("youtube", "యూట్యూబ్", "యుట్యూబ్", "యూట్యుబ్"); w("open", "ఓపెన్", "ఓపన్"); w("camera", "కెమెరా", "కెమేరా", "కామెరా");
         w("instagram", "ఇన్స్టాగ్రామ్", "ఇన్స్టాగ్రాం"); w("insta", "ఇన్స్టా"); w("scroll", "స్క్రోల్"); w("home", "హోమ్", "హోం");
         w("settings", "సెట్టింగ్స్", "సెట్టింగ్", "సెట్టింగులు"); w("click", "క్లిక్"); w("screenshot", "స్క్రీన్షాట్"); w("screen", "స్క్రీన్");
         w("photo", "ఫోటో", "ఫొటో"); w("selfie", "సెల్ఫీ"); w("lock", "లాక్"); w("time", "టైం", "టైమ్"); w("battery", "బ్యాటరీ", "బ్యాటరి");
@@ -124,7 +124,28 @@ final class TeluguScript {
             prev = ch;
         }
         if (start >= 0) out.add(new int[]{start, s.length()});
+        for (int i = out.size() - 1; i >= 0; i--) {
+            int[] w = out.get(i);
+            int cut = ending(s, w[0], w[1]);
+            if (cut > 0) { out.set(i, new int[]{w[0], cut}); out.add(i + 1, new int[]{cut, w[1]}); }
+        }
         return out;
+    }
+
+    /** What Telugu writes onto a borrowed word: "టార్చ్ని ఆన్ చెయ్యి", "వాట్సాప్లో", "మీటింగ్కి". The longest first. */
+    private static final String[] ENDINGS = {"లోంచి", "నుంచి", "నుండి", "లోకి", "లోని", "కోసం", "ని", "ను", "కి", "కు", "లో", "తో"};
+
+    /** Where the ending of a known word starts, or 0. A name or a Telugu word keeps its ending: the rules know "raviki" and "intiki". */
+    private static int ending(String s, int from, int to) {
+        String w = clean(s.substring(from, to));
+        if (w.length() < 4 || !has(w) || known(w) != null) return 0;
+        for (String e : ENDINGS) {
+            if (!w.endsWith(e) || known(w.substring(0, w.length() - e.length())) == null) continue;
+            int cut = to;
+            for (int left = e.length(); left > 0 && cut > from; ) if (!invisible(s.charAt(--cut))) left--;
+            return clean(s.substring(cut, to)).equals(e) ? cut : 0;
+        }
+        return 0;
     }
 
     /** {@code latinWords}, a part of {@link #latin}(said), in the words the owner said them; the Latin words when not found word for word. */
@@ -171,7 +192,7 @@ final class TeluguScript {
             for (String w : place.split("\\s+")) if (known(clean(w)) != null) return c;
             return place.equals(c.target) ? c : copy(c, place, c.message);
         }
-        if (c == null || !OWN_WORDS.contains(c.type) && c.type != VoiceCommand.Type.SEARCH || c.message.isEmpty()) return c;
+        if (c == null || !OWN_WORDS.contains(c.type) && c.type != VoiceCommand.Type.SEARCH && !Comments.POST.equals(c.target) || c.message.isEmpty()) return c;
         String back = original(said, c.message);
         // A repeat or an "um" inside the message was already taken out of c: find its words in the tidied sentence.
         if (back.equals(c.message)) back = original(MessageTidy.clean(said), c.message);

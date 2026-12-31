@@ -244,7 +244,7 @@ final class Reword12 {
         if ((said = reminder(t)) != null && (v = known(said)) != null) return v;
         if ((v = first(t, SAID, SAID_P)) != null || (said = Reword13.said(t)) != null && (v = known(said)) != null) return v;
         // Heard a little wrong, or a quarter past: put right, then read again from the start.
-        for (String s : new String[]{Reword13.monthEnd(t, today), Reword13.tellTo(t), Reword13.nameKi(t), Reword13.quarters(t), Reword13.numbers(t), GROUP_IN.matcher(t).find() ? GROUP_IN.matcher(t).replaceAll("$1 ko ") : null, NO_AT.matcher(t).find() ? NO_AT.matcher(t).replaceAll("$1 at $2") : null, Reword13.heard(t), Reword13.verbFirst(t), Reword13.spokenTo(t)}) {
+        for (String s : new String[]{EndWords.withoutObject(t), Reword13.monthEnd(t, today), Reword13.tellTo(t), Reword13.nameKi(t), Reword13.quarters(t), Reword13.numbers(t), GROUP_IN.matcher(t).find() ? GROUP_IN.matcher(t).replaceAll("$1 ko ") : null, NO_AT.matcher(t).find() ? NO_AT.matcher(t).replaceAll("$1 at $2") : null, Reword13.heard(t), Reword13.verbFirst(t), Reword13.spokenTo(t)}) {
             if (s == null || s.equals(t)) continue;
             VoiceCommand r = VoiceCommand.parse(s), b = better(s, r, today);
             if (b != null && b.type != VoiceCommand.Type.UNKNOWN) return b;
