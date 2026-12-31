@@ -119,7 +119,12 @@ final class Understand {
     private static final Pattern DOWNLOAD = Pattern.compile("^(?:please\\s+)?download\\s+(?:the\\s+)?([a-z][a-z0-9 ]{1,25}?)(?:\\s+app)?$");
     private static final Pattern TOLD_TO = Pattern.compile("^(?:him|her|them)\\s+to\\s+(.+)$");
     private static final Pattern FROM_HERE = Pattern.compile("^from\\s+(?:home|here|my location|my current location|current location|my place)\\s+to\\s+(.+)$");
-    private static final Pattern SONG_KIND = Pattern.compile("^(?:hindi|telugu|tamil|kannada|malayalam|marathi|bengali|punjabi|gujarati|english|bollywood|tollywood|latest|new|romantic|sad|party|devotional|love|dance|workout|gym|wedding|90s|80s|retro|melody|folk|trending)$");
+    /** Kinds of songs. "Play old hindi songs" looks for all of its words; "play arijit singh songs" for the singer. */
+    private static final String KIND = "(?:(?:hindi|telugu|tamil|kannada|malayalam|marathi|bengali|punjabi|gujarati|bhojpuri|english|korean|bollywood|tollywood|kollywood|latest|new|romantic|sad|happy|party|devotional|bhakti|love|dance|workout|gym|wedding|marriage"
+            + "|birthday|\\d0s|retro|melody|folk|trending|viral|rap|hip\\s?hop|pop|rock|dj|remix|item|mass|lofi|sufi|classical|carnatic|patriotic|motivational|instrumental|kids|children|nursery|travel|road trip|christmas|holi|diwali|ganesh|ganesha|krishna|shiva|hanuman|ayyappa|durga"
+            + "|jesus|christian|unplugged|acoustic|most|famous|popular|hit|super|top|best|good|old|slow|relaxing|sleep|study|bass|bgm|movie|film|cinema|\\d{1,3})(?:\\s+|$))+";
+    private static final Pattern SONG_KIND = Pattern.compile("^(?:hindi|telugu|tamil|kannada|malayalam|marathi|bengali|punjabi|gujarati|english|bollywood|tollywood|latest|new|romantic|sad|party|devotional|love|dance|workout|gym|wedding|90s|80s|retro|melody|folk|trending)$"),
+            SONG_KINDS = Pattern.compile("^(?!.*\\b(?:songs?|music)\\b)(?:" + KIND + "|(?:old|new|latest|best|top|hit) .+|.+ (?:old|new|latest|best|top|hit))$"), SONGS_SAID = Pattern.compile(".*\\b(?:songs?|music|gaan[ae]|gan[ae]|gaanon|paa?ta(?:lu)?|paa?tala)\\b.*");
 
     /** Words that don't belong in a target: "call ravi again" calls "ravi", "telling him to call me" sends "please call me". */
     private static VoiceCommand tidied(VoiceCommand c, String t) {
@@ -141,10 +146,18 @@ final class Understand {
                 return place.equals(c.target) || place.isEmpty() || place.equals("dir:") ? c : keep(c, new VoiceCommand(c.type, place, c.message));
             case SEARCH:
                 // "play hindi songs" searches "hindi songs", not the word "hindi"
-                if (c.loose && "youtube".equals(c.target) && SONG_KIND.matcher(c.message).matches()) return keep(c, VoiceCommand.withMessage(c, c.message + " songs"));
-                return c;
+                if (!c.loose || !"youtube".equals(c.target)) return c;
+                String kind = kindInEnglish(c.message);
+                boolean songs = SONG_KIND.matcher(kind).matches() || SONGS_SAID.matcher(t).matches() && SONG_KINDS.matcher(kind).matches();
+                return songs ? keep(c, VoiceCommand.withMessage(c, kind + " songs")) : c;
             default: return c;
         }
+    }
+
+    /** "Purane hindi", "koi kotha telugu": "old hindi", "new telugu". Other words stay as they are. */
+    private static String kindInEnglish(String words) {
+        String k = words.replaceFirst("^(?:koi|kuch|konni|edaina)\\s+", "").replaceFirst("^(?:puraa?n[aei]|paa?th?a)(?=\\s|$)", "old").replaceFirst("^(?:nay[aei]|nai|kott?h?a)(?=\\s|$)", "new");
+        return SONG_KINDS.matcher(k).matches() ? k : words;
     }
 
     private static final String DAY = "(sunday|monday|tuesday|wednesday|thursday|friday|saturday)s?";
