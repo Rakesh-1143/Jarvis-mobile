@@ -5,7 +5,6 @@ import static org.junit.Assert.assertTrue;
 import android.app.UiAutomation;
 import android.content.ComponentName;
 import android.content.Context;
-import android.content.Intent;
 import android.os.Bundle;
 import android.os.SystemClock;
 
@@ -34,6 +33,9 @@ public class SpeedOnPhoneTest {
     private static volatile long heardAt, firstSaidAt, lastSaidAt;
     private static volatile int saidCount;
     private static volatile String lastSaid = "";
+    private static final String DEFAULT_RECOGNIZER = "voice_recognition_service";
+    /** The phone's default recognizer before the test ("null" when there was none), put back after it. */
+    private static String phonesRecognizer;
 
     private static final VoiceBus.Listener listener = new VoiceBus.Listener() {
         @Override public void onHeard(String text) { if (heardAt == 0) heardAt = SystemClock.elapsedRealtime(); }
@@ -43,12 +45,15 @@ public class SpeedOnPhoneTest {
         return InstrumentationRegistry.getInstrumentation().getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES);
     }
 
-    private static void shell(String cmd) {
+    /** Runs a shell command to its end and returns what it printed. */
+    private static String shell(String cmd) {
+        java.io.ByteArrayOutputStream printed = new java.io.ByteArrayOutputStream();
         try (android.os.ParcelFileDescriptor out = ua().executeShellCommand(cmd);
              java.io.InputStream in = new android.os.ParcelFileDescriptor.AutoCloseInputStream(out)) {
             byte[] buf = new byte[4096];
-            while (in.read(buf) >= 0) { /* wait for the command to end */ }
+            for (int n = in.read(buf); n >= 0; n = in.read(buf)) printed.write(buf, 0, n);
         } catch (java.io.IOException e) { ErrorLog.ignored("SpeedOnPhoneTest.shell", e); }
+        return printed.toString().trim();
     }
 
     private static void report(String key, long value) {
@@ -71,17 +76,17 @@ public class SpeedOnPhoneTest {
             shell("settings put secure accessibility_enabled 1");
         }
         assertTrue("Jarvis control didn't start", until(WhatsAppSender::running, 20_000));
-        JarvisRecognitionService.worked(new ComponentName(InstrumentationRegistry.getInstrumentation().getContext().getPackageName(), PretendRecognizer.class.getName()));
+        ComponentName pretend = new ComponentName(InstrumentationRegistry.getInstrumentation().getContext().getPackageName(), PretendRecognizer.class.getName());
+        // From Android 15 on, only the phone's default recognizer and those that came with the phone may use the microphone in the background.
+        phonesRecognizer = shell("settings get secure " + DEFAULT_RECOGNIZER);
+        shell("settings put secure " + DEFAULT_RECOGNIZER + " " + pretend.flattenToString());
+        JarvisRecognitionService.worked(pretend);
         QuickRecognizers.forget();
         // The service runs with its own microphone listening paused, so only the pretend recognizer hears anything.
         WakeWordService.prefs(ctx).edit().putBoolean(WakeWordService.KEY_ENABLED, true)
                 .putLong(WakeWordService.KEY_PAUSED_UNTIL, System.currentTimeMillis() + 3600_000L).commit();
-        // From Android 14 on, a service gets the microphone only when it was started with the app on the screen, as the owner does it.
-        boolean open = android.os.Build.VERSION.SDK_INT >= 34;
-        if (open) { ctx.startActivity(new Intent(ctx, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); SystemClock.sleep(5000); }
         WakeWordService.start(ctx, null);
         assertTrue("the Jarvis service didn't start", until(() -> WakeWordService.running() != null && WakeWordService.running, 15_000));
-        if (open) shell("input keyevent KEYCODE_HOME");
         VoiceBus.addListener(listener);
         TestHooks.said = text -> { lastSaid = text; lastSaidAt = SystemClock.elapsedRealtime(); if (firstSaidAt == 0) firstSaidAt = lastSaidAt; saidCount++; };
         SystemClock.sleep(8000); // nobody speaks in the first seconds; whatever Jarvis prepares at its start is done by now
@@ -91,6 +96,8 @@ public class SpeedOnPhoneTest {
         TestHooks.said = null;
         VoiceBus.removeListener(listener);
         shell("settings delete global " + PretendRecognizer.KEY);
+        if (phonesRecognizer != null) shell(phonesRecognizer.isEmpty() || phonesRecognizer.equals("null") ? "settings delete secure " + DEFAULT_RECOGNIZER
+                : "settings put secure " + DEFAULT_RECOGNIZER + " " + phonesRecognizer);
         WakeWordService.setEnabled(ctx, false);
         shell("input keyevent KEYCODE_HOME");
     }
