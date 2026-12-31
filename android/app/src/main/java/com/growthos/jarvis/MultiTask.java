@@ -89,7 +89,8 @@ final class MultiTask {
         String t = Pattern.replaceFirst(clean(text),
                 // "turn on wifi and bluetooth both", "wifi aur bluetooth dono on karo": "both" adds nothing
                 "\\s+(?:both|both of them|dono|donon|dono ko|rendu|rendoo)(?=\\s+(?:on|off|band|chalu|bandh)\\b|$)", "");
-        t = Pattern.replaceFirst(t, "^(open\\s+whatsapp)\\s+(?=(?:tell|ask|send|text|message)\\s+(?!(?:to|the)\\b)\\S+\\s+\\S)", "$1 and "); // "open whatsapp tell priya hi"
+        t = Pattern.replaceFirst(t, "^(open\\s+whatsapp)\\s+(?=(?:tell|ask|send|text|message)\\s+(?!(?:to|the)\\b)\\S+\\s+\\S)", "$1 and ",
+                "^whatsapp\\s+(?:kholo|khol\\s*(?:ke|kar|do))\\s+(?=(?!aur\\b)\\S+(?:\\s+\\S+)?\\s+ko\\s)", "whatsapp kholo aur "); // "open whatsapp tell priya hi", "whatsapp kholke priya ko hi bolo"
         if (Reword14.onSpeaker(t) != null) return none; // "call amma and turn on the speaker"
         List<String> alarms = Reword12.twoAlarms(t);
         if (alarms != null || (alarms = TwoJobs.alarms(t)) != null || (alarms = AlarmDays.two(t)) != null) return alarms;

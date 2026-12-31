@@ -61,7 +61,8 @@ final class HimWords {
 
     /** The person a command is about, as said; null when it names nobody. */
     static String person(VoiceCommand c) {
-        String who = c.type == VoiceCommand.Type.INFO && (c.target.equals("moto14:num") || c.target.equals("moto14:card")) ? c.message.substring(c.message.indexOf('|') + 1) : FOR_SOMEONE.contains(c.type) ? c.target : "";
+        String who = c.type == VoiceCommand.Type.INFO && (c.target.equals("moto14:num") || c.target.equals("moto14:card")) ? c.message.substring(c.message.indexOf('|') + 1)
+                : c.type == VoiceCommand.Type.CONTACT_ADD || FOR_SOMEONE.contains(c.type) ? c.target : c.target.startsWith("save_number:") ? c.target.substring(12) : "";
         return is(who) || !Pattern.matches("\\p{L}.*", who.trim()) ? null : who.trim();
     }
 
@@ -72,7 +73,7 @@ final class HimWords {
      */
     static String nowMeant(VoiceCommand c, Iterable<VoiceCommand> then) {
         String who = person(c);
-        if (who == null || c.type == VoiceCommand.Type.OPEN_CHAT || c.type == VoiceCommand.Type.MESSAGES_FROM || c.type == VoiceCommand.Type.INFO) return who;
+        if (who == null || !FOR_SOMEONE.contains(c.type) || c.type == VoiceCommand.Type.OPEN_CHAT || c.type == VoiceCommand.Type.MESSAGES_FROM) return who;
         for (VoiceCommand v : then) if (v.type == VoiceCommand.Type.REPLY || FOR_SOMEONE.contains(v.type) && is(v.target)) return who;
         return null;
     }

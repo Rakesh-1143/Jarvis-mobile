@@ -55,6 +55,10 @@ public class MultiTaskTest {
         assertEquals(Arrays.asList("open whatsapp", "tell priya hi"), MultiTask.parts("open whatsapp and tell priya hi"));
         assertEquals(Arrays.asList("open whatsapp", "send priya good morning"), MultiTask.parts("open whatsapp and send priya good morning"));
         assertEquals(Arrays.asList("open whatsapp", "ask priya where she is"), MultiTask.parts("open whatsapp ask priya where she is"));
+        assertEquals(Arrays.asList("whatsapp open", "priya ki hi cheppu"), MultiTask.parts("whatsapp open chesi priya ki hi cheppu"));
+        assertEquals(Arrays.asList("whatsapp kholo", "priya ko hi bolo"), MultiTask.parts("whatsapp kholke priya ko hi bolo"));
+        assertEquals("the app is opened, nobody is called so", 0, Everyday.messageSplits("whatsapp open chesi priya ki hi cheppu").size());
+        assertEquals("hi", Everyday.messageSplits("whatsapp priya hi").get(1)[1]);
         assertEquals(Arrays.asList("call amma", "tell priya hi"), MultiTask.parts("call amma and tell priya hi"));
         assertEquals(Arrays.asList("tell priya hi", "turn on the torch"), MultiTask.parts("tell priya hi and turn on the torch"));
         assertEquals(Arrays.asList("open whatsapp", "find sandeep and tell him hi"), MultiTask.parts("open whatsapp and find sandeep and tell him hi"));

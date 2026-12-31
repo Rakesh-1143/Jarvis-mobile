@@ -133,6 +133,8 @@ public class HimWordsTest {
         assertEquals("priya", meant("what's priya's number"));
         assertEquals("priya", meant("open priya's contact"));
         assertEquals("priya", meant("any message from priya"));
+        assertEquals("sandeep", meant("add sandeep to my contacts"));
+        assertEquals("sandeep", meant("save this number as sandeep"));
         assertEquals("a call alone counts when the contact is found", null, meant("call priya"));
         assertEquals("priya", meant("call priya", "tell her hi"));
         assertEquals("priya", meant("send hi to priya", "turn on the torch", "call her"));

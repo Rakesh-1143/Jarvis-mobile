@@ -328,13 +328,16 @@ final class Everyday {
     private static final Pattern SPLIT_OTHER_APP = Pattern.compile("^\\S+(?:\\s+\\S+){0,2}?\\s+(?:on|in|via|through|over|using)\\s+(?:telegram|instagram|insta|signal|messenger|facebook|snapchat|discord)\\b.*");
     private static final Pattern SPLIT_APP_END = Pattern.compile("\\s+(?:on|in|via|through|over|using)\\s+(?:whatsapp|whats app)$");
 
+    /** "whatsapp open chesi priya ki hi cheppu": the app is opened, nobody is called "open chesi priya". */
+    private static final Pattern WHATSAPP_OPENED = Pattern.compile("^whats\\s?app\\s+(?:open|kholo|khol|kholke|kholkar|teruvu|teruv|terichi|terchi)\\b");
+
     /** {name, words} splits to try, longest name first (at most 3 words of name). Empty when it isn't that kind of sentence. */
     static List<String[]> messageSplits(String t) {
         List<String[]> out = new ArrayList<>();
         // "jarvis message to amit bring milk", "please text papa i'm coming": the name and the polite start are no part of it.
         String said = t == null ? "" : VoicePatterns.stripRepeated(VoicePatterns.WAKE_START.matcher(t.trim()).replaceFirst(""), VoiceCommand.POLITE_START);
         Matcher m = NAME_THEN_TEXT.matcher(said);
-        if (!m.matches()) return out;
+        if (!m.matches() || WHATSAPP_OPENED.matcher(said).find()) return out;
         // "tell ravi good morning on whatsapp", "send whatsapp message to ravi hello": the app and "message to" are no part of it.
         String rest = SPLIT_APP_END.matcher(SPLIT_LEAD.matcher(m.group(1)).replaceFirst("")).replaceFirst("");
         if (rest.isEmpty() || SPLIT_OTHER_APP.matcher(rest).matches()) return out;
