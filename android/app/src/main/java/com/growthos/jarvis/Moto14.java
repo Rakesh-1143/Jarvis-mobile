@@ -236,6 +236,7 @@ final class Moto14 {
         if (what.equals("gst")) { s.remember(heard, "gst sum"); s.say(Gst.answer(payload), done); return; }
         if (what.equals("stopway")) { StopWay.run(s, heard); return; }
         if (what.equals("alarm")) { AlarmChange.run(s, heard, payload, done); return; }
+        if (what.equals("zones")) { s.remember(heard, "time zones " + payload); s.say(TimeApart.answer(payload, java.time.Instant.now(), java.time.ZoneId.systemDefault()), done); return; }
         if (what.equals("numsend")) { ContactNumber.send(s, heard, payload, done); return; }
         if (what.equals("num")) { s.remember(heard, "contact number"); String who = ContactNumber.person(s, payload); if (who != null) s.notePerson(who); s.say(ContactNumber.answer(s, payload), done); return; }
         if (what.equals("busy")) { BusyReply.run(s, heard, payload, done); return; }

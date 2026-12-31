@@ -6,11 +6,13 @@ on:
       - "android/**"
       - ".github/actions/speech-engine/**"
       - ".github/workflows/android.yml"
+      - "scripts/android-patterns.py"
   pull_request:
     paths:
       - "android/**"
       - ".github/actions/speech-engine/**"
       - ".github/workflows/android.yml"
+      - "scripts/android-patterns.py"
   workflow_dispatch:
     inputs:
       JARVIS_START_URL:
@@ -62,6 +64,10 @@ jobs:
 
       - name: Run unit tests
         run: gradle --no-daemon testDebugUnitTest
+
+      # Android reads patterns with another engine than Java. One that it refuses ends the app at the first sentence.
+      - name: Try every pattern with Android's engine
+        run: python3 ../scripts/android-patterns.py app/build/android-patterns.txt
 
   debug-apk:
     name: Build debug APK

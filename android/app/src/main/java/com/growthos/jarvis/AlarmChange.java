@@ -24,12 +24,12 @@ final class AlarmChange {
     static final String JOB = "moto14:alarm";
 
     private static final Pattern ALARM = Pattern.compile("\\b(?:alarm|alaram|alarams|alarms|alarmni|alarmnu)\\b"), WAKE = Pattern.compile("\\b(?:wake|get) me(?: up)?\\b");
-    private static final String N = "(\\d{1,2})(?:[:. ]([0-5]\\d))?", AMPM = "(?:\\s*(am|pm|a\\.?m\\.?|p\\.?m\\.?)(?![a-z]))?";
+    private static final String N = "(\\d{1,2})(?:[.: ]([0-5]\\d))?", AMPM = "(?:\\s*(am|pm|a\\.?m\\.?|p\\.?m\\.?)(?![a-z]))?";
     private static final Pattern TIME = Pattern.compile("\\b" + N + "(?![\\d:])" + AMPM);
     private static final String UNIT = "(minutes?|mins?|minutes?u?lu|nimishaa?lu|nimishaa?la|nimushaa?lu|hours?|hrs?|gh?ant[aeiu]|gh?antalu|gantala)";
     private static final Pattern LENGTH = Pattern.compile("\\b(\\d{1,3}|an?|one|ek|oka|half an|half a|aadha|aadhe|ara) ?" + UNIT + "\\b(?:\\s+(?:se|ke\\s+liye|paatu|patu))?");
-    private static final Pattern IN_PART = Pattern.compile("(\\d{1,2}(?:[:. ][0-5]\\d)?)(?:\\s*(?:o'?\\s?clock|baje|gantalaki|gantalaku|gantala))?\\s+(?:in\\s+the\\s+|at\\s+)?(morning|afternoon|evening|night|subah|shaam|sham|raat|dopahar|udayam|poddunna|sayantram|saayantram|ratri|raatri)\\b");
-    private static final Pattern PART_FIRST = Pattern.compile("\\b(morning|evening|night|subah|shaam|sham|raat|dopahar|udayam|poddunna|poddunne|sayantram|saayantram|ratri|raatri)\\s+(?:ke\\s+|ko\\s+|at\\s+)?(\\d{1,2}(?:[:. ][0-5]\\d)?)(?!\\s*(?:am|pm|minute|nimish|[\\d:]))");
+    private static final Pattern IN_PART = Pattern.compile("(\\d{1,2}(?:[.: ][0-5]\\d)?)(?:\\s*(?:o'?\\s?clock|baje|gantalaki|gantalaku|gantala))?\\s+(?:in\\s+the\\s+|at\\s+)?(morning|afternoon|evening|night|subah|shaam|sham|raat|dopahar|udayam|poddunna|sayantram|saayantram|ratri|raatri)\\b");
+    private static final Pattern PART_FIRST = Pattern.compile("\\b(morning|evening|night|subah|shaam|sham|raat|dopahar|udayam|poddunna|poddunne|sayantram|saayantram|ratri|raatri)\\s+(?:ke\\s+|ko\\s+|at\\s+)?(\\d{1,2}(?:[.: ][0-5]\\d)?)(?!\\s*(?:am|pm|minute|nimish|[\\d:]))");
 
     private static final Pattern CHANGE = Pattern.compile("\\b(?:change|move|shift|reschedule|update|edit|adjust|modify|marchu|maarchu|marchandi|maarchandi|maarchey|marchey|marchesey|maarchesey|jarupu|jarapu|badlo|badal|badaldo|instead|postpone|prepone|delay|extend|push|bring)\\b");
     private static final Pattern MAKE = Pattern.compile("\\b(?:make|set|put|kar|karo|kardo|karna|chey|cheyi|cheyyi|cheyandi|pettu|pettandi|petti|rakho|rakh|laga|lagao)\\b");
@@ -118,7 +118,7 @@ final class AlarmChange {
     }
 
     /** "seven thirty" → "7 30", "half past six" → "6:30", "7 in the morning" → "7 am", "subah 7 baje" → "7 am". */
-    private static String numbers(String t) {
+    static String numbers(String t) {
         String q = Reword13.quarters(t); if (q != null) t = q;
         q = Reword13.numbers(t); if (q != null) t = q;
         Matcher past = Pattern.compile("\\b(half past|quarter past|quarter to)\\s+(\\S+)").matcher(Spoken.numbers(t));

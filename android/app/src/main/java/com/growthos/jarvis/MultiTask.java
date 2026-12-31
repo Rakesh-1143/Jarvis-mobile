@@ -87,7 +87,7 @@ final class MultiTask {
         List<String> saying = TwoJobs.sayingThen(t); // "ravi ki message chey vastunna ani tarvata amma ki call chey": a call to all of these words
         if (saying != null) return saying;
         VoiceCommand whole = VoiceCommand.parse(t);
-        if (AlarmChange.JOB.equals(whole.target)) return none; // "change my 6 am alarm to 7": one job
+        if (AlarmChange.JOB.equals(whole.target) || TimeApart.JOB.equals(whole.target)) return none; // "change my 6 am alarm to 7", "the time difference between india and london": one job
         if (ONE_SAYING.matcher(t).matches() && t.indexOf(" ani ") < 0) return none; // "ravi ki message chey nenu tarvata call chesta ani": all of it is the message
         if (whole.type == VoiceCommand.Type.SEND_MESSAGE) { List<String> two = messageThen(t); if (two != null) return two; }
         List<String> jobs = TwoJobs.of(t, whole); // "remind me at 5 to call ravi and at 6 to go to the gym"

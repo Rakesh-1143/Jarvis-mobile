@@ -17,6 +17,7 @@ final class TypedAnswers {
         VoiceCommand c = VoiceCommand.parse(text);
         switch (c.type) {
             case WORLD_TIME: return WorldClock.say(c.target, Instant.ofEpochMilli(now), here);
+            case INFO: return TimeApart.JOB.equals(c.target) ? TimeApart.answer(c.message, Instant.ofEpochMilli(now), here) : null;
             case CONVERT: return Convert.answer(c.target.split("\\|"));
             case DAY_OF: return Dates.dayOf(c.target, c.message, now);
             // "amma's birthday" needs what Jarvis was told (on-phone memory): leave that to voice.
