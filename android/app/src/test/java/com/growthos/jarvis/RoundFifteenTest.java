@@ -493,7 +493,8 @@ public class RoundFifteenTest {
 
     @Test
     public void amIFreeReadsTheCalendarInEnglishHindiAndTelugu() {
-        for (String s : new String[] {"am i free at 3", "am i free today", "do i have any meetings at 3", "aaj meri koi meeting hai kya", "ivvala naaku meetings unnaya"})
+        for (String s : new String[] {"am i free at 3", "do i have any meetings at 3"}) assertEquals(s, java.time.LocalDate.now() + "|1||15:00", p(s).message);
+        for (String s : new String[] {"am i free today", "aaj meri koi meeting hai kya", "ivvala naaku meetings unnaya"})
             assertEquals(s, "CALENDAR|today", p(s).type.name() + "|" + p(s).target);
         for (String s : new String[] {"am i free tomorrow", "do i have any meetings tomorrow", "kal main free hoon kya", "repu nenu free ga unnana"})
             assertEquals(s, "CALENDAR|tomorrow", p(s).type.name() + "|" + p(s).target);

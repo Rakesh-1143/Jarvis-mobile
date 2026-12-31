@@ -37,20 +37,22 @@ final class LaterDay {
     private static final String AFTER = "(?:ke\\s+)?baad|tarvata|taruvata|tarvatha|taruvatha|tharvatha|taravata|later|from now|lo";
     private static final String KO = "(?:\\s+(?:ko|ki|ku|na|naadu|nadu|roju|ke din))?";
 
+    /** "5 tarikh ko", "5 tareekhu", "5 tareekhuna", "5 thedi": without them "5 tareekhu loan emi kattali" rang at 5 in the morning. */
+    static final String DATE_WORD = "(?:th?aa?r(?:ee|i)kh?u?(?:na|ki|ku|n)?|th?edh?(?:ee|i)(?:na|ki)?|date)";
     /** Named groups: which of the wordings it is. The words around the day ("on", "ko") go with it. */
     private static final Pattern DAY = Pattern.compile("(?<![a-z\\d])(?:"
-            + "(?<nm>(?:on\\s+)?(?:next month|agle mahine|agle mahine ki|vachh?e nela|vacche nela)\\s+(?:on\\s+)?(?:the\\s+)?" + NTH + "(?:\\s+(?:taa?reekh|taa?rikh|tarikhu|taareekhu|tedee|tedi|thedi|date))?" + KO + "|(?:on\\s+)?(?:the\\s+)?" + NTH + "\\s+(?:of\\s+)?next month)"
+            + "(?<nm>(?:on\\s+)?(?:next month|agle mahine|agle mahine ki|va(?:c+h+)+e nela)\\s+(?:on\\s+)?(?:the\\s+)?" + NTH + "(?:\\s+" + DATE_WORD + ")?" + KO + "|(?:on\\s+)?(?:the\\s+)?" + NTH + "\\s+(?:of\\s+)?next month)"
             + "|(?<dm>(?:on\\s+)?(?:the\\s+)?" + NTH + "\\s+(?:of\\s+)?" + MONTH + YEAR + KO + ")"
             + "|(?<md>(?:on\\s+)?" + MONTH + "\\s+(?:the\\s+)?" + NTH + "(?!\\s*(?::|am\\b|pm\\b|baje\\b))" + YEAR + KO + ")"
             + "|(?<first>(?:on\\s+)?" + MONTH + "\\s+(?:first|okati)" + KO + ")"
-            + "|(?<nth>(?:on\\s+)?(?:the\\s+)?(?:(\\d{1,2})\\s?(?:st|nd|rd|th)|(\\d{1,2})(?=\\s+(?:ko|ki)\\s+(?:subah|shaam|raat|dopahar|udayam|ratri|sayantram)\\s+(?:ko\\s+)?\\d{1,2}(?::\\d{2})?\\s+(?:baje|ki|gantalaku))|(\\d{1,2})\\s+(?:taa?reekh|taa?rikh|tarikhu|taareekhu|tedee|tedi|thedi|date))" + KO + ")"
+            + "|(?<nth>(?:on\\s+)?(?:the\\s+)?(?:(\\d{1,2})\\s?(?:st|nd|rd|th)|(\\d{1,2})(?=\\s+(?:ko|ki)\\s+(?:subah|shaam|raat|dopahar|udayam|ratri|sayantram)\\s+(?:ko\\s+)?\\d{1,2}(?::\\d{2})?\\s+(?:baje|ki|gantalaku))|(\\d{1,2})\\s+" + DATE_WORD + ")" + KO + ")"
             + "|(?<two>(?:on\\s+)?(?:the\\s+)?day after tomorrow|(?:parso|parson|parsoo)(?:\\s+ko)?|y?ell?u+ndi(?:\\s+ki)?)"
             + "|(?<rel>(?:after|in)\\s+" + COUNT + "\\s+(days?|weeks?)(?:\\s+time)?|" + COUNT + "\\s+(din|dino|dinon|days?|hafte|hafton|weeks?|rojula|rojulu|rojul|vaaraala|vaarala|vaaram)\\s*(?:" + AFTER + "))"
             + "|(?<yesterday>yesterday|ninna)"
             + "|(?<xmas>on\\s+christmas(?:\\s+day)?|(?<!merry |happy )christmas\\s+(?:ko|ki|ku|roju|ke din))"
             + "|(?<ny>on\\s+new\\s+year'?s?(?:\\s+day)?|(?<!happy )new\\s+year\\s+(?:ko|ki|ku|roju|ke din))"
             + "|(?<eve>on\\s+(christmas|new\\s+year'?s?)\\s+eve)"
-            + "|(?<wd>(?:on\\s+|(?:next|this|coming|agle|agla|is|vache|vachhe|vacche|ee)\\s+)*" + WEEKDAY + "(?:\\s+(?:ko|roju|naadu|nadu|ke din))?)"
+            + "|(?<wd>(?:on\\s+|(?:next|this|coming|agle|agla|is|va(?:c+h+)+e|ee)\\s+)*" + WEEKDAY + "(?:\\s+(?:ko|roju|naadu|nadu|ke din))?)"
             + ")(?![a-z\\d])");
     private static final Pattern EVERY = Pattern.compile(".*(?:^|\\s)(?:every|each|har|roz|roju|prathi|prati|prathee|daily|weekly|monthly|yearly)\\s*$");
 

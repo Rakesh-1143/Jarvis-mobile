@@ -28,14 +28,14 @@ final class MonthlyReminder {
     private static final String[] MONTHS = {"jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"};
     private static final String[] MONTH_NAMES = {"January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"};
     private static final String MONTH = "(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)";
-    private static final String TAIL = "(?: (?:va )?(?:tarikh|tareekh|taarikh|tariku|tareeku|tedi|date))?(?: (?:ko|na|ki|ku|nadu))?";
+    private static final String TAIL = "(?: (?:va )?" + LaterDay.DATE_WORD + ")?(?: (?:ko|na|ki|ku|nadu))?";
     private static final Pattern DAY_MONTH = Pattern.compile("\\b(?:on )?(?:the )?(\\d{1,2})(?:st|nd|rd|th)? (?:of )?" + MONTH + "\\b(?: (?:ko|na|ki|ku))?");
     private static final Pattern MONTH_DAY = Pattern.compile("\\b(?:on )?" + MONTH + " (?:the )?(\\d{1,2})(?:st|nd|rd|th)?\\b" + TAIL);
     private static final Pattern LAST_DAY = Pattern.compile("\\b(?:on |at )?(?:the )?(?:last day|month end|end)(?: of)?\\b(?: the month)?|\\b(?:aakhri|akhri|last) (?:din|tarikh|roju)(?: (?:ko|na))?\\b|\\bchivari roju(?: na)?\\b");
     /** Surest wording first: "on the 5th", "5 tarikh", "on 5", "5 na". A number in the task ("flat 12 rent") is none of these. */
     private static final Pattern[] DAY = {
             Pattern.compile("\\bon (?:the )?(\\d{1,2})(?:st|nd|rd|th)\\b"),
-            Pattern.compile("\\b(\\d{1,2}) (?:va )?(?:tarikh|tareekh|taarikh|tariku|tareeku|tedi)\\b(?: (?:ko|na|ki|ku|nadu))?"),
+            Pattern.compile("\\b(\\d{1,2}) (?:va )?" + LaterDay.DATE_WORD + "\\b(?: (?:ko|na|ki|ku|nadu))?"),
             Pattern.compile("\\b(?:the )?(\\d{1,2})(?:st|nd|rd|th)\\b(?: (?:ko|na|ki|ku))?"),
             Pattern.compile("\\bon (?:the |date )?(\\d{1,2})\\b"),
             Pattern.compile("\\b(\\d{1,2}) (?:ko|na|nadu)\\b")};

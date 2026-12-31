@@ -39,6 +39,7 @@ final class EndWords {
             VoiceCommand again = t == null ? null : VoiceCommand.parse(t);
             return again == null || again.type == VoiceCommand.Type.UNKNOWN ? with(c, ENDS.matcher(c.target).replaceFirst(""), c.message) : again;
         }
+        if (c.type == VoiceCommand.Type.REMINDER_PLAN && !Reword14.withoutDate(c.message).equals(c.message)) return with(c, c.target, Reword14.withoutDate(c.message));
         String target = PEOPLE.contains(c.type) ? STARTS.matcher(c.target).replaceFirst("") : c.target, message = c.message;
         if (WORDS.contains(c.type)) {
             Matcher m = THAT_MESSAGE.matcher(message);

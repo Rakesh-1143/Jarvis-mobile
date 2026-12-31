@@ -7,7 +7,6 @@ import android.content.Context;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.media.AudioManager;
-import android.provider.CalendarContract;
 import android.provider.CallLog;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -46,40 +45,15 @@ final class Extras {
         return "Boss, your next alarm is at " + clock(a.getTriggerTime()) + " " + dayWord(a.getTriggerTime()) + ".";
     }
 
-    /** Events for today (offset 0) or tomorrow (1). Null when calendar permission is missing. */
-    static List<String> events(Context c, int dayOffset) {
+    /** Today's events for the summary of the day, "Standup at 10:00 AM". Null when calendar permission is missing. */
+    static List<String> events(Context c) {
         if (!has(c, Manifest.permission.READ_CALENDAR)) return null;
-        Calendar from = Calendar.getInstance();
-        from.set(Calendar.HOUR_OF_DAY, 0); from.set(Calendar.MINUTE, 0); from.set(Calendar.SECOND, 0); from.set(Calendar.MILLISECOND, 0);
-        from.add(Calendar.DAY_OF_MONTH, dayOffset);
-        long start = from.getTimeInMillis(), end = start + 24L * 3600 * 1000;
+        java.time.ZoneId zone = java.time.ZoneId.systemDefault();
+        java.time.LocalDate day = java.time.LocalDate.now(zone);
+        long start = day.atStartOfDay(zone).toInstant().toEpochMilli(), a = 24L * 3600 * 1000;
         List<String> out = new ArrayList<>();
-        String[] cols = {CalendarContract.Instances.TITLE, CalendarContract.Instances.BEGIN, CalendarContract.Instances.ALL_DAY};
-        try (Cursor cur = CalendarContract.Instances.query(c.getContentResolver(), cols, start, end)) {
-            List<long[]> order = new ArrayList<>();
-            List<String> titles = new ArrayList<>();
-            while (cur != null && cur.moveToNext()) {
-                String title = cur.getString(0);
-                if (title == null || title.trim().isEmpty()) title = "an event";
-                boolean allDay = cur.getInt(2) == 1;
-                titles.add(allDay ? title.trim() + " all day" : title.trim() + " at " + clock(cur.getLong(1)));
-                order.add(new long[]{allDay ? 0 : cur.getLong(1), titles.size() - 1});
-            }
-            order.sort((x, y) -> Long.compare(x[0], y[0]));
-            for (long[] o : order) out.add(titles.get((int) o[1]));
-        } catch (Exception ex) { ErrorLog.ignored("Extras.events", ex); }
+        for (NextEvent.Ev e : CalendarDays.on(NextEvent.read(c, start - a, start + 2 * a), day, 1, zone)) out.add(CalendarDays.event(e, zone));
         return out;
-    }
-
-    static String calendar(Context c, int dayOffset) {
-        List<String> ev = events(c, dayOffset);
-        String day = dayOffset == 0 ? "today" : "tomorrow";
-        if (ev == null) return "Boss, please allow calendar under Basics to get started in Jarvis setup first.";
-        if (ev.isEmpty()) return "Boss, your calendar is free " + day + ".";
-        StringBuilder b = new StringBuilder("Boss, you have ").append(ev.size()).append(ev.size() == 1 ? " event " : " events ").append(day).append(". ");
-        for (int i = 0; i < Math.min(5, ev.size()); i++) b.append(ev.get(i)).append(". ");
-        if (ev.size() > 5) b.append("And ").append(ev.size() - 5).append(" more.");
-        return b.toString().trim();
     }
 
     /** Morning-style summary built on the phone; weather is added by the caller when online. */
@@ -91,7 +65,7 @@ final class Extras {
         android.os.BatteryManager bm = (android.os.BatteryManager) c.getSystemService(Context.BATTERY_SERVICE);
         if (bm != null) b.append("Battery is ").append(bm.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)).append(" percent. ");
         b.append(Birthdays.briefing(Memory.all(c), java.time.LocalDate.now()));
-        List<String> ev = events(c, 0);
+        List<String> ev = events(c);
         if (ev != null) {
             if (ev.isEmpty()) b.append("No events on your calendar today. ");
             else b.append("You have ").append(ev.size()).append(ev.size() == 1 ? " event" : " events").append(" today, first ").append(ev.get(0)).append(". ");

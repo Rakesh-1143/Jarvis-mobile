@@ -117,7 +117,8 @@ final class BrainCommands {
             case PHOTO:
                 return new VoiceCommand(type, tl.equals("selfie") ? "selfie" : "photo");
             case CALENDAR:
-                return new VoiceCommand(type, tl.equals("tomorrow") ? "tomorrow" : "today");
+                VoiceCommand day = tl.isEmpty() ? null : CalendarDays.parse(m.matches("\\d{1,2}(?::\\d{2})?") ? "am i free " + tl + " at " + m : "calendar " + tl, java.time.LocalDate.now());
+                return day != null ? day : new VoiceCommand(type, tl.equals("tomorrow") ? "tomorrow" : "today");
             case CHANGE_VOICE:
                 return new VoiceCommand(type, tl.equals("default") ? "default" : "next");
             case ROUTINE_LIST: case AUTOMATION_LIST:

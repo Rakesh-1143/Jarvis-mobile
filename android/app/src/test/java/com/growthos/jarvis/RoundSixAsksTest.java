@@ -135,7 +135,7 @@ public class RoundSixAsksTest {
         String exact = read("src/main/java/com/growthos/jarvis/ExactAlarms.java");
         assertTrue(exact.contains("AutomationStore.rescheduleAll(c)") && exact.contains("KeepAlive.schedule("));
         String runner = read("src/main/java/com/growthos/jarvis/CommandRunner.java");
-        assertTrue(runner.contains("NextEvent.say(s, c.message)") && runner.contains("\"last\".equals(c.message) ? 1 : 5"));
+        assertTrue(runner.contains("NextEvent.say(s, c.message)") && runner.contains("OpenChat.count(c.message) : 5"));
         assertTrue(read("src/main/java/com/growthos/jarvis/EverydayJobs.java").contains("getLaunchIntentForPackage(\"com.google.android.apps.maps\")"));
     }
 }

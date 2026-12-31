@@ -34,6 +34,9 @@ public class ReminderSkipTest {
         assertEquals("moto14:remskip|skip|this time|gym", payload("skip my gym reminder"));
         assertEquals("moto14:remskip|skip|for a week|gym", payload("pause my gym reminder for a week"));
         assertEquals("moto14:remskip|skip|until monday|*", payload("pause all my reminders until monday"));
+        LocalDate later = LocalDate.now().plusDays(20);
+        String month = later.getMonth().getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH).toLowerCase();
+        assertEquals("moto14:remskip|skip|until " + later + "|gym", payload("pause my gym reminder until " + later.getDayOfMonth() + " " + month));
         assertEquals("moto14:remskip|skip|tomorrow|medicine", payload("don't remind me about medicine tomorrow"));
         assertEquals("moto14:remskip|skip|tomorrow|medicine", payload("kal medicine wala reminder mat dena"));
         assertEquals("moto14:remskip|skip|tomorrow|gym", payload("repu gym reminder vaddu"));
@@ -48,6 +51,7 @@ public class ReminderSkipTest {
         assertArrayEquals(new LocalDate[]{TODAY, TODAY.plusDays(3)}, ReminderSkip.days("until monday", TODAY, TODAY));
         assertArrayEquals(new LocalDate[]{TODAY.plusDays(4), TODAY.plusDays(4)}, ReminderSkip.days("this time", TODAY, TODAY.plusDays(4)));
         assertArrayEquals(new LocalDate[]{TODAY, LocalDate.of(2027, 1, 4)}, ReminderSkip.days("until the 5th", TODAY, TODAY));
+        assertArrayEquals("\"until 5 january\"", new LocalDate[]{TODAY, LocalDate.of(2027, 1, 4)}, ReminderSkip.days("until 2027-01-05", TODAY, TODAY));
         assertNull(ReminderSkip.days("", TODAY, TODAY));
         assertNull(ReminderSkip.days("for 900 days", TODAY, TODAY));
     }

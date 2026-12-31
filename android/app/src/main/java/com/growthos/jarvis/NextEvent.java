@@ -144,7 +144,7 @@ final class NextEvent {
             return fact != null ? "Boss, you told me: " + Memory.toYou(fact) + "." : "Boss, please allow calendar under Basics to get started in Jarvis setup first.";
         }
         TimeZone tz = TimeZone.getDefault();
-        Ev e = pick(read(c, now), kw, now, tz);
+        Ev e = pick(read(c, now - 24L * 3600 * 1000, now + LOOK_AHEAD_MS), kw, now, tz) /* a day ago: all-day ones of today */;
         if (e != null) return words(e, phrase, now, tz);
         String fact = told(c, phrase, kw);
         if (fact != null) return "Boss, it's not on your calendar, but you told me: " + Memory.toYou(fact) + ".";
@@ -158,12 +158,12 @@ final class NextEvent {
         try { return Memory.recall(Memory.all(c), phrase); } catch (Exception ex) { ErrorLog.ignored("NextEvent.told", ex); return null; }
     }
 
-    /** Events from a day ago (all-day ones of today) to 60 days ahead; cancelled and declined ones left out. */
-    private static List<Ev> read(Context c, long now) {
+    /** Events between two times; cancelled and declined ones left out. */
+    static List<Ev> read(Context c, long from, long to) {
         List<Ev> out = new ArrayList<>();
         String[] cols = {CalendarContract.Instances.TITLE, CalendarContract.Instances.BEGIN, CalendarContract.Instances.ALL_DAY,
                 CalendarContract.Instances.END, CalendarContract.Instances.STATUS, CalendarContract.Instances.SELF_ATTENDEE_STATUS};
-        try (Cursor cur = CalendarContract.Instances.query(c.getContentResolver(), cols, now - 24L * 3600 * 1000, now + LOOK_AHEAD_MS)) {
+        try (Cursor cur = CalendarContract.Instances.query(c.getContentResolver(), cols, from, to)) {
             while (cur != null && cur.moveToNext()) {
                 if (skipped(cur.isNull(4) ? -1 : cur.getInt(4), cur.isNull(5) ? -1 : cur.getInt(5))) continue;
                 out.add(new Ev(cur.getString(0), cur.getLong(1), cur.isNull(3) ? 0 : cur.getLong(3), cur.getInt(2) == 1));

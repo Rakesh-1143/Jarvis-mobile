@@ -38,7 +38,7 @@ final class OpenChat {
     /** {@code null} for other sentences; else the reading of "last message kya hai", "read the last 3 messages", "read his message". t = plain small letters. */
     static VoiceCommand parse(String t) {
         Matcher m = ASKED.matcher(t);
-        if (m.matches()) return new VoiceCommand(VoiceCommand.Type.READ_NOTIFICATIONS, "", m.group(1) == null ? "last" : "last:" + number(m.group(1)));
+        if (m.matches() && (m.group(1) != null || !t.matches(".*\\b(?:messages|msgs|texts)\\b.*"))) return new VoiceCommand(VoiceCommand.Type.READ_NOTIFICATIONS, "", m.group(1) == null ? "last" : "last:" + number(m.group(1)));
         if (THESE.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.READ_SCREEN, "");
         if (WHO_LAST.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.READ_NOTIFICATIONS, "", "last");
         m = NAMED.matcher(t);

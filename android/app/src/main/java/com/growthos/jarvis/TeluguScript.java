@@ -25,6 +25,8 @@ final class TeluguScript {
     private static final Map<String, String> WORDS = new HashMap<>();
     private static void w(String latin, String... tel) { for (String t : tel) WORDS.put(clean(t), latin); }
     static {
+        w("weekend", "వీకెండ్", "వీకెండు"); w("january", "జనవరి"); w("february", "ఫిబ్రవరి"); w("march", "మార్చి", "మార్చ్"); w("april", "ఏప్రిల్", "ఎప్రిల్"); w("may", "మే"); w("june", "జూన్"); w("july", "జూలై", "జులై"); w("august", "ఆగస్టు", "ఆగష్టు", "ఆగస్ట్"); w("september", "సెప్టెంబర్", "సెప్టెంబరు");
+        w("october", "అక్టోబర్", "అక్టోబరు"); w("november", "నవంబర్", "నవంబరు"); w("december", "డిసెంబర్", "డిసెంబరు"); w("rate", "రేట్", "రేటు");
         w("bunk", "బంక్", "బంకు"); w("shot", "షాట్");
         // English words written in Telugu script
         w("call", "కాల్", "కాల్ల్", "కోల్"); w("calls", "కాల్స్"); w("phone", "ఫోన్", "ఫోను"); w("message", "మెసేజ్", "మెస్సేజ్", "మెసేజి", "మెసెజ్");

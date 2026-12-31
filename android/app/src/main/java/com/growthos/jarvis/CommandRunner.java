@@ -207,7 +207,7 @@ final class CommandRunner {
             }
             case NEXT_ALARM: { String r = Extras.nextAlarm(s); s.remember(heard, "next alarm"); s.say(r, s::endInteraction); return; }
             case CALENDAR: {
-                String r = "next".equals(c.target) ? NextEvent.say(s, c.message) : Extras.calendar(s, "tomorrow".equals(c.target) ? 1 : 0);
+                String r = "next".equals(c.target) ? NextEvent.say(s, c.message) : CalendarDays.say(s, c.target, c.message);
                 s.remember(heard, "calendar " + c.target);
                 s.say(r, s::endInteraction);
                 return;
