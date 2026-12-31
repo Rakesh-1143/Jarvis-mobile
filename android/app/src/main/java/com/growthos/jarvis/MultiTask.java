@@ -65,6 +65,17 @@ final class MultiTask {
         return two != null ? two : parts;
     }
 
+    /** What is sent and not said: "send priya the photo", "send ravi 200". */
+    private static final Pattern THING = Pattern.compile("^send\\s+\\S+(?:\\s+\\S+)?\\s+(?:the|an?|my|your|his|her|their|this|that|these|those|it|them|one|some|all|same|money|cash|payment|rs|rupees|e-?mail|mail|photos?|pics?|pictures?|images?|videos?|songs?|links?|location|address|number|contact|screenshots?|files?|documents?|pdf|list|report|details|order|\\d+)\\b.*");
+
+    /** "Tell priya hi", "send priya good morning" after these jobs: words for somebody whose name only the contacts know. In another app than WhatsApp ("open telegram and tell priya hi") it is a job for that app. */
+    static boolean saidTo(String part, List<VoiceCommand> before) {
+        List<String[]> splits = Everyday.messageSplits(part);
+        if (splits.isEmpty() || splits.get(splits.size() - 1)[1].isEmpty() || THING.matcher(part.trim().toLowerCase(Locale.ROOT)).matches()) return false;
+        for (VoiceCommand b : before) if (b.type == VoiceCommand.Type.OPEN_APP && !b.target.contains("whatsapp")) return false;
+        return true;
+    }
+
     private static String clean(String text) {
         return Pattern.replaceFirst(Pattern.replaceAll(text.toLowerCase(Locale.ROOT), "[.!?]+", " ", "\\s+", " ").trim(), "^(?:hey\\s+|ok\\s+|okay\\s+)?(?:jarvis|kalki)\\s*,?\\s+", "");
     }
@@ -78,6 +89,7 @@ final class MultiTask {
         String t = Pattern.replaceFirst(clean(text),
                 // "turn on wifi and bluetooth both", "wifi aur bluetooth dono on karo": "both" adds nothing
                 "\\s+(?:both|both of them|dono|donon|dono ko|rendu|rendoo)(?=\\s+(?:on|off|band|chalu|bandh)\\b|$)", "");
+        t = Pattern.replaceFirst(t, "^(open\\s+whatsapp)\\s+(?=(?:tell|ask|send|text|message)\\s+(?!(?:to|the)\\b)\\S+\\s+\\S)", "$1 and "); // "open whatsapp tell priya hi"
         if (Reword14.onSpeaker(t) != null) return none; // "call amma and turn on the speaker"
         List<String> alarms = Reword12.twoAlarms(t);
         if (alarms != null || (alarms = TwoJobs.alarms(t)) != null || (alarms = AlarmDays.two(t)) != null) return alarms;
@@ -119,7 +131,7 @@ final class MultiTask {
             String later = Automations.offLater(part, kinds.isEmpty() ? null : kinds.get(kinds.size() - 1)); // "… aur 5 minute baad band karo"
             if (later != null) part = later;
             VoiceCommand c = read(part);
-            if (c.type == VoiceCommand.Type.UNKNOWN && !Everyday.messageSplits(part).isEmpty()) c = VoiceCommand.message("someone", part); // "tell priya hi": the contacts know the name (Conversation)
+            if (c.type == VoiceCommand.Type.UNKNOWN && saidTo(part, kinds)) c = VoiceCommand.message("someone", part); // "tell priya hi": the contacts know the name (Conversation)
             // "amma ki call chesi ravi ki hi ani pampu": "chesi" ("having done") carries the first job's verb "cheyi".
             if (c.type == VoiceCommand.Type.UNKNOWN && i + 1 < raw.size() && Pattern.matches("chesi|chesaka|chesi tarvata", raw.get(i + 1).trim())) {
                 VoiceCommand done = read(part + " cheyi");

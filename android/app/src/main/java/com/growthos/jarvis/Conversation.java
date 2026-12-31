@@ -235,7 +235,8 @@ final class Conversation {
             if (jobs.size() >= 2 && !searchInApp) {
                 List<VoiceCommand> steps = new java.util.ArrayList<>();
                 for (String j : jobs) {
-                    VoiceCommand v = toContact(j, VoiceCommand.parse(j)); // "open whatsapp and tell priya hi"
+                    VoiceCommand v = VoiceCommand.parse(j);
+                    if (v.type == VoiceCommand.Type.UNKNOWN && MultiTask.saidTo(j, steps)) v = toContact(j, v); // "open whatsapp and tell priya hi"
                     if (v.type == VoiceCommand.Type.UNKNOWN) v.askBrain = true;
                     steps.add(v);
                 }

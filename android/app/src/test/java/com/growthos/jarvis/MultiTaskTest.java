@@ -54,9 +54,14 @@ public class MultiTaskTest {
     @Test public void aMessageWithoutSaying() {
         assertEquals(Arrays.asList("open whatsapp", "tell priya hi"), MultiTask.parts("open whatsapp and tell priya hi"));
         assertEquals(Arrays.asList("open whatsapp", "send priya good morning"), MultiTask.parts("open whatsapp and send priya good morning"));
+        assertEquals(Arrays.asList("open whatsapp", "ask priya where she is"), MultiTask.parts("open whatsapp ask priya where she is"));
         assertEquals(Arrays.asList("call amma", "tell priya hi"), MultiTask.parts("call amma and tell priya hi"));
         assertEquals(Arrays.asList("tell priya hi", "turn on the torch"), MultiTask.parts("tell priya hi and turn on the torch"));
         assertEquals(Arrays.asList("open whatsapp", "find sandeep and tell him hi"), MultiTask.parts("open whatsapp and find sandeep and tell him hi"));
         whole("tell priya hi and how are you");
+        assertEquals(Arrays.asList("turn on the torch", "tell amma the food is ready"), MultiTask.parts("turn on the torch and tell amma the food is ready"));
+        // Something to send, a payment, another app: no words for a WhatsApp message.
+        for (String t : new String[]{"take a photo and send priya", "open phonepe and send ravi 200", "open paytm and send priya money", "open gmail and send priya a mail", "open telegram and tell priya hi",
+                "open instagram and send priya hi", "search for hotels and send priya the list", "check the weather and tell priya", "open amazon and tell price"}) whole(t);
     }
 }

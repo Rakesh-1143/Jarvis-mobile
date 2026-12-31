@@ -55,7 +55,8 @@ public class PatternsForAndroidTest {
 
     private void read(Path home) throws IOException {
         List<Path> classes;
-        try (Stream<Path> all = Files.walk(home)) { classes = all.filter(p -> p.toString().contains("com/growthos/jarvis/") && p.toString().endsWith(".class")).collect(Collectors.toList()); }
+        VoiceCommand.parse("what is the time"); // sets the classes up in the app's own order: Words13 can't come before Reword13
+        try (Stream<Path> all = Files.walk(home)) { classes = all.filter(p -> p.toString().contains("com/growthos/jarvis/") && p.toString().endsWith(".class")).sorted().collect(Collectors.toList()); }
         for (Path p : classes) {
             String name = p.toString().replaceFirst(".*(?=com/growthos/jarvis/)", "").replace(".class", "").replace('/', '.');
             if (name.replaceFirst("\\$.*", "").endsWith("Test")) continue;
