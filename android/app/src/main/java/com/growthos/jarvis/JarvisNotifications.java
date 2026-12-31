@@ -54,13 +54,28 @@ public final class JarvisNotifications extends NotificationListenerService {
     /** True when a reconnect may be asked for now (none in the last {@link #REBIND_GAP_MS}, or the clock went back). */
     static boolean rebindDue(long last, long now) { return now - last >= REBIND_GAP_MS || now < last; }
 
-    /** Asks Android to reconnect, at most once per {@link #REBIND_GAP_MS}; true when one was asked for (now or just before). */
+    /**
+     * Asks Android to reconnect, at most once per {@link #REBIND_GAP_MS}; true when one was asked for (now or just before).
+     * requestRebind only undoes a requestUnbind. When the app stopped twice before the listener was connected again, Android gives up
+     * on it, and looks again only when something about the app changes. {@link #otherOn} is such a change: about a second later the
+     * listener is connected.
+     */
     private static synchronized boolean rebind(Context c) {
         long now = android.os.SystemClock.elapsedRealtime();
         if (!rebindDue(lastRebindAt, now)) return true; // asked a moment ago: still on its way
         lastRebindAt = now;
-        try { requestRebind(new ComponentName(c, JarvisNotifications.class)); return true; }
-        catch (Exception e) { ErrorLog.ignored("JarvisNotifications.rebind", e); return false; }
+        try {
+            ComponentName me = new ComponentName(c, JarvisNotifications.class);
+            requestRebind(me);
+            PackageManager pm = c.getPackageManager();
+            pm.setComponentEnabledSetting(me, otherOn(pm.getComponentEnabledSetting(me)), PackageManager.DONT_KILL_APP);
+            return true;
+        } catch (Exception e) { ErrorLog.ignored("JarvisNotifications.rebind", e); return false; }
+    }
+
+    /** Android's two ways to say that a part of an app is on: "on", and "as installed", which is on here too. Never off: that could cost the owner's notification access. */
+    static int otherOn(int state) {
+        return state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED ? PackageManager.COMPONENT_ENABLED_STATE_DEFAULT : PackageManager.COMPONENT_ENABLED_STATE_ENABLED;
     }
 
     /**

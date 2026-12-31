@@ -2,10 +2,12 @@ package com.growthos.jarvis;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
+import android.content.pm.PackageManager;
 import android.speech.SpeechRecognizer;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
@@ -116,6 +118,20 @@ public class RoundFiveFixesTest {
         String notes = source("java/com/growthos/jarvis/JarvisNotifications.java");
         assertTrue(notes.contains("requestRebind("));
         assertTrue(source("java/com/growthos/jarvis/Readiness.java").contains("announcing calls"));
+    }
+
+    /** Android gave up on the listener: the reconnect has to change something about it without ever switching it off. */
+    @Test public void aDroppedNotificationListenerIsWokenWithoutSwitchingItOff() throws Exception {
+        int state = PackageManager.COMPONENT_ENABLED_STATE_DEFAULT;
+        for (int i = 0; i < 4; i++) {
+            int next = JarvisNotifications.otherOn(state);
+            assertNotEquals("no change, so Android would not look again", state, next);
+            assertTrue(next == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT || next == PackageManager.COMPONENT_ENABLED_STATE_ENABLED);
+            state = next;
+        }
+        String manifest = source("AndroidManifest.xml"), entry = manifest.substring(manifest.indexOf("android:name=\".JarvisNotifications\""));
+        assertFalse("\"as installed\" must mean on", entry.substring(0, entry.indexOf('>')).contains("android:enabled"));
+        assertTrue(source("java/com/growthos/jarvis/KeepAlive.java").contains("JarvisNotifications.ensureConnected(c)"));
     }
 
     // ---------- 3. listening errors ----------

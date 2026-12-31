@@ -371,8 +371,15 @@ public class OnlineAnswersOnPhoneTest {
         control(false);
         noKey(); goodWeb();
         for (String c : IN_APPS) hear("control off", c, 12, "jarvis control");
-        // Reading notifications needs notification access, not Jarvis control. The test script gives that access.
-        hear("control off", "read my last whatsapp message", 12, JarvisNotifications.connected() ? "no new notifications" : "notification reading");
+        // Reading notifications needs notification access, not Jarvis control. The test script gives that access, and then makes Android give up
+        // on the connection (lose_notifications). Jarvis must get it back when it is asked, as it says.
+        boolean access = JarvisNotifications.isOn(ctx);
+        if (access && !JarvisNotifications.connected()) {
+            hear("notifications dropped", "read my last whatsapp message", 12, "reconnecting to your notifications");
+            long end = SystemClock.elapsedRealtime() + 20000;
+            while (!JarvisNotifications.connected() && SystemClock.elapsedRealtime() < end) SystemClock.sleep(250);
+        }
+        hear("control off", "read my last whatsapp message", 12, access ? "no new notifications" : "notification reading");
         done();
     }
 

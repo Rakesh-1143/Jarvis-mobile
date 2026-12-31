@@ -41,6 +41,7 @@ public final class KeepAlive extends BroadcastReceiver {
         long now = System.currentTimeMillis();
         p.edit().putLong(KEY_LAST_CHECK, now).apply();
         if (!WakeWordService.isEnabled(c)) { cancel(c); return; }
+        JarvisNotifications.ensureConnected(c); // Android dropped the notification listener: messages and calls are read out again by themselves
         if (WakeWordService.running) {
             p.edit().putInt(KEY_FAILS, 0).apply(); // ran fine for a whole check: forget earlier failures
             hideResume(c);
