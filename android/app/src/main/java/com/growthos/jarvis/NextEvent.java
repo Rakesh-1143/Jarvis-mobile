@@ -69,6 +69,7 @@ final class NextEvent {
     /** One calendar event: title, start, end (0 when unknown) and whether it lasts all day (all-day times are midnight UTC). */
     static final class Ev {
         final String title; final long begin, end; final boolean allDay;
+        long id = -1; // its number on the phone's calendar
         Ev(String title, long begin, boolean allDay) { this(title, begin, 0, allDay); }
         Ev(String title, long begin, long end, boolean allDay) { this.title = title == null ? "" : title.trim(); this.begin = begin; this.end = end; this.allDay = allDay; }
     }
@@ -115,7 +116,7 @@ final class NextEvent {
     }
 
     /** The word in the title; "doctor" also matches "Dr" ("Dr Rao checkup"). */
-    private static boolean has(String title, String w) {
+    static boolean has(String title, String w) {
         if (title.contains(w)) return true;
         return (w.equals("doctor") || w.equals("doctors")) && DR.matcher(title).find();
     }
@@ -162,11 +163,13 @@ final class NextEvent {
     static List<Ev> read(Context c, long from, long to) {
         List<Ev> out = new ArrayList<>();
         String[] cols = {CalendarContract.Instances.TITLE, CalendarContract.Instances.BEGIN, CalendarContract.Instances.ALL_DAY,
-                CalendarContract.Instances.END, CalendarContract.Instances.STATUS, CalendarContract.Instances.SELF_ATTENDEE_STATUS};
+                CalendarContract.Instances.END, CalendarContract.Instances.STATUS, CalendarContract.Instances.SELF_ATTENDEE_STATUS, CalendarContract.Instances.EVENT_ID};
         try (Cursor cur = CalendarContract.Instances.query(c.getContentResolver(), cols, from, to)) {
             while (cur != null && cur.moveToNext()) {
                 if (skipped(cur.isNull(4) ? -1 : cur.getInt(4), cur.isNull(5) ? -1 : cur.getInt(5))) continue;
-                out.add(new Ev(cur.getString(0), cur.getLong(1), cur.isNull(3) ? 0 : cur.getLong(3), cur.getInt(2) == 1));
+                Ev e = new Ev(cur.getString(0), cur.getLong(1), cur.isNull(3) ? 0 : cur.getLong(3), cur.getInt(2) == 1);
+                e.id = cur.isNull(6) ? -1 : cur.getLong(6);
+                out.add(e);
             }
         } catch (Exception ex) { ErrorLog.ignored("NextEvent.read", ex); }
         return out;

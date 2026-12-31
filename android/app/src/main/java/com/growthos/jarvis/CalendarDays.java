@@ -56,6 +56,26 @@ final class CalendarDays {
      */
     static VoiceCommand parse(String t, LocalDate today) {
         if (t.length() > 90 || !NEEDED.matcher(t).find()) return null;
+        When w = when(t, today);
+        if (w == null) return null;
+        LocalDate from = w.from;
+        if (from == null) { if (w.at.isEmpty() || !FREE.matcher(t).find() && !t.matches("^(?:do i have|have i got|is there|are there|any|what)\\b.*")) return null; from = today; } // "am I free at 5"
+        String rest = w.rest.contains("@") ? w.rest : w.rest + " @";
+        boolean asked = false;
+        for (Pattern p : ASK) if (p.matcher(rest).matches()) { asked = true; break; }
+        if (!asked) return null;
+        if (w.kind.isEmpty() && w.at.isEmpty() && !from.isAfter(today.plusDays(1))) return new VoiceCommand(VoiceCommand.Type.CALENDAR, from.equals(today) ? "today" : "tomorrow");
+        return new VoiceCommand(VoiceCommand.Type.CALENDAR, "days", from + "|" + w.days + "|" + w.kind + "|" + w.at);
+    }
+
+    /** The day (null when none is said), how many days, "next week" for a longer time, "17:00" or "", and the other words with "@" where the day was. */
+    static final class When {
+        final LocalDate from; final int days; final String kind, at, rest;
+        When(LocalDate from, int days, String kind, String at, String rest) { this.from = from; this.days = days; this.kind = kind; this.at = at; this.rest = rest; }
+    }
+
+    /** When something is, in "the dentist on friday at 5". Null for an hour that is none. */
+    static When when(String t, LocalDate today) {
         String kind = "";
         LocalDate from = null;
         int days = 1, start = -1, end = -1;
@@ -87,14 +107,7 @@ final class CalendarDays {
             at = String.format(Locale.ROOT, "%02d:%02d", h, mi);
             rest = rest.substring(0, m.start()) + " " + rest.substring(m.end());
         }
-        if (from == null) { if (at.isEmpty() || !FREE.matcher(t).find() && !t.matches("^(?:do i have|have i got|is there|are there|any|what)\\b.*")) return null; from = today; } // "am I free at 5"
-        rest = VoicePatterns.oneSpace(rest).trim();
-        if (!rest.contains("@")) rest += " @";
-        boolean asked = false;
-        for (Pattern p : ASK) if (p.matcher(rest).matches()) { asked = true; break; }
-        if (!asked) return null;
-        if (kind.isEmpty() && at.isEmpty() && !from.isAfter(today.plusDays(1))) return new VoiceCommand(VoiceCommand.Type.CALENDAR, from.equals(today) ? "today" : "tomorrow");
-        return new VoiceCommand(VoiceCommand.Type.CALENDAR, "days", from + "|" + days + "|" + kind + "|" + at);
+        return new When(from, days, kind, at, VoicePatterns.oneSpace(rest).trim());
     }
     /** One of these is in every such question. */
     private static final Pattern NEEDED = Pattern.compile(THINGS + "|\\bfree\\b|\\bbusy\\b|khaa?li|kaali|available|\\bdo i have\\b|have i got|am i doing|is planned|is scheduled");

@@ -228,7 +228,7 @@ final class Reword12 {
         if (worded != null) return worded;
         VoiceCommand seek = Seek.parse(t); // "skip 30 seconds", "video 2 minute se chalao", "how much of this video is left"
         if (seek != null) return seek;
-        if ((seek = Plans.before(t)) != null || (seek = StopWay.parse(t)) != null || c.type != VoiceCommand.Type.ALARM_CONTROL && (seek = AlarmChange.parse(t)) != null || (seek = TimeApart.parse(t, c.type)) != null) return seek; // "remind me 10 minutes before my meeting", "stop navigation", "change my alarm to 7", "how far behind is london"
+        if ((seek = Plans.before(t)) != null || (seek = StopWay.parse(t)) != null || c.type != VoiceCommand.Type.ALARM_CONTROL && (seek = AlarmChange.parse(t)) != null || (seek = TimeApart.parse(t, c.type)) != null || (seek = EventPage.parse(t, today)) != null || (seek = ContactPage.parse(t)) != null) return seek; // "remind me 10 minutes before my meeting", "stop navigation", "change my alarm to 7", "how far behind is london", "cancel my meeting on friday", "edit ravi's contact"
         if ((seek = WeatherWords.parse(t, c, today)) != null && (c.type == VoiceCommand.Type.UNKNOWN || c.type == VoiceCommand.Type.INFO || seek.type != c.type || WeatherAsk.place(c.target) == null && !c.target.isEmpty())) return seek; // "will it rain on sunday", "weather this evening"
         VoiceCommand day = CalendarDays.parse(t, today); // "any meetings on friday", "am i free tomorrow at 5"
         if (day != null) return day;
@@ -239,6 +239,7 @@ final class Reword12 {
         VoiceCommand v = them.matches() ? known("message him " + them.group(1)) : first(t, SURE, SURE_P);
         if (v != null) return v;
         String sure = Reword14.sure(t);
+        if (sure == null) sure = Reword15.sure(t);
         if (sure != null && (v = known(sure)) != null) return v;
         String early = Reword13.before(t); // "5 ki meeting undi 10 minutes mundu gurthu chey"
         VoiceCommand sooner = early == null ? null : known(early);
@@ -260,7 +261,7 @@ final class Reword12 {
         if ((said = AskUnclear.everyWeek(t)) != null && (v = known(said)) != null) return v;
         if ((said = alarm(t)) != null && (v = known(said)) != null) return v;
         if ((said = reminder(t)) != null && (v = known(said)) != null) return v;
-        if ((v = first(t, SAID, SAID_P)) != null || (said = Reword13.said(t)) != null && (v = known(said)) != null || (said = Reword14.said(t)) != null && (v = known(said)) != null) return v;
+        if ((v = first(t, SAID, SAID_P)) != null || (said = Reword13.said(t)) != null && (v = known(said)) != null || (said = Reword14.said(t)) != null && (v = known(said)) != null || (said = Reword15.said(t)) != null && (v = known(said)) != null) return v;
         // Heard a little wrong, or a quarter past: put right, then read again from the start.
         for (String s : new String[]{EndWords.withoutObject(t), Reword14.dayFirst(t, today), Reword13.monthEnd(t, today), Reword13.tellTo(t), Reword13.nameKi(t), Reword13.quarters(t), Reword13.numbers(t), GROUP_IN.matcher(t).find() ? GROUP_IN.matcher(t).replaceAll("$1 ko ") : null, NO_AT.matcher(t).find() ? NO_AT.matcher(t).replaceAll("$1 at $2") : null, Reword13.heard(t), Reword13.verbFirst(t), Reword13.spokenTo(t)}) {
             if (s == null || s.equals(t)) continue;
