@@ -26,7 +26,7 @@ final class FollowUps {
 
     /** The words before the new value: "make it", "change it to", "no, 7", "actually 7:30", "I meant 8". */
     private static final Pattern LEAD = Pattern.compile("^(?:(?:no|nahi|nahin|kaadu|vaddu|sorry|wait|oh|actually|oops)\\s+)*"
-            + "(?:(?:make|change|set|move|put|shift|update|switch)\\s+(?:it|that|this|the (?:alarm|reminder|time|volume|brightness))\\s+(?:to\\s+|for\\s+|at\\s+)?"
+            + "(?:(?:make|change|set|move|put|shift|update|switch|postpone|push|delay|reschedule|prepone|bring)\\s+(?:it|that|this|the (?:alarm|reminder|time|volume|brightness))\\s+(?:to\\s+|for\\s+|at\\s+)?"
             + "|(?:i\\s+)?(?:meant|mean|said)\\s+(?:at\\s+|for\\s+)?|instead\\s+(?:at\\s+|for\\s+)?|(?:at\\s+|for\\s+)(?=\\d))"
             + "(.+?)(?:\\s+instead)?$");
     /** Hindi / Telugu: "7 baje kar do", "7 kar do", "7 ki marchu", "7 ki pettu". */

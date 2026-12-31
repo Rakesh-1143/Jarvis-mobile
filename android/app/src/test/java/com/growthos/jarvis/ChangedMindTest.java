@@ -56,6 +56,9 @@ public class ChangedMindTest {
     @Test public void takenBack() {
         for (String s : new String[]{"send hi to rahul no don't", "message rahul hi wait don't send it", "message rahul hi don't send", "call rahul leave it", "call rahul cancel", "message rahul cancel", "rahul ki call chey vaddu le", "rahul ko call karo rehne do"}) assertEquals(s, ChangedMind.NOTHING, fix(s));
         assertEquals(VoiceCommand.Type.CANCEL, VoiceCommand.parse(ChangedMind.NOTHING).type);
+        for (String s : new String[]{"message rahul meeting cancel", "message rahul class cancel", "message rahul please forget it"}) assertEquals("for Rahul: " + s, s, ChangedMind.fix(s, n -> n.equals("rahul")));
+        assertEquals(ChangedMind.NOTHING, ChangedMind.fix("message ravi kumar cancel", n -> n.equals("ravi kumar")));
+        assertEquals(ChangedMind.NOTHING, ChangedMind.fix("message my wife cancel", n -> false));
         same("tell rahul don't send it");
         same("tell rahul cancel it");
         assertEquals("message rahul cancel", fix("message rahul saying cancel"));

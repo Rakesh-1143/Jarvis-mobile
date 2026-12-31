@@ -77,6 +77,14 @@ public class ReminderMoveTest {
         assertEquals("a", ReminderMove.find(rs, "*", now).get(0).optString("id"));
     }
 
+    /** The reminder or the alarm that was just set: "it" has no words to find it by. */
+    @Test public void itByAnHour() {
+        for (Object[] s : new Object[][]{{"postpone it by 1 hour", 60}, {"push it back 30 minutes", 30}, {"delay it by half an hour", 30}, {"extend it by 10 minutes", 10}, {"make it 1 hour later", 60}, {"make it 10 minutes earlier", -10},
+                {"prepone it by 15 minutes", -15}, {"no move it 1 day later", 1440}, {"1 ghanta baad kar do", 60}, {"isko 1 ghanta aage karo", 60}, {"oka ganta tarvata ki marchu", 60}, {"oka ganta mundu pettu", -60}})
+            assertEquals((String) s[0], (int) (Integer) s[1], ReminderMove.minutes((String) s[0]));
+        for (String t : new String[]{"make it 10 minutes", "make it 7", "postpone it", "postpone it to 6", "move it to friday", "in 10 minutes call ravi", "postpone my alarm by 30 minutes"}) assertEquals(t, 0, ReminderMove.minutes(t));
+    }
+
     @Test public void byAnHour() throws Exception {
         assertEquals("INFO|moto14:remmove|call priya|||by:60", payload("postpone my call priya reminder by 1 hour"));
         assertEquals("INFO|moto14:remmove|call priya|||by:-30", payload("bring my call priya reminder forward by 30 minutes"));

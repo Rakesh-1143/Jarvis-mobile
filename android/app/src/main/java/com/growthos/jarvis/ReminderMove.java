@@ -73,7 +73,7 @@ final class ReminderMove {
     private static final String LENGTH = "(" + LaterDay.COUNT.substring(1, LaterDay.COUNT.length() - 1) + "|half\\s+an?|aadha|aadhe|ara)\\s+(minutes?|mins?|minat|nimishalu|nimishala|hours?|hrs?|ghanta|ghante|ganta|gantalu|gantala|days?|din|rojulu|rojula)";
     /** "postpone my call priya reminder by 1 hour", "bring my gym reminder forward by 30 minutes", "gym reminder 1 ghanta aage karo". */
     private static final Pattern BY = Pattern.compile("^(move|change|shift|push|reschedule|postpone|update|delay|prepone|advance|bring)\\s+(?:my\\s+|the\\s+)?(?:reminder\\s+(?:to|about|for)\\s+(.{2,40}?)|(?!reminder\\b)(.{2,40}?)\\s+reminder|reminder)(?:\\s+(back|forward|ahead|earlier|later|up))?(?:\\s+(?:by|for))?\\s+" + LENGTH + "(?:\\s+(earlier|later|before|after|ahead|back|forward))?$"),
-            BY_IN = Pattern.compile("^(?:mera |meri |mere |naa |na |my )?(.{2,40}?)\\s+(?:wala\\s+|wali\\s+|ka\\s+|ki\\s+)?reminder\\s+(?:ko\\s+|ni\\s+)?" + LENGTH + "\\s+(aage|peeche|piche|pehle|baad|late|early|venakki|mundu|munduku|tarvata|taruvata)\\s+(?:karo|kar\\s*do|kar\\s*dena|badhao|badha\\s*do|jarupu|jarapu|marchu|pettu|chey|cheyyi)$");
+            BY_IN = Pattern.compile("^(?:mera |meri |mere |naa |na |my )?(.{2,40}?)\\s+(?:wala\\s+|wali\\s+|ka\\s+|ki\\s+)?reminder\\s+(?:ko\\s+|ni\\s+)?" + LENGTH + "\\s+(aage|peeche|piche|pehle|baad|late|early|venakki|mundu|munduku|tarvata|taruvata)(?:\\s+(?:ki|ku))?\\s+(?:karo|kar\\s*do|kar\\s*dena|badhao|badha\\s*do|jarupu|jarapu|marchu|pettu|chey|cheyyi)$");
 
     private static String[] by(String t) {
         Matcher m = BY.matcher(t);
@@ -86,6 +86,20 @@ final class ReminderMove {
         String way = en ? m.group(1) + " " + m.group(4) + " " + m.group(7) : m.group(4);
         boolean sooner = en ? way.matches("(?:prepone|advance|bring) .*|.* (?:earlier|before|ahead).*") || way.matches(".* forward.*") && way.startsWith("bring") : way.matches("pehle|early|mundu|munduku");
         return new String[]{"INFO", "moto14:remmove", words.trim() + "|||by:" + (sooner ? -minutes : minutes)};
+    }
+
+    private static final Pattern IT = Pattern.compile("^(?:(?:no|sorry|wait|oh|actually|ok|okay|please)\\s+)*(postpone|push|delay|move|shift|extend|reschedule|prepone|advance|bring|make|set|put)\\s+(?:it|that|this|the\\s+(?:reminder|alarm|one))\\s+(.+)$"),
+            IT_IN = Pattern.compile("^(?:(?:isko|ise|usko|ye|yeh|idi|adi|dinni|deenni|daanni|danni)\\s+)?(.+)$");
+
+    /** "postpone it by 1 hour", "make it 10 minutes earlier", "1 ghanta baad kar do": how many minutes later it rings (sooner: below 0); 0 for anything else. */
+    static int minutes(String t) {
+        Matcher m = IT.matcher(t);
+        boolean en = m.matches();
+        if (en && m.group(1).matches("make|set|put") && !m.group(2).matches(".*\\s(?:later|earlier|after|before)")) return 0; // "make it 10 minutes" is a new time
+        if (!en && !(m = IT_IN.matcher(t)).matches()) return 0;
+        String verb = !en ? "" : m.group(1).matches("make|set|put") ? "move" : m.group(1).equals("extend") ? "postpone" : m.group(1);
+        String[] by = by(en ? verb + " my reminder " + m.group(2) : "last reminder " + m.group(1));
+        return by == null ? 0 : Integer.parseInt(by[2].substring(by[2].lastIndexOf(':') + 1));
     }
 
     private static String[] read(String t) {

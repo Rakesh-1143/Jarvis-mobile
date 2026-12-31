@@ -36,8 +36,11 @@ final class ChangedMind {
             + "|(?:call|phone)\\s+[a-z]+(?:\\s[a-z]+)?\\s+(?:don'?t(?:\\s+call)?|cancel(?: it)?|stop|leave it|never mind|forget it))$");
     private static final Pattern BACK_WISH = Pattern.compile("^(?:message|msg|text|whatsapp|send)\\s+(.+?)\\s+(?:don'?t|do not)\\s+send(?:\\s+(?:it|that))?$");
 
-    /** "message rahul cancel", "rahul ki call chey vaddu le": nothing is done. "tell rahul cancel it" and "message rahul saying cancel" are for Rahul. */
-    private static final Pattern BACK_AT_ONCE = Pattern.compile("^(?:message|msg|text|whatsapp|send (?:a )?(?:message|msg|text) to)\\s+[a-z]+(?:\\s(?!saying\\b|that\\b|to\\b|ki\\b|ani\\b)[a-z]+)?\\s+(?:cancel(?: it| that)?|never mind|forget it|rehne do|vaddu(?: le)?|vaddule)$"
+    /**
+     * "message rahul cancel", "rahul ki call chey vaddu le": nothing is done. "tell rahul cancel it" and "message rahul saying cancel" are for Rahul,
+     * and so is "message rahul meeting cancel": two words before "cancel" are a name only when they are in the contacts.
+     */
+    private static final Pattern BACK_AT_ONCE = Pattern.compile("^(?:message|msg|text|whatsapp|send (?:a )?(?:message|msg|text) to)\\s+([a-z]+(?:\\s[a-z]+)?)\\s+(?:cancel(?: it| that)?|never mind|forget it|rehne do|vaddu(?: le)?|vaddule)$"
             + "|^[a-z]+(?:\\s[a-z]+)?\\s?(?:ko|ki|ku)\\s+(?:call|phone|message|msg)\\s+(?:karo|kar do|karna|lagao|chey|cheyyi|cheyi|bhejo|pampu|pettu)\\s+(?:vaddu(?: le)?|vaddule|oddu|nako|rehne do|mat karo|nahi|cancel(?: karo| chey)?|aagu|ruko)$");
     /** "message rahul no priya hi": the second name, when the words after it start like a message. "Tell rahul no priya is late" stays for Rahul. */
     private static final Pattern NO_NAME = Pattern.compile("^(message|msg|text|whatsapp|tell)\\s+((?:my\\s+)?[a-z]+(?:\\s[a-z]+)??)\\s+(?:(?:no|nahi|kaadu|sorry|wait)\\s+)+(?:to\\s+)?([a-z]+)\\s+((?:i|i'm|im|i'll|we|we're|please|pls|(?:can|could|will|are|did|do|have) (?:you|we)|what|where|when|why|how|come|call|send|bring|let's|lets|let|don't|ok|okay|you|your|good|happy|hi|hello|hey|thanks|thank|meet|wait|get|buy|take|give|tell|merry)\\b.*)$");
@@ -50,7 +53,7 @@ final class ChangedMind {
         if (text == null || text.length() > 200) return text;
         String t = Reword12.plain(text);
         Matcher m;
-        if (BACK.matcher(t).matches() || BACK_AT_ONCE.matcher(t).matches()) return NOTHING;
+        if (BACK.matcher(t).matches() || (m = BACK_AT_ONCE.matcher(t)).matches() && (m.group(1) == null || m.group(1).indexOf(' ') < 0 || m.group(1).startsWith("my ") || contact.test(m.group(1)))) return NOTHING;
         if ((m = BACK_WISH.matcher(t)).matches()) for (String w = m.group(1).replaceFirst("\\s+to\\s+[a-z]+(?:\\s[a-z]+)?$", ""); ; w = w.substring(w.indexOf(' ') + 1)) {
             if (EndsInTime.wish(w)) return NOTHING;
             if (w.indexOf(' ') < 0) break;

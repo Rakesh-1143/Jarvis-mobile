@@ -21,7 +21,7 @@ final class ThenThat {
     private static final Pattern REMOVE = Pattern.compile("^(?:(?:no|actually|wait)\\s+)?(?:remove|delete|cancel|erase|scrap|discard)\\s+" + IT + "$|^(?:" + HI_IT + "\\s+)?(?:hata\\s*do|hatao|mita\\s*do|(?:delete|cancel|remove)\\s+" + KARO + ")$"
             + "|^(?:" + TE_IT + "\\s+)?(?:t[ei]+se+y+[ei]*|(?:delete|cancel|remove)\\s+" + CHEY + ")$");
     private static final Pattern READ = Pattern.compile("^(?:read|show|tell\\s+me)\\s+" + IT + "(?:\\s+(?:out|back|again|to\\s+me|aloud|once\\s+more))*$|^read\\s+(?:out|back|again|aloud)$|^(?:" + HI_IT + "\\s+)?(?:phir\\s+se\\s+)?(?:padho|padh\\s+do|padh\\s*ke\\s+sunao)$|^(?:" + TE_IT + "\\s+)?(?:malli\\s+)?(?:chaduvu|chadvu|chadivi\\s+cheppu)$");
-    private static final String NOW_MAKE = "(?:(?:make|change|move|shift|set|push|put)\\s+(?:it|that|this|the\\s+(?:reminder|alarm))\\s+(?:to\\s+|for\\s+|on\\s+|at\\s+)?)";
+    private static final String NOW_MAKE = "(?:(?:make|change|move|shift|set|push|put|postpone|delay|reschedule|prepone|bring)\\s+(?:it|that|this|the\\s+(?:reminder|alarm))\\s+(?:to\\s+|for\\s+|on\\s+|at\\s+)?)";
 
     /** The commands these words mean after {@code last}, or null. heard = the sentence that did it; now = how the words read alone. */
     static List<VoiceCommand> next(VoiceCommand last, String heard, String text, VoiceCommand now, String spoken) { return next(last, heard, text, now, spoken, LocalDate.now()); }
@@ -43,7 +43,7 @@ final class ThenThat {
         boolean alone = now.type == VoiceCommand.Type.UNKNOWN || now.type == VoiceCommand.Type.CANCEL;
         switch (last.type) {
             case LIST_ADD: case LIST_READ: case LIST_REMOVE: return list(last, t, now, alone, spoken);
-            case ALARM: return alone ? alarm(last, t) : null;
+            case ALARM: return alone || ReminderMove.minutes(t) != 0 ? alarm(last, t) : null; // "ek ghanta aage kar do" is no song now
             case NEXT_ALARM: { Matcher m = Pattern.compile("(\\d{1,2}):(\\d{2}) (AM|PM)").matcher(spoken); return m.find() ? alarm(new VoiceCommand(VoiceCommand.Type.ALARM, String.format(java.util.Locale.ENGLISH, "%02d:%s", Integer.parseInt(m.group(1)) % 12 + (m.group(3).equals("PM") ? 12 : 0), m.group(2))), t) : null; }
             case REMINDER: case REMINDER_PLAN: return reminder(last, t, now, alone, today);
             case REMINDER_LIST: case REMINDER_DELETE: { // "delete the second one", then "the first one too"
@@ -68,6 +68,7 @@ final class ThenThat {
             case NOTE: case READ_NOTES: return note(last, t, now, alone);
             case SPELL: return word(last.target, t, true);
             case INFO: if (last.target.equals(TimeApart.JOB)) { VoiceCommand v = TimeApart.next(last.message, t, city(t)); return v == null ? null : one(v); }
+                if (last.target.equals("moto14:remmove") && last.message != null && ReminderMove.minutes(t) != 0) return one(new VoiceCommand(VoiceCommand.Type.INFO, last.target, last.message.split("\\|", 2)[0] + "|||by:" + ReminderMove.minutes(t))); // moved, and once more
                 if (last.target.equals("moto14:sky")) return alone || now.type == VoiceCommand.Type.INFO ? sky(last, heard, t, today) : null;
                 return last.target.startsWith("handy:every:") ? STOP.matcher(t).matches() || REMOVE.matcher(t).matches() ? said("stop reminding me to " + last.message, VoiceCommand.Type.REMINDER_DELETE) : null : last.target.equals("timer_left") ? STOP.matcher(t).matches() || REMOVE.matcher(t).matches() ? one(new VoiceCommand(VoiceCommand.Type.ALARM_CONTROL, "timer")) : null : last.target.equals("moto14:free") && last.message.startsWith("meaning|") ? word(last.message.substring(8), t, false) : null;
             case QUIET_FOR: case DND: return alone ? quiet(last, t) : null;
@@ -257,6 +258,11 @@ final class ThenThat {
         Matcher m = ANOTHER.matcher(t);
         if (m.matches()) { String at = FollowUps.clock(first(m), last.target); return at == null || at.equals(last.target) ? null : one(new VoiceCommand(VoiceCommand.Type.ALARM, at, last.message)); }
         VoiceCommand off = new VoiceCommand(VoiceCommand.Type.ALARM_CONTROL, "cancel:" + last.target);
+        int by = ReminderMove.minutes(t); // "postpone it by 30 minutes"
+        if (by % 1440 != 0) {
+            int at = Math.floorMod(Integer.parseInt(last.target.substring(0, 2)) * 60 + Integer.parseInt(last.target.substring(3)) + by, 1440);
+            return new ArrayList<>(Arrays.asList(off, new VoiceCommand(VoiceCommand.Type.ALARM, String.format(java.util.Locale.ROOT, "%02d:%02d", at / 60, at % 60), last.message)));
+        }
         String value = FollowUps.value(t); // "make it 7" after "your next alarm is at 6:00 AM" too
         if ((m = NOT_THIS.matcher(t)).matches() || value != null) { String at = FollowUps.clock(m.matches() ? first(m) : value, last.target); return at == null || at.equals(last.target) ? null : new ArrayList<>(Arrays.asList(off, new VoiceCommand(VoiceCommand.Type.ALARM, at, last.message))); }
         String often = DAILY.matcher(t).matches() ? "every day" : WEEKDAYS.matcher(t).matches() ? "on weekdays" : (m = EVERY_WEEK.matcher(t)).matches() ? "every " + m.group(1) : null;
@@ -275,10 +281,16 @@ final class ThenThat {
     private static final Pattern NEW_WORDS = Pattern.compile("^(?:no\\s+)?(?:change|set|make)\\s+(?:it|that|the\\s+(?:text|words|note|reminder))\\s+to\\s+(?!\\d)(.+)$|^it\\s+should\\s+(?:be|say)\\s+(?!\\d)(.+)$");
 
     private static List<VoiceCommand> reminder(VoiceCommand last, String t, VoiceCommand now, boolean alone, LocalDate today) {
-        if (last.message == null || last.message.isEmpty() || !alone && now.type != VoiceCommand.Type.TAP && now.type != VoiceCommand.Type.READ_SCREEN) return null;
+        int by = ReminderMove.minutes(t);
+        if (last.message == null || last.message.isEmpty() || !alone && by == 0 && now.type != VoiceCommand.Type.TAP && now.type != VoiceCommand.Type.READ_SCREEN) return null;
         VoiceCommand gone = new VoiceCommand(VoiceCommand.Type.REMINDER_DELETE, last.message, NEWEST);
         if (REMOVE.matcher(t).matches() || t.equals("cancel") || t.matches("(?:cancel|delete|remove)\\s+(?:the|that)\\s+reminder")) return one(gone);
         if (READ.matcher(t).matches()) return one(new VoiceCommand(VoiceCommand.Type.REMINDER_LIST, ""));
+        if (by != 0 && last.target.matches("\\+\\d{1,6}")) { // "in 10 minutes" is a timer of the Clock app: a new one
+            int secs = Integer.parseInt(last.target.substring(1)) + by * 60;
+            return secs <= 0 ? null : new ArrayList<>(Arrays.asList(gone, new VoiceCommand(VoiceCommand.Type.REMINDER, "+" + secs, last.message)));
+        }
+        if (by != 0) return one(new VoiceCommand(VoiceCommand.Type.INFO, "moto14:remmove", last.message + "|||by:" + by)); // "postpone it by 1 hour"
         Matcher at = AT.matcher(last.target), m = IN_INSTEAD.matcher(t);
         if (m.matches()) return new ArrayList<>(Arrays.asList(gone, new VoiceCommand(VoiceCommand.Type.REMINDER, "+" + FollowUps.seconds(m.group(1)), last.message)));
         String day = null, clock = null;

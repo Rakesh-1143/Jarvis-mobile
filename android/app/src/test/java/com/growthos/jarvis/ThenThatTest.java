@@ -45,6 +45,16 @@ public class ThenThatTest {
         spoken("Boss, your shopping list has 3 items: eggs, milk and bread.", "read my shopping list", "chivaridi teesey", "LIST_REMOVE shopping|bread");
     }
 
+    @Test public void byAnHour() {
+        talk("remind me at 5 pm to go to the gym", "postpone it by 1 hour", "INFO moto14:remmove|go to the gym|||by:60", "make it 10 minutes earlier", "INFO moto14:remmove|go to the gym|||by:-10");
+        talk("remind me tomorrow at 5 pm to pay rent", "1 ghanta baad kar do", "INFO moto14:remmove|pay rent|||by:60");
+        talk("remind me tomorrow at 5 pm to pay rent", "postpone it to 6", "REMINDER_DELETE pay rent|newest + REMINDER_PLAN tomorrow 18:00|pay rent");
+        talk("remind me in 10 minutes to check the oven", "postpone it by 5 minutes", "REMINDER_DELETE check the oven|newest + REMINDER +900|check the oven");
+        talk("set an alarm for 6 am", "postpone it by 30 minutes", "ALARM_CONTROL cancel:06:00 + ALARM 06:30", "ek ghanta aage kar do", "ALARM_CONTROL cancel:06:30 + ALARM 07:30", "push it to 9", "ALARM_CONTROL cancel:07:30 + ALARM 09:00");
+        talk("set an alarm for 11 45 pm", "make it 30 minutes later", "ALARM_CONTROL cancel:23:45 + ALARM 00:15");
+        talk("turn on the torch", "postpone it by 1 hour", "-");
+    }
+
     @Test public void alarms() {
         talk("set an alarm for 6 am", "and another one at 6 30", "ALARM 06:30", "also at 7", "ALARM 07:00", "not 7 make it 7 30", "ALARM_CONTROL cancel:07:00 + ALARM 07:30",
                 "every day", "ALARM_CONTROL cancel:07:30 + ALARM 07:30|daily", "make it 8", "ALARM_CONTROL cancel:07:30 + ALARM 08:00|daily", "cancel", "ALARM_CONTROL cancel:08:00");
