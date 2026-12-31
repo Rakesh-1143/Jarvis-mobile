@@ -204,6 +204,22 @@ public class AlarmsOnPhoneTest {
         done();
     }
 
+    /** With Jarvis control on, the running timer is stopped on the Clock app's own screen. */
+    @Test public void c_aRunningTimerWithControl() {
+        shell("settings put secure enabled_accessibility_services " + ctx.getPackageName() + "/" + WhatsAppSender.class.getName());
+        shell("settings put secure accessibility_enabled 1");
+        if (!until(10000, WhatsAppSender::running)) { report("SKIP a running timer with control: Android did not start it"); return; }
+        hear("set a timer for 25 seconds");
+        SystemClock.sleep(1500);
+        String said = hear("cancel the timer");
+        report("NOTE screen: " + WhatsAppSender.describeScreen());
+        boolean rang = until(30000, () -> Ringing.alarm(ctx));
+        check("\"cancel the timer\" with Jarvis control on", said.equals("Timer stopped, Boss.") && !rang, said + "; it rang: " + rang);
+        if (rang) hear("stop");
+        shell("settings put secure enabled_accessibility_services \"\"");
+        done();
+    }
+
     @Test public void d_anAlarmThatRings() {
         LocalDateTime at = later();
         soon();
@@ -221,6 +237,26 @@ public class AlarmsOnPhoneTest {
         check("\"stop the alarm\" with another one set", said.equals("Stopped, Boss.") && until(8000, () -> !Ringing.alarm(ctx)), said + "; still ringing: " + Ringing.alarm(ctx) + "; " + notes());
         SystemClock.sleep(3000);
         check("the other alarm stays", at.equals(Extras.nextAlarmAt(ctx)), "the next alarm is " + next() + ", not " + at);
+        done();
+    }
+
+    /** Two things opened right after each other both arrive, also when Jarvis is the phone's assistant and opens them through Android's assistant window. */
+    @Test public void e_twoAtOnce() {
+        for (String role : new String[]{"", "cmd role add-role-holder android.app.role.ASSISTANT " + ctx.getPackageName()}) {
+            boolean assistant = !role.isEmpty();
+            if (assistant) shell(role);
+            if (assistant && !until(15000, () -> JarvisVoiceInteractionService.instance != null)) { report("SKIP two at once as the assistant: Android did not make Jarvis the assistant"); break; }
+            SystemClock.sleep(2000);
+            hear("cancel my next alarm");
+            until(8000, () -> next().equals("none"));
+            AppOpener.open(ctx, PhoneActions.alarm(5, assistant ? 11 : 10));
+            AppOpener.open(ctx, PhoneActions.alarm(5, assistant ? 21 : 20));
+            String first = assistant ? "05:11" : "05:10", second = assistant ? "05:21" : "05:20", how = assistant ? " as the assistant" : "";
+            boolean one = until(10000, () -> next().equals(first));
+            String said = hear("cancel my next alarm");
+            check("two alarms at once" + how, one && until(10000, () -> next().equals(second)), "the first was there: " + one + "; " + said + "; the next alarm is " + next());
+        }
+        shell("cmd role remove-role-holder android.app.role.ASSISTANT " + ctx.getPackageName());
         done();
     }
 }

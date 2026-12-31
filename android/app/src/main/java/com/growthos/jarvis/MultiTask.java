@@ -55,7 +55,9 @@ final class MultiTask {
         return NEXT_SWITCH.matcher(t).replaceAll("$1 and ");
     }
 
-    static List<String> parts(String text) {
+    static List<String> parts(String text) { return ReadOnce.together(() -> cut(text)); }
+
+    private static List<String> cut(String text) {
         if (text == null) return new ArrayList<>();
         List<String> two = Reword13.jobs(text); // "ravi ko … bolo aur priya ko … bolo"
         if (two != null) return two;

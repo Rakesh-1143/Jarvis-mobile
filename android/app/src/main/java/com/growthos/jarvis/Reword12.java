@@ -23,7 +23,7 @@ final class Reword12 {
     private Reword12() { }
 
     /** Set while a reworded sentence is read, so a rewording is never reworded again. */
-    private static final ThreadLocal<Boolean> BUSY = ThreadLocal.withInitial(() -> false);
+    private static final ThreadLocal<Boolean> BUSY = ReadOnce.mark();
     private static final Pattern TAIL = Pattern.compile("\\s+(?:please|pls|yaar|na|ra|jarvis|boss)$");
 
     private static final String CHEY = "(?:chey|cheyi|cheyyi|cheyyandi|cheyandi|chesey|cheseyi|cheyyava|cheyava|cheyyu)";
@@ -204,7 +204,7 @@ final class Reword12 {
         return WordOrder.read(t, s -> { VoiceCommand r = VoiceCommand.parse(s), b = better(s, r, today); return b != null ? b : r; });
     }
 
-    private static final ThreadLocal<Boolean> DEEP = ThreadLocal.withInitial(() -> false);
+    private static final ThreadLocal<Boolean> DEEP = ReadOnce.mark();
 
     /** The job in "exam undi repu 5 ki lepu", read like any other sentence, but only one level deep. */
     private static VoiceCommand reason(String t, LocalDate today) {

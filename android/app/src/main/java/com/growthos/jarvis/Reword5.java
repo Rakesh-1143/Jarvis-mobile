@@ -25,7 +25,7 @@ final class Reword5 {
     private Reword5() { }
 
     /** Set while a reworded sentence is read, so a rewording is never reworded again. */
-    private static final ThreadLocal<Boolean> BUSY = ThreadLocal.withInitial(() -> false);
+    private static final ThreadLocal<Boolean> BUSY = ReadOnce.mark();
 
     private static final String DO = "(?:karo|kar\\s+do|kardo|kar\\s+dena|kar\\s+dijiye|do|de\\s+do|dena)";
     private static final String TELL = "(?:padho|padh\\s+do|padh\\s+ke\\s+(?:sunao|batao|bolo)|sunao|suna\\s+do|batao|bata\\s+do|bolo|dikhao)";

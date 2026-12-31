@@ -23,7 +23,7 @@ final class Reword6 {
     private Reword6() { }
 
     /** Set while a reworded sentence is read, so a rewording is never reworded again. */
-    private static final ThreadLocal<Boolean> BUSY = ThreadLocal.withInitial(() -> false);
+    private static final ThreadLocal<Boolean> BUSY = ReadOnce.mark();
 
     private static final String DO = "(?:karo|kar\\s+do|kardo|kar\\s+dena|kar\\s+dijiye)";
     private static final String MSG = "(?:messages?|texts?|msgs?|sms|whatsapps?)";

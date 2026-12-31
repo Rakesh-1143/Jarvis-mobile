@@ -48,7 +48,7 @@ final class WordOrder {
         }
     }
 
-    private static final ThreadLocal<Boolean> BUSY = ThreadLocal.withInitial(() -> false);
+    private static final ThreadLocal<Boolean> BUSY = ReadOnce.mark();
 
     /** The command, once the words stand in the usual order; null when they do already or it helps nothing. read = how a sentence is read. */
     static VoiceCommand read(String t, Function<String, VoiceCommand> read) {

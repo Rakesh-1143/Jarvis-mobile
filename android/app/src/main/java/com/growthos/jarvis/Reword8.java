@@ -27,7 +27,7 @@ final class Reword8 {
     private Reword8() { }
 
     /** Set while a reworded sentence is read, so a rewording is never reworded again. */
-    private static final ThreadLocal<Boolean> BUSY = ThreadLocal.withInitial(() -> false);
+    private static final ThreadLocal<Boolean> BUSY = ReadOnce.mark();
 
     private static final Pattern TAIL = Pattern.compile("\\s+(?:please|pls|na|naa|yaar|jaldi|jarvis|boss|for me)$");
     private static final String KARO = "(?:\\s+(?:karo|kar do|kardo|kar dijiye|kijiye|karna|kar|kar de|karde))?";

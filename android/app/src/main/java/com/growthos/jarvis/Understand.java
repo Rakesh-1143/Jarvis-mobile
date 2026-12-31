@@ -21,7 +21,7 @@ final class Understand {
     private Understand() { }
 
     /** Set while a reworded sentence is read, so a rewording is never reworded again. */
-    private static final ThreadLocal<Boolean> BUSY = ThreadLocal.withInitial(() -> false);
+    private static final ThreadLocal<Boolean> BUSY = ReadOnce.mark();
 
     static VoiceCommand fix(String text, VoiceCommand c) {
         if (c == null || text == null) return c;

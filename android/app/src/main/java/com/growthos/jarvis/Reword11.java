@@ -25,7 +25,7 @@ final class Reword11 {
     private Reword11() { }
 
     /** Set while a reworded sentence is read, so a rewording is never reworded again. */
-    private static final ThreadLocal<Boolean> BUSY = ThreadLocal.withInitial(() -> false);
+    private static final ThreadLocal<Boolean> BUSY = ReadOnce.mark();
     private static final Pattern TAIL = Pattern.compile("\\s+(?:please|pls|naa|yaar|jaldi|jarvis|boss)$");
 
     private static final String CHEY = "(?:chey|cheyi|cheyyi|cheyyandi|cheyandi|chesey|cheseyi|cheyyu)";

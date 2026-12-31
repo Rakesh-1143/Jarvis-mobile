@@ -20,7 +20,7 @@ import java.util.regex.Pattern;
 final class Reword10 {
     private Reword10() { }
 
-    private static final ThreadLocal<Boolean> BUSY = ThreadLocal.withInitial(() -> false);
+    private static final ThreadLocal<Boolean> BUSY = ReadOnce.mark();
     private static final Pattern TAIL = Pattern.compile("\\s+(?:please|pls|na|naa|yaar|jaldi|jarvis|boss)$");
 
     /** Whole sentences, read as plain English commands (whatever they were read as before). */

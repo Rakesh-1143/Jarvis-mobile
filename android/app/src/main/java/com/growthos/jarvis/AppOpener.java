@@ -22,7 +22,7 @@ final class AppOpener {
             b.putParcelable(EXTRA_TARGET, target);
             try { vis.showSession(b, 0); return; } catch (Exception ex) { ErrorLog.ignored("AppOpener.open", ex); }
         }
-        try { c.startActivity(new Intent(c, LaunchActivity.class).putExtra(EXTRA_TARGET, target).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
+        try { c.startActivity(new Intent(c, LaunchActivity.class).putExtra(EXTRA_TARGET, target).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_MULTIPLE_TASK)); } // each its own: Android dropped a second one that came while the first was still opening
         catch (Exception ex) { ErrorLog.ignored("AppOpener.open", ex); }
     }
 }

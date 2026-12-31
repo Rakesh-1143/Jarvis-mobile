@@ -29,7 +29,7 @@ public final class VoiceCommand {
     /** For SEND_MESSAGE the words to send (may be empty); for SEARCH what to search for. */
     public final String message;
 
-    VoiceCommand(Type type, String target) { this(type, target, ""); }
+    VoiceCommand(Type type, String target) { this(type, target, ""); } VoiceCommand(VoiceCommand c) { type = c.type; target = c.target; message = c.message; loose = c.loose; askBrain = c.askBrain; sendAsSaid = c.sendAsSaid; when = c.when; } // a copy
     /** The same command with other words (e.g. "this" filled in with what's on screen). */
     static VoiceCommand withMessage(VoiceCommand c, String message) { VoiceCommand v = new VoiceCommand(c.type, c.target, message); v.when = c.when; return v; }
 
@@ -126,13 +126,13 @@ public final class VoiceCommand {
     private static final Pattern THANKS = Pattern.compile("^(?:ok(?:ay)?\\s+|no\\s+)?(?:thank you|thanks|thank u|thanks a lot|thank you so much|that's all|thats all|that's it|thats it|dhanyavadalu|nothing else)(?:\\s+(?:jarvis|kalki|boss|buddy|so much|very much|a lot|for now))*$");
     private static final Pattern CANCEL = Pattern.compile("^(?:cancel|nothing|never mind|nevermind|no|stop)$");
 
-    public static VoiceCommand parse(String text) { return ScrollWords.orOther(text, HimWords.fix(text, read(text))); }
+    public static VoiceCommand parse(String text) { return ReadOnce.read('p', text, t -> ScrollWords.orOther(t, HimWords.fix(t, read(t)))); }
     static VoiceCommand read(String text) { return EndWords.tidy(text, Reword12.fix(text, parse(text, true))); } // without {@link HimWords}, which calls this
 
     /** The sentence as a command for right now: "after 10 minutes" is not looked for (used inside {@link ScheduledMessages}). */
     static VoiceCommand parseNow(String text) { return parse(text, false); }
 
-    private static VoiceCommand parse(String text, boolean later) { VoiceCommand listed = NameList.command(text, later); if (listed != null) return listed; if (HindiScript.has(text)) return HindiScript.ownWords(text, parse(HindiScript.latin(text), later)); if (TeluguScript.has(text)) return TeluguScript.ownWords(text, parse(TeluguScript.latin(text), later)); try { return NameList.orSentence(text, Reword11.fix(text, Reword10.fix(text, Reword9.fix(text, Reword8.fix(text, Reword7.fix(text, Reword6.fix(text, Reword5.fix(text, Reword4.fix(text, Reword3.fix(text, Understand.fix(text, parseGuarded(text, later)))))))))))); } catch (NumberFormatException | ArithmeticException e) { ErrorLog.ignored("VoiceCommand.parse: number too long", e); return new VoiceCommand(Type.UNKNOWN, text == null ? "" : text.trim()); } } private static VoiceCommand parseGuarded(String text, boolean later) {
+    private static VoiceCommand parse(String text, boolean later) { return ReadOnce.read(later ? 'l' : 'n', text, t -> parsed(t, later)); } private static VoiceCommand parsed(String text, boolean later) { VoiceCommand listed = NameList.command(text, later); if (listed != null) return listed; if (HindiScript.has(text)) return HindiScript.ownWords(text, parse(HindiScript.latin(text), later)); if (TeluguScript.has(text)) return TeluguScript.ownWords(text, parse(TeluguScript.latin(text), later)); try { return NameList.orSentence(text, Reword11.fix(text, Reword10.fix(text, Reword9.fix(text, Reword8.fix(text, Reword7.fix(text, Reword6.fix(text, Reword5.fix(text, Reword4.fix(text, Reword3.fix(text, Understand.fix(text, parseGuarded(text, later)))))))))))); } catch (NumberFormatException | ArithmeticException e) { ErrorLog.ignored("VoiceCommand.parse: number too long", e); return new VoiceCommand(Type.UNKNOWN, text == null ? "" : text.trim()); } } private static VoiceCommand parseGuarded(String text, boolean later) {
         // Punctuation goes, except a dot inside a number ("99.50 rupees", "6.30").
         String t = HeardCleanup.tidy(text); if (CareLine.parse(t) != null) return new VoiceCommand(Type.INFO, "moto14:care", ""); String[] about = AboutJarvis.parse(t); if (about != null) return new VoiceCommand(Type.INFO, about[1], about[2]); // first: "i want to die" must never become "die" or "kill" = close an app
         if (isEndSession(t)) return new VoiceCommand(Type.END_SESSION, "");

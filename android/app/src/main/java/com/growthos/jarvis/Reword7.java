@@ -22,7 +22,7 @@ final class Reword7 {
     private Reword7() { }
 
     /** Set while a reworded sentence is read, so a rewording is never reworded again. */
-    private static final ThreadLocal<Boolean> BUSY = ThreadLocal.withInitial(() -> false);
+    private static final ThreadLocal<Boolean> BUSY = ReadOnce.mark();
 
     private static final String VERB = "(?:message|msg|text|whatsapp|tell|ping)";
     /** Family and other words a contact is saved under or remembered by; "friend" is left out ("my friend rahul hi"). */
