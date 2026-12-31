@@ -38,7 +38,10 @@ public class QuickActTest {
     @Test public void questionsAndConfirmsStaySayThenListen() throws Exception {
         String r = src("CommandRunner.java");
         assertTrue(r.contains("s.say(\"Forget everything you told me to remember, Boss?\", () -> s.listen("));
-        assertTrue(r.contains("s.say(\"Delete all your notes, Boss?\", () -> s.listen("));
+        String n = src("NoteCommands.java"); // notes: the question, then the answer, and only then are they deleted
+        int asked = n.indexOf("notes, Boss?\""), heard = n.indexOf("() -> s.listen(", asked), deleted = n.indexOf("Notes.remove(");
+        assertTrue(asked > 0 && heard > asked && deleted > heard);
+        assertFalse(n.contains("QuickAct."));
         assertTrue("asking an AI app keeps saying first", r.contains("s.say(\"Asking \" + ai.label + \".\", () -> { AppOpener.open(s, share)"));
     }
 }
