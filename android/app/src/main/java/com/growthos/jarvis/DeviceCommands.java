@@ -77,6 +77,8 @@ final class DeviceCommands {
     static VoiceCommand offline(String t) {
         VoiceCommand next = NextEvent.parse(t);
         if (next != null) return next;
+        VoiceCommand chat = OpenChat.parse(t);
+        if (chat != null) return chat;
         Matcher m = LAST_MESSAGE.matcher(t);
         if (m.matches()) {
             String app = m.group(1) != null ? m.group(1) : m.group(2) != null ? m.group(2) : "";

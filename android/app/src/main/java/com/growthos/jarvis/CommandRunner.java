@@ -596,6 +596,7 @@ final class CommandRunner {
             case READ_SCREEN: {
                 if (heard != null && heard.matches("(?i).*\\b(?:messages?|msgs?)\\b.*") && !PeopleActions.inChatApp()) { execute(heard, new VoiceCommand(VoiceCommand.Type.READ_NOTIFICATIONS, ""), guesses, apps, fromBrain); return; } // "read my messages": those on the screen only in a chat app
                 if (!WhatsAppSender.running()) { s.remember(heard, "Jarvis control is off"); s.say(WakeWordService.CONTROL_OFF, s::endInteraction); return; }
+                if (OpenChat.read(s, heard, 0)) return;
                 String seen = WhatsAppSender.readScreen();
                 s.remember(heard, seen == null ? "read: app not allowed" : "read screen");
                 s.say(seen == null ? WebGuard.why("Boss, I don't read this app.") : seen.isEmpty() ? "Boss, I see no text on the screen." : seen, s::endInteraction);
@@ -690,6 +691,7 @@ final class CommandRunner {
                 return;
             }
             case MESSAGES_FROM: {
+                if (OpenChat.theirs(s, heard, c.target)) return;
                 if (!JarvisNotifications.connected()) { s.remember(heard, "notification access off"); s.say(JarvisNotifications.unavailable(s), s::endInteraction); return; }
                 String r = JarvisNotifications.readFrom(s, c.target, 4);
                 s.remember(heard, "read messages from " + c.target);
@@ -698,8 +700,9 @@ final class CommandRunner {
                 return;
             }
             case READ_NOTIFICATIONS: {
+                if (OpenChat.count(c.message) > 0 && c.target.matches("|whatsapp") && OpenChat.read(s, heard, OpenChat.count(c.message))) return;
                 if (!JarvisNotifications.connected()) { s.remember(heard, "notification access off"); s.say(JarvisNotifications.unavailable(s), s::endInteraction); return; }
-                String r = JarvisNotifications.readRecent(s, c.target, "last".equals(c.message) ? 1 : 5); // "read my last message": the newest only
+                String r = JarvisNotifications.readRecent(s, c.target, OpenChat.count(c.message) > 0 ? OpenChat.count(c.message) : 5); // "read my last message": the newest only
                 s.remember(heard, "read notifications" + (c.target.isEmpty() ? "" : " from " + c.target));
                 s.say(r == null ? "Boss, I couldn't read notifications." : r, s::endInteraction);
                 return;

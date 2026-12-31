@@ -30,6 +30,10 @@ final class EndWords {
     /** {@code c} without them in the app's or person's name, and the message without "ani message". */
     static VoiceCommand tidy(String text, VoiceCommand c) {
         if (c == null) return null;
+        if (c.type == VoiceCommand.Type.MESSAGES_FROM && OpenChat.NOT_A_NAME.matcher(c.target.trim()).matches()) { // "chivari message chaduvu": nobody is called "last"
+            VoiceCommand last = OpenChat.parse(HeardCleanup.tidy(TeluguScript.latin(text)).toLowerCase(java.util.Locale.ROOT).replaceAll("[?.!,]+", " ").replaceAll("\\s+", " ").trim());
+            if (last != null) return last;
+        }
         if ((c.type == VoiceCommand.Type.OPEN_APP || c.type == VoiceCommand.Type.CLOSE_APP) && ENDS.matcher(c.target).find()) {
             String t = withoutObject(HeardCleanup.tidy(TeluguScript.latin(text)));
             VoiceCommand again = t == null ? null : VoiceCommand.parse(t);
