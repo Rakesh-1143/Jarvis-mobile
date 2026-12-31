@@ -5,7 +5,6 @@ import android.content.Context;
 import android.content.Intent;
 import android.media.AudioManager;
 import java.util.function.IntConsumer;
-import java.util.regex.Pattern;
 
 /**
  * "Scroll down", "scroll on YouTube", "swipe back", "next reel" on the phone, for {@link CommandRunner}. Jarvis looks whether

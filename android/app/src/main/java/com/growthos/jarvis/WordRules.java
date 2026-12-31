@@ -1,8 +1,5 @@
 package com.growthos.jarvis;
 
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-
 /**
  * Rules that say a sentence in words the parser already reads, shared by the Reword classes. Each rule is
  * {pattern, words}: the pattern must fit the whole sentence, and $1, $2 in the words stand for its parts. The first rule

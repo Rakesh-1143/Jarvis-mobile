@@ -2,8 +2,6 @@ package com.growthos.jarvis;
 
 import java.util.EnumSet;
 import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Tenth look at a sentence: the short commands said many times a day (found with {@code VoiceAccuracy10ProbeTest}).
@@ -74,7 +72,7 @@ final class Reword10 {
         }
         if (c.type != VoiceCommand.Type.UNKNOWN) return null;
         String s = t;
-        for (String[] slip : SLIPS) s = s.replaceAll(slip[0], slip[1]);
+        for (String[] slip : SLIPS) s = Pattern.replaceAll(s, slip[0], slip[1]);
         if (!s.equals(t)) {
             VoiceCommand v = known(VoiceCommand.parse(s));
             if (v != null) return v;

@@ -2,8 +2,6 @@ package com.growthos.jarvis;
 
 import java.util.Calendar;
 import java.util.Locale;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Date maths on the phone: "how many days until Christmas", "days left for 15 August", "what day is
@@ -45,9 +43,9 @@ final class Dates {
 
     /** {"MM-DD", spoken name} for a holiday or a date like "25 december" or "twenty fifth of december", or null. */
     static String[] parse(String what) {
-        String w = what == null ? "" : what.toLowerCase(Locale.ROOT).replaceAll("[?.!]", "").replaceFirst("^(?:the\\s+|next\\s+|this\\s+)", "").trim();
-        if (w.matches(".*\\b(?:first|second|third|\\w+th|twentieth|thirtieth)\\b.*") && w.matches(".*\\b" + MONTH + "\\b.*")) w = dayWords(w).replaceFirst("^the\\s+", "");
-        for (String[] h : HOLIDAYS) if (w.matches("(?:" + h[0] + ")")) return new String[]{h[1], h[2]};
+        String w = what == null ? "" : Pattern.replaceFirst(Pattern.replaceAll(what.toLowerCase(Locale.ROOT), "[?.!]", ""), "^(?:the\\s+|next\\s+|this\\s+)", "").trim();
+        if (Pattern.matches(".*\\b(?:first|second|third|\\w+th|twentieth|thirtieth)\\b.*", w) && Pattern.matches(".*\\b" + MONTH + "\\b.*", w)) w = Pattern.replaceFirst(dayWords(w), "^the\\s+", "");
+        for (String[] h : HOLIDAYS) if (Pattern.matches("(?:" + h[0] + ")", w)) return new String[]{h[1], h[2]};
         Matcher m = DM.matcher(w);
         String mo = null, d = null;
         if (m.matches()) { d = m.group(1); mo = m.group(2); }

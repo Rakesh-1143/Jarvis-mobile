@@ -6,8 +6,6 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Appointments and reminders together.
@@ -135,11 +133,11 @@ final class Plans {
 
     /** CALENDAR "before" with "minutes|which event", or null. */
     static VoiceCommand before(String t) {
-        if (!t.matches(".*\\b(?:before|pehle|pahle|pehele|mund(?:h)?[ue])\\b.*")) return null;
+        if (!Pattern.matches(".*\\b(?:before|pehle|pahle|pehele|mund(?:h)?[ue])\\b.*", t)) return null;
         Matcher m = BEFORE.matcher(t);
         if (!m.matches()) return null;
         String span = m.group(1) != null ? m.group(1) : m.group(4) != null ? m.group(4) : m.group(6), what = m.group(2) != null ? m.group(2) : m.group(3) != null ? m.group(3) : m.group(5);
-        int secs = span == null ? 0 : AskUnclear.length(span.trim().replaceFirst("^aragant[a-z]*$", "half an hour"));
+        int secs = span == null ? 0 : AskUnclear.length(Pattern.replaceFirst(span.trim(), "^aragant[a-z]*$", "half an hour"));
         if (secs < 0 || secs > 48 * 3600) return null;
         return new VoiceCommand(VoiceCommand.Type.CALENDAR, "before", secs / 60 + "|" + what.trim());
     }

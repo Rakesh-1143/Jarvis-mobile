@@ -4,8 +4,6 @@ import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.List;
 import java.util.Locale;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -90,9 +88,9 @@ final class Reminders {
         } else if (part != null) {
             h = part.equals("morning") ? 8 : part.equals("afternoon") ? 14 : part.equals("evening") ? 18 : 21;
         }
-        String task = rest.trim().replaceFirst("^and\\s+", "").replaceFirst("^(?:to|about|that|i (?:have|need) to|i should)\\s+", "").replaceFirst("\\s+(?:please|boss)$", "").trim();
-        task = task.replaceFirst("^(?:to|about)\\s+", "").trim();
-        if (task.matches("(?:to|about|at|that)")) task = ""; // "remind me tomorrow at 5 to": a dangling word is no task
+        String task = Pattern.replaceFirst(rest.trim(), "^and\\s+", "", "^(?:to|about|that|i (?:have|need) to|i should)\\s+", "", "\\s+(?:please|boss)$", "").trim();
+        task = Pattern.replaceFirst(task, "^(?:to|about)\\s+", "").trim();
+        if (Pattern.matches("(?:to|about|at|that)", task)) task = ""; // "remind me tomorrow at 5 to": a dangling word is no task
         // "remind me tomorrow at 9 am" with no task: a plain "reminder" at that time (never the day words as the task).
         if (task.isEmpty() && !allowEmpty) { if (!timed) return null; task = NO_TASK; }
         if (!timed && when.equals("tomorrow") && part == null) { h = 9; mi = 0; }
@@ -141,10 +139,10 @@ final class Reminders {
         // "in 2.5 hours" is "2 and a half hours" (150 minutes).
         if (half) rest = rest.substring(0, m.start()) + m.group(1) + " " + Spoken.numbers(m.group(2).replaceFirst("^(\\d{1,3})\\.5 ", "$1 and a half ")) + rest.substring(m.end());
         // "remind me at 5 and 30": 5:30, never a reminder called "30".
-        else rest = rest.replaceFirst("\\bat (\\d{1,2}) and ([0-5]\\d)(?=\\s+(?:am|pm|a\\.m\\.|p\\.m\\.|to|about|that)\\b|\\s*$)", "at $1:$2");
+        else rest = Pattern.replaceFirst(rest, "\\bat (\\d{1,2}) and ([0-5]\\d)(?=\\s+(?:am|pm|a\\.m\\.|p\\.m\\.|to|about|that)\\b|\\s*$)", "at $1:$2");
         m = IN_TIME.matcher(rest);
         if (m.find()) {
-            int n = m.group(1).matches("\\d+") ? Integer.parseInt(m.group(1)) : 1;
+            int n = Pattern.matches("\\d+", m.group(1)) ? Integer.parseInt(m.group(1)) : 1;
             if (n < 1) return null;
             target = "+" + VoiceCommand.seconds(String.valueOf(n), m.group(2));
             rest = cut(rest, m);
@@ -178,12 +176,12 @@ final class Reminders {
             if (h > 23 || mi > 59) return null;
             target = String.format(Locale.ROOT, "%02d:%02d", h, mi);
         }
-        String task = rest.trim().replaceFirst("^and\\s+", "").replaceFirst("^(?:to|about|that|i (?:have|need) to|i should)\\s+", "")
-                .replaceFirst("(?:\\s+(?:please|boss|today))+$", "").replaceFirst("^today\\s+", "").trim();
-        task = task.replaceFirst("^(?:to|about)\\s+", "").trim();
+        String task = Pattern.replaceFirst(rest.trim(), "^and\\s+", "", "^(?:to|about|that|i (?:have|need) to|i should)\\s+", "",
+                "(?:\\s+(?:please|boss|today))+$", "", "^today\\s+", "").trim();
+        task = Pattern.replaceFirst(task, "^(?:to|about)\\s+", "").trim();
         // "remind me at 5 to" / "at 5 pm about": a dangling word after a clock time is no task (a plain "reminder"), never one called "to".
-        if (clock && task.matches("(?:to|about|that)")) task = "";
-        if (task.matches("(?:to|about|at|in|after)")) return null;
+        if (clock && Pattern.matches("(?:to|about|that)", task)) task = "";
+        if (Pattern.matches("(?:to|about|at|in|after)", task)) return null;
         if (task.equals("today")) task = ""; // "remind me at 5 pm today": "today" is the when, never the task
         // "remind me at 5 pm" with no task: a plain "reminder" at 17:00 (not a 5 AM one called "pm"). Only for a clock time.
         if (task.isEmpty()) { if (!clock && !half) return null; task = NO_TASK; }
@@ -431,7 +429,7 @@ final class Reminders {
     /** True when a reminder for {@code at} should be a Clock timer: soon, and Android may delay an inexact KALKI alarm. */
     static boolean useClockTimer(long at, long now, boolean exactAllowed) { return !exactAllowed && at > now && at - now < CLOCK_TIMER_MS; }
 
-    private static String cut(String s, Matcher m) { return (s.substring(0, m.start()) + " " + s.substring(m.end())).replaceAll("\\s+", " "); }
+    private static String cut(String s, Matcher m) { return Pattern.replaceAll(s.substring(0, m.start()) + " " + s.substring(m.end()), "\\s+", " "); }
 
     private static int index(String[] words, String w) {
         for (int i = 0; i < words.length; i++) if (words[i].startsWith(w) || w.startsWith(words[i])) return i;

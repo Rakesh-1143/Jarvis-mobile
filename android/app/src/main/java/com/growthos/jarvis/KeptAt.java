@@ -1,8 +1,5 @@
 package com.growthos.jarvis;
 
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-
 /**
  * "I kept my passport in the top drawer" is remembered like "remember that ...", so "where is my passport" finds it
  * ({@link Memory#recall}). Hindi and Telugu too: "maine passport drawer mein rakha hai", "mera passport kahan hai",

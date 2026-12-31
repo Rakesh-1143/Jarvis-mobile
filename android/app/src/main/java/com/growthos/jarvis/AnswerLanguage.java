@@ -2,9 +2,6 @@ package com.growthos.jarvis;
 
 import android.content.Context;
 
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-
 /**
  * "Speak in Hindi", "Telugu lo matladu", "English mein bolo": the language the AI's answers use, kept as one small
  * setting. Jarvis's own short replies stay as they are; only the AI's answers follow the choice.

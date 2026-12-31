@@ -2,8 +2,6 @@ package com.growthos.jarvis;
 
 import java.util.EnumSet;
 import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Small Telugu and Hindi words at the end of a part of the sentence, which were taken for a part of the name or of the

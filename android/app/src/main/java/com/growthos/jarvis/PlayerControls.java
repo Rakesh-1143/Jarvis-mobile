@@ -4,8 +4,6 @@ import android.graphics.Rect;
 import android.os.Handler;
 import android.view.accessibility.AccessibilityNodeInfo;
 
-import java.util.regex.Pattern;
-
 /**
  * A video player hides its buttons a few seconds after a touch, so "full screen" or "turn on captions" found nothing to press.
  * The video is then touched once, high in the middle where players keep no button, and the button is looked for again.

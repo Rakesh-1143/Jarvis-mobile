@@ -1,7 +1,6 @@
 package com.growthos.jarvis;
 
 import java.util.Locale;
-import java.util.regex.Pattern;
 
 /**
  * Tells a question about the world ("who invented the telephone", "capital of japan", "biryani ela cheyali") from a job for

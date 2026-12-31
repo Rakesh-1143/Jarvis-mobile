@@ -5,8 +5,6 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.Locale;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Round 12 calendar answers, used by {@link Everyday#parse} (answered in {@link EverydayJobs}). Offline, reads nothing:
@@ -68,9 +66,9 @@ final class Extra12 {
     /** {type, target, message} for {@link Everyday#parse}, or null. */
     static String[] parse(String t) {
         if (t == null || t.isEmpty() || t.length() > 80) return null;
-        if (t.matches(".*\\b(?:nineteen|twenty|two thousand)\\b.*") && t.matches(".*\\b(?:leap|day|din|roju|vaaram|varam)\\b.*")) t = years(t);
+        if (Pattern.matches(".*\\b(?:nineteen|twenty|two thousand)\\b.*", t) && Pattern.matches(".*\\b(?:leap|day|din|roju|vaaram|varam)\\b.*", t)) t = years(t);
         // Number words already turned into digits say a year in two halves: "15 august 19 47", "is 20 28 a leap year".
-        if (t.matches(".*\\b(?:leap|day|din|roju|vaaram|varam)\\b.*")) t = SPLIT_YEAR.matcher(t).replaceAll("$1$2");
+        if (Pattern.matches(".*\\b(?:leap|day|din|roju|vaaram|varam)\\b.*", t)) t = SPLIT_YEAR.matcher(t).replaceAll("$1$2");
         Matcher m;
         if ((m = EN_DATE_ON.matcher(t)).matches() || (m = HI_DATE_ON.matcher(t)).matches() || (m = TE_DATE_ON.matcher(t)).matches()) {
             String when = null, day = null;
@@ -140,11 +138,11 @@ final class Extra12 {
     private static String[] info(String what, String payload) { return new String[]{"INFO", "extra12:" + what, payload}; }
 
     private static DayOfWeek weekday(String w) {
-        if (w.matches("monday|som.*")) return DayOfWeek.MONDAY;
-        if (w.matches("tuesday|mangal.*")) return DayOfWeek.TUESDAY;
-        if (w.matches("wednesday|budh.*")) return DayOfWeek.WEDNESDAY;
-        if (w.matches("thursday|guru.*|brihaspati.*|bruhaspati.*|veervar|lakshmivaram")) return DayOfWeek.THURSDAY;
-        if (w.matches("friday|shukra.*|sukra.*")) return DayOfWeek.FRIDAY;
+        if (Pattern.matches("monday|som.*", w)) return DayOfWeek.MONDAY;
+        if (Pattern.matches("tuesday|mangal.*", w)) return DayOfWeek.TUESDAY;
+        if (Pattern.matches("wednesday|budh.*", w)) return DayOfWeek.WEDNESDAY;
+        if (Pattern.matches("thursday|guru.*|brihaspati.*|bruhaspati.*|veervar|lakshmivaram", w)) return DayOfWeek.THURSDAY;
+        if (Pattern.matches("friday|shukra.*|sukra.*", w)) return DayOfWeek.FRIDAY;
         if (w.matches("saturday|shani.*|sani.*")) return DayOfWeek.SATURDAY;
         if (w.matches("sunday|ravi.*|it[vw].*|aa?d?h?i?vaa?ram|aadhivaa?ram")) return DayOfWeek.SUNDAY;
         return null;

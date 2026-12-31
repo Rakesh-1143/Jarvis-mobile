@@ -2,7 +2,6 @@ package com.growthos.jarvis;
 
 import android.content.Context;
 import java.util.Locale;
-import java.util.regex.Pattern;
 
 /**
  * A bare "stop" (or "bas", "chup", "ruko", "enough", "shut up", "be quiet", "aapu") said while Jarvis is speaking

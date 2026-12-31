@@ -3,8 +3,6 @@ package com.growthos.jarvis;
 import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.function.Function;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Hindi and Telugu put the words of a sentence in any order: "weather batao hyderabad ka", "alarm band karo subah 6 baje ka",
@@ -40,9 +38,9 @@ final class WordOrder {
         if (c == null || c.target == null) return false;
         switch (c.type) {
             case NEWS: case NAVIGATE: case WHATSAPP_CALL: case CALL: case WEATHER: case WORLD_TIME: case EMAIL: return VERB_NAME.matcher(c.target).matches();
-            case OPEN_CHAT: return c.target.matches("mer[aie]|naa?|my") && c.message.isEmpty();
+            case OPEN_CHAT: return Pattern.matches("mer[aie]|naa?|my", c.target) && c.message.isEmpty();
             case SEARCH: return c.message != null && (APP_LEFT.matcher(c.message).matches() || TO_ME.matcher(c.message).lookingAt());
-            case SEND_MESSAGE: return c.target.matches("gantala|nimishala|\\d+|ke|ka|vi|lo|pe|mein");
+            case SEND_MESSAGE: return Pattern.matches("gantala|nimishala|\\d+|ke|ka|vi|lo|pe|mein", c.target);
             case REPLY: return FIRST.matcher(t).matches() && c.message != null && WHO.matcher(c.message).matches();
             default: return false;
         }

@@ -338,7 +338,7 @@ final class GeminiClient {
 
     /** How many seconds Google asks us to wait (from "retryDelay": "23s"), or -1. */
     static long retryDelayMs(String body) {
-        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"retryDelay\"\\s*:\\s*\"(\\d+(?:\\.\\d+)?)s\"").matcher(body == null ? "" : body);
+        Matcher m = Pattern.compile("\"retryDelay\"\\s*:\\s*\"(\\d+(?:\\.\\d+)?)s\"").matcher(body == null ? "" : body);
         if (!m.find()) return -1;
         try { return (long) (Double.parseDouble(m.group(1)) * 1000); } catch (Exception e) { return -1; }
     }
@@ -540,7 +540,7 @@ final class GeminiClient {
     }
 
     private static double rank(String name) {
-        java.util.regex.Matcher m = java.util.regex.Pattern.compile("gemini-(\\d+(?:\\.\\d+)?)").matcher(name);
+        Matcher m = Pattern.compile("gemini-(\\d+(?:\\.\\d+)?)").matcher(name);
         double v = m.find() ? Double.parseDouble(m.group(1)) : 0;
         if (name.contains("latest")) v = 2.6; // alias; keep after the newest numbered models
         if (name.contains("lite")) v -= 0.05;

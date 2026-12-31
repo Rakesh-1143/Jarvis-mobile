@@ -7,8 +7,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Several AI keys at once (Gemini, Claude, ChatGPT, Grok, ...): each service keeps its own key (Keystore-encrypted in
@@ -48,7 +46,7 @@ final class AiVoice {
 
     /** {"INFO", "moto14:ai", "ask" | "use:PROVIDER" | "model:spoken name"}, or null. */
     static String[] parse(String t) {
-        String s = t == null ? "" : t.trim().toLowerCase(Locale.ROOT).replaceAll("[?!.,]+$", "").trim();
+        String s = t == null ? "" : Pattern.replaceAll(t.trim().toLowerCase(Locale.ROOT), "[?!.,]+$", "").trim();
         if (s.isEmpty() || s.length() > 80) return null;
         if (ASK.matcher(s).matches()) return info("ask");
         Matcher m = SWITCH.matcher(s);
@@ -59,7 +57,7 @@ final class AiVoice {
         m = MODEL.matcher(s);
         if (m.matches()) {
             String spoken = first(m);
-            boolean saidModel = !s.matches("^(?:use|switch to|change to)\\s+.*") || s.startsWith("use model") || s.startsWith("use the model");
+            boolean saidModel = !Pattern.matches("^(?:use|switch to|change to)\\s+.*", s) || s.startsWith("use model") || s.startsWith("use the model");
             // "use whatsapp" is not a model: without the word "model", only a model Jarvis knows counts.
             if (spoken != null && (saidModel || findModel(spoken, null) != null)) return info("model:" + spoken.trim());
         }
@@ -91,7 +89,7 @@ final class AiVoice {
 
     /** Letters and digits only, so "gpt 6.1 terra" and "gpt-6.1-terra" compare equal. */
     static String norm(String s) {
-        return s == null ? "" : s.toLowerCase(Locale.ROOT).replaceAll("\\bpoint\\b", "").replaceAll("[^a-z0-9]", "");
+        return s == null ? "" : Pattern.replaceAll(s.toLowerCase(Locale.ROOT), "\\bpoint\\b", "", "[^a-z0-9]", "");
     }
 
     /** Order in which services are looked at for a model name, and tried as a backup key. */
@@ -118,7 +116,7 @@ final class AiVoice {
     /** A model's name as it is said: without OpenRouter's "vendor/" and ":free" ("nvidia/nemotron-3.5-super-vl:free"). */
     static String spoken(String model) {
         if (AiProvider.ANY_FREE.equals(model)) return "any free model";
-        return model == null ? "" : model.substring(model.lastIndexOf('/') + 1).replaceFirst(":free$", "");
+        return model == null ? "" : Pattern.replaceFirst(model.substring(model.lastIndexOf('/') + 1), ":free$", "");
     }
 
     /** "model gemini-3.6-flash", or "any free model". */

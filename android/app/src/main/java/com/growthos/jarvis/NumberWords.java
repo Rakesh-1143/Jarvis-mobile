@@ -4,7 +4,6 @@ import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
-import java.util.regex.Pattern;
 
 /**
  * Telugu and Hindi numbers said as words: "nuta iravai aidu" is 125, "aidu vandalu" 500, "ek sau pachaas" 150, "yabhai" 50,
@@ -44,12 +43,12 @@ final class NumberWords {
         for (int i = 0; i < w.length; ) {
             long[] n = number(w, i);
             int used = (int) n[1];
-            if (used == 0 || used == 1 && (w[i].matches("\\d+") || !sum && WORDS_TOO.contains(w[i]))) { out.append(' ').append(w[i++]); continue; }
+            if (used == 0 || used == 1 && (Pattern.matches("\\d+", w[i]) || !sum && WORDS_TOO.contains(w[i]))) { out.append(' ').append(w[i++]); continue; }
             out.append(' ').append(n[0]);
             i += used;
             changed = true;
         }
-        return changed ? out.substring(1).replaceAll("\\b(\\d+) (?:pratishat|shaa?tam)\\b(?! (?:kitna|kitni|entha|enta|of)\\b)", "$1 percent") : null;
+        return changed ? Pattern.replaceAll(out.substring(1), "\\b(\\d+) (?:pratishat|shaa?tam)\\b(?! (?:kitna|kitni|entha|enta|of)\\b)", "$1 percent") : null;
     }
 
     /** {number, words used} at i: "aidu velu rendu vandala iravai" is 5220. */
@@ -66,7 +65,7 @@ final class NumberWords {
                 unit = ten = false;
             } else if (d != null && !ten && !unit) { part += d; ten = true; if (d < 20 || d % 10 != 0) unit = true; }
             else if (u != null && !unit) { part += u; unit = true; }
-            else if (w[i].matches("\\d{1,3}") && !unit && !ten) { part += Integer.parseInt(w[i]); unit = ten = true; } // "ek sau 25", "5 velu"
+            else if (Pattern.matches("\\d{1,3}", w[i]) && !unit && !ten) { part += Integer.parseInt(w[i]); unit = ten = true; } // "ek sau 25", "5 velu"
             else break;
         }
         return new long[]{total + part, i - start};

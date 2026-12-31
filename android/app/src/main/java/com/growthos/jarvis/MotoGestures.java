@@ -1,7 +1,6 @@
 package com.growthos.jarvis;
 
 import android.content.SharedPreferences;
-import java.util.regex.Pattern;
 
 /** "which gestures are on", "motorola features": the Motorola-style moves, each with on or off, in one short answer. */
 final class MotoGestures {

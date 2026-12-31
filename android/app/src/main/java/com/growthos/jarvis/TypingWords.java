@@ -1,8 +1,6 @@
 package com.growthos.jarvis;
 
 import java.util.Locale;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * The words of live typing ({@link LiveTyping}): which ones start it, and what a sentence said meanwhile is: text, or
@@ -56,18 +54,18 @@ final class TypingWords {
 
     /** Lower case, Latin letters, no marks. */
     private static String plain(String heard) {
-        return heard == null ? "" : TeluguScript.latin(HindiScript.latin(heard)).toLowerCase(Locale.ROOT).replace('\u2019', '\'').replaceAll("[.,!?;:\"\u2026\u0964]+", " ").replaceAll("\\s+", " ").trim();
+        return heard == null ? "" : Pattern.replaceAll(TeluguScript.latin(HindiScript.latin(heard)).toLowerCase(Locale.ROOT).replace('\u2019', '\''), "[.,!?;:\"\u2026\u0964]+", " ", "\\s+", " ").trim();
     }
 
     /** "Start typing", "type what I say", "typing shuru karo", "nenu cheppedi type cheyyi". */
     static boolean starts(String heard) {
-        String t = plain(heard).replaceAll("^(?:(?:please|jarvis|okay|ok|now|hey) )*(?:(?:can|could|will|would) you (?:please )?)?(?:please )?", "").replaceAll("(?: (?:please|jarvis|boss|na))+$", "");
+        String t = Pattern.replaceAll(plain(heard), "^(?:(?:please|jarvis|okay|ok|now|hey) )*(?:(?:can|could|will|would) you (?:please )?)?(?:please )?", "", "(?: (?:please|jarvis|boss|na))+$", "");
         return t.length() < 80 && START.matcher(t).matches();
     }
 
     /** "Stop typing" (not "stop" alone, which is for whatever goes on). */
     static boolean stops(String heard) {
-        String t = plain(heard).replaceAll("(?: (?:please|jarvis|boss|na))+$", "");
+        String t = Pattern.replaceAll(plain(heard), "(?: (?:please|jarvis|boss|na))+$", "");
         return !t.equals("stop") && STOP.matcher(t).matches();
     }
 

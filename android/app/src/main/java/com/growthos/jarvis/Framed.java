@@ -3,8 +3,6 @@ package com.growthos.jarvis;
 import java.util.EnumSet;
 import java.util.Set;
 import java.util.function.Predicate;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Words meant for somebody else that are a command themselves: "tell ravi amma ki call chey" called Ravi, "message ravi

@@ -1,7 +1,6 @@
 package com.growthos.jarvis;
 
 import java.util.Locale;
-import java.util.regex.Pattern;
 
 /**
  * Talk about Jarvis's own speech and the last command, in English, Hindi and Telugu, that the command list misses:

@@ -4,8 +4,6 @@ import android.content.Intent;
 import android.os.Handler;
 import android.os.Looper;
 import java.util.List;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Chains inside an app, like Skyfall: "open instagram and go to my profile", "open youtube then show my subscriptions".

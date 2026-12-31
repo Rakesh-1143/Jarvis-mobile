@@ -10,8 +10,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Test only: a tiny rule-based stand-in for the screen agent's AI (TestHooks.agentAi), since CI has no AI key. It reads

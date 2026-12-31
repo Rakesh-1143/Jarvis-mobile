@@ -1,8 +1,6 @@
 package com.growthos.jarvis;
 
 import java.time.LocalTime;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * "How much time is left on the timer?" / "timer kitna bacha": the Clock app runs the timer and can't be asked, so the

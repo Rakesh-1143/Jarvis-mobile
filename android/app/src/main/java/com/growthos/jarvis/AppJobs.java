@@ -1,8 +1,5 @@
 package com.growthos.jarvis;
 
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-
 /**
  * Everyday jobs said without an app: "book a movie ticket for tonight" goes to BookMyShow, "book a train ticket to
  * Chennai" to IRCTC, "check my PNR status" to IRCTC, "find me a cheap flight to Delhi" to MakeMyTrip, "book a bus to

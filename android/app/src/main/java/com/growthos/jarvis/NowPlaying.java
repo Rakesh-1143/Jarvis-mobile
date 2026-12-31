@@ -7,7 +7,6 @@ import android.media.session.MediaController;
 import android.media.session.MediaSessionManager;
 import android.media.session.PlaybackState;
 import java.util.List;
-import java.util.regex.Pattern;
 
 /**
  * "What song is this", "kaunsa gaana chal raha hai", "ee pata enti": the title and artist of what is playing, read

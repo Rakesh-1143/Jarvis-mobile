@@ -7,8 +7,6 @@ import java.time.format.TextStyle;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /** "what time is it in London", "time in Dubai", "New York time": offline, from the phone's own time zone data. Plain Java (unit-tested). */
 final class WorldClock {

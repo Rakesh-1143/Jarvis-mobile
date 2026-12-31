@@ -5,8 +5,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * "Call Ravee" with no Ravee in the contacts: the contacts spelled or sounding most like it ("Ravi Kumar, Ravindra or

@@ -14,8 +14,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Two clocks at once: "what's the time difference between india and london", "how far behind is london", "when it's 5 pm here
@@ -54,17 +52,17 @@ final class TimeApart {
     /** {@link #JOB} with "gap|a|b", "at|17:00|from|to", "part|place|night", "day|place" or "zone|place" (no name: here), WORLD_TIME for one more way to ask it, or null. */
     static VoiceCommand parse(String heard, VoiceCommand.Type read) {
         if (heard == null || heard.length() > 110 || !ABOUT.matcher(heard).find()) return null;
-        String t = AlarmChange.numbers(heard.replaceAll("[?,]", " ").replaceAll("\\s+", " ").trim());
+        String t = AlarmChange.numbers(Pattern.replaceAll(heard, "[?,]", " ", "\\s+", " ").trim());
         Matcher at = AT.matcher(t);
         String time = null;
         if (at.find()) {
             time = at.group(4) != null ? at.group(4).equals("noon") ? "12:00" : "00:00" : clock(Integer.parseInt(at.group(1)), at.group(2) == null ? 0 : Integer.parseInt(at.group(2)), at.group(3));
             if (time == null) return null;
-            t = (t.substring(0, at.start()) + "# " + t.substring(at.end())).replaceAll("\\s+", " ").trim();
+            t = Pattern.replaceAll(t.substring(0, at.start()) + "# " + t.substring(at.end()), "\\s+", " ").trim();
         }
         List<String> places = new ArrayList<>();
         String s = marked(t.split(" "), places);
-        boolean zone = s.matches(".*\\btime ?zones?\\b.*");
+        boolean zone = Pattern.matches(".*\\btime ?zones?\\b.*", s);
         int far = 0;
         for (String p : places) if (!p.isEmpty()) far++;
         if (zone) return time == null && places.size() <= 1 && (far == 1 || s.matches(".*\\b(?:my|our|am i|are we|here|mera|naa)\\b.*|.*@1.*")) && own(s, NOW, ZONE) ? job("zone", far == 1 ? places.get(0) : "") : null;
@@ -86,8 +84,8 @@ final class TimeApart {
             if (places.size() == 1) return from == 1 ? job("at", time, places.get(0), "") : job("at", time, "", places.get(0));
             return job("at", time, places.get(from - 1), places.get(2 - from));
         }
-        if (places.size() == 1 && own(s, NOW, DAY) && s.matches(".*\\b(?:day|date|tareekh|tarikh|roju|din)\\b.*") && s.matches(".*\\b(?:what|what's|whats|which|kya|enti|kaunsa|kaunsi|konsa|kaun|tell)\\b.*") && !s.matches(".*\\b(?:or|ya|leda)\\b.*")) return job("day", places.get(0));
-        if (places.size() == 1 && own(s, NOW, PARTS) && s.matches("is (?:it|that)\\b.*|.*\\b(?:hai|undi|or|ya|leda|na|kya)\\b.*|.*\\b(?:pagala|ratra|udayama)$")) {
+        if (places.size() == 1 && own(s, NOW, DAY) && Pattern.matches(".*\\b(?:day|date|tareekh|tarikh|roju|din)\\b.*", s) && Pattern.matches(".*\\b(?:what|what's|whats|which|kya|enti|kaunsa|kaunsi|konsa|kaun|tell)\\b.*", s) && !Pattern.matches(".*\\b(?:or|ya|leda)\\b.*", s)) return job("day", places.get(0));
+        if (places.size() == 1 && own(s, NOW, PARTS) && Pattern.matches("is (?:it|that)\\b.*|.*\\b(?:hai|undi|or|ya|leda|na|kya)\\b.*|.*\\b(?:pagala|ratra|udayama)$", s)) {
             String part = null;
             int n = 0;
             for (String w : s.split(" ")) { String p = part(w); if (p != null && !p.equals(part)) { n++; part = p; } }
@@ -124,12 +122,12 @@ final class TimeApart {
             String found = null;
             int n = Math.min(3, w.length - i);
             for (; n >= 1 && found == null; n--) {
-                String p = String.join(" ", Arrays.copyOfRange(w, i, i + n)).replaceFirst("'s$", "");
+                String p = Pattern.replaceFirst(String.join(" ", Arrays.copyOfRange(w, i, i + n)), "'s$", "");
                 if (n == 1 && (NOW.contains(p) && !p.equals("la") || MORE.contains(p) || PARTS.contains(p) || DAY.contains(p) || ZONE.contains(p) || p.equals("#"))) continue;
                 String before = i == 0 ? "" : w[i - 1], after = i + n >= w.length ? "" : w[i + n];
                 if (p.equals("us") && before.matches("behind|of|with|than|from|as")) found = "";
                 else if (p.equals("la")) found = before.matches("in|to|at|between|is") || after.equals("time") ? p : null;
-                else if (ALSO.containsKey(p)) found = p.matches("mana|hamara|hamare|my|our|local") && !after.equals("time") ? null : ALSO.get(p);
+                else if (ALSO.containsKey(p)) found = Pattern.matches("mana|hamara|hamare|my|our|local", p) && !after.equals("time") ? null : ALSO.get(p);
                 else if (WorldClock.zone(p) != null) found = p;
                 if (found != null) break;
             }

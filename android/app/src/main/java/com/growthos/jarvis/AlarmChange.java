@@ -9,8 +9,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * An alarm that is already set: "change my alarm to 7", "make my 6 am alarm 7:30", "postpone my alarm by 30 minutes",
@@ -54,7 +52,7 @@ final class AlarmChange {
         String t = heard;
         boolean wake = false;
         if (!ALARM.matcher(t).find()) { if (!(wake = WAKE.matcher(t).find())) return null; }
-        if (t.matches(".*\\b(?:all|both|every|daily|weekdays?|weekends?|roz|roju|pratiroju|sab|saare|anni|remind|reminder|timer|snooze|ringing|sound|tone|ringtone|volume|app|page|clock app|name|label|song)\\b.*")) return null;
+        if (Pattern.matches(".*\\b(?:all|both|every|daily|weekdays?|weekends?|roz|roju|pratiroju|sab|saare|anni|remind|reminder|timer|snooze|ringing|sound|tone|ringtone|volume|app|page|clock app|name|label|song)\\b.*", t)) return null;
         t = numbers(t);
         Matcher len = LENGTH.matcher(t);
         boolean change = CHANGE.matcher(t).find(), off = OFF.matcher(t).find();
@@ -99,10 +97,10 @@ final class AlarmChange {
             if (!own(OFF.matcher(left).replaceAll(" "))) return null;
             String at = old.size() == 1 ? old.get(0) : fresh.size() == 1 ? fresh.get(0) : null;
             if (at != null) return old.size() + fresh.size() == 1 && !wake ? new VoiceCommand(VoiceCommand.Type.ALARM_CONTROL, "cancel:" + near(at, null, false)) : null;
-            boolean next = t.matches(".*\\b(?:next|upcoming|coming|agla|agle|tarvati)\\b.*") || wake;
+            boolean next = Pattern.matches(".*\\b(?:next|upcoming|coming|agla|agle|tarvati)\\b.*", t) || wake;
             return which.isEmpty() && !next ? null : job("off", which, "");
         }
-        if (fresh.size() == 1 && old.isEmpty() && (t.matches("make\\s+(?:my|the)\\s+(?:next\\s+)?alarm\\b.*") || t.matches("(?:mera\\s+|apna\\s+)?alarm\\s+ko\\b.*") || t.matches("mera\\s+alarm\\b.*\\bkar\\s?(?:do|dena|dijiye)$|mera\\s+alarm\\b.*\\bkaro$") && !t.matches(".*\\bset\\b.*"))) return own(MAKE.matcher(left).replaceAll(" ")) ? job("to", which, fresh.get(0)) : null;
+        if (fresh.size() == 1 && old.isEmpty() && (Pattern.matches("make\\s+(?:my|the)\\s+(?:next\\s+)?alarm\\b.*", t) || Pattern.matches("(?:mera\\s+|apna\\s+)?alarm\\s+ko\\b.*", t) || Pattern.matches("mera\\s+alarm\\b.*\\bkar\\s?(?:do|dena|dijiye)$|mera\\s+alarm\\b.*\\bkaro$", t) && !Pattern.matches(".*\\bset\\b.*", t))) return own(MAKE.matcher(left).replaceAll(" ")) ? job("to", which, fresh.get(0)) : null;
         if (ASKS.matcher(t).find() && !wake && own(ASKS.matcher(left).replaceAll(" ")) && !t.matches(".*\\b(?:set|pettu|lagao|laga do|kar do|karo)$")) {
             String at = old.size() == 1 ? old.get(0) : fresh.size() == 1 ? fresh.get(0) : null;
             return at == null ? t.matches("(?:is|do|did)\\b.*|.*\\b(?:unda|undaa|undha|kya|pettana|pettanaa|pettinda)\\b.*|.*\\bhai$") ? new VoiceCommand(VoiceCommand.Type.NEXT_ALARM, "") : null : old.size() + fresh.size() == 1 ? job("ask", at, "") : null;
@@ -113,7 +111,7 @@ final class AlarmChange {
     private static VoiceCommand job(String what, String which, String to) { return new VoiceCommand(VoiceCommand.Type.INFO, JOB, what + "|" + which + "|" + to); }
 
     private static boolean own(String rest) {
-        for (String w : rest.trim().split("\\s+")) if (!w.isEmpty() && !OWN.contains(w)) return false;
+        for (String w : Pattern.of("\\s+").split(rest.trim())) if (!w.isEmpty() && !OWN.contains(w)) return false;
         return true;
     }
 
@@ -131,11 +129,11 @@ final class AlarmChange {
         Matcher m = IN_PART.matcher(t);
         if (m.find()) t = t.substring(0, m.start()) + m.group(1).trim() + " " + half(m.group(2), m.group(1)) + t.substring(m.end());
         else if ((m = PART_FIRST.matcher(t)).find()) t = t.substring(0, m.start()) + m.group(2).trim() + " " + half(m.group(1), m.group(2)) + t.substring(m.end());
-        return t.replaceAll("\\s+", " ").trim();
+        return Pattern.replaceAll(t, "\\s+", " ").trim();
     }
 
     private static String half(String part, String at) {
-        int h = Integer.parseInt(at.replaceFirst("\\D.*", ""));
+        int h = Integer.parseInt(Pattern.replaceFirst(at, "\\D.*", ""));
         String p = part(part);
         return p.equals("morning") ? "am" : p.equals("night") ? h <= 4 || h == 12 ? "am" : "pm" : "pm";
     }
@@ -153,9 +151,9 @@ final class AlarmChange {
     }
 
     private static String part(String w) {
-        w = w.replaceFirst("'?s$", "");
-        return w.matches("tomorrow|repu|repati|repatiki|repatidi|kal") ? "tomorrow" : w.matches("today|ivv?ala|eeroju|aaj") ? "today" : w.matches("tonight") ? "today night"
-                : w.matches("morning|udaya.*|poddunn.*|subah") ? "morning" : w.matches("afternoon|dopahar") ? "afternoon" : w.matches("evening|saa?yantram|sha+m") ? "evening" : "night";
+        w = Pattern.replaceFirst(w, "'?s$", "");
+        return Pattern.matches("tomorrow|repu|repati|repatiki|repatidi|kal", w) ? "tomorrow" : Pattern.matches("today|ivv?ala|eeroju|aaj", w) ? "today" : Pattern.matches("tonight", w) ? "today night"
+                : Pattern.matches("morning|udaya.*|poddunn.*|subah", w) ? "morning" : Pattern.matches("afternoon|dopahar", w) ? "afternoon" : Pattern.matches("evening|saa?yantram|sha+m", w) ? "evening" : "night";
     }
 
     // ---------- what to do ----------

@@ -10,8 +10,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Typing into the text box on the screen, and sending it when the owner's own words say send:
@@ -52,8 +50,8 @@ final class TypeSend {
      */
     static String[] parse(String t) {
         if (t == null) return null;
-        String s = t.toLowerCase(Locale.ROOT).replace(",", " ").replaceAll("\\s+", " ").trim();
-        boolean bottom = s.matches(".*\\b(?:bottom|below)\\b.*");
+        String s = Pattern.replaceAll(t.toLowerCase(Locale.ROOT).replace(",", " "), "\\s+", " ").trim();
+        boolean bottom = Pattern.matches(".*\\b(?:bottom|below)\\b.*", s);
         String rest = PREAMBLE.matcher(s).replaceFirst("");
         boolean saidBox = !rest.equals(s);
         Matcher m;

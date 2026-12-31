@@ -1,8 +1,6 @@
 package com.growthos.jarvis;
 
 import java.util.Locale;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Second look at what {@link VoiceCommand#parse} made of a sentence, for wordings it got wrong (found by running
@@ -25,7 +23,7 @@ final class Understand {
 
     static VoiceCommand fix(String text, VoiceCommand c) {
         if (c == null || text == null) return c;
-        String t = text.toLowerCase(Locale.ROOT).replaceAll("[.!?,]+", " ").replaceAll("\\s+", " ").trim();
+        String t = Pattern.replaceAll(text.toLowerCase(Locale.ROOT), "[.!?,]+", " ", "\\s+", " ").trim();
         VoiceCommand again = reworded(text, c);
         if (again != null) return again;
         if (agentWords(c, t)) return new VoiceCommand(VoiceCommand.Type.UNKNOWN, t);
@@ -138,11 +136,11 @@ final class Understand {
                 return c;
             case NAVIGATE:
                 if ((m = FROM_HERE.matcher(c.target)).matches()) return keep(c, new VoiceCommand(c.type, m.group(1), c.message));
-                if (c.target.matches("(?:inti|intiki|illu|maa inti|naa inti)")) return keep(c, new VoiceCommand(c.type, "home", c.message));
+                if (Pattern.matches("(?:inti|intiki|illu|maa inti|naa inti)", c.target)) return keep(c, new VoiceCommand(c.type, "home", c.message));
                 return c;
             case MAP_SEARCH: // "nearest atm kahan hai", "yahan se station kitna door hai"; "how far is the moon" is no trip
-                if (c.target.matches("dir:(?:the\\s+)?(?:moon|sun|mars|venus|jupiter|saturn|stars?|space|pluto|mercury|neptune|uranus)")) return new VoiceCommand(VoiceCommand.Type.UNKNOWN, t);
-                String place = c.target.replaceFirst("\\s+(?:kahan|kaha|kidhar|kithe|ekkada)(?:\\s+(?:hai|he|undi|unnadi))?$", "").replaceFirst("^dir:(?:yahan|idhar|ikkada)\\s+(?:se|nundi)\\s+", "dir:");
+                if (Pattern.matches("dir:(?:the\\s+)?(?:moon|sun|mars|venus|jupiter|saturn|stars?|space|pluto|mercury|neptune|uranus)", c.target)) return new VoiceCommand(VoiceCommand.Type.UNKNOWN, t);
+                String place = Pattern.replaceFirst(c.target, "\\s+(?:kahan|kaha|kidhar|kithe|ekkada)(?:\\s+(?:hai|he|undi|unnadi))?$", "", "^dir:(?:yahan|idhar|ikkada)\\s+(?:se|nundi)\\s+", "dir:");
                 return place.equals(c.target) || place.isEmpty() || place.equals("dir:") ? c : keep(c, new VoiceCommand(c.type, place, c.message));
             case SEARCH:
                 // "play hindi songs" searches "hindi songs", not the word "hindi"
@@ -156,7 +154,7 @@ final class Understand {
 
     /** "Purane hindi", "koi kotha telugu": "old hindi", "new telugu". Other words stay as they are. */
     private static String kindInEnglish(String words) {
-        String k = words.replaceFirst("^(?:koi|kuch|konni|edaina)\\s+", "").replaceFirst("^(?:puraa?n[aei]|paa?th?a)(?=\\s|$)", "old").replaceFirst("^(?:nay[aei]|nai|kott?h?a)(?=\\s|$)", "new");
+        String k = Pattern.replaceFirst(words, "^(?:koi|kuch|konni|edaina)\\s+", "", "^(?:puraa?n[aei]|paa?th?a)(?=\\s|$)", "old", "^(?:nay[aei]|nai|kott?h?a)(?=\\s|$)", "new");
         return SONG_KINDS.matcher(k).matches() ? k : words;
     }
 
@@ -176,7 +174,7 @@ final class Understand {
         Matcher m = WEEKLY_AFTER.matcher(t);
         String day, h, mi, ap;
         if (m.matches()) {
-            if (!t.matches(".*\\b(?:every|each)\\b.*") && !t.endsWith("s")) return null; // "on monday": once, not every week
+            if (!Pattern.matches(".*\\b(?:every|each)\\b.*", t) && !t.endsWith("s")) return null; // "on monday": once, not every week
             h = m.group(1); mi = m.group(2); ap = m.group(3); day = m.group(4);
         } else if ((m = WEEKLY_FIRST.matcher(t)).matches()) {
             day = m.group(1); h = m.group(2); mi = m.group(3); ap = m.group(4);

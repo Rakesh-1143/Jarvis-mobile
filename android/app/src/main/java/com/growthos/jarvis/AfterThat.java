@@ -1,8 +1,5 @@
 package com.growthos.jarvis;
 
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-
 /**
  * Short words said right after something Jarvis did, which mean nothing alone or meant the wrong thing: "band karo" or
  * "off cheyyi" after the torch or wifi, "aur badhao" after the volume, "close" after opening an app, "cancel" after a

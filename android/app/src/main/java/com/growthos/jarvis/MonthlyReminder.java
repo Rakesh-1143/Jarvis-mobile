@@ -4,8 +4,6 @@ import java.util.Calendar;
 import java.util.List;
 import java.util.Locale;
 import java.util.TimeZone;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Reminders that come back every month or every year: "remind me on the 5th of every month to pay rent", "remind me every
@@ -51,7 +49,7 @@ final class MonthlyReminder {
      */
     static String[] parse(String t) {
         if (t == null || t.length() > 140 || !MAYBE.matcher(t).find()) return null;
-        String s = " " + Spoken.numbers(t.trim()).trim().replaceAll("\\s+", " ") + " ";
+        String s = " " + Pattern.replaceAll(Spoken.numbers(t.trim()).trim(), "\\s+", " ") + " ";
         Matcher m = ASKED.matcher(s.trim());
         if (m.find()) {
             String verb = m.group();
@@ -87,13 +85,13 @@ final class MonthlyReminder {
     }
 
     private static String task(String s) {
-        return s.trim().replaceFirst("^(?:mujhe|muje|naaku|naku) ", "").replaceFirst("^(?:for|and) (?=to )", "").replaceFirst("^(?:to|about|that|for|ki|ke) ", "")
-                .replaceFirst("(?: (?:please|boss|jarvis|mujhe|ani|ki))+$", "").replaceFirst("^(?:to|about) ", "").trim();
+        return Pattern.replaceFirst(s.trim(), "^(?:mujhe|muje|naaku|naku) ", "", "^(?:for|and) (?=to )", "", "^(?:to|about|that|for|ki|ke) ", "",
+                "(?: (?:please|boss|jarvis|mujhe|ani|ki))+$", "", "^(?:to|about) ", "").trim();
     }
 
     /** The words of a reminder without the asking ("remind me", "yaad dilana", "gurthu cheyyi"), with a space at each end; null when it isn't one. */
     static String asked(String t) {
-        String s = " " + Spoken.numbers(t.trim()).trim().replaceAll("\\s+", " ") + " ";
+        String s = " " + Pattern.replaceAll(Spoken.numbers(t.trim()).trim(), "\\s+", " ") + " ";
         Matcher m = ASKED.matcher(s.trim());
         if (m.find()) return " " + s.trim().substring(m.end()).trim() + " ";
         return (m = ASKED_HI.matcher(s)).find() || (m = ASKED_TE.matcher(s)).find() ? cut(s, m) : null;
@@ -114,7 +112,7 @@ final class MonthlyReminder {
         return new String[]{clock, task.isEmpty() ? Reminders.NO_TASK : task};
     }
 
-    static String cut(String s, Matcher m) { return (s.substring(0, m.start()) + " " + s.substring(m.end())).replaceAll("\\s+", " "); }
+    static String cut(String s, Matcher m) { return Pattern.replaceAll(s.substring(0, m.start()) + " " + s.substring(m.end()), "\\s+", " "); }
 
     /** "17:00" from a {@link #TIME} match, or null. An hour of 1 to 7 without a part of the day is the afternoon, as in {@link Reminders}. */
     private static String clock(Matcher m) {

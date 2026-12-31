@@ -1,8 +1,6 @@
 package com.growthos.jarvis;
 
 import java.time.LocalDate;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Fourteenth look at a sentence, found by saying everyday Telugu and Hindi to the app: "whatsapp lo ravi ki hi ani message
@@ -137,7 +135,7 @@ final class Reword14 {
     /** "call amma and turn on the speaker": the speaker goes on once the call is there, not before it. Null for anything else. */
     static String onSpeaker(String t) {
         Matcher m = THEN_SPEAKER.matcher(t);
-        if (!m.matches()) return t.matches("call\\s+back\\s+on\\s+(?:the\\s+)?(?:loud\\s*)?speaker") ? "call back" : null;
+        if (!m.matches()) return Pattern.matches("call\\s+back\\s+on\\s+(?:the\\s+)?(?:loud\\s*)?speaker", t) ? "call back" : null;
         String who = m.group(1) != null ? m.group(1) : m.group(2);
         return who.equals("back") ? "call back" : "call " + who + " on speaker";
     }
@@ -169,7 +167,7 @@ final class Reword14 {
     static String dates(String t) {
         Matcher m = DATE.matcher(t);
         for (int from = 0; m.find(from); from = m.start() + 1) {
-            for (String w : new String[]{m.group(1), m.group(1).replaceFirst("^.*\\s", "")}) for (String[] o : ORDINAL)
+            for (String w : new String[]{m.group(1), Pattern.replaceFirst(m.group(1), "^.*\\s", "")}) for (String[] o : ORDINAL)
                 if (w.matches(o[0])) return t.substring(0, m.start(2)).replaceFirst("\\b" + Pattern.quote(w) + "\\s+(?:va\\s+)?$", "") + o[1] + " " + t.substring(m.start(2));
         }
         return null;

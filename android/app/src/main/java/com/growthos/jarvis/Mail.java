@@ -3,8 +3,6 @@ package com.growthos.jarvis;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * E-mails by voice, the way a person reads an inbox: first only who each mail is from and its subject,

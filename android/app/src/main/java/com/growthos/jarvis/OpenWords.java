@@ -5,8 +5,6 @@ import android.net.Uri;
 
 import java.util.List;
 import java.util.Locale;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * "open youtube.com" and "start a new message": an "open" that names no app. Before, both were "an app called
@@ -47,7 +45,7 @@ final class OpenWords {
     static String part(String t) {
         Matcher m = t == null ? null : AND_GO.matcher(t.toLowerCase(Locale.ROOT).trim());
         if (m == null || !m.matches()) return null;
-        for (String[] p : PARTS) if (m.group(1).matches(p[0]) && m.group(2).matches(p[1])) return (p[0].startsWith("whats") ? "whatsapp" : p[0].split("\\|")[0]) + " " + m.group(2).replaceFirst("^(?:direct\\s+messages|dms?)$", "messages").replaceFirst("^(short|reel|subscription)$", "$1s");
+        for (String[] p : PARTS) if (m.group(1).matches(p[0]) && m.group(2).matches(p[1])) return (p[0].startsWith("whats") ? "whatsapp" : p[0].split("\\|")[0]) + " " + Pattern.replaceFirst(m.group(2), "^(?:direct\\s+messages|dms?)$", "messages", "^(short|reel|subscription)$", "$1s");
         return null;
     }
 
@@ -59,7 +57,7 @@ final class OpenWords {
     /** "youtube.com", "youtube dot com", "www.google.co.in/maps" → its https address; anything else → null. Pure (unit-tested). */
     static String url(String target) {
         if (target == null) return null;
-        String t = target.toLowerCase(Locale.ROOT).trim().replaceAll("\\s+dot\\s+", ".").replaceAll("\\s*\\.\\s*", ".");
+        String t = Pattern.replaceAll(target.toLowerCase(Locale.ROOT).trim(), "\\s+dot\\s+", ".", "\\s*\\.\\s*", ".");
         if (t.startsWith("the ")) t = t.substring(4);
         Matcher m = ADDRESS.matcher(t);
         if (!m.matches()) return null;

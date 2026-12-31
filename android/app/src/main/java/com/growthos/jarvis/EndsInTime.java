@@ -1,8 +1,6 @@
 package com.growthos.jarvis;
 
 import java.util.Locale;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * A message whose words end in a time: "send ravi happy birthday tomorrow at 9 am" was read as words to send now, time

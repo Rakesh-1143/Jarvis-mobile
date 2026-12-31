@@ -4,7 +4,6 @@ import java.text.SimpleDateFormat;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.Locale;
-import java.util.regex.Pattern;
 
 /**
  * Round 12 everyday answers, used by {@link Everyday#parse} (run by {@link Daily12Jobs}). Nothing here changes a setting:

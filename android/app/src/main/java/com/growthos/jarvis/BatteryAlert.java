@@ -4,8 +4,6 @@ import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.content.Context;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * "Tell me when the battery is full", "alert me when battery reaches 80%", "tell me if battery goes below 20%".

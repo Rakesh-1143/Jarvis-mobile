@@ -4,8 +4,6 @@ import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * "Send him a message", "text her back", "whatsapp him I'm late", "call him at 5", "usko bolo main aa raha hoon", "atanki
@@ -68,7 +66,7 @@ final class HimWords {
     static VoiceCommand fix(String text, VoiceCommand c) {
         if (text == null || text.length() > 300) return c;
         boolean lost = c.type == VoiceCommand.Type.UNKNOWN || c.type == VoiceCommand.Type.TYPE || c.type == VoiceCommand.Type.SEND_MESSAGE && (c.target.endsWith(" back") || c.target.contains(" asking"))
-                || c.type == VoiceCommand.Type.CALL && c.target.matches("(?:him|her|them)\\s.+"), wrongWords = c.type == VoiceCommand.Type.REPLY && NOT_THE_WORDS.matcher(c.message).find();
+                || c.type == VoiceCommand.Type.CALL && Pattern.matches("(?:him|her|them)\\s.+", c.target), wrongWords = c.type == VoiceCommand.Type.REPLY && NOT_THE_WORDS.matcher(c.message).find();
         if (!lost && !wrongWords && c.type != VoiceCommand.Type.SEND_MESSAGE) return c;
         boolean hindi = HindiScript.has(text), telugu = TeluguScript.has(text);
         String t = HeardCleanup.tidy(hindi ? HindiScript.latin(text) : telugu ? TeluguScript.latin(text) : text);
@@ -111,7 +109,7 @@ final class HimWords {
         String name = is(who) ? NAME : who, r = rest.trim();
         if (r.startsWith("asking ")) { sentence = "ask %s"; r = r.substring(7).replaceFirst("^(?:him|her|them)\\s+", ""); }
         else if (!r.isEmpty() && !NOT_YET_WORDS.matcher(r).matches()) r = "saying " + r;
-        return new String[]{name, (sentence + (r.isEmpty() ? "" : " " + r)).replaceFirst("%s", name), who};
+        return new String[]{name, Pattern.replaceFirst(sentence + (r.isEmpty() ? "" : " " + r), "%s", name), who};
     }
 
     // ---------- "ask Ravi where he is" ----------

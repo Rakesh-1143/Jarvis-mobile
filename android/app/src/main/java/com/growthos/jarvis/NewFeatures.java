@@ -1,7 +1,5 @@
 package com.growthos.jarvis;
 
-import java.util.regex.Pattern;
-
 /** "What's new in Jarvis", "what are your new features": the newest things to try, said as examples. */
 final class NewFeatures {
     private NewFeatures() { }

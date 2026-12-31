@@ -4,7 +4,6 @@ import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import java.util.List;
-import java.util.regex.Pattern;
 
 /**
  * "Clear history", "can you clear my chat history", "history clear karo", "history delete cheyyi": forgets what was said to

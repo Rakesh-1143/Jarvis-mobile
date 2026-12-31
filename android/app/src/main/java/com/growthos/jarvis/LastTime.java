@@ -14,8 +14,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -123,9 +121,9 @@ final class LastTime {
 
     /** "my gas cylinder" → "gas cylinder"; "bijli ka bill" → "electricity bill". */
     private static String thing(String o) {
-        return o.trim().replaceFirst("^(?:the|my|our|a|an|some|mera|meri|mere|apna|apni|apne|naa|na|maa) ", "").replaceFirst(" (?:ko|ki|ku|ka|ni|lo|mein|me|again)$", "")
-                .replaceAll("\\b(?:bijli|current|karentu)(?: ka| ki)? bill\\b", "electricity bill").replaceAll("\\bpani ka bill\\b", "water bill").replaceAll("\\b(?:gaadi|gadi|gaari)\\b", "car")
-                .replaceAll("\\bhair cut\\b", "haircut").replaceAll("\\b(?:mandir|gudi|gudiki)\\b", "temple").replaceAll("\\bgymki\\b", "gym").trim();
+        return Pattern.replaceAll(Pattern.replaceFirst(o.trim(), "^(?:the|my|our|a|an|some|mera|meri|mere|apna|apni|apne|naa|na|maa) ", "", " (?:ko|ki|ku|ka|ni|lo|mein|me|again)$", ""),
+                "\\b(?:bijli|current|karentu)(?: ka| ki)? bill\\b", "electricity bill", "\\bpani ka bill\\b", "water bill", "\\b(?:gaadi|gadi|gaari)\\b", "car",
+                "\\bhair cut\\b", "haircut", "\\b(?:mandir|gudi|gudiki)\\b", "temple", "\\bgymki\\b", "gym").trim();
     }
 
     private static final Set<String> SMALL = new HashSet<>(Arrays.asList("the", "my", "a", "an", "of", "for", "to", "in", "at", "ka", "ki", "ke", "ko", "and", "some", "today"));

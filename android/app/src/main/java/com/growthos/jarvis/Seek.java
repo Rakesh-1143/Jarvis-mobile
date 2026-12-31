@@ -6,8 +6,6 @@ import android.media.session.PlaybackState;
 import android.os.Build;
 import android.os.SystemClock;
 import java.util.Locale;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * To the exact second in the video or song that is on now, whatever the app: "skip 30 seconds", "2 minute aage karo", "go to

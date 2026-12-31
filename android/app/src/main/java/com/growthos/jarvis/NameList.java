@@ -3,8 +3,6 @@ package com.growthos.jarvis;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * "message rahul, priya and amit I'm late": three or more people named with commas before the words of one message.
@@ -54,11 +52,11 @@ final class NameList {
     /** {the verb with what came before it, the names joined by "and", the first name, the words}, or null. */
     private static String[] parts(String text) {
         if (text == null || text.indexOf(',') < 0) return null;
-        String t = text.trim().toLowerCase(Locale.ROOT).replaceAll("\\s+", " ");
+        String t = Pattern.replaceAll(text.trim().toLowerCase(Locale.ROOT), "\\s+", " ");
         Matcher m = LEAD.matcher(t);
         if (!m.matches()) return null;
         List<String> tokens = new ArrayList<>();
-        for (String w : m.group(2).replaceAll("(?<!\\d),|,(?!\\d)", " , ").trim().split("\\s+")) tokens.add(w);
+        for (String w : Pattern.of("\\s+").split(Pattern.replaceAll(m.group(2), "(?<!\\d),|,(?!\\d)", " , ").trim())) tokens.add(w);
         List<String> names = new ArrayList<>();
         boolean comma = false, open = false; // open: the last name had no comma after it and no "and" before it
         int i = 0;
@@ -70,7 +68,7 @@ final class NameList {
             boolean afterComma = i < tokens.size() && tokens.get(i).equals(",");
             if (afterComma) { comma = true; i++; }
             String next = i < tokens.size() ? tokens.get(i) : "";
-            if (comma && next.matches("and|aur|&")) {
+            if (comma && Pattern.matches("and|aur|&", next)) {
                 // "…, priya and amit": the last name.
                 if (i + 1 >= tokens.size()) return null;
                 String last = tokens.get(i + 1);

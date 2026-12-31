@@ -57,7 +57,7 @@ final class PeopleActions {
     }
 
     /** "ravi on telegram": apps Jarvis can't send a message in. */
-    static final java.util.regex.Pattern OTHER_CHAT_APP = java.util.regex.Pattern.compile("(.+?)\\s+(?:on|in|via|through|using)\\s+(telegram|instagram|insta|signal|messenger|facebook|snapchat|discord)");
+    static final Pattern OTHER_CHAT_APP = Pattern.compile("(.+?)\\s+(?:on|in|via|through|using)\\s+(telegram|instagram|insta|signal|messenger|facebook|snapchat|discord)");
 
     /**
      * WhatsApp message by voice: finds the contact, asks for the words if missing, reads the
@@ -65,7 +65,7 @@ final class PeopleActions {
      * Without the accessibility switch on, the chat opens with the message typed and the user taps Send.
      */
     void sendMessage(String heard, VoiceCommand c, List<String> guesses) {
-        java.util.regex.Matcher other = OTHER_CHAT_APP.matcher(c.target.toLowerCase(java.util.Locale.ROOT).replaceFirst("^(telegram|instagram|insta|signal|messenger|facebook|snapchat) (?:lo|pe|par|mein|me) (.+)$", "$2 on $1"));
+        Matcher other = OTHER_CHAT_APP.matcher(c.target.toLowerCase(java.util.Locale.ROOT).replaceFirst("^(telegram|instagram|insta|signal|messenger|facebook|snapchat) (?:lo|pe|par|mein|me) (.+)$", "$2 on $1"));
         if (other.matches()) { // "send hi to ravi on telegram" went out on WhatsApp
             String app = Character.toUpperCase(other.group(2).charAt(0)) + other.group(2).substring(1), to = Character.toUpperCase(other.group(1).charAt(0)) + other.group(1).substring(1);
             s.remember(heard, "can't send on " + app);
@@ -218,12 +218,12 @@ final class PeopleActions {
                 + (ChatNames.saysGroup(who) ? " To open groups, turn on Jarvis control under Basics to get started in Jarvis setup." : ""), s::endInteraction);
     }
 
-    private static final java.util.regex.Pattern CHAT_APPS = java.util.regex.Pattern.compile("org\\.telegram\\.messenger|com\\.google\\.android\\.apps\\.messaging|com\\.instagram\\.android|com\\.facebook\\.orca|com\\.samsung\\.android\\.messaging|com\\.discord|com\\.Slack|com\\.microsoft\\.teams");
+    private static final Pattern CHAT_APPS = Pattern.compile("org\\.telegram\\.messenger|com\\.google\\.android\\.apps\\.messaging|com\\.instagram\\.android|com\\.facebook\\.orca|com\\.samsung\\.android\\.messaging|com\\.discord|com\\.Slack|com\\.microsoft\\.teams");
     /** WhatsApp, Telegram, Messages or the like is on the screen. */
     static boolean inChatApp() { String fg = WhatsAppSender.foregroundApp(); return fg != null && (Contacts.whatsapp(fg) || CHAT_APPS.matcher(fg).matches()); }
 
     /** Apps with groups or chats of their own: a name said there isn't looked up in WhatsApp. */
-    private static final java.util.regex.Pattern OWN_GROUPS = java.util.regex.Pattern.compile("com\\.facebook\\.katana|com\\.linkedin\\.android|com\\.reddit\\.frontpage");
+    private static final Pattern OWN_GROUPS = Pattern.compile("com\\.facebook\\.katana|com\\.linkedin\\.android|com\\.reddit\\.frontpage");
 
     /** "Open the family group chat", "sandeep chat kholo": no app has that name, but it is somebody's chat. */
     boolean chatNotApp(String name) {

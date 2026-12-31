@@ -77,8 +77,8 @@ public final class AppMatcher {
 
     /** In their own class so they are ready when the name list above (built at class load) calls norm(). */
     private static final class Norms {
-        static final java.util.regex.Pattern MARKS = java.util.regex.Pattern.compile("\\p{M}+");
-        static final java.util.regex.Pattern NOT_WORD = java.util.regex.Pattern.compile("[^a-z0-9]+");
+        static final Pattern MARKS = Pattern.compile("\\p{M}+");
+        static final Pattern NOT_WORD = Pattern.compile("[^a-z0-9]+");
         /** Labels and spoken words already normalised (bounded: cleared when full). */
         static final java.util.Map<String, String> DONE = new java.util.concurrent.ConcurrentHashMap<>();
     }
@@ -214,12 +214,12 @@ public final class AppMatcher {
     }
 
     /** Words that only describe the app after its name: "ola cabs", "spotify music", "chrome browser". */
-    private static final java.util.regex.Pattern DESCRIBES = java.util.regex.Pattern.compile("\\s+(?:cabs?|taxi|music|songs?|browser|messenger|shopping|online|india|lite|application|app)$");
+    private static final Pattern DESCRIBES = Pattern.compile("\\s+(?:cabs?|taxi|music|songs?|browser|messenger|shopping|online|india|lite|application|app)$");
     /**
      * Money and password apps, by label or package (as {@code WhatsAppSender.blocked} and {@code payApp} keep them
      * off-limits), and words that ask for one: a tolerant guess never lands on one, never starts from one.
      */
-    private static final java.util.regex.Pattern OFF_LIMITS = java.util.regex.Pattern.compile("(?i).*(?:bank|upi|pay|(?:phone|fone|g|google)\\s*pe\\b|paisa|paytm|phonepe|wallet|mobikwik|freecharge|bhim|npci"
+    private static final Pattern OFF_LIMITS = Pattern.compile("(?i).*(?:bank|upi|pay|(?:phone|fone|g|google)\\s*pe\\b|paisa|paytm|phonepe|wallet|mobikwik|freecharge|bhim|npci"
             + "|dreamplug|\\bcred\\b|yono|sbi|hdfc|icici|axis|kotak|zerodha|kite|groww|upstox|angel|trading|finance|loan|insurance|money|cash|credit|debit|card"
             + "|authenticator|password|passcode|keepass|bitwarden|1password|lastpass|vault|wallet).*");
 
@@ -307,7 +307,7 @@ public final class AppMatcher {
 
     /** Facts the user asked Jarvis to remember, kept fresh by Contacts; only "my wife's name is Priya" style lines are used. */
     static volatile List<String> remembered = java.util.Collections.emptyList();
-    private static final java.util.regex.Pattern NAMED = java.util.regex.Pattern.compile("^(?:my|our)\\s+(.+?)(?:'s|s)?\\s+name\\s+is\\s+([\\p{L} .]{2,40})$");
+    private static final Pattern NAMED = Pattern.compile("^(?:my|our)\\s+(.+?)(?:'s|s)?\\s+name\\s+is\\s+([\\p{L} .]{2,40})$");
 
     /** "call my wife" with no contact saved as wife: the name the user told Jarvis to remember, matched exactly enough. */
     private static App byRemembered(String q, List<App> people) {
@@ -315,7 +315,7 @@ public final class AppMatcher {
         for (String[] group : RELATIONS) {
             if (!java.util.Arrays.asList(group).contains(q)) continue;
             for (String fact : remembered) {
-                java.util.regex.Matcher m = NAMED.matcher(norm(fact));
+                Matcher m = NAMED.matcher(norm(fact));
                 if (!m.matches()) continue;
                 String rel = m.group(1).trim();
                 if (!java.util.Arrays.asList(group).contains(rel) && !java.util.Arrays.asList(group).contains(rel + "s")) continue;
@@ -345,7 +345,7 @@ public final class AppMatcher {
     static boolean sentBy(String person, String title, String text) {
         List<App> who = new java.util.ArrayList<>();
         if (title != null && !title.trim().isEmpty()) who.add(new App(title.replaceAll("\\(\\d+ (?:new )?messages?\\)", "").trim(), "title"));
-        java.util.regex.Matcher m = java.util.regex.Pattern.compile("^([^:]{1,40}):\\s").matcher(text == null ? "" : text);
+        Matcher m = Pattern.compile("^([^:]{1,40}):\\s").matcher(text == null ? "" : text);
         if (m.find()) who.add(new App(m.group(1).trim(), "text"));
         if (who.isEmpty()) return false;
         App a = matchName(person, who);
@@ -375,14 +375,14 @@ public final class AppMatcher {
         return a != null ? bestNumber(a, people, k[1]) : whole == null ? null : bestNumber(whole, people, "");
     }
 
-    private static final java.util.regex.Pattern KIND = java.util.regex.Pattern.compile(
+    private static final Pattern KIND = Pattern.compile(
             "^(.+?)\\s+(?:(?:on|at)\\s+(?:his|her|their|the)\\s+)?(mobile|cell|cellphone|cell phone|work|office|home|landline)(?:\\s+(?:number|no|phone))?$");
 
     /** "amma mobile" / "ravi's office number" → {"amma", "mobile"}, {"ravi", "work"}; null when no kind is named. */
     static String[] splitKind(String spoken) {
         if (spoken == null) return null;
         String t = norm(spoken.replaceAll("(?i)(\\p{L})['\u2019]s\\b", "$1"));
-        java.util.regex.Matcher m = KIND.matcher(t);
+        Matcher m = KIND.matcher(t);
         if (!m.matches() || m.group(1).trim().matches("(?:my|the|his|her|their|to|call)?")) return null;
         String w = m.group(2);
         return new String[]{m.group(1).trim(), w.startsWith("cell") || w.equals("mobile") ? "mobile" : w.equals("office") || w.equals("work") ? "work" : "home"};

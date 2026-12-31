@@ -1,8 +1,6 @@
 package com.growthos.jarvis;
 
 import java.util.Locale;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * GST sums said out loud: "what's 18% gst on 5000", "5000 pe 18 percent gst", "gst on 1200 at 5%" add the tax;
@@ -30,7 +28,7 @@ final class Gst {
     /** {"INFO", "moto14:gst", "add|amount|rate" or "inc|amount|rate"}, or null. */
     static String[] parse(String t) {
         if (t == null || t.length() > 80 || !t.contains("gst")) return null;
-        String s = t.replace(",", "").replaceAll("(\\d) (\\d{3})\\b", "$1$2").replaceAll("(\\d)\\s*%", "$1%").trim(); // "5 000": "5,000" heard
+        String s = Pattern.replaceAll(t.replace(",", ""), "(\\d) (\\d{3})\\b", "$1$2", "(\\d)\\s*%", "$1%").trim(); // "5 000": "5,000" heard
         Matcher m = ADD_RATE_FIRST.matcher(s);
         if (m.matches()) return info("add", m.group(2), m.group(1));
         m = ADD_AMOUNT_FIRST.matcher(s);

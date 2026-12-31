@@ -5,8 +5,6 @@ import android.content.Intent;
 import android.database.Cursor;
 import android.net.Uri;
 import android.provider.ContactsContract;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /** "Open ravi's contact", "edit ravi's contact", "delete the contact ravi", "ravi contact chupinchu": opens that person's own page. Changing or deleting it is the owner's tap. */
 final class ContactPage {

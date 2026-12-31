@@ -1,8 +1,6 @@
 package com.growthos.jarvis;
 
 import java.util.List;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * A few everyday sentences in Hindi and Telugu that were not understood before, used by {@link Everyday#parse}:
@@ -111,14 +109,14 @@ final class HandyVoice {
     /** "2", "hours" → "2 hours"; "", "hour" → "1 hour"; "half an", "hour" → "30 minutes". Null for 0 or a nonsense length. */
     static String every(String n, String unit) {
         String u = unit.trim();
-        boolean hours = u.matches("h.*|ghant.*|gant.*");
+        boolean hours = Pattern.matches("h.*|ghant.*|gant.*", u);
         int k;
         String w = n == null ? "" : n.trim();
-        if (w.matches("half an?|aadhe|aadha")) { if (!hours) return null; return "30 minutes"; }
-        if (w.isEmpty() || w.matches("an?|one|ek")) k = 1;
+        if (Pattern.matches("half an?|aadhe|aadha", w)) { if (!hours) return null; return "30 minutes"; }
+        if (w.isEmpty() || Pattern.matches("an?|one|ek", w)) k = 1;
         else if (w.equals("do")) k = 2;
         else if (w.equals("teen")) k = 3;
-        else if (w.matches("char|chaar")) k = 4;
+        else if (Pattern.matches("char|chaar", w)) k = 4;
         else k = Integer.parseInt(w);
         if (k <= 0 || (hours && k > 23) || (!hours && k > 600)) return null;
         return k + (hours ? " hour" : " minute") + (k == 1 ? "" : "s");
@@ -126,7 +124,7 @@ final class HandyVoice {
 
     /** "paani peene" stays; a leading "to" or "ki" is dropped. */
     private static String cleanTask(String task) {
-        return task.trim().replaceFirst("^(?:to|ki|ke|ka|mein|me|main|lo)\\s+", "").replaceFirst("\\s+(?:ki|ka|ke|ani)$", "").trim();
+        return Pattern.replaceFirst(task.trim(), "^(?:to|ki|ke|ka|mein|me|main|lo)\\s+", "", "\\s+(?:ki|ka|ke|ani)$", "").trim();
     }
 
     /** What Jarvis says for an INFO target starting "handy:". */

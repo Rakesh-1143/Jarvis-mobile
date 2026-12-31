@@ -3,8 +3,6 @@ package com.growthos.jarvis;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Words: "opposite of hot", "another word for happy", "past tense of go", "plural of mouse". Works at once and with no

@@ -5,8 +5,6 @@ import android.widget.Toast;
 import java.util.EnumMap;
 import java.util.Locale;
 import java.util.Map;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Jarvis setup → Paste all my AI keys: several keys pasted together, each kept under its own service, so one answers when

@@ -4,8 +4,6 @@ import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
 import java.util.function.Predicate;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * A call or a message that is not for the first name said, or not for now:
@@ -213,8 +211,8 @@ final class ChangedMind {
 
     /** "har 2 din mein 7 baje paani dena yaad dilana" was set for 9 AM with "7" in its words: read whole, with its own time; else null. */
     static VoiceCommand repeats(String t) {
-        if (!t.matches(".*\\b(?:yaad|gurth?u)\\b.*") || !t.matches(".*\\d\\s+(?:baje|ki|ku|gantalaku|gantalaki)\\b.*")) return null;
-        String said = t.replaceAll("\\b(?:prathi|prathee|pratee)\\b", "prati").replaceFirst("\\b(\\d{1,2}(?:[:. ]\\d{2})?)\\s+(?:ki|ku)\\s", "$1 gantalaku ");
+        if (!Pattern.matches(".*\\b(?:yaad|gurth?u)\\b.*", t) || !Pattern.matches(".*\\d\\s+(?:baje|ki|ku|gantalaku|gantalaki)\\b.*", t)) return null;
+        String said = Pattern.replaceFirst(Pattern.replaceAll(t, "\\b(?:prathi|prathee|pratee)\\b", "prati"), "\\b(\\d{1,2}(?:[:. ]\\d{2})?)\\s+(?:ki|ku)\\s", "$1 gantalaku ");
         String[] r = MoreRepeats.parse(said);
         if (r == null) r = MonthlyReminder.parse(said);
         if (r != null && r[1].equals("moto14:monthly") && !said.equals(t.replaceAll("\\b(?:prathi|prathee|pratee)\\b", "prati"))) return null; // "prathi nela 5 ki": the 5th, not 5 o'clock

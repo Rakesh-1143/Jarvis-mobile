@@ -3,8 +3,6 @@ package com.growthos.jarvis;
 import java.util.EnumSet;
 import java.util.Locale;
 import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Follow-ups said right after Jarvis did something, without the wake word, worked out on the phone:

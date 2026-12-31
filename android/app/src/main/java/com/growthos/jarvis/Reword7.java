@@ -1,8 +1,6 @@
 package com.growthos.jarvis;
 
 import java.util.Locale;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Seventh look at a sentence, for wordings found with {@code VoiceAccuracy8ProbeTest}:
@@ -85,7 +83,7 @@ final class Reword7 {
             if ((m = FAMILY.matcher(t)).matches()) return message(m.group(1), m.group(2));
         }
         // "message priya search for the hotel": the message's own words held a search, read as a search in the app "message priya".
-        if (type == VoiceCommand.Type.SEARCH && c.target.matches("(?:message|msg|text|whatsapp)\\s+\\S+") && (m = NAME_FIRST.matcher(t)).matches()
+        if (type == VoiceCommand.Type.SEARCH && Pattern.matches("(?:message|msg|text|whatsapp)\\s+\\S+", c.target) && (m = NAME_FIRST.matcher(t)).matches()
                 && !NOT_A_NAME.matcher(m.group(1)).matches() && !SPLIT_WORD.matcher(m.group(1)).matches() && !AppMatcher.isKnownApp(m.group(1))
                 && !m.group(2).matches("(?:on|in|via|using|from)\\s.*")) return message(m.group(1), m.group(2));
         // "text rahul send me 500 rupees" went to the AI, which could take it for a payment: a message with every word.
@@ -94,8 +92,8 @@ final class Reword7 {
                 && !m.group(1).matches("google|g|phone|amazon|samsung|whatsapp|jio|airtel")) return message(m.group(1), m.group(2)); // "message google pay 500": a wallet, no person
         // "text priya delete that message" read as the person "priya delete": one name, then every word as said.
         if (type == VoiceCommand.Type.SEND_MESSAGE) {
-            String[] w = c.target.trim().split("\\s+");
-            if (w.length >= 2 && !w[0].matches("(?:my|the|our)") && SPLIT_WORD.matcher(w[1]).matches()) {
+            String[] w = Pattern.of("\\s+").split(c.target.trim());
+            if (w.length >= 2 && !Pattern.matches("(?:my|the|our)", w[0]) && SPLIT_WORD.matcher(w[1]).matches()) {
                 int at = (" " + t + " ").indexOf(" " + w[0] + " " + w[1] + " ");
                 if (at >= 0) {
                     String words = t.substring(Math.min(t.length(), at + w[0].length() + 1)).trim().replaceFirst("\\s+(?:on|in|via|through|using)\\s+whatsapp$", "");

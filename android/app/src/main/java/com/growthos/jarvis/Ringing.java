@@ -8,8 +8,6 @@ import android.media.AudioPlaybackConfiguration;
 
 import java.time.LocalDateTime;
 import java.util.Locale;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * A plain "stop", "quiet", "band karo", "aapu", "I'm up" or "5 more minutes" while the Clock app's alarm or timer rings, "stop" and

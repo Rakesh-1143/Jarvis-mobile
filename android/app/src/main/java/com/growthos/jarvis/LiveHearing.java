@@ -68,7 +68,7 @@ final class LiveHearing implements Hearing {
         final int nothing, longest;
         For(boolean waits, int nothing, int longest) { this.waits = waits; this.nothing = nothing; this.longest = longest; }
 
-        private static final java.util.regex.Pattern FREE_WORDS = java.util.regex.Pattern.compile("(?i)\\b(?:message say|(?:should|shall) (?:i|it) (?:write|send|say|reply|tell|type|note|do (?:instead|when))|what about|remind you about)\\b");
+        private static final Pattern FREE_WORDS = Pattern.compile("(?i)\\b(?:message say|(?:should|shall) (?:i|it) (?:write|send|say|reply|tell|type|note|do (?:instead|when))|what about|remind you about)\\b");
 
         /** asked = Jarvis's question that this listen answers, or null. */
         static For of(boolean quiet, boolean conversation, String asked) {

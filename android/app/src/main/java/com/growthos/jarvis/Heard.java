@@ -1,7 +1,6 @@
 package com.growthos.jarvis;
 
 import java.util.Locale;
-import java.util.regex.Pattern;
 
 /**
  * Fixes for how speech engines commonly mishear command words, and for knowing when a sentence is not finished yet.
@@ -56,10 +55,10 @@ final class Heard {
     /** The sentence with common mishearings fixed (lower case), or the same text (lower case) when nothing applies. */
     static String fix(String heard) {
         if (heard == null) return "";
-        String t = heard.toLowerCase(Locale.ROOT).replaceAll("\\s+", " ").trim();
+        String t = Pattern.replaceAll(heard.toLowerCase(Locale.ROOT), "\\s+", " ").trim();
         for (int i = 0; i < PATTERNS.length; i++) t = PATTERNS[i].matcher(t).replaceAll(FIXES[i][1]);
         t = CALL_START.matcher(t).replaceFirst("call ");
-        java.util.regex.Matcher m = TOUCH.matcher(t);
+        Matcher m = TOUCH.matcher(t);
         StringBuffer b = new StringBuffer();
         while (m.find()) m.appendReplacement(b, m.group(1) != null ? m.group(1) + " the torch" : "torch " + m.group(2));
         m.appendTail(b);

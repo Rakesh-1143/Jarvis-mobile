@@ -6,8 +6,6 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.TextStyle;
 import java.util.Locale;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Commands that can be read two ways, or miss one detail, where guessing did the wrong thing: Jarvis asks one short
@@ -107,7 +105,7 @@ final class AskUnclear {
     static int length(String a) {
         for (String said : new String[]{"set a timer for " + a, a + " ka timer lagao", a + " timer pettu"}) {
             VoiceCommand v = VoiceCommand.parse(said);
-            if (v.type == VoiceCommand.Type.TIMER && v.target.matches("\\d{1,6}")) return Integer.parseInt(v.target);
+            if (v.type == VoiceCommand.Type.TIMER && Pattern.matches("\\d{1,6}", v.target)) return Integer.parseInt(v.target);
         }
         return -1;
     }

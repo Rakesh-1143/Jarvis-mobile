@@ -43,6 +43,13 @@ public class RealLookUpsOnPhoneTest {
         catch (IOException e) { report("SKIP " + name + ": the site didn't answer (" + e.getMessage() + ")"); return; }
         long took = SystemClock.elapsedRealtime() - start;
         String words = app.from(page).replaceAll("\\s+", " ");
+        if (!words.matches(".*(?:" + mustHave + ").*")) { // a busy site sends a short notice instead now and then: once more, a moment later
+            report("NOTE " + name + " sent " + page.length() + " characters: " + page.substring(0, Math.min(300, page.length())).replaceAll("\\s+", " "));
+            SystemClock.sleep(5000);
+            try { page = LookUp.get(url, agent); }
+            catch (IOException e) { report("SKIP " + name + ": the site didn't answer (" + e.getMessage() + ")"); return; }
+            words = app.from(page).replaceAll("\\s+", " ");
+        }
         boolean ok = words.matches(".*(?:" + mustHave + ").*");
         report((ok ? "PASS " : "FAIL ") + name + ", " + page.length() + " characters in " + took + " ms: " + (words.length() > 400 ? words.substring(0, 400) + "…" : words));
         if (!ok) failures.add(name + " answered, but the app read: " + words);

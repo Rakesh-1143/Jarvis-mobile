@@ -11,8 +11,6 @@ import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.List;
 import java.util.Locale;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -105,7 +103,7 @@ final class Automations {
 
     /** {seconds, actions} for "in 30 minutes, stop the music", or null. One minute to one day. */
     static String[] onceIn(String s) {
-        if (s.matches("^(?:lock|turn off) (?:the )?screen after .*")) return null; // the screen timeout setting
+        if (Pattern.matches("^(?:lock|turn off) (?:the )?screen after .*", s)) return null; // the screen timeout setting
         Matcher m;
         String n, unit, act;
         if ((m = SLEEP.matcher(s)).matches()) { n = m.group(1); unit = m.group(2); act = "stop the music"; }
@@ -187,9 +185,9 @@ final class Automations {
     static List<String> steps(String actions) {
         List<String> out = new ArrayList<>();
         if (actions == null || actions.trim().isEmpty()) return out;
-        String a = actions.trim().replaceFirst("[.!]+$", "");
+        String a = Pattern.replaceFirst(actions.trim(), "[.!]+$", "");
         List<String> parts = new ArrayList<>(VoiceCommand.stepTexts(a));
-        if (parts.isEmpty()) parts.add(a.replace(",", " ").replaceAll("\\s+", " ").trim());
+        if (parts.isEmpty()) parts.add(Pattern.replaceAll(a.replace(",", " "), "\\s+", " ").trim());
         if (parts.size() > VoiceCommand.MAX_ROUTINE_STEPS) return new ArrayList<>();
         for (String p : parts) {
             Matcher r = ROUTINE_REF.matcher(p.trim());

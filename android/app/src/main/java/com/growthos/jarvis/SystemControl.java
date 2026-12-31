@@ -10,8 +10,6 @@ import android.media.RingtoneManager;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.AlarmClock;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * The rest of the phone by voice:

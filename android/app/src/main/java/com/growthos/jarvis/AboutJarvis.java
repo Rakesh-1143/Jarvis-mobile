@@ -1,7 +1,6 @@
 package com.growthos.jarvis;
 
 import java.util.Locale;
-import java.util.regex.Pattern;
 
 /**
  * Questions about Jarvis itself: "how do I change your voice", "do you work without internet", "where is my data stored".
@@ -156,9 +155,9 @@ final class AboutJarvis {
         String t = TeluguScript.has(heard) ? TeluguScript.latin(heard) : HindiScript.has(heard) ? HindiScript.latin(heard) : heard;
         t = t.toLowerCase(Locale.ROOT).replace('’', '\'');
         if (!MINE.matcher(t).find()) return "";
-        t = t.replaceAll("[?!,;:\"]+|\\.(?=\\s|$)", " ").replaceAll("\\s+", " ").trim().replaceAll("\\s+(?:please|boss|jarvis(?<!hey jarvis|is jarvis|does jarvis|using jarvis|use jarvis|you jarvis|update jarvis|stop jarvis|teach jarvis|make jarvis|made jarvis|created jarvis|built jarvis|with jarvis|give jarvis|trust jarvis|off jarvis|correct jarvis|interrupt jarvis))$", "");
+        t = Pattern.replaceAll(Pattern.replaceAll(t, "[?!,;:\"]+|\\.(?=\\s|$)", " ", "\\s+", " ").trim(), "\\s+(?:please|boss|jarvis(?<!hey jarvis|is jarvis|does jarvis|using jarvis|use jarvis|you jarvis|update jarvis|stop jarvis|teach jarvis|make jarvis|made jarvis|created jarvis|built jarvis|with jarvis|give jarvis|trust jarvis|off jarvis|correct jarvis|interrupt jarvis))$", "");
         t = LEAD.matcher(t).replaceFirst("");
-        if (t.matches(".*\\b(?:kaise|ela|yela|kyun|kyu|kyon|enduku|yenduku|kya|enti|emiti|yenti|kahan|kaha|ekkada|yekkada|kaun|kisne|kitne|kitni|em|entha|evaru|yevaru|aati|aata|bina|lekunda|telusa|vacha\\w?)\\b.*")) {
+        if (Pattern.matches(".*\\b(?:kaise|ela|yela|kyun|kyu|kyon|enduku|yenduku|kya|enti|emiti|yenti|kahan|kaha|ekkada|yekkada|kaun|kisne|kitne|kitni|em|entha|evaru|yevaru|aati|aata|bina|lekunda|telusa|vacha\\w?)\\b.*", t)) {
             for (String[] s : SAME) t = t.replaceAll(s[0], s[1]);
             t = t.replaceFirst("^(.+?) (how|why|what|where|who)\\b(?: ne)?", "$2 $1"); // "tumhari awaaz kaise badle"
         }
@@ -176,7 +175,7 @@ final class AboutJarvis {
     static String[] parse(String heard) {
         int i = row(FIND, heard, 110);
         if (i < 0) return null;
-        String t = VoicePatterns.WAKE_START.matcher(heard.toLowerCase(Locale.ROOT).replaceAll("[?!.,]+", " ").replaceAll("\\s+", " ").trim()).replaceFirst("");
+        String t = VoicePatterns.WAKE_START.matcher(Pattern.replaceAll(heard.toLowerCase(Locale.ROOT), "[?!.,]+", " ", "\\s+", " ").trim()).replaceFirst("");
         return SpokenHelp.parse(t) != null || NewFeatures.parse(t) != null || AiVoice.parse(t) != null ? null : new String[]{"INFO", JOB, String.valueOf(i)};
     }
 

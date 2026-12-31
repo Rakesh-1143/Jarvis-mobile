@@ -1,7 +1,5 @@
 package com.growthos.jarvis;
 
-import java.util.regex.Pattern;
-
 /**
  * "Announce calls", "turn on caller name announcement", "stop announcing calls", "don't tell me who's calling": whether
  * Jarvis says the caller's name when the phone rings (on by default, see {@link IncomingCalls}). Plain Java (unit-tested).

@@ -1,8 +1,6 @@
 package com.growthos.jarvis;
 
 import android.content.Context;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * "What's Ravi's number", "ravi ka number batao", "ravi number cheppu": reads the saved number out of the phone's

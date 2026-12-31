@@ -1,7 +1,5 @@
 package com.growthos.jarvis;
 
-import java.util.regex.Pattern;
-
 /**
  * "tell me a joke", "ek joke sunao", "oka joke cheppu": a short clean joke from a small built-in list, at once and with
  * no internet. They come in turn, so the same one does not come back until the list has gone round.

@@ -1,8 +1,6 @@
 package com.growthos.jarvis;
 
 import java.util.Locale;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * The words for the live translator ({@link Interpreter}): "translate live between Telugu and Hindi", "be my interpreter",

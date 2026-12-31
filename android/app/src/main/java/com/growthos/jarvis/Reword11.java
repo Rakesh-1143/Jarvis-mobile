@@ -3,8 +3,6 @@ package com.growthos.jarvis;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Eleventh look at a sentence (found with {@code VoiceAccuracy11ProbeTest}):
@@ -159,7 +157,7 @@ final class Reword11 {
     /** "aidunnara" → "5:30", "saadhe 5" → "5:30". */
     static String halfHours(String t) {
         String s = SAADHE.matcher(t).replaceAll("$1:30");
-        for (Map.Entry<String, String> e : HALVES.entrySet()) s = s.replaceAll("\\b" + e.getKey() + "\\b", e.getValue());
+        for (Map.Entry<String, String> e : HALVES.entrySet()) s = Pattern.replaceAll(s, "\\b" + e.getKey() + "\\b", e.getValue());
         return s;
     }
 
@@ -186,7 +184,7 @@ final class Reword11 {
         Matcher g = Pattern.compile("(?:^|\\s)" + GURTHU + "(?=\\s|$)").matcher(t);
         if (!g.find()) return null;
         // "10 minutes tarvata gurthu cheyyi neellu taagali" or "repu 9 ki meeting gurthu cheyyi": what to do is on either side.
-        String said = (t.substring(0, g.start()) + " " + t.substring(g.end())).replaceAll("\\s+", " ").trim();
+        String said = Pattern.replaceAll(t.substring(0, g.start()) + " " + t.substring(g.end()), "\\s+", " ").trim();
         said = halfHours(said);
         String when, what;
         m = TE_SPAN.matcher(said);

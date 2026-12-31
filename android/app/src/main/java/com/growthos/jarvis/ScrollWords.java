@@ -3,8 +3,6 @@ package com.growthos.jarvis;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Scrolling as people say it: "scroll on YouTube", "youtube lo scroll cheyyi", "Instagram mein neeche scroll karo", "scroll
@@ -77,15 +75,15 @@ final class ScrollWords {
             for (int i = 1; i <= m.groupCount(); i++) next |= m.group(i) != null;
             return scroll(next, ONE);
         }
-        boolean lost = c.type == VoiceCommand.Type.NAVIGATE && POINTS.matcher(c.target).matches() || c.type == VoiceCommand.Type.SEARCH && c.target.matches("|youtube|instagram") && (POINTS.matcher(c.message).matches() || SPEED.matcher(c.message).matches());
+        boolean lost = c.type == VoiceCommand.Type.NAVIGATE && POINTS.matcher(c.target).matches() || c.type == VoiceCommand.Type.SEARCH && Pattern.matches("|youtube|instagram", c.target) && (POINTS.matcher(c.message).matches() || SPEED.matcher(c.message).matches());
         return lost ? new VoiceCommand(VoiceCommand.Type.UNKNOWN, t) : c;
     }
 
     /** SCROLL down or up (message = the app that was named, or one of the words above), CANCEL for "stop scrolling", or null. */
     static VoiceCommand command(String t) {
         if (t == null) return null;
-        t = t.replaceAll("\\b(scroll|swipe)(down|up|back)\\b", "$1 $2").replace("you tube", "youtube").replace("whats app", "whatsapp").replace("what's app", "whatsapp").replace("face book", "facebook");
-        t = t.replaceFirst("^(?:slide|flick)\\b(?=.*\\b(?:up|down|back)\\b)", "swipe");
+        t = Pattern.replaceAll(t, "\\b(scroll|swipe)(down|up|back)\\b", "$1 $2").replace("you tube", "youtube").replace("whats app", "whatsapp").replace("what's app", "whatsapp").replace("face book", "facebook");
+        t = Pattern.replaceFirst(t, "^(?:slide|flick)\\b(?=.*\\b(?:up|down|back)\\b)", "swipe");
         if (STOP.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.CANCEL, "");
         Matcher m = NEXT_REEL.matcher(t);
         if (m.matches()) return scroll(m.group(1) != null || m.group(3) != null, SHORTS);
@@ -115,7 +113,7 @@ final class ScrollWords {
      */
     static String sideways(String text) {
         if (text == null) return null;
-        String[] w = text.trim().toLowerCase(java.util.Locale.ROOT).replace("right now", "now").split("[\\s,]+");
+        String[] w = Pattern.of("[\\s,]+").split(text.trim().toLowerCase(java.util.Locale.ROOT).replace("right now", "now"));
         if (w.length < 2 || w.length > 9) return null;
         int finger = 0, look = 0, left = 0, right = 0;
         for (String x : w) {

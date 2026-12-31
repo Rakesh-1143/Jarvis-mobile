@@ -1,7 +1,6 @@
 package com.growthos.jarvis;
 
 import java.util.Locale;
-import java.util.regex.Pattern;
 
 /**
  * Which sentences are about writing code: "write a Python program for prime numbers", "calculator code raayi",

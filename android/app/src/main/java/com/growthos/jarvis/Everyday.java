@@ -3,8 +3,6 @@ package com.growthos.jarvis;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Everyday phone jobs said in one sentence, done on the phone without Gemini: storage left, e-mail, places near me,
@@ -128,8 +126,8 @@ final class Everyday {
         if ((m = SEND_THIS.matcher(t)).matches()) return new String[]{"SHARE_SCREEN", m.group(1).trim(), ""};
         if ((m = SEND_THING.matcher(t)).matches()) {
             String kind = m.group(1);
-            String hint = kind.contains("location") ? "location" : kind.matches("voice note|voice message|audio message|audio") ? "voice" : kind.matches("sticker|gif") ? "sticker"
-                    : kind.matches("document|file|pdf") ? "document" : kind.equals("contact") ? "contact" : "photo";
+            String hint = kind.contains("location") ? "location" : Pattern.matches("voice note|voice message|audio message|audio", kind) ? "voice" : Pattern.matches("sticker|gif", kind) ? "sticker"
+                    : Pattern.matches("document|file|pdf", kind) ? "document" : kind.equals("contact") ? "contact" : "photo";
             return new String[]{"OPEN_CHAT", m.group(2).trim(), hint};
         }
         String[] m14 = Moto14.parse(t); if (m14 != null) return m14; // "catch me up", "remember this", "what did i save about the hotel"
@@ -161,10 +159,10 @@ final class Everyday {
         if (READ_MAIL.matcher(t).matches()) return new String[]{"READ_NOTIFICATIONS", "gmail", ""};
         // "how long to go" / "how long to get there" name no place, and "how long does it take to get ready / a passport" is
         // no trip: left for the fallbacks. A bare "get" / "go" is a route only to home ("how long to get home").
-        if ((m = HOW_FAR.matcher(t)).matches() && !m.group(1).trim().matches("(?:go|get|reach|there|it|this|that|here|back|(?:get|go|be|become)\\s.*|(?:the )?(?:moon|sun|stars?|sky|space|mercury|venus|mars|jupiter|saturn|uranus|neptune|pluto|(?:nearest|closest) (?:star|planet|galaxy)|andromeda.*|proxima.*|chand|chanda mama|suraj|chandrudu|suryudu)(?: from (?:the )?earth)?)")) return new String[]{"MAP_SEARCH", "dir:" + m.group(1).trim(), ""};
+        if ((m = HOW_FAR.matcher(t)).matches() && !Pattern.matches("(?:go|get|reach|there|it|this|that|here|back|(?:get|go|be|become)\\s.*|(?:the )?(?:moon|sun|stars?|sky|space|mercury|venus|mars|jupiter|saturn|uranus|neptune|pluto|(?:nearest|closest) (?:star|planet|galaxy)|andromeda.*|proxima.*|chand|chanda mama|suraj|chandrudu|suryudu)(?: from (?:the )?earth)?)", m.group(1).trim())) return new String[]{"MAP_SEARCH", "dir:" + m.group(1).trim(), ""};
         if ((m = NEAREST.matcher(t)).matches()) {
             String what = (m.group(1) != null ? m.group(1) : m.group(2)).trim();
-            if (!what.isEmpty() && what.split(" ").length <= 5 && !what.matches("(?:me|my .*|it|this|that|you)")) return new String[]{"MAP_SEARCH", what, ""};
+            if (!what.isEmpty() && what.split(" ").length <= 5 && !Pattern.matches("(?:me|my .*|it|this|that|you)", what)) return new String[]{"MAP_SEARCH", what, ""};
         }
         if ((m = NEWS.matcher(t)).matches()) {
             String topic = m.group(1) != null ? m.group(1) : m.group(2) != null ? m.group(2) : "";
@@ -197,7 +195,7 @@ final class Everyday {
             String name = (m.group(1) != null ? m.group(1) : m.group(2)).trim();
             if (!name.isEmpty() && name.split(" ").length <= 5) return new String[]{"CONNECT", "wifi", name};
         }
-        if ((m = BT.matcher(t)).matches() && (BT_THING.matcher(m.group(1)).matches() || t.contains("bluetooth")) && !m.group(1).matches("(?:to )?(?:the )?(?:internet|wi-?fi|wifi|bluetooth)")) {
+        if ((m = BT.matcher(t)).matches() && (BT_THING.matcher(m.group(1)).matches() || t.contains("bluetooth")) && !Pattern.matches("(?:to )?(?:the )?(?:internet|wi-?fi|wifi|bluetooth)", m.group(1))) {
             return new String[]{"CONNECT", "bluetooth", m.group(1).trim()};
         }
         return null;
@@ -243,10 +241,10 @@ final class Everyday {
                 } else if (h >= 1 && h <= 7) h += 12; // "a meeting at 3" is in the afternoon
                 if (h > 23 || mi > 59) return null;
                 spec = String.format(Locale.ROOT, "today %02d:%02d", h, mi);
-                left = r2.replace(tm.group(), " ").replaceAll("\\s+", " ").trim().replaceFirst("\\s*\\btoday$", "").replaceFirst("^today\\s*", "");
+                left = Pattern.replaceFirst(Pattern.replaceAll(r2.replace(tm.group(), " "), "\\s+", " ").trim(), "\\s*\\btoday$", "", "^today\\s*", "");
             }
         }
-        left = left.replaceFirst("^(?:called|named|about|for|titled)\\s+", "").trim();
+        left = Pattern.replaceFirst(left, "^(?:called|named|about|for|titled)\\s+", "").trim();
         String title;
         if (kind == null) title = left.replaceFirst("^(?:an?|the)\\s+(?=\\S)", ""); // "add dentist on friday to my calendar"
         else if (kind.equals("calendar event") || kind.equals("event")) title = left.isEmpty() ? "" : cap(left);

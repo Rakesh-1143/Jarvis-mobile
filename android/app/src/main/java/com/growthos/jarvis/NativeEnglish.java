@@ -6,7 +6,6 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
-import java.util.regex.Pattern;
 
 /**
  * Everyday English words written in Telugu or Devanagari letters ("టర్న్ ఆన్ ద టార్చ్", "व्हाट इज द टाइम"). A speech

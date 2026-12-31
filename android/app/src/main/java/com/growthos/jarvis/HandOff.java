@@ -8,7 +8,6 @@ import android.view.View;
 import android.view.WindowManager;
 import android.widget.TextView;
 import java.util.Locale;
-import java.util.regex.Pattern;
 
 /**
  * Handing one step to the owner, like Skyfall's hand_to_user: a password, an OTP, a PIN, a captcha or a sign-in, which

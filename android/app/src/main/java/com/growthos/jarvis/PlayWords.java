@@ -1,8 +1,5 @@
 package com.growthos.jarvis;
 
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-
 /**
  * Asking for a song or a video in other words than "play believer on YouTube": "open YouTube and play believer", "youtube pe
  * believer chalao", "YouTube lo believer play chey", "search believer on YouTube and play it", "let me watch cricket
@@ -85,8 +82,8 @@ final class PlayWords {
     }
 
     private static VoiceCommand play(String app, String what) {
-        String q = what.trim().replaceFirst("^(?:for|up|me)\\s+", "").replaceFirst("^(?:something|anything)$", "songs").replaceFirst("^some\\s+(?=music$|songs$)", "");
-        return q.isEmpty() || NOTHING.matcher(q).matches() ? null : VoiceCommand.search(app.replaceFirst("^yt\\b", "youtube"), q);
+        String q = Pattern.replaceFirst(what.trim(), "^(?:for|up|me)\\s+", "", "^(?:something|anything)$", "songs", "^some\\s+(?=music$|songs$)", "");
+        return q.isEmpty() || NOTHING.matcher(q).matches() ? null : VoiceCommand.search(Pattern.replaceFirst(app, "^yt\\b", "youtube"), q);
     }
 
     /** True when the words of a search ask to play what is found, not only to show it. */

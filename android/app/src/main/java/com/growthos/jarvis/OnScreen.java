@@ -7,8 +7,6 @@ import android.view.accessibility.AccessibilityNodeInfo;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Words that name a button on the screen now: "go to the calls tab", "open my profile", "new chat", "archived". It is pressed

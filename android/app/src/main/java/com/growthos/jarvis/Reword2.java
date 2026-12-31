@@ -1,8 +1,5 @@
 package com.growthos.jarvis;
 
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-
 /**
  * Second round of everyday wordings (a 530-sentence sweep of Indian English mishearings, screen commands said
  * naturally, and long sentences with filler), said again in words the parser already knows. Like {@link Reword}:

@@ -2,8 +2,6 @@ package com.growthos.jarvis;
 
 import android.content.Context;
 import java.util.Collections;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * "order food", "order biryani", "i'm hungry, order something", "khana order karo": with no app named, Jarvis uses the

@@ -146,7 +146,7 @@ final class HindiScript {
         java.util.List<int[]> sp = spans(said);
         String[] lat = words(said, sp);
         for (int i = 0; i < lat.length; i++) lat[i] = lat[i].toLowerCase(java.util.Locale.ROOT);
-        String[] want = latinWords.trim().toLowerCase(java.util.Locale.ROOT).split("\\s+");
+        String[] want = Pattern.of("\\s+").split(latinWords.trim().toLowerCase(java.util.Locale.ROOT));
         for (int start = lat.length - want.length; start >= 0; start--) {
             boolean same = true;
             for (int k = 0; k < want.length && same; k++) same = lat[start + k].equals(want[k]);

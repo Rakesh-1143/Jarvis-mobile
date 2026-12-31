@@ -5,8 +5,6 @@ import android.os.Bundle;
 import android.service.notification.StatusBarNotification;
 
 import java.util.Locale;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Round 13 voice features:
@@ -161,9 +159,9 @@ final class Voice13 {
         if (t == null || t.isEmpty()) return null;
         Matcher m = CLOSE_SAID.matcher(t);
         if (!m.matches()) return null;
-        String app = m.group(1).trim().replaceFirst("^(?:the|my|meri|mera|mere|na)\\s+", "");
-        if (app.matches("(?:(?:ye|yeh|is|iss|ish|ee|this|current|abhi wala|ye wala)\\s+)?app(?:\\s+ko)?|is|iss|ye|yeh|ee")) return ""; // "ye app band karo": the app on screen
-        if (app.isEmpty() || app.matches("(?:play|turn|switch|open|start|put|set|call)\\b.*") || NOT_AN_APP.matcher(app).matches() || app.split(" ").length > 3) return null;
+        String app = Pattern.replaceFirst(m.group(1).trim(), "^(?:the|my|meri|mera|mere|na)\\s+", "");
+        if (Pattern.matches("(?:(?:ye|yeh|is|iss|ish|ee|this|current|abhi wala|ye wala)\\s+)?app(?:\\s+ko)?|is|iss|ye|yeh|ee", app)) return ""; // "ye app band karo": the app on screen
+        if (app.isEmpty() || Pattern.matches("(?:play|turn|switch|open|start|put|set|call)\\b.*", app) || NOT_AN_APP.matcher(app).matches() || app.split(" ").length > 3) return null;
         return app;
     }
 

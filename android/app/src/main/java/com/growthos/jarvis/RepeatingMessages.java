@@ -6,8 +6,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import org.json.JSONObject;
 
 /**
@@ -51,7 +49,7 @@ final class RepeatingMessages {
     private static final Pattern SCHEDULE = Pattern.compile("^(?:schedule|plan|set|queue)\\s+(?:a\\s+|an\\s+)?(?:daily\\s+|weekly\\s+|repeating\\s+)?(?:whatsapp\\s+|whats app\\s+)?(message|msg|text)\\b(.*)$");
 
     /** True for a spec made here ("daily 09:00"), false for a one-time spec ("in 600", "today 17:00"). */
-    static boolean isRepeat(String spec) { return spec != null && spec.matches("(?:daily|weekly:[1-7]|weekdays|weekends) \\d{2}:\\d{2}"); }
+    static boolean isRepeat(String spec) { return spec != null && Pattern.matches("(?:daily|weekly:[1-7]|weekdays|weekends) \\d{2}:\\d{2}", spec); }
 
     /** True when the saved message repeats. */
     static boolean repeats(JSONObject r) { return r != null && isRepeat(r.optString("every", "")); }
@@ -81,7 +79,7 @@ final class RepeatingMessages {
                 m = p.matcher(s);
                 if (!m.find()) continue;
                 phrase = m.group().trim();
-                rest = (s.substring(0, m.start()) + " " + s.substring(m.end())).replaceAll("\\s+", " ").trim();
+                rest = Pattern.replaceAll(s.substring(0, m.start()) + " " + s.substring(m.end()), "\\s+", " ").trim();
                 break;
             }
         }
@@ -107,11 +105,11 @@ final class RepeatingMessages {
             if (!words.isEmpty() && words.contains(phrase)) return null; // the repeat is part of the words
         }
         // A time left in the name ("ravi at 10" from "every day at 9 pm send hi to ravi at 10"): not a repeat, so it's asked.
-        if (inner.target.matches(".*\\b(?:every|daily|weekdays?|weekends?|\\d+\\s*(?:am|pm)|at\\s+\\d+)\\b.*")) return null;
+        if (Pattern.matches(".*\\b(?:every|daily|weekdays?|weekends?|\\d+\\s*(?:am|pm)|at\\s+\\d+)\\b.*", inner.target)) return null;
         return new String[]{spec, inner.target, inner.message};
     }
 
-    private static boolean hasClock(String phrase) { return phrase.matches(".*\\d.*"); }
+    private static boolean hasClock(String phrase) { return Pattern.matches(".*\\d.*", phrase); }
 
     /** The spec for a repeat phrase ("every day at 9" → "daily 09:00"), or null. */
     static String spec(String phrase) {
@@ -127,7 +125,7 @@ final class RepeatingMessages {
         else if (wk.find()) kind = "weekly:" + (index(wk.group(1) != null ? wk.group(1) : wk.group(2)) + 1);
         else kind = "daily";
         // The day part ("every morning", "every monday evening") decides am/pm when the time doesn't.
-        Matcher pm = Pattern.compile("\\b(morning|afternoon|evening|night)\\b").matcher(p.replaceAll("in the (morning|afternoon|evening)|at night", ""));
+        Matcher pm = Pattern.compile("\\b(morning|afternoon|evening|night)\\b").matcher(Pattern.replaceAll(p, "in the (morning|afternoon|evening)|at night", ""));
         String part = pm.find() ? pm.group(1) : null;
         Matcher cm = Pattern.compile(CLOCK).matcher(p);
         int h, mi = 0;

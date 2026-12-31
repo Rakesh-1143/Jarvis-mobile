@@ -1,7 +1,6 @@
 package com.growthos.jarvis;
 
 import java.util.Locale;
-import java.util.regex.Pattern;
 
 /**
  * Reading the owner's answer to Jarvis's own yes/no questions ("Shall I send it?", "Should I start a new timer?")

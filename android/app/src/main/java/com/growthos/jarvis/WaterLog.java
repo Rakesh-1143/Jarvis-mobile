@@ -4,8 +4,6 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import java.util.Calendar;
 import java.util.Locale;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * "I drank a glass of water", "log two glasses of water", "paani pi liya", "neellu taagaanu": Jarvis counts today's

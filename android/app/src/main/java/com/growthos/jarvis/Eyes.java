@@ -4,7 +4,6 @@ import android.content.Context;
 import android.content.Intent;
 import android.os.SystemClock;
 import java.util.Locale;
-import java.util.regex.Pattern;
 
 /**
  * Jarvis's eyes: "open your eyes", "look at this", "what am I holding". The owner points the camera at something and talks
@@ -50,8 +49,8 @@ final class Eyes {
      * Jarvis, not maybe the TV or other people. Plain Java, unit-tested.
      */
     static Boolean command(String heard, boolean open, boolean meant) {
-        String t = heard == null || heard.length() > 120 ? "" : heard.toLowerCase(Locale.ROOT).replace('\u2019', '\'').replaceAll("[.!?,\u0964]+", " ").replaceAll("\\s+", " ").trim()
-                .replaceAll("^(?:(?:please|jarvis|okay|ok|now|hey|and) )+", "").replaceAll("^(?:can|could|will|would) you (?:please )?(?=(?:open|look|see|close|stop|use|turn|identify|recogni[sz]e)\\b)", "").replaceAll("(?: (?:please|jarvis|boss|yaar|na))+$", "");
+        String t = heard == null || heard.length() > 120 ? "" : Pattern.replaceAll(Pattern.replaceAll(heard.toLowerCase(Locale.ROOT).replace('\u2019', '\''), "[.!?,\u0964]+", " ", "\\s+", " ").trim(),
+                "^(?:(?:please|jarvis|okay|ok|now|hey|and) )+", "", "^(?:can|could|will|would) you (?:please )?(?=(?:open|look|see|close|stop|use|turn|identify|recogni[sz]e)\\b)", "", "(?: (?:please|jarvis|boss|yaar|na))+$", "");
         if (CLOSE_NAMED.matcher(t).matches() || open && CLOSE_OPEN.matcher(t).matches()) return Boolean.FALSE;
         return OPEN_NAMED.matcher(t).matches() || meant && OPEN_SHOWN.matcher(t).matches() ? Boolean.TRUE : null;
     }

@@ -1,8 +1,6 @@
 package com.growthos.jarvis;
 
 import java.util.Locale;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Finds "Hey Jarvis" in what the speech engine heard and removes it, so the wake phrase can be said inside a

@@ -9,7 +9,6 @@ import android.hardware.camera2.CameraCharacteristics;
 import android.hardware.camera2.CameraManager;
 import android.os.Handler;
 import android.os.Looper;
-import java.util.regex.Pattern;
 
 /**
  * Motorola-style "chop twice for the torch": two quick chopping shakes turn the torch on, two more turn it off.

@@ -1,8 +1,5 @@
 package com.growthos.jarvis;
 
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-
 /**
  * Everyday Hindi and Telugu said the usual way, turned into the English command Jarvis already knows, so they are
  * answered on the phone at once instead of waiting for the AI: "meri photos dikhao", "kisne call kiya tha",

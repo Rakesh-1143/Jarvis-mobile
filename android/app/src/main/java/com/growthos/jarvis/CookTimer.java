@@ -1,8 +1,5 @@
 package com.growthos.jarvis;
 
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-
 /**
  * "Set a timer for pasta", "maggi timer", "timer for boiled eggs": a kitchen timer with the usual cooking time, so you
  * don't have to know it. The time is said back when the timer starts, and "set a timer for 12 minutes" still wins.

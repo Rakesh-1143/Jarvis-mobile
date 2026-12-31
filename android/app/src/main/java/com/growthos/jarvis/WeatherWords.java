@@ -9,8 +9,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -63,7 +61,7 @@ final class WeatherWords {
             LaterDay.Day d = LaterDay.find(t, today, 0);
             boolean night = false;
             if (d != null && d.problem == null && d.date != null) { from = d.date; t = t.substring(0, d.start) + " " + t.substring(d.end).replaceFirst("^'s", ""); }
-            else if ((m = NOW_DAY.matcher(t)).find()) { from = m.group(1) != null ? today : today.plusDays(1); night = m.group().matches(".*(?:tonight|ratri|raat).*"); t = cut(t, m); }
+            else if ((m = NOW_DAY.matcher(t)).find()) { from = m.group(1) != null ? today : today.plusDays(1); night = Pattern.matches(".*(?:tonight|ratri|raat).*", m.group()); t = cut(t, m); }
             if ((m = HOUR.matcher(t)).find()) {
                 int g = m.group(1) != null ? 1 : 4, h = Integer.parseInt(m.group(g));
                 String half = m.group(g + 2) == null ? "" : m.group(g + 2);
@@ -92,7 +90,7 @@ final class WeatherWords {
     }
 
     private static VoiceCommand sky(String what) { return new VoiceCommand(VoiceCommand.Type.INFO, "moto14:sky", what); }
-    private static String cut(String t, Matcher m) { return (t.substring(0, m.start()) + " " + t.substring(m.end())).replaceAll("\\s+", " ").trim(); }
+    private static String cut(String t, Matcher m) { return Pattern.replaceAll(t.substring(0, m.start()) + " " + t.substring(m.end()), "\\s+", " ").trim(); }
 
     private static int count(String w) {
         String[] n = {"two|do|rendu", "three|teen|moodu", "four|chaa?r|naalugu", "five|paanch|aidu", "six", "seven", "eight", "nine", "ten"};
@@ -102,7 +100,7 @@ final class WeatherWords {
 
     /** The place among the words left ("" when there is none), or null when a word is neither one of the question's own nor part of one place. */
     private static String place(String rest) {
-        String[] w = rest.trim().split("\\s+");
+        String[] w = Pattern.of("\\s+").split(rest.trim());
         int first = -1, last = -1;
         for (int i = 0; i < w.length; i++) {
             if (w[i].isEmpty() || OWN.contains(w[i])) continue;
@@ -111,7 +109,7 @@ final class WeatherWords {
         }
         if (first < 0) return "";
         if (last - first > 2) return null;
-        String city = String.join(" ", Arrays.copyOfRange(w, first, last + 1)).replaceFirst("'s$", "");
+        String city = Pattern.replaceFirst(String.join(" ", Arrays.copyOfRange(w, first, last + 1)), "'s$", "");
         boolean marked = first > 0 && BEFORE.contains(w[first - 1]) || last + 1 < w.length && AFTER.contains(w[last + 1]) || w[last].endsWith("'s");
         if (WeatherAsk.place(city) == null) return null;
         return marked || CityNames.known(city) || WorldClock.zone(city) != null ? city : null;

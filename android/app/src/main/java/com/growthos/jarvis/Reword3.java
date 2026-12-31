@@ -1,8 +1,5 @@
 package com.growthos.jarvis;
 
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-
 /**
  * Third look at a sentence, for how the owner speaks through phone recognition (Indian English with Hindi mixed in),
  * found with {@code IndianPhrasingsProbeTest}:

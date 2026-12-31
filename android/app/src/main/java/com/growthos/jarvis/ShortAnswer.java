@@ -1,7 +1,6 @@
 package com.growthos.jarvis;
 
 import java.util.Locale;
-import java.util.regex.Pattern;
 
 /**
  * Ending the listen early after Jarvis's own yes/no question ("Send it, Boss?"): once a clear, short yes or no

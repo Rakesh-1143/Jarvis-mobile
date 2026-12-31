@@ -1,8 +1,6 @@
 package com.growthos.jarvis;
 
 import java.util.Locale;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Which chat is meant by "open the family group chat", "open Sandeep's chat in WhatsApp", "open WhatsApp and open the cricket
@@ -56,14 +54,14 @@ final class ChatWords {
         return VoiceCommand.message(m.group(1).trim(), m.group(2).trim().replaceFirst("^to\\s+(?=[a-z])", "please ")); // "tell amma on whatsapp to call me"
     }
 
-    private static String plain(String t) { return t.trim().toLowerCase(Locale.ROOT).replace("whats app", "whatsapp").replace("what's app", "whatsapp").replace("watsapp", "whatsapp").replaceAll("\\s+", " "); }
+    private static String plain(String t) { return Pattern.replaceAll(t.trim().toLowerCase(Locale.ROOT).replace("whats app", "whatsapp").replace("what's app", "whatsapp").replace("watsapp", "whatsapp"), "\\s+", " "); }
 
     /** The words to open (or search for) a chat with WhatsApp named in them; null for anything else ("open WhatsApp settings", "open WhatsApp and message Ravi"). */
     static VoiceCommand command(String text) {
         if (text == null || text.length() > 90) return null;
         String t = plain(text);
         if (!t.contains("whatsapp")) return null;
-        t = t.replaceFirst("\\s+please$", "");
+        t = Pattern.replaceFirst(t, "\\s+please$", "");
         VoiceCommand write = write(t);
         if (write != null) return write;
         Matcher search = APP_SEARCH.matcher(t);
@@ -78,7 +76,7 @@ final class ChatWords {
         if (who == null) { // "open sandeep in whatsapp", "find hotel in whatsapp": a name or a word alone
             Matcher name = BY_NAME.matcher(rest);
             if (opensFirst && name.matches()) return withoutWords(person(name.group(1).replaceFirst("'s$", ""))); // "open whatsapp and find the name ravi"
-            String word = rest.replaceFirst("'s$", "").replaceFirst("^(?:the\\s+)?(?:words?|name|message)\\s+(?=\\S)", "").replaceFirst("\\s+in$", "");
+            String word = Pattern.replaceFirst(rest, "'s$", "", "^(?:the\\s+)?(?:words?|name|message)\\s+(?=\\S)", "", "\\s+in$", "");
             if (word.contains("whatsapp") || THING.matcher(word).find() || verbLast && !INSIDE.matcher(plain(text)).find()) return null;
             who = person(word);
             if (who != null && LOOK_UP.matcher(t).matches()) return VoiceCommand.search("whatsapp", who);

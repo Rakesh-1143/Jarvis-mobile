@@ -1,7 +1,5 @@
 package com.growthos.jarvis;
 
-import java.util.regex.Pattern;
-
 /**
  * "Send ravi the OTP", "share my ATM PIN with amma", "otp ravi ko bhejo": Jarvis never sends a one-time code, PIN,
  * password or card number to anyone, and says why in one line, before any app is opened. Plain Java (unit-tested).

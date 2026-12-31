@@ -1,7 +1,5 @@
 package com.growthos.jarvis;
 
-import java.util.regex.Pattern;
-
 /**
  * Turns a reply into what text-to-speech should actually say: no markdown symbols, emoji, web addresses
  * or code read out letter by letter, and very long answers cut to their first sentences. Also tells which

@@ -2,8 +2,6 @@ package com.growthos.jarvis;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * The words and sums behind numbers and the grid on screen, the way Google Voice Access works: "scroll down on 3",

@@ -1,8 +1,6 @@
 package com.growthos.jarvis;
 
 import java.util.Locale;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Small everyday voice features that need no internet and no new permission, in English, Hindi and Telugu:
@@ -68,14 +66,14 @@ final class FunVoice {
         for (int g = 1; g <= m.groupCount(); g++) {
             String v = m.group(g);
             if (v == null) continue;
-            if (n == null && v.matches("\\d+")) n = v;
+            if (n == null && Pattern.matches("\\d+", v)) n = v;
             else if (n != null && unit == null) unit = v;
-            else if (!v.isEmpty() && label == null && !v.matches("\\d+")) label = v;
+            else if (!v.isEmpty() && label == null && !Pattern.matches("\\d+", v)) label = v;
         }
         if (n == null || unit == null || label == null) return null;
         label = label.trim();
-        if (label.isEmpty() || label.split(" ").length > 4 || label.matches("(?:.*\\b)?(?:me|it|this|that|a|an|and|minutes?|seconds?|hours?|timer|alarm|reminder|ten|five|twenty|thirty)(?:\\b.*)?")) return null;
-        int k = Integer.parseInt(n), secs = unit.matches("sec.*") ? k : unit.matches("h.*|ghant.*|gant.*") ? k * 3600 : k * 60;
+        if (label.isEmpty() || label.split(" ").length > 4 || Pattern.matches("(?:.*\\b)?(?:me|it|this|that|a|an|and|minutes?|seconds?|hours?|timer|alarm|reminder|ten|five|twenty|thirty)(?:\\b.*)?", label)) return null;
+        int k = Integer.parseInt(n), secs = Pattern.matches("sec.*", unit) ? k : Pattern.matches("h.*|ghant.*|gant.*", unit) ? k * 3600 : k * 60;
         if (secs < 1 || secs > 24 * 3600) return null;
         // "set a new timer for 5 minutes", "set the timer for 10 minutes": a plain timer (label ""), not one named "new".
         return new String[]{String.valueOf(secs), JUNK_LABEL.matcher(label).matches() ? "" : label};

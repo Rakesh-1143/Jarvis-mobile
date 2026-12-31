@@ -3,8 +3,6 @@ package com.growthos.jarvis;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Deleting notes: "delete the last note", "remove the note about milk", "note 2 delete karo", "mere saare notes hata do",

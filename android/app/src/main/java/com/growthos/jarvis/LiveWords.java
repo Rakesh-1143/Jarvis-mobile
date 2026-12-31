@@ -1,7 +1,5 @@
 package com.growthos.jarvis;
 
-import java.util.regex.Pattern;
-
 /**
  * Puts a live transcript together. The service sends a guess for the part being said, again and again, each one whole
  * (so it replaces the one before), and the finished words of that part once there is a pause. One command can have

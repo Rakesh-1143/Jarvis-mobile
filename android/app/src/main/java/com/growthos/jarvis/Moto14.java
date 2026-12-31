@@ -7,8 +7,6 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Motorola-style helpers, built to stay light: nothing runs in the background, nothing is loaded until asked, no network.
@@ -84,7 +82,7 @@ final class Moto14 {
             if (!f.matches() || !(m = REPEAT_ALARM.matcher("alarm at " + f.group(2) + " " + f.group(1))).matches()) return null;
         }
         String said = (m.group(1) == null ? "" : m.group(1)) + " " + (m.group(5) == null ? "" : m.group(5));
-        String repeat = said.contains("weekday") || said.contains("friday") ? "weekdays" : said.contains("weekend") ? "weekends" : said.matches(".*\\b(?:day|daily|everyday|repeating)\\b.*") ? "daily" : null;
+        String repeat = said.contains("weekday") || said.contains("friday") ? "weekdays" : said.contains("weekend") ? "weekends" : Pattern.matches(".*\\b(?:day|daily|everyday|repeating)\\b.*", said) ? "daily" : null;
         if (repeat == null) return null;
         String clock = VoiceCommand.clock(m.group(2), m.group(3), m.group(4));
         return clock == null ? null : new String[]{"ALARM", clock, repeat};

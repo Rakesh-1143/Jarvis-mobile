@@ -3,7 +3,6 @@ package com.growthos.jarvis;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.Locale;
-import java.util.regex.Pattern;
 
 /**
  * Offline calculator for spoken maths: "25 times 4", "15 percent of 2000", "square root of 144",
@@ -69,7 +68,7 @@ final class Calc {
 
     /** "The sum of 45 and 55", "average of 10, 20 and 30". */
     private static String total(String t) {
-        java.util.regex.Matcher m = TOTAL.matcher(t);
+        Matcher m = TOTAL.matcher(t);
         if (!m.find()) return t;
         String[] n = m.group(2).replace("and ", "").trim().split(" ");
         return t.substring(0, m.start()) + " (" + String.join(" + ", n) + ")" + (m.group(1).matches("average|mean") ? " / " + n.length : "") + " ";

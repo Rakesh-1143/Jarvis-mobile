@@ -259,12 +259,12 @@ final class EverydayJobs {
         s.say("Boss, you haven't told me your " + thing + " yet. Say: remember my " + thing + " is, and then it.", s::endInteraction);
     }
 
-    private static final java.util.regex.Pattern RIDE_APP = java.util.regex.Pattern.compile("^(.*?)\\s*\\b(?:on|via|using|with|in|through|from)\\s+(uber|ola|rapido)(?:\\s+app)?$");
+    private static final Pattern RIDE_APP = Pattern.compile("^(.*?)\\s*\\b(?:on|via|using|with|in|through|from)\\s+(uber|ola|rapido)(?:\\s+app)?$");
 
     /** {app, destination}: the app named at the end of the destination ("airport on uber") wins when none was named. */
     static String[] rideApp(String target, String message) {
         String app = target == null ? "" : target, dest = message == null ? "" : message.trim();
-        java.util.regex.Matcher m = RIDE_APP.matcher(dest.toLowerCase(Locale.ROOT));
+        Matcher m = RIDE_APP.matcher(dest.toLowerCase(Locale.ROOT));
         if (m.matches()) { if (app.isEmpty()) app = m.group(2); dest = dest.substring(0, m.group(1).length()).trim(); }
         return new String[]{app, dest};
     }

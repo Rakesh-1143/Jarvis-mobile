@@ -1,7 +1,6 @@
 package com.growthos.jarvis;
 
 import java.util.Locale;
-import java.util.regex.Pattern;
 
 /**
  * "Chup", "chup karo", "khamosh", "matladaku", "bas bas": the owner wants Jarvis quiet now. Jarvis stops at once

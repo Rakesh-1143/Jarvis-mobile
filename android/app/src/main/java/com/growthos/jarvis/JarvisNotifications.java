@@ -10,7 +10,6 @@ import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.regex.Pattern;
 
 /**
  * Optional: lets Jarvis read your recent notifications aloud when you ask. The user turns it on in

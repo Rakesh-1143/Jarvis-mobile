@@ -1,7 +1,6 @@
 package com.growthos.jarvis;
 
 import android.content.Intent;
-import java.util.regex.Pattern;
 
 /**
  * Phone settings that apps can't switch for you, taken to the right page with a word on where to tap ("turn on always
@@ -43,7 +42,7 @@ final class PhonePages {
         String which = t.equals("open battery usage page") ? "batteryuse" : AOD.matcher(t).matches() ? "aod" : ONE_HAND.matcher(t).matches() ? "onehand" : CAPTION.matcher(t).matches() ? "caption"
                 : CHARGE.matcher(t).matches() ? "charge" : LONG_SHOT.matcher(t).matches() ? "longshot" : SECURE.matcher(t).matches() ? "secure"
                 : SOUND.matcher(t).matches() ? "sound" : NETWORK.matcher(t).matches() ? "network" : SMART_LOCK.matcher(t).matches() ? "smartlock" : CALLS.matcher(t).matches() ? "calls" : BEDTIME.matcher(t).matches() ? "bedtime" : CAST.matcher(t).matches() ? "cast" : ACCESS.matcher(t).matches() ? "access" : STEPS.matcher(t).matches() ? "steps" : BACKUP.matcher(t).matches() ? "backup" : DOLBY.matcher(t).matches() ? "dolby" : DISPLAY_OPT.matcher(t).matches() ? "display" : RING_VIBE.matcher(t).matches() ? "ring" : null;
-        java.util.regex.Matcher m = MOTO.matcher(t);
+        Matcher m = MOTO.matcher(t);
         if (which == null && m.matches()) which = "moto|" + (m.group(1) == null ? "attentive display" : m.group(1).replace("3 finger", "three finger").replace("gaming mode", "game mode").replace("peak display", "peek display")
                 .replaceFirst("^chop (?:chop )?for (?:the )?(?:flashlight|torch)$", "chop chop").replaceFirst("^twist (?:to open|for) (?:the )?camera$", "twist for camera")
                 .replaceFirst("^moto actions$", "moto gestures").replaceFirst("^navigation gestures$", "gesture navigation").replaceFirst("^flip (?:for|to) .*$", "flip for do not disturb"));

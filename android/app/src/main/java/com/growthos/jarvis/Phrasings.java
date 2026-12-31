@@ -1,8 +1,5 @@
 package com.growthos.jarvis;
 
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-
 /**
  * Everyday English said another way: "give Amma a call" → "call amma", "let Ravi know I reached" → a message,
  * "put some music on", "make it quieter", "what did I miss". Whole-sentence rules only; VoiceCommand uses the

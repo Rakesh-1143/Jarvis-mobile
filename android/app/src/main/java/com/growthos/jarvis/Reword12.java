@@ -3,8 +3,6 @@ package com.growthos.jarvis;
 import java.time.LocalDate;
 import java.time.format.TextStyle;
 import java.util.Locale;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Twelfth look at a sentence. Found by saying about 600 everyday commands to the whole app
@@ -157,14 +155,14 @@ final class Reword12 {
         boolean telugu = TeluguScript.has(text), hindi = !telugu && HindiScript.has(text);
         String asked = plain(text);
         if (asked.isEmpty()) return c;
-        if (asked.matches("(?:ani|ka) (?:reply|message|msg)\\b.*")) asked = "ok " + asked; // "ok" went as a filler: "ok ani reply ivvu"
+        if (Pattern.matches("(?:ani|ka) (?:reply|message|msg)\\b.*", asked)) asked = "ok " + asked; // "ok" went as a filler: "ok ani reply ivvu"
         BUSY.set(true);
         try {
             String repeat = ChangedMind.reminder(asked); // "naku roju 7 ki yoga gurthu chey", "the daily standup tomorrow at 10"
             VoiceCommand often = repeat == null ? ChangedMind.repeats(asked) : fixedReminder(asked, repeat, today);
             if (often != null) return telugu ? TeluguScript.ownWords(text, often) : hindi ? HindiScript.ownWords(text, often) : often;
             VoiceCommand v = Framed.fix(asked, c);
-            if (v == null && c.type == VoiceCommand.Type.REMINDER_PLAN && MoreRepeats.is(c.target.replaceFirst(" .*", ""))) return c; // "the 2nd saturday of every month": read whole
+            if (v == null && c.type == VoiceCommand.Type.REMINDER_PLAN && MoreRepeats.is(Pattern.replaceFirst(c.target, " .*", ""))) return c; // "the 2nd saturday of every month": read whole
             String hours = v == null ? Reword13.joinedHours(asked) : asked; // "ratri tommidintiki mandulu gurthu chey"
             if (!hours.equals(asked)) {
                 VoiceCommand r = VoiceCommand.parse(hours), b = better(hours, r, today);
@@ -310,7 +308,7 @@ final class Reword12 {
 
     /** "message ravi saying 5 baje aaja" lost its "baje" ("5 aaja"): the owner's words go out whole. */
     private static VoiceCommand withBaje(String t, VoiceCommand c) {
-        if (c.type != VoiceCommand.Type.SEND_MESSAGE && c.type != VoiceCommand.Type.SEND_LATER && c.type != VoiceCommand.Type.SMS || c.message.matches("(?i).*\\b(?:baje|repu)\\b.*")) return c;
+        if (c.type != VoiceCommand.Type.SEND_MESSAGE && c.type != VoiceCommand.Type.SEND_LATER && c.type != VoiceCommand.Type.SMS || Pattern.matches("(?i).*\\b(?:baje|repu)\\b.*", c.message)) return c;
         Matcher m = SAYING.matcher(t);
         return m.find() ? VoiceCommand.withMessage(c, m.group(1)) : c;
     }
@@ -325,12 +323,12 @@ final class Reword12 {
         if (hour > 23) return null;
         String half = "";
         if (hour <= 12) {
-            if (w.matches(".*\\b(?:subah|savere|udayam|poddunna|poddunne)\\b.*")) half = " am";
-            else if (w.matches(".*\\b(?:shaam|sham|saayantram|sayantram)\\b.*")) half = " pm";
-            else if (w.matches(".*\\b(?:dopahar|madhyahnam)\\b.*")) half = hour == 11 ? " am" : " pm";
-            else if (w.matches(".*\\b(?:raat|raatri|ratri)\\b.*")) half = hour == 12 || hour < 5 ? " am" : " pm";
+            if (Pattern.matches(".*\\b(?:subah|savere|udayam|poddunna|poddunne)\\b.*", w)) half = " am";
+            else if (Pattern.matches(".*\\b(?:shaam|sham|saayantram|sayantram)\\b.*", w)) half = " pm";
+            else if (Pattern.matches(".*\\b(?:dopahar|madhyahnam)\\b.*", w)) half = hour == 11 ? " am" : " pm";
+            else if (Pattern.matches(".*\\b(?:raat|raatri|ratri)\\b.*", w)) half = hour == 12 || hour < 5 ? " am" : " pm";
         }
-        String day = w.matches("^(?:kal|repu)\\b.*") ? "tomorrow " : "";
+        String day = Pattern.matches("^(?:kal|repu)\\b.*", w) ? "tomorrow " : "";
         return day + "at " + hour + (h.group(2) == null ? "" : ":" + h.group(2)) + half;
     }
 

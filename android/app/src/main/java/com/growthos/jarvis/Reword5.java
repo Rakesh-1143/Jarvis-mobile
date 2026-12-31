@@ -2,8 +2,6 @@ package com.growthos.jarvis;
 
 import java.util.EnumSet;
 import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Fifth look at a sentence, for fuller Hindi and Hinglish found with {@code VoiceAccuracy6ProbeTest}:

@@ -1,8 +1,5 @@
 package com.growthos.jarvis;
 
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-
 /**
  * Ninth look at a sentence, for an ordinary day said the way the owner says it (found with {@code EverydayVoiceProbeTest}):
  * <ul>
@@ -116,7 +113,7 @@ final class Reword9 {
         if (c == null || text == null || BUSY.get()) return c;
         String t = VoicePatterns.stripRepeated(VoicePatterns.WAKE_START.matcher(HeardCleanup.tidy(text)).replaceFirst(""), VoiceCommand.POLITE_START);
         // A mail reply types the owner's words as said: "saying yes please" keeps its "please" (only Jarvis's name goes).
-        String words = t.replaceFirst("\\s+(?:jarvis|kalki)$", "").trim();
+        String words = Pattern.replaceFirst(t, "\\s+(?:jarvis|kalki)$", "").trim();
         t = TAIL.matcher(t).replaceFirst("").trim();
         if (t.isEmpty()) return c;
         BUSY.set(true);
@@ -287,7 +284,7 @@ final class Reword9 {
             }
             if (out.equals(before)) break;
         }
-        if (out.matches("heart|dil")) out = "❤️";
+        if (Pattern.matches("heart|dil", out)) out = "❤️";
         return out;
     }
 

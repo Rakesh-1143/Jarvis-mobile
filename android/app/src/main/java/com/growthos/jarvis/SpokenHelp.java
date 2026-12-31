@@ -1,8 +1,6 @@
 package com.growthos.jarvis;
 
 import java.util.Locale;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Jarvis explaining itself by voice, briefly:
@@ -62,7 +60,7 @@ final class SpokenHelp {
         if (sec != null && key.isEmpty()) return null; // "open jarvis key settings" with an unknown part: not ours
         // "open ai key settings" without Jarvis's name is still the AI key in Jarvis setup; but "open voice settings" or
         // "open battery settings" alone are the phone's own pages.
-        if (!t.matches(".*\\b(?:" + NAME + "|your|where|of|for)\\b.*") && !SetupHealth.SEC_AI.equals(key)) return null;
+        if (!Pattern.matches(".*\\b(?:" + NAME + "|your|where|of|for)\\b.*", t) && !SetupHealth.SEC_AI.equals(key)) return null;
         return new String[]{"READINESS", key.isEmpty() ? OPEN : OPEN + ":" + key};
     }
 
@@ -70,7 +68,7 @@ final class SpokenHelp {
     static String section(String spoken) {
         if (spoken == null) return "";
         String s = spoken.toLowerCase(Locale.ROOT).trim();
-        if (s.matches("ai.*|api key|key")) return SetupHealth.SEC_AI;
+        if (Pattern.matches("ai.*|api key|key", s)) return SetupHealth.SEC_AI;
         if (s.matches("basics?|permissions?")) return SetupHealth.SEC_BASICS;
         if (s.matches("hey jarvis|wake word|voice|listening")) return SetupHealth.SEC_VOICE;
         if (s.matches("screen jobs?")) return SetupHealth.SEC_SCREEN;

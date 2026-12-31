@@ -6,8 +6,6 @@ import android.net.Uri;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * "open YouTube shorts", "open WhatsApp status", "open camera in video mode", "open WhatsApp app info": a place inside

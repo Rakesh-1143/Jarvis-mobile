@@ -3,7 +3,6 @@ package com.growthos.jarvis;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.regex.Pattern;
 
 /**
  * Small listening decisions for {@link PhoneRecognizer} and {@link WakeWordService}, in plain Java so they are

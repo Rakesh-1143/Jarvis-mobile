@@ -256,7 +256,7 @@ final class Learning {
                 || result.startsWith("connect: ") && result.contains(" not listed") || result.equals("screen record tile not found"));
     }
 
-    private static final java.util.regex.Pattern THAT_WAS_WRONG = java.util.regex.Pattern.compile(
+    private static final Pattern THAT_WAS_WRONG = Pattern.compile(
             "^(?:no+(?:\\s+no+)*|nope|nah|not that|not this|not that one|wrong|that's not it|that is not it|that's not right|that is not right|"
             + "that's not what i (?:asked|said|wanted|meant)(?: for)?|that is not what i (?:asked|said|wanted|meant)(?: for)?|i didn't (?:ask|say|want|mean) (?:for )?that|"
             + "i did not (?:ask|say|want|mean) (?:for )?that|why did you do that|what are you doing|kadu|kaadu|adi kaadu|adi kadu|idi kaadu|nahi|nahin)$");

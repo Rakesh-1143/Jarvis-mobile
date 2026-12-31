@@ -1,8 +1,5 @@
 package com.growthos.jarvis;
 
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-
 /**
  * Sixth look at a sentence, for wordings found with {@code VoiceAccuracy7ProbeTest}:
  * <ul>

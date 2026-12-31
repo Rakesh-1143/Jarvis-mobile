@@ -2,8 +2,6 @@ package com.growthos.jarvis;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Cuts one sentence at the words that join jobs, in English and in Hindi / Telugu as people say them:

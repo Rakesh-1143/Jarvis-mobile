@@ -3,8 +3,6 @@ package com.growthos.jarvis;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /** Turns recognized words into one allowed action. Pure Java, unit-tested. */
 public final class VoiceCommand {
@@ -227,14 +225,14 @@ public final class VoiceCommand {
         VoiceCommand whole = parse(text);
         if (whole.type != Type.SEARCH || whole.message.isEmpty()) return null;
         // "search believer on youtube and play the second one": the step was read as part of the app's name.
-        java.util.regex.Matcher inApp = STEP_SPLIT.matcher(whole.target);
+        Matcher inApp = STEP_SPLIT.matcher(whole.target);
         if (inApp.find()) {
             String tail = whole.target.substring(inApp.end()).trim();
             return stepAfter(whole.message, whole.target.substring(0, inApp.start()).trim(), tail);
         }
         // The first "and"/"then" after which everything is steps: "search tom and jerry and play the first video" keeps
         // "tom and jerry" (because "jerry" is no step), "search lofi and scroll down and play the second video" is three steps.
-        java.util.regex.Matcher m = STEP_SPLIT.matcher(whole.message);
+        Matcher m = STEP_SPLIT.matcher(whole.message);
         while (m.find()) {
             List<String> out = stepAfter(whole.message.substring(0, m.start()), whole.target, whole.message.substring(m.end()));
             if (out != null) return out;
@@ -522,8 +520,8 @@ public final class VoiceCommand {
     /** The routine for this name and these action words, null when the words aren't all known commands, TEACH for "open Y" alone. */
     private static VoiceCommand routineWith(String rawName, String rawActions, boolean when) {
         String name = VoicePatterns.oneSpace(rawName.replace(",", " ")).trim();
-        String actions = ROUTINE_GLUE.matcher(rawActions.replaceFirst("^[\\s,]+", "")).replaceFirst("").trim();
-        if (name.isEmpty() || actions.isEmpty() || name.length() > 30 || name.split(" ").length > 4 || when && actions.matches("(?:that means|it means|i mean|means|mean) .+")) return null; // "… i mean ravi" teaches
+        String actions = ROUTINE_GLUE.matcher(Pattern.replaceFirst(rawActions, "^[\\s,]+", "")).replaceFirst("").trim();
+        if (name.isEmpty() || actions.isEmpty() || name.length() > 30 || name.split(" ").length > 4 || when && Pattern.matches("(?:that means|it means|i mean|means|mean) .+", actions)) return null; // "… i mean ravi" teaches
         List<String> parts = new ArrayList<>(stepTexts(actions));
         if (parts.isEmpty()) {
             if (!usableStep(parse(actions))) return null;
@@ -577,7 +575,7 @@ public final class VoiceCommand {
             a = SEARCH_IN.matcher(t);
             if (a.matches()) return SearchPlace.search(t, a.start(1));
         }
-        String w = t.replaceFirst("\\s+(?:on|in|through|via|using)\\s+(?:whatsapp|whats app)$", "");
+        String w = Pattern.replaceFirst(t, "\\s+(?:on|in|through|via|using)\\s+(?:whatsapp|whats app)$", "");
         // "open WhatsApp (and) send message to Ravi saying hi" -> "send message to Ravi saying hi"
         Matcher m = OPEN_WHATSAPP_THEN.matcher(w);
         if (m.matches()) {
@@ -591,8 +589,8 @@ public final class VoiceCommand {
         if (m.matches()) return send(m.group(1), m.group(2));
         m = SEND_WORDS.matcher(w);
         if (m.matches()) {
-            String words = m.group(1).replaceFirst("^(?:a\\s+)?(?:whatsapp\\s+|whats app\\s+)?(?:message|msg|text|massage)(?:\\s+|$)", "")
-                    .replaceFirst("^(?:saying|that)\\s+", "");
+            String words = Pattern.replaceFirst(m.group(1), "^(?:a\\s+)?(?:whatsapp\\s+|whats app\\s+)?(?:message|msg|text|massage)(?:\\s+|$)", "",
+                    "^(?:saying|that)\\s+", "");
             return send(m.group(2), words);
         }
         m = SEND_NAME_FIRST.matcher(w);
@@ -886,7 +884,7 @@ public final class VoiceCommand {
     }
 
     private static VoiceCommand send(String who, String what) {
-        who = who.trim().replaceFirst("\\s+(?:on|in)\\s+whatsapp$", "");
+        who = Pattern.replaceFirst(who.trim(), "\\s+(?:on|in)\\s+whatsapp$", "");
         return new VoiceCommand(Type.SEND_MESSAGE, who, what == null ? "" : Reword9.spoken(what.trim())); // "ok thumbs up" sends "ok 👍"
     }
 

@@ -1,8 +1,6 @@
 package com.growthos.jarvis;
 
 import android.content.Intent;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Words Jarvis doesn't know, with no AI key saved. "Who is Virat Kohli", "what is photosynthesis", "tell me about the

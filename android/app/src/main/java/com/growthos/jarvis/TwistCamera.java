@@ -7,7 +7,6 @@ import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
 import android.os.Handler;
 import android.os.Looper;
-import java.util.regex.Pattern;
 
 /**
  * Motorola-style "twist twice for the camera": two quick twists of the wrist open the camera, from anywhere.

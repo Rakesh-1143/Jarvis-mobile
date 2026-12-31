@@ -9,8 +9,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.TimeZone;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -41,7 +39,7 @@ final class ReminderSkip {
     static String[] parse(String t) {
         if (t == null || t.length() > 100 || !t.contains("remind") && !t.contains("yaad") && !t.contains("gurt")) return null;
         String s = Spoken.numbers(t).trim();
-        LaterDay.Day until = s.matches(".* (?:until|till) .*") ? LaterDay.find(s, LocalDate.now(), Math.max(s.indexOf(" until "), s.indexOf(" till ")) + 6) : null; // "until 5 january"
+        LaterDay.Day until = Pattern.matches(".* (?:until|till) .*", s) ? LaterDay.find(s, LocalDate.now(), Math.max(s.indexOf(" until "), s.indexOf(" till ")) + 6) : null; // "until 5 january"
         if (until != null && until.date != null && !until.weekday && until.date.isAfter(LocalDate.now())) s = (s.substring(0, until.start) + until.date + s.substring(until.end)).trim();
         Matcher m = HI_SKIP.matcher(s);
         if (m.matches() || (m = HI_NOT.matcher(s)).matches()) return info("skip", m.group(1).matches("kal|repu") ? "tomorrow" : "today", m.group(2));

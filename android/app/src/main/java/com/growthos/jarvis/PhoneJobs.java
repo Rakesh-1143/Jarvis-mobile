@@ -1,8 +1,5 @@
 package com.growthos.jarvis;
 
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-
 /**
  * Words for the phone jobs that were still missing: ordinary SMS texts, saving a contact, and recording a video.
  * Plain Java (unit-tested). parse() returns {type, target, message} like {@link Everyday#parse}, or null.

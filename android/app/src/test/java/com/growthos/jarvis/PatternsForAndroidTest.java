@@ -21,7 +21,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.junit.Test;
@@ -35,12 +34,23 @@ public class PatternsForAndroidTest {
     private final Set<String> lines = new HashSet<>();
 
     @Test public void allPatternsAreWrittenDown() throws Exception {
+        Set<String> lines = all();
+        Files.createDirectories(Paths.get("build"));
+        try (PrintWriter w = new PrintWriter("build/android-patterns.txt", "UTF-8")) { for (String l : lines) w.println(l); }
+    }
+
+    /** Every pattern of the app: where it is, its flags, and the pattern in base64, with tabs between them. */
+    static Set<String> all() throws Exception {
+        PatternsForAndroidTest t = new PatternsForAndroidTest();
+        t.collect();
+        return t.lines;
+    }
+
+    private void collect() throws Exception {
         Path home = Paths.get(VoiceCommand.class.getProtectionDomain().getCodeSource().getLocation().toURI());
         if (Files.isDirectory(home)) read(home);
         else try (FileSystem jar = FileSystems.newFileSystem(home, (ClassLoader) null)) { read(jar.getPath("/")); }
         assertTrue("only " + lines.size() + " patterns found in " + home, lines.size() > 5000);
-        Files.createDirectories(Paths.get("build"));
-        try (PrintWriter w = new PrintWriter("build/android-patterns.txt", "UTF-8")) { for (String l : lines) w.println(l); }
     }
 
     private void read(Path home) throws IOException {
@@ -51,7 +61,7 @@ public class PatternsForAndroidTest {
             if (name.replaceFirst("\\$.*", "").endsWith("Test")) continue;
             for (String s : strings(p)) {
                 if (!s.matches("(?s).*[\\\\*+?\\[({|^$].*")) continue;
-                try { Pattern.compile(s); } catch (RuntimeException | StackOverflowError e) { continue; } // no pattern
+                try { java.util.regex.Pattern.compile(s); } catch (RuntimeException | StackOverflowError e) { continue; } // no pattern
                 keep(name, 0, s);
             }
             try { // those put together while the app runs

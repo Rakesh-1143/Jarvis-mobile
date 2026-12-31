@@ -4,8 +4,6 @@ import java.time.Month;
 import java.time.Year;
 import java.time.YearMonth;
 import java.util.Locale;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /** "how many days in february", "how many days does february 2028 have": the count, worked out on the phone. */
 final class MonthDays {

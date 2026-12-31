@@ -6,7 +6,6 @@ import android.content.Context;
 import android.os.Bundle;
 import android.view.accessibility.AccessibilityNodeInfo;
 import java.util.List;
-import java.util.regex.Pattern;
 import org.json.JSONObject;
 
 /**

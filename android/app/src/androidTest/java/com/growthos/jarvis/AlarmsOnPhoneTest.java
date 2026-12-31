@@ -81,6 +81,7 @@ public class AlarmsOnPhoneTest {
     @BeforeClass public static void startJarvis() {
         android.content.ComponentName c = new Intent(AlarmClock.ACTION_SHOW_ALARMS).resolveActivity(ctx.getPackageManager());
         clock = c == null ? null : c.getPackageName();
+        if (clock != null) shell("pm clear " + clock); // a timer of an earlier test may still run
         shell("cmd notification allow_listener " + ctx.getPackageName() + "/" + JarvisNotifications.class.getName());
         WakeWordService.prefs(ctx).edit().putBoolean(WakeWordService.KEY_ENABLED, true).putLong(WakeWordService.KEY_PAUSED_UNTIL, System.currentTimeMillis() + 3600_000L).commit();
         WakeWordService.start(ctx, null);
@@ -96,6 +97,7 @@ public class AlarmsOnPhoneTest {
         TestHooks.said = null;
         TestHooks.answer = null;
         if (clock != null) shell("pm clear " + clock); // no alarm or timer of this test may ring over the next ones
+        WakeWordService.prefs(ctx).edit().putLong(WakeWordService.KEY_PAUSED_UNTIL, 0).commit();
         WakeWordService.setEnabled(ctx, false);
         shell("input keyevent KEYCODE_HOME");
     }
@@ -148,6 +150,19 @@ public class AlarmsOnPhoneTest {
             }
         } catch (ReflectiveOperationException | RuntimeException e) { b.append(e); }
         return b.length() == 0 ? "none" : b.toString();
+    }
+
+    /** What can be read and pressed on the screen now, for the log. */
+    private static String screen() {
+        StringBuilder b = new StringBuilder();
+        read(InstrumentationRegistry.getInstrumentation().getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES).getRootInActiveWindow(), b, 0);
+        return b.length() > 1500 ? b.substring(0, 1500) : b.toString();
+    }
+
+    private static void read(android.view.accessibility.AccessibilityNodeInfo n, StringBuilder b, int deep) {
+        if (n == null || deep > 40) return;
+        if (n.getText() != null || n.getContentDescription() != null) b.append('[').append(n.getText() == null ? "" : n.getText()).append(n.getContentDescription() == null ? "" : " (" + n.getContentDescription() + ")").append(n.isClickable() ? " *" : "").append(n.isVisibleToUser() ? "" : " hidden").append("] ");
+        for (int i = 0; i < n.getChildCount(); i++) read(n.getChild(i), b, deep + 1);
     }
 
     /** An alarm at the next full minute that is at least 6 seconds away. */
@@ -212,7 +227,7 @@ public class AlarmsOnPhoneTest {
         hear("set a timer for 25 seconds");
         SystemClock.sleep(1500);
         String said = hear("cancel the timer");
-        report("NOTE screen: " + WhatsAppSender.describeScreen());
+        report("NOTE screen: " + screen());
         boolean rang = until(30000, () -> Ringing.alarm(ctx));
         check("\"cancel the timer\" with Jarvis control on", said.equals("Timer stopped, Boss.") && !rang, said + "; it rang: " + rang);
         if (rang) hear("stop");

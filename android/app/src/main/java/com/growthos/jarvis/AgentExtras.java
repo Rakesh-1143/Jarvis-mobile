@@ -2,8 +2,6 @@ package com.growthos.jarvis;
 
 import android.content.Context;
 import java.util.List;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import org.json.JSONObject;
 
 /**

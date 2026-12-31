@@ -8,8 +8,6 @@ import java.time.LocalTime;
 import java.time.format.TextStyle;
 import java.time.temporal.TemporalAdjusters;
 import java.util.Locale;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * A day further away than tomorrow, in English, Hindi and Telugu: "on 28 december", "january 1 ki", "28th", "parso",
@@ -85,7 +83,7 @@ final class LaterDay {
         if (m.group("wd") != null) {
             for (int i = 0; i < WEEK.length; i++) if (w.matches("(?:.*\\s)?(?:" + WEEK[i] + ")(?:\\s.*)?")) date = today.with(TemporalAdjusters.nextOrSame(DayOfWeek.of(i + 1)));
             // "next friday" said on a Thursday is not tomorrow; the date is read back.
-            if (date != null && w.matches("(?:on )?(?:next|agle|agla) .*") && !date.isAfter(today.plusDays(1))) date = date.plusDays(7);
+            if (date != null && Pattern.matches("(?:on )?(?:next|agle|agla) .*", w) && !date.isAfter(today.plusDays(1))) date = date.plusDays(7);
             return new Day(s, e, date, null, true);
         }
         if (m.group("yesterday") != null) return new Day(s, e, null, "That day has passed, Boss. Which day should it be?", false);
@@ -107,7 +105,7 @@ final class LaterDay {
         }
         Matcher num = Pattern.compile("(?<!\\d)(\\d{1,2})(?!\\d)").matcher(w);
         int day = num.find() ? Integer.parseInt(num.group(1)) : 1, month = 0, year = 0;
-        if (m.group("nth") == null) for (String word : w.split("[^a-z]+")) for (int i = 0; month == 0 && i < MONTHS.length; i++) if (word.matches(MONTHS[i])) month = i + 1;
+        if (m.group("nth") == null) for (String word : Pattern.of("[^a-z]+").split(w)) for (int i = 0; month == 0 && i < MONTHS.length; i++) if (word.matches(MONTHS[i])) month = i + 1;
         Matcher y = Pattern.compile("\\b(20\\d{2})\\b").matcher(w);
         if (y.find()) year = Integer.parseInt(y.group(1));
         if (day < 1 || day > 31) return null;
@@ -172,7 +170,7 @@ final class LaterDay {
     private static final String[] TOMORROW = {"tomorrow", "kal", "repu"};
 
     /** The sentence with "tomorrow" in place of the day. */
-    private static String as(String t, Day d, String word) { return (t.substring(0, d.start) + word + t.substring(d.end)).replaceAll("\\s+", " ").trim(); }
+    private static String as(String t, Day d, String word) { return Pattern.replaceAll(t.substring(0, d.start) + word + t.substring(d.end), "\\s+", " ").trim(); }
 
     /** False when the "tomorrow" put in ended up in the words or the name: the day belongs to them, not to the sending. */
     private static boolean outside(VoiceCommand v, String t, String word) {

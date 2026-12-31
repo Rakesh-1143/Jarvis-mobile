@@ -1,8 +1,5 @@
 package com.growthos.jarvis;
 
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-
 /**
  * "send ravi a heart emoji", "ravi ko thumbs up emoji bhejo", "ravi ki heart emoji pampu": the emoji itself goes in the
  * WhatsApp message, never the word "emoji". An emoji with no name ("send ravi an emoji") is not guessed: it stays a

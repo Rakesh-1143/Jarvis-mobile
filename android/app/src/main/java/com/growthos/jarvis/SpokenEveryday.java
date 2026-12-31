@@ -1,8 +1,5 @@
 package com.growthos.jarvis;
 
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-
 /**
  * Everyday spoken wordings that the main rules missed or misread, each mapped straight to an action Jarvis
  * already has: "play previous track", "skip to the next song", "call back the last caller",

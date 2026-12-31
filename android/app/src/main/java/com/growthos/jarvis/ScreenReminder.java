@@ -2,7 +2,6 @@ package com.growthos.jarvis;
 
 import android.content.Context;
 import android.content.pm.PackageManager;
-import java.util.regex.Pattern;
 
 /**
  * "Remind me about this in an hour": "this" is what's on the screen, so the reminder names it ("look at the Amazon

@@ -11,8 +11,6 @@ import java.time.temporal.TemporalAdjusters;
 import java.util.Locale;
 import java.util.TimeZone;
 import java.util.TreeSet;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Repeats other than every day, week, month or year. The repeat is saved as:
@@ -65,7 +63,7 @@ final class MoreRepeats {
     static String[] parse(String t) { return parse(t, LocalDateTime.now()); }
 
     static String[] parse(String t, LocalDateTime now) {
-        t = t == null ? null : t.replaceAll("\\b(?:prathi|prathee|pratee)\\b", "prati"); // one spelling for all the rules below
+        t = t == null ? null : Pattern.replaceAll(t, "\\b(?:prathi|prathee|pratee)\\b", "prati"); // one spelling for all the rules below
         if (t == null || t.length() > 140 || !MAYBE.matcher(t).find()) return null;
         String s = MonthlyReminder.asked(t);
         if (s == null) return null;

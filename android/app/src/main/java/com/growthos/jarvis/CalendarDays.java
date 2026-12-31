@@ -14,8 +14,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.TimeZone;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -59,7 +57,7 @@ final class CalendarDays {
         When w = when(t, today);
         if (w == null) return null;
         LocalDate from = w.from;
-        if (from == null) { if (w.at.isEmpty() || !FREE.matcher(t).find() && !t.matches("^(?:do i have|have i got|is there|are there|any|what)\\b.*")) return null; from = today; } // "am I free at 5"
+        if (from == null) { if (w.at.isEmpty() || !FREE.matcher(t).find() && !Pattern.matches("^(?:do i have|have i got|is there|are there|any|what)\\b.*", t)) return null; from = today; } // "am I free at 5"
         String rest = w.rest.contains("@") ? w.rest : w.rest + " @";
         boolean asked = false;
         for (Pattern p : ASK) if (p.matcher(rest).matches()) { asked = true; break; }
@@ -81,7 +79,7 @@ final class CalendarDays {
         int days = 1, start = -1, end = -1;
         Matcher m = WEEK.matcher(t);
         if (m.find()) {
-            boolean next = m.group("next") != null, month = m.group("unit").matches("mon.*|mah.*|nela"), weekend = m.group("unit").endsWith("end");
+            boolean next = m.group("next") != null, month = Pattern.matches("mon.*|mah.*|nela", m.group("unit")), weekend = m.group("unit").endsWith("end");
             LocalDate monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).plusWeeks(next ? 1 : 0);
             from = month ? (next ? today.withDayOfMonth(1).plusMonths(1) : today) : weekend ? monday.plusDays(5) : monday;
             LocalDate last = month ? from.withDayOfMonth(from.lengthOfMonth()) : monday.plusDays(6);

@@ -11,8 +11,6 @@ import android.view.accessibility.AccessibilityNodeInfo;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * "Turn on Bluetooth", "turn off Wi-Fi", "airplane mode on": Android doesn't let apps flip these switches,
@@ -49,10 +47,10 @@ final class Toggles {
             Matcher m = p.matcher(t);
             if (!m.matches()) continue;
             String a = m.group(1), b = m.group(2);
-            boolean nameFirst = !a.matches("on|off|enable|disable|activate|deactivate|start|stop");
+            boolean nameFirst = !Pattern.matches("on|off|enable|disable|activate|deactivate|start|stop", a);
             String name = nameFirst ? a : b, state = nameFirst ? b : a;
             String key = key(name);
-            return key == null ? null : new String[]{key, state.matches("on|enable|activate|start") ? "on" : "off"};
+            return key == null ? null : new String[]{key, Pattern.matches("on|enable|activate|start", state) ? "on" : "off"};
         }
         return null;
     }

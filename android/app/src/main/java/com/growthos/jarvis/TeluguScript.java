@@ -157,7 +157,7 @@ final class TeluguScript {
         List<int[]> sp = spans(said);
         String[] lat = words(said, sp);
         for (int i = 0; i < lat.length; i++) lat[i] = lat[i].toLowerCase(Locale.ROOT);
-        String[] want = latinWords.trim().toLowerCase(Locale.ROOT).split("\\s+");
+        String[] want = Pattern.of("\\s+").split(latinWords.trim().toLowerCase(Locale.ROOT));
         for (int start = lat.length - want.length; start >= 0; start--) {
             boolean same = true;
             // A mark said with a word ("వస్తున్నా." is "vastunna.") may be dropped by the parser: compare the words alone.

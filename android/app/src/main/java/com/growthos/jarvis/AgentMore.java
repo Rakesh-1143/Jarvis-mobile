@@ -6,7 +6,6 @@ import android.graphics.Path;
 import android.net.Uri;
 import java.net.URI;
 import java.util.Locale;
-import java.util.regex.Pattern;
 import org.json.JSONObject;
 
 /**

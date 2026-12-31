@@ -2,7 +2,6 @@ package com.growthos.jarvis;
 
 import android.content.Intent;
 import android.net.Uri;
-import java.util.regex.Pattern;
 
 /**
  * "Call an ambulance", "police ko call karo", "call the fire brigade": India's emergency numbers (108 ambulance,

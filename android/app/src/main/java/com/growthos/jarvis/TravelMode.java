@@ -1,8 +1,5 @@
 package com.growthos.jarvis;
 
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-
 /**
  * "Directions to MG Road by bus", "take me to the park walking", "navigate to office on bike": the place and how to go.
  * Bus, metro and train open Google Maps' public transport route; walking, cycling, two-wheeler and car start that kind

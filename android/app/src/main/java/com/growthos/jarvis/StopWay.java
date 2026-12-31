@@ -1,7 +1,5 @@
 package com.growthos.jarvis;
 
-import java.util.regex.Pattern;
-
 /**
  * "Stop navigation", "exit navigation", "navigation band karo", "navigation aapeyi": presses the Exit button in the
  * notification that Google Maps (or another map app) shows while it guides, which works from any screen. With no such

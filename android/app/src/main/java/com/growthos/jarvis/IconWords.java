@@ -1,8 +1,5 @@
 package com.growthos.jarvis;
 
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-
 /**
  * Buttons that are only a picture, said the way people see them: "the hamburger", "three lines", "three dots",
  * "back arrow", "magnifying glass", "send arrow", "the cross", "plus", "pencil". Also sentences that point at one:

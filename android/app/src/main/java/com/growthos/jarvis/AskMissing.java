@@ -1,7 +1,6 @@
 package com.growthos.jarvis;
 
 import java.util.Locale;
-import java.util.regex.Pattern;
 
 /**
  * A bare "set an alarm", "set a timer", "remind me" or "wake me up" with no time: Jarvis asks for the missing part
@@ -110,7 +109,7 @@ final class AskMissing {
         if (k == Kind.NOTE) return a.matches(NOTE_NO) ? null : "take a note " + a.replaceFirst("^(?:write|likho|note) ", "");
         if (k == Kind.LOCATION) {
             // "nahin", "mat bhejo", "koi nahi", "wait", "call rahul": a no or another command, never a person to send it to.
-            java.util.regex.Matcher m = WHO.matcher(a);
+            Matcher m = WHO.matcher(a);
             if (!m.matches() || m.group(1).matches("(?:no|nahi|nobody|nothing|cancel|stop|leave it|rehne do|vaddu)(?: .*)?") || a.matches(NO_ONE)) return null;
             if (AnswerYesNo.read(a) == AnswerYesNo.Answer.NO || VoiceCommand.parse(a).type != VoiceCommand.Type.UNKNOWN) return null;
             return "send my location to " + m.group(1);
@@ -181,6 +180,6 @@ final class AskMissing {
     private static String latin(String s) { return TeluguScript.has(s) ? TeluguScript.latin(s) : HindiScript.latin(s); }
 
     private static String clean(String s) {
-        return s.toLowerCase(Locale.ROOT).replaceAll("[.,!?।]", " ").replaceAll("\\s+", " ").trim();
+        return Pattern.replaceAll(s.toLowerCase(Locale.ROOT), "[.,!?।]", " ", "\\s+", " ").trim();
     }
 }
