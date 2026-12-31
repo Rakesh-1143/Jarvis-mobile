@@ -59,8 +59,13 @@ online_answers() { # waits for slow and silent web services on purpose, about 12
 
 alarms() { # waits for alarms to ring, about 5 minutes
   echo "== Alarms and timers of the phone's own Clock app, changed by voice and stopped while they ring =="
+  adb logcat -c || true
   run_tests AlarmsOnPhoneTest
   grep -oE "jarvis-e2e=(PASS|FAIL|SKIP|NOTE) .*" "$OUT/AlarmsOnPhoneTest.txt" | sed 's/jarvis-e2e=/  /' | tee -a "$OUT/summary.txt" || true
+  if grep -q "^FAIL: AlarmsOnPhoneTest" "$OUT/summary.txt"; then
+    echo "== What the Clock app did meanwhile =="
+    adb logcat -d -v time | tr -d '\r' | grep -iE "deskclock|alarmclock|activity start" | grep -v "jarvis-e2e" | cut -c1-300 | tail -250 || true
+  fi
 }
 
 if [ -n "${ONLY:-}" ]; then # started by hand for a few classes

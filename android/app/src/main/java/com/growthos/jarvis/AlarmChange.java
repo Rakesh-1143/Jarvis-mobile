@@ -274,6 +274,9 @@ final class AlarmChange {
         return next.equals(left) ? "Boss, no alarm is ringing. Your next alarm is at " + which + " " + day(next, now) + ". To turn it off, say cancel my next alarm." : "Your " + which + " alarm for " + day(next, now) + " is off, Boss.";
     }
 
+    /** A slow phone's Clock app takes a moment to turn an alarm off: only after this long it is told that it still has it. */
+    private static final int OFF_MS = 8000;
+
     static void run(WakeWordService s, String heard, String payload, Runnable done) {
         LocalDateTime now = LocalDateTime.now(), next = Extras.nextAlarmAt(s);
         Plan p = plan(payload, next, now);
@@ -286,10 +289,13 @@ final class AlarmChange {
             AppOpener.open(s, PhoneActions.alarm(minute(p.set) / 60, minute(p.set) % 60));
             if (!p.off.isEmpty()) s.main.postDelayed(off, 900); // the Clock app takes them one after the other
         }, () -> {
-            LocalDateTime left = p.off.isEmpty() ? null : Extras.nextAlarmAt(s);
-            if (left == null || !left.equals(next) || !hhmm(left.getHour(), left.getMinute()).equals(p.off)) { done.run(); return; }
-            AppOpener.open(s, new android.content.Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
-            s.say("Boss, the Clock app still has the " + clock(p.off) + " alarm. I've opened it, please switch it off there.", done);
+            java.util.function.BooleanSupplier gone = () -> { LocalDateTime left = Extras.nextAlarmAt(s); return left == null || !left.equals(next) || !hhmm(left.getHour(), left.getMinute()).equals(p.off); };
+            if (p.off.isEmpty() || gone.getAsBoolean()) { done.run(); return; }
+            WaitUntil.then(s.main, OFF_MS, gone, () -> {
+                if (gone.getAsBoolean()) { done.run(); return; }
+                AppOpener.open(s, new android.content.Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
+                s.say("Boss, the Clock app still has the " + clock(p.off) + " alarm. I've opened it, please switch it off there.", done);
+            });
         });
     }
 }

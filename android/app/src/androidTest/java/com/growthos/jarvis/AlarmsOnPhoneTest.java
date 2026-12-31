@@ -40,6 +40,8 @@ public class AlarmsOnPhoneTest {
     private static final List<String> spoken = Collections.synchronizedList(new ArrayList<>());
     private final List<String> failures = new ArrayList<>();
     private static String clock;
+    private static final long started = SystemClock.elapsedRealtime();
+    private static volatile boolean watching;
 
     private static String shell(String cmd) {
         StringBuilder b = new StringBuilder();
@@ -51,11 +53,24 @@ public class AlarmsOnPhoneTest {
         return b.toString();
     }
 
-    private static void report(String line) {
+    private static void report(String text) {
+        String line = text + " [" + (SystemClock.elapsedRealtime() - started) / 100 / 10.0 + " s]";
         android.util.Log.i("jarvis-e2e", line);
         Bundle b = new Bundle();
         b.putString("jarvis-e2e", line);
         InstrumentationRegistry.getInstrumentation().sendStatus(0, b);
+    }
+
+    /** What changes on the phone and when, for the log: the next alarm, whether something rings, the Clock app's notifications. */
+    private static void watch() {
+        watching = true;
+        new Thread(() -> {
+            for (String last = ""; watching; SystemClock.sleep(250)) {
+                String now = "next alarm " + next() + ", rings " + Ringing.alarm(ctx) + ", notifications " + notes();
+                if (!now.equals(last)) report("NOTE   " + now);
+                last = now;
+            }
+        }).start();
     }
 
     private static boolean until(int ms, BooleanSupplier ready) {
@@ -73,9 +88,11 @@ public class AlarmsOnPhoneTest {
         TestHooks.said = spoken::add;
         TestHooks.answer = () -> Collections.singletonList("no");
         report("NOTE clock app: " + clock + ", notifications read: " + JarvisNotifications.connected());
+        watch();
     }
 
     @AfterClass public static void stopJarvis() {
+        watching = false;
         TestHooks.said = null;
         TestHooks.answer = null;
         if (clock != null) shell("pm clear " + clock); // no alarm or timer of this test may ring over the next ones
