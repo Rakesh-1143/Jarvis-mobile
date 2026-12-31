@@ -61,6 +61,6 @@ public class ReminderPickTest {
     }
 
     @Test public void allOfThemStaysAllOfThem() {
-        for (String said : new String[]{"cancel all my reminders", "delete all reminders", "cancel all the reminders", "delete all of my reminders", "delete all 3 reminders", "cancel all today's reminders"}) assertNull(said, ReminderPick.said(said));
+        for (String said : new String[]{"cancel all my reminders", "delete all reminders", "cancel all the reminders", "delete all of my reminders", "delete all 3 reminders"}) assertNull(said, ReminderPick.said(said));
     }
 }

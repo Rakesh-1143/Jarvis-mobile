@@ -5,6 +5,7 @@ import static org.junit.Assert.assertTrue;
 import android.app.UiAutomation;
 import android.content.ComponentName;
 import android.content.Context;
+import android.content.Intent;
 import android.os.Bundle;
 import android.os.SystemClock;
 
@@ -75,8 +76,12 @@ public class SpeedOnPhoneTest {
         // The service runs with its own microphone listening paused, so only the pretend recognizer hears anything.
         WakeWordService.prefs(ctx).edit().putBoolean(WakeWordService.KEY_ENABLED, true)
                 .putLong(WakeWordService.KEY_PAUSED_UNTIL, System.currentTimeMillis() + 3600_000L).commit();
+        // From Android 14 on, a service gets the microphone only when it was started with the app on the screen, as the owner does it.
+        boolean open = android.os.Build.VERSION.SDK_INT >= 34;
+        if (open) { ctx.startActivity(new Intent(ctx, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); SystemClock.sleep(5000); }
         WakeWordService.start(ctx, null);
         assertTrue("the Jarvis service didn't start", until(() -> WakeWordService.running() != null && WakeWordService.running, 15_000));
+        if (open) shell("input keyevent KEYCODE_HOME");
         VoiceBus.addListener(listener);
         TestHooks.said = text -> { lastSaid = text; lastSaidAt = SystemClock.elapsedRealtime(); if (firstSaidAt == 0) firstSaidAt = lastSaidAt; saidCount++; };
         SystemClock.sleep(8000); // nobody speaks in the first seconds; whatever Jarvis prepares at its start is done by now

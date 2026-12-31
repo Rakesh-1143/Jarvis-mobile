@@ -91,6 +91,14 @@ final class Recipients {
         return new String[]{String.join(" and ", names), String.join(" ", java.util.Arrays.asList(own).subList(i, own.length)).replaceFirst("^(?:that|saying|ki)\\s+", "")};
     }
 
+    private static final Pattern NOT_SAVED = Pattern.compile("^(?:and|aur|mariyu)\\s+(?!(?:i|we|you|he|she|they|it|the|a|an|my|then|also|tell|say|ask|send|call|message|happy|good)\\b)([a-z]+)\\s+((?:hi|hello|hey|good (?:morning|night|afternoon|evening)|happy [a-z]+|merry christmas|congrat|thank|sorry|i am|i'm|i will|i'll|we are|we're|we will|can you|could you|please|where are)\\b.*)$", Pattern.CASE_INSENSITIVE);
+
+    /** {"amma and sid", "good morning"} from {"amma", "and sid good morning"} with no Sid saved: his name is said back as not found, never sent to Amma. Null when it is something else. */
+    static String[] notSaved(String[] split) {
+        Matcher m = split == null ? null : NOT_SAVED.matcher(split[1].trim());
+        return m == null || !m.matches() ? null : new String[]{split[0] + " and " + m.group(1), m.group(2)};
+    }
+
     private static final Pattern GREETING = Pattern.compile("^(?:hi|hello|hey|hai|good (?:morning|night|afternoon|evening)|happy [a-z]+|merry christmas|congratulations|congrats|thank you|thanks|sorry|namaste|namaskaram)\\b.*$");
     /** "nanna ki thanks cheppu": Amma is asked to thank Nanna, so Nanna gets no message. */
     private static final Pattern PASS_ON = Pattern.compile("\\b(?:chepp[a-z]*|bolo|bol|bolna|bolo na|keh|kehna|kaho)\\b");

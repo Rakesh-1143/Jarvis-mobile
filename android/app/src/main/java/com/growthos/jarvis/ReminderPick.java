@@ -22,6 +22,8 @@ final class ReminderPick {
 
     /** "cancel all medicine reminders", "delete both reminders about medicine": as "cancel the medicine reminder"; or null. */
     static String said(String t) {
+        String day = ReminderDay.all(t); // "cancel today's reminders"
+        if (day != null) return "cancel the " + day + " reminder";
         Matcher m = MANY.matcher(t);
         String about = !m.matches() ? "" : m.group(1) != null ? m.group(1) : m.group(2);
         return about.isEmpty() || Pattern.matches("\\d+|two|three|four|five|other|old|past|upcoming|(?:today|tomorrow|yesterday)(?:'?s)?", about) ? null : "cancel the " + about + " reminder"; // "delete all 3 reminders" names none

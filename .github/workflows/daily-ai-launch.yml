@@ -7,7 +7,8 @@ name: JARVIS morning digest
 #   JARVIS_API_TOKEN    the server token from Render (Environment → JARVIS_API_TOKEN)
 #   JARVIS_BACKEND_URL  optional; defaults to https://jarvis-backend-s5xl.onrender.com
 # And on Render: TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID (see TELEGRAM_NOTION.md). Optional DIGEST_CITY.
-# Without the token secret this workflow skips with a notice instead of failing every day.
+# Without the token secret nothing is sent: the daily run shows a warning (no failure e-mail every morning), and a run
+# started by hand fails, because then somebody is waiting for the message.
 on:
   schedule:
     - cron: "23 1 * * *"
@@ -37,11 +38,15 @@ jobs:
           JARVIS_API_TOKEN: ${{ secrets.JARVIS_API_TOKEN }}
           DIGEST: ${{ inputs.digest || 'morning-digest' }}
           DRY_RUN: ${{ inputs.dry_run && 'true' || 'false' }}
+          EVENT: ${{ github.event_name }}
         run: |
           set -euo pipefail
           if [ -z "${JARVIS_API_TOKEN}" ]; then
-            echo "::notice::JARVIS_API_TOKEN secret is not set, so no digest was sent. Add it to turn on the daily digest."
-            exit 0
+            WHY="No digest was sent: the secret JARVIS_API_TOKEN is not set. Add it under Settings, Secrets and variables, Actions."
+            echo "::warning title=No digest was sent::${WHY}"
+            echo "### ${WHY}" >> "$GITHUB_STEP_SUMMARY"
+            [ "$EVENT" = schedule ]
+            exit
           fi
           URL="${JARVIS_BACKEND_URL:-https://jarvis-backend-s5xl.onrender.com}"
           URL="${URL%/}/api/automation/${DIGEST}"

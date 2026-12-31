@@ -98,6 +98,7 @@ final class OrganizerCommands {
                 if ("all".equals(c.message) || c.message.startsWith("at:")) { deleteSome(heard, c); return; }
                 // "stop the reminder", "snooze the reminder", "delete that reminder": the one that just rang, else a named guess.
                 if (c.message.startsWith("rang:") || c.message.isEmpty() && Reminders.vague(c.target)) { thisOne(heard, c.message.startsWith("rang:") ? c.message.substring(5) : "delete"); return; }
+                if (ReminderDay.delete(s, heard, c)) return; // "delete today's reminder"
                 org.json.JSONArray a = AutomationStore.all(s);
                 List<org.json.JSONObject> hits = ReminderPick.of(a, c.target, c.message, System.currentTimeMillis());
                 org.json.JSONObject hit = hits.isEmpty() ? null : hits.get(0);

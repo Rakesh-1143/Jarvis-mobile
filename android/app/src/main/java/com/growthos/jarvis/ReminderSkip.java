@@ -142,7 +142,7 @@ final class ReminderSkip {
     }
 
     /** Skips or resumes them and says so. */
-    private static String change(WakeWordService s, List<JSONObject> hits, boolean on, boolean all, String span) {
+    static String change(WakeWordService s, List<JSONObject> hits, boolean on, boolean all, String span) {
         long now = System.currentTimeMillis();
         TimeZone tz = TimeZone.getDefault();
         try {
@@ -161,7 +161,7 @@ final class ReminderSkip {
         JSONObject one = hits.get(0);
         LocalDate[] d = days(span, today, date(one.optLong("at"), tz));
         if (d == null) return "Boss, for how long? Say it like: pause my " + (all ? "reminders" : "reminder " + Reminders.about(one.optString("text"))) + " for 3 days.";
-        if (!all && !ringsIn(one, d, now, tz)) return "Boss, your reminder " + Reminders.about(one.optString("text")) + " doesn't ring " + (d[0].equals(d[1]) ? "that day" : "in those days") + ". It rings " + next(one, now) + ".";
+        if (!all && !ringsIn(one, d, now, tz)) return "Boss, your reminder " + Reminders.about(one.optString("text")) + " doesn't ring " + (span.matches("this (?:month|week)") ? span + " any more" : d[0].equals(d[1]) ? "that day" : "in those days") + ". It rings " + next(one, now) + ".";
         boolean over = false;
         for (JSONObject o : hits) { add(o, d[0], d[1], now, tz); over = o.optLong("at") <= 0; if (over) AutomationStore.remove(s, o.optString("id")); else AutomationStore.put(s, o); }
         String when = d[0].equals(d[1]) ? d[0].equals(today) ? "today" : d[0].equals(today.plusDays(1)) ? "tomorrow" : "on " + say(d[0]) : "until " + say(d[1].plusDays(1));

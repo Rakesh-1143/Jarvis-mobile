@@ -17,6 +17,8 @@ final class Reword16 {
             {"^i (?:have to|have got to|gotta|must|should|need to|forgot to|was supposed to|am supposed to|was going to) (call|phone|ring|message|text|whatsapp) ((?!me\\b|it\\b|this\\b|that\\b)(?!.*\\b(?:at|on|in|by|before|after|today|tomorrow|tonight|next|later|every|\\d+)\\b)[a-z].*)$", "$1 $2"}, // with a time Jarvis offers a reminder
             {"^(?:cancel|delete|remove|stop) (?:the |that |this |my )?(?:message|msg)$", "cancel the scheduled message"},
             {"^(?:cancel|delete|remove) (?:the |that |my )?(?:message|msg) (?!(?:to|for|from|of|in|about|at|on|saying|this|that)\\b)([a-z]+(?: [a-z]+)?)$", "cancel the message to $1"},
+            {"^(?:mera |meri |mere |naa? )?(?:aaj|ivvala|ivala|ee ?roju) (?:ka |ke |ki )?(?:([a-z]+(?: [a-z]+)?) (?:ka |ke |ki |wala )?)?reminder (?:hatao|hata do|mita do|nikal do|teesey|teeseyi|teeseyyi)$", "delete the today $1 reminder"},
+            {"^(?:mera |meri |mere |naa? )?(?:kal|repu|repati) (?:ka |ke |ki )?(?:([a-z]+(?: [a-z]+)?) (?:ka |ke |ki |wala )?)?reminder (?:hatao|hata do|mita do|nikal do|teesey|teeseyi|teeseyyi)$", "delete the tomorrow $1 reminder"},
             // "rice cooker timer 15 minutes", "15 minutes ka rice timer lagao": the name comes first, or last
             {"^(?:(?:set|start|put|keep) )?(?:an? |the |my )?" + TIMED + " timer (?:for |of |to )?(\\d{1,3}|[a-z]+) ?" + LONG + "(?: (?:ka |ki )?(?:lagao|laga do|set karo|pettu|pettandi|set chey|set cheyyi))?$", "set a $1 timer for $2 $3"},
             {"^(\\d{1,3}|[a-z]+) ?" + LONG + " (?:ka|ki|ke) " + TIMED + " timer(?: (?:lagao|laga do|set karo|pettu|pettandi|set chey|set cheyyi|chalu karo|start karo))?$", "set a $3 timer for $1 $2"},

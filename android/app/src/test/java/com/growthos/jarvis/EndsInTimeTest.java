@@ -130,6 +130,9 @@ public class EndsInTimeTest {
         assertArrayEquals(new String[]{"amma and nanna and ravi and priya", "hi"}, Recipients.namesThenWords(new String[]{"amma", "and nanna and ravi and priya hi"}, saved));
         assertArrayEquals(new String[]{"amma and nanna", "and hurry up"}, Recipients.namesThenWords(new String[]{"amma", "and nanna and hurry up"}, saved));
         assertNull("for Amma alone", Recipients.namesThenWords(new String[]{"amma", "aur ravi ko bhi bolo khana ready hai"}, saved));
+        assertArrayEquals("nobody called Sid is saved, and that is said", new String[]{"amma and sid", "good morning"}, Recipients.notSaved(new String[]{"amma", "and sid good morning"}));
+        assertArrayEquals(new String[]{"amma and sid", "I'm late"}, Recipients.notSaved(new String[]{"amma", "and sid I'm late"}));
+        for (String words : new String[]{"and tell her i am coming", "and i am coming", "and good morning", "sid good morning", "and sid is here", "and please call me"}) assertNull(words, Recipients.notSaved(new String[]{"amma", words}));
         assertTrue(Recipients.noOrDoubt("no"));
         assertTrue(Recipients.noOrDoubt("ok wait"));
         assertFalse(Recipients.noOrDoubt("yes"));
