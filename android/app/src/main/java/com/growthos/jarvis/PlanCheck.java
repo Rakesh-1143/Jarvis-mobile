@@ -464,8 +464,8 @@ final class PlanCheck {
             case ALARM: return "set an alarm for " + spokenTime(t);
             case DAILY_BRIEFING: return t.equals("off") ? "stop the daily briefing" : "brief you every day at " + spokenTime(t);
             case TIMER: return "start a timer for " + spokenLength(VoiceCommand.number(t));
-            case REMINDER: return "remind you " + (t.startsWith("+") ? "in " + spokenLength(VoiceCommand.number(t.substring(1))) : "at " + spokenTime(t)) + " to " + m;
-            case REMINDER_PLAN: return "remind you " + Reminders.describe(t) + " to " + m;
+            case REMINDER: return "remind you " + (t.startsWith("+") ? "in " + spokenLength(VoiceCommand.number(t.substring(1))) : "at " + spokenTime(t)) + " " + Reminders.about(m);
+            case REMINDER_PLAN: return "remind you " + Reminders.describe(t) + " " + Reminders.about(m);
             case CALL: return "call " + t;
             case SEND_MESSAGE: return "send " + t + " a WhatsApp message" + (m.isEmpty() ? "" : " saying " + m);
             case SMS: return "text " + t + (m.isEmpty() ? "" : " saying " + m);

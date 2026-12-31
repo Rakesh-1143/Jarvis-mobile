@@ -179,7 +179,7 @@ public class VoiceAccuracy8ProbeTest {
             {"is it safe to send money on upi", "UNKNOWN"},
             {"what is the meaning of call it a day", "UNKNOWN"},
             {"how to open a demat account", "UNKNOWN"},
-            {"why is my battery draining fast", "BATTERY | UNKNOWN"},
+            {"why is my battery draining fast", "INFO:moto14:page"},
             {"how can i call international numbers cheaply", "UNKNOWN"},
             {"should i delete old messages", "UNKNOWN"},
             {"what is open source", "UNKNOWN"},

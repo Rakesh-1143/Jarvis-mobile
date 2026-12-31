@@ -23,7 +23,7 @@ final class AskMissing {
      * "cancel the alarm", "delete my alarm", "alarm cancel karo", "alarm hatao", "alarm teeseyi": which alarm is not said,
      * and cancelling needs its time. Jarvis asks "Which alarm?" and never guesses (and never cancels them all).
      */
-    private static final Pattern CANCEL_ALARM = Pattern.compile("^(?:(?:please|jarvis|hey jarvis) )*(?:(?:can you |could you )?(?:cancel|delete|remove|clear)(?: (?:the|my|that|an?|tomorrow's|tomorrows|today's|todays))? alarm"
+    private static final Pattern CANCEL_ALARM = Pattern.compile("^(?:(?:please|jarvis|hey jarvis) )*(?:(?:can you |could you )?(?:cancel|delete|remove|clear|skip)(?: (?:the|my|that|an?))?(?: (?:tomorrow's|tomorrows|today's|todays|next|morning|tomorrow morning's|upcoming))? alarm(?: (?:for )?tomorrow)?"
             + "|(?:mera |my |the |kal ka |kal wala |kal vala |subah ka |subah wala |subah vala |shaam ka |shaam wala |raat ka |raat wala |repu |poddunna )?alarm (?:cancel|delete|remove|hatao|hata do|hata dijiye|nikalo|nikal do|mitao|mita do|teeseyi|teesey|teeseyandi|teesesey|teeseyyi|cancel cheyyi|cancel chey|delete cheyyi|delete chey)"
             + "(?: (?:karo|kar do|kardo|kar dijiye|kijiye|cheyyi|chey|cheyandi))?)" + END);
     /** "share my location", "location bhejo", "naa location pampu": nobody named, so Jarvis asks who gets it. */
@@ -83,6 +83,12 @@ final class AskMissing {
             default: return "When should I remind you, and what about?";
         }
     }
+
+    /** "Cancel my alarm" with an alarm waiting on the phone ("5:30 AM tomorrow"): that one is named, and yes is enough. */
+    static String thatAlarm(String next) { return "Turn off your " + next.replaceFirst("^(\\S+ [AP]M) (.*)$", "$1 alarm $2") + ", Boss? For another one, say its time."; }
+
+    /** Yes to {@link #thatAlarm}: its time ("5:30 am") cancelled; any other answer null, and {@link #complete} reads it. */
+    static String thatOne(String next, String answer) { return AnswerYesNo.read(answer) == AnswerYesNo.Answer.YES ? cancelAlarm(next) : null; }
 
     /**
      * The whole command made from the bare one and the owner's answer: "6 30 am" after an alarm gives

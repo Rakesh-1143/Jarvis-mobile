@@ -51,9 +51,11 @@ final class Reword13 {
             {"\\b(?:chai|che|chei|chay|chy|cheey|chesey|chesthava|chestava|chesthavaa|chestaava|chesi pettu|cheyyagalava|cheyagalava|cheyyi ra|chey ra|(?:chey|cheyi|cheyyi)(?:\\s+ra)?\\s+(?:babu|bava|bro|macha|mama|anna))$", "chey"},
             {"\\b(?:cal|kaal|col|kol|kall|coll)\\b(?=\\s+(?:chey|cheyi|cheyyi|karo|kar do|karna|lagao|kottu|pettu))", "call"},
             {"\\b(?:fone|phon|pone)\\b", "phone"},
+            {"\\bem(undi|unnayi|unnaayi|unnadi|annadu|annaadu|annaru|annaaru|andi|anindi|cheppadu|cheppindi|chepparu|chesadu|chesindi|ayyindi|ayindi|aindi|kavali)\\b", "em $1"},
+            {"\\b(message|photo|video|app|call|note|reminder|song|alarm|contact|notification|file|email|mail)s?\\s+(?:lu|lanu|la)\\b", "$1s"},
             {"\\b(?:watsap|watsup|whatsup|vatsap|whatsap|vaatsap)\\b", "whatsapp"},
             {"\\b(?:massage|mesage|messege|massege|messej|mesej)\\b", "message"},
-            {"\\b(?:theesey|theeseyi|theseyi|teeseyi|tiseyi|tisey|teeseyandi|theseyandi|teeyi|teeyyi|theeyi|tiyyi|thiyyi)$", "teesey"},
+            {"\\b(?:theesey|theeseyi|theseyi|teeseyi|tiseyi|tisey|teeseyandi|theseyandi|teeyi|teeyyi|teeseyyi|theeseyyi|teeseyyandi|theeyi|tiyyi|thiyyi)$", "teesey"},
             {"\\b(?:choopinchu|choopinchandi|chupinchandi|chupinchava|choopinchava|chupinchey|choopinchey|chupincheyi)$", "chupinchu"},
             {"\\b(?:aarpey|aarpeyi|aarpeseyi|aarpandi|arpu|arpey|arpeyi)$", "aarpu"},
             {"\\b(?:velugu|veluturu|veluthuru|roshni)\\s+(?=penchu|taggichu|tagginchu|pencheyi|taggincheyi|konchem|koncham)", "brightness "},
@@ -349,7 +351,7 @@ final class Reword13 {
     }
 
     private static final Pattern NAME_KI = Pattern.compile("(?<=^|\\s)([a-z]{2,}[a-z])(ki|ku)(?=\\s)");
-    private static final Pattern NOT_NAME_KI = Pattern.compile("(?:[a-z]*u)?nnara|gantala|nimishala|int|repati|ivalti|eppati|ippati|roju|nel|vaaraani|sari|poddunna|madhyahnani|ratri|dani|deeni|andari|evari|vallan?|sayantrani|udayani|cal");
+    private static final Pattern NOT_NAME_KI = Pattern.compile("(?:[a-z]*u)?nnara|dh?aggari|gantala|nimishala|int|repati|ivalti|eppati|ippati|roju|nel|vaaraani|sari|poddunna|madhyahnani|ratri|dani|deeni|andari|evari|vallan?|sayantrani|udayani|cal");
 
     /** "raviki vastanu ani message pettu", as Telugu is written: "ravi ki vastanu …"; null when there is none. */
     static String nameKi(String t) {

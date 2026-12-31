@@ -21,6 +21,7 @@ final class HindiScript {
     private static final Map<String, String> WORDS = new HashMap<>();
     private static void w(String latin, String... deva) { for (String d : deva) WORDS.put(java.text.Normalizer.normalize(d, java.text.Normalizer.Form.NFC), latin); }
     static {
+        w("naam", "नाम"); w("dhanyavad", "धन्यवाद"); w("naye", "नए", "नये"); w("naya", "नया"); w("nayi", "नई", "नयी"); w("aaye", "आए", "आये"); w("aaya", "आया"); w("aayi", "आई", "आयी"); w("khabar", "खबरें", "ख़बरें", "खबर", "ख़बर");
         w("shukravar", "शुक्रवार"); w("hafte", "हफ्ते", "हफ़्ते", "हफ्तों"); w("hafta", "हफ्ता", "हफ़्ता"); w("mahine", "महीने", "महिने"); w("mahina", "महीना", "महिना"); w("weekend", "वीकेंड", "वीकएंड"); w("january", "जनवरी"); w("february", "फरवरी", "फ़रवरी"); w("march", "मार्च"); w("april", "अप्रैल"); w("june", "जून"); w("july", "जुलाई");
         w("august", "अगस्त"); w("september", "सितंबर", "सितम्बर"); w("october", "अक्टूबर", "अक्तूबर"); w("november", "नवंबर", "नवम्बर"); w("december", "दिसंबर", "दिसम्बर");
         w("pucho", "पूछो", "पुछो"); w("hua", "हुआ"); w("paas", "पास"); w("pump", "पंप", "पम्प");
@@ -167,7 +168,11 @@ final class HindiScript {
 
     /** {@code c}, read from {@link #latin}(said), with a message's words back in the script the owner said them in. */
     static VoiceCommand ownWords(String said, VoiceCommand c) {
-        if (c == null || !OWN_WORDS.contains(c.type) && !Comments.POST.equals(c.target) || c.message.isEmpty()) return c;
+        if (c != null && c.type == VoiceCommand.Type.MAP_SEARCH && c.target.startsWith("dir:")) {
+            String to = original(said, c.target.substring(4)); // a known word ("ऑफिस" is "office") stays as the parser read it
+            return to.equals(c.target.substring(4)) || WORDS.containsKey(java.text.Normalizer.normalize(to, java.text.Normalizer.Form.NFC)) ? c : new VoiceCommand(c.type, "dir:" + to, c.message);
+        }
+        if (c == null || !OWN_WORDS.contains(c.type) && c.type != VoiceCommand.Type.SEARCH && !Comments.POST.equals(c.target) || c.message.isEmpty()) return c;
         String back = original(said, c.message);
         // A repeat or an "um" inside the message was already taken out of c: find its words in the tidied sentence.
         if (back.equals(c.message)) back = original(MessageTidy.clean(said), c.message);
@@ -217,7 +222,7 @@ final class HindiScript {
                 {"श", "sh"}, {"ष", "sh"}, {"स", "s"}, {"ह", "h"}};
         for (String[] x : c) CONS[x[0].charAt(0) - 0x0900] = x[1];
         // The letters with a dot below, as one character each (written as a letter and a dot, see nukta()).
-        String[] dotted = {"q", "kh", "g", "z", "r", "rh", "f", "y"};
+        String[] dotted = {"q", "kh", "g", "z", "d", "dh", "f", "y"}; // "vijayawada", "gaadi"
         for (int i = 0; i < dotted.length; i++) CONS[0x58 + i] = dotted[i];
         String[][] m = {{"ा", "a"}, {"ि", "i"}, {"ी", "ee"}, {"ु", "u"}, {"ू", "oo"}, {"ृ", "ri"}, {"े", "e"}, {"ै", "ai"}, {"ो", "o"}, {"ौ", "au"},
                 {"ॉ", "o"}, {"ॅ", "e"}, {"ॆ", "e"}, {"ॊ", "o"}};

@@ -37,6 +37,13 @@ final class Extras {
         return a == null ? null : clock(a.getTriggerTime()).toLowerCase(Locale.ROOT);
     }
 
+    /** "5:30 AM tomorrow", or null when no alarm is set. */
+    static String nextAlarmDay(Context c) {
+        AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+        AlarmManager.AlarmClockInfo a = am == null ? null : am.getNextAlarmClock();
+        return a == null ? null : clock(a.getTriggerTime()) + " " + dayWord(a.getTriggerTime());
+    }
+
     /** Next alarm from the clock app, as Android reports it. */
     static String nextAlarm(Context c) {
         AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);

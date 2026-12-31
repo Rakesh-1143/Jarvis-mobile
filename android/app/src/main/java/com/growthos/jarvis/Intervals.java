@@ -56,7 +56,7 @@ final class Intervals {
         String at = DailyBriefing.spokenTime(c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE));
         Calendar today = Calendar.getInstance(tz);
         boolean tomorrow = c.get(Calendar.DAY_OF_YEAR) != today.get(Calendar.DAY_OF_YEAR);
-        return "Okay Boss, I'll remind you to " + task + " " + name(minutes) + ", from 8 AM to 10 PM. The first one is "
+        return "Okay Boss, I'll remind you " + Reminders.about(task) + " " + name(minutes) + ", from 8 AM to 10 PM. The first one is "
                 + (tomorrow ? "tomorrow " : "") + "at " + at + ". To end it, say: stop reminding me to " + task + ".";
     }
 

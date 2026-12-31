@@ -25,6 +25,7 @@ final class TeluguScript {
     private static final Map<String, String> WORDS = new HashMap<>();
     private static void w(String latin, String... tel) { for (String t : tel) WORDS.put(clean(t), latin); }
     static {
+        w("loud", "లౌడ్"); w("kotha", "కొత్త"); w("reminders", "రిమైండర్లు", "రిమైండర్స్", "రిమైండర్‌లు"); w("nee", "నీ"); w("hindi", "హిందీ"); w("telugu", "తెలుగు"); w("english", "ఇంగ్లీష్", "ఇంగ్లిష్", "ఆంగ్లం"); w("chesanu", "చేశాను", "చేశా"); w("chesara", "చేశారా"); w("chesaru", "చేశారు"); w("chesadu", "చేశాడు"); w("chesava", "చేశావా"); w("chesindi", "చేసింది");
         w("weekend", "వీకెండ్", "వీకెండు"); w("january", "జనవరి"); w("february", "ఫిబ్రవరి"); w("march", "మార్చి", "మార్చ్"); w("april", "ఏప్రిల్", "ఎప్రిల్"); w("may", "మే"); w("june", "జూన్"); w("july", "జూలై", "జులై"); w("august", "ఆగస్టు", "ఆగష్టు", "ఆగస్ట్"); w("september", "సెప్టెంబర్", "సెప్టెంబరు");
         w("october", "అక్టోబర్", "అక్టోబరు"); w("november", "నవంబర్", "నవంబరు"); w("december", "డిసెంబర్", "డిసెంబరు"); w("rate", "రేట్", "రేటు");
         w("bunk", "బంక్", "బంకు"); w("shot", "షాట్");
@@ -194,6 +195,7 @@ final class TeluguScript {
             for (String w : place.split("\\s+")) if (known(clean(w)) != null) return c;
             return place.equals(c.target) ? c : copy(c, place, c.message);
         }
+        if (c != null && c.type == VoiceCommand.Type.MAP_SEARCH && c.target.startsWith("dir:")) { String to = original(said, c.target.substring(4)); return to.equals(c.target.substring(4)) || known(clean(to)) != null ? c : copy(c, "dir:" + to, c.message); }
         if (c == null || !OWN_WORDS.contains(c.type) && c.type != VoiceCommand.Type.SEARCH && !Comments.POST.equals(c.target) || c.message.isEmpty()) return c;
         String back = original(said, c.message);
         // A repeat or an "um" inside the message was already taken out of c: find its words in the tidied sentence.

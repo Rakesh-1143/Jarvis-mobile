@@ -538,4 +538,18 @@ final class Reminders {
     }
 
     private static String cap(String w) { return Character.toUpperCase(w.charAt(0)) + w.substring(1); }
+
+    private static final Pattern DOING = Pattern.compile("(?:not )?(?:call|ring|phone|message|text|email|mail|whatsapp|pay|go|buy|take|drink|eat|send|book|check|submit|renew|meet|sleep|water|wash|clean|charge|recharge|do|get|pick|drop|return|give|ask|tell|visit|attend|study|read|write|finish|complete|"
+            + "start|stop|turn|switch|bring|collect|order|cook|make|leave|wake|exercise|walk|run|pray|feed|update|post|transfer|cancel|apply|sign|fill|file|join|prepare|practi[cs]e|remove|put|keep|move|change|fix|repair|wish|congratulate|thank|remind|watch|listen|play|learn|work|pack|print|download|upload|"
+            + "install|reply|respond|follow|schedule|plan|register|vote|invest|withdraw|deposit|lock|unlock|open|close|iron|shave|bathe|brush|stretch|meditate|rest|breathe|be|have|say|talk|speak|discuss|look|see|find|search|select|choose|confirm|verify|review|test|try|use|wear|carry|hold|hand|heat|boil|wait|set|add|"
+            + "come|catch|drive|ride|travel|reach|stay|sit|stand|stretch|lie|save|share|show|refill|replace|empty|throw|lend|borrow|claim|book|reserve|clear|shop|cut|trim|vacuum|sweep|mop|dust|fold|dry|hang|measure|weigh|note|record|log|track|count|sell|hire|teach|help|serve|soak|grind|knead|marinate|bake|fry)\\b.*");
+    private static final Pattern VERB_THE = Pattern.compile("[a-z]+ (?:the|my|a|an|some|up|out|off|it|them|him|her) .+|[a-z]+ (?:up|out|off|it)");
+
+    private static final Pattern NOUN = Pattern.compile("(?:water|phone|test|work|exercise|run|walk|play|plan|file|post|order|watch|review|record|note|book|call|email|mail|message|text) (?:bill|club|fair|results?|report|meeting|class|session|exam|recharge|day|party|shift|training|date|time|review|with .+|from .+|delivery|service)");
+    /** "to pay rent", but "about the meeting", "about dentist", "about loan emi kattali": how a reminder is named in a sentence. */
+    static String about(String text) {
+        String t = text.trim().toLowerCase(java.util.Locale.ROOT);
+        boolean noun = t.matches("(?:the|my|a|an|our|your|his|her) .*") || NOUN.matcher(t).matches();
+        return (!noun && (DOING.matcher(t).matches() && !t.matches(".*\\b(?:kattali|cheyyali|cheyali|vellali|konali|undi|hai|karna|karni|jana|jaana|dena|deni|lena|leni)$") || VERB_THE.matcher(t).matches() && !t.matches("[a-z]+ali .*")) ? "to " : "about ") + text;
+    }
 }

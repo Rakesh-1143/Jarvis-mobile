@@ -27,9 +27,17 @@ final class Reword14 {
             {"^(?:(?:ee|ye|yeh|is|this|the)\\s+)?" + CLIP + "\\s+(?:ka\\s+|ki\\s+|yokka\\s+)?link\\s+(?:ni\\s+|ko\\s+)?copy\\s+" + DO + "$|^link\\s+(?:ni\\s+|ko\\s+)?copy\\s+" + DO + "$", "copy the link"},
             {"^" + CLIP + "\\s+(?:ni\\s+|ko\\s+)?(?!(?:naa?k|mujh))" + NAME + "\\s?(?:ki|ku|ko)\\s+" + SEND + "$", "send this $1 to $2"},
             // music
+            {"^(?:idi|ye|yeh)\\s+(?:enti|emiti|kya\\s+hai|kya)\\s+(?:cheppu|cheppandi|chudu|batao|bata\\s+do|dekho|dekh\\s+ke\\s+batao)$", "what is this"},
+            {"^(?:chaa?lu|inka chaa?lu|ika chaa?lu|bas|bus)\\s+(?:aapu|aapey|aapandi|karo|kar do)$", "stop"},
             {"^play\\s+(?:me\\s+)?(?:something|anything)\\s+(?:else|different)$|^(?:vere|inko|inkoka|koi aur|dusra|doosra|koi doosra)\\s+(?:song|paata|pata|gaana)\\s+(?:pettu|play\\s+" + DO + "|lagao|laga do|bajao|baja do|veyyi|vey)$|^(?:last|previous|pichla|pichhla)\\s+(?:song|gaana)\\s+(?:se\\s+)?next$", "next song"},
             {"^play\\s+(?:me\\s+)?(?:something|anything)\\s+(new|latest|fresh|old|romantic|sad|happy|slow|relaxing|calm|devotional|energetic|peppy|soothing|nice|good)$", "play $1 songs"},
             {"^(?:last|previous|pichla|pichhla|mundu|venakati)\\s+(?:song|paata|pata|gaana)\\s+(?:play\\s+" + DO + "|bajao|baja do|lagao|laga do|chalao|chala do|pettu|veyyi|vey)$", "previous song"},
+            {"^(?:add|save|put)\\s+(?:this|the)\\s+(song|video)\\s+(?:to|in|into|on)\\s+(?:my\\s+|the\\s+)?(?:playlist|library|favou?rites?|liked\\s+songs|watch\\s+later|collection)$|^(?:ee|ye|yeh|is)\\s+(?:song|video|gaana|paata)\\s+(?:ni\\s+|ko\\s+)?(?:playlist\\s+(?:lo|mein|me)\\s+)?(?:save|add)\\s+" + DO + "$", "save this song"},
+            {"^(?:please\\s+)?(?:speak|talk|say it)\\s+(?:up|louder|loudly|loud|more loudly)$", "volume up"},
+            // money
+            {"^(?:what(?:'s|\\s+is)\\s+(?:the\\s+)?)?(usd|dollars?|us dollars?|euros?|eur|pounds?|gbp|dirhams?|aed|riyals?|sar|yen|singapore dollars?|sgd|canadian dollars?|cad|australian dollars?|aud)\\s+(?:to|in|into)\\s+(?:inr|rupees?|indian rupees?)(?:\\s+(?:rate|today|now))?$", "convert 1 $1 to rupees"},
+            {"^(.+?)\\s+(?:ki|ku|kosam|ke\\s+liye|par|pe|meeda)\\s+(?:rs\\.?\\s+)?(\\d+)\\s*(?:rs|rupees|rupayalu|rupaye|rupay)?\\s+(?:kharch[ua]?|karchu|khar?cha)\\s*(?:ayindi|aindi|ayyindi|ayyayi|chesanu|chesa|chesaanu|pettanu|ayipoyindi|hua|hue|huye|kiya|kiye|kar diya|ho gaya|ho gaye)?$", "i spent $2 on $1"},
+            {"^(\\d+)\\s*(?:rs|rupees|rupayalu|rupaye|rupay)?\\s+(.+?)\\s+(?:ki|ku|kosam|ke\\s+liye|par|pe|meeda)\\s+(?:kharch[ua]?|karchu|khar?cha)\\s*(?:ayindi|aindi|ayyindi|ayyayi|chesanu|chesa|chesaanu|pettanu|ayipoyindi|hua|hue|huye|kiya|kiye|kar diya|ho gaya|ho gaye)?$", "i spent $1 on $2"},
             // the calendar
             {"^(?:set|fix|put|keep|arrange)\\s+(?:up\\s+)?(an?\\s+(?:event|meeting|appointment|interview|calendar event)\\b.+)$", "add $1"},
             {"^(?:put|add|note|save|mark)\\s+(?:a\\s+|an\\s+|the\\s+|my\\s+)?(.+?)\\s+(?:on|in|to|into)\\s+(?:my\\s+|the\\s+)?calendar\\s+(?:for\\s+|on\\s+)?(.+)$", "create event $1 on $2"},
@@ -37,6 +45,46 @@ final class Reword14 {
     });
 
     static String said(String t) { return SAID.say(t); }
+
+    /** Understood, but as something else: "save battery" and "what's using my battery" read out the battery level. */
+    private static final WordRules SURE = new WordRules(new String[][]{
+            // "ravi ki ok ani reply ivvu" would have typed "ravi ki ok"
+            {"^" + NAME + "\\s?(?:ki|ku|ko)\\s+(.+?)\\s+(?:ani|ane|ka|bolke|bol\\s?ke|bol\\s?kar|keh\\s?ke|keh\\s?kar)\\s+(?:reply|riply|riplai)\\s+(?:ivvu|ivvandi|iyyi|pettu|pampu|do|dedo|de do|" + DO + ")$", "message $1 saying $2"},
+            {"^(.+?)\\s+(?:ani|ane|ka|bolke|bol\\s?ke|bol\\s?kar|keh\\s?ke|keh\\s?kar)\\s+(?:reply|riply|riplai)\\s+(?:ivvu|ivvandi|iyyi|pettu|pampu|do|dedo|de do|" + DO + ")$", "reply $1"},
+            // "isko telugu mein batao" was a message to someone called "is"
+            {"^(?:isko|ise|isse|is\\s+ko|iska|ye|yeh|deenni|dinni|dini|idi|ivi)\\s+(hindi|telugu|english|tamil|kannada|malayalam|marathi|bengali|gujarati|urdu|punjabi)\\s*(?:mein|me|main|mai|lo|loki)\\s+(?:batao|bata\\s+do|bolo|bol\\s+do|translate\\s+" + DO + "|anuvad\\s+" + KARO + "|badlo|cheppu|cheppandi|marchu|maarchu)$", "translate this to $1"},
+            // "mujhe paani peene ki yaad dilao har 2 ghante mein" was a message to "paani peene"
+            {"^(?:mujhe\\s+|muje\\s+)?(.+?)\\s+(?:ki\\s+|ka\\s+|ke\\s+liye\\s+)?yaad\\s+(?:dilao|dilana|dila\\s+do|dila\\s+dena)\\s+(har\\s+(?:\\d+|ek|do|teen|char|chaar|paanch|chhe|aadhe|din|roz|subah|shaam|raat|hafte|mahine|ghante|somvar|mangalvar|budhvar|guruvar|shukravar|shanivar|ravivar).*)$", "$2 $1 yaad dilana"},
+            {"^(?:naa?ku\\s+)?(.+?)\\s+(?:ani\\s+)?gurth?u\\s*" + CHEY + "\\s+((?:prathi|prati)\\s+.+)$", "$2 $1 gurthu chey"},
+            {"^(?:ye|yeh|is|ee|this)\\s+(video|post|reel|photo|song|gaana|short|story)\\s+(?:ko\\s+|ni\\s+)?like\\s+" + DO + "$", "like this $1"},
+            {"^(?:whatsapp\\s+(?:par|pe|mein|me)\\s+)?(?:kisi\\s+ne|kisne)\\s+(?:mujhe\\s+)?(?:message|msg|whatsapp)\\s+(?:kiya|bheja|kiya\\s+hai|bheja\\s+hai)(?:\\s+kya)?$", "who messaged me"},
+            {"^whatsapp\\s+(?:par|pe|mein|me|lo)\\s+(?:koi\\s+|em\\s+|emaina\\s+)?(?:naye?\\s+|kotha\\s+|new\\s+)?(?:messages?|msgs?)\\s+(?:aaya|aaye|hai|hain|aaya\\s+hai|aaye\\s+hain|vachaya|vachayi|vachinda|unnaya|unda)(?:\\s+kya)?$", "read my whatsapp messages"},
+            {"^missed\\s+calls?\\s+(?:hai|hain|aaya|aaye|unda|unnaya|vachaya|vachinda)(?:\\s+(?:kya|hai|hain))*$", "any missed calls"},
+            {"^(?:malli\\s+|phir\\s+se\\s+|fir\\s+se\\s+)?(?:ide|idhe|ade|adhe|same|yahi|yehi|wahi)\\s+(?:paata|pata|song|gaana)\\s+(?:malli\\s+|phir\\s+se\\s+|fir\\s+se\\s+|dobara\\s+)?(?:pettu|pettandi|veyyi|vey|play\\s+" + DO + "|bajao|baja\\s+do|chalao|chala\\s+do|lagao|laga\\s+do)$", "repeat this song"},
+            {"^(?:ee\\s?roju|ivv?ala|nedu|aaj\\s+ki|aaj\\s+ke|aaj|today'?s?)\\s+(?:taaza\\s+|taja\\s+|mukhya\\s+)?(?:vaa?rth?alu|news|khabar(?:ein|en)?|samachar)(?:\\s+(?:cheppu|cheppandi|chaduvu|enti|vinipinchu|batao|bata\\s+do|sunao|suna\\s+do|kya\\s+hai|kya\\s+hain))?$", "tell me the news"},
+            {"^(?:please\\s+)?(?:save|preserve|conserve)\\s+(?:my\\s+|the\\s+|some\\s+)?(?:phone(?:'s)?\\s+)?(?:battery|charge|power)(?:\\s+(?:please|now))?$|^battery\\s+(?:bachao|bacha\\s+lo|save\\s+" + DO + "|aada\\s+" + CHEY + ")$", "turn on battery saver"},
+            {"^(?:which|what)\\s+apps?\\s+(?:is|are|was|were)\\s+(?:using|draining|eating|consuming|taking)\\s+(?:up\\s+)?(?:the\\s+most\\s+|most\\s+of\\s+|more\\s+|all\\s+|so\\s+much\\s+|too\\s+much\\s+)?(?:my\\s+|the\\s+)?battery(?:\\s+the\\s+most)?$"
+                    + "|^what(?:'s|\\s+is)\\s+(?:using|draining|eating|consuming)\\s+(?:up\\s+)?(?:my\\s+|the\\s+)?(?:phone's\\s+)?battery$|^(?:show\\s+(?:me\\s+)?|open\\s+|check\\s+)?(?:my\\s+|the\\s+)?battery\\s+usage$"
+                    + "|^(?:why\\s+(?:is|does)\\s+(?:my\\s+|the\\s+)?(?:phone(?:'s)?\\s+)?battery\\s+(?:draining|dying|drain|die|going down|finishing|run out|running out|going)(?:\\s+(?:so|too|very))?(?:\\s+(?:fast|quickly|quick|soon))?)$"
+                    + "|^(?:meri\\s+|mera\\s+)?battery\\s+(?:itni\\s+|bahut\\s+)?jaldi\\s+(?:kyun?\\s+|kyo\\s+|kyon\\s+)?(?:khatam|khtm|down|drain)\\s+(?:kyun?\\s+)?(?:ho\\s+(?:rahi|jati|jaati|raha)\\s+hai|hoti\\s+hai)$|^(?:naa\\s+)?battery\\s+(?:enduku\\s+)?(?:chaala\\s+|chala\\s+)?(?:tondaraga|thondaraga|twaraga|fast ga)\\s+(?:enduku\\s+)?(?:aipotundi|aipothundi|ayipotundi|ayipothundi|down avutundi|drain avutundi|thaggipotundi)$"
+                    + "|^(?:kaun\\s*sa|konsa|ye|kaunsi)\\s+app\\s+(?:zyada\\s+|sabse\\s+zyada\\s+)?battery\\s+(?:kha|use kar|le)\\s+raha\\s+hai$|^(?:ye|e|ey|ee)\\s+app\\s+(?:ekkuva\\s+)?battery\\s+(?:vaadutundi|vadutondi|tintondi|tintundi)$", "open battery usage page"},
+    });
+
+    static String sure(String t) { String s = SURE.say(t); return s != null ? s : daily(t); }
+
+    private static final Pattern DAILY = Pattern.compile("^(?:roz|har\\s+roz|rozana|har\\s+din|daily|roju|rojoo|prathi\\s+roju|har(?=\\s+(?:subah|shaam|sham|raat|dopahar)\\b)|prathi(?=\\s+(?:udayam|sayantram|saayantram|ratri)\\b))\\s+"
+            + "((?:(?:subah|savere|udayam|poddunna|poddunne|dopahar|madhyahnam|shaam|sham|saayantram|sayantram|raat|raatri|ratri)\\s+)?(?:ko\\s+)?\\d{1,2}(?:[: ]\\d{2})?\\s+(?:baje|ki|ku|gantalaku|gantalaki))\\s+(.+)$");
+    private static final java.util.Set<VoiceCommand.Type> EACH_DAY = java.util.EnumSet.of(VoiceCommand.Type.NEWS, VoiceCommand.Type.WEATHER, VoiceCommand.Type.BRIEFING, VoiceCommand.Type.TOGGLE, VoiceCommand.Type.RINGER, VoiceCommand.Type.TORCH, VoiceCommand.Type.OPEN_APP, VoiceCommand.Type.SEARCH, VoiceCommand.Type.MEDIA,
+            VoiceCommand.Type.READ_NOTIFICATIONS, VoiceCommand.Type.CALENDAR, VoiceCommand.Type.REMINDER_LIST, VoiceCommand.Type.VOLUME, VoiceCommand.Type.VOLUME_SET, VoiceCommand.Type.BRIGHTNESS, VoiceCommand.Type.DND, VoiceCommand.Type.BATTERY);
+
+    /** "roz subah 7 baje news sunao" searched YouTube for "roz 7 am news": every day at that time. Null for anything else. */
+    private static String daily(String t) {
+        String n = Reword13.numbers(t);
+        Matcher m = DAILY.matcher(n == null ? t : n);
+        if (!m.matches() || m.group(2).matches(".*\\b(?:alarm|yaad|gurth?u|jaga\\w*|utha\\w*|lepu|timer|reminder|bhej\\w*|pampu|message|call|phone)\\b.*")) return null;
+        String at = Reword12.when(m.group(1));
+        return at == null || !EACH_DAY.contains(VoiceCommand.parse(m.group(2)).type) ? null : "every day " + at + " " + m.group(2);
+    }
 
     // ---------- dates ----------
 

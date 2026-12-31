@@ -133,7 +133,7 @@ final class ReminderSkip {
             if (Reminders.repeating(o)) hits.add(o); else if (o.optLong("at") > now) once = o;
         }
         String answer;
-        if (hits.isEmpty()) answer = once != null && !all ? "Boss, your reminder to " + once.optString("text") + " rings only once, " + Reminders.when(once.optLong("at"), "none", now) + ". To drop it, say: delete my reminder to " + once.optString("text") + "."
+        if (hits.isEmpty()) answer = once != null && !all ? "Boss, your reminder " + Reminders.about(once.optString("text")) + " rings only once, " + Reminders.when(once.optLong("at"), "none", now) + ". To drop it, say: delete my reminder " + Reminders.about(once.optString("text")) + "."
                 : all ? "Boss, you have no repeating reminders." : "Boss, I didn't find a repeating reminder about " + p[2] + ". Say: what are my reminders.";
         else if (hits.size() > 1 && !all) answer = "Boss, " + hits.size() + " reminders fit: " + hits.get(0).optString("text") + ", and " + hits.get(1).optString("text") + ". Say more of the words.";
         else {
@@ -148,12 +148,12 @@ final class ReminderSkip {
         LocalDate today = date(now, tz);
         JSONObject one = hits.get(0);
         LocalDate[] d = days(span, today, date(one.optLong("at"), tz));
-        if (d == null) return "Boss, for how long? Say it like: pause my " + (all ? "reminders" : "reminder to " + one.optString("text")) + " for 3 days.";
-        if (!all && !ringsIn(one, d, now, tz)) return "Boss, your reminder to " + one.optString("text") + " doesn't ring " + (d[0].equals(d[1]) ? "that day" : "in those days") + ". It rings " + next(one, now) + ".";
+        if (d == null) return "Boss, for how long? Say it like: pause my " + (all ? "reminders" : "reminder " + Reminders.about(one.optString("text"))) + " for 3 days.";
+        if (!all && !ringsIn(one, d, now, tz)) return "Boss, your reminder " + Reminders.about(one.optString("text")) + " doesn't ring " + (d[0].equals(d[1]) ? "that day" : "in those days") + ". It rings " + next(one, now) + ".";
         for (JSONObject o : hits) { add(o, d[0], d[1], now, tz); AutomationStore.put(s, o); }
         String when = d[0].equals(d[1]) ? d[0].equals(today) ? "today" : d[0].equals(today.plusDays(1)) ? "tomorrow" : "on " + say(d[0]) : "until " + say(d[1].plusDays(1));
         if (all) return "Okay Boss, your repeating reminders are quiet " + when + ". One-time ones still ring.";
-        return "Okay Boss, I won't remind you to " + one.optString("text") + " " + when + ". It rings again " + next(one, now) + ".";
+        return "Okay Boss, I won't remind you " + Reminders.about(one.optString("text")) + " " + when + ". It rings again " + next(one, now) + ".";
     }
 
     /** True when it would ring on one of these days. */
@@ -178,7 +178,7 @@ final class ReminderSkip {
             n++;
         }
         if (all) return n == 0 ? "Boss, none of your reminders are paused." : "Okay Boss, your reminders are back on.";
-        return (n == 0 ? "Boss, that one isn't paused. " : "Okay Boss, it's back on. ") + "Your reminder to " + hits.get(0).optString("text") + " rings " + next(hits.get(0), now) + ".";
+        return (n == 0 ? "Boss, that one isn't paused. " : "Okay Boss, it's back on. ") + "Your reminder " + Reminders.about(hits.get(0).optString("text")) + " rings " + next(hits.get(0), now) + ".";
     }
 
     /** "tomorrow at 8:00 AM": its very next ring, without the repeat. */

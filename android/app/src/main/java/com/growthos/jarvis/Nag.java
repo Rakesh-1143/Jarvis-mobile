@@ -69,7 +69,7 @@ final class Nag {
             if (rings > 0) r.put(LEFT, rings);
             boolean exact = AutomationStore.put(s, r);
             s.remember(heard, "reminder " + spec + (rings > 0 ? ", until done" : "") + ": " + what);
-            s.say("Okay Boss, I'll remind you to " + what + " " + (plan ? Reminders.describe(spec) : Reminders.sayToday(spec, flag, at, now)) + "."
+            s.say("Okay Boss, I'll remind you " + Reminders.about(what) + " " + (plan ? Reminders.describe(spec) : Reminders.sayToday(spec, flag, at, now)) + "."
                     + (rings > 0 ? " If you miss it, I'll ring again every 10 minutes for an hour. Tap Done or say I did it to stop." : "")
                     + (exact ? "" : " It may be a few minutes late until you allow alarms and reminders under Always on in Jarvis setup."), done);
         } catch (JSONException e) { s.remember(heard, "reminder not saved: " + e); s.say("Boss, I couldn't set that reminder.", done); }

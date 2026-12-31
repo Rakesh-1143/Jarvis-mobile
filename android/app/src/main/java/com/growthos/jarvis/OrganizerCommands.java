@@ -57,18 +57,18 @@ final class OrganizerCommands {
                 if (Reminders.useClockTimer(at, now, AutomationStore.canExact(s))) { // soon, and a KALKI alarm may come late: the Clock app's timer is on time
                     final int secs = (int) Math.max(1, (at - now + 999) / 1000);
                     s.remember(heard, "reminder as a timer in " + Reminders.length(secs) + ": " + what);
-                    s.say("Okay Boss, I'll remind you " + Reminders.sayToday(c.target, c.when, at, now) + " to " + what + ".",
+                    s.say("Okay Boss, I'll remind you " + Reminders.sayToday(c.target, c.when, at, now) + " " + Reminders.about(what) + ".",
                             () -> { AppOpener.open(s, PhoneActions.timer(secs).putExtra(android.provider.AlarmClock.EXTRA_MESSAGE, what)); s.endInteraction(); });
                     return;
                 }
-                save(heard, what, at, "none", c.target, "I'll remind you " + Reminders.sayToday(c.target, c.when, at, now) + " to " + what + ".");
+                save(heard, what, at, "none", c.target, "I'll remind you " + Reminders.sayToday(c.target, c.when, at, now) + " " + Reminders.about(what) + ".");
                 return;
             }
             case REMINDER_PLAN: {
                 long now = System.currentTimeMillis();
                 long[] next = Reminders.next(c.target, now);
                 String what = ScreenReminder.words(s, c.message);
-                save(heard, what, next[0], Reminders.repeatOf(c.target), c.target, "I'll remind you to " + what + " " + Reminders.describe(c.target) + ".");
+                save(heard, what, next[0], Reminders.repeatOf(c.target), c.target, "I'll remind you " + Reminders.about(what) + " " + Reminders.describe(c.target) + ".");
                 return;
             }
             case REMINDER_LIST: {
@@ -99,7 +99,7 @@ final class OrganizerCommands {
                 if (hit == null) { s.remember(heard, "no reminder " + c.target); s.say("Boss, I didn't find a reminder about " + c.target + ".", s::endInteraction); return; }
                 AutomationStore.remove(s, hit.optString("id"));
                 s.remember(heard, "reminder deleted");
-                s.say("Deleted the reminder to " + hit.optString("text") + ", Boss.", s::endInteraction);
+                s.say("Deleted the reminder " + Reminders.about(hit.optString("text")) + ", Boss.", s::endInteraction);
                 return;
             }
             case CONVERT: {
@@ -333,7 +333,7 @@ final class OrganizerCommands {
         for (int i = 0; i < a.length(); i++) { org.json.JSONObject o = a.optJSONObject(i); if (AutomationStore.isReminder(o)) mine.add(o); }
         if ("all".equals(c.message)) {
             if (mine.isEmpty()) { s.remember(heard, "no reminders to delete"); s.say("Boss, you have no reminders to delete.", s::endInteraction); return; }
-            s.say(mine.size() == 1 ? "Delete your reminder to " + mine.get(0).optString("text") + ", Boss?" : "Delete all " + mine.size() + " reminders, Boss?", () -> s.listen(r -> {
+            s.say(mine.size() == 1 ? "Delete your reminder " + Reminders.about(mine.get(0).optString("text")) + ", Boss?" : "Delete all " + mine.size() + " reminders, Boss?", () -> s.listen(r -> {
                 if (!yes(r)) { s.remember(heard, "reminders kept"); s.say("Okay Boss, I kept them.", s::endInteraction); return; }
                 for (org.json.JSONObject o : mine) AutomationStore.remove(s, o.optString("id"));
                 s.remember(heard, "deleted " + mine.size() + " reminders (all)");
@@ -352,7 +352,7 @@ final class OrganizerCommands {
         }
         final org.json.JSONObject one = hits.get(0);
         if (!Reminders.repeating(one)) { deleteOne(heard, one); return; }
-        s.say("Delete your reminder to " + one.optString("text") + ", " + Reminders.when(one.optLong("at"), one.optString("repeat"), now) + ", Boss?", () -> s.listen(r -> {
+        s.say("Delete your reminder " + Reminders.about(one.optString("text")) + ", " + Reminders.when(one.optLong("at"), one.optString("repeat"), now) + ", Boss?", () -> s.listen(r -> {
             if (yes(r)) deleteOne(heard, one);
             else { s.remember(heard, "repeating reminder kept"); s.say("Okay Boss, I kept it.", s::endInteraction); }
         }));
@@ -395,8 +395,8 @@ final class OrganizerCommands {
             if (saved != null && !Reminders.repeating(saved)) AutomationStore.remove(s, saved.optString("id"));
             s.remember(heard, "rung reminder dismissed");
             s.say(saved != null && Reminders.repeating(saved)
-                    ? "Dismissed your reminder to " + text + ", Boss. It will ring again " + Reminders.when(saved.optLong("at"), saved.optString("repeat"), now) + "."
-                    : (action.equals("delete") ? "Deleted" : "Dismissed") + " your reminder to " + text + ", Boss.", s::endInteraction);
+                    ? "Dismissed your reminder " + Reminders.about(text) + ", Boss. It will ring again " + Reminders.when(saved.optLong("at"), saved.optString("repeat"), now) + "."
+                    : (action.equals("delete") ? "Deleted" : "Dismissed") + " your reminder " + Reminders.about(text) + ", Boss.", s::endInteraction);
             return;
         }
         if (action.startsWith("snooze")) { s.remember(heard, "snooze: no reminder ringing"); s.say("Boss, no reminder is ringing right now.", s::endInteraction); return; }
@@ -422,7 +422,7 @@ final class OrganizerCommands {
 
     /** Names the reminder and deletes it only on a yes. */
     private void confirmDelete(final String heard, final org.json.JSONObject o, long now) {
-        s.say("Delete your reminder to " + o.optString("text") + ", " + Reminders.when(o.optLong("at"), o.optString("repeat"), now) + ", Boss?", () -> s.listen(r -> {
+        s.say("Delete your reminder " + Reminders.about(o.optString("text")) + ", " + Reminders.when(o.optLong("at"), o.optString("repeat"), now) + ", Boss?", () -> s.listen(r -> {
             if (yes(r)) deleteOne(heard, o);
             else { s.remember(heard, "reminder kept"); s.say("Okay Boss, I kept it.", s::endInteraction); }
         }));
@@ -445,7 +445,7 @@ final class OrganizerCommands {
     private void deleteOne(String heard, org.json.JSONObject o) {
         AutomationStore.remove(s, o.optString("id"));
         s.remember(heard, "reminder deleted");
-        s.say("Deleted the reminder to " + o.optString("text") + ", Boss.", s::endInteraction);
+        s.say("Deleted the reminder " + Reminders.about(o.optString("text")) + ", Boss.", s::endInteraction);
     }
 
     static boolean yes(List<String> said) {

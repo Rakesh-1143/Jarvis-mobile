@@ -157,6 +157,7 @@ final class Reword12 {
         boolean telugu = TeluguScript.has(text), hindi = !telugu && HindiScript.has(text);
         String asked = plain(text);
         if (asked.isEmpty()) return c;
+        if (asked.matches("(?:ani|ka) (?:reply|message|msg)\\b.*")) asked = "ok " + asked; // "ok" went as a filler: "ok ani reply ivvu"
         BUSY.set(true);
         try {
             String repeat = ChangedMind.reminder(asked); // "naku roju 7 ki yoga gurthu chey", "the daily standup tomorrow at 10"
@@ -226,6 +227,8 @@ final class Reword12 {
         Matcher them = THEM.matcher(t);
         VoiceCommand v = them.matches() ? known("message him " + them.group(1)) : first(t, SURE, SURE_P);
         if (v != null) return v;
+        String sure = Reword14.sure(t);
+        if (sure != null && (v = known(sure)) != null) return v;
         String early = Reword13.before(t); // "5 ki meeting undi 10 minutes mundu gurthu chey"
         VoiceCommand sooner = early == null ? null : known(early);
         if (sooner != null) return sooner;
@@ -253,6 +256,12 @@ final class Reword12 {
             VoiceCommand r = VoiceCommand.parse(s), b = better(s, r, today);
             if (b != null && b.type != VoiceCommand.Type.UNKNOWN) return b;
             if (r.type != VoiceCommand.Type.UNKNOWN && r.type != VoiceCommand.Type.OPEN_APP && !Reword13.wrongName(r)) return r;
+        }
+        String number = NumberWords.digits(t); // "volume yabhai chey", "nuta iravai aidu intu nalugu entha"
+        if (number == null && !Spoken.numbers(t).trim().equals(t)) number = Spoken.numbers(t).trim(); // "volume fifty chey"
+        if (number != null) {
+            VoiceCommand r = VoiceCommand.parse(number), b = r.type == VoiceCommand.Type.UNKNOWN ? better(number, r, today) : r;
+            if (b != null && NumberWords.USES.contains(b.type)) return b;
         }
         if (Reword13.negative(t)) return new VoiceCommand(VoiceCommand.Type.CANCEL, "");
         return DEEP.get() ? null : reason(t, today);

@@ -40,7 +40,7 @@ final class PhonePages {
     /** {"INFO", "moto14:page", which}, or null. Plain Java (unit-tested). */
     static String[] parse(String t) {
         if (t == null || t.length() > 70) return null;
-        String which = AOD.matcher(t).matches() ? "aod" : ONE_HAND.matcher(t).matches() ? "onehand" : CAPTION.matcher(t).matches() ? "caption"
+        String which = t.equals("open battery usage page") ? "batteryuse" : AOD.matcher(t).matches() ? "aod" : ONE_HAND.matcher(t).matches() ? "onehand" : CAPTION.matcher(t).matches() ? "caption"
                 : CHARGE.matcher(t).matches() ? "charge" : LONG_SHOT.matcher(t).matches() ? "longshot" : SECURE.matcher(t).matches() ? "secure"
                 : SOUND.matcher(t).matches() ? "sound" : NETWORK.matcher(t).matches() ? "network" : SMART_LOCK.matcher(t).matches() ? "smartlock" : CALLS.matcher(t).matches() ? "calls" : BEDTIME.matcher(t).matches() ? "bedtime" : CAST.matcher(t).matches() ? "cast" : ACCESS.matcher(t).matches() ? "access" : STEPS.matcher(t).matches() ? "steps" : BACKUP.matcher(t).matches() ? "backup" : DOLBY.matcher(t).matches() ? "dolby" : DISPLAY_OPT.matcher(t).matches() ? "display" : RING_VIBE.matcher(t).matches() ? "ring" : null;
         java.util.regex.Matcher m = MOTO.matcher(t);
@@ -94,6 +94,7 @@ final class PhonePages {
             case "aod": action = android.provider.Settings.ACTION_DISPLAY_SETTINGS; words = "Always-on display is on this Display page, under Lock screen on some phones, Boss. On a Motorola it's Peek display in the Moto app."; break;
             case "onehand": action = android.provider.Settings.ACTION_SETTINGS; words = "One-handed mode is under System, then Gestures, Boss. On a Motorola it's in the Moto app under Gestures."; break;
             case "caption": action = android.provider.Settings.ACTION_CAPTIONING_SETTINGS; words = "Captions are here, Boss. Live Caption also sits under the volume buttons' pop-up on most phones."; break;
+            case "batteryuse": action = Intent.ACTION_POWER_USAGE_SUMMARY; words = "The apps using the most battery are under Battery usage on this page, Boss. To make it last, say: turn on battery saver."; break; // {@link Reword14#sure}
             default: action = Intent.ACTION_POWER_USAGE_SUMMARY; words = "Charging options like a charge limit or optimized charging are on this Battery page, Boss."; break;
         }
         Intent i = new Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);

@@ -182,7 +182,7 @@ final class ReminderMove {
             if (!Reminders.repeating(one)) { save(s, heard, "reminder moved", once(one, p, now), "It's set for ", now, done); return; }
             if (p[3].equals("1") && !only.equals("always") && today(one, now)) {
                 s.remember(heard, "repeating reminder not moved: it rings today first");
-                s.say("Boss, your reminder to " + one.optString("text") + " still rings today, " + Reminders.when(one.optLong("at"), "none", now).replaceFirst("today ", "") + ". Ask me again after that.", done);
+                s.say("Boss, your reminder " + Reminders.about(one.optString("text")) + " still rings today, " + Reminders.when(one.optLong("at"), "none", now).replaceFirst("today ", "") + ". Ask me again after that.", done);
                 return;
             }
             boolean once = only.equals("once") || p[3].startsWith("on:") || p[3].equals("1") && !only.equals("always");
@@ -193,7 +193,7 @@ final class ReminderMove {
             }
             String was = Reminders.when(one.optLong(ClockTimes.INSTEAD, one.optLong("at")), one.optString("repeat"), now), will = Reminders.when(moved.optLong("at"), moved.optString("repeat"), now);
             if (only.equals("always")) { save(s, heard, "repeating reminder changed", moved, "It rings ", now, done); return; }
-            s.say("Boss, your reminder to " + one.optString("text") + " rings " + was + ". Should it ring " + will + " from now on?", () -> s.listen(r -> {
+            s.say("Boss, your reminder " + Reminders.about(one.optString("text")) + " rings " + was + ". Should it ring " + will + " from now on?", () -> s.listen(r -> {
                 List<String> said = (List<String>) r;
                 try {
                     if (justOnce(said)) { save(s, heard, "reminder moved once", once(one, p, now), "Just this once, it rings ", now, done); return; }
@@ -210,7 +210,7 @@ final class ReminderMove {
         s.remember(heard, moved == null ? "reminder not moved" : note);
         if (moved == null) { s.say("Boss, I can't move that reminder that way. Delete it and set a new one.", done); return; }
         AutomationStore.put(s, moved);
-        s.say("Moved your reminder to " + moved.optString("text") + ". " + how + Reminders.when(moved.optLong("at"), how.startsWith("Just") ? "none" : moved.optString("repeat", "none"), now) + ", Boss.", done);
+        s.say("Moved your reminder " + Reminders.about(moved.optString("text")) + ". " + how + Reminders.when(moved.optLong("at"), how.startsWith("Just") ? "none" : moved.optString("repeat", "none"), now).replaceFirst("^on (?=\\d)", "") + ", Boss.", done); // "It's set for 10 January"
     }
 
     private static final Pattern JUST_ONCE = Pattern.compile("(?:no )?(?:just |only |sirf |bas )?(?:this time|this once|once|today|tomorrow|aaj|kal|ek baar|ee sari|ivala|repu)(?: only| ke liye| matrame)?");

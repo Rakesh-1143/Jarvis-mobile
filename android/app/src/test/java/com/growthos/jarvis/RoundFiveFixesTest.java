@@ -92,7 +92,7 @@ public class RoundFiveFixesTest {
         String org = source("java/com/growthos/jarvis/OrganizerCommands.java");
         int at = org.indexOf("private void confirmDelete(");
         String confirm = org.substring(at, org.indexOf("\n    }\n", at));
-        assertTrue(confirm.contains("\"Delete your reminder to \" + o.optString(\"text\")"));
+        assertTrue(confirm.contains("\"Delete your reminder \" + Reminders.about(o.optString(\"text\"))"));
         assertTrue(confirm.indexOf("s.listen(") < confirm.indexOf("deleteOne("));
         assertTrue(confirm.contains("if (yes(r)) deleteOne("));
         int one = org.indexOf("private void thisOne(");
