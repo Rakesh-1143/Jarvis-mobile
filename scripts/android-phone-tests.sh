@@ -55,9 +55,7 @@ lose_notifications() {
   adb shell am instrument -w -e drop yes -e class "$PKG.OnlineAnswersOnPhoneTest" "$PKG.test/androidx.test.runner.AndroidJUnitRunner" > "$OUT/lose_notifications.txt" 2>&1 || true
 }
 
-fake_web_answers() { # OnlineAnswersOnPhoneTest, or one test of it (OnlineAnswersOnPhoneTest#i_controlOff)
-  lose_notifications
-  run_tests "$1"
+fake_web_lines() { # what Jarvis said in OnlineAnswersOnPhoneTest, or in one test of it (OnlineAnswersOnPhoneTest#i_controlOff)
   grep -oE "jarvis-e2e=(PASS|FAIL|SKIP) .*" "$OUT/$1.txt" | sed 's/jarvis-e2e=/  /' | tee -a "$OUT/summary.txt" || true
 }
 
@@ -66,7 +64,9 @@ online_answers() { # waits for slow and silent web services on purpose, about 12
   run_tests RealLookUpsOnPhoneTest
   grep -oE "jarvis-e2e=(PASS|FAIL|SKIP|NOTE) .*" "$OUT/RealLookUpsOnPhoneTest.txt" | sed 's/jarvis-e2e=/  /' | tee -a "$OUT/summary.txt" || true
   echo "== Weather, news, prices, AI answers and Jarvis control when the internet, the AI key or the control is missing (fake web, made-up keys) =="
-  fake_web_answers OnlineAnswersOnPhoneTest
+  lose_notifications
+  run_tests OnlineAnswersOnPhoneTest
+  fake_web_lines OnlineAnswersOnPhoneTest
   adb shell input keyevent KEYCODE_HOME
 }
 
@@ -83,7 +83,7 @@ alarms() { # waits for alarms to ring, about 5 minutes
 
 if [ -n "${ONLY:-}" ]; then # started by hand for a few classes
   for c in $ONLY; do
-    case "$c" in AlarmsOnPhoneTest) alarms ;; OnlineAnswersOnPhoneTest*) adb shell cmd notification allow_listener $PKG/$PKG.JarvisNotifications; fake_web_answers "$c" ;; ScreensLookOnPhoneTest|LiveCaptionOnPhoneTest|LiveTypingOnPhoneTest|EyesOnPhoneTest|InterpreterOnPhoneTest) run_with_pictures "$c" ;; *) run_tests "$c" ;; esac
+    case "$c" in AlarmsOnPhoneTest) alarms ;; OnlineAnswersOnPhoneTest*) adb shell cmd notification allow_listener $PKG/$PKG.JarvisNotifications; lose_notifications; run_tests "$c"; fake_web_lines "$c" ;; ScreensLookOnPhoneTest|LiveCaptionOnPhoneTest|LiveTypingOnPhoneTest|EyesOnPhoneTest|InterpreterOnPhoneTest) run_with_pictures "$c" ;; *) run_tests "$c" ;; esac
   done
   exit $FAIL
 fi
