@@ -167,10 +167,10 @@ public class RoundFifteenTest {
     public void sendingTheVideoOnScreenAndSkippingAheadOrBack() {
         assertEquals("SHARE_SCREEN|ravi", p("ye video ravi ko bhejo").type.name() + "|" + p("ye video ravi ko bhejo").target);
         assertEquals("ravi", p("is reel ko ravi ko bhejo").target);
-        for (String s : new String[] {"video aage karo 10 second", "video aage karo", "10 seconds munduki", "video munduki jarupu", "skip forward", "fast forward this song"}) {
+        for (String s : new String[] {"video aage karo", "video munduki jarupu", "skip forward", "fast forward this song"}) {
             assertEquals(s, "forward", p(s).target);
         }
-        for (String s : new String[] {"video peeche karo", "venakki tippu", "10 seconds venakki", "skip back", "rewind the video", "go back the video"}) {
+        for (String s : new String[] {"video peeche karo", "venakki tippu", "skip back", "rewind the video", "go back the video"}) {
             assertEquals(s, "rewind", p(s).target);
         }
         assertEquals("BACK", p("venakki").type.name());

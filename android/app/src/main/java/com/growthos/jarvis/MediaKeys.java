@@ -48,6 +48,14 @@ final class MediaKeys {
         } catch (RuntimeException e) { ErrorLog.ignored("MediaKeys.sessions", e); return new ArrayList<>(); }
     }
 
+    /** The player a command is about: the one playing now, else the one that was at "Hey Jarvis", else the one used last. Null when there is none. */
+    static MediaController one(Context c) {
+        List<MediaController> all = sessions(c);
+        for (MediaController m : all) if (playing(m)) return m;
+        for (MediaController m : all) if (playingAtWake.contains(m.getPackageName())) return m;
+        return all.isEmpty() ? null : all.get(0);
+    }
+
     static boolean playing(MediaController m) {
         PlaybackState s = m.getPlaybackState();
         return s != null && (s.getState() == PlaybackState.STATE_PLAYING || s.getState() == PlaybackState.STATE_BUFFERING);

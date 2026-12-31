@@ -117,6 +117,7 @@ final class Weather {
 
     /** {name, latitude, longitude} for a city, from memory or the geocoder. */
     static String[] place(String city) throws Exception {
+        city = CityNames.english(city); // "haidarabad", from the Telugu letters
         String key = city == null ? "" : city.trim().toLowerCase(Locale.ROOT);
         String[] known = PLACES.get(key);
         if (known != null) return known;

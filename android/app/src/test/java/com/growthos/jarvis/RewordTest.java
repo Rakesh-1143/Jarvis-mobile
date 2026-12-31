@@ -179,7 +179,7 @@ public class RewordTest {
         assertEquals("SEARCH|play store|instagram", p("download instagram"));
         assertEquals("MAP_SEARCH|dir:office|", p("any traffic on the way to office"));
         assertNotEquals(VoiceCommand.Type.SEARCH, VoiceCommand.parse("download the video").type); // no app: not the Play Store
-        assertEquals(VoiceCommand.Type.UNKNOWN, VoiceCommand.parse("play at 2x speed").type); // no song called "at 2x speed"
+        assertEquals("MEDIA|speed:2|", p("play at 2x speed")); // no song called "at 2x speed"
         assertEquals("SEARCH|youtube|at my worst", p("play at my worst")); // a song that starts with "at"
         assertEquals(VoiceCommand.Type.UNKNOWN, VoiceCommand.parse("how far is the moon").type); // a question, not a trip
     }

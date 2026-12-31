@@ -130,11 +130,12 @@ final class EverydayJobs {
             }
             case CAL_ADD: {
                 Intent ev = new Intent(Intent.ACTION_INSERT).setData(android.provider.CalendarContract.Events.CONTENT_URI).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                if (!c.message.isEmpty()) ev.putExtra(android.provider.CalendarContract.Events.TITLE, c.message);
+                if (!c.message.isEmpty()) ev.putExtra(android.provider.CalendarContract.Events.TITLE, WakeWordService.cap(c.message));
                 String when = "";
                 if (!c.target.isEmpty()) {
-                    long now = System.currentTimeMillis(), at = Reminders.next(c.target, now)[0];
-                    ev.putExtra(android.provider.CalendarContract.EXTRA_EVENT_BEGIN_TIME, at).putExtra(android.provider.CalendarContract.EXTRA_EVENT_END_TIME, at + 60 * 60 * 1000L);
+                    String[] lasts = c.target.split("\\+"); // "tomorrow 17:00+90"
+                    long now = System.currentTimeMillis(), at = Reminders.next(lasts[0], now)[0];
+                    ev.putExtra(android.provider.CalendarContract.EXTRA_EVENT_BEGIN_TIME, at).putExtra(android.provider.CalendarContract.EXTRA_EVENT_END_TIME, at + (lasts.length > 1 ? Integer.parseInt(lasts[1]) : 60) * 60_000L);
                     when = " for " + Reminders.when(at, "none", now);
                 }
                 s.remember(heard, "calendar event " + c.message + when);

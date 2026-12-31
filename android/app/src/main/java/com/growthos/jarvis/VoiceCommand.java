@@ -341,7 +341,7 @@ public final class VoiceCommand {
     static boolean repeatable(VoiceCommand c) {
         switch (c.type) {
             case BACK: case SCROLL: case TAP: case VOLUME: return true;
-            case MEDIA: return c.target.matches("next|previous|forward|rewind");
+            case MEDIA: return c.target.matches("next|previous|forward|rewind|seek:[+-].*|speed:[+-]");
             case SCREEN_CMD: return c.target.matches("scroll_left|scroll_right|zoom_in|zoom_out|enter:.*");
             case TEXT_EDIT: return c.target.equals("backspace") || c.target.equals("delete_word");
             default: return false;
@@ -732,7 +732,7 @@ public final class VoiceCommand {
             case BRIGHTNESS: return t.equals("up") ? new VoiceCommand(c.type, "down") : t.equals("down") ? new VoiceCommand(c.type, "up")
                     : t.equals("auto:on") ? new VoiceCommand(c.type, "auto:off") : t.equals("auto:off") ? new VoiceCommand(c.type, "auto:on") : null;
             case MEDIA: return t.equals("play") ? new VoiceCommand(c.type, "pause") : t.equals("pause") ? new VoiceCommand(c.type, "play")
-                    : t.equals("next") ? new VoiceCommand(c.type, "previous") : null;
+                    : t.equals("next") ? new VoiceCommand(c.type, "previous") : t.matches("seek:[+-].*") ? new VoiceCommand(c.type, "seek:" + (t.charAt(5) == '+' ? '-' : '+') + t.substring(6)) : null;
             case LIST_ADD: return new VoiceCommand(Type.LIST_REMOVE, t, c.message);
             case EXPENSE_ADD: return new VoiceCommand(Type.EXPENSE_UNDO, "");
             default: return null;

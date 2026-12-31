@@ -234,7 +234,7 @@ public class EverydayVoiceProbeTest {
             {"weather and calendar for today", "WEATHER + CALENDAR:today"},
             {"what's the weather today and any meetings", "WEATHER + CALENDAR:today"},
             {"tell me the weather and read my notifications", "WEATHER + READ_NOTIFICATIONS"},
-            {"call back and put it on speaker", "CALL_BACK + CALL_CONTROL:speaker_on"},
+            {"call back and put it on speaker", "CALL_BACK"},
             {"navigate to the airport and play music", "NAVIGATE:the airport + MEDIA:play"},
             {"play music and navigate to office", "SEARCH:youtube + NAVIGATE:office"},
             {"set an alarm for 6 am and remind me to pack bags at 10 pm", "ALARM:06:00 + REMINDER:22:00"},

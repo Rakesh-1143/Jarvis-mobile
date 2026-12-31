@@ -68,7 +68,7 @@ final class OrganizerCommands {
                 long now = System.currentTimeMillis();
                 long[] next = Reminders.next(c.target, now);
                 String what = ScreenReminder.words(s, c.message);
-                save(heard, what, next[0], Reminders.repeatOf(c.target), c.target, "I'll remind you " + Reminders.about(what) + " " + Reminders.describe(c.target) + ".");
+                save(heard, what, next[0], Reminders.repeatOf(c.target), c.target, "I'll remind you " + (what.matches(".* at \\d{1,2}:\\d{2} [AP]M") ? Reminders.describe(c.target) + " " + Reminders.about(what) : Reminders.about(what) + " " + Reminders.describe(c.target)) + "."); // "tomorrow at 4:45 PM about your meeting at 5:00 PM"
                 return;
             }
             case REMINDER_LIST: {

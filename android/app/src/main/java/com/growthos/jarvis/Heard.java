@@ -39,6 +39,9 @@ final class Heard {
             {"a lamb|alarum|allarm|alaram|alaarm|aalarm|allaram", "alarm"},
             {"(?:remainder|remainders|reminer|remindar)(?!\\s+(?:of|when|after|is|left|in\\s+division))", "reminder"}, // "the remainder of 10 by 3" stays maths
             {"minits|minuts|mints", "minutes"},
+            // the Telugu and Hindi word for a message, where one is sent or read
+            {"sandesh(?:am|amu)?(?=\\s+(?:bhej\\w*|pampu|pampandi|pampinchu|likh\\w*|pettu|pettandi|chey|cheyyi|karo|kar\\s+do|padho|chaduvu|cheppu))", "message"},
+            {"(?:sandeshalu|sandeshaalu)", "messages"},
     };
     private static final Pattern[] PATTERNS = new Pattern[FIXES.length];
     static {

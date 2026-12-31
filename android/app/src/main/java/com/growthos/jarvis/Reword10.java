@@ -79,7 +79,7 @@ final class Reword10 {
             VoiceCommand v = known(VoiceCommand.parse(s));
             if (v != null) return v;
         }
-        if (!NO_VERB.matcher(s).matches()) return null;
+        if (!NO_VERB.matcher(s).matches() || s.matches("chaa?lu")) return null; // "chalu" alone is the Telugu "enough"
         VoiceCommand v = VoiceCommand.parse(s + " karo");
         if (SWITCHES.contains(v.type) || v.type == VoiceCommand.Type.CALL && s.endsWith(" ko call")) return v;
         return null;

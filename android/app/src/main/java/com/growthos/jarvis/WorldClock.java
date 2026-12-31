@@ -58,7 +58,7 @@ final class WorldClock {
 
     /** Time zone for a city or country, or null. Also any zone whose city name matches ("Europe/Lisbon" for "lisbon"). */
     static ZoneId zone(String place) {
-        String p = place.toLowerCase(Locale.ROOT).trim();
+        String p = CityNames.english(place.toLowerCase(Locale.ROOT).trim());
         String id = PLACES.get(p);
         if (id == null) for (String z : ZoneId.getAvailableZoneIds()) {
             int slash = z.lastIndexOf('/');
@@ -70,6 +70,7 @@ final class WorldClock {
     /** "In London it's 6:05 AM, Monday. That's 4 hours 30 minutes behind you." */
     static String say(String place, Instant now, ZoneId here) {
         ZoneId z = zone(place);
+        place = CityNames.english(place);
         StringBuilder name = new StringBuilder();
         for (String w : place.trim().split("\\s+")) {
             if (name.length() > 0) name.append(' ');

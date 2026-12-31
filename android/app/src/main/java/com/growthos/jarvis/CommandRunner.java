@@ -207,9 +207,9 @@ final class CommandRunner {
             }
             case NEXT_ALARM: { String r = Extras.nextAlarm(s); s.remember(heard, "next alarm"); s.say(r, s::endInteraction); return; }
             case CALENDAR: {
-                String r = "next".equals(c.target) ? NextEvent.say(s, c.message) : CalendarDays.say(s, c.target, c.message);
+                String r = "next".equals(c.target) ? NextEvent.say(s, c.message) : "before".equals(c.target) ? Plans.set(s, heard, c.message) : CalendarDays.say(s, c.target, c.message);
                 s.remember(heard, "calendar " + c.target);
-                s.say(r, s::endInteraction);
+                if (r != null) s.say(r, s::endInteraction);
                 return;
             }
             case BRIGHTNESS: case ROTATE: case SCREEN_TIMEOUT: {
@@ -445,7 +445,7 @@ final class CommandRunner {
                 if (!Extras.has(s, Manifest.permission.READ_CALL_LOG)) { s.remember(heard, "call history permission needed"); s.say("Boss, please allow call history under Basics to get started in Jarvis setup first.", s::endInteraction); return; }
                 String[] last = Extras.lastCaller(s);
                 if (last == null) { s.remember(heard, "no recent caller"); s.say("Boss, I don't see any recent calls.", s::endInteraction); return; }
-                s.people.callNumber(heard, last[0], last[1]);
+                s.people.callNumber(heard, last[0], last[1]); SpeakerAfterCall.armIf(s, s.main, heard);
                 return;
             }
             case REMEMBER: {
@@ -514,12 +514,12 @@ final class CommandRunner {
             case SCROLL: if (c.message.equals(ScrollWords.ONE) && !fromBrain && !ScrollJobs.clear() && aiReady()) brain(heard, guesses, apps); else ScrollJobs.run(s, heard, c); return;
             case PLAY_ITEM: playItem(heard, c, true); return;
             case MEDIA: {
+                if (Seek.run(s, heard, c)) return;
                 if (ScrollJobs.isReel(c)) { ScrollJobs.reel(s, heard, c.target.equals("next")); return; }
                 if (c.target.matches("next|previous") && ScrollJobs.pages()) { ScrollJobs.item(s, heard, c.target.equals("next")); return; } // a photo or a story, not the next song
                 if (MusicAsk.needed(s, heard, c.target)) { MusicAsk.start(s, heard); return; } // "play a song" with no player open
                 s.remember(heard, "media " + c.target);
-                // After Jarvis gives the sound back; the playing app's own media session, whatever the app (MediaKeys).
-                final String what = c.target;
+                final String what = c.target; // after Jarvis gives the sound back; the playing app's own media session, whatever the app (MediaKeys)
                 s.main.postDelayed(() -> MediaKeys.send(s, what), 300);
                 // (pause is checked again at 0.8 s and 2 s: some apps start again by themselves)
                 s.endInteraction();

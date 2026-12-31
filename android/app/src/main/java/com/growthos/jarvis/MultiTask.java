@@ -61,25 +61,32 @@ final class MultiTask {
         if (two != null) return two;
         List<String> parts = split(text);
         if (parts.isEmpty()) two = Reword13.joined(text); // "wifi off chesi bluetooth on chey"
+        if (two == null && !TeluguScript.has(text) && !HindiScript.has(text)) parts = TwoJobs.each(clean(text), parts); // "lower the brightness turn on battery saver"
         return two != null ? two : parts;
+    }
+
+    private static String clean(String text) {
+        return text.toLowerCase(Locale.ROOT).replaceAll("[.!?]+", " ").replaceAll("\\s+", " ").trim().replaceFirst("^(?:hey\\s+|ok\\s+|okay\\s+)?(?:jarvis|kalki)\\s*,?\\s+", "");
     }
 
     private static List<String> split(String text) {
         List<String> none = new ArrayList<>();
         if (HindiScript.has(text)) return HindiScript.originals(text, parts(HindiScript.latin(text)));
         if (TeluguScript.has(text)) return TeluguScript.originals(text, parts(TeluguScript.latin(text)));
-        String t = text.toLowerCase(Locale.ROOT).replaceAll("[.!?]+", " ").replaceAll("\\s+", " ").trim()
-                .replaceFirst("^(?:hey\\s+|ok\\s+|okay\\s+)?(?:jarvis|kalki)\\s*,?\\s+", "")
+        String t = clean(text)
                 // "turn on wifi and bluetooth both", "wifi aur bluetooth dono on karo": "both" adds nothing
                 .replaceFirst("\\s+(?:both|both of them|dono|donon|dono ko|rendu|rendoo)(?=\\s+(?:on|off|band|chalu|bandh)\\b|$)", "");
+        if (Reword14.onSpeaker(t) != null) return none; // "call amma and turn on the speaker"
         List<String> alarms = Reword12.twoAlarms(t);
-        if (alarms != null) return alarms;
+        if (alarms != null || (alarms = TwoJobs.alarms(t)) != null) return alarms;
         t = Voice13.copyPaste(t);
         t = Voice13.moveAlarm(t); // "move my 6 am alarm to 7": delete it, then set the new one // "copy this and paste it in whatsapp": copy, open WhatsApp, paste
         List<String> closing = VideoWords.closing(t); // "close the video"
         if (closing != null) return closing;
         VoiceCommand whole = VoiceCommand.parse(t);
         if (whole.type == VoiceCommand.Type.SEND_MESSAGE) { List<String> two = messageThen(t); if (two != null) return two; }
+        List<String> jobs = TwoJobs.of(t, whole); // "remind me at 5 to call ravi and at 6 to go to the gym"
+        if (jobs != null) return jobs;
         if (WHOLE.contains(whole.type) || PlayWords.oneJob(t) || OpenWords.part(t) != null) return none;
         // "open swiggy and order biryani", "open the calculator and add 25 and 30": one job in that app, not "open" + "open order biryani".
         if ((whole.type == VoiceCommand.Type.CALCULATE || whole.type == VoiceCommand.Type.SEARCH) && t.startsWith("open ") && !Phrasings.rewrite(t).equals(t)) return none;

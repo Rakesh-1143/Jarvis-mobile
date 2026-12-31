@@ -45,6 +45,8 @@ public final class AppMatcher {
         alias("clock", "clock", "alarm", "alarms");
         alias("files", "files", "file manager", "files by google", "my files", "recent files", "my recent files", "my documents", "documents");
         alias("claude", "claude", "cloud", "claud", "clawed", "cloude", "clod", "claude ai", "cloud ai");
+        alias("carrom pool", "carrom", "carrom pool", "carrom board"); alias("remini", "remini"); alias("teams", "teams", "microsoft teams"); // not Chrome, Gemini and Themes, which only sound like them
+        ALIASES.put(norm("google news"), new String[]{"google news", "news"});
         alias("chatgpt", "chatgpt", "chat gpt", "chat gbt", "chat gpd");
         alias("yt music", "youtube music", "you tube music", "yt music");
         alias("prime video", "amazon prime", "prime video", "amazon prime video", "prime");

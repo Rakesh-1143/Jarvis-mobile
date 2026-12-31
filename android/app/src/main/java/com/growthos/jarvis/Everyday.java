@@ -205,11 +205,24 @@ final class Everyday {
 
     /**
      * {spec, title} for a calendar event: spec like Reminders ("tomorrow 10:00", "dow:5 15:00", "date:12-25 18:00", "today 15:30",
-     * or "" for no time). The day words (tomorrow, a weekday, "on the 15th") are read first and left out of the title, even
+     * or "" for no time), and "+90" behind it when it was said how many minutes it lasts. The day words (tomorrow, a weekday, "on the 15th") are read first and left out of the title, even
      * when nothing else is said ("add a meeting tomorrow at 3 pm" is "Meeting" tomorrow at 15:00).
      */
     static String[] event(String kind, String rest) {
         String r = rest.trim();
+        Matcher until = UNTIL.matcher(r), lasts = LASTS.matcher(r); // "from 5 to 6", "for 2 hours"
+        int minutes = 0;
+        if (until.find()) {
+            String half = until.group(3) == null ? until.group(6) : until.group(3);
+            int from = clock(until.group(1), until.group(2), half), to = clock(until.group(4), until.group(5), until.group(6) == null ? half : until.group(6));
+            if (from >= 0 && to >= 0) {
+                minutes = ((to - from) % 720 + 720) % 720;
+                r = (r.substring(0, until.start()) + "at " + until.group(1) + (until.group(2) == null ? "" : ":" + until.group(2)) + (half == null ? "" : " " + half) + r.substring(until.end())).trim();
+            }
+        } else if (lasts.find()) {
+            minutes = Math.max(0, AskUnclear.length(lasts.group(1)) / 60);
+            if (minutes > 0) r = (r.substring(0, lasts.start()) + r.substring(lasts.end())).trim();
+        }
         String[] dated = r.isEmpty() ? null : Reminders.parseWhen("remind me " + r, true);
         String spec = "", left = r;
         if (dated != null) {
@@ -235,11 +248,19 @@ final class Everyday {
         }
         left = left.replaceFirst("^(?:called|named|about|for|titled)\\s+", "").trim();
         String title;
-        if (kind == null) title = left; // "add dentist on friday to my calendar"
+        if (kind == null) title = left.replaceFirst("^(?:an?|the)\\s+(?=\\S)", ""); // "add dentist on friday to my calendar"
         else if (kind.equals("calendar event") || kind.equals("event")) title = left.isEmpty() ? "" : cap(left);
         else title = cap(kind) + (left.isEmpty() ? "" : " " + left);
         if (kind == null && title.isEmpty()) return null;
-        return new String[]{spec, title};
+        return new String[]{spec.isEmpty() || minutes == 0 ? spec : spec + "+" + minutes, title};
+    }
+
+    private static final Pattern UNTIL = Pattern.compile("\\b(?:from\\s+|between\\s+)(\\d{1,2})(?:[: .](\\d{2}))?\\s*(am|pm)?\\s+(?:to|till|until|and)\\s+(\\d{1,2})(?:[: .](\\d{2}))?\\s*(am|pm)?(?!\\S)"), LASTS = Pattern.compile("(?:^|\\s+)for\\s+((?:an?|one|two|three|half an|\\d{1,3})\\s+(?:hours?|minutes?))(?!\\S)");
+
+    /** Minutes since midnight or noon ("6", "30", "pm"): only for how long it lasts; -1 when it is no time. */
+    private static int clock(String h, String m, String half) {
+        int hour = Integer.parseInt(h), min = m == null ? 0 : Integer.parseInt(m);
+        return hour > 23 || min > 59 ? -1 : hour % 12 * 60 + min;
     }
 
     private static final Pattern TIME_AP = Pattern.compile("\\s(?:at\\s+)?(\\d{1,2})(?:[:.](\\d{2}))?\\s*(am|pm|a m|p m)(?=\\s)");

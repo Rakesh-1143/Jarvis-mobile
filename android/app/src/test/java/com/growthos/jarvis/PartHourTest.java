@@ -77,7 +77,7 @@ public class PartHourTest {
         is("charminar ela vellali", VoiceCommand.Type.NAVIGATE, "charminar");
         is("go back to youtube", VoiceCommand.Type.OPEN_APP, "youtube");
         assertEquals(VoiceCommand.Type.UNKNOWN, VoiceCommand.parse("go back to school").type);
-        is("play it at double speed", VoiceCommand.Type.UNKNOWN, "play it at double speed"); // was a search for "at double speed"
+        is("play it at double speed", VoiceCommand.Type.MEDIA, "speed:2"); // was a search for "at double speed"
         is("raasuko paalu teesukuravali", VoiceCommand.Type.NOTE, "", "paalu teesukuravali");
     }
 }

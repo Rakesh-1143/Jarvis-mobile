@@ -174,10 +174,13 @@ final class Reword12 {
             }
             if (v == null) {
                 v = better(asked, c, today);
+                VoiceCommand turned = WordOrder.wrong(asked, v != null ? v : c) ? turned(asked, today) : null; // "sunao news", "search karo youtube pe believer"
+                if (turned != null) v = turned;
                 VoiceCommand words = v == null ? null : Framed.fix(asked, v);
                 if (words != null) v = words;
             }
-            if (Reword13.onlyTold(asked, v == null || v.type == VoiceCommand.Type.UNKNOWN ? c : v)) return new VoiceCommand(VoiceCommand.Type.UNKNOWN, asked);
+            VoiceCommand read = v == null || v.type == VoiceCommand.Type.UNKNOWN ? c : v;
+            if (Reword13.onlyTold(asked, read) || Reword14.compose(asked, read)) return new VoiceCommand(VoiceCommand.Type.UNKNOWN, asked);
             if (v == null || v.type == VoiceCommand.Type.UNKNOWN) return c;
             return telugu ? TeluguScript.ownWords(text, v) : hindi ? HindiScript.ownWords(text, v) : v;
         } finally {
@@ -195,6 +198,10 @@ final class Reword12 {
         VoiceCommand own = new VoiceCommand(v.type, v.target, task);
         own.when = v.when;
         return own;
+    }
+
+    private static VoiceCommand turned(String t, LocalDate today) {
+        return WordOrder.read(t, s -> { VoiceCommand r = VoiceCommand.parse(s), b = better(s, r, today); return b != null ? b : r; });
     }
 
     private static final ThreadLocal<Boolean> DEEP = ThreadLocal.withInitial(() -> false);
@@ -219,6 +226,9 @@ final class Reword12 {
         }
         VoiceCommand worded = Reword14.worded(t, said -> { VoiceCommand often = ChangedMind.repeats(said), r = often != null ? often : VoiceCommand.parse(said), b = better(said, r, today); return b != null ? b : r; });
         if (worded != null) return worded;
+        VoiceCommand seek = Seek.parse(t); // "skip 30 seconds", "video 2 minute se chalao", "how much of this video is left"
+        if (seek != null) return seek;
+        if ((seek = Plans.before(t)) != null) return seek; // "remind me 10 minutes before my meeting"
         VoiceCommand day = CalendarDays.parse(t, today); // "any meetings on friday", "am i free tomorrow at 5"
         if (day != null) return day;
         if (Reword13.wrongName(c) || Reword14.dateAsHour(c)) c = new VoiceCommand(VoiceCommand.Type.UNKNOWN, t);
@@ -264,7 +274,9 @@ final class Reword12 {
             if (b != null && NumberWords.USES.contains(b.type)) return b;
         }
         if (Reword13.negative(t)) return new VoiceCommand(VoiceCommand.Type.CANCEL, "");
-        return DEEP.get() ? null : reason(t, today);
+        VoiceCommand why = DEEP.get() ? null : reason(t, today);
+        if (why != null) return why;
+        return turned(t, today); // "weather batao hyderabad ka"
     }
 
     /** "family group lo good morning pettu", "office group mein bhejo": the group it goes to. */

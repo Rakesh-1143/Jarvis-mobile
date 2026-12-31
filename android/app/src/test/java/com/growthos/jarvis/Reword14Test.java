@@ -91,4 +91,56 @@ public class Reword14Test {
         assertNull(AskMissing.thatOne("5:30 am", "no"));
         assertNull(AskMissing.thatOne("5:30 am", "6 30"));
     }
+
+    @Test public void writingSomethingIsNotTyping() {
+        for (String t : new String[]{"cow par essay likho", "chutti ki application likho", "leave letter raayi", "barish par kavita likho", "ravi ke liye birthday wish likho", "caption likho mere photo ke liye"}) assertEquals(t, VoiceCommand.Type.UNKNOWN, VoiceCommand.parse(t).type);
+        assertEquals("TYPE||happy birthday", p("likho happy birthday"));
+        assertEquals("TYPE||happy birthday", p("raayi happy birthday"));
+        assertEquals("TYPE||hello", p("yahan likho hello"));
+        assertEquals("NOTE||aaj accha din tha", p("diary mein likho aaj accha din tha"));
+        assertEquals("NOTE||paalu teesukuravali", p("notes lo raayi paalu teesukuravali"));
+        assertEquals("SCREEN_CMD|comment|nice video", p("comment mein likho nice video"));
+        assertEquals("TYPE_IN|search|shoes", p("search box mein likho shoes"));
+        assertEquals("SEND_MESSAGE|ravi|main aa raha hoon", p("ravi ko likho ki main aa raha hoon"));
+        assertEquals("EMAIL|boss|chutti", p("boss ko chutti ke liye email likho"));
+        assertEquals("EMAIL|boss|kal nahi aaunga", p("boss ko email likho ki kal nahi aaunga"));
+        assertEquals("EMAIL|boss|leave", p("write an email to boss for leave"));
+    }
+
+    @Test public void birthdayWishes() {
+        for (String t : new String[]{"ravi ko birthday wish bhejo", "ravi ki birthday wishes pampu", "send a birthday wish to ravi", "write a message to ravi for his birthday"}) assertEquals(t, "SEND_MESSAGE|ravi|happy birthday", p(t));
+    }
+
+    @Test public void readAndTell() {
+        assertEquals("READ_NOTIFICATIONS|whatsapp|", p("whatsapp ke message padho"));
+        assertEquals("READ_NOTIFICATIONS|whatsapp|", p("whatsapp vi notifications chaduvu"));
+        assertEquals("NEWS|telugu|", p("telugu mein news sunao"));
+        assertEquals("NEWS|cricket|", p("cricket ki news sunao"));
+        assertEquals("NEWS||", p("aaj ki news sunao"));
+        assertEquals("INFO|moto14:joke|", p("jokes sunao"));
+        assertEquals("WORLD_TIME|london|", p("london ka time batao"));
+        assertEquals("CALCULATE||25 times 4", p("25 guna 4 hisaab lagao"));
+        assertEquals("INFO|moto14:free|meaning|serendipity", p("serendipity ki artham cheppu"));
+        assertEquals("INFO|moto14:num|ravi", p("ravi di number cheppu"));
+        assertEquals("SEARCH|youtube|arijit singh", p("arijit singh wale gaane chalao"));
+        assertEquals("TOGGLE|wifi|off", p("ghar ka wifi band karo"));
+        assertEquals("PHOTO|selfie|", p("selfie wala photo kheencho"));
+    }
+
+    @Test public void playItAgain() {
+        for (String t : new String[]{"phir se chalao", "dobara bajao", "malli pettu", "malli paata pettu", "phir se gaana chalao", "play again"}) assertEquals(t, "INFO|repeat_song:one|", p(t));
+        assertEquals("MEDIA|next|", p("agla chalao"));
+        assertEquals("MEDIA|previous|", p("pichla chalao"));
+        assertEquals("MEDIA|play|", p("chalu karo"));
+        assertEquals("CALL_BACK||", p("phir se call karo"));
+        assertEquals("REPEAT||", p("malli cheppu"));
+        assertEquals("TOGGLE|wifi|on", p("phir se wifi on karo"));
+    }
+
+    @Test public void theWordForMessage() {
+        assertEquals("SEND_MESSAGE|ravi|నేను వస్తున్నా", p("రవికి నేను వస్తున్నా అని సందేశం పంపు"));
+        assertEquals("SEND_MESSAGE|ravi|मैं आ रहा हूं", p("रवि को संदेश भेजो कि मैं आ रहा हूं"));
+        assertEquals("SEND_MESSAGE|ravi|main aa raha hoon", p("ravi ko sandesh bhejo ki main aa raha hoon"));
+        assertEquals("SEND_MESSAGE|ravi|sandesh mil gaya", p("ravi ko bolo sandesh mil gaya"));
+    }
 }

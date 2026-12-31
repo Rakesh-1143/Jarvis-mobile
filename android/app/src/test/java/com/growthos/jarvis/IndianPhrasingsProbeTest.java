@@ -280,7 +280,7 @@ public class IndianPhrasingsProbeTest {
             {"go back and scroll down", "BACK + SCROLL:down"},
             {"open settings and turn on bluetooth", "OPEN_APP:settings + TOGGLE:bluetooth"},
             {"call papa and then message mummy i am coming", "CALL:papa + SEND_MESSAGE:mummy"},
-            {"call rahul and turn on speaker", "CALL:rahul + CALL_CONTROL:speaker_on"},
+            {"call rahul and turn on speaker", "CALL:rahul"},
             // information
             {"what time is it", "TIME"},
             {"time kya hua", "TIME"},

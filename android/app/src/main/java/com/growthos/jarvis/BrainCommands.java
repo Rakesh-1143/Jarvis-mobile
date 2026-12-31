@@ -67,7 +67,7 @@ final class BrainCommands {
                 return n >= 1 && n <= 6 ? new VoiceCommand(type, String.valueOf(n), m.toLowerCase(Locale.ROOT).matches("[a-z]{2,12}") ? m.toLowerCase(Locale.ROOT) : "") : null;
             }
             case MEDIA:
-                return tl.matches("play|pause|next|previous|forward|rewind") ? new VoiceCommand(type, tl) : null;
+                return tl.matches("play|pause|next|previous|forward|rewind|length|left|seek:[+=-]\\d{1,5}|speed:(?:[+-]|0?\\.[2-9]\\d?|[1-3](?:\\.\\d{1,2})?)") ? new VoiceCommand(type, tl) : null;
             case WORLD_TIME:
                 return tl.isEmpty() || WorldClock.zone(tl) == null ? null : new VoiceCommand(type, tl);
             case INFO:

@@ -229,7 +229,9 @@ final class Conversation {
         }
         // Several jobs in one sentence (up to 6), every one done: "set an alarm for 6, turn off wifi and play believer".
         // Parts Jarvis can't read alone go to the AI one by one while the rest run at once.
-        if (!VoiceCommand.runsAsSteps(text) && VoiceCommand.steps(text).size() < 2) {
+        int plain = VoiceCommand.steps(text).size();
+        boolean split = false;
+        if (!VoiceCommand.runsAsSteps(text) && plain < 2 || plain >= 2 && MultiTask.parts(text).size() > plain) {
             // "move my alarm to 7": the next alarm on the phone is the one that moves.
             if (c.type == VoiceCommand.Type.UNKNOWN && text.toLowerCase(java.util.Locale.ROOT).contains("alarm")) {
                 String said = HeardCleanup.tidy(text), moved = Voice13.moveNextAlarm(said, Extras.nextAlarmClock(s));
@@ -245,6 +247,7 @@ final class Conversation {
                     if (v.type == VoiceCommand.Type.UNKNOWN) v.askBrain = true;
                     steps.add(v);
                 }
+                split = true;
                 s.remember(text, "understood as " + steps.size() + " jobs");
                 s.pending.clear();
                 for (int i = 1; i < steps.size(); i++) s.pending.add(steps.get(i));
@@ -256,7 +259,7 @@ final class Conversation {
         // done on the phone (no Gemini wait).
         // "open whatsapp and send hi to ravi" was read as a message first, so the apps were not looked up yet.
         if (c.type == VoiceCommand.Type.OPEN_APP && apps == null) apps = s.launcherApps();
-        if (c.type == VoiceCommand.Type.UNKNOWN || c.type == VoiceCommand.Type.OPEN_APP && AppMatcher.match(c.target, apps) == null || VoiceCommand.runsAsSteps(text)) {
+        if (c.type == VoiceCommand.Type.UNKNOWN || c.type == VoiceCommand.Type.OPEN_APP && AppMatcher.match(c.target, apps) == null || !split && VoiceCommand.runsAsSteps(text)) {
             List<VoiceCommand> steps = VoiceCommand.steps(text);
             if (steps.size() >= 2) {
                 s.remember(text, "understood as " + steps.size() + " steps on the phone");

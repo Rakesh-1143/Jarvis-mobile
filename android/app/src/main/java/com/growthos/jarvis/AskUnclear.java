@@ -18,6 +18,7 @@ import java.util.regex.Pattern;
  * <li>"kal ravi ko message bhejo happy birthday": what time tomorrow? (It was sent at once.)</li>
  * <li>"set an alarm for monday 7 am": every Monday, or once? (Android's clock has no alarm for one later day.)</li>
  * <li>"remind me at 6 pm": what about? (The reminder was called "reminder".)</li>
+ * <li>"i have a meeting tomorrow at 5": shall I remind you? ({@link Plans})</li>
  * </ul>
  * Pure Java (unit-tested); {@link Conversation} asks and listens. {@link AskMissing} does the same for bare commands.
  */
@@ -53,6 +54,7 @@ final class AskUnclear {
         if (a == null && (c.type == VoiceCommand.Type.UNKNOWN || c.type == VoiceCommand.Type.ALARM)) a = alarmDay(t, now);
         if (a == null && c.type == VoiceCommand.Type.UNKNOWN) a = reminderDay(t);
         if (a == null && (c.type == VoiceCommand.Type.REMINDER || c.type == VoiceCommand.Type.REMINDER_PLAN) && Reminders.NO_TASK.equals(c.message)) a = reminderWhat(c);
+        if (a == null) a = Plans.of(heard, t, c, now);
         return a;
     }
 
