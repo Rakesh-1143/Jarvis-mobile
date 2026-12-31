@@ -74,13 +74,40 @@ final class TimerLeft {
         return null;
     }
 
+    private static final Pattern NAMED = Pattern.compile("^(?:how (?:much(?: more)? time|long|many minutes)(?: is| are)? (?:left|remaining) (?:on|in|for)|(?:time|minutes) (?:left|remaining) (?:on|in|for)|check|show(?: me)?) (?:the |my |that )?(?!(?:the|my|that|all|me|new|last|other) )([a-z]+(?: [a-z]+)?) timer$"
+            + "|^(?:the |my )?([a-z]+(?: [a-z]+)?) timer (?:status|time left|how much time(?: is)? left|(?:mein |me |ka )?kitna (?:time )?(?:bacha|baki|baaki)(?: hai)?|(?:lo |ki )?(?:inka )?entha (?:sepu|time)(?: undi)?)$");
+
+    /** Which timer "how much time is left on the rice timer" and "rice timer kitna bacha hai" ask about; null when none is named. */
+    static String named(String t) {
+        Matcher m = NAMED.matcher(t);
+        return !m.matches() ? null : m.group(1) != null ? m.group(1) : m.group(2);
+    }
+
+    /** The log without the timers of another name ("start a rice timer for 10 minutes"); null when no timer was set with this one. */
+    static String only(String log, String name) {
+        StringBuilder b = new StringBuilder();
+        boolean any = false;
+        for (String line : log.split("\n")) {
+            Matcher m = LINE.matcher(line.trim());
+            boolean set = m.matches() && SET.matcher(m.group(3).trim()).matches();
+            if (set && !(" " + line.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z]+", " ")).contains(" " + name + " ")) continue;
+            any |= set;
+            b.append(line).append('\n');
+        }
+        return any ? b.toString() : null;
+    }
+
     /** What to say, or null when no timer Jarvis set is running (then the Clock's own timers are shown). */
-    static String words(String log, LocalTime now) {
-        int[] t = lastTimer(log);
+    static String words(String log, LocalTime now) { return words(log, now, ""); }
+
+    /** The same for the timer of that name; for the newest one when no timer has it. */
+    static String words(String log, LocalTime now, String name) {
+        String named = name.isEmpty() || log == null ? null : only(log, name);
+        int[] t = lastTimer(named == null ? log : named);
         if (t == null) return null;
         int elapsed = Math.floorMod(now.toSecondOfDay() - t[0], 24 * 3600); // the log has no date: a start "after" now was yesterday
         int len = t[1];
-        String timer = "your " + length(len) + " timer";
+        String timer = "your " + (named == null ? length(len) : name) + " timer";
         if (elapsed >= len + 60) return elapsed - len > STALE_SECS ? null : "Boss, " + timer + " has already finished.";
         int left = len + 30 - elapsed; // it was set somewhere in that minute: the middle is the best guess
         if (left < 60 || elapsed >= len) return "Less than a minute left on " + timer + ", Boss.";

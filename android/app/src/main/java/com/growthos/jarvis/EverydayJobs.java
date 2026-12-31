@@ -54,7 +54,7 @@ final class EverydayJobs {
         Runnable done = s::endInteraction;
         switch (c.type) {
             case INFO: {
-                if (c.target.equals("timer_left")) { timerLeft(heard); return; }
+                if (c.target.equals("timer_left")) { timerLeft(heard, c.message == null ? "" : c.message); return; }
                 if (Talk12.run(s, heard, c, done)) return; // "say that slower": slow down and say it again
                 if (round12(heard, c, done)) return;
                 if (c.target.equals("now_playing")) { s.remember(heard, "now playing"); s.say(NowPlaying.tell(s), done); return; }
@@ -224,7 +224,7 @@ final class EverydayJobs {
     }
 
     /** "How much time is left on the timer?": from the log of timers Jarvis set, else the Clock's own timers screen. */
-    private void timerLeft(String heard) {
+    private void timerLeft(String heard, String name) {
         android.content.SharedPreferences p = WakeWordService.prefs(s);
         String today = java.time.LocalDate.now().toString(), log = p.getString(WakeWordService.KEY_COMMAND_LOG, "");
         // The log keeps 50 lines, so the timer's line is kept too (for today) and read after the newer lines.
@@ -232,7 +232,7 @@ final class EverydayJobs {
         String line = TimerLeft.timerLine(log);
         if (line != null) p.edit().putString(TimerLeft.KEY_KEPT, today + "|" + line).apply();
         else if (kept.startsWith(today + "|")) log = log + "\n" + kept.substring(today.length() + 1);
-        String r = TimerLeft.words(log, java.time.LocalTime.now());
+        String r = TimerLeft.words(log, java.time.LocalTime.now(), name);
         if (r != null) { s.remember(heard, "timer left"); s.say(r, s::endInteraction); return; }
         s.remember(heard, "timer left: none known, showing timers");
         AppOpener.open(s, new Intent(android.provider.AlarmClock.ACTION_SHOW_TIMERS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));

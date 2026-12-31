@@ -31,6 +31,10 @@ Everything below is understood on the phone itself: fast, and it works offline. 
 | "time entha", "volume penchu", "torch on cheyyi", "music aapu", "selfie theeyi" | Telugu-English commands |
 | "set a timer for five minutes", "wake me up at half past six", "remind me in half an hour to call Ravi" | Numbers said as words |
 | "wake me up tomorrow morning 5", "call Ravi today evening 6", "remind me tonight 11 30 to lock the door" | The part of the day first and no "at": set for the hour that was said |
+| "send happy new year to Ravi tonight at 12", "raat 12 baje wifi band karo", "remind me on Friday night at 12 to lock the gate" | Twelve at night is midnight (`Midnight`): "Friday night at 12" is the night after Friday, "31 December at midnight" is New Year. A message's day and time are read back before it is set |
+| "tonight at 9 call Ravi", "at 12 message Ravi happy new year", "turn on dnd every night at 10" | The time may come first or last |
+| "remind me on Diwali to call Ravi", "on the last day of every month to pay the maid", "on the 5th and 20th of every month", "every day for 5 days", "every day until Friday" | **Reminders on special days**, for a number of days, or until a day |
+| "start a rice timer for 10 minutes", "how much time is left on the rice timer" | **Timers with a name** |
 | "take a photo and send it to Ravi", "click a photo of me" | Takes the photo; "send it" then opens Ravi's chat to pick it there, because Android gives Jarvis no way to another app's photo |
 | "play believer", "play kesariya on spotify", "believer song pettu" | **Starts the song**: YouTube Music or Spotify play it straight away; on YouTube, Jarvis control taps the first video once the results are on screen |
 | "play a song", "gaana bajao", "oka paata pettu" | **Any music**: what was paused goes on; with nothing to go on with, Jarvis asks "What should I play?" and starts it |

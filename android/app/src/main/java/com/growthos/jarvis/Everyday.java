@@ -143,6 +143,7 @@ final class Everyday {
         String[] talk = Talk12.parse(t); if (talk != null) return talk; // "abhi kitne baje hain", "ivvala e vaaram", "say that slower"
         if (STORAGE.matcher(t).matches()) return new String[]{"INFO", "storage", ""};
         if (TIMER_LEFT.matcher(t).matches()) return new String[]{"INFO", "timer_left", ""};
+        if (t.contains(" timer") && TimerLeft.named(t) != null) return new String[]{"INFO", "timer_left", TimerLeft.named(t)}; // "how much time is left on the rice timer"
         if (REPEAT_ONE.matcher(t).matches()) return new String[]{"INFO", "repeat_song:one", ""};
         if (REPEAT_ALL.matcher(t).matches()) return new String[]{"INFO", "repeat_song:all", ""};
         if (REPEAT_OFF.matcher(t).matches()) return new String[]{"INFO", "repeat_song:off", ""};
