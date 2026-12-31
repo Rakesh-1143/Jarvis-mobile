@@ -61,11 +61,19 @@ final class WorldClock {
     static ZoneId zone(String place) {
         String p = CityNames.english(place.toLowerCase(Locale.ROOT).trim());
         String id = PLACES.get(p);
-        if (id == null && !WORDS.contains(p)) for (String z : ZoneId.getAvailableZoneIds()) {
-            int slash = z.lastIndexOf('/');
-            if (slash > 0 && z.substring(slash + 1).replace('_', ' ').toLowerCase(Locale.ROOT).equals(p)) { id = z; break; }
-        }
+        if (id == null && !WORDS.contains(p)) id = Cities.ZONE.get(p);
         return id == null ? null : ZoneId.of(id);
+    }
+
+    /** The city in the name of each zone, read once: "lisbon" is "Europe/Lisbon". */
+    private static final class Cities {
+        static final java.util.Map<String, String> ZONE = new java.util.HashMap<>();
+        static {
+            for (String z : ZoneId.getAvailableZoneIds()) {
+                int slash = z.lastIndexOf('/');
+                if (slash > 0) ZONE.putIfAbsent(z.substring(slash + 1).replace('_', ' ').toLowerCase(Locale.ROOT), z);
+            }
+        }
     }
 
     /** "In London it's 6:05 AM, Monday. That's 4 hours 30 minutes behind you." */

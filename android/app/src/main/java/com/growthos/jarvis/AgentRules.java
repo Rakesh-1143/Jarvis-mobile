@@ -37,9 +37,9 @@ public final class AgentRules {
      */
     public static String appTask(String heard) {
         if (heard == null) return null;
-        String t = heard.toLowerCase(Locale.ROOT).replaceAll("[.!?,]+", " ").replaceAll("\\s+", " ").trim();
-        t = PLAIN.matcher(t).replaceFirst("").replaceFirst("^(?:a|an) (cab|taxi|auto|ride|bike) ", "get me a $1 ");
-        t = t.replaceFirst("^where(?:'s| is) my ([a-z]+) (orders?|delivery)$", "track my $1 $2"); // "where is my swiggy order"
+        String t = Pattern.replaceAll(heard.toLowerCase(Locale.ROOT), "[.!?,]+", " ", "\\s+", " ").trim();
+        t = Pattern.replaceFirst(PLAIN.matcher(t).replaceFirst(""), "^(?:a|an) (cab|taxi|auto|ride|bike) ", "get me a $1 ");
+        t = Pattern.replaceFirst(t, "^where(?:'s| is) my ([a-z]+) (orders?|delivery)$", "track my $1 $2"); // "where is my swiggy order"
         t = APP_FIRST.matcher(t).replaceFirst("$1 my $3 on $2"); // "track my amazon order" -> "track my order on amazon"
         t = CART_OF.matcher(t).replaceFirst("add $1 to cart on $2"); // "add milk to my blinkit cart"
         t = AppJobs.withApp(t); // "book a train ticket to chennai" -> "... on irctc"

@@ -23,7 +23,7 @@ final class Matcher {
     boolean find(int from) { return !never && real().find(from); }
     boolean lookingAt() { return !never && real().lookingAt(); }
 
-    String replaceAll(String by) { return never ? text.toString() : real().replaceAll(by); }
+    String replaceAll(String by) { return never || pattern.leaves(text, by) ? text.toString() : real().replaceAll(by); }
     String replaceFirst(String by) { return never ? text.toString() : real().replaceFirst(by); }
     static String quoteReplacement(String text) { return java.util.regex.Matcher.quoteReplacement(text); }
 

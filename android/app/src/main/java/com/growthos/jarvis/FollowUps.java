@@ -115,8 +115,8 @@ final class FollowUps {
 
     /** The new value in a follow-up ("7", "7:30 pm", "20 minutes", "50 percent"), or null when the words are no follow-up. */
     static String value(String text) {
-        String t = text.toLowerCase(Locale.ROOT).replaceAll("[!?,]+", " ").replaceAll("\\s+", " ").trim()
-                .replaceFirst("^(?:hey\\s+)?(?:jarvis|kalki)\\s+", "").replaceFirst("\\s+(?:please|boss|jarvis)$", "");
+        String t = Pattern.replaceFirst(Pattern.replaceAll(text.toLowerCase(Locale.ROOT), "[!?,]+", " ", "\\s+", " ").trim(),
+                "^(?:hey\\s+)?(?:jarvis|kalki)\\s+", "", "\\s+(?:please|boss|jarvis)$", "");
         t = Hinglish.times(Spoken.numbers(t));
         Matcher m = LEAD.matcher(t);
         String v = m.matches() ? m.group(1) : null;

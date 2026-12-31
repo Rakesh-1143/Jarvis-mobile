@@ -31,14 +31,38 @@ public class NeedsTest {
         assertEquals("ghanta|ghante|ganta|gante", needs("\\bgh?ant[ae]\\b"));
         assertEquals("stop", needs("^(?:stop\\s*)+$"));
         assertEquals("every", needs("(?=.*\\bevery\\b)\\w+"));
-        assertEquals("a.b", needs("\\Qa.b\\E\\d"));
+        assertEquals("a.b & DIGIT", needs("\\Qa.b\\E\\d").replace(Needs.DIGIT, "DIGIT"));
         assertEquals("ఆపు", needs("(?:ఆపు)+"));
+        assertEquals(".|!|?", needs("[.!?]+"));
+        assertEquals("1 am|2 am|3 am", needs("[1-3] am"));
+        assertEquals("a|send", needs("a|send"));
+        assertEquals("DIGIT", needs("\\d{1,2}").replace(Needs.DIGIT, "DIGIT"));
+        assertEquals("half|DIGIT", needs("(?:half|\\d+)").replace(Needs.DIGIT, "DIGIT"));
     }
 
     @Test public void nothingIsClaimedWhereNothingIsCertain() {
-        for (String r : new String[]{"^(?:please )?(.+)$", "\\d+", "^(?:send|.*)$", "(?i)send", "(?!send)\\w+", "a|send", "[a-z]+", "(?:send)?", "(?:send )*t", "^$", "", "x{0,2}", "(?i:send)", "(a)\\1"})
+        for (String r : new String[]{"^(?:please )?(.+)$", "\\d*", "^(?:send|.*)$", "(?i)send", "(?!send)\\w+", "\\w|send", "[a-z]+", "[^a]", "(?:send)?", "(?:send )*", "^$", "", "x{0,2}", "(?i:send)", "(.)\\1", "[a&&[^b]]"})
             assertArrayEquals(r, new String[0][], Needs.of(r, 0));
         assertArrayEquals("letters in any case", new String[0][], Needs.of("send", Pattern.CASE_INSENSITIVE));
+    }
+
+    /** Android's engine takes the digits of every script for \\d, so the quick look must too. */
+    @Test public void aDigitIsAnyDigit() {
+        Pattern p = Pattern.compile("^\\d+ (?:baje|గంటలకు)$");
+        assertTrue(p.possible("7 baje"));
+        assertTrue(p.possible("७ baje"));
+        assertTrue(p.possible("౭ గంటలకు"));
+        assertFalse(p.possible("saat baje"));
+        assertFalse(p.possible("7 minutes"));
+    }
+
+    @Test public void singleSpacesStayAsTheyAre() {
+        for (String t : new String[]{"", " ", "a b", " a b ", "a  b", "a\tb", "a\nb", "a\u00a0b", "పాట  పాడు", "a \t b"})
+            assertEquals(t, t.replaceAll("\\s+", " "), Pattern.replaceAll(t, "\\s+", " "));
+        assertTrue(Pattern.of("\\s+").leaves("one two three", " "));
+        assertFalse("other spaces: Android's engine knows them", Pattern.of("\\s+").leaves("one\u2009two", " "));
+        assertFalse(Pattern.of("\\s+").leaves("one two", ""));
+        assertFalse(Pattern.of("\\s*").leaves("one two", " "));
     }
 
     @Test public void itWorksLikeTheEngine() {

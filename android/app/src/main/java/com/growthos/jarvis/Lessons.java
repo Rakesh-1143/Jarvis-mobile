@@ -415,7 +415,7 @@ final class Lessons {
 
     /** The lesson command in these words, or null when it isn't one. */
     static Talk talk(String heard) {
-        String t = heard == null ? "" : heard.toLowerCase(Locale.ROOT).replaceAll("[.!?,;:\"]+", " ").replace("’", "'").replaceAll("\\s+", " ").trim();
+        String t = heard == null ? "" : Pattern.replaceAll(Pattern.replaceAll(heard.toLowerCase(Locale.ROOT), "[.!?,;:\"]+", " ").replace("’", "'"), "\\s+", " ").trim();
         if (t.isEmpty() || appCorrection(t)) return null;
         Matcher m;
         if ((m = FORGET_ALL_P.matcher(t)).matches()) return new Talk(Ask.FORGET_ALL, "", "");
@@ -452,7 +452,7 @@ final class Lessons {
 
     /** True for "wrong app", "wrong one" and "I meant …": the app-name correction in {@link Learning} handles those. */
     static boolean appCorrection(String heard) {
-        String t = heard == null ? "" : heard.toLowerCase(Locale.ROOT).replaceAll("[.!?,]+", " ").replaceAll("\\s+", " ").trim();
+        String t = heard == null ? "" : Pattern.replaceAll(heard.toLowerCase(Locale.ROOT), "[.!?,]+", " ", "\\s+", " ").trim();
         return VoiceCommand.WRONG.matcher(t).matches() || VoiceCommand.CORRECT.matcher(t).matches();
     }
 

@@ -43,7 +43,7 @@ final class AfterThat {
      */
     static VoiceCommand next(VoiceCommand last, String heard, String text, VoiceCommand now, String spoken) {
         if (last == null || text == null || now == null) return null;
-        String t = VoicePatterns.WAKE_START.matcher(HeardCleanup.tidy(text)).replaceFirst("").replaceFirst("\\s+(?:please|jarvis|boss)$", "").trim();
+        String t = Pattern.replaceFirst(VoicePatterns.WAKE_START.matcher(HeardCleanup.tidy(text)).replaceFirst(""), "\\s+(?:please|jarvis|boss)$", "").trim();
         if (t.isEmpty()) return null;
         Matcher m;
         if (last.type == VoiceCommand.Type.SEND_MESSAGE && (m = SAME_TO.matcher(t)).matches()) return Refer.alsoTo("send it to " + (m.group(1) != null ? m.group(1) : m.group(2)), last);

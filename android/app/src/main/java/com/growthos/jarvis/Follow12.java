@@ -16,8 +16,8 @@ final class Follow12 {
 
     private static String clean(String text) {
         if (text == null) return "";
-        return text.toLowerCase(Locale.ROOT).replaceAll("[.!?,]+", " ").replaceAll("\\s+", " ").trim()
-                .replaceFirst("^(?:hey\\s+|ok\\s+|okay\\s+)?(?:jarvis|kalki)\\s+", "").replaceFirst("(?!" + VoicePatterns.BOSS_NAMED + " boss$)\\s+(?:please|boss|jarvis)$", "");
+        return Pattern.replaceFirst(Pattern.replaceAll(text.toLowerCase(Locale.ROOT), "[.!?,]+", " ", "\\s+", " ").trim(),
+                "^(?:hey\\s+|ok\\s+|okay\\s+)?(?:jarvis|kalki)\\s+", "", "(?!" + VoicePatterns.BOSS_NAMED + " boss$)\\s+(?:please|boss|jarvis)$", "");
     }
 
     /** "and ...", "also ...", "aur ...", "and then ...", "inka ...": the words that join this to what was just done. */

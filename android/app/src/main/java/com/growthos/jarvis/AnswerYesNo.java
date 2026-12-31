@@ -84,7 +84,7 @@ final class AnswerYesNo {
         if (text == null) return "";
         if (TeluguScript.has(text)) text = TeluguScript.latin(text);
         else if (HindiScript.has(text)) text = HindiScript.latin(text);
-        return text.toLowerCase(Locale.ROOT).replaceAll("[.!?,।]+", " ").replaceAll("\\s+", " ").trim()
-                .replaceFirst("^(?:hey\\s+)?(?:jarvis|kalki)\\s+", "");
+        return Pattern.replaceFirst(Pattern.replaceAll(text.toLowerCase(Locale.ROOT), "[.!?,।]+", " ", "\\s+", " ").trim(),
+                "^(?:hey\\s+)?(?:jarvis|kalki)\\s+", "");
     }
 }

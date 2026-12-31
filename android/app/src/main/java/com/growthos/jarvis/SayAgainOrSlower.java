@@ -95,7 +95,7 @@ final class SayAgainOrSlower {
 
     private static String clean(String text) {
         if (text == null) return "";
-        return text.toLowerCase(Locale.ROOT).replaceAll("[.!?,।]+", " ").replaceAll("\\s+", " ").trim()
-                .replaceFirst("^(?:(?:hey|ok|okay)\\s+)?(?:jarvis|kalki)\\s+", "");
+        return Pattern.replaceFirst(Pattern.replaceAll(text.toLowerCase(Locale.ROOT), "[.!?,।]+", " ", "\\s+", " ").trim(),
+                "^(?:(?:hey|ok|okay)\\s+)?(?:jarvis|kalki)\\s+", "");
     }
 }

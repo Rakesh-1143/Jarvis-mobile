@@ -66,7 +66,7 @@ final class MultiTask {
     }
 
     private static String clean(String text) {
-        return text.toLowerCase(Locale.ROOT).replaceAll("[.!?]+", " ").replaceAll("\\s+", " ").trim().replaceFirst("^(?:hey\\s+|ok\\s+|okay\\s+)?(?:jarvis|kalki)\\s*,?\\s+", "");
+        return Pattern.replaceFirst(Pattern.replaceAll(text.toLowerCase(Locale.ROOT), "[.!?]+", " ", "\\s+", " ").trim(), "^(?:hey\\s+|ok\\s+|okay\\s+)?(?:jarvis|kalki)\\s*,?\\s+", "");
     }
 
     private static final Pattern ONE_SAYING = Pattern.compile("^(?:(?:vaa?l+aki|at?h?aniki|aa?meki|vaa?diki|vaa?riki|aa?yanaki|aa?vidaki)|\\S+(?:\\s\\S+)?\\s+(?:ki|ku|tho|to))\\s+(?:(?:message|msg|whatsapp|reply|sms)\\s+)?(?:chey|cheyi|cheyyi|cheyyandi|pampu|pampandi|pampinchu|pettu|cheppu|cheppandi)\\s+.+\\s+ani$");
@@ -75,9 +75,9 @@ final class MultiTask {
         List<String> none = new ArrayList<>();
         if (HindiScript.has(text)) return HindiScript.originals(text, parts(HindiScript.latin(text)));
         if (TeluguScript.has(text)) return TeluguScript.originals(text, parts(TeluguScript.latin(text)));
-        String t = clean(text)
+        String t = Pattern.replaceFirst(clean(text),
                 // "turn on wifi and bluetooth both", "wifi aur bluetooth dono on karo": "both" adds nothing
-                .replaceFirst("\\s+(?:both|both of them|dono|donon|dono ko|rendu|rendoo)(?=\\s+(?:on|off|band|chalu|bandh)\\b|$)", "");
+                "\\s+(?:both|both of them|dono|donon|dono ko|rendu|rendoo)(?=\\s+(?:on|off|band|chalu|bandh)\\b|$)", "");
         if (Reword14.onSpeaker(t) != null) return none; // "call amma and turn on the speaker"
         List<String> alarms = Reword12.twoAlarms(t);
         if (alarms != null || (alarms = TwoJobs.alarms(t)) != null) return alarms;
@@ -119,7 +119,7 @@ final class MultiTask {
             if (later != null) part = later;
             VoiceCommand c = read(part);
             // "amma ki call chesi ravi ki hi ani pampu": "chesi" ("having done") carries the first job's verb "cheyi".
-            if (c.type == VoiceCommand.Type.UNKNOWN && i + 1 < raw.size() && raw.get(i + 1).trim().matches("chesi|chesaka|chesi tarvata")) {
+            if (c.type == VoiceCommand.Type.UNKNOWN && i + 1 < raw.size() && Pattern.matches("chesi|chesaka|chesi tarvata", raw.get(i + 1).trim())) {
                 VoiceCommand done = read(part + " cheyi");
                 if (done.type != VoiceCommand.Type.UNKNOWN) { part = part + " cheyi"; c = done; }
             }
@@ -138,7 +138,7 @@ final class MultiTask {
             int words = part.split(" ").length;
             // A bare "airplane mode" takes only an on/off verb ("turn off wifi and airplane mode"), never "call",
             // "play", "open" or "close" ("call mom and airplane mode" must not call a contact "airplane mode").
-            boolean switchVerb = verb != null && verb.matches("(?:turn|switch) (?:on|off)");
+            boolean switchVerb = verb != null && Pattern.matches("(?:turn|switch) (?:on|off)", verb);
             if ((c.type == VoiceCommand.Type.UNKNOWN || Reword6.bareSwitch(part) && switchVerb) && verb != null && (words <= 3 || words <= 6 && part.matches("(?:a|an|another)\\s+\\S.*")) && !STARTS_VERB.matcher(part).find()) {
                 VoiceCommand borrowed = read(verb + " " + part);
                 if (borrowed.type != VoiceCommand.Type.UNKNOWN) { part = verb + " " + part; c = borrowed; }

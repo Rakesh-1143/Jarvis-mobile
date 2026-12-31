@@ -87,7 +87,7 @@ final class Reword6 {
      * ("turn on wifi, bluetooth and airplane mode") it borrows the verb said before it ({@link MultiTask}).
      */
     static boolean bareSwitch(String part) {
-        return part != null && BARE_SWITCH.matcher(part.toLowerCase(java.util.Locale.ROOT).replaceAll("[.,!?]", " ").replaceAll("\\s+", " ").trim()).matches();
+        return part != null && BARE_SWITCH.matcher(Pattern.replaceAll(part.toLowerCase(java.util.Locale.ROOT), "[.,!?]", " ", "\\s+", " ").trim()).matches();
     }
 
     /** A "messages from …" that names no person ("anyone", "last notification"). */

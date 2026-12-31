@@ -13,8 +13,10 @@ import java.util.Set;
  */
 final class Needs {
     /** The most texts one piece may stand for before they are kept as a need of their own; the most words of one need. */
-    private static final int TEXTS = 40, WORDS = 400;
+    private static final int TEXTS = 40, WORDS = 400, SIGNS = 20;
     private static final String[][] NONE = {};
+    /** Stands for any digit, also those of other scripts (Android's engine takes them for \\d). */
+    static final String DIGIT = "\0";
 
     /** A piece of the pattern: every text it can be (null: too many to list), and needs: the text must have one word of each. */
     private static final class Piece {
@@ -22,7 +24,7 @@ final class Needs {
         final List<Set<String>> needs = new ArrayList<>();
         boolean ahead; // looks ahead or behind: takes no room itself
 
-        /** Its texts become a need, when they say something: not when it can be empty or a single letter. */
+        /** Its texts become a need, when they say something: not when it can be empty. */
         void keep(Set<String> words) {
             Set<String> w = useful(words);
             if (w != null) needs.add(w);
@@ -71,7 +73,7 @@ final class Needs {
 
     /** Without the words that hold another one ("please send" when "send" is there too); null: says nothing. */
     private static Set<String> useful(Set<String> words) {
-        for (String w : words) if (w.length() < 2) return null;
+        for (String w : words) if (w.isEmpty()) return null;
         if (words.size() < 2 || words.size() > 64) return words;
         Set<String> out = new LinkedHashSet<>();
         for (String w : words) {
@@ -192,14 +194,21 @@ final class Needs {
         for (int deep = 1; ; i++) {
             char c = r.charAt(i);
             if (c == ']' && --deep == 0) break;
-            if (c == '\\') { i++; if (r.charAt(i) == 'Q') throw new Unknown(); few = null; }
-            else if (c == '[') { deep++; few = null; }
-            else if (c == '&' || c == '-' && i > from && r.charAt(i + 1) != ']' || Character.isSurrogate(c)) few = null;
-            else if (few != null) few.add(String.valueOf(c));
+            if (c == '\\') {
+                char e = r.charAt(++i);
+                if (e == 'Q') throw new Unknown();
+                if (Character.isLetterOrDigit(e) || Character.isSurrogate(e)) few = null; else if (few != null) few.add(String.valueOf(e));
+            } else if (c == '[') { deep++; few = null; }
+            else if (c == '&' || Character.isSurrogate(c)) few = null;
+            else if (c == '-' && i > from && r.charAt(i + 1) != ']') {
+                char a = r.charAt(i - 1), z = r.charAt(i + 1);
+                if (few == null || !Character.isLetterOrDigit(a) || !Character.isLetterOrDigit(z) || z - a > SIGNS) few = null;
+                else for (char k = a; k <= z; k++) few.add(String.valueOf(k));
+            } else if (few != null) few.add(String.valueOf(c));
         }
         i++;
         Piece p = new Piece();
-        if (few != null && few.size() <= 8) p.texts = few;
+        if (few != null && few.size() <= SIGNS) p.texts = few;
         return p;
     }
 
@@ -207,7 +216,8 @@ final class Needs {
         char c = r.charAt(i + 1);
         i += 2;
         if ("bBAzZG".indexOf(c) >= 0) return null;
-        if ("dDsSwWhHvVRX".indexOf(c) >= 0) return new Piece();
+        if (c == 'd') { Piece p = new Piece(); p.needs.add(Collections.singleton(DIGIT)); return p; }
+        if ("DsSwWhHvVRX".indexOf(c) >= 0) return new Piece();
         if (c == 'p' || c == 'P') { i = r.charAt(i) == '{' ? r.indexOf('}', i) + 1 : i + 1; return new Piece(); }
         if (c >= '1' && c <= '9') { while (i < r.length() && Character.isDigit(r.charAt(i))) i++; return new Piece(); } // the same as a group before
         if (c == 'n') return text("\n");

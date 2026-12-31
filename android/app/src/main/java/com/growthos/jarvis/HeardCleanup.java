@@ -84,7 +84,9 @@ final class HeardCleanup {
     /** Lowercase, tidied words of what was heard ("" for null). */
     private static final Pattern WHATS = Pattern.compile("^whats\\b(?!\\s+app)");
 
-    static String tidy(String text) {
+    static String tidy(String text) { return ReadOnce.tidied(text, HeardCleanup::tidyUp); }
+
+    private static String tidyUp(String text) {
         if (text == null) return "";
         String t = text.toLowerCase(Locale.ROOT);
         t = AM_PM.matcher(t).replaceAll("$1m");
