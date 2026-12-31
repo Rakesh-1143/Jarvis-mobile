@@ -39,8 +39,15 @@ final class Weather {
     static String now(String city) { return now(city, false); }
 
     /** What to say about the weather now, or tomorrow's forecast ("weather tomorrow", "will it rain tomorrow"); never null. */
-    static String now(String city, boolean tomorrow) {
-        try { return tomorrow ? tomorrowSentence(fetch(city)) : report(city); }
+    static String now(String city, boolean tomorrow) { return now(city, tomorrow, ""); }
+
+    /** asked: the question as it was said; one about rain gets yes, maybe or no first. */
+    static String now(String city, boolean tomorrow, String asked) {
+        try {
+            Object[] f = fetch(city);
+            String said = tomorrow ? tomorrowSentence(f) : sentence((String) f[0], (JSONObject) f[1]);
+            return WeatherWords.asksRain(asked) ? WeatherWords.after(rainLead((JSONObject) f[1], tomorrow), said) : said;
+        }
         catch (UnknownCity e) { return "Boss, I couldn't find " + city + "."; }
         catch (Exception e) { ErrorLog.ignored("Weather.now", e); return failureWords(e); }
     }
@@ -63,6 +70,15 @@ final class Weather {
             if (t instanceof java.net.ConnectException && String.valueOf(t.getMessage()).toLowerCase(Locale.ROOT).contains("network is unreachable")) return true;
         }
         return false;
+    }
+
+    /** "Yes Boss, it's raining now. " or the chance of rain on that day in words. */
+    static String rainLead(JSONObject w, boolean tomorrow) {
+        JSONObject c = w.optJSONObject("current"), d = w.optJSONObject("daily");
+        if (!tomorrow && c != null && describe(c.optInt("weather_code", 3)).matches("drizzling|raining|stormy")) return "Yes Boss, it's raining now. ";
+        JSONArray days = d == null ? null : d.optJSONArray("precipitation_probability_max");
+        int i = tomorrow ? 1 : 0;
+        return WeatherWords.lead(days == null || days.length() <= i || days.isNull(i) ? -1 : days.optInt(i, -1));
     }
 
     private static String report(String city) throws Exception {
@@ -94,7 +110,7 @@ final class Weather {
     }
 
     /** {@link #describe} for a day ahead: "rainy" rather than "raining". */
-    private static String forecastWord(int code) {
+    static String forecastWord(int code) {
         String w = describe(code);
         switch (w) {
             case "drizzling": return "drizzly";

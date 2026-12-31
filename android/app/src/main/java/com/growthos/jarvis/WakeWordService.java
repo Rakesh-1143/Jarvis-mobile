@@ -809,7 +809,7 @@ public final class WakeWordService extends Service {
         String said = p.type == VoiceCommand.Type.OPEN_APP ? p.target : p.type == VoiceCommand.Type.UNKNOWN ? p.target : null;
         if (said == null) said = c.target;
         said = Learning.spokenKey(said);
-        return said.isEmpty() || said.split(" ").length > 3 ? null : said;
+        return said.isEmpty() || said.split(" ").length > 3 || said.matches("(?:it|that|this|them|one|again|same|back|isko|usko|ise|use|wo|woh|vo|ye|yeh|idi|adi|dinni|daanni|danni|phir|fir|wapas|dobara|malli)(?: .*)?") ? null : said; // "open it again" is no name
     }
 
     /** What Jarvis last did, as written to its log ("opened Spotify", "understood as …"), for lessons. */

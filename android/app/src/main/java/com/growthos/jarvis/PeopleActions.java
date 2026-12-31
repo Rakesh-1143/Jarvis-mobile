@@ -78,6 +78,7 @@ final class PeopleActions {
                 String name = r.isEmpty() || r.get(0) == null ? "" : r.get(0).trim().replaceFirst("(?i)^(?:send\\s+(?:a\\s+)?message\\s+to|message|to)\\s+", "")
                         .replaceFirst("(?i)\\s+(?:ko|ki|ku|ke liye)(?:\\s+(?:message|msg)(?:\\s+\\S+)?)?$", "").trim();
                 if (noOneNamed(name) || VoiceCommand.isNo(name) || VoiceCommand.parse(name).type == VoiceCommand.Type.CANCEL) { s.remember(heard, "message cancelled"); s.say("Okay Boss, not sent.", s::endInteraction); return; }
+                if (VoiceCommand.isYes(name)) { sendMessage(heard, c, java.util.Collections.emptyList()); return; } // "yes" is nobody's name: asked again
                 sendMessage(heard + " " + name, new VoiceCommand(c.type, name, c.message), java.util.Collections.emptyList());
             }));
             return;
@@ -294,7 +295,7 @@ final class PeopleActions {
         s.say(question, () -> s.listen(r -> {
             String name = r.isEmpty() || r.get(0) == null ? "" : r.get(0).trim().replaceFirst("(?i)^(?:(?:video\\s+)?call|to)\\s+", "").replaceFirst("(?i)\\s+(?:ko|ki|ku)(?:\\s+(?:video\\s+)?(?:call|phone)\\s+(?:karo|cheyi|cheyyi|lagao|" + Spoken.PETTU + "))?$", "").trim();
             if (noOneNamed(name) || VoiceCommand.isNo(name) || VoiceCommand.parse(name).type == VoiceCommand.Type.CANCEL) { s.remember(heard, "nobody named: cancelled"); s.say(question.contains("call") ? "Okay Boss, not calling." : "Okay Boss.", s::endInteraction); return; }
-            then.accept(name);
+            if (VoiceCommand.isYes(name)) askWho(question, heard, then); else then.accept(name); // "yes" is nobody's name: asked again
         }));
     }
 
@@ -389,8 +390,8 @@ final class PeopleActions {
             for (String g : r) if (g != null && (VoiceCommand.isYes(g) || g.trim().toLowerCase(java.util.Locale.ROOT).matches("(?:yes\\s+)?call(?:\\s+(?:him|her|them|it|now))?"))) { yes = true; break; }
             VoiceCommand other = yes ? null : AfterThat.otherCall(r, label);
             if (other != null) { s.remember(heard, "call to " + label + " changed to " + other.target); s.commands.execute(r.get(0), other, java.util.Collections.singletonList(r.get(0)), null, true); return; }
+            s.notePerson(label); // "message him" right after means this person, also when the call was not wanted
             if (!yes) { s.remember(heard, "call to " + label + " cancelled"); s.say("Okay Boss, not calling.", s::endInteraction); return; }
-            s.notePerson(label); // "message him" right after means this person
             boolean direct = PhoneActions.canCall(s);
             s.remember(heard, (direct ? "calling " : "dialer opened for ") + label);
             AppOpener.open(s, PhoneActions.call(s, n));

@@ -33,6 +33,11 @@ public class CalendarDaysTest {
         return new NextEvent.Ev(title, d.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(), d.plusDays(days).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(), true);
     }
 
+    @Test public void theDayAfterTomorrowIsNotTomorrow() {
+        assertEquals("days", CalendarDays.parse("what's on my calendar day after tomorrow", TODAY).target);
+        assertEquals("tomorrow", CalendarDays.parse("what's on my calendar tomorrow", TODAY).target);
+    }
+
     @Test public void aDay() {
         for (String t : new String[]{"what's on my calendar tomorrow", "am i free tomorrow", "kal kya plan hai", "repu meetings unnaya", "tomorrow's schedule", "what do i have tomorrow", "రేపు నాకు మీటింగ్ ఉందా"}) assertEquals(t, "tomorrow", p(t));
         for (String t : new String[]{"what do i have today", "aaj ki meetings kya hain", "what's the plan for today"}) assertEquals(t, "today", p(t));

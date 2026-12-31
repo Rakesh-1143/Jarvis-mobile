@@ -9,6 +9,7 @@ final class NoteCommands {
     NoteCommands(WakeWordService s) { this.s = s; }
 
     void delete(String heard, String which) {
+        if (which.equals("last!")) { changeLast(heard); return; }
         List<String[]> all = Notes.all(s), hits = NoteWords.pick(all, which);
         if (hits.isEmpty()) {
             s.remember(heard, "no such note: " + which);
@@ -28,5 +29,12 @@ final class NoteCommands {
                 s.say(every ? "All notes deleted, Boss." : "Deleted, Boss.", s::endInteraction);
             } catch (Exception ex) { s.remember(heard, "note not deleted: " + ex); s.say("Boss, I couldn't delete it.", s::endInteraction); }
         }));
+    }
+
+    /** "change it to …" right after a note: the new words are saved next, so the note just made goes without a question. */
+    private void changeLast(String heard) {
+        List<String[]> all = Notes.all(s);
+        try { if (!all.isEmpty()) { Notes.remove(s, all.get(0)); s.remember(heard, "note taken off to change it"); } } catch (Exception ex) { ErrorLog.ignored("NoteCommands.changeLast", ex); }
+        s.endInteraction();
     }
 }

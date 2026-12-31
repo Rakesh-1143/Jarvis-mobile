@@ -29,11 +29,20 @@ final class PhoneActions {
         return "Boss, today is " + new SimpleDateFormat("EEEE, d MMMM yyyy", Locale.ENGLISH).format(new Date()) + ".";
     }
 
-    static String battery(Context c) {
+    static String battery(Context c) { return battery(c, ""); }
+
+    /** asked: the question; "is it charging" gets a yes or no first. */
+    static String battery(Context c, String asked) {
         BatteryManager bm = (BatteryManager) c.getSystemService(Context.BATTERY_SERVICE);
         if (bm == null) return "Boss, I can't read the battery.";
-        int pct = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY);
-        return "Boss, battery is at " + pct + " percent" + (bm.isCharging() ? " and charging." : ".");
+        return batteryWords(bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY), bm.isCharging(), asked);
+    }
+
+    static String batteryWords(int pct, boolean charging, String asked) {
+        String q = asked == null ? "" : asked.toLowerCase(java.util.Locale.ROOT).trim();
+        if (q.matches("(?:am|is|are)\\b.*\\b(?:charging|plugged in)\\b.*|(?:.*\\s)?(?:charging|charge)\\s+(?:pe\\s+|lo\\s+)?(?:ho\\s+raha|ho\\s+rahi|hai|avuthunda|avuthundha|avutunda|avthunda|undha|unda|ekkutunda|ekkuthunda)\\b.*"))
+            return (charging ? "Yes Boss, it's charging. " : "No Boss, it isn't charging. ") + "Battery is at " + pct + " percent.";
+        return "Boss, battery is at " + pct + " percent" + (charging ? " and charging." : ".");
     }
 
     /** up, down, max, mute, unmute on the media volume. */

@@ -328,6 +328,20 @@ public final class JarvisNotifications extends NotificationListenerService {
         return out;
     }
 
+    /** Presses the first button with these words in a notification of this app ("Exit navigation" in Maps' own); false when there is none or reading is off. */
+    static boolean press(String pkg, java.util.function.Predicate<CharSequence> words) {
+        JarvisNotifications s = instance;
+        if (s == null || pkg == null) return false;
+        try {
+            StatusBarNotification[] all = s.getActiveNotifications();
+            if (all != null) for (StatusBarNotification n : all) {
+                Notification.Action[] buttons = pkg.equals(n.getPackageName()) ? n.getNotification().actions : null;
+                if (buttons != null) for (Notification.Action a : buttons) if (a.actionIntent != null && words.test(a.title)) { a.actionIntent.send(); return true; }
+            }
+        } catch (Exception e) { ErrorLog.ignored("JarvisNotifications.press", e); }
+        return false;
+    }
+
     /** The one-to-one chat's name a notification can be replied to, or null (no Reply box, a group, a code, a summary). */
     private static String replyTitle(Notification no) {
         if (no == null || (no.flags & Notification.FLAG_GROUP_SUMMARY) != 0 || replyAction(no) == null) return null;

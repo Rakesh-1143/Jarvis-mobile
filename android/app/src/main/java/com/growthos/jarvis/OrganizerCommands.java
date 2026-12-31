@@ -47,6 +47,10 @@ final class OrganizerCommands {
         }
     }
 
+    /** The last reminder that was given to the Clock app as a timer, which only the owner can stop there, and when it rings. */
+    private String clockTimer;
+    private long clockTimerEnds;
+
     /** Carries out one of the {@link #handles} commands. */
     void run(final String heard, final VoiceCommand c, List<String> guesses, List<AppMatcher.App> apps, boolean fromBrain) {
         switch (c.type) {
@@ -56,6 +60,7 @@ final class OrganizerCommands {
                 if (at < 0) { s.remember(heard, "reminder time unclear: " + c.target); s.say("Boss, I didn't catch when to remind you.", s::endInteraction); return; }
                 if (Reminders.useClockTimer(at, now, AutomationStore.canExact(s))) { // soon, and a KALKI alarm may come late: the Clock app's timer is on time
                     final int secs = (int) Math.max(1, (at - now + 999) / 1000);
+                    clockTimer = what; clockTimerEnds = at;
                     s.remember(heard, "reminder as a timer in " + Reminders.length(secs) + ": " + what);
                     s.say("Okay Boss, I'll remind you " + Reminders.sayToday(c.target, c.when, at, now) + " " + Reminders.about(what) + ".",
                             () -> { AppOpener.open(s, PhoneActions.timer(secs).putExtra(android.provider.AlarmClock.EXTRA_MESSAGE, what)); s.endInteraction(); });
@@ -94,8 +99,12 @@ final class OrganizerCommands {
                 // "stop the reminder", "snooze the reminder", "delete that reminder": the one that just rang, else a named guess.
                 if (c.message.startsWith("rang:") || c.message.isEmpty() && Reminders.vague(c.target)) { thisOne(heard, c.message.startsWith("rang:") ? c.message.substring(5) : "delete"); return; }
                 org.json.JSONArray a = AutomationStore.all(s);
-                org.json.JSONObject hit = null;
-                for (int i = 0; i < a.length(); i++) { org.json.JSONObject o = a.optJSONObject(i); if (AutomationStore.isReminder(o) && Reminders.matches(o.optString("text"), c.target)) { hit = o; break; } }
+                org.json.JSONObject hit = Reminders.toDelete(a, c.target, c.message, System.currentTimeMillis());
+                if (hit == null && clockTimer != null && System.currentTimeMillis() < clockTimerEnds && Reminders.matches(clockTimer, c.target)) {
+                    s.remember(heard, "that reminder runs as a Clock timer");
+                    s.say("Boss, the first one is running as a timer in the Clock app. Please stop it there.", s::endInteraction);
+                    return;
+                }
                 if (hit == null) { s.remember(heard, "no reminder " + c.target); s.say("Boss, I didn't find a reminder about " + c.target + ".", s::endInteraction); return; }
                 AutomationStore.remove(s, hit.optString("id"));
                 s.remember(heard, "reminder deleted");

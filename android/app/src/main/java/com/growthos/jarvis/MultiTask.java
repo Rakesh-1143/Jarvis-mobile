@@ -69,6 +69,8 @@ final class MultiTask {
         return text.toLowerCase(Locale.ROOT).replaceAll("[.!?]+", " ").replaceAll("\\s+", " ").trim().replaceFirst("^(?:hey\\s+|ok\\s+|okay\\s+)?(?:jarvis|kalki)\\s*,?\\s+", "");
     }
 
+    private static final Pattern ONE_SAYING = Pattern.compile("^(?:(?:vaa?l+aki|at?h?aniki|aa?meki|vaa?diki|vaa?riki|aa?yanaki|aa?vidaki)|\\S+(?:\\s\\S+)?\\s+(?:ki|ku|tho|to))\\s+(?:(?:message|msg|whatsapp|reply|sms)\\s+)?(?:chey|cheyi|cheyyi|cheyyandi|pampu|pampandi|pampinchu|pettu|cheppu|cheppandi)\\s+.+\\s+ani$");
+
     private static List<String> split(String text) {
         List<String> none = new ArrayList<>();
         if (HindiScript.has(text)) return HindiScript.originals(text, parts(HindiScript.latin(text)));
@@ -83,7 +85,10 @@ final class MultiTask {
         t = Voice13.moveAlarm(t); // "move my 6 am alarm to 7": delete it, then set the new one // "copy this and paste it in whatsapp": copy, open WhatsApp, paste
         List<String> closing = VideoWords.closing(t); // "close the video"
         if (closing != null) return closing;
+        List<String> saying = TwoJobs.sayingThen(t); // "ravi ki message chey vastunna ani tarvata amma ki call chey": a call to all of these words
+        if (saying != null) return saying;
         VoiceCommand whole = VoiceCommand.parse(t);
+        if (ONE_SAYING.matcher(t).matches() && t.indexOf(" ani ") < 0) return none; // "ravi ki message chey nenu tarvata call chesta ani": all of it is the message
         if (whole.type == VoiceCommand.Type.SEND_MESSAGE) { List<String> two = messageThen(t); if (two != null) return two; }
         List<String> jobs = TwoJobs.of(t, whole); // "remind me at 5 to call ravi and at 6 to go to the gym"
         if (jobs != null) return jobs;

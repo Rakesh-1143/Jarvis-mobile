@@ -49,6 +49,12 @@ public class TwoJobsTest {
         jobs("టార్చ్ ఆన్ చెయ్యి వాల్యూమ్ పెంచు", "టార్చ్ ఆన్ చెయ్యి", "వాల్యూమ్ పెంచు");
     }
 
+    @Test public void laterInsideAMessage() {
+        jobs("ravi ki message chey nenu tarvata call chesta ani");
+        jobs("vaallaki message chey nenu tarvata call chesta ani");
+        jobs("ravi ki message chey vastunna ani tarvata amma ki call chey", "ravi ki message chey vastunna ani", "amma ki call chey");
+    }
+
     @Test public void stillOneJob() {
         for (String t : new String[]{"open youtube play believer", "play turn down for what", "ravi ko bolo torch band karo", "ravi ki torch off chey ani cheppu", "message ravi good morning turn on the torch", "note buy milk turn off the geyser", "what's the time in london",
                 "gaana chalao arijit singh ka", "alarm band karo subah 6 baje ka", "call amma and turn on the speaker", "amma ko call karo speaker on karo", "search how to turn on wifi"}) jobs(t);

@@ -440,7 +440,7 @@ final class CommandRunner {
                 s.say(r == null ? "Boss, I couldn't work that out." : r, s::endInteraction);
                 return;
             }
-            case MISSED_CALLS: { String r = Extras.speakMissed(s); s.remember(heard, "missed calls"); s.say(r, s::endInteraction); return; }
+            case MISSED_CALLS: { String r = Extras.speakMissed(s); s.notePerson(Extras.onlyMissed(s)); s.remember(heard, "missed calls"); s.say(r, s::endInteraction); return; }
             case CALL_BACK: {
                 if (!Extras.has(s, Manifest.permission.READ_CALL_LOG)) { s.remember(heard, "call history permission needed"); s.say("Boss, please allow call history under Basics to get started in Jarvis setup first.", s::endInteraction); return; }
                 String[] last = Extras.lastCaller(s);
@@ -671,7 +671,7 @@ final class CommandRunner {
                 String city = c.target.isEmpty() ? WakeWordService.prefs(s).getString(WakeWordService.KEY_CITY, "Hyderabad") : c.target;
                 s.remember(heard, "weather " + city);
                 s.updateNotification("Checking the weather…", false);
-                NetAnswer.ask(s, "jarvis-weather", () -> Weather.now(city, "tomorrow".equals(c.message)), w -> s.say(w == null ? NetAnswer.TOO_SLOW : w, s::endInteraction));
+                NetAnswer.ask(s, "jarvis-weather", () -> Weather.now(city, "tomorrow".equals(c.message), heard), w -> s.say(w == null ? NetAnswer.TOO_SLOW : w, s::endInteraction));
                 return;
             }
             case PHOTO: {
@@ -716,7 +716,7 @@ final class CommandRunner {
                 return;
             case WORLD_TIME: s.remember(heard, "time in " + c.target); s.say(WorldClock.say(c.target, java.time.Instant.now(), java.time.ZoneId.systemDefault()), s::endInteraction); return;
             case DATE: s.remember(heard, "date"); s.say(PhoneActions.date(), s::endInteraction); return;
-            case BATTERY: s.remember(heard, "battery"); s.say(PhoneActions.battery(s), s::endInteraction); return;
+            case BATTERY: s.remember(heard, "battery"); s.say(PhoneActions.battery(s, heard), s::endInteraction); return;
             case VOLUME: { String r = PhoneActions.volume(s, c.target); s.remember(heard, "volume " + c.target); s.say(r, s::endInteraction); return; }
             case TORCH: { String r = PhoneActions.torch(s, "on".equals(c.target)); s.remember(heard, r); s.say(r, s::endInteraction); return; }
             case ALARM: {

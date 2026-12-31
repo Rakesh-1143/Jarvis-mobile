@@ -31,7 +31,7 @@ final class CalendarDays {
 
     private static final int MOST = 6;
     private static final Pattern WEEK = Pattern.compile("\\b(?:(?<next>next|agle|agla|va(?:c+h+)+e|raaboye|rabo?ye)|(?<now>this|is|ee|ii|the))\\s+(?<unit>week\\s?end|week|ha(?:f|ph)te|ha(?:f|ph)ta|vaa?ram|vaaraniki|month|mah(?:i|ee)n[ea]|nela)(?:'s|\\s+(?:lo|mein|me|ke|ki|ka|ko|ku))?\\b"),
-            TODAY = Pattern.compile("\\b(?:today|tonight|aaj|ee\\s?roju|ivv?ala|ivv?aala)(?:'s|\\s+(?:ka|ki|ke|ko|ku|lo))?\\b"), TOMORROW = Pattern.compile("\\b(?:tomorrow|tmrw|kal|repu|repati)(?:'s|\\s+(?:ka|ki|ke|ko|ku|lo))?\\b"),
+            TODAY = Pattern.compile("\\b(?:today|tonight|aaj|ee\\s?roju|ivv?ala|ivv?aala)(?:'s|\\s+(?:ka|ki|ke|ko|ku|lo))?\\b"), TOMORROW = Pattern.compile("\\b(?<!day after )(?:tomorrow|tmrw|kal|repu|repati)(?:'s|\\s+(?:ka|ki|ke|ko|ku|lo))?\\b"),
             PART = Pattern.compile("\\b(?:in\\s+the\\s+)?(?:(?<am>morning|subah|savere|udayam|poddunna|poddunne)|(?<pm>afternoon|evening|night|dopahar|shaam|sham|raat|madh?yah?nam|saa?yantram|ratri|raatri))(?:\\s+(?:ko|ki|ku|mein|me|lo))?\\b"),
             HOUR = Pattern.compile("\\b(?:at|by|around|after|from)\\s+(\\d{1,2})(?:[: .](\\d{2}))?\\s*(am|pm|a\\.?m\\.?|p\\.?m\\.?|o ?clock|o'clock)?(?!\\S)|\\b(\\d{1,2})(?:[: .](\\d{2}))?\\s*(am|pm|baje|bajey|gantalaku|gantalaki|gantala ki|ki|ku)(?!\\S)");
 

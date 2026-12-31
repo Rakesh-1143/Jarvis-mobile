@@ -141,7 +141,7 @@ final class Follow12 {
                 return new VoiceCommand(VoiceCommand.Type.ALARM_CONTROL, "cancel:" + last.target);
             case REMINDER:
                 if (saysAlarm || last.message == null || last.message.isEmpty()) return null;
-                return new VoiceCommand(VoiceCommand.Type.REMINDER_DELETE, last.message);
+                return new VoiceCommand(VoiceCommand.Type.REMINDER_DELETE, last.message, ThenThat.NEWEST);
             default:
                 return saysAlarm || saysReminder ? null : VoiceCommand.inverse(last);
         }

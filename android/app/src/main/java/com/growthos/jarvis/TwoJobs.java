@@ -132,6 +132,23 @@ final class TwoJobs {
     private static final String ENDS = "(?:karo|kar\\s*do|kardo|karna|lagao|laga\\s*do|jalao|jala\\s*do|bujhao|badhao|badha\\s*do|ghatao|kholo|khol\\s*do|chalao|bajao|bhejo|bhej\\s*do|batao|bata\\s*do|sunao|dikhao|hai|chey|cheyyi|cheyi|cheyyandi|pettu|pettandi|penchu|tagginchu|thagginchu|aapu|aapeyi|aapeyyi|teruvu|cheppu|cheppandi|pampu|pampandi|undi|ayindi|enti)";
     private static final Pattern OVER = Pattern.compile("(?:^|\\s)" + ENDS + "$"), GOES_ON = Pattern.compile("^(?:ani|ane|ki|ko|ku|ka|ke|se|lo|mein|me|pe|par|aur|mariyu|and|kya|na|toh?|jab|varaku|tak|baad|tarvata|taruvata|please|now|abhi|ippudu)\\b"), HAS_END = Pattern.compile("(?:^|\\s)" + ENDS + "(?:\\s|$)");
 
+    private static final String TELL = "(?:chey|cheyi|cheyyi|cheyyandi|pampu|pampandi|pampinchu|pettu|cheppu|cheppandi)", MSG = "(?:message|msg|whatsapp|sms|reply)";
+    private static final Pattern SAYING_THEN = Pattern.compile("^(\\S+(?:\\s\\S+)?\\s+(?:ki|ku|tho|to)\\s+(?:(?:" + MSG + "\\s+)?" + TELL + "\\s+.+?\\s+ani|.+?\\s+ani\\s+(?:" + MSG + "\\s+)?" + TELL + "))\\s+((?:(?:and|aur|phir|mariyu|inka|then|tarvata|taruvata|tarvatha|taruvatha|aa)\\s+)*)(.+)$");
+
+    /** {the message with its "ani", the job after it}: "ravi ki message chey vastunna ani tarvata amma ki call chey"; null when the rest is no whole job. */
+    static List<String> sayingThen(String t) {
+        Matcher m = SAYING_THEN.matcher(t);
+        if (!m.matches() || VoiceCommand.parse(m.group(1)).type != VoiceCommand.Type.SEND_MESSAGE) return null;
+        String rest = m.group(3).trim();
+        List<String> more = MultiTask.parts(rest);
+        VoiceCommand job = more.isEmpty() ? VoiceCommand.parse(rest) : null;
+        if (job != null && (job.loose || !PLAIN.contains(job.type) && !THEN.contains(job.type) && job.type != VoiceCommand.Type.CALL || job.type == VoiceCommand.Type.SEND_MESSAGE && job.message.isEmpty())) return null;
+        List<String> out = new ArrayList<>();
+        out.add(m.group(1));
+        if (more.isEmpty()) out.add(rest); else out.addAll(more);
+        return out;
+    }
+
     private static final Pattern QUOTED = Pattern.compile(".*\\sani\\s+(?:(?:message|msg|whatsapp|reply)\\s+)?(?:pampu|pampandi|cheppu|cheppandi|chey|cheyyi|cheyi|pettu|ivvu)$|^(?:(?:message|msg|whatsapp)\\s+)?(?:pampu|pampandi|cheppu|chey|cheyyi|pettu)\\s+.+\\s(?:ki|ku)\\s+.+\\sani$");
 
     static List<String> unjoined(String t, VoiceCommand whole) {

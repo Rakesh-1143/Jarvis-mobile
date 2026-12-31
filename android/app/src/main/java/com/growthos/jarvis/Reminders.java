@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
@@ -260,6 +261,22 @@ final class Reminders {
         if (c == null) return null;
         int h = Integer.parseInt(m.group(1));
         return new String[]{"", "at:" + c, ap == null && h >= 1 && h <= 12 ? "12h" : ""};
+    }
+
+    /**
+     * The reminder with these words that is to be deleted, or null. which: "newest" for the one set last ("make it 10" after
+     * the third "take tablets"), "told:tomorrow at 9:00 AM" for the one read out with that time, else the first that fits.
+     */
+    static JSONObject toDelete(JSONArray all, String words, String which, long now) {
+        JSONObject hit = null;
+        String told = which != null && which.startsWith("told:") ? which.substring(5) : null;
+        for (int i = 0; all != null && i < all.length(); i++) {
+            JSONObject o = all.optJSONObject(i);
+            if (o == null || !AutomationStore.isReminder(o) || !matches(o.optString("text"), words)) continue;
+            if (told != null && told.equals(when(o.optLong(ClockTimes.INSTEAD, o.optLong("at")), o.optString("repeat"), now))) return o;
+            if (hit == null || ThenThat.NEWEST.equals(which) && o.optLong("createdAt") >= hit.optLong("createdAt")) hit = o;
+        }
+        return hit;
     }
 
     // ---------- "stop the reminder", "dismiss the reminder", "snooze the reminder": the one that just rang ----------

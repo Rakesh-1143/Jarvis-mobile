@@ -12,6 +12,8 @@ import java.util.Locale;
  */
 final class Conversation {
     private final WakeWordService s;
+    /** How the reminders were last read out, for "delete the second one" and then "the first one too". */
+    private String remindersTold = "";
 
     Conversation(WakeWordService s) { this.s = s; }
 
@@ -121,6 +123,21 @@ final class Conversation {
                 s.softWake = false;
                 s.session.touch(SystemClock.elapsedRealtime());
                 s.commands.execute(text, then, java.util.Collections.singletonList(text), null, true);
+                return;
+            }
+        }
+        // "remove the milk", "and another one at 6 30", "make it friday", "play it on spotify": one or two whole commands about the last one.
+        if (meant && !text.isEmpty() && SystemClock.elapsedRealtime() - s.lastActionAt <= (s.sessionListen ? AfterThat.QUIET_MS : AfterThat.SOON_MS)) {
+            if (s.lastAction != null && s.lastAction.type == VoiceCommand.Type.REMINDER_LIST) remindersTold = s.lastSpoken; // "delete the second one", then "and the first one"
+            List<VoiceCommand> then = ThenThat.next(s.lastAction, s.lastActionHeard, text, c, s.lastAction != null && s.lastAction.type == VoiceCommand.Type.REMINDER_DELETE ? remindersTold : s.lastSpoken);
+            if (then != null && !then.isEmpty()) {
+                s.remember(text, "changes the last " + s.lastAction.type + " " + s.lastAction.target);
+                s.pending.clear();
+                for (int i = 1; i < then.size(); i++) s.pending.add(then.get(i));
+                s.pendingHeard = text; s.pendingGuesses = guesses;
+                s.softWake = false;
+                s.session.touch(SystemClock.elapsedRealtime());
+                s.commands.execute(ThenThat.words(then.get(0), s.lastActionHeard, text), then.get(0), guesses, null, true);
                 return;
             }
         }

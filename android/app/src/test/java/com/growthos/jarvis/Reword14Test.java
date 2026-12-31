@@ -137,6 +137,30 @@ public class Reword14Test {
         assertEquals("TOGGLE|wifi|on", p("phir se wifi on karo"));
     }
 
+    @Test public void alarmsAndCallingBack() {
+        for (String t : new String[]{"what are my alarms", "what alarms are set", "kitne alarm lage hain", "enni alarms unnayi"}) assertEquals(t, "NEXT_ALARM||", p(t));
+        for (String t : new String[]{"delete both alarms", "sab alarm band karo", "rendu alarms teesey"}) assertEquals(t, "ALARM_CONTROL|all|", p(t));
+        assertEquals("CALL_BACK||", p("call back chey"));
+        assertEquals("CALL_BACK||", p("wapas call back karo"));
+        assertEquals("DATE||", p("the date"));
+        assertEquals("INFO|handy:every:1 hour|neellu taagamani", p("ganta ganta ki neellu taagamani gurtu chey"));
+        assertEquals("SEARCH|youtube|in the end", p("play in the end"));
+        assertEquals("SEARCH|youtube|it will rain by bruno mars", p("play it will rain by bruno mars"));
+    }
+
+    @Test public void isItCharging() {
+        assertEquals("No Boss, it isn't charging. Battery is at 64 percent.", PhoneActions.batteryWords(64, false, "is it charging"));
+        assertEquals("Yes Boss, it's charging. Battery is at 64 percent.", PhoneActions.batteryWords(64, true, "phone charge ho raha hai kya"));
+        assertEquals("Boss, battery is at 64 percent and charging.", PhoneActions.batteryWords(64, true, "what's my battery"));
+        assertEquals("Boss, battery is at 64 percent.", PhoneActions.batteryWords(64, false, null));
+    }
+
+    @Test public void noNicknameFromAPronoun() {
+        assertNull(WakeWordService.spokenAppName("open it again", new VoiceCommand(VoiceCommand.Type.OPEN_APP, "youtube")));
+        assertNull(WakeWordService.spokenAppName("open that", new VoiceCommand(VoiceCommand.Type.OPEN_APP, "youtube")));
+        assertEquals("insta", WakeWordService.spokenAppName("open insta", new VoiceCommand(VoiceCommand.Type.OPEN_APP, "instagram")));
+    }
+
     @Test public void theWordForMessage() {
         assertEquals("SEND_MESSAGE|ravi|నేను వస్తున్నా", p("రవికి నేను వస్తున్నా అని సందేశం పంపు"));
         assertEquals("SEND_MESSAGE|ravi|मैं आ रहा हूं", p("रवि को संदेश भेजो कि मैं आ रहा हूं"));

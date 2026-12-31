@@ -146,6 +146,14 @@ final class Extras {
     /** "9876543210" -> "9 8 7 6 5 4 3 2 1 0" so text-to-speech reads digits one by one. */
     static String spaced(String num) { return num.replaceAll("[^0-9+]", "").replaceAll("(.)(?=.)", "$1 "); }
 
+    /** The one person with a name among today's missed calls ("who called me", then "message them I'll call later"), else null. */
+    static String onlyMissed(Context c) {
+        List<String[]> l = missedCalls(c);
+        if (l == null || l.isEmpty()) return null;
+        for (String[] x : l) if (!x[0].equals(l.get(0)[0])) return null;
+        return l.get(0)[0].matches("[+\\d ]*") ? null : l.get(0)[0];
+    }
+
     static String speakMissed(Context c) {
         List<String[]> l = missedCalls(c);
         if (l == null) return "Boss, please allow call history under Basics to get started in Jarvis setup first.";

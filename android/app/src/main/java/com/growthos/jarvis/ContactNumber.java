@@ -80,6 +80,12 @@ final class ContactNumber {
     }
 
     /** The spoken answer, read from the phone's contacts. */
+    /** The contact whose number was read out, so "call him" and "message her" right after mean them; null when nobody was found. */
+    static String person(Context c, String name) {
+        AppMatcher.App p = Contacts.allowed(c) ? AppMatcher.matchName(name, Contacts.withNumbers(c)) : null;
+        return p == null || p.label == null || p.label.trim().isEmpty() ? null : p.label.trim();
+    }
+
     static String answer(Context c, String name) {
         if (!Contacts.allowed(c)) return "Boss, please allow contacts under Basics to get started in Jarvis setup so I can read numbers.";
         AppMatcher.App p = AppMatcher.matchName(name, Contacts.withNumbers(c));

@@ -33,7 +33,7 @@ final class AfterThat {
     private static final Pattern NEXT_DAY = Pattern.compile("^(?:(?:and|aur|what about|how about|mari)\\s+)+(?:for\\s+)?(?:tomorrow|kal|repu)(?:\\s+ka)?$|^(?:tomorrow|repu)$");
     private static final Pattern SUM = Pattern.compile("^(?:and\\s+|then\\s+)?(?:(plus|minus|times|into|multiplied by|divided by)|(add|subtract|multiply|divide)(?:\\s+(?:it|that|this))?(?:\\s+by)?)\\s+(\\d+(?:\\.\\d+)?)$");
     private static final Pattern RESULT = Pattern.compile("(-?\\d[\\d,]*(?:\\.\\d+)?)\\.?$");
-    private static final Pattern ITEM = Pattern.compile("^(?:also|aur|and)\\s+([a-z]+(?:\\s[a-z]+)?)$|^([a-z]+(?:\\s[a-z]+)?)\\s+(?:too|also|bhi|kuda)$");
+    private static final Pattern ITEM = Pattern.compile("^(?:also|aur|and|inka)\\s+([a-z]+(?:\\s[a-z]+)??)(?:\\s+(?:too|also|bhi|kuda))?$|^([a-z]+(?:\\s[a-z]+)?)\\s+(?:too|also|bhi|kuda)$");
 
     /** "priya ko bhi call karo" after a message to Ravi: a call to Priya, never the message sent to Priya. */
     private static final Pattern CALL_TOO = Pattern.compile("^(.+?)\\s+(?:ko\\s+bhi|ki\\s+kuda|ku\\s+kuda)\\s+(?:call|phone)\\s+(?:" + DO + "|lagao|laga do)$");
@@ -73,11 +73,13 @@ final class AfterThat {
                 // "search believer on youtube", then "play it": the first of the results on the screen, not the song that was paused.
                 if ("youtube".equals(last.target) && !VoiceCommand.wantsPlay(heard) && PLAY.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.PLAY_ITEM, "1", "video");
                 return alone && VoiceCommand.wantsPlay(heard) && STOP.matcher(t).matches() ? new VoiceCommand(VoiceCommand.Type.MEDIA, "pause") : null;
-            case WORLD_TIME: return alone && (m = PLACE.matcher(t)).matches() && !TALK.matcher(m.group(1)).matches() ? only(VoiceCommand.Type.WORLD_TIME, "what time is it in " + m.group(1)) : null;
+            case WORLD_TIME: return alone && (m = PLACE.matcher(t)).matches() && !TALK.matcher(m.group(1)).matches() && WeatherAsk.place(m.group(1)) != null ? only(VoiceCommand.Type.WORLD_TIME, "what time is it in " + m.group(1)) : null;
             case WEATHER:
                 if (!alone) return null;
+                java.util.List<VoiceCommand> sky = ThenThat.sky(last, heard, t, java.time.LocalDate.now()); // keeps the day, the place and the question about rain
+                if (sky != null) return sky.get(0);
                 if (NEXT_DAY.matcher(t).matches()) return only(VoiceCommand.Type.WEATHER, "weather tomorrow" + (last.target.isEmpty() ? "" : " in " + last.target));
-                return (m = PLACE.matcher(t)).matches() && !TALK.matcher(m.group(1)).matches() ? only(VoiceCommand.Type.WEATHER, "weather in " + m.group(1)) : null;
+                return (m = PLACE.matcher(t)).matches() && !TALK.matcher(m.group(1)).matches() && WeatherAsk.place(m.group(1)) != null ? only(VoiceCommand.Type.WEATHER, "weather in " + m.group(1)) : null;
             case CALCULATE: return (m = SUM.matcher(t)).matches() ? sum(spoken, m) : null;
             case LIST_ADD:
                 if (!alone || !(m = ITEM.matcher(t)).matches()) return null;

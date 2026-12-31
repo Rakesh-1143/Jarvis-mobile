@@ -28,6 +28,12 @@ final class CityNames {
         }
     }
 
+    /** A city of this list, in either spelling. */
+    static boolean known(String city) {
+        String c = city == null ? "" : city.trim().toLowerCase(Locale.ROOT);
+        return NAMES.containsKey(c) || NAMES.containsValue(c);
+    }
+
     /** "haidarabad", "vizag": "hyderabad", "visakhapatnam"; any other name as it is. */
     static String english(String city) {
         String known = city == null ? null : NAMES.get(city.trim().toLowerCase(Locale.ROOT));

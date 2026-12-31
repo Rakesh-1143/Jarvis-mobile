@@ -234,8 +234,9 @@ final class Moto14 {
         if (what.equals("joke")) { s.remember(heard, "a joke"); s.say(Jokes.next(), done); return; }
         if (what.equals("cheaper")) { s.remember(heard, "which is cheaper"); s.say(BetterBuy.answer(payload), done); return; }
         if (what.equals("gst")) { s.remember(heard, "gst sum"); s.say(Gst.answer(payload), done); return; }
+        if (what.equals("stopway")) { StopWay.run(s, heard); return; }
         if (what.equals("numsend")) { ContactNumber.send(s, heard, payload, done); return; }
-        if (what.equals("num")) { s.remember(heard, "contact number"); s.say(ContactNumber.answer(s, payload), done); return; }
+        if (what.equals("num")) { s.remember(heard, "contact number"); String who = ContactNumber.person(s, payload); if (who != null) s.notePerson(who); s.say(ContactNumber.answer(s, payload), done); return; }
         if (what.equals("busy")) { BusyReply.run(s, heard, payload, done); return; }
         if (what.equals("lang")) { s.remember(heard, "answer language " + payload); s.say(AnswerLanguage.set(s, payload), done); return; }
         if (what.equals("torch")) { s.remember(heard, "torch " + payload); s.say(PhoneActions.torchLevel(s, payload.equals("high")), done); return; }

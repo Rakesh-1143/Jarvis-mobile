@@ -104,7 +104,8 @@ final class EverydayJobs {
                 }
                 boolean route = c.target.startsWith("dir:");
                 String place = route ? c.target.substring(4) : c.target;
-                android.net.Uri u = route ? android.net.Uri.parse("https://www.google.com/maps/dir/?api=1&destination=" + android.net.Uri.encode(place.replaceFirst("\\s+from\\s+.+$", ""))
+                String[] to = TravelMode.split(place.replaceFirst("\\s+from\\s+.+$", "")); // "how far is charminar by bus": the way to go isn't part of the place
+                android.net.Uri u = route ? android.net.Uri.parse("https://www.google.com/maps/dir/?api=1" + TravelMode.param(to[1]) + "&destination=" + android.net.Uri.encode(to[0])
                         + (place.matches(".+\\sfrom\\s+.+") ? "&origin=" + android.net.Uri.encode(place.replaceFirst("^.+?\\s+from\\s+", "")) : ""))
                         : android.net.Uri.parse("geo:0,0?q=" + android.net.Uri.encode(place));
                 s.remember(heard, (route ? "route to " : "nearby ") + place);

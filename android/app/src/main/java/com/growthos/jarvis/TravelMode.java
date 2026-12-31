@@ -31,6 +31,18 @@ final class TravelMode {
         return new String[]{m.group(1), mode};
     }
 
+    /** "&travelmode=walking" for the route page of Google Maps, from {@link #split}'s mode; "" when none was said. */
+    static String param(String mode) {
+        switch (mode) {
+            case "transit": return "&travelmode=transit";
+            case "w": return "&travelmode=walking";
+            case "b": return "&travelmode=bicycling";
+            case "l": return "&travelmode=two-wheeler";
+            case "d": return "&travelmode=driving";
+            default: return "";
+        }
+    }
+
     /** "office avoiding tolls", "home without highways": what the route should keep away from. */
     // Longest first, so "toll roads" goes whole (not "toll", leaving "roads" in the place).
     private static final String KEEP_OFF = "(?:toll roads?|toll plazas?|tolls?|highways?|ferries|ferry)";

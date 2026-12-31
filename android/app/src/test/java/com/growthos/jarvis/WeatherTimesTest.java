@@ -9,10 +9,11 @@ public class WeatherTimesTest {
     private static String said(String t) { VoiceCommand c = VoiceCommand.parse(t); return c.type + "|" + c.target + "|" + c.message; }
 
     @Test public void partOfTheDayIsNotAPlace() {
-        assertEquals("WEATHER||", said("weather in the evening"));
-        assertEquals("WEATHER||", said("will it rain in the morning"));
-        assertEquals("WEATHER||", said("is it going to rain in the evening"));
-        assertEquals("WEATHER|delhi|", said("will it rain in delhi in the evening"));
+        String today = "INFO|moto14:sky|at:" + java.time.LocalDate.now() + " ";
+        assertEquals(today + "17-20|0|", said("weather in the evening"));
+        assertEquals(today + "7-11|1|", said("will it rain in the morning"));
+        assertEquals(today + "17-20|1|", said("is it going to rain in the evening"));
+        assertEquals(today + "17-20|1|delhi", said("will it rain in delhi in the evening"));
         assertEquals("WEATHER|hyderabad|", said("weather in hyderabad"));
         assertEquals("WEATHER|hyderabad|tomorrow", said("weather in hyderabad tomorrow"));
     }

@@ -49,10 +49,10 @@ public class FollowUpsTest {
 
     @Test public void movesAReminder() {
         VoiceCommand at6 = new VoiceCommand(VoiceCommand.Type.REMINDER, "18:00", "call amma");
-        assertEquals("REMINDER_DELETE call amma, REMINDER 19:00 call amma", plan(FollowUps.adjust(at6, "make it 7")));
+        assertEquals("REMINDER_DELETE call amma newest, REMINDER 19:00 call amma", plan(FollowUps.adjust(at6, "make it 7")));
         VoiceCommand in10 = new VoiceCommand(VoiceCommand.Type.REMINDER, "+600", "drink water");
-        assertEquals("REMINDER_DELETE drink water, REMINDER +1200 drink water", plan(FollowUps.adjust(in10, "make it 20 minutes")));
-        assertEquals("REMINDER_DELETE drink water, REMINDER 19:30 drink water", plan(FollowUps.adjust(in10, "change it to 7:30 pm")));
+        assertEquals("REMINDER_DELETE drink water newest, REMINDER +1200 drink water", plan(FollowUps.adjust(in10, "make it 20 minutes")));
+        assertEquals("REMINDER_DELETE drink water newest, REMINDER 19:30 drink water", plan(FollowUps.adjust(in10, "change it to 7:30 pm")));
         assertNull("a bare hour after 'in 10 minutes' is unclear", FollowUps.adjust(in10, "make it 7"));
     }
 

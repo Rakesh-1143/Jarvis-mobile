@@ -29,6 +29,9 @@ final class Reword14 {
 
     /** Nothing understood these. */
     private static final WordRules SAID = new WordRules(new String[][]{
+            {"^the\\s+(date|day|time)$", "what is the $1"},
+            {"^play\\s+((?:in|on)\\s+(?:my|the|your)\\s+(?!app|phone|background|browser|tv|speaker|car|room|hall|bluetooth).+|(?:back\\s+to|stop\\s+and|stay\\s+with)\\s+\\S+|(?!the\\s|some|a\\s|any)[a-z' ]+\\s+by\\s+(?!itself|one|the\\s+way|voice)[a-z. ]+)$", "play $1 on youtube"},
+            {"^(?:ganta\\s+ganta\\s*ki|gantaki\\s+(?:okasari|oka\\s+sari)|ganta\\s+ki\\s+(?:okasari|oka\\s+sari))\\s+(.+?)\\s+(?:gurtu|gurthu|gurthuku|remind)\\s+" + DO + "$", "prathi ganta $1 gurtu chey"},
             // sums, meanings, the time somewhere
             {"^(\\d.*\\d(?:\\s*(?:percent|%).*)?)\\s+(?:ka\\s+|ki\\s+|ni\\s+|ko\\s+)?(?:hisaab\\s+(?:lagao|batao|" + KARO + ")|calculate\\s+" + DO + "|lekkinchu|lekkinchandi|lekka\\s+(?:pettu|cheppu|" + CHEY + ")|total\\s+" + DO + "|jodo|kudu|koodu)$", "$1 kitna hota hai"},
             {"^([a-z]{3,})\\s+(?:ki\\s+|ku\\s+|ka\\s+|ke\\s+|yokka\\s+|ane\\s+padaniki\\s+)?(?:arth?h?am|ardh?am|artham|matlab|meaning)\\s+" + TO_SAY + "$", "what is the meaning of $1"},
@@ -75,6 +78,10 @@ final class Reword14 {
 
     /** Understood, but as something else: "save battery" and "what's using my battery" read out the battery level. */
     private static final WordRules SURE = new WordRules(new String[][]{
+            // a call to somebody named "chey"; something the owner had said about "alarms"
+            {"^(?:(?:malli|wapas|phir\\s+se|tirigi)\\s+)?call\\s*back\\s+" + DO + "$", "call back"},
+            {"^(?:what|which)(?:'s|\\s+are|\\s+is|\\s+all)?\\s+(?:(?:are\\s+)?(?:all\\s+)?(?:my|the)\\s+)?alarms?(?:\\s+(?:are\\s+)?(?:set|on|active))?$|^(?:kitne|kaunse|kaun\\s+se)\\s+alarms?\\s+(?:lage|set|on)\\s+(?:hai|hain)$|^(?:enni|e|ye)\\s+alarms?\\s+(?:unnayi|unnai|pettanu|set\\s+chesanu)$", "show my alarms"},
+            {"^(?:delete|cancel|remove|turn\\s+off|switch\\s+off)\\s+(?:both|both\\s+the|both\\s+my|all\\s+the|all\\s+my|all\\s+of\\s+my)\\s+alarms$|^(?:dono|donon|sab|sabhi|saare|sare|rendu|anni)\\s+alarms?\\s+(?:(?:delete|cancel|band|off|remove)\\s+" + DO + "|hata\\s*do|hatao|t[ei]+se+y+[ei]*)$", "delete all alarms"},
             // "ravi ki ok ani reply ivvu" would have typed "ravi ki ok"
             {"^" + NAME + "\\s?(?:ki|ku|ko)\\s+(.+?)\\s+(?:ani|ane|ka|bolke|bol\\s?ke|bol\\s?kar|keh\\s?ke|keh\\s?kar)\\s+(?:reply|riply|riplai)\\s+(?:ivvu|ivvandi|iyyi|pettu|pampu|do|dedo|de do|" + DO + ")$", "message $1 saying $2"},
             {"^(.+?)\\s+(?:ani|ane|ka|bolke|bol\\s?ke|bol\\s?kar|keh\\s?ke|keh\\s?kar)\\s+(?:reply|riply|riplai)\\s+(?:ivvu|ivvandi|iyyi|pettu|pampu|do|dedo|de do|" + DO + ")$", "reply $1"},
