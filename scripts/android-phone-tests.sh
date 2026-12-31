@@ -47,11 +47,18 @@ run_with_pictures() { # class: a test that also takes pictures of the screen, ke
   adb shell run-as $PKG rm -rf files/look
 }
 
-# Android stops connecting an app's notification listener when the app is stopped twice before it was connected again. Starting
-# each test class stops the app, so that happened now and then; on a real phone it can happen too. Here it happens on purpose:
-# the app is stopped as soon as Android starts it for the listener again (about 10 seconds after the first stop).
+# Android gives up on an app's notification listener when the app is stopped twice before the listener was connected again. The start
+# and the end of a test class stop the app, so that happened now and then; a real phone can get there too. Here it happens on purpose:
+# this run of the class only ends the app while Android connects the listener again, 10 seconds after the start stopped it.
 lose_notifications() {
-  adb shell "am force-stop $PKG; i=0; while [ \$i -lt 400 ] && ! pidof $PKG >/dev/null; do sleep 0.05; i=\$((i+1)); done; am force-stop $PKG; echo \"notification listener dropped after \$i looks\""
+  sleep 12 # connected again after the last test class
+  adb shell am instrument -w -e drop yes -e class "$PKG.OnlineAnswersOnPhoneTest" "$PKG.test/androidx.test.runner.AndroidJUnitRunner" > "$OUT/lose_notifications.txt" 2>&1 || true
+}
+
+fake_web_answers() { # OnlineAnswersOnPhoneTest, or one test of it (OnlineAnswersOnPhoneTest#i_controlOff)
+  lose_notifications
+  run_tests "$1"
+  grep -oE "jarvis-e2e=(PASS|FAIL|SKIP) .*" "$OUT/$1.txt" | sed 's/jarvis-e2e=/  /' | tee -a "$OUT/summary.txt" || true
 }
 
 online_answers() { # waits for slow and silent web services on purpose, about 12 minutes
@@ -59,9 +66,7 @@ online_answers() { # waits for slow and silent web services on purpose, about 12
   run_tests RealLookUpsOnPhoneTest
   grep -oE "jarvis-e2e=(PASS|FAIL|SKIP|NOTE) .*" "$OUT/RealLookUpsOnPhoneTest.txt" | sed 's/jarvis-e2e=/  /' | tee -a "$OUT/summary.txt" || true
   echo "== Weather, news, prices, AI answers and Jarvis control when the internet, the AI key or the control is missing (fake web, made-up keys) =="
-  lose_notifications
-  run_tests OnlineAnswersOnPhoneTest
-  grep -oE "jarvis-e2e=(PASS|FAIL|SKIP) .*" "$OUT/OnlineAnswersOnPhoneTest.txt" | sed 's/jarvis-e2e=/  /' | tee -a "$OUT/summary.txt" || true
+  fake_web_answers OnlineAnswersOnPhoneTest
   adb shell input keyevent KEYCODE_HOME
 }
 
@@ -78,7 +83,7 @@ alarms() { # waits for alarms to ring, about 5 minutes
 
 if [ -n "${ONLY:-}" ]; then # started by hand for a few classes
   for c in $ONLY; do
-    case "$c" in AlarmsOnPhoneTest) alarms ;; ScreensLookOnPhoneTest|LiveCaptionOnPhoneTest|LiveTypingOnPhoneTest|EyesOnPhoneTest|InterpreterOnPhoneTest) run_with_pictures "$c" ;; *) run_tests "$c" ;; esac
+    case "$c" in AlarmsOnPhoneTest) alarms ;; OnlineAnswersOnPhoneTest*) adb shell cmd notification allow_listener $PKG/$PKG.JarvisNotifications; fake_web_answers "$c" ;; ScreensLookOnPhoneTest|LiveCaptionOnPhoneTest|LiveTypingOnPhoneTest|EyesOnPhoneTest|InterpreterOnPhoneTest) run_with_pictures "$c" ;; *) run_tests "$c" ;; esac
   done
   exit $FAIL
 fi

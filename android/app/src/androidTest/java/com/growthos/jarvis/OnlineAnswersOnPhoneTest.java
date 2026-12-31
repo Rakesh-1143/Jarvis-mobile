@@ -78,7 +78,19 @@ public class OnlineAnswersOnPhoneTest {
         while (WhatsAppSender.running() != on && SystemClock.elapsedRealtime() < end) SystemClock.sleep(250);
     }
 
+    /**
+     * Only for lose_notifications in the test script: ends the app while Android connects the notification listener to it again, so that
+     * Android gives up on the listener. The main thread is kept busy, so the listener can't be connected before the end.
+     */
+    private static void dropNotifications() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+            SystemClock.sleep(14_000); // Android tries again 10 seconds after the start of this class stopped the app
+            android.os.Process.killProcess(android.os.Process.myPid());
+        });
+    }
+
     @BeforeClass public static void startJarvis() {
+        if (InstrumentationRegistry.getArguments().containsKey("drop")) dropNotifications();
         FakeWeb.install();
         control(false);
         WakeWordService.prefs(ctx).edit().putBoolean(WakeWordService.KEY_ENABLED, true)
@@ -378,7 +390,7 @@ public class OnlineAnswersOnPhoneTest {
             hear("notifications dropped", "read my last whatsapp message", 12, "reconnecting to your notifications");
             long end = SystemClock.elapsedRealtime() + 20000;
             while (!JarvisNotifications.connected() && SystemClock.elapsedRealtime() < end) SystemClock.sleep(250);
-        }
+        } else if (access) report("SKIP notifications dropped: Android kept them connected");
         hear("control off", "read my last whatsapp message", 12, access ? "no new notifications" : "notification reading");
         done();
     }
