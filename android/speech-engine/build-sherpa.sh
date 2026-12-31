@@ -25,14 +25,17 @@ ARGS=(-G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON -DSHERPA_ONNX_E
       -DSHERPA_ONNX_ENABLE_WEBSOCKET=OFF -DSHERPA_ONNX_ENABLE_PORTAUDIO=OFF -DSHERPA_ONNX_ENABLE_PYTHON=OFF
       -DSHERPA_ONNX_ENABLE_TESTS=OFF -DSHERPA_ONNX_ENABLE_CHECK=OFF -DBUILD_ESPEAK_NG_EXE=OFF -DBUILD_ESPEAK_NG_TESTS=OFF
       -DBUILD_PIPER_PHONMIZE_EXE=OFF -DBUILD_PIPER_PHONMIZE_TESTS=OFF -DSHERPA_ONNX_LINK_LIBSTDCPP_STATICALLY=OFF
-      "-DCMAKE_C_FLAGS=-ffunction-sections -fdata-sections" "-DCMAKE_CXX_FLAGS=-ffunction-sections -fdata-sections"
-      "-DCMAKE_SHARED_LINKER_FLAGS=-Wl,--gc-sections")
+      "-DCMAKE_C_FLAGS=-ffunction-sections -fdata-sections" "-DCMAKE_CXX_FLAGS=-ffunction-sections -fdata-sections")
+# Only Jarvis's Java entry points are visible from outside, so the linker can drop everything they don't reach.
+echo '{ global: Java_*; JNI_OnLoad*; local: *; };' > "$WORK/java-only.map"
+LINK="-Wl,--gc-sections -Wl,--version-script=$WORK/java-only.map"
 STRIP=strip
 if [ "$ABI" != host ]; then
+  LINK+=" -Wl,--pack-dyn-relocs=android -Wl,-O2" # see build-onnxruntime.sh
   ARGS+=(-DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" -DANDROID_ABI="$ABI" -DANDROID_PLATFORM=android-26)
   STRIP=$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip
 fi
-cmake -S sherpa-onnx -B "build-$ABI" "${ARGS[@]}"
+cmake -S sherpa-onnx -B "build-$ABI" "${ARGS[@]}" "-DCMAKE_SHARED_LINKER_FLAGS=$LINK"
 cmake --build "build-$ABI" --target sherpa-onnx-jni
 cp "$(find "build-$ABI" -name libsherpa-onnx-jni.so | head -1)" "$OUT/"
 "$STRIP" --strip-unneeded "$OUT/libsherpa-onnx-jni.so"
