@@ -99,13 +99,14 @@ public class SpeedOnPhoneTest {
         long end = SystemClock.elapsedRealtime() + 2500;
         shell("settings put global " + PretendRecognizer.KEY + " " + end + "|" + words.replace(' ', '_')); // no quotes here: a space would end the value
         assertTrue(WakeWordService.start(ctx, WakeWordService.ACTION_LISTEN_NOW));
-        if (!until(done, 25_000)) throw new AssertionError(name + ": no answer; did: " + s.lastResult + "; mode " + s.mode + "; steps left " + s.pending.size() + "; log: "
+        if (!until(done, 25_000)) throw new AssertionError(name + ": no answer; said: " + lastSaid + "; did: " + s.lastResult + "; mode " + s.mode + "; steps left " + s.pending.size() + "; log: "
                 + WakeWordService.prefs(ctx).getString(WakeWordService.KEY_COMMAND_LOG, "").replace('\n', '/'));
         return end;
     }
 
     private static void answered(String name, String words) {
         long end = say(name, words, () -> firstSaidAt != 0);
+        assertTrue(name + ": nothing was heard, but Jarvis said: " + lastSaid, heardAt != 0);
         report(name + "_ms", firstSaidAt - end);
         report(name + "_think_ms", firstSaidAt - heardAt);
     }

@@ -15,6 +15,13 @@ public class RingingTest {
         all("RING", "silence the call", "mute the phone", "phone silent karo", "stop the call");
     }
 
+    /** Seen with the Clock app of Android 11: "Stop" pressed the "Stopwatch" tab, and the timer ran on. */
+    @Test public void onlyTheTimersOwnButton() {
+        for (String yes : new String[]{"Pause", "Stop", "stop timer", "Delete", "Reset", "Pause, 4 minutes left"}) org.junit.Assert.assertTrue(yes, Ringing.timerButton(yes));
+        for (String no : new String[]{"Stopwatch", "Paused", "Add timer", "Start", "Timer", ""}) org.junit.Assert.assertFalse(no, Ringing.timerButton(no));
+        org.junit.Assert.assertFalse(Ringing.timerButton(null));
+    }
+
     @Test public void upOrALittleLater() {
         all("UP", "i'm awake", "I'm up", "okay i'm up", "lechanu", "lechipoya", "uth gaya", "main uth gaya hoon");
         all("SNOOZE 5", "5 more minutes", "five more minutes", "give me 5 more minutes", "5 minutes more", "let me sleep 5 more minutes", "snooze for 5 minutes", "aur 5 minute", "5 minute aur sone do", "inko 5 nimishalu", "inka aidu nimishalu padukunta", "wake me up again in 5 minutes");

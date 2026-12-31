@@ -2,6 +2,8 @@
 <!-- Test app only (never part of Jarvis): a small screen with icon-only buttons that ScreenBasicsOnPhoneTest drives,
      and a chat-like notification with a Reply box for HelpAndFollowUpsOnPhoneTest. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- The pretend recognizer below: from Android 12 on, Android lets no recognizer answer that may not use the microphone itself. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <application>
         <activity
             android:name="com.growthos.jarvis.ScreenBasicsActivity"

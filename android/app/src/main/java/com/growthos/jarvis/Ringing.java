@@ -152,14 +152,34 @@ final class Ringing {
         int turn = s.turn;
         Runnable press = () -> {
             if (turn != s.turn || s.mode != WakeWordService.Mode.RESPONDING) return;
-            String hit = WhatsAppSender.running() && app != null && app.getPackageName().equals(WhatsAppSender.foregroundApp()) ? InApp.tapFirst(TIMER_KEYS) : null;
-            if (hit != null) TimerLeft.remember(s, heard, "alarm timer"); else s.remember(heard, "timer: showing the Clock app's timers");
-            s.say(hit != null ? "Timer stopped, Boss." : "Boss, I can't stop a running timer by myself. I've opened the Clock app's timers, please stop it there.", s::endInteraction);
+            String key = WhatsAppSender.running() && app != null && app.getPackageName().equals(WhatsAppSender.foregroundApp()) ? timerKey() : null;
+            if (key == null || WhatsAppSender.tap(key) == null) { timerLeftOn(s, heard); return; }
+            WaitUntil.then(s.main, 2000, () -> !key.equals(timerKey()), () -> { // said only when the button did its work: it is "Start" now, or gone
+                if (turn != s.turn || s.mode != WakeWordService.Mode.RESPONDING) return;
+                if (key.equals(timerKey())) { timerLeftOn(s, heard); return; }
+                TimerLeft.remember(s, heard, "alarm timer");
+                s.say("Timer stopped, Boss.", s::endInteraction);
+            });
         };
-        if (WhatsAppSender.running() && app != null) WaitUntil.then(s.main, 3000, () -> app.getPackageName().equals(WhatsAppSender.foregroundApp()) && InApp.shown(TIMER_KEYS), press); else press.run();
+        if (WhatsAppSender.running() && app != null) WaitUntil.then(s.main, 3000, () -> app.getPackageName().equals(WhatsAppSender.foregroundApp()) && timerKey() != null, press); else press.run();
     }
 
-    private static final String[] TIMER_KEYS = {"Pause", "Stop", "Delete", "Reset"};
+    private static void timerLeftOn(WakeWordService s, String heard) {
+        s.remember(heard, "timer: showing the Clock app's timers");
+        s.say("Boss, I can't stop a running timer by myself. I've opened the Clock app's timers, please stop it there.", s::endInteraction);
+    }
+
+    /** The words on the timer's own button on the Clock app's screen now, or null. */
+    private static String timerKey() {
+        for (String k : new String[]{"Pause", "Stop", "Delete", "Reset"}) {
+            String label = WhatsAppSender.peek(k);
+            if (timerButton(label)) return label;
+        }
+        return null;
+    }
+
+    /** "Pause", "Stop timer"; never the "Stopwatch" tab, which "Stop" used to press while the timer ran on. Plain Java (unit-tested). */
+    static boolean timerButton(String label) { return label != null && Pattern.matches("(?is)\\s*(?:pause|stop|delete|reset)\\b.*", label); }
 
     private static void untilQuiet(WakeWordService s, int ms, Runnable quiet, Runnable still) {
         if (!alarm(s)) { quiet.run(); return; }
