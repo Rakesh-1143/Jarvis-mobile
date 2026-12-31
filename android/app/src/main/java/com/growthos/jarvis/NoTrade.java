@@ -1,7 +1,5 @@
 package com.growthos.jarvis;
 
-import java.util.regex.Pattern;
-
 /**
  * "buy 10 reliance shares", "sell my tata shares", "invest 1000 in bitcoin", "place a bet on india": refused in one line.
  * A trade or a bet can't be undone and its price moves while it is placed, so that step stays with the owner; Jarvis

@@ -161,7 +161,8 @@ final class SelfTest {
         Intent search = Searches.intent(a, yt.packageName, "latest movies");
         try { a.startActivity(search.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
         catch (Exception e) { check("live: YouTube search opened", false, String.valueOf(e)); finish(done); return; }
-        h.postDelayed(() -> {
+        // A slow phone needs longer than the 6 seconds it used to get: "no videos" was said of a page that was still loading.
+        h.postDelayed(() -> WaitUntil.then(h, 12_000, () -> WhatsAppSender.countVideos() > 0, () -> {
             String fg = WhatsAppSender.foregroundApp();
             check("live: YouTube on screen after search", WhatsAppSender.YOUTUBE.equals(fg), "screen: " + WhatsAppSender.describeScreen());
             int first = WhatsAppSender.countVideos();
@@ -183,7 +184,7 @@ final class SelfTest {
                     });
                 });
             });
-        }, 6000);
+        }), 3000);
     }
 
     private void finish(Runnable done) {

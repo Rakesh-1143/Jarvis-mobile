@@ -1,7 +1,5 @@
 package com.growthos.jarvis;
 
-import java.util.regex.Pattern;
-
 /** Shape check for a pasted AI key (never contacts any AI service). Plain Java, unit-tested. */
 final class AiKeys {
     /** Said when a free Gemini key is right but its project isn't verified yet. https://aistudio.google.com/docs/verification */

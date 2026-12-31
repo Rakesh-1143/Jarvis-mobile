@@ -1,7 +1,6 @@
 package com.growthos.jarvis;
 
 import java.util.Locale;
-import java.util.regex.Pattern;
 
 /**
  * A bare "set an alarm", "set a timer", "remind me" or "wake me up" with no time: Jarvis asks for the missing part
@@ -23,7 +22,7 @@ final class AskMissing {
      * "cancel the alarm", "delete my alarm", "alarm cancel karo", "alarm hatao", "alarm teeseyi": which alarm is not said,
      * and cancelling needs its time. Jarvis asks "Which alarm?" and never guesses (and never cancels them all).
      */
-    private static final Pattern CANCEL_ALARM = Pattern.compile("^(?:(?:please|jarvis|hey jarvis) )*(?:(?:can you |could you )?(?:cancel|delete|remove|clear)(?: (?:the|my|that|an?|tomorrow's|tomorrows|today's|todays))? alarm"
+    private static final Pattern CANCEL_ALARM = Pattern.compile("^(?:(?:please|jarvis|hey jarvis) )*(?:(?:can you |could you )?(?:cancel|delete|remove|clear|skip)(?: (?:the|my|that|an?))?(?: (?:tomorrow's|tomorrows|today's|todays|next|morning|tomorrow morning's|upcoming))? alarm(?: (?:for )?tomorrow)?"
             + "|(?:mera |my |the |kal ka |kal wala |kal vala |subah ka |subah wala |subah vala |shaam ka |shaam wala |raat ka |raat wala |repu |poddunna )?alarm (?:cancel|delete|remove|hatao|hata do|hata dijiye|nikalo|nikal do|mitao|mita do|teeseyi|teesey|teeseyandi|teesesey|teeseyyi|cancel cheyyi|cancel chey|delete cheyyi|delete chey)"
             + "(?: (?:karo|kar do|kardo|kar dijiye|kijiye|cheyyi|chey|cheyandi))?)" + END);
     /** "share my location", "location bhejo", "naa location pampu": nobody named, so Jarvis asks who gets it. */
@@ -84,6 +83,12 @@ final class AskMissing {
         }
     }
 
+    /** "Cancel my alarm" with an alarm waiting on the phone ("5:30 AM tomorrow"): that one is named, and yes is enough. */
+    static String thatAlarm(String next) { return "Turn off your " + next.replaceFirst("^(\\S+ [AP]M) (.*)$", "$1 alarm $2") + ", Boss? For another one, say its time."; }
+
+    /** Yes to {@link #thatAlarm}: its time ("5:30 am") cancelled; any other answer null, and {@link #complete} reads it. */
+    static String thatOne(String next, String answer) { return AnswerYesNo.read(answer) == AnswerYesNo.Answer.YES ? cancelAlarm(next) : null; }
+
     /**
      * The whole command made from the bare one and the owner's answer: "6 30 am" after an alarm gives
      * "set an alarm for 6 30 am". Null when the answer is empty or itself another bare command (no second question).
@@ -104,7 +109,7 @@ final class AskMissing {
         if (k == Kind.NOTE) return a.matches(NOTE_NO) ? null : "take a note " + a.replaceFirst("^(?:write|likho|note) ", "");
         if (k == Kind.LOCATION) {
             // "nahin", "mat bhejo", "koi nahi", "wait", "call rahul": a no or another command, never a person to send it to.
-            java.util.regex.Matcher m = WHO.matcher(a);
+            Matcher m = WHO.matcher(a);
             if (!m.matches() || m.group(1).matches("(?:no|nahi|nobody|nothing|cancel|stop|leave it|rehne do|vaddu)(?: .*)?") || a.matches(NO_ONE)) return null;
             if (AnswerYesNo.read(a) == AnswerYesNo.Answer.NO || VoiceCommand.parse(a).type != VoiceCommand.Type.UNKNOWN) return null;
             return "send my location to " + m.group(1);
@@ -175,6 +180,6 @@ final class AskMissing {
     private static String latin(String s) { return TeluguScript.has(s) ? TeluguScript.latin(s) : HindiScript.latin(s); }
 
     private static String clean(String s) {
-        return s.toLowerCase(Locale.ROOT).replaceAll("[.,!?।]", " ").replaceAll("\\s+", " ").trim();
+        return Pattern.replaceAll(s.toLowerCase(Locale.ROOT), "[.,!?।]", " ", "\\s+", " ").trim();
     }
 }

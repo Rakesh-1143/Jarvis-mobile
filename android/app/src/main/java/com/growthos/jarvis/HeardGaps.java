@@ -1,7 +1,5 @@
 package com.growthos.jarvis;
 
-import java.util.regex.Pattern;
-
 /**
  * Whole-command wordings that used to be "not understood", put into words {@link VoiceCommand} knows. Pure Java,
  * unit-tested. Each rule matches the whole command, so a message's own words are never changed.
@@ -106,26 +104,26 @@ final class HeardGaps {
         t = WHATSAPP_PE_CALL.matcher(t).replaceFirst("$1whatsapp $3call $2");
         t = WHATSAPP_PE.matcher(t).replaceFirst("$1");
         t = TELUGU_SAY.matcher(t).replaceFirst("$1$2 $3 $4 ani message $5");
-        java.util.regex.Matcher ani = MSG_ANI.matcher(t);
+        Matcher ani = MSG_ANI.matcher(t);
         if (ani.matches() && (ani.group(3) != null || ani.group(4) != null || ani.group(6) != null)) t = ani.group(1) + ani.group(2) + " message pampu " + ani.group(5);
         t = PHONE_MODE_LATER.matcher(t).replaceFirst("$1keep phone $2");
         t = RING_BELL.matcher(t).replaceFirst("$1i want $2 to ring$3"); // "ring the bell at 5" too: never a reminder to call "the bell"
-        java.util.regex.Matcher ring = RING_ALARM.matcher(t);
+        Matcher ring = RING_ALARM.matcher(t);
         if (ring.matches()) t = ring.group(3) != null && ring.group(3).matches("\\s+(?:at|for)\\s+\\d.*") ? ring.group(1) + "set an alarm" + ring.group(3) : ring.replaceFirst("$1i want the $2 to ring$3");
         t = CALL_BACK_LATER.matcher(t).replaceFirst("$1i will $2");
         t = BAAD_MEIN.matcher(t).replaceFirst("$1");
-        java.util.regex.Matcher hh = HI_HALF_REMIND.matcher(t);
+        Matcher hh = HI_HALF_REMIND.matcher(t);
         if (hh.matches()) t = hh.group(1) + "remind me in " + (hh.group(2).startsWith("de") ? "an hour and a half" : hh.group(2).startsWith("dh") ? "2 and a half hours" : "half an hour");
         t = callMeHindi(t);
         t = SMS_ME.matcher(t).replaceFirst("$1send sms");
         t = CALL_ME_AT.matcher(t).replaceFirst("$1wake me up ");
-        java.util.regex.Matcher back = CALL_ME_BACK.matcher(t);
+        Matcher back = CALL_ME_BACK.matcher(t);
         if (back.matches()) t = back.group(1) + (back.group(2) != null ? "book a " + back.group(2) : "i want a call back");
         t = CALL_ME_NOT_NAME.matcher(t).replaceFirst("$1i want a call $2");
         t = NAME_FROM_NOW.matcher(t).replaceFirst("$1$2");
         t = HI_NOW.matcher(t).replaceFirst("$1$2 $3");
-        java.util.regex.Matcher late = CALL_THEN_WHEN.matcher(t);
-        if (late.matches() && late.group(4).trim().matches(".*\\b(?:kal|aaj|subah|savere|shaam|sham|raat|dopahar|baje)\\b.*")) {
+        Matcher late = CALL_THEN_WHEN.matcher(t);
+        if (late.matches() && Pattern.matches(".*\\b(?:kal|aaj|subah|savere|shaam|sham|raat|dopahar|baje)\\b.*", late.group(4).trim())) {
             String moved = late.group(1) + late.group(4).trim() + " " + late.group(2) + " " + late.group(3);
             String done = callLater(moved);
             if (!done.equals(moved)) return done;
@@ -137,9 +135,9 @@ final class HeardGaps {
 
     /** "mujhe kal 5 baje call karna" → "call me tomorrow at 5" (then read as an alarm, like the English). */
     private static String callMeHindi(String t) {
-        java.util.regex.Matcher c = CALL_ME_HI.matcher(t);
+        Matcher c = CALL_ME_HI.matcher(t);
         if (!c.matches()) return t;
-        java.util.regex.Matcher w = WHEN_HI.matcher(c.group(2).trim().replaceAll("\\s+", " "));
+        Matcher w = WHEN_HI.matcher(c.group(2).trim().replaceAll("\\s+", " "));
         if (!w.matches() || w.group(3) == null) return t;
         String part = w.group(2) != null ? w.group(2) : w.group(4), clock = w.group(3);
         int h = Integer.parseInt(clock.split(":")[0]);
@@ -151,9 +149,9 @@ final class HeardGaps {
     /** "kal subah ravi ko call karna" → "remind me tomorrow morning to call ravi"; anything else unchanged. */
     private static String callLater(String t) {
         // "ravi ko shaam ko call karna": "shaam ko" (in the evening) is the when, never part of the name.
-        java.util.regex.Matcher c = CALL_AT_BAJE.matcher(t.replaceAll("\\b(subah|savere|shaam|sham|raat|dopahar)\\s+(?:ko|mein|me|main)\\s+(?=(?:\\S+\\s+)*?(?:phone|call)\\s+\\S+(?:\\s+\\S+)?$)", "$1 "));
-        if (!c.matches() || c.group(3).matches("(?:mujhe|mere|main|mai|isko|usko|unko|sabko)(?:\\s.*)?")) return t;
-        java.util.regex.Matcher w = WHEN_HI.matcher((c.group(2) + " " + c.group(4)).trim().replaceAll("\\s+", " "));
+        Matcher c = CALL_AT_BAJE.matcher(Pattern.replaceAll(t, "\\b(subah|savere|shaam|sham|raat|dopahar)\\s+(?:ko|mein|me|main)\\s+(?=(?:\\S+\\s+)*?(?:phone|call)\\s+\\S+(?:\\s+\\S+)?$)", "$1 "));
+        if (!c.matches() || Pattern.matches("(?:mujhe|mere|main|mai|isko|usko|unko|sabko)(?:\\s.*)?", c.group(3))) return t;
+        Matcher w = WHEN_HI.matcher(Pattern.replaceAll((c.group(2) + " " + c.group(4)).trim(), "\\s+", " "));
         if (!w.matches() || w.group().isEmpty()) return t;
         boolean kal = "kal".equals(w.group(1));
         String part = w.group(2) != null ? w.group(2) : w.group(4), clock = w.group(3), who = " to call " + c.group(3);
@@ -170,7 +168,7 @@ final class HeardGaps {
 
     /** "ek ghanta baad ravi ko message karo ki …" → "after 1 hour ravi ko message karo ki …" (read by {@link ScheduledMessages}). */
     private static String afterHours(String t) {
-        java.util.regex.Matcher m = HI_AFTER.matcher(t);
+        Matcher m = HI_AFTER.matcher(t);
         if (!m.find()) return t;
         String n = m.group(2);
         for (int i = 0; i < HI_NUM.length; i += 2) if (HI_NUM[i].equals(n)) n = HI_NUM[i + 1];
@@ -182,7 +180,7 @@ final class HeardGaps {
 
     /** "iravai aidu" → "25". */
     private static String teluguTens(String t) {
-        java.util.regex.Matcher m = TE_TENS.matcher(t);
+        Matcher m = TE_TENS.matcher(t);
         if (!m.find()) return t;
         StringBuffer b = new StringBuffer();
         do {

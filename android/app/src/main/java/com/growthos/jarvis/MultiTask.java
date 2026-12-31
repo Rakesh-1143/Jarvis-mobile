@@ -5,8 +5,6 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Several jobs in one sentence, every one of them done: "set an alarm for 6, turn off wifi, lower the brightness and
@@ -55,31 +53,60 @@ final class MultiTask {
         return NEXT_SWITCH.matcher(t).replaceAll("$1 and ");
     }
 
-    static List<String> parts(String text) {
+    static List<String> parts(String text) { return ReadOnce.together(() -> cut(text)); }
+
+    private static List<String> cut(String text) {
         if (text == null) return new ArrayList<>();
         List<String> two = Reword13.jobs(text); // "ravi ko … bolo aur priya ko … bolo"
         if (two != null) return two;
         List<String> parts = split(text);
         if (parts.isEmpty()) two = Reword13.joined(text); // "wifi off chesi bluetooth on chey"
+        if (two == null && !TeluguScript.has(text) && !HindiScript.has(text)) parts = TwoJobs.each(clean(text), parts); // "lower the brightness turn on battery saver"
         return two != null ? two : parts;
     }
+
+    /** What is sent and not said: "send priya the photo", "send ravi 200". */
+    private static final Pattern THING = Pattern.compile("^send\\s+\\S+(?:\\s+\\S+)?\\s+(?:the|an?|my|your|his|her|their|this|that|these|those|it|them|one|some|all|same|money|cash|payment|rs|rupees|e-?mail|mail|photos?|pics?|pictures?|images?|videos?|songs?|links?|location|address|number|contact|screenshots?|files?|documents?|pdf|list|report|details|order|\\d+)\\b.*");
+
+    /** "Tell priya hi", "send priya good morning" after these jobs: words for somebody whose name only the contacts know. In another app than WhatsApp ("open telegram and tell priya hi") it is a job for that app. */
+    static boolean saidTo(String part, List<VoiceCommand> before) {
+        List<String[]> splits = Everyday.messageSplits(part);
+        if (splits.isEmpty() || splits.get(splits.size() - 1)[1].isEmpty() || THING.matcher(part.trim().toLowerCase(Locale.ROOT)).matches()) return false;
+        for (VoiceCommand b : before) if (b.type == VoiceCommand.Type.OPEN_APP && !b.target.contains("whatsapp")) return false;
+        return true;
+    }
+
+    private static String clean(String text) {
+        return Pattern.replaceFirst(Pattern.replaceAll(text.toLowerCase(Locale.ROOT), "[.!?]+", " ", "\\s+", " ").trim(), "^(?:hey\\s+|ok\\s+|okay\\s+)?(?:jarvis|kalki)\\s*,?\\s+", "");
+    }
+
+    private static final Pattern ONE_SAYING = Pattern.compile("^(?:(?:vaa?l+aki|at?h?aniki|aa?meki|vaa?diki|vaa?riki|aa?yanaki|aa?vidaki)|\\S+(?:\\s\\S+)?\\s+(?:ki|ku|tho|to))\\s+(?:(?:message|msg|whatsapp|reply|sms)\\s+)?(?:chey|cheyi|cheyyi|cheyyandi|pampu|pampandi|pampinchu|pettu|cheppu|cheppandi)\\s+.+\\s+ani$");
 
     private static List<String> split(String text) {
         List<String> none = new ArrayList<>();
         if (HindiScript.has(text)) return HindiScript.originals(text, parts(HindiScript.latin(text)));
         if (TeluguScript.has(text)) return TeluguScript.originals(text, parts(TeluguScript.latin(text)));
-        String t = text.toLowerCase(Locale.ROOT).replaceAll("[.!?]+", " ").replaceAll("\\s+", " ").trim()
-                .replaceFirst("^(?:hey\\s+|ok\\s+|okay\\s+)?(?:jarvis|kalki)\\s*,?\\s+", "")
+        String t = Pattern.replaceFirst(clean(text),
                 // "turn on wifi and bluetooth both", "wifi aur bluetooth dono on karo": "both" adds nothing
-                .replaceFirst("\\s+(?:both|both of them|dono|donon|dono ko|rendu|rendoo)(?=\\s+(?:on|off|band|chalu|bandh)\\b|$)", "");
+                "\\s+(?:both|both of them|dono|donon|dono ko|rendu|rendoo)(?=\\s+(?:on|off|band|chalu|bandh)\\b|$)", "");
+        t = Pattern.replaceFirst(t, "^(open\\s+whatsapp)\\s+(?=(?:tell|ask|send|text|message)\\s+(?!(?:to|the)\\b)\\S+\\s+\\S)", "$1 and ",
+                "^whatsapp\\s+(?:kholo|khol\\s*(?:ke|kar|do))\\s+(?=(?!aur\\b)\\S+(?:\\s+\\S+)?\\s+ko\\s)", "whatsapp kholo aur "); // "open whatsapp tell priya hi", "whatsapp kholke priya ko hi bolo"
+        if (Reword14.onSpeaker(t) != null) return none; // "call amma and turn on the speaker"
         List<String> alarms = Reword12.twoAlarms(t);
-        if (alarms != null) return alarms;
-        t = Voice13.copyPaste(t);
-        t = Voice13.moveAlarm(t); // "move my 6 am alarm to 7": delete it, then set the new one // "copy this and paste it in whatsapp": copy, open WhatsApp, paste
+        if (alarms != null || (alarms = TwoJobs.alarms(t)) != null || (alarms = AlarmDays.two(t)) != null || (alarms = MoreAlarms.two(t)) != null) return alarms;
+        List<String> awhile = ForAWhile.of(t); // "torch on for 5 minutes", "silent the phone from 10 pm to 6 am"
+        if (awhile != null) return awhile;
+        t = Voice13.copyPaste(t); // "copy this and paste it in whatsapp": copy, open WhatsApp, paste
         List<String> closing = VideoWords.closing(t); // "close the video"
         if (closing != null) return closing;
+        List<String> saying = TwoJobs.sayingThen(t); // "ravi ki message chey vastunna ani tarvata amma ki call chey": a call to all of these words
+        if (saying != null) return saying;
         VoiceCommand whole = VoiceCommand.parse(t);
+        if (AlarmChange.JOB.equals(whole.target) || TimeApart.JOB.equals(whole.target)) return none; // "change my 6 am alarm to 7", "the time difference between india and london": one job
+        if (ONE_SAYING.matcher(t).matches() && t.indexOf(" ani ") < 0) return none; // "ravi ki message chey nenu tarvata call chesta ani": all of it is the message
         if (whole.type == VoiceCommand.Type.SEND_MESSAGE) { List<String> two = messageThen(t); if (two != null) return two; }
+        List<String> jobs = TwoJobs.of(t, whole); // "remind me at 5 to call ravi and at 6 to go to the gym"
+        if (jobs != null) return jobs;
         if (WHOLE.contains(whole.type) || PlayWords.oneJob(t) || OpenWords.part(t) != null) return none;
         // "open swiggy and order biryani", "open the calculator and add 25 and 30": one job in that app, not "open" + "open order biryani".
         if ((whole.type == VoiceCommand.Type.CALCULATE || whole.type == VoiceCommand.Type.SEARCH) && t.startsWith("open ") && !Phrasings.rewrite(t).equals(t)) return none;
@@ -96,6 +123,7 @@ final class MultiTask {
             String part = raw.get(i).trim();
             String sep = i == 0 ? " and " : raw.get(i - 1);
             if (part.isEmpty()) continue;
+            if (i + 2 < raw.size() && HimWords.looksUp(part + " and " + raw.get(i + 2).trim(), true)) { part += " and " + raw.get(i + 2).trim(); raw.set(i + 2, ""); } // "find sandeep and tell him hi": one job
             // "send hi to ravi saying let's meet and have lunch", "search tom and jerry on youtube": still the same job.
             if (!kinds.isEmpty() && FREE_TEXT.contains(kinds.get(kinds.size() - 1).type) && !STARTS_JOB.matcher(part).find()) {
                 int last = out.size() - 1;
@@ -106,8 +134,9 @@ final class MultiTask {
             String later = Automations.offLater(part, kinds.isEmpty() ? null : kinds.get(kinds.size() - 1)); // "… aur 5 minute baad band karo"
             if (later != null) part = later;
             VoiceCommand c = read(part);
+            if (c.type == VoiceCommand.Type.UNKNOWN && saidTo(part, kinds)) c = VoiceCommand.message("someone", part); // "tell priya hi": the contacts know the name (Conversation)
             // "amma ki call chesi ravi ki hi ani pampu": "chesi" ("having done") carries the first job's verb "cheyi".
-            if (c.type == VoiceCommand.Type.UNKNOWN && i + 1 < raw.size() && raw.get(i + 1).trim().matches("chesi|chesaka|chesi tarvata")) {
+            if (c.type == VoiceCommand.Type.UNKNOWN && i + 1 < raw.size() && Pattern.matches("chesi|chesaka|chesi tarvata", raw.get(i + 1).trim())) {
                 VoiceCommand done = read(part + " cheyi");
                 if (done.type != VoiceCommand.Type.UNKNOWN) { part = part + " cheyi"; c = done; }
             }
@@ -126,7 +155,7 @@ final class MultiTask {
             int words = part.split(" ").length;
             // A bare "airplane mode" takes only an on/off verb ("turn off wifi and airplane mode"), never "call",
             // "play", "open" or "close" ("call mom and airplane mode" must not call a contact "airplane mode").
-            boolean switchVerb = verb != null && verb.matches("(?:turn|switch) (?:on|off)");
+            boolean switchVerb = verb != null && Pattern.matches("(?:turn|switch) (?:on|off)", verb);
             if ((c.type == VoiceCommand.Type.UNKNOWN || Reword6.bareSwitch(part) && switchVerb) && verb != null && (words <= 3 || words <= 6 && part.matches("(?:a|an|another)\\s+\\S.*")) && !STARTS_VERB.matcher(part).find()) {
                 VoiceCommand borrowed = read(verb + " " + part);
                 if (borrowed.type != VoiceCommand.Type.UNKNOWN) { part = verb + " " + part; c = borrowed; }

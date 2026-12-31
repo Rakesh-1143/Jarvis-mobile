@@ -48,6 +48,19 @@ public class RoundElevenFeaturesTest {
         assertEquals("About 1 hour 30 minutes left on your 2 hour timer, Boss.", TimerLeft.words(hour, LocalTime.of(7, 30, 30)));
     }
 
+    /** Two timers run: the one with the name that was asked for. */
+    @Test public void timerLeftByName() {
+        for (String[] s : new String[][]{{"how much time is left on the rice timer", "rice"}, {"how long left on the rice cooker timer", "rice cooker"}, {"check the pasta timer", "pasta"}, {"rice timer kitna bacha hai", "rice"}, {"rice timer inka entha sepu", "rice"}}) {
+            VoiceCommand v = VoiceCommand.parse(s[0]);
+            assertEquals(s[0], "INFO timer_left " + s[1], v.type + " " + v.target + " " + v.message);
+        }
+        is("how much time is left on the timer", VoiceCommand.Type.INFO, "timer_left");
+        String two = "10:02 \"set a timer for 5 minutes\" -> timer 5 minutes\n10:00 \"start a rice timer for 10 minutes\" -> timer 10 minutes";
+        assertEquals("About 6 minutes left on your rice timer, Boss.", TimerLeft.words(two, LocalTime.of(10, 4, 30), "rice"));
+        assertEquals("no such timer: the newest", "About 3 minutes left on your 5 minute timer, Boss.", TimerLeft.words(two, LocalTime.of(10, 4, 30), "pasta"));
+        assertNull("stopped", TimerLeft.words("10:03 \"stop the timer\" -> alarm timer\n" + two, LocalTime.of(10, 4), "rice"));
+    }
+
     @Test public void stoppedOrUnknownTimerIsNotReported() {
         String stopped = "10:02 \"stop the timer\" -> alarm timer\n" + LOG;
         assertNull(TimerLeft.lastTimer(stopped));
@@ -66,7 +79,7 @@ public class RoundElevenFeaturesTest {
     @Test public void timerLeftMatchesWhatCommandRunnerRemembers() throws Exception {
         String runner = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(src("CommandRunner.java"))), "UTF-8");
         assertTrue("the TIMER line TimerLeft reads, kept when set", runner.contains("TimerLeft.remember(s, heard, \"timer \" + len)"));
-        assertTrue("the stop line TimerLeft reads, which forgets the kept line", runner.contains("TimerLeft.remember(s, heard, \"alarm \" + c.target)"));
+        assertTrue("the stop line TimerLeft reads, which forgets the kept line", new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(src("Ringing.java"))), "UTF-8").contains("TimerLeft.remember(s, heard, \"alarm timer\")"));
     }
 
     @Test public void timerLineIsKeptWhenSetAndForgottenWhenStopped() {

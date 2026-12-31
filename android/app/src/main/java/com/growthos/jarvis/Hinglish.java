@@ -1,8 +1,6 @@
 package com.growthos.jarvis;
 
 import java.util.Locale;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Hindi-English ("Hinglish") as the phone's recognizer writes it in Latin letters, turned into the plain English
@@ -299,7 +297,7 @@ final class Hinglish {
         String t = times(raw);
         r = apply(COMPILED, RULES, t);
         // "aaj 5 baje alarm lagao": an alarm is always the next time that comes, so "today" adds nothing (and isn't understood).
-        if (r != null) r = r.replaceFirst("^(set alarm for .+?) today$", "$1");
+        if (r != null) r = Pattern.replaceFirst(r, "^(set alarm for .+?) today$", "$1");
         return r != null ? r : t;
     }
 

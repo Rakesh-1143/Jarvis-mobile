@@ -11,8 +11,6 @@ import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.List;
 import java.util.Locale;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -50,7 +48,9 @@ final class Automations {
      *  ("once:at:HH:MM:either" when no am/pm was said: the sooner of the two) until saved. */
     private static final Pattern ONCE_AT_FIRST = Pattern.compile("^(?:at|by)\\s+" + TIME + "\\s*,?\\s*(?:then\\s+|please\\s+|today\\s+)*(.+)$");
     private static final Pattern ONCE_AT_LAST = Pattern.compile("^(.+?)\\s+at\\s+" + TIME + "(?:\\s+today)?$");
-    private static final Pattern ONCE_AT_SAID = Pattern.compile("^(?:aaj\\s+|ivvala\\s+)?(?:(raat|rat|subah|shaam|sham|dopahar|rathri|ratri|poddunna|podduna|sayantram|madhyanam)\\s+)?(\\d{1,2})(?:[:. ](\\d{2}))?\\s*(?:baje|bajkar|gantalaki|gantaki|gantalaku)\\s*,?\\s+(.+)$");
+    private static final Pattern ONCE_AT_SAID = Pattern.compile("^(?:aaj\\s+|ivvala\\s+)?(?:(raat|rat|subah|shaam|sham|dopahar|rathri|ratri|poddunna|podduna|sayantram|madhyanam)\\s+)?(\\d{1,2})(?:[:. ](\\d{2}))?\\s*(?:baje|bajkar|gantalaki|gantaki|gantalaku|ki|ku)\\s*,?\\s+(.+)$");
+    /** "phone ko 10 baje silent karo", "wifi 11 ki off chey": what it is about comes first. */
+    private static final Pattern ONCE_AT_INSIDE = Pattern.compile("^((?:(?:mera|apna|naa?|my)\\s+)?(?:phone|mobile|wi-?fi|bluetooth|(?:mobile\\s+)?(?:data|hotspot)|torch|dnd|do not disturb|music|gaana|gaane)(?:\\s+(?:ko|ni|nu))?)\\s+((?:(?:aaj|ivvala|raat|rat|subah|shaam|sham|dopahar|rathri|ratri|poddunna|podduna|sayantram|madhyanam)\\s+){0,2}\\d{1,2}(?:[:. ]\\d{2})?\\s*(?:baje|bajkar|gantalaki|gantaki|gantalaku|ki|ku))\\s+(.+)$");
     private static final String WHEN = "^when(?:ever)?\\s+";
     private static final Pattern CHARGER_ON = Pattern.compile(WHEN + "(?:i\\s+(?:plug in|connect|attach|put on)\\s+(?:the\\s+|my\\s+)?charger|i\\s+put\\s+(?:my\\s+|the\\s+)?phone\\s+(?:on|to)\\s+charg(?:e|ing)|i\\s+start\\s+charging|(?:my\\s+|the\\s+)?phone\\s+(?:is|starts)\\s+charging|charging\\s+starts)" + GLUE);
     private static final Pattern CHARGER_OFF = Pattern.compile(WHEN + "(?:i\\s+(?:unplug|remove|disconnect|take off)\\s+(?:the\\s+|my\\s+)?(?:charger|phone from (?:the\\s+)?charger)|(?:my\\s+|the\\s+)?phone\\s+stops\\s+charging|charging\\s+stops)" + GLUE);
@@ -67,7 +67,7 @@ final class Automations {
     /** {trigger, "step | step"} for a new automation, or null. t is lower-case with commas kept. */
     static String[] parse(String t) {
         if (t == null) return null;
-        String s = Spoken.numbers(t);
+        String s = Midnight.fix(Spoken.numbers(t));
         Matcher m;
         String trigger = null, actions = null;
         if ((m = DAILY.matcher(s)).matches()) {
@@ -105,7 +105,7 @@ final class Automations {
 
     /** {seconds, actions} for "in 30 minutes, stop the music", or null. One minute to one day. */
     static String[] onceIn(String s) {
-        if (s.matches("^(?:lock|turn off) (?:the )?screen after .*")) return null; // the screen timeout setting
+        if (Pattern.matches("^(?:lock|turn off) (?:the )?screen after .*", s)) return null; // the screen timeout setting
         Matcher m;
         String n, unit, act;
         if ((m = SLEEP.matcher(s)).matches()) { n = m.group(1); unit = m.group(2); act = "stop the music"; }
@@ -118,13 +118,15 @@ final class Automations {
 
     /** {"HH:MM" or "HH:MM:either", actions} for "at 10 pm turn on silent" or "raat 10 baje dnd on karo", or null. */
     static String[] onceAt(String s) {
+        Matcher inside = ONCE_AT_INSIDE.matcher(s);
+        if (inside.matches()) s = inside.group(2) + " " + inside.group(1) + " " + inside.group(3);
         Matcher m = ONCE_AT_FIRST.matcher(s);
         String h, mm, ap, act;
         if (m.matches()) { h = m.group(1); mm = m.group(2); ap = m.group(3); act = m.group(4); }
         else if ((m = ONCE_AT_LAST.matcher(s)).matches()) { act = m.group(1); h = m.group(2); mm = m.group(3); ap = m.group(4); }
         else if ((m = ONCE_AT_SAID.matcher(s)).matches()) {
             String part = m.group(1);
-            ap = part == null ? null : part.matches("subah|poddunna|podduna") ? "am" : part.matches("dopahar|madhyanam") ? (Integer.parseInt(m.group(2)) == 12 ? "pm" : Integer.parseInt(m.group(2)) < 6 ? "pm" : "am") : "pm";
+            ap = part == null ? null : part.matches("subah|poddunna|podduna") ? "am" : part.matches("dopahar|madhyanam") ? (Integer.parseInt(m.group(2)) == 12 ? "pm" : Integer.parseInt(m.group(2)) < 6 ? "pm" : "am") : Midnight.night(part) && Integer.parseInt(m.group(2)) % 12 < 5 ? "am" : "pm"; // "raat 12 baje" was noon, "raat 2 baje" 2 in the afternoon
             h = m.group(2); mm = m.group(3); act = m.group(4);
         } else return null;
         String c = VoiceCommand.clock(h, mm, ap);
@@ -179,7 +181,7 @@ final class Automations {
     }
 
     private static String clock(String h, String m, String ap, String part) {
-        if (ap == null && part != null) ap = part.equals("morning") ? "am" : "pm";
+        if (ap == null && part != null) ap = part.equals("morning") || part.equals("night") && h.equals("12") ? "am" : "pm";
         return VoiceCommand.clock(h, m, ap == null ? "" : ap);
     }
 
@@ -187,9 +189,9 @@ final class Automations {
     static List<String> steps(String actions) {
         List<String> out = new ArrayList<>();
         if (actions == null || actions.trim().isEmpty()) return out;
-        String a = actions.trim().replaceFirst("[.!]+$", "");
+        String a = Pattern.replaceFirst(actions.trim(), "[.!]+$", "");
         List<String> parts = new ArrayList<>(VoiceCommand.stepTexts(a));
-        if (parts.isEmpty()) parts.add(a.replace(",", " ").replaceAll("\\s+", " ").trim());
+        if (parts.isEmpty()) parts.add(Pattern.replaceAll(a.replace(",", " "), "\\s+", " ").trim());
         if (parts.size() > VoiceCommand.MAX_ROUTINE_STEPS) return new ArrayList<>();
         for (String p : parts) {
             Matcher r = ROUTINE_REF.matcher(p.trim());
@@ -233,8 +235,22 @@ final class Automations {
     /** "turn on do not disturb, then set brightness to 20 percent" */
     static String describeSteps(List<String> steps) {
         List<String> words = new ArrayList<>();
-        for (String s : steps) words.add(s.startsWith("routine:") ? "run your " + s.substring(8) + " routine" : s);
+        for (String s : steps) words.add(s.startsWith("routine:") ? "run your " + s.substring(8) + " routine" : inWords(s));
         return String.join(", then ", words);
+    }
+
+    private static final Pattern IN_ENGLISH = Pattern.compile("^(?:please )?(?:turn|switch|put|set|play|pause|stop|start|open|close|lock|mute|unmute|increase|decrease|lower|raise|reduce|make|keep|go|show|read|give|tell|run|brief|silence|dim|enable|disable|resume|skip|say|check|remind|send|call|launch|change|activate)\\b(?!.*\\b(?:karo|kar|chey|cheyi|cheyyi|pettu)\\b)");
+
+    /** "phone silent lo pettu" is said back as "put the phone on silent": what it does, not the Hindi or Telugu words after "I'll". */
+    private static String inWords(String step) {
+        if (IN_ENGLISH.matcher(step).find()) return step;
+        VoiceCommand v = VoiceCommand.parse(step);
+        switch (v.type) {
+            case RINGER: return v.target.equals("normal") ? "turn the sound back on" : PlanCheck.describe(v);
+            case DND: case TORCH: case TOGGLE: case VOLUME: case VOLUME_SET: case BRIGHTNESS: case LOCK: case OPEN_APP: return PlanCheck.describe(v);
+            case MEDIA: return Pattern.matches("pause|stop", v.target) ? "stop the music" : step;
+            default: return step;
+        }
     }
 
     /** True when the words of the request name this automation ("charger", "10 pm", "headphones", "briefing"). */

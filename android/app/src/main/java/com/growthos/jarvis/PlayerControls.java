@@ -4,8 +4,6 @@ import android.graphics.Rect;
 import android.os.Handler;
 import android.view.accessibility.AccessibilityNodeInfo;
 
-import java.util.regex.Pattern;
-
 /**
  * A video player hides its buttons a few seconds after a touch, so "full screen" or "turn on captions" found nothing to press.
  * The video is then touched once, high in the middle where players keep no button, and the button is looked for again.
@@ -51,9 +49,21 @@ final class PlayerControls {
     /** True when an ad's Skip button was waited for and didn't come. */
     static boolean noSkip(String button, int turn) { return turn == shownFor && SKIP.matcher(button).matches(); }
 
+    /** As {@link #later}, for a button that only a video on the whole turned screen hides, such as Share. */
+    static boolean turned(Handler main, int turn, Runnable again) {
+        AccessibilityNodeInfo root = turn == shownFor ? null : WhatsAppSender.controlRoot();
+        Rect screen = new Rect();
+        if (root != null) root.getBoundsInScreen(screen);
+        if (screen.width() <= screen.height() || !touch(turn)) return false;
+        main.postDelayed(again, SHOW_MS);
+        return true;
+    }
+
     /** Touches the video so that its buttons show, once for each request (turn). False when no video is on the screen, or a Short, which a touch would pause. */
-    private static boolean show(String button, int turn) {
-        AccessibilityNodeInfo root = !hides(button) || ScrollMove.onReels() ? null : WhatsAppSender.controlRoot();
+    private static boolean show(String button, int turn) { return hides(button) && !ScrollMove.onReels() && touch(turn); }
+
+    private static boolean touch(int turn) {
+        AccessibilityNodeInfo root = WhatsAppSender.controlRoot();
         Rect screen = new Rect(), video = new Rect();
         if (root == null || root.getPackageName() == null || NO_VIDEO.matcher(root.getPackageName()).matches()) return false;
         root.getBoundsInScreen(screen);

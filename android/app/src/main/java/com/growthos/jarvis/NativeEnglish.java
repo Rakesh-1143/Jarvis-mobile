@@ -6,7 +6,6 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
-import java.util.regex.Pattern;
 
 /**
  * Everyday English words written in Telugu or Devanagari letters ("టర్న్ ఆన్ ద టార్చ్", "व्हाट इज द टाइम"). A speech
@@ -27,6 +26,7 @@ final class NativeEnglish {
         }
     }
     static {
+        w("cover కవర్ कवर", "hotel హోటల్ होटल", "hotels హోటల్స్ होटल्स", "case కేస్ केस", "charger చార్జర్ ఛార్జర్ चार्जर", "earphones ఇయర్‌ఫోన్స్ ईयरफोन");
         w("the ద ది द दि", "turn టర్న్ టర్న టార్న్ टर्न", "up అప్ अप", "down డౌన్ డవున్ डाउन डाऊन", "for ఫర్ ఫార్ फॉर फार", "to టు టూ टू टु", "my మై माय",
                 "and అండ్ एंड एण्ड ऐंड", "it ఇట్ इट", "you యు యూ यू", "your యువర్ योर युअर", "is ఈజ్ ఇజ్ ఈస్ इज ईज इस्ज़", "are ఆర్ आर", "what వాట్ వట్ వాట్ట్ व्हाट व्हॉट वॉट वट",
                 "what's వాట్స్ व्हाट्स वॉट्स", "how హౌ हाउ हाऊ", "when వెన్ व्हेन वेन", "where వేర్ व्हेयर वेयर", "who హూ हू", "which విచ్ विच", "why व्हाई", "this దిస్ दिस", "that దట్ दैट",
@@ -56,6 +56,22 @@ final class NativeEnglish {
         w("hey హే హేయ్ हे हेय", "hi हाय", "hello हेलो हैलो", "boss బాస్ बॉस", "thanks థాంక్స్ థ్యాంక్స్ थैंक्स", "thank థాంక్ థ్యాంక్ थैंक", "sorry సారీ सॉरी", "okay ఓకేయ్",
                 "facebook ఫేస్బుక్ फेसबुक", "telegram టెలిగ్రామ్ టెలిగ్రాం टेलीग्राम", "snapchat స్నాప్చాట్ स्नैपचैट", "netflix నెట్ఫ్లిక్స్ नेटफ्लिक्स", "hotstar హాట్స్టార్ हॉटस्टार", "phonepe ఫోన్పే फोनपे", "paytm పేటీఎం पेटीएम", "amazon అమెజాన్ अमेजन अमेज़ॉन", "flipkart ఫ్లిప్కార్ట్ फ्लिपकार्ट",
                 "swiggy స్విగ్గీ స్విగ్గి स्विगी", "zomato జొమాటో జొమాటొ जोमैटो", "uber ఉబర్ ఊబర్ उबर ऊबर", "reels రీల్స్ रील्स", "whatsapp वाट्सप व्हाट्सेप", "instagram इन्स्टाग्राम", "google गूगुल", "play प्लै", "gallery गैलेरी");
+        // What people say in the middle of a Telugu or Hindi sentence ("ఈ వీడియోకి కామెంట్ పెట్టు", "लिंक कॉपी करो").
+        w("comment కామెంట్ కమెంట్ कमेंट कॉमेंट", "comments కామెంట్స్ కమెంట్స్ कमेंट्स कॉमेंट्स", "page పేజీ", "channel ఛానల్ చానల్ ఛానెల్ चैनल", "subscribe సబ్స్క్రైబ్ सब्सक्राइब", "dislike డిస్లైక్ डिसलाइक", "story స్టోరి",
+                "stories స్టోరీస్ स्टोरीज", "profile ప్రొఫైల్ प्रोफाइल", "unfollow అన్ఫాలో अनफॉलो", "delete డిలేట్", "cancel క్యాన్సల్", "forward ఫార్వర్డ్ ఫార్వార్డ్ फॉरवर्ड", "photos फोटोज", "gallery గాలరీ",
+                "videos వీడియోస్ వీడియోలు वीडियोज", "charging चार्जिंग", "ringtone రింగ్టోన్ रिंगटोन", "navigation నావిగేషన్ नेविगेशन", "route రూట్ रूट", "hospital अस्पताल", "hotel హోటల్ होटल", "ticket టికెట్ టిక్కెట్ टिकट",
+                "college కాలేజ్ కాలేజీ कॉलेज", "class క్లాస్ क्लास", "exam ఎగ్జామ్ एग्जाम", "homework హోంవర్క్ होमवर्क", "cricket క్రికెట్ क्रिकेट", "movies मूवीज", "english अंग्रेजी", "spelling स्पेलिंग", "mail మెయిల్ मेल",
+                "contact कांटेक्ट", "sticker స్టిక్కర్ स्टीकर", "emoji इमोजी", "upload అప్లోడ్ अपलोड", "uninstall అన్ఇన్స్టాల్ अनइंस्टॉल", "playlist ప్లేలిస్ట్ प्लेलिस्ट", "subtitles సబ్టైటిల్స్ सबटाइटल्स सबटाइटल",
+                "size సైజ్ साइज", "quality క్వాలిటీ क्वालिटी", "shopping షాపింగ్ शॉपिंग", "bill బిల్లు", "recharge రీఛార్జ్ रिचार्ज", "payment పేమెంట్ पेमेंट", "super సూపర్ सुपर", "nice నైస్ नाइस", "report రిపోర్ట్ रिपोर्ट",
+                "block బ్లాక్ ब्लॉक", "archive ఆర్కైవ్ आर्काइव", "scan స్కాన్ स्कैन", "document డాక్యుమెంట్ डॉक्यूमेंट", "file ఫైల్ फाइल", "folder ఫోల్డర్ फोल्डर", "storage స్టోరేజ్ स्टोरेज", "memory మెమరీ मेमोरी",
+                "clean క్లీన్ क्लीन", "refresh రిఫ్రెష్ रिफ्रेश", "zoom జూమ్ जूम", "rotate రొటేట్ रोटेट", "theme థీమ్ थीम", "wallpaper వాల్పేపర్ वॉलपेपर", "font ఫాంట్ फॉन्ट", "keyboard కీబోర్డ్ कीबोर्ड",
+                "language లాంగ్వేజ్ लैंग्वेज", "film ఫిల్మ్ फिल्म", "unsubscribe అన్సబ్స్క్రైబ్ अनसब्सक्राइब", "captions క్యాప్షన్స్ कैप्शन कैप्शंस", "fullscreen ఫుల్స్క్రీన్ फुलस्क्रीन", "website వెబ్సైట్ वेबसाइट",
+                "browser బ్రౌజర్ ब्राउज़र", "gmail జిమెయిల్", "tab ట్యాబ్ टैब", "arrow యారో एरो", "menu मेन्यू मेनू", "live లైవ్ लाइव", "trailer ట్రైలర్ ट्रेलर", "album ఆల్బమ్ एल्बम", "shorts షార్ట్స్",
+                "expense ఎక్స్పెన్స్ एक्सपेंस", "medicine మెడిసిన్ मेडिसिन", "tablet टैबलेट", "tablets टैबलेट्स", "gym జిమ్ जिम", "water వాటర్ वॉटर", "assignment అసైన్మెంట్ असाइनमेंट", "project ప్రాజెక్ట్ प्रोजेक्ट",
+                "interview ఇంటర్వ్యూ इंटरव्यू", "party పార్టీ पार्टी", "dinner డిన్నర్ डिनर", "lunch లంచ్ लंच", "breakfast బ్రేక్ఫాస్ట్ ब्रेकफास्ट", "coffee కాఫీ कॉफी", "salary శాలరీ సాలరీ सैलरी", "emi ఈఎంఐ ईएमआई", "sms एसएमएस",
+                "loan లోన్ लोन", "credit క్రెడిట్ क्रेडिट", "card కార్డ్ कार्ड", "otp ఓటీపీ ओटीपी", "summary సమ్మరీ समरी", "detail డీటెయిల్ डिटेल", "details డీటెయిల్స్ डिटेल्स", "address అడ్రెస్", "mic మైక్ माइक",
+                "earphones ఇయర్ఫోన్స్ ईयरफोन", "headphones హెడ్ఫోన్స్ हेडफोन", "laptop ల్యాప్టాప్ लैपटॉप", "computer కంప్యూటర్ कंप्यूटर", "printer ప్రింటర్ प्रिंटर", "tv టీవీ टीवी", "fan ఫ్యాన్ फैन", "ac ఏసీ एसी",
+                "game గేమ్ गेम", "games గేమ్స్ गेम्स", "quiz క్విజ్ क्विज", "puzzle పజిల్ पजल", "code కోడ్ कोड", "silver సిల్వర్ सिल्वर", "offer ఆఫర్ ऑफर", "delivery డెలివరీ डिलीवरी", "rapido रैपिडो");
     }
 
     /** One way to write a word: no invisible joiners, no dots under Hindi letters ("फ़ॉर" is "फॉर"). */

@@ -1,8 +1,6 @@
 package com.growthos.jarvis;
 
 import java.util.Locale;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Jarvis explaining itself by voice, briefly:
@@ -62,7 +60,7 @@ final class SpokenHelp {
         if (sec != null && key.isEmpty()) return null; // "open jarvis key settings" with an unknown part: not ours
         // "open ai key settings" without Jarvis's name is still the AI key in Jarvis setup; but "open voice settings" or
         // "open battery settings" alone are the phone's own pages.
-        if (!t.matches(".*\\b(?:" + NAME + "|your|where|of|for)\\b.*") && !SetupHealth.SEC_AI.equals(key)) return null;
+        if (!Pattern.matches(".*\\b(?:" + NAME + "|your|where|of|for)\\b.*", t) && !SetupHealth.SEC_AI.equals(key)) return null;
         return new String[]{"READINESS", key.isEmpty() ? OPEN : OPEN + ":" + key};
     }
 
@@ -70,7 +68,7 @@ final class SpokenHelp {
     static String section(String spoken) {
         if (spoken == null) return "";
         String s = spoken.toLowerCase(Locale.ROOT).trim();
-        if (s.matches("ai.*|api key|key")) return SetupHealth.SEC_AI;
+        if (Pattern.matches("ai.*|api key|key", s)) return SetupHealth.SEC_AI;
         if (s.matches("basics?|permissions?")) return SetupHealth.SEC_BASICS;
         if (s.matches("hey jarvis|wake word|voice|listening")) return SetupHealth.SEC_VOICE;
         if (s.matches("screen jobs?")) return SetupHealth.SEC_SCREEN;
@@ -102,7 +100,9 @@ final class SpokenHelp {
 
     /** The examples card, by group. Every example is a sentence Jarvis understands today (SpokenHelpTest). */
     static final String[][] CARD = {
-            {"Phone", "call Amma", "set an alarm for 6 AM", "remind me at 8 PM to take medicine", "turn on Bluetooth", "brightness 50 percent", "silent for 2 hours", "where is my phone"},
+            {"Phone", "call Amma", "set an alarm for 6 AM", "postpone my alarm by 30 minutes", "remind me at 8 PM to take medicine", "turn on Bluetooth", "brightness 50 percent", "silent for 2 hours", "where is my phone"},
+            {"Your day", "what's on my calendar on Friday", "am I free tomorrow at 5", "will it rain on Sunday", "what's the time difference with London"},
+            {"Songs and videos", "play Kesariya", "skip 30 seconds", "go to 5 minutes", "play at 1.5 speed", "send this link to Ravi"},
             {"Messages", "send a WhatsApp message to Ravi saying I'm coming", "any messages from Ravi", "read my notifications", "missed calls"},
             {"Screen", "scroll down", "go back", "type hello in the search bar", "read the screen", "what am I looking at"},
             {"Facts (no key or internet needed)", "what is the capital of Japan", "who won the world cup in 2011", "how to make tea", "when is the next holiday"},

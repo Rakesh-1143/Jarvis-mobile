@@ -5,8 +5,6 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * The self-check on the AI's plan, before Jarvis does anything: every step the AI chose is compared with the words
@@ -461,11 +459,11 @@ final class PlanCheck {
     static String describe(VoiceCommand c) {
         String t = c.target, m = c.message;
         switch (c.type) {
-            case ALARM: return "set an alarm for " + spokenTime(t);
+            case ALARM: return "set an alarm for " + spokenTime(t) + AlarmDays.words(m);
             case DAILY_BRIEFING: return t.equals("off") ? "stop the daily briefing" : "brief you every day at " + spokenTime(t);
             case TIMER: return "start a timer for " + spokenLength(VoiceCommand.number(t));
-            case REMINDER: return "remind you " + (t.startsWith("+") ? "in " + spokenLength(VoiceCommand.number(t.substring(1))) : "at " + spokenTime(t)) + " to " + m;
-            case REMINDER_PLAN: return "remind you " + Reminders.describe(t) + " to " + m;
+            case REMINDER: return "remind you " + (t.startsWith("+") ? "in " + spokenLength(VoiceCommand.number(t.substring(1))) : "at " + spokenTime(t)) + " " + Reminders.about(m);
+            case REMINDER_PLAN: return "remind you " + Reminders.describe(t) + RepeatSpan.words(c, java.time.LocalDate.now()) + " " + Reminders.about(m);
             case CALL: return "call " + t;
             case SEND_MESSAGE: return "send " + t + " a WhatsApp message" + (m.isEmpty() ? "" : " saying " + m);
             case SMS: return "text " + t + (m.isEmpty() ? "" : " saying " + m);
@@ -480,7 +478,7 @@ final class PlanCheck {
             case VOLUME_SET: return "set the volume to " + t + " percent";
             case BRIGHTNESS: return t.startsWith("set:") ? "set the brightness to " + t.substring(4) + " percent" : "change the brightness";
             case RINGER: return "put the phone on " + t;
-            case CLEAR_NOTES: return "delete all your notes";
+            case CLEAR_NOTES: return t.isEmpty() ? "delete all your notes" : "delete a note";
             case FORGET: return t.equals("everything") ? "forget everything you told me" : "forget " + t;
             case LIST_CLEAR: return "clear your " + t + " list";
             case LIST_REMOVE: return "remove " + m.replace(" | ", ", ") + " from your list";

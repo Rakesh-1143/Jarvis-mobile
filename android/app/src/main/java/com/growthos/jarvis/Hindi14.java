@@ -1,8 +1,5 @@
 package com.growthos.jarvis;
 
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-
 /**
  * Everyday Hindi and Telugu said the usual way, turned into the English command Jarvis already knows, so they are
  * answered on the phone at once instead of waiting for the AI: "meri photos dikhao", "kisne call kiya tha",
@@ -139,11 +136,11 @@ final class Hindi14 {
             {"^(?:mere\\s+|naa\\s+)?whatsapp\\s+(?:ke\\s+)?(?:messages?|msgs?)\\s+(?:padho|padh do|sunao|batao|chadavu|vinipinchu)$", "read my whatsapp messages", "whatsapp"},
             {"^(?:kisi ka|kisika|koi|koi naya)\\s+(?:message|msg)\\s+(?:aaya|aya|aaya hai|hai)(?:\\s+kya)?$|^(?:last|aakhri|pichla)\\s+(?:message|msg)\\s+(?:kisne|kis ne)\\s+(?:bheja|kiya)(?:\\s+hai)?$|^(?:naaku|naku)\\s+(?:evaraina|evaru)\\s+(?:message|msg)\\s+(?:chesara|chesaru|pampara)$", "any new messages", "message|msg"},
             {"^(?!(?:kisi|kaun|tum|aap|maine|main|usne|isne|sabne)\\b)([a-z][a-z ]{0,20}?)\\s+ne\\s+(?:kya|kya kya)\\s+(?:bola|kaha|bheja|likha|message kiya)(?:\\s+hai)?$", "what did $1 say", "bola|kaha|bheja|likha|kiya"},
-            {"^(?:ye|yeh|is|ish|ee)\\s+(?:photo|pic|picture|screenshot|image|foto|video|reel|post)\\s+(?:ko\\s+)?([a-z][a-z ]{0,20}?)\\s+(?:ko|ki|ku)\\s+(?:bhejo|bhej do|send karo|pampu|share karo)$", "send this photo to $1", "video|reel|post|photo|pic|picture|screenshot|image|foto"},
+            {"^(?:ye|yeh|yah|is|iss|ish|isko|ise|ee|idi|idhi|dinni|dini|deenni|deeni)(?:\\s+(?:photo|pic|picture|screenshot|image|foto|video|reel|post|song|gaana|gana|paata|short|clip|page|article|product|message|msg))?\\s+(?:(?:ko|ni)\\s+)?(?!(?:paisa|paise|paisalu|money|dabbu|dabbulu|rupees|rupaye|number|link|url|app|otp|pin|password|file|location|contact)\\b)([a-z][a-z ]{0,20}?)\\s+(?:ko|ki|ku|ke saath|tho)\\s+(?:bhejo|bhej do|bhejdo|bhejna|send karo|send kar do|send chey+i?|share karo|share kar do|share chey+i?|forward karo|forward kar do|forward chey+i?|pampu|pampinchu|pampandi|pampinchandi|pampey+i?)$", "send this photo to $1", "bhej|pamp|send|share|forward"},
             {"^(?:tumne|aapne|tum ne|aap ne)\\s+kya\\s+(?:bola|kaha)(?:\\s+abhi)?$|^(?:kya|kya kaha|kya bola)\\s*(?:tumne|aapne)?$|^(?:nuvvu|meeru)\\s+(?:emi|em|emannavu)\\s*(?:annavu|annaru|cheppavu|chepparu)?$", "what did you say"},
             {"^(?:app|is app|ye app)\\s+se\\s+(?:bahar|baahar)\\s+(?:niklo|nikal jao|jao|aao)$", "close this app"},
             // Things on screen: "is link ko ravi ko bhejo", "is number pe call karo", "ye number save karo"
-            {"^(?:is|iss|ye|yeh)\\s+(?:link|url)\\s+(?:ko\\s+)?([a-z][a-z ]{0,20}?)\\s+ko\\s+(?:bhejo|bhej do|send karo|share karo|bhejna)$", "send this link to $1"},
+            {"^(?:is|iss|ye|yeh|yah|ee)\\s+(?:link|url)\\s+(?:(?:ko|ni)\\s+)?([a-z][a-z ]{0,20}?)\\s+(?:ko|ki|ku|ke saath|tho)\\s+(?:bhejo|bhej do|bhejdo|bhejna|send karo|send kar do|send chey+i?|share karo|share kar do|share chey+i?|forward karo|forward kar do|forward chey+i?|pampu|pampinchu|pampandi|pampinchandi|pampey+i?)$", "send this link to $1"},
             {"^(?:is|iss|ye|yeh)\\s+number\\s+(?:pe|par|ko)?\\s*(?:call|phone|fone)\\s+(?:karo|kar do|lagao|milao)$", "call this number"},
             {"^(?:is|iss|ye|yeh)\\s+number\\s+(?:ko\\s+)?(?:lagao|milao|dial karo)$", "call this number"},
             {"^(?:is|iss|ye|yeh)\\s+number\\s+(?:ko\\s+)?(?:save|sev|contact mein save)\\s+(?:karo|kar do|kar lo)$", "save this number"},

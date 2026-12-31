@@ -7,8 +7,6 @@ import java.time.format.TextStyle;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /** "what time is it in London", "time in Dubai", "New York time": offline, from the phone's own time zone data. Plain Java (unit-tested). */
 final class WorldClock {
@@ -21,24 +19,24 @@ final class WorldClock {
     static {
         String[][] p = {
                 {"india|hyderabad|delhi|new delhi|mumbai|bangalore|bengaluru|chennai|kolkata|pune|vizag|visakhapatnam|vijayawada|warangal|ist", "Asia/Kolkata"},
-                {"london|uk|england|britain|united kingdom|scotland", "Europe/London"},
-                {"new york|nyc|new jersey|boston|washington|washington dc|miami|atlanta|florida|east coast|toronto|eastern time", "America/New_York"},
-                {"chicago|dallas|houston|texas|austin|central time", "America/Chicago"},
-                {"denver|phoenix|arizona|mountain time", "America/Denver"},
-                {"los angeles|la|san francisco|california|seattle|silicon valley|san jose|bay area|vancouver|west coast|pacific time", "America/Los_Angeles"},
+                {"london|uk|england|britain|united kingdom|scotland|bst", "Europe/London"},
+                {"new york|nyc|new jersey|boston|washington|washington dc|miami|atlanta|florida|east coast|toronto|eastern time|est|edt", "America/New_York"},
+                {"chicago|dallas|houston|texas|austin|central time|cst|cdt", "America/Chicago"},
+                {"denver|phoenix|arizona|mountain time|mst", "America/Denver"},
+                {"los angeles|la|san francisco|california|seattle|silicon valley|san jose|bay area|vancouver|west coast|pacific time|pst|pdt", "America/Los_Angeles"},
                 {"america|usa|us|united states", "America/New_York"},
                 {"canada", "America/Toronto"},
                 {"dubai|abu dhabi|uae|emirates|sharjah", "Asia/Dubai"},
                 {"saudi|saudi arabia|riyadh|jeddah|mecca|makkah", "Asia/Riyadh"},
                 {"qatar|doha", "Asia/Qatar"}, {"kuwait", "Asia/Kuwait"}, {"oman|muscat", "Asia/Muscat"}, {"bahrain", "Asia/Bahrain"},
-                {"singapore", "Asia/Singapore"}, {"malaysia|kuala lumpur", "Asia/Kuala_Lumpur"}, {"thailand|bangkok", "Asia/Bangkok"},
+                {"singapore|sgt", "Asia/Singapore"}, {"malaysia|kuala lumpur", "Asia/Kuala_Lumpur"}, {"thailand|bangkok", "Asia/Bangkok"},
                 {"indonesia|jakarta", "Asia/Jakarta"}, {"philippines|manila", "Asia/Manila"}, {"vietnam|hanoi|ho chi minh", "Asia/Ho_Chi_Minh"},
                 {"china|beijing|shanghai", "Asia/Shanghai"}, {"hong kong", "Asia/Hong_Kong"}, {"taiwan|taipei", "Asia/Taipei"},
-                {"japan|tokyo", "Asia/Tokyo"}, {"korea|south korea|seoul", "Asia/Seoul"},
-                {"australia|sydney|melbourne|canberra", "Australia/Sydney"}, {"perth", "Australia/Perth"}, {"new zealand|auckland", "Pacific/Auckland"},
+                {"japan|tokyo|jst", "Asia/Tokyo"}, {"korea|south korea|seoul", "Asia/Seoul"},
+                {"australia|sydney|melbourne|canberra|aest|aedt", "Australia/Sydney"}, {"perth", "Australia/Perth"}, {"new zealand|auckland", "Pacific/Auckland"},
                 {"pakistan|karachi|lahore|islamabad", "Asia/Karachi"}, {"bangladesh|dhaka", "Asia/Dhaka"}, {"nepal|kathmandu", "Asia/Kathmandu"},
                 {"sri lanka|colombo", "Asia/Colombo"}, {"maldives", "Indian/Maldives"},
-                {"germany|berlin|munich|frankfurt", "Europe/Berlin"}, {"france|paris", "Europe/Paris"}, {"italy|rome|milan", "Europe/Rome"},
+                {"germany|berlin|munich|frankfurt|cet|cest", "Europe/Berlin"}, {"france|paris", "Europe/Paris"}, {"italy|rome|milan", "Europe/Rome"},
                 {"spain|madrid|barcelona", "Europe/Madrid"}, {"netherlands|amsterdam|holland", "Europe/Amsterdam"}, {"ireland|dublin", "Europe/Dublin"},
                 {"switzerland|zurich|geneva", "Europe/Zurich"}, {"russia|moscow", "Europe/Moscow"}, {"turkey|istanbul", "Europe/Istanbul"},
                 {"egypt|cairo", "Africa/Cairo"}, {"kenya|nairobi", "Africa/Nairobi"}, {"south africa|johannesburg|cape town", "Africa/Johannesburg"},
@@ -46,6 +44,9 @@ final class WorldClock {
                 {"hawaii|honolulu", "Pacific/Honolulu"}, {"alaska", "America/Anchorage"}, {"utc|gmt", "UTC"}};
         for (String[] row : p) for (String name : row[0].split("\\|")) PLACES.put(name, row[1]);
     }
+
+    /** Names of time zones that are ordinary words: "wake time", "east". */
+    private static final java.util.Set<String> WORDS = new java.util.HashSet<>(java.util.Arrays.asList("wake", "easter", "christmas", "east", "west", "north", "south", "central", "eastern", "western", "mountain", "pacific", "universal", "male", "zulu", "nome", "center", "general", "continental", "midway", "act", "lhi", "acre", "troll", "zone", "island"));
 
     /** The place asked about, or null when the sentence is not a world-time question. */
     static String place(String t) {
@@ -58,18 +59,37 @@ final class WorldClock {
 
     /** Time zone for a city or country, or null. Also any zone whose city name matches ("Europe/Lisbon" for "lisbon"). */
     static ZoneId zone(String place) {
-        String p = place.toLowerCase(Locale.ROOT).trim();
+        String p = CityNames.english(place.toLowerCase(Locale.ROOT).trim());
         String id = PLACES.get(p);
-        if (id == null) for (String z : ZoneId.getAvailableZoneIds()) {
-            int slash = z.lastIndexOf('/');
-            if (slash > 0 && z.substring(slash + 1).replace('_', ' ').toLowerCase(Locale.ROOT).equals(p)) { id = z; break; }
-        }
+        if (id == null && !WORDS.contains(p)) id = Cities.ZONE.get(p);
         return id == null ? null : ZoneId.of(id);
+    }
+
+    /** The city in the name of each zone, read once: "lisbon" is "Europe/Lisbon". */
+    private static final class Cities {
+        static final java.util.Map<String, String> ZONE = new java.util.HashMap<>();
+        static {
+            for (String z : ZoneId.getAvailableZoneIds()) {
+                int slash = z.lastIndexOf('/');
+                if (slash > 0) ZONE.putIfAbsent(z.substring(slash + 1).replace('_', ' ').toLowerCase(Locale.ROOT), z);
+            }
+        }
     }
 
     /** "In London it's 6:05 AM, Monday. That's 4 hours 30 minutes behind you." */
     static String say(String place, Instant now, ZoneId here) {
         ZoneId z = zone(place);
+        place = CityNames.english(place);
+        if (z == null && place.contains(" and ")) { // "time in dubai and london"
+            StringBuilder all = new StringBuilder();
+            for (String p : place.split(" and ")) {
+                if (zone(p) == null) return "Boss, I don't know the time zone for " + p + ".";
+                all.append(all.length() == 0 ? "In " : ", and in ").append(TimeApart.name(p)).append(" it's ").append(clock(now.atZone(zone(p))));
+            }
+            return all + ".";
+        }
+        String west = place.matches("america|usa?|united states") ? "America/Los_Angeles" : place.equals("canada") ? "America/Vancouver" : place.equals("australia") ? "Australia/Perth" : null;
+        if (west != null) return "In " + TimeApart.name(place) + " it's " + clock(now.atZone(z)) + ", and in " + west.replaceFirst(".*/", "").replace('_', ' ') + " " + clock(now.atZone(ZoneId.of(west))) + ", " + now.atZone(z).getDayOfWeek().getDisplayName(TextStyle.FULL, Locale.ENGLISH) + ".";
         StringBuilder name = new StringBuilder();
         for (String w : place.trim().split("\\s+")) {
             if (name.length() > 0) name.append(' ');
@@ -77,16 +97,14 @@ final class WorldClock {
         }
         if (z == null) return "Boss, I don't know the time zone for " + place + ".";
         ZonedDateTime there = now.atZone(z), mine = now.atZone(here);
-        int h = there.getHour() % 12 == 0 ? 12 : there.getHour() % 12;
-        String clock = h + ":" + String.format(Locale.ROOT, "%02d", there.getMinute()) + (there.getHour() < 12 ? " AM" : " PM");
+        String clock = clock(there);
         String day = there.toLocalDate().equals(mine.toLocalDate()) ? "" : ", " + there.getDayOfWeek().getDisplayName(TextStyle.FULL, Locale.ENGLISH);
         int diff = there.getOffset().getTotalSeconds() - mine.getOffset().getTotalSeconds();
         String gap;
         if (diff == 0) gap = "Same time as you.";
-        else {
-            int a = Math.abs(diff) / 60, hh = a / 60, mm = a % 60;
-            gap = "That's " + (hh > 0 ? hh + (hh == 1 ? " hour" : " hours") : "") + (hh > 0 && mm > 0 ? " " : "") + (mm > 0 ? mm + " minutes" : "") + (diff > 0 ? " ahead of you." : " behind you.");
-        }
+        else gap = "That's " + TimeApart.length(diff) + (diff > 0 ? " ahead of you." : " behind you.");
         return "In " + name + " it's " + clock + day + ". " + gap;
     }
+
+    private static String clock(ZonedDateTime t) { return DailyBriefing.spokenTime(t.getHour(), t.getMinute()); }
 }

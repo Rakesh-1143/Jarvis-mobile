@@ -13,6 +13,8 @@ ARGS=(--build_dir "$WORK/build-$ABI" --config Release --parallel --cmake_generat
       --cmake_extra_defines onnxruntime_BUILD_UNIT_TESTS=OFF)
 [ "$(id -u)" != 0 ] || ARGS+=(--allow_running_as_root)
 if [ "$ABI" != host ]; then
+  # 0.9 MB less on the phone, same code: the addresses Android fills in while loading are kept packed (Android 6 and newer).
+  export LDFLAGS="-Wl,--pack-dyn-relocs=android -Wl,-O2"
   ARGS+=(--android --android_abi "$ABI" --android_api 26 --android_sdk_path "$ANDROID_HOME" --android_ndk_path "$ANDROID_NDK_HOME" --build_java)
 fi
 python3 "$WORK/onnxruntime/tools/ci_build/build.py" --update --build "${ARGS[@]}"

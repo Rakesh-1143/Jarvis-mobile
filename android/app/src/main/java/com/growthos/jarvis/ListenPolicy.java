@@ -1,8 +1,6 @@
 package com.growthos.jarvis;
 
 import java.util.Locale;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * When Jarvis may listen, and how. Plain Java (unit-tested); the service passes in what Android reports.

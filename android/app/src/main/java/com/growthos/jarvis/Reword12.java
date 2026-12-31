@@ -3,8 +3,6 @@ package com.growthos.jarvis;
 import java.time.LocalDate;
 import java.time.format.TextStyle;
 import java.util.Locale;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Twelfth look at a sentence. Found by saying about 600 everyday commands to the whole app
@@ -23,7 +21,7 @@ final class Reword12 {
     private Reword12() { }
 
     /** Set while a reworded sentence is read, so a rewording is never reworded again. */
-    private static final ThreadLocal<Boolean> BUSY = ThreadLocal.withInitial(() -> false);
+    private static final ThreadLocal<Boolean> BUSY = ReadOnce.mark();
     private static final Pattern TAIL = Pattern.compile("\\s+(?:please|pls|yaar|na|ra|jarvis|boss)$");
 
     private static final String CHEY = "(?:chey|cheyi|cheyyi|cheyyandi|cheyandi|chesey|cheseyi|cheyyava|cheyava|cheyyu)";
@@ -157,13 +155,18 @@ final class Reword12 {
         boolean telugu = TeluguScript.has(text), hindi = !telugu && HindiScript.has(text);
         String asked = plain(text);
         if (asked.isEmpty()) return c;
+        if (Pattern.matches("(?:ani|ka) (?:reply|message|msg)\\b.*", asked)) asked = "ok " + asked; // "ok" went as a filler: "ok ani reply ivvu"
         BUSY.set(true);
         try {
-            String repeat = ChangedMind.reminder(asked); // "naku roju 7 ki yoga gurthu chey", "the daily standup tomorrow at 10"
-            VoiceCommand often = repeat == null ? ChangedMind.repeats(asked) : fixedReminder(asked, repeat, today);
+            VoiceCommand often = RemindWords.read(asked, today, s -> { VoiceCommand r = fixedReminder(s, s, today); return r != null ? r : VoiceCommand.parse(s); }); // "every day for 5 days", "every monday until march", "kal se roz 8 baje", "this weekend"
+            String repeat = often != null ? null : ChangedMind.reminder(asked); // "naku roju 7 ki yoga gurthu chey", "the daily standup tomorrow at 10"
+            if (often == null) often = repeat == null ? ChangedMind.repeats(asked) : fixedReminder(asked, repeat, today);
             if (often != null) return telugu ? TeluguScript.ownWords(text, often) : hindi ? HindiScript.ownWords(text, often) : often;
+            VoiceCommand span = RepeatSpan.message(asked, today, s -> { VoiceCommand r = VoiceCommand.parse(s), b = better(s, r, today); return b != null ? b : r; }); // "good morning to amma every day at 7 for 5 days"
+            if (span != null) return telugu ? TeluguScript.ownWords(text, span) : hindi ? HindiScript.ownWords(text, span) : span;
+            if (!telugu && !hindi) c = Reword16.whole(asked, c); // "message amma skip my gym reminder"
             VoiceCommand v = Framed.fix(asked, c);
-            if (v == null && c.type == VoiceCommand.Type.REMINDER_PLAN && MoreRepeats.is(c.target.replaceFirst(" .*", ""))) return c; // "the 2nd saturday of every month": read whole
+            if (v == null && c.type == VoiceCommand.Type.REMINDER_PLAN && MoreRepeats.is(Pattern.replaceFirst(c.target, " .*", ""))) return c; // "the 2nd saturday of every month": read whole
             String hours = v == null ? Reword13.joinedHours(asked) : asked; // "ratri tommidintiki mandulu gurthu chey"
             if (!hours.equals(asked)) {
                 VoiceCommand r = VoiceCommand.parse(hours), b = better(hours, r, today);
@@ -173,10 +176,13 @@ final class Reword12 {
             }
             if (v == null) {
                 v = better(asked, c, today);
+                VoiceCommand turned = WordOrder.wrong(asked, v != null ? v : c) ? turned(asked, today) : null; // "sunao news", "search karo youtube pe believer"
+                if (turned != null) v = turned;
                 VoiceCommand words = v == null ? null : Framed.fix(asked, v);
                 if (words != null) v = words;
             }
-            if (Reword13.onlyTold(asked, v == null || v.type == VoiceCommand.Type.UNKNOWN ? c : v)) return new VoiceCommand(VoiceCommand.Type.UNKNOWN, asked);
+            VoiceCommand read = v == null || v.type == VoiceCommand.Type.UNKNOWN ? c : v;
+            if (Reword13.onlyTold(asked, read) || Reword14.compose(asked, read)) return new VoiceCommand(VoiceCommand.Type.UNKNOWN, asked);
             if (v == null || v.type == VoiceCommand.Type.UNKNOWN) return c;
             return telugu ? TeluguScript.ownWords(text, v) : hindi ? HindiScript.ownWords(text, v) : v;
         } finally {
@@ -196,7 +202,11 @@ final class Reword12 {
         return own;
     }
 
-    private static final ThreadLocal<Boolean> DEEP = ThreadLocal.withInitial(() -> false);
+    private static VoiceCommand turned(String t, LocalDate today) {
+        return WordOrder.read(t, s -> { VoiceCommand r = VoiceCommand.parse(s), b = better(s, r, today); return b != null ? b : r; });
+    }
+
+    private static final ThreadLocal<Boolean> DEEP = ReadOnce.mark();
 
     /** The job in "exam undi repu 5 ki lepu", read like any other sentence, but only one level deep. */
     private static VoiceCommand reason(String t, LocalDate today) {
@@ -216,12 +226,26 @@ final class Reword12 {
             VoiceCommand job = reason(t, today);
             if (job != null) return job;
         }
-        if (Reword13.wrongName(c)) c = new VoiceCommand(VoiceCommand.Type.UNKNOWN, t);
+        VoiceCommand worded = Reword14.worded(t, said -> { VoiceCommand often = ChangedMind.repeats(said), r = often != null ? often : VoiceCommand.parse(said), b = better(said, r, today); return b != null ? b : r; });
+        if (worded != null) return worded;
+        VoiceCommand digits = Reword16.number(t, c, said -> { VoiceCommand r = VoiceCommand.parse(said), b = better(said, r, today); return b != null ? b : r; }); // "call 9876543210 tomorrow at 5"
+        if (digits != null) return digits;
+        VoiceCommand seek = Seek.parse(t); // "skip 30 seconds", "video 2 minute se chalao", "how much of this video is left"
+        if (seek != null) return seek;
+        if ((seek = Plans.before(t)) != null || (seek = StopWay.parse(t)) != null || c.type != VoiceCommand.Type.ALARM_CONTROL && (seek = AlarmChange.parse(t)) != null || (seek = TimeApart.parse(t, c.type)) != null || (seek = EventPage.parse(t, today)) != null || (seek = ContactPage.parse(t)) != null) return seek; // "remind me 10 minutes before my meeting", "stop navigation", "change my alarm to 7", "how far behind is london", "cancel my meeting on friday", "edit ravi's contact"
+        if ((seek = WeatherWords.parse(t, c, today)) != null && (c.type == VoiceCommand.Type.UNKNOWN || c.type == VoiceCommand.Type.INFO || seek.type != c.type || WeatherAsk.place(c.target) == null && !c.target.isEmpty())) return seek; // "will it rain on sunday", "weather this evening"
+        VoiceCommand day = CalendarDays.parse(t, today); // "any meetings on friday", "am i free tomorrow at 5"
+        if (day != null) return day;
+        if (Reword13.wrongName(c) || Reword14.dateAsHour(c)) c = new VoiceCommand(VoiceCommand.Type.UNKNOWN, t);
         String weekly = Reword13.weekly(t, c);
         if (weekly != null) return known(weekly);
         Matcher them = THEM.matcher(t);
         VoiceCommand v = them.matches() ? known("message him " + them.group(1)) : first(t, SURE, SURE_P);
         if (v != null) return v;
+        String sure = Reword14.sure(t);
+        if (sure == null) sure = Reword15.sure(t);
+        if (sure == null) sure = Reword16.sure(t);
+        if (sure != null && (v = known(sure)) != null) return v;
         String early = Reword13.before(t); // "5 ki meeting undi 10 minutes mundu gurthu chey"
         VoiceCommand sooner = early == null ? null : known(early);
         if (sooner != null) return sooner;
@@ -230,6 +254,7 @@ final class Reword12 {
         // "every month on the 10th", "until I do it": already read whole, never one reminder on the next 10th.
         boolean whole = c.target != null && (c.target.startsWith("monthly:") || c.target.startsWith("yearly:") || c.target.startsWith("moto14:nag") || c.target.equals("moto14:monthly"));
         if (!whole && (v = LaterDay.read(t, c, today.equals(LocalDate.now()) ? java.time.LocalDateTime.now() : today.atStartOfDay())) != null) return v;
+        if (!whole && !WHEN_DEEP.get() && (v = sendWhen(t, c, today)) != null) return v; // "priya ko parso good morning bhejna"
         String said = whole ? null : onDate(t, today);
         if (said == null && c.type != VoiceCommand.Type.SEND_LATER) {
             said = sendLater(t);
@@ -239,19 +264,41 @@ final class Reword12 {
         if (said != null && (v = known(said)) != null) return v;
         if ((v = withBaje(t, c)) != c) return v;
         if (c.type != VoiceCommand.Type.UNKNOWN) return null;
+        if ((v = SendWhen.remindThem(t, today.equals(LocalDate.now()) ? java.time.LocalDateTime.now() : today.atStartOfDay())) != null) return v; // "remind amma to take medicine at 8 pm"
+        if ((v = AlarmDays.parse(t)) != null) return v; // "wake me up at 6 from monday to friday"
+        if ((said = ReminderPick.said(t)) != null && (v = known(said)) != null) return v.type == VoiceCommand.Type.REMINDER_DELETE && v.message.isEmpty() ? new VoiceCommand(v.type, v.target, ReminderPick.EACH) : v;
         if ((said = AskUnclear.everyWeek(t)) != null && (v = known(said)) != null) return v;
         if ((said = alarm(t)) != null && (v = known(said)) != null) return v;
         if ((said = reminder(t)) != null && (v = known(said)) != null) return v;
-        if ((v = first(t, SAID, SAID_P)) != null || (said = Reword13.said(t)) != null && (v = known(said)) != null) return v;
+        if ((v = first(t, SAID, SAID_P)) != null || (said = Reword13.said(t)) != null && (v = known(said)) != null || (said = Reword14.said(t)) != null && (v = known(said)) != null || (said = Reword15.said(t)) != null && (v = known(said)) != null || (said = Reword16.said(t)) != null && (v = known(said)) != null) return v;
         // Heard a little wrong, or a quarter past: put right, then read again from the start.
-        for (String s : new String[]{Reword13.monthEnd(t, today), Reword13.tellTo(t), Reword13.nameKi(t), Reword13.quarters(t), Reword13.numbers(t), GROUP_IN.matcher(t).find() ? GROUP_IN.matcher(t).replaceAll("$1 ko ") : null, NO_AT.matcher(t).find() ? NO_AT.matcher(t).replaceAll("$1 at $2") : null, Reword13.heard(t), Reword13.verbFirst(t), Reword13.spokenTo(t)}) {
+        for (String s : new String[]{EndWords.withoutObject(t), Reword14.dayFirst(t, today), Reword13.monthEnd(t, today), Reword13.tellTo(t), Reword13.nameKi(t), Reword13.quarters(t), Reword13.numbers(t), GROUP_IN.matcher(t).find() ? GROUP_IN.matcher(t).replaceAll("$1 ko ") : null, NO_AT.matcher(t).find() ? NO_AT.matcher(t).replaceAll("$1 at $2") : null, Reword13.heard(t), Reword13.verbFirst(t), Reword13.spokenTo(t)}) {
             if (s == null || s.equals(t)) continue;
             VoiceCommand r = VoiceCommand.parse(s), b = better(s, r, today);
             if (b != null && b.type != VoiceCommand.Type.UNKNOWN) return b;
             if (r.type != VoiceCommand.Type.UNKNOWN && r.type != VoiceCommand.Type.OPEN_APP && !Reword13.wrongName(r)) return r;
         }
+        String number = NumberWords.digits(t); // "volume yabhai chey", "nuta iravai aidu intu nalugu entha"
+        if (number == null && !Spoken.numbers(t).trim().equals(t)) number = Spoken.numbers(t).trim(); // "volume fifty chey"
+        if (number != null) {
+            VoiceCommand r = VoiceCommand.parse(number), b = r.type == VoiceCommand.Type.UNKNOWN ? better(number, r, today) : r;
+            if (b != null && NumberWords.USES.contains(b.type)) return b;
+        }
         if (Reword13.negative(t)) return new VoiceCommand(VoiceCommand.Type.CANCEL, "");
-        return DEEP.get() ? null : reason(t, today);
+        VoiceCommand why = DEEP.get() ? null : reason(t, today);
+        if (why != null) return why;
+        return turned(t, today); // "weather batao hyderabad ka"
+    }
+
+    private static final ThreadLocal<Boolean> WHEN_DEEP = ReadOnce.mark();
+
+    private static VoiceCommand sendWhen(String t, VoiceCommand c, LocalDate today) {
+        WHEN_DEEP.set(true);
+        try {
+            return SendWhen.read(t, c, today.equals(LocalDate.now()) ? java.time.LocalDateTime.now() : today.atStartOfDay(), s -> { VoiceCommand r = VoiceCommand.parse(s), b = better(s, r, today); return b != null ? b : r; });
+        } finally {
+            WHEN_DEEP.set(false);
+        }
     }
 
     /** "family group lo good morning pettu", "office group mein bhejo": the group it goes to. */
@@ -283,7 +330,7 @@ final class Reword12 {
 
     /** "message ravi saying 5 baje aaja" lost its "baje" ("5 aaja"): the owner's words go out whole. */
     private static VoiceCommand withBaje(String t, VoiceCommand c) {
-        if (c.type != VoiceCommand.Type.SEND_MESSAGE && c.type != VoiceCommand.Type.SEND_LATER && c.type != VoiceCommand.Type.SMS || c.message.matches("(?i).*\\b(?:baje|repu)\\b.*")) return c;
+        if (c.type != VoiceCommand.Type.SEND_MESSAGE && c.type != VoiceCommand.Type.SEND_LATER && c.type != VoiceCommand.Type.SMS || Pattern.matches("(?i).*\\b(?:baje|repu)\\b.*", c.message)) return c;
         Matcher m = SAYING.matcher(t);
         return m.find() ? VoiceCommand.withMessage(c, m.group(1)) : c;
     }
@@ -298,12 +345,13 @@ final class Reword12 {
         if (hour > 23) return null;
         String half = "";
         if (hour <= 12) {
-            if (w.matches(".*\\b(?:subah|savere|udayam|poddunna|poddunne)\\b.*")) half = " am";
-            else if (w.matches(".*\\b(?:shaam|sham|saayantram|sayantram)\\b.*")) half = " pm";
-            else if (w.matches(".*\\b(?:dopahar|madhyahnam)\\b.*")) half = hour == 11 ? " am" : " pm";
-            else if (w.matches(".*\\b(?:raat|raatri|ratri)\\b.*")) half = hour == 12 || hour < 5 ? " am" : " pm";
+            if (Pattern.matches(".*\\b(?:subah|savere|udayam|poddunna|poddunne)\\b.*", w)) half = " am";
+            else if (Pattern.matches(".*\\b(?:shaam|sham|saayantram|sayantram)\\b.*", w)) half = " pm";
+            else if (Pattern.matches(".*\\b(?:dopahar|madhyahnam)\\b.*", w)) half = hour == 11 ? " am" : " pm";
+            else if (Pattern.matches(".*\\b(?:raat|raatri|ratri)\\b.*", w)) half = hour == 12 || hour < 5 ? " am" : " pm";
         }
-        String day = w.matches("^(?:kal|repu)\\b.*") ? "tomorrow " : "";
+        String day = !Pattern.matches("^(?:kal|repu)\\b.*", w) ? "" : "tomorrow ";
+        if (!day.isEmpty() && hour == 12 && half.equals(" am")) { day = "tomorrow night "; half = ""; } // "kal raat 12 baje" is the night after tomorrow: see Midnight
         return day + "at " + hour + (h.group(2) == null ? "" : ":" + h.group(2)) + half;
     }
 
@@ -358,6 +406,8 @@ final class Reword12 {
 
     private static final String NTH = "(?:the\\s+)?(\\d{1,2})(?:st|nd|rd|th)";
     private static final Pattern ON_FIRST = Pattern.compile("^remind me on\\s+" + NTH + "(?:\\s+(at\\s+" + CLOCK + "\\s*(?:am|pm)?))?\\s+(to|about)\\s+(.+)$");
+    /** "remind me at 9 am on 5th to pay rent": it rang at the next 9, about "on 5th to pay rent". */
+    private static final Pattern ON_SECOND = Pattern.compile("^remind me\\s+(at\\s+" + CLOCK + "\\s*(?:am|pm)?)\\s+on\\s+" + NTH + "\\s+(to|about)\\s+(.+)$");
     private static final Pattern ON_LAST = Pattern.compile("^remind me (to|about)\\s+(.+?)\\s+on\\s+" + NTH + "(?:\\s+(at\\s+" + CLOCK + "\\s*(?:am|pm)?))?$");
 
     /** "remind me on 28th at 10 am to pay rent": the next 28th, today included. */
@@ -366,16 +416,26 @@ final class Reword12 {
         String nth, at, conn, what;
         if (m.matches()) { nth = m.group(1); at = m.group(2); conn = m.group(3); what = m.group(4); }
         else if ((m = ON_LAST.matcher(t)).matches()) { nth = m.group(3); at = m.group(4); conn = m.group(1); what = m.group(2); }
+        else if ((m = ON_SECOND.matcher(t)).matches()) { nth = m.group(2); at = m.group(1); conn = m.group(3); what = m.group(4); }
         else return null;
         int day = Integer.parseInt(nth);
         if (day < 1 || day > 31) return null;
         LocalDate first = today.withDayOfMonth(1);
+        boolean midnight = at != null && at.matches("at 12(?:[:. ]00)?\\s*am");
+        boolean over = !midnight && day == today.getDayOfMonth() && today.equals(LocalDate.now()) && over(at); // "on the 31st" said on the 31st, after that time: next month's
         for (int i = 0; i < 12; i++, first = first.plusMonths(1)) {
-            if (day > first.lengthOfMonth() || first.withDayOfMonth(day).isBefore(today)) continue;
-            return "remind me on " + day + " " + first.getMonth().getDisplayName(TextStyle.FULL, Locale.ENGLISH).toLowerCase(Locale.ROOT)
+            if (day > first.lengthOfMonth() || first.withDayOfMonth(day).isBefore(today) || over && first.withDayOfMonth(day).equals(today)) continue;
+            LocalDate then = midnight ? Midnight.start(first.withDayOfMonth(day), today) : first.withDayOfMonth(day);
+            return "remind me on " + then.getDayOfMonth() + " " + then.getMonth().getDisplayName(TextStyle.FULL, Locale.ENGLISH).toLowerCase(Locale.ROOT)
                     + (at == null ? "" : " " + at) + " " + conn + " " + what;
         }
         return null;
+    }
+
+    /** True when this time of today ("at 5 pm"; 9 in the morning when none was said) has passed. */
+    private static boolean over(String at) {
+        String[] r = Reminders.parse("remind me tomorrow " + (at == null ? "" : at + " ") + "to go");
+        return r != null && !java.time.LocalTime.parse(r[0].substring(r[0].indexOf(' ') + 1)).isAfter(java.time.LocalTime.now());
     }
 
     // ---------- alarms ----------

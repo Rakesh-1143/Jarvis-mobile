@@ -6,8 +6,6 @@ import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.time.temporal.IsoFields;
 import java.util.Locale;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * More everyday answers said out loud, offline, with no new permission (and never calling, texting or paying):
@@ -120,7 +118,7 @@ final class MoreAnswers {
         }
         if ((m = PLUS.matcher(t)).matches()) {
             String w = m.group(4) == null ? (m.group(3).equals("from") ? "today" : "") : m.group(4).trim(); // "10 days from now" ("now" trimmed)
-            String d = w.matches("(?:today|now|right now)") ? "today" : w.isEmpty() ? null : sinceDate(w);
+            String d = Pattern.matches("(?:today|now|right now)", w) ? "today" : w.isEmpty() ? null : sinceDate(w);
             long n = Long.parseLong(m.group(1)) * (m.group(2).startsWith("week") ? 7 : 1);
             return d == null ? null : info("more:plus:" + (m.group(3).equals("before") ? -n : n) + ":" + d);
         }

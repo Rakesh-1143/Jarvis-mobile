@@ -5,8 +5,6 @@ import android.os.Bundle;
 import android.service.notification.StatusBarNotification;
 
 import java.util.Locale;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Round 13 voice features:
@@ -161,9 +159,9 @@ final class Voice13 {
         if (t == null || t.isEmpty()) return null;
         Matcher m = CLOSE_SAID.matcher(t);
         if (!m.matches()) return null;
-        String app = m.group(1).trim().replaceFirst("^(?:the|my|meri|mera|mere|na)\\s+", "");
-        if (app.matches("(?:(?:ye|yeh|is|iss|ish|ee|this|current|abhi wala|ye wala)\\s+)?app(?:\\s+ko)?|is|iss|ye|yeh|ee")) return ""; // "ye app band karo": the app on screen
-        if (app.isEmpty() || app.matches("(?:play|turn|switch|open|start|put|set|call)\\b.*") || NOT_AN_APP.matcher(app).matches() || app.split(" ").length > 3) return null;
+        String app = Pattern.replaceFirst(m.group(1).trim(), "^(?:the|my|meri|mera|mere|na)\\s+", "");
+        if (Pattern.matches("(?:(?:ye|yeh|is|iss|ish|ee|this|current|abhi wala|ye wala)\\s+)?app(?:\\s+ko)?|is|iss|ye|yeh|ee", app)) return ""; // "ye app band karo": the app on screen
+        if (app.isEmpty() || Pattern.matches("(?:play|turn|switch|open|start|put|set|call)\\b.*", app) || NOT_AN_APP.matcher(app).matches() || app.split(" ").length > 3) return null;
         return app;
     }
 
@@ -173,38 +171,6 @@ final class Voice13 {
     /** Hindi and Telugu: "ye copy karke whatsapp mein paste karo", "idi copy chesi whatsapp lo paste cheyi". */
     private static final Pattern COPY_PASTE_HI = Pattern.compile("^(?:ye|yeh|isko|is|iss|ee|idi|deenni)\\s+(?:text\\s+|message\\s+)?(?:ko\\s+)?copy\\s+(?:karke|kar ke|karo aur|kar|chesi)\\s+([a-z][a-z ]{0,20}?)\\s+(?:mein|me|main|pe|par|lo)\\s+paste\\s+(?:karo|kar do|cheyi|cheyyi|chey)$");
     private static final Pattern BOXY = Pattern.compile(".*\\b(?:box|bar|field|search|here|chat|message)$");
-
-    private static final String CLOCK = "(\\d{1,2}(?:[:. ]\\d{2})?(?:\\s*(?:am|pm|a m|p m|o'clock))?)";
-    private static final Pattern MOVE_ALARM = Pattern.compile("^(?:move|change|shift|reschedule|push|make)\\s+(?:my|the)\\s+" + CLOCK + "\\s+alarm\\s+(?:to|for)\\s+" + CLOCK + "$"
-            + "|^(?:move|change|shift)\\s+(?:my|the)\\s+alarm\\s+from\\s+" + CLOCK + "\\s+to\\s+" + CLOCK + "$"
-            + "|^" + CLOCK + "\\s+(?:baje\\s+)?(?:ka|ki|wala|wali)\\s+alarm\\s+" + CLOCK + "\\s+(?:baje\\s+)?(?:ka\\s+|pe\\s+|par\\s+)?(?:kar do|karo|kardo|rakho|set karo)$"
-            + "|^" + CLOCK + "\\s+(?:gantala\\s+)?alarm\\s*(?:ni)?\\s+" + CLOCK + "\\s+(?:gantalaki\\s+|ki\\s+)?(?:marchu|maarchu|pettu|change cheyi)$");
-
-    /** "move my 6 am alarm to 7": "delete the 6 am alarm and set an alarm for 7" (two steps); other words as they were. */
-    static String moveAlarm(String t) {
-        if (t == null || !t.contains("alarm")) return t;
-        Matcher m = MOVE_ALARM.matcher(t);
-        if (!m.matches()) return t;
-        for (int g = 1; g < m.groupCount(); g += 2)
-            if (m.group(g) != null) return "delete the " + m.group(g) + " alarm and set an alarm for " + m.group(g + 1);
-        return t;
-    }
-
-    private static final Pattern MOVE_NEXT = Pattern.compile("^(?:move|change|shift|reschedule|push|make)\\s+(?:my|the)\\s+(?:next\\s+)?alarm\\s+(?:to|for)\\s+" + CLOCK + "$"
-            + "|^(?:mera|meri)\\s+alarm\\s+" + CLOCK + "\\s+(?:baje\\s+)?(?:pe\\s+|par\\s+|ka\\s+)?(?:kar do|karo|kardo|shift karo|move karo)$"
-            + "|^(?:naa\\s+)?alarm\\s*(?:ni)?\\s+" + CLOCK + "\\s+(?:gantalaki\\s+|ki\\s+)(?:marchu|maarchu|change cheyi)$");
-
-    /**
-     * "move my alarm to 7" with no old time said: the next alarm on the phone ("6:30 am", or null when none) is the one
-     * that moves, so it reads as "move my 6:30 am alarm to 7". Other words, or no next alarm, come back as they were.
-     */
-    static String moveNextAlarm(String t, String next) {
-        if (t == null || next == null || !t.contains("alarm")) return t;
-        Matcher m = MOVE_NEXT.matcher(t);
-        if (!m.matches()) return t;
-        for (int g = 1; g <= m.groupCount(); g++) if (m.group(g) != null) return "move my " + next + " alarm to " + m.group(g);
-        return t;
-    }
 
     /**
      * "copy this and paste it in whatsapp" / "copy the link and paste in chrome": copy, open the other app, paste: the same

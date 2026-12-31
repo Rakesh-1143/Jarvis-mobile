@@ -2,8 +2,6 @@ package com.growthos.jarvis;
 
 import java.util.List;
 import java.util.Locale;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * "search lofi on youtube" searches in YouTube, but "search weather in delhi" is one web search: only an app's name

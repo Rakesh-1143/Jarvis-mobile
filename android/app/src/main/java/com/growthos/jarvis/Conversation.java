@@ -12,6 +12,8 @@ import java.util.Locale;
  */
 final class Conversation {
     private final WakeWordService s;
+    /** How the reminders were last read out, for "delete the second one" and then "the first one too". */
+    private String remindersTold = "";
 
     Conversation(WakeWordService s) { this.s = s; }
 
@@ -41,6 +43,7 @@ final class Conversation {
             return;
         }
         String text = guesses.isEmpty() || guesses.get(0) == null ? "" : guesses.get(0);
+        if (Ringing.handle(s, text)) return; // "stop", "5 more minutes" while an alarm rings; "stop" while a call rings or music plays
         // "Chup", "khamosh", "bas bas": be quiet now, silently (not "Okay Boss", and never sent to the AI).
         if (ReplyHush.isHush(text)) { s.remember(text, "told to be quiet: stopped"); s.speech.stopTalking(); s.turn++; s.endInteraction(); return; }
         // Live mode (LiveMode): "start live mode" / "stop live mode"; while on, Jarvis keeps listening without the wake word.
@@ -124,6 +127,21 @@ final class Conversation {
                 return;
             }
         }
+        // "remove the milk", "and another one at 6 30", "make it friday", "play it on spotify": one or two whole commands about the last one.
+        if (meant && !text.isEmpty() && SystemClock.elapsedRealtime() - s.lastActionAt <= (s.sessionListen ? AfterThat.QUIET_MS : AfterThat.SOON_MS)) {
+            if (s.lastAction != null && s.lastAction.type == VoiceCommand.Type.REMINDER_LIST) remindersTold = s.lastSpoken; // "delete the second one", then "and the first one"
+            List<VoiceCommand> then = ThenThat.next(s.lastAction, s.lastActionHeard, text, c, s.lastAction != null && s.lastAction.type == VoiceCommand.Type.REMINDER_DELETE ? remindersTold : s.lastSpoken);
+            if (then != null && !then.isEmpty()) {
+                s.remember(text, "changes the last " + s.lastAction.type + " " + s.lastAction.target);
+                s.pending.clear();
+                for (int i = 1; i < then.size(); i++) s.pending.add(then.get(i));
+                s.pendingHeard = text; s.pendingGuesses = guesses;
+                s.softWake = false;
+                s.session.touch(SystemClock.elapsedRealtime());
+                s.commands.execute(ThenThat.words(then.get(0), s.lastActionHeard, text), then.get(0), guesses, null, true);
+                return;
+            }
+        }
         // "not clock, Claude", "no, call Rahul Sharma not Rahul Kumar", "wapas karo", "thoda aur", "also message Priya", "the other one".
         if (meant && new FixLast(s).handle(text, c, guesses)) return;
         List<AppMatcher.App> apps = null;
@@ -162,8 +180,9 @@ final class Conversation {
         if (meant && Eyes.asked(c, text)) { Eyes.answer(s, text); return; }
         if (meant && !LiveTalk.running() && LiveMode.asksScreen(LiveMode.isOn(), c.type == VoiceCommand.Type.UNKNOWN, text)) c = new VoiceCommand(VoiceCommand.Type.SCREEN_LOOK, text);
         // "send good morning to amma every 2 days at 7", "roju 9 ki amma ki call chey": not possible, so never done once or now instead.
-        final String cant = meant ? SetTimes.cant(text, c) : null;
-        if (cant != null) { s.pending.clear(); s.remember(text, "can't repeat that: nothing done"); s.say(cant, s::endInteraction); return; }
+        String cant = meant ? SetTimes.cant(text, c) : null;
+        if (cant == null && meant && !s.sessionListen) cant = HomeThings.cant(text, c, s::launcherApps); // "turn on the fan", "what's my otp"
+        if (cant != null) { s.pending.clear(); s.remember(text, "not possible that way: nothing done"); s.say(cant, s::endInteraction); return; }
         // "timer for 5" (minutes?), "message ravi tomorrow" (when?), "alarm for monday 7 am" (every Monday?): one short question.
         final AskUnclear.Ask unclear = meant ? AskUnclear.of(text, c, java.time.LocalDateTime.now()) : null;
         if (unclear != null) { s.pending.clear(); askUnclear(text, unclear, false); return; }
@@ -205,36 +224,12 @@ final class Conversation {
                 return;
             }
         }
-        // "message Amma I'm coming", "tell Ravi I'll be late": the contacts say where the name ends.
-        // "send whatsapp message to ravi hello how are you": no "saying", so the name ran into the words; the contacts split them.
-        boolean runOn = c.type == VoiceCommand.Type.SEND_MESSAGE && c.message.isEmpty() && c.target.trim().contains(" ");
-        // "send message to ravi happy birthday tomorrow at 9": the same, with the time taken off the end.
-        boolean runOnLater = c.type == VoiceCommand.Type.SEND_LATER && c.message.isEmpty() && c.target.trim().contains(" ");
-        if ((c.type == VoiceCommand.Type.UNKNOWN || runOn || runOnLater) && Contacts.allowed(s)) {
-            List<String[]> splits = Everyday.messageSplits(runOn ? "message " + c.target.trim().toLowerCase(Locale.ROOT) : text.toLowerCase(Locale.ROOT));
-            String[] pick = null;
-            List<AppMatcher.App> contacts = splits.isEmpty() ? null : Contacts.withNumbers(s);
-            if (runOn && contacts != null && AppMatcher.matchName(c.target, contacts) != null) splits.clear(); // "ravi kumar" is a saved name
-            if (!splits.isEmpty()) {
-                // A contact's full name said exactly wins ("ravi kumar"); otherwise the shortest name that matches,
-                // so no word of the message is lost ("ravi" + "i'm coming", not "ravi i'm" + "coming").
-                outer:
-                for (String[] sp : splits) for (AppMatcher.App p : contacts) if (AppMatcher.norm(p.label).equals(AppMatcher.norm(sp[0]))) { pick = sp; break outer; }
-                for (int i = splits.size() - 1; pick == null && i >= 0; i--) if (AppMatcher.matchName(splits.get(i)[0], contacts) != null) pick = splits.get(i);
-                if (pick == null && splits.size() == 1 && SomeonesKin.of(splits.get(0)[0]) != null) pick = splits.get(0); // "tell priya's dad ...": says that nobody is saved so
-            }
-            // "message amma and nanna happy anniversary": both names, not "and nanna …" sent to Amma.
-            if (pick != null && !runOn) { String[] all = Recipients.namesThenWords(splits.get(splits.size() - 1), s.people.labels()); if (all != null) pick = all; }
-            if (pick != null && (!runOnLater || !EndsInTime.timeOnly(pick[1]))) c = VoiceCommand.message(pick[0], pick[1]);
-        }
+        c = toContact(text, c);
         // Several jobs in one sentence (up to 6), every one done: "set an alarm for 6, turn off wifi and play believer".
         // Parts Jarvis can't read alone go to the AI one by one while the rest run at once.
-        if (!VoiceCommand.runsAsSteps(text) && VoiceCommand.steps(text).size() < 2) {
-            // "move my alarm to 7": the next alarm on the phone is the one that moves.
-            if (c.type == VoiceCommand.Type.UNKNOWN && text.toLowerCase(java.util.Locale.ROOT).contains("alarm")) {
-                String said = HeardCleanup.tidy(text), moved = Voice13.moveNextAlarm(said, Extras.nextAlarmClock(s));
-                if (!moved.equals(said)) text = moved;
-            }
+        int plain = VoiceCommand.steps(text).size();
+        boolean split = false;
+        if (!VoiceCommand.runsAsSteps(text) && plain < 2 || plain >= 2 && MultiTask.parts(text).size() > plain) {
             List<String> jobs = MultiTask.parts(text);
             // "open youtube and search arijit singh" is one search inside YouTube, not YouTube and then a search on Google.
             boolean searchInApp = jobs.size() == 2 && c.type == VoiceCommand.Type.SEARCH && !c.target.isEmpty() && !c.message.isEmpty() && VoiceCommand.parse(jobs.get(0)).type == VoiceCommand.Type.OPEN_APP && VoiceCommand.parse(jobs.get(1)).type == VoiceCommand.Type.SEARCH;
@@ -242,9 +237,11 @@ final class Conversation {
                 List<VoiceCommand> steps = new java.util.ArrayList<>();
                 for (String j : jobs) {
                     VoiceCommand v = VoiceCommand.parse(j);
+                    if (v.type == VoiceCommand.Type.UNKNOWN && MultiTask.saidTo(j, steps)) v = toContact(j, v); // "open whatsapp and tell priya hi"
                     if (v.type == VoiceCommand.Type.UNKNOWN) v.askBrain = true;
                     steps.add(v);
                 }
+                split = true;
                 s.remember(text, "understood as " + steps.size() + " jobs");
                 s.pending.clear();
                 for (int i = 1; i < steps.size(); i++) s.pending.add(steps.get(i));
@@ -256,7 +253,7 @@ final class Conversation {
         // done on the phone (no Gemini wait).
         // "open whatsapp and send hi to ravi" was read as a message first, so the apps were not looked up yet.
         if (c.type == VoiceCommand.Type.OPEN_APP && apps == null) apps = s.launcherApps();
-        if (c.type == VoiceCommand.Type.UNKNOWN || c.type == VoiceCommand.Type.OPEN_APP && AppMatcher.match(c.target, apps) == null || VoiceCommand.runsAsSteps(text)) {
+        if (c.type == VoiceCommand.Type.UNKNOWN || c.type == VoiceCommand.Type.OPEN_APP && AppMatcher.match(c.target, apps) == null || !split && VoiceCommand.runsAsSteps(text)) {
             List<VoiceCommand> steps = VoiceCommand.steps(text);
             if (steps.size() >= 2) {
                 s.remember(text, "understood as " + steps.size() + " steps on the phone");
@@ -308,6 +305,38 @@ final class Conversation {
     private boolean isContact(String name) {
         for (String l : s.people.labels()) if (AppMatcher.norm(l).equals(AppMatcher.norm(name))) return true;
         return false;
+    }
+
+    /** The message to a contact that {@code text} is, when the parser alone ({@code c}) can't tell where the name ends. */
+    private VoiceCommand toContact(String text, VoiceCommand c) {
+        ScheduledMessages.Found first = c.type == VoiceCommand.Type.UNKNOWN ? ScheduledMessages.messageFirst(text) : null;
+        if (first != null) {
+            VoiceCommand v = toContact(first.rest, VoiceCommand.parse(first.rest));
+            if (v.type == VoiceCommand.Type.SEND_MESSAGE && !v.message.isEmpty()) { v = new VoiceCommand(VoiceCommand.Type.SEND_LATER, v.target, v.message); v.when = first.spec; return v; }
+        }
+        // "message Amma I'm coming", "tell Ravi I'll be late": the contacts say where the name ends.
+        // "send whatsapp message to ravi hello how are you": no "saying", so the name ran into the words; the contacts split them.
+        boolean runOn = c.type == VoiceCommand.Type.SEND_MESSAGE && c.message.isEmpty() && c.target.trim().contains(" ");
+        // "send message to ravi happy birthday tomorrow at 9": the same, with the time taken off the end.
+        boolean runOnLater = c.type == VoiceCommand.Type.SEND_LATER && c.message.isEmpty() && c.target.trim().contains(" ");
+        if ((c.type == VoiceCommand.Type.UNKNOWN || runOn || runOnLater) && Contacts.allowed(s)) {
+            List<String[]> splits = Everyday.messageSplits(runOn ? "message " + c.target.trim().toLowerCase(Locale.ROOT) : text.toLowerCase(Locale.ROOT));
+            String[] pick = null;
+            List<AppMatcher.App> contacts = splits.isEmpty() ? null : Contacts.withNumbers(s);
+            if (runOn && contacts != null && AppMatcher.matchName(c.target, contacts) != null) splits.clear(); // "ravi kumar" is a saved name
+            if (!splits.isEmpty()) {
+                // A contact's full name said exactly wins ("ravi kumar"); otherwise the shortest name that matches,
+                // so no word of the message is lost ("ravi" + "i'm coming", not "ravi i'm" + "coming").
+                outer:
+                for (String[] sp : splits) for (AppMatcher.App p : contacts) if (AppMatcher.norm(p.label).equals(AppMatcher.norm(sp[0]))) { pick = sp; break outer; }
+                for (int i = splits.size() - 1; pick == null && i >= 0; i--) if (AppMatcher.matchName(splits.get(i)[0], contacts) != null) pick = splits.get(i);
+                if (pick == null && splits.size() == 1 && SomeonesKin.of(splits.get(0)[0]) != null) pick = splits.get(0); // "tell priya's dad ...": says that nobody is saved so
+            }
+            // "message amma and nanna happy anniversary": both names, not "and nanna …" sent to Amma.
+            if (pick != null && !runOn) { String[] all = Recipients.namesThenWords(splits.get(splits.size() - 1), s.people.labels()); if (all == null) all = Recipients.notSaved(pick); if (all != null) pick = all; }
+            if (pick != null && (!runOnLater || !EndsInTime.timeOnly(pick[1]))) c = VoiceCommand.message(pick[0], pick[1]);
+        }
+        return c;
     }
 
     /** Whoever Jarvis just called or messaged: "message her too" means them. */
@@ -369,11 +398,13 @@ final class Conversation {
         s.pending.clear();
         s.softWake = false;
         s.session.touch(SystemClock.elapsedRealtime());
-        s.say(AskMissing.question(kind), () -> s.listen(r -> {
+        final String alarm = kind == AskMissing.Kind.CANCEL_ALARM ? Extras.nextAlarmDay(s) : null, clock = alarm == null ? null : Extras.nextAlarmClock(s);
+        s.say(alarm == null ? AskMissing.question(kind) : AskMissing.thatAlarm(alarm), () -> s.listen(r -> {
             String said = r.isEmpty() ? null : r.get(0);
             String cmd = said == null ? null : WakePhrase.command(said); // "Hey Jarvis, 6 30" answers too
             if (cmd != null && !cmd.isEmpty()) said = cmd;
             String whole = ListenRecovery.endsFollowUp(said) ? null : AskMissing.complete(kind, text, said);
+            if (clock != null && said != null && AskMissing.thatOne(clock, said) != null) whole = AskMissing.thatOne(clock, said);
             // "hmm", half a word: asked once more. "Never mind", "nahi", silence: ends.
             boolean unclear = said != null && !said.trim().isEmpty() && !ListenRecovery.endsFollowUp(said) && AnswerYesNo.read(said) != AnswerYesNo.Answer.NO
                     && VoiceCommand.parse(said).type == VoiceCommand.Type.UNKNOWN && AskMissing.bare(said) == null;
@@ -505,7 +536,7 @@ final class Conversation {
         // "open YouTube then scroll down": a step that works on the screen must wait for the opened app,
         // or it scrolls (or taps) the home screen while YouTube is still starting.
         // An app (or its search results) needs a moment to open before Jarvis can use its screen; a torch or a volume doesn't (StepWait).
-        long delay = StepWait.before(s.lastStep, next.type);
+        long delay = s.lastStep == VoiceCommand.Type.PHOTO && WhatsAppSender.running() ? StepWait.PHOTO_MS : StepWait.before(s.lastStep, next.type);
         s.main.postDelayed(() -> { if (s.mode == WakeWordService.Mode.RESPONDING && myTurn == s.turn) s.commands.execute(s.pendingHeard, next, s.pendingGuesses, null, true); }, delay);
         return true;
     }

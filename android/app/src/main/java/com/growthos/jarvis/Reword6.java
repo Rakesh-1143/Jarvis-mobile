@@ -1,8 +1,5 @@
 package com.growthos.jarvis;
 
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-
 /**
  * Sixth look at a sentence, for wordings found with {@code VoiceAccuracy7ProbeTest}:
  * <ul>
@@ -23,7 +20,7 @@ final class Reword6 {
     private Reword6() { }
 
     /** Set while a reworded sentence is read, so a rewording is never reworded again. */
-    private static final ThreadLocal<Boolean> BUSY = ThreadLocal.withInitial(() -> false);
+    private static final ThreadLocal<Boolean> BUSY = ReadOnce.mark();
 
     private static final String DO = "(?:karo|kar\\s+do|kardo|kar\\s+dena|kar\\s+dijiye)";
     private static final String MSG = "(?:messages?|texts?|msgs?|sms|whatsapps?)";
@@ -90,7 +87,7 @@ final class Reword6 {
      * ("turn on wifi, bluetooth and airplane mode") it borrows the verb said before it ({@link MultiTask}).
      */
     static boolean bareSwitch(String part) {
-        return part != null && BARE_SWITCH.matcher(part.toLowerCase(java.util.Locale.ROOT).replaceAll("[.,!?]", " ").replaceAll("\\s+", " ").trim()).matches();
+        return part != null && BARE_SWITCH.matcher(Pattern.replaceAll(part.toLowerCase(java.util.Locale.ROOT), "[.,!?]", " ", "\\s+", " ").trim()).matches();
     }
 
     /** A "messages from …" that names no person ("anyone", "last notification"). */

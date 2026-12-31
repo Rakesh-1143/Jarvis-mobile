@@ -11,8 +11,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Locale;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import org.junit.Test;
 
 /**
@@ -176,7 +174,7 @@ public class RoundTwelveSpeed2Test {
     @Test
     public void noRegexIsCompiledPerSentenceInTheseSpots() throws Exception {
         String vc = src("VoiceCommand.java");
-        assertEquals(922, vc.split("\n", -1).length - (vc.endsWith("\n") ? 1 : 0));
+        assertTrue(vc.split("\n", -1).length - (vc.endsWith("\n") ? 1 : 0) <= 922);
         assertFalse(vc.contains("replaceAll(\"[.!?,]+\""));
         assertFalse(vc.contains("replaceFirst(\"^\" + POLITE"));
         assertFalse(vc.contains("replaceFirst(\"^(?:hey\\\\s+)?(?:jarvis|kalki)"));

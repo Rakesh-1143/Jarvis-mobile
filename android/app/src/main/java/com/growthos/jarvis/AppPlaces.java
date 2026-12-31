@@ -6,8 +6,6 @@ import android.net.Uri;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * "open YouTube shorts", "open WhatsApp status", "open camera in video mode", "open WhatsApp app info": a place inside
@@ -92,7 +90,7 @@ final class AppPlaces {
             s.say(words, s::endInteraction);
             return true;
         }
-        String[] parts = split(t, w -> AppMatcher.match(w, apps) != null);
+        String[] parts = split(t, w -> AppMatcher.names(w, AppMatcher.match(w, apps))); // by its name, not its sound: "carrom pool" is no "pool" in Chrome
         if (parts == null) return playInstead(s, heard, t, apps);
         AppMatcher.App app = AppMatcher.match(parts[0], apps);
         Intent launch = app == null ? null : s.getPackageManager().getLaunchIntentForPackage(app.packageName);
@@ -105,7 +103,7 @@ final class AppPlaces {
     }
 
     /** "kesariya chalao", "believer pettu": no app has that name, and the words asked for playing, so the song plays. */
-    private static final Pattern PLAY_ASKED = Pattern.compile(".*\\s(?:chalao|chala do|chalado|lagao|laga do|bajao|baja do|pettu|pettandi|play karo|play kar do|play cheyi|vinipinchu)$");
+    private static final Pattern PLAY_ASKED = Pattern.compile(".*\\s(?:chalao|chala do|chalado|lagao|laga do|bajao|baja do|pettu|pettandi|play karo|play kar do|play cheyi|vinipinchu)$|^(?:chalao|chala do|chalado|lagao|laga do|bajao|baja do|pettu|play karo|play chey|play cheyyi)\\s.+");
 
     private static boolean playInstead(WakeWordService s, String heard, String t, List<AppMatcher.App> apps) {
         String h = heard == null ? "" : heard.toLowerCase(Locale.ROOT).replaceAll("[.,!?]", " ").replaceAll("\\s+", " ").trim();

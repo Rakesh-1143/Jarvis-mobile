@@ -25,8 +25,6 @@ import android.speech.SpeechRecognizer;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
 import android.util.Log;
-import java.io.ByteArrayOutputStream;
-import java.io.InputStream;
 import java.text.DateFormat;
 import java.util.ArrayList;
 import java.util.Date;
@@ -346,7 +344,7 @@ public final class WakeWordService extends Service {
 
     private void audioLoop() {
         try {
-            if (engine == null) engine = new WakeWordEngine(asset("wakeword/melspectrogram.onnx"), asset("wakeword/embedding_model.onnx"), asset("wakeword/hey_jarvis_in_v2.onnx"));
+            if (engine == null) engine = WakeModels.engine(this);
             else engine.reset();
             engineInfo = engine.backend;
         } catch (Throwable t) {
@@ -811,7 +809,7 @@ public final class WakeWordService extends Service {
         String said = p.type == VoiceCommand.Type.OPEN_APP ? p.target : p.type == VoiceCommand.Type.UNKNOWN ? p.target : null;
         if (said == null) said = c.target;
         said = Learning.spokenKey(said);
-        return said.isEmpty() || said.split(" ").length > 3 ? null : said;
+        return said.isEmpty() || said.split(" ").length > 3 || said.matches("(?:it|that|this|them|one|again|same|back|isko|usko|ise|use|wo|woh|vo|ye|yeh|idi|adi|dinni|daanni|danni|phir|fir|wapas|dobara|malli)(?: .*)?") ? null : said; // "open it again" is no name
     }
 
     /** What Jarvis last did, as written to its log ("opened Spotify", "understood as …"), for lessons. */
@@ -905,14 +903,6 @@ public final class WakeWordService extends Service {
     }
 
     // ---------- helpers ----------
-
-    private byte[] asset(String name) throws java.io.IOException {
-        try (InputStream in = getAssets().open(name); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
-            byte[] b = new byte[65536]; int n;
-            while ((n = in.read(b)) > 0) out.write(b, 0, n);
-            return out.toByteArray();
-        }
-    }
 
     int batteryPercent() {
         BatteryManager bm = (BatteryManager) getSystemService(BATTERY_SERVICE);

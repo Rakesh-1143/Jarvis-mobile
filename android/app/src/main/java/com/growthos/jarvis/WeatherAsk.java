@@ -4,8 +4,6 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Locale;
 import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Everyday ways of asking for the weather that {@link VoiceCommand#WEATHER} does not take: "delhi weather", "weather mumbai",
@@ -96,7 +94,7 @@ final class WeatherAsk {
 
     /** "new delhi" → "new delhi"; null for words that can't be a place ("the storm", "i love rainy"). */
     static String place(String words) {
-        String c = words.trim().replaceFirst("\\s+(?:city|town)$", "");
+        String c = Pattern.replaceFirst(words.trim(), "\\s+(?:city|town)$", "");
         if (c.isEmpty() || !CITY_WORDS.matcher(c).matches()) return null;
         for (String w : c.split(" ")) if (NOT_CITY.contains(w)) return null;
         return c;

@@ -2,7 +2,6 @@ package com.growthos.jarvis;
 
 import android.content.Intent;
 import android.provider.Settings;
-import java.util.regex.Pattern;
 
 /**
  * "Check for updates", "is there a software update", "update my phone": the phone's own System update page, or About

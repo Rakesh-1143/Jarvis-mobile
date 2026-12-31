@@ -152,6 +152,8 @@ final class ScheduledMessageCommands {
                 if (VoiceCommand.isYes(g) || g.trim().toLowerCase(java.util.Locale.ROOT).matches("(?:yes\\s+)?(?:schedule it|save it|ok(?:ay)? schedule)")) { yes = true; break; }
                 if (Recipients.noOrDoubt(g)) break;
             }
+            String other = yes || repeat || r.isEmpty() ? null : SendWhen.otherTime(when, r.get(0)); // "no, at 9": the same message then, asked again
+            if (other != null && !other.equals(when) && ScheduledMessages.problem(ScheduledMessages.at(other, now), now) == null) { confirm(heard, other, person, pkg, text); return; }
             if (!yes) { s.remember(heard, "send later: not confirmed"); s.say("Okay Boss, not scheduled.", s::endInteraction); return; }
             long t = System.currentTimeMillis(), at = ScheduledMessages.at(when, t); // "in 10 minutes" counts from the yes
             try {

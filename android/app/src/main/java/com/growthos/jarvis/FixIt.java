@@ -7,7 +7,6 @@ import android.media.AudioManager;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
-import java.util.regex.Pattern;
 
 /**
  * Plain-language trouble: "wifi is not working", "my internet is slow", "bluetooth won't connect", "mobile data isn't
@@ -57,7 +56,7 @@ final class FixIt {
                 : KEYS.matcher(t).matches() ? "keyboard" : NOTIF.matcher(t).matches() ? "notifications" : CALLS.matcher(t).matches() ? "calls" : STOLEN.matcher(t).matches() ? "stolen"
                 : RINGING.matcher(t).matches() ? "ringing" : INCOMING.matcher(t).matches() ? "incoming" : null;
         if (which == null) {
-            java.util.regex.Matcher m = APP_BROKEN.matcher(t);
+            Matcher m = APP_BROKEN.matcher(t);
             if (m.matches() && !m.group(1).trim().matches("phone|mobile|device|jarvis|screen|touch|it|this") && AppMatcher.isKnownApp(m.group(1).trim())) which = "app:" + m.group(1).trim();
         }
         return which == null ? null : new String[]{"INFO", "moto14:fix", which};

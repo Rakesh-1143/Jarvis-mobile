@@ -8,7 +8,6 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
-import java.util.regex.Pattern;
 
 /**
  * The last {@link #MAX} commands and what Jarvis did, newest first: {@code 10:32 "heard" -> result}. A command that failed also

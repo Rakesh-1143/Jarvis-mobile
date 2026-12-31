@@ -10,7 +10,6 @@ import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.regex.Pattern;
 
 /**
  * Optional: lets Jarvis read your recent notifications aloud when you ask. The user turns it on in
@@ -55,13 +54,28 @@ public final class JarvisNotifications extends NotificationListenerService {
     /** True when a reconnect may be asked for now (none in the last {@link #REBIND_GAP_MS}, or the clock went back). */
     static boolean rebindDue(long last, long now) { return now - last >= REBIND_GAP_MS || now < last; }
 
-    /** Asks Android to reconnect, at most once per {@link #REBIND_GAP_MS}; true when one was asked for (now or just before). */
+    /**
+     * Asks Android to reconnect, at most once per {@link #REBIND_GAP_MS}; true when one was asked for (now or just before).
+     * requestRebind only undoes a requestUnbind. When the app stopped twice before the listener was connected again, Android gives up
+     * on it, and looks again only when something about the app changes. {@link #otherOn} is such a change: about a second later the
+     * listener is connected.
+     */
     private static synchronized boolean rebind(Context c) {
         long now = android.os.SystemClock.elapsedRealtime();
         if (!rebindDue(lastRebindAt, now)) return true; // asked a moment ago: still on its way
         lastRebindAt = now;
-        try { requestRebind(new ComponentName(c, JarvisNotifications.class)); return true; }
-        catch (Exception e) { ErrorLog.ignored("JarvisNotifications.rebind", e); return false; }
+        try {
+            ComponentName me = new ComponentName(c, JarvisNotifications.class);
+            requestRebind(me);
+            PackageManager pm = c.getPackageManager();
+            pm.setComponentEnabledSetting(me, otherOn(pm.getComponentEnabledSetting(me)), PackageManager.DONT_KILL_APP);
+            return true;
+        } catch (Exception e) { ErrorLog.ignored("JarvisNotifications.rebind", e); return false; }
+    }
+
+    /** Android's two ways to say that a part of an app is on: "on", and "as installed", which is on here too. Never off: that could cost the owner's notification access. */
+    static int otherOn(int state) {
+        return state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED ? PackageManager.COMPONENT_ENABLED_STATE_DEFAULT : PackageManager.COMPONENT_ENABLED_STATE_ENABLED;
     }
 
     /**
@@ -326,6 +340,56 @@ public final class JarvisNotifications extends NotificationListenerService {
             NotificationReply.addChoice(out, new String[]{n.getKey(), title, label});
         }
         return out;
+    }
+
+    /** Presses the first button with these words in a notification of this app ("Exit navigation" in Maps' own); false when there is none or reading is off. */
+    static boolean press(String pkg, java.util.function.Predicate<CharSequence> words) {
+        JarvisNotifications s = instance;
+        if (s == null || pkg == null) return false;
+        try {
+            StatusBarNotification[] all = s.getActiveNotifications();
+            if (all != null) for (StatusBarNotification n : all) {
+                Notification.Action[] buttons = pkg.equals(n.getPackageName()) ? n.getNotification().actions : null;
+                if (buttons != null) for (Notification.Action a : buttons) if (a.actionIntent != null && words.test(a.title)) { a.actionIntent.send(); return true; }
+            }
+        } catch (Exception e) { ErrorLog.ignored("JarvisNotifications.press", e); }
+        return false;
+    }
+
+    /**
+     * The same for a clock app: its alarm or timer that rings now (that notification would also fill a locked screen), or
+     * with ringing false one that waits or runs, when also stands on another of its buttons ("+1 min" is only on a timer).
+     */
+    static boolean pressClock(boolean ringing, java.util.function.Predicate<CharSequence> also, java.util.function.Predicate<CharSequence> words) {
+        JarvisNotifications s = instance;
+        if (s == null) return false;
+        try {
+            StatusBarNotification[] all = s.getActiveNotifications();
+            if (all != null) for (StatusBarNotification n : all) {
+                Notification no = n.getNotification();
+                if (no.actions == null || !ofClock(s, n, ringing)) continue;
+                boolean right = also == null;
+                for (Notification.Action a : no.actions) right |= also != null && a.title != null && also.test(a.title);
+                if (right) for (Notification.Action a : no.actions) if (a.actionIntent != null && a.title != null && words.test(a.title)) { a.actionIntent.send(); return true; }
+            }
+        } catch (Exception e) { ErrorLog.ignored("JarvisNotifications.pressClock", e); }
+        return false;
+    }
+
+    /** A clock app's alarm or timer rings now, also one that only shakes the phone. False too when reading notifications is off. */
+    static boolean clockRings() {
+        JarvisNotifications s = instance;
+        if (s == null) return false;
+        try {
+            StatusBarNotification[] all = s.getActiveNotifications();
+            if (all != null) for (StatusBarNotification n : all) if (ofClock(s, n, true)) return true;
+        } catch (Exception e) { ErrorLog.ignored("JarvisNotifications.clockRings", e); }
+        return false;
+    }
+
+    private static boolean ofClock(JarvisNotifications s, StatusBarNotification n, boolean ringing) {
+        Notification no = n.getNotification();
+        return (no.fullScreenIntent != null) == ringing && !n.getPackageName().equals(s.getPackageName()) && (n.getPackageName().contains("clock") || ringing && Notification.CATEGORY_ALARM.equals(no.category));
     }
 
     /** The one-to-one chat's name a notification can be replied to, or null (no Reply box, a group, a code, a summary). */

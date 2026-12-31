@@ -1,8 +1,6 @@
 package com.growthos.jarvis;
 
 import java.util.Locale;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * A message whose words end in a time: "send ravi happy birthday tomorrow at 9 am" was read as words to send now, time
@@ -85,7 +83,8 @@ final class EndsInTime {
         if (part != null && words.endsWith("good")) { words += " " + part; part = null; } // "good night at 10 pm": not "night at 10 pm"
         String at = AskUnclear.clock(clock + (half == null ? "" : " " + half), part);
         if (at == null) return null;
-        String d = day == null ? "" : day.matches("kal|repu") ? "tomorrow " : day.matches("aaj|ivala|ee roju|eeroju") ? "today " : day + " ";
+        String next = at.matches("12\\b.* am") && Midnight.night(part) ? Midnight.after(day) : null; // "friday night at 12" is Saturday's first minute
+        String d = next != null ? next + " " : day == null ? "" : day.matches("kal|repu") ? "tomorrow " : day.matches("aaj|ivala|ee roju|eeroju") ? "today " : day + " ";
         return new Late(words, d + "at " + at, part, wish(words));
     }
 
@@ -111,6 +110,10 @@ final class EndsInTime {
         if (l.when == null) {
             final LaterDay.Day d = LaterDay.find(l.day, today, 0);
             if (d != null && d.date == null) return null;
+            if (l.part != null) { // "good morning on friday morning": at that part's hour, read back first
+                final VoiceCommand then = d == null ? later(c.target, own, "tomorrow at " + SendWhen.hour(l.part)) : later(c.target, own, d, SendWhen.hour(l.part), now0);
+                if (then != null) return new Asked(null) { @Override VoiceCommand done(String a) { return then; } };
+            }
             return new Asked("What time " + (d == null ? "tomorrow" : "on " + LaterDay.name(d.date, today)) + ", Boss?") {
                 @Override VoiceCommand done(String a) {
                     String at = AskUnclear.clock(latin(a), l.part);

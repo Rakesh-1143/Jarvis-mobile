@@ -6,7 +6,6 @@ import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
 import android.media.AudioManager;
-import java.util.regex.Pattern;
 
 /**
  * Motorola-style "flip to silence": while a call rings, turning the phone face down mutes the ringer (and Jarvis's
@@ -50,7 +49,7 @@ final class FlipToSilence {
     static String[] parse(String t) {
         if (t == null) return null;
         if (t.contains(" to ") && (t.contains("pick") || t.contains("lift"))) {
-            java.util.regex.Matcher m = LIFT.matcher(t);
+            Matcher m = LIFT.matcher(t);
             if (m.matches() && (m.group(1) == null) != (m.group(2) == null)) {
                 String w = m.group(1) != null ? m.group(1) : m.group(2);
                 boolean off = w.contains("off") || w.contains("disable") || w.contains("stop") || w.contains("band") || w.equals("aapu");
@@ -147,6 +146,9 @@ final class FlipToSilence {
         try { if (am != null) am.adjustStreamVolume(AudioManager.STREAM_RING, AudioManager.ADJUST_UNMUTE, 0); }
         catch (Exception e) { ErrorLog.ignored("FlipToSilence.unmute", e); }
     }
+
+    /** "Stop" or "quiet" while a call rings: the ringer is off until it stops ringing ({@link #stopped}). */
+    static void quiet(Context c) { silence(c); }
 
     private static void silence(Context c) {
         if (muted) return;

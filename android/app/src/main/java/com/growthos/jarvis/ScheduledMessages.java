@@ -7,8 +7,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import org.json.JSONObject;
 
 /**
@@ -141,10 +139,18 @@ final class ScheduledMessages {
                 if (!m.find()) continue;
                 String spec = spec(m.group().trim());
                 if (spec == null) continue;
-                String rest = (s.substring(0, m.start()) + " " + s.substring(m.end())).replaceAll("\\s+", " ").trim();
+                String rest = Pattern.replaceAll(s.substring(0, m.start()) + " " + s.substring(m.end()), "\\s+", " ").trim();
                 if (!rest.isEmpty()) return new Found(spec, rest, m.group().trim(), false);
             }
         return null;
+    }
+
+    private static final Pattern MESSAGE_NEXT = Pattern.compile("^(?:message|msg|text|tell|whatsapp|wish|send)\\s+\\S+\\s+.+$");
+
+    /** "at 12 message ravi happy new year": a time and then a message whose name only the contacts can end ({@link Conversation}); null for anything else. */
+    static Found messageFirst(String text) {
+        Found f = find(Pattern.replaceAll(Reword12.plain(text), "\\bat (?:12 )?midnight\\b", "at 12 am", "\\bat (?:12 )?(?:noon|midday)\\b", "at 12 pm"));
+        return f != null && f.leading && MESSAGE_NEXT.matcher(f.rest).matches() ? f : null;
     }
 
     private static final Pattern REL_P = Pattern.compile("^(?:after\\s+|in\\s+)?(\\d{1,4})\\s*" + UNIT + MORE_MIN + ".*$");
@@ -157,7 +163,7 @@ final class ScheduledMessages {
     static String spec(String phrase) {
         Matcher m;
         if ((m = TE_REL_P.matcher(phrase)).matches()) {
-            boolean hours = m.group(2).matches(TE_HOUR);
+            boolean hours = Pattern.matches(TE_HOUR, m.group(2));
             String n = m.group(1);
             long sec = n == null ? (hours ? 3600 : 60) : n.equals("half") ? (hours ? 1800 : 30) : Long.parseLong(n) * (hours ? 3600 : 60);
             return "in " + sec;
@@ -183,6 +189,7 @@ final class ScheduledMessages {
         if (hh > 23 || mm > 59) return null;
         boolean tomorrow = day != null && !today(day) && !day.equals("tonight");
         if (day != null && day.equals("tonight") && part == null) part = "night";
+        if (hh == 12 && (Midnight.night(part) || Midnight.night(ap))) return Midnight.spec(tomorrow, mm); // "tonight at 12" was noon
         String a = ap == null ? "" : ap.replace(" ", "");
         if (a.isEmpty() || a.startsWith("o")) a = part == null ? "" : english(part).equals("morning") ? "am" : "pm";
         else if (a.contains("morning")) a = "am";
@@ -194,10 +201,10 @@ final class ScheduledMessages {
         return (tomorrow ? "tomorrow " : "today ") + String.format(Locale.ROOT, "%02d:%02d", hh, mm);
     }
 
-    private static boolean today(String day) { return day.matches("today|ivala|ivvala|eeroju|ee roju"); }
+    private static boolean today(String day) { return Pattern.matches("today|ivala|ivvala|eeroju|ee roju", day); }
 
     private static String english(String part) {
-        if (part.matches("udayam|udhayam|poddunna|morning")) return "morning";
+        if (Pattern.matches("udayam|udhayam|poddunna|morning", part)) return "morning";
         if (part.matches("madhyanam|afternoon")) return "afternoon";
         if (part.matches("sayantram|saayantram|sayankalam|evening")) return "evening";
         return "night";
@@ -272,7 +279,7 @@ final class ScheduledMessages {
     static String[] parse(String t) {
         if (t == null || t.isEmpty()) return null;
         if (t.contains("midnight") || t.contains("noon") || t.contains("midday")) // "at midnight" is 12 am, "at noon" 12 pm
-            t = t.replaceAll("\\bat (?:12 )?midnight\\b", "at 12 am").replaceAll("\\bat (?:12 )?(?:noon|midday)\\b", "at 12 pm");
+            t = Pattern.replaceAll(t, "\\bat (?:12 )?midnight\\b", "at 12 am", "\\bat (?:12 )?(?:noon|midday)\\b", "at 12 pm");
         String[] repeat = RepeatingMessages.parse(t); // "every day at 9 send good morning to amma"
         if (repeat != null) return repeat;
         Matcher said = TIME_THEN_WORDS.matcher(t); // "text dad at 12 am happy birthday": the words after the time are the message
@@ -294,7 +301,7 @@ final class ScheduledMessages {
                 if (!shortHi) return null;
             }
         }
-        if (inner.target.matches(".*\\d+\\s*(?:minutes?|mins?|hours?|pm|am)\\b.*") || RepeatingMessages.mentionsRepeat(inner.target)) return null; // a time left in the name
+        if (Pattern.matches(".*\\d+\\s*(?:minutes?|mins?|hours?|pm|am)\\b.*", inner.target) || RepeatingMessages.mentionsRepeat(inner.target)) return null; // a time left in the name
         return new String[]{f.spec, inner.target, inner.message};
     }
 
@@ -414,7 +421,7 @@ final class ScheduledMessages {
         else if ((m = CANCEL_WORDS.matcher(t)).matches() && !(m.group(1) != null ? m.group(1) : m.group(3)).matches("(?:last|previous|latest|sent|voice|old|new|unread)\\b.*"))
             who = m.group(2) != null ? m.group(2) : m.group(4);
         else return null;
-        who = who.replaceFirst("\\s+(?:on|in)\\s+whatsapp$", "").replaceFirst("\\s+(?:every\\s*day|daily|every week|weekly)$", "").trim();
+        who = Pattern.replaceFirst(who, "\\s+(?:on|in)\\s+whatsapp$", "", "\\s+(?:every\\s*day|daily|every week|weekly)$", "").trim();
         return who.isEmpty() ? null : who;
     }
 
@@ -501,7 +508,7 @@ final class ScheduledMessages {
         if (want.length() < 7) return null;
         for (String id : ids) {
             if (id == null) continue;
-            java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d{7,15})@(?:s\\.whatsapp\\.net|c\\.us)").matcher(id);
+            Matcher m = Pattern.compile("(\\d{7,15})@(?:s\\.whatsapp\\.net|c\\.us)").matcher(id);
             if (!m.find()) continue;
             String got = m.group(1);
             int n = Math.min(10, Math.min(got.length(), want.length()));

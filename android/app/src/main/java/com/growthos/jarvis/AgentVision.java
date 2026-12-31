@@ -1,7 +1,6 @@
 package com.growthos.jarvis;
 
 import java.util.Locale;
-import java.util.regex.Pattern;
 
 /**
  * Speed-up: a screenshot makes each AI step slower (a bigger upload and more for the AI to read), so it goes only

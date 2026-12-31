@@ -31,6 +31,10 @@ Everything below is understood on the phone itself: fast, and it works offline. 
 | "time entha", "volume penchu", "torch on cheyyi", "music aapu", "selfie theeyi" | Telugu-English commands |
 | "set a timer for five minutes", "wake me up at half past six", "remind me in half an hour to call Ravi" | Numbers said as words |
 | "wake me up tomorrow morning 5", "call Ravi today evening 6", "remind me tonight 11 30 to lock the door" | The part of the day first and no "at": set for the hour that was said |
+| "send happy new year to Ravi tonight at 12", "raat 12 baje wifi band karo", "remind me on Friday night at 12 to lock the gate" | Twelve at night is midnight (`Midnight`): "Friday night at 12" is the night after Friday, "31 December at midnight" is New Year. A message's day and time are read back before it is set |
+| "tonight at 9 call Ravi", "at 12 message Ravi happy new year", "turn on dnd every night at 10" | The time may come first or last |
+| "remind me on Diwali to call Ravi", "on the last day of every month to pay the maid", "on the 5th and 20th of every month", "every day for 5 days", "every day until Friday" | **Reminders on special days**, for a number of days, or until a day |
+| "start a rice timer for 10 minutes", "how much time is left on the rice timer" | **Timers with a name** |
 | "take a photo and send it to Ravi", "click a photo of me" | Takes the photo; "send it" then opens Ravi's chat to pick it there, because Android gives Jarvis no way to another app's photo |
 | "play believer", "play kesariya on spotify", "believer song pettu" | **Starts the song**: YouTube Music or Spotify play it straight away; on YouTube, Jarvis control taps the first video once the results are on screen |
 | "play a song", "gaana bajao", "oka paata pettu" | **Any music**: what was paused goes on; with nothing to go on with, Jarvis asks "What should I play?" and starts it |
@@ -57,6 +61,9 @@ Everything below is understood on the phone itself: fast, and it works offline. 
 | "flip a coin", "roll two dice", "pick a random number between 1 and 10", "how do you spell restaurant", "search my notes for bank" | **Quick helpers**, offline |
 | "brightness 50 percent", "set volume to 40 percent", "auto rotate off", "set screen timeout to 2 minutes" | **Phone settings** (allow "Modify system settings" once) |
 | "stop the alarm", "snooze for 10 minutes", "cancel my 6 am alarm", "delete all my alarms", "stop the timer" | **Alarms and timers** (Clock app) |
+| "change my alarm to 7", "postpone my alarm by 30 minutes", "turn off tomorrow's alarm", "6 baje ka alarm 7 baje kar do", "repu alarm cancel chey", "did I set an alarm for 6" | **An alarm that is already set** (`AlarmChange`). Android names only the next alarm to other apps, so a sentence without the old time is about that one. The new alarm is set before the old one goes off the list, and Jarvis looks afterwards whether it is really gone |
+| "stop", "band karo", "aapu", "I'm awake", "5 more minutes", "snooze" while an alarm or a timer rings | **What rings** (`Ringing`): the sound ends, or Jarvis says when it rings again; tomorrow's alarm stays. With music playing "stop" pauses it, with a call ringing it silences the ringer |
+| "set alarms for 6, 6:15 and 6:30", "remind me at 5 to call Ravi and at 6 to go to the gym" | **Several at once** |
 | "clear all notifications" | Clears every notification that can be swiped away |
 | "open quick settings", "power menu", "split screen", "switch to the last app", "close all apps", "close YouTube" | **Screens and apps** (Jarvis control) |
 | "ring volume 50 percent", "alarm volume max", "mute notifications", "call volume down" | **Each volume** separately |
@@ -80,6 +87,11 @@ Everything below is understood on the phone itself: fast, and it works offline. 
 | "full screen", "turn on captions", "subtitles pettu", "skip ad", "mute the video", "close the video", "video ko pause karo", "thoda aage karo" | The video that is on. If the player has hidden its buttons, Jarvis touches the video once so they show; "skip ad" waits up to 7 seconds for YouTube's Skip button |
 | "go to google.com", "open facebook.com in Chrome" | Opens that address (never a bank, payment or password website) |
 | "how much storage is left", "what's the news", "cricket news", "find a petrol pump near me", "nearest hospital", "how far is Vizag" | **Everyday answers**: storage offline; headlines from Google News; places and routes in Maps |
+| "what's on my calendar on Friday", "am I free tomorrow at 5", "any meetings next week", "repu em meetings unnayi" | **Your calendar on any day**, with your reminders for that day |
+| "I have a meeting tomorrow at 5", then "yes"; "remind me 10 minutes before my meeting" | **Plans**: Jarvis offers a reminder, or puts it on the calendar if you say so |
+| "cancel my meeting on Friday", "move the dentist appointment to Friday at 4", "postpone my meeting by an hour" | **Opens that event** (`EventPage`), for a move with the new time filled in. Jarvis may only read the calendar, so the last tap is yours |
+| "open Ravi's contact", "edit Ravi's contact", "delete the contact Ravi" | **Opens that contact's page** (`ContactPage`); changing or deleting it is your tap |
+| "will it rain on Sunday", "weather tomorrow evening", "temperature at 5 PM", "weather for the next 3 days", "repu varsham padutunda" | **Weather for any day and hour** of the next two weeks |
 | "send an email to Ravi saying the report is ready", "read my emails", "add a meeting with Ravi tomorrow at 10 am", "schedule a meeting at 3" | **E-mail and calendar**: the draft or event opens filled in, you tap Send / Save; e-mails are read from Gmail notifications |
 | "book an Uber to the airport", "book a cab to Hitec City", "order biryani from Swiggy", "buy a phone cover on Amazon" | **Cabs and shopping**: opens the app with the destination or search filled in; you check the price and pay yourself |
 | "record audio", "record my screen", "change the wallpaper", "change my ringtone", "increase font size", "scan a QR code", "show my last photo" | Opens the right screen (recorder, screen-record tile, wallpaper picker, sounds, display, Lens/camera, gallery) |
@@ -98,6 +110,12 @@ Everything below is understood on the phone itself: fast, and it works offline. 
 | "press back", "press home", "which app is this", "open app info", "clear the cache", "uninstall this app" | **System keys and the app on screen** (uninstalling always shows Android's own confirm box) |
 | "skip 10 seconds", "rewind", "turn on subtitles", "archive this chat", "pin this chat", "mark as read", "stop reading" | **Video and chat actions**; Block/Report still ask "yes?" first |
 | "what time is it in London", "time in Dubai", "Tokyo time" | **World clock**, offline, with how far ahead or behind you it is |
+| "what's the time difference between India and London", "5 PM EST in India", "when it's 5 PM here what time is it in New York", "is it night in New York", "which time zone is London in" | **Two clocks at once** (`TimeApart`), offline, also in Hindi and Telugu |
+| "is it charging", "what is using my battery", "how long is this video", "how much of the song is left", "go to 5 minutes", "skip 30 seconds", "play at 1.5 speed" | **Battery and players**: exact jumps go straight to the player, without touching the screen |
+| "send this link to Ravi", "share this on Instagram", "copy the link", "comment nice video", "read the comments", "delete the note about milk" | **What's on screen, passed on** |
+| "stop navigation", "directions home by bike" | **Maps** |
+| "weather batao Hyderabad ka", "message pampu Ravi ki vastunna ani", "alarm set karo subah 6 baje ka" | **Words in any order** (`WordOrder`), in English, Hindi and Telugu |
+| after an answer: "and tomorrow", "make it 7:30", "and another one at 6:30", "remove the milk", "delete the second one", "what about Dubai", "by bike" | **Just go on**: what you say next is about the last answer (`ThenThat`) |
 | "kindaki scroll cheyyi", "pai varaku scroll cheyyi", "search bar lo biryani type cheyyi", "send nokku", "link copy cheyyi", "screen lo emundi", "screen chadhuvu", "ravi chat open cheyyi", "rendo video play cheyyi", "popup close cheyyi", "screenshot teesi ravi ki pampu", "rendu sarlu venakki vellu", "ee page summary cheppu", "idi telugu lo translate cheyyi" | **Screen control in Telugu-English**, the same as the English commands |
 | "open the latest notification", "open the WhatsApp notification", "open the message from Ravi" | **Opens a notification** like tapping it (needs notification reading; never bank, payment or code notifications). "open notifications" still pulls down the shade |
 | "send this screen to Ravi", "share a screenshot with Amma", "take a screenshot and send it to Ravi", "share my screen" | **Sends what you see**: a clear screenshot (Android 11+), saved in Pictures/KALKI, into that WhatsApp chat after your "yes" (or the share sheet when no name). Never in bank/UPI/password apps or with a password box showing |

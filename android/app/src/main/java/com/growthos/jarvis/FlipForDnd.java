@@ -8,7 +8,6 @@ import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
 import android.os.Handler;
 import android.os.Looper;
-import java.util.regex.Pattern;
 
 /**
  * Motorola-style "flip for Do Not Disturb": laying the phone face down on a table turns Do Not Disturb on, and

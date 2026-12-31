@@ -2,10 +2,12 @@ package com.growthos.jarvis;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
+import android.content.pm.PackageManager;
 import android.speech.SpeechRecognizer;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
@@ -92,7 +94,7 @@ public class RoundFiveFixesTest {
         String org = source("java/com/growthos/jarvis/OrganizerCommands.java");
         int at = org.indexOf("private void confirmDelete(");
         String confirm = org.substring(at, org.indexOf("\n    }\n", at));
-        assertTrue(confirm.contains("\"Delete your reminder to \" + o.optString(\"text\")"));
+        assertTrue(confirm.contains("\"Delete your reminder \" + Reminders.about(o.optString(\"text\"))"));
         assertTrue(confirm.indexOf("s.listen(") < confirm.indexOf("deleteOne("));
         assertTrue(confirm.contains("if (yes(r)) deleteOne("));
         int one = org.indexOf("private void thisOne(");
@@ -118,6 +120,20 @@ public class RoundFiveFixesTest {
         assertTrue(source("java/com/growthos/jarvis/Readiness.java").contains("announcing calls"));
     }
 
+    /** Android gave up on the listener: the reconnect has to change something about it without ever switching it off. */
+    @Test public void aDroppedNotificationListenerIsWokenWithoutSwitchingItOff() throws Exception {
+        int state = PackageManager.COMPONENT_ENABLED_STATE_DEFAULT;
+        for (int i = 0; i < 4; i++) {
+            int next = JarvisNotifications.otherOn(state);
+            assertNotEquals("no change, so Android would not look again", state, next);
+            assertTrue(next == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT || next == PackageManager.COMPONENT_ENABLED_STATE_ENABLED);
+            state = next;
+        }
+        String manifest = source("AndroidManifest.xml"), entry = manifest.substring(manifest.indexOf("android:name=\".JarvisNotifications\""));
+        assertFalse("\"as installed\" must mean on", entry.substring(0, entry.indexOf('>')).contains("android:enabled"));
+        assertTrue(source("java/com/growthos/jarvis/KeepAlive.java").contains("JarvisNotifications.ensureConnected(c)"));
+    }
+
     // ---------- 3. listening errors ----------
 
     @Test public void listeningErrorsSayWhatToFix() {
@@ -129,6 +145,17 @@ public class RoundFiveFixesTest {
         }
         assertEquals("Sorry Boss, I didn't catch that.", PhoneRecognizer.errorWords(SpeechRecognizer.ERROR_NO_MATCH, false));
         assertEquals("Sorry Boss, I couldn't listen just now.", PhoneRecognizer.errorWords(SpeechRecognizer.ERROR_CLIENT, false));
+    }
+
+    /** Jarvis has the permission, but the recognizer's app has not, or Android keeps the microphone from Jarvis: setup would only say "Allowed". */
+    @Test public void aMicrophoneThatIsAllowedInSetupIsNotAskedForAgain() {
+        String missing = PhoneRecognizer.errorWords(SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS, true);
+        assertEquals(missing, PhoneRecognizer.errorWords(SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS, true, false));
+        String kept = PhoneRecognizer.errorWords(SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS, true, true);
+        assertFalse(kept, kept.contains("Jarvis setup"));
+        assertTrue(kept, kept.contains("Open Jarvis once") && kept.contains("the Google app"));
+        assertEquals("Sorry Boss, I didn't catch that.", PhoneRecognizer.errorWords(SpeechRecognizer.ERROR_NO_MATCH, false, true));
+        assertEquals("Boss, the microphone is busy with another app.", PhoneRecognizer.errorWords(SpeechRecognizer.ERROR_RECOGNIZER_BUSY, false, true));
     }
 
     @Test public void theSetupButtonsNamedReallyExist() throws Exception {

@@ -1,7 +1,6 @@
 package com.growthos.jarvis;
 
 import java.util.Locale;
-import java.util.regex.Pattern;
 
 /**
  * "Chup", "chup karo", "khamosh", "matladaku", "bas bas": the owner wants Jarvis quiet now. Jarvis stops at once
@@ -20,7 +19,7 @@ final class ReplyHush {
     /** True when the words only ask Jarvis to be quiet. */
     static boolean isHush(String heard) {
         if (heard == null) return false;
-        String t = heard.toLowerCase(Locale.ROOT).replaceAll("[^a-z' ]", " ").replaceAll("\\s+", " ").trim();
+        String t = Pattern.replaceAll(heard.toLowerCase(Locale.ROOT), "[^a-z' ]", " ", "\\s+", " ").trim();
         return !t.isEmpty() && HUSH.matcher(t).matches();
     }
 }

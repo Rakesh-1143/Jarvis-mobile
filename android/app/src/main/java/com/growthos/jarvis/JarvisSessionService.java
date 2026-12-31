@@ -28,8 +28,8 @@ public final class JarvisSessionService extends VoiceInteractionSessionService {
             handler.removeCallbacksAndMessages(null);
             Intent target = args == null ? null : args.getParcelable(AppOpener.EXTRA_TARGET);
             if (target != null) {
-                Intent i = new Intent(getContext(), LaunchActivity.class).putExtra(AppOpener.EXTRA_TARGET, target);
-                try { if (Build.VERSION.SDK_INT >= 29) startAssistantActivity(i); else getContext().startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
+                Intent i = new Intent(getContext(), LaunchActivity.class).putExtra(AppOpener.EXTRA_TARGET, target).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_MULTIPLE_TASK); // each its own, see AppOpener
+                try { if (Build.VERSION.SDK_INT >= 29) startAssistantActivity(i); else getContext().startActivity(i); }
                 catch (Exception e) { hide(); return; }
                 handler.postDelayed(this::hide, 60000L); // safety net; LaunchActivity hides it when done
                 return;

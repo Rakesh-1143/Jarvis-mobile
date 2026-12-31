@@ -4,8 +4,6 @@ import android.content.Context;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * "order groceries", "order milk", "sabzi mangao", "kirana order cheyyi": with no app named, Jarvis searches in the

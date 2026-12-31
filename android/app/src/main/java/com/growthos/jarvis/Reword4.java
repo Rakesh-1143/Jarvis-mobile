@@ -2,8 +2,6 @@ package com.growthos.jarvis;
 
 import java.util.EnumSet;
 import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Fourth look at a sentence, for wordings found with {@code VoiceAccuracy4ProbeTest}:
@@ -24,7 +22,7 @@ final class Reword4 {
     private Reword4() { }
 
     /** Set while a reworded sentence is read, so a rewording is never reworded again. */
-    private static final ThreadLocal<Boolean> BUSY = ThreadLocal.withInitial(() -> false);
+    private static final ThreadLocal<Boolean> BUSY = ReadOnce.mark();
 
     // ---------- corrections ----------
 

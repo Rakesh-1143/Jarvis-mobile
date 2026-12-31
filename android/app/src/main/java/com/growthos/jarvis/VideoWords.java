@@ -2,8 +2,6 @@ package com.growthos.jarvis;
 
 import java.util.Arrays;
 import java.util.List;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * The video or song that is on now: "close this video", "video ko play karo", "video aapeyyi", "thoda aage karo".

@@ -1,8 +1,5 @@
 package com.growthos.jarvis;
 
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-
 /**
  * Eighth look at a sentence, for things on the screen said the way the owner says them (found with
  * {@code ScreenVoiceProbeTest}):
@@ -27,7 +24,7 @@ final class Reword8 {
     private Reword8() { }
 
     /** Set while a reworded sentence is read, so a rewording is never reworded again. */
-    private static final ThreadLocal<Boolean> BUSY = ThreadLocal.withInitial(() -> false);
+    private static final ThreadLocal<Boolean> BUSY = ReadOnce.mark();
 
     private static final Pattern TAIL = Pattern.compile("\\s+(?:please|pls|na|naa|yaar|jaldi|jarvis|boss|for me)$");
     private static final String KARO = "(?:\\s+(?:karo|kar do|kardo|kar dijiye|kijiye|karna|kar|kar de|karde))?";
@@ -115,9 +112,9 @@ final class Reword8 {
         Matcher m;
         if (type == VoiceCommand.Type.SCREEN_CMD) {
             // "swipe to the left" read as scroll until "left" shows up; "long press karo" as a long press on "karo".
-            if (c.target.matches("find:(?:left|right)")) return as("swipe " + c.target.substring(5), VoiceCommand.Type.SCREEN_CMD);
-            if (c.target.matches("find:(?:next|previous) (?:photo|picture|pic|image|slide)")) return as(c.target.substring(5), null);
-            if (c.target.matches("long:(?:karo|kar do|kardo|kar)")) return new VoiceCommand(VoiceCommand.Type.SCREEN_CMD, "long:");
+            if (Pattern.matches("find:(?:left|right)", c.target)) return as("swipe " + c.target.substring(5), VoiceCommand.Type.SCREEN_CMD);
+            if (Pattern.matches("find:(?:next|previous) (?:photo|picture|pic|image|slide)", c.target)) return as(c.target.substring(5), null);
+            if (Pattern.matches("long:(?:karo|kar do|kardo|kar)", c.target)) return new VoiceCommand(VoiceCommand.Type.SCREEN_CMD, "long:");
             return null;
         }
         if (type == VoiceCommand.Type.TYPE || type == VoiceCommand.Type.TYPE_IN) {
@@ -128,7 +125,7 @@ final class Reword8 {
             return null;
         }
         if (type == VoiceCommand.Type.SEARCH) {
-            String target = c.target.trim().replaceFirst("\\s+(?:then|and|and then)$", "");
+            String target = Pattern.replaceFirst(c.target.trim(), "\\s+(?:then|and|and then)$", "");
             String words = c.message;
             if (HERE.matcher(target).matches() && KARO_START.matcher(words).find() || target.isEmpty() && KARO_START.matcher(words).find()) {
                 target = "";
@@ -177,7 +174,7 @@ final class Reword8 {
      * words are a tap too ("settings ko click karo"); with kholo/chalao only a place or position is ("youtube kholo" opens YouTube).
      */
     private static VoiceCommand target(String raw, boolean tap, VoiceCommand c) {
-        String w = raw.trim().replaceFirst("^(?:the|on|on the)\\s+", "").replaceFirst("\\s+(?:pe|par|per|ko)$", "").trim();
+        String w = Pattern.replaceFirst(raw.trim(), "^(?:the|on|on the)\\s+", "", "\\s+(?:pe|par|per|ko)$", "").trim();
         if (w.isEmpty()) return null;
         if (PRONOUN.matcher(w).matches()) return tap ? VoiceCommand.tap("it") : null;
         Matcher m;
@@ -210,11 +207,11 @@ final class Reword8 {
         String w = c.target.trim();
         String was = w;
         Matcher m;
-        w = w.replaceFirst("^(?:to|onto|on to)\\s+", "");
+        w = Pattern.replaceFirst(w, "^(?:to|onto|on to)\\s+", "");
         if ((m = SAYS.matcher(w)).matches()) w = m.group(1).trim();
         if ((m = MY_THING.matcher(w)).matches()) w = m.group(1);
-        if (w.matches("(?:bottom|lower)\\s+(?:one|button|icon)")) w = w.replaceFirst("^\\S+\\s+", "") + " at the bottom";
-        else if (w.matches("bottom|lower") && (m = Pattern.compile("\\b(?:bottom|lower)\\s+(button|icon)\\b").matcher(t)).find()) w = m.group(1) + " at the bottom"; // "tap the bottom button"
+        if (Pattern.matches("(?:bottom|lower)\\s+(?:one|button|icon)", w)) w = Pattern.replaceFirst(w, "^\\S+\\s+", "") + " at the bottom";
+        else if (Pattern.matches("bottom|lower", w) && (m = Pattern.compile("\\b(?:bottom|lower)\\s+(button|icon)\\b").matcher(t)).find()) w = m.group(1) + " at the bottom"; // "tap the bottom button"
         if (LOOKS.matcher(w).matches() && t.matches(".*\\b" + Pattern.quote(w) + "\\s+button\\b.*")) w = w + " button";
         if (w.equals("is") || w.equals("us")) w = "it";
         return w.isEmpty() || w.equals(was) ? null : VoiceCommand.tap(w);

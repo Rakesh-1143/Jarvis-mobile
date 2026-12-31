@@ -1,8 +1,10 @@
 package com.growthos.jarvis;
 
+import android.Manifest;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.SystemClock;
@@ -161,7 +163,8 @@ final class PhoneRecognizer {
                 }
                 s.remember("", "speech error " + e + " (" + speechError(e) + ")");
                 if (MicBusy.busyError(e, s.audioMode())) { MicBusy.tell(s, s::endInteraction); return; }
-                s.say(errorWords(e, FastEars.installed(s)), s::endInteraction);
+                boolean micAllowed = s.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
+                s.say(errorWords(e, FastEars.installed(s), micAllowed), s::endInteraction);
             }
             @Override public void onReadyForSpeech(Bundle b) { started(); }
             @Override public void onBeginningOfSpeech() { began[0] = true; started(); }
@@ -267,6 +270,16 @@ final class PhoneRecognizer {
                 return "Boss, the phone's speech recognizer has no English language pack. Download it in the Google app's voice settings, or turn on fast listening in Jarvis setup under Hey Jarvis and your voice.";
             default: return "Sorry Boss, I couldn't listen just now.";
         }
+    }
+
+    /**
+     * The same, for a listen that may have failed although Jarvis has the microphone permission (micAllowed). From Android 12 on the
+     * recognizer's own app needs that permission too, and Android can keep the microphone from Jarvis until it was opened once. Jarvis
+     * setup would only show the microphone as allowed then.
+     */
+    static String errorWords(int e, boolean fastDownloaded, boolean micAllowed) {
+        if (e != SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS || !micAllowed) return errorWords(e, fastDownloaded);
+        return "Boss, Android isn't letting me use the microphone. Open Jarvis once and ask me again. If that doesn't help, allow the microphone for the Google app in the phone's settings.";
     }
 
     static String speechError(int e) {

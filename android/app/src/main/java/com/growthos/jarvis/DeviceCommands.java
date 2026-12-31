@@ -1,8 +1,6 @@
 package com.growthos.jarvis;
 
 import java.util.Locale;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Phone and device commands for {@link VoiceCommand#parse}: quiet hours, toggles, brightness, volume, alarms,
@@ -15,12 +13,12 @@ final class DeviceCommands {
             + "|^(?:read|show|tell)\\s+(?:me\\s+)?all\\s+(?:of\\s+)?(?:my\\s+|the\\s+)?notes$|^(?:mere|meri|na)\\s+notes?\\s+(?:padho|sunao|batao|chaduvu|cheppu)$");
 
     /** "phone kab tak chalega", "phone garam hai", "phone is hanging", "phone on avvatledu": something about the phone, never a call. */
-    private static final java.util.regex.Pattern NOT_A_CALLEE = java.util.regex.Pattern.compile(
+    private static final Pattern NOT_A_CALLEE = Pattern.compile(
             "^(?:ki|ka|ke|kab|kya|kyu|kyun|kaise|kitna|kitni|kitne|mein|garam|slow|hang|band|ni|ela|enduku|entha|bahut|bohot|itna|chal|chalu|safai|kharab|kaam|switch|swich|off|restart|reboot"
             + "|is|isn't|isnt|was|not|doesn't|doesnt|won't|wont|stopped|keeps|nahi|nahin)(?:\\s|$)"
             + "|(?:^|\\s)\\S*ledh?u(?:\\s+(?:enduku|endukani|emaindi))?$|\\snahin?\\s+(?:ho|lag|aa|baj|chal|kar|mil|rah)\\w*(?:\\s|$)");
     /** "phone ko update karo", "phone charging lo undha", "phone speaker pe daalo": a sentence about the phone, not "phone Ravi". */
-    private static final java.util.regex.Pattern PHONE_NOT_NAME = java.util.regex.Pattern.compile(
+    private static final Pattern PHONE_NOT_NAME = Pattern.compile(
             "(?:^|\\s)(?:karo|kar do|kardo|kar|cheyi|chey|cheyyi|cheyandi|undha|unda|undi|daalo|dalo|rakho|hai|ho|raha|rahi|pe|par|ko|lo|update|charging|charge|speaker|silent|lock|vibrate)(?:\\s|$)");
 
     /** "video call", "make a video call", "whatsapp call": nobody is named yet. */
@@ -77,6 +75,8 @@ final class DeviceCommands {
     static VoiceCommand offline(String t) {
         VoiceCommand next = NextEvent.parse(t);
         if (next != null) return next;
+        VoiceCommand chat = OpenChat.parse(t);
+        if (chat != null) return chat;
         Matcher m = LAST_MESSAGE.matcher(t);
         if (m.matches()) {
             String app = m.group(1) != null ? m.group(1) : m.group(2) != null ? m.group(2) : "";
@@ -216,7 +216,9 @@ final class DeviceCommands {
         if (VoiceCommand.READ_NOTES.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.READ_NOTES, "");
         if (t.contains("note")) { // "read my last note", "what did i note down", "what's in my notes"
             if (LAST_NOTE.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.READ_NOTES, "last");
-            if (ALL_NOTES.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.READ_NOTES, "");
+            if (ALL_NOTES.matcher(t).matches() || NoteWords.counting(t)) return new VoiceCommand(VoiceCommand.Type.READ_NOTES, "");
+            String gone1 = NoteWords.deleting(t); // before the note itself: "note delete cheyyi" is no note
+            if (gone1 != null) return new VoiceCommand(VoiceCommand.Type.CLEAR_NOTES, gone1);
         }
         if (VoiceCommand.CLEAR_NOTES.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.CLEAR_NOTES, "");
         m = VoiceCommand.NOTE.matcher(t);
@@ -243,7 +245,7 @@ final class DeviceCommands {
             String who = null;
             for (int g = 1; g <= m.groupCount(); g++) if (m.group(g) != null) { who = m.group(g).trim(); break; }
             if (who != null && !VoiceCommand.APP_SOURCE.matcher(who).matches() && who.split(" ").length <= 3 && !VoiceCommand.PRONOUN.matcher(who).matches())
-                return new VoiceCommand(VoiceCommand.Type.MESSAGES_FROM, who.replaceFirst("^(?:the|my)\\s+", "").replaceFirst("\\s+(?:today|now)$", ""));
+                return new VoiceCommand(VoiceCommand.Type.MESSAGES_FROM, Pattern.replaceFirst(who, "^(?:the|my)\\s+", "", "\\s+(?:today|now)$", ""));
         }
         m = VoiceCommand.READ_NOTIFS.matcher(t);
         if (m.matches()) return new VoiceCommand(VoiceCommand.Type.READ_NOTIFICATIONS, m.group(1) != null ? m.group(1).replace("whats app", "whatsapp") : m.group(2) != null ? m.group(2) : "");
@@ -267,8 +269,8 @@ final class DeviceCommands {
         m = VoiceCommand.VOLUME.matcher(t);
         if (m.matches()) {
             String v = m.group(1) != null ? m.group(1) : m.group(2) != null ? m.group(2) : m.group(3);
-            String a = v.matches("up|louder|higher|increase|raise|on") ? "up" : v.matches("down|lower|decrease|reduce|quieter") ? "down"
-                    : v.matches("max|full|maximum") ? "max" : v.equals("unmute") ? "unmute" : "mute";
+            String a = Pattern.matches("up|louder|higher|increase|raise|on", v) ? "up" : Pattern.matches("down|lower|decrease|reduce|quieter", v) ? "down"
+                    : Pattern.matches("max|full|maximum", v) ? "max" : v.equals("unmute") ? "unmute" : "mute";
             return new VoiceCommand(VoiceCommand.Type.VOLUME, a);
         }
         m = VoiceCommand.TORCH.matcher(t);
@@ -308,11 +310,11 @@ final class DeviceCommands {
         m = VoiceCommand.TAP.matcher(t);
         if (m.matches()) return new VoiceCommand(VoiceCommand.Type.TAP, m.group(1).trim());
         m = VoiceCommand.CALL.matcher(t);
-        if (m.matches() && !m.group(1).matches("(?:me|back|later)") && !NOT_A_CALLEE.matcher(m.group(1)).find()
+        if (m.matches() && !Pattern.matches("(?:me|back|later)", m.group(1)) && !NOT_A_CALLEE.matcher(m.group(1)).find()
                 && !(t.startsWith("phone ") && PHONE_NOT_NAME.matcher(m.group(1)).find())) {
             String who = m.group(1).trim();
             // "call ravi in whatsapp" said some other way: a WhatsApp call only, never also a phone call.
-            java.util.regex.Matcher wa = VoiceCommand.WA_WORD.matcher(who);
+            Matcher wa = VoiceCommand.WA_WORD.matcher(who);
             if (wa.find()) {
                 String name = (who.substring(0, wa.start()) + " " + who.substring(wa.end())).replaceAll("\\s+", " ").trim();
                 if (!name.isEmpty()) return new VoiceCommand(VoiceCommand.Type.WHATSAPP_CALL, name, who.contains("video") ? "video" : "voice");

@@ -78,7 +78,19 @@ public class OnlineAnswersOnPhoneTest {
         while (WhatsAppSender.running() != on && SystemClock.elapsedRealtime() < end) SystemClock.sleep(250);
     }
 
+    /**
+     * Only for lose_notifications in the test script: ends the app while Android connects the notification listener to it again, so that
+     * Android gives up on the listener. The main thread is kept busy, so the listener can't be connected before the end.
+     */
+    private static void dropNotifications() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+            SystemClock.sleep(14_000); // Android tries again 10 seconds after the start of this class stopped the app
+            android.os.Process.killProcess(android.os.Process.myPid());
+        });
+    }
+
     @BeforeClass public static void startJarvis() {
+        if (InstrumentationRegistry.getArguments().containsKey("drop")) dropNotifications();
         FakeWeb.install();
         control(false);
         WakeWordService.prefs(ctx).edit().putBoolean(WakeWordService.KEY_ENABLED, true)
@@ -371,8 +383,15 @@ public class OnlineAnswersOnPhoneTest {
         control(false);
         noKey(); goodWeb();
         for (String c : IN_APPS) hear("control off", c, 12, "jarvis control");
-        // Reading notifications needs notification access, not Jarvis control. The test script gives that access.
-        hear("control off", "read my last whatsapp message", 12, JarvisNotifications.connected() ? "no new notifications" : "notification reading");
+        // Reading notifications needs notification access, not Jarvis control. The test script gives that access, and then makes Android give up
+        // on the connection (lose_notifications). Jarvis must get it back when it is asked, as it says.
+        boolean access = JarvisNotifications.isOn(ctx);
+        if (access && !JarvisNotifications.connected()) {
+            hear("notifications dropped", "read my last whatsapp message", 12, "reconnecting to your notifications");
+            long end = SystemClock.elapsedRealtime() + 20000;
+            while (!JarvisNotifications.connected() && SystemClock.elapsedRealtime() < end) SystemClock.sleep(250);
+        } else if (access) report("SKIP notifications dropped: Android kept them connected");
+        hear("control off", "read my last whatsapp message", 12, access ? "no new notifications" : "notification reading");
         done();
     }
 

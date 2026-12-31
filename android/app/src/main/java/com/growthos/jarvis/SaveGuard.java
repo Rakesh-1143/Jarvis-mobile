@@ -1,7 +1,5 @@
 package com.growthos.jarvis;
 
-import java.util.regex.Pattern;
-
 /**
  * A Save button the owner didn't ask for. "Start adding a contact named Test Person" means fill it in, not keep it:
  * a careless AI that tapped Save (and called it not sensitive) stored a new contact, entry or setting without a word.

@@ -1,8 +1,6 @@
 package com.growthos.jarvis;
 
 import java.util.Locale;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * The words for the live translator ({@link Interpreter}): "translate live between Telugu and Hindi", "be my interpreter",
@@ -78,8 +76,8 @@ final class InterpretWords {
             + "|(?:translator|translation|translate|interpreter|anuvad)(?: mode)?(?: karna| karnaa| cheyadam| cheyyadam)? (?:off|stop|band|bandh|aapu|apu|aapandi|aapeyi|apeyi|vaddu)(?: (?:karo|kar do|kardo|karna|cheyyi|chey|cheyi|now|please|jarvis))?)$");
 
     private static String plain(String heard) {
-        return heard == null ? "" : heard.toLowerCase(Locale.ROOT).replaceAll("[.!?,।]+", " ").replace("real-time", "real time").replaceAll("\\s+", " ")
-                .replaceAll("^ ?(?:(?:please|jarvis|okay|ok|now) )*(?:(?:can|could|will|would) you )?(?:please )?", "").replaceAll(" (?:please|jarvis|boss|yaar|na)$", "").trim();
+        return heard == null ? "" : Pattern.replaceAll(Pattern.replaceAll(heard.toLowerCase(Locale.ROOT), "[.!?,।]+", " ").replace("real-time", "real time"), "\\s+", " ",
+                "^ ?(?:(?:please|jarvis|okay|ok|now) )*(?:(?:can|could|will|would) you )?(?:please )?", "", " (?:please|jarvis|boss|yaar|na)$", "").trim();
     }
 
     /**

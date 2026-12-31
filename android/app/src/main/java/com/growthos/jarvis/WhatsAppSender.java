@@ -6,7 +6,6 @@ import android.graphics.Path;
 import android.graphics.Rect;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.regex.Pattern;
 import android.content.ComponentName;
 import android.content.Context;
 import android.os.Handler;

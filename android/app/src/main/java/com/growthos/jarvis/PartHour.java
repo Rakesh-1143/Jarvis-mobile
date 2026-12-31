@@ -1,8 +1,5 @@
 package com.growthos.jarvis;
 
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-
 /**
  * "Tomorrow morning 5", "today evening at 6", "morning 5 30", "every morning 6": how a time is said in India, the part of
  * the day first and often without "at". The part of the day was read alone (8 am, 6 pm) and the hour was lost in the words:
@@ -48,7 +45,7 @@ final class PartHour {
             if (said == null || m.find()) return t; // "morning 8 and night 9": two times, for the online AI
             head = said;
         }
-        if (ALARM.matcher(head).find()) head = head.replaceFirst("\\bfor today at (?=\\d)", "for ").replaceFirst("\\btoday at (?=\\d)", "at "); // an alarm is for the next such hour
+        if (ALARM.matcher(head).find()) head = Pattern.replaceFirst(head, "\\bfor today at (?=\\d)", "for ", "\\btoday at (?=\\d)", "at "); // an alarm is for the next such hour
         Matcher last = ALARM_LAST.matcher(head);
         if (last.matches()) head = last.group(1) + "set an alarm for " + (last.group(2) == null ? "" : last.group(2) + " at ") + last.group(3);
         return head + rest;
@@ -57,8 +54,8 @@ final class PartHour {
     private static String when(String before, String day, String time) {
         if (before != null && before.matches("every|each")) return "every " + (day == null ? "day" : day.replaceFirst("^(?:on|this|coming)\\s+", "")) + " at " + time;
         if (day == null) return "this".equals(before) ? "today at " + time : ("for".equals(before) ? "for " : "at ") + time;
-        boolean weekday = !day.matches("today|tomorrow|.*day after tomorrow");
-        return (weekday ? "on " : "for".equals(before) ? "for " : "") + day.replaceFirst("^(?:on|this|coming)\\s+", "") + " at " + time;
+        boolean weekday = !Pattern.matches("today|tomorrow|.*day after tomorrow", day);
+        return (weekday ? "on " : "for".equals(before) ? "for " : "") + Pattern.replaceFirst(day, "^(?:on|this|coming)\\s+", "") + " at " + time;
     }
 
     /** "evening", 6, "30" as "6:30 pm"; null when the two don't go together ("morning 12", "evening 1"). */

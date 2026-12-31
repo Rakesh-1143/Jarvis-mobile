@@ -1,8 +1,5 @@
 package com.growthos.jarvis;
 
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-
 /**
  * A reminder said with what but without when: "remind me to buy milk", "remind me about the meeting", "don't let me
  * forget to buy eggs", "mujhe yaad dilana ki doodh lana hai", "doodh lana hai yaad dila dena". Jarvis never guesses a

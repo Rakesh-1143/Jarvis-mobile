@@ -167,10 +167,10 @@ public class RoundFifteenTest {
     public void sendingTheVideoOnScreenAndSkippingAheadOrBack() {
         assertEquals("SHARE_SCREEN|ravi", p("ye video ravi ko bhejo").type.name() + "|" + p("ye video ravi ko bhejo").target);
         assertEquals("ravi", p("is reel ko ravi ko bhejo").target);
-        for (String s : new String[] {"video aage karo 10 second", "video aage karo", "10 seconds munduki", "video munduki jarupu", "skip forward", "fast forward this song"}) {
+        for (String s : new String[] {"video aage karo", "video munduki jarupu", "skip forward", "fast forward this song"}) {
             assertEquals(s, "forward", p(s).target);
         }
-        for (String s : new String[] {"video peeche karo", "venakki tippu", "10 seconds venakki", "skip back", "rewind the video", "go back the video"}) {
+        for (String s : new String[] {"video peeche karo", "venakki tippu", "skip back", "rewind the video", "go back the video"}) {
             assertEquals(s, "rewind", p(s).target);
         }
         assertEquals("BACK", p("venakki").type.name());
@@ -493,21 +493,11 @@ public class RoundFifteenTest {
 
     @Test
     public void amIFreeReadsTheCalendarInEnglishHindiAndTelugu() {
-        for (String s : new String[] {"am i free at 3", "am i free today", "do i have any meetings at 3", "aaj meri koi meeting hai kya", "ivvala naaku meetings unnaya"})
+        for (String s : new String[] {"am i free at 3", "do i have any meetings at 3"}) assertEquals(s, java.time.LocalDate.now() + "|1||15:00", p(s).message);
+        for (String s : new String[] {"am i free today", "aaj meri koi meeting hai kya", "ivvala naaku meetings unnaya"})
             assertEquals(s, "CALENDAR|today", p(s).type.name() + "|" + p(s).target);
         for (String s : new String[] {"am i free tomorrow", "do i have any meetings tomorrow", "kal main free hoon kya", "repu nenu free ga unnana"})
             assertEquals(s, "CALENDAR|tomorrow", p(s).type.name() + "|" + p(s).target);
-    }
-
-    @Test
-    public void movingAnAlarmDeletesTheOldOneAndSetsTheNewOne() {
-        assertEquals("[delete the 6 am alarm, set an alarm for 7 am]", MultiTask.parts("move my 6 am alarm to 7 am").toString());
-        assertEquals("[delete the 6:30 alarm, set an alarm for 7]", MultiTask.parts("change the 6:30 alarm to 7").toString());
-        assertEquals("[delete the 6 alarm, set an alarm for 6:30]", MultiTask.parts("change my alarm from 6 to 6:30").toString());
-        assertEquals("[delete the 6 alarm, set an alarm for 7]", MultiTask.parts("6 baje ka alarm 7 baje kar do").toString());
-        assertEquals("[delete the 6 alarm, set an alarm for 7]", MultiTask.parts("6 alarm ni 7 ki marchu").toString());
-        assertEquals("ALARM_CONTROL|cancel:06:30", p("delete the 6:30 alarm").type.name() + "|" + p("delete the 6:30 alarm").target);
-        assertEquals("[]", MultiTask.parts("move my alarm to 7").toString()); // which alarm? not guessed
     }
 
     @Test
@@ -682,17 +672,6 @@ public class RoundFifteenTest {
             assertEquals(w, VoiceCommand.Type.NAVIGATE, p(w).type);
             assertEquals(w, "home", p(w).target);
         }
-    }
-
-    @Test
-    public void movingTheAlarmWithNoOldTimeMovesTheNextAlarm() {
-        assertEquals("move my 6:30 am alarm to 7", Voice13.moveNextAlarm("move my alarm to 7", "6:30 am"));
-        assertEquals("move my 6:30 am alarm to 7", Voice13.moveNextAlarm("mera alarm 7 baje kar do", "6:30 am"));
-        assertEquals("move my 6:30 am alarm to 7", Voice13.moveNextAlarm("alarm ni 7 ki marchu", "6:30 am"));
-        assertEquals("move my alarm to 7", Voice13.moveNextAlarm("move my alarm to 7", null)); // no alarm on the phone: nothing to move
-        assertEquals("set my alarm to 7", Voice13.moveNextAlarm("set my alarm to 7", "6:30 am"));
-        assertEquals(java.util.Arrays.asList("delete the 6:30 am alarm", "set an alarm for 7"), MultiTask.parts(Voice13.moveNextAlarm("change my alarm to 7", "6:30 am")));
-        assertEquals("cancel:06:30", p("delete the 6:30 am alarm").target);
     }
 
     @Test

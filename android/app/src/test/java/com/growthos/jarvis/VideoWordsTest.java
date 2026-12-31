@@ -38,8 +38,8 @@ public class VideoWordsTest {
     }
 
     @Test public void forwardAndBack() {
-        all("MEDIA forward", "thoda aage karo", "aage badhao", "video ko aage badhao", "10 seconds mundhuku", "konchem mundhuku", "10 second aage karo", "video mundhuku jarupu");
-        all("MEDIA rewind", "thoda peeche karo", "video peeche karo", "10 second peeche karo", "venakki jarupu");
+        all("MEDIA forward", "thoda aage karo", "aage badhao", "video ko aage badhao", "konchem mundhuku", "video mundhuku jarupu");
+        all("MEDIA rewind", "thoda peeche karo", "video peeche karo", "venakki jarupu");
         all("BACK", "venakki vellu", "peeche jao", "wapas jao"); // the screen before this one, not the video's last seconds
         assertNull(VideoWords.command("aage"));
         assertNull(VideoWords.command("aage jao"));

@@ -341,7 +341,7 @@ final class ScreenGestures {
      */
     static String copiedFor(String heard) {
         String h = heard == null ? "" : heard.toLowerCase(java.util.Locale.ROOT);
-        if (h.matches(".*\\b(?:screen|screenshot|screen shot|page)\\b.*")) return null;
+        if (h.matches(".*\\b(?:screen|screenshot|screen shot|page|video|reel|short|clip|song|post|product|article|app)\\b.*")) return null;
         boolean asks = h.matches(".*\\b(?:copied|paste)\\b.*");
         return copiedText(asks, lastCopied, android.os.SystemClock.elapsedRealtime() - lastCopiedAt);
     }
@@ -349,8 +349,8 @@ final class ScreenGestures {
     /** The text copied in the last 2 minutes, or null. */
     static String freshCopy() { return copiedText(false, lastCopied, android.os.SystemClock.elapsedRealtime() - lastCopiedAt); }
 
-    private static final java.util.regex.Pattern CALL_IT = java.util.regex.Pattern.compile("^(?:it|that|this|(?:the copied|copied) (?:number|phone number|mobile number)|what i copied)$");
-    private static final java.util.regex.Pattern USE_IT = java.util.regex.Pattern.compile("^(?:open |search |find |look up )?(?:it|that|this|what i copied|(?:the )?copied (?:text|link|address|word|words|name|thing)|the (?:link|address))$");
+    private static final Pattern CALL_IT = Pattern.compile("^(?:it|that|this|(?:the copied|copied) (?:number|phone number|mobile number)|what i copied)$");
+    private static final Pattern USE_IT = Pattern.compile("^(?:open |search |find |look up )?(?:it|that|this|what i copied|(?:the )?copied (?:text|link|address|word|words|name|thing)|the (?:link|address))$");
 
     /**
      * "copy the number and call it", "copy the address and open it in maps", "search the copied text": "it" is what

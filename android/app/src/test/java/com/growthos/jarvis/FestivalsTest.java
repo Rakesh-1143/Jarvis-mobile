@@ -8,6 +8,15 @@ import java.util.Calendar;
 import org.junit.Test;
 
 public class FestivalsTest {
+    /** The date for "remind me on diwali": the next one, or none when the list has ended. */
+    @Test public void aDayByName() {
+        java.time.LocalDate day = java.time.LocalDate.of(2026, 12, 31);
+        assertEquals("2027-10-29", String.valueOf(Festivals.on("on diwali", day)));
+        assertEquals("2027-01-26", String.valueOf(Festivals.on("republic day ko", day)));
+        assertEquals("2028-01-26", String.valueOf(Festivals.on("on republic day", java.time.LocalDate.of(2027, 1, 27))));
+        assertEquals("null", String.valueOf(Festivals.on("on diwali", java.time.LocalDate.of(2027, 10, 30))));
+    }
+
     private static long day(int y, int m, int d) {
         Calendar c = Calendar.getInstance();
         c.clear();

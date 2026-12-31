@@ -61,12 +61,13 @@ public class EndsInTimeTest {
     }
 
     @Test public void aWishWithOnlyADayAsksTheTime() {
-        for (String s : new String[]{"happy birthday tomorrow", "kal happy birthday", "tomorrow happy birthday", "happy birthday repu", "happy birthday tomorrow morning"}) {
+        for (String s : new String[]{"happy birthday tomorrow", "kal happy birthday", "tomorrow happy birthday", "happy birthday repu"}) {
             assertEquals(s, "What time tomorrow, Boss?", ask(s).question);
             for (String a : new String[]{"9 am", "subah 9 baje", "udayam 9 ki"}) assertEquals(s, "SEND_LATER:happy birthday@tomorrow 09:00", is(ask(s).done(a)));
             assertNull(ask(s).done("hmm"));
         }
-        assertEquals("SEND_LATER:happy birthday@tomorrow 09:00", is(ask("happy birthday tomorrow morning").done("9")));
+        assertNull("a part of the day has its hour, read back before it is set", ask("happy birthday tomorrow morning").question);
+        assertEquals("SEND_LATER:happy birthday@tomorrow 08:00", is(ask("happy birthday tomorrow morning").done("")));
     }
 
     @Test public void aLaterDayIsUsed() {
@@ -129,6 +130,9 @@ public class EndsInTimeTest {
         assertArrayEquals(new String[]{"amma and nanna and ravi and priya", "hi"}, Recipients.namesThenWords(new String[]{"amma", "and nanna and ravi and priya hi"}, saved));
         assertArrayEquals(new String[]{"amma and nanna", "and hurry up"}, Recipients.namesThenWords(new String[]{"amma", "and nanna and hurry up"}, saved));
         assertNull("for Amma alone", Recipients.namesThenWords(new String[]{"amma", "aur ravi ko bhi bolo khana ready hai"}, saved));
+        assertArrayEquals("nobody called Sid is saved, and that is said", new String[]{"amma and sid", "good morning"}, Recipients.notSaved(new String[]{"amma", "and sid good morning"}));
+        assertArrayEquals(new String[]{"amma and sid", "I'm late"}, Recipients.notSaved(new String[]{"amma", "and sid I'm late"}));
+        for (String words : new String[]{"and tell her i am coming", "and i am coming", "and good morning", "sid good morning", "and sid is here", "and please call me"}) assertNull(words, Recipients.notSaved(new String[]{"amma", words}));
         assertTrue(Recipients.noOrDoubt("no"));
         assertTrue(Recipients.noOrDoubt("ok wait"));
         assertFalse(Recipients.noOrDoubt("yes"));

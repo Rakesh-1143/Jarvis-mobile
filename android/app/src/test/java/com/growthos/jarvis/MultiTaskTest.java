@@ -49,4 +49,23 @@ public class MultiTaskTest {
         whole("send hi to ravi and call me later");
         whole("remind me at 7 to call amma and buy milk");
     }
+
+    /** Only the contacts know where the name ends in "tell priya hi", so it counted as no job and was left out or sent along. */
+    @Test public void aMessageWithoutSaying() {
+        assertEquals(Arrays.asList("open whatsapp", "tell priya hi"), MultiTask.parts("open whatsapp and tell priya hi"));
+        assertEquals(Arrays.asList("open whatsapp", "send priya good morning"), MultiTask.parts("open whatsapp and send priya good morning"));
+        assertEquals(Arrays.asList("open whatsapp", "ask priya where she is"), MultiTask.parts("open whatsapp ask priya where she is"));
+        assertEquals(Arrays.asList("whatsapp open", "priya ki hi cheppu"), MultiTask.parts("whatsapp open chesi priya ki hi cheppu"));
+        assertEquals(Arrays.asList("whatsapp kholo", "priya ko hi bolo"), MultiTask.parts("whatsapp kholke priya ko hi bolo"));
+        assertEquals("the app is opened, nobody is called so", 0, Everyday.messageSplits("whatsapp open chesi priya ki hi cheppu").size());
+        assertEquals("hi", Everyday.messageSplits("whatsapp priya hi").get(1)[1]);
+        assertEquals(Arrays.asList("call amma", "tell priya hi"), MultiTask.parts("call amma and tell priya hi"));
+        assertEquals(Arrays.asList("tell priya hi", "turn on the torch"), MultiTask.parts("tell priya hi and turn on the torch"));
+        assertEquals(Arrays.asList("open whatsapp", "find sandeep and tell him hi"), MultiTask.parts("open whatsapp and find sandeep and tell him hi"));
+        whole("tell priya hi and how are you");
+        assertEquals(Arrays.asList("turn on the torch", "tell amma the food is ready"), MultiTask.parts("turn on the torch and tell amma the food is ready"));
+        // Something to send, a payment, another app: no words for a WhatsApp message.
+        for (String t : new String[]{"take a photo and send priya", "open phonepe and send ravi 200", "open paytm and send priya money", "open gmail and send priya a mail", "open telegram and tell priya hi",
+                "open instagram and send priya hi", "search for hotels and send priya the list", "check the weather and tell priya", "open amazon and tell price"}) whole(t);
+    }
 }

@@ -150,10 +150,10 @@ public class RoundSixteenTest {
         assertEquals("cancel:22:00", p("raat 10 baje wala alarm hatao").target);
         assertEquals("ALARM|07:00|weekdays", p("weekdays pe 7 baje alarm").type + "|" + p("weekdays pe 7 baje alarm").target + "|" + p("weekdays pe 7 baje alarm").message);
         assertEquals(VoiceCommand.Type.PHOTO, p("camera se photo khicho").type);
-        for (String x : new String[]{"kal ka alarm hatao", "subah wala alarm hatao"}) {
-            assertEquals(x, VoiceCommand.Type.UNKNOWN, p(x).type);
-            assertEquals(x, AskMissing.Kind.CANCEL_ALARM, AskMissing.bare(x));
-        }
+        assertEquals("moto14:alarm|off|tomorrow|", p("kal ka alarm hatao").target + "|" + p("kal ka alarm hatao").message); // the next one, when it rings tomorrow
+        assertEquals("moto14:alarm|off|morning|", p("subah wala alarm hatao").target + "|" + p("subah wala alarm hatao").message);
+        assertEquals(VoiceCommand.Type.UNKNOWN, p("mera alarm hatao").type);
+        assertEquals(AskMissing.Kind.CANCEL_ALARM, AskMissing.bare("mera alarm hatao"));
     }
 
     @Test public void isThePlaceOpenIsAQuestionForASearchNeverAnAppToOpen() {

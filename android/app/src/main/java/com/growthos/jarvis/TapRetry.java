@@ -46,7 +46,7 @@ final class TapRetry {
      * vote. Their first press often shows nothing the fingerprint sees in time (a toast, an icon tint, a slow server),
      * so a "dead" tap may have worked, and a retry would unlike, pause again, or add a second item.
      */
-    private static final java.util.regex.Pattern TWICE_HARMS = java.util.regex.Pattern.compile("(?i).*(?:\\b(?:un)?(?:like|liked|love|heart|follow|following|join|joined"
+    private static final Pattern TWICE_HARMS = Pattern.compile("(?i).*(?:\\b(?:un)?(?:like|liked|love|heart|follow|following|join|joined"
             + "|add|added|adding|plus|minus|increase|decrease|increment|decrement|more|less|qty|quantity|cart|basket|wishlist|upvote|downvote|vote|star|starred"
             + "|favou?rite|save|saved|bookmark|pin|pinned|play|pause|resume|stop|mute|unmute|shuffle|repeat|loop|record|thumbs|dislike|react|reaction"
             + "|notify|remind|bell|select|selected|check|tick|toggle|on|off|enable|disable)\\b|[+\\u2212\\u2795\\u2796]|^\\s*-\\s*$).*");

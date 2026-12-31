@@ -1,7 +1,6 @@
 package com.growthos.jarvis;
 
 import java.util.Locale;
-import java.util.regex.Pattern;
 
 /**
  * Small offline answers the command list missed, used by {@link Everyday#parse} (answered in {@link EverydayJobs}):
@@ -50,7 +49,7 @@ final class Talk12 {
     /** {type, target, message} for {@link Everyday#parse}, or null. */
     static String[] parse(String text) {
         if (text == null) return null;
-        String t = text.toLowerCase(Locale.ROOT).replaceAll("[.!?,।]+", " ").replaceAll("\\s+", " ").trim();
+        String t = Pattern.replaceAll(text.toLowerCase(Locale.ROOT), "[.!?,।]+", " ", "\\s+", " ").trim();
         if (t.isEmpty()) return null;
         if (TIME.matcher(t).matches()) return new String[]{"TIME", "", ""};
         if (DATE.matcher(t).matches()) return new String[]{"DATE", "", ""};

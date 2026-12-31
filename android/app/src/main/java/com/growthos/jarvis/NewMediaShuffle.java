@@ -45,7 +45,7 @@ final class NewMediaShuffle {
     }
 
     /** "shuffle music", "shuffle my playlist", "play songs on shuffle" (and Hinglish "gaane shuffle karo", which becomes "shuffle music"): asks for music, not just the mode. */
-    private static final java.util.regex.Pattern PLAY = java.util.regex.Pattern.compile(
+    private static final Pattern PLAY = Pattern.compile(
             "^shuffle(?: (?:the|my|all|all the|all my))? (?:music|songs?|playlist|tracks|play|this playlist)$|^play(?: (?:the|my|some))?(?: (?:music|songs|playlist|it))? on shuffle$");
 
     /** True when the words ask to play shuffled music, so a paused player is started; "shuffle on" / "enable shuffle" only flip the mode. */

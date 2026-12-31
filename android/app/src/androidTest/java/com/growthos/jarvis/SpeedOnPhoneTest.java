@@ -33,6 +33,9 @@ public class SpeedOnPhoneTest {
     private static volatile long heardAt, firstSaidAt, lastSaidAt;
     private static volatile int saidCount;
     private static volatile String lastSaid = "";
+    private static final String DEFAULT_RECOGNIZER = "voice_recognition_service";
+    /** The phone's default recognizer before the test ("null" when there was none), put back after it. */
+    private static String phonesRecognizer;
 
     private static final VoiceBus.Listener listener = new VoiceBus.Listener() {
         @Override public void onHeard(String text) { if (heardAt == 0) heardAt = SystemClock.elapsedRealtime(); }
@@ -42,12 +45,15 @@ public class SpeedOnPhoneTest {
         return InstrumentationRegistry.getInstrumentation().getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES);
     }
 
-    private static void shell(String cmd) {
+    /** Runs a shell command to its end and returns what it printed. */
+    private static String shell(String cmd) {
+        java.io.ByteArrayOutputStream printed = new java.io.ByteArrayOutputStream();
         try (android.os.ParcelFileDescriptor out = ua().executeShellCommand(cmd);
              java.io.InputStream in = new android.os.ParcelFileDescriptor.AutoCloseInputStream(out)) {
             byte[] buf = new byte[4096];
-            while (in.read(buf) >= 0) { /* wait for the command to end */ }
+            for (int n = in.read(buf); n >= 0; n = in.read(buf)) printed.write(buf, 0, n);
         } catch (java.io.IOException e) { ErrorLog.ignored("SpeedOnPhoneTest.shell", e); }
+        return printed.toString().trim();
     }
 
     private static void report(String key, long value) {
@@ -70,7 +76,11 @@ public class SpeedOnPhoneTest {
             shell("settings put secure accessibility_enabled 1");
         }
         assertTrue("Jarvis control didn't start", until(WhatsAppSender::running, 20_000));
-        JarvisRecognitionService.worked(new ComponentName(InstrumentationRegistry.getInstrumentation().getContext().getPackageName(), PretendRecognizer.class.getName()));
+        ComponentName pretend = new ComponentName(InstrumentationRegistry.getInstrumentation().getContext().getPackageName(), PretendRecognizer.class.getName());
+        // From Android 15 on, only the phone's default recognizer and those that came with the phone may use the microphone in the background.
+        phonesRecognizer = shell("settings get secure " + DEFAULT_RECOGNIZER);
+        shell("settings put secure " + DEFAULT_RECOGNIZER + " " + pretend.flattenToString());
+        JarvisRecognitionService.worked(pretend);
         QuickRecognizers.forget();
         // The service runs with its own microphone listening paused, so only the pretend recognizer hears anything.
         WakeWordService.prefs(ctx).edit().putBoolean(WakeWordService.KEY_ENABLED, true)
@@ -86,6 +96,8 @@ public class SpeedOnPhoneTest {
         TestHooks.said = null;
         VoiceBus.removeListener(listener);
         shell("settings delete global " + PretendRecognizer.KEY);
+        if (phonesRecognizer != null) shell(phonesRecognizer.isEmpty() || phonesRecognizer.equals("null") ? "settings delete secure " + DEFAULT_RECOGNIZER
+                : "settings put secure " + DEFAULT_RECOGNIZER + " " + phonesRecognizer);
         WakeWordService.setEnabled(ctx, false);
         shell("input keyevent KEYCODE_HOME");
     }
@@ -99,13 +111,14 @@ public class SpeedOnPhoneTest {
         long end = SystemClock.elapsedRealtime() + 2500;
         shell("settings put global " + PretendRecognizer.KEY + " " + end + "|" + words.replace(' ', '_')); // no quotes here: a space would end the value
         assertTrue(WakeWordService.start(ctx, WakeWordService.ACTION_LISTEN_NOW));
-        if (!until(done, 25_000)) throw new AssertionError(name + ": no answer; did: " + s.lastResult + "; mode " + s.mode + "; steps left " + s.pending.size() + "; log: "
+        if (!until(done, 25_000)) throw new AssertionError(name + ": no answer; said: " + lastSaid + "; did: " + s.lastResult + "; mode " + s.mode + "; steps left " + s.pending.size() + "; log: "
                 + WakeWordService.prefs(ctx).getString(WakeWordService.KEY_COMMAND_LOG, "").replace('\n', '/'));
         return end;
     }
 
     private static void answered(String name, String words) {
         long end = say(name, words, () -> firstSaidAt != 0);
+        assertTrue(name + ": nothing was heard, but Jarvis said: " + lastSaid, heardAt != 0);
         report(name + "_ms", firstSaidAt - end);
         report(name + "_think_ms", firstSaidAt - heardAt);
     }

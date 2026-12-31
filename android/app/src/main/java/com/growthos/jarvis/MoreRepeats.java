@@ -11,8 +11,6 @@ import java.time.temporal.TemporalAdjusters;
 import java.util.Locale;
 import java.util.TimeZone;
 import java.util.TreeSet;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Repeats other than every day, week, month or year. The repeat is saved as:
@@ -39,13 +37,13 @@ final class MoreRepeats {
     private static final String UNIT = "(days?|weeks?|months?|din|dino|dinon|hafte|hafton|mahine|mahino|mahinon|maheene|rojulaki|rojulaku|rojulu|vaaraalaki|vaaralaki|varalaki|varalaku|nelalaki|nelalaku|nelalu)";
     private static final Pattern MAYBE = Pattern.compile("every|each|week|alternat|fortnight|quarter|half|month|except|\\broz|tappa|\\bhar\\b|prati|chhod|vidichi|vadili|days\\b| and | aur | mariyu |" + "(?:monday|somvaa?r|somavaa?ram) (?:to|through|till|se|nunchi|nundi) |" + ANY_DAY + ",? " + ANY_DAY);
 
-    private static final Pattern WEEKDAYS = Pattern.compile("\\b(?:(?:on |every |each |har |prati )weekdays?|weekdays|weekday(?= (?:at|to|about|\\d)\\b| ?$)|(?:on |every |each )(?:working|week) days?|(?:from |every )?(?:monday|somvaa?r|somavaa?ram) (?:to|through|till|se|nunchi|nundi) (?:friday|shukravaa?r|s?h?ukravaa?ram)(?: (?:tak|varaku))?)\\b" + KO);
+    private static final Pattern WEEKDAYS = Pattern.compile("\\b(?:(?:on |every |each |har |prati )weekdays?|weekdays|weekday(?= (?:at|to|about|\\d)\\b| ?$)|(?:on |every |each )(?:working|week) days?|(?:(?:every ?day|daily|roz|roju) )?(?:from |every )?(?:monday|somvaa?r|somavaa?ram) (?:to|through|till|se|nunchi|nundi) (?:friday|shukravaa?r|s?h?ukravaa?ram)(?: (?:tak|varaku))?)\\b" + KO);
     private static final Pattern WEEKENDS = Pattern.compile("\\b(?:on |every |each |har |prati )(?:the )?weekends?\\b" + KO);
     private static final String DAYS_LIST = ANY_DAY + "(?:(?:,? (?:and|aur|mariyu) |, ?| )" + ANY_DAY + ")*";
     /** "every day except Sunday", "Sunday chhod ke roz". */
     private static final Pattern BUT = Pattern.compile("\\b(?:except|but not|other than|apart from)(?: on| for)? (" + DAYS_LIST + ")\\b|\\b(" + DAYS_LIST + ")(?: ko| ki)? (?:chhod ?(?:ke|kar)|tappa)\\b");
     private static final Pattern MOST_DAYS = Pattern.compile("\\b(?:(every ?day|daily|each day|roz|rozana|har din|har roz|prati roju|roju)|(?:on )?(?:every |each )?(?:weekdays?|working days?))\\b");
-    private static final Pattern SIX_DAYS = Pattern.compile("\\b(?:from |every )?(?:monday|somvaa?r|somavaa?ram) (?:to|through|till|se|nunchi|nundi) (?:saturday|shanivaa?r|s?h?anivaa?ram)(?: (?:tak|varaku))?\\b");
+    private static final Pattern SIX_DAYS = Pattern.compile("\\b(?:(?:every ?day|daily|roz|roju) )?(?:from |every )?(?:monday|somvaa?r|somavaa?ram) (?:to|through|till|se|nunchi|nundi) (?:saturday|shanivaa?r|s?h?anivaa?ram)(?: (?:tak|varaku))?\\b");
     private static final Pattern DAY_LIST = Pattern.compile("\\b(?:on (?=every |each ))?(?:(every|each|har|prati|on) )?(" + ANY_DAY + "(?:(?:,? (?:and|aur|mariyu|&) |, ?| )(?:(?:on|every|har|prati) )?" + ANY_DAY + ")+)\\b" + KO);
     private static final String NTH = "(?:1st|first|2nd|second|3rd|third|4th|fourth|last)";
     private static final Pattern NTH_DAY = Pattern.compile("\\b(?:on |every |each |har )?(?:the )?(" + NTH + "(?:(?:,? and |, ?| )(?:the )?" + NTH + ")*) (" + ANY_DAY + ")(?: (?:of|in) (?:every|each|the) month| every month)?\\b");
@@ -65,7 +63,7 @@ final class MoreRepeats {
     static String[] parse(String t) { return parse(t, LocalDateTime.now()); }
 
     static String[] parse(String t, LocalDateTime now) {
-        t = t == null ? null : t.replaceAll("\\b(?:prathi|prathee|pratee)\\b", "prati"); // one spelling for all the rules below
+        t = t == null ? null : Pattern.replaceAll(t, "\\b(?:prathi|prathee|pratee)\\b", "prati"); // one spelling for all the rules below
         if (t == null || t.length() > 140 || !MAYBE.matcher(t).find()) return null;
         String s = MonthlyReminder.asked(t);
         if (s == null) return null;
@@ -105,6 +103,33 @@ final class MoreRepeats {
             first = unit == 'd' ? (now.toLocalTime().isBefore(LocalTime.parse(rest[0])) ? today : today.plusDays(1)) : unit == 'w' ? today.plusWeeks(n) : today.plusMonths(n);
         }
         return new String[]{"REMINDER_PLAN", "each" + n + unit + ":" + first + " " + rest[0], rest[1]};
+    }
+
+    private static final Pattern RANGE = Pattern.compile("\\b(?:from |every )?(" + ANY_DAY + ") (?:to|through|till|se|nunchi|nundi) (" + ANY_DAY + ")(?: (?:tak|varaku))?\\b" + KO);
+    /** Where "monday to friday" stands in a sentence ({start, end}), or null. */
+    static int[] range(String t) { Matcher m = RANGE.matcher(t); return m.find() ? new int[]{m.start(), m.end()} : null; }
+
+    private static final Pattern ONE_DAY = Pattern.compile("\\b(?:(?:on )?(?:every|each|har|prati) (" + ANY_DAY + ")|on ((?:mon|tues|wednes|thurs|fri|satur|sun)days))\\b" + KO);
+
+    /** {"13", what is left} for the days of the week a sentence names for {@link AlarmDays}: "every monday and wednesday", "tuesday to saturday", "every day except sunday"; 1 = Monday. Null when it names none. */
+    static String[] weekDays(String s) {
+        Matcher m;
+        String on;
+        if ((m = BUT.matcher(s)).find()) {
+            String not = m.group(1) != null ? m.group(1) : m.group(2);
+            s = MonthlyReminder.cut(s, m);
+            if (!(m = MOST_DAYS.matcher(s)).find()) return (on = without("1234567", not)) == null ? null : new String[]{on.substring(3), s.trim()}; // "at 6 except on sunday"
+            on = without(m.group(1) != null ? "1234567" : "12345", not);
+        } else if ((m = RANGE.matcher(s)).find()) {
+            StringBuilder b = new StringBuilder("on:");
+            for (int d = day(m.group(1)).getValue(), last = day(m.group(2)).getValue(); ; d = d % 7 + 1) { b.append(d); if (d == last || b.length() > 9) break; }
+            on = b.toString();
+        } else if ((m = WEEKDAYS.matcher(s)).find()) on = "on:12345";
+        else if ((m = WEEKENDS.matcher(s)).find()) on = "on:67";
+        else if ((m = DAY_LIST.matcher(s)).find()) on = days(m.group(2));
+        else if ((m = ONE_DAY.matcher(s)).find()) on = "on:" + day(m.group(1) != null ? m.group(1) : m.group(2)).getValue();
+        else on = (m = MOST_DAYS.matcher(s)).find() ? "on:1234567" : null;
+        return on == null ? null : new String[]{on.substring(3), MonthlyReminder.cut(s, m).trim()};
     }
 
     /** "the 2nd Saturday of every month", "every second Saturday"; "on the first Monday" alone is one day. */

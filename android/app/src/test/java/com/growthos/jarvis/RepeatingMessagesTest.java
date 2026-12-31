@@ -230,4 +230,30 @@ public class RepeatingMessagesTest {
             TimeZone.setDefault(was);
         }
     }
+
+    @Test public void endsAfterItsLastDay() throws Exception {
+        long now = java.time.LocalDateTime.of(2026, 12, 24, 10, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli();
+        java.util.function.BiFunction<Integer, Integer, Long> at = (day, hour) -> java.time.LocalDateTime.of(2026, 12, day, hour, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli();
+        String spec = "daily 09:00 last:2026-12-26";
+        assertTrue(RepeatingMessages.isRepeat(spec));
+        assertEquals((long) at.apply(25, 9), RepeatingMessages.first(spec, now));
+        JSONObject r = new JSONObject().put("id", "wa-1").put("at", (long) at.apply(25, 9)).put("every", spec);
+        JSONObject next = RepeatingMessages.following(r, at.apply(25, 9));
+        assertEquals((long) at.apply(26, 9), next.getLong("at"));
+        assertNull("that was the last one", RepeatingMessages.following(next, at.apply(26, 9)));
+        assertEquals((long) at.apply(28, 9), RepeatingMessages.first("daily 09:00 from:2026-12-28", now));
+        assertEquals("daily 09:00 last:2026-12-26", "daily 09:00 last:2026-12-26", r.getString("every"));
+    }
+
+    @Test public void firstAndLastDaySaid() {
+        java.time.LocalDate today = java.time.LocalDate.of(2026, 12, 24);
+        String[][] all = {{"send good morning to priya every day at 9 am for 3 days", "priya|good morning|daily 09:00 last:2026-12-26"}, {"send good morning to priya every day at 9 am until friday", "priya|good morning|daily 09:00 last:2026-12-25"},
+                {"send hi to priya for the next 3 days", "priya|hi|daily 09:00 last:2026-12-26"}, {"send good morning to amma every day from monday at 7 am", "amma|good morning|daily 07:00 from:2026-12-28"}, {"priya ko 5 din tak roz good morning bhejo", "priya|good morning|daily 08:00 last:2026-12-28"}};
+        for (String[] s : all) {
+            VoiceCommand v = RepeatSpan.message(s[0], today, VoiceCommand::parse);
+            assertEquals(s[0], s[1], v == null ? "none" : v.target + "|" + v.message + "|" + v.when);
+        }
+        for (String t : new String[]{"message ravi i am on leave for the next 3 days", "message ravi saying i am on leave for 3 days", "send good morning to priya every day at 9 am", "send good morning to priya", "remind me every day for 3 days to walk"})
+            assertNull(t, RepeatSpan.message(t, today, VoiceCommand::parse));
+    }
 }

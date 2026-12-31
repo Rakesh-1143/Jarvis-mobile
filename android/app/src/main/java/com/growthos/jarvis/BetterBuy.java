@@ -2,8 +2,6 @@ package com.growthos.jarvis;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * "Which is cheaper, 500 grams for 60 or 1 kg for 110", "500 gram 60 rupaye ya 1 kilo 110, kaun sa sasta hai", "6 eggs for
@@ -31,8 +29,8 @@ final class BetterBuy {
 
     /** {"INFO", "moto14:cheaper", the offers}, or null when it isn't two to four offers of the same kind. */
     static String[] parse(String t) {
-        if (t == null || t.length() > 160 || !t.matches(".*\\d.*") || !t.matches(".*(?:cheap|best|better|sast|takkuva|chavaka|chowka).*")) return null;
-        String s = t.replaceAll("(\\d),(\\d{3})\\b", "$1$2").replaceAll("\\s+", " ").replaceAll("( (?:for|at) \\d+(?:\\.\\d+)?(?: rupees| rs)?) (?=\\d)", "$1, ").trim(); // a comma may not be heard
+        if (t == null || t.length() > 160 || !Pattern.matches(".*\\d.*", t) || !Pattern.matches(".*(?:cheap|best|better|sast|takkuva|chavaka|chowka).*", t)) return null;
+        String s = Pattern.replaceAll(t, "(\\d),(\\d{3})\\b", "$1$2", "\\s+", " ", "( (?:for|at) \\d+(?:\\.\\d+)?(?: rupees| rs)?) (?=\\d)", "$1, ").trim(); // a comma may not be heard
         Matcher m = FIRST.matcher(s);
         if (!m.matches() && !(m = LAST.matcher(s)).matches()) return null;
         return offers(m.group(1)) == null ? null : new String[]{"INFO", "moto14:cheaper", m.group(1)};

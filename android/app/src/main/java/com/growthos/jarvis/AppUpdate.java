@@ -2,8 +2,6 @@ package com.growthos.jarvis;
 
 import android.content.Intent;
 import android.net.Uri;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * "Update WhatsApp", "is there an update for Instagram", "update my apps": the app's own Play Store page (where the

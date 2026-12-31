@@ -4,8 +4,6 @@ import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * School maths that isn't a sum: "is 97 a prime number", "factors of 36", "LCM of 12 and 18", "5 factorial", "50 in

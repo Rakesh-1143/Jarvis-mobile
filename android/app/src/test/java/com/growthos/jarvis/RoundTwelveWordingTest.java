@@ -35,7 +35,7 @@ public class RoundTwelveWordingTest {
     @Test
     public void notNamesStayAsTheyWere() {
         assertEquals(VoiceCommand.Type.CALL, VoiceCommand.parse("call ravi kumar reddy").type);
-        assertEquals(VoiceCommand.Type.CALL, VoiceCommand.parse("call 9848012345 at 5").type);
+        assertEquals("call 9848012345", VoiceCommand.parse("call 9848012345 at 5").message); // a reminder then, with the whole number
         assertEquals("call mom and dad at 5", Phrasings.rewrite("call mom and dad at 5"));
         assertEquals("call ravi kumar reddy garu at 5", Phrasings.rewrite("call ravi kumar reddy garu at 5"));
         assertEquals("phone silent mode on at 10", Phrasings.rewrite("phone silent mode on at 10"));

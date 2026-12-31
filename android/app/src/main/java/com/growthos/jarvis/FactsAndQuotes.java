@@ -1,7 +1,5 @@
 package com.growthos.jarvis;
 
-import java.util.regex.Pattern;
-
 /**
  * "tell me a fun fact", "give me a motivational quote", "ek quote sunao": a short line from a small built-in list, at once
  * and with no internet. Like the jokes, they come in turn, so the same one does not come back until the list has gone round.

@@ -13,8 +13,12 @@ import java.util.List;
  */
 final class ChatSend {
     private final WakeWordService s;
+    /** What goes instead of words: "the link of this video", copied just before ({@link ShareLink}) and pasted into each chat. Null for a message. */
+    private final String link;
 
-    ChatSend(WakeWordService s) { this.s = s; }
+    ChatSend(WakeWordService s) { this(s, null); }
+
+    ChatSend(WakeWordService s, String link) { this.s = s; this.link = link; }
 
     /** One confirmed place to send: a saved contact (number set) or a WhatsApp chat found by its title (number null). */
     static final class Target {
@@ -114,7 +118,7 @@ final class ChatSend {
     private void confirm(String heard, String pkg, List<Target> targets, String text) {
         final List<Target> confirmed = Collections.unmodifiableList(new ArrayList<>(targets));
         List<String> names = labels(confirmed);
-        s.say(Recipients.confirm(text, names), () -> s.listen(r -> {
+        s.say(link == null ? Recipients.confirm(text, names) : "Send " + link + " to " + Recipients.join(names, " and ") + ", Boss?", () -> s.listen(r -> {
             boolean yes = Recipients.saidYes(r), no = false; // the best guess that is a yes or a no decides
             for (String g : r) if (g != null && VoiceCommand.isNo(g)) no = true;
             if (!yes) {
@@ -140,7 +144,8 @@ final class ChatSend {
             if (i + 1 < confirmed.size()) s.main.postDelayed(() -> sendNext(heard, pkg, confirmed, text, i + 1, sent), 1500);
             else finish(heard, confirmed, sent);
         };
-        if (t.number != null) { // a saved contact: straight into the chat by number, words typed in, Send pressed
+        if (link != null) WhatsAppChats.sendCopied(s, pkg, t.label, t.number, after);
+        else if (t.number != null) { // a saved contact: straight into the chat by number, words typed in, Send pressed
             WhatsAppSender.arm(pkg, text, after);
             AppOpener.open(s, Contacts.whatsappChat(pkg, t.number, text));
         } else {
@@ -152,8 +157,9 @@ final class ChatSend {
         List<String> notSent = new ArrayList<>();
         for (Target t : confirmed) if (!sent.contains(t.label)) notSent.add(t.label);
         // One chat sent: WhatsAppSender already said "Message sent, Boss."
-        if (confirmed.size() == 1 && notSent.isEmpty()) return;
-        s.remember(heard, Recipients.summary(sent, notSent));
-        WakeWordService.announce(Recipients.summary(sent, notSent));
+        if (link == null && confirmed.size() == 1 && notSent.isEmpty()) return;
+        String said = Recipients.summary(sent, notSent) + (link == null || notSent.isEmpty() ? "" : " The link is copied: paste it there.");
+        s.remember(heard, said);
+        WakeWordService.announce(said);
     }
 }

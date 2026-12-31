@@ -43,9 +43,40 @@ public class RealLookUpsOnPhoneTest {
         catch (IOException e) { report("SKIP " + name + ": the site didn't answer (" + e.getMessage() + ")"); return; }
         long took = SystemClock.elapsedRealtime() - start;
         String words = app.from(page).replaceAll("\\s+", " ");
+        if (!words.matches(".*(?:" + mustHave + ").*")) { // a busy site sends a short notice instead now and then: once more, a moment later
+            report("NOTE " + name + " sent " + page.length() + " characters: " + page.substring(0, Math.min(300, page.length())).replaceAll("\\s+", " "));
+            SystemClock.sleep(5000);
+            try { page = LookUp.get(url, agent); }
+            catch (IOException e) { report("SKIP " + name + ": the site didn't answer (" + e.getMessage() + ")"); return; }
+            words = app.from(page).replaceAll("\\s+", " ");
+        }
         boolean ok = words.matches(".*(?:" + mustHave + ").*");
         report((ok ? "PASS " : "FAIL ") + name + ", " + page.length() + " characters in " + took + " ms: " + (words.length() > 400 ? words.substring(0, 400) + "…" : words));
         if (!ok) failures.add(name + " answered, but the app read: " + words);
+    }
+
+    private void forecast(String name, String kind, int rain, String mustSay) {
+        long start = SystemClock.elapsedRealtime();
+        String said = SkyInfo.answer(kind, rain, "hyderabad");
+        long took = SystemClock.elapsedRealtime() - start;
+        if (said.equals(NetAnswer.NO_INTERNET) || said.equals(NetAnswer.TOO_SLOW) || said.equals(NetAnswer.why(new Exception()))) { report("SKIP weather, " + name + ": the service didn't answer (" + said + ")"); return; }
+        boolean ok = said.matches(mustSay);
+        report((ok ? "PASS " : "FAIL ") + "weather, " + name + " (" + kind + ") in " + took + " ms: " + said);
+        if (!ok) failures.add("weather, " + name + " said: " + said);
+    }
+
+    /** The real forecast for a day, some hours and a few days, in the words the owner hears. */
+    @Test public void theRealForecastForADayAndAnHour() {
+        Assume.assumeTrue("no internet on this phone", GeminiClient.online(ctx));
+        java.time.LocalDate today = java.time.LocalDate.now();
+        String lead = "(?:Yes Boss, rain is likely|Maybe, Boss|Probably not, Boss)\\. ", chance = " (?:an? \\d+ percent|no) chance of rain\\.";
+        forecast("three days ahead", "on:" + today.plusDays(3), 0, "Boss, \\w+ in Hyderabad looks [a-z ]+, with a high of \\d+ and a low of \\d+, and" + chance);
+        forecast("rain in ten days", "on:" + today.plusDays(10), 1, lead + "\\w+ \\d+ \\w+ in Hyderabad looks [a-z ]+, with a high of \\d+ and a low of \\d+, and" + chance);
+        forecast("the last day", "on:" + today.plusDays(WeatherWords.MOST), 0, "Boss, \\w+ \\d+ \\w+ in Hyderabad .*\\d+.*|Boss, there's no forecast for .+");
+        forecast("tomorrow evening", "at:" + today.plusDays(1) + " 17-20", 0, "Boss, tomorrow evening in Hyderabad it looks [a-z ]+, around \\d+ degrees, with" + chance);
+        forecast("rain at five tomorrow", "at:" + today.plusDays(1) + " 17-17", 1, lead + "Tomorrow at 5 PM in Hyderabad it looks [a-z ]+, around \\d+ degrees, with" + chance);
+        forecast("the next three days", "days:" + today.plusDays(1) + ":3", 0, "Boss, the next 3 days in Hyderabad: highs \\d+(?: to \\d+)?, lows \\d+(?: to \\d+)?\\. .+");
+        assertTrue(String.join("\n", failures), failures.isEmpty());
     }
 
     @Test public void theRealSitesAnswerInTheFormTheAppReads() {

@@ -64,7 +64,7 @@ public class RoundNineAskTest {
     @Test public void conversationReusesTheAskThenListenFlow() throws Exception {
         String src = new String(Files.readAllBytes(Paths.get(root(), "android/app/src/main/java/com/growthos/jarvis/Conversation.java")), "UTF-8");
         assertTrue(src.contains("AskMissing.bare(text)"));
-        assertTrue(src.contains("s.say(AskMissing.question(kind), () -> s.listen("));
+        assertTrue(src.contains("AskMissing.question(kind) : AskMissing.thatAlarm(alarm), () -> s.listen("));
         assertTrue(src.contains("ListenRecovery.endsFollowUp(said)"));
     }
 

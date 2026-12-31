@@ -1,8 +1,6 @@
 package com.growthos.jarvis;
 
 import java.util.Locale;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Second look at what {@link VoiceCommand#parse} made of a sentence, for wordings it got wrong (found by running
@@ -21,11 +19,11 @@ final class Understand {
     private Understand() { }
 
     /** Set while a reworded sentence is read, so a rewording is never reworded again. */
-    private static final ThreadLocal<Boolean> BUSY = ThreadLocal.withInitial(() -> false);
+    private static final ThreadLocal<Boolean> BUSY = ReadOnce.mark();
 
     static VoiceCommand fix(String text, VoiceCommand c) {
         if (c == null || text == null) return c;
-        String t = text.toLowerCase(Locale.ROOT).replaceAll("[.!?,]+", " ").replaceAll("\\s+", " ").trim();
+        String t = Pattern.replaceAll(text.toLowerCase(Locale.ROOT), "[.!?,]+", " ", "\\s+", " ").trim();
         VoiceCommand again = reworded(text, c);
         if (again != null) return again;
         if (agentWords(c, t)) return new VoiceCommand(VoiceCommand.Type.UNKNOWN, t);
@@ -119,7 +117,12 @@ final class Understand {
     private static final Pattern DOWNLOAD = Pattern.compile("^(?:please\\s+)?download\\s+(?:the\\s+)?([a-z][a-z0-9 ]{1,25}?)(?:\\s+app)?$");
     private static final Pattern TOLD_TO = Pattern.compile("^(?:him|her|them)\\s+to\\s+(.+)$");
     private static final Pattern FROM_HERE = Pattern.compile("^from\\s+(?:home|here|my location|my current location|current location|my place)\\s+to\\s+(.+)$");
-    private static final Pattern SONG_KIND = Pattern.compile("^(?:hindi|telugu|tamil|kannada|malayalam|marathi|bengali|punjabi|gujarati|english|bollywood|tollywood|latest|new|romantic|sad|party|devotional|love|dance|workout|gym|wedding|90s|80s|retro|melody|folk|trending)$");
+    /** Kinds of songs. "Play old hindi songs" looks for all of its words; "play arijit singh songs" for the singer. */
+    private static final String KIND = "(?:(?:hindi|telugu|tamil|kannada|malayalam|marathi|bengali|punjabi|gujarati|bhojpuri|english|korean|bollywood|tollywood|kollywood|latest|new|romantic|sad|happy|party|devotional|bhakti|love|dance|workout|gym|wedding|marriage"
+            + "|birthday|\\d0s|retro|melody|folk|trending|viral|rap|hip\\s?hop|pop|rock|dj|remix|item|mass|lofi|sufi|classical|carnatic|patriotic|motivational|instrumental|kids|children|nursery|travel|road trip|christmas|holi|diwali|ganesh|ganesha|krishna|shiva|hanuman|ayyappa|durga"
+            + "|jesus|christian|unplugged|acoustic|most|famous|popular|hit|super|top|best|good|old|slow|relaxing|sleep|study|bass|bgm|movie|film|cinema|\\d{1,3})(?:\\s+|$))+";
+    private static final Pattern SONG_KIND = Pattern.compile("^(?:hindi|telugu|tamil|kannada|malayalam|marathi|bengali|punjabi|gujarati|english|bollywood|tollywood|latest|new|romantic|sad|party|devotional|love|dance|workout|gym|wedding|90s|80s|retro|melody|folk|trending)$"),
+            SONG_KINDS = Pattern.compile("^(?!.*\\b(?:songs?|music)\\b)(?:" + KIND + "|(?:old|new|latest|best|top|hit) .+|.+ (?:old|new|latest|best|top|hit))$"), SONGS_SAID = Pattern.compile(".*\\b(?:songs?|music|gaan[ae]|gan[ae]|gaanon|paa?ta(?:lu)?|paa?tala)\\b.*");
 
     /** Words that don't belong in a target: "call ravi again" calls "ravi", "telling him to call me" sends "please call me". */
     private static VoiceCommand tidied(VoiceCommand c, String t) {
@@ -133,18 +136,26 @@ final class Understand {
                 return c;
             case NAVIGATE:
                 if ((m = FROM_HERE.matcher(c.target)).matches()) return keep(c, new VoiceCommand(c.type, m.group(1), c.message));
-                if (c.target.matches("(?:inti|intiki|illu|maa inti|naa inti)")) return keep(c, new VoiceCommand(c.type, "home", c.message));
+                if (Pattern.matches("(?:inti|intiki|illu|maa inti|naa inti)", c.target)) return keep(c, new VoiceCommand(c.type, "home", c.message));
                 return c;
             case MAP_SEARCH: // "nearest atm kahan hai", "yahan se station kitna door hai"; "how far is the moon" is no trip
-                if (c.target.matches("dir:(?:the\\s+)?(?:moon|sun|mars|venus|jupiter|saturn|stars?|space|pluto|mercury|neptune|uranus)")) return new VoiceCommand(VoiceCommand.Type.UNKNOWN, t);
-                String place = c.target.replaceFirst("\\s+(?:kahan|kaha|kidhar|kithe|ekkada)(?:\\s+(?:hai|he|undi|unnadi))?$", "").replaceFirst("^dir:(?:yahan|idhar|ikkada)\\s+(?:se|nundi)\\s+", "dir:");
+                if (Pattern.matches("dir:(?:the\\s+)?(?:moon|sun|mars|venus|jupiter|saturn|stars?|space|pluto|mercury|neptune|uranus)", c.target)) return new VoiceCommand(VoiceCommand.Type.UNKNOWN, t);
+                String place = Pattern.replaceFirst(c.target, "\\s+(?:kahan|kaha|kidhar|kithe|ekkada)(?:\\s+(?:hai|he|undi|unnadi))?$", "", "^dir:(?:yahan|idhar|ikkada)\\s+(?:se|nundi)\\s+", "dir:");
                 return place.equals(c.target) || place.isEmpty() || place.equals("dir:") ? c : keep(c, new VoiceCommand(c.type, place, c.message));
             case SEARCH:
                 // "play hindi songs" searches "hindi songs", not the word "hindi"
-                if (c.loose && "youtube".equals(c.target) && SONG_KIND.matcher(c.message).matches()) return keep(c, VoiceCommand.withMessage(c, c.message + " songs"));
-                return c;
+                if (!c.loose || !"youtube".equals(c.target)) return c;
+                String kind = kindInEnglish(c.message);
+                boolean songs = SONG_KIND.matcher(kind).matches() || SONGS_SAID.matcher(t).matches() && SONG_KINDS.matcher(kind).matches();
+                return songs ? keep(c, VoiceCommand.withMessage(c, kind + " songs")) : c;
             default: return c;
         }
+    }
+
+    /** "Purane hindi", "koi kotha telugu": "old hindi", "new telugu". Other words stay as they are. */
+    private static String kindInEnglish(String words) {
+        String k = Pattern.replaceFirst(words, "^(?:koi|kuch|konni|edaina)\\s+", "", "^(?:puraa?n[aei]|paa?th?a)(?=\\s|$)", "old", "^(?:nay[aei]|nai|kott?h?a)(?=\\s|$)", "new");
+        return SONG_KINDS.matcher(k).matches() ? k : words;
     }
 
     private static final String DAY = "(sunday|monday|tuesday|wednesday|thursday|friday|saturday)s?";
@@ -163,7 +174,7 @@ final class Understand {
         Matcher m = WEEKLY_AFTER.matcher(t);
         String day, h, mi, ap;
         if (m.matches()) {
-            if (!t.matches(".*\\b(?:every|each)\\b.*") && !t.endsWith("s")) return null; // "on monday": once, not every week
+            if (!Pattern.matches(".*\\b(?:every|each)\\b.*", t) && !t.endsWith("s")) return null; // "on monday": once, not every week
             h = m.group(1); mi = m.group(2); ap = m.group(3); day = m.group(4);
         } else if ((m = WEEKLY_FIRST.matcher(t)).matches()) {
             day = m.group(1); h = m.group(2); mi = m.group(3); ap = m.group(4);

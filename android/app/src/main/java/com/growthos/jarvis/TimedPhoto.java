@@ -1,8 +1,5 @@
 package com.growthos.jarvis;
 
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-
 /**
  * "Take a selfie in 3 seconds", "take a photo after 10 seconds", "selfie with timer": the camera opens and, with Jarvis
  * control on, the shutter is pressed after that many seconds so you can get in the picture. Without control the camera

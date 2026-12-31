@@ -37,6 +37,38 @@ public class LaterDayTest {
         later("3 din baad 9 baje ravi ko happy birthday bhejna", "date:2026-12-27 09:00", "ravi", "happy birthday");
     }
 
+    /** t was first read as a reminder with these words. */
+    private static String remind(String t, String words) {
+        VoiceCommand v = LaterDay.read(t, words.startsWith("ko ") || words.contains("on good") ? new VoiceCommand(VoiceCommand.Type.REMINDER_PLAN, "dow:5 09:00", words) : new VoiceCommand(VoiceCommand.Type.REMINDER, "09:00", words), NOW);
+        return v == null ? "none" : v.type + " " + v.target + "|" + v.message;
+    }
+
+    /** "friday ko raat 9 baje yaad dilana gate lock karna hai" was about "ko gate lock karna". */
+    @Test public void aHindiReminderKeepsItsWords() {
+        assertEquals("REMINDER_PLAN date:12-25 21:00|gate lock karna", remind("friday ko raat 9 baje yaad dilana gate lock karna hai", "ko gate lock karna"));
+        assertEquals("REMINDER_PLAN date:12-25 09:00|gate lock karna", remind("mujhe friday ko subah 9 baje gate lock karna yaad dilana", "ko gate lock karna"));
+        assertEquals("the night after Friday", "REMINDER_PLAN date:12-26 00:00|gate lock karna", remind("friday ko raat 12 baje mujhe yaad dilana gate lock karna hai", "ko gate lock karna"));
+        assertEquals("REMINDER_PLAN date:01-05 21:00|ravi ko wish karna", remind("5 january ko raat 9 baje yaad dilana ravi ko wish karna hai", "ko ravi ko wish karna"));
+    }
+
+    @Test public void daysWithAName() {
+        LocalDate day = NOW.toLocalDate();
+        for (String[] s : new String[][]{{"on christmas", "2026-12-25"}, {"on christmas eve", "2026-12-24"}, {"on new year's eve", "2026-12-31"}, {"on new year's day", "2027-01-01"}, {"on new year", "2027-01-01"},
+                {"on diwali", "2027-10-29"}, {"holi ko", "2027-03-22"}, {"sankranti roju", "2027-01-15"}, {"on republic day", "2027-01-26"}, {"on good friday", "2027-03-26"}, {"on valentine's day", "2027-02-14"}})
+            assertEquals(s[0], s[1], String.valueOf(LaterDay.find("remind me " + s[0] + " to call ravi", day, 0).date));
+        assertNull("the festival itself, not a day", LaterDay.find("diwali ki shubhkamnaye ravi ko bhejo", day, 0));
+        assertEquals("REMINDER_PLAN date:12-31 21:00|call ravi", remind("remind me to call ravi on new year's eve at 9 pm", "call ravi on new year's eve"));
+        assertEquals("REMINDER_PLAN date:12-25 09:00|call ravi", remind("remind me on christmas at 9 to call ravi", "on christmas to call ravi"));
+        assertEquals("was today, about \"on diwali to call ravi\"", "REMINDER_PLAN date:10-29 09:00|call ravi", remind("remind me on diwali at 9 am to call ravi", "on diwali to call ravi"));
+        assertEquals("REMINDER_PLAN date:03-26 09:00|go to church", remind("remind me to go to church on good friday", "go to church on good"));
+    }
+
+    @Test public void aDayOfTheMonthThatIsToday() {
+        LocalDate last = LocalDate.of(2026, 12, 31);
+        assertEquals("date:2026-12-31 09:00", LaterDay.on(LaterDay.find("on the 31st", last, 0), "tomorrow 09:00", last.atTime(8, 0)));
+        assertEquals("the 31st at 9, said at 10: next month's", "date:2027-01-31 09:00", LaterDay.on(LaterDay.find("on the 31st", last, 0), "tomorrow 09:00", last.atTime(10, 0)));
+    }
+
     @Test public void midnightAndNextYear() {
         later("1 january ko raat 12 baje ravi ko happy new year bhejna", "date:2027-01-01 00:00", "ravi", "happy new year");
         later("send hi to ravi on 31 december at 12 am", "date:2027-01-01 00:00", "ravi", "hi");

@@ -3,8 +3,6 @@ package com.growthos.jarvis;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * "Tea or coffee, you choose", "should I have pizza or burger", "pick a name from Ravi, Priya and Amit": Jarvis picks one
@@ -38,7 +36,7 @@ final class Chooser {
     static List<String> options(String from, boolean names) {
         List<String> out = new ArrayList<>();
         for (String part : from.split("\\s*,\\s*(?:or |and )?|\\s+(?:or|and)\\s+")) {
-            String p = part.trim().replaceFirst("^(?:the|a|an|some|between) ", "");
+            String p = Pattern.replaceFirst(part.trim(), "^(?:the|a|an|some|between) ", "");
             if (p.isEmpty()) continue;
             if (p.split(" ").length > (names ? 12 : 4) || p.contains(";")) return null;
             if (names) out.addAll(java.util.Arrays.asList(p.split(" "))); else out.add(p);

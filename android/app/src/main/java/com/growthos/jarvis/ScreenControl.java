@@ -2,8 +2,6 @@ package com.growthos.jarvis;
 
 import java.util.List;
 import java.util.Locale;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Using the screen like a person, said in one sentence (done on the phone, no Gemini needed):
@@ -172,7 +170,7 @@ final class ScreenControl {
         if ((m = SEARCH_HERE.matcher(t)).matches()) return new String[]{"TYPE_IN", "search!", m.group(1) != null ? m.group(1) : m.group(2)};
         if ((m = TYPE_IN.matcher(t)).matches()) {
             String field = m.group(2);
-            return new String[]{"TYPE_IN", field.equals("box") || field.equals("field") ? "" : field.replaceFirst("\\s+(?:box|field|bar)$", ""), m.group(1)};
+            return new String[]{"TYPE_IN", field.equals("box") || field.equals("field") ? "" : Pattern.replaceFirst(field, "\\s+(?:box|field|bar)$", ""), m.group(1)};
         }
         if ((m = ENTER.matcher(t)).matches()) return new String[]{"SCREEN_CMD", "enter:" + (m.group(1) == null ? "enter" : m.group(1)), ""};
         if ((m = KEY.matcher(t)).matches()) {
@@ -204,7 +202,7 @@ final class ScreenControl {
         }
         if ((m = SHARE_SCREEN.matcher(t)).matches()) {
             String who = m.group(1) != null ? m.group(1) : m.group(2) != null ? m.group(2) : m.group(3) != null ? m.group(3) : m.group(4);
-            who = who == null ? "" : who.replaceFirst("\\s+on whatsapp$", "").trim();
+            who = who == null ? "" : Pattern.replaceFirst(who, "\\s+on whatsapp$", "").trim();
             if (who.split(" ").length <= 4) return new String[]{"SHARE_SCREEN", who, ""};
         }
         if ((m = BUTTON.matcher(t)).matches()) return new String[]{"TAP", m.group(1), ""};
@@ -413,7 +411,7 @@ final class ScreenControl {
         if ((m = FIND.matcher(inner)).matches()) {
             String what = m.group(1) != null ? m.group(1) : m.group(2) != null ? m.group(2) : m.group(3);
             if (m.group(3) != null) tap = true;
-            what = what.replaceFirst("\\s+(?:on|in)\\s+(?:the|this|my)\\s+(?:screen|page|list)$", "").replaceFirst("\\s+(?:button|option|setting|chat)$", "").trim();
+            what = Pattern.replaceFirst(what, "\\s+(?:on|in)\\s+(?:the|this|my)\\s+(?:screen|page|list)$", "", "\\s+(?:button|option|setting|chat)$", "").trim();
             if (what.isEmpty() || what.matches("(?:top|bottom|end|start|beginning|it|this|that)(?: of .*)?")) return null;
             return (tap ? "findtap:" : "find:") + what;
         }

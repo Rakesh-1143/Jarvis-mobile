@@ -2,8 +2,6 @@ package com.growthos.jarvis;
 
 import java.util.EnumSet;
 import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Tenth look at a sentence: the short commands said many times a day (found with {@code VoiceAccuracy10ProbeTest}).
@@ -20,7 +18,7 @@ import java.util.regex.Pattern;
 final class Reword10 {
     private Reword10() { }
 
-    private static final ThreadLocal<Boolean> BUSY = ThreadLocal.withInitial(() -> false);
+    private static final ThreadLocal<Boolean> BUSY = ReadOnce.mark();
     private static final Pattern TAIL = Pattern.compile("\\s+(?:please|pls|na|naa|yaar|jaldi|jarvis|boss)$");
 
     /** Whole sentences, read as plain English commands (whatever they were read as before). */
@@ -74,12 +72,12 @@ final class Reword10 {
         }
         if (c.type != VoiceCommand.Type.UNKNOWN) return null;
         String s = t;
-        for (String[] slip : SLIPS) s = s.replaceAll(slip[0], slip[1]);
+        for (String[] slip : SLIPS) s = Pattern.replaceAll(s, slip[0], slip[1]);
         if (!s.equals(t)) {
             VoiceCommand v = known(VoiceCommand.parse(s));
             if (v != null) return v;
         }
-        if (!NO_VERB.matcher(s).matches()) return null;
+        if (!NO_VERB.matcher(s).matches() || s.matches("chaa?lu")) return null; // "chalu" alone is the Telugu "enough"
         VoiceCommand v = VoiceCommand.parse(s + " karo");
         if (SWITCHES.contains(v.type) || v.type == VoiceCommand.Type.CALL && s.endsWith(" ko call")) return v;
         return null;

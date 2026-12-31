@@ -5,8 +5,6 @@ import android.content.Intent;
 import android.media.AudioManager;
 import android.net.Uri;
 import android.provider.Settings;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Phone settings Jarvis can change itself: brightness (level, up/down, auto), media volume to a level,

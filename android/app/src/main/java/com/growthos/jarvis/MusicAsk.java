@@ -4,7 +4,6 @@ import android.content.Context;
 import android.media.AudioManager;
 import java.util.Collections;
 import java.util.List;
-import java.util.regex.Pattern;
 
 /**
  * "Play a song", "gaana bajao", "oka paata pettu" with nothing paused that could go on: the play key alone did nothing then, and

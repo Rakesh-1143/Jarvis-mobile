@@ -13,7 +13,6 @@ import android.net.NetworkCapabilities;
 import android.os.Build;
 
 import java.util.Locale;
-import java.util.regex.Pattern;
 
 /**
  * Quick questions about the phone answered on the phone, with no AI and nothing kept running: "am I on wifi",

@@ -54,7 +54,7 @@ final class EverydayJobs {
         Runnable done = s::endInteraction;
         switch (c.type) {
             case INFO: {
-                if (c.target.equals("timer_left")) { timerLeft(heard); return; }
+                if (c.target.equals("timer_left")) { timerLeft(heard, c.message == null ? "" : c.message); return; }
                 if (Talk12.run(s, heard, c, done)) return; // "say that slower": slow down and say it again
                 if (round12(heard, c, done)) return;
                 if (c.target.equals("now_playing")) { s.remember(heard, "now playing"); s.say(NowPlaying.tell(s), done); return; }
@@ -104,7 +104,8 @@ final class EverydayJobs {
                 }
                 boolean route = c.target.startsWith("dir:");
                 String place = route ? c.target.substring(4) : c.target;
-                android.net.Uri u = route ? android.net.Uri.parse("https://www.google.com/maps/dir/?api=1&destination=" + android.net.Uri.encode(place.replaceFirst("\\s+from\\s+.+$", ""))
+                String[] to = TravelMode.split(place.replaceFirst("\\s+from\\s+.+$", "")); // "how far is charminar by bus": the way to go isn't part of the place
+                android.net.Uri u = route ? android.net.Uri.parse("https://www.google.com/maps/dir/?api=1" + TravelMode.param(to[1]) + "&destination=" + android.net.Uri.encode(to[0])
                         + (place.matches(".+\\sfrom\\s+.+") ? "&origin=" + android.net.Uri.encode(place.replaceFirst("^.+?\\s+from\\s+", "")) : ""))
                         : android.net.Uri.parse("geo:0,0?q=" + android.net.Uri.encode(place));
                 s.remember(heard, (route ? "route to " : "nearby ") + place);
@@ -130,11 +131,12 @@ final class EverydayJobs {
             }
             case CAL_ADD: {
                 Intent ev = new Intent(Intent.ACTION_INSERT).setData(android.provider.CalendarContract.Events.CONTENT_URI).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                if (!c.message.isEmpty()) ev.putExtra(android.provider.CalendarContract.Events.TITLE, c.message);
+                if (!c.message.isEmpty()) ev.putExtra(android.provider.CalendarContract.Events.TITLE, WakeWordService.cap(c.message));
                 String when = "";
                 if (!c.target.isEmpty()) {
-                    long now = System.currentTimeMillis(), at = Reminders.next(c.target, now)[0];
-                    ev.putExtra(android.provider.CalendarContract.EXTRA_EVENT_BEGIN_TIME, at).putExtra(android.provider.CalendarContract.EXTRA_EVENT_END_TIME, at + 60 * 60 * 1000L);
+                    String[] lasts = c.target.split("\\+"); // "tomorrow 17:00+90"
+                    long now = System.currentTimeMillis(), at = Reminders.next(lasts[0], now)[0];
+                    ev.putExtra(android.provider.CalendarContract.EXTRA_EVENT_BEGIN_TIME, at).putExtra(android.provider.CalendarContract.EXTRA_EVENT_END_TIME, at + (lasts.length > 1 ? Integer.parseInt(lasts[1]) : 60) * 60_000L);
                     when = " for " + Reminders.when(at, "none", now);
                 }
                 s.remember(heard, "calendar event " + c.message + when);
@@ -222,7 +224,7 @@ final class EverydayJobs {
     }
 
     /** "How much time is left on the timer?": from the log of timers Jarvis set, else the Clock's own timers screen. */
-    private void timerLeft(String heard) {
+    private void timerLeft(String heard, String name) {
         android.content.SharedPreferences p = WakeWordService.prefs(s);
         String today = java.time.LocalDate.now().toString(), log = p.getString(WakeWordService.KEY_COMMAND_LOG, "");
         // The log keeps 50 lines, so the timer's line is kept too (for today) and read after the newer lines.
@@ -230,7 +232,7 @@ final class EverydayJobs {
         String line = TimerLeft.timerLine(log);
         if (line != null) p.edit().putString(TimerLeft.KEY_KEPT, today + "|" + line).apply();
         else if (kept.startsWith(today + "|")) log = log + "\n" + kept.substring(today.length() + 1);
-        String r = TimerLeft.words(log, java.time.LocalTime.now());
+        String r = TimerLeft.words(log, java.time.LocalTime.now(), name);
         if (r != null) { s.remember(heard, "timer left"); s.say(r, s::endInteraction); return; }
         s.remember(heard, "timer left: none known, showing timers");
         AppOpener.open(s, new Intent(android.provider.AlarmClock.ACTION_SHOW_TIMERS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
@@ -257,12 +259,12 @@ final class EverydayJobs {
         s.say("Boss, you haven't told me your " + thing + " yet. Say: remember my " + thing + " is, and then it.", s::endInteraction);
     }
 
-    private static final java.util.regex.Pattern RIDE_APP = java.util.regex.Pattern.compile("^(.*?)\\s*\\b(?:on|via|using|with|in|through|from)\\s+(uber|ola|rapido)(?:\\s+app)?$");
+    private static final Pattern RIDE_APP = Pattern.compile("^(.*?)\\s*\\b(?:on|via|using|with|in|through|from)\\s+(uber|ola|rapido)(?:\\s+app)?$");
 
     /** {app, destination}: the app named at the end of the destination ("airport on uber") wins when none was named. */
     static String[] rideApp(String target, String message) {
         String app = target == null ? "" : target, dest = message == null ? "" : message.trim();
-        java.util.regex.Matcher m = RIDE_APP.matcher(dest.toLowerCase(Locale.ROOT));
+        Matcher m = RIDE_APP.matcher(dest.toLowerCase(Locale.ROOT));
         if (m.matches()) { if (app.isEmpty()) app = m.group(2); dest = dest.substring(0, m.group(1).length()).trim(); }
         return new String[]{app, dest};
     }

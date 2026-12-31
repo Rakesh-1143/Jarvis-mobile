@@ -3,7 +3,6 @@ package com.growthos.jarvis;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
-import java.util.regex.Pattern;
 
 /**
  * "Identify this song", "shazam this", "ye gaana pehchano": a song playing around you (a shop, a car, the TV) is not in

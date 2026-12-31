@@ -2,7 +2,6 @@ package com.growthos.jarvis;
 
 import android.os.SystemClock;
 import java.util.Locale;
-import java.util.regex.Pattern;
 
 /**
  * Live mode, like Skyfall's and DroidDive's live sessions: the owner turns it on ("start live mode"), then talks
@@ -22,7 +21,7 @@ final class LiveMode {
 
     /** TRUE to start, FALSE to stop, null for other words. */
     static Boolean command(String heard) {
-        String t = heard == null ? "" : heard.toLowerCase(Locale.ROOT).replaceAll("[.!?,]", "").trim();
+        String t = heard == null ? "" : Pattern.replaceAll(heard.toLowerCase(Locale.ROOT), "[.!?,]", "").trim();
         if (OFF.matcher(t).matches()) return Boolean.FALSE;
         if (ON.matcher(t).matches()) return Boolean.TRUE;
         return null;

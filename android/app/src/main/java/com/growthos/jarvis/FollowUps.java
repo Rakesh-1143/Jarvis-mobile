@@ -5,8 +5,6 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Short follow-ups that change what Jarvis just did, worked out on the phone without the AI:
@@ -28,7 +26,7 @@ final class FollowUps {
 
     /** The words before the new value: "make it", "change it to", "no, 7", "actually 7:30", "I meant 8". */
     private static final Pattern LEAD = Pattern.compile("^(?:(?:no|nahi|nahin|kaadu|vaddu|sorry|wait|oh|actually|oops)\\s+)*"
-            + "(?:(?:make|change|set|move|put|shift|update|switch)\\s+(?:it|that|this|the (?:alarm|reminder|time|volume|brightness))\\s+(?:to\\s+|for\\s+|at\\s+)?"
+            + "(?:(?:make|change|set|move|put|shift|update|switch|postpone|push|delay|reschedule|prepone|bring)\\s+(?:it|that|this|the (?:alarm|reminder|time|volume|brightness))\\s+(?:to\\s+|for\\s+|at\\s+)?"
             + "|(?:i\\s+)?(?:meant|mean|said)\\s+(?:at\\s+|for\\s+)?|instead\\s+(?:at\\s+|for\\s+)?|(?:at\\s+|for\\s+)(?=\\d))"
             + "(.+?)(?:\\s+instead)?$");
     /** Hindi / Telugu: "7 baje kar do", "7 kar do", "7 ki marchu", "7 ki pettu". */
@@ -56,7 +54,7 @@ final class FollowUps {
                 String to = clock(value, last.target);
                 if (to == null || to.equals(last.target)) return null;
                 out.add(new VoiceCommand(VoiceCommand.Type.ALARM_CONTROL, "cancel:" + last.target));
-                out.add(new VoiceCommand(VoiceCommand.Type.ALARM, to));
+                out.add(new VoiceCommand(VoiceCommand.Type.ALARM, to, last.message == null ? "" : last.message)); // on the same days
                 return out;
             }
             case DAILY_BRIEFING: {
@@ -72,7 +70,7 @@ final class FollowUps {
                 if (secs > 0) target = "+" + secs;
                 else target = last.target.matches("\\d{2}:\\d{2}") ? clock(value, last.target) : clock(value, null);
                 if (target == null || target.equals(last.target)) return null;
-                out.add(new VoiceCommand(VoiceCommand.Type.REMINDER_DELETE, last.message));
+                out.add(new VoiceCommand(VoiceCommand.Type.REMINDER_DELETE, last.message, ThenThat.NEWEST));
                 VoiceCommand moved = new VoiceCommand(VoiceCommand.Type.REMINDER, target, last.message);
                 // "remind me at 3" then "make it 4": still the next 4 o'clock (flag "12h"), not 4 AM; "make it 4 pm" is 4 PM.
                 Matcher said = CLOCK.matcher(value);
@@ -117,8 +115,8 @@ final class FollowUps {
 
     /** The new value in a follow-up ("7", "7:30 pm", "20 minutes", "50 percent"), or null when the words are no follow-up. */
     static String value(String text) {
-        String t = text.toLowerCase(Locale.ROOT).replaceAll("[!?,]+", " ").replaceAll("\\s+", " ").trim()
-                .replaceFirst("^(?:hey\\s+)?(?:jarvis|kalki)\\s+", "").replaceFirst("\\s+(?:please|boss|jarvis)$", "");
+        String t = Pattern.replaceFirst(Pattern.replaceAll(text.toLowerCase(Locale.ROOT), "[!?,]+", " ", "\\s+", " ").trim(),
+                "^(?:hey\\s+)?(?:jarvis|kalki)\\s+", "", "\\s+(?:please|boss|jarvis)$", "");
         t = Hinglish.times(Spoken.numbers(t));
         Matcher m = LEAD.matcher(t);
         String v = m.matches() ? m.group(1) : null;

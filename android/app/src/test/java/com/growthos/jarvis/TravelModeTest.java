@@ -23,6 +23,12 @@ public class TravelModeTest {
         assertEquals("google.navigation:q=office&mode=l", TravelMode.uri("office on bike"));
     }
 
+    @Test public void routePage() {
+        assertEquals("&travelmode=transit", TravelMode.param(TravelMode.split("charminar by bus")[1]));
+        assertEquals("&travelmode=walking", TravelMode.param(TravelMode.split("charminar on foot")[1]));
+        assertEquals("", TravelMode.param(TravelMode.split("charminar")[1]));
+    }
+
     @Test public void findNearby() {
         VoiceCommand c = VoiceCommand.parse("find a charging station");
         assertEquals(VoiceCommand.Type.MAP_SEARCH, c.type);

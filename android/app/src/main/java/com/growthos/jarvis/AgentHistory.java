@@ -140,7 +140,7 @@ final class AgentHistory {
         for (int i = a == null ? -1 : a.length() - 1; i >= 0; i--) {
             JSONObject o = a.optJSONObject(i);
             String g = o == null ? "" : o.optString("goal");
-            if (!g.isEmpty()) return g.replaceFirst("^" + java.util.regex.Pattern.quote(AgentModes.DRY_TAG), "");
+            if (!g.isEmpty()) return g.replaceFirst("^" + Pattern.quote(AgentModes.DRY_TAG), "");
         }
         return "";
     }

@@ -1,8 +1,6 @@
 package com.growthos.jarvis;
 
 import java.util.Locale;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Turns how people really speak into the plain English commands {@link VoiceCommand} understands.
@@ -372,7 +370,7 @@ final class Spoken {
         s = EVENING_AT.matcher(s).replaceAll("$1 pm");
         s = O_CLOCK_TE.matcher(s).replaceAll("$1 ki");
         s = SPACES.matcher(s).replaceAll(" ").trim();
-        s = KIN_KI.matcher(s).replaceAll("$1 ki").replaceAll("\\bt(h?)ammudiki\\b", "t$1ammudu ki"); // "ammaki call cheyi", "nannaki video call cheyi": "amma ki", "nanna ki"
+        s = Pattern.replaceAll(KIN_KI.matcher(s).replaceAll("$1 ki"), "\\bt(h?)ammudiki\\b", "t$1ammudu ki"); // "ammaki call cheyi", "nannaki video call cheyi": "amma ki", "nanna ki"
         // "whatsapp lo ravi ki hi pampu": messages go by WhatsApp anyway, and "whatsapp lo" is not part of the name.
         s = WHATSAPP_LO.matcher(s).replaceFirst("");
         s = NAAKU.matcher(s).replaceFirst(""); // "naaku 6 ki alarm pettu": "for me" before a time adds nothing

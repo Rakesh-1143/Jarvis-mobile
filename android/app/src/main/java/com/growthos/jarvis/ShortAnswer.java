@@ -1,7 +1,6 @@
 package com.growthos.jarvis;
 
 import java.util.Locale;
-import java.util.regex.Pattern;
 
 /**
  * Ending the listen early after Jarvis's own yes/no question ("Send it, Boss?"): once a clear, short yes or no
@@ -42,7 +41,7 @@ final class ShortAnswer {
 
     /** Lower case, punctuation (the Hindi full stop too) turned to spaces: the same words for both checks. */
     static String clean(String heard) {
-        return heard == null ? "" : heard.toLowerCase(Locale.ROOT).replaceAll("[.!?,\u0964]+", " ").replaceAll("\\s+", " ").trim();
+        return heard == null ? "" : Pattern.replaceAll(heard.toLowerCase(Locale.ROOT), "[.!?,\u0964]+", " ", "\\s+", " ").trim();
     }
 
     /**

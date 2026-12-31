@@ -1,7 +1,5 @@
 package com.growthos.jarvis;
 
-import java.util.regex.Pattern;
-
 /** "What's new in Jarvis", "what are your new features": the newest things to try, said as examples. */
 final class NewFeatures {
     private NewFeatures() { }
@@ -9,11 +7,14 @@ final class NewFeatures {
     private static final Pattern ASK = Pattern.compile("^(?:what(?:'s| is)\\s+new\\s+in(?:\\s+(?:jarvis|the app|this app|this version))?|what(?:'s| is)\\s+new\\s+with\\s+(?:jarvis|the app|this app)|what(?:'s| are)\\s+(?:your|the)\\s+(?:new|latest)\\s+features"
             + "|(?:any\\s+|show me\\s+(?:the\\s+)?|tell me\\s+(?:the\\s+)?)?new features|what can you do now|what(?:'s| is) new in this update|(?:jarvis\\s+)?(?:mein|me)\\s+naya kya hai|kotha features enti|emi kotha)$");
 
-    static final String WORDS = "Boss, here's what's new. I have a new look, and I know much more. Ask: who won the match yesterday, how to make biryani, opposite of brave, when is the next full moon, or how do I change your voice. "
-            + "Thousands of facts work without internet. Say: open your eyes, and ask me about what you show the camera. Say: start typing, and your words go into any text box. "
-            + "Say: start live mode, to talk freely, or translate live between Telugu and Hindi. Those two need a free Gemini key. "
-            + "You can also say: remind me every Monday and Thursday at 6 PM to go to the gym, I kept my passport in the top drawer, where is my Swiggy order, or text Dad at midnight happy birthday. "
-            + "Hindi and Telugu work too, like holi kab hai.";
+    static final String WORDS = "Boss, here's what's new. You can say words in any order, ask for two or three things in one sentence, and just go on after an answer, like and tomorrow, or make it 7:30. "
+            + "Alarms: say wake me up at 6 every Monday and Wednesday, postpone my alarm by 30 minutes, or only stop while one rings. "
+            + "Reminders: remind me to take medicine at 8 AM and 8 PM. "
+            + "Calendar: ask what's on my calendar on Friday, or am I free tomorrow at 5, or say cancel my meeting on Friday. "
+            + "Weather: ask will it rain on Sunday, or weather for the next 3 days. "
+            + "Videos and songs: say skip 30 seconds, go to 5 minutes, or play at 1.5 speed. "
+            + "Also try: what's the time difference with London, is it charging, read the comments, send this link to Ravi, or stop navigation. "
+            + "Hindi and Telugu work too, like repu alarm cancel chey.";
 
     /** {"INFO", "moto14:newfeatures", ""}, or null. Plain Java (unit-tested). */
     static String[] parse(String t) {

@@ -8,7 +8,6 @@ import android.net.ConnectivityManager;
 import android.os.Build;
 import android.provider.Settings;
 import java.util.Calendar;
-import java.util.regex.Pattern;
 
 /**
  * "How much data have I used today", "what's my data usage this month", "aaj kitna data use hua": Jarvis says the
@@ -36,7 +35,7 @@ final class DataUsage {
     static String[] parse(String t) {
         if (t == null || !t.contains("data") && !t.contains("internet")) return null;
         if (LEFT.matcher(t).matches()) return new String[]{"INFO", "moto14:data", "left"};
-        java.util.regex.Matcher m = ASK.matcher(t);
+        Matcher m = ASK.matcher(t);
         if (!m.matches() || PAGE.matcher(t).matches()) return null;
         String when = "";
         for (int i = 1; i <= m.groupCount(); i++) if (m.group(i) != null) { when = m.group(i); break; }

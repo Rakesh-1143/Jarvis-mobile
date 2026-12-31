@@ -1,8 +1,5 @@
 package com.growthos.jarvis;
 
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-
 /**
  * Device wordings the other rules missed. Volume: "turn down the volume", "bring the sound up", "volume 50",
  * "increase volume to 70", "volume to max", "unmute the phone". Torch: "put the torch on", "light on". Brightness: "turn the

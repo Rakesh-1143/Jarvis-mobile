@@ -8,8 +8,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Birthdays: "Ravi's birthday is on 5 March" is remembered like any fact ({@link Memory}), "whose birthday is next",

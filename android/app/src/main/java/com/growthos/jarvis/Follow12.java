@@ -3,8 +3,6 @@ package com.growthos.jarvis;
 import java.util.EnumSet;
 import java.util.Locale;
 import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Follow-ups said right after Jarvis did something, without the wake word, worked out on the phone:
@@ -18,8 +16,8 @@ final class Follow12 {
 
     private static String clean(String text) {
         if (text == null) return "";
-        return text.toLowerCase(Locale.ROOT).replaceAll("[.!?,]+", " ").replaceAll("\\s+", " ").trim()
-                .replaceFirst("^(?:hey\\s+|ok\\s+|okay\\s+)?(?:jarvis|kalki)\\s+", "").replaceFirst("(?!" + VoicePatterns.BOSS_NAMED + " boss$)\\s+(?:please|boss|jarvis)$", "");
+        return Pattern.replaceFirst(Pattern.replaceAll(text.toLowerCase(Locale.ROOT), "[.!?,]+", " ", "\\s+", " ").trim(),
+                "^(?:hey\\s+|ok\\s+|okay\\s+)?(?:jarvis|kalki)\\s+", "", "(?!" + VoicePatterns.BOSS_NAMED + " boss$)\\s+(?:please|boss|jarvis)$", "");
     }
 
     /** "and ...", "also ...", "aur ...", "and then ...", "inka ...": the words that join this to what was just done. */
@@ -141,7 +139,7 @@ final class Follow12 {
                 return new VoiceCommand(VoiceCommand.Type.ALARM_CONTROL, "cancel:" + last.target);
             case REMINDER:
                 if (saysAlarm || last.message == null || last.message.isEmpty()) return null;
-                return new VoiceCommand(VoiceCommand.Type.REMINDER_DELETE, last.message);
+                return new VoiceCommand(VoiceCommand.Type.REMINDER_DELETE, last.message, ThenThat.NEWEST);
             default:
                 return saysAlarm || saysReminder ? null : VoiceCommand.inverse(last);
         }

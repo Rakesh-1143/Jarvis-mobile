@@ -8,7 +8,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.regex.Pattern;
 
 /**
  * How alike two spoken words sound, for {@link NearCommand}. Pure Java, unit-tested. A small Soundex/Metaphone-style key

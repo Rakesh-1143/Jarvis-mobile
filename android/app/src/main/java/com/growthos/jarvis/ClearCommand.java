@@ -1,7 +1,5 @@
 package com.growthos.jarvis;
 
-import java.util.regex.Pattern;
-
 /**
  * Ending the listen early after a clear, closed command: "turn on the torch", "go home", "next song", "lock the phone".
  * These never take more words, so once they have been heard and nothing new has come for a short pause, waiting the

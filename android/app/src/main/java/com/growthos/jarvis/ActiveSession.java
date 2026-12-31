@@ -80,6 +80,6 @@ final class ActiveSession {
         if (knownCommand) return true;
         if (heard == null) return false;
         String t = heard.trim();
-        return !t.isEmpty() && t.split("\\s+").length >= MIN_WORDS_FOR_BRAIN;
+        return !t.isEmpty() && Pattern.of("\\s+").split(t).length >= MIN_WORDS_FOR_BRAIN;
     }
 }

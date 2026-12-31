@@ -134,13 +134,13 @@ final class OpenAiClient {
         return m.substring(m.lastIndexOf('/') + 1);
     }
 
-    private static final java.util.regex.Pattern GPT = java.util.regex.Pattern.compile("gpt-(\\d+).*");
-    private static final java.util.regex.Pattern GROK = java.util.regex.Pattern.compile("grok-(\\d+)(?:\\.(\\d+))?");
+    private static final Pattern GPT = Pattern.compile("gpt-(\\d+).*");
+    private static final Pattern GROK = Pattern.compile("grok-(\\d+)(?:\\.(\\d+))?");
 
     /** OpenAI's reasoning models: o1, o3, o4-mini, …, and gpt-5 and newer (not the "-chat" ones, which don't reason). */
     static boolean openAiReasoner(String bare) {
         if (bare.matches("o\\d+.*")) return true;
-        java.util.regex.Matcher m = GPT.matcher(bare);
+        Matcher m = GPT.matcher(bare);
         if (!m.matches() || bare.contains("-chat")) return false;
         try { return Integer.parseInt(m.group(1)) >= 5; } catch (NumberFormatException e) { return false; }
     }
@@ -148,7 +148,7 @@ final class OpenAiClient {
     /** Grok models that take reasoning_effort: grok-3-mini, and grok-4.5 and newer ("grok-4.7", "grok-5"). */
     static boolean grokThinks(String bare) {
         if (bare.startsWith("grok-3-mini")) return true;
-        java.util.regex.Matcher m = GROK.matcher(bare);
+        Matcher m = GROK.matcher(bare);
         if (!m.lookingAt()) return false;
         // "grok-4-0709" and "grok-4-1-fast" (dashes, older) count as 4.0.
         try {
@@ -297,7 +297,7 @@ final class OpenAiClient {
         String found = null;
         int at = Integer.MAX_VALUE;
         for (String s : SETTINGS) {
-            java.util.regex.Matcher m = java.util.regex.Pattern.compile("['\"`]" + s + "['\"`\\\\]").matcher(b);
+            Matcher m = Pattern.compile("['\"`]" + s + "['\"`\\\\]").matcher(b);
             if (m.find() && m.start() < at) { at = m.start(); found = s; }
         }
         if (found != null) return found;
@@ -326,7 +326,7 @@ final class OpenAiClient {
         return b.contains("image") || b.contains("vision") || b.contains("multimodal") || b.contains("image_url");
     }
 
-    private static final java.util.regex.Pattern LIMIT = java.util.regex.Pattern.compile(
+    private static final Pattern LIMIT = Pattern.compile(
             "(?:<=|less than or equal to|at most|can only afford|maximum value for `?max_[a-z_]*`? is|range of max_[a-z_]* is \\[1, ?|\\[1, ?)\\s*`?(\\d{3,7})");
 
     /**
@@ -339,12 +339,12 @@ final class OpenAiClient {
         if (code != 400 && code != 422 && code != 402) return -1;
         String b = body == null ? "" : body.toLowerCase(Locale.ROOT);
         if (!(b.contains("max_tokens") || b.contains("max_completion_tokens") || b.contains("completion tokens"))) return -1;
-        java.util.regex.Matcher m = LIMIT.matcher(b);
+        Matcher m = LIMIT.matcher(b);
         if (!m.find()) return -1;
         try { int n = Integer.parseInt(m.group(1)); return n >= 256 ? n : -1; } catch (NumberFormatException e) { return -1; }
     }
 
-    private static final java.util.regex.Pattern TOO_LARGE = java.util.regex.Pattern.compile("request too large.*?limit (\\d{3,7}), requested (\\d{3,8})");
+    private static final Pattern TOO_LARGE = Pattern.compile("request too large.*?limit (\\d{3,7}), requested (\\d{3,8})");
 
     /**
      * Groq counts the reply length asked for against a key's tokens a minute, and a free key has few: "Request too large
@@ -352,7 +352,7 @@ final class OpenAiClient {
      * when the question itself is too long. asked = the length asked for. Plain Java.
      */
     static int lengthLeft(int code, String body, int asked) {
-        java.util.regex.Matcher m = TOO_LARGE.matcher(code != 413 || body == null ? "" : body.toLowerCase(Locale.ROOT));
+        Matcher m = TOO_LARGE.matcher(code != 413 || body == null ? "" : body.toLowerCase(Locale.ROOT));
         if (!m.find()) return -1;
         int left = asked - 100 + Integer.parseInt(m.group(1)) - Integer.parseInt(m.group(2));
         return left >= 1024 ? left : -1;

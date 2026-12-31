@@ -175,7 +175,7 @@ public class RoundFiveReviewTest {
         assertFalse(Reminders.oneWord("call ravi"));
         assertEquals("call ravi", Reminders.pickedBy(rs, Arrays.asList("call", "call ravi")));
         String o = source("java/com/growthos/jarvis/OrganizerCommands.java");
-        assertTrue(o.contains("if (Reminders.oneWord(by)) confirmDelete(heard, one, now);"));
+        assertTrue(o.contains("if (one != null && Reminders.oneWord(by)) { confirmDelete(heard, one, now); return; }"));
     }
 
     // ---------- 8. contacts and apps are read off the main thread ----------

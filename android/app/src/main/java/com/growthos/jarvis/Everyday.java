@@ -3,8 +3,6 @@ package com.growthos.jarvis;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Everyday phone jobs said in one sentence, done on the phone without Gemini: storage left, e-mail, places near me,
@@ -100,7 +98,10 @@ final class Everyday {
         return "Boss, I never send money. Open Google Pay, PhonePe or Paytm and pay " + (target == null || target.isEmpty() ? "" : target + " ") + "yourself.";
     }
 
-    private static final Pattern SEND_THIS = Pattern.compile("^(?:send|share|forward)\\s+(?:this|that|it|this photo|this picture|this pic|this image|this page|this screen|this post|this video|this screenshot|this message)\\s+(?:to|with)\\s+(.+?)(?:\\s+on whatsapp)?$");
+    private static final String THIS = "(?:this|that|it)(?:\\s+(?:photo|picture|pic|image|page|screen|post|video|screenshot|message|reel|short|clip|song|track|playlist|album|movie|tweet|story|article|news|product|item|app|place))?";
+    private static final Pattern SEND_THIS = Pattern.compile("^(?:send|share|forward)\\s+" + THIS + "\\s+(?:to|with)\\s+(.+?)(?:\\s+on whatsapp)?$");
+    /** "Share this on WhatsApp": with no name, the owner picks the person there. */
+    private static final Pattern SHARE_ON = Pattern.compile("^(?:send|share|post|forward)\\s+" + THIS + "\\s+(?:on|in|via|through|using|to|with)\\s+(whatsapp|instagram|telegram|facebook|messenger|snapchat|twitter|gmail|messages|bluetooth|quick share)$");
     private static final Pattern SEND_LINK = Pattern.compile("^(?:send|share|forward)\\s+(?:this|the|that)\\s+(?:link|url|website)\\s+(?:to|with)\\s+(.+?)(?:\\s+on whatsapp)?$|^send\\s+(.+?)\\s+(?:this|the|that)\\s+(?:link|url)$");
     private static final Pattern SEND_THING = Pattern.compile("^(?:send|share)\\s+(?:my\\s+|the\\s+|a\\s+|an\\s+)?(live location|current location|location|voice note|voice message|audio message|audio|sticker|gif|photo|photos|picture|pic|selfie|video|videos|document|file|pdf|contact)\\s+(?:to|with)\\s+(.+?)(?:\\s+on whatsapp)?$");
 
@@ -108,6 +109,7 @@ final class Everyday {
     static String[] parse(String t) {
         Matcher m;
         String[] emoji = EmojiSend.parse(t); if (emoji != null) return emoji; // "send ravi a heart emoji"
+        String[] comment = Comments.parse(t); if (comment != null) return new String[]{"SCREEN_CMD", comment[0], comment[1]};
         if ((m = MONEY.matcher(t)).matches() && !ABOUT_MONEY.matcher(t).find()) {
             String who = m.group(2) != null ? m.group(2) : m.group(3) != null ? m.group(3) : m.group(5);
             String amount = m.group(1) != null ? m.group(1) : m.group(4) != null ? m.group(4) : "";
@@ -120,11 +122,12 @@ final class Everyday {
         }
         if ((m = PAY.matcher(t)).matches()) return new String[]{"MONEY", "", t.contains("balance") ? "balance" : t.contains("money") ? "" : "bill"};
         if ((m = SEND_LINK.matcher(t)).matches()) return new String[]{"SHARE_LINK", (m.group(1) != null ? m.group(1) : m.group(2)).trim(), ""};
+        if ((m = SHARE_ON.matcher(t)).matches()) return new String[]{"SCREEN_CMD", "share:" + m.group(1), ""};
         if ((m = SEND_THIS.matcher(t)).matches()) return new String[]{"SHARE_SCREEN", m.group(1).trim(), ""};
         if ((m = SEND_THING.matcher(t)).matches()) {
             String kind = m.group(1);
-            String hint = kind.contains("location") ? "location" : kind.matches("voice note|voice message|audio message|audio") ? "voice" : kind.matches("sticker|gif") ? "sticker"
-                    : kind.matches("document|file|pdf") ? "document" : kind.equals("contact") ? "contact" : "photo";
+            String hint = kind.contains("location") ? "location" : Pattern.matches("voice note|voice message|audio message|audio", kind) ? "voice" : Pattern.matches("sticker|gif", kind) ? "sticker"
+                    : Pattern.matches("document|file|pdf", kind) ? "document" : kind.equals("contact") ? "contact" : "photo";
             return new String[]{"OPEN_CHAT", m.group(2).trim(), hint};
         }
         String[] m14 = Moto14.parse(t); if (m14 != null) return m14; // "catch me up", "remember this", "what did i save about the hotel"
@@ -140,6 +143,7 @@ final class Everyday {
         String[] talk = Talk12.parse(t); if (talk != null) return talk; // "abhi kitne baje hain", "ivvala e vaaram", "say that slower"
         if (STORAGE.matcher(t).matches()) return new String[]{"INFO", "storage", ""};
         if (TIMER_LEFT.matcher(t).matches()) return new String[]{"INFO", "timer_left", ""};
+        if (t.contains(" timer") && TimerLeft.named(t) != null) return new String[]{"INFO", "timer_left", TimerLeft.named(t)}; // "how much time is left on the rice timer"
         if (REPEAT_ONE.matcher(t).matches()) return new String[]{"INFO", "repeat_song:one", ""};
         if (REPEAT_ALL.matcher(t).matches()) return new String[]{"INFO", "repeat_song:all", ""};
         if (REPEAT_OFF.matcher(t).matches()) return new String[]{"INFO", "repeat_song:off", ""};
@@ -156,10 +160,10 @@ final class Everyday {
         if (READ_MAIL.matcher(t).matches()) return new String[]{"READ_NOTIFICATIONS", "gmail", ""};
         // "how long to go" / "how long to get there" name no place, and "how long does it take to get ready / a passport" is
         // no trip: left for the fallbacks. A bare "get" / "go" is a route only to home ("how long to get home").
-        if ((m = HOW_FAR.matcher(t)).matches() && !m.group(1).trim().matches("(?:go|get|reach|there|it|this|that|here|back|(?:get|go|be|become)\\s.*|(?:the )?(?:moon|sun|stars?|sky|space|mercury|venus|mars|jupiter|saturn|uranus|neptune|pluto|(?:nearest|closest) (?:star|planet|galaxy)|andromeda.*|proxima.*|chand|chanda mama|suraj|chandrudu|suryudu)(?: from (?:the )?earth)?)")) return new String[]{"MAP_SEARCH", "dir:" + m.group(1).trim(), ""};
+        if ((m = HOW_FAR.matcher(t)).matches() && !Pattern.matches("(?:go|get|reach|there|it|this|that|here|back|(?:get|go|be|become)\\s.*|(?:the )?(?:moon|sun|stars?|sky|space|mercury|venus|mars|jupiter|saturn|uranus|neptune|pluto|(?:nearest|closest) (?:star|planet|galaxy)|andromeda.*|proxima.*|chand|chanda mama|suraj|chandrudu|suryudu)(?: from (?:the )?earth)?)", m.group(1).trim())) return new String[]{"MAP_SEARCH", "dir:" + m.group(1).trim(), ""};
         if ((m = NEAREST.matcher(t)).matches()) {
             String what = (m.group(1) != null ? m.group(1) : m.group(2)).trim();
-            if (!what.isEmpty() && what.split(" ").length <= 5 && !what.matches("(?:me|my .*|it|this|that|you)")) return new String[]{"MAP_SEARCH", what, ""};
+            if (!what.isEmpty() && what.split(" ").length <= 5 && !Pattern.matches("(?:me|my .*|it|this|that|you)", what)) return new String[]{"MAP_SEARCH", what, ""};
         }
         if ((m = NEWS.matcher(t)).matches()) {
             String topic = m.group(1) != null ? m.group(1) : m.group(2) != null ? m.group(2) : "";
@@ -192,7 +196,7 @@ final class Everyday {
             String name = (m.group(1) != null ? m.group(1) : m.group(2)).trim();
             if (!name.isEmpty() && name.split(" ").length <= 5) return new String[]{"CONNECT", "wifi", name};
         }
-        if ((m = BT.matcher(t)).matches() && (BT_THING.matcher(m.group(1)).matches() || t.contains("bluetooth")) && !m.group(1).matches("(?:to )?(?:the )?(?:internet|wi-?fi|wifi|bluetooth)")) {
+        if ((m = BT.matcher(t)).matches() && (BT_THING.matcher(m.group(1)).matches() || t.contains("bluetooth")) && !Pattern.matches("(?:to )?(?:the )?(?:internet|wi-?fi|wifi|bluetooth)", m.group(1))) {
             return new String[]{"CONNECT", "bluetooth", m.group(1).trim()};
         }
         return null;
@@ -200,11 +204,24 @@ final class Everyday {
 
     /**
      * {spec, title} for a calendar event: spec like Reminders ("tomorrow 10:00", "dow:5 15:00", "date:12-25 18:00", "today 15:30",
-     * or "" for no time). The day words (tomorrow, a weekday, "on the 15th") are read first and left out of the title, even
+     * or "" for no time), and "+90" behind it when it was said how many minutes it lasts. The day words (tomorrow, a weekday, "on the 15th") are read first and left out of the title, even
      * when nothing else is said ("add a meeting tomorrow at 3 pm" is "Meeting" tomorrow at 15:00).
      */
     static String[] event(String kind, String rest) {
         String r = rest.trim();
+        Matcher until = UNTIL.matcher(r), lasts = LASTS.matcher(r); // "from 5 to 6", "for 2 hours"
+        int minutes = 0;
+        if (until.find()) {
+            String half = until.group(3) == null ? until.group(6) : until.group(3);
+            int from = clock(until.group(1), until.group(2), half), to = clock(until.group(4), until.group(5), until.group(6) == null ? half : until.group(6));
+            if (from >= 0 && to >= 0) {
+                minutes = ((to - from) % 720 + 720) % 720;
+                r = (r.substring(0, until.start()) + "at " + until.group(1) + (until.group(2) == null ? "" : ":" + until.group(2)) + (half == null ? "" : " " + half) + r.substring(until.end())).trim();
+            }
+        } else if (lasts.find()) {
+            minutes = Math.max(0, AskUnclear.length(lasts.group(1)) / 60);
+            if (minutes > 0) r = (r.substring(0, lasts.start()) + r.substring(lasts.end())).trim();
+        }
         String[] dated = r.isEmpty() ? null : Reminders.parseWhen("remind me " + r, true);
         String spec = "", left = r;
         if (dated != null) {
@@ -225,16 +242,24 @@ final class Everyday {
                 } else if (h >= 1 && h <= 7) h += 12; // "a meeting at 3" is in the afternoon
                 if (h > 23 || mi > 59) return null;
                 spec = String.format(Locale.ROOT, "today %02d:%02d", h, mi);
-                left = r2.replace(tm.group(), " ").replaceAll("\\s+", " ").trim().replaceFirst("\\s*\\btoday$", "").replaceFirst("^today\\s*", "");
+                left = Pattern.replaceFirst(Pattern.replaceAll(r2.replace(tm.group(), " "), "\\s+", " ").trim(), "\\s*\\btoday$", "", "^today\\s*", "");
             }
         }
-        left = left.replaceFirst("^(?:called|named|about|for|titled)\\s+", "").trim();
+        left = Pattern.replaceFirst(left, "^(?:called|named|about|for|titled)\\s+", "").trim();
         String title;
-        if (kind == null) title = left; // "add dentist on friday to my calendar"
+        if (kind == null) title = left.replaceFirst("^(?:an?|the)\\s+(?=\\S)", ""); // "add dentist on friday to my calendar"
         else if (kind.equals("calendar event") || kind.equals("event")) title = left.isEmpty() ? "" : cap(left);
         else title = cap(kind) + (left.isEmpty() ? "" : " " + left);
         if (kind == null && title.isEmpty()) return null;
-        return new String[]{spec, title};
+        return new String[]{spec.isEmpty() || minutes == 0 ? spec : spec + "+" + minutes, title};
+    }
+
+    private static final Pattern UNTIL = Pattern.compile("\\b(?:from\\s+|between\\s+)(\\d{1,2})(?:[: .](\\d{2}))?\\s*(am|pm)?\\s+(?:to|till|until|and)\\s+(\\d{1,2})(?:[: .](\\d{2}))?\\s*(am|pm)?(?!\\S)"), LASTS = Pattern.compile("(?:^|\\s+)for\\s+((?:an?|one|two|three|half an|\\d{1,3})\\s+(?:hours?|minutes?))(?!\\S)");
+
+    /** Minutes since midnight or noon ("6", "30", "pm"): only for how long it lasts; -1 when it is no time. */
+    private static int clock(String h, String m, String half) {
+        int hour = Integer.parseInt(h), min = m == null ? 0 : Integer.parseInt(m);
+        return hour > 23 || min > 59 ? -1 : hour % 12 * 60 + min;
     }
 
     private static final Pattern TIME_AP = Pattern.compile("\\s(?:at\\s+)?(\\d{1,2})(?:[:.](\\d{2}))?\\s*(am|pm|a m|p m)(?=\\s)");
@@ -304,13 +329,16 @@ final class Everyday {
     private static final Pattern SPLIT_OTHER_APP = Pattern.compile("^\\S+(?:\\s+\\S+){0,2}?\\s+(?:on|in|via|through|over|using)\\s+(?:telegram|instagram|insta|signal|messenger|facebook|snapchat|discord)\\b.*");
     private static final Pattern SPLIT_APP_END = Pattern.compile("\\s+(?:on|in|via|through|over|using)\\s+(?:whatsapp|whats app)$");
 
+    /** "whatsapp open chesi priya ki hi cheppu": the app is opened, nobody is called "open chesi priya". */
+    private static final Pattern WHATSAPP_OPENED = Pattern.compile("^whats\\s?app\\s+(?:open|kholo|khol|kholke|kholkar|teruvu|teruv|terichi|terchi)\\b");
+
     /** {name, words} splits to try, longest name first (at most 3 words of name). Empty when it isn't that kind of sentence. */
     static List<String[]> messageSplits(String t) {
         List<String[]> out = new ArrayList<>();
         // "jarvis message to amit bring milk", "please text papa i'm coming": the name and the polite start are no part of it.
         String said = t == null ? "" : VoicePatterns.stripRepeated(VoicePatterns.WAKE_START.matcher(t.trim()).replaceFirst(""), VoiceCommand.POLITE_START);
         Matcher m = NAME_THEN_TEXT.matcher(said);
-        if (!m.matches()) return out;
+        if (!m.matches() || WHATSAPP_OPENED.matcher(said).find()) return out;
         // "tell ravi good morning on whatsapp", "send whatsapp message to ravi hello": the app and "message to" are no part of it.
         String rest = SPLIT_APP_END.matcher(SPLIT_LEAD.matcher(m.group(1)).replaceFirst("")).replaceFirst("");
         if (rest.isEmpty() || SPLIT_OTHER_APP.matcher(rest).matches()) return out;

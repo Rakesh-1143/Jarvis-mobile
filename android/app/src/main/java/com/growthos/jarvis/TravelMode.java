@@ -1,8 +1,5 @@
 package com.growthos.jarvis;
 
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-
 /**
  * "Directions to MG Road by bus", "take me to the park walking", "navigate to office on bike": the place and how to go.
  * Bus, metro and train open Google Maps' public transport route; walking, cycling, two-wheeler and car start that kind
@@ -29,6 +26,18 @@ final class TravelMode {
         // "the bus stop", "the metro": a place, not how to go
         if (m.group(1).matches("(?:the|nearest|a)") ) return new String[]{place.trim(), ""};
         return new String[]{m.group(1), mode};
+    }
+
+    /** "&travelmode=walking" for the route page of Google Maps, from {@link #split}'s mode; "" when none was said. */
+    static String param(String mode) {
+        switch (mode) {
+            case "transit": return "&travelmode=transit";
+            case "w": return "&travelmode=walking";
+            case "b": return "&travelmode=bicycling";
+            case "l": return "&travelmode=two-wheeler";
+            case "d": return "&travelmode=driving";
+            default: return "";
+        }
     }
 
     /** "office avoiding tolls", "home without highways": what the route should keep away from. */

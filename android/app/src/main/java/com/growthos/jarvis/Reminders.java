@@ -4,8 +4,7 @@ import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.List;
 import java.util.Locale;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
@@ -36,6 +35,11 @@ final class Reminders {
     private static final Pattern DATE_MD = Pattern.compile("\\b(?:on\\s+)?" + MONTH + "\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b");
     private static final Pattern TIME = Pattern.compile("\\b(?:at|by|around)\\s+(\\d{1,2})(?:[:. ](\\d{2}))?\\s*(am|pm|a m|p m|in the morning|in the evening|at night|o'? ?clock)?\\b|\\b(\\d{1,2})(?:[:. ](\\d{2}))?\\s*(am|pm|a m|p m)\\b");
 
+    /** "submit the form until friday", "by 5 january": that day, and none of these words in the task. */
+    private static final Pattern BY_DAY = Pattern.compile("\\b(?:by|until|till)\\s+(?=(?:on\\s+|the\\s+|this\\s+|next\\s+)?(?:tomorrow\\b|tmrw\\b|" + DAY + "\\b|\\d{1,2}(?:st|nd|rd|th)?\\s+(?:of\\s+)?" + MONTH + "\\b|" + MONTH + "\\s+\\d))");
+    /** Nobody wakes up at 6 in the evening: "at 6 to wake up" is in the morning. */
+    static final Pattern WAKES = Pattern.compile("\\b(?:wake up|get up|wake)\\b");
+
     /** The message of a reminder said with a time but no task ("remind me at 5 pm"). */
     static final String NO_TASK = "reminder";
 
@@ -55,6 +59,7 @@ final class Reminders {
         if (t == null || !t.startsWith("remind me")) return null;
         // Times said as words ("at nine", "half past six") become digits first.
         String rest = " " + Spoken.numbers(t.substring("remind me".length()).trim()) + " ";
+        rest = BY_DAY.matcher(rest).replaceFirst("");
         String when = null, part = null;
         int dayTh = 0; // "on the 11th": the month is picked once the time is known
         Matcher m;
@@ -77,24 +82,26 @@ final class Reminders {
         if ((m = TIME.matcher(rest)).find()) {
             String hh = m.group(1) != null ? m.group(1) : m.group(4), mm = m.group(1) != null ? m.group(2) : m.group(5), ap = m.group(1) != null ? m.group(3) : m.group(6);
             h = Integer.parseInt(hh); mi = mm == null ? 0 : Integer.parseInt(mm);
+            if (h == 12 && (Midnight.night(part) || Midnight.night(ap))) ap = "am"; // "every night at 12" was noon
             if (ap == null && part != null) ap = part.equals("morning") ? "am" : "pm";
             bare = ap == null || ap.startsWith("o");
             if (ap != null && (ap.startsWith("p") || ap.contains("evening") || ap.contains("night"))) { if (h < 12) h += 12; }
             else if (ap != null && (ap.startsWith("a") || ap.contains("morning")) && h == 12) h = 0;
             // "tomorrow at 5", "on Friday at 3": an hour of 1 to 7 without AM/PM is in the afternoon, as for calendar events.
-            if (bare && h >= 1 && h <= 7) h += 12;
+            if (bare && h >= 1 && h <= 7 && !(h >= 4 && WAKES.matcher(rest).find())) h += 12;
             if (h > 23 || mi > 59) return null;
             timed = true;
             rest = cut(rest, m);
         } else if (part != null) {
             h = part.equals("morning") ? 8 : part.equals("afternoon") ? 14 : part.equals("evening") ? 18 : 21;
         }
-        String task = rest.trim().replaceFirst("^and\\s+", "").replaceFirst("^(?:to|about|that|i (?:have|need) to|i should)\\s+", "").replaceFirst("\\s+(?:please|boss)$", "").trim();
-        task = task.replaceFirst("^(?:to|about)\\s+", "").trim();
-        if (task.matches("(?:to|about|at|that)")) task = ""; // "remind me tomorrow at 5 to": a dangling word is no task
+        String task = Pattern.replaceFirst(rest.trim(), "^and\\s+", "", "^(?:to|about|that|i (?:have|need) to|i should)\\s+", "", "\\s+(?:please|boss)$", "").trim();
+        task = Pattern.replaceFirst(task, "^(?:to|about)\\s+", "").trim();
+        if (Pattern.matches("(?:to|about|at|that)", task)) task = ""; // "remind me tomorrow at 5 to": a dangling word is no task
         // "remind me tomorrow at 9 am" with no task: a plain "reminder" at that time (never the day words as the task).
         if (task.isEmpty() && !allowEmpty) { if (!timed) return null; task = NO_TASK; }
         if (!timed && when.equals("tomorrow") && part == null) { h = 9; mi = 0; }
+        if (timed && h == 0 && mi == 0 && (dayTh > 0 || when.startsWith("d"))) { String d = Midnight.start(when, dayTh, java.time.LocalDate.now()); if (!d.equals(when)) { when = d; dayTh = 0; } } // "on 31 december at midnight" is New Year
         if (dayTh > 0) { String d = dayOfMonth(dayTh, h, mi, System.currentTimeMillis()); if (d == null) return null; when = "date:" + d; }
         return new String[]{when + String.format(Locale.ROOT, " %02d:%02d", h, mi), task, bare ? "1" : ""};
     }
@@ -140,10 +147,10 @@ final class Reminders {
         // "in 2.5 hours" is "2 and a half hours" (150 minutes).
         if (half) rest = rest.substring(0, m.start()) + m.group(1) + " " + Spoken.numbers(m.group(2).replaceFirst("^(\\d{1,3})\\.5 ", "$1 and a half ")) + rest.substring(m.end());
         // "remind me at 5 and 30": 5:30, never a reminder called "30".
-        else rest = rest.replaceFirst("\\bat (\\d{1,2}) and ([0-5]\\d)(?=\\s+(?:am|pm|a\\.m\\.|p\\.m\\.|to|about|that)\\b|\\s*$)", "at $1:$2");
+        else rest = Pattern.replaceFirst(rest, "\\bat (\\d{1,2}) and ([0-5]\\d)(?=\\s+(?:am|pm|a\\.m\\.|p\\.m\\.|to|about|that)\\b|\\s*$)", "at $1:$2");
         m = IN_TIME.matcher(rest);
         if (m.find()) {
-            int n = m.group(1).matches("\\d+") ? Integer.parseInt(m.group(1)) : 1;
+            int n = Pattern.matches("\\d+", m.group(1)) ? Integer.parseInt(m.group(1)) : 1;
             if (n < 1) return null;
             target = "+" + VoiceCommand.seconds(String.valueOf(n), m.group(2));
             rest = cut(rest, m);
@@ -169,6 +176,7 @@ final class Reminders {
                 h = part.contains("morning") ? 9 : part.contains("afternoon") ? 14 : part.contains("evening") ? 18 : 20;
                 flag = "default";
             } else {
+                if (h == 12 && (Midnight.night(part) || Midnight.night(ap))) ap = "am"; // "tonight at 12" was noon
                 if (ap == null && part != null) ap = part.contains("morning") ? "am" : "pm";
                 if (ap != null && (ap.startsWith("p") || ap.contains("evening") || ap.contains("night"))) { if (h < 12) h += 12; }
                 else if (ap != null && (ap.startsWith("a") || ap.contains("morning"))) { if (h == 12) h = 0; }
@@ -177,12 +185,12 @@ final class Reminders {
             if (h > 23 || mi > 59) return null;
             target = String.format(Locale.ROOT, "%02d:%02d", h, mi);
         }
-        String task = rest.trim().replaceFirst("^and\\s+", "").replaceFirst("^(?:to|about|that|i (?:have|need) to|i should)\\s+", "")
-                .replaceFirst("(?:\\s+(?:please|boss|today))+$", "").replaceFirst("^today\\s+", "").trim();
-        task = task.replaceFirst("^(?:to|about)\\s+", "").trim();
+        String task = Pattern.replaceFirst(rest.trim(), "^and\\s+", "", "^(?:to|about|that|i (?:have|need) to|i should)\\s+", "",
+                "(?:\\s+(?:please|boss|today))+$", "", "^today\\s+", "").trim();
+        task = Pattern.replaceFirst(task, "^(?:to|about)\\s+", "").trim();
         // "remind me at 5 to" / "at 5 pm about": a dangling word after a clock time is no task (a plain "reminder"), never one called "to".
-        if (clock && task.matches("(?:to|about|that)")) task = "";
-        if (task.matches("(?:to|about|at|in|after)")) return null;
+        if (clock && Pattern.matches("(?:to|about|that)", task)) task = "";
+        if (Pattern.matches("(?:to|about|at|in|after)", task)) return null;
         if (task.equals("today")) task = ""; // "remind me at 5 pm today": "today" is the when, never the task
         // "remind me at 5 pm" with no task: a plain "reminder" at 17:00 (not a 5 AM one called "pm"). Only for a clock time.
         if (task.isEmpty()) { if (!clock && !half) return null; task = NO_TASK; }
@@ -246,6 +254,10 @@ final class Reminders {
             + "|^(?:delete|cancel|remove|clear|erase)\\s+(?:all|every)\\s+(?:my\\s+|the\\s+)?(?:reminder|reminders)$");
     private static final Pattern DELETE_AT = Pattern.compile("^(?:delete|cancel|remove|stop|turn off|clear)\\s+(?:the\\s+|my\\s+)?reminders?\\s+(?:that(?:'s| is)\\s+)?(?:set\\s+)?(?:at|for)\\s+(\\d{1,2})(?:[:. ](\\d{2}))?\\s*(am|pm|a m|p m|in the morning|in the evening|at night|tonight|o'?clock)?(?:\\s+(?:today|tonight))?$");
 
+    /** The time said first: "delete my 6 pm reminder", "subah 8 baje wala reminder hatao". */
+    private static final Pattern DELETE_THE = Pattern.compile("^(?:delete|cancel|remove|stop|turn off|clear)\\s+(?:the\\s+|my\\s+)?(\\d{1,2})(?:[:. ](\\d{2}))?\\s*(am|pm|a m|p m|o'?clock)?\\s+reminders?$"),
+            DELETE_IN = Pattern.compile("^(?:mera |meri |naa |na )?(?:(subah|savere|udayam|poddunna|dopahar|madhyahnam|shaam|sham|saa?yantram|raat|raa?tri) )?(\\d{1,2})(?:[: ](\\d{2}))? ?(am|pm)? ?(?:baje |gantalaku |gantala |ki )?(?:ka |ki |wala |wali )?reminder (?:ko |ni )?(?:hatao|hata do|hata dena|(?:delete|cancel|remove|band|off) (?:karo|kar do|kar dena|chey|cheyi|cheyyi)|teesey|teeseyi|teeseyyi|teesesey)$");
+
     /**
      * {target, message, flag} for REMINDER_DELETE that is not about words: message "all" for every reminder, or "at:HH:MM"
      * for the one at that time (flag "12h" when the hour had no AM/PM). Null for anything else.
@@ -254,12 +266,32 @@ final class Reminders {
         if (t == null) return null;
         if (DELETE_ALL.matcher(t).matches()) return new String[]{"", "all", ""};
         Matcher m = DELETE_AT.matcher(t);
-        if (!m.matches()) return null;
+        if (!m.matches() && !(m = DELETE_THE.matcher(t)).matches()) { // "6 baje wala reminder hatao"
+            if (!(m = DELETE_IN.matcher(t)).matches()) return null;
+            String at = Reword12.when((m.group(1) == null ? "" : m.group(1) + " ") + m.group(2) + (m.group(3) == null ? "" : ":" + m.group(3)));
+            return at == null ? null : deleteWhich("delete the reminder " + at + (m.group(4) == null ? "" : " " + m.group(4)));
+        }
         String ap = m.group(3) == null || m.group(3).startsWith("o") ? null : m.group(3);
         String c = VoiceCommand.clock(m.group(1), m.group(2), ap);
         if (c == null) return null;
         int h = Integer.parseInt(m.group(1));
         return new String[]{"", "at:" + c, ap == null && h >= 1 && h <= 12 ? "12h" : ""};
+    }
+
+    /**
+     * The reminder with these words that is to be deleted, or null. which: "newest" for the one set last ("make it 10" after
+     * the third "take tablets"), "told:tomorrow at 9:00 AM" for the one read out with that time, else the first that fits.
+     */
+    static JSONObject toDelete(JSONArray all, String words, String which, long now) {
+        JSONObject hit = null;
+        String told = which != null && which.startsWith("told:") ? which.substring(5) : null;
+        for (int i = 0; all != null && i < all.length(); i++) {
+            JSONObject o = all.optJSONObject(i);
+            if (o == null || !AutomationStore.isReminder(o) || !matches(o.optString("text"), words)) continue;
+            if (told != null && told.equals(when(o.optLong(ClockTimes.INSTEAD, o.optLong("at")), o.optString("repeat"), now))) return o;
+            if (hit == null || ThenThat.NEWEST.equals(which) && o.optLong("createdAt") >= hit.optLong("createdAt")) hit = o;
+        }
+        return hit;
     }
 
     // ---------- "stop the reminder", "dismiss the reminder", "snooze the reminder": the one that just rang ----------
@@ -368,6 +400,13 @@ final class Reminders {
         return next.isEmpty() ? hits : next;
     }
 
+    /** As {@link #atTimeSoon}, or when none rings within a day at that time, those that ring then on a later day ("my 5 pm reminder" is on Saturday). */
+    static List<JSONObject> atTimeAnyDay(List<JSONObject> reminders, String which, String flag, long now) {
+        List<JSONObject> hits = atTimeSoon(reminders, which, flag, now);
+        if (hits.isEmpty() && which != null && which.startsWith("at:")) for (JSONObject o : reminders) if (o != null && o.optLong("at") > now && atTime(o.optLong("at"), which, flag)) hits.add(o);
+        return hits;
+    }
+
     /** True for a reminder that comes back (daily or weekly): deleting it by its time alone needs a yes. */
     static boolean repeating(JSONObject o) { return o != null && !"none".equals(o.optString("repeat", "none")); }
 
@@ -414,7 +453,7 @@ final class Reminders {
     /** True when a reminder for {@code at} should be a Clock timer: soon, and Android may delay an inexact KALKI alarm. */
     static boolean useClockTimer(long at, long now, boolean exactAllowed) { return !exactAllowed && at > now && at - now < CLOCK_TIMER_MS; }
 
-    private static String cut(String s, Matcher m) { return (s.substring(0, m.start()) + " " + s.substring(m.end())).replaceAll("\\s+", " "); }
+    private static String cut(String s, Matcher m) { return Pattern.replaceAll(s.substring(0, m.start()) + " " + s.substring(m.end()), "\\s+", " "); }
 
     private static int index(String[] words, String w) {
         for (int i = 0; i < words.length; i++) if (words[i].startsWith(w) || w.startsWith(words[i])) return i;
@@ -476,16 +515,27 @@ final class Reminders {
         return false;
     }
 
-    /** True when every word of the request (3+ letters) is in the reminder text: "medicine" finds "take medicine". */
+    /** Words for the same thing in English, Hindi and Telugu: "dawai wala reminder hatao" finds "take medicine". */
+    private static final String[] SAME = {"medicine|medicines|tablet|tablets|pill|pills|dawai|dawaai|davai|dawa|dawaiyan|mandulu|mandu|mandhulu|mandula|goli|goliyan", "water|paani|pani|neellu|nillu|neelu|neella", "milk|doodh|dudh|paalu|palu|paala", "rent|kiraya|kiraaya|adde|addhe|addhi",
+            "electricity|current|bijli|karentu", "gym|workout|exercise|kasrat|vyayamam", "walk|walking|nadaka", "vegetables|sabzi|sabji|kooragayalu|kooralu", "birthday|janamdin|puttinaroju|puttina", "sleep|sona|nidra|padukovali", "study|padhai|padhna|chaduvu|chaduvukovali", "wash|dhona|kadagali", "pay|bharna|kattali", "call|phone", "exam|exams|test|pariksha|pareeksha"};
+
+    private static String latin(String s) { return (TeluguScript.has(s) ? TeluguScript.latin(s) : HindiScript.latin(s)).toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9 ]", " "); }
+
+    /** True when every word of the request (3+ letters) is in the reminder text: "medicine" finds "take medicine", and "dawai lena". */
     static boolean matches(String text, String request) {
-        String t = " " + text.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9 ]", " ") + " ";
+        String t = " " + latin(text) + " ";
         boolean any = false;
-        for (String w : request.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9 ]", " ").trim().split("\\s+")) {
+        for (String w : latin(request).trim().split("\\s+")) {
             if (w.length() < 3 || w.matches("(?:the|my|about|for|reminder|reminders)")) continue;
             any = true;
-            if (!t.contains(" " + w)) return false;
+            if (!t.contains(" " + w) && !other(t, w)) return false;
         }
         return any;
+    }
+
+    private static boolean other(String t, String w) {
+        for (String group : SAME) if (Pattern.of(group).matcher(w).matches()) for (String x : group.split("\\|")) if (t.contains(" " + x + " ")) return true;
+        return false;
     }
 
     /** What a reminder with this spec is saved with as "repeat": "none", "daily", "weekly", "monthly:5", "yearly:03-12". */
@@ -497,12 +547,14 @@ final class Reminders {
     static String repeatName(long r) { return r == 1 ? "daily" : r == 2 ? "weekly" : "none"; }
 
     /** "tomorrow at 9:00 AM", "every day at 8:00 AM", "every Monday at 10:00 AM", "on Friday at 5:00 PM", "on 25 December at 9:00 AM". */
-    static String describe(String spec) {
+    static String describe(String spec) { return describe(spec, System.currentTimeMillis()); }
+
+    static String describe(String spec, long now) {
         String[] p = spec.split(" ");
         String[] hm = p[1].split(":");
         String at = "at " + DailyBriefing.spokenTime(Integer.parseInt(hm[0]), Integer.parseInt(hm[1]));
         String w = p[0];
-        if (MoreRepeats.is(w)) return MoreRepeats.name(w) + " " + at + (MoreRepeats.counted(w) ? ", first " + when(next(spec, System.currentTimeMillis())[0], "none", System.currentTimeMillis()).replaceFirst(" at .*", "") : "");
+        if (MoreRepeats.is(w)) return MoreRepeats.name(w) + " " + at + (MoreRepeats.counted(w) ? ", first " + when(next(spec, now)[0], "none", now).replaceFirst(" at .*", "") : "");
         if (MonthlyReminder.is(w)) return MonthlyReminder.name(w) + " " + at;
         if (w.equals("tomorrow")) return "tomorrow " + at;
         if (w.startsWith("in:")) { int n = Integer.parseInt(w.substring(3)); return (n % 7 == 0 ? "in " + n / 7 + (n == 7 ? " week " : " weeks ") : "in " + n + " days ") + at; }
@@ -510,7 +562,14 @@ final class Reminders {
         if (w.startsWith("weekly:")) return "every " + cap(DAYS[Integer.parseInt(w.substring(7)) - 1]) + " " + at;
         if (w.startsWith("dow:")) return "on " + cap(DAYS[Integer.parseInt(w.substring(4)) - 1]) + " " + at;
         String[] md = w.substring(5).split("-");
-        return "on " + Integer.parseInt(md[1]) + " " + cap(MONTHS[Integer.parseInt(md[0]) - 1]) + " " + at;
+        return "on " + Integer.parseInt(md[1]) + " " + cap(MONTHS[Integer.parseInt(md[0]) - 1]) + year(next(spec, now)[0], now) + " " + at;
+    }
+
+    /** " 2027" for a time that is not close, or "": "on 28 December" said on the 30th is in a year. */
+    private static String year(long at, long now) {
+        if (at - now < 300 * DAY_MS) return "";
+        Calendar c = Calendar.getInstance(); c.setTimeInMillis(at);
+        return " " + c.get(Calendar.YEAR);
     }
 
     /** When a saved reminder fires next, for reading reminders out: "today at 8:00 AM", "Friday at 5:00 PM". */
@@ -528,7 +587,7 @@ final class Reminders {
         if (days == 0) return "today " + time;
         if (days == 1) return "tomorrow " + time;
         if (days < 7) return cap(day) + " " + time;
-        return "on " + c.get(Calendar.DAY_OF_MONTH) + " " + cap(MONTHS[c.get(Calendar.MONTH)]) + " " + time;
+        return "on " + c.get(Calendar.DAY_OF_MONTH) + " " + cap(MONTHS[c.get(Calendar.MONTH)]) + year(at, now) + " " + time;
     }
 
     private static long startOfDay(Calendar x) {
@@ -538,4 +597,18 @@ final class Reminders {
     }
 
     private static String cap(String w) { return Character.toUpperCase(w.charAt(0)) + w.substring(1); }
+
+    private static final Pattern DOING = Pattern.compile("(?:not )?(?:call|ring|phone|message|text|email|mail|whatsapp|pay|go|buy|take|drink|eat|send|book|check|submit|renew|meet|sleep|water|wash|clean|charge|recharge|do|get|pick|drop|return|give|ask|tell|visit|attend|study|read|write|finish|complete|"
+            + "start|stop|turn|switch|bring|collect|order|cook|make|leave|wake|exercise|walk|run|pray|feed|update|post|transfer|cancel|apply|sign|fill|file|join|prepare|practi[cs]e|remove|put|keep|move|change|fix|repair|wish|congratulate|thank|remind|watch|listen|play|learn|work|pack|print|download|upload|"
+            + "install|reply|respond|follow|schedule|plan|register|vote|invest|withdraw|deposit|lock|unlock|open|close|iron|shave|bathe|brush|stretch|meditate|rest|breathe|be|have|say|talk|speak|discuss|look|see|find|search|select|choose|confirm|verify|review|test|try|use|wear|carry|hold|hand|heat|boil|wait|set|add|"
+            + "come|catch|drive|ride|travel|reach|stay|sit|stand|stretch|lie|save|share|show|refill|replace|empty|throw|lend|borrow|claim|book|reserve|clear|shop|cut|trim|vacuum|sweep|mop|dust|fold|dry|hang|measure|weigh|note|record|log|track|count|sell|hire|teach|help|serve|soak|grind|knead|marinate|bake|fry)\\b.*");
+    private static final Pattern VERB_THE = Pattern.compile("[a-z]+ (?:the|my|a|an|some|up|out|off|it|them|him|her) .+|[a-z]+ (?:up|out|off|it)");
+
+    private static final Pattern NOUN = Pattern.compile("(?:water|phone|test|work|exercise|run|walk|play|plan|file|post|order|watch|review|record|note|book|call|email|mail|message|text) (?:bill|club|fair|results?|report|meeting|class|session|exam|recharge|day|party|shift|training|date|time|review|with .+|from .+|delivery|service)");
+    /** "to pay rent", but "about the meeting", "about dentist", "about loan emi kattali": how a reminder is named in a sentence. */
+    static String about(String text) {
+        String t = text.trim().toLowerCase(java.util.Locale.ROOT);
+        boolean noun = t.matches("(?:the|my|a|an|our|your|his|her) .*") || NOUN.matcher(t).matches();
+        return (!noun && (DOING.matcher(t).matches() && !t.matches(".*\\b(?:kattali|cheyyali|cheyali|vellali|konali|undi|hai|karna|karni|jana|jaana|dena|deni|lena|leni)$") || VERB_THE.matcher(t).matches() && !t.matches("[a-z]+ali .*")) ? "to " : "about ") + text;
+    }
 }

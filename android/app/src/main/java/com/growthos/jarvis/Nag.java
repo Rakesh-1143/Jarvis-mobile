@@ -2,8 +2,6 @@ package com.growthos.jarvis;
 
 import android.app.NotificationManager;
 import android.content.Context;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -23,8 +21,9 @@ final class Nag {
     /** nag: rings left. shown: the notification the ring belongs to, so each ring replaces the last one. */
     static final String LEFT = "nag", SHOWN = "shown", PREFIX = "nag-";
 
-    private static final Pattern UNTIL = Pattern.compile(" (?:until|till|til|unless) (?:i (?:have |'ve )?(?:do|did|done|finish|finished|complete|completed|say|take|took|taken|pay|paid|answer|confirm|tell you|mark)(?: (?:it|that|this|them|so|you|done|stop|it's|its|is|as|i|did))*|(?:it's|it is|its|it gets|that's) (?:done|finished|over))$"
-            + "| (?:again and again|repeatedly|over and over(?: again)?)$");
+    private static final String TILL_DONE = " (?:until|till|til|unless) (?:i (?:have |'ve )?(?:do|did|done|finish|finished|complete|completed|say|take|took|taken|pay|paid|answer|confirm|tell you|mark)(?: (?:it|that|this|them|so|you|done|stop|it's|its|is|as|i|did))*|(?:it's|it is|its|it gets|that's) (?:done|finished|over))";
+    /** At the end, or said before what to do: "every monday until i do it to submit the report". */
+    private static final Pattern UNTIL = Pattern.compile(TILL_DONE + "$| (?:again and again|repeatedly|over and over(?: again)?)$"), UNTIL_FIRST = Pattern.compile(TILL_DONE + "(?= (?:to|about|at|on|in|every|daily|today|tonight|tomorrow) )");
     private static final Pattern KEEP = Pattern.compile("^(?:please )?(?:keep (?:on )?reminding me|nag me|don't stop reminding me|do not stop reminding me|remind me (?:again and again|repeatedly))\\b");
     private static final Pattern HI_TE = Pattern.compile("\\b(?:baar baar|bar bar|malli malli)\\b ?|\\bjab tak (?:main |mai |mein )?(?:ye |yeh |kaam )?(?:na kar ?(?:u|lu|loon|lun|doon|du)|kar na (?:lu|loon|lun|doon|du)|na karu|na karun|ho na jaye|na ho jaye|khatam na ho)(?: tab tak)?\\b ?|\\b(?:nenu )?(?:chese|chesey|ayye|ayyey|ayipoye) (?:varaku|varuku|daaka|daka)\\b ?");
     private static final Pattern DID = Pattern.compile("^(?:ok |okay |yes |yeah )?(?:i(?:'ve| have)? (?:already |just )?(?:did|done|finished|completed) (?:it|that|this)|(?:it's|it is|its|that's) (?:already )?(?:done|finished)|i'm done with (?:it|that)|stop reminding me|(?:you can )?stop reminding(?: me)?(?: now)?"
@@ -41,6 +40,7 @@ final class Nag {
         if (m.find()) plain = "remind me" + plain.substring(m.end());
         m = UNTIL.matcher(plain);
         if (m.find()) plain = plain.substring(0, m.start());
+        else if ((m = UNTIL_FIRST.matcher(plain)).find()) plain = plain.substring(0, m.start()) + plain.substring(m.end());
         if (plain.contains("yaad") || plain.contains("gurt")) plain = HI_TE.matcher(plain).replaceAll("").trim();
         if (plain.equals(t)) return null;
         VoiceCommand c = VoiceCommand.parse(plain);
@@ -67,11 +67,10 @@ final class Nag {
             JSONObject r = new JSONObject().put("id", "voice-" + now).put("text", what).put("at", at)
                     .put("repeat", plan ? Reminders.repeatOf(spec) : "none").put("createdAt", now);
             if (rings > 0) r.put(LEFT, rings);
-            boolean exact = AutomationStore.put(s, r);
+            String said = SaveReminder.save(s, r, "I'll remind you " + Reminders.about(what) + " " + (plan ? Reminders.describe(spec) : Reminders.sayToday(spec, flag, at, now)) + "."
+                    + (rings > 0 ? " If you miss it, I'll ring again every 10 minutes for an hour. Tap Done or say I did it to stop." : ""));
             s.remember(heard, "reminder " + spec + (rings > 0 ? ", until done" : "") + ": " + what);
-            s.say("Okay Boss, I'll remind you to " + what + " " + (plan ? Reminders.describe(spec) : Reminders.sayToday(spec, flag, at, now)) + "."
-                    + (rings > 0 ? " If you miss it, I'll ring again every 10 minutes for an hour. Tap Done or say I did it to stop." : "")
-                    + (exact ? "" : " It may be a few minutes late until you allow alarms and reminders under Always on in Jarvis setup."), done);
+            s.say(said, done);
         } catch (JSONException e) { s.remember(heard, "reminder not saved: " + e); s.say("Boss, I couldn't set that reminder.", done); }
     }
 

@@ -3,8 +3,6 @@ package com.growthos.jarvis;
 import android.content.Intent;
 import android.os.SystemClock;
 import java.util.Locale;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Opens the app as soon as it is named, while the owner is still speaking ("open youtube and ..."), like Skyfall's

@@ -2,8 +2,6 @@ package com.growthos.jarvis;
 
 import java.util.Calendar;
 import java.util.Locale;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -63,7 +61,8 @@ final class SkyInfo {
         });
     }
 
-    private static String answer(String kind, int day, String city) {
+    /** What Jarvis says, asked on the thread this runs on. */
+    static String answer(String kind, int day, String city) {
         try {
             String[] place = Weather.place(city);
             String at = "latitude=" + place[1] + "&longitude=" + place[2];
@@ -74,6 +73,25 @@ final class SkyInfo {
             if (kind.startsWith("sun")) {
                 JSONObject d = Weather.getWithRetry("https://api.open-meteo.com/v1/forecast?" + at + "&daily=sunrise,sunset&timezone=auto&forecast_days=2").getJSONObject("daily");
                 return sunWords(kind, place[0], d.getJSONArray(kind).getString(day), day == 1);
+            }
+            java.time.LocalDate today = java.time.LocalDate.now();
+            boolean rain = day == 1;
+            if (kind.startsWith("at:")) { // "at:2027-01-01 17-20"
+                java.time.LocalDate on = java.time.LocalDate.parse(kind.substring(3, 13));
+                String[] h = kind.substring(14).split("-");
+                if (on.equals(today) && Integer.parseInt(h[1]) < java.time.LocalTime.now().getHour()) on = on.plusDays(1); // "in the morning", asked in the evening
+                int ahead = (int) java.time.temporal.ChronoUnit.DAYS.between(today, on);
+                if (ahead < 0 || ahead > WeatherWords.MOST) return "Boss, the forecast goes about two weeks ahead.";
+                JSONObject hours = Weather.getWithRetry("https://api.open-meteo.com/v1/forecast?" + at + "&hourly=temperature_2m,precipitation_probability,weather_code&timezone=auto&forecast_days=" + (ahead + 2 > 16 ? 16 : ahead + 2)).getJSONObject("hourly");
+                return WeatherWords.hourWords(place[0], hours, on, Integer.parseInt(h[0]), Integer.parseInt(h[1]), rain, today);
+            }
+            if (kind.startsWith("on:") || kind.startsWith("days:")) {
+                String[] k = kind.split(":");
+                java.time.LocalDate on = java.time.LocalDate.parse(k[1]);
+                long ahead = java.time.temporal.ChronoUnit.DAYS.between(today, on);
+                if (ahead < 0 || ahead > WeatherWords.MOST) return "Boss, the forecast goes about two weeks ahead, not to " + WeatherWords.dayName(on, today) + ".";
+                JSONObject two = Weather.getWithRetry("https://api.open-meteo.com/v1/forecast?" + at + "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=16").getJSONObject("daily");
+                return k.length == 3 ? WeatherWords.spanWords(place[0], two, on, Integer.parseInt(k[2]), today) : WeatherWords.dayWords(place[0], two, on, rain, today);
             }
             JSONObject d = Weather.getWithRetry("https://api.open-meteo.com/v1/forecast?" + at
                     + "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=7").getJSONObject("daily");

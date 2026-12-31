@@ -1,8 +1,5 @@
 package com.growthos.jarvis;
 
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-
 /**
  * A dictated message, ready to send: hesitations ("um", "uh", "hmm"), accidental repeats ("i i will", "मैं मैं", "nenu
  * nenu", "can you can you call me") and spoken corrections ("at 5 no 6") go. English, Hindi and Telugu, in Latin letters

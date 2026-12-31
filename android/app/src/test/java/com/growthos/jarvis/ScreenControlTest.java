@@ -206,7 +206,7 @@ public class ScreenControlTest {
         assertEquals("SCREEN_CMD [app_info]", said("open app info"));
         assertEquals("SCREEN_CMD [app_info]", said("clear the cache"));
         assertEquals("SCREEN_CMD [uninstall]", said("uninstall this app"));
-        assertEquals("MEDIA [forward]", said("skip 10 seconds"));
+        assertEquals("MEDIA [seek:+10]", said("skip 10 seconds"));
         assertEquals("MEDIA [rewind]", said("rewind"));
         assertEquals("MEDIA [next]", said("skip")); // next song, as before
         assertEquals("TAP [subtitles]", said("turn on captions"));

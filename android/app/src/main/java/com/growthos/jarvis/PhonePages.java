@@ -1,7 +1,6 @@
 package com.growthos.jarvis;
 
 import android.content.Intent;
-import java.util.regex.Pattern;
 
 /**
  * Phone settings that apps can't switch for you, taken to the right page with a word on where to tap ("turn on always
@@ -40,10 +39,10 @@ final class PhonePages {
     /** {"INFO", "moto14:page", which}, or null. Plain Java (unit-tested). */
     static String[] parse(String t) {
         if (t == null || t.length() > 70) return null;
-        String which = AOD.matcher(t).matches() ? "aod" : ONE_HAND.matcher(t).matches() ? "onehand" : CAPTION.matcher(t).matches() ? "caption"
+        String which = t.equals("open battery usage page") ? "batteryuse" : AOD.matcher(t).matches() ? "aod" : ONE_HAND.matcher(t).matches() ? "onehand" : CAPTION.matcher(t).matches() ? "caption"
                 : CHARGE.matcher(t).matches() ? "charge" : LONG_SHOT.matcher(t).matches() ? "longshot" : SECURE.matcher(t).matches() ? "secure"
                 : SOUND.matcher(t).matches() ? "sound" : NETWORK.matcher(t).matches() ? "network" : SMART_LOCK.matcher(t).matches() ? "smartlock" : CALLS.matcher(t).matches() ? "calls" : BEDTIME.matcher(t).matches() ? "bedtime" : CAST.matcher(t).matches() ? "cast" : ACCESS.matcher(t).matches() ? "access" : STEPS.matcher(t).matches() ? "steps" : BACKUP.matcher(t).matches() ? "backup" : DOLBY.matcher(t).matches() ? "dolby" : DISPLAY_OPT.matcher(t).matches() ? "display" : RING_VIBE.matcher(t).matches() ? "ring" : null;
-        java.util.regex.Matcher m = MOTO.matcher(t);
+        Matcher m = MOTO.matcher(t);
         if (which == null && m.matches()) which = "moto|" + (m.group(1) == null ? "attentive display" : m.group(1).replace("3 finger", "three finger").replace("gaming mode", "game mode").replace("peak display", "peek display")
                 .replaceFirst("^chop (?:chop )?for (?:the )?(?:flashlight|torch)$", "chop chop").replaceFirst("^twist (?:to open|for) (?:the )?camera$", "twist for camera")
                 .replaceFirst("^moto actions$", "moto gestures").replaceFirst("^navigation gestures$", "gesture navigation").replaceFirst("^flip (?:for|to) .*$", "flip for do not disturb"));
@@ -94,6 +93,7 @@ final class PhonePages {
             case "aod": action = android.provider.Settings.ACTION_DISPLAY_SETTINGS; words = "Always-on display is on this Display page, under Lock screen on some phones, Boss. On a Motorola it's Peek display in the Moto app."; break;
             case "onehand": action = android.provider.Settings.ACTION_SETTINGS; words = "One-handed mode is under System, then Gestures, Boss. On a Motorola it's in the Moto app under Gestures."; break;
             case "caption": action = android.provider.Settings.ACTION_CAPTIONING_SETTINGS; words = "Captions are here, Boss. Live Caption also sits under the volume buttons' pop-up on most phones."; break;
+            case "batteryuse": action = Intent.ACTION_POWER_USAGE_SUMMARY; words = "The apps using the most battery are under Battery usage on this page, Boss. To make it last, say: turn on battery saver."; break; // {@link Reword14#sure}
             default: action = Intent.ACTION_POWER_USAGE_SUMMARY; words = "Charging options like a charge limit or optimized charging are on this Battery page, Boss."; break;
         }
         Intent i = new Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);

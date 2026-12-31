@@ -2,8 +2,6 @@ package com.growthos.jarvis;
 
 import java.util.Calendar;
 import java.util.Locale;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Quiet time that ends by itself: "silent for 2 hours", "don't disturb me until 6 pm", "meeting mode for 1 hour",
@@ -53,7 +51,7 @@ final class Quiet {
             long min = Math.round(m.group(2).startsWith("h") ? n * 60 : n);
             return min >= 1 && min <= 24 * 60 ? "+" + min : null;
         }
-        m = UNTIL.matcher(w.replaceFirst("^(?:about|around)\\s+", ""));
+        m = UNTIL.matcher(Pattern.replaceFirst(w, "^(?:about|around)\\s+", ""));
         if (m.matches()) return VoiceCommand.clock(m.group(1), m.group(2), m.group(3) == null ? "" : m.group(3));
         return null;
     }

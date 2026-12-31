@@ -1,8 +1,5 @@
 package com.growthos.jarvis;
 
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-
 /**
  * Command words the speech recognizer often writes as a similar word, put back before the command is read
  * (called from {@link HeardCleanup#tidy}). Only at the start of a command, so a message's own words never change:
@@ -32,7 +29,7 @@ final class HearMisheard {
     private static final Pattern KEEP_ALARM = Pattern.compile(P + "(?:put|keep|kept|place|create|add)\\s+(?:an?\\s+|the\\s+|my\\s+|one\\s+)?(alarm|timer)\\b"
             + "(?!\\s+(?:off|on|sound|tone|ringtone|volume|running|going|ringing|louder|quieter|softer|again)\\b)");
     /** "fix an alarm for 6" / "make a timer of 5 minutes" only with a time after: "fix the alarm", "make the alarm louder" keep their words. */
-    private static final Pattern FIX_ALARM = Pattern.compile(P + "(?:fix|make)\\s+(?:an?\\s+|the\\s+|my\\s+|one\\s+)?(alarm|timer)\\b(?=\\s+(?:for|at|of|in|by)\\s|\\s+\\d)");
+    private static final Pattern FIX_ALARM = Pattern.compile(P + "(?!make\\s+(?:my|the)\\s+alarm\\s+\\d)(?:fix|make)\\s+(?:an?\\s+|the\\s+|my\\s+|one\\s+)?(alarm|timer)\\b(?=\\s+(?:for|at|of|in|by)\\s|\\s+\\d)");
     private static final Pattern ALARM_KEEP = Pattern.compile(P + "(alarm|timer)\\s+(?:keep|put|kept)\\s+(?=(?:at|for|of)\\s)");
     private static final Pattern TIMER_OF = Pattern.compile("^(.*\\bset an? timer) of (?=\\d)");
 
@@ -57,7 +54,7 @@ final class HearMisheard {
         t = KEEP_ALARM.matcher(t).replaceFirst("$1set a $2");
         t = FIX_ALARM.matcher(t).replaceFirst("$1set a $2");
         t = ALARM_KEEP.matcher(t).replaceFirst("$1set a $2 ");
-        t = t.replaceFirst("^((?:(?:hey|ok|okay|please|jarvis|kalki)\\s+)*)set a alarm\\b", "$1set an alarm");
+        t = Pattern.replaceFirst(t, "^((?:(?:hey|ok|okay|please|jarvis|kalki)\\s+)*)set a alarm\\b", "$1set an alarm");
         t = TIMER_OF.matcher(t).replaceFirst("$1 for ");
         t = RING_UP.matcher(t).replaceFirst("$1call ");
         t = SHOOT.matcher(t).replaceFirst("$1send a message to ");
@@ -66,8 +63,8 @@ final class HearMisheard {
         t = TOUCH.matcher(t).replaceFirst("$1$2torch");
         t = TOUCH_LAST.matcher(t).replaceFirst("$1torch $2");
         if (!MESSAGE_WORDS.matcher(t).find()) // a message's own words stay as said ("see you tmrw")
-            t = t.replaceAll("\\b(?:tmrw|tmrrw|tmrow|tmr|2moro|2morrow|2mrw)\\b", "tomorrow").replaceAll("\\btonite\\b", "tonight")
-                    .replaceAll("\\bblue tooth\\b", "bluetooth").replaceAll("\\bspot if (?:i|y)\\b", "spotify");
+            t = Pattern.replaceAll(t, "\\b(?:tmrw|tmrrw|tmrow|tmr|2moro|2morrow|2mrw)\\b", "tomorrow", "\\btonite\\b", "tonight",
+                    "\\bblue tooth\\b", "bluetooth", "\\bspot if (?:i|y)\\b", "spotify");
         t = CALL_KO.matcher(t).replaceFirst("$1call $2");
         t = MESSAGE_TO.matcher(t).replaceFirst("$1$2 to $3 saying");
         return t;
@@ -94,8 +91,8 @@ final class HearMisheard {
         }
         m.appendTail(b);
         t = b.toString();
-        t = t.replaceAll("\\b(wake me up|alarm) by (?=\\d)", "$1 at "); // "wake me up by 6 tomorrow"
-        t = t.replaceAll("\\b(at|by|alarm for|alarm) ([01]\\d|2[0-3])([0-5]\\d)\\b(?!\\s*(?:hours?|hrs?|minutes?|mins?|rupees?|rs)\\b)", "$1 $2:$3"); // "at 0630"
+        t = Pattern.replaceAll(t, "\\b(wake me up|alarm) by (?=\\d)", "$1 at "); // "wake me up by 6 tomorrow"
+        t = Pattern.replaceAll(t, "\\b(at|by|alarm for|alarm) ([01]\\d|2[0-3])([0-5]\\d)\\b(?!\\s*(?:hours?|hrs?|minutes?|mins?|rupees?|rs)\\b)", "$1 $2:$3"); // "at 0630"
         t = SHARP_BEFORE.matcher(t).replaceAll("$1 ");
         t = SHARP_AT.matcher(t).replaceAll("$1 ");
         t = SHARP_AFTER.matcher(t).replaceAll("$1");

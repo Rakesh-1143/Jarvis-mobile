@@ -156,6 +156,8 @@ final class CommandRunner {
             return;
         }
         if (HimWords.unnamed(c)) { final List<AppMatcher.App> known = apps; s.people.askWho("Who do you mean, Boss?", heard, name -> execute(heard + " " + name, HimWords.named(c, name), guesses, known, fromBrain)); return; } // "message him at 5" with nobody named before
+        String him = s.quietRun ? null : HimWords.nowMeant(c, s.pending);
+        if (him != null) s.notePerson(him);
         // Remember what was done, for "do it again", "undo that" and "turn it off" (not during automations).
         if (VoiceCommand.remembered(c.type) && !s.quietRun && !"automation".equals(s.pendingHeard)) { s.lastAction = c; s.lastActionHeard = heard; s.lastActionAt = SystemClock.elapsedRealtime(); }
         if (s.lastAction == c) FixLast.before(s, c); // the level before a volume or brightness change, for "undo"
@@ -207,9 +209,9 @@ final class CommandRunner {
             }
             case NEXT_ALARM: { String r = Extras.nextAlarm(s); s.remember(heard, "next alarm"); s.say(r, s::endInteraction); return; }
             case CALENDAR: {
-                String r = "next".equals(c.target) ? NextEvent.say(s, c.message) : Extras.calendar(s, "tomorrow".equals(c.target) ? 1 : 0);
+                String r = "next".equals(c.target) ? NextEvent.say(s, c.message) : "before".equals(c.target) ? Plans.set(s, heard, c.message) : CalendarDays.say(s, c.target, c.message);
                 s.remember(heard, "calendar " + c.target);
-                s.say(r, s::endInteraction);
+                if (r != null) s.say(r, s::endInteraction);
                 return;
             }
             case BRIGHTNESS: case ROTATE: case SCREEN_TIMEOUT: {
@@ -259,8 +261,10 @@ final class CommandRunner {
                 return;
             }
             case SHARE_SCREEN: { String copied = ScreenGestures.copiedFor(heard); if (copied != null) { if (copied.isEmpty()) s.say("Boss, copy something first, like: copy the link.", s::endInteraction); else execute(heard, VoiceCommand.message(c.target, copied), guesses, apps, true); return; } // "copy the link and send it to Ravi"
+                if (s.people.sendPhoto(heard, c.target)) return; // "take a photo and send it to Ravi": the photo, which needs no Jarvis control
                 if (!WhatsAppSender.running()) { s.remember(heard, "share screen: Jarvis control is off"); s.say(WakeWordService.CONTROL_OFF, s::endInteraction); return; }
                 if (s.phoneLocked()) { s.say("Boss, please unlock your phone first.", s::endInteraction); return; }
+                if (ShareLink.send(s, heard, c.target)) return; // a video, a post, a page: the link goes, not a picture of it
                 if (Build.VERSION.SDK_INT < 30) { s.say("Boss, sending the screen needs Android 11 or newer.", s::endInteraction); return; }
                 s.people.shareScreen(heard, c.target);
                 return;
@@ -279,6 +283,7 @@ final class CommandRunner {
                 return;
             }
             case SHARE_LINK: {
+                if (WhatsAppSender.running() && !s.phoneLocked() && ShareLink.send(s, heard, c.target)) return;
                 String link = WhatsAppSender.running() && !s.phoneLocked() ? ScreenControl.linkOn(ScreenGestures.shownText()) : null;
                 if (link == null) { s.remember(heard, "share link: none on screen"); s.say("Boss, I don't see a link on the screen.", s::endInteraction); return; }
                 execute(heard, VoiceCommand.message(c.target, link), guesses, apps, true); // the usual "Send it?" first
@@ -298,12 +303,7 @@ final class CommandRunner {
                 s.say("I'm here, Boss!", () -> { SystemControl.ringPhone(s); s.endInteraction(); });
                 return;
             }
-            case ALARM_CONTROL: {
-                TimerLeft.remember(s, heard, "alarm " + c.target); // "stop the timer" also forgets the kept timer line
-                AppOpener.open(s, SystemControl.alarmIntent(c.target).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); // first: a ringing alarm stops at once
-                s.say(SystemControl.alarmWords(c.target), s::endInteraction);
-                return;
-            }
+            case ALARM_CONTROL: { AlarmChange.control(s, heard, c.target); return; }
             case NOTIF_CLEAR: {
                 int n = JarvisNotifications.clearAll();
                 s.remember(heard, "cleared notifications " + n);
@@ -438,12 +438,12 @@ final class CommandRunner {
                 s.say(r == null ? "Boss, I couldn't work that out." : r, s::endInteraction);
                 return;
             }
-            case MISSED_CALLS: { String r = Extras.speakMissed(s); s.remember(heard, "missed calls"); s.say(r, s::endInteraction); return; }
+            case MISSED_CALLS: { String r = Extras.speakMissed(s); s.notePerson(Extras.onlyMissed(s)); s.remember(heard, "missed calls"); s.say(r, s::endInteraction); return; }
             case CALL_BACK: {
                 if (!Extras.has(s, Manifest.permission.READ_CALL_LOG)) { s.remember(heard, "call history permission needed"); s.say("Boss, please allow call history under Basics to get started in Jarvis setup first.", s::endInteraction); return; }
                 String[] last = Extras.lastCaller(s);
                 if (last == null) { s.remember(heard, "no recent caller"); s.say("Boss, I don't see any recent calls.", s::endInteraction); return; }
-                s.people.callNumber(heard, last[0], last[1]);
+                s.people.callNumber(heard, last[0], last[1]); SpeakerAfterCall.armIf(s, s.main, heard);
                 return;
             }
             case REMEMBER: {
@@ -512,12 +512,12 @@ final class CommandRunner {
             case SCROLL: if (c.message.equals(ScrollWords.ONE) && !fromBrain && !ScrollJobs.clear() && aiReady()) brain(heard, guesses, apps); else ScrollJobs.run(s, heard, c); return;
             case PLAY_ITEM: playItem(heard, c, true); return;
             case MEDIA: {
+                if (Seek.run(s, heard, c)) return;
                 if (ScrollJobs.isReel(c)) { ScrollJobs.reel(s, heard, c.target.equals("next")); return; }
                 if (c.target.matches("next|previous") && ScrollJobs.pages()) { ScrollJobs.item(s, heard, c.target.equals("next")); return; } // a photo or a story, not the next song
                 if (MusicAsk.needed(s, heard, c.target)) { MusicAsk.start(s, heard); return; } // "play a song" with no player open
                 s.remember(heard, "media " + c.target);
-                // After Jarvis gives the sound back; the playing app's own media session, whatever the app (MediaKeys).
-                final String what = c.target;
+                final String what = c.target; // after Jarvis gives the sound back; the playing app's own media session, whatever the app (MediaKeys)
                 s.main.postDelayed(() -> MediaKeys.send(s, what), 300);
                 // (pause is checked again at 0.8 s and 2 s: some apps start again by themselves)
                 s.endInteraction();
@@ -536,6 +536,7 @@ final class CommandRunner {
             }
             case TAP: {
                 if (!WhatsAppSender.running()) { s.remember(heard, "Jarvis control is off"); s.say(WakeWordService.CONTROL_OFF, s::endInteraction); return; }
+                if (ShareLink.open(s, heard, c.target)) return;
                 // Send, delete, pay, buy...: ask first and tap only after a spoken yes.
                 String seen = WhatsAppSender.peek(c.target);
                 if (ScreenSteps.risky(c.target) || AgentRules.sensitive(c.target) || (seen != null && (ScreenSteps.risky(seen) || AgentRules.sensitive(seen)))) {
@@ -593,6 +594,7 @@ final class CommandRunner {
             case READ_SCREEN: {
                 if (heard != null && heard.matches("(?i).*\\b(?:messages?|msgs?)\\b.*") && !PeopleActions.inChatApp()) { execute(heard, new VoiceCommand(VoiceCommand.Type.READ_NOTIFICATIONS, ""), guesses, apps, fromBrain); return; } // "read my messages": those on the screen only in a chat app
                 if (!WhatsAppSender.running()) { s.remember(heard, "Jarvis control is off"); s.say(WakeWordService.CONTROL_OFF, s::endInteraction); return; }
+                if (OpenChat.read(s, heard, 0)) return;
                 String seen = WhatsAppSender.readScreen();
                 s.remember(heard, seen == null ? "read: app not allowed" : "read screen");
                 s.say(seen == null ? WebGuard.why("Boss, I don't read this app.") : seen.isEmpty() ? "Boss, I see no text on the screen." : seen, s::endInteraction);
@@ -651,13 +653,7 @@ final class CommandRunner {
                 catch (Exception e) { s.remember(heard, "note failed: " + e); s.say("Boss, I couldn't save the note.", s::endInteraction); }
                 return;
             case READ_NOTES: s.remember(heard, "read notes"); s.say("last".equals(c.target) ? Notes.last(s) : Notes.speak(s, 5), s::endInteraction); return;
-            case CLEAR_NOTES:
-                s.say("Delete all your notes, Boss?", () -> s.listen(r -> {
-                    boolean yes = false; for (String g : r) if (g != null && VoiceCommand.isYes(g)) { yes = true; break; }
-                    if (yes) { Notes.clear(s); s.remember(heard, "notes deleted"); s.say("All notes deleted, Boss.", s::endInteraction); }
-                    else { s.remember(heard, "notes kept"); s.say("Okay Boss, I kept them.", s::endInteraction); }
-                }));
-                return;
+            case CLEAR_NOTES: new NoteCommands(s).delete(heard, c.target); return;
             case NAVIGATE: {
                 final String place = c.target;
                 // "take me to instagram": an installed app by that exact name is meant, not a place on the map.
@@ -673,7 +669,7 @@ final class CommandRunner {
                 String city = c.target.isEmpty() ? WakeWordService.prefs(s).getString(WakeWordService.KEY_CITY, "Hyderabad") : c.target;
                 s.remember(heard, "weather " + city);
                 s.updateNotification("Checking the weather…", false);
-                NetAnswer.ask(s, "jarvis-weather", () -> Weather.now(city, "tomorrow".equals(c.message)), w -> s.say(w == null ? NetAnswer.TOO_SLOW : w, s::endInteraction));
+                NetAnswer.ask(s, "jarvis-weather", () -> Weather.now(city, "tomorrow".equals(c.message), heard), w -> s.say(w == null ? NetAnswer.TOO_SLOW : w, s::endInteraction));
                 return;
             }
             case PHOTO: {
@@ -693,6 +689,7 @@ final class CommandRunner {
                 return;
             }
             case MESSAGES_FROM: {
+                if (OpenChat.theirs(s, heard, c.target)) return;
                 if (!JarvisNotifications.connected()) { s.remember(heard, "notification access off"); s.say(JarvisNotifications.unavailable(s), s::endInteraction); return; }
                 String r = JarvisNotifications.readFrom(s, c.target, 4);
                 s.remember(heard, "read messages from " + c.target);
@@ -701,8 +698,9 @@ final class CommandRunner {
                 return;
             }
             case READ_NOTIFICATIONS: {
+                if (OpenChat.count(c.message) > 0 && c.target.matches("|whatsapp") && OpenChat.read(s, heard, OpenChat.count(c.message))) return;
                 if (!JarvisNotifications.connected()) { s.remember(heard, "notification access off"); s.say(JarvisNotifications.unavailable(s), s::endInteraction); return; }
-                String r = JarvisNotifications.readRecent(s, c.target, "last".equals(c.message) ? 1 : 5); // "read my last message": the newest only
+                String r = JarvisNotifications.readRecent(s, c.target, OpenChat.count(c.message) > 0 ? OpenChat.count(c.message) : 5); // "read my last message": the newest only
                 s.remember(heard, "read notifications" + (c.target.isEmpty() ? "" : " from " + c.target));
                 s.say(r == null ? "Boss, I couldn't read notifications." : r, s::endInteraction);
                 return;
@@ -716,7 +714,7 @@ final class CommandRunner {
                 return;
             case WORLD_TIME: s.remember(heard, "time in " + c.target); s.say(WorldClock.say(c.target, java.time.Instant.now(), java.time.ZoneId.systemDefault()), s::endInteraction); return;
             case DATE: s.remember(heard, "date"); s.say(PhoneActions.date(), s::endInteraction); return;
-            case BATTERY: s.remember(heard, "battery"); s.say(PhoneActions.battery(s), s::endInteraction); return;
+            case BATTERY: s.remember(heard, "battery"); s.say(PhoneActions.battery(s, heard), s::endInteraction); return;
             case VOLUME: { String r = PhoneActions.volume(s, c.target); s.remember(heard, "volume " + c.target); s.say(r, s::endInteraction); return; }
             case TORCH: { String r = PhoneActions.torch(s, "on".equals(c.target)); s.remember(heard, r); s.say(r, s::endInteraction); return; }
             case ALARM: {
@@ -724,7 +722,7 @@ final class CommandRunner {
                 int h = Integer.parseInt(hm[0]), mi = Integer.parseInt(hm[1]);
                 String when = String.format(java.util.Locale.ENGLISH, "%d:%02d %s", h % 12 == 0 ? 12 : h % 12, mi, h < 12 ? "AM" : "PM");
                 s.remember(heard, "alarm " + when);
-                QuickAct.open(s, "Alarm set for " + when + PhoneActions.repeatWords(c.message) + ", Boss.", PhoneActions.alarm(h, mi, c.message));
+                AlarmThere.set(s, "Alarm set for " + when + AlarmDays.words(c.message) + ", Boss.", c.target, c.message);
                 return;
             }
             case TIMER: {

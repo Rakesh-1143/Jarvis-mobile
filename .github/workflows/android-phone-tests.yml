@@ -22,12 +22,18 @@ on:
         required: false
         type: string
         default: ""
+      android:
+        description: "Android version by its API number: 30 is Android 11, 34 is Android 14, 35 is Android 15"
+        required: false
+        type: string
+        default: "30"
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  # A run started by hand has its own group: it neither stops the run of the last push nor is stopped by the next one.
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}-${{ inputs.android }}-${{ inputs.only }}
   cancel-in-progress: true
 
 jobs:
@@ -86,13 +92,13 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Run on a virtual phone (Android 11)
+      - name: Run on a virtual phone (Android 11, or the version chosen by hand)
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         env:
           ONLY: ${{ inputs.only }}
           PART: ${{ matrix.part }}
         with:
-          api-level: 30
+          api-level: ${{ inputs.android || 30 }}
           arch: x86_64
           target: google_apis
           disable-animations: true

@@ -47,19 +47,43 @@ run_with_pictures() { # class: a test that also takes pictures of the screen, ke
   adb shell run-as $PKG rm -rf files/look
 }
 
+# Android gives up on an app's notification listener when the app is stopped twice before the listener was connected again. The start
+# and the end of a test class stop the app, so that happened now and then; a real phone can get there too. Here it happens on purpose:
+# this run of the class only ends the app while Android connects the listener again, 10 seconds after the start stopped it.
+lose_notifications() {
+  sleep 12 # connected again after the last test class
+  adb shell am instrument -w -e drop yes -e class "$PKG.OnlineAnswersOnPhoneTest" "$PKG.test/androidx.test.runner.AndroidJUnitRunner" > "$OUT/lose_notifications.txt" 2>&1 || true
+}
+
+fake_web_lines() { # what Jarvis said in OnlineAnswersOnPhoneTest, or in one test of it (OnlineAnswersOnPhoneTest#i_controlOff)
+  grep -oE "jarvis-e2e=(PASS|FAIL|SKIP) .*" "$OUT/$1.txt" | sed 's/jarvis-e2e=/  /' | tee -a "$OUT/summary.txt" || true
+}
+
 online_answers() { # waits for slow and silent web services on purpose, about 12 minutes
   echo "== The real news, Wikipedia, dictionary and exchange rate, read by the app =="
   run_tests RealLookUpsOnPhoneTest
   grep -oE "jarvis-e2e=(PASS|FAIL|SKIP|NOTE) .*" "$OUT/RealLookUpsOnPhoneTest.txt" | sed 's/jarvis-e2e=/  /' | tee -a "$OUT/summary.txt" || true
   echo "== Weather, news, prices, AI answers and Jarvis control when the internet, the AI key or the control is missing (fake web, made-up keys) =="
+  lose_notifications
   run_tests OnlineAnswersOnPhoneTest
-  grep -oE "jarvis-e2e=(PASS|FAIL|SKIP) .*" "$OUT/OnlineAnswersOnPhoneTest.txt" | sed 's/jarvis-e2e=/  /' | tee -a "$OUT/summary.txt" || true
+  fake_web_lines OnlineAnswersOnPhoneTest
   adb shell input keyevent KEYCODE_HOME
+}
+
+alarms() { # waits for alarms to ring, about 5 minutes
+  echo "== Alarms and timers of the phone's own Clock app, changed by voice and stopped while they ring =="
+  adb logcat -c || true
+  run_tests AlarmsOnPhoneTest
+  grep -oE "jarvis-e2e=(PASS|FAIL|SKIP|NOTE) .*" "$OUT/AlarmsOnPhoneTest.txt" | sed 's/jarvis-e2e=/  /' | tee -a "$OUT/summary.txt" || true
+  if grep -q "^FAIL: AlarmsOnPhoneTest" "$OUT/summary.txt"; then
+    echo "== What the Clock app did meanwhile =="
+    adb logcat -d -v time | tr -d '\r' | grep -iE "deskclock|alarmclock|activity start" | grep -v "jarvis-e2e" | cut -c1-300 | tail -250 || true
+  fi
 }
 
 if [ -n "${ONLY:-}" ]; then # started by hand for a few classes
   for c in $ONLY; do
-    case "$c" in ScreensLookOnPhoneTest|LiveCaptionOnPhoneTest|LiveTypingOnPhoneTest|EyesOnPhoneTest|InterpreterOnPhoneTest) run_with_pictures "$c" ;; *) run_tests "$c" ;; esac
+    case "$c" in AlarmsOnPhoneTest) alarms ;; OnlineAnswersOnPhoneTest*) adb shell cmd notification allow_listener $PKG/$PKG.JarvisNotifications; lose_notifications; run_tests "$c"; fake_web_lines "$c" ;; ScreensLookOnPhoneTest|LiveCaptionOnPhoneTest|LiveTypingOnPhoneTest|EyesOnPhoneTest|InterpreterOnPhoneTest) run_with_pictures "$c" ;; *) run_tests "$c" ;; esac
   done
   exit $FAIL
 fi
@@ -69,6 +93,7 @@ fi
 if [ "${PART:-}" = web ]; then
   adb shell cmd notification allow_listener $PKG/$PKG.JarvisNotifications || note "could not give notification access"
   online_answers
+  alarms
   echo; echo "== Summary =="; cat "$OUT/summary.txt"
   exit $FAIL
 fi
@@ -206,7 +231,7 @@ echo "== Screen time for one app and data used today (usage access allowed by th
 run_tests ScreenTimeOnPhoneTest
 adb shell input keyevent KEYCODE_HOME
 
-[ "${PART:-}" = phone ] || online_answers
+[ "${PART:-}" = phone ] || { online_answers; alarms; }
 
 echo "== Code written and changed by talking: the code screen, cut-off answers, no key, no internet (fake web, made-up keys) =="
 run_tests CodeByVoiceOnPhoneTest

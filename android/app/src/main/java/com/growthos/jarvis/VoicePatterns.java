@@ -1,7 +1,6 @@
 package com.growthos.jarvis;
 
 import java.util.Locale;
-import java.util.regex.Pattern;
 
 /**
  * Patterns {@link VoiceCommand} used to build with String.replaceAll/replaceFirst on every spoken sentence

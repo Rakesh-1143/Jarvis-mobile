@@ -6,8 +6,6 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.TextStyle;
 import java.util.Locale;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Commands that can be read two ways, or miss one detail, where guessing did the wrong thing: Jarvis asks one short
@@ -18,6 +16,7 @@ import java.util.regex.Pattern;
  * <li>"kal ravi ko message bhejo happy birthday": what time tomorrow? (It was sent at once.)</li>
  * <li>"set an alarm for monday 7 am": every Monday, or once? (Android's clock has no alarm for one later day.)</li>
  * <li>"remind me at 6 pm": what about? (The reminder was called "reminder".)</li>
+ * <li>"i have a meeting tomorrow at 5": shall I remind you? ({@link Plans})</li>
  * </ul>
  * Pure Java (unit-tested); {@link Conversation} asks and listens. {@link AskMissing} does the same for bare commands.
  */
@@ -44,15 +43,19 @@ final class AskUnclear {
         if (heard == null || c == null) return null;
         String t = Reword12.plain(heard);
         if (t.isEmpty()) return null;
-        Ask a = null;
-        if (c.type == VoiceCommand.Type.UNKNOWN || c.type == VoiceCommand.Type.OPEN_APP) a = timer(t);
-        if (a == null && c.type == VoiceCommand.Type.UNKNOWN) a = screenTimeout(t);
+        Ask a = c.type == VoiceCommand.Type.REMINDER || c.type == VoiceCommand.Type.REMINDER_PLAN ? null : SendWhen.thing(t, now); // "send the pdf to ravi tomorrow at 9"
+        if (a == null && (c.type == VoiceCommand.Type.UNKNOWN || c.type == VoiceCommand.Type.OPEN_APP)) a = timer(t);
+        if (a == null && (c.type == VoiceCommand.Type.UNKNOWN || "moto14:page".equals(c.target))) a = screenTimeout(t); // it opened the Display page and left the rest to the owner
         if (a == null && (c.type == VoiceCommand.Type.UNKNOWN || c.type == VoiceCommand.Type.SEND_MESSAGE)) a = messageTime(heard, t, c);
         if (a == null) a = LaterDay.ask(heard, t, c, now);
+        if (a == null) a = SendWhen.ask(heard, t, c, now); // "priya ki ellundi happy birthday cheppu"
         if (a == null && c.type == VoiceCommand.Type.UNKNOWN) a = LaterDay.alarm(t, now);
+        if (a == null && (c.type == VoiceCommand.Type.UNKNOWN || c.type == VoiceCommand.Type.ALARM)) a = MoreAlarms.span(t, now); // "an alarm for the next 3 days at 6 am"
         if (a == null && (c.type == VoiceCommand.Type.UNKNOWN || c.type == VoiceCommand.Type.ALARM)) a = alarmDay(t, now);
         if (a == null && c.type == VoiceCommand.Type.UNKNOWN) a = reminderDay(t);
         if (a == null && (c.type == VoiceCommand.Type.REMINDER || c.type == VoiceCommand.Type.REMINDER_PLAN) && Reminders.NO_TASK.equals(c.message)) a = reminderWhat(c);
+        if (a == null) a = RepeatSpan.ask(t, c); // "every day until my exam"
+        if (a == null) a = Plans.of(heard, t, c, now);
         return a;
     }
 
@@ -105,7 +108,7 @@ final class AskUnclear {
     static int length(String a) {
         for (String said : new String[]{"set a timer for " + a, a + " ka timer lagao", a + " timer pettu"}) {
             VoiceCommand v = VoiceCommand.parse(said);
-            if (v.type == VoiceCommand.Type.TIMER && v.target.matches("\\d{1,6}")) return Integer.parseInt(v.target);
+            if (v.type == VoiceCommand.Type.TIMER && Pattern.matches("\\d{1,6}", v.target)) return Integer.parseInt(v.target);
         }
         return -1;
     }
@@ -114,7 +117,7 @@ final class AskUnclear {
 
     // ---------- screen timeout ----------
 
-    private static final Pattern TIMEOUT = Pattern.compile("^(?:set\\s+|change\\s+|make\\s+)?(?:the\\s+|my\\s+)?(?:screen|display)\\s+(?:timeout|time out|off time)(?:\\s+(?:ko\\s+)?(?:" + DO + "|change " + DO + "|badlo|badal do|marchu|maarchu))?$"
+    private static final Pattern TIMEOUT = Pattern.compile("^(?:(?:please\\s+)?(?:set|change|make|adjust|edit)\\s+)?(?:the\\s+|my\\s+|my phone's\\s+)?(?:screen|display)\\s+(?:timeout|time out|off time)(?:\\s+(?:ko\\s+)?(?:" + DO + "|change " + DO + "|badlo|badal do|marchu|maarchu))?$"
             + "|^(?:set\\s+|change\\s+|make\\s+)?(?:the\\s+|my\\s+)?(?:screen|display)\\s+(?:timeout|time out|off time)\\s+(?:to\\s+)?\\d{1,3}\\s*[a-z]+(?:\\s+(?:ka\\s+)?" + DO + ")?$");
 
     private static Ask screenTimeout(String t) {
@@ -150,7 +153,7 @@ final class AskUnclear {
     /** The day after the name ("send happy birthday to amma tomorrow" lost it and went at once): 1 = the words, 2 = who, 3 = part of the day. */
     private static final Pattern NAME_THEN_DAY = Pattern.compile("^send\\s+(.+?)\\s+to\\s+(?:my\\s+)?" + WHO_EN + "\\s+tomorrow(?:\\s+(" + PART + "))?(?:\\s+on whatsapp)?$");
     /** No words yet: "message amma tomorrow", "kal amma ko message bhejo". */
-    private static final Pattern NO_WORDS = Pattern.compile("^(?:message|text|whatsapp|send\\s+(?:an?\\s+)?(?:whatsapp\\s+)?(?:message|text|msg)\\s+to)\\s+(?:my\\s+)?([a-z]+(?:\\s(?:and|aur|mariyu)\\s[a-z]+)?|(?<=to )[a-z]+\\s[a-z]+)\\s+tomorrow(?:\\s+(" + PART + "))?$");
+    private static final Pattern NO_WORDS = Pattern.compile("^(?:message|text|whatsapp|(?:send|schedule)\\s+(?:an?\\s+)?(?:whatsapp\\s+)?(?:message|text|msg)\\s+(?:to|for))\\s+(?:my\\s+)?([a-z]+(?:\\s(?:and|aur|mariyu)\\s[a-z]+)?|(?<=(?:to|for) )[a-z]+\\s[a-z]+)\\s+tomorrow(?:\\s+(" + PART + "))?$");
     private static final Pattern NO_WORDS_IN = Pattern.compile("^" + DAY + "\\s+" + NAME + "\\s+" + MSG + "\\s+" + SEND + "$");
     private static final Pattern NOT_WORDS = Pattern.compile("(?:(?:a |ek |oka )?(?:message|msg|whatsapp|sms|mail|email|photo|video)|(?:(?:na|naa|meri|my|apni) )?location|\\d+.*)");
 

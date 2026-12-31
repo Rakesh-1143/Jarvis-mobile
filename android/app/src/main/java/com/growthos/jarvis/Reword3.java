@@ -1,8 +1,5 @@
 package com.growthos.jarvis;
 
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-
 /**
  * Third look at a sentence, for how the owner speaks through phone recognition (Indian English with Hindi mixed in),
  * found with {@code IndianPhrasingsProbeTest}:
@@ -22,7 +19,7 @@ final class Reword3 {
     private Reword3() { }
 
     /** Set while a reworded sentence is read, so a rewording is never reworded again. */
-    private static final ThreadLocal<Boolean> BUSY = ThreadLocal.withInitial(() -> false);
+    private static final ThreadLocal<Boolean> BUSY = ReadOnce.mark();
 
     /**
      * Words said before a command that add nothing ("bhai", "yaar", "arre"); never before "ko"/"se" ("bhai ko call karo" is a

@@ -11,6 +11,7 @@ final class Daily12Jobs {
         String what = target.substring(8);
         if (what.equals("here")) { s.say(Daily12.HERE_ANSWER, done); return; }
         if (what.equals("examples")) { s.remember(heard, "examples"); s.say(Daily12.EXAMPLES_ANSWER, done); return; }
+        if (what.startsWith("wish:")) { s.remember(heard, "wished back"); s.say(what.substring(5) + " to you too, Boss!", done); return; }
         long at = nextAlarm(s), now = System.currentTimeMillis();
         if (what.equals("night")) { s.remember(heard, "good night"); s.say(Daily12.night(at, now), done); return; }
         if (what.equals("sleep")) { s.remember(heard, "hours of sleep"); s.say(Daily12.sleep(at, now), done); return; }

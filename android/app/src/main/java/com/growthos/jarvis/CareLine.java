@@ -1,7 +1,6 @@
 package com.growthos.jarvis;
 
 import android.content.Intent;
-import java.util.regex.Pattern;
 
 /**
  * "I want to die", "I don't want to live anymore", "mujhe marna hai": Jarvis answers kindly, gives India's free 24-hour
@@ -24,7 +23,7 @@ final class CareLine {
     /** {"INFO", "moto14:care", ""}, or null. Plain Java (unit-tested). */
     static String[] parse(String t) {
         if (t == null || t.length() > 90 || !HINT.matcher(t).find()) return null; // most sentences: one quick look, no full match
-        t = t.replaceFirst("^(?:(?:hey|ok|okay|hi)\\s+)?(?:jarvis|kalki)\\s*,?\\s*", "");
+        t = Pattern.replaceFirst(t, "^(?:(?:hey|ok|okay|hi)\\s+)?(?:jarvis|kalki)\\s*,?\\s*", "");
         return ASK.matcher(t).matches() ? new String[]{"INFO", "moto14:care", ""} : null;
     }
 

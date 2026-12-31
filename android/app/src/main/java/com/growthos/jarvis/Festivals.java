@@ -1,11 +1,10 @@
 package com.growthos.jarvis;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.List;
 import java.util.Locale;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Festivals whose date moves each year: "how many days until Diwali", "when is Holi", "diwali kab hai",
@@ -50,6 +49,8 @@ final class Festivals {
         for (String[] f : LIST) b.append(b.length() == 0 ? "" : "|").append(f[0]);
         NAMES = "(" + b + ")";
     }
+    /** Days a reminder or a message can be for by name: "on diwali", "republic day ko" ({@link LaterDay}). */
+    static final String DAYS = "(?:" + NAMES + "|republic day|independence day|ambedkar jayanti|gandhi jayanti|may day|valentine'?s?(?: day)?)";
     private static final Pattern ASK = Pattern.compile("^(?:how many|how much)\\s+(?:more\\s+)?days\\s+(?:are\\s+)?(?:there\\s+)?(?:left\\s+)?(?:until|till|til|to|for|before|left for|left until)\\s+(?:the\\s+|this\\s+|next\\s+)?" + NAMES + "(?:\\s+festival)?$"
             + "|^(?:when(?:'s|s| is)|what date is|which date is|what day is|on which date is|when do we celebrate|when will be)\\s+(?:the\\s+|this\\s+|this year's\\s+|next\\s+)?" + NAMES + "(?:\\s+(?:festival|this year|in 2027|2027))?$"
             + "|^" + NAMES + "\\s+(?:kab|kitne din mein|kitne din baad|kitne din me|kis din|ki date kya|ki tareekh kya|eppudu|ki inka enni rojulu|ki enni rojulu)\\s*(?:hai|ho|padega|aayega|undi|unnayi)?$"
@@ -147,6 +148,17 @@ final class Festivals {
         String heard = first(m);
         for (String[] f : LIST) if (heard.matches("(?:" + f[0] + ")")) return new String[]{"INFO", "moto14:fest", f[1]};
         return null;
+    }
+
+    /** The next date of a day in {@link #DAYS}, with the words around it ("on diwali", "republic day ko"); null past the end of the list. */
+    static LocalDate on(String said, LocalDate today) {
+        String name = Pattern.replaceAll(said.trim(), "^on\\s+|\\s+(?:ko|roju|naadu|nadu|ke din)$", "");
+        for (String[] f : LIST) if (name.matches("(?:" + f[0] + ")") && f[2].compareTo(today.toString()) >= 0) return LocalDate.parse(f[2]);
+        String day = name.startsWith("valentine") ? "02-14" : null;
+        for (String[] f : FIXED) if (f[0].equalsIgnoreCase(name)) day = f[1];
+        if (day == null) return null;
+        LocalDate d = LocalDate.parse(today.getYear() + "-" + day);
+        return d.isBefore(today) ? d.plusYears(1) : d;
     }
 
     /** The first group that matched. */

@@ -3,8 +3,6 @@ package com.growthos.jarvis;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Unit conversions on the phone, no internet: "convert 10 km to miles", "5 feet in cm", "how many grams in
@@ -79,7 +77,7 @@ final class Convert {
     /** {value, from, to} or null. Both units must measure the same thing. */
     static String[] parse(String t) {
         if (t == null) return null;
-        String s = t.toLowerCase(Locale.ROOT).replace("°", " degrees ").replaceAll("\\s+", " ").trim();
+        String s = Pattern.replaceAll(t.toLowerCase(Locale.ROOT).replace("°", " degrees "), "\\s+", " ").trim();
         Matcher m = P1.matcher(s);
         String v, from, to;
         if (m.matches()) { v = m.group(1); from = m.group(2); to = m.group(3); }

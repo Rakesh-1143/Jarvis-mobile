@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
+import android.media.MediaMetadata;
 import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
 import android.os.Handler;
@@ -35,13 +36,15 @@ public class MediaOnPhoneTest {
     private final AtomicInteger pauses = new AtomicInteger(), plays = new AtomicInteger(), seeksToStart = new AtomicInteger();
     private volatile boolean restartsByItself;
     private volatile int state;
+    /** Where the player was sent last (ms), and where it says it is. */
+    private volatile long sentTo = -1, at;
     private MediaSession session;
 
     private void setState(int s) {
         state = s;
         session.setPlaybackState(new PlaybackState.Builder()
                 .setActions(PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE | PlaybackState.ACTION_PLAY_PAUSE | PlaybackState.ACTION_SEEK_TO)
-                .setState(s, 0, 1f).build());
+                .setState(s, at, 1f).build());
     }
 
     private void onMain(Runnable r) throws InterruptedException {
@@ -62,7 +65,7 @@ public class MediaOnPhoneTest {
                     if (restartsByItself && pauses.get() == 1) main.postDelayed(() -> setState(PlaybackState.STATE_PLAYING), 400);
                 }
                 @Override public void onPlay() { plays.incrementAndGet(); setState(PlaybackState.STATE_PLAYING); }
-                @Override public void onSeekTo(long pos) { if (pos == 0) seeksToStart.incrementAndGet(); }
+                @Override public void onSeekTo(long pos) { sentTo = pos; if (pos == 0) seeksToStart.incrementAndGet(); }
             }, main);
             setState(PlaybackState.STATE_PLAYING);
             session.setActive(true);
@@ -115,5 +118,24 @@ public class MediaOnPhoneTest {
         SystemClock.sleep(600);
         assertTrue("the player was not sent to the start", seeksToStart.get() >= 1);
         assertEquals(PlaybackState.STATE_PLAYING, state);
+    }
+
+    /** "Skip 30 seconds", "go to 5 minutes": to the second, from where the player is by then. */
+    @Test public void movesByTheSecondsSaid() throws Exception {
+        at = 60_000;
+        onMain(() -> {
+            session.setMetadata(new MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE, "test video").putLong(MediaMetadata.METADATA_KEY_DURATION, 600_000).build());
+            setState(PlaybackState.STATE_PLAYING);
+        });
+        SystemClock.sleep(1000);
+        onMain(() -> Seek.move(MediaKeys.one(ctx), "+30"));
+        SystemClock.sleep(500);
+        assertTrue("sent to " + sentTo, sentTo >= 91_000 && sentTo < 100_000); // it played on for a second
+        onMain(() -> Seek.move(MediaKeys.one(ctx), "=300"));
+        SystemClock.sleep(500);
+        assertEquals(300_000, sentTo);
+        onMain(() -> Seek.move(MediaKeys.one(ctx), "%50"));
+        SystemClock.sleep(500);
+        assertEquals(300_000, sentTo);
     }
 }

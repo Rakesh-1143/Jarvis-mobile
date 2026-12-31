@@ -29,11 +29,20 @@ final class PhoneActions {
         return "Boss, today is " + new SimpleDateFormat("EEEE, d MMMM yyyy", Locale.ENGLISH).format(new Date()) + ".";
     }
 
-    static String battery(Context c) {
+    static String battery(Context c) { return battery(c, ""); }
+
+    /** asked: the question; "is it charging" gets a yes or no first. */
+    static String battery(Context c, String asked) {
         BatteryManager bm = (BatteryManager) c.getSystemService(Context.BATTERY_SERVICE);
         if (bm == null) return "Boss, I can't read the battery.";
-        int pct = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY);
-        return "Boss, battery is at " + pct + " percent" + (bm.isCharging() ? " and charging." : ".");
+        return batteryWords(bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY), bm.isCharging(), asked);
+    }
+
+    static String batteryWords(int pct, boolean charging, String asked) {
+        String q = asked == null ? "" : asked.toLowerCase(java.util.Locale.ROOT).trim();
+        if (q.matches("(?:am|is|are)\\b.*\\b(?:charging|plugged in)\\b.*|(?:.*\\s)?(?:charging|charge)\\s+(?:pe\\s+|lo\\s+)?(?:ho\\s+raha|ho\\s+rahi|hai|avuthunda|avuthundha|avutunda|avthunda|undha|unda|ekkutunda|ekkuthunda)\\b.*"))
+            return (charging ? "Yes Boss, it's charging. " : "No Boss, it isn't charging. ") + "Battery is at " + pct + " percent.";
+        return "Boss, battery is at " + pct + " percent" + (charging ? " and charging." : ".");
     }
 
     /** up, down, max, mute, unmute on the media volume. */
@@ -91,28 +100,13 @@ final class PhoneActions {
                 .putExtra(AlarmClock.EXTRA_MESSAGE, "Jarvis").putExtra(AlarmClock.EXTRA_SKIP_UI, true);
     }
 
-    /** A repeating alarm: "daily", "weekdays" or "weekends" (anything else rings once). */
+    /** An alarm that rings again on its days ({@link AlarmDays}); without any it rings once. */
     static Intent alarm(int hour, int minute, String repeat) {
-        Intent i = alarm(hour, minute);
-        int[] days = "daily".equals(repeat) ? new int[]{1, 2, 3, 4, 5, 6, 7} : "weekdays".equals(repeat) ? new int[]{2, 3, 4, 5, 6} : "weekends".equals(repeat) ? new int[]{7, 1}
-                : weekDay(repeat) > 0 ? new int[]{weekDay(repeat)} : null; // "weekly:2": every Monday
-        if (days == null) return i;
+        int[] days = AlarmDays.of(repeat);
+        if (days == null) return alarm(hour, minute);
         java.util.ArrayList<Integer> list = new java.util.ArrayList<>(); // java.util.Calendar.SUNDAY is 1 ... SATURDAY is 7
         for (int d : days) list.add(d);
-        return i.putExtra(AlarmClock.EXTRA_DAYS, list);
-    }
-
-    /** " every day", " on weekdays", " on weekends", " every Monday" or "" for {@link #alarm(int, int, String)}. */
-    static String repeatWords(String repeat) {
-        if (weekDay(repeat) > 0) return " every " + DAY_NAMES[weekDay(repeat) - 1];
-        return "daily".equals(repeat) ? " every day" : "weekdays".equals(repeat) ? " on weekdays" : "weekends".equals(repeat) ? " on weekends" : "";
-    }
-
-    private static final String[] DAY_NAMES = {"Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"};
-
-    /** 1 (Sunday) … 7 (Saturday) for "weekly:N", else 0. */
-    static int weekDay(String repeat) {
-        return repeat != null && repeat.matches("weekly:[1-7]") ? repeat.charAt(7) - '0' : 0;
+        return alarm(hour, minute).putExtra(AlarmClock.EXTRA_DAYS, list);
     }
 
     static Intent timer(int seconds) {

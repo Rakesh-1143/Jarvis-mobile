@@ -1,8 +1,5 @@
 package com.growthos.jarvis;
 
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-
 /**
  * Everyday wordings the parser missed (found by running some 900 English, Hinglish and Tenglish commands through it),
  * said again in words it already knows: "2 minute ka timer" → "set a timer for 2 minutes", "ask mom what's for dinner"

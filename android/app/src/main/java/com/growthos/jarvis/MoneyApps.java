@@ -3,7 +3,6 @@ package com.growthos.jarvis;
 import android.content.Context;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.regex.Pattern;
 
 /**
  * Money and password apps whose package name says nothing about money: PNB ONE is "com.Version1", Union Bank is

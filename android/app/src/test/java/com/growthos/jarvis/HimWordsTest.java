@@ -112,4 +112,41 @@ public class HimWordsTest {
         assertTrue(PeopleActions.noOneNamed("him"));
         assertFalse(PeopleActions.noOneNamed("Hema"));
     }
+
+    /** "Find Sandeep and tell him hi" after a call to Ravi went to Ravi. */
+    @Test public void somebodyLookedUpFirst() {
+        check(new String[][]{
+                {"find sandeep and tell him hi", "SEND_MESSAGE|sandeep|hi"},
+                {"search priya in whatsapp and send her hi", "SEND_MESSAGE|priya|hi"},
+                {"search for priya in my contacts and call her", "CALL|priya|"},
+                {"look for amma in contacts then call her", "CALL|amma|"},
+                {"find sandeep's number and message him I am late", "SEND_MESSAGE|sandeep|i am late"},
+                {"open sandeep's contact and call him", "CALL|sandeep|"},
+                {"find my friend sandeep and ask him where he is", "SEND_MESSAGE|sandeep|where are you"},
+        });
+        for (String t : new String[]{"find my phone and tell him", "open whatsapp and tell him hi", "find a plumber and call him", "search songs and send him one", "find him and tell her hi"}) assertFalse(t, HimWords.looksUp(t, false));
+    }
+
+    /** "Open Priya's chat and tell her hi" after a call to Amma went to Amma. */
+    @Test public void whoHimIsFromHereOn() {
+        assertEquals("priya", meant("open priya's chat"));
+        assertEquals("priya", meant("what's priya's number"));
+        assertEquals("priya", meant("open priya's contact"));
+        assertEquals("priya", meant("any message from priya"));
+        assertEquals("sandeep", meant("add sandeep to my contacts"));
+        assertEquals("sandeep", meant("save this number as sandeep"));
+        assertEquals("a call alone counts when the contact is found", null, meant("call priya"));
+        assertEquals("priya", meant("call priya", "tell her hi"));
+        assertEquals("priya", meant("send hi to priya", "turn on the torch", "call her"));
+        assertEquals(null, meant("call priya", "message ravi saying hi"));
+        assertEquals("he is who he was", null, meant("call him", "tell him hi"));
+        assertEquals(null, meant("turn on the torch", "tell him hi"));
+        assertEquals("a number is nobody", null, meant("call 9876543210", "tell him hi"));
+    }
+
+    private static String meant(String first, String... then) {
+        java.util.List<VoiceCommand> next = new java.util.ArrayList<>();
+        for (String t : then) next.add(VoiceCommand.parse(t));
+        return HimWords.nowMeant(VoiceCommand.parse(first), next);
+    }
 }

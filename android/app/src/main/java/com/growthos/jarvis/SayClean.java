@@ -1,7 +1,5 @@
 package com.growthos.jarvis;
 
-import java.util.regex.Pattern;
-
 /**
  * Turns a reply into what text-to-speech should actually say: no markdown symbols, emoji, web addresses
  * or code read out letter by letter, and very long answers cut to their first sentences. Also tells which
@@ -39,8 +37,8 @@ final class SayClean {
         // Each line of a list or table is its own sentence, so the voice pauses between them.
         StringBuilder lines = new StringBuilder();
         for (String line : t.split("\n")) {
-            String l = line.replace('|', ',').replaceAll("^[\\s,]+|[\\s,]+$", "").trim();
-            if (l.isEmpty() || l.matches("[,:\\-\\s]+")) continue;
+            String l = Pattern.replaceAll(line.replace('|', ','), "^[\\s,]+|[\\s,]+$", "").trim();
+            if (l.isEmpty() || Pattern.matches("[,:\\-\\s]+", l)) continue;
             if (lines.length() > 0) {
                 char last = lines.charAt(lines.length() - 1);
                 if (".!?:;,\u0964".indexOf(last) < 0) lines.append('.');
@@ -49,11 +47,11 @@ final class SayClean {
             lines.append(l);
         }
         t = lines.toString();
-        t = t.replaceAll("(?<=\\d)[ \t]*\\*[ \t]*(?=\\d)", " times "); // "3 * 4 = 12" is maths, not markdown
-        t = t.replace("`", "").replaceAll("\\*+|~~|(?<![\\p{L}\\p{N}])_+|_+(?![\\p{L}\\p{N}])", "").replace("#", "");
+        t = Pattern.replaceAll(t, "(?<=\\d)[ \t]*\\*[ \t]*(?=\\d)", " times "); // "3 * 4 = 12" is maths, not markdown
+        t = Pattern.replaceAll(t.replace("`", ""), "\\*+|~~|(?<![\\p{L}\\p{N}])_+|_+(?![\\p{L}\\p{N}])", "").replace("#", "");
         t = noEmoji(t);
         t = t.replace("\u00b0C", " degrees").replace("\u00b0", " degrees");
-        t = t.replaceAll("\\s+([.,!?;:])", "$1").replaceAll("([.!?])[.]+", "$1").replaceAll("\\s+", " ").trim();
+        t = Pattern.replaceAll(t, "\\s+([.,!?;:])", "$1", "([.!?])[.]+", "$1", "\\s+", " ").trim();
         if (t.startsWith(".")) t = t.substring(1).trim();
         return t;
     }

@@ -39,6 +39,12 @@ final class MediaKeys {
         playingAtWake = now;
     }
 
+    /** Music or a video was playing when "Hey Jarvis" was heard, or plays now. */
+    static boolean wasPlaying(Context c) {
+        AudioManager am = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
+        return !playingAtWake.isEmpty() || am != null && am.isMusicActive();
+    }
+
     static List<MediaController> sessions(Context c) {
         try {
             if (!JarvisNotifications.isOn(c)) return new ArrayList<>();
@@ -46,6 +52,14 @@ final class MediaKeys {
             List<MediaController> all = m == null ? null : m.getActiveSessions(new ComponentName(c, JarvisNotifications.class));
             return all == null ? new ArrayList<>() : all;
         } catch (RuntimeException e) { ErrorLog.ignored("MediaKeys.sessions", e); return new ArrayList<>(); }
+    }
+
+    /** The player a command is about: the one playing now, else the one that was at "Hey Jarvis", else the one used last. Null when there is none. */
+    static MediaController one(Context c) {
+        List<MediaController> all = sessions(c);
+        for (MediaController m : all) if (playing(m)) return m;
+        for (MediaController m : all) if (playingAtWake.contains(m.getPackageName())) return m;
+        return all.isEmpty() ? null : all.get(0);
     }
 
     static boolean playing(MediaController m) {

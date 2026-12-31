@@ -24,4 +24,9 @@ public class ScreenShareTest {
         ScreenShare.photoAt = 5_000;
         assertFalse(ScreenShare.photoMeant(null, 10_000));
     }
+
+    @Test public void inTheSameSentenceTheOwnerPressesTheShutterFirst() {
+        assertTrue(ScreenShare.takenNow("take a selfie and send it to priya"));
+        assertFalse(ScreenShare.takenNow("send it to priya"));
+    }
 }

@@ -3,6 +3,7 @@ package com.growthos.jarvis;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -60,6 +61,7 @@ public class WeatherAskTest {
     @Test public void voiceCommandsUseIt() {
         for (String[] row : ASKS) {
             VoiceCommand c = VoiceCommand.parse(row[0]);
+            if (row[0].endsWith("tonight")) { assertEquals(row[0], "moto14:sky", c.target); assertTrue(row[0], c.message.endsWith(" 20-23|1|" + row[1])); continue; } // the hours of the night, not the whole day
             assertEquals(row[0], VoiceCommand.Type.WEATHER, c.type);
             assertEquals(row[0], row[1], c.target);
             assertEquals(row[0], row[2], c.message);

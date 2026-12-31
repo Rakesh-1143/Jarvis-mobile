@@ -5,8 +5,6 @@ import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.List;
 import java.util.TimeZone;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -25,6 +23,7 @@ final class ReminderMove {
     private static final String TO = "\\s+to\\s+(tomorrow\\s+(?:at\\s+)?)?(\\d{1,2})(?:[:. ](\\d{2}))?\\s*(am|pm|a m|p m)?(\\s+tomorrow)?$";
     private static final Pattern AT = Pattern.compile(VERB + "(\\d{1,2})(?:[:. ](\\d{2}))?\\s*(am|pm|a m|p m)?\\s+reminder" + TO);
     private static final Pattern ABOUT = Pattern.compile(VERB + "reminder\\s+(?:to|about|for)\\s+(.{2,40}?)" + TO);
+    private static final Pattern BARE = Pattern.compile(VERB + "reminder()" + TO);
     private static final Pattern NAMED = Pattern.compile(VERB + "(?!reminder\\b)(.{2,40}?)\\s+reminder" + TO);
 
     private static final Pattern ONCE = Pattern.compile(" (?:just |only )?(?:this time|this once|once|for today|today)(?: only)?$|^(?:sirf |bas )?aaj (?:ke liye )?(?:sirf )?");
@@ -35,7 +34,8 @@ final class ReminderMove {
 
     /**
      * {INFO, moto14:remmove, "which|HH:MM|ap|day"}: which is "at:HH:MM" (with ";12h" when no AM/PM) or the words, and day
-     * is "1" for tomorrow, "0" when none was said, "wd:2" (Tuesday) or "dom:10". The time is "" when only a day was said.
+     * is "1" for tomorrow, "0" when none was said, "wd:2" (Tuesday), "dom:10", "on:2026-12-28", or "by:60" and "by:-30" (minutes later and
+     * earlier). The time is "" when only a day was said.
      * "|once" or "|always" follows when that was said. Null when not one.
      */
     static String[] parse(String t) {
@@ -47,7 +47,64 @@ final class ReminderMove {
         return r;
     }
 
+    /** "to tomorrow", "to 28 december", "to the day after tomorrow at 5 pm", "rent reminder 28 december ko kar do". */
+    private static final Pattern TO_DATE = Pattern.compile(VERB + "(?:reminder (?:to|about|for) (.{2,40}?)|(?!reminder\\b)(.{2,40}?) reminder|reminder) to (.{3,45})$"),
+            HI_DATE = Pattern.compile("^(?:mera |meri |mere |naa |na |my )?(.{2,40}?)() (?:wala |wali |ka |ki |ke liye )?reminder (?:ko |ni |nu )?(.{3,45}?) (?:kar do|karo|kar dena|shift karo|shift kar do|move karo|move kar do|change karo|ma?a?rchu|marchandi|shift che[yi]+|move che[yi]+|change che[yi]+)$"),
+            AT_HOUR = Pattern.compile("^(?:at |by )?(\\d{1,2})(?:[:. ](\\d{2}))? ?(am|pm|a m|p m)?(?: (?:baje|ki|ku|gantalaku))?$");
+
+    private static String[] toDate(String t, LocalDate today) {
+        Matcher m = TO_DATE.matcher(t);
+        if (!m.matches() && !(m = HI_DATE.matcher(t)).matches()) return null;
+        String when = m.group(3), day, rest;
+        LaterDay.Day d = LaterDay.find(when, today, 0);
+        Matcher near = Pattern.compile("\\b(?:tomorrow|kal|repu)(?: (?:ko|ki|ku))?\\b").matcher(when);
+        if (d != null && d.date != null && !d.weekday) { // "5 tarikh ko" alone: the day of a monthly one changes for good, as for "to the 5th"
+            day = when.matches(".*\\b\\d{1,2} ?(?:st|nd|rd|th|" + LaterDay.DATE_WORD + ")\\b.*") && !when.matches(".*\\b(?:" + LaterDay.MONTH_WORDS + ")\\b.*") ? "dom:" + d.date.getDayOfMonth() : "on:" + d.date;
+            rest = when.substring(0, d.start) + when.substring(d.end); }
+        else if (d == null && near.find()) { day = "1"; rest = when.substring(0, near.start()) + when.substring(near.end()); }
+        else return null;
+        rest = VoicePatterns.oneSpace(rest).trim();
+        String words = m.group(1) != null && !m.group(1).isEmpty() ? m.group(1) : m.group(2) != null && !m.group(2).isEmpty() ? m.group(2) : "*";
+        if (rest.isEmpty()) return new String[]{"INFO", "moto14:remmove", words + "|||" + day};
+        Matcher at = AT_HOUR.matcher(rest);
+        return at.matches() ? made(words, Integer.parseInt(at.group(1)), at.group(2) == null ? 0 : Integer.parseInt(at.group(2)), at.group(3) == null ? "" : at.group(3).replace(" ", ""), day) : null;
+    }
+
+    private static final String LENGTH = "(" + LaterDay.COUNT.substring(1, LaterDay.COUNT.length() - 1) + "|half\\s+an?|aadha|aadhe|ara)\\s+(minutes?|mins?|minat|nimishalu|nimishala|hours?|hrs?|ghanta|ghante|ganta|gantalu|gantala|days?|din|rojulu|rojula)";
+    /** "postpone my call priya reminder by 1 hour", "bring my gym reminder forward by 30 minutes", "gym reminder 1 ghanta aage karo". */
+    private static final Pattern BY = Pattern.compile("^(move|change|shift|push|reschedule|postpone|update|delay|prepone|advance|bring)\\s+(?:my\\s+|the\\s+)?(?:reminder\\s+(?:to|about|for)\\s+(.{2,40}?)|(?!reminder\\b)(.{2,40}?)\\s+reminder|reminder)(?:\\s+(back|forward|ahead|earlier|later|up))?(?:\\s+(?:by|for))?\\s+" + LENGTH + "(?:\\s+(earlier|later|before|after|ahead|back|forward))?$"),
+            BY_IN = Pattern.compile("^(?:mera |meri |mere |naa |na |my )?(.{2,40}?)\\s+(?:wala\\s+|wali\\s+|ka\\s+|ki\\s+)?reminder\\s+(?:ko\\s+|ni\\s+)?" + LENGTH + "\\s+(aage|peeche|piche|pehle|baad|late|early|venakki|mundu|munduku|tarvata|taruvata)(?:\\s+(?:ki|ku))?\\s+(?:karo|kar\\s*do|kar\\s*dena|badhao|badha\\s*do|jarupu|jarapu|marchu|pettu|chey|cheyyi)$");
+
+    private static String[] by(String t) {
+        Matcher m = BY.matcher(t);
+        boolean en = m.matches();
+        if (!en && !(m = BY_IN.matcher(t)).matches()) return null;
+        String n = m.group(en ? 5 : 2), unit = m.group(en ? 6 : 3), words = en ? m.group(2) != null ? m.group(2) : m.group(3) != null ? m.group(3) : "*" : m.group(1);
+        int per = unit.matches("m.*|n.*") ? 1 : unit.matches("d.*|r.*") ? 1440 : 60;
+        int minutes = n.matches("half.*|aadh.*|ara") ? per / 2 : LaterDay.count(n) * per;
+        if (minutes < 1) return null;
+        String way = en ? m.group(1) + " " + m.group(4) + " " + m.group(7) : m.group(4);
+        boolean sooner = en ? way.matches("(?:prepone|advance|bring) .*|.* (?:earlier|before|ahead).*") || way.matches(".* forward.*") && way.startsWith("bring") : way.matches("pehle|early|mundu|munduku");
+        return new String[]{"INFO", "moto14:remmove", words.trim() + "|||by:" + (sooner ? -minutes : minutes)};
+    }
+
+    private static final Pattern IT = Pattern.compile("^(?:(?:no|sorry|wait|oh|actually|ok|okay|please)\\s+)*(postpone|push|delay|move|shift|extend|reschedule|prepone|advance|bring|make|set|put)\\s+(?:it|that|this|the\\s+(?:reminder|alarm|one))\\s+(.+)$"),
+            IT_IN = Pattern.compile("^(?:(?:isko|ise|usko|ye|yeh|idi|adi|dinni|deenni|daanni|danni)\\s+)?(.+)$");
+
+    /** "postpone it by 1 hour", "make it 10 minutes earlier", "1 ghanta baad kar do": how many minutes later it rings (sooner: below 0); 0 for anything else. */
+    static int minutes(String t) {
+        Matcher m = IT.matcher(t);
+        boolean en = m.matches();
+        if (en && m.group(1).matches("make|set|put") && !m.group(2).matches(".*\\s(?:later|earlier|after|before)")) return 0; // "make it 10 minutes" is a new time
+        if (!en && !(m = IT_IN.matcher(t)).matches()) return 0;
+        String verb = !en ? "" : m.group(1).matches("make|set|put") ? "move" : m.group(1).equals("extend") ? "postpone" : m.group(1);
+        String[] by = by(en ? verb + " my reminder " + m.group(2) : "last reminder " + m.group(1));
+        return by == null ? 0 : Integer.parseInt(by[2].substring(by[2].lastIndexOf(':') + 1));
+    }
+
     private static String[] read(String t) {
+        String[] by = by(t);
+        if (by != null) return by;
         Matcher m = HI_TE.matcher(t);
         if (m.matches()) {
             int h = Integer.parseInt(m.group(5)), mi = m.group(6) == null ? 0 : Integer.parseInt(m.group(6));
@@ -61,6 +118,8 @@ final class ReminderMove {
             if (m.group(5) == null) return new String[]{"INFO", "moto14:remmove", words + "|||" + day};
             return made(words, Integer.parseInt(m.group(5)), m.group(6) == null ? 0 : Integer.parseInt(m.group(6)), m.group(7) == null ? "" : m.group(7), day);
         }
+        String[] dated = toDate(t, LocalDate.now());
+        if (dated != null) return dated;
         m = AT.matcher(t);
         String which;
         int g;
@@ -71,8 +130,8 @@ final class ReminderMove {
             g = 4;
         } else {
             m = ABOUT.matcher(t);
-            if (!m.matches()) { m = NAMED.matcher(t); if (!m.matches()) return null; }
-            which = m.group(1).trim();
+            if (!m.matches()) { m = NAMED.matcher(t); if (!m.matches() && !(m = BARE.matcher(t)).matches()) return null; }
+            which = m.group(1).isEmpty() ? "*" : m.group(1).trim(); // "move my reminder to 6": the only one there is
             g = 2;
         }
         int h = Integer.parseInt(m.group(g + 1));
@@ -125,9 +184,9 @@ final class ReminderMove {
         List<JSONObject> hits = new ArrayList<>();
         if (which.startsWith("at:")) {
             String[] w = which.split(";");
-            for (JSONObject o : Reminders.atTimeSoon(reminders, w[0], w.length > 1 ? "12h" : "", now)) hits.add(o);
+            for (JSONObject o : Reminders.atTimeAnyDay(reminders, w[0], w.length > 1 ? "12h" : "", now)) hits.add(o);
         } else {
-            for (JSONObject o : reminders) if (o != null && o.optLong("at") > now && Reminders.matches(o.optString("text"), which)) hits.add(o);
+            for (JSONObject o : reminders) if (o != null && o.optLong("at") > now && (which.equals("*") || Reminders.matches(o.optString("text"), which))) hits.add(o);
         }
         return hits;
     }
@@ -145,21 +204,21 @@ final class ReminderMove {
         long now = System.currentTimeMillis();
         List<JSONObject> hits = find(mine(s), p[0], now);
         if (hits.isEmpty()) { s.remember(heard, "no reminder to move"); s.say("Boss, I didn't find that reminder. Say: what are my reminders.", done); return; }
-        if (hits.size() > 1) {
-            s.remember(heard, hits.size() + " reminders fit, none moved");
-            s.say("Boss, " + hits.size() + " reminders fit. Say it with the words, like: move my reminder about " + hits.get(0).optString("text") + " to 6 PM.", done);
-            return;
-        }
-        JSONObject one = hits.get(0);
+        if (hits.size() > 1) { ReminderWhich.ask(s, heard, hits, false, done, one -> move(s, heard, one.get(0), p, done)); return; }
+        move(s, heard, hits.get(0), p, done);
+    }
+
+    private static void move(WakeWordService s, String heard, JSONObject one, String[] p, Runnable done) {
+        long now = System.currentTimeMillis();
         String only = p.length > 4 ? p[4] : "";
         try {
             if (!Reminders.repeating(one)) { save(s, heard, "reminder moved", once(one, p, now), "It's set for ", now, done); return; }
             if (p[3].equals("1") && !only.equals("always") && today(one, now)) {
                 s.remember(heard, "repeating reminder not moved: it rings today first");
-                s.say("Boss, your reminder to " + one.optString("text") + " still rings today, " + Reminders.when(one.optLong("at"), "none", now).replaceFirst("today ", "") + ". Ask me again after that.", done);
+                s.say("Boss, your reminder " + Reminders.about(one.optString("text")) + " still rings today, " + Reminders.when(one.optLong("at"), "none", now).replaceFirst("today ", "") + ". Ask me again after that.", done);
                 return;
             }
-            boolean once = only.equals("once") || p[3].equals("1") && !only.equals("always");
+            boolean once = only.equals("once") || p[3].startsWith("on:") || p[3].startsWith("by:") && !only.equals("always") || p[3].equals("1") && !only.equals("always");
             JSONObject moved = once ? once(one, p, now) : always(one, p, now, TimeZone.getDefault());
             if (once || moved == null) {
                 save(s, heard, moved == null ? "repeating reminder not moved" : "reminder moved once", moved, "Just this once, it rings ", now, done);
@@ -167,7 +226,7 @@ final class ReminderMove {
             }
             String was = Reminders.when(one.optLong(ClockTimes.INSTEAD, one.optLong("at")), one.optString("repeat"), now), will = Reminders.when(moved.optLong("at"), moved.optString("repeat"), now);
             if (only.equals("always")) { save(s, heard, "repeating reminder changed", moved, "It rings ", now, done); return; }
-            s.say("Boss, your reminder to " + one.optString("text") + " rings " + was + ". Should it ring " + will + " from now on?", () -> s.listen(r -> {
+            s.say("Boss, your reminder " + Reminders.about(one.optString("text")) + " rings " + was + ". Should it ring " + will + " from now on?", () -> s.listen(r -> {
                 List<String> said = (List<String>) r;
                 try {
                     if (justOnce(said)) { save(s, heard, "reminder moved once", once(one, p, now), "Just this once, it rings ", now, done); return; }
@@ -184,7 +243,7 @@ final class ReminderMove {
         s.remember(heard, moved == null ? "reminder not moved" : note);
         if (moved == null) { s.say("Boss, I can't move that reminder that way. Delete it and set a new one.", done); return; }
         AutomationStore.put(s, moved);
-        s.say("Moved your reminder to " + moved.optString("text") + ". " + how + Reminders.when(moved.optLong("at"), how.startsWith("Just") ? "none" : moved.optString("repeat", "none"), now) + ", Boss.", done);
+        s.say("Moved your reminder " + Reminders.about(moved.optString("text")) + ". " + how + Reminders.when(moved.optLong("at"), how.startsWith("Just") ? "none" : moved.optString("repeat", "none"), now).replaceFirst("^on (?=\\d)", "") + ", Boss.", done); // "It's set for 10 January"
     }
 
     private static final Pattern JUST_ONCE = Pattern.compile("(?:no )?(?:just |only |sirf |bas )?(?:this time|this once|once|today|tomorrow|aaj|kal|ek baar|ee sari|ivala|repu)(?: only| ke liye| matrame)?");
@@ -201,7 +260,8 @@ final class ReminderMove {
         boolean repeats = Reminders.repeating(one);
         if (repeats && Intervals.minutes(one.optString("repeat")) > 0) return null;
         TimeZone tz = TimeZone.getDefault();
-        if (p[3].contains(":") || repeats && p[3].equals("1")) { // another day: its own clock time there unless one was said
+        if (p[3].startsWith("by:")) at = old + Integer.parseInt(p[3].substring(3)) * 60_000L; // "by 1 hour"
+        else if (p[3].contains(":") || (repeats || p[1].isEmpty()) && p[3].equals("1")) { // another day: its own clock time there unless one was said
             LocalDate today = ReminderSkip.date(now, tz), d = p[3].equals("1") ? today.plusDays(1) : day(p[3], today);
             int[] hm = hour(ClockTimes.clockOf(one.optLong(ClockTimes.INSTEAD, old), tz), p[1], p[2]);
             at = d.atTime(hm[0], hm[1]).atZone(tz.toZoneId()).toInstant().toEpochMilli();
@@ -226,7 +286,11 @@ final class ReminderMove {
         String clock = String.format(java.util.Locale.ROOT, "%02d:%02d", hm[0], hm[1]);
         moved.put(ClockTimes.CLOCK, clock);
         moved.remove(ClockTimes.INSTEAD);
-        if (p[3].startsWith("wd:")) {
+        if (p[3].startsWith("by:")) {
+            int at = (hm[0] * 60 + hm[1] + Integer.parseInt(p[3].substring(3)) % 1440 + 1440) % 1440;
+            if (Integer.parseInt(p[3].substring(3)) % 1440 == 0) return null; // "by a day, always"
+            moved.put(ClockTimes.CLOCK, String.format(java.util.Locale.ROOT, "%02d:%02d", at / 60, at % 60));
+        } else if (p[3].startsWith("wd:")) {
             if (!repeat.equals("weekly")) return null;
             moved.put(ClockTimes.WEEKDAY, Integer.parseInt(p[3].substring(3)));
         } else if (p[3].startsWith("dom:")) {
@@ -238,10 +302,12 @@ final class ReminderMove {
             long at = day.atTime(hm[0], hm[1]).atZone(tz.toZoneId()).toInstant().toEpochMilli();
             if (at > now) return moved.put("at", at);
         }
-        return moved.put("at", ClockTimes.nextFor(moved, now, tz));
+        long next = ClockTimes.nextFor(moved, now, tz);
+        return next <= 0 ? null : moved.put("at", next); // null: past its last day
     }
 
     private static LocalDate day(String said, LocalDate from) {
+        if (said.startsWith("on:")) return LocalDate.parse(said.substring(3));
         int n = Integer.parseInt(said.substring(said.indexOf(':') + 1));
         return said.startsWith("wd:") ? from.with(java.time.temporal.TemporalAdjusters.nextOrSame(java.time.DayOfWeek.of(n))) : MoreRepeats.onThe(n, from);
     }

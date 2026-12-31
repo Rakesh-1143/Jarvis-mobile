@@ -105,7 +105,7 @@ final class AgentFind {
         return have.containsAll(raw) || (!joined.isEmpty() && have.containsAll(joined));
     }
 
-    private static final java.util.regex.Pattern DIGITS = java.util.regex.Pattern.compile("(?<![0-9])([0-9]+)([a-z]*)");
+    private static final Pattern DIGITS = Pattern.compile("(?<![0-9])([0-9]+)([a-z]*)");
     private static final java.util.List<String> WORDS = java.util.Arrays.asList("zero", "one", "two", "three", "four", "five", "six",
             "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty");
 
@@ -114,7 +114,7 @@ final class AgentFind {
      * with a written-out price or count put back together ("1 299" and "1 29 999" are one number each).
      */
     static void numbers(String text, java.util.List<String> raw, java.util.List<String> joined) {
-        java.util.regex.Matcher m = DIGITS.matcher(text);
+        Matcher m = DIGITS.matcher(text);
         java.util.List<String> digits = new java.util.ArrayList<>();
         java.util.List<Integer> starts = new java.util.ArrayList<>(), ends = new java.util.ArrayList<>();
         java.util.List<Boolean> plain = new java.util.ArrayList<>();

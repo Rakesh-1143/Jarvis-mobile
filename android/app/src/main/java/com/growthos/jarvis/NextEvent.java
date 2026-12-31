@@ -14,8 +14,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.TimeZone;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * "what's my next meeting", "when is my next appointment", "when's my dentist appointment": the next event on the
@@ -69,6 +67,7 @@ final class NextEvent {
     /** One calendar event: title, start, end (0 when unknown) and whether it lasts all day (all-day times are midnight UTC). */
     static final class Ev {
         final String title; final long begin, end; final boolean allDay;
+        long id = -1; // its number on the phone's calendar
         Ev(String title, long begin, boolean allDay) { this(title, begin, 0, allDay); }
         Ev(String title, long begin, long end, boolean allDay) { this.title = title == null ? "" : title.trim(); this.begin = begin; this.end = end; this.allDay = allDay; }
     }
@@ -115,7 +114,7 @@ final class NextEvent {
     }
 
     /** The word in the title; "doctor" also matches "Dr" ("Dr Rao checkup"). */
-    private static boolean has(String title, String w) {
+    static boolean has(String title, String w) {
         if (title.contains(w)) return true;
         return (w.equals("doctor") || w.equals("doctors")) && DR.matcher(title).find();
     }
@@ -144,7 +143,7 @@ final class NextEvent {
             return fact != null ? "Boss, you told me: " + Memory.toYou(fact) + "." : "Boss, please allow calendar under Basics to get started in Jarvis setup first.";
         }
         TimeZone tz = TimeZone.getDefault();
-        Ev e = pick(read(c, now), kw, now, tz);
+        Ev e = pick(read(c, now - 24L * 3600 * 1000, now + LOOK_AHEAD_MS), kw, now, tz) /* a day ago: all-day ones of today */;
         if (e != null) return words(e, phrase, now, tz);
         String fact = told(c, phrase, kw);
         if (fact != null) return "Boss, it's not on your calendar, but you told me: " + Memory.toYou(fact) + ".";
@@ -158,15 +157,17 @@ final class NextEvent {
         try { return Memory.recall(Memory.all(c), phrase); } catch (Exception ex) { ErrorLog.ignored("NextEvent.told", ex); return null; }
     }
 
-    /** Events from a day ago (all-day ones of today) to 60 days ahead; cancelled and declined ones left out. */
-    private static List<Ev> read(Context c, long now) {
+    /** Events between two times; cancelled and declined ones left out. */
+    static List<Ev> read(Context c, long from, long to) {
         List<Ev> out = new ArrayList<>();
         String[] cols = {CalendarContract.Instances.TITLE, CalendarContract.Instances.BEGIN, CalendarContract.Instances.ALL_DAY,
-                CalendarContract.Instances.END, CalendarContract.Instances.STATUS, CalendarContract.Instances.SELF_ATTENDEE_STATUS};
-        try (Cursor cur = CalendarContract.Instances.query(c.getContentResolver(), cols, now - 24L * 3600 * 1000, now + LOOK_AHEAD_MS)) {
+                CalendarContract.Instances.END, CalendarContract.Instances.STATUS, CalendarContract.Instances.SELF_ATTENDEE_STATUS, CalendarContract.Instances.EVENT_ID};
+        try (Cursor cur = CalendarContract.Instances.query(c.getContentResolver(), cols, from, to)) {
             while (cur != null && cur.moveToNext()) {
                 if (skipped(cur.isNull(4) ? -1 : cur.getInt(4), cur.isNull(5) ? -1 : cur.getInt(5))) continue;
-                out.add(new Ev(cur.getString(0), cur.getLong(1), cur.isNull(3) ? 0 : cur.getLong(3), cur.getInt(2) == 1));
+                Ev e = new Ev(cur.getString(0), cur.getLong(1), cur.isNull(3) ? 0 : cur.getLong(3), cur.getInt(2) == 1);
+                e.id = cur.isNull(6) ? -1 : cur.getLong(6);
+                out.add(e);
             }
         } catch (Exception ex) { ErrorLog.ignored("NextEvent.read", ex); }
         return out;

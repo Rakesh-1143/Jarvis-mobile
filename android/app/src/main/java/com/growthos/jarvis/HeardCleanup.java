@@ -1,7 +1,6 @@
 package com.growthos.jarvis;
 
 import java.util.Locale;
-import java.util.regex.Pattern;
 
 /**
  * The first tidy-up of what the recognizer wrote, before {@link VoiceCommand} reads it. Pure Java, unit-tested.
@@ -48,7 +47,7 @@ final class HeardCleanup {
     private static final Pattern WHEN_WORDS = Pattern.compile("\\b(?:today|tomorrow|tonight|at|on|am|pm|morning|evening|monday|tuesday|wednesday|thursday|friday|saturday|sunday|calendar)\\b");
     private static final Pattern WAKE_TWICE = Pattern.compile("^(?:hey\\s+)?(jarvis|kalki)(?:\\s+(?:hey\\s+)?(?:jarvis|kalki))+\\b");
     private static final Pattern OK_GOOGLE = Pattern.compile("^(?:ok|okay|hey)\\s+google\\s+(?=\\S)");
-    private static final String HOUR_1_11 = "((?:[1-9]|1[01])(?::\\d{2})?)";
+    private static final String HOUR_1_11 = "((?:[1-9]|1[01])(?:[: ][0-5]\\d)?)";
     /** Only a number said as a time ("at 7 tonight", "alarm 7 tonight"), never a count ("remind me to take 2 tonight"). */
     private static final String AS_TIME = "\\b(at|for|by|around|till|until|alarm|me|up)\\s+";
     private static final Pattern TONIGHT = Pattern.compile(AS_TIME + HOUR_1_11 + "\\s+(?:tonight|this evening|in the night)\\b");
@@ -83,9 +82,11 @@ final class HeardCleanup {
     private static final Pattern TOMORROW_NIGHT_AT = Pattern.compile("\\btomorrow (?:evening|night) at " + HOUR_1_11 + "\\b(?!\\s*(?:am|pm|a m|p m))");
 
     /** Lowercase, tidied words of what was heard ("" for null). */
-    private static final java.util.regex.Pattern WHATS = java.util.regex.Pattern.compile("^whats\\b(?!\\s+app)");
+    private static final Pattern WHATS = Pattern.compile("^whats\\b(?!\\s+app)");
 
-    static String tidy(String text) {
+    static String tidy(String text) { return ReadOnce.tidied(text, HeardCleanup::tidyUp); }
+
+    private static String tidyUp(String text) {
         if (text == null) return "";
         String t = text.toLowerCase(Locale.ROOT);
         t = AM_PM.matcher(t).replaceAll("$1m");
@@ -98,14 +99,14 @@ final class HeardCleanup {
         t = WHATS.matcher(WHATS_APP.matcher(t).replaceAll("whatsapp")).replaceFirst("what's"); // "whats app ravi hi" is WhatsApp; "whats my next alarm" is "what's"
         t = HearMisheard.fix(t);
         t = HeardGaps.fix(t);
-        java.util.regex.Matcher bare = CONNECT_BARE.matcher(t);
+        Matcher bare = CONNECT_BARE.matcher(t);
         // Only a command of its own: "send a message to ravi saying connect to wifi" keeps the message's words.
         if (bare.matches() && !MESSAGE_JOB.matcher(bare.group(1)).find()) t = bare.group(1) + "open " + (bare.group(2).startsWith("wi") ? "wifi" : "bluetooth") + " settings";
         t = MESSAGE_NAME.matcher(t).replaceFirst("$1text ");
         if (!t.contains(" saying ")) t = MESSAGE_SPLIT.matcher(t).replaceFirst("$1message $2 saying $3");
-        java.util.regex.Matcher call = MAKE_CALL.matcher(t);
+        Matcher call = MAKE_CALL.matcher(t);
         if (call.matches() && !WHEN_WORDS.matcher(call.group(2)).find() && !MESSAGE_JOB.matcher(call.group(1)).find()) t = call.group(1) + "call " + call.group(2);
-        t = PartHour.fix(t); // "tomorrow morning 5", "today evening at 6"
+        t = Midnight.fix(PartHour.fix(t)); // "tomorrow morning 5", "today evening at 6"; "tonight at 12" is midnight
         if (CLOCK_JOB.matcher(t).find() && !MESSAGE_JOB.matcher(t).find()) { // a message's own words stay as said
             t = TWELVE_TONIGHT.matcher(t).replaceAll("12$1 am"); // "12:30 tonight" is just after midnight
             t = NOON.matcher(MIDNIGHT.matcher(t).replaceAll("12 am")).replaceAll("12 pm");
