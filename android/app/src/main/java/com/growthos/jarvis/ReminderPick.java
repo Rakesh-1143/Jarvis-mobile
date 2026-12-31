@@ -17,6 +17,9 @@ final class ReminderPick {
     private static final Pattern TIME = Pattern.compile("(?:^|\\s)(?:at\\s+)?(\\d{1,2})(?:[: ](\\d{2}))?(?!\\d)\\s*(am|pm|o'?clock)?(?=\\s|$)"), PART = Pattern.compile("(?:^|\\s)(?:in\\s+the\\s+|at\\s+)?(morning|afternoon|evening|night)(?:'s)?(?=\\s|$)");
     private static final Pattern MANY = Pattern.compile("^(?:delete|cancel|remove|stop|clear|erase)\\s+(?:both|all)\\s+(?:of\\s+)?(?:(?:the|my)\\s+)?(?!my\\b|the\\b|of\\b)(?:reminders?\\s+(?:about|for|to)\\s+(.+)|(.+?)\\s+reminders?)$");
 
+    /** The message of a REMINDER_DELETE that means every reminder with these words ("cancel all call reminders"), not one of them. */
+    static final String EACH = "each";
+
     /** "cancel all medicine reminders", "delete both reminders about medicine": as "cancel the medicine reminder"; or null. */
     static String said(String t) {
         Matcher m = MANY.matcher(t);
@@ -27,6 +30,7 @@ final class ReminderPick {
     /** The reminders to delete, none when nothing fits. which as in {@link Reminders#toDelete}. */
     static List<JSONObject> of(JSONArray all, String words, String which, long now) {
         List<JSONObject> out = new ArrayList<>();
+        if (EACH.equals(which)) return fit(all, words);
         Matcher time = TIME.matcher(words), part = PART.matcher(words);
         boolean clock = time.find(), day = !clock && part.find();
         String rest = clock ? time.replaceFirst(" ").trim() : day ? part.replaceFirst(" ").trim() : words;
@@ -39,6 +43,31 @@ final class ReminderPick {
         if (which != null && !which.isEmpty()) out.add(hit); else out.addAll(same(all, hit));
         return out;
     }
+
+    /** The reminders with every word of the request. */
+    static List<JSONObject> fit(JSONArray all, String words) {
+        List<JSONObject> out = new ArrayList<>();
+        for (int i = 0; all != null && i < all.length(); i++) {
+            JSONObject o = all.optJSONObject(i);
+            if (o != null && AutomationStore.isReminder(o) && Reminders.matches(o.optString("text"), words)) out.add(o);
+        }
+        return out;
+    }
+
+    /**
+     * "delete my call reminder" with "call Ravi" and "call Priya" set: both fit, so Jarvis asks which one instead of deleting the first.
+     * Empty when it is clear: one fits, they all have the same words, or one has exactly the words that were said.
+     */
+    static List<JSONObject> unclear(JSONArray all, String words, List<JSONObject> hits) {
+        List<JSONObject> fit = fit(all, words), none = new ArrayList<>();
+        if (hits.isEmpty() || fit.size() == hits.size()) return none;
+        String asked = plain(words);
+        for (JSONObject o : hits) if (plain(o.optString("text")).equals(asked)) return none;
+        for (JSONObject o : fit) if (plain(o.optString("text")).equals(asked)) return new ArrayList<>(same(all, o));
+        return fit;
+    }
+
+    private static String plain(String s) { return s.toLowerCase(java.util.Locale.ROOT).replaceAll("\\b(?:the|my|a|an|to|about)\\b", " ").replaceAll("\\s+", " ").trim(); }
 
     /** All reminders with the same words. */
     private static List<JSONObject> same(JSONArray all, JSONObject hit) {
@@ -56,14 +85,14 @@ final class ReminderPick {
         return c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE);
     }
 
-    private static boolean at(JSONObject o, Matcher said) {
+    static boolean at(JSONObject o, Matcher said) {
         int h = Integer.parseInt(said.group(1)), m = said.group(2) == null ? 0 : Integer.parseInt(said.group(2)), is = minute(o);
         String half = said.group(3) == null ? "" : said.group(3);
         if (half.equals("am") || half.equals("pm")) return is == (h % 12 + (half.equals("pm") ? 12 : 0)) * 60 + m;
         return is % 720 == h % 12 * 60 + m;
     }
 
-    private static boolean in(JSONObject o, String part) {
+    static boolean in(JSONObject o, String part) {
         int h = minute(o) / 60;
         return part.equals("morning") ? h >= 4 && h < 12 : part.equals("afternoon") ? h >= 12 && h < 17 : part.equals("evening") ? h >= 16 && h < 21 : h >= 18 || h < 4;
     }
@@ -71,6 +100,14 @@ final class ReminderPick {
     /** "Deleted the reminder to take medicine, Boss.", "Deleted both reminders to take medicine, Boss." */
     static String words(List<JSONObject> gone) {
         int n = gone.size();
+        java.util.Set<String> texts = new java.util.LinkedHashSet<>();
+        for (JSONObject o : gone) texts.add(o.optString("text").trim());
+        if (texts.size() > 1) { // "Deleted 2 reminders, Boss: call Ravi and call Priya."
+            StringBuilder b = new StringBuilder("Deleted ").append(n).append(" reminders, Boss: ");
+            int i = 0;
+            for (String t : texts) { b.append(i == 0 ? "" : i == texts.size() - 1 ? " and " : ", ").append(t); i++; }
+            return b.append(".").toString();
+        }
         return "Deleted " + (n == 1 ? "the reminder " : n == 2 ? "both reminders " : "the " + n + " reminders ") + Reminders.about(gone.get(0).optString("text")) + ", Boss.";
     }
 }

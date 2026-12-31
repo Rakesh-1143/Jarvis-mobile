@@ -25,6 +25,7 @@ final class TwoJobs {
     static List<String> of(String t, VoiceCommand whole) {
         List<String> two = reminders(t);
         if (two == null) two = reminderTimes(t);
+        if (two == null) two = ReminderDates.of(t); // "remind me on 5th and 20th to pay the bill"
         if (two == null) two = withLocation(t);
         return two != null ? two : listAndRead(t);
     }
@@ -88,7 +89,7 @@ final class TwoJobs {
     static List<String> reminders(String t) {
         Matcher m = TASK_FIRST.matcher(t);
         List<String> out = null;
-        if (m.matches()) out = Arrays.asList("remind me to " + m.group(1) + " " + m.group(2), "remind me to " + sameVerb(m.group(1), m.group(3)) + " " + m.group(4));
+        if (m.matches() && !Pattern.matches(".*\\b(?:the|my|our|his|her|their|this|every|a|an)", m.group(1))) out = Arrays.asList("remind me to " + m.group(1) + " " + m.group(2), "remind me to " + sameVerb(m.group(1), m.group(3)) + " " + m.group(4)); // not "call the monday and tuesday teacher tomorrow at 4"
         else if ((m = TIME_FIRST.matcher(t)).matches()) out = Arrays.asList("remind me " + m.group(1) + " to " + m.group(2), "remind me " + m.group(3) + " to " + m.group(4));
         else if ((m = NATIVE.matcher(t)).matches()) out = Arrays.asList(m.group(1) + " " + m.group(2) + " " + m.group(5), m.group(3) + " " + m.group(4) + " " + m.group(5));
         if (out != null) for (String s : out) { VoiceCommand.Type k = VoiceCommand.parse(s).type; if (k != VoiceCommand.Type.REMINDER && k != VoiceCommand.Type.REMINDER_PLAN) return null; }
@@ -141,7 +142,7 @@ final class TwoJobs {
     }
 
     /** The sentences when each is a reminder for the same task, else null. */
-    private static List<String> sameTask(List<String> said) {
+    static List<String> sameTask(List<String> said) {
         List<String> out = new ArrayList<>();
         Set<String> times = new java.util.HashSet<>();
         String task = null;

@@ -25,6 +25,11 @@ public class NagTest {
         nag("baar baar yaad dilana ki bank call karna hai", "+600||bank call karna hai");
     }
 
+    @Test public void untilDoneSaidInTheMiddle() {
+        nag("remind me every monday until i do it to submit the report", "weekly:1 09:00||submit the report");
+        nag("remind me at 5 pm until i do it to call the bank", "17:00||call the bank");
+    }
+
     @Test public void aDatedOneKeepsRinging() {
         VoiceCommand v = VoiceCommand.parse("remind me on the 5th to call ravi until i do it");
         assertEquals("moto14:nag", v.target);

@@ -20,7 +20,7 @@ import java.util.Locale;
 final class LaterDay {
     private LaterDay() { }
 
-    private static final String[] MONTHS = {"january|jan|janvari|janavari|janwari", "february|feb|farvari|pharvari|phibravari|februvari", "march|mar|maarch|marchi", "april|apr|aprail|aprel", "may|mai",
+    static final String[] MONTHS = {"january|jan|janvari|janavari|janwari", "february|feb|farvari|pharvari|phibravari|februvari", "march|mar|maarch|marchi", "april|apr|aprail|aprel", "may|mai",
             "june|jun|joon", "july|jul|julai|joolai", "august|aug|agast|agastu|agasth", "september|sept|sep|sita[mn]bar|septembar", "october|oct|aktubar|aktoobar|oktobar", "november|nov|nava[mn]bar|nave[mn]bar", "december|dec|disa[mn]bar|dise[mn]bar|dicember|dishambar"};
     static final String MONTH_WORDS = String.join("|", MONTHS);
     private static final String MONTH = "(" + MONTH_WORDS + ")";
@@ -31,7 +31,7 @@ final class LaterDay {
             "thursday|guruvaa?r|guruwaa?r|guruvaa?ram", "friday|shukravaa?r|shukrawaa?r|s(?:h)?ukravaa?ram", "saturday|shanivaa?r|shaniwaa?r|s(?:h)?anivaa?ram", "sunday|ravivaa?r|raviwaa?r|itvaa?r|itwaa?r|aa?divaa?ram"};
     static final String WEEK_WORDS = String.join("|", WEEK);
     private static final String WEEKDAY = "(" + WEEK_WORDS + ")";
-    private static final String COUNT = "(\\d{1,3}|an?|one|ek|okka|oka|two|do|rendu|three|teen|moodu|mudu|four|chaa?r|naa?lugu|five|paa?nch|aidu|six|che|aaru|seven|saat|edu|yedu|eight|aath|enimidi|nine|nau|tommidi|ten|das|padi)";
+    static final String COUNT = "(\\d{1,3}|an?|one|ek|okka|oka|two|do|rendu|three|teen|moodu|mudu|four|chaa?r|naa?lugu|five|paa?nch|aidu|six|che|aaru|seven|saat|edu|yedu|eight|aath|enimidi|nine|nau|tommidi|ten|das|padi)";
     private static final String AFTER = "(?:ke\\s+)?baad|tarvata|taruvata|tarvatha|taruvatha|tharvatha|taravata|later|from now|lo";
     private static final String KO = "(?:\\s+(?:ko|ki|ku|na|naadu|nadu|roju|ke din))?";
 
@@ -60,6 +60,8 @@ final class LaterDay {
         final LocalDate date;
         final String problem;
         final boolean weekday;
+        /** "the 31st", without its month. */
+        boolean nth;
         Day(int start, int end, LocalDate date, String problem, boolean weekday) { this.start = start; this.end = end; this.date = date; this.problem = problem; this.weekday = weekday; }
     }
 
@@ -111,7 +113,9 @@ final class LaterDay {
         if (day < 1 || day > 31) return null;
         if (month == 0) {
             for (LocalDate f = today.withDayOfMonth(1); date == null; f = f.plusMonths(1)) if (day <= f.lengthOfMonth() && !f.withDayOfMonth(day).isBefore(today)) date = f.withDayOfMonth(day);
-            return new Day(s, e, date, null, false);
+            Day nth = new Day(s, e, date, null, false);
+            nth.nth = true;
+            return nth;
         }
         date = next(day, month, year, today);
         String name = day + " " + java.time.Month.of(month).getDisplayName(TextStyle.FULL, Locale.ENGLISH);
@@ -131,7 +135,7 @@ final class LaterDay {
         return null;
     }
 
-    private static int count(String w) {
+    static int count(String w) {
         if (w.matches("\\d+")) return Integer.parseInt(w);
         String[] names = {"an?|one|ek|okka|oka", "two|do|rendu", "three|teen|moodu|mudu", "four|chaa?r|naa?lugu", "five|paa?nch|aidu", "six|che|aaru", "seven|saat|edu|yedu", "eight|aath|enimidi", "nine|nau|tommidi", "ten|das|padi"};
         for (int i = 0; i < names.length; i++) if (w.matches(names[i])) return i + 1;
@@ -144,7 +148,7 @@ final class LaterDay {
     static boolean isDated(String spec) { return spec != null && spec.matches("date:\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}"); }
 
     /**
-     * "tomorrow 09:00" on this day instead. A weekday that is today, with its time gone, is next week's. Midnight at the
+     * "tomorrow 09:00" on this day instead. A weekday that is today, with its time gone, is next week's, and "the 31st" next month's. Midnight at the
      * end of 31 December is New Year.
      */
     static String on(Day d, String tomorrow, LocalDateTime now) {
@@ -154,6 +158,7 @@ final class LaterDay {
         if (p[0].endsWith("~") && at.getHour() <= 6) at = at.plusHours(12); // "at 5" is 5 PM, "at 9" is 9 AM, as for tomorrow
         LocalDate date = d.date;
         if (!date.atTime(at).isAfter(now) && d.weekday) date = date.plusDays(7);
+        if (!date.atTime(at).isAfter(now) && d.nth) date = MoreRepeats.onThe(date.getDayOfMonth(), date.plusDays(1)); // "the 31st at 9" said on the 31st at 10: next month's
         if (at.equals(LocalTime.MIDNIGHT) && date.getMonthValue() == 12 && date.getDayOfMonth() == 31) date = date.plusDays(1);
         return "date:" + date + String.format(Locale.ROOT, " %02d:%02d", at.getHour(), at.getMinute());
     }

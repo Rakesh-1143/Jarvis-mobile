@@ -52,6 +52,7 @@ final class AskUnclear {
         if (a == null && (c.type == VoiceCommand.Type.UNKNOWN || c.type == VoiceCommand.Type.ALARM)) a = alarmDay(t, now);
         if (a == null && c.type == VoiceCommand.Type.UNKNOWN) a = reminderDay(t);
         if (a == null && (c.type == VoiceCommand.Type.REMINDER || c.type == VoiceCommand.Type.REMINDER_PLAN) && Reminders.NO_TASK.equals(c.message)) a = reminderWhat(c);
+        if (a == null) a = RepeatSpan.ask(t, c); // "every day until my exam"
         if (a == null) a = Plans.of(heard, t, c, now);
         return a;
     }

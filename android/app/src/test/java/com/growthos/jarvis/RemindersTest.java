@@ -61,13 +61,38 @@ public class RemindersTest {
         assertEquals("every day at 8:00 AM", Reminders.describe("daily 08:00"));
         assertEquals("every Monday at 10:00 AM", Reminders.describe("weekly:1 10:00"));
         assertEquals("on Friday at 5:00 PM", Reminders.describe("dow:5 17:00"));
-        assertEquals("on 25 December at 9:00 AM", Reminders.describe("date:12-25 09:00"));
         long now = at(Calendar.NOVEMBER, 30, 10, 0);
+        assertEquals("on 25 December at 9:00 AM", Reminders.describe("date:12-25 09:00", now));
+        String next = " " + (Calendar.getInstance().get(Calendar.YEAR) + 1);
+        assertEquals("over for this year: Jarvis says which year", "on 25 November" + next + " at 9:00 AM", Reminders.describe("date:11-25 09:00", now));
         assertEquals("tomorrow at 9:00 AM", Reminders.when(at(Calendar.DECEMBER, 1, 9, 0), "none", now));
         assertEquals("Friday at 5:00 PM", Reminders.when(at(Calendar.DECEMBER, 4, 17, 0), "none", now));
         assertEquals("on 25 December at 9:00 AM", Reminders.when(at(Calendar.DECEMBER, 25, 9, 0), "none", now));
         assertEquals("every day at 8:00 AM", Reminders.when(at(Calendar.DECEMBER, 1, 8, 0), "daily", now));
         assertTrue(Reminders.matches("take medicine", "medicine"));
         assertFalse(Reminders.matches("take medicine", "rent"));
+    }
+
+    @Test public void theSameThingInAnotherLanguage() {
+        assertTrue(Reminders.matches("take medicine", "dawai"));
+        assertTrue(Reminders.matches("take medicine", "mandulu"));
+        assertTrue(Reminders.matches("mandulu", "tablets"));
+        assertTrue(Reminders.matches("మందులు", "medicine"));
+        assertTrue(Reminders.matches("दवाई", "mandula"));
+        assertTrue(Reminders.matches("pay the kiraya", "rent"));
+        assertFalse(Reminders.matches("take medicine", "paani"));
+        assertFalse(Reminders.matches("walk the dog", "gym"));
+    }
+
+    @Test public void deletedByItsTime() {
+        String[][] said = {{"delete my 6 pm reminder", "at:18:00"}, {"cancel the 6:30 pm reminder", "at:18:30"}, {"6 pm wala reminder hatao", "at:18:00"}, {"shaam 6 baje wala reminder hatao", "at:18:00"}, {"udayam 8 gantala reminder teesey", "at:08:00"}};
+        for (String[] s : said) { VoiceCommand c = VoiceCommand.parse(s[0]); assertEquals(s[0], "REMINDER_DELETE " + s[1], c.type + " " + c.message); }
+        assertEquals("either half of the day", "12h", VoiceCommand.parse("6 baje wala reminder hatao").when);
+        assertEquals("REMINDER_DELETE dawai", VoiceCommand.parse("dawai ka reminder band karo").type + " " + VoiceCommand.parse("dawai ka reminder band karo").target);
+    }
+
+    @Test public void wakingUpIsInTheMorning() {
+        assertEquals("06:00", VoiceCommand.parse("remind me at 6 to wake up").target.replaceFirst("^\\S+ ", ""));
+        assertEquals("daily 06:00", VoiceCommand.parse("remind me every day at 6 to wake up").target);
     }
 }

@@ -26,7 +26,7 @@ final class ReminderSkip {
 
     private static final String DAY = "(?:next |this |coming )?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)";
     /** How long: a day, a number of days or weeks, or until a day. */
-    private static final String SPAN = "(today|tonight|tomorrow|this time|next time|once|the next one|just once|this week|(?:on )?" + DAY + "|(?:for )?(?:the next )?(?:\\d{1,3}|a|an|one) (?:days?|weeks?|months?)|(?:until|till) (?:tomorrow|\\d{4}-\\d{2}-\\d{2}|" + DAY + "|(?:the )?\\d{1,2}(?:st|nd|rd|th)?))";
+    private static final String SPAN = "(today|tonight|tomorrow|this time|next time|once|the next one|just once|this week|this month|(?:on )?" + DAY + "|(?:for )?(?:the next )?(?:\\d{1,3}|a|an|one) (?:days?|weeks?|months?)|(?:until|till) (?:tomorrow|\\d{4}-\\d{2}-\\d{2}|" + DAY + "|(?:the )?\\d{1,2}(?:st|nd|rd|th)?))";
     private static final Pattern SKIP_P = Pattern.compile("^(?:please )?(?:skip|pause|hold|mute) (.+?)(?: " + SPAN + ")?(?: please)?$");
     private static final Pattern NOT_NOW = Pattern.compile("^(?:please )?(?:don't|dont|do not|stop|no more) remind(?:ing)? me (?:to |about |for )?(.+?) " + SPAN + "$");
     private static final Pattern RESUME = Pattern.compile("^(?:please )?(?:resume|unpause|restart|continue|start) (.+?)(?: again)?$");
@@ -67,6 +67,7 @@ final class ReminderSkip {
         if (s.matches("today|tonight")) return new LocalDate[]{today, today};
         if (s.equals("tomorrow")) return new LocalDate[]{today.plusDays(1), today.plusDays(1)};
         if (s.matches("this time|next time|once|just once|the next one")) return new LocalDate[]{next, next};
+        if (s.equals("this month")) return new LocalDate[]{today, today.withDayOfMonth(today.lengthOfMonth())};
         if (s.equals("this week")) return new LocalDate[]{today, today.with(TemporalAdjusters.nextOrSame(java.time.DayOfWeek.SUNDAY))};
         LocalDate until = null;
         Matcher m = Pattern.compile("(\\d{1,3}|a|an|one) (day|week|month)s?").matcher(s);
@@ -130,16 +131,29 @@ final class ReminderSkip {
             if (!all && !Reminders.matches(o.optString("text"), p[2])) continue;
             if (Reminders.repeating(o)) hits.add(o); else if (o.optLong("at") > now) once = o;
         }
-        String answer;
-        if (hits.isEmpty()) answer = once != null && !all ? "Boss, your reminder " + Reminders.about(once.optString("text")) + " rings only once, " + Reminders.when(once.optLong("at"), "none", now) + ". To drop it, say: delete my reminder " + Reminders.about(once.optString("text")) + "."
-                : all ? "Boss, you have no repeating reminders." : "Boss, I didn't find a repeating reminder about " + p[2] + ". Say: what are my reminders.";
-        else if (hits.size() > 1 && !all) answer = "Boss, " + hits.size() + " reminders fit: " + hits.get(0).optString("text") + ", and " + hits.get(1).optString("text") + ". Say more of the words.";
-        else {
-            try { answer = on ? resume(s, hits, all, now, tz) : skip(s, hits, all, p[1], now, tz); }
-            catch (JSONException e) { ErrorLog.ignored("ReminderSkip.run", e); answer = "Boss, I couldn't change it."; }
-        }
         s.remember(heard, "reminder " + (on ? "resumed" : "skip " + p[1]) + ": " + hits.size() + " found");
-        s.say(answer, done);
+        if (hits.isEmpty()) {
+            s.say(once != null && !all ? "Boss, your reminder " + Reminders.about(once.optString("text")) + " rings only once, " + Reminders.when(once.optLong("at"), "none", now) + ". To drop it, say: delete my reminder " + Reminders.about(once.optString("text")) + "."
+                    : all ? "Boss, you have no repeating reminders." : "Boss, I didn't find a repeating reminder about " + p[2] + ". Say: what are my reminders.", done);
+            return;
+        }
+        if (hits.size() > 1 && !all) { ReminderWhich.ask(s, heard, hits, true, done, some -> s.say(change(s, some, on, false, p[1]), done)); return; }
+        s.say(change(s, hits, on, all, p[1]), done);
+    }
+
+    /** Skips or resumes them and says so. */
+    private static String change(WakeWordService s, List<JSONObject> hits, boolean on, boolean all, String span) {
+        long now = System.currentTimeMillis();
+        TimeZone tz = TimeZone.getDefault();
+        try {
+            StringBuilder b = new StringBuilder();
+            if (all || hits.size() == 1) return on ? resume(s, hits, all, now, tz) : skip(s, hits, all, span, now, tz);
+            for (JSONObject o : hits) { // "both"
+                List<JSONObject> one = java.util.Collections.singletonList(o);
+                b.append(b.length() == 0 ? "" : " ").append((on ? resume(s, one, false, now, tz) : skip(s, one, false, span, now, tz)).replaceFirst(b.length() == 0 ? "^$" : "^Okay Boss, (.)", "And $1"));
+            }
+            return b.toString();
+        } catch (JSONException e) { ErrorLog.ignored("ReminderSkip.run", e); return "Boss, I couldn't change it."; }
     }
 
     private static String skip(WakeWordService s, List<JSONObject> hits, boolean all, String span, long now, TimeZone tz) throws JSONException {
@@ -148,10 +162,11 @@ final class ReminderSkip {
         LocalDate[] d = days(span, today, date(one.optLong("at"), tz));
         if (d == null) return "Boss, for how long? Say it like: pause my " + (all ? "reminders" : "reminder " + Reminders.about(one.optString("text"))) + " for 3 days.";
         if (!all && !ringsIn(one, d, now, tz)) return "Boss, your reminder " + Reminders.about(one.optString("text")) + " doesn't ring " + (d[0].equals(d[1]) ? "that day" : "in those days") + ". It rings " + next(one, now) + ".";
-        for (JSONObject o : hits) { add(o, d[0], d[1], now, tz); AutomationStore.put(s, o); }
+        boolean over = false;
+        for (JSONObject o : hits) { add(o, d[0], d[1], now, tz); over = o.optLong("at") <= 0; if (over) AutomationStore.remove(s, o.optString("id")); else AutomationStore.put(s, o); }
         String when = d[0].equals(d[1]) ? d[0].equals(today) ? "today" : d[0].equals(today.plusDays(1)) ? "tomorrow" : "on " + say(d[0]) : "until " + say(d[1].plusDays(1));
         if (all) return "Okay Boss, your repeating reminders are quiet " + when + ". One-time ones still ring.";
-        return "Okay Boss, I won't remind you " + Reminders.about(one.optString("text")) + " " + when + ". It rings again " + next(one, now) + ".";
+        return "Okay Boss, I won't remind you " + Reminders.about(one.optString("text")) + " " + when + ". " + (over ? "That was its last day, so it's finished." : "It rings again " + next(one, now) + ".");
     }
 
     /** True when it would ring on one of these days. */
@@ -159,7 +174,8 @@ final class ReminderSkip {
         long from = Math.max(now, d[0].atStartOfDay(tz.toZoneId()).toInstant().toEpochMilli() - 1);
         LocalDate at = date(r.optLong("at"), tz);
         if (!at.isBefore(d[0]) && !at.isAfter(d[1])) return true;
-        return at.isBefore(d[0]) && !date(ClockTimes.nextFor(r, from, tz), tz).isAfter(d[1]);
+        long next = at.isBefore(d[0]) ? ClockTimes.nextFor(r, from, tz) : 0;
+        return next > 0 && !date(next, tz).isAfter(d[1]);
     }
 
     /** No quiet days any more. A ring moved "just this once" still comes: working out the next one would drop it. */
@@ -172,10 +188,11 @@ final class ReminderSkip {
         int n = 0;
         for (JSONObject o : hits) if (o.has(SKIP)) {
             unskip(o, now, tz);
-            AutomationStore.put(s, o);
+            if (o.optLong("at") <= 0) AutomationStore.remove(s, o.optString("id")); else AutomationStore.put(s, o); // its last day went by while it was paused
             n++;
         }
         if (all) return n == 0 ? "Boss, none of your reminders are paused." : "Okay Boss, your reminders are back on.";
+        if (hits.get(0).optLong("at") <= 0) return "Boss, the last day of your reminder " + Reminders.about(hits.get(0).optString("text")) + " is over, so it's finished.";
         return (n == 0 ? "Boss, that one isn't paused. " : "Okay Boss, it's back on. ") + "Your reminder " + Reminders.about(hits.get(0).optString("text")) + " rings " + next(hits.get(0), now) + ".";
     }
 

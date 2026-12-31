@@ -15,7 +15,7 @@ final class Reword15 {
     private static final WordRules SAID = new WordRules(new String[][]{
             {"^(?:(?:naa?|mera|meri|my|ek|oka|naa?ku|mujhe) )*alarm (?:at |ko |ni )?" + AT + " (?:gantalaki |gantalaku |baje )?(?:ki |ku |ka |ke liye )?" + PUT + "$", "set an alarm for $1"},
             {"^(?:cancel|delete|remove|clear) (?:the |my )?reminder (?!(?:at|for|on|of|to|about|that|which|called|named|and|then) )([a-z]{2,}.*)$", "delete the reminder to $1"},
-            {"^(.+?) (?:wala|waala|wali) reminder (?:ko )?" + OFF + "$", "delete the reminder about $1"},
+            {"^(?!(?:aaj|kal|repu|ivala|ee roju|parso) )(.+?) (?:wala|waala|wali|ka|ki|ke) reminder (?:ko )?" + OFF + "$", "delete the reminder about $1"},
             {"^(?:redial|call (?:them |him |her )?back|(?:wapas|phir se|malli|tirigi|tirigi malli) call " + DO + ") " + SPEAKER + "$", "call back"},
             {"^what did ([a-z][a-z ]*?) (?:say|send|write|text|message)(?: me)? (?:last|lastly|at last|finally|just now)$", "what did $1 say"},
             {"^(photo|picture|pic|video|location|document) (?!naa?k|mujh)([a-z]{2,}) ?(?:ki|ku|ko) " + SEND + "$", "send a $1 to $2"},

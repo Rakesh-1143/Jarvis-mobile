@@ -50,18 +50,25 @@ final class Intervals {
     }
 
     /** "Okay Boss, I'll remind you to drink water every hour, from 8 AM to 10 PM. The first one is at 3:00 PM. To end it, …" */
-    static String words(String task, int minutes, long first, TimeZone tz) {
+    static String words(String task, int minutes, long first, TimeZone tz) { return words(task, minutes, first, tz, ""); }
+
+    /** until: " until Friday, 8 January" for one that ends, or "". */
+    static String words(String task, int minutes, long first, TimeZone tz, String until) {
         Calendar c = Calendar.getInstance(tz);
         c.setTimeInMillis(first);
         String at = DailyBriefing.spokenTime(c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE));
         Calendar today = Calendar.getInstance(tz);
         boolean tomorrow = c.get(Calendar.DAY_OF_YEAR) != today.get(Calendar.DAY_OF_YEAR);
-        return "Okay Boss, I'll remind you " + Reminders.about(task) + " " + name(minutes) + ", from 8 AM to 10 PM. The first one is "
+        return "Okay Boss, I'll remind you " + Reminders.about(task) + " " + name(minutes) + (until.contains(":") ? until : ", from 8 AM to 10 PM" + (until.isEmpty() ? "" : "," + until)) + ". The first one is "
                 + (tomorrow ? "tomorrow " : "") + "at " + at + ". To end it, say: stop reminding me to " + task + ".";
     }
 
     /** Saves the repeating reminder and says so. False when the interval isn't one Jarvis repeats (the caller explains). */
-    static boolean save(WakeWordService s, String heard, String every, String task, Runnable done) {
+    static boolean save(WakeWordService s, String heard, String spec, String task, Runnable done) {
+        java.time.LocalDate last = RepeatSpan.days(spec)[1]; // "every 2 hours until friday", "… until 8 pm"
+        int cut = spec.indexOf(" end:");
+        long end = cut < 0 ? 0 : Long.parseLong(spec.substring(cut + 5).trim());
+        String every = spec.replaceFirst(" (?:last|end):.*$", "");
         int m = fromWords(every);
         if (m == 0 || task == null || task.trim().isEmpty()) return false;
         long now = System.currentTimeMillis();
@@ -70,9 +77,12 @@ final class Intervals {
         try {
             JSONObject r = new JSONObject().put("id", "voice-" + now).put("text", task.trim()).put("at", first)
                     .put("repeat", "every:" + m).put("createdAt", now);
-            boolean exact = AutomationStore.put(s, r);
+            if (last != null) r.put(RepeatSpan.LAST, last.toString());
+            if (end > 0) r.put(RepeatSpan.END, end);
+            if (RepeatSpan.over(r, first, tz)) { s.remember(heard, "reminder " + name(m) + ": over before the first ring"); s.say("Boss, that is over before the first one would ring, so I set nothing. Say a later end.", done); return true; }
+            String said = SaveReminder.save(s, r, words(task.trim(), m, first, tz, RepeatSpan.note(r, now, tz)).replaceFirst("^Okay Boss, ", ""));
             s.remember(heard, "reminder " + name(m) + ": " + task);
-            s.say(words(task.trim(), m, first, tz) + (exact ? "" : " It may be a few minutes late until you allow alarms and reminders under Always on in Jarvis setup."), done);
+            s.say(said, done);
         } catch (Exception e) {
             s.remember(heard, "reminder not saved: " + e);
             s.say("Boss, I couldn't set that reminder.", done);

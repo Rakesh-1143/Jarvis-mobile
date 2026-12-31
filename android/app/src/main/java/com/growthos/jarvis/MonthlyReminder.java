@@ -105,6 +105,7 @@ final class MonthlyReminder {
         if (m.find()) {
             clock = clock(m);
             if (clock == null) return null;
+            if (clock.matches("1[6-9]:.*") && !Pattern.matches(".*(?:[ap]\\.?m\\b|evening|1[6-9]).*", m.group()) && when == null && Reminders.WAKES.matcher(s).find()) clock = "0" + (Integer.parseInt(clock.substring(0, 2)) - 12) + clock.substring(2); // "every weekday at 6 to wake up"
             s = cut(s, m);
         } else if (when != null) clock = when.equals("morning") ? "08:00" : when.equals("afternoon") ? "14:00" : when.equals("evening") ? "18:00" : "21:00";
         if (when != null && (part = PART.matcher(s)).find()) s = cut(s, part);

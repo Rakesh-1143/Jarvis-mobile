@@ -37,6 +37,12 @@ public class LaterDayTest {
         later("3 din baad 9 baje ravi ko happy birthday bhejna", "date:2026-12-27 09:00", "ravi", "happy birthday");
     }
 
+    @Test public void aDayOfTheMonthThatIsToday() {
+        LocalDate last = LocalDate.of(2026, 12, 31);
+        assertEquals("date:2026-12-31 09:00", LaterDay.on(LaterDay.find("on the 31st", last, 0), "tomorrow 09:00", last.atTime(8, 0)));
+        assertEquals("the 31st at 9, said at 10: next month's", "date:2027-01-31 09:00", LaterDay.on(LaterDay.find("on the 31st", last, 0), "tomorrow 09:00", last.atTime(10, 0)));
+    }
+
     @Test public void midnightAndNextYear() {
         later("1 january ko raat 12 baje ravi ko happy new year bhejna", "date:2027-01-01 00:00", "ravi", "happy new year");
         later("send hi to ravi on 31 december at 12 am", "date:2027-01-01 00:00", "ravi", "hi");

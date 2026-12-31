@@ -46,6 +46,11 @@ public class ReminderSkipTest {
         for (String s : new String[]{"skip this song", "pause the music", "resume", "mute reminders", "skip the ad"}) assertNull(s, ReminderSkip.parse(s));
     }
 
+    @Test public void thisMonth() {
+        assertEquals("moto14:remskip|skip|this month|rent", payload("skip my rent reminder this month"));
+        assertArrayEquals(new LocalDate[]{TODAY, LocalDate.of(2026, 12, 31)}, ReminderSkip.days("this month", TODAY, TODAY));
+    }
+
     @Test public void whichDays() {
         assertArrayEquals(new LocalDate[]{TODAY, TODAY.plusDays(6)}, ReminderSkip.days("for a week", TODAY, TODAY));
         assertArrayEquals(new LocalDate[]{TODAY, TODAY.plusDays(3)}, ReminderSkip.days("until monday", TODAY, TODAY));

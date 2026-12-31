@@ -95,12 +95,12 @@ final class ClockTimes {
         try { r.put(ZONE, tz.getID()); } catch (Exception ex) { ErrorLog.ignored("ClockTimes.stamp", ex); }
     }
 
-    /** The item's next time strictly after `after`, stepping over the days {@link ReminderSkip} keeps quiet; -1 when it doesn't repeat. */
+    /** The item's next time strictly after `after`, stepping over the days {@link ReminderSkip} keeps quiet; -1 when it doesn't repeat, or its last day is over ({@link RepeatSpan}). */
     static long nextFor(JSONObject r, long after, TimeZone tz) {
         long at = regular(r, Math.max(after, r.optLong(INSTEAD)), tz);
         for (java.time.LocalDate last; at > 0 && (last = ReminderSkip.quietUntil(r, ReminderSkip.date(at, tz))) != null; )
             at = regular(r, last.plusDays(1).atStartOfDay(tz.toZoneId()).toInstant().toEpochMilli() - 1, tz);
-        return at;
+        return at > 0 && RepeatSpan.over(r, at, tz) ? -1 : at;
     }
 
     /** Its next time from the repeat alone; -1 when it doesn't repeat. */

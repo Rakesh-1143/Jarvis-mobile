@@ -158,8 +158,9 @@ final class Reword12 {
         if (Pattern.matches("(?:ani|ka) (?:reply|message|msg)\\b.*", asked)) asked = "ok " + asked; // "ok" went as a filler: "ok ani reply ivvu"
         BUSY.set(true);
         try {
-            String repeat = ChangedMind.reminder(asked); // "naku roju 7 ki yoga gurthu chey", "the daily standup tomorrow at 10"
-            VoiceCommand often = repeat == null ? ChangedMind.repeats(asked) : fixedReminder(asked, repeat, today);
+            VoiceCommand often = RemindWords.read(asked, today, s -> { VoiceCommand r = fixedReminder(s, s, today); return r != null ? r : VoiceCommand.parse(s); }); // "every day for 5 days", "every monday until march", "kal se roz 8 baje", "this weekend"
+            String repeat = often != null ? null : ChangedMind.reminder(asked); // "naku roju 7 ki yoga gurthu chey", "the daily standup tomorrow at 10"
+            if (often == null) often = repeat == null ? ChangedMind.repeats(asked) : fixedReminder(asked, repeat, today);
             if (often != null) return telugu ? TeluguScript.ownWords(text, often) : hindi ? HindiScript.ownWords(text, often) : often;
             VoiceCommand v = Framed.fix(asked, c);
             if (v == null && c.type == VoiceCommand.Type.REMINDER_PLAN && MoreRepeats.is(Pattern.replaceFirst(c.target, " .*", ""))) return c; // "the 2nd saturday of every month": read whole
@@ -257,7 +258,7 @@ final class Reword12 {
         if ((v = withBaje(t, c)) != c) return v;
         if (c.type != VoiceCommand.Type.UNKNOWN) return null;
         if ((v = AlarmDays.parse(t)) != null) return v; // "wake me up at 6 from monday to friday"
-        if ((said = ReminderPick.said(t)) != null && (v = known(said)) != null) return v;
+        if ((said = ReminderPick.said(t)) != null && (v = known(said)) != null) return v.type == VoiceCommand.Type.REMINDER_DELETE && v.message.isEmpty() ? new VoiceCommand(v.type, v.target, ReminderPick.EACH) : v;
         if ((said = AskUnclear.everyWeek(t)) != null && (v = known(said)) != null) return v;
         if ((said = alarm(t)) != null && (v = known(said)) != null) return v;
         if ((said = reminder(t)) != null && (v = known(said)) != null) return v;
@@ -397,12 +398,19 @@ final class Reword12 {
         int day = Integer.parseInt(nth);
         if (day < 1 || day > 31) return null;
         LocalDate first = today.withDayOfMonth(1);
+        boolean over = day == today.getDayOfMonth() && today.equals(LocalDate.now()) && over(at); // "on the 31st" said on the 31st, after that time: next month's
         for (int i = 0; i < 12; i++, first = first.plusMonths(1)) {
-            if (day > first.lengthOfMonth() || first.withDayOfMonth(day).isBefore(today)) continue;
+            if (day > first.lengthOfMonth() || first.withDayOfMonth(day).isBefore(today) || over && first.withDayOfMonth(day).equals(today)) continue;
             return "remind me on " + day + " " + first.getMonth().getDisplayName(TextStyle.FULL, Locale.ENGLISH).toLowerCase(Locale.ROOT)
                     + (at == null ? "" : " " + at) + " " + conn + " " + what;
         }
         return null;
+    }
+
+    /** True when this time of today ("at 5 pm"; 9 in the morning when none was said) has passed. */
+    private static boolean over(String at) {
+        String[] r = Reminders.parse("remind me tomorrow " + (at == null ? "" : at + " ") + "to go");
+        return r != null && !java.time.LocalTime.parse(r[0].substring(r[0].indexOf(' ') + 1)).isAfter(java.time.LocalTime.now());
     }
 
     // ---------- alarms ----------

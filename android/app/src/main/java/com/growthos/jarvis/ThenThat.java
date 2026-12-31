@@ -323,6 +323,7 @@ final class ThenThat {
     /** The reminder taken off and set again for this day and time. */
     private static List<VoiceCommand> again(VoiceCommand gone, VoiceCommand last, String day, String clock) {
         VoiceCommand v = day.isEmpty() ? new VoiceCommand(VoiceCommand.Type.REMINDER, clock, last.message) : new VoiceCommand(VoiceCommand.Type.REMINDER_PLAN, day + " " + clock, last.message);
+        if (last.type == v.type && last.target.startsWith(day + " ")) v.when = last.when; // "make it 10" of one "until friday": still until Friday
         return v.target.equals(last.target) ? null : new ArrayList<>(Arrays.asList(gone, v));
     }
 
