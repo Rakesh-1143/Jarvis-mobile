@@ -8,14 +8,32 @@ package com.growthos.jarvis;
 final class Reword16 {
     private Reword16() { }
 
+    /** What a timer is for: food or anything else, never the music, the screen or a camera, whose timers are other jobs. */
+    private static final String TIMED = "((?!(?:an?|the|my|new|another|sleep|music|song|screen|camera|photo|selfie|first|second|third|next|last|count ?down|stop)\\b)[a-z]+(?: (?!off\\b)[a-z]+)?)";
+    private static final String LONG = "(seconds?|secs?|minutes?|mins?|minat|hours?|hrs?|ghante|ghanta|nimishalu|nimishala|gantalu|gantala|ganta)";
+
     /** Nothing understood these. */
     private static final WordRules SAID = new WordRules(new String[][]{
             {"^i (?:have to|have got to|gotta|must|should|need to|forgot to|was supposed to|am supposed to|was going to) (call|phone|ring|message|text|whatsapp) ((?!me\\b|it\\b|this\\b|that\\b)(?!.*\\b(?:at|on|in|by|before|after|today|tomorrow|tonight|next|later|every|\\d+)\\b)[a-z].*)$", "$1 $2"}, // with a time Jarvis offers a reminder
             {"^(?:cancel|delete|remove|stop) (?:the |that |this |my )?(?:message|msg)$", "cancel the scheduled message"},
             {"^(?:cancel|delete|remove) (?:the |that |my )?(?:message|msg) (?!(?:to|for|from|of|in|about|at|on|saying|this|that)\\b)([a-z]+(?: [a-z]+)?)$", "cancel the message to $1"},
+            // "rice cooker timer 15 minutes", "15 minutes ka rice timer lagao": the name comes first, or last
+            {"^(?:(?:set|start|put|keep) )?(?:an? |the |my )?" + TIMED + " timer (?:for |of |to )?(\\d{1,3}|[a-z]+) ?" + LONG + "(?: (?:ka |ki )?(?:lagao|laga do|set karo|pettu|pettandi|set chey|set cheyyi))?$", "set a $1 timer for $2 $3"},
+            {"^(\\d{1,3}|[a-z]+) ?" + LONG + " (?:ka|ki|ke) " + TIMED + " timer(?: (?:lagao|laga do|set karo|pettu|pettandi|set chey|set cheyyi|chalu karo|start karo))?$", "set a $3 timer for $1 $2"},
+            {"^(?:mera|meraa|apna|naa?) ((?:phone|mobile) (?:ko |ni )?(?:silent|vibrate|dnd)\\b.*)$", "$1"}, // "mera phone silent kar dena"
     });
 
-    static String said(String t) { return SAID.say(t); }
+    /** Read as something else: "start countdown timer 5 minutes" looked for an app of that name. */
+    private static final WordRules SURE = new WordRules(new String[][]{
+            {"^(?:set|start|put|run) (?:an? |the |my )?(?:count ?down|new|quick|short) timer (?:for |of |to )?(\\d{1,3}|[a-z]+) ?" + LONG + "$", "set a timer for $1 $2"},
+    });
+
+    static String sure(String t) { return SURE.say(t); }
+
+    static String said(String t) {
+        String quiet = ForAWhile.quiet(t); // "phone 1 ghante ke liye silent karo"
+        return quiet != null ? quiet : SAID.say(t);
+    }
 
     /** Words that start what is said to somebody, never the end of a name. */
     private static final String STARTS = "(?:skip|bring|buy|call|get|take|make|come|go|pick|drop|check|clean|cook|delete|pause|stop|open|close|start|cancel|finish|submit|pay|wake|eat|drink|order|book|keep|leave|meet|wait|read|write|wash|give|put|turn|switch|charge|feed|lock|iron|move|post|print|remove|return|share|show|sign|sleep"

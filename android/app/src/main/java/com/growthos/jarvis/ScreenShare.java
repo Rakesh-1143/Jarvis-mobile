@@ -28,6 +28,9 @@ final class ScreenShare {
         return photoAt > 0 && now - photoAt < JUST_NOW && heard != null && !heard.toLowerCase(java.util.Locale.ROOT).matches(".*\\bscreen ?(?:shot)?\\b.*");
     }
 
+    /** The photo was asked for in this very sentence ("take a selfie and send it to Priya"). */
+    static boolean takenNow(String heard) { return heard.toLowerCase(java.util.Locale.ROOT).matches(".*\\b(?:photo|picture|pic|selfie|snap|snapshot)\\b.*"); }
+
     /** Saves the picture and returns its address, or null. */
     static Uri save(Context c, byte[] jpeg) {
         if (jpeg == null || Build.VERSION.SDK_INT < 29) return null;

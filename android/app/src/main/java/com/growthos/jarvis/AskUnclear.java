@@ -45,11 +45,12 @@ final class AskUnclear {
         if (t.isEmpty()) return null;
         Ask a = c.type == VoiceCommand.Type.REMINDER || c.type == VoiceCommand.Type.REMINDER_PLAN ? null : SendWhen.thing(t, now); // "send the pdf to ravi tomorrow at 9"
         if (a == null && (c.type == VoiceCommand.Type.UNKNOWN || c.type == VoiceCommand.Type.OPEN_APP)) a = timer(t);
-        if (a == null && c.type == VoiceCommand.Type.UNKNOWN) a = screenTimeout(t);
+        if (a == null && (c.type == VoiceCommand.Type.UNKNOWN || "moto14:page".equals(c.target))) a = screenTimeout(t); // it opened the Display page and left the rest to the owner
         if (a == null && (c.type == VoiceCommand.Type.UNKNOWN || c.type == VoiceCommand.Type.SEND_MESSAGE)) a = messageTime(heard, t, c);
         if (a == null) a = LaterDay.ask(heard, t, c, now);
         if (a == null) a = SendWhen.ask(heard, t, c, now); // "priya ki ellundi happy birthday cheppu"
         if (a == null && c.type == VoiceCommand.Type.UNKNOWN) a = LaterDay.alarm(t, now);
+        if (a == null && (c.type == VoiceCommand.Type.UNKNOWN || c.type == VoiceCommand.Type.ALARM)) a = MoreAlarms.span(t, now); // "an alarm for the next 3 days at 6 am"
         if (a == null && (c.type == VoiceCommand.Type.UNKNOWN || c.type == VoiceCommand.Type.ALARM)) a = alarmDay(t, now);
         if (a == null && c.type == VoiceCommand.Type.UNKNOWN) a = reminderDay(t);
         if (a == null && (c.type == VoiceCommand.Type.REMINDER || c.type == VoiceCommand.Type.REMINDER_PLAN) && Reminders.NO_TASK.equals(c.message)) a = reminderWhat(c);
@@ -116,7 +117,7 @@ final class AskUnclear {
 
     // ---------- screen timeout ----------
 
-    private static final Pattern TIMEOUT = Pattern.compile("^(?:set\\s+|change\\s+|make\\s+)?(?:the\\s+|my\\s+)?(?:screen|display)\\s+(?:timeout|time out|off time)(?:\\s+(?:ko\\s+)?(?:" + DO + "|change " + DO + "|badlo|badal do|marchu|maarchu))?$"
+    private static final Pattern TIMEOUT = Pattern.compile("^(?:(?:please\\s+)?(?:set|change|make|adjust|edit)\\s+)?(?:the\\s+|my\\s+|my phone's\\s+)?(?:screen|display)\\s+(?:timeout|time out|off time)(?:\\s+(?:ko\\s+)?(?:" + DO + "|change " + DO + "|badlo|badal do|marchu|maarchu))?$"
             + "|^(?:set\\s+|change\\s+|make\\s+)?(?:the\\s+|my\\s+)?(?:screen|display)\\s+(?:timeout|time out|off time)\\s+(?:to\\s+)?\\d{1,3}\\s*[a-z]+(?:\\s+(?:ka\\s+)?" + DO + ")?$");
 
     private static Ask screenTimeout(String t) {

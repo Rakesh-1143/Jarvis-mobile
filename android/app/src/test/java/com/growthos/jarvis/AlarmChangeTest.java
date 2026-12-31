@@ -107,4 +107,16 @@ public class AlarmChangeTest {
         assertEquals("the one turned off was not the next", "", AlarmChange.repeats("07:00", friday, friday.plusDays(1), now));
         assertEquals("nothing turned off", "", AlarmChange.repeats("", friday, friday.plusDays(1), now));
     }
+
+    @Test public void onADayOfTheWeek() { // tomorrow is a Friday
+        reads("cancel my monday alarm", "off|monday|", "turn off my alarm for sunday", "off|sunday|", "don't wake me on sunday", "off|sunday|", "somvar ka alarm band karo", "off|monday|", "somavaram alarm teesey", "off|monday|",
+                "change my monday alarm to 7", "to|monday|7", "cancel monday 6 am alarm", "off|monday|6 am", "make my friday alarm 7", "to|friday|7");
+        assertEquals("06:00||Turning off your 6:00 AM alarm for tomorrow, Boss.", plan("cancel my friday alarm", SIX));
+        assertEquals("06:00||Turning off your 6:00 AM alarm for tomorrow, Boss.", plan("cancel friday 6 am alarm", SIX));
+        assertEquals("06:00|07:00|Your 6:00 AM alarm is now at 7:00 AM, Boss.", plan("change my friday alarm to 7", SIX));
+        String other = "||Boss, the phone shows me only your next alarm, at 6:00 AM tomorrow, so I haven't changed anything. Say open the clock, and change the other one there.";
+        for (String t : new String[]{"cancel my monday alarm", "change my monday alarm to 7", "cancel friday 7 am alarm", "don't wake me on sunday"}) assertEquals(t, other, plan(t, SIX));
+        assertEquals("||Boss, you have no alarms set.", plan("change my monday alarm to 7", null));
+        assertEquals("||Boss, you have no alarms set.", plan("cancel my monday alarm", null));
+    }
 }

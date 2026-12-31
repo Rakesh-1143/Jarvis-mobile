@@ -13,6 +13,8 @@ final class StepWait {
     static final long SHORT_MS = 150;
     /** Before using an app (or search results) just opened. */
     static final long APP_MS = 3000;
+    /** After "take a photo" with Jarvis control on: the shutter is pressed once the camera is ready, and the picture has to be saved ("... and send it to Ravi" opened the chat over the camera). */
+    static final long PHOTO_MS = 6500;
 
     /** Jobs that are over once Jarvis has answered: they open no app, page or panel. */
     static boolean overAtOnce(VoiceCommand.Type t) {

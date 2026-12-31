@@ -62,7 +62,7 @@ public class AskUnclearTest {
             assertNull(answer(s, "30")); // minutes or seconds
             assertNull(answer(s, "2 hours"));
         }
-        assertNull(question("change screen timeout")); // opens the Display page, as before
+        assertEquals("How long should the screen stay on, Boss? From 15 seconds to 30 minutes.", question("change screen timeout")); // it opened the Display page and left the rest to the owner
     }
 
     @Test public void messageForTomorrowAsksTheTimeAndIsNotSentNow() {

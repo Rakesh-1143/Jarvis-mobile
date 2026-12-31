@@ -244,6 +244,7 @@ final class Reword12 {
         if (v != null) return v;
         String sure = Reword14.sure(t);
         if (sure == null) sure = Reword15.sure(t);
+        if (sure == null) sure = Reword16.sure(t);
         if (sure != null && (v = known(sure)) != null) return v;
         String early = Reword13.before(t); // "5 ki meeting undi 10 minutes mundu gurthu chey"
         VoiceCommand sooner = early == null ? null : known(early);

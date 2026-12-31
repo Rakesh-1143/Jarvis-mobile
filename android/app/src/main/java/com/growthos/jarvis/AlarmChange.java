@@ -43,8 +43,8 @@ final class AlarmChange {
             + "naa na nenu ni nu ki ku lo ti di dhi nunchi nundi badulu gantala gantalaki gantalaku gantalanu ganta unna pettina chey cheyi cheyyi cheyandi cheyyandi pettu pettandi petti konchem daanni aa tarvati "
             + "mera mere meri apna ka ke ko ki se par pe tak wala waala wali baje liye karo kar kardo do dena dijiye karna rakho rakh lagao laga hua hai kya agla agle badle jagah ek thoda badhao badha set "
             + "have any there did does do kuch koi undi").split(" ")));
-    private static final String PARTS = "tomorrow's|tomorrows|tomorrow|today's|todays|today|tonight's|tonights|tonight|morning's|morning|afternoon|evening's|evening|night's|night|repu|repati|repatiki|repatidi|ivala|ivvala|eeroju|udayam|udayanne|udayaniki|poddunna|poddunne|poddunnadi|sayantram|saayantram|ratri|raatri|kal|aaj|subah|shaam|sham|raat|dopahar";
-    private static final Pattern PART = Pattern.compile("\\b(?:" + PARTS + ")\\b");
+    private static final String PARTS = "tomorrow's|tomorrows|tomorrow|today's|todays|today|tonight's|tonights|tonight|morning's|morning|afternoon|evening's|evening|night's|night|repu|repati|repatiki|repatidi|ivala|ivvala|eeroju|udayam|udayanne|udayaniki|poddunna|poddunne|poddunnadi|sayantram|saayantram|ratri|raatri|kal|aaj|subah|shaam|sham|raat|dopahar", DAYS = MoreRepeats.ANY_DAY + "'?s?";
+    private static final Pattern PART = Pattern.compile("\\b(?:(?:(?:on|for|next|this|coming) )?" + DAYS + "|" + PARTS + ")\\b"), WEEKDAY = Pattern.compile("(?:.* )?(" + MoreRepeats.ANY_DAY + ")(?:'?s)?");
 
     /** ALARM_CONTROL for a time to turn off, {@link #JOB} with "what|old time or day|new time or minutes", NEXT_ALARM for "is my alarm on"; or null. */
     static VoiceCommand parse(String heard) {
@@ -96,11 +96,12 @@ final class AlarmChange {
         if (off) {
             if (!own(OFF.matcher(left).replaceAll(" "))) return null;
             String at = old.size() == 1 ? old.get(0) : fresh.size() == 1 ? fresh.get(0) : null;
+            if (at != null && onDay(which)) return old.size() + fresh.size() == 1 ? job("off", which, at) : null; // "cancel monday's 6 am alarm": not tomorrow's
             if (at != null) return old.size() + fresh.size() == 1 && !wake ? new VoiceCommand(VoiceCommand.Type.ALARM_CONTROL, "cancel:" + near(at, null, false)) : null;
             boolean next = Pattern.matches(".*\\b(?:next|upcoming|coming|agla|agle|tarvati)\\b.*", t) || wake;
             return which.isEmpty() && !next ? null : job("off", which, "");
         }
-        if (fresh.size() == 1 && old.isEmpty() && (Pattern.matches("make\\s+(?:my|the)\\s+(?:next\\s+)?alarm\\b.*", t) || Pattern.matches("(?:mera\\s+|apna\\s+)?alarm\\s+ko\\b.*", t) || Pattern.matches("mera\\s+alarm\\b.*\\bkar\\s?(?:do|dena|dijiye)$|mera\\s+alarm\\b.*\\bkaro$", t) && !Pattern.matches(".*\\bset\\b.*", t))) return own(MAKE.matcher(left).replaceAll(" ")) ? job("to", which, fresh.get(0)) : null;
+        if (fresh.size() == 1 && old.isEmpty() && (Pattern.matches("make\\s+(?:my|the)\\s+(?:next\\s+|[a-z]+day(?:'s)?\\s+)?alarm\\b.*", t) || Pattern.matches("(?:mera\\s+|apna\\s+)?alarm\\s+ko\\b.*", t) || Pattern.matches("mera\\s+alarm\\b.*\\bkar\\s?(?:do|dena|dijiye)$|mera\\s+alarm\\b.*\\bkaro$", t) && !Pattern.matches(".*\\bset\\b.*", t))) return own(MAKE.matcher(left).replaceAll(" ")) ? job("to", which, fresh.get(0)) : null;
         if (ASKS.matcher(t).find() && !wake && own(ASKS.matcher(left).replaceAll(" ")) && !t.matches(".*\\b(?:set|pettu|lagao|laga do|kar do|karo)$")) {
             String at = old.size() == 1 ? old.get(0) : fresh.size() == 1 ? fresh.get(0) : null;
             return at == null ? t.matches("(?:is|do|did)\\b.*|.*\\b(?:unda|undaa|undha|kya|pettana|pettanaa|pettinda)\\b.*|.*\\bhai$") ? new VoiceCommand(VoiceCommand.Type.NEXT_ALARM, "") : null : old.size() + fresh.size() == 1 ? job("ask", at, "") : null;
@@ -151,6 +152,8 @@ final class AlarmChange {
     }
 
     private static String part(String w) {
+        Matcher on = WEEKDAY.matcher(w);
+        if (on.matches()) return MoreRepeats.day(on.group(1)).name().toLowerCase(Locale.ROOT);
         w = Pattern.replaceFirst(w, "'?s$", "");
         return Pattern.matches("tomorrow|repu|repati|repatiki|repatidi|kal", w) ? "tomorrow" : Pattern.matches("today|ivv?ala|eeroju|aaj", w) ? "today" : Pattern.matches("tonight", w) ? "today night"
                 : Pattern.matches("morning|udaya.*|poddunn.*|subah", w) ? "morning" : Pattern.matches("afternoon|dopahar", w) ? "afternoon" : Pattern.matches("evening|saa?yantram|sha+m", w) ? "evening" : "night";
@@ -170,6 +173,9 @@ final class AlarmChange {
         String what = p[0], which = p[1], to = p[2], nextAt = next == null ? null : hhmm(next.getHour(), next.getMinute());
         boolean said = which.matches("\\d.*");
         String base = said ? near(which, nextAt, nextAt != null && sameFace(which, next)) : nextAt;
+        if (onDay(which) && next == null && !what.equals("ask")) return new Plan("", "", "Boss, you have no alarms set.");
+        if (onDay(which) && next != null && (!fits(which, next, now) || what.equals("off") && !to.isEmpty() && !near(to, nextAt, sameFace(to, next)).equals(nextAt)))
+            return new Plan("", "", "Boss, the phone shows me only your next alarm, at " + clock(nextAt) + " " + day(next, now) + ", so I haven't changed anything. Say open the clock, and change the other one there.");
         if (what.equals("ask")) {
             if (next == null) return new Plan("", "", "No Boss, no alarm is set.");
             if (base.equals(nextAt)) return new Plan("", "", "Yes Boss, your next alarm is at " + clock(nextAt) + " " + day(next, now) + ".");
@@ -197,11 +203,19 @@ final class AlarmChange {
         return was.equals(now) ? new Plan("", "", "Boss, your alarm is already at " + clock(now) + ".") : new Plan(was, now, "Your " + clock(was) + " alarm is now at " + clock(now) + ", Boss.");
     }
 
+    /** Does it name a day of the week ("monday", "monday morning")? */
+    private static boolean onDay(String which) {
+        for (String w : which.split(" ")) if (MoreRepeats.day(w) != null) return true;
+        return false;
+    }
+
     /** Is the next alarm the one meant with "tomorrow", "morning", "today night"? After midnight, "tomorrow" is still the coming morning. */
     private static boolean fits(String which, LocalDateTime next, LocalDateTime now) {
         LocalDate day = next.toLocalDate(), today = now.toLocalDate();
         int h = next.getHour();
         for (String w : which.split(" ")) {
+            java.time.DayOfWeek on = MoreRepeats.day(w);
+            if (on != null && on != next.getDayOfWeek()) return false;
             if (w.equals("tomorrow") && !day.equals(today.plusDays(1)) && !(now.getHour() < 5 && day.equals(today))) return false;
             if (w.equals("today") && !day.equals(today) && !(which.contains("night") && Duration.between(now, next).toHours() < 12)) return false;
             if (w.equals("morning") && (h < 3 || h >= 12) || w.equals("afternoon") && (h < 12 || h > 16) || w.equals("evening") && (h < 15 || h > 21) || w.equals("night") && h > 4 && h < 18) return false;

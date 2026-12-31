@@ -261,6 +261,7 @@ final class CommandRunner {
                 return;
             }
             case SHARE_SCREEN: { String copied = ScreenGestures.copiedFor(heard); if (copied != null) { if (copied.isEmpty()) s.say("Boss, copy something first, like: copy the link.", s::endInteraction); else execute(heard, VoiceCommand.message(c.target, copied), guesses, apps, true); return; } // "copy the link and send it to Ravi"
+                if (s.people.sendPhoto(heard, c.target)) return; // "take a photo and send it to Ravi": the photo, which needs no Jarvis control
                 if (!WhatsAppSender.running()) { s.remember(heard, "share screen: Jarvis control is off"); s.say(WakeWordService.CONTROL_OFF, s::endInteraction); return; }
                 if (s.phoneLocked()) { s.say("Boss, please unlock your phone first.", s::endInteraction); return; }
                 if (ShareLink.send(s, heard, c.target)) return; // a video, a post, a page: the link goes, not a picture of it

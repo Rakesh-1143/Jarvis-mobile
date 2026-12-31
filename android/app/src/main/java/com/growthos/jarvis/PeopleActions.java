@@ -141,12 +141,21 @@ final class PeopleActions {
         }));
     }
 
+    /** "take a photo and send it to Ravi", "send it to Ravi" right after a photo: his chat, with where to tap. False when the screen is meant. */
+    boolean sendPhoto(String heard, String who) {
+        if (who.isEmpty() || !ScreenShare.photoMeant(heard, android.os.SystemClock.elapsedRealtime())) return false;
+        if (s.phoneLocked()) { s.say("Boss, please unlock your phone first.", s::endInteraction); return true; }
+        if (!WhatsAppSender.running() && ScreenShare.takenNow(heard)) { // the owner presses the shutter: the chat would open over the camera
+            s.remember(heard, "photo: waiting for the owner's shutter");
+            s.say("Take the photo, Boss. Then say: send it to " + who + ".", s::endInteraction);
+            return true;
+        }
+        openChat(heard, who, "Tap the clip, then Gallery, Boss. Your photo is the first one.");
+        return true;
+    }
+
     /** "send this screen to Ravi": picture first (what you see now), then "yes?", then into Ravi's WhatsApp chat and Send. */
     void shareScreen(String heard, String who) {
-        if (!who.isEmpty() && ScreenShare.photoMeant(heard, android.os.SystemClock.elapsedRealtime())) {
-            openChat(heard, who, "Tap the clip, then Gallery, Boss. Your photo is the first one.");
-            return;
-        }
         final int myTurn = s.turn;
         String pkg = Contacts.whatsappPackage(s);
         AppMatcher.App p = who.isEmpty() || pkg == null || !Contacts.allowed(s) ? null : AppMatcher.matchName(who, Contacts.withNumbers(s));

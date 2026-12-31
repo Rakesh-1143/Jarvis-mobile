@@ -93,7 +93,9 @@ final class MultiTask {
                 "^whatsapp\\s+(?:kholo|khol\\s*(?:ke|kar|do))\\s+(?=(?!aur\\b)\\S+(?:\\s+\\S+)?\\s+ko\\s)", "whatsapp kholo aur "); // "open whatsapp tell priya hi", "whatsapp kholke priya ko hi bolo"
         if (Reword14.onSpeaker(t) != null) return none; // "call amma and turn on the speaker"
         List<String> alarms = Reword12.twoAlarms(t);
-        if (alarms != null || (alarms = TwoJobs.alarms(t)) != null || (alarms = AlarmDays.two(t)) != null) return alarms;
+        if (alarms != null || (alarms = TwoJobs.alarms(t)) != null || (alarms = AlarmDays.two(t)) != null || (alarms = MoreAlarms.two(t)) != null) return alarms;
+        List<String> awhile = ForAWhile.of(t); // "torch on for 5 minutes", "silent the phone from 10 pm to 6 am"
+        if (awhile != null) return awhile;
         t = Voice13.copyPaste(t); // "copy this and paste it in whatsapp": copy, open WhatsApp, paste
         List<String> closing = VideoWords.closing(t); // "close the video"
         if (closing != null) return closing;

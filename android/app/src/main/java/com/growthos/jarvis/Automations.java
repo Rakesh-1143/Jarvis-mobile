@@ -48,7 +48,9 @@ final class Automations {
      *  ("once:at:HH:MM:either" when no am/pm was said: the sooner of the two) until saved. */
     private static final Pattern ONCE_AT_FIRST = Pattern.compile("^(?:at|by)\\s+" + TIME + "\\s*,?\\s*(?:then\\s+|please\\s+|today\\s+)*(.+)$");
     private static final Pattern ONCE_AT_LAST = Pattern.compile("^(.+?)\\s+at\\s+" + TIME + "(?:\\s+today)?$");
-    private static final Pattern ONCE_AT_SAID = Pattern.compile("^(?:aaj\\s+|ivvala\\s+)?(?:(raat|rat|subah|shaam|sham|dopahar|rathri|ratri|poddunna|podduna|sayantram|madhyanam)\\s+)?(\\d{1,2})(?:[:. ](\\d{2}))?\\s*(?:baje|bajkar|gantalaki|gantaki|gantalaku)\\s*,?\\s+(.+)$");
+    private static final Pattern ONCE_AT_SAID = Pattern.compile("^(?:aaj\\s+|ivvala\\s+)?(?:(raat|rat|subah|shaam|sham|dopahar|rathri|ratri|poddunna|podduna|sayantram|madhyanam)\\s+)?(\\d{1,2})(?:[:. ](\\d{2}))?\\s*(?:baje|bajkar|gantalaki|gantaki|gantalaku|ki|ku)\\s*,?\\s+(.+)$");
+    /** "phone ko 10 baje silent karo", "wifi 11 ki off chey": what it is about comes first. */
+    private static final Pattern ONCE_AT_INSIDE = Pattern.compile("^((?:(?:mera|apna|naa?|my)\\s+)?(?:phone|mobile|wi-?fi|bluetooth|(?:mobile\\s+)?(?:data|hotspot)|torch|dnd|do not disturb|music|gaana|gaane)(?:\\s+(?:ko|ni|nu))?)\\s+((?:(?:aaj|ivvala|raat|rat|subah|shaam|sham|dopahar|rathri|ratri|poddunna|podduna|sayantram|madhyanam)\\s+){0,2}\\d{1,2}(?:[:. ]\\d{2})?\\s*(?:baje|bajkar|gantalaki|gantaki|gantalaku|ki|ku))\\s+(.+)$");
     private static final String WHEN = "^when(?:ever)?\\s+";
     private static final Pattern CHARGER_ON = Pattern.compile(WHEN + "(?:i\\s+(?:plug in|connect|attach|put on)\\s+(?:the\\s+|my\\s+)?charger|i\\s+put\\s+(?:my\\s+|the\\s+)?phone\\s+(?:on|to)\\s+charg(?:e|ing)|i\\s+start\\s+charging|(?:my\\s+|the\\s+)?phone\\s+(?:is|starts)\\s+charging|charging\\s+starts)" + GLUE);
     private static final Pattern CHARGER_OFF = Pattern.compile(WHEN + "(?:i\\s+(?:unplug|remove|disconnect|take off)\\s+(?:the\\s+|my\\s+)?(?:charger|phone from (?:the\\s+)?charger)|(?:my\\s+|the\\s+)?phone\\s+stops\\s+charging|charging\\s+stops)" + GLUE);
@@ -116,6 +118,8 @@ final class Automations {
 
     /** {"HH:MM" or "HH:MM:either", actions} for "at 10 pm turn on silent" or "raat 10 baje dnd on karo", or null. */
     static String[] onceAt(String s) {
+        Matcher inside = ONCE_AT_INSIDE.matcher(s);
+        if (inside.matches()) s = inside.group(2) + " " + inside.group(1) + " " + inside.group(3);
         Matcher m = ONCE_AT_FIRST.matcher(s);
         String h, mm, ap, act;
         if (m.matches()) { h = m.group(1); mm = m.group(2); ap = m.group(3); act = m.group(4); }
@@ -231,8 +235,22 @@ final class Automations {
     /** "turn on do not disturb, then set brightness to 20 percent" */
     static String describeSteps(List<String> steps) {
         List<String> words = new ArrayList<>();
-        for (String s : steps) words.add(s.startsWith("routine:") ? "run your " + s.substring(8) + " routine" : s);
+        for (String s : steps) words.add(s.startsWith("routine:") ? "run your " + s.substring(8) + " routine" : inWords(s));
         return String.join(", then ", words);
+    }
+
+    private static final Pattern IN_ENGLISH = Pattern.compile("^(?:please )?(?:turn|switch|put|set|play|pause|stop|start|open|close|lock|mute|unmute|increase|decrease|lower|raise|reduce|make|keep|go|show|read|give|tell|run|brief|silence|dim|enable|disable|resume|skip|say|check|remind|send|call|launch|change|activate)\\b(?!.*\\b(?:karo|kar|chey|cheyi|cheyyi|pettu)\\b)");
+
+    /** "phone silent lo pettu" is said back as "put the phone on silent": what it does, not the Hindi or Telugu words after "I'll". */
+    private static String inWords(String step) {
+        if (IN_ENGLISH.matcher(step).find()) return step;
+        VoiceCommand v = VoiceCommand.parse(step);
+        switch (v.type) {
+            case RINGER: return v.target.equals("normal") ? "turn the sound back on" : PlanCheck.describe(v);
+            case DND: case TORCH: case TOGGLE: case VOLUME: case VOLUME_SET: case BRIGHTNESS: case LOCK: case OPEN_APP: return PlanCheck.describe(v);
+            case MEDIA: return Pattern.matches("pause|stop", v.target) ? "stop the music" : step;
+            default: return step;
+        }
     }
 
     /** True when the words of the request name this automation ("charger", "10 pm", "headphones", "briefing"). */

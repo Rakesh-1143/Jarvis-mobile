@@ -180,7 +180,8 @@ final class Conversation {
         if (meant && Eyes.asked(c, text)) { Eyes.answer(s, text); return; }
         if (meant && !LiveTalk.running() && LiveMode.asksScreen(LiveMode.isOn(), c.type == VoiceCommand.Type.UNKNOWN, text)) c = new VoiceCommand(VoiceCommand.Type.SCREEN_LOOK, text);
         // "send good morning to amma every 2 days at 7", "roju 9 ki amma ki call chey": not possible, so never done once or now instead.
-        final String cant = meant ? SetTimes.cant(text, c) : null;
+        String cant = meant ? SetTimes.cant(text, c) : null;
+        if (cant == null && meant && !s.sessionListen) cant = HomeThings.cant(text, c, s::launcherApps); // "turn on the fan", "what's my otp"
         if (cant != null) { s.pending.clear(); s.remember(text, "not possible that way: nothing done"); s.say(cant, s::endInteraction); return; }
         // "timer for 5" (minutes?), "message ravi tomorrow" (when?), "alarm for monday 7 am" (every Monday?): one short question.
         final AskUnclear.Ask unclear = meant ? AskUnclear.of(text, c, java.time.LocalDateTime.now()) : null;
@@ -530,7 +531,7 @@ final class Conversation {
         // "open YouTube then scroll down": a step that works on the screen must wait for the opened app,
         // or it scrolls (or taps) the home screen while YouTube is still starting.
         // An app (or its search results) needs a moment to open before Jarvis can use its screen; a torch or a volume doesn't (StepWait).
-        long delay = StepWait.before(s.lastStep, next.type);
+        long delay = s.lastStep == VoiceCommand.Type.PHOTO && WhatsAppSender.running() ? StepWait.PHOTO_MS : StepWait.before(s.lastStep, next.type);
         s.main.postDelayed(() -> { if (s.mode == WakeWordService.Mode.RESPONDING && myTurn == s.turn) s.commands.execute(s.pendingHeard, next, s.pendingGuesses, null, true); }, delay);
         return true;
     }
