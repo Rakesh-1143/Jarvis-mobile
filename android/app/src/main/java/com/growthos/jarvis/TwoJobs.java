@@ -97,7 +97,7 @@ final class TwoJobs {
 
     private static final String DAY_PART = "(?:subah|savere|udayam|poddunna|poddunne|dopahar|madhyahnam|shaam|sham|saayantram|sayantram|raat|raatri|ratri|morning|afternoon|evening|night)(?:\\s+(?:ko|ki|ku))?";
     private static final String CLOCK_TIME = "(?:at\\s+)?(?:" + DAY_PART + "\\s+(?:at\\s+)?)?\\d{1,2}(?:[: ]\\d{2})?(?!\\d)(?:\\s*(?:am|pm|o'?clock|baje|gantalaku|gantalaki|ki|ku)\\b)?(?:\\s+(?:in\\s+the\\s+(?:morning|afternoon|evening)|at\\s+(?:night|noon)))?";
-    private static final Pattern EACH_TIME = Pattern.compile(CLOCK_TIME), SEVERAL_TIMES = Pattern.compile("(?<![a-z\\d])(" + CLOCK_TIME + ")(?:(?:\\s*,\\s*(?:and\\s+)?|\\s+(?:and|aur|mariyu|inka)\\s+(?:also\\s+)?|\\s+(?=" + DAY_PART + "\\s+\\d))" + CLOCK_TIME + ")+(?=$|\\s)");
+    private static final Pattern EACH_TIME = Pattern.compile(CLOCK_TIME), SEVERAL_TIMES = Pattern.compile("(?<![a-z\\d])(" + CLOCK_TIME + ")(?:(?:\\s*,\\s*(?:and\\s+)?|\\s+(?:and|aur|mariyu|inka)\\s+(?:also\\s+)?|\\s+(?=" + DAY_PART + "\\s+\\d)|(?<=[ap]m)\\s+(?=\\d{1,2}(?:[: ]\\d{2})?\\s*[ap]m\\b))" + CLOCK_TIME + ")+(?=$|\\s)"); // speech gives no commas: "8 am 2 pm and 8 pm"
     private static final Pattern REMINDS = Pattern.compile("\\b(?:remind(?:er)?|yaad\\s+(?:dila|karwa|karva)[a-z]*|gurth?u\\s+(?:chey|ches|pett)[a-z]*)\\b");
     /** Said to be a time: "at 8", "8 pm", "8 baje", "udayam 8". */
     private static final Pattern MARKED = Pattern.compile("^at\\b|^" + DAY_PART + "|\\b(?:am|pm|o'?clock|baje|gantalaku|gantalaki|ki|ku|morning|afternoon|evening|night|noon)\\b|\\d(?:am|pm)\\b");

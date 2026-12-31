@@ -43,6 +43,8 @@ public class TwoJobsTest {
                 "remind me to take medicine at 8 am and 8 pm every day", "daily 08:00 take medicine, daily 20:00 take medicine",
                 "remind me every day at 8 am and 8 pm to take my tablets", "daily 08:00 take my tablets, daily 20:00 take my tablets",
                 "remind me at 8 am, 2 pm and 8 pm to take medicine", "08:00 take medicine, 14:00 take medicine, 20:00 take medicine",
+                "remind me at 8 am 2 pm and 8 pm to take medicine", "08:00 take medicine, 14:00 take medicine, 20:00 take medicine",
+                "remind me to take medicine 8 am 2:30 pm and 9 pm daily", "daily 08:00 take medicine, daily 14:30 take medicine, daily 21:00 take medicine",
                 "remind me at 8 am, 2 and 8 pm to take medicine", "08:00 take medicine, 14:00 take medicine, 20:00 take medicine",
                 "remind me to drink water at 10, 12 and 4 pm", "10:00 drink water, 12:00 drink water, 16:00 drink water",
                 "remind me to take medicine at 8 in the morning and 9 at night", "08:00 take medicine, 21:00 take medicine",

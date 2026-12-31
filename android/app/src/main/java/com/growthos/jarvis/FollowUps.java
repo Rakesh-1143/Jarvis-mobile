@@ -54,7 +54,7 @@ final class FollowUps {
                 String to = clock(value, last.target);
                 if (to == null || to.equals(last.target)) return null;
                 out.add(new VoiceCommand(VoiceCommand.Type.ALARM_CONTROL, "cancel:" + last.target));
-                out.add(new VoiceCommand(VoiceCommand.Type.ALARM, to));
+                out.add(new VoiceCommand(VoiceCommand.Type.ALARM, to, last.message == null ? "" : last.message)); // on the same days
                 return out;
             }
             case DAILY_BRIEFING: {

@@ -98,4 +98,13 @@ public class AlarmChangeTest {
         assertEquals("||Boss, your next alarm is at 6:00 AM tomorrow. The phone shows me only the next one.", plan("did i set an alarm for 7", SIX));
         assertEquals("||No Boss, no alarm is set.", plan("did i set an alarm for 6", null));
     }
+
+    @Test public void anAlarmThatRepeatsIsOnlySkipped() {
+        java.time.LocalDateTime now = java.time.LocalDateTime.of(2026, 12, 31, 22, 0), friday = java.time.LocalDateTime.of(2027, 1, 1, 6, 0);
+        assertEquals("That alarm repeats, so only the next one is off. It rings again on Saturday. To end it, switch it off in the Clock app.", AlarmChange.repeats("06:00", friday, friday.plusDays(1), now));
+        assertEquals("none left", "", AlarmChange.repeats("06:00", friday, null, now));
+        assertEquals("another alarm", "", AlarmChange.repeats("06:00", friday, friday.plusHours(1), now));
+        assertEquals("the one turned off was not the next", "", AlarmChange.repeats("07:00", friday, friday.plusDays(1), now));
+        assertEquals("nothing turned off", "", AlarmChange.repeats("", friday, friday.plusDays(1), now));
+    }
 }

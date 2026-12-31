@@ -275,6 +275,12 @@ final class AlarmChange {
     /** A slow phone's Clock app takes a moment to turn an alarm off: only after this long it is told that it still has it. */
     private static final int OFF_MS = 8000;
 
+    /** An app can't end an alarm that repeats: the Clock app only skips its next ring. Says when it rings again, or "" when the alarm (off, the next one before) is really off. left: the next alarm now. Plain Java (unit-tested). */
+    static String repeats(String off, LocalDateTime next, LocalDateTime left, LocalDateTime now) {
+        if (off.isEmpty() || next == null || left == null || !left.isAfter(next) || !hhmm(next.getHour(), next.getMinute()).equals(off) || !hhmm(left.getHour(), left.getMinute()).equals(off)) return "";
+        return "That alarm repeats, so only the next one is off. It rings again " + (day(left, now).equals("tomorrow") ? "tomorrow" : "on " + day(left, now)) + ". To end it, switch it off in the Clock app.";
+    }
+
     static void run(WakeWordService s, String heard, String payload, Runnable done) {
         LocalDateTime now = LocalDateTime.now(), next = Extras.nextAlarmAt(s);
         Plan p = plan(payload, next, now);
@@ -291,9 +297,10 @@ final class AlarmChange {
         }, () -> {
             Runnable end = p.set.isEmpty() ? done : () -> AlarmThere.check(s, AlarmThere.rings(p.set, null, now), set, done); // the old one is off: the new one has to be there
             java.util.function.BooleanSupplier gone = () -> { LocalDateTime left = Extras.nextAlarmAt(s); return left == null || !left.equals(next) || !hhmm(left.getHour(), left.getMinute()).equals(p.off); };
-            if (p.off.isEmpty() || gone.getAsBoolean()) { end.run(); return; }
+            Runnable isOff = () -> { String more = repeats(p.off, next, Extras.nextAlarmAt(s), LocalDateTime.now()); if (more.isEmpty()) end.run(); else s.say(more, end); };
+            if (p.off.isEmpty() || gone.getAsBoolean()) { isOff.run(); return; }
             WaitUntil.then(s.main, OFF_MS, gone, () -> {
-                if (gone.getAsBoolean()) { end.run(); return; }
+                if (gone.getAsBoolean()) { isOff.run(); return; }
                 AppOpener.open(s, new android.content.Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
                 s.say("Boss, the Clock app still has the " + clock(p.off) + " alarm. I've opened it, please switch it off there.", done);
             });
