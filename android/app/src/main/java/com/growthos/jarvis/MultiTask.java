@@ -62,7 +62,7 @@ final class MultiTask {
         List<String> parts = split(text);
         if (parts.isEmpty()) two = Reword13.joined(text); // "wifi off chesi bluetooth on chey"
         if (two == null && !TeluguScript.has(text) && !HindiScript.has(text)) parts = TwoJobs.each(clean(text), parts); // "lower the brightness turn on battery saver"
-        return two != null ? two : parts;
+        return RemindMore.listed(text, two != null ? two : parts); // "add milk to my list and remind me at 6 to buy it": the milk
     }
 
     /** What is sent and not said: "send priya the photo", "send ravi 200". */
@@ -102,7 +102,7 @@ final class MultiTask {
         List<String> saying = TwoJobs.sayingThen(t); // "ravi ki message chey vastunna ani tarvata amma ki call chey": a call to all of these words
         if (saying != null) return saying;
         VoiceCommand whole = VoiceCommand.parse(t);
-        if (AlarmChange.JOB.equals(whole.target) || TimeApart.JOB.equals(whole.target)) return none; // "change my 6 am alarm to 7", "the time difference between india and london": one job
+        if (AlarmChange.JOB.equals(whole.target) || TimeApart.JOB.equals(whole.target) || RemindMore.many(whole)) return none; // "change my 6 am alarm to 7", "the time difference between india and london": one job
         if (ONE_SAYING.matcher(t).matches() && t.indexOf(" ani ") < 0) return none; // "ravi ki message chey nenu tarvata call chesta ani": all of it is the message
         if (whole.type == VoiceCommand.Type.SEND_MESSAGE) { List<String> two = messageThen(t); if (two != null) return two; }
         List<String> jobs = TwoJobs.of(t, whole); // "remind me at 5 to call ravi and at 6 to go to the gym"

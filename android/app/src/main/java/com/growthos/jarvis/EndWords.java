@@ -28,6 +28,7 @@ final class EndWords {
     /** {@code c} without them in the app's or person's name, and the message without "ani message". */
     static VoiceCommand tidy(String text, VoiceCommand c) {
         if (c == null) return null;
+        VoiceCommand more = RemindMore.fix(text, c); if (more != c) return more; // "remind me on 5 and 10 january …", "kal subah 7 baje yaad dilao"
         if (c.type == VoiceCommand.Type.MESSAGES_FROM && OpenChat.NOT_A_NAME.matcher(c.target.trim()).matches()) { // "chivari message chaduvu": nobody is called "last"
             VoiceCommand last = OpenChat.parse(HeardCleanup.tidy(TeluguScript.latin(text)).toLowerCase(java.util.Locale.ROOT).replaceAll("[?.!,]+", " ").replaceAll("\\s+", " ").trim());
             if (last != null) return last;

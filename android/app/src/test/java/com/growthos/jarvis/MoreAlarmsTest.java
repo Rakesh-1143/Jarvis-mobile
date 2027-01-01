@@ -26,20 +26,27 @@ public class MoreAlarmsTest {
 
     private static AskUnclear.Ask ask(String t) { return AskUnclear.of(t, VoiceCommand.parse(t), NOW); }
 
-    @Test public void forSomeDaysAReminderIsOffered() {
-        String[][] all = {{"set an alarm for the next 3 days at 6 am", "Saturday, 26 December|remind me every day at 6:00 am until 26 december 2026 to wake up"}, {"wake me up at 6 for 5 days", "Monday, 28 December|remind me every day at 6:00 am until 28 december 2026 to wake up"},
-                {"set an alarm for 6 am tomorrow and day after", "Saturday, 26 December|"}, {"3 rojulu 6 ki alarm pettu", "Saturday, 26 December|"}, {"kal se 3 din tak subah 6 baje alarm lagao", "Sunday, 27 December|"}, {"set an alarm for 6 am until sunday", "Sunday, 27 December|"}};
+    @Test public void forSomeDaysAnAlarmOnThoseDaysIsOffered() {
+        String[][] all = {{"set an alarm for the next 3 days at 6 am", "every Friday, Saturday and Sunday", "friday, saturday and sunday"}, {"wake me up at 6 for 5 days", "every Friday, Saturday, Sunday, Monday and Tuesday", "friday, saturday, sunday, monday and tuesday"},
+                {"set an alarm for 6 am tomorrow and day after", "every Friday and Saturday", "friday and saturday"}, {"3 rojulu 6 ki alarm pettu", "every Friday, Saturday and Sunday", "friday, saturday and sunday"},
+                {"kal se 3 din tak subah 6 baje alarm lagao", "every Friday, Saturday and Sunday", "friday, saturday and sunday"}, {"set an alarm for 6 am until sunday", "every Friday, Saturday and Sunday", "friday, saturday and sunday"}};
         for (String[] s : all) {
             AskUnclear.Ask a = ask(s[0]);
-            String[] want = s[1].split("\\|", -1);
-            assertEquals(s[0], "The clock can't end an alarm by itself, Boss. Shall I remind you every day at 6:00 AM until ", a.question.substring(0, a.question.indexOf(" until ") + 7));
-            // days are counted from the first ring: at 6 in the morning that is tomorrow
+            assertEquals(s[0], "Boss, the Clock app can't stop an alarm after a few days. Shall I set a 6:00 AM alarm that repeats " + s[1] + "?", a.question.substring(0, a.question.indexOf('?') + 1));
             assertNull(s[0], a.complete("no"));
-            if (!want[1].isEmpty()) assertEquals(s[0], want[1].replaceAll("until .*", "until"), a.complete("yes").replaceAll("until .*", "until"));
+            assertEquals(s[0], "set an alarm for 6:00 am every " + s[2], a.complete("yes"));
+            assertEquals(s[0], "remind me every day at 6:00 am ", a.complete("remind me instead").replaceAll("(?:from|until) .*", ""));
         }
         assertNull(ask("set an alarm for 6 am"));
         assertNull(ask("set an alarm for 6 am every day"));
         assertNull(MoreAlarms.span("remind me every day at 6 for 3 days to walk", NOW));
         assertNull(MoreAlarms.span("wake me up in 3 days", NOW));
+    }
+
+    @Test public void forAWeekOrMoreAReminderIsOffered() {
+        AskUnclear.Ask a = ask("set an alarm for 6 am for the next 10 days");
+        assertEquals("The clock can't end an alarm by itself, Boss. Shall I remind you every day at 6:00 AM until ", a.question.substring(0, a.question.indexOf(" until ") + 7));
+        assertNull(a.complete("no"));
+        assertEquals("remind me every day at 6:00 am until", a.complete("yes").replaceAll("until .*", "until"));
     }
 }
