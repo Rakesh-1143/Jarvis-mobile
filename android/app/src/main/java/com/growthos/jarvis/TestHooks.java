@@ -25,6 +25,8 @@ final class TestHooks {
 
     /** Phone tests of the morning brief say what time it is. No app code ever sets it. */
     static volatile java.time.LocalDateTime morning;
+    /** Pretend lights and fans for phone tests (a virtual phone has none around it). No app code ever sets it. */
+    static volatile HomeLink homeLink;
 
     interface AgentAi { String reply(String system, String prompt); }
 

@@ -159,6 +159,7 @@ final class Automations {
         String what;
         switch (before.type) {
             case TORCH: what = "turn off the torch"; break;
+            case HOME_DEVICE: what = "turn off the " + before.message; break;
             case TOGGLE: what = before.target.isEmpty() ? null : "turn off " + before.target; break;
             case DND: what = "turn off do not disturb"; break;
             case MEDIA: what = "stop the music"; break;
@@ -170,7 +171,7 @@ final class Automations {
     /** What may run once later by itself: settings, sound, torch, music, closing or opening an app. */
     private static boolean onceOk(VoiceCommand v) {
         switch (v.type) {
-            case DND: case RINGER: case VOLUME: case VOLUME_SET: case BRIGHTNESS: case ROTATE: case SCREEN_TIMEOUT: case TORCH: case MEDIA:
+            case DND: case RINGER: case VOLUME: case VOLUME_SET: case BRIGHTNESS: case ROTATE: case SCREEN_TIMEOUT: case TORCH: case HOME_DEVICE: case MEDIA:
             case TOGGLE: case LOCK: case HOME: case STREAM_VOLUME: case OPEN_APP:
                 return true;
             case CLOSE_APP:
@@ -247,7 +248,7 @@ final class Automations {
         VoiceCommand v = VoiceCommand.parse(step);
         switch (v.type) {
             case RINGER: return v.target.equals("normal") ? "turn the sound back on" : PlanCheck.describe(v);
-            case DND: case TORCH: case TOGGLE: case VOLUME: case VOLUME_SET: case BRIGHTNESS: case LOCK: case OPEN_APP: return PlanCheck.describe(v);
+            case DND: case TORCH: case TOGGLE: case HOME_DEVICE: case VOLUME: case VOLUME_SET: case BRIGHTNESS: case LOCK: case OPEN_APP: return PlanCheck.describe(v);
             case MEDIA: return Pattern.matches("pause|stop", v.target) ? "stop the music" : step;
             default: return step;
         }

@@ -209,6 +209,11 @@ cat "$OUT/timings.md"
 [ -n "${GITHUB_STEP_SUMMARY:-}" ] && cat "$OUT/timings.md" >> "$GITHUB_STEP_SUMMARY"
 adb shell input keyevent KEYCODE_HOME
 
+echo "== Smart lights by voice, with a pretend bulb: found, named, switched, dimmed, unplugged =="
+run_tests HomeOnPhoneTest
+grep -oE "jarvis-e2e=(PASS|FAIL|SKIP|NOTE) .*" "$OUT/HomeOnPhoneTest.txt" | sed 's/jarvis-e2e=/  /' | tee -a "$OUT/summary.txt" || true
+adb shell input keyevent KEYCODE_HOME
+
 echo "== Help, setup check, corrections and follow-ups, a notification read and replied to, Hindi and Telugu wifi =="
 adb shell cmd notification allow_listener $PKG/$PKG.JarvisNotifications >/dev/null 2>&1 || note "could not give notification access"
 run_tests HelpAndFollowUpsOnPhoneTest

@@ -190,6 +190,8 @@ public final class AssistantSetupActivity extends Activity {
         row("Brightness, rotation, screen timeout", write ? "Allowed · say \"brightness 50 percent\", \"auto rotate off\"" : "Not allowed · Android asks you once", write);
         if (!write) button("Allow modify system settings", v -> { try { startActivity(DeviceControl.writeSettingsPage(this)); } catch (Exception e) { openAppDetails(); } });
         row("Wi-Fi, Bluetooth, hotspot, airplane mode by voice", sender ? "Jarvis taps the switch for you (only inside Settings)" : "Needs Jarvis control (above); until then Jarvis opens the page", sender);
+        int things = HomeStore.load(this).size();
+        rows.change("Smart lights and fans", things == 0 ? "None yet" : things == 1 ? "1 device" : things + " devices", v -> startActivity(new Intent(this, HomeActivity.class)));
         section("How Jarvis talks to you");
         row("Jarvis calls you", sp.getString(WakeWordService.KEY_NAME, "Boss") + " · say \"call me …\" to change", null);
         String voiceNow = JarvisVoice.picked(this);

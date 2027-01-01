@@ -173,6 +173,7 @@ public class ScreensLookOnPhoneTest {
         screen("32-voice-id", OwnerVoiceActivity.class);
         screen("33-record-my-voice", VoiceRecordActivity.class);
         screen("34-voices", VoicesActivity.class);
+        screen("35-lights-and-fans", HomeActivity.class);
     }
 
     private void screen(String name, Class<? extends Activity> which) throws Exception {

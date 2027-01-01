@@ -24,6 +24,25 @@ final class HomeThings {
     /** Apps that switch things in a house. */
     private static final Pattern SMART = Pattern.compile("(?i).*\\b(?:google home|home assistant|smart life|smart ?things|tuya|alexa|mi home|xiaomi home|homemate|atomberg|wipro|syska|havells|hue|kasa|tapo|thinq|realme link|jio ?home|mi remote|remote|fire tv|google tv|android tv|smart home).*");
 
+    /** The apps that switch lights and fans, the ones that know most brands first. */
+    private static final String[] BY_APP = {"google home", "smart life", "tuya", "home assistant", "smartthings", "mi home", "xiaomi home", "tapo", "kasa", "atomberg", "homemate", "wipro", "syska", "havells", "qubo", "wiz", "yeelight", "alexa"};
+    private static final Pattern HOT = Pattern.compile(".*\\b(?:gas|stove|oven|induction|microwave|vacuum|motor|pump)\\b.*");
+    private static final Pattern OFF = Pattern.compile(".*\\b(?:off|band|bandh|stop|bujhao|bujha|aapu|aapey|aapeyi|aapeyyi|aarpu|kattey|katteyi)\\b.*");
+
+    /** "Turn on the fan" with Google Home (or the brand's own app) on the phone: the screen job that does it there. Null = something else, or no such app. */
+    static VoiceCommand byApp(String heard, VoiceCommand c, Supplier<List<AppMatcher.App>> apps) {
+        if (heard == null || c == null || c.type != VoiceCommand.Type.UNKNOWN || heard.length() > 80) return null;
+        String t = Reword12.plain(heard), thing = null;
+        Matcher m = SWITCH.matcher(t);
+        if (m.matches()) for (int g = 1; g <= m.groupCount(); g++) if (m.group(g) != null) thing = m.group(g);
+        if (thing == null || HOT.matcher(thing).matches()) return null;
+        List<AppMatcher.App> on = apps.get();
+        if (on == null) return null;
+        for (String name : BY_APP) for (AppMatcher.App a : on) if ((" " + a.label.toLowerCase(java.util.Locale.ROOT) + " ").contains(" " + name + " "))
+            return new VoiceCommand(VoiceCommand.Type.SCREEN_TASK, "", "open " + a.label + " and turn " + (OFF.matcher(t).matches() ? "off" : "on") + " the " + thing);
+        return null;
+    }
+
     /** What Jarvis says instead of doing it, or null when it is something else. apps = what is on the phone, asked only when it matters. */
     static String cant(String heard, VoiceCommand c, Supplier<List<AppMatcher.App>> apps) {
         if (heard == null || c == null || heard.length() > 80) return null;
@@ -37,6 +56,6 @@ final class HomeThings {
         if (thing == null) return null;
         List<AppMatcher.App> on = apps.get();
         if (on != null) for (AppMatcher.App a : on) if (SMART.matcher(a.label).matches() || c.type == VoiceCommand.Type.OPEN_APP && a.label.equalsIgnoreCase(c.target)) return null;
-        return "Boss, I can't reach the " + thing.replaceAll("^t v$", "TV").replaceAll("^tv$", "TV").replaceAll("^a ?c$", "AC") + " from this phone, so I haven't done anything. If it's a smart one, I can open its app: say open, and the app's name.";
+        return "Boss, I can't reach the " + thing.replaceAll("^t v$", "TV").replaceAll("^tv$", "TV").replaceAll("^a ?c$", "AC") + " from this phone, so I haven't done anything. If it's a smart one, say: find my smart lights.";
     }
 }
