@@ -19,9 +19,10 @@ final class SpokenSearch {
     /** Asks for the page itself: to open it, or to see it there. */
     private static final Pattern PAGE = Pattern.compile("\\b(?:open|launch|go to|kholo|khol do|kholdo|kholna|teruvu|terichi|teravandi|open chesi|open karke|open karo)\\b"
             + "|\\b(?:show|dikhao|dikha do|chupinchu|choopinchu|chupi)\\b.*\\b" + ON_PAGE + "\\b|\\b" + ON_PAGE + "\\b.*\\b(?:show|dikhao|dikha do|chupinchu|choopinchu|chupi)\\b"
-            + "|\\b(?:search|google|web) (?:page|results?|site)\\b");
+            + "|\\b(?:search|google|web) (?:page|results?|site)\\b|\\b(?:order|buy|mangao|mangwao|mangwa do|kharido|kharidna|konali)\\b"); // "order milk on blinkit" without that app
     /** Something to look at, press or fetch: words can't stand in for it. */
-    private static final Pattern TO_SEE = Pattern.compile("\\b(?:images?|photos?|pictures?|pics?|wallpapers?|videos?|gifs?|memes?|logos?|websites?|web ?sites?|sites?|links?|log ?in|sign ?in|sign ?up|downloads?|apk|pdf|lyrics|maps? of)\\b");
+    private static final Pattern TO_SEE = Pattern.compile("\\b(?:images?|photos?|pictures?|pics?|wallpapers?|videos?|gifs?|memes?|logos?|websites?|web ?sites?|sites?|links?|log ?in|sign ?in|sign ?up|downloads?|apk|pdf|lyrics|maps? of)\\b"
+            + "|\\b(?:pnr|(?:live |train |flight |bus )+(?:running )?status|running status|status of (?:the |my )?(?:train|flight))\\b"); // a form to fill in, or live times that no headline has
     /** "What is a website", "who invented the photo camera", "how many videos": about it, not it. */
     private static final Pattern ABOUT_IT = Pattern.compile("^(?:who|whom|whose|what(?! (?:images|photos|pictures|videos))|when|why|how|which|is|are|was|were|does|do|did|can|explain|define|meaning|history)\\b");
 

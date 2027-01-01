@@ -25,11 +25,13 @@ public class SpokenSearchTest {
     }
 
     @Test public void thePageOpensWhenItIsAskedFor() {
-        for (String t : new String[]{"open google and search for cats", "open chrome and search for shoes", "search pictures of taj mahal", "search for cat videos", "search wallpapers", "show me gold rate on google", "search irctc login", "search for jarvis website"})
+        for (String t : new String[]{"open google and search for cats", "open chrome and search for shoes", "search pictures of taj mahal", "search for cat videos", "search wallpapers", "show me gold rate on google", "search irctc login", "search for jarvis website", "search pnr status", "search live train running status", "search flight status of 6e 203", "search train status"})
             assertFalse(t, said(t));
     }
 
     @Test public void theAppOnTheScreenKeepsItsSearch() {
+        assertFalse("blinkit isn't on the phone", SpokenSearch.takes("blinkit lo paalu order cheyyi", "paalu in blinkit", null, false));
+        assertTrue("about buying", SpokenSearch.takes("search best time to buy gold", "best time to buy gold", null, false));
         assertFalse(SpokenSearch.takes("search shoes", "shoes", "in.amazon.mShop.android.shopping", false));
         assertFalse(SpokenSearch.takes("search ravi", "ravi", "com.whatsapp", false));
         assertFalse("the app is named", SpokenSearch.takes("search who is the pm of japan on youtube", "who is the pm of japan", Searches.YOUTUBE, true));
