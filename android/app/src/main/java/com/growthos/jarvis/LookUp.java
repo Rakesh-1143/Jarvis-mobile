@@ -263,9 +263,12 @@ final class LookUp {
         return Questions.isText(words) || NO_PAGE.matcher(words).find() || DAYS_PRICE.matcher(words).find() || MATCH.matcher(words).find() && !NAMED_MATCH.matcher(words).find();
     }
 
+    private static final Pattern ANY_SCORE = Pattern.compile("(?:what(?:'s|s| is) |tell me )?(?:the |today'?s )?(?:live |latest |india |india'?s )*(?:cricket |match )+(?:live )?scores?(?: today| now| right now| please)?");
+
     /** Without an AI: the newest headlines, or Wikipedia's best line, as words to say; "" when there is nothing that fits. Blocking. */
     static String spoken(String question, String city) {
         Calendar now = Calendar.getInstance();
+        if (ANY_SCORE.matcher(lower(question).trim()).matches()) question = "who won the match"; // the headlines name the teams, not "cricket score"
         String words = words(question, now), q = topic(question), news = Questions.fresh(question) == Questions.NEEDED ? newsWords(question, words, city) : null;
         boolean first = news != null && (news.isEmpty() || VERY_FRESH.matcher(q).find() || PRICE.matcher(q).find() || IN_HEADLINES.matcher(q).find());
         boolean page = !"".equals(news) && !noPage(q) && !noPage(words);
@@ -281,19 +284,19 @@ final class LookUp {
         return "";
     }
 
-    /** "Boss, from the news: India win the third T20, says Arab News." Plain Java. */
+    /** "India win the third T20. Schools reopen in January.": only the news itself, not which paper has it. Plain Java. */
     static String fromNews(List<String> lines) {
         StringBuilder b = new StringBuilder();
         for (String l : lines) {
             Matcher m = LINE.matcher(l);
-            if (m.matches()) b.append(b.length() == 0 ? "Boss, from the news: " : " ").append(m.group(1)).append(m.group(2) == null ? "." : ", says " + m.group(2) + ".");
+            if (m.matches()) b.append(b.length() == 0 ? "" : " ").append(m.group(1)).append(m.group(1).endsWith("?") || m.group(1).endsWith("!") ? "" : ".");
         }
         return b.toString();
     }
 
     private static final Pattern LINE = Pattern.compile("^(?:\\d{1,2} \\w{3} \\d{4}, \\d{1,2}:\\d{2} \\w\\w: )?(.+?)[.…]?(?: \\(([^()]+)\\))?$", Pattern.CASE_INSENSITIVE);
 
-    /** "Boss, from Wikipedia: …", the best page's lines about it; "" when it finds none. Blocking. */
+    /** The best page's lines about it; "" when it finds none. Blocking. */
     static String fromWikipedia(String words) throws IOException { return fromPages(get(wikiUrl(wikiWords(words)), AGENT), words); }
 
     private static String fromPages(String json, String words) {
@@ -304,7 +307,7 @@ final class LookUp {
     /** The best page as words to say, or "" when it is about something else than was asked. Plain Java. */
     static String fromPage(String page, String words) {
         String line = page.replaceFirst("^[^:]{1,80}?: ", ""); // without the page's title
-        return line.startsWith("…") || !isAbout(page, words) ? "" : "Boss, from Wikipedia: " + line;
+        return line.startsWith("…") || !isAbout(page, words) ? "" : line;
     }
 
     private static int count(String text, List<Pattern> want) {

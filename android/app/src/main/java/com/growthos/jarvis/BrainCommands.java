@@ -227,14 +227,19 @@ final class BrainCommands {
                 return new VoiceCommand(type, t);
             case WEATHER:
                 return weather(t, m.toLowerCase(Locale.ROOT));
+            case BRIEFING:
+                return briefing(tl);
             case CLEAR_NOTES: // always after a yes
                 return new VoiceCommand(type, tl.matches("|all|everything") ? NoteWords.ALL : tl.matches("last|[1-9]\\d?|about:.+") ? tl : "about:" + tl);
             case BACK: case HOME: case RECENTS: case NOTIFICATIONS: case READ_SCREEN: case TIME: case DATE: case BATTERY:
             case READ_NOTES: case HELP: case STOP_LISTENING: case END_SESSION: case CANCEL: case REPEAT: case SCREENSHOT: case LOCK:
-            case BRIEFING: case NEXT_ALARM: case MISSED_CALLS: case CALL_BACK: case READ_MEMORY:
+            case NEXT_ALARM: case MISSED_CALLS: case CALL_BACK: case READ_MEMORY:
                 return new VoiceCommand(type, "");
             default:
                 return null;
         }
     }
+
+    /** The plan of "today" or "tomorrow", or the good-morning summary. */
+    static VoiceCommand briefing(String day) { return new VoiceCommand(VoiceCommand.Type.BRIEFING, day.matches("today|tomorrow") ? day : ""); }
 }

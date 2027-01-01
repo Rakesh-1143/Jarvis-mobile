@@ -141,12 +141,6 @@ final class Questions {
     }
 
     private static final Pattern NUMBER = Pattern.compile("\\b(?:rates?|prices?|cost|bhav|daam|dhara|scores?|sensex|nifty|results?|who won|who is winning|share|(?:stock|share) market)\\b");
-    private static final Pattern WANTS_PAGE = Pattern.compile("\\b(?:search|google|look up|open|show|find|browser|chrome|website|web|kholo|dikhao|choopinchu|chupinchu|on (?:amazon|flipkart|youtube))\\b");
-
-    /** "Gold rate today", "cricket score": wants the number said, not a page. query = what would be searched. */
-    static boolean asksNumber(String heard, String query) {
-        String t = tidy(heard);
-        return query != null && !WANTS_PAGE.matcher(t).find() && !AND_DO.matcher(t).find() && (NUMBER.matcher(tidy(query) + " " + t).find() || general(heard, false) || general(query, false));
-    }
-
+    /** "Gold rate today", "cricket score": the answer is a number, and one that is made up would be worse than none. */
+    static boolean asksNumber(String query) { return query != null && NUMBER.matcher(tidy(query)).find(); }
 }

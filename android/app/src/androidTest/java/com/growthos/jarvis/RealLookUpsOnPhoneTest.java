@@ -83,7 +83,7 @@ public class RealLookUpsOnPhoneTest {
         Assume.assumeTrue("no internet on this phone", GeminiClient.online(ctx));
         long now = System.currentTimeMillis();
         site("news about cricket", Everyday.newsUrl("india cricket when:8d"), "Mozilla/5.0 (Android) KALKI", "\\d{4}, \\d{1,2}:\\d{2}", p -> String.join(" / ", LookUp.headlines(p, "india cricket match", now, 8)));
-        site("the top news", Everyday.newsUrl(""), "Mozilla/5.0 (Android) KALKI", "Boss, from the news: .+", p -> LookUp.fromNews(LookUp.headlines(p, "news today", now, 2)));
+        site("the top news", Everyday.newsUrl(""), "Mozilla/5.0 (Android) KALKI", "\\S.+", p -> LookUp.fromNews(LookUp.headlines(p, "news today", now, 2)));
         site("the day's sport", LookUp.section("india cricket"), "Mozilla/5.0 (Android) KALKI", "\\d{4}, \\d{1,2}:\\d{2}", p -> String.join(" / ", LookUp.headlines(p, "india cricket match", now, 3))); // read when a search is turned away
         site("Wikipedia, an office", LookUp.wikiUrl("chief minister of telangana"), LookUp.AGENT, "Telangana", p -> String.join(" / ", LookUp.pages(p, "who is the chief minister of telangana")));
         site("Wikipedia, a person", LookUp.wikiUrl("anirudh ravichander"), LookUp.AGENT, "Anirudh", p -> { List<String> l = LookUp.pages(p, "anirudh ravichander"); return l.isEmpty() ? "" : LookUp.fromPage(l.get(0), "anirudh ravichander"); });
@@ -96,6 +96,18 @@ public class RealLookUpsOnPhoneTest {
             long took = SystemClock.elapsedRealtime() - start;
             report("NOTE for the AI: \"" + q + "\" brought " + found.length() + " characters in " + took + " ms: " + (found.length() > 500 ? found.substring(0, 500) + "…" : found).replace("\n", " "));
             if (took > LookUp.WAIT_MS + 1500) failures.add(q + " kept the owner waiting for " + took + " ms");
+        }
+        assertTrue(String.join("\n", failures), failures.isEmpty());
+    }
+
+    /** What the owner hears for "search …" when no AI answers: only the real words are new here, so they are noted, and their frame is checked. */
+    @Test public void whatIsSaidForASearch() {
+        Assume.assumeTrue("no internet on this phone", GeminiClient.online(ctx));
+        for (String q : new String[]{"who won the match yesterday", "cricket score", "gold rate today", "petrol price today", "sensex today", "latest news about isro", "who is the chief minister of telangana", "python programming language", "taj mahal", "hotels in goa"}) {
+            long start = SystemClock.elapsedRealtime();
+            String said = LookUp.spoken(q, "Hyderabad");
+            report("NOTE said for \"" + q + "\" after " + (SystemClock.elapsedRealtime() - start) + " ms: " + (said.isEmpty() ? SpokenSearch.nothing(false) : said));
+            if (said.matches("(?is).*(?:from wikipedia|from the news|, says ).*")) failures.add(q + " names where it is from: " + said);
         }
         assertTrue(String.join("\n", failures), failures.isEmpty());
     }

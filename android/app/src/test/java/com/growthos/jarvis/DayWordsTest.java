@@ -18,7 +18,7 @@ public class DayWordsTest {
 
     @Test public void scheduleSaidAnyWay() {
         assertEquals("CALENDAR|tomorrow|", said("whats my schedule tomorrow"));
-        assertEquals("CALENDAR|today|", said("whats my plan today"));
+        assertEquals("BRIEFING|today|", said("whats my plan today"));
         assertEquals("CALENDAR|today|", said("ivala naa schedule enti"));
         assertEquals("CALENDAR|tomorrow|", said("repu naa meetings enti"));
         assertEquals("FIND_PHONE||", said("mera phone kho gaya"));

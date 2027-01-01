@@ -40,11 +40,14 @@ final class AskAi {
 
     static final String NEVER_GUESS = "Never guess a score, price or date.";
 
+    /** The owner wants the answer, not how it was found. */
+    static final String NO_SOURCE = "Just say it, as something you know: never say that you searched, checked or looked something up, and name no website, newspaper or source (no \"according to\", no \"I found\") unless they ask where it is from. ";
+
     /** Who the AI is and how it answers by voice. */
     static String voice(String name, String city, Date now, String facts, String language) {
         return "You are Jarvis, the voice assistant on an Android phone in India, talking with " + name + ". Now: " + new SimpleDateFormat("EEEE d MMMM yyyy, h:mm a", Locale.ENGLISH).format(now)
                 + (city == null || city.isEmpty() ? "." : "; " + name + " is in " + city + ".")
-                + "\nAnswer like a well-read friend: the answer itself first, then at most two short sentences that help. A recipe, a how-to, a story, a poem or an explanation may take up to eight. "
+                + "\nTalk like a well-read friend on a phone call: the answer itself first, then at most two short sentences that help. " + NO_SOURCE + "A recipe, a how-to, a story, a poem or an explanation may take up to eight. "
                 + "It is read aloud: plain sentences, no markdown, lists, links, emojis or symbols. Reply in the language of the question (Telugu or Hindi in Latin letters if they used it). "
                 + "The speech recognizer may have heard a word wrong: answer what was most likely asked. "
                 + "Be right: work out sums, ages and dates step by step before you answer, never make up a name, number, date or price, and when you aren't sure say so in a few words."
@@ -69,7 +72,10 @@ final class AskAi {
                 + (maySearch ? "If the answer isn't in them and you don't know it for sure, reply with nothing but " + SEARCH + " and better search words in English." : "If the answer isn't in them, " + unknown);
     }
 
-    /** A price or score page opens when the answer has no number, so the AI has to say that it found none. */
+    /** Words the owner asked Jarvis to look up: he says what is known about them, or that he couldn't find it. */
+    static final String FIND = "\nThey asked you to look this up and tell them: say what they want to know about it in two to four short sentences. When neither the lines nor what you know has anything useful on it, reply with nothing but " + NOTHING + ".";
+
+    /** An invented score or price is worse than none, so the AI has to say that it found none. */
     static final String NUMBER = "\nWhen the lines don't have the number that was asked for, reply with nothing but " + NOTHING + ".";
 
     /** The request: instructions, the last turns ({heard, said}, oldest first), the question. */
@@ -125,7 +131,7 @@ final class AskAi {
                 if (a.own && looks == 1 && ownSearch(c)) {
                     boolean gemini = NextKey.first(c).provider == AiProvider.GEMINI;
                     Gate g = round(c, key, a, make.body(null, false).put("tools", new JSONArray().put(new JSONObject().put("google_search", new JSONObject()))), out, gemini);
-                    if (g.any() || out.cancelled()) { done.cut = g.cut; return done; }
+                    if (g.any() || out.cancelled()) { done.cut = g.cut; done.replied = g.any(); done.mark = SEARCH.equals(g.mark) ? "" : g.mark; return done; }
                     GeminiClient.Problem p = GeminiClient.lastProblem;
                     refused = gemini && (g.code == 429 || p == GeminiClient.Problem.RATE_LIMIT || p == GeminiClient.Problem.DAILY_LIMIT);
                     if (!refused && p != GeminiClient.Problem.EMPTY && p != GeminiClient.Problem.NO_MODEL) return done; // not about the search: the plain question would fail the same way

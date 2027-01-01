@@ -181,12 +181,13 @@ final class CommandRunner {
                 return;
             }
             case BRIEFING: {
+                if (!c.target.isEmpty()) { DayPlan.run(s, heard, DayPlan.TOMORROW.equals(c.target)); return; } // "what's my plan today"
                 s.remember(heard, "briefing");
                 final String base = Extras.briefing(s, WakeWordService.prefs(s).getString(WakeWordService.KEY_NAME, "Boss"));
                 if (!GeminiClient.online(s)) { s.say(base, s::endInteraction); return; }
                 s.updateNotification("Preparing your briefing…", false);
                 final String city = WakeWordService.prefs(s).getString(WakeWordService.KEY_CITY, "Hyderabad");
-                NetAnswer.ask(s, "jarvis-briefing", () -> Weather.now(city), w -> s.say(base + " " + (w == null ? "I couldn't get the weather, the internet is too slow." : w), s::endInteraction));
+                NetAnswer.ask(s, "jarvis-briefing", () -> Weather.dayOrNull(city, false), w -> s.say(w == null ? base + " I couldn't get the weather right now." : base + " " + w, s::endInteraction));
                 return;
             }
             case DAILY_BRIEFING: {
@@ -785,6 +786,7 @@ final class CommandRunner {
                 String pkg = app != null ? app.packageName : c.target.isEmpty() && !SearchPlace.web(heard) && !AgentPrivacy.isHome(s, fg) ? fg : null;
                 String where = app != null ? app.label : pkg != null ? s.appLabel(pkg) : "Google";
                 if (VoiceCommand.wantsPlay(heard) && play(heard, c, pkg, query)) return;
+                if (SpokenSearch.takes(heard, query, pkg, app != null)) { SpokenSearch.run(s, heard, query, apps); return; } // the answer is said; no page opens
                 Intent search = Searches.knownApp(pkg) || pkg == null ? Searches.intent(s, pkg, query) : null;
                 if (search != null && pkg == null && !GeminiClient.online(s)) { // Google would only show an empty page
                     s.remember(heard, "web search offline");
@@ -792,8 +794,8 @@ final class CommandRunner {
                     return;
                 }
                 if (search != null) {
-                    Runnable page = () -> { s.remember(heard, "searched " + where + " for: " + query); QuickAct.open(s, "Searching " + query + " on " + where + ".", search); };
-                    if (pkg != null || noApp || !Knowledge.number(s, heard, query, apps, page)) page.run(); // "gold rate today": the number is said
+                    s.remember(heard, "searched " + where + " for: " + query);
+                    QuickAct.open(s, "Searching " + query + " on " + where + ".", search);
                     return;
                 }
                 if (!WhatsAppSender.running()) {
@@ -811,7 +813,7 @@ final class CommandRunner {
                     if ("searched".equals(result) || "asked".equals(result)) { s.endInteraction(); return; }
                     Intent std = Searches.intent(s, target, query);
                     if (std != null) { AppOpener.open(s, std); s.endInteraction(); return; }
-                    if (c.target.isEmpty() && GeminiClient.online(s)) { Searches.offerWeb(s, heard, query, where); return; } // no app was named
+                    if (c.target.isEmpty() && GeminiClient.online(s)) { Searches.offerWeb(s, heard, query, where, a0); return; } // no app was named
                     s.say("Boss, I couldn't find the search in " + where + ".", s::endInteraction);
                 });
                 if (pkg.equals(fg)) { s.say("Searching " + query + " in " + where + ".", inApp); return; }
@@ -889,9 +891,10 @@ final class CommandRunner {
     void brain(String heard, List<String> guesses, List<AppMatcher.App> apps) { brain(heard, guesses, apps, false); }
 
     /** secondTry = the AI already asked its one question for this request, so it doesn't ask again. */
-    void brain(String heard, List<String> guesses, List<AppMatcher.App> apps, final boolean secondTry) {
+    void brain(String said, List<String> guesses, List<AppMatcher.App> apps, final boolean secondTry) {
+        final String heard = SpokenSearch.question(said); // "find out who won the match": the question in it
         if (!secondTry && Knowledge.known(s, heard, guesses, apps)) return; // "capital of japan": the phone's own facts, with and without internet
-        if (!GeminiClient.hasKey(s)) { NoKeyAnswer.handle(s, heard); return; } // "who is virat kohli": Wikipedia; other questions: Google
+        if (!GeminiClient.hasKey(s)) { NoKeyAnswer.handle(s, heard); return; } // "who is virat kohli": Wikipedia
         if (!GeminiClient.online(s)) { s.remember(heard, "not a known command (offline)"); s.say("Boss, internet is unavailable. I can still perform offline actions.", s::endInteraction); return; }
         s.updateNotification("Thinking…", false);
         s.main.removeCallbacks(s.watchdog);

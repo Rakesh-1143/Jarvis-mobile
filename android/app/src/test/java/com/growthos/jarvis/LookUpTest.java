@@ -183,7 +183,7 @@ public class LookUpTest {
     }
 
     @Test public void theNewsIsSaidInWords() {
-        assertEquals("Boss, from the news: India win the third T20, says Arab News. Schools reopen in January.",
+        assertEquals("India win the third T20. Schools reopen in January.",
                 LookUp.fromNews(Arrays.asList("27 Dec 2026, 11:20 PM: India win the third T20 (Arab News)", "Schools reopen in January…")));
         assertEquals("", LookUp.fromNews(Collections.emptyList()));
     }
@@ -206,7 +206,7 @@ public class LookUpTest {
     }
 
     @Test public void aPageAboutSomethingElseIsNotRead() {
-        assertEquals("Boss, from Wikipedia: Abdul Kalam was an Indian scientist, born in 1931.", LookUp.fromPage("A. P. J. Abdul Kalam (president of India): Abdul Kalam was an Indian scientist, born in 1931.", "abdul kalam born"));
+        assertEquals("Abdul Kalam was an Indian scientist, born in 1931.", LookUp.fromPage("A. P. J. Abdul Kalam (president of India): Abdul Kalam was an Indian scientist, born in 1931.", "abdul kalam born"));
         assertEquals("", LookUp.fromPage("Kalaam (album): Kalaam is a studio album by a singer from Lahore.", "abdul kalam wife name"));
         assertEquals("only a piece of a line", "", LookUp.fromPage("Rain: …and rain fell…", "rain"));
     }

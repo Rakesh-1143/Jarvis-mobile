@@ -409,8 +409,8 @@ final class Everyday {
     /** What to say for the headlines. */
     static String newsWords(String topic, List<String> heads) {
         if (heads.isEmpty()) return "Boss, I couldn't get the news right now.";
-        StringBuilder b = new StringBuilder(topic == null || topic.isEmpty() ? "Top news. " : "News about " + topic + ". ");
-        for (int i = 0; i < heads.size(); i++) b.append(i + 1).append(". ").append(heads.get(i)).append(". ");
+        StringBuilder b = new StringBuilder(topic == null || topic.isEmpty() ? "Here's the top news. " : "Here's the latest about " + topic + ". ");
+        for (int i = 0; i < heads.size(); i++) b.append(heads.get(i)).append(". ");
         return b.toString().trim();
     }
 }
