@@ -79,6 +79,7 @@ final class SpeechBridge {
     /** Speaks text with Android TextToSpeech; sends {type:"tts-end"} when done. */
     void speak(String text, String lang) {
         if (text == null || text.trim().isEmpty()) { emit("tts-end", null, null); return; }
+        if (ownVoice(text, lang)) return;
         if (ttsFailed) {
             // The engine failed to load last time: try a fresh one, instead of this reply waiting forever for a voice
             // that never becomes ready (the page would never get "tts-end").
@@ -100,7 +101,38 @@ final class SpeechBridge {
      * voice is ready by the time the answer comes, instead of the first answer waiting for it.
      */
     void warmVoice() {
+        if (JarvisVoice.on(activity)) JarvisVoice.warmUp(activity);
         if (tts == null && !ttsFailed) loadVoice();
+    }
+
+    /** One of Jarvis's own voices is saying a reply of the page. */
+    private boolean own;
+
+    /** Says a reply in the voice the owner picked. False: the phone's own voice has to (it is the picked one, or the reply is in Telugu). */
+    private boolean ownVoice(String text, String lang) {
+        if (!JarvisVoice.on(activity) || ListenPolicy.inCall(PhoneSound.mode(activity))) return false;
+        String said = SayClean.forScreenReply(text);
+        if (said.isEmpty() || SayClean.voiceTag(said, lang).toLowerCase(Locale.ROOT).startsWith("te")) return false;
+        pendingText = null;
+        if (tts != null && ttsReady) tts.stop();
+        duck();
+        String id = "kalki-reply-" + (++replies);
+        speakingId = id;
+        own = true;
+        JarvisVoice.speak(activity, said, WakeWordService.prefs(activity).getFloat(WakeWordService.KEY_RATE, 1.0f), new JarvisVoice.Said() {
+            @Override public void all() { finished(); }
+            @Override public void cut() { finished(); }
+            private void finished() { if (id.equals(speakingId)) own = false; ended(id); }
+            @Override public void rest(String words) {
+                if (!id.equals(speakingId)) return;
+                own = false;
+                if (ttsReady && tts != null) { say(words, lang); return; }
+                pendingText = words; pendingLang = lang;
+                if (tts == null) loadVoice();
+            }
+            @Override public boolean shown() { return false; } // the page shows the whole reply
+        });
+        return true;
     }
 
     private void loadVoice() {
@@ -127,6 +159,7 @@ final class SpeechBridge {
 
     void stopSpeaking() {
         pendingText = null;
+        if (own) { own = false; JarvisVoice.stop(); }
         if (tts != null && ttsReady) tts.stop();
         unduck();
     }
@@ -188,7 +221,7 @@ final class SpeechBridge {
         } catch (Exception ex) { ErrorLog.ignored("SpeechBridge.unduck", ex); }
     }
 
-    void destroy() { unduck(); if (tts != null) { tts.stop(); tts.shutdown(); tts = null; } active = false; if (recognizer != null) { try { recognizer.destroy(); } catch (Exception ex) { ErrorLog.ignored("SpeechBridge.say", ex); } recognizer = null; } }
+    void destroy() { if (own) JarvisVoice.stop(); unduck(); if (tts != null) { tts.stop(); tts.shutdown(); tts = null; } active = false; if (recognizer != null) { try { recognizer.destroy(); } catch (Exception ex) { ErrorLog.ignored("SpeechBridge.say", ex); } recognizer = null; } }
 
     private void emit(String type, String text, String error) {
         try {

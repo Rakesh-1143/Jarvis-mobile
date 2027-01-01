@@ -153,8 +153,6 @@ final class DeviceCommands {
         if (VoiceCommand.SCREENSHOT.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.SCREENSHOT, "");
         if (VoiceCommand.LOCK.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.LOCK, "");
         if (VoiceCommand.UNLOCK.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.UNLOCK, "");
-        m = VoiceCommand.VOICE.matcher(t);
-        if (m.matches()) return new VoiceCommand(VoiceCommand.Type.CHANGE_VOICE, m.group(1) != null ? "default" : "next");
         if (VoiceCommand.BRIEFING.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.BRIEFING, "");
         if (VoiceCommand.NEXT_ALARM.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.NEXT_ALARM, "");
         m = VoiceCommand.CALENDAR.matcher(t);

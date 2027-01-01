@@ -42,9 +42,8 @@ final class MyVoice {
         return new File(d, "model.onnx").isFile() && new File(d, "tokens.txt").isFile() && new File(d, "espeak-ng-data").isDirectory();
     }
 
+    /** Switched on before there were more voices; what Jarvis speaks with now is {@link JarvisVoice#picked}. */
     static boolean on(Context c) { return installed(c) && c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_ON, true); }
-
-    static void setOn(Context c, boolean on) { c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_ON, on).apply(); }
 
     /** Name of the voice file the user imported (for the setup screen). */
     static String label(Context c) { return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("my_voice_label", "your voice"); }
@@ -89,7 +88,7 @@ final class MyVoice {
         return null;
     }
 
-    static void remove(Context c) { release(); deleteTree(dir(c)); setOn(c, false); }
+    static void remove(Context c) { release(); deleteTree(dir(c)); }
 
     /** Loads the voice (about 1 to 3 seconds the first time). Blocking. Null if it can't load. */
     static OfflineTts engine(Context c) {
@@ -114,12 +113,15 @@ final class MyVoice {
 
     /** Loads the voice in the background so the first reply is quicker. */
     static void warmUp(Context c) {
-        if (!on(c)) return;
         Context app = c.getApplicationContext();
         new Thread(() -> engine(app), "jarvis-myvoice-load").start();
     }
 
     static boolean loaded() { return engine != null; }
+
+    /** The reply being said now: its generation, or 0. */
+    private static volatile int now;
+    static boolean talking() { return now != 0 && now == generation; }
 
     /** Lets the voice go only when nothing is being spoken (RamSaver); a reply that starts meanwhile loads it again. */
     static void releaseIfIdle() {
@@ -145,11 +147,11 @@ final class MyVoice {
      * (the caller then uses the normal phone voice). rate 1.0 = normal speed.
      */
     static void speak(Context c, String text, float rate, java.util.function.Consumer<Boolean> done) {
-        final int my = ++generation;
+        final int my = now = ++generation;
         // Hindi or Telugu script: the trained voice reads only Latin letters; the phone voice picks the right language.
-        if (SayClean.scriptLanguage(text) != null) { main.post(() -> { if (generation == my) done.accept(false); }); return; }
+        if (SayClean.scriptLanguage(text) != null) { main.post(() -> { now = 0; if (generation == my) done.accept(false); }); return; }
         // Never talk over a phone or video call (the command still runs).
-        if (ListenPolicy.inCall(PhoneSound.mode(c))) { main.post(() -> { if (generation == my) done.accept(true); }); return; }
+        if (ListenPolicy.inCall(PhoneSound.mode(c))) { main.post(() -> { now = 0; if (generation == my) done.accept(true); }); return; }
         final String said = SayClean.forVoiceOnly(text); // no markdown, emoji or links read out
         final Context app = c.getApplicationContext();
         new Thread(() -> {
@@ -183,6 +185,7 @@ final class MyVoice {
             } catch (Throwable ex) { ErrorLog.ignored("MyVoice.Thread", ex); }
             finally { synchronized (lock) { hold.end(); } }
             final boolean result = ok;
+            if (now == my) now = 0;
             if (generation == my) main.post(() -> done.accept(result));
         }, "jarvis-myvoice").start();
     }
@@ -209,6 +212,14 @@ final class MyVoice {
                 .setTransferMode(AudioTrack.MODE_STREAM)
                 .build();
         return track;
+    }
+
+    /** All of a small file, or null when it is longer than most. */
+    static byte[] read(InputStream in, int most) throws java.io.IOException {
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        byte[] b = new byte[65536];
+        for (int n; (n = in.read(b)) > 0; ) { out.write(b, 0, n); if (out.size() > most) return null; }
+        return out.toByteArray();
     }
 
     static void deleteTree(File f) {

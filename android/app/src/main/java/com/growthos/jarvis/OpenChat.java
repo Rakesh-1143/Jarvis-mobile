@@ -60,7 +60,7 @@ final class OpenChat {
         List<String[]> rows = who == null ? Collections.emptyList() : rows(who);
         if (rows.isEmpty()) return false;
         s.remember(heard, "read " + (n == 0 ? "the chat" : n + " of the chat") + " with " + who);
-        s.say(say(rows, n == 0 ? CHAT_ROWS : n), s::endInteraction);
+        s.say(marked(rows, n == 0 ? CHAT_ROWS : n), s::endInteraction);
         return true;
     }
 
@@ -71,7 +71,7 @@ final class OpenChat {
         List<String[]> rows = rows(open), their = asked.matches("he|she|they|him|her|them") || named(open, asked) ? since(rows) : by(rows, asked);
         if (their.isEmpty()) return false;
         s.remember(heard, "read what " + open + " wrote");
-        s.say(say(their, 4), s::endInteraction);
+        s.say(marked(their, 4), s::endInteraction);
         return true;
     }
 
@@ -92,14 +92,17 @@ final class OpenChat {
     private static boolean named(String name, String asked) { return !asked.isEmpty() && (" " + AppMatcher.norm(name) + " ").contains(" " + asked + " "); }
 
     /** "Ravi: where are you? You: on the way.": the name only where the writer changes. Pure. */
-    static String say(List<String[]> rows, int n) {
+    static String say(List<String[]> rows, int n) { return Quoted.plain(marked(rows, n)); }
+
+    /** The same, with everyone's words marked as theirs, so that they are heard in another voice. Pure. */
+    static String marked(List<String[]> rows, int n) {
         StringBuilder b = new StringBuilder();
         String last = null;
         for (String[] r : rows.subList(Math.max(0, rows.size() - n), rows.size())) {
             String words = r[1].length() > 300 ? r[1].substring(0, 297) + "..." : r[1];
-            if (b.length() > 0) b.append(b.toString().matches("(?s).*[.!?…]") ? " " : ". ");
+            if (b.length() > 0) b.append(Quoted.plain(b.toString()).matches("(?s).*[.!?…]") ? " " : ". ");
             if (!r[0].equals(last)) b.append(r[0].isEmpty() ? "You" : r[0]).append(": ");
-            b.append(words.replaceAll("https?://\\S+", "a link").trim());
+            b.append(Quoted.by(r[0], words.replaceAll("https?://\\S+", "a link").trim()));
             last = r[0];
         }
         return b.toString();

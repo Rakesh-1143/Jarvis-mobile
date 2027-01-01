@@ -124,3 +124,16 @@ Calls, messages, sends and taps on Book/Pay/Delete always ask "yes?" first. Say 
 - [ ] "Show numbers" -> white numbers on black, easy to read on a light and on a dark page.
 - [ ] Long-press the app icon -> four shortcuts, each with its own picture.
 - [ ] With the phone's text size on large: no words are cut off in Jarvis setup, the translator and the eyes.
+
+## Jarvis's voices (Jan 1)
+- [ ] Jarvis setup -> "Jarvis's voice" -> the arrow beside each name plays that voice, before any download.
+- [ ] "Get the ten voices" on Wi-Fi -> the blades fill, and Jarvis says when they are here. Leaving the screen does not stop it.
+- [ ] "Change your voice" -> the next voice says its name. "Use Lily", "talk like a man", "awaaz badlo", "nee gonthu marchu" -> the same.
+- [ ] Ask something long ("tell me about Hyderabad") -> the first words come within about two seconds, with no long gaps between sentences.
+- [ ] While he talks, say "stop" -> he stops at once. Say "Hey Jarvis" over him -> he listens.
+- [ ] "How much is 125000 rupees in words", "what time is it" -> numbers and times sound right.
+- [ ] A WhatsApp message arrives -> "read my messages" -> the message itself is read in another voice.
+- [ ] "Use a different voice every time" -> three questions, three voices. "Keep this voice" -> it stays.
+- [ ] "Add my voice file" -> choose the .json file -> Jarvis says hello in your voice. "Talk in my voice" works from then on.
+- [ ] Turn the internet off -> he still speaks in the chosen voice. Ask in Telugu -> the phone's Telugu voice answers.
+- [ ] "Use your normal voice" -> the phone's voice is back.

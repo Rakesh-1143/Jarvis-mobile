@@ -8,7 +8,8 @@ final class NewFeatures {
             + "|(?:any\\s+|show me\\s+(?:the\\s+)?|tell me\\s+(?:the\\s+)?)?new features|what can you do now|what(?:'s| is) new in this update|(?:jarvis\\s+)?(?:mein|me)\\s+naya kya hai|kotha features enti|emi kotha)$");
 
     static final String WORDS = "Boss, here's what's new. You can say words in any order, ask for two or three things in one sentence, and just go on after an answer, like and tomorrow, or make it 7:30. "
-            + "Alarms: say wake me up at 6 every Monday and Wednesday, postpone my alarm by 30 minutes, or only stop while one rings. "
+            + "Voices: say change your voice, or talk in my voice. "
+            + "Alarms: say wake me up at 6 every Monday, or postpone my alarm by 30 minutes. "
             + "Reminders: remind me to take medicine at 8 AM and 8 PM. "
             + "Calendar: ask what's on my calendar on Friday, or am I free tomorrow at 5, or say cancel my meeting on Friday. "
             + "Weather: ask will it rain on Sunday, or weather for the next 3 days. "

@@ -322,6 +322,9 @@ final class SetupList {
     /** A view of its own in the open card. */
     void add(View v) { card().addView(v); }
 
+    /** A row made elsewhere, with a line between it and the one above. */
+    void choice(View row) { next(); card.addView(row, new LinearLayout.LayoutParams(-1, -2)); missing = false; }
+
     /** A button as wide as the list, on its own. */
     void alone(String label, View.OnClickListener tap) {
         LinearLayout.LayoutParams lp = Look.wide(dp(20));

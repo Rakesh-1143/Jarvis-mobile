@@ -218,7 +218,7 @@ public final class JarvisNotifications extends NotificationListenerService {
             String label;
             try { label = pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString(); } catch (Exception e) { label = pkg; }
             if (text.length() > 160) text = text.substring(0, 160);
-            out.add(label + ": " + text);
+            out.add(label + ": " + (message(no) ? Quoted.by(person, text) : text));
         }
         StringBuilder b = new StringBuilder();
         if (out.isEmpty()) b.append(hidden > 0 ? "" : "Boss, no new messages from " + person + ".");
@@ -464,6 +464,9 @@ public final class JarvisNotifications extends NotificationListenerService {
         return hidden;
     }
 
+    /** Somebody wrote this (a chat, an SMS): their words are read in another voice than what an app says. */
+    private static boolean message(Notification no) { return Notification.CATEGORY_MESSAGE.equals(no.category) || replyAction(no) != null; }
+
     /** Words to speak for the newest notifications, optionally only from one app (by name). */
     static String readRecent(Context c, String appName, int max) {
         JarvisNotifications s = instance;
@@ -490,7 +493,7 @@ public final class JarvisNotifications extends NotificationListenerService {
             if (title.isEmpty() && text.isEmpty()) continue;
             if (WhatsAppSender.blocked(pkg) || SECRET.matcher(title + " " + text).matches()) { hidden++; continue; }
             if (text.length() > 140) text = text.substring(0, 140);
-            out.add(label + ", " + title + (text.isEmpty() ? "" : ": " + text));
+            out.add(label + ", " + title + (text.isEmpty() ? "" : ": " + (message(no) ? Quoted.by(Quoted.name(title), text) : text)));
         }
         StringBuilder b = new StringBuilder();
         if (out.isEmpty()) b.append(hidden > 0 ? "" : "Boss, you have no new notifications" + (appName == null || appName.isEmpty() ? "" : " from " + appName) + ".");

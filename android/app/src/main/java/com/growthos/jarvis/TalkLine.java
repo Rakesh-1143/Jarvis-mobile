@@ -17,7 +17,7 @@ import org.json.JSONObject;
 final class TalkLine extends LiveSocket implements Talk.Line {
     /** Google's free real-time voice model. */
     static final String MODEL = "gemini-4-live";
-    /** One of Google's voices: calm and clear. */
+    /** One of Google's voices: calm and clear. With another voice picked for Jarvis, the one most like it ({@link VoiceList}). */
     static final String VOICE = "Charon";
     /** Sound comes back as 16-bit mono at this rate. */
     static final int RATE = 24_000;
@@ -27,16 +27,18 @@ final class TalkLine extends LiveSocket implements Talk.Line {
     private final boolean plain;
 
     /** rules = who Jarvis is ({@link #rules}); plain = only what is needed, after the service refused more. */
-    TalkLine(String key, String rules, boolean plain) {
-        super(setup(rules, plain));
+    TalkLine(String key, String rules, boolean plain) { this(key, rules, plain, VOICE); }
+
+    TalkLine(String key, String rules, boolean plain, String voice) {
+        super(setup(rules, plain, voice));
         this.plain = plain;
         connect(key);
     }
 
-    static String setup(String rules, boolean plain) {
+    static String setup(String rules, boolean plain, String voice) {
         try {
             JSONObject speak = new JSONObject().put("responseModalities", new JSONArray().put("AUDIO"));
-            if (!plain) speak.put("speechConfig", new JSONObject().put("voiceConfig", new JSONObject().put("prebuiltVoiceConfig", new JSONObject().put("voiceName", VOICE))));
+            if (!plain) speak.put("speechConfig", new JSONObject().put("voiceConfig", new JSONObject().put("prebuiltVoiceConfig", new JSONObject().put("voiceName", voice))));
             JSONArray jobs = new JSONArray()
                     .put(function(PHONE, "Has the phone do what the owner asked. The phone answers by itself, and asks the owner before it sends, calls or deletes anything.",
                             "words", "The whole request in the owner's own words, with \"it\", \"him\" or \"the same\" replaced by what they mean", plain))
