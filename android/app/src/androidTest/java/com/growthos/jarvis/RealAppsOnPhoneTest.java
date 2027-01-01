@@ -367,11 +367,11 @@ public class RealAppsOnPhoneTest {
     @Test public void h_volumeProbe() {
         needJarvis();
         AudioManager am = (AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
-        for (int k = 0; k < 8; k++) {
+        for (int k = 0; k < 12; k++) {
             am.setStreamVolume(AudioManager.STREAM_MUSIC, 5, 0);
             long t0 = SystemClock.elapsedRealtime();
             Turn t = say("volume up", 10000, () -> am.getStreamVolume(AudioManager.STREAM_MUSIC) > 5);
-            StringBuilder b = new StringBuilder("probe " + k + " turn " + (SystemClock.elapsedRealtime() - t0) + " ms, then each 25 ms: ");
+            StringBuilder b = new StringBuilder("jarvis-perf probe " + k + " turn " + (SystemClock.elapsedRealtime() - t0) + " ms, then each 25 ms: ");
             String low = null;
             for (int i = 0; i < 80; i++) {
                 int v = am.getStreamVolume(AudioManager.STREAM_MUSIC);
@@ -380,8 +380,8 @@ public class RealAppsOnPhoneTest {
                 SystemClock.sleep(25);
             }
             report(b.toString());
-            if (low != null) report("probe " + k + " while low: " + low);
-            report("probe " + k + " at the end: " + shell("dumpsys audio").replaceAll("(?s).*?(- STREAM_MUSIC:.*?)- STREAM_ALARM.*", "$1").replace('\n', ' '));
+            if (low != null) report("jarvis-perf probe " + k + " while low: " + low);
+            report("jarvis-perf probe " + k + " at the end: " + shell("dumpsys audio").replaceAll("(?s).*?(- STREAM_MUSIC:.*?)- STREAM_ALARM.*", "$1").replace('\n', ' '));
             SystemClock.sleep(600);
         }
     }
