@@ -330,6 +330,14 @@ final class Automations {
         AutomationStore.remove(c, "auto-" + id);
     }
 
+    /** Gives a saved automation other steps. */
+    static synchronized void steps(Context c, String id, List<String> steps) {
+        List<JSONObject> list = all(c);
+        try { for (JSONObject o : list) if (id.equals(o.optString("id"))) o.put("steps", new JSONArray(steps)); }
+        catch (org.json.JSONException ex) { ErrorLog.ignored("Automations.steps", ex); }
+        write(c, list);
+    }
+
     static JSONObject find(Context c, String id) {
         for (JSONObject o : all(c)) if (id.equals(o.optString("id"))) return o;
         return null;

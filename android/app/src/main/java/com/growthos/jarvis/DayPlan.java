@@ -157,7 +157,7 @@ final class DayPlan {
         if (!GeminiClient.online(s)) { s.say(day, s::endInteraction); return; }
         s.updateNotification("Getting your day…", false);
         final String city = WakeWordService.prefs(s).getString(WakeWordService.KEY_CITY, "Hyderabad");
-        NetAnswer.ask(s, "jarvis-day-plan", WEATHER_MS, () -> Weather.dayOrNull(city, tomorrow), w -> s.say(w == null ? day : day + " " + w, s::endInteraction));
+        NetAnswer.ask(s, "jarvis-day-plan", WEATHER_MS, () -> Weather.dayOrNull(city, tomorrow), w -> { if (tomorrow || !MorningBrief.locked(s)) s.say(w == null ? day : day + " " + w, s::endInteraction); });
     }
 
     /** The plan doesn't wait longer than this for the weather. */

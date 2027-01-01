@@ -151,6 +151,7 @@ final class CommandRunner {
         s.lastStep = c.type;
         if (VoiceCommand.isPrivate(c.type) && s.phoneLocked()) {
             s.remember(heard, "refused on lock screen: " + c.type);
+            if (c.type == VoiceCommand.Type.BRIEFING && "automation".equals(s.pendingHeard)) MorningBrief.hold(s); // told at the unlock
             s.say(VoiceUnlock.MODE_OFF.equals(VoiceUnlock.mode(s)) ? "Boss, please unlock your phone first. I don't do that on the lock screen."
                     : "Boss, please unlock your phone first. Say: unlock my phone.", s::endInteraction);
             return;
@@ -188,7 +189,7 @@ final class CommandRunner {
                 if (!GeminiClient.online(s)) { s.say(base + how, s::endInteraction); return; }
                 s.updateNotification("Preparing your briefing…", false);
                 final String city = WakeWordService.prefs(s).getString(WakeWordService.KEY_CITY, "Hyderabad");
-                NetAnswer.ask(s, "jarvis-briefing", () -> Weather.dayOrNull(city, false), w -> s.say((w == null ? base + " I couldn't get the weather right now." : base + " " + w) + how, s::endInteraction));
+                NetAnswer.ask(s, "jarvis-briefing", () -> Weather.dayOrNull(city, false), w -> { if (!MorningBrief.locked(s)) s.say((w == null ? base + " I couldn't get the weather right now." : base + " " + w) + how, s::endInteraction); });
                 return;
             }
             case DAILY_BRIEFING: {
@@ -196,6 +197,7 @@ final class CommandRunner {
                 String[] hm = c.target.split(":");
                 int h = Integer.parseInt(hm[0]), mi = Integer.parseInt(hm[1]);
                 String when = DailyBriefing.spokenTime(h, mi);
+                if (h < 12) MorningBrief.only(s); // an older automation would tell it a second time
                 boolean exact;
                 try { exact = DailyBriefing.set(s, h, mi); }
                 catch (Exception e) { s.remember(heard, "daily briefing failed: " + e); s.say("Boss, I couldn't set the daily briefing.", s::endInteraction); return; }

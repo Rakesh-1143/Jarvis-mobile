@@ -110,10 +110,7 @@ public class MorningBriefOnPhoneTest {
         spoken.clear();
     }
 
-    /** The tests keep the microphone paused; for the brief Jarvis waits for "Hey Jarvis" as usual. */
     private static void unlock() {
-        WakeWordService s = WakeWordService.running();
-        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> s.mode = WakeWordService.Mode.WAITING);
         shell("input keyevent KEYCODE_WAKEUP");
         shell("wm dismiss-keyguard");
     }

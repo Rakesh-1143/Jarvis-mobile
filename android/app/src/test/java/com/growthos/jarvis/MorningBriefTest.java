@@ -18,7 +18,8 @@ public class MorningBriefTest {
         for (String t : new String[]{"tell me my plan when i wake up", "When I wake up, tell me my plan.", "hey jarvis when i wake up tell me everything i need for the day", "when i wake up tell me my plan and what i need for the day",
                 "as soon as i wake up tell me my plan for the day", "when i wake up in the morning tell me my schedule", "can you tell me my plan every morning", "every morning tell me my plan for today", "brief me every morning", "give me my briefing when i get up",
                 "tell me what i need for the day every morning", "when i wake up you should tell me all the things i need", "every morning when i wake up tell me my plan", "turn on the morning brief", "turn on my morning briefing", "morning brief on", "i want a morning brief",
-                "subah uthte hi mera plan batao", "har subah mera plan batao", "nenu levagane naa plan cheppu", "roju poddunne naa plan cheppu", "నేను లేవగానే నా ప్లాన్ చెప్పు", "सुबह उठते ही मेरा प्लान बताओ"})
+                "when i wake tell me my plan", "after waking up tell me my plan", "tell me my plan first thing in the morning", "when i wake up jarvis should automatically tell me my plan", "when i wake up tell me my plan and the weather", "tell me my plan when i unlock my phone",
+                "tell me my plan every day", "start briefing me every morning", "subah mera plan batao", "mera plan roz subah batao", "subah uthte hi aaj kya karna hai", "poddunne naa plan cheppu", "roju plan cheppu", "nenu levagane ivala em cheyali", "subah uthte hi mera plan batao", "har subah mera plan batao", "nenu levagane naa plan cheppu", "roju poddunne naa plan cheppu", "నేను లేవగానే నా ప్లాన్ చెప్పు", "सुबह उठते ही मेरा प्लान बताओ"})
             assertEquals(t, "DAILY_BRIEFING wake", p(t));
     }
 
@@ -27,11 +28,12 @@ public class MorningBriefTest {
         assertEquals("DAILY_BRIEFING 07:00", p("tell me my plan every morning at 7"));
         assertEquals("DAILY_BRIEFING 06:30", p("every morning at 6:30 tell me my plan"));
         assertEquals("DAILY_BRIEFING 06:30", p("every day at 6 30 am tell me my plan for the day"));
+        assertEquals("DAILY_BRIEFING 07:00", p("at 7 every morning tell me my plan"));
         assertEquals("DAILY_BRIEFING 21:00", p("tell me my plan every day at 9 pm"));
     }
 
     @Test public void stopped() {
-        for (String t : new String[]{"stop the morning brief", "turn off the morning brief", "turn the morning briefing off", "stop my daily briefing", "stop telling me my plan in the morning", "don't tell me my plan when i wake up", "do not brief me every morning", "no more morning briefs", "morning brief off"})
+        for (String t : new String[]{"stop the morning brief", "turn off the morning brief", "turn the morning briefing off", "stop my daily briefing", "stop telling me my plan in the morning", "don't tell me my plan when i wake up", "do not brief me every morning", "no more morning briefs", "morning brief off", "i do not want the morning brief", "stop telling me my plan for the day every morning", "close the morning brief", "subah ka briefing band karo", "roju naa plan cheppaku", "stop my daily plan"})
             assertEquals(t, "DAILY_BRIEFING off", p(t));
     }
 
@@ -44,7 +46,7 @@ public class MorningBriefTest {
         assertEquals("REMINDER_PLAN daily 08:00", p("remind me to check my plan every morning"));
         assertEquals("AUTOMATION_SAVE unlock_morning", p("when i unlock my phone in the morning, give me my briefing"));
         assertEquals("AUTOMATION_SAVE time:daily 21:00", p("every day at 9 pm tell me my plan for tomorrow"));
-        for (String t : new String[]{"when i wake up turn on the lights", "wake me up at 7 every day", "every morning tell me a joke", "what do i have to do today", "stop", "don't tell me the plan", "read the news every morning", "how do i plan my day every morning", "why do i wake up tired every day", "turn on the lights every morning at 6"})
+        for (String t : new String[]{"when i wake up turn on the lights", "wake me up at 7 every day", "every morning tell me a joke", "what do i have to do today", "stop", "don't tell me the plan", "read the news every morning", "how do i plan my day every morning", "why do i wake up tired every day", "turn on the lights every morning at 6", "cancel my morning plan", "i want a daily plan", "what is my plan every day", "what's my plan in the morning", "tell me what i should do every day", "give me everything i need daily", "explain the plan daily", "plan my day every morning", "stop the briefing"})
             assertFalse(t, p(t).startsWith("DAILY_BRIEFING"));
         assertNull(MorningBrief.command("tell me my plan"));
         assertNull(MorningBrief.command("tell ravi my plan every morning"));
@@ -75,6 +77,12 @@ public class MorningBriefTest {
         assertTrue(MorningBrief.held(now - hour, now));
         assertFalse(MorningBrief.held(now - 3 * hour, now));
         assertFalse("the clock was set back", MorningBrief.held(now + hour, now));
+    }
+
+    @Test public void anAutomationOfTheMorningTakesItsPlace() throws Exception {
+        for (String t : new String[]{"unlock", "unlock_morning", "time:daily 07:00", "time:daily 11:30", "time:weekly:1 07:00"}) assertTrue(t, MorningBrief.morning(new JSONObject().put("trigger", t), 1));
+        for (String t : new String[]{"charger_on", "time:daily 21:00", "time:daily 12:00", "time:weekly:2 07:00", "once:5"}) assertFalse(t, MorningBrief.morning(new JSONObject().put("trigger", t), 1));
+        assertTrue(MorningBrief.morning(new JSONObject().put("trigger", "time:weekly:2 07:00"), 0));
     }
 
     private static JSONObject sky(double feels, int code, double high, int rain) throws Exception {
