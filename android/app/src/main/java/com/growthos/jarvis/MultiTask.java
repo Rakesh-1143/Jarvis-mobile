@@ -58,6 +58,7 @@ final class MultiTask {
     private static List<String> cut(String text) {
         if (text == null) return new ArrayList<>();
         if (SpokenSearch.oneJob(clean(text))) return new ArrayList<>(); // "search in google and tell me the gold rate"
+        if (PlaceReminder.one(text)) return new ArrayList<>(); // "when i reach the shop, remind me to buy milk, eggs and bread"
         List<String> two = Reword13.jobs(text); // "ravi ko … bolo aur priya ko … bolo"
         if (two != null) return two;
         List<String> parts = split(text);

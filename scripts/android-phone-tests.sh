@@ -88,9 +88,16 @@ alarms() { # waits for alarms to ring, about 5 minutes
   fi
 }
 
+place_access() { # Android's own questions for the location, which a test phone has already allowed
+  local p all="ACCESS_BACKGROUND_LOCATION ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION"
+  for p in $all; do adb shell pm revoke $PKG android.permission.$p; done
+  run_tests PlaceAccessOnPhoneTest
+  for p in $all; do adb shell pm grant $PKG android.permission.$p; done
+}
+
 if [ -n "${ONLY:-}" ]; then # started by hand for a few classes
   for c in $ONLY; do
-    case "$c" in AlarmsOnPhoneTest) alarms ;; MorningBriefOnPhoneTest) morning_brief ;; OnlineAnswersOnPhoneTest*) adb shell cmd notification allow_listener $PKG/$PKG.JarvisNotifications; lose_notifications; run_tests "$c"; fake_web_lines "$c" ;; ScreensLookOnPhoneTest|LiveCaptionOnPhoneTest|LiveTypingOnPhoneTest|EyesOnPhoneTest|InterpreterOnPhoneTest) run_with_pictures "$c" ;; *) run_tests "$c" ;; esac
+    case "$c" in AlarmsOnPhoneTest) alarms ;; PlaceAccessOnPhoneTest) place_access ;; MorningBriefOnPhoneTest) morning_brief ;; OnlineAnswersOnPhoneTest*) adb shell cmd notification allow_listener $PKG/$PKG.JarvisNotifications; lose_notifications; run_tests "$c"; fake_web_lines "$c" ;; ScreensLookOnPhoneTest|LiveCaptionOnPhoneTest|LiveTypingOnPhoneTest|EyesOnPhoneTest|InterpreterOnPhoneTest) run_with_pictures "$c" ;; *) run_tests "$c" ;; esac
   done
   exit $FAIL
 fi
@@ -112,6 +119,12 @@ run_tests RemindersOnPhoneTest
 
 echo "== The plan of the day, told by itself at the first unlock of the morning (fake web) =="
 morning_brief
+
+echo "== Reminders at a place: a made-up location leaves and comes home; then Android's own questions for the location =="
+run_tests PlacesOnPhoneTest
+grep -oE "jarvis-e2e=.*" "$OUT/PlacesOnPhoneTest.txt" | sed 's/jarvis-e2e=/  /' | tee -a "$OUT/summary.txt" || true
+place_access
+adb shell input keyevent KEYCODE_HOME
 
 echo "== A real incoming call, answered and then ended with \"call cut karo\" =="
 adb emu gsm call 5551234

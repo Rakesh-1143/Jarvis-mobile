@@ -76,6 +76,9 @@ public final class ReminderReceiver extends BroadcastReceiver {
         try { nm.notify(Quiet.ID.hashCode(), n); } catch (SecurityException ex) { ErrorLog.ignored("ReminderReceiver.quietOver", ex); }
     }
 
+    /** A reminder that goes off at a place ({@link PlaceWatch}). late: what follows the text in brackets. */
+    static void show(Context c, String id, String text, String late) { notify(c, id, id.hashCode(), text, late, "none"); }
+
     private static void notify(Context c, String id, int notif, String text, String late, String repeat) {
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE); if (nm == null) return;
         nm.createNotificationChannel(new NotificationChannel(CHANNEL, "KALKI reminders", NotificationManager.IMPORTANCE_HIGH));

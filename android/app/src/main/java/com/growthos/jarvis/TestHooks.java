@@ -11,6 +11,8 @@ import java.util.function.Supplier;
  */
 final class TestHooks {
     static volatile Consumer<String> said;
+    /** Hears each short note Jarvis says by itself ({@link WakeNote}: a reminder that goes off), when it is about to be spoken. */
+    static volatile Consumer<String> noted;
     static volatile Supplier<List<String>> answer;
     /** How long the owner takes to say it. */
     static volatile long answerMs = 300;
@@ -35,6 +37,11 @@ final class TestHooks {
     static void heard(String text) {
         Consumer<String> c = said;
         if (c != null && text != null) c.accept(text);
+    }
+
+    static void note(String text) {
+        Consumer<String> c = noted;
+        if (c != null) c.accept(text);
     }
 
     /** True when a test answered for the owner: handler then gets the test's words on the main thread. */
