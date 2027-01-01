@@ -256,7 +256,7 @@ public class RealAppsOnPhoneTest {
         return "";
     }
 
-    public void e_chromeByVoice() {
+    @Test public void e_chromeByVoice() {
         needJarvis();
         String chrome = installed("com.android.chrome") ? "com.android.chrome" : null;
         if (chrome == null) { skip("open chrome", "no Chrome on this phone"); return; }
@@ -296,7 +296,7 @@ public class RealAppsOnPhoneTest {
 
     private static boolean noCall() { return shell("dumpsys telephony.registry").replace(" ", "").contains("mCallState=0"); }
 
-    public void f_phoneAndContactsByVoice() {
+    @Test public void f_phoneAndContactsByVoice() {
         needJarvis();
         String dialer = app(new Intent(Intent.ACTION_DIAL));
         if (dialer == null) skip("call 12345", "no phone app");
@@ -321,7 +321,7 @@ public class RealAppsOnPhoneTest {
         done();
     }
 
-    public void g_messagesByVoice() {
+    @Test public void g_messagesByVoice() {
         needJarvis();
         String sms = app(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MESSAGING));
         if (sms == null) { skip("open messages", "no messages app"); return; }
@@ -341,7 +341,7 @@ public class RealAppsOnPhoneTest {
 
     private static boolean night() { return low(shell("cmd uimode night")).contains("yes"); }
 
-    public void h_displayAndBluetoothByVoice() {
+    @Test public void h_displayAndBluetoothByVoice() {
         needJarvis();
         shell("cmd uimode night no");
         home();
@@ -363,30 +363,7 @@ public class RealAppsOnPhoneTest {
 
     private static int brightness() { try { return Integer.parseInt(shell("settings get system screen_brightness").trim()); } catch (NumberFormatException e) { return -1; } }
 
-    /** Temporary: when does the volume read lower again after "volume up"? */
-    @Test public void h_volumeProbe() {
-        needJarvis();
-        AudioManager am = (AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
-        for (int k = 0; k < 12; k++) {
-            am.setStreamVolume(AudioManager.STREAM_MUSIC, 5, 0);
-            long t0 = SystemClock.elapsedRealtime();
-            Turn t = say("volume up", 10000, () -> am.getStreamVolume(AudioManager.STREAM_MUSIC) > 5);
-            StringBuilder b = new StringBuilder("jarvis-perf probe " + k + " turn " + (SystemClock.elapsedRealtime() - t0) + " ms, then each 25 ms: ");
-            String low = null;
-            for (int i = 0; i < 80; i++) {
-                int v = am.getStreamVolume(AudioManager.STREAM_MUSIC);
-                b.append(v).append(' ');
-                if (v == 5 && low == null) low = shell("dumpsys audio").replaceAll("(?s).*?(- STREAM_MUSIC:.*?)- STREAM_ALARM.*", "$1").replace('\n', ' ');
-                SystemClock.sleep(25);
-            }
-            report(b.toString());
-            if (low != null) report("jarvis-perf probe " + k + " while low: " + low);
-            report("jarvis-perf probe " + k + " at the end: " + shell("dumpsys audio").replaceAll("(?s).*?(- STREAM_MUSIC:.*?)- STREAM_ALARM.*", "$1").replace('\n', ' '));
-            SystemClock.sleep(600);
-        }
-    }
-
-    public void i_soundBrightnessTorchByVoice() {
+    @Test public void i_soundBrightnessTorchByVoice() {
         needJarvis();
         AudioManager am = (AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
         // Brightness: Jarvis may change system settings (the owner allows it once in setup; here the test does).
@@ -404,6 +381,15 @@ public class RealAppsOnPhoneTest {
         am.setStreamVolume(AudioManager.STREAM_MUSIC, max / 3, 0);
         int vol = am.getStreamVolume(AudioManager.STREAM_MUSIC);
         t = say("volume up", 10000, () -> am.getStreamVolume(AudioManager.STREAM_MUSIC) > vol);
+        int after = am.getStreamVolume(AudioManager.STREAM_MUSIC);
+        StringBuilder later = new StringBuilder();
+        for (int i = 0; i < 20; i++) { later.append(am.getStreamVolume(AudioManager.STREAM_MUSIC)).append(' '); SystemClock.sleep(50); }
+        String dump = shell("dumpsys audio");
+        int at = dump.indexOf("volume changes");
+        String events = at < 0 ? "no events" : dump.substring(at, Math.min(dump.length(), at + 6000));
+        String[] lines = events.split("\n\\s*\n")[0].split("\n");
+        report("jarvis-perf probe after " + after + ", each 50 ms: " + later + " | " + dump.replaceAll("(?s).*?(- STREAM_MUSIC:.*?)- STREAM_ALARM.*", "$1").replace('\n', ' '));
+        for (int i = Math.max(1, lines.length - 8); i < lines.length; i++) report("jarvis-perf probe event " + lines[i].trim());
         check("volume up", am.getStreamVolume(AudioManager.STREAM_MUSIC) > vol, "volume " + vol + " -> " + am.getStreamVolume(AudioManager.STREAM_MUSIC) + "; " + t);
 
         shell("cmd notification allow_dnd " + own);
