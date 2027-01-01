@@ -123,6 +123,8 @@ public class PlacesOnPhoneTest {
         return all;
     }
 
+    private static void says(String sentence, String words) { String said = say(sentence); assertTrue("\"" + sentence + "\": " + said + "; did: " + WakeWordService.running().lastResult, said.contains(words)); }
+
     private static String shown(String text) {
         for (StatusBarNotification n : ((NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE)).getActiveNotifications()) {
             CharSequence t = n.getNotification().extras.getCharSequence(Notification.EXTRA_TEXT);
@@ -140,14 +142,14 @@ public class PlacesOnPhoneTest {
         assertTrue(PlaceWatch.allowed(ctx));
         // Without a reminder nothing is looked up.
         go(0);
-        assertTrue(say("this is home").contains("Now I know home"));
+        says("this is home", "Now I know home");
         assertNotNull(Places.place(ctx, "home"));
         assertEquals("nothing to wait for", "gone", seen("home"));
 
         go(3000);
         assertEquals("Okay Boss, I'll remind you to call mom when you reach home.", say("remind me to call mom when I reach home"));
         assertTrue("its own alarm looked and saw he is away: " + seen("home"), until(30000, () -> Places.AWAY.equals(seen("home"))));
-        assertTrue(say("what are my reminders").contains("to call mom when you reach home"));
+        says("what are my reminders", "to call mom when you reach home");
         assertEquals("nothing yet", null, shown("call mom"));
 
         go(20);
@@ -166,19 +168,19 @@ public class PlacesOnPhoneTest {
     @Test public void leavingAndAPlaceHeHasNotShownYet() {
         Assume.assumeTrue("the Jarvis service didn't start on this phone", WakeWordService.running() != null && WakeWordService.running);
         go(0);
-        say("this is my office");
-        assertTrue(say("when I leave office remind me to take the charger").contains("to take the charger when you leave office"));
+        says("this is my office", "Now I know office");
+        says("when I leave office remind me to take the charger", "to take the charger when you leave office");
         assertTrue(until(30000, () -> Places.THERE.equals(seen("office"))));
         go(900);
         PlaceWatch.start(ctx);
         assertTrue(until(30000, () -> shown("take the charger") != null));
         assertEquals("take the charger (you've left office)", shown("take the charger"));
 
-        assertTrue(say("remind me to buy milk when I reach the shop").contains("say: this is the shop"));
-        assertTrue(say("what places do you know").contains("office"));
-        assertTrue(say("delete the milk reminder").contains("Deleted your reminder to buy milk"));
+        says("remind me to buy milk when I reach the shop", "say: this is the shop");
+        says("what places do you know", "office");
+        says("delete the milk reminder", "Deleted your reminder to buy milk");
         assertEquals("gone", seen("shop"));
-        assertTrue(say("forget where my office is").contains("forgotten"));
+        says("forget where my office is", "forgotten");
         assertEquals(null, Places.place(ctx, "office"));
     }
 }
