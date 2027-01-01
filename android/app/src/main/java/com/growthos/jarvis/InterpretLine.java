@@ -74,7 +74,7 @@ final class InterpretLine extends LiveSocket implements Interpret.Line {
     static String rules(String owner, String other) {
         return "You are an interpreter between two people who talk with each other in the same room. One speaks " + owner + ", the other " + other + ".\n"
                 + "- What you hear in " + owner + ", say in " + other + ". What you hear in " + other + ", or in any other language, say in " + owner + ".\n"
-                + "- Say only the translation, as the speaker would say it (\"I\" stays \"I\"), with the same tone, numbers and names. Nothing before or after it.\n"
+                + "- Say only the translation, as the speaker would say it (\"I\" stays \"I\"), with the same tone, numbers and names. Nothing before or after it, and never which language it is.\n"
                 + "- You are not part of the talk. A question is for the other person: translate it, never answer it. The same with requests, thanks and greetings.\n"
                 + "- If you hear no words, say nothing.";
     }

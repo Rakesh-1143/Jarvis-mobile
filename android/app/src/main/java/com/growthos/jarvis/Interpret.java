@@ -14,8 +14,9 @@ import java.util.function.LongSupplier;
  * Google's translation service never says that a sentence is over, or that something went wrong. So it is watched here:
  * - It sends sound for ever, mostly silence. Only a voice in it counts ({@link VoiceOnly}).
  * - It is a few seconds behind the speaker and goes on only while sound comes in. So silence goes out until it is done.
- * - Now and then a connection hears everything and translates nothing, or says the words back as they are. New ones are
- *   often no better then. So the voice model takes over, and hears the sentence again.
+ * - Now and then a connection translates nothing, says the words back as they are, or doesn't hear any more. New ones are
+ *   often no better then. So after 5 s without a translation the voice model hears the sentence, too. If it translates it
+ *   first, it goes on alone. If it hears no words either, it was only a noise.
  *
  * Through the loudspeaker a translation would be heard by the microphone and be translated again. So it waits until the
  * speaker pauses, and what the microphone hears meanwhile doesn't go out. With earphones it comes while they still speak.
@@ -91,8 +92,10 @@ final class Interpret implements Hearing {
     static final int TAIL = 6;
     /** Nothing new for 2.2 s while nobody speaks: what was said is complete. */
     static final int CALM = 28;
-    /** Words without a translation: 7 s after the voice the connection is taken for stuck. A new one can need 10 to 12 s for its first answer, so it has 12 s from the beginning of the voice. */
+    /** Words without a translation: 7 s after the voice the connection is taken for stuck. A new translator can need 10 to 12 s for its first answer, so it has 12 s from the beginning of the voice. */
     static final int STUCK = 88, LATE = 150;
+    /** A translation usually begins 3 to 4 s after the voice, and the words as they were spoken come within 2 s. After 5 s without a translation the voice model is asked as well, and has one 2 to 3 s later. */
+    static final int DOUBT = 63, WORDS = 25;
     /** Half a second of voice is worth waiting for. */
     private static final int ENOUGH = 6;
     /** After 20 silent pieces of sound (5 s) it is known that silence comes all the time; when none comes for 3 s, the connection is stuck. */
@@ -131,7 +134,7 @@ final class Interpret implements Hearing {
         LiveHearing.Why failed;
         int tries, readyAt, leavingAt, dialAt, behind, downAt = -NOTICED - 1;
         long dialedMs;
-        /** It understood words in this talk; this connection gave no translation yet, and the first one may come late; how often in a row it gave none. */
+        /** It understood words (the voice model: in this talk); this translator gave no translation yet, and the first one may come late; how often in a row it gave none. */
         boolean proved, late;
         /** It says the words back as they were spoken, instead of translating them. */
         boolean parrot;
@@ -163,7 +166,8 @@ final class Interpret implements Hearing {
             toldAt = now - 2 * NUDGE - 1;
             sieve = new VoiceOnly();
             dialedMs = clock.getAsLong();
-            late = true;
+            late = into != BOTH;
+            proved &= into == BOTH;
             line = host.open(into);
         }
 
@@ -213,7 +217,7 @@ final class Interpret implements Hearing {
             }
             behind = next < end() && line.waiting() >= TOO_MUCH ? behind + 1 : 0;
             if (behind > STALLED) failed = LiveHearing.Why.SLOW;
-            if (!told && next == end() && paused()) { told = true; toldAt = now; line.finish(); }
+            if (!told && (next == end() || into == BOTH && next > lastVoice + PAUSE) && paused()) { told = true; toldAt = now; line.finish(); } // the voice model needn't hear how long they have been silent
             if (into != BOTH || !told || !said.isEmpty()) return;
             int waits = now - toldAt;
             if (waits > NUDGE && waits <= 2 * NUDGE) line.sound(new short[CHUNK_MS * 16]);
@@ -227,8 +231,23 @@ final class Interpret implements Hearing {
             return into == BOTH || !mayCome() || quiet > LEAST && now - newsAt > SETTLED && (translated() || !spokenWords().isEmpty() ? complete() : awake());
         }
 
-        /** It understood words before, and its silence still comes: what has no words now is a noise. */
-        boolean awake() { return proved && (into == BOTH || !streams || now - soundAt < STILL) || into == BOTH && silent > 0; }
+        /** It understood words before, and it isn't stuck: what has no words now is a noise. */
+        boolean awake() { return proved && !stuck() || into == BOTH && silent > 0; }
+
+        /** Not even its silence comes any more. */
+        boolean stuck() { return into != BOTH && streams && now - soundAt >= STILL; }
+
+        /** The voice model had its time: it was told twice that the speaker paused. */
+        boolean answered() { return ready && told && now - toldAt > 3 * NUDGE; }
+
+        /** It may still tell what was said: when it heard words, it has as long as the others. */
+        boolean busy() { return !answered() || !heard.isEmpty() && mayCome(); }
+
+        /** A translation should have begun by now. none = it heard no words, so it may have been a noise. */
+        boolean doubtful(boolean none) {
+            int began = none ? firstAt : Math.max(firstAt, wordsAt - WORDS); // a noise can have been there before the words
+            return into != BOTH && firstAt > 0 && now - began > DOUBT * (none && !stuck() && unheard < patience ? 1 + 2 * patience : 1);
+        }
 
         /** It isn't too late for a translation. */
         boolean mayCome() { return now - voicedAt <= STUCK || late && now - firstAt <= LATE; }
@@ -278,6 +297,11 @@ final class Interpret implements Hearing {
     private final List<short[]> sound = new ArrayList<>();
     private int first, begun, lastVoice = -1;
     private Side[] sides;
+    /** The voice model while it is asked as well, or null; and whether it was asked about what is being said now. */
+    private Side spare;
+    private boolean asked;
+    /** How often in a row something loud had no words in it, and how often that is taken for a noise without asking the voice model: once more each time it was one, up to twice. */
+    private int unheard, patience;
     /** Whose voice is being played, -1 for nobody's. */
     private int voiceOf = -1;
     private volatile boolean hush;
@@ -326,7 +350,7 @@ final class Interpret implements Hearing {
         if (playing && !host.earphones()) { hearsFrom = now + TAIL; aloud = true; } // the microphone hears the translation
         if (now == hearsFrom) recent.clear();
         listen(pcm, now > hearsFrom);
-        for (Side s : sides) s.send();
+        for (Side s : all()) s.send();
         tell(playing);
         return false;
     }
@@ -354,7 +378,7 @@ final class Interpret implements Hearing {
         hushed = false;
         voiceAt = now;
         loudest = SoundBands.NONE;
-        for (Side s : sides) { s.told = false; if (s.resting) s.dial(); }
+        for (Side s : all()) { s.told = false; if (s.resting) s.dial(); }
     }
 
     /**
@@ -385,13 +409,20 @@ final class Interpret implements Hearing {
         for (Side s : sides) if (!s.resting) keep = Math.min(keep, s.next);
         while (first < keep || sound.size() > KEPT) { sound.remove(0); first++; }
         begun = Math.max(begun, first);
-        for (Side s : sides) s.next = Math.max(s.next, first);
+        for (Side s : all()) s.next = Math.max(s.next, first);
     }
 
     // ---- The connections ----
 
+    private Side[] all() {
+        if (spare == null) return sides;
+        Side[] all = java.util.Arrays.copyOf(sides, sides.length + 1);
+        all[sides.length] = spare;
+        return all;
+    }
+
     private void hearNews() {
-        for (Side s : sides) {
+        for (Side s : all()) {
             if (s.line == null) continue;
             for (News n; s.failed == null && (n = s.line.next()) != null; ) {
                 switch (n.kind) {
@@ -418,16 +449,21 @@ final class Interpret implements Hearing {
     }
 
     /**
-     * Someone spoke and no translation comes: that connection is stuck. Names and single words can be the same in both
-     * languages. Who waits in vain says it again and again, so it also counts how long ago the first words came.
+     * Someone spoke and no translation comes: the voice model is asked, and at last that connection is given up. Names and
+     * single words can be the same in both languages. Who waits in vain says it again and again, so it also counts how
+     * long ago the first words came.
      */
     private void watch() {
-        if (voiced < ENOUGH || translated()) return;
+        if (translated()) { leave(); return; } // they were quicker than the voice model
+        if (voiced < ENOUGH) return;
         Words w = words();
-        boolean none = w.spoken.isEmpty();
+        boolean none = w.spoken.isEmpty(), heard = spare != null && !spare.heard.isEmpty();
+        if (spare != null && !spare.said.isEmpty() && (heard || !none)) { silentAll++; sides[0].failed = LiveHearing.Why.SILENT; return; } // what it says to a noise doesn't count
         if (!none && w.spoken.indexOf(' ') < 0) return;
         for (Side s : sides) {
-            if (!s.ready || s.failed != null || s.into == w.whose || !s.spoken.isEmpty() || none && s.awake()) continue;
+            if (!s.ready || s.failed != null || s.into == w.whose || !s.spoken.isEmpty()) continue;
+            if (!asked && s.doubtful(none)) { asked = true; spare = new Side(BOTH); }
+            if (none && (s.into == BOTH ? s.awake() : !heard && !s.stuck())) continue; // a noise
             int first = none ? s.firstAt : Math.max(wordsAt, s.readyAt);
             boolean again = s.into != BOTH && first > 0 && now - first > (s.late ? LATE : STUCK) + STUCK;
             if (!again && (speaking || s.mayCome())) continue;
@@ -438,8 +474,19 @@ final class Interpret implements Hearing {
         }
     }
 
+    /** The voice model isn't needed. */
+    private void leave() {
+        if (spare != null) spare.close();
+        spare = null;
+    }
+
     /** New connections for those that are gone; one for both directions when there can't be two; then none. */
     private void mend() {
+        LiveHearing.Why no = spare == null ? null : spare.failed;
+        if (no != null) {
+            leave();
+            if (host.failed(BOTH, no, no == LiveHearing.Why.REFUSED || no == LiveHearing.Why.NOT_SERVED)) spare = new Side(BOTH); // perhaps it can be made in another way
+        }
         boolean over = over();
         if (over && now - Math.max(voiceAt, hearsFrom) > REST) { for (Side s : sides) if (!s.resting) s.rest(); return; }
         for (Side s : sides) {
@@ -452,8 +499,10 @@ final class Interpret implements Hearing {
             if (s.into == BOTH || s.failed == LiveHearing.Why.NO_CONNECTION) why = s.failed;
             else {
                 voiceOf = -1;
-                sides = new Side[]{new Side(BOTH)};
+                if (spare != null && spare.said.isEmpty() && spare.answered()) leave(); // it had its time: a new one hears it once more
+                sides = new Side[]{spare == null ? new Side(BOTH) : spare};
                 sides[0].downAt = now;
+                spare = null;
             }
             return;
         }
@@ -501,6 +550,7 @@ final class Interpret implements Hearing {
     private boolean over() {
         boolean wanting = !translated() && !spokenWords().isEmpty();
         for (Side s : sides) if (!s.resting && (!s.ready || !s.told || now - s.toldAt < NUDGE || wanting && s.mayCome())) return false;
+        if (spare != null && spare.busy()) return false;
         return !speaking && !waits() && now - newsAt > CALM;
     }
 
@@ -512,10 +562,10 @@ final class Interpret implements Hearing {
         if (done) paragraph(w);
         else if (!w.in[OWNER].isEmpty() && !(w.in[OWNER].equals(toldOwner) && w.in[OTHER].equals(toldOther))) // while a new connection hears them again, the words stay
             host.words(toldOwner = w.in[OWNER], toldOther = w.in[OTHER], false);
-        boolean connecting = false, working = false;
+        boolean connecting = false, working = spare != null && spare.busy(), noise = w.spoken.isEmpty() && spare != null && !working;
         for (Side s : sides) {
             connecting |= !s.ready && !s.resting && now - s.downAt > NOTICED;
-            working |= !s.ready ? s.next < end() : w.spoken.isEmpty() && s.awake() ? now - s.voicedAt < LEAST : s.mayCome();
+            working |= !s.ready ? s.next < end() : !noise && (w.spoken.isEmpty() && s.awake() ? now - s.voicedAt < LEAST : s.mayCome());
         }
         State state = playing ? State.SPEAKING : connecting ? State.CONNECTING : speaking ? State.HEARING
                 : working && voiced >= ENOUGH && !translated() ? State.TRANSLATING : State.LISTENING;
@@ -527,6 +577,11 @@ final class Interpret implements Hearing {
         if (!w.in[OWNER].isEmpty()) { host.words(w.in[OWNER], w.in[OTHER], true); heardAll++; }
         if (translated()) translatedAll++;
         for (Side s : sides) { s.heard = s.said = s.language = ""; s.played = false; s.firstAt = 0; }
+        if (!w.spoken.isEmpty()) unheard = 0;
+        else if (spare != null) { unheard = 0; patience = Math.min(2, patience + 1); }
+        else if (voiced >= ENOUGH) unheard++;
+        leave();
+        asked = false;
         toldOwner = toldOther = "";
         begun = end();
         voiced = 0;
@@ -598,7 +653,7 @@ final class Interpret implements Hearing {
     }
 
     @Override public void close() {
-        for (Side s : sides) s.close();
+        for (Side s : all()) s.close();
         voice.release();
         host.closed();
     }

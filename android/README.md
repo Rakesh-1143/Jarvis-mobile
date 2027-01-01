@@ -216,8 +216,10 @@ No bundled Porcupine/Vosk/wake-word model was added: shipping one would require 
   nothing, and nothing said in it can do anything on the phone.
   **What Google's guide doesn't say:** the service sends sound for as long as it is connected, mostly silence, and never
   says that a sentence is over. It goes on translating only while sound comes in, so silence goes out until it is done. Now
-  and then a connection hears everything and translates nothing; then the voice model of live mode takes over, for ten
-  minutes. The pretend Google in `InterpretTest` does all of this.
+  and then it is very late, translates nothing, or stops hearing. So when no translation has begun 5 seconds after someone
+  began to speak, the voice model of live mode hears the sentence, too. Who translates it first goes on alone, the voice
+  model for ten minutes. When that one hears no words either, it was only a noise. The pretend Google in `InterpretRoom`
+  does all of this.
   **When something is wrong:** Jarvis setup → Hey Jarvis and your voice → Microphone tells how each talk went, in numbers
   only ("live translator: 5 said, 5 translated, spoken after 2.3 s, 2 connections, gemini-3.5-live-translate-preview").
 - **Jarvis's eyes:** "open your eyes", "look at this", "what am I holding", or the shortcut. `EyesActivity` shows the camera,
