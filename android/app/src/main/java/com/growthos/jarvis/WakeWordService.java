@@ -211,7 +211,7 @@ public final class WakeWordService extends Service {
     /** "Hello Boss!" once per unlock, only when it won't disturb: not in a call, not silent/vibrate, no music playing. */
     private final android.content.BroadcastReceiver unlockReceiver = new android.content.BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) {
-            if (Intent.ACTION_USER_PRESENT.equals(i.getAction())) { VoiceUnlock.unlocked(c); Automations.onUnlock(c); RamSaver.awake(c, models.low || mode == Mode.PAUSED); }
+            if (Intent.ACTION_USER_PRESENT.equals(i.getAction())) { VoiceUnlock.unlocked(c); Automations.onUnlock(c); if (MorningBrief.onUnlock(WakeWordService.this)) lastGreetAt = SystemClock.elapsedRealtime(); RamSaver.awake(c, models.low || mode == Mode.PAUSED); }
             if (!Intent.ACTION_USER_PRESENT.equals(i.getAction()) || !prefs(c).getBoolean(KEY_GREET, true)) return;
             long now = SystemClock.elapsedRealtime();
             if (now - lastGreetAt < 30_000L || mode == Mode.RESPONDING || !ttsReady || tts == null) return;

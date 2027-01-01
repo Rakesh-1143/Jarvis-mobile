@@ -67,7 +67,7 @@ final class Extras {
         b.append("It's ").append(new SimpleDateFormat("h:mm a 'on' EEEE, d MMMM", Locale.ENGLISH).format(new Date())).append(". ");
         android.os.BatteryManager bm = (android.os.BatteryManager) c.getSystemService(Context.BATTERY_SERVICE);
         int charge = bm == null ? -1 : bm.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY); // a phone that can't tell gives a number far below 0
-        if (charge >= 0 && charge <= 100) b.append("Battery is ").append(charge).append(" percent. ");
+        if (charge >= 0 && charge <= 100) b.append("Battery is ").append(charge).append(" percent. ").append(MorningBrief.charge(charge, bm.isCharging(), h));
         b.append(DayPlan.say(c, false)).append(' ');
         int notes = Notes.all(c).size();
         if (notes > 0) b.append("You have ").append(notes).append(notes == 1 ? " note." : " notes.");

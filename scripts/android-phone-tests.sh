@@ -70,6 +70,11 @@ online_answers() { # waits for slow and silent web services on purpose, about 12
   adb shell input keyevent KEYCODE_HOME
 }
 
+morning_brief() { # locks and unlocks the phone, about 3 minutes
+  run_tests MorningBriefOnPhoneTest
+  grep -oE "jarvis-e2e=(PASS|FAIL|SKIP|NOTE) .*" "$OUT/MorningBriefOnPhoneTest.txt" | sed 's/jarvis-e2e=/  /' | tee -a "$OUT/summary.txt" || true
+}
+
 alarms() { # waits for alarms to ring, about 5 minutes
   echo "== Alarms and timers of the phone's own Clock app, changed by voice and stopped while they ring =="
   adb logcat -c || true
@@ -83,7 +88,7 @@ alarms() { # waits for alarms to ring, about 5 minutes
 
 if [ -n "${ONLY:-}" ]; then # started by hand for a few classes
   for c in $ONLY; do
-    case "$c" in AlarmsOnPhoneTest) alarms ;; OnlineAnswersOnPhoneTest*) adb shell cmd notification allow_listener $PKG/$PKG.JarvisNotifications; lose_notifications; run_tests "$c"; fake_web_lines "$c" ;; ScreensLookOnPhoneTest|LiveCaptionOnPhoneTest|LiveTypingOnPhoneTest|EyesOnPhoneTest|InterpreterOnPhoneTest) run_with_pictures "$c" ;; *) run_tests "$c" ;; esac
+    case "$c" in AlarmsOnPhoneTest) alarms ;; MorningBriefOnPhoneTest) morning_brief ;; OnlineAnswersOnPhoneTest*) adb shell cmd notification allow_listener $PKG/$PKG.JarvisNotifications; lose_notifications; run_tests "$c"; fake_web_lines "$c" ;; ScreensLookOnPhoneTest|LiveCaptionOnPhoneTest|LiveTypingOnPhoneTest|EyesOnPhoneTest|InterpreterOnPhoneTest) run_with_pictures "$c" ;; *) run_tests "$c" ;; esac
   done
   exit $FAIL
 fi
@@ -102,6 +107,9 @@ echo "== Everyday commands on the phone =="
 run_tests CoreCommandsOnPhoneTest
 run_tests MessageTidyOnPhoneTest
 run_tests RemindersOnPhoneTest
+
+echo "== The plan of the day, told by itself at the first unlock of the morning (fake web) =="
+morning_brief
 
 echo "== A real incoming call, answered and then ended with \"call cut karo\" =="
 adb emu gsm call 5551234

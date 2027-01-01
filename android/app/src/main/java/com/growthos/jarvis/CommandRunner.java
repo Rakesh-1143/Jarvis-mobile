@@ -183,20 +183,16 @@ final class CommandRunner {
             case BRIEFING: {
                 if (!c.target.isEmpty()) { DayPlan.run(s, heard, DayPlan.TOMORROW.equals(c.target)); return; } // "what's my plan today"
                 s.remember(heard, "briefing");
+                final String how = MorningBrief.told(s); // "" or how to stop it, the first time it comes by itself
                 final String base = Extras.briefing(s, WakeWordService.prefs(s).getString(WakeWordService.KEY_NAME, "Boss"));
-                if (!GeminiClient.online(s)) { s.say(base, s::endInteraction); return; }
+                if (!GeminiClient.online(s)) { s.say(base + how, s::endInteraction); return; }
                 s.updateNotification("Preparing your briefing…", false);
                 final String city = WakeWordService.prefs(s).getString(WakeWordService.KEY_CITY, "Hyderabad");
-                NetAnswer.ask(s, "jarvis-briefing", () -> Weather.dayOrNull(city, false), w -> s.say(w == null ? base + " I couldn't get the weather right now." : base + " " + w, s::endInteraction));
+                NetAnswer.ask(s, "jarvis-briefing", () -> Weather.dayOrNull(city, false), w -> s.say((w == null ? base + " I couldn't get the weather right now." : base + " " + w) + how, s::endInteraction));
                 return;
             }
             case DAILY_BRIEFING: {
-                if ("off".equals(c.target)) {
-                    boolean had = DailyBriefing.cancel(s);
-                    s.remember(heard, "daily briefing off");
-                    s.say(had ? "Okay Boss, no more daily briefings." : "Boss, there was no daily briefing set.", s::endInteraction);
-                    return;
-                }
+                if (!c.target.matches("\\d{2}:\\d{2}")) { MorningBrief.change(s, heard, MorningBrief.WAKE.equals(c.target)); return; } // "when I wake up", or off
                 String[] hm = c.target.split(":");
                 int h = Integer.parseInt(hm[0]), mi = Integer.parseInt(hm[1]);
                 String when = DailyBriefing.spokenTime(h, mi);

@@ -52,15 +52,11 @@ final class Weather {
         catch (Exception e) { ErrorLog.ignored("Weather.now", e); return failureWords(e); }
     }
 
-    /** The weather sentence, or null when it couldn't be fetched (the daily briefing leaves it out instead of an apology). */
-    static String nowOrNull(String city) {
-        try { return report(city); } catch (Exception e) { ErrorLog.ignored("Weather.nowOrNull", e); return null; }
-    }
-
-    /** The same for a day of the owner's plan, said after other things: "In Hyderabad it's 27 degrees and clear. ..."; null when it couldn't be fetched. */
+    /** For a day of the owner's plan, said after other things: "In Hyderabad it's 27 degrees and clear. ... Take an umbrella."; null when it couldn't be fetched (left out instead of an apology). */
     static String dayOrNull(String city, boolean tomorrow) {
         try {
-            String w = (tomorrow ? tomorrowSentence(fetch(city)) : report(city)).replaceFirst("^Boss, ", "");
+            Object[] f = fetch(city);
+            String w = (tomorrow ? tomorrowSentence(f) : sentence((String) f[0], (JSONObject) f[1]) + MorningBrief.needs((JSONObject) f[1])).replaceFirst("^Boss, ", "");
             return Character.toUpperCase(w.charAt(0)) + w.substring(1);
         } catch (Exception e) { ErrorLog.ignored("Weather.dayOrNull", e); return null; }
     }
@@ -87,11 +83,6 @@ final class Weather {
         JSONArray days = d == null ? null : d.optJSONArray("precipitation_probability_max");
         int i = tomorrow ? 1 : 0;
         return WeatherWords.lead(days == null || days.length() <= i || days.isNull(i) ? -1 : days.optInt(i, -1));
-    }
-
-    private static String report(String city) throws Exception {
-        Object[] f = fetch(city);
-        return sentence((String) f[0], (JSONObject) f[1]);
     }
 
     /** {place name, forecast} with today and tomorrow (forecast_days=2: index 0 is today, 1 tomorrow). */

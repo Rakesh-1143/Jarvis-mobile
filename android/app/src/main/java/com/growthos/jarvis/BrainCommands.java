@@ -205,7 +205,7 @@ final class BrainCommands {
             case LIST_REMOVE:
                 return Lists.items(m).isEmpty() ? null : new VoiceCommand(type, t.isEmpty() ? "" : Lists.canonical(t), String.join(" | ", Lists.items(m)));
             case DAILY_BRIEFING: {
-                if (tl.equals("off")) return new VoiceCommand(type, "off");
+                if (tl.matches("off|" + MorningBrief.WAKE)) return new VoiceCommand(type, tl);
                 String c = VoiceCommand.hhmm(tl);
                 return c == null ? null : new VoiceCommand(type, c);
             }

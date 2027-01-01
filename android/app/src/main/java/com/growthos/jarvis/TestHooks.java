@@ -23,6 +23,9 @@ final class TestHooks {
     /** Phone tests take pictures of the AI key boxes, which screenshots can't show otherwise. No app code ever sets it either. */
     static volatile boolean pictures;
 
+    /** Phone tests of the morning brief say what time it is. No app code ever sets it. */
+    static volatile java.time.LocalDateTime morning;
+
     interface AgentAi { String reply(String system, String prompt); }
 
     private TestHooks() { }

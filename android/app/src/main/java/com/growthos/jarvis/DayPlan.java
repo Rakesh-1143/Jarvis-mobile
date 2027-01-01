@@ -66,7 +66,7 @@ final class DayPlan {
     static final class Day {
         boolean tomorrow;
         String special = ""; // "Today is Diwali. Tomorrow is Priya's birthday."
-        List<String> events = new ArrayList<>(), reminders = new ArrayList<>(), messages = new ArrayList<>(), todo = new ArrayList<>(), missed = new ArrayList<>();
+        List<String> events = new ArrayList<>(), reminders = new ArrayList<>(), messages = new ArrayList<>(), todo = new ArrayList<>(), missed = new ArrayList<>(), unread = new ArrayList<>();
         /** Events of today that are over. */
         int over;
         String alarm = ""; // "6:30 AM tomorrow"
@@ -87,6 +87,7 @@ final class DayPlan {
         if (!d.todo.isEmpty()) b.append("On your to-do list: ").append(list(d.todo)).append(". ");
         if (!d.alarm.isEmpty()) b.append("Your next alarm is at ").append(d.alarm).append(". ");
         if (!d.missed.isEmpty()) b.append("You missed ").append(d.missed.size() == 1 ? "a call" : "calls").append(" from ").append(list(d.missed)).append(". ");
+        if (!d.unread.isEmpty()) b.append(d.unread.size() == 1 ? "There is a new message from " : "There are new messages from ").append(list(d.unread)).append(". ");
         if (d.events == null) b.append("I can't see your calendar until you allow it in Jarvis setup. ");
         return b.toString().trim();
     }
@@ -140,6 +141,8 @@ final class DayPlan {
         if (alarm != null && !alarm.toLocalDate().isAfter(tomorrow ? day : today.plusDays(1)) && !(tomorrow && alarm.toLocalDate().isBefore(day))) d.alarm = Extras.nextAlarmDay(c);
         List<String[]> calls = tomorrow ? null : Extras.newMissedCalls(c);
         if (calls != null) for (String[] x : calls) if (!d.missed.contains(x[0])) d.missed.add(x[0]);
+        List<String[]> unseen = new ArrayList<>();
+        if (!tomorrow && JarvisNotifications.connected() && JarvisNotifications.unseen(c, unseen) >= 0) d.unread = MorningBrief.writers(unseen);
         return d;
     }
 
@@ -149,6 +152,7 @@ final class DayPlan {
     /** Says the plan, with the weather when it comes in time. Main thread. */
     static void run(WakeWordService s, String heard, boolean tomorrow) {
         s.remember(heard, "the plan for " + (tomorrow ? "tomorrow" : "today"));
+        if (!tomorrow) MorningBrief.told(s);
         final String day = "Okay Boss. " + say(s, tomorrow);
         if (!GeminiClient.online(s)) { s.say(day, s::endInteraction); return; }
         s.updateNotification("Getting your day…", false);
