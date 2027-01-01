@@ -33,7 +33,8 @@ public class MidnightTest {
         all("REMINDER_PLAN tomorrow 00:00|wish ravi", "remind me tomorrow at midnight to wish ravi");
         all("REMINDER_PLAN daily 00:00|lock the door", "remind me every night at 12 to lock the door");
         all("REMINDER_PLAN dow:6 00:00|lock the gate", "remind me on friday night at 12 to lock the gate");
-        all("REMINDER_PLAN dow:5 00:00|lock the gate", "remind me on friday at midnight to lock the gate");
+        String friday = LocalDate.now().getDayOfWeek() == java.time.DayOfWeek.FRIDAY ? "tomorrow" : "dow:5"; // said on a Friday it is the coming night
+        all("REMINDER_PLAN " + friday + " 00:00|lock the gate", "remind me on friday at midnight to lock the gate");
         all("REMINDER 12:00|eat", "remind me at 12 pm to eat", "remind me at noon to eat");
     }
 

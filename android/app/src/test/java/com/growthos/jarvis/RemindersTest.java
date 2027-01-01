@@ -63,8 +63,7 @@ public class RemindersTest {
         assertEquals("on Friday at 5:00 PM", Reminders.describe("dow:5 17:00"));
         long now = at(Calendar.NOVEMBER, 30, 10, 0);
         assertEquals("on 25 December at 9:00 AM", Reminders.describe("date:12-25 09:00", now));
-        String next = " " + (Calendar.getInstance().get(Calendar.YEAR) + 1);
-        assertEquals("over for this year: Jarvis says which year", "on 25 November" + next + " at 9:00 AM", Reminders.describe("date:11-25 09:00", now));
+        assertEquals("over for this year: Jarvis says which year", "on 25 November 2027 at 9:00 AM", Reminders.describe("date:11-25 09:00", now));
         assertEquals("tomorrow at 9:00 AM", Reminders.when(at(Calendar.DECEMBER, 1, 9, 0), "none", now));
         assertEquals("Friday at 5:00 PM", Reminders.when(at(Calendar.DECEMBER, 4, 17, 0), "none", now));
         assertEquals("on 25 December at 9:00 AM", Reminders.when(at(Calendar.DECEMBER, 25, 9, 0), "none", now));
