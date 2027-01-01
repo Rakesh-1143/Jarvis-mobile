@@ -49,9 +49,16 @@ final class BrainCommands {
         return new VoiceCommand(VoiceCommand.Type.WEATHER, city);
     }
 
+    /** A job in the owner's Google Sheet, said in a way no rule knows. */
+    private static VoiceCommand sheet(String what, String words) {
+        if (!Pattern.matches("open|fill|set|read|undo", what) || words.length() > 300 || words.indexOf('|') >= 0) return null;
+        return new VoiceCommand(VoiceCommand.Type.INFO, SheetWords.TARGET, what + "||" + (what.equals("read") ? "today" : what.equals("fill") || what.equals("set") ? words : ""));
+    }
+
     public static VoiceCommand fromBrain(String action, String target, String message) {
         if (action == null) return null;
         if (action.trim().equalsIgnoreCase("SWIPE")) return swipe(target == null ? "" : target.trim().toLowerCase(Locale.ROOT));
+        if (action.trim().equalsIgnoreCase("SHEET")) return sheet(target == null ? "" : target.trim().toLowerCase(Locale.ROOT), message == null ? "" : message.trim());
         VoiceCommand.Type type;
         try { type = VoiceCommand.Type.valueOf(action.trim().toUpperCase(Locale.ROOT)); } catch (IllegalArgumentException e) { return null; }
         String t = target == null ? "" : target.trim(), m = message == null ? "" : message.trim();

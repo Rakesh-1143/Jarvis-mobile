@@ -595,6 +595,7 @@ final class GeminiClient {
             + "DAILY_BRIEFING target=HH:MM 24-hour (brief the user every day at that time) or off. "
             + "EXPENSE_ADD target=amount in rupees (digits), message=what it was for (when the user says they spent or paid money). "
             + "EXPENSE_TOTAL target=today|yesterday|week|last week|month|last month|all, message=food|travel|groceries|bills|shopping|health|fun or \"\". EXPENSE_UNDO. ROUTINE_LIST. "
+            + "SHEET target=open|fill|set|read|undo (the user's Google Sheet, only when they speak of a sheet), message=with fill or set the column names and values exactly as said (\"sales 5000 expenses 1200\"), else \"\". "
             + "LIST_ADD target=list name (shopping, to-do or the user's name for it), message=items separated by ' | '. LIST_READ target=list name. "
             + "LIST_REMOVE target=list name or \"\", message=items separated by ' | '. LIST_CLEAR target=list name. REMINDER_LIST. REMINDER_DELETE target=words of the reminder. MESSAGES_FROM target=person's name (their unread messages). "
             + "QUIET_FOR target=dnd|silent|vibrate, message=+minutes or HH:MM 24-hour end time. BATTERY_ALERT target=up:PERCENT|down:PERCENT|off (full = up:100). "
