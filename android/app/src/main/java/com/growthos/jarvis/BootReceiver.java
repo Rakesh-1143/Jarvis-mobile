@@ -27,6 +27,8 @@ public final class BootReceiver extends BroadcastReceiver {
         ExactAlarms.remember(c); // set again just now: the setup screen needn't do it again
         // A scheduled WhatsApp message that was being sent when the phone restarted or the app updated.
         try { ScheduledSender.resume(c); } catch (Exception ex) { ErrorLog.ignored("BootReceiver.resume", ex); }
+        // Words for the Google Sheet that were kept without internet.
+        try { SheetOutbox.later(c); } catch (Exception ex) { ErrorLog.ignored("BootReceiver.sheet", ex); }
         // Android 14+ never lets the boot message itself switch the microphone on, so the watchdog checks a
         // moment later: it restarts listening when Android allows it, or shows a one-tap "turn on" notification.
         if (WakeWordService.isEnabled(c) && !WakeWordService.running)

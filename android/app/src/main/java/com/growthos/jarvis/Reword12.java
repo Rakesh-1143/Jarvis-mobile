@@ -151,7 +151,7 @@ final class Reword12 {
     static VoiceCommand fix(String text, VoiceCommand c) { return fix(text, c, LocalDate.now()); }
 
     static VoiceCommand fix(String text, VoiceCommand c, LocalDate today) {
-        if (c == null || text == null || BUSY.get()) return c;
+        if (c == null || text == null || BUSY.get() || SheetWords.TARGET.equals(c.target)) return c;
         boolean telugu = TeluguScript.has(text), hindi = !telugu && HindiScript.has(text);
         String asked = plain(text);
         if (asked.isEmpty()) return c;

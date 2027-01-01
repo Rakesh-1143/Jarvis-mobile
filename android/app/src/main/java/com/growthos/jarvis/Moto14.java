@@ -209,6 +209,7 @@ final class Moto14 {
         if (what.equals("callannounce")) { boolean on = "on".equals(payload); WakeWordService.prefs(s).edit().putBoolean(IncomingCalls.KEY_ANNOUNCE, on).apply(); s.remember(heard, "call announcements " + payload); s.say(CallAnnounce.words(on), done); return; }
         if (what.equals("later")) { s.remember(heard, "time later"); s.say(TimeLater.words(Integer.parseInt(payload), java.time.LocalDateTime.now()), done); return; }
         if (what.equals("water")) { WaterLog.run(s, payload, w -> { s.remember(heard, "water log"); s.say(w, done); }); return; }
+        if (what.equals("sheet")) { SheetJobs.run(s, heard, payload, done); return; }
         if (what.equals("life")) { LifeLog.run(s, heard, payload, done); return; }
         if (what.equals("moon")) { s.remember(heard, "the moon"); s.say(Moon.words(payload, System.currentTimeMillis()), done); return; }
         if (what.equals("fest")) { s.remember(heard, "days until " + payload); s.say(Festivals.words(payload, System.currentTimeMillis()), done); return; }

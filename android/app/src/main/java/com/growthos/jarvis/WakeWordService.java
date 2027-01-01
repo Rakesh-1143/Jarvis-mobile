@@ -289,6 +289,8 @@ public final class WakeWordService extends Service {
         if (ACTION_RESUME.equals(action)) { main.removeCallbacks(resumeAfterPause); prefs(this).edit().putLong(KEY_PAUSED_UNTIL, 0).apply(); mode = Mode.WAITING; }
         if (ACTION_RUN_AUTOMATION.equals(action)) {
             commandOnly = !isEnabled(this);
+            String sheet = intent.getStringExtra("sheet"); // the sheet reminder's notification was tapped
+            if (sheet != null) { automations.runNow(new VoiceCommand(VoiceCommand.Type.INFO, SheetWords.TARGET, sheet), 0, false); return START_NOT_STICKY; }
             org.json.JSONObject a = intent.getStringExtra("id") == null ? null : Automations.find(this, intent.getStringExtra("id"));
             if (a != null) automations.runAutomationNow(a, 0); else if (commandOnly) stopSelf();
             return START_NOT_STICKY;
@@ -752,6 +754,12 @@ public final class WakeWordService extends Service {
         if (w == null || !running) return false;
         w.main.post(() -> w.automations.runAutomationNow(a, 0));
         return true;
+    }
+
+    /** Runs one job nobody just said (the sheet reminder asks what to write). Nothing when Hey Jarvis isn't running. */
+    static void runNow(VoiceCommand job) {
+        WakeWordService w = instance;
+        if (w != null && running) w.main.post(() -> w.automations.runNow(job, 0, true));
     }
 
     /** Steps still to run from a multi-step request ("set an alarm at 6 and turn on the torch"). */

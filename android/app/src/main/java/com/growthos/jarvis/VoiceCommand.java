@@ -143,6 +143,7 @@ public final class VoiceCommand {
         // "louder please", "what's the time right now", "call nanna for me": the ending adds nothing.
         // A message's own last words stay: "reply saying thanks", "tell ravi thank you".
         t = VoicePatterns.withoutEmptyEnding(t, THANKS);
+        String[] sheet = SheetWords.parse(t); if (sheet != null) return new VoiceCommand(Type.INFO, sheet[1], sheet[2]); // "fill the sheet", "sheet lo sales 5000 rayi": before the rules that take "write ..." for typing
         VoiceCommand first = ClearHistory.command(t); // "clear my history" is no job for the AI
         if (first == null) first = ScrollWords.command(t); // "scroll on youtube" is no search for "scroll"
         if (first == null) first = ChatWords.command(t); if (first == null) first = OpenWords.command(t); // "open Ravi's chat in WhatsApp" is no app, "go to google.com" no search
