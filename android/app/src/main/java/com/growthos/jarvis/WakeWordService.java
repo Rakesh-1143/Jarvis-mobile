@@ -867,6 +867,9 @@ public final class WakeWordService extends Service {
 
     /** Last thing Jarvis said, for "repeat that". */
     volatile String lastSpoken = "";
+    /** The same with the marks, to say it again just as it was ({@link Quoted}). */
+    private volatile String lastMarked = "";
+    String lastAsSaid() { return Quoted.plain(lastMarked).equals(lastSpoken) ? lastMarked : lastSpoken; }
 
     void say(String text, Runnable then) {
         // An automation running while speaking would disturb (silent, in a call, music): do the steps without talking.
@@ -874,8 +877,9 @@ public final class WakeWordService extends Service {
         afterSpeech = then;
         speech.ownSound(60_000); // until speechFinished() (a long answer is cut off by then anyway)
         if (mode == Mode.RESPONDING) { VoiceBus.state("Speaking"); ensureMic(); } // so "Hey Jarvis" can interrupt
-        if (text != null && !text.isEmpty() && !text.equals(lastSpoken) && !text.startsWith("Boss, I haven't said")) lastSpoken = text;
-        TestHooks.heard(text); GeminiClient.noteSpoken(text); if (text != null && !text.isEmpty()) text = AiVoice.withNote(text); // "Using your Gemini key." once, or a key that failed
+        String plain = Quoted.plain(text); // without the marks around other people's words
+        if (plain != null && !plain.isEmpty() && !plain.equals(lastSpoken) && !plain.startsWith("Boss, I haven't said")) { lastSpoken = plain; lastMarked = text; }
+        TestHooks.heard(plain); GeminiClient.noteSpoken(plain); if (text != null && !text.isEmpty()) text = AiVoice.withNote(text); // "Using your Gemini key." once, or a key that failed
         String name = prefs(this).getString(KEY_NAME, "Boss");
         if (text != null && !"Boss".equals(name)) text = text.replace("Boss", name);
         speech.reply(text);

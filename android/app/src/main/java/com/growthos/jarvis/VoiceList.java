@@ -53,4 +53,10 @@ final class VoiceList {
         for (int i = 0; i < ALL.size(); i++) { v = after(v == null ? null : v.id); if (v.woman == woman) return v; }
         return v;
     }
+
+    /** A voice that is not this one, by a number drawn at random: a new one for each answer. */
+    static String another(String than, int number) {
+        int i = Math.floorMod(number, ALL.size());
+        return ALL.get(ALL.get(i).id.equals(than) ? (i + 1) % ALL.size() : i).id;
+    }
 }

@@ -82,7 +82,7 @@ final class Talk12 {
         float r = nextRate(now, slower);
         WakeWordService.prefs(s).edit().putFloat(WakeWordService.KEY_RATE, r).apply();
         s.remember(heard, "speech rate " + r + ", said again");
-        s.say(reply(s.lastSpoken, slower, r == now), done);
+        s.say(reply(s.lastAsSaid(), slower, r == now), done);
         return true;
     }
 }

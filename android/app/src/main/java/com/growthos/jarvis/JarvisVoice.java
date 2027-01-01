@@ -65,20 +65,13 @@ final class JarvisVoice {
     static synchronized String forAnswer(Context c) {
         String v = picked(c);
         if (!each(c) || v.equals(PHONE) || v.equals(TRAINED)) return v;
-        return lastEach = another(lastEach == null ? v : lastEach, any.nextInt(Integer.MAX_VALUE));
+        return lastEach = VoiceList.another(lastEach == null ? v : lastEach, any.nextInt(Integer.MAX_VALUE));
     }
 
     /** The voice of the last answer becomes the one and only ("keep this voice"). */
     static synchronized void keepThis(Context c) {
         if (each(c) && lastEach != null && engine(c)) pick(c, lastEach);
         prefs(c).edit().putBoolean(KEY_EACH, false).apply();
-    }
-
-    /** One of the ready voices that is not this one. Plain Java (unit-tested). */
-    static String another(String than, int number) {
-        int n = VoiceList.ALL.size(), i = Math.floorMod(number, n);
-        String id = VoiceList.ALL.get(i).id;
-        return id.equals(than) ? VoiceList.ALL.get((i + 1) % n).id : id;
     }
 
     /** Google's voice for live talk that is most like the picked one. The owner's own voice stays on the phone, so it has none. */
@@ -202,7 +195,7 @@ final class JarvisVoice {
     static void speak(Context c, String text, float rate, Said said) { speak(c, text, rate, forAnswer(c), said); }
 
     static void speak(Context c, String text, float rate, String voice, Said said) {
-        if (voice.equals(TRAINED)) { VoiceTalk.stopAll(); MyVoice.speak(c, text, rate, ok -> { if (ok) said.all(); else said.rest(text); }); return; }
+        if (voice.equals(TRAINED)) { VoiceTalk.stopAll(); MyVoice.speak(c, Quoted.plain(text), rate, ok -> { if (ok) said.all(); else said.rest(text); }); return; }
         VoiceTalk t = new VoiceTalk(c, rate, voice, said);
         t.add(text);
         t.end();

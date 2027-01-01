@@ -125,12 +125,12 @@ public class RoundNineSpeakTest {
         assertTrue(s.contains("postDelayed(() -> phoneVoice(text, gen, tries + 1, then)"));
         // stopTalking() cancels a reply that is still waiting for the voice.
         int stop = s.indexOf("void stopTalking()");
-        assertTrue(s.indexOf("generation++", stop) > stop && s.indexOf("generation++", stop) < s.indexOf("MyVoice.stop()", stop));
+        assertTrue(s.indexOf("generation++", stop) > stop && s.indexOf("generation++", stop) < s.indexOf("JarvisVoice.stop()", stop));
     }
 
     @Test public void phoneVoiceCleansPicksLanguageAndSkipsCalls() throws Exception {
         String s = src("Speech.java");
-        assertTrue(s.contains("useLanguage(SayClean.forVoiceOnly(text))"));
+        assertTrue(s.contains("useLanguage(SayClean.forVoiceOnly(Quoted.plain(text)))"));
         assertTrue(s.contains("ListenPolicy.inCall(PhoneSound.mode(s))"));
         assertTrue(s.contains("s.voices.applySavedVoice()")); // back to the owner's English voice afterwards
         String m = src("MyVoice.java");

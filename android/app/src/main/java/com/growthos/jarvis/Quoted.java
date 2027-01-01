@@ -19,6 +19,9 @@ final class Quoted {
         Part(String words, String who) { this.words = words; this.who = who; }
     }
 
+    /** As who: the owner's own words (in a chat that is read out). */
+    static final String OWNER = "";
+
     /** Somebody's words, marked as theirs. */
     static String by(String who, String words) { return words == null || words.isEmpty() ? "" : OPEN + plain(who == null ? "" : who) + NAME + plain(words) + CLOSE; }
 
@@ -46,10 +49,24 @@ final class Quoted {
         return out;
     }
 
-    /** The voice for somebody's words: always the same one for the same name, and never Jarvis's own. */
+    /** Who wrote it, from a notification's title: "Family: Ravi" and "Ravi (2 messages)" are both Ravi. */
+    static String name(String title) {
+        String t = Pattern.replaceAll(title, "\\s*\\(\\d+[^)]*\\)", "").trim();
+        int group = t.lastIndexOf(": ");
+        return group < 0 ? t : t.substring(group + 2).trim();
+    }
+
+    private static final Pattern WOMAN = Pattern.compile("\\b(?:amma|ammamma|nanamma|mom|mum|mummy|mother|maa|akka|chelli|didi|sister|sis|wife|aunty|auntie|pinni|attha|atthamma|vadina|bhabhi|dadi|nani|madam|mrs|miss)\\b"),
+            MAN = Pattern.compile("\\b(?:nanna|dad|daddy|papa|father|anna|annayya|tammudu|bhai|bhaiya|brother|bro|husband|uncle|mama|mamayya|babai|tatayya|thatha|bava|sir|mr)\\b");
+
+    /** The voice for somebody's words: always the same one for the same name, never Jarvis's own; for "Amma" a woman's, for "Nanna" a man's. */
     static String voice(String who, String jarvis) {
-        int n = VoiceList.ALL.size(), i = Math.floorMod(who.trim().toLowerCase(java.util.Locale.ROOT).hashCode() * 31, n);
-        String id = VoiceList.ALL.get(i).id;
-        return id.equals(jarvis) ? VoiceList.ALL.get((i + 1) % n).id : id;
+        String name = who.trim().toLowerCase(java.util.Locale.ROOT);
+        boolean woman = WOMAN.matcher(name).find(), man = !woman && MAN.matcher(name).find();
+        List<VoiceList.Voice> fit = new ArrayList<>();
+        for (VoiceList.Voice v : VoiceList.ALL) if (!woman && !man || v.woman == woman) fit.add(v);
+        int i = Math.floorMod(name.hashCode() * 31, fit.size());
+        String id = fit.get(i).id;
+        return id.equals(jarvis) ? fit.get((i + 1) % fit.size()).id : id;
     }
 }

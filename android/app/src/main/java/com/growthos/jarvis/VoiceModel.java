@@ -19,7 +19,7 @@ import java.util.function.BooleanSupplier;
  * The engine behind Jarvis's ready voices and the owner's own one: Supertonic 3 (Supertone; code MIT, model OpenRAIL-M), run by
  * the ONNX Runtime the app has anyway. No internet, nothing leaves the phone. Four small models take turns: how long the
  * sentence lasts, what its letters sound like in this voice, the sound itself out of noise in a few rounds, and the wave.
- * It reads letters as they are written, so it needs no dictionary. One sentence at a time; not for two threads at once.
+ * It reads letters as they are written, so it needs no dictionary. Two threads may use it at once (an old answer that ends).
  */
 final class VoiceModel implements AutoCloseable {
     /** Sound comes out as floats at this rate. */
@@ -28,6 +28,9 @@ final class VoiceModel implements AutoCloseable {
     private static final int STEP = 3072, INNER = 144;
     /** Rounds from noise to speech. Fewer are quicker and a little rougher. */
     static final int ROUNDS = 5, FEWEST = 3;
+    /** On a slow phone fewer rounds, so that a sentence is ready before the one before it ends. pace = seconds of work for a second of speech. */
+    static int rounds(float pace) { return pace > 0.95f ? FEWEST : pace > 0.75f ? ROUNDS - 1 : ROUNDS; }
+
     /** The engine's own pace is a little slow. */
     private static final float PACE = 1.05f;
 

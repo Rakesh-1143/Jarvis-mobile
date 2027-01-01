@@ -472,7 +472,7 @@ final class CommandRunner {
             case READ_MEMORY: { s.remember(heard, "read memory"); s.say(Memory.speak(s), s::endInteraction); return; }
             case REPEAT:
                 s.remember(heard, "repeat");
-                s.say(s.lastSpoken.isEmpty() ? "Boss, I haven't said anything yet." : s.lastSpoken, s::endInteraction);
+                s.say(s.lastSpoken.isEmpty() ? "Boss, I haven't said anything yet." : s.lastAsSaid(), s::endInteraction);
                 return;
             case UNLOCK: { s.remember(heard, "unlock asked"); s.unlock.unlockByVoice(); return; }
             case SCREENSHOT: case LOCK: {

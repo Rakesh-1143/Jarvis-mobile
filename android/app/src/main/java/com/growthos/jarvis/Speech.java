@@ -79,7 +79,7 @@ final class Speech {
         if (s.tts != null) try { s.tts.stop(); } catch (Exception ex) { ErrorLog.ignored("Speech.reply", ex); }
         generation++;
         s.speakingId = "jarvis-own-" + SystemClock.elapsedRealtime(); // he is talking: "stop" is listened for
-        if (!JarvisVoice.engine(s)) VoiceBus.saying(text, -1); // the engine shows each sentence as it is heard
+        if (!JarvisVoice.engine(s)) VoiceBus.saying(Quoted.plain(text), -1); // the engine shows each sentence as it is heard
         JarvisVoice.speak(s, text, rate(), said(s.afterSpeech));
     }
 

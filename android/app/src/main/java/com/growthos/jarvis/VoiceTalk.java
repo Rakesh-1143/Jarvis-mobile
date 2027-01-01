@@ -70,7 +70,7 @@ final class VoiceTalk {
     void add(String text) {
         for (Quoted.Part p : Quoted.parts(text)) {
             String clean = SayClean.forVoiceOnly(p.words), script = SayClean.scriptLanguage(clean);
-            String who = p.who == null || !JarvisVoice.others(c) ? voice : Quoted.voice(p.who, voice);
+            String who = p.who == null || !JarvisVoice.others(c) ? voice : !p.who.equals(Quoted.OWNER) ? Quoted.voice(p.who, voice) : JarvisVoice.mineThere(c) ? JarvisVoice.MINE : voice;
             for (String s : VoiceWords.pieces(clean)) words.add(new Piece(s, script == null ? "en" : script, who));
         }
     }
@@ -127,7 +127,7 @@ final class VoiceTalk {
             VoiceModel m = JarvisVoice.model(c);
             if (m == null) return null;
             long t = System.nanoTime();
-            float[] s = m.say(p.language.equals("en") ? SayNumbers.words(p.words) : p.words, p.language, JarvisVoice.style(c, m, p.voice), rate, rounds(pace), this::over);
+            float[] s = m.say(p.language.equals("en") ? SayNumbers.words(p.words) : p.words, p.language, JarvisVoice.style(c, m, p.voice), rate, VoiceModel.rounds(pace), this::over);
             if (s == null) return over() ? null : new short[VoiceModel.RATE / 20]; // no letters in it ("..."): a short silence
             if (s.length > VoiceModel.RATE) { float now = (System.nanoTime() - t) / 1e9f * VoiceModel.RATE / s.length; pace = pace == 0 ? now : pace * 0.7f + now * 0.3f; }
             short[] out = VoiceSound.finished(s);
@@ -135,9 +135,6 @@ final class VoiceTalk {
             return out;
         } catch (Throwable ex) { ErrorLog.ignored("VoiceTalk.sound", ex); return null; }
     }
-
-    /** On a slow phone fewer rounds, so that a sentence is ready before the one before it ends. */
-    static int rounds(float pace) { return pace > 0.95f ? VoiceModel.FEWEST : pace > 0.75f ? VoiceModel.ROUNDS - 1 : VoiceModel.ROUNDS; }
 
     // ---- Playing ----
 
