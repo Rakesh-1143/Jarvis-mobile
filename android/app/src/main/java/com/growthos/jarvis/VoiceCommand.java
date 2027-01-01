@@ -121,7 +121,7 @@ public final class VoiceCommand {
     private static final Pattern MEDIA = Pattern.compile("^(pause|resume|continue|play|stop|next|skip|previous|replay)(?:\\s+(?:the\\s+|some\\s+|my\\s+)?(?:video|song|songs|music|it|playing|this))?(?:\\s+(?:video|song))?(?:\\s+please)?$|^(?:play|go to)\\s+(?:the\\s+)?(next|previous)\\s+(?:video|song)$");
     private static final Pattern BACK = Pattern.compile("^(?:go\\s+)?back(?:\\s+please)?$");
     /** "thank you", "thanks jarvis", "ok that's all": ends the conversation with a polite reply. */
-    private static final Pattern THANKS = Pattern.compile("^(?:ok(?:ay)?\\s+|no\\s+)?(?:thank you|thanks|thank u|thanks a lot|thank you so much|that's all|thats all|that's it|thats it|dhanyavadalu|nothing else)(?:\\s+(?:jarvis|kalki|boss|buddy|so much|very much|a lot|for now))*$");
+    static final Pattern THANKS = Pattern.compile("^(?:ok(?:ay)?\\s+|no\\s+)?(?:thank you|thanks|thank u|thanks a lot|thank you so much|that's all|thats all|that's it|thats it|dhanyavadalu|nothing else)(?:\\s+(?:jarvis|kalki|boss|buddy|so much|very much|a lot|for now))*$");
     private static final Pattern CANCEL = Pattern.compile("^(?:cancel|nothing|never mind|nevermind|no|stop)$");
 
     public static VoiceCommand parse(String text) { return ReadOnce.read('p', text, t -> ScrollWords.orOther(t, HimWords.fix(t, read(t)))); }
@@ -143,6 +143,7 @@ public final class VoiceCommand {
         // "louder please", "what's the time right now", "call nanna for me": the ending adds nothing.
         // A message's own last words stay: "reply saying thanks", "tell ravi thank you".
         t = VoicePatterns.withoutEmptyEnding(t, THANKS);
+        String[] spot = PlaceReminder.parse(t); if (spot != null) return new VoiceCommand(Type.INFO, spot[1], spot[2]); // "call ravi when i reach home" is no call now, "when i get home, remind me to ..." is one job
         VoiceCommand first = ClearHistory.command(t); // "clear my history" is no job for the AI
         if (first == null) first = ScrollWords.command(t); // "scroll on youtube" is no search for "scroll"
         if (first == null) first = ChatWords.command(t); if (first == null) first = OpenWords.command(t); // "open Ravi's chat in WhatsApp" is no app, "go to google.com" no search

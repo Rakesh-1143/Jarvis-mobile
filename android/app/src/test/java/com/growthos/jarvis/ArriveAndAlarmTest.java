@@ -6,10 +6,10 @@ import static org.junit.Assert.assertNull;
 import org.junit.Test;
 
 public class ArriveAndAlarmTest {
-    @Test public void anActionOnArrivalOffersADailyTime() {
-        assertEquals("do:turn on wifi", PlaceReminder.parse("when i reach home turn on wifi")[2]);
-        assertEquals("Boss, I can't tell when you get somewhere, because I don't use your location. Say a time instead, like: every day at 7 PM turn on wifi.",
-                PlaceReminder.words("do:turn on wifi"));
+    @Test public void anActionOnArrivalOffersAReminder() {
+        assertEquals("do|in|once|home|turn on wifi", PlaceReminder.parse("when i reach home turn on wifi")[2]);
+        assertEquals("Boss, when you reach home I can remind you, but I can't do things by myself there yet. Say: remind me to turn on wifi when I reach home.",
+                PlaceReminder.words("home", "turn on wifi"));
         assertEquals(VoiceCommand.Type.ROUTINE_SAVE, VoiceCommand.parse("when i say good night turn on do not disturb").type);
     }
 
