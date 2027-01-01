@@ -107,6 +107,7 @@ public class RealLookUpsOnPhoneTest {
         String[] asked = {"who won the match yesterday", "cricket score", "gold rate today", "silver rate today", "petrol price today", "sensex today", "latest news about isro", "who is the chief minister of telangana", "who is the governor of kerala", "who is the ceo of microsoft", "python programming language", "taj mahal", "hotels in goa",
                 "virat kohli", "rrr director", "who wrote harry potter", "population of hyderabad", "capital of australia", "when is the next ipl", "who won the 2026 fifa world cup", "upi outage today", "pushpa 3 release date", "height of burj khalifa", "dengue symptoms", "what is gst", "narendra modi age", "hyderabad metro news", "bitcoin price today", "best phone under 20000", "biryani recipe"};
         for (String q : asked) {
+            SystemClock.sleep(1_000);
             long begun = SystemClock.elapsedRealtime();
             String found = LookUp.find(q, null, "Hyderabad");
             long took = SystemClock.elapsedRealtime() - begun;
@@ -116,9 +117,10 @@ public class RealLookUpsOnPhoneTest {
         }
         report("NOTE " + asked.length + " look-ups took " + all / asked.length + " ms on average, " + longest + " ms at most");
         for (String q : asked) {
+            SystemClock.sleep(1_000); // a person asks one thing at a time: many at once are turned away
             long start = SystemClock.elapsedRealtime();
             String said = LookUp.spoken(q, "Hyderabad");
-            report("NOTE said for \"" + q + "\" after " + (SystemClock.elapsedRealtime() - start) + " ms: " + (said.isEmpty() ? SpokenSearch.nothing(false) : said));
+            report("NOTE said for \"" + q + "\" after " + (SystemClock.elapsedRealtime() - start) + " ms: " + (said.isEmpty() ? LookUp.down ? SpokenSearch.NOT_NOW : SpokenSearch.nothing(false) : said));
             if (said.matches("(?is).*(?:from wikipedia|from the news|, says ).*")) failures.add(q + " names where it is from: " + said);
         }
         assertTrue(String.join("\n", failures), failures.isEmpty());

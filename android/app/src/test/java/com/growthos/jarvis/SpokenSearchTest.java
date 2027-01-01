@@ -100,7 +100,9 @@ public class SpokenSearchTest {
         assertEquals("SEARCH|messages|ravi", read("search my messages for ravi"));
         assertEquals("SEARCH|whatsapp|address", read("search my whatsapp for the address"));
         assertEquals("NOTE_FIND|rent|", read("search for my notes about rent"));
-        assertEquals(read("what is suresh's number"), read("search my contacts for suresh"));
+        assertEquals("SEARCH|contacts|suresh", read("search my contacts for suresh"));
+        assertEquals("SEARCH|contacts|john", read("search for john in contacts"));
+        assertEquals("SEARCH|contacts|ravi", read("find ravi in my contacts"));
         assertEquals(read("what is ravi's number"), read("look up ravi's number in contacts"));
         assertEquals(VoiceCommand.Type.UNKNOWN, VoiceCommand.parse("don't search anything").type);
         assertEquals(VoiceCommand.Type.UNKNOWN, VoiceCommand.parse("check on internet speed").type);
