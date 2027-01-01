@@ -144,9 +144,9 @@ public final class VoiceCommand {
         // A message's own last words stay: "reply saying thanks", "tell ravi thank you".
         t = VoicePatterns.withoutEmptyEnding(t, THANKS);
         VoiceCommand first = ClearHistory.command(t); // "clear my history" is no job for the AI
-        if (first == null) first = ScrollWords.command(t); if (first == null) first = MorningBrief.command(t); // "scroll on youtube" is no search for "scroll"
-        if (first == null) first = DayPlan.command(t); if (first == null) first = SpokenSearch.command(t); // "what's my plan", "check on google who won"
-        if (first == null) first = ChatWords.command(t); if (first == null) first = OpenWords.command(t); if (first == null) first = PlayWords.command(t); // "open Ravi's chat in WhatsApp" is no app, "go to google.com" no search, "open YouTube and play believer" more than one
+        if (first == null) first = ScrollWords.command(t); if (first == null) first = MorningBrief.command(t); if (first == null) first = DayPlan.command(t); if (first == null) first = SpokenSearch.command(t); // "scroll on youtube" is no search for "scroll"; "what's my plan", "check on google who won"
+        if (first == null) first = ChatWords.command(t); if (first == null) first = OpenWords.command(t); // "open Ravi's chat in WhatsApp" is no app, "go to google.com" no search
+        if (first == null) first = PlayWords.command(t); // "open YouTube and play believer" is more than a search
         if (first != null) return first;
         // Routines are read with their commas: "lights out, turn off the torch, mute and lock the phone".
         String withCommas = VoicePatterns.WAKE_START_COMMA.matcher(VoicePatterns.plainWithCommas(text)).replaceFirst("");
