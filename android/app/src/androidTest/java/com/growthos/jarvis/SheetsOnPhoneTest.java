@@ -187,14 +187,26 @@ public class SheetsOnPhoneTest {
         done();
     }
 
+    /** The app in front of everything ("com.android.chrome/...") and the lines that say so. */
+    private static String front() {
+        StringBuilder b = new StringBuilder();
+        for (String line : shell("dumpsys activity activities").split("\n")) if (line.contains("ResumedActivity")) b.append(line.trim()).append(' ');
+        return b.toString();
+    }
+
     @Test public void c_openTheSheet() {
+        shell("input keyevent KEYCODE_HOME");
+        SystemClock.sleep(800);
+        // The app this phone opens such a link with (its browser here; Google Sheets on the owner's phone).
+        String[] opener = shell("cmd package resolve-activity --brief -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d " + URL).trim().split("\n");
+        String app = opener[opener.length - 1].trim().replaceFirst("/.*", "");
+        String before = front();
         String r = say("open the sheet");
         check("open the sheet", r.contains("Opening the Practice sheet"), r);
-        long end = SystemClock.elapsedRealtime() + 8000;
-        String top = "";
-        while (SystemClock.elapsedRealtime() < end && !(top = shell("dumpsys activity activities")).contains("docs.google.com/")) SystemClock.sleep(500);
-        check("its link opens in the phone's browser or Sheets", top.contains("docs.google.com/"), "no activity with the link");
-        shell("input keyevent KEYCODE_HOME");
+        long end = SystemClock.elapsedRealtime() + 10_000;
+        String now = front();
+        while (SystemClock.elapsedRealtime() < end && !now.contains(" " + app + "/")) { SystemClock.sleep(500); now = front(); }
+        check("its link opens in the phone's browser or Sheets", app.contains(".") && !before.contains(" " + app + "/") && now.contains(" " + app + "/"), "opens with " + app + "; in front: " + now);
         done();
     }
 

@@ -62,6 +62,7 @@ final class MultiTask {
         List<String> parts = split(text);
         if (parts.isEmpty()) two = Reword13.joined(text); // "wifi off chesi bluetooth on chey"
         if (two == null && !TeluguScript.has(text) && !HindiScript.has(text)) parts = TwoJobs.each(clean(text), parts); // "lower the brightness turn on battery saver"
+        if (oneSheetJob(text, two != null ? two : parts)) return new ArrayList<>();
         return RemindMore.listed(text, two != null ? two : parts); // "add milk to my list and remind me at 6 to buy it": the milk
     }
 
@@ -135,6 +136,12 @@ final class MultiTask {
             if (later != null) part = later;
             VoiceCommand c = read(part);
             if (c.type == VoiceCommand.Type.UNKNOWN && saidTo(part, kinds)) c = VoiceCommand.message("someone", part); // "tell priya hi": the contacts know the name (Conversation)
+            // "sheet mein sales 5000 aur expenses 200 likho", "open the sheet and write sales 5000": all of it goes into the sheet.
+            if (valuesOnly(c, part) && !kinds.isEmpty() && SheetWords.TARGET.equals(kinds.get(kinds.size() - 1).target)) {
+                int last = out.size() - 1;
+                VoiceCommand both = read(ChainSplit.join(out.get(last), sep, part));
+                if (SheetWords.TARGET.equals(both.target)) { out.set(last, ChainSplit.join(out.get(last), sep, part)); kinds.set(last, both); continue; }
+            }
             // "amma ki call chesi ravi ki hi ani pampu": "chesi" ("having done") carries the first job's verb "cheyi".
             if (c.type == VoiceCommand.Type.UNKNOWN && i + 1 < raw.size() && Pattern.matches("chesi|chesaka|chesi tarvata", raw.get(i + 1).trim())) {
                 VoiceCommand done = read(part + " cheyi");
@@ -178,6 +185,18 @@ final class MultiTask {
         for (VoiceCommand k : kinds) if (k.type != VoiceCommand.Type.UNKNOWN) known++;
         if (out.size() < 2 || out.size() > MAX || known < 2) return none;
         return out;
+    }
+
+    /** "sheet open chesi sales 5000 rayi": all of it goes into the sheet, so one job, unless a real second job was said. */
+    private static boolean oneSheetJob(String text, List<String> parts) {
+        if (parts.size() < 2 || !SheetWords.TARGET.equals(VoiceCommand.parse(text).target)) return false;
+        for (String p : parts) { VoiceCommand c = read(p); if (!SheetWords.TARGET.equals(c.target) && !valuesOnly(c, p)) return false; }
+        return true;
+    }
+
+    /** Words that are only something to write ("expenses 200 likho", "notes good day rayi"), not a job like a call or an app. */
+    private static boolean valuesOnly(VoiceCommand c, String part) {
+        return c.type == VoiceCommand.Type.TYPE || (c.type == VoiceCommand.Type.NOTE || c.type == VoiceCommand.Type.EXPENSE_ADD || c.type == VoiceCommand.Type.UNKNOWN) && !STARTS_VERB.matcher(part).find();
     }
 
     /** "ravi ko message karo ki main late hoon aur phir amma ko call karo": a job said after "then", ending in its own verb. */

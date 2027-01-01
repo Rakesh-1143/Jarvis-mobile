@@ -62,6 +62,19 @@ public class SheetCommandsTest {
         assertEquals("", wrong.toString());
     }
 
+    /** Two columns said in one sentence are one job; a real second job still runs by itself. */
+    @Test public void twoColumnsAreOneJob() {
+        for (String t : new String[]{"sheet mein sales 5000 aur expenses 200 likho", "sheet lo sales 5000 mariyu expenses 200 rayi", "sheet lo sales 5000, expenses 200 mariyu notes good day rayi",
+                "open the sheet and write sales 5000", "sheet kholo aur sales 5000 likho", "sheet open chesi sales 5000 rayi", "fill the sheet sales 5000 and expenses 200",
+                "షీట్ లో సేల్స్ 5000 మరియు ఖర్చు 200 రాయి", "शीट में सेल्स 5000 और खर्च 200 लिखो"})
+            assertEquals(t, "[]", MultiTask.parts(t).toString());
+        assertEquals("fill||sales 5000", VoiceCommand.parse("sheet kholo aur sales 5000 likho").message);
+        assertEquals("[sheet mein sales 5000 aur expenses 200 likho, amma ko call karo]", MultiTask.parts("sheet mein sales 5000 aur expenses 200 likho aur amma ko call karo").toString());
+        assertEquals("[fill the sheet, open youtube]", MultiTask.parts("fill the sheet and open youtube").toString());
+        assertEquals("[open the sheet, turn on the torch]", MultiTask.parts("open the sheet and turn on the torch").toString());
+        assertEquals("[fill the sheet sales 5000, call amma]", MultiTask.parts("fill the sheet sales 5000 and call amma").toString());
+    }
+
     @Test public void inHindiAndTeluguLetters() {
         assertEquals("INFO moto14:sheet open||", said("\u0936\u0940\u091f \u0916\u094b\u0932\u094b")); // sheet kholo
         assertEquals("INFO moto14:sheet fill||", said("\u0936\u0940\u091f \u092d\u0930\u094b")); // sheet bharo
