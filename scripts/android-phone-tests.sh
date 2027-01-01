@@ -103,6 +103,15 @@ run_tests CoreCommandsOnPhoneTest
 run_tests MessageTidyOnPhoneTest
 run_tests RemindersOnPhoneTest
 
+echo "== Reminders at a place: a made-up location leaves and comes home; then Android's own questions for the location =="
+run_tests PlacesOnPhoneTest
+grep -oE "jarvis-e2e=.*" "$OUT/PlacesOnPhoneTest.txt" | sed 's/jarvis-e2e=/  /' | tee -a "$OUT/summary.txt" || true
+LOCATION="ACCESS_BACKGROUND_LOCATION ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION"
+for p in $LOCATION; do adb shell pm revoke $PKG android.permission.$p; done
+run_tests PlaceAccessOnPhoneTest
+for p in $LOCATION; do adb shell pm grant $PKG android.permission.$p; done
+adb shell input keyevent KEYCODE_HOME
+
 echo "== A real incoming call, answered and then ended with \"call cut karo\" =="
 adb emu gsm call 5551234
 sleep 4

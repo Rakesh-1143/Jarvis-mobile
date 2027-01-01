@@ -213,7 +213,7 @@ final class Moto14 {
         if (what.equals("fest")) { s.remember(heard, "days until " + payload); s.say(Festivals.words(payload, System.currentTimeMillis()), done); return; }
         if (what.equals("sky")) { SkyInfo.run(s, heard, payload, done); return; }
         if (what.equals("page")) { PhonePages.run(s, heard, payload, done); return; }
-        if (what.equals("place")) { String[] p = PlaceReminder.parts(payload); s.remember(heard, "place: " + p[0]); s.say(p[0].equals("do") && p.length == 5 ? PlaceReminder.words(p[3], p[4]) : "Boss, places are not ready yet.", done); return; }
+        if (what.equals("place")) { PlaceJobs.run(s, heard, payload, done); return; }
         if (what.equals("data")) { DataUsage.run(s, heard, payload, done); return; }
         if (what.equals("usage")) { AppUsage.run(s, heard, payload, done); return; }
         if (what.equals("notrade")) { s.remember(heard, "refused a trade or bet"); s.say(NoTrade.WORDS, done); return; }

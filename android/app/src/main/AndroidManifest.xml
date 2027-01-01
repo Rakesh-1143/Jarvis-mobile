@@ -37,6 +37,14 @@
     <uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES" />
     <!-- "How long have I used Instagram today": the user allows "Usage access" once in Settings; read only when asked. -->
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
+    <!-- "Remind me to buy milk when I reach the shop": asked the first time such a reminder is made. Looked up only while one waits,
+         kept on the phone. "All the time" (background), because nobody arrives with Jarvis open on the screen. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+    <uses-feature android:name="android.hardware.location" android:required="false" />
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
+    <uses-feature android:name="android.hardware.location.network" android:required="false" />
     <queries>
         <intent><action android:name="android.speech.RecognitionService" /></intent>
         <!-- Lets Jarvis see apps that have an app-drawer icon, so "open WhatsApp" can find them. -->
@@ -57,6 +65,9 @@
     </queries>
     <application android:allowBackup="false" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher" android:label="KALKI" android:usesCleartextTraffic="false" android:theme="@style/Theme.Jarvis">
         <receiver android:name=".ReminderReceiver" android:exported="false" />
+        <!-- Reminders at a place: one quick look where the phone is, now and then, only while such a reminder waits. -->
+        <receiver android:name=".PlaceWatch" android:exported="false" />
+        <activity android:name=".PlaceAccessActivity" android:exported="false" android:excludeFromRecents="true" android:taskAffinity="" android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <!-- 24/7 watchdog: restarts "Hey Jarvis" if Android stopped it (only while the user has it on). -->
         <receiver android:name=".KeepAlive" android:exported="false" />
         <!-- Optional, user-enabled: taps, types and reads the screen for voice commands, and taps Send in WhatsApp after a spoken
