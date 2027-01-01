@@ -148,7 +148,7 @@ final class Moto14 {
         String[] water = WaterLog.parse(t); if (water != null) return water; // "i drank a glass of water"
         String[] life = LifeLog.parse(t); if (life != null) return life; // "i lent ravi 500", "did i take my medicine", "whose birthday is next"
         String[] skip = ReminderSkip.parse(t); if (skip != null) return skip; // "skip my gym reminder tomorrow", "pause all my reminders for a week"
-        String[] move = ReminderMove.parse(t); if (move != null) return move; // "move my 5 pm reminder to 6"
+        String[] move = RemindEvery.parse(t); if (move == null) move = ReminderMove.parse(t); if (move != null) return move; // "move my hourly water reminder to every 2 hours", "move my 5 pm reminder to 6"
         String[] shop = Groceries.parse(t); if (shop != null) return shop; // "order groceries", "sabzi mangao"
         String[] food = FoodOrder.parse(t); if (food != null) return food; // "order biryani", "khana order karo"
         String[] fest = Festivals.parse(t); if (fest == null) fest = Moon.parse(t); if (fest != null) return fest; // "how many days until diwali", "holi kab hai", "next full moon"
@@ -204,6 +204,7 @@ final class Moto14 {
         if (what.equals("grocery")) { Groceries.run(s, heard, payload, done); return; }
         if (what.equals("remskip")) { ReminderSkip.run(s, heard, payload, done); return; }
         if (what.equals("remmove")) { ReminderMove.run(s, heard, payload, done); return; }
+        if (what.equals("remdates")) { RemindMore.run(s, heard, payload, done); return; } if (what.equals("remevery")) { RemindEvery.run(s, heard, payload, done); return; }
         if (what.equals("nosecret")) { s.remember(heard, "refused to send a secret"); s.say(SecretShare.WORDS, done); return; }
         if (what.equals("callannounce")) { boolean on = "on".equals(payload); WakeWordService.prefs(s).edit().putBoolean(IncomingCalls.KEY_ANNOUNCE, on).apply(); s.remember(heard, "call announcements " + payload); s.say(CallAnnounce.words(on), done); return; }
         if (what.equals("later")) { s.remember(heard, "time later"); s.say(TimeLater.words(Integer.parseInt(payload), java.time.LocalDateTime.now()), done); return; }
