@@ -29,7 +29,7 @@ import org.json.JSONObject;
 public final class PlaceWatch extends BroadcastReceiver {
     static final String ACTION_LOOK = "com.growthos.jarvis.PLACE_LOOK";
     private static final int REQUEST = 8140;
-    private static final long QUICK_MS = 10_000L, GPS_MS = 20_000L, EXACT_MS = 12_000L, GPS_AGAIN_MS = 5 * 60_000L, RECENT_MS = 40_000L;
+    private static final long QUICK_MS = 10_000L, GPS_MS = 20_000L, EXACT_MS = 12_000L, GPS_AGAIN_MS = 5 * 60_000L, RECENT_MS = 40_000L, OLD_MS = 10 * 60_000L;
     /** Rougher than this can't tell whether the phone is at a place. */
     private static final float ROUGH = 120f;
 
@@ -60,13 +60,21 @@ public final class PlaceWatch extends BroadcastReceiver {
     /** After a change (a new reminder, a saved place, a restart, the permission): looks soon, or stops when nothing waits. */
     static void start(Context c) { plan(c, 1_000L); }
 
+    /** The looks go on: after a force stop, or when the location was taken away and allowed again. Asked now and then by what runs anyway. */
+    static void ensure(Context c) {
+        try { if (!looking && System.currentTimeMillis() > Places.nextLook(c) + 2 * 60_000L && allowed(c) && Places.waiting(Places.reminders(c), Places.places(c))) start(c); }
+        catch (RuntimeException e) { ErrorLog.ignored("PlaceWatch.ensure", e); }
+    }
+
     private static void plan(Context c, long delay) {
         AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
         if (am == null) return;
         PendingIntent p = PendingIntent.getBroadcast(c, REQUEST, new Intent(c, PlaceWatch.class).setAction(ACTION_LOOK), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         List<JSONObject> rs = Places.reminders(c), ps = Places.places(c);
-        if (!Places.waiting(rs, ps) || !allowed(c) || delay < 0) { am.cancel(p); return; }
-        long now = System.currentTimeMillis(), at = Math.max(now + delay, Places.firstTime(rs, ps, now));
+        if (!Places.waiting(rs, ps) || !allowed(c) || delay < 0) { am.cancel(p); Places.nextLook(c, 0); return; }
+        if (Places.later(rs, ps, System.currentTimeMillis())) delay = Places.LATEST_MS; // all for tomorrow: only where he is meanwhile
+        long at = System.currentTimeMillis() + delay;
+        Places.nextLook(c, at);
         // Close by, a minute matters; farther away Android may put it together with other wake-ups.
         try { if (delay <= 3 * 60_000L && AutomationStore.canExact(c)) { am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, p); return; } }
         catch (SecurityException e) { ErrorLog.ignored("PlaceWatch.plan", e); }
@@ -77,6 +85,7 @@ public final class PlaceWatch extends BroadcastReceiver {
     static void look(Context c, Runnable done) {
         if (looking || !allowed(c) || !Places.waiting(Places.reminders(c), Places.places(c))) { if (!looking) plan(c, -1); done.run(); return; }
         looking = true;
+        plan(c, Places.LATEST_MS); // if the app ends in the middle of this look, there is another one
         final PowerManager.WakeLock awake = awake(c);
         where(c, false, fix -> {
             try { if (fix == null) { still++; plan(c, switchedOn(c) ? 5 * 60_000L : Places.LATEST_MS); } else seen(c, fix); }
@@ -115,27 +124,31 @@ public final class PlaceWatch extends BroadcastReceiver {
     static void where(Context c, boolean exact, Consumer<Location> then) {
         LocationManager lm = manager(c);
         if (lm == null || !precise(c)) { then.accept(null); return; }
-        Location known = exact ? null : recent(lm);
+        Location known = exact ? null : recent(lm, RECENT_MS);
         if (known != null) { then.accept(known); return; }
         List<String> quick = new ArrayList<>();
         if (Build.VERSION.SDK_INT >= 31 && on(lm, LocationManager.FUSED_PROVIDER)) quick.add(LocationManager.FUSED_PROVIDER);
         if (on(lm, LocationManager.NETWORK_PROVIDER)) quick.add(LocationManager.NETWORK_PROVIDER);
         boolean gps = on(lm, LocationManager.GPS_PROVIDER);
         if (exact) { if (gps) quick.add(LocationManager.GPS_PROVIDER); new Fix(lm, 25f, then).start(quick, EXACT_MS); return; }
-        new Fix(lm, ROUGH, rough -> {
+        new Fix(lm, ROUGH, found -> {
+            Location rough = found;
             long now = SystemClock.elapsedRealtime();
-            if (rough != null && !close(c, rough) || !gps || now - gpsFailedAt < GPS_AGAIN_MS) { then.accept(rough); return; }
+            if (rough == null) rough = recent(lm, OLD_MS); // with "Hey Jarvis" off Android gives the background a new one only now and then
+            final Location one = rough;
+            if (one != null && !unclear(c, one) || !gps || now - gpsFailedAt < GPS_AGAIN_MS) { then.accept(one); return; }
             List<String> only = new ArrayList<>(); only.add(LocationManager.GPS_PROVIDER);
             new Fix(lm, 60f, sharp -> {
                 if (sharp == null) gpsFailedAt = now; // indoors: not again for a while
-                then.accept(sharp != null ? sharp : rough);
+                then.accept(sharp != null ? sharp : one);
             }).start(only, GPS_MS);
         }).start(quick, QUICK_MS);
     }
 
-    /** The look is too rough to tell, and the phone may be at a place a reminder waits for. */
-    private static boolean close(Context c, Location at) {
+    /** The look is too rough to tell, and the phone may be at a place a reminder waits for, or seems to have left one. */
+    private static boolean unclear(Context c, Location at) {
         if (at.getAccuracy() <= ROUGH) return false;
+        for (JSONObject r : Places.reminders(c)) if (Places.THERE.equals(r.optString("seen"))) return true;
         double gap = Places.gap(Places.reminders(c), Places.places(c), at.getLatitude(), at.getLongitude());
         return gap >= 0 && gap <= at.getAccuracy() + Places.LEFT;
     }
@@ -145,12 +158,12 @@ public final class PlaceWatch extends BroadcastReceiver {
     }
 
     /** One that another app (Maps, a cab app) asked for a moment ago costs nothing. */
-    private static Location recent(LocationManager lm) {
+    private static Location recent(LocationManager lm, long within) {
         Location best = null;
         try {
             for (String p : lm.getAllProviders()) {
                 Location l = lm.getLastKnownLocation(p);
-                if (l != null && l.hasAccuracy() && l.getAccuracy() <= 60 && age(l) < RECENT_MS && (best == null || age(l) < age(best))) best = l;
+                if (l != null && l.hasAccuracy() && l.getAccuracy() <= 60 && age(l) < within && (best == null || age(l) < age(best))) best = l;
             }
         } catch (RuntimeException e) { ErrorLog.ignored("PlaceWatch.recent", e); }
         return best;

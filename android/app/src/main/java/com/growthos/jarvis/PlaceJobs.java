@@ -71,7 +71,7 @@ final class PlaceJobs {
     // ---------- "this is home" ----------
     private static void here(WakeWordService s, String heard, String place, Runnable done) {
         String the = PlaceReminder.the(place);
-        if (!PlaceWatch.precise(s)) { s.remember(heard, "save a place: location not allowed"); s.say("Boss, I need your location for that. Allow it, choose Allow all the time, and then say again: this is " + the + ".", () -> { ask(s); done.run(); }); return; }
+        if (!PlaceWatch.allowed(s)) { s.remember(heard, "save a place: location not allowed"); s.say("Boss, I need your location for that. Allow it, choose Allow all the time, and then say again: this is " + the + ".", () -> { ask(s); done.run(); }); return; }
         if (!PlaceWatch.switchedOn(s)) { s.remember(heard, "save a place: location is off"); s.say("Boss, your phone's location is off. Say: turn on location. Then tell me again.", done); return; }
         final int turn = s.turn;
         PlaceWatch.where(s, true, fix -> {
@@ -143,6 +143,7 @@ final class PlaceJobs {
                     s.remember(heard, "place saved: " + place);
                     sayAndAllow(s, forReminder ? "Okay Boss, I'll remind you there." : "Saved, Boss. Now I know " + the + ".", done);
                 }));
+                GeminiClient.noteSpoken("Boss, I found it. Is that the place?"); // the address itself is not for the AI
             });
         }, "place-address").start();
     }

@@ -121,11 +121,36 @@ public class PlacesTest {
         assertTrue("a night at home: a look every 9 minutes or so", Places.untilNext(Places.gap(Collections.singletonList(home), ps, LAT, LON), 5) > 8 * 60_000L);
     }
 
-    @Test public void firstLookForTomorrowIsTomorrow() throws Exception {
+    @Test public void tomorrowsReminderOnlyLooksRarelyToday() throws Exception {
         List<JSONObject> ps = Collections.singletonList(place("home", 0));
         JSONObject t = reminder("call ravi tomorrow", "home", false, false);
-        assertEquals(t.getLong("after"), Places.firstTime(Collections.singletonList(t), ps, NOW));
-        assertEquals(NOW, Places.firstTime(Arrays.asList(t, reminder("call mom", "home", false, false)), ps, NOW));
+        assertFalse("first where he is now", Places.later(Collections.singletonList(t), ps, NOW));
+        t.put("seen", Places.AWAY);
+        assertTrue(Places.later(Collections.singletonList(t), ps, NOW));
+        assertFalse(Places.later(Collections.singletonList(t), ps, t.getLong("after")));
+        assertFalse(Places.later(Arrays.asList(t, reminder("call mom", "home", false, false)), ps, NOW));
+        assertFalse(Places.later(Collections.emptyList(), ps, NOW));
+        // Came home in the evening, asleep at midnight: that is no arrival of tomorrow.
+        long midnight = t.getLong("after");
+        assertFalse(at(t, 20, 30, midnight - 3 * HOUR));
+        assertFalse(at(t, 20, 30, midnight + 1000));
+    }
+
+    @Test public void oneBadTowerIsNoTrip() throws Exception {
+        JSONObject r = reminder("take the keys", "home", true, false);
+        assertFalse(at(r, 20, 30, NOW + HOUR));
+        for (int i = 0; i < 2; i++) assertEquals("", Places.sure(r, Places.side(6000, 5000, Places.NEAR), 5000));
+        assertEquals("back again", Places.THERE, Places.sure(r, Places.side(20, 30, Places.NEAR), 30));
+        for (int i = 0; i < 2; i++) assertEquals("", Places.sure(r, Places.side(6000, 5000, Places.NEAR), 5000));
+        assertEquals("the third in a row", Places.AWAY, Places.sure(r, Places.side(6000, 5000, Places.NEAR), 5000));
+        assertEquals("a good look counts at once", Places.AWAY, Places.sure(r, Places.side(700, 40, Places.NEAR), 40));
+    }
+
+    @Test public void aPlaceMovedByAddressWaitsForTheNextArrival() throws Exception {
+        JSONObject r = reminder("punch in", "home", false, true).put("since", NOW + 10 * HOUR);
+        assertFalse(at(r, 20, 30, NOW + 10 * HOUR + 1000));
+        assertFalse(at(r, 3000, 30, NOW + 11 * HOUR));
+        assertTrue(at(r, 20, 30, NOW + 12 * HOUR));
     }
 
     @Test public void whatJarvisSays() throws Exception {

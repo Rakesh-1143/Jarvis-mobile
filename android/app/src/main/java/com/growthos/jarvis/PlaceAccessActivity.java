@@ -6,6 +6,7 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.provider.Settings;
 import android.widget.Toast;
 
@@ -15,7 +16,9 @@ import android.widget.Toast;
  */
 public final class PlaceAccessActivity extends Activity {
     private static final int EXACT = 1, ALWAYS = 2;
-    private static final String ASKED = "asked_place";
+    /** An answer this fast is Android's own: it shows its question no more. */
+    private static final long BY_ITSELF_MS = 500;
+    private long askedAt;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -23,10 +26,8 @@ public final class PlaceAccessActivity extends Activity {
     }
 
     private void next() {
+        askedAt = SystemClock.elapsedRealtime();
         if (!PlaceWatch.precise(this)) {
-            boolean blocked = SetupHealth.needsAppSettings(false, WakeWordService.prefs(this).getBoolean(ASKED, false), shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION));
-            if (blocked) { byHand(); return; }
-            WakeWordService.prefs(this).edit().putBoolean(ASKED, true).apply();
             requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}, EXACT);
         } else if (!PlaceWatch.allowed(this)) {
             Toast.makeText(this, "Choose \"Allow all the time\", so Jarvis can remind you with the screen off.", Toast.LENGTH_LONG).show();
@@ -44,6 +45,7 @@ public final class PlaceAccessActivity extends Activity {
     @Override public void onRequestPermissionsResult(int code, String[] asked, int[] answers) {
         super.onRequestPermissionsResult(code, asked, answers);
         if (code == EXACT && PlaceWatch.precise(this) && Build.VERSION.SDK_INT >= 29) { next(); return; }
+        if (!PlaceWatch.allowed(this) && SystemClock.elapsedRealtime() - askedAt < BY_ITSELF_MS) { byHand(); return; }
         if (PlaceWatch.allowed(this)) { PlaceWatch.start(getApplicationContext()); Toast.makeText(this, "Done. Jarvis can remind you at places now.", Toast.LENGTH_LONG).show(); }
         else Toast.makeText(this, "Reminders at places wait until location is allowed all the time (Jarvis setup).", Toast.LENGTH_LONG).show();
         finish();

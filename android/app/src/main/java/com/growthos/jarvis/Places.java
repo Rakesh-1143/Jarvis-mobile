@@ -27,7 +27,9 @@ final class Places {
     /** Metres around a saved place that count as being there, and how much farther away counts as having left. */
     static final int NEAR = 150, NEAR_MAX = 300, LEFT = 80;
     /** A first look this long after the reminder was made no longer tells where it was made. */
-    static final long FRESH_MS = 5 * 60_000L;
+    static final long FRESH_MS = 30 * 60_000L;
+    /** Looks rougher than this one after the other before they count as having left: one bad mobile tower is not a trip. */
+    private static final int ROUGH = 250, ROUGH_LOOKS = 3;
 
     // ---------- storage ----------
     private static SharedPreferences prefs(Context c) { return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE); }
@@ -45,6 +47,10 @@ final class Places {
         prefs(c).edit().putString(key, a.toString()).apply();
     }
 
+    /** When the next look is due, 0 for none. */
+    static long nextLook(Context c) { return prefs(c).getLong("next", 0); }
+    static void nextLook(Context c, long at) { prefs(c).edit().putLong("next", at).apply(); }
+
     static synchronized List<JSONObject> places(Context c) { return load(c, PLACES); }
     static synchronized List<JSONObject> reminders(Context c) { return load(c, REMINDERS); }
     static JSONObject place(Context c, String name) { return named(places(c), name); }
@@ -58,7 +64,10 @@ final class Places {
         all.add(new JSONObject().put("name", name).put("lat", lat).put("lon", lon).put("r", radius(accuracy)));
         store(c, PLACES, all);
         List<JSONObject> rs = reminders(c);
-        for (JSONObject r : rs) if (name.equals(r.optString("place"))) r.remove("seen");
+        for (JSONObject r : rs) if (name.equals(r.optString("place"))) {
+            r.remove("seen");
+            if (old != null) r.put("since", System.currentTimeMillis()); // moved by address, maybe while he is there: only the next arrival counts
+        }
         store(c, REMINDERS, rs);
         return true;
     }
@@ -87,7 +96,7 @@ final class Places {
         List<JSONObject> due = new ArrayList<>(), rs = reminders(c), ps = places(c), keep = new ArrayList<>();
         for (JSONObject r : rs) {
             JSONObject p = named(ps, r.optString("place"));
-            boolean rings = p != null && step(r, side(metres(lat, lon, p.optDouble("lat"), p.optDouble("lon")), accuracy, p.optInt("r", NEAR)), now);
+            boolean rings = p != null && step(r, sure(r, side(metres(lat, lon, p.optDouble("lat"), p.optDouble("lon")), accuracy, p.optInt("r", NEAR)), accuracy), now);
             if (rings) due.add(r);
             if (!rings || r.optBoolean("every")) keep.add(r);
         }
@@ -115,6 +124,14 @@ final class Places {
         return metres - accuracy > r + LEFT ? AWAY : "";
     }
 
+    /** The side, or "" for a rough look that says he left: only the third in a row is believed. */
+    static String sure(JSONObject r, String side, float accuracy) {
+        boolean doubt = AWAY.equals(side) && accuracy > ROUGH && THERE.equals(r.optString("seen"));
+        int n = doubt ? r.optInt("rough") + 1 : 0;
+        try { if (doubt && n < ROUGH_LOOKS) { r.put("rough", n); return ""; } r.remove("rough"); } catch (JSONException e) { ErrorLog.ignored("Places.sure", e); }
+        return side;
+    }
+
     /** Keeps what was seen in {@code r}; true when it goes off now. */
     static boolean step(JSONObject r, String side, long now) {
         if (side.isEmpty()) return false;
@@ -123,7 +140,7 @@ final class Places {
         try { r.put("seen", side); } catch (JSONException e) { ErrorLog.ignored("Places.step", e); }
         if (now < after || !side.equals(want)) return false;
         // Never looked before: one made a while ago was made somewhere else ("when I reach home" said on the road, with no signal).
-        return was.isEmpty() ? after == 0 && now - r.optLong("createdAt") > FRESH_MS : !was.equals(side);
+        return was.isEmpty() ? after == 0 && now - r.optLong("since", r.optLong("createdAt")) > FRESH_MS : !was.equals(side);
     }
 
     private static final int NO_HURRY = 7000;
@@ -161,11 +178,14 @@ final class Places {
         return false;
     }
 
-    /** The first moment any of them may go off: later than now only when all are for tomorrow. */
-    static long firstTime(List<JSONObject> reminders, List<JSONObject> places, long now) {
-        long first = Long.MAX_VALUE;
-        for (JSONObject r : reminders) if (named(places, r.optString("place")) != null) first = Math.min(first, r.optLong("after"));
-        return first == Long.MAX_VALUE ? now : Math.max(now, first);
+    /** True when all of them are for tomorrow and where he is now is known: nothing can go off yet. */
+    static boolean later(List<JSONObject> reminders, List<JSONObject> places, long now) {
+        boolean any = false;
+        for (JSONObject r : reminders) if (named(places, r.optString("place")) != null) {
+            if (r.optLong("after") <= now || r.optString("seen").isEmpty()) return false;
+            any = true;
+        }
+        return any;
     }
 
     private static final Pattern TOMORROW = Pattern.compile("^(?:tomorrow|kal|repu)\\s+(?:to\\s+)?|\\s+(?:tomorrow|kal|repu)$");

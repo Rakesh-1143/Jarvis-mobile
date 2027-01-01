@@ -75,7 +75,7 @@ public final class AssistantSetupActivity extends Activity {
 
     @Override protected void onNewIntent(Intent intent) { super.onNewIntent(intent); setIntent(intent); rows.focus = intent.getStringExtra(EXTRA_SECTION); HearingTest.fromIntent(this, intent); }
 
-    @Override protected void onResume() { super.onResume(); ExactAlarms.recheck(this); touched = false; render(); VoiceBus.addListener(turns); } // back from the alarms page: on time now
+    @Override protected void onResume() { super.onResume(); ExactAlarms.recheck(this); PlaceWatch.ensure(this); touched = false; render(); VoiceBus.addListener(turns); } // back from the alarms page: on time now
 
     @Override protected void onDestroy() { if (tts != null) tts.shutdown(); super.onDestroy(); }
 
