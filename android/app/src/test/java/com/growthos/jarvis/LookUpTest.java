@@ -208,7 +208,7 @@ public class LookUpTest {
     @Test public void aPageAboutSomethingElseIsNotRead() {
         assertEquals("Abdul Kalam was an Indian scientist, born in 1931.", LookUp.fromPage("A. P. J. Abdul Kalam (president of India): Abdul Kalam was an Indian scientist, born in 1931.", "abdul kalam born"));
         assertEquals("", LookUp.fromPage("Kalaam (album): Kalaam is a studio album by a singer from Lahore.", "abdul kalam wife name"));
-        assertEquals("without its title, however long", "The Chief Minister leads the state.", LookUp.fromPage("Chief Minister of Telangana (Leader of the executive branch of the Government of the state of Telangana): The Chief Minister leads the state.", "chief minister of telangana"));
+        assertEquals("without its title, however long", "The palace is old.", LookUp.fromPage("Falaknuma Palace (A palace in Hyderabad, in the state of Telangana, that was built in the nineteenth century and is a hotel now): The palace is old.", "falaknuma palace"));
         assertEquals("not about hotels", "", LookUp.fromPage("Goa (state of India): Goa is one of the few states with casinos.", "hotels in goa"));
         assertEquals("The Taj Mahal is a tomb in Agra (India).", LookUp.unspoken("The Taj Mahal ( TAHJ mə-HAHL; Hindustani: [t̪ɑːd͡ʒ ˈmɛɦ(ɛ)l]; lit. 'Crown of the Palace') is a tomb in Agra (India)."));
         String many = "First one is here. " + String.join(" ", Collections.nCopies(12, "Another long sentence about rain follows."));
@@ -241,5 +241,19 @@ public class LookUpTest {
         assertEquals(petrol, LookUp.answering(petrol, "latest news about petrol", 2));
         List<String> sensex = Collections.singletonList("Sensex turns flat, Nifty above 25,250 (Mint)");
         assertEquals(sensex, LookUp.answering(sensex, "sensex today", 1));
+    }
+
+    /** Headlines of 1 January 2027 that were said as the answer, and weren't. */
+    @Test public void headlinesThatOnlyLookLikeAnAnswer() {
+        for (String h : new String[]{"Can India win another ICC trophy in 2027? List of ICC competitions and chances of Men in Blue winning silverware this year (Mint)", "Poor fielding, timid batting: Areas India needs to fine tune ahead of Champions Trophy | Cricket (Mint)", "India look to win the series in Hyderabad (Mint)"})
+            assertTrue(h, LookUp.answering(Collections.singletonList(h), "who won the match", 1).isEmpty());
+        assertTrue(LookUp.answering(Collections.singletonList("Gold, Silver Rate Today, Dec 31: Precious Metal at Rs 1.24/10g; Check City-wise Prices (APAC Media)"), "gold rate today", 1).isEmpty());
+        for (String h : new String[]{"Gold rate today: 24 carat at ₹1,41,230 per 10 grams (Mint)", "Gold at Rs 1.24 lakh per 10 grams (Mint)"}) assertEquals(1, LookUp.answering(Collections.singletonList(h), "gold rate today", 1).size());
+    }
+
+    @Test public void whoHoldsAnOfficeNow() {
+        String page = "Governor of Kerala (head of state): The governor of Kerala is the constitutional head of the state. The incumbent governor is Test Person.";
+        assertEquals("The incumbent governor is Test Person.", LookUp.fromPage(page, "governor of kerala"));
+        assertEquals("no name, no answer", "", LookUp.fromPage("Governor of Kerala: The governor of Kerala is the constitutional head of the state.", "governor of kerala"));
     }
 }

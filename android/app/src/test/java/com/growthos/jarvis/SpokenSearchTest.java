@@ -1,7 +1,9 @@
 package com.growthos.jarvis;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
@@ -89,5 +91,46 @@ public class SpokenSearchTest {
     @Test public void theAiIsToldToTalk() {
         String v = AskAi.voice("Boss", "Hyderabad", new java.util.Date(0), "", "");
         assertTrue(v, v.contains("phone call") && v.contains("never say that you searched") && v.contains("name no website, newspaper or source"));
+    }
+
+    private static String said(String t) { VoiceCommand c = VoiceCommand.parse(t); return c.type + "|" + c.target + "|" + c.message; }
+
+    /** What is the owner's own stays on the phone. */
+    @Test public void ownThingsAreNotSearchedOnTheWeb() {
+        assertEquals("SEARCH|messages|ravi", said("search my messages for ravi"));
+        assertEquals("SEARCH|whatsapp|address", said("search my whatsapp for the address"));
+        assertEquals("NOTE_FIND|rent|", said("search for my notes about rent"));
+        assertEquals(said("what is suresh's number"), said("search my contacts for suresh"));
+        assertEquals(said("what is ravi's number"), said("look up ravi's number in contacts"));
+        assertEquals(VoiceCommand.Type.UNKNOWN, VoiceCommand.parse("don't search anything").type);
+        assertEquals(VoiceCommand.Type.UNKNOWN, VoiceCommand.parse("check on internet speed").type);
+        assertNotEquals(VoiceCommand.Type.SEARCH, VoiceCommand.parse("add search engine to my notes").type);
+    }
+
+    @Test public void theSearchWithoutTheWordsAroundIt() {
+        String[][] all = {{"google kholo aur search karo cheap mobiles", "cheap mobiles"}, {"google karlo ki ind vs aus match kaun jeeta", "ind vs aus match kaun jeeta"}, {"google karke batao gold rate kya hai", "gold rate kya hai"}, {"google lo search chesi cheppu gold rate entha", "gold rate entha"},
+                {"google lo pushpa photos chupinchu", "pushpa photos"}, {"do a google search for best schools in hyderabad", "best schools in hyderabad"}, {"show me the search results for tata nexon", "tata nexon"}, {"look online for the best mutual funds", "the best mutual funds"}};
+        for (String[] x : all) {
+            assertEquals(x[0], "SEARCH|google|" + x[1], said(x[0]));
+            assertTrue(x[0], MultiTask.parts(x[0]).isEmpty());
+        }
+        assertEquals("a second job stays one", 2, MultiTask.parts("check on google who won the match and call ravi").size());
+        assertEquals(2, MultiTask.parts("check on google who won the match and set an alarm for 6 am").size());
+    }
+
+    @Test public void aWordIsNotAPage() {
+        for (String q : new String[]{"lyrics meaning of naatu naatu", "the meaning of pdf", "download speed of jio 5g", "logo design price", "photo frame price", "best photo editing app", "video editing course fees", "best website to learn python"}) assertFalse(q, SpokenSearch.page("google " + q, q));
+        for (String q : new String[]{"best wallpapers", "pictures of the taj mahal", "pushpa songs download", "sbi login"}) assertTrue(q, SpokenSearch.page("search " + q, q));
+        assertTrue(SpokenSearch.page("show me hotels in ooty on google", "hotels in ooty on google"));
+    }
+
+    @Test public void placesNearMeAndWaysBetweenTwoPlaces() {
+        for (String q : new String[]{"atm near me", "coffee shops nearby", "nearest hospital", "check hospitals near me"}) { VoiceCommand c = SpokenSearch.own(q); assertNotNull(q, c); assertEquals(q, VoiceCommand.Type.MAP_SEARCH, c.type); }
+        assertNull(SpokenSearch.own("petrol price near me"));
+        assertEquals("MAP_SEARCH|pharmacies|", said("look up pharmacies nearby"));
+        assertNotEquals(VoiceCommand.Type.MAP_SEARCH, VoiceCommand.parse("find the nearest planet to the sun").type);
+        assertEquals("MAP_SEARCH|dir:dubai from hyderabad|", said("how long does it take to fly from hyderabad to dubai"));
+        assertTrue(SpokenSearch.distance("dubai from hyderabad"));
+        assertFalse(SpokenSearch.distance("charminar from here"));
     }
 }

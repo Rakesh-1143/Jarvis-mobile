@@ -601,7 +601,7 @@ public final class VoiceCommand {
         m = SEARCH_IN.matcher(w);
         if (m.matches()) return SearchPlace.search(w, m.start(1));
         m = OPEN_AND_SEARCH.matcher(w);
-        if (m.matches() && m.group(1).split(" ").length <= 3) return search(m.group(1), m.group(2));
+        if (m.matches() && m.group(1).split(" ").length <= 3 && !Pattern.matches("(?:add|put|write|save|note|make|create|remind|show|tell|the|a|an|my)\\b.*", m.group(1))) return search(m.group(1), m.group(2));
         m = SEARCH_WEB.matcher(w);
         if (m.matches()) return search("", m.group(1));
         m = BARE_IN_APP.matcher(w);

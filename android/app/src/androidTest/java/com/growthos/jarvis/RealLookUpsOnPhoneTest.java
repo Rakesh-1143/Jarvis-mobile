@@ -103,7 +103,19 @@ public class RealLookUpsOnPhoneTest {
     /** What the owner hears for "search …" when no AI answers: only the real words are new here, so they are noted, and their frame is checked. */
     @Test public void whatIsSaidForASearch() {
         Assume.assumeTrue("no internet on this phone", GeminiClient.online(ctx));
-        for (String q : new String[]{"who won the match yesterday", "cricket score", "gold rate today", "petrol price today", "sensex today", "latest news about isro", "who is the chief minister of telangana", "python programming language", "taj mahal", "hotels in goa"}) {
+        long all = 0, longest = 0;
+        String[] asked = {"who won the match yesterday", "cricket score", "gold rate today", "silver rate today", "petrol price today", "sensex today", "latest news about isro", "who is the chief minister of telangana", "who is the governor of kerala", "who is the ceo of microsoft", "python programming language", "taj mahal", "hotels in goa",
+                "virat kohli", "rrr director", "who wrote harry potter", "population of hyderabad", "capital of australia", "when is the next ipl", "who won the 2026 fifa world cup", "upi outage today", "pushpa 3 release date", "height of burj khalifa", "dengue symptoms", "what is gst", "narendra modi age", "hyderabad metro news", "bitcoin price today", "best phone under 20000", "biryani recipe"};
+        for (String q : asked) {
+            long begun = SystemClock.elapsedRealtime();
+            String found = LookUp.find(q, null, "Hyderabad");
+            long took = SystemClock.elapsedRealtime() - begun;
+            all += took;
+            longest = Math.max(longest, took);
+            report("NOTE looked up \"" + q + "\" in " + took + " ms: " + (found.length() > 700 ? found.substring(0, 700) + "…" : found).replace("\n", " "));
+        }
+        report("NOTE " + asked.length + " look-ups took " + all / asked.length + " ms on average, " + longest + " ms at most");
+        for (String q : asked) {
             long start = SystemClock.elapsedRealtime();
             String said = LookUp.spoken(q, "Hyderabad");
             report("NOTE said for \"" + q + "\" after " + (SystemClock.elapsedRealtime() - start) + " ms: " + (said.isEmpty() ? SpokenSearch.nothing(false) : said));
