@@ -182,6 +182,8 @@ final class Conversation {
         // "send good morning to amma every 2 days at 7", "roju 9 ki amma ki call chey": not possible, so never done once or now instead.
         String cant = meant ? SetTimes.cant(text, c) : null;
         if (cant == null && meant && !s.sessionListen) cant = HomeThings.cant(text, c, s::launcherApps); // "turn on the fan", "what's my otp"
+        VoiceCommand byApp = cant == null && meant && !s.sessionListen && WhatsAppSender.running() && GeminiClient.hasKey(s) ? HomeThings.byApp(text, c, s::launcherApps) : null; // in Google Home or the brand's own app
+        if (byApp != null) { s.pending.clear(); s.softWake = false; s.session.touch(SystemClock.elapsedRealtime()); s.commands.execute(text, byApp, guesses, null, false); return; }
         if (cant != null) { s.pending.clear(); s.remember(text, "not possible that way: nothing done"); s.say(cant, s::endInteraction); return; }
         // "timer for 5" (minutes?), "message ravi tomorrow" (when?), "alarm for monday 7 am" (every Monday?): one short question.
         final AskUnclear.Ask unclear = meant ? AskUnclear.of(text, c, java.time.LocalDateTime.now()) : null;
