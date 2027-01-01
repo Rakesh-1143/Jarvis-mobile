@@ -25,6 +25,8 @@ import org.json.JSONObject;
  * A link shared to KALKI (a sheet's, or the helper's) opens this page too and is taken at once.
  */
 public final class SheetSetupActivity extends Activity {
+    /** The same steps with a button that copies the script, on KALKI's own site. */
+    private static final String HELP = "https://rakesh-1143.github.io/Jarvis-mobile/sheet.html";
     private static final String EXTRA_TEXT = "text", EXTRA_SUBJECT = "subject";
     private final Handler ui = new Handler(Looper.getMainLooper());
     private SetupList rows;
@@ -81,11 +83,11 @@ public final class SheetSetupActivity extends Activity {
         rows.section("Writing in your sheets");
         row("Sheet helper", on ? "Connected · a small script in your own Google account writes for Jarvis" : "Not connected · needed once, about 5 minutes, easiest on a computer", on);
         if (!on) {
-            rows.note("1. Send the script to your computer, or copy it here.\n2. On the computer open script.google.com and press New project. Delete what is there, paste the script and save.\n"
+            rows.note("1. On a computer open " + HELP.substring(8) + ". It shows these steps and has the script.\n2. Open script.google.com, press New project, delete what is there, paste the script and save.\n"
                     + "3. Press Deploy, New deployment, the gear, Web app. Execute as: Me. Who has access: Anyone. Press Deploy.\n"
                     + "4. Press Authorize access and choose your account. If Google says it hasn't checked the app, press Advanced, then Go to your project: it is your own script.\n"
                     + "5. Copy the Web app URL (it ends in /exec), send it to this phone, and paste it here or share it to KALKI.");
-            rows.button("Send the script to my computer", v -> send());
+            rows.mainButton("Send that page to my computer", v -> send());
             rows.button("Copy the script", v -> copy());
             rows.button("Open script.google.com", v -> open("https://script.google.com/home/projects/create"));
         }
@@ -126,8 +128,9 @@ public final class SheetSetupActivity extends Activity {
         Toast.makeText(this, "Script copied", Toast.LENGTH_SHORT).show();
     }
 
+    /** The help page's link, to open on the computer. */
     private void send() {
-        open(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, "KALKI sheet helper (paste into script.google.com)").putExtra(Intent.EXTRA_TEXT, script()), "Send the script to yourself"));
+        open(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, "Connect Google Sheets to KALKI").putExtra(Intent.EXTRA_TEXT, HELP), "Send it to yourself"));
     }
 
     private void open(String url) { open(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); }
