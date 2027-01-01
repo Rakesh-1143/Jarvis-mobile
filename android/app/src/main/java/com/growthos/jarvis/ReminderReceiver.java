@@ -29,6 +29,8 @@ public final class ReminderReceiver extends BroadcastReceiver {
             if (a != null) Automations.fire(c, a);
             return;
         }
+        if (SheetReminder.KIND.equals(r.optString("kind"))) { AutomationStore.afterFire(c, id); SheetReminder.fire(c, r); return; } // time to fill the sheet
+        if (SheetOutbox.KIND.equals(r.optString("kind"))) { AutomationStore.afterFire(c, id); SheetOutbox.fire(c, r, goAsync()); return; }
         if (ScheduledMessages.KIND.equals(r.optString("kind"))) { ScheduledSender.fire(c, r); return; } // a WhatsApp message for now
         if (Quiet.KIND.equals(r.optString("kind"))) { // quiet time is over: sound back on
             if ("dnd".equals(r.optString("mode"))) Extras.dnd(c, false); else Extras.ringer(c, "normal");

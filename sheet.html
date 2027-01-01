@@ -1,0 +1,40 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#000000"><title>Connect Google Sheets — KALKI</title><meta name="description" content="Connect your Google Sheets to KALKI once, so Jarvis can read and fill them by voice. Simple steps, with the script to copy."><meta property="og:type" content="website"><meta property="og:site_name" content="KALKI"><meta property="og:title" content="Connect Google Sheets — KALKI"><meta property="og:description" content="Connect your Google Sheets to KALKI once, so Jarvis can read and fill them by voice. Simple steps, with the script to copy."><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-32 -52 249 249'%3E%3Crect x='-32' y='-52' width='249' height='249' rx='54'/%3E%3Cpath fill='%23e6e6ea' d='M0 21.5 30.6 9v70L104 10.6Q106 9 108.6 9H144.5L35.4 106Q30.6 110 30.6 116v15.5L0 144.3Z'/%3E%3Cpath fill='%23ff2a22' d='M63 90.6 83.5 73Q88 69 94 69t10.5 4.6L170 145.8C150 145.3 131 141 121 132.5L91.5 101C83 92 76 90.6 63 90.6Z'/%3E%3C/svg%3E"><link rel="stylesheet" href="site.css?v=3"><style>.link{text-decoration:underline;color:var(--ink)}.step b,.detail-card b{color:var(--ink)}.script-card{margin:16px 0}#copied:empty{display:none}#copied{margin-top:14px;color:var(--green)}#code{display:block;width:100%;height:260px;margin-top:16px;padding:14px;border:1px solid var(--line);border-radius:14px;background:#000;color:var(--muted);font:13px/1.5 ui-monospace,Consolas,monospace;resize:vertical;white-space:pre}</style><script src="site.js" defer></script></head><body><a class="skip" href="#main">Skip to main content</a><div class="top-note"><b>PRIVATE BETA</b> · One-time setup, about five minutes</div><header class="site-head"><nav class="nav wrap"><a class="brand" href="index.html"><img src="frontend/kalki-mark.svg" alt=""><span>KALKI</span></a><button class="nav-toggle" aria-label="Toggle navigation" aria-expanded="false" aria-controls="site-links">☰</button><div class="nav-links" id="site-links"><a href="about.html">About</a><a href="features.html">Features</a><a href="roadmap.html">Roadmap</a><a href="pricing.html">Beta</a><a href="docs.html">Docs</a><a href="android.html">Android</a><a href="security.html">Security</a><a href="help.html">Support</a></div><a class="nav-cta" href="frontend/">Open KALKI ↗</a></nav></header><main id="main" class="wrap">
+<header class="page-hero"><div class="eyebrow">Google Sheets</div><h1>Let Jarvis fill your sheets.</h1><p>You put one small script into your own Google account. After that Jarvis can open, read and fill any Google Sheet you can edit. You do this once, and a computer is easiest.</p></header>
+<section class="steps" aria-label="Steps">
+<div class="step"><div><h3>Make a new project</h3><p>Open <a class="link" href="https://script.google.com/" target="_blank" rel="noopener noreferrer">script.google.com</a> with the Google account that has your sheets, and press <b>New project</b>.</p></div></div>
+<div class="step"><div><h3>Paste the script</h3><p>Press <b>Copy the script</b> below. In the project, delete what is there, paste, and save.</p></div></div>
+<div class="step"><div><h3>Start a deployment</h3><p>Press <b>Deploy</b> &gt; <b>New deployment</b>, press the gear, and choose <b>Web app</b>.</p></div></div>
+<div class="step"><div><h3>Set the two choices</h3><p><b>Execute as: Me</b>. <b>Who has access: Anyone</b>. Your phone is not a browser signed in to Google, so "Anyone" is needed; the script still accepts only your paired phone's secret key.</p></div></div>
+<div class="step"><div><h3>Allow it</h3><p>Press <b>Deploy</b>, then <b>Authorize access</b>, and choose your account.</p></div></div>
+<div class="step"><div><h3>If Google says it hasn't verified the app</h3><p>It is your own script. Press <b>Advanced</b> &gt; <b>Go to … (unsafe)</b>, tick Google Sheets if there is a box, and allow.</p></div></div>
+<div class="step"><div><h3>Give KALKI the address</h3><p>Copy the <b>Web app URL</b> (it ends in <b>/exec</b>) and paste it into <b>KALKI &gt; Jarvis setup &gt; Google Sheets</b>.</p></div></div>
+</section>
+<section class="detail-card script-card" id="script"><h2>The script</h2><p>It can use only Google Sheets, nothing else in your account.</p>
+<div class="link-row"><button class="button primary" id="copy" type="button">Copy the script</button><a class="button secondary" href="android/app/src/main/assets/jarvis-sheet.gs" download="jarvis-sheet.txt">Save it as a file</a></div>
+<p id="copied" role="status" aria-live="polite"></p>
+<textarea id="code" data-script="android/app/src/main/assets/jarvis-sheet.gs" readonly spellcheck="false" aria-label="The script, to copy by hand">Loading…</textarea></section>
+<section class="content-grid"><article class="detail-card"><h2>New phone, or a new script</h2><ul><li>New phone: in the project choose <b>forgetPhone</b> at the top, press <b>Run</b>, then connect KALKI again.</li><li>New script: paste it over the old one and save, then <b>Deploy</b> &gt; <b>Manage deployments</b> &gt; pencil &gt; <b>New version</b> &gt; <b>Deploy</b>. The address stays the same.</li></ul></article>
+<article class="detail-card"><h2>How to remove it</h2><ul><li>In the project: <b>Deploy</b> &gt; <b>Manage deployments</b> &gt; <b>Archive</b>. Jarvis can no longer reach your sheets.</li><li>To take back the permission as well, open <a class="link" href="https://myaccount.google.com/permissions" target="_blank" rel="noopener noreferrer">myaccount.google.com/permissions</a> and remove the project.</li></ul></article></section>
+</main><footer class="site-footer"><div class="wrap footer-bottom"><span>© <span data-year>2026</span> KALKI · Private beta</span><a href="index.html">Home</a><a href="security.html">Security & privacy</a></div></footer><script>
+(() => {
+  const code = document.getElementById('code'), button = document.getElementById('copy'), note = document.getElementById('copied');
+  const say = (text) => { note.textContent = text; };
+  let ready = false;
+  const load = async () => {
+    try {
+      const answer = await fetch(code.dataset.script, { cache: 'no-cache' });
+      const text = answer.ok ? await answer.text() : '';
+      if (!text.includes('function doPost(')) throw new Error('not the script');
+      code.value = text; ready = true;
+    } catch (error) { code.value = 'The script could not be loaded. Check the internet and press "Copy the script" again, or use "Save it as a file".'; }
+  };
+  const loading = load();
+  button.addEventListener('click', async () => {
+    await loading;
+    if (!ready) await load();
+    if (!ready) { say('The script could not be loaded. Check the internet and try again.'); return; }
+    try { await navigator.clipboard.writeText(code.value); say('Copied. Now paste it into the project.'); return; } catch (error) { code.focus(); code.select(); }
+    say(document.execCommand('copy') ? 'Copied. Now paste it into the project.' : 'Could not copy by itself. The text below is selected: copy it by hand.');
+  });
+})();
+</script></body></html>
