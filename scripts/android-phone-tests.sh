@@ -105,7 +105,7 @@ run_tests RemindersOnPhoneTest
 
 echo "== The owner's Google Sheet: open, fill, change, undo, without internet, and the reminder that asks what to write (a made-up sheet) =="
 run_tests SheetsOnPhoneTest
-grep -oE "jarvis-e2e=(PASS|FAIL|SKIP) .*" "$OUT/SheetsOnPhoneTest.txt" | sed 's/jarvis-e2e=/  /' | tee -a "$OUT/summary.txt" || true
+grep -oE "jarvis-e2e=(PASS|FAIL|SKIP|NOTE) .*" "$OUT/SheetsOnPhoneTest.txt" | sed 's/jarvis-e2e=/  /' | tee -a "$OUT/summary.txt" || true
 adb shell input keyevent KEYCODE_HOME
 
 echo "== A real incoming call, answered and then ended with \"call cut karo\" =="

@@ -187,26 +187,29 @@ public class SheetsOnPhoneTest {
         done();
     }
 
-    /** The app in front of everything ("com.android.chrome/...") and the lines that say so. */
-    private static String front() {
-        StringBuilder b = new StringBuilder();
-        for (String line : shell("dumpsys activity activities").split("\n")) if (line.contains("ResumedActivity")) b.append(line.trim()).append(' ');
-        return b.toString();
+    /** What Android says it opened for the sheet's link, and what it refused to open. */
+    private static java.util.List<String> opened() {
+        java.util.List<String> out = new ArrayList<>();
+        for (String line : shell("logcat -d -v brief ActivityTaskManager:V ActivityManager:V *:S").split("\n"))
+            if (line.contains("docs.google.com") || line.toLowerCase(java.util.Locale.ROOT).contains("background activity") && !line.contains("allowed")) out.add(line.trim());
+        return out;
     }
 
+    /** This phone has no Google account, so its Drive or Sheets app may close again at once: what counts is that Android opened the link there. */
     @Test public void c_openTheSheet() {
         shell("input keyevent KEYCODE_HOME");
         SystemClock.sleep(800);
-        // The app this phone opens such a link with (its browser here; Google Sheets on the owner's phone).
-        String[] opener = shell("cmd package resolve-activity --brief -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d " + URL).trim().split("\n");
-        String app = opener[opener.length - 1].trim().replaceFirst("/.*", "");
-        String before = front();
+        int before = opened().size();
         String r = say("open the sheet");
         check("open the sheet", r.contains("Opening the Practice sheet"), r);
         long end = SystemClock.elapsedRealtime() + 10_000;
-        String now = front();
-        while (SystemClock.elapsedRealtime() < end && !now.contains(" " + app + "/")) { SystemClock.sleep(500); now = front(); }
-        check("its link opens in the phone's browser or Sheets", app.contains(".") && !before.contains(" " + app + "/") && now.contains(" " + app + "/"), "opens with " + app + "; in front: " + now);
+        java.util.List<String> now = opened();
+        while (SystemClock.elapsedRealtime() < end && now.size() <= before) { SystemClock.sleep(500); now = opened(); }
+        now = now.subList(Math.min(before, now.size()), now.size());
+        report("NOTE the link: " + now);
+        boolean started = false, refused = false;
+        for (String line : now) { started |= line.contains("START") && line.contains("android.intent.action.VIEW") && line.contains("docs.google.com"); refused |= !line.contains("START") && !line.contains("docs.google.com"); }
+        check("its link opens in the phone's browser or Sheets", started && !refused, now.toString());
         done();
     }
 
