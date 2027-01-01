@@ -226,7 +226,7 @@ public final class WakeWordService extends Service {
     @Override public void onCreate() {
         super.onCreate();
         instance = this;
-        JarvisVoice.warmUp(this);
+        JarvisVoice.warmUp(this); HomeStore.load(this);
         FastEars.warmUp(this); LiveCaption.start(); WarmWords.start(); // the first command is understood as quickly as the later ones
         // A scheduled WhatsApp message interrupted when Android killed the app: carry on (Jarvis control may be off).
         try { ScheduledSender.resume(this); } catch (Exception ex) { ErrorLog.ignored("WakeWordService.resume", ex); }

@@ -90,6 +90,18 @@ final class HomeWords {
     private static final Pattern POLITE = Pattern.compile("^(?:please|pls|hey|hi|can you|could you|will you|would you|i want you to|kindly|go ahead and|bhai|bhaiya|yaar|boss|zara|jara|jaldi se|jaldi|abhi|ippudu|now|and|then|also|just|help me|let's|lets) "),
             THANKS = Pattern.compile("(?: (?:please|pls|plz|for me|now|right now|boss|yaar|yar|bhai|na|naa|ra|raa|re|ji|jaldi se|jaldi|abhi|ippudu|thanks|thank you|jarvis|kalki|quickly|immediately|too|also|bhi|kooda))+$");
 
+    private static final Pattern IT = Pattern.compile("\\b(?:it|that|this|them|those|these|isko|ise|usko|use|dinni|deenni|daanni|vaatini)\\b"), HOW_MUCH = Pattern.compile("^(?:a (?:bit|little)|little|thoda|thodi|konchem|much|even|more) .+|^(?:brighter|dimmer|faster|slower|full speed|full brightness|speed .+|\\d{1,3} percent)$");
+    private static final Pattern TOO = Pattern.compile("^(?:(?:and|also|aur|same for) )*(?:the )?(.+?)(?: (?:too|also|as well|bhi|kuda|kooda))$|^(?:and|also|aur|same for) (?:the )?(.+)$");
+
+    /** What these words mean right after an order: "make it 3", "a bit faster", "and the hall light too". Null = nothing about the house. */
+    static VoiceCommand after(VoiceCommand last, String t, List<HomeDevice> saved) {
+        if (saved.isEmpty() || t.length() > 60 || HomeOrder.of(last.target) == null) return null;
+        if (IT.matcher(t).find()) { VoiceCommand c = command(IT.matcher(t).replaceFirst(Matcher.quoteReplacement(last.message)), saved); return c != null && HomeOrder.of(c.target) != null ? c : null; }
+        if (HOW_MUCH.matcher(t).matches()) { VoiceCommand c = command(last.message + " " + t, saved); return c != null ? c : command("make the " + last.message + " " + t, saved); }
+        Matcher m = TOO.matcher(t);
+        return m.matches() && last.target.matches("on|off") ? command("turn " + last.target + " the " + (m.group(1) != null ? m.group(1) : m.group(2)), saved) : null;
+    }
+
     /** What to do in the house, or null when the sentence is about something else. */
     static VoiceCommand command(String text, List<HomeDevice> saved) {
         if (text == null || text.length() > 140) return null;

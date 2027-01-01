@@ -23,18 +23,20 @@ final class HomeTestLink implements HomeLink {
 
     /** A pretend device that answers datagrams: each one it gets goes to the function, which gives the answers to send. */
     static DatagramSocket answer(String ip, int port, How how) throws IOException {
-        DatagramSocket s = new DatagramSocket(port, InetAddress.getByName(ip));
+        DatagramSocket s = null;
+        for (int i = 0; s == null; i++) try { s = new DatagramSocket(port, InetAddress.getByName(ip)); } catch (java.net.BindException busy) { if (i > 40) throw busy; try { Thread.sleep(50); } catch (InterruptedException e) { throw new IOException(e); } } // another test holds it for a moment
+        final DatagramSocket open = s;
         Thread t = new Thread(() -> {
             try {
                 for (;;) {
                     DatagramPacket p = new DatagramPacket(new byte[2048], 2048);
-                    s.receive(p);
-                    for (byte[] a : how.to(java.util.Arrays.copyOf(p.getData(), p.getLength()))) s.send(new DatagramPacket(a, a.length, p.getSocketAddress()));
+                    open.receive(p);
+                    for (byte[] a : how.to(java.util.Arrays.copyOf(p.getData(), p.getLength()))) open.send(new DatagramPacket(a, a.length, p.getSocketAddress()));
                 }
             } catch (Exception e) { /* The test is over and closed it. */ }
         });
         t.setDaemon(true);
         t.start();
-        return s;
+        return open;
     }
 }

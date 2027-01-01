@@ -472,6 +472,7 @@ final class PlanCheck {
             case OPEN_APP: return "open " + t;
             case SEARCH: return "search " + m + (t.isEmpty() ? "" : " on " + t);
             case TORCH: return "turn the torch " + t;
+            case HOME_DEVICE: return HomeSay.plan(t, m);
             case DND: return "turn Do Not Disturb " + t;
             case TOGGLE: return "turn " + t + " " + m;
             case VOLUME: return t.equals("mute") ? "mute the sound" : t.equals("unmute") ? "unmute the sound" : "turn the volume " + t;

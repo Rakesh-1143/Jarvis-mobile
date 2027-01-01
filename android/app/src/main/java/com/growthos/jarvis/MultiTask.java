@@ -184,7 +184,7 @@ final class MultiTask {
     private static final Pattern THEN_JOB = Pattern.compile("^(.+?)\\s+(?:aur phir|aur fir|aur uske baad|uske baad|and then|tarvata|taruvatha|aa tarvata)\\s+"
             + "(.+?\\s+(?:karo|kar do|kardo|cheyi|cheyyi|chey|lagao|laga do|kholo|chalao|pettu|open cheyi|call cheyi))$");
     private static final java.util.EnumSet<VoiceCommand.Type> THEN_OK = java.util.EnumSet.of(VoiceCommand.Type.CALL, VoiceCommand.Type.OPEN_APP,
-            VoiceCommand.Type.TOGGLE, VoiceCommand.Type.TORCH, VoiceCommand.Type.ALARM, VoiceCommand.Type.TIMER, VoiceCommand.Type.VOLUME, VoiceCommand.Type.RINGER, VoiceCommand.Type.MEDIA);
+            VoiceCommand.Type.TOGGLE, VoiceCommand.Type.TORCH, VoiceCommand.Type.HOME_DEVICE, VoiceCommand.Type.ALARM, VoiceCommand.Type.TIMER, VoiceCommand.Type.VOLUME, VoiceCommand.Type.RINGER, VoiceCommand.Type.MEDIA);
 
     /** {the message, the job after it}, when the words after "then" are a plain phone job; else null (all one message). */
     static List<String> messageThen(String t) {

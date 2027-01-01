@@ -24,6 +24,24 @@ public class HomeThingsTest {
         assertTrue(cant("ac band karo", NONE).contains("the AC from"));
     }
 
+    private static String byApp(String t, String... apps) {
+        List<AppMatcher.App> on = new java.util.ArrayList<>(NONE);
+        for (String a : apps) on.add(new AppMatcher.App(a, "x." + a));
+        VoiceCommand c = HomeThings.byApp(t, VoiceCommand.parse(t), () -> on);
+        if (c != null) { assertTrue(c.type == VoiceCommand.Type.SCREEN_TASK && c.target.isEmpty()); return c.message; }
+        return null;
+    }
+
+    @Test public void anAppForTheHouseDoesIt() {
+        org.junit.Assert.assertEquals("open Google Home and turn on the bedroom light", byApp("turn on the bedroom light", "Smart Life", "Google Home"));
+        org.junit.Assert.assertEquals("open Smart Life and turn off the fan", byApp("fan band karo", "Smart Life"));
+        org.junit.Assert.assertEquals("open Atomberg Home and turn on the fan", byApp("fan on chey", "Atomberg Home"));
+        org.junit.Assert.assertEquals("open Google Home and turn off the lights", byApp("switch off the lights", "Google Home"));
+        assertNull("no such app", byApp("turn on the fan"));
+        assertNull("a TV remote is no such app", byApp("turn on the fan", "Mi Remote", "Fire TV"));
+        for (String t : new String[]{"turn on the gas stove", "oven on karo", "start the washing machine now please boss", "turn on the torch", "light on karo", "open the door", "what's my otp", "remind me to turn off the fan", "turn on wifi"}) assertNull(t, byApp(t, "Google Home"));
+    }
+
     @Test public void whatJarvisCanDoIsLeftAlone() {
         for (String t : new String[]{"turn on the light", "light on karo", "turn on the torch", "turn on wifi", "open youtube", "play fan songs", "open tv", "remind me to turn off the ac", "message ravi turn on the fan", "set the ac to 24", "turn on the radio", "turn off the alarm", "open jio tv"}) assertNull(t, cant(t, NONE));
         assertNull("an app of that name", HomeThings.cant("start the vacuum", VoiceCommand.parse("start the vacuum"), () -> Collections.singletonList(new AppMatcher.App("The Vacuum", "a.b"))));
