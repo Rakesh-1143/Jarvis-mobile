@@ -621,7 +621,7 @@ public final class WakeWordService extends Service {
         models.paused();
     }
 
-    private final Runnable resumeAfterPause = () -> { prefs(this).edit().putLong(KEY_PAUSED_UNTIL, 0).apply(); startWaiting(); };
+    private final Runnable resumeAfterPause = () -> { prefs(this).edit().putLong(KEY_PAUSED_UNTIL, 0).apply(); if (mode != Mode.RESPONDING) startWaiting(); }; // a command, or the live translator, ends first
 
     // ---------- after "Hey Jarvis" ----------
 
@@ -856,6 +856,7 @@ public final class WakeWordService extends Service {
         boolean button = commandOnly && !isEnabled(this);
         if (!button) commandOnly = false;
         if (talk.continueConversation()) return;
+        Interpreter.notNow(this);
         if (button) { session.end(); stopSelf(); return; }
         sessionListen = false;
         startWaiting();

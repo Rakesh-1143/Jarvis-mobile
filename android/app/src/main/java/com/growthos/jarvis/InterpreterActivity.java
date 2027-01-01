@@ -5,6 +5,7 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.media.AudioManager;
 import android.os.Bundle;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
@@ -216,7 +217,23 @@ public final class InterpreterActivity extends Activity implements Interpreter.S
     @Override public void state(Interpret.State now) {
         state.setTextColor(now == Interpret.State.CONNECTING ? Look.MUTED : Look.TEXT);
         wave.alive(now != Interpret.State.CONNECTING);
-        state.setText(now == Interpret.State.CONNECTING ? "Connecting…" : now == Interpret.State.LISTENING ? "Listening" : now == Interpret.State.HEARING ? "Hearing you…" : "Speaking · tap for silence");
+        state.setText(name(now));
+    }
+
+    private String name(Interpret.State now) {
+        switch (now) {
+            case CONNECTING: return "Connecting…";
+            case LISTENING: return "Listening";
+            case HEARING: return "Hearing you…";
+            case TRANSLATING: return "Translating…";
+            default: return soundOff() ? "Speaking · the volume is off" : "Speaking · tap for silence";
+        }
+    }
+
+    /** The voice uses the phone's media volume. */
+    private boolean soundOff() {
+        AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
+        return am != null && am.getStreamVolume(AudioManager.STREAM_MUSIC) == 0;
     }
 
     @Override public void ended(String why) {

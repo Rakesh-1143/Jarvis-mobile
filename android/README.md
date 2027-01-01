@@ -208,10 +208,20 @@ No bundled Porcupine/Vosk/wake-word model was added: shipping one would require 
 - **Live translator:** "translate live between Telugu and Hindi", "be my interpreter", "help me talk to him in Tamil", or the
   shortcut on Jarvis's icon. Two people talk, each in their own language, and each reads and hears the other while they
   speak, on a screen split in two, the upper half turned round for the person opposite. Google's live translation model
-  (`gemini-4-live-translate`) hears both, over one connection for each direction. Pieces: `InterpretWords` (the words that
-  start and stop it, and the languages), `Interpret` (whose sentence it is, and which voice may speak, plain Java),
-  `InterpretLine` (a connection), `Interpreter` (joins it to the microphone) and `InterpreterActivity` (its screen). It is on
-  only while that screen is in front, saves nothing, and nothing said in it can do anything on the phone.
+  hears both, over one connection for each direction (`gemini-3.5-live-translate-preview`, and the newer
+  `gemini-4-live-translate` when that one isn't served; why in this order: `InterpretLine`). Pieces: `InterpretWords` (the words that
+  start and stop it, and the languages), `Interpret` (whose sentence it is, which voice may speak, and when a connection is
+  stuck, plain Java), `VoiceOnly` (finds the voice in the service's sound), `InterpretLine` (a connection), `Interpreter`
+  (joins it to the microphone) and `InterpreterActivity` (its screen). It is on only while that screen is in front, saves
+  nothing, and nothing said in it can do anything on the phone.
+  **What Google's guide doesn't say:** the service sends sound for as long as it is connected, mostly silence, and never
+  says that a sentence is over. It goes on translating only while sound comes in, so silence goes out until it is done. Now
+  and then it is very late, translates nothing, or stops hearing. So when no translation has begun 5 seconds after someone
+  began to speak, the voice model of live mode hears the sentence, too. Who translates it first goes on alone, the voice
+  model for ten minutes. When that one hears no words either, it was only a noise. The pretend Google in `InterpretRoom`
+  does all of this.
+  **When something is wrong:** Jarvis setup → Hey Jarvis and your voice → Microphone tells how each talk went, in numbers
+  only ("live translator: 5 said, 5 translated, spoken after 2.3 s, 2 connections, gemini-3.5-live-translate-preview").
 - **Jarvis's eyes:** "open your eyes", "look at this", "what am I holding", or the shortcut. `EyesActivity` shows the camera,
   and in real-time talk a picture goes along about once a second while the owner speaks (`Eyes`, `Talk`, `TalkLine`); with
   another AI each question gets one picture. In live mode a question about the screen gets a picture of the screen the
