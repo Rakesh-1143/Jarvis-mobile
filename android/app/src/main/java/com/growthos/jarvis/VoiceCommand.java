@@ -298,7 +298,7 @@ public final class VoiceCommand {
 
     public static List<VoiceCommand> steps(String text) {
         List<VoiceCommand> out = new ArrayList<>();
-        for (String part : stepTexts(text)) out.add(parse(part));
+        for (String part : RemindMore.listed(text, stepTexts(text))) out.add(parse(part)); // "add milk to my list and remind me at 6 to buy it": the milk
         return out;
     }
 
