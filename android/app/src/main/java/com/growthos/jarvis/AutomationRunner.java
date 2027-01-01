@@ -33,4 +33,21 @@ final class AutomationRunner {
         s.remember("automation " + Automations.describe(a.optString("trigger")), steps.size() + (steps.size() == 1 ? " step" : " steps") + (s.quietRun ? " (quietly)" : ""));
         s.commands.execute(said.get(0), steps.get(0), java.util.Collections.singletonList(said.get(0)), null, true);
     }
+
+    /** One job at its time. byItself: it waits while the owner talks with Jarvis, and is dropped when a call or music began meanwhile. */
+    void runNow(VoiceCommand job, int attempt, boolean byItself) {
+        if (s.stopping) return;
+        if (s.mode == WakeWordService.Mode.RESPONDING) {
+            if (attempt < 6) s.main.postDelayed(() -> runNow(job, attempt + 1, byItself), byItself ? 20_000L : 3_000L);
+            return;
+        }
+        if (byItself && !DailyBriefing.quietToSpeak(s)) return; // its notification stays
+        s.mode = WakeWordService.Mode.RESPONDING;
+        s.turn++;
+        s.quietRun = false;
+        s.pending.clear();
+        s.main.removeCallbacks(s.watchdog);
+        s.main.postDelayed(s.watchdog, WakeWordService.RESPONSE_WATCHDOG_MS);
+        s.commands.execute("sheet reminder", job, java.util.Collections.singletonList("sheet reminder"), null, true);
+    }
 }

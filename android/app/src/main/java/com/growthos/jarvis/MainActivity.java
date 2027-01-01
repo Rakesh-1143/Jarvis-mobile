@@ -89,6 +89,7 @@ public final class MainActivity extends Activity {
         if(!Intent.ACTION_SEND.equals(a)&&!Intent.ACTION_SEND_MULTIPLE.equals(a))return;
         try { JSONObject p=new JSONObject(); p.put("mimeType",i.getType()==null?"application/octet-stream":i.getType());
             CharSequence title=i.getCharSequenceExtra(Intent.EXTRA_TITLE), text=i.getCharSequenceExtra(Intent.EXTRA_TEXT);
+            if(Intent.ACTION_SEND.equals(a)&&SheetSetupActivity.takes(this,text,i.getCharSequenceExtra(Intent.EXTRA_SUBJECT)))return; // the link of a Google Sheet: Jarvis keeps the sheet
             if(title!=null)p.put("title",title.toString()); if(text!=null)p.put("text",text.toString()); JSONArray fs=new JSONArray(); ClipData clip=i.getClipData();
             if(clip!=null)for(int n=0;n<clip.getItemCount();n++)addShareUri(fs,clip.getItemAt(n).getUri(),i.getType()); else {Uri stream=i.getParcelableExtra(Intent.EXTRA_STREAM);if(stream!=null)addShareUri(fs,stream,i.getType());}
             p.put("files",fs);p.put("previewOnly",true);

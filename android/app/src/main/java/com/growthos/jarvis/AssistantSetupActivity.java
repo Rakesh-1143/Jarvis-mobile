@@ -37,7 +37,7 @@ import java.util.Locale;
  */
 public final class AssistantSetupActivity extends Activity {
     private static final int MIC_REQUEST = 71, CONTACTS_REQUEST = 72;
-    private static final String SETUP_PREFS = "jarvis_setup";
+    static final String SETUP_PREFS = "jarvis_setup";
     /** A section key (SetupHealth.SEC_*) to open and scroll to, from "open Jarvis setup AI key" or the setup check. */
     static final String EXTRA_SECTION = "section";
 
@@ -454,6 +454,10 @@ public final class AssistantSetupActivity extends Activity {
         row("Lessons you taught Jarvis", lessonCount == 0 ? "None yet · when Jarvis gets something wrong, say \"that was wrong, do it like this …\" or \"remember, when I say …, do …\""
                 : lessonCount + " · say \"list my lessons\" or \"forget lesson 2\"; kept on the phone; never used for payments, and risky steps still ask first", null);
         if (lessonCount > 0) button("See and edit lessons", v -> showLessons());
+
+        section("Google Sheets");
+        int sheets = SheetBook.all(this).size();
+        rows.change("Google Sheets", (sheets == 0 ? "No sheet yet" : sheets == 1 ? "1 sheet" : sheets + " sheets") + (SheetBook.connected(this) ? " · Jarvis can write in them; say \"fill the sheet\"" : " · not connected for writing yet"), v -> startActivity(SheetSetupActivity.intent(this, null)));
 
         // ---------- 8. Advanced ----------
         rows.icon = R.drawable.ic_advanced;
