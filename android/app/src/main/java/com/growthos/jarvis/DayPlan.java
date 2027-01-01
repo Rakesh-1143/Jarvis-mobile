@@ -30,7 +30,7 @@ final class DayPlan {
     // ---------- the words ----------
 
     private static final String DAY = "(?:\\s+(?:is\\s+)?(?:for\\s+|of\\s+|on\\s+)?(?:(?:today|tomorrow)(?:\\s+(?:morning|afternoon|evening|night))?|tonight|(?:the|this)\\s+(?:day|morning|afternoon|evening)|my\\s+day))?";
-    private static final String MY = "(?:(?:all\\s+)?(?:my|the|our|your|a|today's|(?:tomorrow's))\\s+)?(?:(?:full|whole|complete|entire|day|day's|days|daily)\\s+)?";
+    private static final String MY = "(?:(?:all\\s+)?(?:my|the|our|your|a|(?:the\\s+)?(?:today|tomorrow)'?s)\\s+)?(?:(?:full|whole|complete|entire|day|day's|days|daily)\\s+)?";
     private static final Pattern[] ASKED = {
             // what's my plan, tell me the plan for tomorrow, today's plan, what are your plans for today
             Pattern.compile("^(?:(?:so\\s+)?(?:what(?:'s|s| is| are)?|tell(?: me)?|say|read(?: out)?|give(?: me)?|show(?: me)?|explain|let me know|about)\\s+)?(?:me\\s+|about\\s+)?" + MY + "plans?" + DAY + "$"),

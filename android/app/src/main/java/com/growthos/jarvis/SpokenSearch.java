@@ -19,7 +19,8 @@ final class SpokenSearch {
     /** Asks for the page itself: to open it, or to see it there. */
     private static final Pattern PAGE = Pattern.compile("\\b(?:open|launch|go to|kholo|khol do|kholdo|kholna|teruvu|terichi|teravandi|open chesi|open karke|open karo)\\b"
             + "|\\b(?:show|dikhao|dikha do|chupinchu|choopinchu|chupi)\\b.*\\b" + ON_PAGE + "\\b|\\b" + ON_PAGE + "\\b.*\\b(?:show|dikhao|dikha do|chupinchu|choopinchu|chupi)\\b"
-            + "|\\b(?:search|google|web) (?:page|results?|site)\\b|\\b(?:order|buy|mangao|mangwao|mangwa do|kharido|kharidna|konali)\\b"); // "order milk on blinkit" without that app
+            + "|\\b(?:search|google|web) (?:page|results?|site)\\b|\\b(?:order|buy|mangao|mangwao|mangwa do|kharido|kharidna|konali)\\b"
+            + "|\\b(?:on|in|from) (?:amazon|flipkart|myntra|meesho|ajio|nykaa|youtube|instagram|facebook|twitter|swiggy|zomato|blinkit|zepto|play store|spotify|netflix|hotstar|jiohotstar)$"); // without that app, "order milk on blinkit" without that app
     /** Something to look at, press or fetch: words can't stand in for it. */
     private static final Pattern TO_SEE = Pattern.compile("\\b(?:images?|photos?|pictures?|pics?|wallpapers?|videos?|gifs?|memes?|logos?|websites?|web ?sites?|sites?|links?|log ?in|sign ?in|sign ?up|downloads?|apk|pdf|lyrics|maps? of)\\b"
             + "|\\b(?:pnr|(?:live |train |flight |bus )+(?:running )?status|running status|status of (?:the |my )?(?:train|flight))\\b"); // a form to fill in, or live times that no headline has
@@ -71,7 +72,7 @@ final class SpokenSearch {
         return VoiceCommand.search(in.startsWith("file") || in.startsWith("doc") || in.startsWith("fold") ? "files" : "messages", what);
     }
 
-    private static final Pattern PRIVATE_APP = Pattern.compile("(?:my )?(?:contacts?|phone ?book|messages?|whats ?app|gmail|google photos|photos|gallery|files?|notes?|telegram|signal|outlook)");
+    private static final Pattern PRIVATE_APP = Pattern.compile("(?:my )?(?:contacts?|phone ?book|messages?|whats ?app|gmail|files?|notes?|telegram|signal|outlook)");
 
     /** "Search ravi in contacts" on a phone without that app: says so, and what is private isn't looked up on the web. Main thread. */
     static boolean missing(WakeWordService s, String target) {
