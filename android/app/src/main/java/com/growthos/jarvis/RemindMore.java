@@ -114,6 +114,8 @@ final class RemindMore {
 
     /** Two to six dated reminders with the same task, as one {@link #JOB}; null when the words are not that. */
     static VoiceCommand dates(String t) {
+        // "the 2nd and 4th saturday of every month" is one monthly plan, not two dates.
+        if (java.util.regex.Pattern.compile("\\d{1,2}(?:st|nd|rd|th)?\\s+(?:and|&|aur)\\s+\\d{1,2}(?:st|nd|rd|th)?\\s+" + DAY).matcher(t).find()) return null;
         List<String> parts = ReminderDates.of(t);
         if (parts == null) { String n = Spoken.numbers(t); if (!n.equals(t)) parts = ReminderDates.of(n); }
         // "remind me on 5 and 10 january": no time and no task; at 9 in the morning, and Jarvis asks what about ({@link #run}).

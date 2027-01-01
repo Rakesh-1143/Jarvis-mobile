@@ -205,4 +205,9 @@ public class RemindMoreTest {
         assertNull(RemindEvery.parse("move my 5 pm reminder to 6"));
         assertFalse(RemindMore.many(VoiceCommand.parse("remind me on 5 january to pay rent")));
     }
+
+    @Test public void nthWeekdaysOfTheMonthStayOneMonthlyPlan() {
+        assertEquals("nth:24:6 09:00", VoiceCommand.parse("remind me on the 2nd and 4th saturday of every month to go to the bank").target);
+        assertNull(RemindMore.dates("remind me on the 2nd and 4th saturday of every month to go to the bank"));
+    }
 }
