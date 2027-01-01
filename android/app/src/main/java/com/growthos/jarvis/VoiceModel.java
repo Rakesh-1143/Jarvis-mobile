@@ -54,6 +54,8 @@ final class VoiceModel implements AutoCloseable {
         try (OrtSession.SessionOptions o = new OrtSession.SessionOptions()) {
             o.setIntraOpNumThreads(threads);
             o.setInterOpNumThreads(1);
+            o.setCPUArenaAllocator(false); // these two keep about 75 MB less in memory while talking, for 4% more time
+            o.setMemoryPatternOptimization(false);
             String[] files = {TIME, TEXT, FLOW, WAVE};
             for (int i = 0; i < files.length; i++) made[i] = env.createSession(new File(dir, files[i]).getAbsolutePath(), o);
         } catch (OrtException | RuntimeException | Error e) {

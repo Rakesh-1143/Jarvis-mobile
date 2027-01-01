@@ -5,7 +5,7 @@ import java.util.function.Function;
 /**
  * Writes out money, times, dates, phone numbers, codes and sums the way people in India say them: "₹1,25,000" is "one lakh
  * twenty five thousand rupees", "9876543210" is read digit by digit. The phone's own voice does this by itself; the voice
- * engine ({@link VoiceModel}) reads letters, and stumbles over long numbers and "₹". English sentences only.
+ * engine ({@link VoiceModel}) reads letters, and stumbles over long numbers and "₹". For English and Hindi sentences.
  * Plain Java (SayNumbersTest).
  */
 final class SayNumbers {
@@ -165,5 +165,61 @@ final class SayNumbers {
             case "ft": return "feet";
             default: return "square feet";
         }
+    }
+
+    // ---- Hindi ----
+
+    /** 0 to 99: in Hindi each has a name of its own. */
+    private static final String[] HINDI = ("शून्य एक दो तीन चार पाँच छह सात आठ नौ दस ग्यारह बारह तेरह चौदह पंद्रह सोलह सत्रह अठारह उन्नीस बीस इक्कीस बाईस तेईस चौबीस पच्चीस छब्बीस सत्ताईस अट्ठाईस उनतीस "
+            + "तीस इकतीस बत्तीस तैंतीस चौंतीस पैंतीस छत्तीस सैंतीस अड़तीस उनतालीस चालीस इकतालीस बयालीस तैंतालीस चौवालीस पैंतालीस छियालीस सैंतालीस अड़तालीस उनचास "
+            + "पचास इक्यावन बावन तिरपन चौवन पचपन छप्पन सत्तावन अट्ठावन उनसठ साठ इकसठ बासठ तिरसठ चौंसठ पैंसठ छियासठ सड़सठ अड़सठ उनहत्तर "
+            + "सत्तर इकहत्तर बहत्तर तिहत्तर चौहत्तर पचहत्तर छिहत्तर सतहत्तर अठहत्तर उनासी अस्सी इक्यासी बयासी तिरासी चौरासी पचासी छियासी सत्तासी अट्ठासी नवासी "
+            + "नब्बे इक्यानवे बानवे तिरानवे चौरानवे पचानवे छियानवे सत्तानवे अट्ठानवे निन्यानवे").split(" ");
+    private static final Pattern HINDI_RUPEES = Pattern.compile("(?:₹|\\bRs\\.?|रु\\.?|रू\\.?)\\s*(" + NUMBER + ")(\\s*(?:लाख|करोड़|करोड़|हज़ार|हज़ार|हजार|सौ))?(?:\\s*/-)?(?:\\s*(?:रुपये|रुपए|रुपया))?");
+    private static final Pattern HINDI_CLOCK = Pattern.compile("(?<![\\d:])(\\d{1,2}):([0-5]\\d)(?![\\d:])(\\s*बजे)?");
+    private static final Pattern HINDI_CODE = Pattern.compile("(?i)((?:ओटीपी|otp|कोड|code|पिन|pin|नंबर|नम्बर)\\s*(?:है|:|-)?\\s*)(\\d{3,})(?![\\d.,])");
+    private static final Pattern HINDI_PLAIN = Pattern.compile("(?<![\\d.])" + NUMBER);
+
+    /** A Hindi sentence with every number in words: "₹250" is "दो सौ पचास रुपये", "7:30" is "साढ़े सात". */
+    static String hindi(String t) {
+        StringBuilder b = new StringBuilder();
+        for (char c : t.toCharArray()) b.append(Character.isDigit(c) ? Character.forDigit(Character.digit(c, 10), 10) : c);
+        t = b.toString();
+        if (!Pattern.matches("[\\s\\S]*[\\d&][\\s\\S]*", t)) return t;
+        t = each(HINDI_RUPEES, t, m -> hindiNumber(m.group(1)) + (m.group(2) == null ? "" : " " + m.group(2).trim()) + (m.group(1).equals("1") && m.group(2) == null ? " रुपया" : " रुपये"));
+        t = each(HINDI_CLOCK, t, m -> hindiClock(Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)), m.group(3) == null ? "" : " बजे"));
+        t = each(PHONE, t, m -> hindiDigits(m.group(1)) + ", " + hindiDigits(m.group(2)));
+        t = each(HINDI_CODE, t, m -> m.group(1) + hindiDigits(m.group(2)));
+        t = each(PERCENT, t, m -> (m.group(1).isEmpty() ? "" : "माइनस ") + hindiNumber(m.group(2)) + " प्रतिशत");
+        t = each(HINDI_PLAIN, t, m -> hindiNumber(m.group()));
+        return Pattern.replaceAll(t, "\\s*&\\s*", " और ", "\\s{2,}", " ").trim();
+    }
+
+    private static String hindiClock(int h, int m, String after) {
+        if (h > 24) return h + ":" + m + after;
+        if (m > 0 && m < 10) return hindi(h) + " बजकर " + hindi(m) + " मिनट";
+        return (m == 0 ? hindi(h) : m != 30 ? hindi(h) + " " + hindi(m) : h == 1 ? "डेढ़" : h == 2 ? "ढाई" : "साढ़े " + hindi(h)) + after;
+    }
+
+    private static String hindiNumber(String n) {
+        n = n.replace(",", "");
+        int dot = n.indexOf('.');
+        String whole = dot < 0 ? n : n.substring(0, dot);
+        String said = whole.length() > 9 || whole.length() > 1 && whole.startsWith("0") ? hindiDigits(whole) : hindi(Long.parseLong(whole));
+        return dot < 0 ? said : said + " दशमलव " + hindiDigits(n.substring(dot + 1));
+    }
+
+    private static String hindiDigits(String d) {
+        StringBuilder b = new StringBuilder();
+        for (char c : d.toCharArray()) b.append(b.length() == 0 ? "" : " ").append(HINDI[c - '0']);
+        return b.toString();
+    }
+
+    /** 125000 is "एक लाख पच्चीस हज़ार", 1947 "उन्नीस सौ सैंतालीस". */
+    static String hindi(long n) {
+        if (n < 100) return HINDI[(int) n];
+        if (n < 1000 || n >= 1100 && n < 2000) return hindi(n / 100) + " सौ" + (n % 100 == 0 ? "" : " " + hindi(n % 100));
+        long size = n >= 10_000_000 ? 10_000_000 : n >= 100_000 ? 100_000 : 1000;
+        return hindi(n / size) + (size == 1000 ? " हज़ार" : size == 100_000 ? " लाख" : " करोड़") + (n % size == 0 ? "" : " " + hindi(n % size));
     }
 }

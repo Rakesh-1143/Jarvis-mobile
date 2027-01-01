@@ -127,7 +127,7 @@ final class VoiceTalk {
             VoiceModel m = JarvisVoice.model(c);
             if (m == null) return null;
             long t = System.nanoTime();
-            float[] s = m.say(p.language.equals("en") ? SayNumbers.words(p.words) : p.words, p.language, JarvisVoice.style(c, m, p.voice), rate, VoiceModel.rounds(pace), this::over);
+            float[] s = m.say(p.language.equals("en") ? SayNumbers.words(p.words) : SayNumbers.hindi(p.words), p.language, JarvisVoice.style(c, m, p.voice), rate, VoiceModel.rounds(pace), this::over);
             if (s == null) return over() ? null : new short[VoiceModel.RATE / 20]; // no letters in it ("..."): a short silence
             if (s.length > VoiceModel.RATE) { float now = (System.nanoTime() - t) / 1e9f * VoiceModel.RATE / s.length; pace = pace == 0 ? now : pace * 0.7f + now * 0.3f; }
             short[] out = VoiceSound.finished(s);

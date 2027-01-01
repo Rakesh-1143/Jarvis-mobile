@@ -36,4 +36,26 @@ public class SayNumbersTest {
                 "the 3rd one", "the third one",
                 "no numbers here", "no numbers here");
     }
+
+    private static void hindi(String... pairs) { for (int i = 0; i < pairs.length; i += 2) assertEquals(pairs[i], pairs[i + 1], SayNumbers.hindi(pairs[i])); }
+
+    @Test public void inHindi() {
+        hindi("आपकी बैटरी 45% है।", "आपकी बैटरी पैंतालीस प्रतिशत है।",
+                "₹250 खर्च हुए।", "दो सौ पचास रुपये खर्च हुए।",
+                "₹1,25,000", "एक लाख पच्चीस हज़ार रुपये",
+                "₹2.5 लाख", "दो दशमलव पाँच लाख रुपये",
+                "अलार्म 7:30 बजे का है।", "अलार्म साढ़े सात बजे का है।",
+                "1:30 बजे", "डेढ़ बजे",
+                "9:45 बजे", "नौ पैंतालीस बजे",
+                "अलार्म 7:05 बजे का है।", "अलार्म सात बजकर पाँच मिनट का है।",
+                "8:00 बजे", "आठ बजे",
+                "15 अगस्त 1947", "पंद्रह अगस्त उन्नीस सौ सैंतालीस",
+                "2027 में", "दो हज़ार सत्ताईस में",
+                "४५ मिनट", "पैंतालीस मिनट",
+                "ओटीपी 4821 है", "ओटीपी चार आठ दो एक है",
+                "कोई संख्या नहीं", "कोई संख्या नहीं");
+        java.util.Set<String> all = new java.util.HashSet<>();
+        for (long n = 0; n < 100; n++) all.add(SayNumbers.hindi(n));
+        assertEquals("a name of its own for each", 100, all.size());
+    }
 }
