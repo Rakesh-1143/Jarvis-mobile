@@ -3,7 +3,7 @@ package com.growthos.jarvis;
 /**
  * The last touch to what the voice engine makes. It begins and ends every sentence with about half a second of silence, and
  * some voices are quieter than others: here the silence goes, all voices get the same loudness (clear on a phone's small
- * speaker), and the numbers become 16-bit sound. Plain Java (VoiceSoundTest).
+ * speaker), and the numbers become 16-bit sound. Plain Java (VoicesTest).
  */
 final class VoiceSound {
     private VoiceSound() { }

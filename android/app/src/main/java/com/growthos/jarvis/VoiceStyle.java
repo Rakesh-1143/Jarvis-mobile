@@ -9,7 +9,7 @@ import org.json.JSONObject;
 /**
  * How one voice sounds, as the voice engine ({@link VoiceModel}) takes it: 50 rows of 256 numbers for its sound and 8 rows of
  * 16 for its pace. The ready voices come in one file; the owner's own voice is a small .json file with the same numbers, in
- * the layout Supertonic itself uses ("style_ttl" and "style_dp"). Plain Java (VoiceStyleTest).
+ * the layout Supertonic itself uses ("style_ttl" and "style_dp"). Plain Java (VoicesTest).
  */
 final class VoiceStyle {
     static final int ROWS = 50, WIDE = 256, PACE_ROWS = 8, PACE_WIDE = 16;

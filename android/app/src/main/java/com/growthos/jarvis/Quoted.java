@@ -5,7 +5,7 @@ import java.util.List;
 
 /**
  * Words of somebody else inside what Jarvis says (a message he reads out), so that they can be heard in another voice. They
- * stand between two marks that nobody sees and no voice reads, with the name of who wrote them. Plain Java (QuotedTest).
+ * stand between two marks that nobody sees and no voice reads, with the name of who wrote them. Plain Java (VoicesTest).
  */
 final class Quoted {
     private Quoted() { }

@@ -5,7 +5,7 @@ import java.util.Locale;
 
 /**
  * Jarvis's ten ready voices (the preset voices of Supertonic 3), the order they come in, and how the owner may call them.
- * The names are Jarvis's own: short, and easy to hear apart. Plain Java (VoiceListTest).
+ * The names are Jarvis's own: short, and easy to hear apart. Plain Java (VoicesTest).
  */
 final class VoiceList {
     private VoiceList() { }
