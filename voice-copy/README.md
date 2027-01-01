@@ -18,7 +18,9 @@ CC-BY-4.0. Kyutai asks that nobody's voice is copied without their consent; the 
 
 **Why English in Telugu letters:** with an Indian voice as the example, the model keeps the voice far better that way. Measured
 with a speaker check that had no part in the choice (WavLM), 20 sentences: likeness 0.94, and 0.70 when the same words came in
-Latin letters. In the same test the older way (numbers fitted to a ready voice) gave 0.64 to 0.71. The words come from the
+Latin letters. In the same test the older way (numbers fitted to a ready voice) gave 0.64 to 0.71. To read these numbers: the
+same person scores 0.99 on this scale and two other Telugu men about 0.85. The voice ID model of the app is stricter: same person
+0.86, other men 0.38, this copy 0.58. So the copy is clearly that voice, and still not the person. The words come from the
 CMU pronouncing dictionary with rules for the Indian way (`spell.py`); `words.txt` has about 1,050 that are better by hand: apps,
 places, names, food, and Telugu and Hindi words people write in Latin letters. What is in neither list gets rules in the app.
 
