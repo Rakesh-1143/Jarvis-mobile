@@ -36,8 +36,8 @@ public class InterpretTest {
     /** What a new connection does: connects after so many chunks, or is refused. */
     private int connects = 3;
     private final ArrayDeque<LiveHearing.Why> refuse = new ArrayDeque<>();
-    /** How far behind the speaker Google is, in chunks; how many of the next connections hear everything and translate nothing. */
-    private int lag = 15, mutes;
+    /** How far behind the speaker Google is, in chunks, and its words for what was said (-1 = half of that); how many of the next connections hear everything and translate nothing, and how many hear nothing. */
+    private int lag = 15, words = -1, mutes, deafs;
     /** Louder than this (mean) is a voice for it. */
     private int voiceIs = 60;
     /** What the phone's network takes at once. */
@@ -52,7 +52,8 @@ public class InterpretTest {
         /** What it still has to say, a quarter of a second at a time. */
         final ArrayDeque<byte[]> voice = new ArrayDeque<>();
         int voiced, silent, finished, sent;
-        boolean closed, mute = mutes-- > 0;
+        /** stuck = nothing comes from it any more, not even its silence. */
+        boolean closed, mute = mutes-- > 0, deaf = deafs-- > 0, stuck;
         LiveHearing.Why refused = refuse.poll();
         Google(int into) { this.into = into; later(connects, refused == null ? Interpret.News.READY : Interpret.News.lost(refused)); }
         void later(int chunks, Interpret.News n) { news.add(new Object[]{now + chunks, 0, n}); }
@@ -71,9 +72,9 @@ public class InterpretTest {
         void begins() {
             Object[] says = voices.stream().filter(v -> (Integer) v[0] <= now).reduce((a, b) -> b).get();
             String heard = (String) says[2];
-            if (heard.isEmpty()) return; // a noise
+            if (heard.isEmpty() || deaf) return; // a noise
             boolean owner = heard.equals(TELUGU);
-            driven(lag / 2, Interpret.News.heard(heard, owner ? "te" : heard.equals(HINDI) ? "hi" : "en"));
+            driven(words < 0 ? lag / 2 : words, Interpret.News.heard(heard, owner ? "te" : heard.equals(HINDI) ? "hi" : "en"));
             if (mute || into == (owner ? Interpret.OWNER : Interpret.OTHER)) return; // it is in that language already
             String said = owner ? HINDI : TELUGU;
             driven(lag, Interpret.News.said(said.substring(0, 6)));
@@ -84,6 +85,7 @@ public class InterpretTest {
         }
         @Override public void finish() { finished++; }
         @Override public Interpret.News next() {
+            if (stuck) return null;
             for (Object[] n : news) {
                 if ((Integer) n[0] > now || (Integer) n[1] > got.size() && finished == 0) continue;
                 news.remove(n);
@@ -148,16 +150,14 @@ public class InterpretTest {
         @Override public boolean aloud() { return aloud; }
         @Override public boolean stops(String words) { return InterpretWords.stop(words); }
         @Override public int whose(String words, String language) { Boolean b = InterpretWords.spokenIn(words, language, "te", "hi"); return b == null ? -1 : b ? Interpret.OWNER : Interpret.OTHER; }
-        @Override public void words(String a, String b, boolean over) { owner = a; other = b; if (over) { paragraphs++; shown.add(a + " | " + b); } }
+        @Override public void words(String a, String b, boolean over) { assertFalse("words don't vanish", a.isEmpty() || b.isEmpty()); owner = a; other = b; if (over) { paragraphs++; shown.add(a + " | " + b); } }
         @Override public void state(Interpret.State s) { states.add(s); }
         @Override public boolean goOn(long quietMs) { return goOn; }
         @Override public void closed() { closed = true; }
         Interpret.State state() { return states.get(states.size() - 1); }
     }
 
-    private void begin(boolean one) { begin(one, -60_000); }
-
-    private void begin(boolean one, long closedMs) { talk = new Interpret(phone, speaker, level, () -> now * 80L, one, closedMs); }
+    private void begin(boolean one) { talk = new Interpret(phone, speaker, level, () -> now * 80L, one); }
 
     /** Someone says a clip now, meaning these words; returns the chunk after its last sound. */
     private int say(String clip, String words) throws Exception { return say(clip, words, 1); }
@@ -383,53 +383,180 @@ public class InterpretTest {
         assertNull(talk.why());
     }
 
-    /** A connection that hears everything and translates nothing: a new one gets the sentence. */
-    @Test public void aMuteConnectionIsReplaced() throws Exception {
+    /** A connection that hears everything and translates nothing: the voice model gets the sentence. */
+    @Test public void theVoiceModelTakesOverWhenNothingIsTranslated() throws Exception {
         mutes = 2;
         begin(false);
         run(12);
         int end = say("speech_time", TELUGU);
-        run(end + 60);
+        run(now + Interpret.LATE);
         assertEquals("the words as they were spoken show meanwhile", TELUGU, phone.owner);
+        assertEquals(Interpret.State.TRANSLATING, phone.state());
         assertEquals(2, google.size());
-        run(end + 200);
-        assertEquals("only the one that should have translated", 3, google.size());
+        run(now + 90);
         assertEquals(Arrays.asList(LiveHearing.Why.SILENT), phone.failed);
+        assertEquals(Interpret.BOTH, google.get(2).into);
+        assertTrue("the others are closed", google.get(0).closed && google.get(1).closed);
         assertEquals("the sentence is translated after all", Arrays.asList(ONE), phone.shown);
+        assertTrue(talk.one());
         speaker.said("and said", 800);
+        assertEquals("the change doesn't show", Arrays.asList(Interpret.State.CONNECTING, Interpret.State.LISTENING, Interpret.State.HEARING, Interpret.State.TRANSLATING, Interpret.State.SPEAKING, Interpret.State.LISTENING), phone.states);
         end = say("speech_amma", HINDI);
-        run(end + 200);
-        assertEquals("the same with the other one", 4, google.size());
+        run(end + 90);
+        assertEquals("it goes on with it", 3, google.size());
         assertEquals(Arrays.asList(ONE, ONE), phone.shown);
         assertFalse(ended);
     }
 
-    /** One that is made right after another was closed gives its first translation late; that is no reason to make a third. */
+    /** The phone is put on the table, and half a minute later the first one speaks. */
+    @Test public void aKnockLongBeforeTheFirstWord() throws Exception {
+        begin(false);
+        run(20);
+        voices.add(new Object[]{now + 1, Arrays.copyOfRange(VoiceLevelTest.clip("speech_youtube"), 6 * CHUNK, 9 * CHUNK), ""});
+        run(now + 400);
+        assertTrue("it went out", line(Interpret.OTHER).voiced() > 0);
+        run(say("speech_time", TELUGU) + 90);
+        assertEquals(2, google.size());
+        assertEquals(Arrays.asList(ONE), phone.shown);
+    }
+
+    /** Connections that don't even hear: also for someone who says it again and again. */
+    @Test public void theVoiceModelTakesOverWhenNothingIsHeard() throws Exception {
+        deafs = 2;
+        begin(false);
+        run(12);
+        say("speech_youtube", TELUGU);
+        run(now + Interpret.LATE);
+        assertEquals("a new connection has 12 s", 2, google.size());
+        assertEquals(Interpret.State.TRANSLATING, phone.state());
+        run(now + 100);
+        assertEquals(Interpret.BOTH, google.get(2).into);
+        assertEquals(Arrays.asList(ONE), phone.shown);
+    }
+
+    @Test public void sayingItAgainHelpsWhenNothingIsHeard() throws Exception {
+        deafs = 2;
+        begin(false);
+        run(12);
+        for (int i = 0; i < 9 && phone.shown.isEmpty(); i++) run(say("speech_time", TELUGU) + 50);
+        assertEquals(Interpret.BOTH, google.get(2).into);
+        assertTrue("after " + google.get(2).since, google.get(2).since < 12 + Interpret.LATE + Interpret.STUCK + 40);
+        assertTrue(phone.shown.get(0), phone.shown.get(0).contains(HINDI));
+    }
+
+    /** On a bad day nothing comes for up to a minute, not even the silence. That is no noise in the room. */
+    @Test public void aServiceThatIsStuckIsReplaced() throws Exception {
+        begin(false);
+        run(12);
+        run(say("speech_time", TELUGU) + 90);
+        for (Google g : google) g.stuck = true;
+        int end = say("speech_youtube", TELUGU);
+        run(end + Interpret.STUCK + 90);
+        assertEquals(Interpret.BOTH, google.get(2).into);
+        assertEquals(Arrays.asList(ONE, ONE), phone.shown);
+    }
+
+    /** "I want to go to the cinema" came back as "I want to go to the", in English. */
+    @Test public void wordsSaidBackAreNoTranslation() throws Exception {
+        mutes = 2;
+        begin(false);
+        run(12);
+        int end = say("speech_time", TELUGU);
+        run(now + 14);
+        line(Interpret.OTHER).later(1, Interpret.News.said("మీరు ఎలా"));
+        line(Interpret.OTHER).later(1, Interpret.News.sound(tone(480)));
+        run(end + Interpret.STUCK - 20);
+        assertEquals("not said", 0, speaker.all);
+        assertEquals(TELUGU, phone.other);
+        run(end + Interpret.STUCK + 90);
+        assertEquals("the voice model translates it", Arrays.asList(ONE), phone.shown);
+        speaker.said("once", 800);
+        assertTrue(Interpret.sameWords("Oh, yes.", "Oh yes") && Interpret.sameWords("I want to go to the", "I want to go to the cinema."));
+        assertFalse("one word can be the same", Interpret.sameWords("Okay.", "Okay") || Interpret.sameWords("Ravi", "Ravi is here"));
+        assertFalse(Interpret.sameWords("Yes, tomorrow", "Yes, kal"));
+        assertFalse(Interpret.sameWords("", "I am here") || Interpret.sameWords("... !", "I am here"));
+    }
+
+    /** The translation stops half way for some seconds: it is waited for. */
+    @Test public void theRestOfATranslationThatPauses() throws Exception {
+        mutes = 2;
+        begin(false);
+        run(12);
+        int end = say("speech_time", TELUGU);
+        run(now + 14);
+        Google other = line(Interpret.OTHER);
+        other.driven(1, Interpret.News.said("आप"));
+        other.driven(1, Interpret.News.sound(tone(480)));
+        other.driven(end - now + 70, Interpret.News.said(" कैसे हैं?"));
+        other.driven(end - now + 70, Interpret.News.sound(tone(480)));
+        run(end + 120);
+        assertEquals(Arrays.asList(ONE), phone.shown);
+        assertTrue("both parts: " + speaker.voices, speaker.all >= 960 * 48 && speaker.voices.size() == 2);
+        // most of it is here, and only the last word comes late
+        end = say("speech_time", TELUGU);
+        run(now + 14);
+        other.driven(1, Interpret.News.said("आप कैसे"));
+        other.driven(end - now + 40, Interpret.News.said(" हैं?"));
+        run(end + 120);
+        assertEquals(Arrays.asList(ONE, ONE), phone.shown);
+        assertEquals(2, google.size());
+    }
+
+    /** The first translation of a new connection can come late; that is no reason to give it up. */
     @Test public void aNewConnectionMayTakeLonger() throws Exception {
         lag = 110;
-        begin(false, -1000);
+        begin(false);
         run(20);
         run(say("speech_hello", TELUGU) + 190);
         assertEquals("nothing was made anew", 2, google.size());
         assertEquals(java.util.Collections.singletonList(ONE), phone.shown);
         speaker.said("the translation", 800);
+        // and when even the words come late
+        words = 100;
+        lag = 120;
+        line(Interpret.OTHER).news.add(new Object[]{now, 0, Interpret.News.lost(LiveHearing.Why.DROPPED)});
+        line(Interpret.OWNER).news.add(new Object[]{now, 0, Interpret.News.lost(LiveHearing.Why.DROPPED)});
+        run(say("speech_hello", TELUGU) + 190);
+        assertEquals("only the two that were lost", 4, google.size());
+        assertEquals(Arrays.asList(ONE, ONE), phone.shown);
+        phone.failed.clear();
         // from now on it has to be as quick as any other
         for (Google g : google) g.mute = true;
         lag = 15;
+        words = -1;
         run(say("speech_hello", TELUGU) + Interpret.STUCK + 20);
         assertEquals(1, phone.failed.size());
     }
 
-    @Test public void theVoiceModelTakesOverWhenTheTranslationModelIsMute() throws Exception {
-        mutes = 3;
+    /** Who gets no answer says it again after a few seconds. That doesn't begin the wait anew. */
+    @Test public void sayingItAgainAndAgainHelps() throws Exception {
+        mutes = 2;
         begin(false);
         run(12);
-        int end = say("speech_time", TELUGU);
-        run(end + 330);
-        assertEquals(Interpret.BOTH, google.get(3).into);
-        for (int i = 0; i < 3; i++) assertTrue(google.get(i).closed);
-        assertEquals("the same sentence, still", Arrays.asList(ONE), phone.shown);
-        speaker.said("once", 800);
+        for (int i = 0; i < 9 && phone.shown.isEmpty(); i++) run(say("speech_time", TELUGU) + 50);
+        assertEquals("one new connection", 3, google.size());
+        assertTrue("after " + google.get(2).since, google.get(2).since < 12 + Interpret.LATE + Interpret.STUCK + 40);
+        assertTrue(phone.shown.get(0), phone.shown.get(0).startsWith(TELUGU) && phone.shown.get(0).contains(HINDI));
+        assertTrue("and said", speaker.all >= 800 * 48);
+    }
+
+    /** One sentence that gets no translation, such as half a word and a laugh, doesn't end the talk. */
+    @Test public void theVoiceModelMayLeaveASentenceOut() throws Exception {
+        mutes = 2;
+        begin(true);
+        run(12);
+        run(say("speech_time", TELUGU) + 330);
+        assertEquals("tried twice", 2, google.size());
+        assertEquals("shown as it was spoken", Arrays.asList(TELUGU + " | " + TELUGU), phone.shown);
+        assertEquals(Interpret.State.LISTENING, phone.state());
+        line(Interpret.BOTH).mute = false;
+        run(say("speech_amma", HINDI) + 90);
+        assertEquals(Arrays.asList(TELUGU + " | " + TELUGU, ONE), phone.shown);
+        assertEquals(2, google.size());
+        line(Interpret.BOTH).mute = true;
+        run(say("speech_time", TELUGU) + 200);
+        assertEquals("the next time it is tried twice again", 3, google.size());
+        assertEquals(ONE, phone.shown.get(2));
         assertFalse(ended);
     }
 
@@ -437,8 +564,10 @@ public class InterpretTest {
         mutes = 100;
         begin(false);
         run(12);
-        say("speech_time", TELUGU);
-        run(1200);
+        run(say("speech_time", TELUGU) + 700);
+        assertFalse("there may have been nothing to translate", ended);
+        say("speech_amma", HINDI);
+        run(now + 200);
         assertTrue(ended);
         assertEquals(LiveHearing.Why.SILENT, talk.why());
     }
@@ -450,9 +579,19 @@ public class InterpretTest {
         int end = say("speech_time", TELUGU);
         run(end + 90);
         for (String noise : new String[]{"", "", "రవి", "", "రవి"}) { mutes = 1; for (Google g : google) g.mute = true; end = say("speech_youtube", noise); run(end + 220); }
+        assertEquals("the name is shown to both", Arrays.asList(ONE, "రవి | రవి", "రవి | రవి"), phone.shown);
+        long sent = line(Interpret.OTHER).got.size();
+        run(now + 30);
+        assertEquals("and no silence goes out for it any more", sent, line(Interpret.OTHER).got.size());
+        for (int i = 0; i < 7; i++) run(say("speech_youtube", "")); // a noisy road
         assertEquals("no new connections", 2, google.size());
         assertFalse(ended);
+        run(now + 90);
         assertEquals(Interpret.State.LISTENING, phone.state());
+        for (Google g : google) g.mute = false;
+        run(say("speech_time", TELUGU) + 90);
+        assertEquals("the next sentence has all the time it needs", 2, google.size());
+        assertEquals(ONE, phone.shown.get(3));
     }
 
     @Test public void oneConnectionDoesBothWhenTwoAreRefused() throws Exception {

@@ -51,7 +51,7 @@ public class InterpretLineTest {
 
     @Test public void oneLanguageIsAskedFor() throws Exception {
         JSONObject setup = new JSONObject(InterpretLine.translate(InterpretLine.MODELS[0], Interpret.OTHER, "te", "hi", false)).getJSONObject("setup");
-        assertEquals("models/gemini-4-live-translate", setup.getString("model"));
+        assertEquals("models/gemini-3.5-live-translate-preview", setup.getString("model"));
         JSONObject config = setup.getJSONObject("generationConfig");
         assertEquals("{\"targetLanguageCode\":\"hi\"}", config.getJSONObject("translationConfig").toString());
         assertEquals("[\"AUDIO\"]", config.getJSONArray("responseModalities").toString());
@@ -84,12 +84,15 @@ public class InterpretLineTest {
             assertEquals("hi", s.getJSONObject("generationConfig").getJSONObject("translationConfig").getString("targetLanguageCode"));
             got[w] = s.getString("model").substring(7) + (s.getJSONObject("generationConfig").has("speechConfig") ? " all" : "");
         }
-        assertArrayEquals(new String[]{"gemini-4-live-translate all", "gemini-4-live-translate", "gemini-3.5-live-translate-preview all", "gemini-3.5-live-translate-preview"}, got);
+        assertArrayEquals("the one that is good at a talk with pauses first", new String[]{"gemini-3.5-live-translate-preview all", "gemini-3.5-live-translate-preview", "gemini-4-live-translate all", "gemini-4-live-translate"}, got);
         for (int w = 0; w < InterpretLine.BOTH_WAYS; w++) {
             JSONObject s = new JSONObject(InterpretLine.way(w, Interpret.BOTH, "te", "hi")).getJSONObject("setup");
             assertEquals("models/gemini-4-live", s.getString("model"));
             assertEquals(w == 0, s.has("realtimeInputConfig"));
         }
+        assertEquals("gemini-3.5-live-translate-preview", InterpretLine.name(0, false));
+        assertEquals("gemini-4-live-translate, plain", InterpretLine.name(3, false));
+        assertEquals("gemini-4-live, plain", InterpretLine.name(1, true));
     }
 
     @Test public void wordsAndVoiceComeBack() throws Exception {

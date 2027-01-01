@@ -15,8 +15,10 @@ final class Interpreter implements Interpret.Host {
     static final String KEY_OWNER = "translator_owner", KEY_OTHER = "translator_other", KEY_ALOUD = "translator_aloud";
     /** Nobody spoke for so long: the microphone closes. */
     static final long IDLE_MS = 10 * 60_000L;
-    /** After Google refused a second connection, one does for this long. */
+    /** After Google refused a second connection, or translated nothing on one, the one for both directions does for this long. */
     private static final long ONE_MS = 10 * 60_000L;
+    /** What it refused is tried again the next day. */
+    private static final long DAY_MS = 24 * 60 * 60_000L;
     /** The microphone comes within a second or two, on an old phone that has to start everything first within five. */
     private static final long SOON_MS = 6000;
     /** Checks in a row (one a second) that found the microphone taken by another app. */
@@ -40,10 +42,10 @@ final class Interpreter implements Interpret.Host {
     /** How often a screen asked for the microphone, and when Jarvis last said "just talk, I'll translate". Changed on the main thread. */
     private static volatile int asked;
     private static long announcedAt;
-    /** What Google accepts with this key ({@link InterpretLine#way}), for two connections and for the one that does both; when it refused a second one. */
+    /** What Google accepts with this key ({@link InterpretLine#way}), for two connections and for the one that does both, and since when that is known; when it refused a second one. */
     private static volatile String key = "";
     private static volatile int two, both;
-    private static volatile long oneSince = -ONE_MS;
+    private static volatile long knownSince, oneSince = -ONE_MS;
 
     private final WakeWordService s;
     private final String owner, other;
@@ -66,9 +68,9 @@ final class Interpreter implements Interpret.Host {
         other = other(s);
         look();
         String k = LiveEars.key(s);
-        if (!k.equals(key)) { key = k; two = both = 0; oneSince = -ONE_MS; } // another key may do more
         long now = SystemClock.elapsedRealtime();
-        talk = new Interpret(this, new TalkVoice(s), level, SystemClock::elapsedRealtime, now - oneSince < ONE_MS, now - LiveSocket.closedAgoMs());
+        if (!k.equals(key) || now - knownSince > DAY_MS) { key = k; two = both = 0; knownSince = now; oneSince = -ONE_MS; } // another key may do more
+        talk = new Interpret(this, new TalkVoice(s), level, SystemClock::elapsedRealtime, now - oneSince < ONE_MS);
     }
 
     // ---- Settings ----
@@ -239,8 +241,8 @@ final class Interpreter implements Interpret.Host {
 
     /** Something else stopped it (the pause button, a new command). A change of languages goes on in a moment. */
     @Override public void closed() {
-        String how = talk.report();
-        later(() -> { if (!how.isEmpty()) s.remember("", "live translator: " + how); }, 0);
+        String how = talk.report(), with = InterpretLine.name(talk.one() ? both : two, talk.one());
+        later(() -> { if (!how.isEmpty()) s.remember("", "live translator: " + how + ", " + with); }, 0);
         later(() -> {
             if (current != this) return;
             current = null;
@@ -260,7 +262,8 @@ final class Interpreter implements Interpret.Host {
             return true;
         }
         if (more && (why == LiveHearing.Why.DROPPED || why == LiveHearing.Why.NO_CONNECTION || why == LiveHearing.Why.SLOW || why == LiveHearing.Why.SILENT)) return true;
-        if (into != Interpret.BOTH && (why == LiveHearing.Why.LIMIT || why == LiveHearing.Why.SILENT)) oneSince = SystemClock.elapsedRealtime();
+        if (into == Interpret.BOTH) oneSince = -ONE_MS; // that one doesn't work either: two are tried again the next time
+        else if (why == LiveHearing.Why.LIMIT || why == LiveHearing.Why.SILENT) oneSince = SystemClock.elapsedRealtime();
         return false;
     }
 

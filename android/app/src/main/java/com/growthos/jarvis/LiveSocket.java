@@ -63,15 +63,8 @@ abstract class LiveSocket extends WebSocketListener {
 
     public long waiting() { return socket.queueSize(); }
 
-    /** When a connection was closed last (System.nanoTime), 0 = none yet. */
-    private static volatile long closedAt;
-
-    /** How long ago that was: Google takes longer to answer on one that is made right after. */
-    static long closedAgoMs() { return closedAt == 0 ? Long.MAX_VALUE / 2 : (System.nanoTime() - closedAt) / 1_000_000; }
-
     public void close() {
         over = true;
-        closedAt = System.nanoTime();
         if (socket.queueSize() > 0 || !socket.close(1000, null)) socket.cancel(); // sound that was not sent yet never goes out
     }
 

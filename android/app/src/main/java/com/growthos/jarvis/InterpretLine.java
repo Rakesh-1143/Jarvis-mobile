@@ -12,8 +12,15 @@ import org.json.JSONObject;
  * https://aistudio.google.com/docs/live-api/live-translate.md
  */
 final class InterpretLine extends LiveSocket implements Interpret.Line {
-    /** Google's translation models, the newest first. Both are part of the free tier. */
-    static final String[] MODELS = {"gemini-4-live-translate", "gemini-3.5-live-translate-preview"};
+    /**
+     * Google's translation models, both free. The older one comes first. The newer one is quicker and words it better, but
+     * it is made for a speech without pauses: measured in December 2026, it lost the first word after a pause in every
+     * fourth sentence (the older one in none of 54), and its voice repeated an earlier sentence when a new one began like
+     * it (36 of 60, the older one 0 of 22). Two people who talk make a pause after every sentence.
+     * https://discuss.ai.google.dev/t/bug-gemini-4-live-translate-drops-or-misrecognizes-first-words-after-pauses-regression-from-3-5/215384
+     * https://discuss.ai.google.dev/t/bug-gemini-4-live-translate-audio-replays-previous-turn-mumbles-on-repeated-sentence-prefixes-outputtranscription-is-right/212159
+     */
+    static final String[] MODELS = {"gemini-3.5-live-translate-preview", "gemini-4-live-translate"};
     /** What a connection can be made with, tried one after the other when Google refuses it: each model with everything ({@link #way} 0, 2), then with only what is needed (1, 3). */
     static final int WAYS = 2 * MODELS.length, BOTH_WAYS = 2;
     /** The voices for the owner and for the other person, so it is clear who is meant. */
@@ -29,6 +36,9 @@ final class InterpretLine extends LiveSocket implements Interpret.Line {
     static String way(int way, int into, String owner, String other) {
         return into == Interpret.BOTH ? both(owner, other, way % 2 == 1) : translate(MODELS[way / 2], into, owner, other, way % 2 == 1);
     }
+
+    /** What it was made with, for the list under "Microphone" in Jarvis setup. */
+    static String name(int way, boolean one) { return (one ? TalkLine.MODEL : MODELS[way / 2]) + (way % 2 == 1 ? ", plain" : ""); }
 
     /**
      * Everything that is said, into the language of one of the two (their codes). into = for whom, plain = only what is
