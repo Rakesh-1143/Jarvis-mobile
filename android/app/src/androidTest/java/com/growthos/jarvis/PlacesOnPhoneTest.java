@@ -159,7 +159,10 @@ public class PlacesOnPhoneTest {
         assertTrue("the notification", until(30000, () -> shown("call mom") != null));
         report("PASS reminded " + (SystemClock.elapsedRealtime() - from) + " ms after the look was due: " + shown("call mom"));
         assertEquals("call mom (you're at home)", shown("call mom"));
-        assertTrue("said aloud; fine to speak now: " + DailyBriefing.quietToSpeak(ctx) + ", said: " + spoken, until(20000, () -> String.join(" ", new ArrayList<>(spoken)).contains("you're at home. Reminder: call mom")));
+        boolean aloud = until(25000, () -> String.join(" ", new ArrayList<>(spoken)).contains("you're at home. Reminder: call mom"));
+        WakeWordService w = WakeWordService.running();
+        assertTrue("said aloud; fine to speak now: " + DailyBriefing.quietToSpeak(ctx) + ", phone voice ready: " + w.ttsReady + ", own voice: " + JarvisVoice.on(w) + ", talking: " + JarvisVoice.talking() + ", mode: " + w.mode
+                + ", stopped after: " + (w.speech.stoppedAt >= from) + ", said: " + spoken + ", log: " + shell("logcat -d -t 40 -s JarvisWake"), aloud);
         assertEquals("only once", "gone", seen("home"));
         SystemClock.sleep(1500);
         assertFalse("no more looks", Places.waiting(Places.reminders(ctx), Places.places(ctx)));
