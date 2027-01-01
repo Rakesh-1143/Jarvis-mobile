@@ -112,7 +112,7 @@ final class NoKeyAnswer {
         if (ready && (Everyday.isQuestion(heard) || Questions.general(heard, false))) { // the headlines or Wikipedia
             s.updateNotification("Looking it up…", false);
             final String city = WakeWordService.prefs(s).getString(WakeWordService.KEY_CITY, "Hyderabad");
-            NetAnswer.ask(s, "jarvis-no-key-answer", () -> Questions.general(heard, false) ? LookUp.spoken(heard, city) : "", said -> {
+            NetAnswer.ask(s, "jarvis-no-key-answer", () -> { LookUp.down = false; return Questions.general(heard, false) ? LookUp.spoken(heard, city) : ""; }, said -> {
                 if (said == null || said.isEmpty()) { nothing(s, heard); return; }
                 s.remember(heard, "answered from the web (no AI key)");
                 s.say(said, s::endInteraction);

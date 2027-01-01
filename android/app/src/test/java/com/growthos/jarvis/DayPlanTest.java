@@ -1,6 +1,7 @@
 package com.growthos.jarvis;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -81,5 +82,16 @@ public class DayPlanTest {
     @Test public void theAiNamesTheDay() {
         assertEquals("today", BrainCommands.briefing("today").target);
         assertEquals("", BrainCommands.briefing("").target);
+    }
+
+    /** Ways to ask that went to the calendar alone, or to the AI. */
+    @Test public void moreWaysToAskForThePlan() {
+        for (String t : new String[]{"today plan", "what is my today plan", "what is the today's plan", "what's the plan for me today", "good morning what's my plan today", "what's my plan for the day today", "what do i have planned for today", "any plans for today", "do i have any plans today",
+                "what does my day look like", "what's my day like today", "brief me for the day", "what are the things to do today", "mujhe aaj ka plan batao", "aaj ke liye kya plan hai", "naaku ivala plan cheppu", "ivala naa plan chepu", "ivala naaku em panulu unnayi", "today naa plan enti"}) {
+            VoiceCommand c = VoiceCommand.parse(t);
+            assertEquals(t, "BRIEFING today", c.type + " " + c.target);
+        }
+        for (String t : new String[]{"tomorrow plan", "what does tomorrow look like", "repu em cheyali nenu", "tomorrow naa plan enti", "kal kya plan hai"}) assertEquals(t, DayPlan.TOMORROW, VoiceCommand.parse(t).target);
+        for (String t : new String[]{"what is my jio plan", "best mobile plan", "what is the best plan for jio", "send ravi what's the plan for today", "what's on my calendar today", "plan a trip to goa", "ivala match undi", "any meetings today"}) assertNull(t, DayPlan.command(t));
     }
 }

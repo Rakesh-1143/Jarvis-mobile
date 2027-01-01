@@ -169,7 +169,7 @@ final class Reword9 {
         if ((m = ETA.matcher(t)).matches()) {
             String place = m.group(1) != null ? m.group(1) : m.group(2) != null ? m.group(2) : m.group(3);
             if (place.matches("(?:it|there|that|this|here|me)")) return null;
-            return new VoiceCommand(VoiceCommand.Type.MAP_SEARCH, "dir:" + place.trim());
+            return new VoiceCommand(VoiceCommand.Type.MAP_SEARCH, "dir:" + SpokenSearch.way(place));
         }
         if ((m = CAB.matcher(t)).matches()) return as("book an " + m.group(1) + " to " + m.group(2).replaceFirst("^back ", ""), VoiceCommand.Type.RIDE);
         if ((m = ROUTE_HI.matcher(t)).matches()) return as("navigate to " + m.group(1) + " avoiding tolls", VoiceCommand.Type.NAVIGATE);

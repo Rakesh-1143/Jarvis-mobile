@@ -778,7 +778,7 @@ final class CommandRunner {
                 }
                 // "search hotels in goa": Goa is no app on the phone, so the web gets the whole search instead of an error.
                 final boolean noApp = !c.target.isEmpty() && app == null && !c.target.matches("(?:google|web|internet)");
-                if (noApp) s.remember(heard, "app not found: " + c.target);
+                if (noApp) { s.remember(heard, "app not found: " + c.target); if (SpokenSearch.missing(s, c.target)) return; }
                 final String query = noApp ? c.message + " in " + c.target : c.message;
                 // Which app: the one named ("... on WhatsApp"), else the one on screen, else the web.
                 String pkg = app != null ? app.packageName : c.target.isEmpty() && !SearchPlace.web(heard) && !AgentPrivacy.isHome(s, fg) ? fg : null;

@@ -188,6 +188,7 @@ final class Knowledge {
         Speed.AI.execute(() -> {
             AskAi.Ask a = question(words, m);
             a.fresh = a.quick = true;
+            a.readMs = 10_000; // an AI that says nothing for so long: the headlines are said instead
             final AskAi.Answer r = ai ? AskAi.ask(s, a, maker(s, words, m, Questions.asksNumber(words) ? AskAi.NUMBER : AskAi.FIND)) : new AskAi.Answer();
             final String web = r.spoken == null && r.mark.isEmpty() && !over[0] ? without(s, words, m.city, r.how, ai) : ""; // the headline often has the number
             s.main.post(() -> {

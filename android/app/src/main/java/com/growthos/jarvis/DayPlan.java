@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.TimeZone;
+import java.util.concurrent.Future;
 import org.json.JSONObject;
 
 /**
@@ -29,7 +30,7 @@ final class DayPlan {
     // ---------- the words ----------
 
     private static final String DAY = "(?:\\s+(?:is\\s+)?(?:for\\s+|of\\s+|on\\s+)?(?:(?:today|tomorrow)(?:\\s+(?:morning|afternoon|evening|night))?|tonight|(?:the|this)\\s+(?:day|morning|afternoon|evening)|my\\s+day))?";
-    private static final String MY = "(?:(?:all\\s+)?(?:my|the|our|your|a|today's|(?:tomorrow's))\\s+)?(?:(?:full|whole|complete|entire|day|day's|days|daily)\\s+)?";
+    private static final String MY = "(?:(?:all\\s+)?(?:my|the|our|your|a|(?:the\\s+)?(?:today|tomorrow)'?s)\\s+)?(?:(?:full|whole|complete|entire|day|day's|days|daily)\\s+)?";
     private static final Pattern[] ASKED = {
             // what's my plan, tell me the plan for tomorrow, today's plan, what are your plans for today
             Pattern.compile("^(?:(?:so\\s+)?(?:what(?:'s|s| is| are)?|tell(?: me)?|say|read(?: out)?|give(?: me)?|show(?: me)?|explain|let me know|about)\\s+)?(?:me\\s+|about\\s+)?" + MY + "plans?" + DAY + "$"),
@@ -45,6 +46,14 @@ final class DayPlan {
             Pattern.compile("^(?:(?:give|tell|read)(?: me)?\\s+)?(?:a\\s+|the\\s+|quick\\s+)*(?:summary|overview|rundown)\\s+(?:of|for|about)\\s+(?:(?:my|the)\\s+day|(?:today|tomorrow))(?:\\s+today)?$|^tell me about my day(?: today)?$"),
             // aaj ka plan kya hai, aaj mera kya plan hai, kal ka plan batao, mera plan batao
             Pattern.compile("^(?:mera\\s+|mere\\s+)?(?:aaj|(?:kal))\\s*(?:ka\\s+|ke\\s+|mera\\s+|mere\\s+|kya\\s+|pura\\s+|poora\\s+)*plans?(?:\\s+(?:kya|hai|hain|batao|bata|do|bolo|sunao|mujhe))*$|^(?:aaj\\s+)?mera\\s+(?:pura\\s+|poora\\s+)?plan(?:\\s+(?:kya|hai|batao|bata|do|bolo|sunao))+$|^(?:aaj|(?:kal))\\s+(?:mujhe\\s+)?kya(?:\\s+kya)?\\s+karna\\s+hai$"),
+            // what's the plan for me today, what's my plan for the day today, any plans for today, today plan
+            Pattern.compile("^(?:what(?:'s|s| is| are)?|tell(?: me)?|give(?: me)?|show(?: me)?|any|(?:do i|have i)(?: have| got)(?: any| a)?|(?:is|are) there(?: any| a)?)\\s+" + MY + "plans?(?:\\s+for\\s+me)?(?:\\s+for\\s+(?:the|my)\\s+day)?(?:\\s+for)?\\s+(?:today|tomorrow|tonight|this evening)(?:\\s+for\\s+me)?$"),
+            Pattern.compile("^what\\s+(?:do i have|have i got|have i)\\s+(?:planned|lined up|to do)(?:\\s+for)?\\s+(?:today|tomorrow)$|^what\\s+(?:are\\s+)?(?:all\\s+)?(?:the\\s+|my\\s+)?(?:things|tasks|works?|jobs)\\s+(?:to (?:do|finish|be done)|i have to do)(?:\\s+for)?\\s+(?:today|tomorrow)$"),
+            // what does my day look like, what's my day like today, what does tomorrow look like, brief me for the day
+            Pattern.compile("^(?!how does my day look$)(?:what|how)\\s+(?:does|will|is)\\s+(?:my\\s+day|(?:my\\s+)?(?:today|tomorrow))\\s+(?:look(?:s|ing)?|be|going)(?:\\s+like)?(?:\\s+(?:today|tomorrow))?$|^(?:what|how)(?:'s|s| is)\\s+my\\s+day(?:\\s+(?:like|looking|looking like))?(?:\\s+(?:today|tomorrow))?$|^brief me(?:\\s+(?:for|on|about)\\s+(?:(?:the|my)\\s+day|today|tomorrow))$"),
+            // mixed in any order: mujhe aaj ka plan batao, aaj ke liye kya plan hai, naaku ivala plan cheppu, today naa plan enti
+            Pattern.compile("^(?=.*\\bplans?\\b)(?=.*\\b(?:aaj|kal|ivv?ala|iv?vaala|ee ?roju|repu|repati|today|tomorrow)\\b)(?:(?:mujhe|muje|mera|mere|meri|aaj|kal|ka|ke|ki|liye|kya|hai|hain|pura|poora|batao|bata|do|bolo|sunao|din|naa?|naaku|naku|nenu|ivv?ala|iv?vaala|ee|roju|eeroju|repu|repati|mottam|enti|emiti|emi|em|undi|unnayi|unnai|chepp?u|chepp?andi|ki|today|tomorrow|what|is|my|the|plans?)(?:\\s+|$))+$"),
+            Pattern.compile("^(?=.*\\b(?:em|emi|emem)\\b)(?=.*\\b(?:ch(?:e|ey)yaa?li|cheyali|cheyaali|panulu|pani)\\b)(?=.*\\b(?:ivv?ala|iv?vaala|ee ?roju|repu|repati|today|tomorrow)\\b)(?:(?:nenu|naaku|naku|ivv?ala|iv?vaala|ee|roju|eeroju|repu|repati|em|emi|emem|cheyali|cheyyali|cheyaali|panulu|pani|unnayi|unnai|undi|today|tomorrow)(?:\\s+|$))+$"),
             // ivala naa plan enti, repu plan cheppu, naa plan enti, ivala em cheyali
             Pattern.compile("^(?:naa?\\s+)?(?:ivv?ala|iv?vaala|ee\\s?roju|(?:repu|repati))\\s*(?:naa?\\s+|na\\s+|mottam\\s+)*plans?(?:\\s+(?:enti|emiti|emi|em|undi|cheppu|cheppandi|unnayi|naaku))*$|^naa?\\s+plan(?:\\s+(?:enti|emiti|cheppu|cheppandi))+$|^(?:nenu\\s+)?(?:ivv?ala|ee\\s?roju|(?:repu))\\s+(?:nenu\\s+)?(?:em|emi|emem)\\s+(?:cheyali|cheyyali|cheyaali|panulu unnayi)$"),
     };
@@ -52,12 +61,14 @@ final class DayPlan {
     /** BRIEFING "today" or "tomorrow" when the plan of the day is asked for, else null. t: small plain letters. */
     static VoiceCommand command(String t) {
         if (t.length() > 70 || !NEEDED.matcher(t).find()) return null;
+        String asked = HELLO.matcher(t).replaceFirst("");
         for (Pattern p : ASKED) {
-            if (p.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.BRIEFING, TOMORROW_SAID.matcher(t).find() ? TOMORROW : TODAY);
+            if (p.matcher(asked).matches()) return new VoiceCommand(VoiceCommand.Type.BRIEFING, TOMORROW_SAID.matcher(t).find() ? TOMORROW : TODAY);
         }
         return null;
     }
 
+    private static final Pattern HELLO = Pattern.compile("^(?:(?:good (?:morning|afternoon|evening)|hello|hi|hey|so|okay|ok|and)\\s+)+(?=\\S)");
     private static final Pattern NEEDED = Pattern.compile("\\b(?:plans?|today|tomorrow|pending|tasks?|works?|jobs?|things?|my day|the day|karna hai|ch(?:e|ey)yaa?li|cheyali|panulu)\\b"), TOMORROW_SAID = Pattern.compile("\\b(?:tomorrow|kal|repu|repati)\\b");
 
     // ---------- the day ----------
@@ -149,17 +160,26 @@ final class DayPlan {
     /** The day in words, without the weather. Reads the phone. */
     static String say(Context c, boolean tomorrow) { return words(read(c, tomorrow)); }
 
-    /** Says the plan, with the weather when it comes in time. Main thread. */
+    /** Says the plan at once; the weather is fetched while Jarvis speaks and follows when it has come. Main thread. */
     static void run(WakeWordService s, String heard, boolean tomorrow) {
         s.remember(heard, "the plan for " + (tomorrow ? "tomorrow" : "today"));
         if (!tomorrow) MorningBrief.told(s);
         final String day = "Okay Boss. " + say(s, tomorrow);
         if (!GeminiClient.online(s)) { s.say(day, s::endInteraction); return; }
-        s.updateNotification("Getting your day…", false);
         final String city = WakeWordService.prefs(s).getString(WakeWordService.KEY_CITY, "Hyderabad");
-        NetAnswer.ask(s, "jarvis-day-plan", WEATHER_MS, () -> Weather.dayOrNull(city, tomorrow), w -> { if (tomorrow || !MorningBrief.locked(s)) s.say(w == null ? day : day + " " + w, s::endInteraction); });
+        final Future<String> sky = Speed.AI.submit(() -> Weather.dayOrNull(city, tomorrow));
+        final int turn = s.turn;
+        s.say(day, () -> weather(s, sky, turn, WEATHER_MS / STEP_MS));
     }
 
-    /** The plan doesn't wait longer than this for the weather. */
-    private static final long WEATHER_MS = 7_000;
+    /** The plan is said: now the weather, when it is there or comes soon. */
+    private static void weather(WakeWordService s, Future<String> sky, int turn, long tries) {
+        if (turn != s.turn || s.mode != WakeWordService.Mode.RESPONDING) return; // interrupted by a new command
+        if (!sky.isDone() && tries > 0) { s.main.postDelayed(() -> weather(s, sky, turn, tries - 1), STEP_MS); return; }
+        String w = sky.isDone() ? Speed.result(sky, 1) : null;
+        if (w == null) s.endInteraction(); else s.say(w, s::endInteraction);
+    }
+
+    /** After the plan Jarvis waits no longer than this for the weather. */
+    private static final long WEATHER_MS = 2_000, STEP_MS = 50;
 }
