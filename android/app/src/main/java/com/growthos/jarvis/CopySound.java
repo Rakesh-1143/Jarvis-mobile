@@ -224,8 +224,8 @@ final class CopySound {
 
     /**
      * What the engine says, piece by piece, as the sound that is played: no silence before the first word, a third of a second at most
-     * in a pause (the voice takes its time at a comma) and after the last one, as loud as Jarvis's other voices, as fast as the
-     * owner wants it, at the rate of {@link VoiceModel}.
+     * in a pause (the voice takes its time at a comma) and after the last one, as clear as the recording and as loud as Jarvis's
+     * other voices, as fast as the owner wants it, at the rate of {@link VoiceModel}.
      */
     static final class Heard {
         private static final int TEN = RATE / 100, BEFORE = 5, AFTER = 12, PAUSE = 20;
@@ -236,11 +236,23 @@ final class CopySound {
         private float[] rest = new float[0];
         private boolean begun;
         private int quiet; // moments of this pause that are heard already
+        private float one, two;
 
         /** level = how loud the voice speaks by itself ({@link #level}); speed 1 = as it does. */
         Heard(float level, float speed) {
             gain = level <= 0 ? 1 : Math.min(8f, VoiceSound.LOUD / level);
             tempo = Math.abs(speed - 1) < 0.02f ? null : new Tempo(speed);
+        }
+
+        /**
+         * The engine makes every voice a little dull: sounds above 2,500 Hz come out of its sound network 3 to 7 dB softer than they went in
+         * (measured with six voices). This gives 6 dB of it back (a "high shelf" at 2,800 Hz), which brings its colour closest to the recording.
+         */
+        private float clear(float x) {
+            float y = 1.645343f * x + one;
+            one = 0.742059f * y - 1.674727f * x + two;
+            two = 0.419482f * x - 0.132157f * y;
+            return y;
         }
 
         short[] more(float[] said) { return out(said, false); }
@@ -249,7 +261,7 @@ final class CopySound {
 
         private short[] out(float[] said, boolean last) {
             float[] s = Arrays.copyOf(rest, rest.length + said.length);
-            System.arraycopy(said, 0, s, rest.length, said.length);
+            for (int i = 0; i < said.length; i++) s[rest.length + i] = clear(said[i]);
             List<float[]> go = new ArrayList<>();
             int at = 0;
             for (; at + TEN <= s.length; at += TEN) {

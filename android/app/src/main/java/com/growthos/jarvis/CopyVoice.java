@@ -83,8 +83,11 @@ final class CopyVoice {
 
     static void take(Context c, int which) { WakeWordService.prefs(c).edit().putInt(KEY_TAKE, which).apply(); }
 
-    static void remove(Context c) {
-        for (String f : new String[]{FILE, OLD}) { File x = new File(c.getFilesDir(), f); if (x.exists() && !x.delete()) ErrorLog.ignored("CopyVoice.remove", new IOException("file not deleted")); }
+    static void remove(Context c) { delete(c, FILE); delete(c, OLD); }
+
+    private static void delete(Context c, String name) {
+        File x = new File(c.getFilesDir(), name);
+        if (x.exists() && !x.delete()) ErrorLog.ignored("CopyVoice.delete", new IOException("file not deleted"));
     }
 
     /** What the voice says to be judged by ear, in the language the owner spoke for it. */
@@ -141,6 +144,7 @@ final class CopyVoice {
             }
             if (stopped.getAsBoolean()) return "";
             write(file(c), takes.subList(0, Math.min(KEPT, takes.size())));
+            delete(c, OLD); // the copy of an earlier version, which no engine reads any more
             WakeWordService.prefs(c).edit().putInt(KEY_THREADS, threads).putFloat(KEY_PACE, pace).putInt(KEY_TAKE, 0).apply();
             JarvisVoice.renewed();
             android.util.Log.i("JarvisVoice", String.format(java.util.Locale.US, "own voice: likeness %.2f, %d parts, %.2f s of work for a second of speech with %d threads", takes.get(0).like, parts.size(), pace, threads));

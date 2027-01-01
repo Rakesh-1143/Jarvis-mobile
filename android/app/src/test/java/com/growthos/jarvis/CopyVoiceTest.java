@@ -261,6 +261,22 @@ public class CopyVoiceTest {
         return all;
     }
 
+    /** How loud a tone is when it is heard, against how it was said. */
+    private static double heard(int hertz) {
+        float[] s = new float[RATE];
+        for (int i = 0; i < RATE; i++) s[i] = 0.05f * (float) Math.sin(2 * Math.PI * hertz * i / RATE);
+        short[] out = new CopySound.Heard(VoiceSound.LOUD, 1).more(s);
+        double sum = 0;
+        for (int i = VoiceModel.RATE / 5; i < VoiceModel.RATE * 4 / 5; i++) sum += (double) out[i] * out[i];
+        return 20 * Math.log10(Math.sqrt(sum / (VoiceModel.RATE * 3 / 5)) / 32768 / (0.05 / Math.sqrt(2)));
+    }
+
+    @Test public void theVoiceIsAsClearAsItWas() {
+        assertEquals("deep sounds stay as they are", 0, heard(200), 0.15);
+        assertEquals(2, heard(2000), 0.2);
+        assertEquals("the engine makes high ones too soft", 5.7, heard(8000), 0.3);
+    }
+
     @Test public void silenceIsShortAndTheVoiceAsLoudAsTheOthers() {
         float[] s = talk(0.06f, 0, 0, 0.5, 1, 0.9, 1, 1.2);
         short[] out = played(s, 1, 7680);
