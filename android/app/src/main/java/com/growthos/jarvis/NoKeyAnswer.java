@@ -100,11 +100,11 @@ final class NoKeyAnswer {
                     return words.startsWith("Boss, ") ? null : words;
                 } catch (java.io.IOException e) {
                     ErrorLog.ignored("NoKeyAnswer", e);
-                    return Weather.offline(e) ? NetAnswer.NO_INTERNET : null;
+                    return NetAnswer.why(e);
                 }
             }, said -> {
-                if (said == null) { nothing(s, heard); return; }
-                s.remember(heard, NetAnswer.NO_INTERNET.equals(said) ? "a question (no internet, no AI key)" : "answered from Wikipedia (no AI key)");
+                if (said == null) { LookUp.down = false; nothing(s, heard); return; }
+                s.remember(heard, said.startsWith("Boss, ") ? "a question (no answer from the internet, no AI key)" : "answered from Wikipedia (no AI key)");
                 s.say(said, s::endInteraction);
             });
             return;
@@ -134,6 +134,6 @@ final class NoKeyAnswer {
 
     private static void nothing(WakeWordService s, String heard) {
         s.remember(heard, "looked up, nothing found (no AI key)");
-        s.say(SpokenSearch.nothing(false), s::endInteraction);
+        s.say(LookUp.down ? SpokenSearch.NOT_NOW : SpokenSearch.nothing(false), s::endInteraction);
     }
 }

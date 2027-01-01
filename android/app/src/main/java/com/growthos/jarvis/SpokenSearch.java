@@ -118,8 +118,11 @@ final class SpokenSearch {
             s.say("Boss, internet is unavailable, so I can't look up " + words + ".", s::endInteraction);
             return;
         }
-        if (Questions.asksNumber(words) || !Knowledge.known(s, words, null, apps)) Knowledge.look(s, heard, words, apps);
+        if (Questions.todaysNumber(words) || !Knowledge.known(s, words, null, apps)) Knowledge.look(s, heard, words, apps);
     }
+
+    /** No site answered. */
+    static final String NOT_NOW = "Sorry Boss, I can't check that right now. Please try again in a bit.";
 
     /** Nothing was found. Plain Java. */
     static String nothing(boolean hasKey) { return "Sorry Boss, I couldn't find that." + (hasKey ? "" : " With an AI key saved in Jarvis setup I can answer a lot more."); }

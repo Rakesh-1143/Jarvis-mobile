@@ -208,6 +208,11 @@ public class LookUpTest {
     @Test public void aPageAboutSomethingElseIsNotRead() {
         assertEquals("Abdul Kalam was an Indian scientist, born in 1931.", LookUp.fromPage("A. P. J. Abdul Kalam (president of India): Abdul Kalam was an Indian scientist, born in 1931.", "abdul kalam born"));
         assertEquals("", LookUp.fromPage("Kalaam (album): Kalaam is a studio album by a singer from Lahore.", "abdul kalam wife name"));
+        assertEquals("without its title, however long", "The Chief Minister leads the state.", LookUp.fromPage("Chief Minister of Telangana (Leader of the executive branch of the Government of the state of Telangana): The Chief Minister leads the state.", "chief minister of telangana"));
+        assertEquals("not about hotels", "", LookUp.fromPage("Goa (state of India): Goa is one of the few states with casinos.", "hotels in goa"));
+        assertEquals("The Taj Mahal is a tomb in Agra (India).", LookUp.unspoken("The Taj Mahal ( TAHJ mə-HAHL; Hindustani: [t̪ɑːd͡ʒ ˈmɛɦ(ɛ)l]; lit. 'Crown of the Palace') is a tomb in Agra (India)."));
+        String many = "First one is here. " + String.join(" ", Collections.nCopies(12, "Another long sentence about rain follows."));
+        assertTrue(LookUp.fromPage("Rain: " + many, "rain").length() <= 330);
         assertEquals("only a piece of a line", "", LookUp.fromPage("Rain: …and rain fell…", "rain"));
     }
 
@@ -225,5 +230,16 @@ public class LookUpTest {
         assertEquals("", LookUp.lines(Collections.emptyList(), Collections.emptyList()));
         assertEquals("Tom & \"Jerry\" 5 < 6", LookUp.plain("<b>Tom</b> &amp; &quot;Jerry&quot;  5 &lt; 6"));
         assertFalse("nothing about the owner or the app's name goes to Wikipedia", LookUp.AGENT.toLowerCase().contains("jarvis") || LookUp.AGENT.contains("@"));
+    }
+
+    /** With no AI to read them first, a headline is said only when it answers by itself. */
+    @Test public void headlinesThatAnswer() {
+        List<String> match = Arrays.asList("1 Jan 2027, 9:00 AM: Indian men's cricket team full schedule for 2027 (Mint)", "31 Dec 2026, 9:00 PM: India beat Japan by 9 wickets (The Hindu)");
+        assertEquals(match.subList(1, 2), LookUp.answering(match, "who won the match yesterday", 2));
+        List<String> petrol = Arrays.asList("Hyderabad to phase out petrol buses by 2028; 3,250 e-buses planned (Mint)", "Petrol price today: Rs 107.41 a litre in Hyderabad (Mint)");
+        assertEquals(petrol.subList(1, 2), LookUp.answering(petrol, "petrol price today", 1));
+        assertEquals(petrol, LookUp.answering(petrol, "latest news about petrol", 2));
+        List<String> sensex = Collections.singletonList("Sensex turns flat, Nifty above 25,250 (Mint)");
+        assertEquals(sensex, LookUp.answering(sensex, "sensex today", 1));
     }
 }

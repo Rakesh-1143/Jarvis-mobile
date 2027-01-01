@@ -236,7 +236,7 @@ final class FreeAnswers {
         try {
             if (json == null) return "Boss, I couldn't find anything about " + q + ".";
             JSONObject o = new JSONObject(json);
-            String x = o.optString("extract", "").trim();
+            String x = LookUp.unspoken(o.optString("extract", "")).trim();
             if (x.isEmpty() || "disambiguation".equals(o.optString("type"))) return "Boss, there is more than one " + q + ". Say a little more, like the full name.";
             String[] parts = x.split("(?<=[.!?])\\s+");
             String two = parts.length > 1 && (parts[0].length() + parts[1].length()) < 400 ? parts[0] + " " + parts[1] : parts[0];

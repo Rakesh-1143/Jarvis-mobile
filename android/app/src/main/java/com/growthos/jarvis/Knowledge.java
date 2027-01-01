@@ -100,9 +100,9 @@ final class Knowledge {
     /** ai = an AI was asked, so the owner hears now and then why it didn't answer. */
     private static String without(Context c, String heard, String city, AskAi.Done how, boolean ai) {
         Facts.Fact f = fact(c, heard);
-        boolean number = Questions.asksNumber(heard) && GeminiClient.online(c); // "sensex today": the number, not what the Sensex is
+        boolean number = Questions.todaysNumber(heard) && GeminiClient.online(c); // "sensex today": the number, not what the Sensex is
         String words = number ? LookUp.spoken(heard, city) : "";
-        if (words.isEmpty()) words = f != null ? f.words : GeminiClient.online(c) ? FreeAnswers.dictionary(heard) : "";
+        if (words.isEmpty()) words = f != null && !(number && f.stable) ? f.words : GeminiClient.online(c) ? FreeAnswers.dictionary(heard) : "";
         if (words.isEmpty() && !number && GeminiClient.online(c)) words = LookUp.spoken(heard, city);
         return words.isEmpty() ? "" : how.replied || !ai ? words : words + why(f == null);
     }
@@ -198,7 +198,7 @@ final class Knowledge {
                 if (!web.isEmpty()) { s.remember(heard, "answered from the web (no AI)"); GeminiClient.noteAnswered(heard, web); s.say(web, then); return; }
                 boolean failed = ai && r.mark.isEmpty() && !r.how.replied;
                 s.remember(heard, failed ? "look-up: the AI is unavailable, " + GeminiClient.lastProblem : "looked up, nothing found");
-                s.say(failed ? GeminiClient.problemText() : SpokenSearch.nothing(ai), then);
+                s.say(failed ? GeminiClient.problemText() : r.mark.isEmpty() && LookUp.down ? SpokenSearch.NOT_NOW : SpokenSearch.nothing(ai), then);
             });
         });
     }

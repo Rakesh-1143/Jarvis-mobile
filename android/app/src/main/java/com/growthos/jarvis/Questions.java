@@ -143,4 +143,7 @@ final class Questions {
     private static final Pattern NUMBER = Pattern.compile("\\b(?:rates?|prices?|cost|bhav|daam|dhara|scores?|sensex|nifty|results?|who won|who is winning|share|(?:stock|share) market)\\b");
     /** "Gold rate today", "cricket score": the answer is a number, and one that is made up would be worse than none. */
     static boolean asksNumber(String query) { return query != null && NUMBER.matcher(tidy(query)).find(); }
+
+    /** "Sensex today": today's number, which no list on the phone has. Not "who won the 2011 world cup". */
+    static boolean todaysNumber(String query) { return asksNumber(query) && fresh(query) == NEEDED; }
 }

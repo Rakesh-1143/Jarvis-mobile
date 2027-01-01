@@ -274,14 +274,38 @@ final class LookUp {
         boolean page = !"".equals(news) && !noPage(q) && !noPage(words);
         long at = System.currentTimeMillis();
         Future<String> n = news == null ? null : askNews(news), w = !page ? null : askWikipedia(wikiWords(words));
+        boolean answered = false;
+        down = false;
         for (int i = 0; i < 2; i++) {
             boolean papers = first == (i == 0);
             if (papers ? n == null : w == null) continue;
-            String said = !papers ? fromPages(Speed.result(w, left(at + SPOKEN_MS)), words)
-                    : fromNews(headlines(n, news, about(question, words, news, city), at + SPOKEN_MS, PRICE.matcher(q).find() ? 1 : 2, news.isEmpty() ? null : words)); // nothing about something else
+            String came = Speed.result(papers ? n : w, left(at + SPOKEN_MS));
+            answered |= came != null && !came.isEmpty();
+            String said = !papers ? fromPages(came, words)
+                    : fromNews(answering(headlines(n, news, about(question, words, news, city), at + SPOKEN_MS, HEADLINES, news.isEmpty() ? null : words), q, PRICE.matcher(q).find() ? 1 : 2)); // nothing about something else
             if (!said.isEmpty()) return said;
         }
+        down = !answered && (n != null || w != null);
         return "";
+    }
+
+    /** The last {@link #spoken} found nothing because no site answered, not because there is nothing. */
+    static volatile boolean down;
+
+    private static final Pattern ASKS_RESULT = Pattern.compile("\\b(?:won|win|wins|winner|lost|lose|beat)\\b"),
+            RESULT = Pattern.compile("(?i)\\b(?:beats?|beaten|wins?|won|winners?|defeat(?:s|ed)?|thrash(?:es|ed)?|crush(?:es|ed)?|clinch(?:es|ed)?|seals?|sealed|edge[sd]?|lost|loses?|loss|draw[ns]?|drew|tied?|victory|victorious|champions?|lifts?|lifted|sweeps?|swept|by \\d+ (?:runs?|wickets?|goals?))\\b"),
+            COSTS = Pattern.compile("(?i)(?:₹|\\brs\\.?|\\binr|\\$)\\s*\\d|\\d[\\d,.]*\\s*(?:rupees?|lakh|per cent|percent|%|points)|\\b\\d{2},?\\d{3}\\b|\\b\\d{2,3}\\.\\d{2}\\b");
+
+    /** Of these headlines the ones that answer by themselves: who won needs a result, a price needs a number. No AI reads them first. Plain Java. */
+    static List<String> answering(List<String> heads, String question, int max) {
+        List<String> out = new ArrayList<>();
+        boolean result = ASKS_RESULT.matcher(question).find(), price = !result && DAYS_PRICE.matcher(question).find();
+        for (String h : heads) {
+            Matcher m = LINE.matcher(h);
+            String title = m.matches() ? m.group(1) : h;
+            if (out.size() < max && (!result || RESULT.matcher(title).find()) && (!price || COSTS.matcher(title).find())) out.add(h);
+        }
+        return out;
     }
 
     /** "India win the third T20. Schools reopen in January.": only the news itself, not which paper has it. Plain Java. */
@@ -306,8 +330,17 @@ final class LookUp {
 
     /** The best page as words to say, or "" when it is about something else than was asked. Plain Java. */
     static String fromPage(String page, String words) {
-        String line = page.replaceFirst("^[^:]{1,80}?: ", ""); // without the page's title
-        return line.startsWith("…") || !isAbout(page, words) ? "" : line;
+        String line = page.replaceFirst("^[^:]{1,200}?: ", ""); // without the page's title
+        List<Pattern> want = matters(words);
+        boolean about = isAbout(page, words) && (want.size() > 2 || count(page, want) == want.size()); // "hotels in goa": not just Goa
+        return line.startsWith("…") || !about ? "" : start(line);
+    }
+
+    /** The first sentences, as many as one likes to listen to. */
+    private static String start(String text) {
+        StringBuilder b = new StringBuilder();
+        for (String s : SENTENCE.split(text)) { if (b.length() > 0 && b.length() + s.length() > 320) break; b.append(b.length() == 0 ? "" : " ").append(s.trim()); }
+        return b.toString();
     }
 
     private static int count(String text, List<Pattern> want) {
@@ -469,7 +502,7 @@ final class LookUp {
             pages.sort((x, y) -> Integer.compare(x.optInt("index", 99), y.optInt("index", 99)));
             Set<String> titles = new HashSet<>();
             for (JSONObject p : pages) {
-                String title = p.optString("title"), what = p.optString("description", ""), text = best(p.optString("extract", ""), want, out.isEmpty() ? 620 : 420);
+                String title = p.optString("title"), what = p.optString("description", ""), text = best(unspoken(p.optString("extract", "")), want, out.isEmpty() ? 620 : 420);
                 titles.add(title);
                 if (!text.isEmpty()) out.add(title + (what.isEmpty() ? "" : " (" + what + ")") + ": " + text);
             }
@@ -484,8 +517,19 @@ final class LookUp {
         return out;
     }
 
+    private static final Pattern BRACKETS = Pattern.compile("\\s*\\((?:[^()]|\\([^()]*\\))*\\)"), SOUNDS = Pattern.compile("[\\u0250-\\u02FF\\u0300-\\u036F]|\\blit\\.|pronounced|\\bIPA\\b|\\bromani[sz]ed\\b");
+
+    /** Without the brackets that say how a name is pronounced or written elsewhere: read aloud they are only noise. */
+    static String unspoken(String text) {
+        Matcher m = BRACKETS.matcher(text);
+        StringBuilder b = new StringBuilder();
+        int from = 0;
+        while (m.find()) if (SOUNDS.matcher(m.group()).find()) { b.append(text, from, m.start()); from = m.end(); }
+        return b.append(text.substring(from)).toString();
+    }
+
     /** Between two sentences, but not after an initial or a title ("C. Joseph Vijay", "Dr. Ambedkar"). */
-    private static final Pattern SENTENCE = Pattern.compile("(?<=[.!?]|[.!?]\")(?<!\\b[A-Z]\\.)(?<!\\b(?:Dr|Mr|Mrs|Ms|St|Sr|Jr|No|vs|Lt|Col|Gen|Inc|Ltd|Co|Prof|Rs)\\.)\\s+(?=[\"'(\\[]?[A-Z0-9])|\\n+");
+    private static final Pattern SENTENCE = Pattern.compile("(?<=[.!?]|[.!?]\")(?<!\\b[A-Z]\\.)(?<!\\b(?:Dr|Mr|Mrs|Ms|St|Sr|Jr|No|vs|Lt|Col|Gen|Inc|Ltd|Co|Prof|Rs|lit|approx|ca)\\.)\\s+(?=[\"'(\\[]?[A-Z0-9])|\\n+");
 
     /** The first sentence and the ones that name the question's words, in their own order, no longer than max. */
     static String best(String text, List<Pattern> want, int max) {

@@ -246,21 +246,21 @@ public class OnlineAnswersOnPhoneTest {
     @Test public void c_lookupsServerError() {
         noKey(); FakeWeb.all(FakeWeb.Site.code(503, "busy"));
         lookups("server error", 1, 10, TROUBLE);
-        hear("server error", WHO, 10, "google");
+        hear("server error", WHO, 10, TROUBLE);
         done();
     }
 
     @Test public void d_lookupsHang() {
         noKey(); FakeWeb.all(FakeWeb.Site.hangs());
         lookups("no reply", 2, 22, TROUBLE);
-        hear("no reply", WHO, 22, "google");
+        hear("no reply", WHO, 22, TROUBLE);
         done();
     }
 
     @Test public void e_lookupsVerySlow() {
         noKey(); FakeWeb.all(FakeWeb.Site.drips(PLACE + PLACE + NEWS + NEWS + NEWS));
         lookups("very slow", 3, 22, TROUBLE);
-        hear("very slow", WHO, 22, "google");
+        hear("very slow", WHO, 22, TROUBLE);
         done();
     }
 

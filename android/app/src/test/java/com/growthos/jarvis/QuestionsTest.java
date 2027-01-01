@@ -68,5 +68,7 @@ public class QuestionsTest {
         for (String t : new String[]{"gold rate today", "cricket score", "petrol price in hyderabad", "sensex", "who won the match"}) assertTrue(t, Questions.asksNumber(t));
         for (String t : new String[]{"next long weekend", "biryani recipe", "pnr status", "python tutorial"}) assertFalse(t, Questions.asksNumber(t));
         assertFalse(Questions.asksNumber(null));
+        for (String t : new String[]{"sensex today", "gold rate today", "who won the match yesterday"}) assertTrue(t, Questions.todaysNumber(t));
+        for (String t : new String[]{"who won the 2011 world cup", "biryani recipe"}) assertFalse(t, Questions.todaysNumber(t));
     }
 }
