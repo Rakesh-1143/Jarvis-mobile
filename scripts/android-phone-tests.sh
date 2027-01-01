@@ -120,6 +120,11 @@ run_tests RemindersOnPhoneTest
 echo "== The plan of the day, told by itself at the first unlock of the morning (fake web) =="
 morning_brief
 
+echo "== The owner's Google Sheet: open, fill, change, undo, without internet, and the reminder that asks what to write (a made-up sheet) =="
+run_tests SheetsOnPhoneTest
+grep -oE "jarvis-e2e=(PASS|FAIL|SKIP|NOTE) .*" "$OUT/SheetsOnPhoneTest.txt" | sed 's/jarvis-e2e=/  /' | tee -a "$OUT/summary.txt" || true
+adb shell input keyevent KEYCODE_HOME
+
 echo "== Reminders at a place: a made-up location leaves and comes home; then Android's own questions for the location =="
 run_tests PlacesOnPhoneTest
 grep -oE "jarvis-e2e=.*" "$OUT/PlacesOnPhoneTest.txt" | sed 's/jarvis-e2e=/  /' | tee -a "$OUT/summary.txt" || true

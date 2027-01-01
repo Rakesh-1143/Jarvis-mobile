@@ -143,7 +143,7 @@ public final class VoiceCommand {
         // A message's own last words stay: "reply saying thanks", "tell ravi thank you".
         t = VoicePatterns.withoutEmptyEnding(t, THANKS);
         String[] spot = PlaceReminder.parse(t); if (spot != null) return new VoiceCommand(Type.INFO, spot[1], spot[2]); // "call ravi when i reach home" is no call now, "when i get home, remind me to ..." is one job
-        VoiceCommand first = ClearHistory.command(t); // "clear my history" is no job for the AI
+        String[] sheet = SheetWords.parse(t); if (sheet != null) return new VoiceCommand(Type.INFO, sheet[1], sheet[2]); VoiceCommand first = ClearHistory.command(t); // sheets come before the rules that take "write ..." for typing; "clear my history" is no job for the AI
         if (first == null) first = ScrollWords.command(t); if (first == null) first = MorningBrief.command(t); if (first == null) first = DayPlan.command(t); if (first == null) first = SpokenSearch.command(t); // "scroll on youtube" is no search for "scroll"; "what's my plan", "check on google who won"
         if (first == null) first = ChatWords.command(t); if (first == null) first = OpenWords.command(t); // "open Ravi's chat in WhatsApp" is no app, "go to google.com" no search
         if (first == null) first = PlayWords.command(t); // "open YouTube and play believer" is more than a search
