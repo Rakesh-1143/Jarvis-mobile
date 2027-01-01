@@ -16,8 +16,8 @@ package com.growthos.jarvis;
  * "get me an uber home" opens the cab app; "office ka rasta dikhao toll avoid karke" avoids tolls.</li>
  * <li>Media: "play the next episode", "agla episode chalao", "play the last song again".</li>
  * <li>Calls: "re dial", "dial the last number again", "call back rahul", "who was the last missed call".</li>
- * <li>Reminders tied to a place ("on the way home", "at the office", "ghar pahunch ke"): Jarvis says plainly that it
- * doesn't use the location and offers a time, instead of setting a wrong time.</li>
+ * <li>Reminders tied to a place ("on the way home", "at the office", "after office"): read as a {@link PlaceReminder}
+ * when nothing else understood the sentence, never as a wrong time.</li>
  * <li>Phone state slips: "how much storage is lift", "what's my data uses", "kitna data use hua aaj", "wether today".</li>
  * </ul>
  * Pure Java.
@@ -83,8 +83,7 @@ final class Reword9 {
     private static final String SPOT = "(?:the\\s+|my\\s+)?(office|home|station|gym|market|shop|airport|school|college|hospital|mall)";
     private static final Pattern PLACE = Pattern.compile("^remind me\\s+(?:to\\s+)?(.+?)\\s+(?:on the way|on my way)\\s+(?:home|back home|back|to (?:the\\s+)?(?:office|work))$"
             + "|^remind me\\s+(?:at|in)\\s+" + SPOT + "\\s+to\\s+(.+)$"
-            + "|^remind me\\s+(?:to\\s+)?(.+?)\\s+(?:after|when i leave|once i leave|as soon as i leave)\\s+(?:the\\s+)?(?:office|work)$");
-    private static final Pattern PLACE_HI = Pattern.compile("^(?:ghar|office|dukaan|station)\\s+(?:pahunch ke|pahuch ke|pahunchke|pahuchke|pahunchte hi|pahunch|jaake|ja ke)\\s+(.+?)\\s+(?:ki\\s+|ka\\s+)?yaad\\s+(?:dilana|dila dena|dilaana|dila do)$");
+            + "|^remind me\\s+(?:to\\s+)?(.+?)\\s+(?:after)\\s+(?:the\\s+)?(?:office|work)$");
 
     // ---------- phone state ----------
     private static final Pattern LIFT = Pattern.compile("^(.*\\b(?:storage|space|memory|data|battery|balance))\\s+(?:is\\s+)?(?:lift|loft|lefts|laughed)$");
@@ -187,10 +186,10 @@ final class Reword9 {
             if (REDIAL.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.CALL_BACK, "");
             if (WHO_LAST.matcher(t).matches()) return new VoiceCommand(VoiceCommand.Type.MISSED_CALLS, "");
             if ((m = PLACE.matcher(t)).matches()) {
-                String task = m.group(1) != null ? m.group(1) : m.group(3) != null ? m.group(3) : m.group(4);
-                return new VoiceCommand(VoiceCommand.Type.INFO, "moto14:place", task.trim());
+                boolean way = m.group(1) != null, at = m.group(3) != null; // "on the way home" is told on getting there, "after office" on leaving it
+                String said = PlaceReminder.loose(!way && !at, way ? (t.endsWith("office") || t.endsWith("work") ? "office" : "home") : at ? m.group(2) : "office", way ? m.group(1) : at ? m.group(3) : m.group(4));
+                if (said != null) return new VoiceCommand(VoiceCommand.Type.INFO, PlaceReminder.TARGET, said);
             }
-            if ((m = PLACE_HI.matcher(t)).matches()) return new VoiceCommand(VoiceCommand.Type.INFO, "moto14:place", m.group(1).trim());
             if ((m = LIFT.matcher(t)).matches()) return as(m.group(1) + " left", null);
             if ((m = DATA_HI.matcher(t)).matches()) return as("how much data have i used " + (m.group(1) != null && m.group(1).contains("mahine") || "this month".equals(m.group(1)) ? "this month" : "today"), VoiceCommand.Type.INFO);
             if ((m = WETHER.matcher(t)).matches()) return as("weather" + m.group(1), VoiceCommand.Type.WEATHER);

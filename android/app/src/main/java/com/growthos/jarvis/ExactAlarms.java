@@ -64,6 +64,7 @@ final class ExactAlarms {
     /** Reminders, scheduled WhatsApp messages and automations, then the "Hey Jarvis" watchdog, all on exact alarms now. */
     private static void reschedule(Context c) {
         try { AutomationStore.rescheduleAll(c); } catch (Exception ex) { ErrorLog.ignored("ExactAlarms.rescheduleAll", ex); }
+        try { PlaceWatch.start(c); } catch (Exception ex) { ErrorLog.ignored("ExactAlarms.places", ex); }
         // The 15-minute watchdog keeps listening (and a WhatsApp message being sent) alive; its exact alarm also lets
         // Android start the service from the background, so it is set again too.
         try {

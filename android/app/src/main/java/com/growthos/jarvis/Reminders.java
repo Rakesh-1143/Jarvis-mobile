@@ -335,9 +335,9 @@ final class Reminders {
         return best;
     }
 
-    /** The reminder's words as its notification shows them, without the " (This was due ...)" late note. */
+    /** The reminder's words as its notification shows them, without the " (This was due ...)" late note or " (you're at the shop)". */
     static String shownText(CharSequence shown) {
-        return shown == null ? "" : shown.toString().replaceFirst("\\s*\\(This was due .*\\)\\s*$", "").trim();
+        return shown == null ? "" : shown.toString().replaceFirst("\\s*\\((?:This was due|you're at|you've left) .*\\)\\s*$", "").trim();
     }
 
     /**

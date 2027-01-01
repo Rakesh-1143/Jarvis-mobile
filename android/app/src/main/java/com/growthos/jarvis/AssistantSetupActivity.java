@@ -75,7 +75,7 @@ public final class AssistantSetupActivity extends Activity {
 
     @Override protected void onNewIntent(Intent intent) { super.onNewIntent(intent); setIntent(intent); rows.focus = intent.getStringExtra(EXTRA_SECTION); HearingTest.fromIntent(this, intent); }
 
-    @Override protected void onResume() { super.onResume(); ExactAlarms.recheck(this); touched = false; render(); VoiceBus.addListener(turns); } // back from the alarms page: on time now
+    @Override protected void onResume() { super.onResume(); ExactAlarms.recheck(this); PlaceWatch.ensure(this); touched = false; render(); VoiceBus.addListener(turns); } // back from the alarms page: on time now
 
     @Override protected void onDestroy() { if (tts != null) tts.shutdown(); super.onDestroy(); }
 
@@ -181,6 +181,9 @@ public final class AssistantSetupActivity extends Activity {
         boolean callLog = checkSelfPermission(Manifest.permission.READ_CALL_LOG) == PackageManager.PERMISSION_GRANTED;
         row("Call history (for \"missed calls\", \"call back\")", callLog ? "Allowed · read on the phone only" : "Not allowed", callLog);
         if (!callLog) button("Allow call history", v -> requestPermissions(new String[]{Manifest.permission.READ_CALL_LOG}, CONTACTS_REQUEST + 3));
+        boolean place = PlaceWatch.allowed(this);
+        row("Location (for \"remind me to … when I reach …\")", place ? "Allowed · looked up only while such a reminder waits, kept on the phone" : PlaceWatch.precise(this) ? "Only while KALKI is open · reminders at places need \"Allow all the time\"" : "Not allowed", place);
+        if (!place) button("Allow location all the time", v -> startActivity(new Intent(this, PlaceAccessActivity.class)));
         boolean notif = JarvisNotifications.isOn(this);
         toggle("Read notifications aloud", notif ? "On · never reads OTPs, codes or bank messages" : "Off · Jarvis can't read new messages to you", notif, notif, v -> {
             Toast.makeText(this, "Tap KALKI and allow notification access", Toast.LENGTH_LONG).show();

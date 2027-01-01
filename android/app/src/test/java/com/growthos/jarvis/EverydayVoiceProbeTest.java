@@ -440,22 +440,21 @@ public class EverydayVoiceProbeTest {
             assertEquals(s, VoiceCommand.Type.MONEY, one(s).type);
     }
 
-    /** A reminder tied to a place: Jarvis says plainly that it doesn't use the location, and sets no wrong time. */
+    /** A reminder tied to a place is kept for that place, never set at a wrong time. */
     @Test
-    public void placeRemindersAreExplainedNotSetAtAWrongTime() {
+    public void placeRemindersAreKeptForThePlaceNotSetAtAWrongTime() {
         String[][] places = {
-                {"remind me to buy milk when I reach home", "buy milk"},
-                {"remind me to buy milk on the way home", "buy milk"},
-                {"remind me at the office to submit the report", "submit the report"},
-                {"remind me to buy milk after office", "buy milk"},
-                {"ghar pahunch ke doodh lene ki yaad dilana", "doodh lene"},
+                {"remind me to buy milk when I reach home", "add|in|once|home|buy milk"},
+                {"remind me to buy milk on the way home", "add|in|once|home|buy milk"},
+                {"remind me at the office to submit the report", "add|in|once|office|submit the report"},
+                {"remind me to buy milk after office", "add|out|once|office|buy milk"},
+                {"ghar pahunch ke doodh lene ki yaad dilana", "add|in|once|home|doodh lena"},
         };
         for (String[] p : places) {
             VoiceCommand c = one(p[0]);
             assertEquals(p[0], VoiceCommand.Type.INFO, c.type);
             assertEquals(p[0], "moto14:place", c.target);
             assertEquals(p[0], p[1], c.message);
-            assertTrue(PlaceReminder.words(c.message).contains("I don't use your location"));
         }
         // A time of day is still a time.
         assertEquals(VoiceCommand.Type.REMINDER, one("remind me to buy milk this evening").type);
