@@ -151,7 +151,7 @@ final class Reword12 {
     static VoiceCommand fix(String text, VoiceCommand c) { return fix(text, c, LocalDate.now()); }
 
     static VoiceCommand fix(String text, VoiceCommand c, LocalDate today) {
-        if (c == null || text == null || BUSY.get() || SheetWords.TARGET.equals(c.target)) return c;
+        if (c == null || text == null || BUSY.get() || SheetWords.TARGET.equals(c.target) || PlaceReminder.TARGET.equals(c.target)) return c; // "every day when i reach office" is no daily 9 o'clock
         boolean telugu = TeluguScript.has(text), hindi = !telugu && HindiScript.has(text);
         String asked = plain(text);
         if (asked.isEmpty()) return c;

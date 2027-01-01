@@ -154,7 +154,7 @@ final class Moto14 {
         String[] fest = Festivals.parse(t); if (fest == null) fest = Moon.parse(t); if (fest != null) return fest; // "how many days until diwali", "holi kab hai", "next full moon"
         String[] sky = SkyInfo.parse(t); if (sky != null) return sky; // "what time is sunset", "air quality", "weather this week"
         String[] page = PhonePages.parse(t); if (page != null) return page; // "always on display", "long screenshot", "is my phone secure"
-        String[] place = PlaceReminder.parse(t); if (place != null) return place; // "remind me to call ravi when i reach home"
+        String[] place = PlaceReminder.parse(t); if (place != null) return place; // "remind me to call ravi when i reach home", "this is home"
         String[] song = SongSearch.parse(t); if (song != null) return song; // "identify this song", "shazam this", "ye gaana pehchano"
         String[] data = DataUsage.parse(t); if (data != null) return data; // "how much data have i used today", "aaj kitna data use hua"
         String[] use = AppUsage.parse(t); if (use != null) return use; // "how long have i used instagram today"
@@ -215,7 +215,7 @@ final class Moto14 {
         if (what.equals("fest")) { s.remember(heard, "days until " + payload); s.say(Festivals.words(payload, System.currentTimeMillis()), done); return; }
         if (what.equals("sky")) { SkyInfo.run(s, heard, payload, done); return; }
         if (what.equals("page")) { PhonePages.run(s, heard, payload, done); return; }
-        if (what.equals("place")) { s.remember(heard, "place reminder: needs a time"); s.say(PlaceReminder.words(payload), done); return; }
+        if (what.equals("place")) { PlaceJobs.run(s, heard, payload, done); return; }
         if (what.equals("data")) { DataUsage.run(s, heard, payload, done); return; }
         if (what.equals("usage")) { AppUsage.run(s, heard, payload, done); return; }
         if (what.equals("notrade")) { s.remember(heard, "refused a trade or bet"); s.say(NoTrade.WORDS, done); return; }

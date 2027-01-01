@@ -82,6 +82,8 @@ final class OrganizerCommands {
                 for (int i = 0; i < a.length(); i++) { org.json.JSONObject o = a.optJSONObject(i); if (o != null) rs.add(o); }
                 rs.sort((x, y) -> Long.compare(x.optLong("at"), y.optLong("at")));
                 s.remember(heard, "listed " + rs.size() + " reminders");
+                final String places = PlaceJobs.also(s); // "when I reach the shop"
+                if (rs.isEmpty() && !places.isEmpty()) { s.say("Boss, you have " + places, s::endInteraction); return; }
                 if (rs.isEmpty()) { s.say("Boss, you have no reminders. Say: remind me tomorrow at 9 to call Ravi.", s::endInteraction); return; }
                 long now = System.currentTimeMillis();
                 StringBuilder b = new StringBuilder("Boss, you have ").append(rs.size()).append(rs.size() == 1 ? " reminder. " : " reminders. ");
@@ -90,7 +92,8 @@ final class OrganizerCommands {
                     String what = DailyBriefing.KIND.equals(o.optString("kind")) ? "Your daily briefing" : WakeWordService.cap(o.optString("text"));
                     b.append(what).append(", ").append(Reminders.when(o.optLong(ClockTimes.INSTEAD, o.optLong("at")), o.optString("repeat"), now)).append(RepeatSpan.note(o, now, java.util.TimeZone.getDefault())).append(ReminderSkip.note(o, now, java.util.TimeZone.getDefault())).append(". ");
                 }
-                if (rs.size() > 5) b.append("And ").append(rs.size() - 5).append(" more.");
+                if (rs.size() > 5) b.append("And ").append(rs.size() - 5).append(" more. ");
+                if (!places.isEmpty()) b.append("And ").append(places);
                 s.say(b.toString().trim(), s::endInteraction);
                 return;
             }
@@ -102,6 +105,7 @@ final class OrganizerCommands {
                 org.json.JSONArray a = AutomationStore.all(s);
                 List<org.json.JSONObject> hits = ReminderPick.of(a, c.target, c.message, System.currentTimeMillis());
                 org.json.JSONObject hit = hits.isEmpty() ? null : hits.get(0);
+                if (hit == null && PlaceJobs.delete(s, heard, c.target, s::endInteraction)) return; // "remind me to buy milk when I reach the shop"
                 if (hit == null && clockTimer != null && System.currentTimeMillis() < clockTimerEnds && Reminders.matches(clockTimer, c.target)) {
                     s.remember(heard, "that reminder runs as a Clock timer");
                     s.say("Boss, the first one is running as a timer in the Clock app. Please stop it there.", s::endInteraction);
@@ -345,10 +349,12 @@ final class OrganizerCommands {
         final List<org.json.JSONObject> mine = new ArrayList<>();
         for (int i = 0; i < a.length(); i++) { org.json.JSONObject o = a.optJSONObject(i); if (AutomationStore.isReminder(o)) mine.add(o); }
         if ("all".equals(c.message)) {
+            mine.addAll(Places.reminders(s)); // those for a place too
             if (mine.isEmpty()) { s.remember(heard, "no reminders to delete"); s.say("Boss, you have no reminders to delete.", s::endInteraction); return; }
             s.say(mine.size() == 1 ? "Delete your reminder " + Reminders.about(mine.get(0).optString("text")) + ", Boss?" : "Delete all " + mine.size() + " reminders, Boss?", () -> s.listen(r -> {
                 if (!yes(r)) { s.remember(heard, "reminders kept"); s.say("Okay Boss, I kept them.", s::endInteraction); return; }
-                for (org.json.JSONObject o : mine) AutomationStore.remove(s, o.optString("id"));
+                for (org.json.JSONObject o : mine) { AutomationStore.remove(s, o.optString("id")); Places.remove(s, o.optString("id")); }
+                PlaceWatch.start(s);
                 s.remember(heard, "deleted " + mine.size() + " reminders (all)");
                 s.say(mine.size() == 1 ? "Deleted it, Boss." : "Deleted all " + mine.size() + " reminders, Boss.", s::endInteraction);
             }));

@@ -24,6 +24,7 @@ public final class BootReceiver extends BroadcastReceiver {
         }
         if (!Intent.ACTION_BOOT_COMPLETED.equals(a) && !Intent.ACTION_MY_PACKAGE_REPLACED.equals(a)) return;
         try { AutomationStore.rescheduleAll(c); } catch (Exception ex) { ErrorLog.ignored("BootReceiver.onReceive", ex); }
+        try { PlaceWatch.start(c); } catch (Exception ex) { ErrorLog.ignored("BootReceiver.places", ex); } // "when I reach home"
         ExactAlarms.remember(c); // set again just now: the setup screen needn't do it again
         // A scheduled WhatsApp message that was being sent when the phone restarted or the app updated.
         try { ScheduledSender.resume(c); } catch (Exception ex) { ErrorLog.ignored("BootReceiver.resume", ex); }
