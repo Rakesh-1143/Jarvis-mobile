@@ -23,6 +23,7 @@ const AREAS = [
   ['Web app', (f) => f.startsWith('frontend/')],
   ['Desktop agent', (f) => f.startsWith('desktop-agent/')],
   ['Voice training', (f) => f.startsWith('voice-training/')],
+  ['Copied voice', (f) => f.startsWith('voice-copy/')],
   ['Tests', (f) => f.startsWith('tests/') || /\/src\/test\//.test(f) || /(^|\/)tests?\//.test(f)],
   ['CI workflows', (f) => f.startsWith('.github/')],
   ['Scripts', (f) => f.startsWith('scripts/')],

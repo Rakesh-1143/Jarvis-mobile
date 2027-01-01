@@ -35,7 +35,7 @@ final class VoiceJobs {
                 return;
             case VoiceAsk.EACH: {
                 Runnable on = () -> { p.edit().putBoolean(JarvisVoice.KEY_EACH, true).apply(); if (!JarvisVoice.engine(s)) JarvisVoice.pick(s, VoiceList.ALL.get(0).id); };
-                if (!VoicePack.installed(s)) { offer(heard, VoiceList.ALL.get(0).id, on); return; }
+                if (!VoicePack.READY.installed(s)) { offer(heard, VoiceList.ALL.get(0).id, on); return; }
                 on.run();
                 s.remember(heard, "voice: a new one for each answer");
                 s.say("Okay Boss, every answer comes in another voice now. Say keep this voice when you like one.", s::endInteraction);
@@ -46,17 +46,21 @@ final class VoiceJobs {
                 s.remember(heard, "voice: stays " + JarvisVoice.picked(s));
                 s.say("Okay Boss, I'll keep this voice.", s::endInteraction);
                 return;
+            case VoiceAsk.COPY:
+                s.remember(heard, "copy my voice opened");
+                s.say("Okay Boss. Read me five short sentences on this page, and then I speak like you.", () -> { open(s, VoiceCopyActivity.class); s.endInteraction(); });
+                return;
             case VoiceAsk.MINE:
                 if (!JarvisVoice.mineThere(s) && MyVoice.installed(s)) { take(heard, JarvisVoice.TRAINED, "Okay Boss. This is your own voice."); return; }
                 if (!JarvisVoice.mineThere(s)) {
                     s.remember(heard, "own voice: none yet");
-                    s.say("Boss, I don't have your voice yet. This page shows how to give it to me.", () -> { open(s); s.endInteraction(); });
+                    s.say("Boss, I don't have your voice yet. Read me five short sentences on this page, and then I speak like you.", () -> { open(s, VoiceCopyActivity.class); s.endInteraction(); });
                     return;
                 }
                 take(heard, JarvisVoice.MINE, "Okay Boss. This is your own voice.");
                 return;
             case VoiceAsk.NEXT:
-                if (!VoicePack.installed(s) && !VoicePack.downloading() && System.currentTimeMillis() - p.getLong(KEY_NO, 0) < NO_FOR_MS) { nextOfPhone(heard); return; }
+                if (!VoicePack.READY.installed(s) && !VoicePack.READY.downloading() && System.currentTimeMillis() - p.getLong(KEY_NO, 0) < NO_FOR_MS) { nextOfPhone(heard); return; }
                 if (now.equals(VoiceList.ALL.get(VoiceList.ALL.size() - 1).id) && JarvisVoice.mineThere(s)) { take(heard, JarvisVoice.MINE, "This is your own voice, Boss."); return; }
                 take(heard, VoiceList.after(now).id, null);
                 return;
@@ -68,7 +72,7 @@ final class VoiceJobs {
 
     /** Takes a voice, or offers the download it needs. words = what he says with it; null = its name. */
     private void take(String heard, String voice, String words) {
-        if (!voice.equals(JarvisVoice.TRAINED) && !VoicePack.installed(s)) { offer(heard, voice, null); return; }
+        if (VoiceList.byId(voice) != null && !VoicePack.READY.installed(s)) { offer(heard, voice, null); return; }
         WakeWordService.prefs(s).edit().putBoolean(JarvisVoice.KEY_EACH, false).apply(); // one voice was asked for
         JarvisVoice.pick(s, voice);
         s.remember(heard, "voice: " + voice);
@@ -79,15 +83,15 @@ final class VoiceJobs {
     private static String hello(String voice) { return "Okay Boss, this is " + VoiceList.byId(voice).name + ". Say change your voice for the next one."; }
 
     private void offer(String heard, String voice, Runnable then) {
-        if (VoicePack.downloading()) {
+        if (VoicePack.READY.downloading()) {
             wish(voice);
             s.remember(heard, "voices: still downloading");
-            s.say("Boss, my new voices are still coming, " + VoicePack.progress + " percent are here. I'll tell you when I have them.", s::endInteraction);
+            s.say("Boss, my new voices are still coming, " + VoicePack.READY.progress + " percent are here. I'll tell you when I have them.", s::endInteraction);
             return;
         }
         ConnectivityManager net = (ConnectivityManager) s.getSystemService(Context.CONNECTIVITY_SERVICE);
         boolean paid = net != null && net.isActiveNetworkMetered();
-        s.say("Boss, I have ten new voices. They have to come to your phone once, " + VoicePack.size() + (paid ? ", and you're on mobile data now" : "") + ". Shall I get them?", () -> s.listen(r -> {
+        s.say("Boss, I have ten new voices. They have to come to your phone once, " + VoicePack.READY.size() + (paid ? ", and you're on mobile data now" : "") + ". Shall I get them?", () -> s.listen(r -> {
             boolean yes = false;
             for (String w : r) if (VoiceCommand.isYes(w)) { yes = true; break; }
             if (!yes) {
@@ -119,8 +123,8 @@ final class VoiceJobs {
         StringBuilder b = new StringBuilder("Boss, I have ten voices: ");
         int n = VoiceList.ALL.size();
         for (int i = 0; i < n; i++) b.append(i == 0 ? "" : i == n - 1 ? " and " : ", ").append(VoiceList.ALL.get(i).name);
-        b.append(JarvisVoice.mineThere(s) || MyVoice.installed(s) ? ", and your own voice. " : ". ");
-        if (!VoicePack.installed(s)) return b + "They have to be downloaded once. Say use James, and I'll get them.";
+        b.append(JarvisVoice.mineThere(s) || MyVoice.installed(s) ? ", and your own voice. " : ". Say copy my voice, and I learn yours too. ");
+        if (!VoicePack.READY.installed(s)) return b + "They have to be downloaded once. Say use James, and I'll get them.";
         String now = JarvisVoice.picked(s);
         return b + (VoiceList.byId(now) == null ? "" : "This is " + VoiceList.byId(now).name + ". ") + "Say use, and the name.";
     }
@@ -145,5 +149,7 @@ final class VoiceJobs {
         s.say("This is voice " + (i % vs.size() + 1) + " of the phone's " + vs.size() + ", Boss. I have ten more: say use James, and I'll get them.", s::endInteraction);
     }
 
-    static void open(Context c) { c.startActivity(new Intent(c, VoicesActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP)); }
+    static void open(Context c) { open(c, VoicesActivity.class); }
+
+    private static void open(Context c, Class<?> screen) { c.startActivity(new Intent(c, screen).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP)); }
 }

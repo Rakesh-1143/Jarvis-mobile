@@ -426,8 +426,8 @@ public final class AssistantSetupActivity extends Activity {
         rows.icon = R.drawable.ic_person;
         group("myvoice", "Jarvis speaking in your voice", false);
         boolean yours = JarvisVoice.mineThere(this) || MyVoice.installed(this), speaks = voiceNow.equals(JarvisVoice.MINE) || voiceNow.equals(JarvisVoice.TRAINED);
-        row("Your own voice", speaks ? "On · Jarvis speaks with it" : yours ? "On this phone, not in use now" : "Not added yet · a copy of your voice is made from about 30 seconds of you talking", speaks ? Boolean.TRUE : null);
-        button(yours ? "Open Jarvis's voices" : "Add or make my voice", v -> VoiceJobs.open(this));
+        row("Your own voice", speaks ? "On · Jarvis speaks with it" : yours ? "On this phone, not in use now" : "Not copied yet · read five short sentences and Jarvis speaks like you, also Telugu", speaks ? Boolean.TRUE : null);
+        button(yours ? "Open Jarvis's voices" : "Copy my voice", v -> { if (yours) VoiceJobs.open(this); else startActivity(new Intent(this, VoiceCopyActivity.class)); });
         java.io.File[] recs = VoiceRecordActivity.dir(this).listFiles();
         int recCount = recs == null ? 0 : recs.length;
         row("The long way: a trained voice", recCount == 0 ? "Not started · read about 140 sentences (30 min), then train it in Google Colab (3 to 5 hours); recorded only on that screen" : recCount + " sentences recorded · stored on this phone until you export", recCount >= 100 ? Boolean.TRUE : null);

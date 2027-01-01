@@ -134,6 +134,10 @@ Calls, messages, sends and taps on Book/Pay/Delete always ask "yes?" first. Say 
 - [ ] "How much is 125000 rupees in words", "what time is it" -> numbers and times sound right.
 - [ ] A WhatsApp message arrives -> "read my messages" -> the message itself is read in another voice.
 - [ ] "Use a different voice every time" -> three questions, three voices. "Keep this voice" -> it stays.
-- [ ] "Add my voice file" -> choose the .json file -> Jarvis says hello in your voice. "Talk in my voice" works from then on.
-- [ ] Turn the internet off -> he still speaks in the chosen voice. Ask in Telugu -> the phone's Telugu voice answers.
+- [ ] "Copy my voice" -> "Get the voice engine" on Wi-Fi -> Start -> read the five sentences; each next one comes by itself. About a minute later Jarvis says hello in your voice.
+- [ ] Tap Copy 1, 2 and 3 -> keep the one most like you. "Talk in my voice" works from then on.
+- [ ] In your own voice: ask something in Telugu, in Hindi and in English -> all three are in your voice, and the first words come within about two seconds.
+- [ ] "Use a recording from this phone" -> choose a voice note -> the copy is made from it.
+- [ ] Read one sentence very softly, or leave it out -> he asks for it once more.
+- [ ] Turn the internet off -> he still speaks in the chosen voice. With a ready voice, ask in Telugu -> the phone's Telugu voice answers.
 - [ ] "Use your normal voice" -> the phone's voice is back.

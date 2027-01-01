@@ -9,7 +9,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 /**
- * The screen the two voice lessons share ("Train my voice", "Voice ID"): what to say in large words, the wave that turns red
+ * The screen the voice lessons share ("Train my voice", "Voice ID", "Copy my voice"): what to say in large words, the wave that turns red
  * and moves with the voice while the microphone is on, a blade for each phrase that is done, and Start at the bottom.
  */
 final class VoiceStage {
@@ -77,7 +77,10 @@ final class VoiceStage {
     void quiet() { wave.alive(false); }
 
     /** So many phrases are learned. */
-    void learned(int n) { done.progress(phrases, n); }
+    void learned(int n) { part(phrases, n); }
+
+    /** So much of something else is done. */
+    void part(int of, int n) { done.progress(of, n); }
 
     /** How loud it is now. Any thread. */
     void loud(float level) { wave.level(level); }

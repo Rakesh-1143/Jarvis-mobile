@@ -3,7 +3,6 @@ package com.growthos.jarvis;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
@@ -14,16 +13,12 @@ import android.os.SystemClock;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
-import org.json.JSONArray;
-import org.json.JSONObject;
 import org.junit.After;
 import org.junit.Assume;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
-import java.io.ByteArrayInputStream;
-import java.nio.charset.StandardCharsets;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
@@ -43,7 +38,7 @@ public class JarvisVoicesOnPhoneTest {
 
     @Before public void getTheVoices() throws Exception {
         WakeWordService.prefs(ctx).edit().putString(JarvisVoice.KEY, "james").remove(JarvisVoice.KEY_EACH).remove(JarvisVoice.KEY_OTHERS).apply();
-        if (VoicePack.installed(ctx)) return;
+        if (VoicePack.READY.installed(ctx)) return;
         CountDownLatch done = new CountDownLatch(1);
         String[] err = {null};
         long t = SystemClock.elapsedRealtime();
@@ -51,7 +46,7 @@ public class JarvisVoicesOnPhoneTest {
         Assume.assumeTrue("the download took too long", done.await(8, TimeUnit.MINUTES));
         Assume.assumeTrue("the download failed: " + err[0], err[0] == null);
         report("voices_download_ms", SystemClock.elapsedRealtime() - t);
-        assertTrue(VoicePack.installed(ctx));
+        assertTrue(VoicePack.READY.installed(ctx));
     }
 
     @After public void quiet() { JarvisVoice.stop(); WakeWordService.prefs(ctx).edit().remove(JarvisVoice.KEY).apply(); }
@@ -97,7 +92,7 @@ public class JarvisVoicesOnPhoneTest {
         double speech = 0;
         for (VoiceList.Voice v : VoiceList.ALL) {
             long t0 = SystemClock.elapsedRealtime();
-            float[] f = m.say("Please open the calculator and set an alarm for seven in the morning.", "en", JarvisVoice.style(ctx, m, v.id), 1f, VoiceModel.ROUNDS, () -> false);
+            float[] f = m.say("Please open the calculator and set an alarm for seven in the morning.", "en", JarvisVoice.style(m, v.id), 1f, VoiceModel.ROUNDS, () -> false);
             work += SystemClock.elapsedRealtime() - t0;
             speech += f.length / (double) VoiceModel.RATE;
             FastEars.Session s = new FastEars.Session(FastEars.recognizer(ctx));
@@ -141,24 +136,6 @@ public class JarvisVoicesOnPhoneTest {
         assertEquals("rest: Okay Boss, వర్షం పడుతోంది.", all.wait(60));
         JarvisVoice.speak(ctx, "Here it is, Boss. The Telugu word for rain is వర్షం. Take an umbrella with you today.", 1f, "james", some);
         assertEquals("rest: The Telugu word for rain is వర్షం. Take an umbrella with you today.", some.wait(60));
-    }
-
-    /** The owner's own voice comes as a file in Supertonic's own layout; here one of the ready voices is written as such a file. */
-    @Test public void theOwnersVoiceFileIsUsed() throws Exception {
-        VoiceStyle s = JarvisVoice.style(ctx, JarvisVoice.model(ctx), "daniel");
-        JSONArray tone = new JSONArray(), pace = new JSONArray();
-        for (float x : s.tone) tone.put(x);
-        for (float x : s.pace) pace.put(x);
-        String json = new JSONObject().put("style_ttl", new JSONObject().put("data", tone)).put("style_dp", new JSONObject().put("data", pace)).toString();
-        assertEquals("this is not a voice file for Jarvis", JarvisVoice.addMine(ctx, new ByteArrayInputStream("{}".getBytes(StandardCharsets.UTF_8)), "x"));
-        assertNull(JarvisVoice.addMine(ctx, new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8)), "my voice"));
-        WakeWordService.prefs(ctx).edit().putString(JarvisVoice.KEY, JarvisVoice.MINE).apply();
-        assertEquals(JarvisVoice.MINE, JarvisVoice.picked(ctx));
-        End end = new End();
-        JarvisVoice.speak(ctx, "Hello Boss, this is your own voice.", 1f, end);
-        assertEquals("all", end.wait(60));
-        JarvisVoice.removeMine(ctx);
-        assertEquals("the phone's voice again", JarvisVoice.PHONE, JarvisVoice.picked(ctx));
     }
 
     @Test public void theEngineIsLetGoWhenIdle() throws Exception {
