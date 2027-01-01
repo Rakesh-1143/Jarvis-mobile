@@ -8,7 +8,7 @@ import java.util.Set;
 
 /**
  * Gets what Jarvis says ready for the voice engine ({@link VoiceModel}): cut into pieces that are made one after the other,
- * so that the first words are heard soon, and written with the letters and marks the engine knows. Plain Java (VoiceWordsTest).
+ * so that the first words are heard soon, and written with the letters and marks the engine knows. Plain Java (VoicesTest).
  */
 final class VoiceWords {
     private VoiceWords() { }
@@ -96,6 +96,27 @@ final class VoiceWords {
         return -1;
     }
 
+    /**
+     * The language of one piece: an English sentence in a Hindi answer is read as English. whole = the script of the whole
+     * answer ({@link SayClean#scriptLanguage}). A Telugu answer stays Telugu, so that one voice says all of it.
+     */
+    static String language(String piece, String whole) {
+        String own = "te".equals(whole) ? whole : SayClean.scriptLanguage(piece);
+        if (own != null) return own;
+        return whole == null || Pattern.matches("[\\s\\S]*[a-zA-Z][\\s\\S]*", piece) ? "en" : whole;
+    }
+
+    /** A letter in a script the engine can't read (Telugu, Tamil): it would leave the word out, so the phone's own voice has to say this. */
+    static boolean strange(String piece, int[] table) {
+        String t = Normalizer.normalize(piece, Normalizer.Form.NFKD);
+        for (int i = 0; i < t.length(); i++) {
+            char c = t.charAt(i);
+            if (c < 0x0590 || c >= 0x0900 && c < 0x0980 || !Character.isLetter(c)) continue;
+            if (c >= 0x0980 && c < 0x0E00 || table[c] < 0) return true; // it has numbers for some Telugu letters, but never learned to read them
+        }
+        return false;
+    }
+
     /** A piece as the engine wants it: plain marks, an end, and its language around it. */
     static String marked(String piece, String language) {
         String t = Normalizer.normalize(piece, Normalizer.Form.NFKD);
@@ -108,6 +129,7 @@ final class VoiceWords {
                 case '‘': case '’': case '´': case '`': b.append('\''); break;
                 case '_': case '[': case ']': case '|': case '/': case '#': case '\\': case '→': case '←': case '<': case '>': b.append(' '); break;
                 case '@': b.append(" at "); break;
+                case 'ॐ': b.append("ओम"); break;
                 default: b.append(c);
             }
         }

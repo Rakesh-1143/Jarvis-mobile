@@ -67,6 +67,9 @@ final class VoiceModel implements AutoCloseable {
 
     VoiceStyle ready(int row) { return VoiceStyle.ready(voices, row); }
 
+    /** False when a word in it is written in a script the engine can't read. */
+    boolean reads(String piece) { return !VoiceWords.strange(piece, letters); }
+
     /**
      * The sound of one piece of text ({@link VoiceWords#pieces}), or null when stopped meanwhile or when it has no letter the
      * engine knows. speed 1 = normal. The same words in the same voice always sound the same.

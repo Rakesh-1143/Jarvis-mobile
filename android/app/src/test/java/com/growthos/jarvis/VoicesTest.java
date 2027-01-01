@@ -130,6 +130,29 @@ public class VoicesTest {
         assertNull("only marks: nothing to say", VoiceWords.letters("<en>...</en>", table));
     }
 
+    @Test public void languageOfAPiece() {
+        assertEquals("en", VoiceWords.language("Here it is, Boss.", null));
+        assertEquals("hi", VoiceWords.language("आज बारिश होगी।", "hi"));
+        assertEquals("an English sentence in a Hindi answer", "en", VoiceWords.language("Take an umbrella.", "hi"));
+        assertEquals("a Hindi sentence in an English answer", "hi", VoiceWords.language("आज बारिश होगी।", null));
+        assertEquals("only a number: as the rest", "hi", VoiceWords.language("250.", "hi"));
+        assertEquals("one voice says all of a Telugu answer", "te", VoiceWords.language("Okay Boss,", "te"));
+    }
+
+    @Test public void wordsTheEngineCantRead() {
+        int[] table = new int[65536];
+        java.util.Arrays.fill(table, -1);
+        for (int c = 0; c < 0x300; c++) table[c] = c;
+        for (int c = 0x900; c < 0x980; c++) table[c] = c;
+        table['\u0C30'] = 5;
+        table['\u0C35'] = 6;
+        table['\u0C3F'] = 7;
+        assertTrue("it knows the letters, but not how to read them", VoiceWords.strange("The name is రవి.", table));
+        assertTrue(VoiceWords.strange("Peace is שלום.", table));
+        assertFalse(VoiceWords.strange("Rain is बारिश in Hindi ✨ 50% “ok” é ॐ", table));
+        assertEquals("<hi>ओम नमः शिवाय।</hi>", VoiceWords.marked("ॐ नमः शिवाय।", "hi"));
+    }
+
     // ---- Its sound ----
 
     private static float[] tone(int silence, int speech, int after, float loud) {

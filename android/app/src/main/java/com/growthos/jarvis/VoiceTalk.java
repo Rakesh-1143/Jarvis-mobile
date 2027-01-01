@@ -71,7 +71,7 @@ final class VoiceTalk {
         for (Quoted.Part p : Quoted.parts(text)) {
             String clean = SayClean.forVoiceOnly(p.words), script = SayClean.scriptLanguage(clean);
             String who = p.who == null || !JarvisVoice.others(c) ? voice : !p.who.equals(Quoted.OWNER) ? Quoted.voice(p.who, voice) : JarvisVoice.mineThere(c) ? JarvisVoice.MINE : voice;
-            for (String s : VoiceWords.pieces(clean)) words.add(new Piece(s, script == null ? "en" : script, who));
+            for (String s : VoiceWords.pieces(clean)) words.add(new Piece(s, VoiceWords.language(s, script), who));
         }
     }
 
@@ -125,7 +125,7 @@ final class VoiceTalk {
         if (kept != null) return kept;
         try {
             VoiceModel m = JarvisVoice.model(c);
-            if (m == null) return null;
+            if (m == null || !m.reads(p.words)) return null;
             long t = System.nanoTime();
             float[] s = m.say(p.language.equals("en") ? SayNumbers.words(p.words) : SayNumbers.hindi(p.words), p.language, JarvisVoice.style(c, m, p.voice), rate, VoiceModel.rounds(pace), this::over);
             if (s == null) return over() ? null : new short[VoiceModel.RATE / 20]; // no letters in it ("..."): a short silence

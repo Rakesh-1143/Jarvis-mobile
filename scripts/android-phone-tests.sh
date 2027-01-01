@@ -282,7 +282,7 @@ rm -rf "$VOICE" "$VOICE.tar"
 
 echo "== Jarvis's voices: the real download, each word understood, other voices in one answer, stopped at once, let go when idle =="
 run_tests JarvisVoicesOnPhoneTest
-grep -o "jarvis-perf=voices_[a-z0-9_]*=[0-9]*" "$OUT/JarvisVoicesOnPhoneTest.txt" | sed 's/jarvis-perf=/  /' | tee -a "$OUT/summary.txt" || true
+grep -o "jarvis-perf=voices_[a-z0-9_]*=-*[0-9]*" "$OUT/JarvisVoicesOnPhoneTest.txt" | sed 's/jarvis-perf=/  /' | tee -a "$OUT/summary.txt" || true
 
 echo "== Speech model memory, and that it is let go when idle =="
 run_tests MemoryOnPhoneTest

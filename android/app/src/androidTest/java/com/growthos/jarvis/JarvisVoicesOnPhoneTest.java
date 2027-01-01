@@ -82,6 +82,8 @@ public class JarvisVoicesOnPhoneTest {
     }
 
     @Test public void everyVoiceIsUnderstood() throws Exception {
+        JarvisVoice.release();
+        Thread.sleep(300);
         long t = SystemClock.elapsedRealtime();
         VoiceModel m = JarvisVoice.model(ctx);
         assertNotNull("the voice engine didn't load: a part is missing in the small library", m);
@@ -132,10 +134,13 @@ public class JarvisVoicesOnPhoneTest {
         assertEquals("all", now.wait(60));
     }
 
+    /** The engine can't read Telugu: a Telugu answer is for the phone's voice, and so is the rest of an English one from its first Telugu word on. */
     @Test public void teluguIsForThePhonesVoice() throws Exception {
-        End end = new End();
-        JarvisVoice.speak(ctx, "Here it is, Boss. వర్షం పడుతోంది. Take an umbrella.", 1f, "james", end);
-        assertEquals("rest: వర్షం పడుతోంది. Take an umbrella.", end.wait(60));
+        End all = new End(), some = new End();
+        JarvisVoice.speak(ctx, "Okay Boss, వర్షం పడుతోంది.", 1f, "james", all);
+        assertEquals("rest: Okay Boss, వర్షం పడుతోంది.", all.wait(60));
+        JarvisVoice.speak(ctx, "Here it is, Boss. The Telugu word for rain is వర్షం. Take an umbrella with you today.", 1f, "james", some);
+        assertEquals("rest: The Telugu word for rain is వర్షం. Take an umbrella with you today.", some.wait(60));
     }
 
     /** The owner's own voice comes as a file in Supertonic's own layout; here one of the ready voices is written as such a file. */
