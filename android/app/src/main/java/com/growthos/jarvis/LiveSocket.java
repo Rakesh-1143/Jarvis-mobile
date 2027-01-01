@@ -63,8 +63,15 @@ abstract class LiveSocket extends WebSocketListener {
 
     public long waiting() { return socket.queueSize(); }
 
+    /** When a connection was closed last (System.nanoTime), 0 = none yet. */
+    private static volatile long closedAt;
+
+    /** How long ago that was: Google takes longer to answer on one that is made right after. */
+    static long closedAgoMs() { return closedAt == 0 ? Long.MAX_VALUE / 2 : (System.nanoTime() - closedAt) / 1_000_000; }
+
     public void close() {
         over = true;
+        closedAt = System.nanoTime();
         if (socket.queueSize() > 0 || !socket.close(1000, null)) socket.cancel(); // sound that was not sent yet never goes out
     }
 
@@ -98,8 +105,12 @@ abstract class LiveSocket extends WebSocketListener {
         catch (IOException e) { ErrorLog.ignored("LiveSocket.start", e); return ""; }
     }
 
-    /** What a refused connection means. A bad key is told after connecting ({@link #why}), so a plain "no" comes from the network in between (a login page on public Wi-Fi). */
-    static LiveHearing.Why whyHttp(int code) { return code == 429 ? LiveHearing.Why.LIMIT : code == 404 ? LiveHearing.Why.NOT_SERVED : LiveHearing.Why.NO_CONNECTION; }
+    /**
+     * What a refused connection means. A bad key is told after connecting ({@link #why}), so a plain "no" comes from the
+     * network in between (a login page on public Wi-Fi). 409, 500, 503: Google is busy, often just after another
+     * connection has closed, and the next try works.
+     */
+    static LiveHearing.Why whyHttp(int code) { return code == 429 ? LiveHearing.Why.LIMIT : code == 404 ? LiveHearing.Why.NOT_SERVED : code == 409 || code == 500 || code == 503 ? LiveHearing.Why.DROPPED : LiveHearing.Why.NO_CONNECTION; }
 
     /** What a closed connection means, from the reason Google gives. */
     static LiveHearing.Why why(int code, String reason) {

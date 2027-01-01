@@ -14,6 +14,8 @@ import org.json.JSONObject;
 final class InterpretLine extends LiveSocket implements Interpret.Line {
     /** Google's translation models, the newest first. Both are part of the free tier. */
     static final String[] MODELS = {"gemini-4-live-translate", "gemini-3.5-live-translate-preview"};
+    /** What a connection can be made with, tried one after the other when Google refuses it: each model with everything ({@link #way} 0, 2), then with only what is needed (1, 3). */
+    static final int WAYS = 2 * MODELS.length, BOTH_WAYS = 2;
     /** The voices for the owner and for the other person, so it is clear who is meant. */
     private static final String[] VOICES = {"Charon", "Kore", "Charon"};
 
@@ -24,27 +26,39 @@ final class InterpretLine extends LiveSocket implements Interpret.Line {
         connect(key);
     }
 
-    /** Everything that is said, into one language (its code). into = for whom, plain = only what is needed, after the service refused more. */
-    static String translate(String model, int into, String language, boolean plain) {
+    static String way(int way, int into, String owner, String other) {
+        return into == Interpret.BOTH ? both(owner, other, way % 2 == 1) : translate(MODELS[way / 2], into, owner, other, way % 2 == 1);
+    }
+
+    /**
+     * Everything that is said, into the language of one of the two (their codes). into = for whom, plain = only what is
+     * needed, after the service refused more.
+     */
+    static String translate(String model, int into, String owner, String other, boolean plain) {
         try {
-            return setup(model, new JSONObject().put("responseModalities", new JSONArray().put("AUDIO"))
-                    .put("translationConfig", new JSONObject().put("targetLanguageCode", language)), into, plain, null);
+            return setup(model, new JSONObject().put("translationConfig", new JSONObject().put("targetLanguageCode", into == Interpret.OWNER ? owner : other)), into, owner, other, plain).toString();
         } catch (JSONException e) { throw new IllegalStateException(e); } // only text and lists go in: can't happen
     }
 
     /** Both directions over one connection, by the model Jarvis talks with. */
     static String both(String owner, String other, boolean plain) {
         try {
-            return setup(TalkLine.MODEL, new JSONObject().put("responseModalities", new JSONArray().put("AUDIO")), Interpret.BOTH, plain, rules(InterpretWords.name(owner), InterpretWords.name(other)));
+            JSONObject all = setup(TalkLine.MODEL, new JSONObject(), Interpret.BOTH, owner, other, plain), setup = all.getJSONObject("setup");
+            setup.put("systemInstruction", new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("text", rules(InterpretWords.name(owner), InterpretWords.name(other))))));
+            if (!plain) setup.put("realtimeInputConfig", new JSONObject().put("activityHandling", "NO_INTERRUPTION")); // who speaks on after a breath doesn't cut their own translation off
+            return all.toString();
         } catch (JSONException e) { throw new IllegalStateException(e); } // only text and lists go in: can't happen
     }
 
-    private static String setup(String model, JSONObject config, int into, boolean plain, String rules) throws JSONException {
-        if (!plain) config.put("speechConfig", new JSONObject().put("voiceConfig", new JSONObject().put("prebuiltVoiceConfig", new JSONObject().put("voiceName", VOICES[into]))));
-        JSONObject setup = new JSONObject().put("model", "models/" + model).put("generationConfig", config)
-                .put("inputAudioTranscription", new JSONObject()).put("outputAudioTranscription", new JSONObject());
-        if (rules != null) setup.put("systemInstruction", new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("text", rules))));
-        return new JSONObject().put("setup", setup).toString();
+    private static JSONObject setup(String model, JSONObject config, int into, String owner, String other, boolean plain) throws JSONException {
+        config.put("responseModalities", new JSONArray().put("AUDIO"));
+        JSONObject heard = new JSONObject();
+        if (!plain) {
+            config.put("speechConfig", new JSONObject().put("voiceConfig", new JSONObject().put("prebuiltVoiceConfig", new JSONObject().put("voiceName", VOICES[into]))));
+            heard.put("languageCodes", new JSONArray(InterpretWords.expected(owner, other))); // else a short sentence can be taken for any language
+        }
+        return new JSONObject().put("setup", new JSONObject().put("model", "models/" + model).put("generationConfig", config)
+                .put("inputAudioTranscription", heard).put("outputAudioTranscription", new JSONObject()));
     }
 
     static String rules(String owner, String other) {
@@ -61,7 +75,7 @@ final class InterpretLine extends LiveSocket implements Interpret.Line {
         JSONObject c = m.optJSONObject("serverContent");
         if (c == null) return;
         JSONObject heard = c.optJSONObject("inputTranscription"), said = c.optJSONObject("outputTranscription"), turn = c.optJSONObject("modelTurn");
-        if (heard != null && !heard.optString("text").isEmpty()) news.add(Interpret.News.heard(heard.optString("text")));
+        if (heard != null && !heard.optString("text").isEmpty()) news.add(Interpret.News.heard(heard.optString("text"), heard.optString("languageCode")));
         if (said != null && !said.optString("text").isEmpty()) news.add(Interpret.News.said(said.optString("text")));
         JSONArray parts = turn == null ? null : turn.optJSONArray("parts");
         for (int i = 0; parts != null && i < parts.length(); i++) {
@@ -69,6 +83,7 @@ final class InterpretLine extends LiveSocket implements Interpret.Line {
             byte[] pcm = d == null ? new byte[0] : Base64.getDecoder().decode(d.optString("data"));
             if (pcm.length > 4) news.add(Interpret.News.sound(pcm)); // the first piece can be empty
         }
+        if (c.optBoolean("turnComplete") || c.optBoolean("generationComplete")) news.add(Interpret.News.DONE);
     }
 
     @Override void lost(LiveHearing.Why why) { news.add(Interpret.News.lost(why)); }

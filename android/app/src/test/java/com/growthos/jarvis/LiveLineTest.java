@@ -151,7 +151,7 @@ public class LiveLineTest {
     }
 
     @Test public void aPlainNoComesFromTheNetworkInBetween() throws Exception {
-        for (int[] c : new int[][]{{403, LiveHearing.Why.NO_CONNECTION.ordinal()}, {502, LiveHearing.Why.NO_CONNECTION.ordinal()}, {429, LiveHearing.Why.LIMIT.ordinal()}, {404, LiveHearing.Why.NOT_SERVED.ordinal()}}) {
+        for (int[] c : new int[][]{{403, LiveHearing.Why.NO_CONNECTION.ordinal()}, {502, LiveHearing.Why.NO_CONNECTION.ordinal()}, {503, LiveHearing.Why.DROPPED.ordinal()}, {409, LiveHearing.Why.DROPPED.ordinal()}, {429, LiveHearing.Why.LIMIT.ordinal()}, {404, LiveHearing.Why.NOT_SERVED.ordinal()}}) {
             server.enqueue(new MockResponse().setResponseCode(c[0]));
             LiveHearing.News n = wait(new LiveLine("k", LiveLine.MODELS[0], null));
             assertEquals("HTTP " + c[0], c[1], n.why.ordinal());
