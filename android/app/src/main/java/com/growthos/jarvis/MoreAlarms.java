@@ -7,7 +7,8 @@ import java.util.List;
 /**
  * Two kinds of alarms the bug lists still had open. A second one in case the first is slept through ("wake me up at 6 if not
  * 6 30", "6 ki lepu lekapothe 6 30 ki", "6 ki 7 ki rendu alarms pettu"): both are set. And one for some days only ("an alarm
- * for the next 3 days at 6 am"): the Clock app repeats an alarm without an end, so a reminder on those days is offered.
+ * for the next 3 days at 6 am"): the Clock app repeats an alarm without an end, so an alarm on those days of the week is
+ * offered ({@link AlarmSpan}), or, for a week or more, a reminder on those days.
  * Plain Java (MoreAlarmsTest).
  */
 final class MoreAlarms {
@@ -54,8 +55,11 @@ final class MoreAlarms {
         if (hour > 12 && !HALF.matcher(t).find()) hour -= 12; // a bare "6" is the morning for an alarm
         final String at = (hour + 11) % 12 + 1 + ":" + minute + (hour < 12 ? " am" : " pm");
         final String spec = String.format(java.util.Locale.ROOT, "daily %02d:%s", hour, minute), from = days[0] != null && days[0].isAfter(today) ? "from " + said(days[0]) + " " : "";
-        final String until = said(days[1]);
-        return new AskUnclear.Ask("The clock can't end an alarm by itself, Boss. Shall I remind you " + Reminders.describe(spec) + " until " + LaterDay.name(days[1], today) + " instead?") {
+        final LocalDate last = AlarmSpan.last(rest, days[0], days[1], hour, Integer.parseInt(minute), now); // "the next 3 days": 3 rings
+        final String until = said(last);
+        AskUnclear.Ask few = AlarmSpan.few(hour, Integer.parseInt(minute), days[0], last, now, "remind me every day at " + at + " " + from + "until " + until + " to wake up");
+        if (few != null) return few; // up to 6 days: an alarm on those days of the week
+        return new AskUnclear.Ask("The clock can't end an alarm by itself, Boss. Shall I remind you " + Reminders.describe(spec) + " until " + LaterDay.name(last, today) + " instead?") {
             @Override String complete(String answer) { return VoiceCommand.isYes(answer) ? "remind me every day at " + at + " " + from + "until " + until + " to wake up" : null; }
         };
     }
