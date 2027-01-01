@@ -41,6 +41,7 @@ final class TypedCommands {
                 return c;
             case OPEN_APP: return c.target == null || c.target.trim().isEmpty() ? null : c;
             case TORCH: case ALARM: case TIMER: case VOLUME: return c;
+            case HOME_DEVICE: return HomeOrder.of(c.target) == null ? null : c;
             case BATTERY: return AppMatcher.norm(t).matches(BATTERY_ASK) ? c : null;
             case SEARCH: return c.target != null && c.target.matches("youtube|yt") && !c.message.trim().isEmpty() && VoiceCommand.wantsPlay(t) ? c : null; // "play believer on youtube"; a search stays in the chat
             default: return null;
@@ -61,6 +62,7 @@ final class TypedCommands {
         if (extra != null) return handled(extra.goal == null ? extra.say : AgentTyped.startJob(extra.goal, extra.dry));
         String live = live(c, text, starter);
         if (live != null) return live;
+        HomeStore.load(c);
         VoiceCommand cmd = allowed(text);
         if (cmd == null) return notHandled();
         // A page calling again and again (a loop, a bad script) gets one phone action a second at most.
@@ -76,6 +78,7 @@ final class TypedCommands {
                     return open(c, launch, "Opening " + app.label + ".", starter);
                 }
                 case BATTERY: return handled(PhoneActions.battery(c));
+                case HOME_DEVICE: { String done = HomeControl.typed(c, cmd); return done == null ? notHandled() : handled(done); }
                 case TORCH: return handled(PhoneActions.torch(c, "on".equals(cmd.target)));
                 case VOLUME: return handled(PhoneActions.volume(c, cmd.target));
                 case ALARM: {
