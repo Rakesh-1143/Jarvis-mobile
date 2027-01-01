@@ -86,11 +86,55 @@ public class InterpreterOnPhoneTest {
         return by;
     }
 
+    private static Activity open() { return InstrumentationRegistry.getInstrumentation().startActivitySync(new Intent(ctx, InterpreterActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
+
+    /** It had the microphone, and tried to reach Google. */
+    private static boolean tried(Activity a) { return until(() -> text(a, "Translation stopped: no connection to Google. Tap to go on.") != null, 30_000); }
+
+    private static void close(Activity a) {
+        main(a::finish);
+        assertTrue(until(() -> !Interpreter.on(), 5_000));
+    }
+
+    /** Who opens it wants to be heard, also in the hour for which they paused "Hey Jarvis". */
+    @Test public void itWorksWhileJarvisIsPaused() {
+        WakeWordService s = WakeWordService.running();
+        assertNotNull("the Jarvis service didn't start", s);
+        WakeWordService.start(ctx, WakeWordService.ACTION_PAUSE);
+        assertTrue(until(() -> s.mode == WakeWordService.Mode.PAUSED, 10_000));
+        try {
+            Activity a = open();
+            assertTrue("it has to get the microphone", tried(a));
+            assertTrue("then Jarvis is paused again", until(() -> s.mode == WakeWordService.Mode.PAUSED, 30_000));
+            close(a);
+        } finally {
+            WakeWordService.start(ctx, WakeWordService.ACTION_RESUME);
+            assertTrue(until(() -> s.mode == WakeWordService.Mode.WAITING, 10_000));
+        }
+    }
+
+    /** With "Hey Jarvis" off the service runs only for the translator, and Android stops it a moment after the screen closes. */
+    @Test public void itWorksWithHeyJarvisOff() {
+        WakeWordService.setEnabled(ctx, false);
+        try {
+            assertTrue(until(() -> WakeWordService.running() == null, 10_000));
+            for (int i = 0; i < 2; i++) { // the second time right after the first
+                Activity a = open();
+                assertTrue("time " + (i + 1), tried(a));
+                close(a);
+            }
+        } finally {
+            WakeWordService.setEnabled(ctx, true);
+            WakeWordService.start(ctx, null);
+            assertTrue(until(() -> WakeWordService.running() != null && WakeWordService.running().mode == WakeWordService.Mode.WAITING, 15_000));
+        }
+    }
+
     @Test public void eachReadsTheTalkInTheirOwnLanguage() throws Exception {
         WakeWordService s = WakeWordService.running();
         assertNotNull("the Jarvis service didn't start", s);
-        Activity a = InstrumentationRegistry.getInstrumentation().startActivitySync(new Intent(ctx, InterpreterActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-        assertTrue("it says what is wrong and how to go on", until(() -> text(a, "Translation stopped: no connection to Google. Tap to go on.") != null, 30_000));
+        Activity a = open();
+        assertTrue("it says what is wrong and how to go on", tried(a));
         assertTrue("the microphone waits for \"Hey Jarvis\" again", until(() -> s.mode == WakeWordService.Mode.WAITING, 30_000));
 
         main(() -> ((Interpreter.Screen) a).words("Where is the station?", TELUGU, false));
@@ -106,8 +150,7 @@ public class InterpreterOnPhoneTest {
         dir.mkdirs();
         try (FileOutputStream o = new FileOutputStream(new File(dir, "translator.png"))) { screen.compress(Bitmap.CompressFormat.PNG, 100, o); }
 
-        main(a::finish);
-        assertTrue(until(() -> !Interpreter.on(), 5_000));
+        close(a);
         assertEquals(WakeWordService.Mode.WAITING, s.mode);
     }
 }

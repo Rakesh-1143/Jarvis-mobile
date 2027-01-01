@@ -29,7 +29,10 @@ Calls, messages, sends and taps on Book/Pay/Delete always ask "yes?" first. Say 
 - [ ] Open Jarvis, tap the mic and just talk -> your words and the answers appear in the chat while they are spoken. Tap ⏹ -> it stops.
 - [ ] With Jarvis open, say "Hey Jarvis, what time is it" -> the question and the answer appear in the chat.
 - [ ] Airplane mode on, then a command -> Jarvis still answers, with the phone's own ears.
-- [ ] "Translate live between Telugu and Hindi" -> the translator opens; say a Telugu sentence -> Hindi words and a Hindi voice before you have finished. Then a Hindi sentence -> the same in Telugu. "Stop translating" -> it closes.
+- [ ] "Translate live between Telugu and Hindi" -> the translator opens and says "Listening"; say a Telugu sentence -> Hindi words, and a Hindi voice two or three seconds after you stop. Then a Hindi sentence -> the same in Telugu. Go on for five sentences: after each voice it says "Listening" again. "Stop translating" -> it closes.
+- [ ] In the translator, say nothing for two minutes, then talk -> it translates as before.
+- [ ] Hold the KALKI icon, tap "Translate live" -> it opens and listens. Close it and open it again at once -> it listens again. The same with "Hey Jarvis" off, and while Jarvis is paused.
+- [ ] After a talk, Jarvis setup -> Hey Jarvis and your voice -> Microphone: a line such as "live translator: 5 said, 5 translated, spoken after 2.3 s, 2 connections, gemini-3.5-live-translate-preview". When something was wrong, send this line.
 - [ ] "Open your eyes" -> the first time it asks for the camera (allow it), then the camera picture. Point it at something and ask "What is this?" -> a spoken answer in about 2 seconds. "Close your eyes" -> the camera is off.
 - [ ] Open a WhatsApp chat, tap the message box, "start typing", then talk -> your words appear in the box while you speak. "New line", "delete that" and "undo" are done, not typed.
 - [ ] While it types: "send it" -> it reads the message and asks. Say "no" -> nothing is sent, the text stays. "Stop typing" (or a tap on the TYPING button) ends it.

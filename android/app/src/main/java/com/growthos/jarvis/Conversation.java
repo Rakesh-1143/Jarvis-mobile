@@ -480,7 +480,7 @@ final class Conversation {
         if (s.stopping || s.mode != WakeWordService.Mode.RESPONDING || !s.session.active(now)) return false;
         if (!ListenPolicy.micHears(s.audioMode(), WhatsAppSender.running()) || s.phoneLocked()) { s.session.end(); return false; }
         long pausedFor = WakeWordService.prefs(s).getLong(WakeWordService.KEY_PAUSED_UNTIL, 0) - System.currentTimeMillis();
-        if (pausedFor > 0) { s.session.end(); return false; }
+        if (pausedFor > 0 && !Interpreter.on()) { s.session.end(); return false; } // who opens the live translator wants to be heard
         // A video or music out loud drowns the next command, and its own talk can be taken for one. So for a short while it is
         // lowered, and after that "Hey Jarvis" is needed again: the wake word is heard over it better than a sentence is.
         boolean loud = s.sound.loud();

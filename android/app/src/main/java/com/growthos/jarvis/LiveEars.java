@@ -120,6 +120,7 @@ final class LiveEars {
             case REFUSED: return "Google didn't accept the request";
             case SLOW: return "the internet is too slow";
             case NO_SPEAKER: return "the phone has no speaker free for it";
+            case SILENT: return "Google hears you but sends no translation";
             default: return "no connection to Google";
         }
     }

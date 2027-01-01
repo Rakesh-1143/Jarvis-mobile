@@ -292,6 +292,7 @@ final class ListenTurns {
     void fastFailed() {
         java.util.function.Consumer<List<String>> h = s.fastHandler;
         s.fastHandler = null;
+        if (translates) { translates = false; Interpreter.noMic(s); return; } // none of what the two say is a command
         s.fastOn = false;
         boolean wasShort = shortAnswer;
         shortAnswer = false;

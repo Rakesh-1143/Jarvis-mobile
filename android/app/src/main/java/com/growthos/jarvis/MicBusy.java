@@ -44,6 +44,7 @@ final class MicBusy {
     /** Main thread: the toast, then the spoken line when no call is on; then runs next (may be null). */
     static void tell(WakeWordService s, Runnable next) {
         toast(s);
+        Interpreter.taken(); // its screen may be waiting for the microphone
         s.remember("", "microphone busy with another app");
         if (speak(s.audioMode())) s.say(SAY, next);
         else if (next != null) next.run();
