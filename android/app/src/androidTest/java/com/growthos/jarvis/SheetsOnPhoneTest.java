@@ -137,6 +137,7 @@ public class SheetsOnPhoneTest {
         WakeWordService s = WakeWordService.running();
         spoken.clear();
         synchronized (answers) { answers.clear(); answers.addAll(java.util.Arrays.asList(replies)); }
+        java.util.concurrent.CountDownLatch begun = new java.util.concurrent.CountDownLatch(1);
         s.main.post(() -> {
             s.mode = WakeWordService.Mode.RESPONDING;
             s.sessionListen = false; s.softWake = false;
@@ -144,8 +145,9 @@ public class SheetsOnPhoneTest {
             s.turn++;
             s.main.removeCallbacks(s.watchdog);
             s.main.postDelayed(s.watchdog, WakeWordService.RESPONSE_WATCHDOG_MS);
-            s.talk.handleCommand(Collections.singletonList(sentence));
+            try { s.talk.handleCommand(Collections.singletonList(sentence)); } finally { begun.countDown(); }
         });
+        try { begun.await(20, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException e) { Thread.currentThread().interrupt(); } // a phone still busy starting Jarvis begins later
         SystemClock.sleep(300);
         boolean done = ended(60_000);
         SystemClock.sleep(200);
