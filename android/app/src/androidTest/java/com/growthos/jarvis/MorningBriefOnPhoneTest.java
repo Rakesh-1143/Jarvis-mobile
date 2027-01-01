@@ -38,6 +38,7 @@ import org.junit.runners.MethodSorters;
 public class MorningBriefOnPhoneTest {
     private static final Context ctx = InstrumentationRegistry.getInstrumentation().getTargetContext();
     private static final List<String> spoken = Collections.synchronizedList(new ArrayList<>());
+    private static final String PIN = "1357"; // the script clears it too, should the test be cut off
     private static final LocalDateTime SEVEN = LocalDateTime.of(2027, 3, 1, 7, 0);
     private static final String PLACE = "{\"results\":[{\"name\":\"Hyderabad\",\"latitude\":17.38,\"longitude\":78.46}]}";
     private static final String RAIN = "{\"current\":{\"temperature_2m\":24.2,\"apparent_temperature\":25,\"weather_code\":3,\"relative_humidity_2m\":80},"
@@ -77,6 +78,8 @@ public class MorningBriefOnPhoneTest {
         WakeWordService.prefs(ctx).edit().putBoolean(WakeWordService.KEY_ENABLED, true).putLong(WakeWordService.KEY_PAUSED_UNTIL, System.currentTimeMillis() + 3600_000L).commit();
         WakeWordService.start(ctx, null);
         until(15_000, () -> WakeWordService.running() != null && WakeWordService.running);
+        shell("locksettings set-pin " + PIN); // the virtual phone has no lock of its own
+        shell("settings put secure lock_screen_lock_after_timeout 0");
         TestHooks.said = spoken::add;
         TestHooks.answer = () -> Collections.singletonList("no");
         Map<String, List<String>> lists = Lists.load(ctx);
@@ -91,6 +94,8 @@ public class MorningBriefOnPhoneTest {
         lists.remove("to-do");
         Lists.save(ctx, lists);
         WakeWordService.setEnabled(ctx, false);
+        unlock();
+        shell("locksettings clear --old " + PIN);
         shell("input keyevent KEYCODE_HOME");
     }
 
@@ -111,8 +116,16 @@ public class MorningBriefOnPhoneTest {
     }
 
     private static void unlock() {
+        KeyguardManager km = (KeyguardManager) ctx.getSystemService(Context.KEYGUARD_SERVICE);
         shell("input keyevent KEYCODE_WAKEUP");
-        shell("wm dismiss-keyguard");
+        for (int i = 0; i < 4 && km.isKeyguardLocked(); i++) { // the PIN page comes up slowly now and then
+            shell("wm dismiss-keyguard");
+            SystemClock.sleep(1_500);
+            shell("input text " + PIN);
+            shell("input keyevent KEYCODE_ENTER");
+            until(3_000, () -> !km.isKeyguardLocked());
+        }
+        assertFalse("the virtual phone did not unlock", km.isKeyguardLocked());
     }
 
     private static String said() { return String.join(" | ", new ArrayList<>(spoken)); }

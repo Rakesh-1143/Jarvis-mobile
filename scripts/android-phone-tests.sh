@@ -72,6 +72,8 @@ online_answers() { # waits for slow and silent web services on purpose, about 12
 
 morning_brief() { # locks and unlocks the phone, about 3 minutes
   run_tests MorningBriefOnPhoneTest
+  adb shell locksettings clear --old 1357 >/dev/null 2>&1 || true # the test's own lock, should it have been cut off
+  adb shell input keyevent KEYCODE_WAKEUP; adb shell wm dismiss-keyguard
   grep -oE "jarvis-e2e=(PASS|FAIL|SKIP|NOTE) .*" "$OUT/MorningBriefOnPhoneTest.txt" | sed 's/jarvis-e2e=/  /' | tee -a "$OUT/summary.txt" || true
 }
 
