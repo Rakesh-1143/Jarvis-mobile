@@ -121,6 +121,8 @@ public class LiveLineTest {
 
     @Test public void eachRefusalIsUnderstood() throws Exception {
         assertEquals(LiveHearing.Why.BAD_KEY, closedWith(1007, "API key not valid. Please pass a valid API key.")); // Google's own words
+        assertEquals(LiveHearing.Why.BAD_KEY, closedWith(1008, "Your project has been denied access. Please contact support.")); // many free keys in the second half of 2026
+        assertEquals(LiveHearing.Why.NOT_SERVED, closedWith(1008, "The Gemini API free tier is not available for this project. To use the Gemini API, please set up billing to upgrade to the")); // cut off: 123 bytes are all it can send
         assertEquals(LiveHearing.Why.UNVERIFIED, closedWith(1008, "Project 123456789 must be verified before it can use the Gemini API Free tier. Permission denied."));
         assertEquals(LiveHearing.Why.LIMIT, closedWith(1011, "You exceeded your current quota, please check your plan and billing details."));
         assertEquals(LiveHearing.Why.NOT_SERVED, closedWith(1008, "models/gemini-transcribe-live-1 is not found for API version v1beta, or is not supported for bidiGenerateContent."));

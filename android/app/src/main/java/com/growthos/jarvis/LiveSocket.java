@@ -109,7 +109,7 @@ abstract class LiveSocket extends WebSocketListener {
     static LiveHearing.Why why(int code, String reason) {
         String r = reason == null ? "" : reason.toLowerCase(Locale.ROOT);
         if (r.contains("must be verified") || r.contains("verification_required")) return LiveHearing.Why.UNVERIFIED;
-        if (r.contains("api key") || r.contains("api_key") || r.contains("permission") || r.contains("unauthenticated") || r.contains("credential") || r.contains("suspended") || r.contains("blocked")) return LiveHearing.Why.BAD_KEY;
+        if (r.contains("api key") || r.contains("api_key") || r.contains("permission") || r.contains("denied") || r.contains("unauthenticated") || r.contains("credential") || r.contains("suspended") || r.contains("blocked")) return LiveHearing.Why.BAD_KEY;
         if (r.contains("quota") || r.contains("exhausted") || r.contains("rate limit") || r.contains("too many") || r.contains("credits")) return LiveHearing.Why.LIMIT;
         if (r.contains("not found") || r.contains("not supported") || r.contains("not available") || r.contains("location") || r.contains("billing")) return LiveHearing.Why.NOT_SERVED;
         return code == 1007 || code == 1003 || r.contains("invalid") ? LiveHearing.Why.REFUSED : LiveHearing.Why.DROPPED;
