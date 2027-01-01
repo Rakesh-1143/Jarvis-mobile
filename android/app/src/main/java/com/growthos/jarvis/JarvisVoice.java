@@ -130,7 +130,8 @@ final class JarvisVoice {
             if (copyBroken || !mineThere(c)) return null;
             CopyModel m = old == null ? null : old.model;
             try {
-                CopyVoice.Take v = CopyVoice.read(c).get(take);
+                java.util.List<CopyVoice.Take> all = CopyVoice.read(c);
+                CopyVoice.Take v = all.get(Math.min(take, all.size() - 1));
                 CopySpell s = old != null ? old.spell : new CopySpell(new java.io.File(VoicePack.COPY.dir(c), CopyModel.ENGLISH));
                 if (m == null) m = new CopyModel(VoicePack.COPY.dir(c), prefs(c).getInt(CopyVoice.KEY_THREADS, 2));
                 m.take(v.rows);

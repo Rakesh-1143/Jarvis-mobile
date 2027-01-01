@@ -33,8 +33,8 @@ final class VoiceTalk {
     private static AudioTrack track;
     /** How long a second of speech takes to make on this phone, in seconds: a ready voice, and the owner's own; 0 = not measured yet. */
     private static volatile float pace, ownPace;
-    /** Below this the owner's voice can be heard while it is made, without gaps. */
-    private static final float QUICK = 0.8f;
+    /** Below this the owner's voice can be heard while it is made. Its first word waits until there is so much sound as the next part takes to make: no gap after it. */
+    private static final float QUICK = 0.8f, PART = 0.6f;
     /** Made ahead of what is heard: two pieces, or this many samples (six seconds). More would only be thrown away when he is stopped. */
     private static final int AHEAD = 6 * VoiceModel.RATE;
 
@@ -142,32 +142,49 @@ final class VoiceTalk {
             JarvisVoice.Copy v = JarvisVoice.copy(c);
             if (v == null) return false;
             if (ownPace == 0) ownPace = WakeWordService.prefs(c).getFloat(CopyVoice.KEY_PACE, 0.5f);
-            boolean live = ownPace < QUICK;
+            Live live = ownPace < QUICK ? new Live(p, (int) (PART * ownPace * VoiceModel.RATE)) : null;
             String t = v.spell.ready(p.words, p.language);
             CopySound.Heard heard = new CopySound.Heard(v.level, rate);
             List<short[]> all = new ArrayList<>();
-            long[] waited = {0};
-            java.util.function.Consumer<short[]> part = s -> {
-                if (s.length == 0) return;
-                all.add(s);
-                if (!live) return;
-                Piece n = new Piece(p.words, p.language, p.voice);
-                n.sound = s;
-                n.on = all.size() > 1;
-                long from = System.nanoTime();
-                try { pass(n); } catch (InterruptedException ex) { ErrorLog.ignored("VoiceTalk.own", ex); }
-                waited[0] += System.nanoTime() - from;
-            };
             long from = System.nanoTime();
-            CopyModel.Said s = v.model.say(t, CopySpell.longest(t), CopyVoice.chance(t), x -> part.accept(heard.more(x)), this::over);
+            CopyModel.Said s = v.model.say(t, CopySpell.longest(t), CopyVoice.chance(t), x -> { short[] h = heard.more(x); all.add(h); if (live != null) live.more(h, false); }, this::over);
             if (over()) return true;
-            if (s != null && s.seconds > 1) ownPace = ownPace * 0.7f + 0.3f * (System.nanoTime() - from - waited[0]) / 1e9f / s.seconds;
-            part.accept(heard.end());
+            if (s != null && s.seconds > 1) ownPace = ownPace * 0.7f + 0.3f * (System.nanoTime() - from - (live == null ? 0 : live.waited)) / 1e9f / s.seconds;
+            short[] end = heard.end();
+            all.add(end);
+            if (live != null) live.more(end, true);
             p.sound = joined(all); // no letters in it ("..."): a short silence
             if (key != null && s != null && s.whole) VoiceCache.put(c, key, p.sound);
-            return live && !all.isEmpty() || pass(p) || over();
+            return live != null && live.begun || pass(p) || over();
         } catch (InterruptedException ex) { throw ex;
         } catch (Throwable ex) { ErrorLog.ignored("VoiceTalk.own", ex); return false; }
+    }
+
+    /** Hands a piece over while it is being made. */
+    private final class Live {
+        private final Piece p;
+        private final int enough;
+        private final List<short[]> held = new ArrayList<>();
+        boolean begun;
+        /** How long the maker had to wait for the player, in nanoseconds. */
+        long waited;
+
+        Live(Piece p, int enough) { this.p = p; this.enough = enough; }
+
+        void more(short[] s, boolean last) {
+            held.add(s);
+            int n = 0;
+            for (short[] h : held) n += h.length;
+            if (n == 0 || !begun && !last && n < enough) return;
+            Piece x = new Piece(p.words, p.language, p.voice);
+            x.sound = joined(held);
+            x.on = begun;
+            held.clear();
+            begun = true;
+            long from = System.nanoTime();
+            try { pass(x); } catch (InterruptedException ex) { ErrorLog.ignored("VoiceTalk.Live", ex); }
+            waited += System.nanoTime() - from;
+        }
     }
 
     private static short[] joined(List<short[]> parts) {
