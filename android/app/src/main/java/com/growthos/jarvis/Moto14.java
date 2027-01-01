@@ -234,6 +234,7 @@ final class Moto14 {
         if (what.equals("gst")) { s.remember(heard, "gst sum"); s.say(Gst.answer(payload), done); return; }
         if (what.equals("stopway")) { StopWay.run(s, heard); return; }
         if (what.equals("alarm")) { AlarmChange.run(s, heard, payload, done); return; }
+        if (what.equals("timerstop")) { TimerByName.stop(s, heard, payload, done); return; }
         if (what.equals("event")) { EventPage.run(s, heard, payload, done); return; }
         if (what.equals("card")) { ContactPage.run(s, heard, payload, done); return; }
         if (what.equals("zones")) { s.remember(heard, "time zones " + payload); s.say(TimeApart.answer(payload, java.time.Instant.now(), java.time.ZoneId.systemDefault()), done); return; }
