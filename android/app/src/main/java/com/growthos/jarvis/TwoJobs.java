@@ -200,7 +200,7 @@ final class TwoJobs {
     // ---------- two complete jobs, nothing between them ----------
 
     /** Jobs and questions without free words in them: they are over when their words are. */
-    private static final Set<VoiceCommand.Type> PLAIN = EnumSet.of(VoiceCommand.Type.TOGGLE, VoiceCommand.Type.TORCH, VoiceCommand.Type.VOLUME, VoiceCommand.Type.VOLUME_SET, VoiceCommand.Type.BRIGHTNESS, VoiceCommand.Type.DND, VoiceCommand.Type.RINGER,
+    private static final Set<VoiceCommand.Type> PLAIN = EnumSet.of(VoiceCommand.Type.HOME_DEVICE, VoiceCommand.Type.TOGGLE, VoiceCommand.Type.TORCH, VoiceCommand.Type.VOLUME, VoiceCommand.Type.VOLUME_SET, VoiceCommand.Type.BRIGHTNESS, VoiceCommand.Type.DND, VoiceCommand.Type.RINGER,
             VoiceCommand.Type.ALARM, VoiceCommand.Type.TIMER, VoiceCommand.Type.MEDIA, VoiceCommand.Type.TIME, VoiceCommand.Type.DATE, VoiceCommand.Type.BATTERY, VoiceCommand.Type.WEATHER, VoiceCommand.Type.CALL, VoiceCommand.Type.OPEN_APP, VoiceCommand.Type.ROTATE, VoiceCommand.Type.NEWS);
     private static final Set<VoiceCommand.Type> THEN = EnumSet.of(VoiceCommand.Type.SEND_MESSAGE, VoiceCommand.Type.SEARCH, VoiceCommand.Type.CALL_CONTROL, VoiceCommand.Type.REMINDER, VoiceCommand.Type.REMINDER_PLAN, VoiceCommand.Type.CALENDAR, VoiceCommand.Type.READ_NOTIFICATIONS, VoiceCommand.Type.REMINDER_LIST, VoiceCommand.Type.NEXT_ALARM);
     private static final Pattern STARTS = Pattern.compile("^(?:(?:turn|switch)\\s+(?:on|off|up|down|the)|set|open|close|mute|unmute|pause|lower|raise|increase|decrease|reduce|enable|disable|call|play|start|stop|remind\\s+me|what's|what\\s+is|tell\\s+me|read|message)\\s+\\S");

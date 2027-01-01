@@ -19,7 +19,7 @@ public final class VoiceCommand {
         ALARM_CONTROL, NOTIF_CLEAR, PHONE_ACTION, CLOSE_APP, STREAM_VOLUME, FIND_PHONE, TEXT_EDIT, READINESS, WHY_STOPPED,
         AGAIN, UNDO, IT_SWITCH, TYPE_IN, SCREEN_CMD, COPY_TEXT, SCREEN_LOOK, OPEN_CHAT, SHARE_SCREEN, OPEN_NOTIF, WORLD_TIME,
         INFO, EMAIL, MAP_SEARCH, NEWS, CAL_ADD, RIDE, OPEN_SCREEN, CONNECT, MONEY, SHARE_LINK, SMS, CONTACT_ADD, VIDEO, MAIL,
-        SEND_LATER, SCHEDULED_LIST, SCHEDULED_CANCEL, UNKNOWN }
+        SEND_LATER, SCHEDULED_LIST, SCHEDULED_CANCEL, HOME_DEVICE, UNKNOWN }
 
     public final Type type;
     /** For OPEN_APP the app name; for SEND_MESSAGE the person's name; for SEARCH the app ("" = web). */
@@ -124,7 +124,7 @@ public final class VoiceCommand {
     private static final Pattern THANKS = Pattern.compile("^(?:ok(?:ay)?\\s+|no\\s+)?(?:thank you|thanks|thank u|thanks a lot|thank you so much|that's all|thats all|that's it|thats it|dhanyavadalu|nothing else)(?:\\s+(?:jarvis|kalki|boss|buddy|so much|very much|a lot|for now))*$");
     private static final Pattern CANCEL = Pattern.compile("^(?:cancel|nothing|never mind|nevermind|no|stop)$");
 
-    public static VoiceCommand parse(String text) { return ReadOnce.read('p', text, t -> ScrollWords.orOther(t, HimWords.fix(t, read(t)))); }
+    public static VoiceCommand parse(String text) { return ReadOnce.read('p', text, t -> { VoiceCommand home = HomeWords.command(t, HomeStore.saved()); if (home != null && HomeWords.sure(home)) return home; VoiceCommand c = ScrollWords.orOther(t, HimWords.fix(t, read(t))); return home != null && c.type == Type.UNKNOWN ? home : c; }); } // home: the owner's own smart lights and fans
     static VoiceCommand read(String text) { return EndWords.tidy(text, Reword12.fix(text, parse(text, true))); } // without {@link HimWords}, which calls this
 
     /** The sentence as a command for right now: "after 10 minutes" is not looked for (used inside {@link ScheduledMessages}). */
@@ -356,7 +356,7 @@ public final class VoiceCommand {
     /** Actions an automation may run with nobody there to say "yes": settings, media, information, opening apps. */
     static boolean automationSafe(Type t) {
         switch (t) {
-            case DND: case RINGER: case QUIET_FOR: case VOLUME: case VOLUME_SET: case BRIGHTNESS: case ROTATE: case SCREEN_TIMEOUT: case TORCH:
+            case DND: case RINGER: case QUIET_FOR: case VOLUME: case VOLUME_SET: case BRIGHTNESS: case ROTATE: case SCREEN_TIMEOUT: case TORCH: case HOME_DEVICE:
             case MEDIA: case OPEN_APP: case BRIEFING: case WEATHER: case TIME: case WORLD_TIME: case NEWS: case INFO: case DATE: case BATTERY: case CALENDAR: case NEXT_ALARM:
             case READ_NOTIFICATIONS: case LIST_READ: case ALARM: case TIMER: case TOGGLE: case SEARCH: case HOME: case LOCK: case NAVIGATE:
             case STREAM_VOLUME: case NOTIF_CLEAR: case CLOSE_APP: case PHONE_ACTION:
@@ -730,6 +730,7 @@ public final class VoiceCommand {
                     : t.equals("auto:on") ? new VoiceCommand(c.type, "auto:off") : t.equals("auto:off") ? new VoiceCommand(c.type, "auto:on") : null;
             case MEDIA: return t.equals("play") ? new VoiceCommand(c.type, "pause") : t.equals("pause") ? new VoiceCommand(c.type, "play")
                     : t.equals("next") ? new VoiceCommand(c.type, "previous") : t.matches("seek:[+-].*") ? new VoiceCommand(c.type, "seek:" + (t.charAt(5) == '+' ? '-' : '+') + t.substring(6)) : null;
+            case HOME_DEVICE: return t.matches("on|off") ? new VoiceCommand(c.type, t.equals("on") ? "off" : "on", c.message) : t.matches("up|down") ? new VoiceCommand(c.type, t.equals("up") ? "down" : "up", c.message) : null;
             case LIST_ADD: return new VoiceCommand(Type.LIST_REMOVE, t, c.message);
             case EXPENSE_ADD: return new VoiceCommand(Type.EXPENSE_UNDO, "");
             default: return null;
@@ -743,6 +744,7 @@ public final class VoiceCommand {
         switch (last.type) {
             case TORCH: case DND: case ROTATE: return new VoiceCommand(last.type, s);
             case TOGGLE: return new VoiceCommand(last.type, last.target, s);
+            case HOME_DEVICE: return HomeOrder.of(last.target) == null && !last.target.equals("status") ? null : new VoiceCommand(last.type, s, last.message);
             case QUIET_FOR: return on ? null : inverse(last);
             case RINGER: return on ? new VoiceCommand(Type.RINGER, "normal") : null;
             case BRIGHTNESS: return last.target.startsWith("auto:") ? new VoiceCommand(last.type, "auto:" + s) : null;
