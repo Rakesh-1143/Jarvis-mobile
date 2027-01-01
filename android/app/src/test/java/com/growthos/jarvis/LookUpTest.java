@@ -251,6 +251,18 @@ public class LookUpTest {
         for (String h : new String[]{"Gold rate today: 24 carat at ₹1,41,230 per 10 grams (Mint)", "Gold at Rs 1.24 lakh per 10 grams (Mint)"}) assertEquals(1, LookUp.answering(Collections.singletonList(h), "gold rate today", 1).size());
     }
 
+    /** More of them, as the virtual phone heard them on 1 January 2027. */
+    @Test public void aHeadlineAboutSomethingElseIsNoAnswer() {
+        String[][] none = {{"who is the ceo of microsoft", "Microsoft AI CEO Mustafa Suleyman Shares 15 Predictions For AI In 2027 (NDTV)"}, {"who is the governor of kerala", "Lt. Governor Dr. Dinesh Sharma Meets Governor of Keralam (Andaman Chronicle)"},
+                {"pushpa 3 release date", "Pushpa 2 to release in Japan on 16 January (ETV Bharat)"}, {"when is the next ipl", "The IPL is looking elsewhere for its next captains (Hindustan Times)"},
+                {"who won the match yesterday", "Ajit Agarkar hails Indian womens cricket team's historic Lords Test win (Mint)"}, {"who won the match yesterday", "1 Jan 2020, 8:17 AM: India beat Sri Lanka by 7 wickets (Mint)"},
+                {"silver rate today", "Gold, Silver Rate Today, Dec 31: Precious Metal at Rs 1.24/10g (APAC Media)"}, {"gold rate today", "MCX Gold prices rise Rs 1,200/10 grams; silver soars Rs 5,000/kg in 2 days (The Economic Times)"}};
+        for (String[] x : none) assertTrue(x[0] + ": " + x[1], LookUp.answering(Collections.singletonList(x[1]), x[0], 2).isEmpty());
+        String[][] good = {{"who won the 2026 fifa world cup", "Spain Wins 2026 FIFA World Cup, Defeats Argentina 1–0 in Extra Time (The Sentinel)"}, {"when is the next ipl", "IPL 2027 to start on 20 March (NDTV)"}, {"latest news about isro", "ISRO plans 14 launches in 2027 (News On AIR)"},
+                {"who won the match yesterday", "India beat Australia by 5 wickets in the third T20 (The Hindu)"}, {"what is happening in iran", "Iran holds talks in Geneva (BBC)"}, {"upi outage today", "ICICI Bank restores internet banking after outage (Tech Observer)"}};
+        for (String[] x : good) assertEquals(x[0], 1, LookUp.answering(Collections.singletonList(x[1]), x[0], 2).size());
+    }
+
     @Test public void whoHoldsAnOfficeNow() {
         String page = "Governor of Kerala (head of state): The governor of Kerala is the constitutional head of the state. The incumbent governor is Test Person.";
         assertEquals("The incumbent governor is Test Person.", LookUp.fromPage(page, "governor of kerala"));

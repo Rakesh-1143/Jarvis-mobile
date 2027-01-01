@@ -299,17 +299,40 @@ final class LookUp {
             COSTS = Pattern.compile("(?i)(?:₹|\\brs\\.?|\\binr|\\$)\\s*\\d|\\d[\\d,.]*\\s*(?:rupees?|lakh|per cent|percent|%|points)|\\b\\d{2},?\\d{3}\\b|\\b\\d{2,3}\\.\\d{2}\\b");
 
     /** Before a match, or a question of its own: "Can India win another trophy in 2027?". */
-    private static final Pattern NO_RESULT = Pattern.compile("(?i)\\?|^(?:can|could|will|should|how|why|what|when|where|who|if|is|are|do|does)\\b|\\b(?:ahead of|preview|chances?|aim(?:s|ing)? to|look(?:s|ing)? to|hopes?|hoping|eye(?:s|ing)?|to win|must win|must-win|could win|can win|will win|set to|all you need|squads?|schedule)\\b");
-    /** Gold at "Rs 1.24" is a price that was cut off: thousands, or said in lakh. */
-    private static final Pattern GOLD = Pattern.compile("\\bgold\\b"), GOLD_COSTS = Pattern.compile("(?i)\\d,\\d{3}|\\b\\d{4,6}\\b(?<!\\b20\\d\\d)|\\d\\s*lakh");
+    private static final Pattern NO_RESULT = Pattern.compile("(?i)\\?|^(?:can|could|will|should|how|why|what|when|where|who|if|is|are|do|does)\\b|\\b(?:ahead of|preview|chances?|aim(?:s|ing)? to|look(?:s|ing)? to|hopes?|hoping|eye(?:s|ing)?|hails?|praises?|congratulat\\w+|recalls?|memories|historic|year in review|takeaways|to win|must win|must-win|could win|can win|will win|set to|all you need|squads?|schedule)\\b");
+    /** Gold at "Rs 1.24" is a price that was cut off, and "Rs 1,200" is how much it rose: ten thousands, or said in lakh. */
+    private static final Pattern GOLD = Pattern.compile("\\b(?:gold|silver)\\b"), GOLD_COSTS = Pattern.compile("(?i)\\d{2},\\d{3}|\\b\\d{5,6}\\b|\\d\\s*lakh");
+
+    /** One certain answer is wanted: a name, a day, a place. A headline with the same words is mostly about something else ("who is the ceo of microsoft": "Microsoft AI CEO shares …"). */
+    private static final Pattern ONE_ANSWER = Pattern.compile("^(?:who(?:'s| is| was| are)|which|where|what(?:'s| is| was| are) (?!happening|going on|new\\b|the (?:latest|news|update|status)))\\b"), A_DAY = Pattern.compile("^when\\b|\\b(?:release|exam|last|due|launch) date\\b"),
+            HAS_DAY = Pattern.compile("(?i)\\b(?:\\d{1,2}(?:st|nd|rd|th)?\\s+(?:of\\s+)?(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\s+(?:\\d{1,2}|20\\d\\d))\\b"), DIGITS = Pattern.compile("\\d+"), LAST_ONE = Pattern.compile("\\b(?:match|matches|game)\\b");
+    private static final Pattern DATED = Pattern.compile("^(\\d{1,2} \\w{3} \\d{4}), ");
+
+    /** True when the headline is of the last three days, or has no date: "who won the match" is about the last one. */
+    private static boolean fresh(String line) {
+        Matcher d = DATED.matcher(line);
+        if (!d.find()) return true;
+        try { return !java.time.LocalDate.parse(d.group(1), java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)).isBefore(java.time.LocalDate.now().minusDays(3)); }
+        catch (java.time.format.DateTimeParseException e) { return true; }
+    }
+
+    /** "Pushpa 3 release date": no headline about Pushpa 2. */
+    private static boolean sameNumbers(String question, String title) {
+        Matcher n = DIGITS.matcher(question);
+        while (n.find()) if (!Pattern.matches(".*(?<!\\d)" + n.group() + "(?!\\d).*", title)) return false;
+        return true;
+    }
 
     /** Of these headlines the ones that answer by themselves: who won needs a result, a price needs a number. No AI reads them first. Plain Java. */
     static List<String> answering(List<String> heads, String question, int max) {
         List<String> out = new ArrayList<>();
         boolean result = ASKS_RESULT.matcher(question).find(), price = !result && DAYS_PRICE.matcher(question).find();
+        boolean day = !result && !price && A_DAY.matcher(question).find();
+        if (!result && !price && !day && ONE_ANSWER.matcher(question).find()) return out;
         for (String h : heads) {
             Matcher m = LINE.matcher(h);
             String title = m.matches() ? m.group(1) : h;
+            if (day && (!HAS_DAY.matcher(title).find() || title.contains("?")) || (day || result) && !sameNumbers(question, title) || result && LAST_ONE.matcher(question).find() && !DIGITS.matcher(question).find() && !fresh(h)) continue;
             if (out.size() < max && (!result || RESULT.matcher(title).find() && !NO_RESULT.matcher(title).find()) && (!price || COSTS.matcher(title).find() && (!GOLD.matcher(question).find() || GOLD_COSTS.matcher(title).find()))) out.add(h);
         }
         return out;
