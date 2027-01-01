@@ -25,7 +25,7 @@ final class Speech {
         s.listenNo++;
         s.pending.clear();
         s.ears.releaseRecognizer();
-        MyVoice.stop();
+        JarvisVoice.stop();
         sentences.clear();
         if (s.tts != null) try { s.tts.stop(); } catch (Exception ex) { ErrorLog.ignored("Speech.stopTalking", ex); }
         s.speakingId = null;
@@ -73,7 +73,46 @@ final class Speech {
     /** The phone voice finished loading with an error (no speech engine, or a broken one): no reply waits the 4 s for it. */
     volatile boolean voiceBroken;
 
-    void phoneVoice(String text) { phoneVoice(text, ++generation, 0, s.afterSpeech); }
+    /** Says a whole reply with the voice the owner picked; the phone's own voice says what that one can't. */
+    void reply(String text) {
+        if (text == null || !JarvisVoice.on(s) || ListenPolicy.inCall(PhoneSound.mode(s))) { phoneVoice(text); return; }
+        if (s.tts != null) try { s.tts.stop(); } catch (Exception ex) { ErrorLog.ignored("Speech.reply", ex); }
+        generation++;
+        s.speakingId = "jarvis-own-" + SystemClock.elapsedRealtime(); // he is talking: "stop" is listened for
+        if (!JarvisVoice.engine(s)) VoiceBus.saying(text, -1); // the engine shows each sentence as it is heard
+        JarvisVoice.speak(s, text, rate(), said(s.afterSpeech));
+    }
+
+    private float rate() { return WakeWordService.prefs(s).getFloat(WakeWordService.KEY_RATE, 1.0f); }
+
+    /** After a reply in Jarvis's own voice: the conversation goes on, or the phone's voice says the rest. */
+    private JarvisVoice.Said said(Runnable then) {
+        int gen = generation;
+        return new JarvisVoice.Said() {
+            @Override public void all() { if (s.afterSpeech == then) { s.speakingId = null; speechFinished(); } }
+            @Override public void rest(String words) { if (s.afterSpeech == then) phoneVoice(words); }
+            /** A voice tried on the voices screen, or a reply of the chat page, was said over it: the conversation goes on all the same. */
+            @Override public void cut() { if (gen == generation) all(); }
+        };
+    }
+
+    /** A short note ("Message sent, Boss.") or the greeting, while no conversation goes on. shown = with its words in the caption. */
+    void note(String text, boolean shown) {
+        if (!JarvisVoice.on(s)) { phoneNote(text); return; }
+        ownSound(WakeNote.speakingMs(text) + 4000); // its words must not wake Jarvis; the voice may have to load first
+        JarvisVoice.speak(s, text, rate(), new JarvisVoice.Said() {
+            @Override public void all() { WakeWordService.ownSound(0); }
+            @Override public void rest(String words) { phoneNote(words); }
+            @Override public boolean shown() { return shown; }
+        });
+    }
+
+    private void phoneNote(String text) { if (s.tts != null && s.ttsReady) speak(SayClean.clean(text), TextToSpeech.QUEUE_ADD, "jarvis-note-" + SystemClock.elapsedRealtime()); }
+
+    void phoneVoice(String text) {
+        VoiceTalk.stopAll(); // never two voices at once
+        phoneVoice(text, ++generation, 0, s.afterSpeech);
+    }
 
     private void phoneVoice(String text, int gen, int tries, Runnable then) {
         if (gen != generation || s.afterSpeech != then) return; // stopped, or something newer is being said
@@ -87,9 +126,9 @@ final class Speech {
         }
         // Never talk over a phone or video call; the steps still run.
         if (ListenPolicy.inCall(PhoneSound.mode(s))) { s.main.post(this::speechFinished); return; }
-        try { s.tts.setSpeechRate(WakeWordService.prefs(s).getFloat(WakeWordService.KEY_RATE, 1.0f)); } catch (Exception ex) { ErrorLog.ignored("Speech.phoneVoice", ex); }
+        try { s.tts.setSpeechRate(rate()); } catch (Exception ex) { ErrorLog.ignored("Speech.phoneVoice", ex); }
         // No markdown, emoji or links read out; Hindi/Telugu script read by a Hindi/Telugu voice.
-        String said = useLanguage(SayClean.forVoiceOnly(text));
+        String said = useLanguage(SayClean.forVoiceOnly(Quoted.plain(text)));
         // Long answers are spoken sentence by sentence, so the first words start sooner.
         List<String> parts = SpeechText.parts(said);
         if (parts.isEmpty()) { s.main.post(this::speechFinished); return; }
@@ -120,12 +159,13 @@ final class Speech {
 
     /**
      * Speaks a web answer that is still arriving ({@link LiveText}): each sentence is said as soon as it is complete, so
-     * the first words start before the AI has finished writing. "My voice", quiet runs and a voice that isn't ready
-     * yet wait for the whole answer and say it the usual way. Only the end of the whole answer continues the conversation.
+     * the first words start before the AI has finished writing. The voice trained in Colab, quiet runs and a voice that isn't
+     * ready yet wait for the whole answer and say it the usual way. Only the end of the whole answer continues the conversation.
      */
     void live(LiveText answer, Runnable then) {
         int turn = s.turn;
-        if (s.quietRun || MyVoice.on(s) || !s.ttsReady || s.tts == null || ListenPolicy.inCall(PhoneSound.mode(s))) {
+        boolean engine = JarvisVoice.engine(s), phone = s.ttsReady && s.tts != null;
+        if (s.quietRun || ListenPolicy.inCall(PhoneSound.mode(s)) || !engine && (JarvisVoice.on(s) || !phone)) {
             Speed.AI.execute(() -> {
                 while (answer.next(20000) != null) { /* wait for the whole answer */ }
                 String all = answer.text();
@@ -143,16 +183,21 @@ final class Speech {
         String base = "jarvis-live-" + SystemClock.elapsedRealtime() + "-";
         s.speakingId = base + "end"; // only the short silence queued after the last sentence ends the turn
         String name = WakeWordService.prefs(s).getString(WakeWordService.KEY_NAME, "Boss");
-        try { s.tts.setSpeechRate(WakeWordService.prefs(s).getFloat(WakeWordService.KEY_RATE, 1.0f)); } catch (Exception ex) { ErrorLog.ignored("Speech.live", ex); }
+        if (phone) try { s.tts.setSpeechRate(rate()); } catch (Exception ex) { ErrorLog.ignored("Speech.live", ex); }
+        VoiceTalk[] own = {null}; // main thread
+        int[] k = {0};
         Speed.AI.execute(() -> {
-            int[] k = {0};
             boolean first = true;
             for (String piece; (piece = answer.next(20000)) != null; first = false) {
                 if (first) piece = AiVoice.withNote(piece); // "Using your Gemini key." once, as say() does
                 final String p = "Boss".equals(name) ? piece : piece.replace("Boss", name);
+                final boolean start = first;
                 TestHooks.heard(p);
                 s.main.post(() -> {
                     if (gen != generation || s.afterSpeech != then || s.tts == null) { answer.cancel(); return; } // stopped, turned off, or something newer is being said
+                    // An answer in Telugu is for the phone's voice from its first sentence on.
+                    if (start && engine && !(phone && "te".equals(SayClean.scriptLanguage(p)))) { s.tts.stop(); own[0] = new VoiceTalk(s, rate(), JarvisVoice.forAnswer(s), said(then)); }
+                    if (own[0] != null) { own[0].add(p); return; }
                     for (String part : SpeechText.parts(useLanguage(SayClean.forVoiceOnly(p))))
                         speak(part, k[0] == 0 ? TextToSpeech.QUEUE_FLUSH : TextToSpeech.QUEUE_ADD, base + k[0]++);
                 });
@@ -162,7 +207,9 @@ final class Speech {
                 String all = answer.text();
                 s.lastSpoken = all;
                 GeminiClient.noteSpoken(all);
-                s.tts.playSilentUtterance(1, k[0] == 0 ? TextToSpeech.QUEUE_FLUSH : TextToSpeech.QUEUE_ADD, base + "end");
+                if (own[0] != null) own[0].end();
+                else if (!phone) speechFinished(); // nothing came, and there is no phone voice to play the end
+                else s.tts.playSilentUtterance(1, k[0] == 0 ? TextToSpeech.QUEUE_FLUSH : TextToSpeech.QUEUE_ADD, base + "end");
             });
         });
     }

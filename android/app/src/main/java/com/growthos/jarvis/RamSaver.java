@@ -54,13 +54,13 @@ final class RamSaver {
     /** The rule itself: lastBusy 0 = not used yet. */
     static boolean lately(long now, long lastBusy) { return lastBusy > 0 && now - lastBusy < IDLE_MS; }
 
-    static boolean anyLoaded() { return FastEars.loaded() || MyVoice.loaded() || OwnerVoice.loaded(); }
+    static boolean anyLoaded() { return FastEars.loaded() || JarvisVoice.loaded() || OwnerVoice.loaded(); }
 
     /** Lets the models go. Only on the listening thread (the one that uses fast listening and voice ID), or once it has ended. */
     static void free() {
         FastEars.release();
         OwnerVoice.release();
-        MyVoice.releaseIfIdle();
+        JarvisVoice.releaseIfIdle();
         freed++;
         Log.i(TAG, "speech models let go to save memory");
     }
@@ -70,6 +70,6 @@ final class RamSaver {
         lastBusy = SystemClock.elapsedRealtime();
         if (lowMemory) return;
         if (FastEars.on(c) && !FastEars.loaded()) FastEars.warmUp(c);
-        if (MyVoice.on(c) && !MyVoice.loaded()) MyVoice.warmUp(c);
+        if (JarvisVoice.on(c) && !JarvisVoice.loaded()) JarvisVoice.warmUp(c);
     }
 }

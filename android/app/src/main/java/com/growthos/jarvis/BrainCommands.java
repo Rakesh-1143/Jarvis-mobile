@@ -131,7 +131,7 @@ final class BrainCommands {
                 VoiceCommand day = tl.isEmpty() ? null : CalendarDays.parse(m.matches("\\d{1,2}(?::\\d{2})?") ? "am i free " + tl + " at " + m : "calendar " + tl, java.time.LocalDate.now());
                 return day != null ? day : new VoiceCommand(type, tl.equals("tomorrow") ? "tomorrow" : "today");
             case CHANGE_VOICE:
-                return new VoiceCommand(type, tl.equals("default") ? "default" : "next");
+                return new VoiceCommand(type, VoiceAsk.target(tl));
             case ROUTINE_LIST: case AUTOMATION_LIST:
                 return new VoiceCommand(type, "");
             case EXPENSE_ADD: {

@@ -615,26 +615,7 @@ final class CommandRunner {
                 s.say("Okay, I'll call you " + nm + ".", s::endInteraction);
                 return;
             }
-            case CHANGE_VOICE: {
-                if (!s.ttsReady || s.tts == null) { s.remember(heard, "voice: speech not ready"); s.endInteraction(); return; }
-                List<android.speech.tts.Voice> vs = s.voices.jarvisVoices();
-                if ("default".equals(c.target) || vs.isEmpty()) {
-                    WakeWordService.prefs(s).edit().remove(WakeWordService.KEY_VOICE).apply();
-                    s.tts.setLanguage(new Locale("en", "IN"));
-                    s.remember(heard, "voice reset");
-                    s.say(vs.isEmpty() ? "Boss, this phone has only one voice for Indian English." : "Okay Boss, back to my normal voice.", s::endInteraction);
-                    return;
-                }
-                String cur = WakeWordService.prefs(s).getString(WakeWordService.KEY_VOICE, "");
-                int i = 0;
-                for (int k = 0; k < vs.size(); k++) if (vs.get(k).getName().equals(cur)) { i = k + 1; break; }
-                android.speech.tts.Voice v = vs.get(i % vs.size());
-                s.tts.setVoice(v);
-                WakeWordService.prefs(s).edit().putString(WakeWordService.KEY_VOICE, v.getName()).apply();
-                s.remember(heard, "voice " + (i % vs.size() + 1) + " of " + vs.size() + ": " + v.getName());
-                s.say("This is voice " + (i % vs.size() + 1) + " of " + vs.size() + ", Boss. Say change your voice again to hear the next one.", s::endInteraction);
-                return;
-            }
+            case CHANGE_VOICE: new VoiceJobs(s).run(heard, c.target); return;
             case SPEECH_SPEED: {
                 float r = WakeWordService.prefs(s).getFloat(WakeWordService.KEY_RATE, 1.0f);
                 r = "faster".equals(c.target) ? Math.min(2.0f, r + 0.2f) : "slower".equals(c.target) ? Math.max(0.6f, r - 0.2f) : 1.0f;

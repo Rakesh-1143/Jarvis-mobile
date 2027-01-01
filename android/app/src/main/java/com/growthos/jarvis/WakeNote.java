@@ -1,7 +1,5 @@
 package com.growthos.jarvis;
 
-import android.speech.tts.TextToSpeech;
-
 /**
  * Short spoken notes ("Message sent, Boss.", a reminder) for {@link WakeWordService#announce}. A note that arrives
  * while the phone voice is still loading, or while Jarvis is busy with a command, waits a little instead of being
@@ -62,7 +60,7 @@ final class WakeNote {
         if (text == null || text.trim().isEmpty()) return;
         boolean open = conversationOpen(w);
         Step step = decide(w.stopping || WakeWordService.running() != w, ListenPolicy.inCall(PhoneSound.mode(w)),
-                w.ttsReady && w.tts != null, w.mode == WakeWordService.Mode.RESPONDING, tries, w.speech.stoppedAt >= since,
+                w.ttsReady && w.tts != null || JarvisVoice.on(w), w.mode == WakeWordService.Mode.RESPONDING || JarvisVoice.talking(), tries, w.speech.stoppedAt >= since,
                 open, held);
         if (step == Step.WAIT) {
             int nextTries = open ? 0 : tries + 1, nextHeld = open ? held + 1 : held; // only one busy stretch over ~20 s drops it
@@ -71,6 +69,6 @@ final class WakeNote {
         }
         if (step == Step.DROP) { android.util.Log.i("JarvisWake", "note not spoken (in a call, stopped, busy too long or no voice)"); return; }
         w.speech.ownSound(speakingMs(text)); // its words must not wake Jarvis
-        w.speech.speak(SayClean.clean(text), TextToSpeech.QUEUE_ADD, "jarvis-note-" + android.os.SystemClock.elapsedRealtime());
+        w.speech.note(text, true);
     }
 }

@@ -67,6 +67,11 @@ public final class WakeWordService extends Service {
         WakeWordService w = instance;
         if (w != null) w.main.post(() -> WakeNote.speak(w, text, 0)); // there: w.tts.speak(SayClean.clean(text), ...) once the voice is ready and no command runs; never in a call
     }
+    /** A voice is heard outside a conversation (tried on its screen, a note) for up to ms; 0 = it ended. His ears don't take it for the owner's. */
+    static void ownSound(long ms) {
+        WakeWordService w = instance;
+        if (w != null) w.main.post(() -> { if (ms > 0) w.speech.ownSound(ms); else if (w.mode == Mode.WAITING) w.ownSoundUntil = SystemClock.elapsedRealtime() + ECHO_TAIL_MS; });
+    }
     /**
      * True while the user is talking with Jarvis (a scheduled message waits for that to finish). Not while conversation
      * mode only waits for the next command (up to 10 minutes). Main thread.
@@ -214,15 +219,14 @@ public final class WakeWordService extends Service {
             if (am == null || am.getMode() != AudioManager.MODE_NORMAL || am.getRingerMode() != AudioManager.RINGER_MODE_NORMAL || am.isMusicActive()) return;
             lastGreetAt = now;
             String hello = "Hello " + prefs(c).getString(KEY_NAME, "Boss") + "!";
-            if (MyVoice.on(c)) MyVoice.speak(c, hello, prefs(c).getFloat(KEY_RATE, 1.0f), ok -> { if (!ok && tts != null) tts.speak(hello, TextToSpeech.QUEUE_ADD, new Bundle(), "jarvis-greet"); });
-            else tts.speak(hello, TextToSpeech.QUEUE_ADD, new Bundle(), "jarvis-greet");
+            if (JarvisVoice.on(c)) speech.note(hello, false); else tts.speak(hello, TextToSpeech.QUEUE_ADD, new Bundle(), "jarvis-greet");
         }
     };
 
     @Override public void onCreate() {
         super.onCreate();
         instance = this;
-        MyVoice.warmUp(this);
+        JarvisVoice.warmUp(this);
         FastEars.warmUp(this); LiveCaption.start(); WarmWords.start(); // the first command is understood as quickly as the later ones
         // A scheduled WhatsApp message interrupted when Android killed the app: carry on (Jarvis control may be off).
         try { ScheduledSender.resume(this); } catch (Exception ex) { ErrorLog.ignored("WakeWordService.resume", ex); }
@@ -637,7 +641,7 @@ public final class WakeWordService extends Service {
         followUps = 0;
         sessionListen = false;
         softWake = soft;
-        softWakeHadName = false;
+        softWakeHadName = false; JarvisVoice.warmUp(this); // ready by the time the answer is
         if (soft) session.end();
         else if (commandOnly && !isEnabled(this)) session.start(SystemClock.elapsedRealtime(), ActiveSession.BUTTON_WINDOW_MS);
         else session.start(SystemClock.elapsedRealtime()); // conversation mode: 10 minutes without the wake word
@@ -874,18 +878,7 @@ public final class WakeWordService extends Service {
         TestHooks.heard(text); GeminiClient.noteSpoken(text); if (text != null && !text.isEmpty()) text = AiVoice.withNote(text); // "Using your Gemini key." once, or a key that failed
         String name = prefs(this).getString(KEY_NAME, "Boss");
         if (text != null && !"Boss".equals(name)) text = text.replace("Boss", name);
-        if (text != null && MyVoice.on(this)) {
-            // The user's own voice (offline). If it fails, fall back to the phone voice.
-            if (tts != null) try { tts.stop(); } catch (Exception ex) { ErrorLog.ignored("WakeWordService.say", ex); }
-            final String said = text;
-            final Runnable then2 = then; VoiceBus.saying(said, -1);
-            MyVoice.speak(this, said, prefs(this).getFloat(KEY_RATE, 1.0f), ok -> {
-                if (afterSpeech != then2) return; // something newer is being said
-                if (ok) speech.speechFinished(); else speech.phoneVoice(said);
-            });
-            return;
-        }
-        speech.phoneVoice(text);
+        speech.reply(text);
     }
 
     /** Id of the last part of what Jarvis is saying now; only its end continues the conversation. */
@@ -917,7 +910,7 @@ public final class WakeWordService extends Service {
     @Override public void onDestroy() {
         if (instance == this) instance = null;
         try { AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE); if (am != null) am.unregisterAudioDeviceCallback(headsetCallback); } catch (Exception ex) { ErrorLog.ignored("WakeWordService.onDestroy", ex); }
-        MyVoice.release();
+        JarvisVoice.release();
         try { unregisterReceiver(unlockReceiver); } catch (Exception ex) { ErrorLog.ignored("WakeWordService.onDestroy", ex); }
         try { unregisterReceiver(powerReceiver); } catch (Exception ex) { ErrorLog.ignored("WakeWordService.onDestroy", ex); }
         stopping = true; sound.duck(false); // music that was lowered for a command is loud again
