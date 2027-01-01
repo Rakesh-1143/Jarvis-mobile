@@ -2,7 +2,7 @@
 
 There are two ways. Start with the quick one.
 
-## The quick way: a copy from a short recording (about 10 minutes)
+## The quick way: a copy from a short recording
 
 1. **Record** yourself talking for 30 to 60 seconds in a quiet room, in your normal voice. What you say does not matter.
 2. **Open the notebook** [`jarvis_quick_voice.ipynb`](https://colab.research.google.com/github/Rakesh-1143/Jarvis-mobile/blob/main/voice-training/jarvis_quick_voice.ipynb)
@@ -14,10 +14,11 @@ Or on a computer: `pip install torch onnx soundfile`, then `python quick_voice.p
 How it works: Jarvis's voice engine (Supertonic 3) stays as it is. `quick_voice.py` learns only the numbers that tell it how a
 voice sounds, by comparing what it says with your recording: who it sounds like (four speaker recognition models), the pitch
 and the colour of the sound. It needs no text of the recording. In a test with 19 seconds of talking, seven speaker models
-took the copy for the same person (0.55 to 0.82; the ready voices get about 0, two halves of the recording 0.87 to 0.94).
+took the copy for the same person (0.63 to 0.82; the ready voices get about 0, two halves of the recording 0.87 to 0.94).
 It copies how you sound, less so your accent. Use only your own voice, or that of somebody who agreed.
 
 `make_quick_notebook.py` builds the notebook from `quick_voice.py`. Run it after every change to the script.
+`check_notebook.py` runs every step of the notebook with a few rounds of learning; GitHub does that when something here changes.
 
 ## The long way: a voice trained from 30 minutes (3 to 5 hours)
 

@@ -8,11 +8,11 @@ def code(s): return {"cell_type": "code", "metadata": {"cellView": "form"}, "exe
 
 cells = [
 md("""
-# Jarvis: a copy of my voice from a short recording (free, about 10 minutes)
+# Jarvis: a copy of my voice from a short recording (free)
 
 1. **Record yourself** for 30 to 60 seconds with any recorder app: a quiet room, your normal voice, talking as you would to a friend.
    It does not matter what you say. Send the file to this device if you recorded it on another one.
-2. In the menu here: **Runtime > Change runtime type > T4 GPU > Save**. Without it everything works too, but takes about 40 minutes.
+2. In the menu here: **Runtime > Change runtime type > T4 GPU > Save**. Without it everything works too, but takes about 40 minutes. Step 2 shows how many minutes are left.
 3. **Runtime > Run all**. When step 1 asks, tap **Choose files** and pick your recording.
 4. At the end you hear a sample, and the file **jarvis-my-voice.json** is downloaded.
 5. On the phone: **Jarvis setup > Jarvis's voice > Add my voice file**, and pick that file. Then say "talk in my voice".

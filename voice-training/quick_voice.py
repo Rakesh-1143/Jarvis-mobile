@@ -5,7 +5,7 @@
 Jarvis's voice engine (Supertonic 3) stays as it is. What is learned are the 50 x 256 numbers that tell it how a voice
 sounds. It starts from the ready voice that is most like the recording, lets it say a few sentences, compares them with the
 recording (four speaker recognition models, the pitch and the colour of the sound) and moves the numbers a little, over and
-over. No text of the recording is needed, and it goes nowhere. About 5 minutes on a T4 graphics card, 30 on 4 processor cores.
+over. No text of the recording is needed, and it goes nowhere. About 20 minutes on 4 processor cores; a graphics card is much faster.
 
 jarvis_quick_voice.ipynb runs this in Google Colab; make_quick_notebook.py builds that notebook.
 """
