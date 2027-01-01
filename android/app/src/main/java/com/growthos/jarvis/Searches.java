@@ -54,14 +54,13 @@ final class Searches {
                 || pkg.equals(INSTAGRAM_LITE));
     }
 
-    /** The app on screen has no search Jarvis can use: offers the web. Asked first, because the words may be a name meant for a private app. */
-    static void offerWeb(WakeWordService s, String heard, String q, String where) {
-        s.say("Boss, I see no search in " + where + ". Should I search Google for " + q + "?", () -> s.listen(r -> {
+    /** The app on screen has no search Jarvis can use: offers to look it up. Asked first, because the words may be a name meant for a private app. */
+    static void offerWeb(WakeWordService s, String heard, String q, String where, java.util.List<AppMatcher.App> apps) {
+        s.say("Boss, I see no search in " + where + ". Should I look up " + q + " for you?", () -> s.listen(r -> {
             boolean yes = false;
             for (String g : r) if (g != null && VoiceCommand.isYes(g)) { yes = true; break; }
-            if (!yes) { s.remember(heard, "no search in " + where + ", and no yes to a web search"); s.say("Okay Boss.", s::endInteraction); return; }
-            s.remember(heard, "searched Google for: " + q + " (no search found in " + where + ")");
-            QuickAct.open(s, "Searching " + q + " on Google.", intent(s, null, q));
+            if (!yes) { s.remember(heard, "no search in " + where + ", and no yes to a look-up"); s.say("Okay Boss.", s::endInteraction); return; }
+            SpokenSearch.run(s, heard, q, apps);
         }));
     }
 

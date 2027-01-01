@@ -36,11 +36,11 @@ public class FreeAnswersTest {
                 FreeAnswers.meaningWords("serendipity", "[{\"word\":\"serendipity\",\"meanings\":[{\"partOfSpeech\":\"noun\",\"definitions\":[{\"definition\":\"The faculty of making fortunate discoveries by accident.\"}]}]}]"));
         assertEquals("Boss, I could not find the word zzq.", FreeAnswers.meaningWords("zzq", "{\"title\":\"No Definitions Found\"}"));
         assertEquals("Boss, I could not find the word zzq.", FreeAnswers.meaningWords("zzq", null));
-        assertEquals("Boss, 100 US dollars is about 8,512 rupees, at the reference rate of 2026-12-14.",
+        assertEquals("Boss, 100 US dollars is about 8,512 rupees, as of 14 December.",
                 FreeAnswers.moneyWords("100", "USD", "INR", "{\"date\":\"2026-12-14\",\"base\":\"USD\",\"quote\":\"INR\",\"rate\":85.123}"));
         assertEquals("Boss, 1 US dollar is about 85.12 rupees.", FreeAnswers.moneyWords("1", "USD", "INR", "{\"rate\":85.123}"));
         assertEquals("Boss, the exchange rate service isn't answering right now.", FreeAnswers.moneyWords("1", "USD", "INR", null));
-        assertEquals("Boss, Bitcoin is about 85,40,123 rupees right now, from CoinGecko.", FreeAnswers.coinWords("bitcoin", "{\"bitcoin\":{\"inr\":8540123}}"));
+        assertEquals("Boss, Bitcoin is about 85,40,123 rupees right now.", FreeAnswers.coinWords("bitcoin", "{\"bitcoin\":{\"inr\":8540123}}"));
         assertEquals("Boss, the price service isn't answering right now.", FreeAnswers.coinWords("bitcoin", "{\"error\":\"rate limited\"}"));
         assertEquals("1,23,45,678", FreeAnswers.money(12345678, "INR"));
         assertEquals("12,345,678", FreeAnswers.money(12345678, "USD"));
@@ -62,9 +62,9 @@ public class FreeAnswersTest {
         assertArrayEquals(f("wiki|taj mahal"), FreeAnswers.parse("tell me about taj mahal on wikipedia"));
         assertNull(FreeAnswers.parse("open wikipedia"));
         assertEquals("Virat Kohli", FreeAnswers.title("virat kohli"));
-        assertEquals("Boss, from Wikipedia: The Taj Mahal is a mausoleum in Agra. It was built by Shah Jahan.",
+        assertEquals("The Taj Mahal is a mausoleum in Agra. It was built by Shah Jahan.",
                 FreeAnswers.wikiWords("taj mahal", "{\"type\":\"standard\",\"extract\":\"The Taj Mahal is a mausoleum in Agra. It was built by Shah Jahan. It is white.\"}"));
         assertTrue(FreeAnswers.wikiWords("mercury", "{\"type\":\"disambiguation\",\"extract\":\"Mercury may refer to:\"}").contains("more than one"));
-        assertEquals("Boss, I couldn't find zzq on Wikipedia.", FreeAnswers.wikiWords("zzq", null));
+        assertEquals("Boss, I couldn't find anything about zzq.", FreeAnswers.wikiWords("zzq", null));
     }
 }

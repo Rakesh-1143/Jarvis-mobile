@@ -144,7 +144,7 @@ public final class VoiceCommand {
         t = VoicePatterns.withoutEmptyEnding(t, THANKS);
         String[] spot = PlaceReminder.parse(t); if (spot != null) return new VoiceCommand(Type.INFO, spot[1], spot[2]); // "call ravi when i reach home" is no call now, "when i get home, remind me to ..." is one job
         String[] sheet = SheetWords.parse(t); if (sheet != null) return new VoiceCommand(Type.INFO, sheet[1], sheet[2]); VoiceCommand first = ClearHistory.command(t); // sheets come before the rules that take "write ..." for typing; "clear my history" is no job for the AI
-        if (first == null) first = ScrollWords.command(t); // "scroll on youtube" is no search for "scroll"
+        if (first == null) first = ScrollWords.command(t); if (first == null) first = DayPlan.command(t); if (first == null) first = SpokenSearch.command(t); // "scroll on youtube" is no search for "scroll"; "what's my plan", "check on google who won"
         if (first == null) first = ChatWords.command(t); if (first == null) first = OpenWords.command(t); // "open Ravi's chat in WhatsApp" is no app, "go to google.com" no search
         if (first == null) first = PlayWords.command(t); // "open YouTube and play believer" is more than a search
         if (first != null) return first;
@@ -600,7 +600,7 @@ public final class VoiceCommand {
         m = SEARCH_IN.matcher(w);
         if (m.matches()) return SearchPlace.search(w, m.start(1));
         m = OPEN_AND_SEARCH.matcher(w);
-        if (m.matches() && m.group(1).split(" ").length <= 3) return search(m.group(1), m.group(2));
+        if (m.matches() && m.group(1).split(" ").length <= 3 && !Pattern.matches("(?:add|put|write|save|note|make|create|remind|show|tell|the|a|an|my)\\b.*", m.group(1))) return search(m.group(1), m.group(2));
         m = SEARCH_WEB.matcher(w);
         if (m.matches()) return search("", m.group(1));
         m = BARE_IN_APP.matcher(w);

@@ -38,7 +38,7 @@ public class PlainWordsTest {
         assertEquals("VOLUME|down|", p("the sound is too loud"));
         assertEquals("BRIGHTNESS|up|", p("my screen is too dark"));
         assertEquals("MAP_SEARCH|dir:office|", p("i am leaving for work"));
-        assertEquals("CALENDAR|today|", p("plan my day"));
+        assertEquals("BRIEFING|today|", p("plan my day"));
     }
 
     @Test public void silentForTheNightAndRecording() {

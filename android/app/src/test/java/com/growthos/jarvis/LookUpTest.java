@@ -183,7 +183,7 @@ public class LookUpTest {
     }
 
     @Test public void theNewsIsSaidInWords() {
-        assertEquals("Boss, from the news: India win the third T20, says Arab News. Schools reopen in January.",
+        assertEquals("India win the third T20. Schools reopen in January.",
                 LookUp.fromNews(Arrays.asList("27 Dec 2026, 11:20 PM: India win the third T20 (Arab News)", "Schools reopen in January…")));
         assertEquals("", LookUp.fromNews(Collections.emptyList()));
     }
@@ -206,8 +206,13 @@ public class LookUpTest {
     }
 
     @Test public void aPageAboutSomethingElseIsNotRead() {
-        assertEquals("Boss, from Wikipedia: Abdul Kalam was an Indian scientist, born in 1931.", LookUp.fromPage("A. P. J. Abdul Kalam (president of India): Abdul Kalam was an Indian scientist, born in 1931.", "abdul kalam born"));
+        assertEquals("Abdul Kalam was an Indian scientist, born in 1931.", LookUp.fromPage("A. P. J. Abdul Kalam (president of India): Abdul Kalam was an Indian scientist, born in 1931.", "abdul kalam born"));
         assertEquals("", LookUp.fromPage("Kalaam (album): Kalaam is a studio album by a singer from Lahore.", "abdul kalam wife name"));
+        assertEquals("without its title, however long", "The palace is old.", LookUp.fromPage("Falaknuma Palace (A palace in Hyderabad, in the state of Telangana, that was built in the nineteenth century and is a hotel now): The palace is old.", "falaknuma palace"));
+        assertEquals("not about hotels", "", LookUp.fromPage("Goa (state of India): Goa is one of the few states with casinos.", "hotels in goa"));
+        assertEquals("The Taj Mahal is a tomb in Agra (India).", LookUp.unspoken("The Taj Mahal ( TAHJ mə-HAHL; Hindustani: [t̪ɑːd͡ʒ ˈmɛɦ(ɛ)l]; lit. 'Crown of the Palace') is a tomb in Agra (India)."));
+        String many = "First one is here. " + String.join(" ", Collections.nCopies(12, "Another long sentence about rain follows."));
+        assertTrue(LookUp.fromPage("Rain: " + many, "rain").length() <= 330);
         assertEquals("only a piece of a line", "", LookUp.fromPage("Rain: …and rain fell…", "rain"));
     }
 
@@ -225,5 +230,42 @@ public class LookUpTest {
         assertEquals("", LookUp.lines(Collections.emptyList(), Collections.emptyList()));
         assertEquals("Tom & \"Jerry\" 5 < 6", LookUp.plain("<b>Tom</b> &amp; &quot;Jerry&quot;  5 &lt; 6"));
         assertFalse("nothing about the owner or the app's name goes to Wikipedia", LookUp.AGENT.toLowerCase().contains("jarvis") || LookUp.AGENT.contains("@"));
+    }
+
+    /** With no AI to read them first, a headline is said only when it answers by itself. */
+    @Test public void headlinesThatAnswer() {
+        List<String> match = Arrays.asList("1 Jan 2027, 9:00 AM: Indian men's cricket team full schedule for 2027 (Mint)", "31 Dec 2026, 9:00 PM: India beat Japan by 9 wickets (The Hindu)");
+        assertEquals(match.subList(1, 2), LookUp.answering(match, "who won the match yesterday", 2));
+        List<String> petrol = Arrays.asList("Hyderabad to phase out petrol buses by 2028; 3,250 e-buses planned (Mint)", "Petrol price today: Rs 107.41 a litre in Hyderabad (Mint)");
+        assertEquals(petrol.subList(1, 2), LookUp.answering(petrol, "petrol price today", 1));
+        assertEquals(petrol, LookUp.answering(petrol, "latest news about petrol", 2));
+        List<String> sensex = Collections.singletonList("Sensex turns flat, Nifty above 25,250 (Mint)");
+        assertEquals(sensex, LookUp.answering(sensex, "sensex today", 1));
+    }
+
+    /** Headlines of 1 January 2027 that were said as the answer, and weren't. */
+    @Test public void headlinesThatOnlyLookLikeAnAnswer() {
+        for (String h : new String[]{"Can India win another ICC trophy in 2027? List of ICC competitions and chances of Men in Blue winning silverware this year (Mint)", "Poor fielding, timid batting: Areas India needs to fine tune ahead of Champions Trophy | Cricket (Mint)", "India look to win the series in Hyderabad (Mint)"})
+            assertTrue(h, LookUp.answering(Collections.singletonList(h), "who won the match", 1).isEmpty());
+        assertTrue(LookUp.answering(Collections.singletonList("Gold, Silver Rate Today, Dec 31: Precious Metal at Rs 1.24/10g; Check City-wise Prices (APAC Media)"), "gold rate today", 1).isEmpty());
+        for (String h : new String[]{"Gold rate today: 24 carat at ₹1,41,230 per 10 grams (Mint)", "Gold at Rs 1.24 lakh per 10 grams (Mint)"}) assertEquals(1, LookUp.answering(Collections.singletonList(h), "gold rate today", 1).size());
+    }
+
+    /** More of them, as the virtual phone heard them on 1 January 2027. */
+    @Test public void aHeadlineAboutSomethingElseIsNoAnswer() {
+        String[][] none = {{"who is the ceo of microsoft", "Microsoft AI CEO Mustafa Suleyman Shares 15 Predictions For AI In 2027 (NDTV)"}, {"who is the governor of kerala", "Lt. Governor Dr. Dinesh Sharma Meets Governor of Keralam (Andaman Chronicle)"},
+                {"pushpa 3 release date", "Pushpa 2 to release in Japan on 16 January (ETV Bharat)"}, {"when is the next ipl", "The IPL is looking elsewhere for its next captains (Hindustan Times)"},
+                {"who won the match yesterday", "Ajit Agarkar hails Indian womens cricket team's historic Lords Test win (Mint)"}, {"who won the match yesterday", "1 Jan 2020, 8:17 AM: India beat Sri Lanka by 7 wickets (Mint)"},
+                {"silver rate today", "Gold, Silver Rate Today, Dec 31: Precious Metal at Rs 1.24/10g (APAC Media)"}, {"gold rate today", "MCX Gold prices rise Rs 1,200/10 grams; silver soars Rs 5,000/kg in 2 days (The Economic Times)"}};
+        for (String[] x : none) assertTrue(x[0] + ": " + x[1], LookUp.answering(Collections.singletonList(x[1]), x[0], 2).isEmpty());
+        String[][] good = {{"who won the 2026 fifa world cup", "Spain Wins 2026 FIFA World Cup, Defeats Argentina 1–0 in Extra Time (The Sentinel)"}, {"when is the next ipl", "IPL 2027 to start on 20 March (NDTV)"}, {"latest news about isro", "ISRO plans 14 launches in 2027 (News On AIR)"},
+                {"who won the match yesterday", "India beat Australia by 5 wickets in the third T20 (The Hindu)"}, {"what is happening in iran", "Iran holds talks in Geneva (BBC)"}, {"upi outage today", "ICICI Bank restores internet banking after outage (Tech Observer)"}};
+        for (String[] x : good) assertEquals(x[0], 1, LookUp.answering(Collections.singletonList(x[1]), x[0], 2).size());
+    }
+
+    @Test public void whoHoldsAnOfficeNow() {
+        String page = "Governor of Kerala (head of state): The governor of Kerala is the constitutional head of the state. The incumbent governor is Test Person.";
+        assertEquals("The incumbent governor is Test Person.", LookUp.fromPage(page, "governor of kerala"));
+        assertEquals("no name, no answer", "", LookUp.fromPage("Governor of Kerala: The governor of Kerala is the constitutional head of the state.", "governor of kerala"));
     }
 }

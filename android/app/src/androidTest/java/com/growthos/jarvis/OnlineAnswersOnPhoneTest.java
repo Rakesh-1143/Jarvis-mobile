@@ -209,6 +209,32 @@ public class OnlineAnswersOnPhoneTest {
         done();
     }
 
+    /** "Search …" and "google …" are answered aloud: no page opens, and neither the search nor the source is spoken of. Then the plan of the day, with the weather. */
+    @Test public void a_searchesAreSaid() {
+        noKey(); goodWeb();
+        FakeWeb.site("news.google.com", FakeWeb.Site.ok(THIRD_T20));
+        String app = WhatsAppSender.foregroundApp();
+        hear("said, no page", "search who won the match yesterday", 10, "^india win the third t20 by six wickets\\.$");
+        hear("said, no page", "check on google who won the match yesterday", 10, "^india win the third t20 by six wickets\\.$");
+        hear("said, no page", "google weather in hyderabad", 10, "27 degrees");
+        hear("said, no page", "search what is the capital of japan", 5, "tokyo");
+        FakeWeb.site("news.google.com", FakeWeb.Site.ok("<rss><channel></channel></rss>"));
+        hear("said that there is none", "search for gold rate in zzyzx", 12, "couldn't find that");
+        key(AiProvider.GROQ, "gsk_not-a-real-key");
+        FakeWeb.site("news.google.com", FakeWeb.Site.ok(THIRD_T20));
+        FakeWeb.answer("api.groq.com", sent -> groq(sent, sent.contains("name no website, newspaper or source") && sent.contains("India win the third T20") ? "India won it by six wickets, Boss." : "nothing was looked up"));
+        hear("said by the AI, no page", "google who won the match last night", 12, "^india won it by six wickets, boss");
+        noKey();
+        hear("the whole day", "what's my plan for today", 12, "(?:calendar|nothing is planned|you have).*27 degrees");
+        hear("the whole day", "what's my plan for tomorrow", 12, "(?:calendar|nothing is planned|you have).*40 percent");
+        SystemClock.sleep(1500);
+        String now = WhatsAppSender.foregroundApp();
+        if (!String.valueOf(app).equals(String.valueOf(now))) failures.add("something opened: " + app + " was in front, now " + now);
+        String top = shell("dumpsys activity activities");
+        if (top.contains("google.com/search")) failures.add("a Google page was opened");
+        done();
+    }
+
     private static final String TROUBLE = "internet|isn't answering|too slow|couldn't get|couldn't reach|can't reach";
 
     @Test public void b_lookupsConnectedButNoInternet() {
@@ -220,21 +246,21 @@ public class OnlineAnswersOnPhoneTest {
     @Test public void c_lookupsServerError() {
         noKey(); FakeWeb.all(FakeWeb.Site.code(503, "busy"));
         lookups("server error", 1, 10, TROUBLE);
-        hear("server error", WHO, 10, "google");
+        hear("server error", WHO, 10, TROUBLE);
         done();
     }
 
     @Test public void d_lookupsHang() {
         noKey(); FakeWeb.all(FakeWeb.Site.hangs());
         lookups("no reply", 2, 22, TROUBLE);
-        hear("no reply", WHO, 22, "google");
+        hear("no reply", WHO, 22, TROUBLE);
         done();
     }
 
     @Test public void e_lookupsVerySlow() {
         noKey(); FakeWeb.all(FakeWeb.Site.drips(PLACE + PLACE + NEWS + NEWS + NEWS));
         lookups("very slow", 3, 22, TROUBLE);
-        hear("very slow", WHO, 22, "google");
+        hear("very slow", WHO, 22, TROUBLE);
         done();
     }
 
@@ -344,11 +370,11 @@ public class OnlineAnswersOnPhoneTest {
         hear("Groq, today", "who won the match yesterday", 10, "by six wickets, boss");
         hear("Groq, a follow-up", "and what about the second one", 10, "won that too");
         FakeWeb.answer("api.groq.com", sent -> FakeWeb.Site.code(429, "{\"error\":{\"message\":\"Rate limit reached for model in organization on tokens per minute (TPM). Please try again in 40s.\",\"code\":\"rate_limit_exceeded\"}}"));
-        hear("Groq, limit used up", "who won the match last night", 12, "from the news: india win the third t20");
+        hear("Groq, limit used up", "who won the match last night", 12, "^india win the third t20 by six wickets");
         // Google's news turns searches away when too many ask from one address: the day's headlines stand in, and only what fits.
         FakeWeb.site("news.google.com/rss/search", FakeWeb.Site.code(429, "<html>Sorry</html>"));
         FakeWeb.site("news.google.com/rss/headlines/section/topic/BUSINESS", FakeWeb.Site.ok("<rss><channel><item><title>Onion price falls in Hyderabad - Mint</title></item><item><title>Gold prices today: 24K at 12,710 rupees a gram - Mint</title></item></channel></rss>"));
-        hear("Groq, news search turned away", "gold rate today", 12, "from the news: gold prices today: 24k at 12,710 rupees");
+        hear("Groq, news search turned away", "gold rate today", 12, "^gold prices today: 24k at 12,710 rupees");
         done();
     }
 

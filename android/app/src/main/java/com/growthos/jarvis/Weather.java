@@ -57,6 +57,14 @@ final class Weather {
         try { return report(city); } catch (Exception e) { ErrorLog.ignored("Weather.nowOrNull", e); return null; }
     }
 
+    /** The same for a day of the owner's plan, said after other things: "In Hyderabad it's 27 degrees and clear. ..."; null when it couldn't be fetched. */
+    static String dayOrNull(String city, boolean tomorrow) {
+        try {
+            String w = (tomorrow ? tomorrowSentence(fetch(city)) : report(city)).replaceFirst("^Boss, ", "");
+            return Character.toUpperCase(w.charAt(0)) + w.substring(1);
+        } catch (Exception e) { ErrorLog.ignored("Weather.dayOrNull", e); return null; }
+    }
+
     /** Words for a failed request: "no internet" when the phone can't reach any server, else a short apology. */
     static String failureWords(Exception e) {
         if (offline(e)) return "Boss, I can't reach the internet right now, so I couldn't get the weather.";

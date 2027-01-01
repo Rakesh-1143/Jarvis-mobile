@@ -266,10 +266,10 @@ public class RealAppsOnPhoneTest {
         pastChromeWelcome(chrome);
         // On some CI runs Chrome keeps a first-run page up that the test can't get past (it has no address bar):
         // the browser itself isn't ready, so the Chrome checks are skipped rather than failed.
-        if (!until(RealAppsOnPhoneTest::hasUrlBar, 4000)) { skip("search for weather in delhi", "Chrome is still on its first-run page"); home(); return; }
+        if (!until(RealAppsOnPhoneTest::hasUrlBar, 4000)) { skip("open chrome and search for weather in delhi", "Chrome is still on its first-run page"); home(); return; }
 
-        t = say("search for weather in delhi", 20000, () -> low(chromeUrl()).contains("weather") || WhatsAppSender.peek("weather") != null);
-        check("search for weather in delhi", frontIs(chrome, 5000) && (until(() -> low(chromeUrl()).contains("weather"), 10000) || seen("weather", 2000)),
+        t = say("open chrome and search for weather in delhi", 20000, () -> low(chromeUrl()).contains("weather") || WhatsAppSender.peek("weather") != null);
+        check("open chrome and search for weather in delhi", frontIs(chrome, 5000) && (until(() -> low(chromeUrl()).contains("weather"), 10000) || seen("weather", 2000)),
                 "in front: " + front() + "; address bar: " + chromeUrl() + "; " + t + "; screen: " + screen());
 
         t = say("open youtube.com", 20000, () -> WhatsAppSender.peek("youtube") != null && !low(front()).equals(own));

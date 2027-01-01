@@ -58,7 +58,7 @@ final class Questions {
             + "|aur|aur batao|inka|inkaa|mariyu|enduku|kyun|kaise|ela|the (?:first|second|third|other|last) one|what does (?:it|that) mean|what happened (?:then|next|after)|then what|and then)\\b.*");
 
     /** Without a question word: "capital of japan", "full form of ipl", "largest ocean", "father of the nation", "india vs australia score". */
-    private static final Pattern NOUNS = Pattern.compile("^(?:the )?(?:best|top|cheapest|good) (?!one\\b|video|song|photo).+ (?:under|below|for|in|to|of|between) .+|^(?:the )?(?:capital|currency|population|height|length|depth|area|size|age|birthday|full form|meaning|definition|benefits?|advantages?|disadvantages?|uses?|side effects|symptoms?|causes?|treatment|history|story|founder|owner|ceo|president|prime minister|pm|chief minister|cm|governor|king|queen|captain|author|writer|inventor|director|hero|heroine|father|mother|wife|husband|son|daughter|net worth|winners?|results?|scores?|price|prices"
+    private static final Pattern NOUNS = Pattern.compile("^(?:the )?(?:pin ?code|postal code|std code|area code|ifsc(?: code)?|time zone|zip code) (?:of|for) .+|^(?:the )?(?:best|top|cheapest|good) (?!one\\b|video|song|photo).+ (?:under|below|for|in|to|of|between) .+|^(?:the )?(?:capital|currency|population|height|length|depth|area|size|age|birthday|full form|meaning|definition|benefits?|advantages?|disadvantages?|uses?|side effects|symptoms?|causes?|treatment|history|story|founder|owner|ceo|president|prime minister|pm|chief minister|cm|governor|king|queen|captain|author|writer|inventor|director|hero|heroine|father|mother|wife|husband|son|daughter|net worth|winners?|results?|scores?|price|prices"
             + "|rate|cost|recipe|ingredients|formula|symbol|names?|types?|examples?|importance|distance|speed|temperature|colou?rs?|language|religion|flag|cast|places|things|synonyms?|antonyms?|opposite|plural|spelling|translation|summary|biography|life story|moral|(?:customer care|helpline|toll free) number|lists?(?= of)|order(?= of)|events|rules|syllabus|salary|fees?|eligibility|schedule|(?:home )?remed(?:y|ies)|medicines?|exercises?|foods?|diet|books|tips) (?:of|for|between|from|in)\\b.+"
             + "|^(?:places|things|ways|steps|tips|foods?|exercises?|last date) to .+"
             + "|^(?:the |world'?s |india'?s )?(?:(?:second|third|fourth|fifth|2nd|3rd|4th|5th) )?(?:largest|biggest|smallest|tallest|highest|longest|deepest|fastest|slowest|richest|oldest|youngest|heaviest|hottest|coldest|strongest|most|first|national|official) (?!one\\b|video|song|photo|post|comment|item|result|link|app|message|chat|contact|call|picture|file|product|button|tab|story|reel|email|mail|notification|page|option)\\w+.*"
@@ -141,12 +141,9 @@ final class Questions {
     }
 
     private static final Pattern NUMBER = Pattern.compile("\\b(?:rates?|prices?|cost|bhav|daam|dhara|scores?|sensex|nifty|results?|who won|who is winning|share|(?:stock|share) market)\\b");
-    private static final Pattern WANTS_PAGE = Pattern.compile("\\b(?:search|google|look up|open|show|find|browser|chrome|website|web|kholo|dikhao|choopinchu|chupinchu|on (?:amazon|flipkart|youtube))\\b");
+    /** "Gold rate today", "cricket score": the answer is a number, and one that is made up would be worse than none. */
+    static boolean asksNumber(String query) { return query != null && NUMBER.matcher(tidy(query)).find(); }
 
-    /** "Gold rate today", "cricket score": wants the number said, not a page. query = what would be searched. */
-    static boolean asksNumber(String heard, String query) {
-        String t = tidy(heard);
-        return query != null && !WANTS_PAGE.matcher(t).find() && !AND_DO.matcher(t).find() && (NUMBER.matcher(tidy(query) + " " + t).find() || general(heard, false) || general(query, false));
-    }
-
+    /** "Sensex today": today's number, which no list on the phone has. Not "who won the 2011 world cup". */
+    static boolean todaysNumber(String query) { return asksNumber(query) && fresh(query) == NEEDED; }
 }
