@@ -71,11 +71,12 @@ public class PlacesOnPhoneTest {
         WakeWordService.start(ctx, null);
         until(15000, () -> WakeWordService.running() != null && WakeWordService.running);
         TestHooks.said = spoken::add;
+        TestHooks.noted = spoken::add;
         TestHooks.answer = () -> Collections.singletonList("yes");
     }
 
     @AfterClass public static void stop() {
-        TestHooks.said = null; TestHooks.answer = null;
+        TestHooks.said = null; TestHooks.noted = null; TestHooks.answer = null;
         moving = false; SystemClock.sleep(700);
         for (String p : PROVIDERS) try { lm.removeTestProvider(p); } catch (RuntimeException e) { ErrorLog.ignored("PlacesOnPhoneTest.stop", e); }
         clear();
@@ -156,7 +157,7 @@ public class PlacesOnPhoneTest {
         assertTrue("the notification", until(30000, () -> shown("call mom") != null));
         report("PASS reminded " + (SystemClock.elapsedRealtime() - from) + " ms after the look was due: " + shown("call mom"));
         assertEquals("call mom (you're at home)", shown("call mom"));
-        assertTrue("said aloud: " + spoken, until(20000, () -> String.join(" ", new ArrayList<>(spoken)).contains("you're at home. Reminder: call mom")));
+        assertTrue("said aloud; fine to speak now: " + DailyBriefing.quietToSpeak(ctx) + ", said: " + spoken, until(20000, () -> String.join(" ", new ArrayList<>(spoken)).contains("you're at home. Reminder: call mom")));
         assertEquals("only once", "gone", seen("home"));
         SystemClock.sleep(1500);
         assertFalse("no more looks", Places.waiting(Places.reminders(ctx), Places.places(ctx)));

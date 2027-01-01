@@ -69,6 +69,7 @@ final class WakeNote {
         }
         if (step == Step.DROP) { android.util.Log.i("JarvisWake", "note not spoken (in a call, stopped, busy too long or no voice)"); return; }
         w.speech.ownSound(speakingMs(text)); // its words must not wake Jarvis
+        TestHooks.note(text);
         w.speech.note(text, true);
     }
 }

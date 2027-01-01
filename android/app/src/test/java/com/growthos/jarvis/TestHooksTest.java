@@ -34,7 +34,7 @@ public class TestHooksTest {
         java.io.File dir = new java.io.File("src/main/java/com/growthos/jarvis");
         java.io.File[] files = dir.listFiles((d, n) -> n.endsWith(".java"));
         org.junit.Assert.assertNotNull("run from android/app", files);
-        java.util.regex.Pattern set = java.util.regex.Pattern.compile("(?:agentAi|pictures)\\s*=[^=]");
+        java.util.regex.Pattern set = java.util.regex.Pattern.compile("(?:agentAi|pictures|noted)\\s*=[^=]");
         List<String> bad = new ArrayList<>();
         for (java.io.File f : files) {
             String src = new String(java.nio.file.Files.readAllBytes(f.toPath()), java.nio.charset.StandardCharsets.UTF_8);
