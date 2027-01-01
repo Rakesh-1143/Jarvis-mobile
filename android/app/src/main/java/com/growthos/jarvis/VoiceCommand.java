@@ -138,7 +138,6 @@ public final class VoiceCommand {
         t = VoicePatterns.WAKE_START.matcher(t).replaceFirst("");
         // Polite starts: "can you", "please", "I want to", "boss" ...
         t = VoicePatterns.stripRepeated(t, POLITE_START); // compiled once, not on every pass
-        // (the polite-start loop lives in VoicePatterns.stripRepeated)
         if (t.isEmpty()) return new VoiceCommand(Type.UNKNOWN, "");
         // "louder please", "what's the time right now", "call nanna for me": the ending adds nothing.
         // A message's own last words stay: "reply saying thanks", "tell ravi thank you".
