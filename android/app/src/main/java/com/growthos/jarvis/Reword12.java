@@ -232,7 +232,7 @@ final class Reword12 {
         if (digits != null) return digits;
         VoiceCommand seek = Seek.parse(t); // "skip 30 seconds", "video 2 minute se chalao", "how much of this video is left"
         if (seek != null) return seek;
-        if ((seek = Plans.before(t)) != null || (seek = StopWay.parse(t)) != null || c.type != VoiceCommand.Type.ALARM_CONTROL && (seek = AlarmChange.parse(t)) != null || (seek = TimeApart.parse(t, c.type)) != null || (seek = EventPage.parse(t, today)) != null || (seek = ContactPage.parse(t)) != null) return seek; // "remind me 10 minutes before my meeting", "stop navigation", "change my alarm to 7", "how far behind is london", "cancel my meeting on friday", "edit ravi's contact"
+        if ((seek = Plans.before(t)) != null || (seek = StopWay.parse(t)) != null || c.type != VoiceCommand.Type.ALARM_CONTROL && (seek = AlarmChange.parse(t)) != null || (seek = TimerByName.parse(t, c)) != null || (seek = TimeApart.parse(t, c.type)) != null || (seek = EventPage.parse(t, today)) != null || (seek = ContactPage.parse(t)) != null) return seek; // "remind me 10 minutes before my meeting", "stop navigation", "change my alarm to 7", "how far behind is london", "cancel my meeting on friday", "edit ravi's contact"
         if ((seek = WeatherWords.parse(t, c, today)) != null && (c.type == VoiceCommand.Type.UNKNOWN || c.type == VoiceCommand.Type.INFO || seek.type != c.type || WeatherAsk.place(c.target) == null && !c.target.isEmpty())) return seek; // "will it rain on sunday", "weather this evening"
         VoiceCommand day = DayPlan.command(t); // "what's my plan for today": the whole day, not only the calendar
         if (day == null) day = CalendarDays.parse(t, today); // "any meetings on friday", "am i free tomorrow at 5"
