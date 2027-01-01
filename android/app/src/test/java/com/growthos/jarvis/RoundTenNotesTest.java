@@ -51,6 +51,6 @@ public class RoundTenNotesTest {
         String src = new String(Files.readAllBytes(p), StandardCharsets.UTF_8);
         assertTrue(src.contains("open ? 0 : tries + 1"));
         assertTrue(src.contains("w.sessionListen && (w.fastHandler != null || w.recognizer != null)"));
-        assertEquals(1, src.split("w\\.speech\\.speak\\(", -1).length - 1);
+        assertEquals(1, src.split("w\\.speech\\.note\\(", -1).length - 1);
     }
 }

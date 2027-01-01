@@ -192,6 +192,8 @@ public final class AssistantSetupActivity extends Activity {
         row("Wi-Fi, Bluetooth, hotspot, airplane mode by voice", sender ? "Jarvis taps the switch for you (only inside Settings)" : "Needs Jarvis control (above); until then Jarvis opens the page", sender);
         section("How Jarvis talks to you");
         row("Jarvis calls you", sp.getString(WakeWordService.KEY_NAME, "Boss") + " · say \"call me …\" to change", null);
+        String voiceNow = JarvisVoice.picked(this);
+        rows.change("Jarvis's voice", JarvisVoice.each(this) && JarvisVoice.engine(this) ? "A new one for each answer" : JarvisVoice.about(voiceNow), v -> VoiceJobs.open(this));
         row("Voice speed", String.format(Locale.US, "%.1fx · say \"speak faster\" or \"speak slower\"", sp.getFloat(WakeWordService.KEY_RATE, 1.0f)), null);
         row("Weather city", sp.getString(WakeWordService.KEY_CITY, "Hyderabad") + " · say \"my city is …\" to change", null);
         boolean greet = sp.getBoolean(WakeWordService.KEY_GREET, true);
@@ -423,25 +425,13 @@ public final class AssistantSetupActivity extends Activity {
         // ---------- 6. Jarvis speaking in your voice ----------
         rows.icon = R.drawable.ic_person;
         group("myvoice", "Jarvis speaking in your voice", false);
+        boolean yours = JarvisVoice.mineThere(this) || MyVoice.installed(this), speaks = voiceNow.equals(JarvisVoice.MINE) || voiceNow.equals(JarvisVoice.TRAINED);
+        row("Your own voice", speaks ? "On · Jarvis speaks with it" : yours ? "On this phone, not in use now" : "Not added yet · a copy of your voice is made from about 30 seconds of you talking", speaks ? Boolean.TRUE : null);
+        button(yours ? "Open Jarvis's voices" : "Add or make my voice", v -> VoiceJobs.open(this));
         java.io.File[] recs = VoiceRecordActivity.dir(this).listFiles();
         int recCount = recs == null ? 0 : recs.length;
-        row("Jarvis speaking in your voice (step 1: record)", recCount == 0 ? "Not started · read about 140 sentences (30 min); recorded only on that screen" : recCount + " sentences recorded · stored on this phone until you export", recCount >= 100 ? Boolean.TRUE : null);
+        row("The long way: a trained voice", recCount == 0 ? "Not started · read about 140 sentences (30 min), then train it in Google Colab (3 to 5 hours); recorded only on that screen" : recCount + " sentences recorded · stored on this phone until you export", recCount >= 100 ? Boolean.TRUE : null);
         button(recCount == 0 ? "Record my voice for Jarvis" : "Continue recording my voice", v -> startActivity(new Intent(this, VoiceRecordActivity.class)));
-        boolean mine = MyVoice.installed(this);
-        String myVoiceSaid = !mine ? "No voice file yet · after the Colab training, tap Use my voice and pick jarvis-my-voice.zip"
-                : (MyVoice.on(this) ? "On · " : "Off · ") + MyVoice.label(this) + " · runs offline on this phone";
-        if (mine) toggle("Jarvis speaking in your voice (step 3: use it)", myVoiceSaid, MyVoice.on(this), MyVoice.on(this) ? Boolean.TRUE : null, v -> { MyVoice.setOn(this, !MyVoice.on(this)); render(); });
-        else row("Jarvis speaking in your voice (step 3: use it)", myVoiceSaid, null);
-        button(mine ? "Load a different voice file" : "Use my voice (pick the voice zip)", v -> {
-            Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
-                    .putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"application/zip", "application/x-zip-compressed", "application/octet-stream"});
-            startActivityForResult(pick, VOICE_PICK);
-        });
-        if (mine) {
-            button("Say hello in my voice", v -> MyVoice.speak(this, "Hello " + WakeWordService.prefs(this).getString(WakeWordService.KEY_NAME, "Boss") + ", this is your voice. How do I sound?", 1.0f,
-                    ok -> { if (!ok) Toast.makeText(this, "Your voice file couldn't be loaded. Please load it again.", Toast.LENGTH_LONG).show(); }));
-            button("Remove my voice file", v -> { MyVoice.remove(this); render(); });
-        }
 
         // ---------- 7. Memory and lessons ----------
         rows.icon = R.drawable.ic_memory;
@@ -643,34 +633,12 @@ public final class AssistantSetupActivity extends Activity {
         render();
     }
 
-    /** Applies a listening setting change at once. */
-    private static final int VOICE_PICK = 91;
-
-    @Override protected void onActivityResult(int req, int res, Intent data) {
-        super.onActivityResult(req, res, data);
-        if (req != VOICE_PICK || res != RESULT_OK || data == null || data.getData() == null) return;
-        final android.net.Uri uri = data.getData();
-        String name = "your voice";
-        try (android.database.Cursor cur = getContentResolver().query(uri, new String[]{android.provider.OpenableColumns.DISPLAY_NAME}, null, null, null)) {
-            if (cur != null && cur.moveToFirst()) name = cur.getString(0);
-        } catch (Exception ex) { ErrorLog.ignored("AssistantSetupActivity.onActivityResult", ex); }
-        final String label = name;
-        Toast.makeText(this, "Loading your voice… this can take a minute", Toast.LENGTH_LONG).show();
-        new Thread(() -> {
-            String err = MyVoice.importZip(this, uri, label);
-            runOnUiThread(() -> {
-                Toast.makeText(this, err == null ? "Your voice is ready. Tap \"Say hello in my voice\" to try it." : "Couldn't use it: " + err, Toast.LENGTH_LONG).show();
-                render();
-                restartWake();
-            });
-        }, "jarvis-voice-import").start();
-    }
-
     /** Refreshes the screen while the fast listening model downloads. */
     private void pollDownload() {
         ui.postDelayed(() -> { if (isFinishing() || isDestroyed()) return; render(); if (FastEars.downloading()) pollDownload(); }, 1000);
     }
 
+    /** Applies a listening setting change at once. */
     private void restartWake() { if (WakeWordService.isEnabled(this)) WakeWordService.start(this, null); }
 
     private static String time(long ms) { return DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(new Date(ms)); }

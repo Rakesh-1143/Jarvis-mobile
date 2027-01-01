@@ -6,11 +6,11 @@ import android.os.SystemClock;
 import android.util.Log;
 
 /**
- * Keeps "Hey Jarvis" light on memory. The big speech models (fast listening, "my voice" and voice ID, together
- * often 100 MB or more of RAM) are only kept while Jarvis is likely to be used: they are let go when the screen has
+ * Keeps "Hey Jarvis" light on memory. The big speech models (fast listening, Jarvis's voice and voice ID, together
+ * 100 to 300 MB of RAM) are only kept while Jarvis is likely to be used: they are let go when the screen has
  * been off for 2 minutes with no command, after 10 minutes with no command, or at once when the phone is short of
- * memory. They load again in the background when the phone is unlocked, or on the next "Hey Jarvis" (about a
- * second, with no words lost: the microphone keeps 3 seconds of sound meanwhile).
+ * memory. They load again in the background when the phone is unlocked (not the ready voices, the biggest of them), or
+ * on the next "Hey Jarvis" (about a second, with no words lost: the microphone keeps 3 seconds of sound meanwhile).
  *
  * Called on the listening thread for every 80 ms of sound, so the common path is two comparisons and no system call.
  */
@@ -54,13 +54,13 @@ final class RamSaver {
     /** The rule itself: lastBusy 0 = not used yet. */
     static boolean lately(long now, long lastBusy) { return lastBusy > 0 && now - lastBusy < IDLE_MS; }
 
-    static boolean anyLoaded() { return FastEars.loaded() || MyVoice.loaded() || OwnerVoice.loaded(); }
+    static boolean anyLoaded() { return FastEars.loaded() || JarvisVoice.loaded() || OwnerVoice.loaded(); }
 
     /** Lets the models go. Only on the listening thread (the one that uses fast listening and voice ID), or once it has ended. */
     static void free() {
         FastEars.release();
         OwnerVoice.release();
-        MyVoice.releaseIfIdle();
+        JarvisVoice.releaseIfIdle();
         freed++;
         Log.i(TAG, "speech models let go to save memory");
     }
@@ -70,6 +70,7 @@ final class RamSaver {
         lastBusy = SystemClock.elapsedRealtime();
         if (lowMemory) return;
         if (FastEars.on(c) && !FastEars.loaded()) FastEars.warmUp(c);
-        if (MyVoice.on(c) && !MyVoice.loaded()) MyVoice.warmUp(c);
+        // The ready voices take 200 MB: they wait for "Hey Jarvis", and are there by the time the answer is.
+        if (JarvisVoice.on(c) && !JarvisVoice.engine(c) && !JarvisVoice.loaded()) JarvisVoice.warmUp(c);
     }
 }

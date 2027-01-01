@@ -187,7 +187,7 @@ final class LiveTalk implements Talk.Host {
         android.content.SharedPreferences p = WakeWordService.prefs(s);
         String language = p.getString(AnswerLanguage.KEY, "");
         return new TalkLine(LiveEars.key(s), TalkLine.rules(p.getString(WakeWordService.KEY_NAME, "Boss"), new SimpleDateFormat("EEEE d MMMM yyyy, h:mm a", Locale.ENGLISH).format(new Date()),
-                p.getString(WakeWordService.KEY_CITY, ""), "hi".equals(language) ? "Hindi" : "te".equals(language) ? "Telugu" : "", Memory.forPrompt(s), soFar), plain);
+                p.getString(WakeWordService.KEY_CITY, ""), "hi".equals(language) ? "Hindi" : "te".equals(language) ? "Telugu" : "", Memory.forPrompt(s), soFar), plain, JarvisVoice.live(s));
     }
 
     @Override public boolean failed(LiveHearing.Why why, boolean more) {

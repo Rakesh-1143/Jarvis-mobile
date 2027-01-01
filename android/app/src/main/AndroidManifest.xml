@@ -88,6 +88,8 @@
         <activity android:name=".InterpreterActivity" android:exported="false" android:label="Live translator" android:launchMode="singleTop" android:screenOrientation="portrait" />
         <!-- Jarvis's eyes: the owner points the camera at something and talks with Jarvis about it. -->
         <activity android:name=".EyesActivity" android:exported="false" android:label="Jarvis's eyes" android:launchMode="singleTop" android:screenOrientation="portrait" />
+        <!-- Which voice Jarvis speaks with: ten ready ones, the owner's own, or the phone's. -->
+        <activity android:name=".VoicesActivity" android:exported="false" android:label="Jarvis's voices" android:launchMode="singleTop" android:screenOrientation="portrait" />
         <activity android:name=".VoiceRecordActivity" android:exported="false" android:label="Record my voice" android:screenOrientation="portrait" />
         <activity android:name=".VoiceTrainingActivity" android:exported="false" android:label="Train my voice" android:screenOrientation="portrait" />
         <activity android:name=".OwnerVoiceActivity" android:exported="false" android:label="Voice ID" android:screenOrientation="portrait" />

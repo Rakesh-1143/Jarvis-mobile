@@ -22,4 +22,5 @@ stays is the same, so results and speed stay the same.
   implementation for ...". Add the operation to `required_operators.config` and rebuild. ("My voice" models are Piper
   VITS voices, which all use the same operations.)
 - **Old 32-bit phones** (`-PJARVIS_ABIS=arm64-v8a,armeabi-v7a`): build `libs/armeabi-v7a` the same way first.
-- `SpeechEngineOnPhoneTest` checks every speech feature on the virtual phone.
+- `SpeechEngineOnPhoneTest` checks every speech feature on the virtual phone, `JarvisVoicesOnPhoneTest` Jarvis's ready
+  voices (Supertonic 3, run by ONNX Runtime without sherpa-onnx).

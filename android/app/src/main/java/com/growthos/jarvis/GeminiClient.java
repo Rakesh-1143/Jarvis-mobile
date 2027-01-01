@@ -615,7 +615,7 @@ final class GeminiClient {
             + "(for example 'open Amazon, search shoes and add the first one to cart', 'in Settings turn on dark mode', 'like the first post on Instagram'). "
             + "Use simpler actions when one or two of them can do it.\n"
             + "NOT_FOR_ME (only for words heard without 'Hey Jarvis', see below).\n"
-            + "SPEECH_SPEED target=faster|slower|normal. CHANGE_VOICE target=next|default (Jarvis's speaking voice). HELP. STOP_LISTENING (turn Jarvis off completely). END_SESSION (stop jarvis / that's all: end the conversation). CANCEL. REPEAT.\n"
+            + "SPEECH_SPEED target=faster|slower|normal. CHANGE_VOICE target=next|default|mine (the owner's own)|woman|man|list|each on (a new one every answer)|each off|James|Sarah|Alex|Lily|Robert|Emily|Daniel|Jessica|Sam|Olivia (Jarvis's speaking voice). HELP. STOP_LISTENING (turn Jarvis off completely). END_SESSION (stop jarvis / that's all: end the conversation). CANCEL. REPEAT.\n"
             + "How to think before you reply (silently; the reply is only the JSON):\n"
             + "1. Read all the guesses. Repair recognizer mistakes using sound-alike words, the app on screen, the time and the conversation so far.\n"
             + "2. Split the request into every separate job (joined by and, then, also, commas, or Telugu/Hindi words like tarvata, aur). Count them, and make sure every one becomes an action in the order said.\n"
