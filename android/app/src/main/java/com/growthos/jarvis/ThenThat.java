@@ -72,7 +72,7 @@ final class ThenThat {
                 if (last.target.equals("moto14:sky")) return alone || now.type == VoiceCommand.Type.INFO ? sky(last, heard, t, today) : null;
                 return last.target.startsWith("handy:every:") ? STOP.matcher(t).matches() || REMOVE.matcher(t).matches() ? said("stop reminding me to " + last.message, VoiceCommand.Type.REMINDER_DELETE) : null : last.target.equals("timer_left") ? STOP.matcher(t).matches() || REMOVE.matcher(t).matches() ? one(new VoiceCommand(VoiceCommand.Type.ALARM_CONTROL, "timer")) : null : last.target.equals("moto14:free") && last.message.startsWith("meaning|") ? word(last.message.substring(8), t, false) : null;
             case QUIET_FOR: case DND: return alone ? quiet(last, t) : null;
-            case TORCH: case TOGGLE: case ROTATE: { Matcher m = SWITCH.matcher(t); return m.matches() ? one(VoiceCommand.withState(last, "on".equals(first(m)) || "chalu".equals(first(m)))) : null; }
+            case TORCH: case TOGGLE: case ROTATE: case HOME_DEVICE: { Matcher m = SWITCH.matcher(t); return m.matches() && VoiceCommand.withState(last, true) != null ? one(VoiceCommand.withState(last, "on".equals(first(m)) || "chalu".equals(first(m)))) : null; }
             case NAVIGATE: if (REMOVE.matcher(t).matches() || STOP.matcher(t).matches()) return one(new VoiceCommand(VoiceCommand.Type.INFO, StopWay.ID)); if (alone && BY.matcher(t).matches()) return way(last.target, t); return FAR.matcher(t).matches() ? said("how far is " + last.target, VoiceCommand.Type.MAP_SEARCH) : null;
             case MAP_SEARCH: return !last.target.startsWith("dir:") ? null : alone && BY.matcher(t).matches() ? way(last.target.substring(4), t) : FAR.matcher(t).matches() ? one(last) : null;
             default: return null;

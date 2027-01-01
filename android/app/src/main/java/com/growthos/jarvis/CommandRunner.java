@@ -697,6 +697,7 @@ final class CommandRunner {
             case DATE: s.remember(heard, "date"); s.say(PhoneActions.date(), s::endInteraction); return;
             case BATTERY: s.remember(heard, "battery"); s.say(PhoneActions.battery(s, heard), s::endInteraction); return;
             case VOLUME: { String r = PhoneActions.volume(s, c.target); s.remember(heard, "volume " + c.target); s.say(r, s::endInteraction); return; }
+            case HOME_DEVICE: HomeControl.run(s, heard, c); return;
             case TORCH: { String r = PhoneActions.torch(s, "on".equals(c.target)); s.remember(heard, r); s.say(r, s::endInteraction); return; }
             case ALARM: {
                 String[] hm = c.target.split(":");

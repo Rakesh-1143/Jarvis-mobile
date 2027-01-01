@@ -50,6 +50,7 @@ final class AfterThat {
         if ((m = CALL_TOO.matcher(t)).matches() && Refer.isPersonAction(last.type)) return new VoiceCommand(VoiceCommand.Type.CALL, m.group(1));
         boolean alone = now.type == VoiceCommand.Type.UNKNOWN || now.type == VoiceCommand.Type.CANCEL;
         switch (last.type) {
+            case HOME_DEVICE: { VoiceCommand too = HomeWords.after(last, t, HomeStore.saved()); if (too != null) return too; } // "make it 3", "a bit faster", "and the hall light too"; else on and off as below
             case TORCH: case TOGGLE: case DND:
                 return !alone ? null : OFF.matcher(t).matches() ? VoiceCommand.withState(last, false) : ON.matcher(t).matches() ? VoiceCommand.withState(last, true) : null;
             case VOLUME: case VOLUME_SET: case BRIGHTNESS: case SCREEN_TIMEOUT: {

@@ -25,6 +25,9 @@ final class TestHooks {
     /** Phone tests take pictures of the AI key boxes, which screenshots can't show otherwise. No app code ever sets it either. */
     static volatile boolean pictures;
 
+    /** Pretend lights and fans for phone tests (a virtual phone has none around it). No app code ever sets it. */
+    static volatile HomeLink homeLink;
+
     interface AgentAi { String reply(String system, String prompt); }
 
     private TestHooks() { }
