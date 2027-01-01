@@ -78,8 +78,8 @@ final class HomeWords {
             Pattern.compile("^(?:list|show|show me|view|see|open|check) " + DET + SMART + AND + "$"), Pattern.compile("^(?:list|show|show me) (?:all )?(?:my|our|the) " + THING + AND + "$"), Pattern.compile("^(?:my |mera |naa )?smart (?:home|devices)(?: (?:kholo|khol do|open(?: " + "(?:" + KARO + "|" + CHEY + "))?|dikhao|dikha do|chupinchu|chupinchandi|chupi|batao|cheppu|list))?$"),
             Pattern.compile("^(?:mere paas |naa daggara |mere |naa )?(?:kaun ?s[iea]|kitn[iea]|enni|ye|ey) " + SMART + " (?:hai|hain|unnay+i|connected hai|connected hain)$")};
 
-    private static final String HOUSE = "(?:the |my |our |mere |naa )?(?:smart (?:home devices|home list|home|devices?|lights?|device list|things)|home devices?|devices? list)", GONE = "(?:hata(?:o| ?do)|nikal(?:o| ?do)|th?ees[ei]y+i?|th?esey+i?|(?:delete|remove)" + DO + ")";
-    private static final Pattern[] FORGET = {Pattern.compile("^(?:remove|forget|delete|unlink|disconnect|take) (.+?) (?:from|off|out of) " + HOUSE + "$"), Pattern.compile("^" + HOUSE + " (?:se|nunchi|nundi|nunchi|lo nunchi|lonchi) (.+?) " + GONE + "$"), Pattern.compile("^(.+?) " + HOUSE + " (?:se|nunchi|nundi|lo nunchi|lonchi) " + GONE + "$")};
+    private static final String ABOUT_HOUSE = "(?:the |my |our |mere |naa )?(?:smart (?:home devices|home list|home|devices?|lights?|device list|things)|home devices?|devices? list)", GONE = "(?:hata(?:o| ?do)|nikal(?:o| ?do)|th?ees[ei]y+i?|th?esey+i?|(?:delete|remove)" + DO + ")";
+    private static final Pattern[] FORGET = {Pattern.compile("^(?:remove|forget|delete|unlink|disconnect|take) (.+?) (?:from|off|out of) " + ABOUT_HOUSE + "$"), Pattern.compile("^" + ABOUT_HOUSE + " (?:se|nunchi|nundi|nunchi|lo nunchi|lonchi) (.+?) " + GONE + "$"), Pattern.compile("^(.+?) " + ABOUT_HOUSE + " (?:se|nunchi|nundi|lo nunchi|lonchi) " + GONE + "$")};
     private static final Pattern[] RENAME = {Pattern.compile("^(?:rename|re name) (.+?) (?:to|as|into) (.+)$"), Pattern.compile("^(?:change|set) (?:the )?name of (.+?) (?:to|as) (.+)$"), Pattern.compile("^(?:change|set) (.+?) name (?:to|as) (.+)$"),
             Pattern.compile("^(.+?) ka naam (?:badal ?kar |badal ke |change karke )?(.+?) (?:rakho|rakh ?do|rakh dena|rakhna|" + KARO + ")$"), Pattern.compile("^(.+?) (?:ki|ku|ni) (.+?) (?:ani |ane )?(?:peru|name) (?:pettu|pettandi|ivvu)$"),
             Pattern.compile("^(.+?) (?:peru|name) (?:ni |nu )?(.+?) (?:ga |ani |ki |ku )?(?:marchu|maarchu|marchandi|pettu|pettandi|" + CHEY + ")$")};
@@ -92,6 +92,11 @@ final class HomeWords {
 
     private static final Pattern IT = Pattern.compile("\\b(?:it|that|this|them|those|these|isko|ise|usko|use|dinni|deenni|daanni|vaatini)\\b"), HOW_MUCH = Pattern.compile("^(?:a (?:bit|little)|little|thoda|thodi|konchem|much|even|more) .+|^(?:brighter|dimmer|faster|slower|full speed|full brightness|speed .+|\\d{1,3} percent)$");
     private static final Pattern TOO = Pattern.compile("^(?:(?:and|also|aur|same for) )*(?:the )?(.+?)(?: (?:too|also|as well|bhi|kuda|kooda))$|^(?:and|also|aur|same for) (?:the )?(.+)$");
+
+    private static final Pattern IN_HOUSE = Pattern.compile("(?:^|.* )(?:lights?|bulbs?|lamps?|tube ?lights?|batti(?:yan?)?|battilu|leds?|deepam|deepalu|fans?|pankh[ae]|pankhalu|plugs?|sockets?|everything.*)(?: .*)?");
+
+    /** Clearly about the house. A device that is called like something on the phone ("do not disturb", "Spotify") is not: there the phone's own meaning comes first. */
+    static boolean sure(VoiceCommand c) { return c.message.isEmpty() || c.target.matches("rename|forget") || IN_HOUSE.matcher(c.message).matches(); }
 
     /** What these words mean right after an order: "make it 3", "a bit faster", "and the hall light too". Null = nothing about the house. */
     static VoiceCommand after(VoiceCommand last, String t, List<HomeDevice> saved) {

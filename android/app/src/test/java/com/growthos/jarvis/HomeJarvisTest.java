@@ -34,6 +34,15 @@ public class HomeJarvisTest {
         assertEquals("REMINDER|09:00|turn off the lights", read("remind me to turn off the lights at 9"));
     }
 
+    @Test public void aDeviceNamedLikeSomethingOnThePhoneLosesToThePhone() {
+        java.util.ArrayList<HomeDevice> odd = new java.util.ArrayList<>(HOUSE);
+        for (String n : "Do Not Disturb,Silent Mode,Dark Mode,Spotify,Battery Saver,Recording,Eye comfort,Power,TV,Coffee maker".split(",")) odd.add(new HomeDevice("ha", "switch." + n, n, "", HomeDevice.Kind.PLUG, ""));
+        HomeStore.know(odd);
+        for (String t : new String[]{"turn on do not disturb", "silent mode on karo", "dark mode on", "start spotify", "turn on battery saver", "start recording", "eye comfort off", "power off", "is do not disturb on"}) assertTrue(t + " " + read(t), !read(t).startsWith("HOME_DEVICE") && !read(t).startsWith("UNKNOWN"));
+        assertEquals("HOME_DEVICE|on|tv", read("turn on the tv"));
+        assertEquals("HOME_DEVICE|off|coffee maker", read("turn off the coffee maker"));
+    }
+
     @Test public void withoutAnyEverythingIsAsBefore() {
         empty();
         assertEquals("TORCH|on|", read("turn on the light"));

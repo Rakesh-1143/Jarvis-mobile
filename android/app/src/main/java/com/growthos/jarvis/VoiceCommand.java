@@ -124,7 +124,7 @@ public final class VoiceCommand {
     private static final Pattern THANKS = Pattern.compile("^(?:ok(?:ay)?\\s+|no\\s+)?(?:thank you|thanks|thank u|thanks a lot|thank you so much|that's all|thats all|that's it|thats it|dhanyavadalu|nothing else)(?:\\s+(?:jarvis|kalki|boss|buddy|so much|very much|a lot|for now))*$");
     private static final Pattern CANCEL = Pattern.compile("^(?:cancel|nothing|never mind|nevermind|no|stop)$");
 
-    public static VoiceCommand parse(String text) { return ReadOnce.read('p', text, t -> { VoiceCommand home = HomeWords.command(t, HomeStore.saved()); return home != null ? home : ScrollWords.orOther(t, HimWords.fix(t, read(t))); }); } // home: the owner's own smart lights and fans
+    public static VoiceCommand parse(String text) { return ReadOnce.read('p', text, t -> { VoiceCommand home = HomeWords.command(t, HomeStore.saved()); if (home != null && HomeWords.sure(home)) return home; VoiceCommand c = ScrollWords.orOther(t, HimWords.fix(t, read(t))); return home != null && c.type == Type.UNKNOWN ? home : c; }); } // home: the owner's own smart lights and fans
     static VoiceCommand read(String text) { return EndWords.tidy(text, Reword12.fix(text, parse(text, true))); } // without {@link HimWords}, which calls this
 
     /** The sentence as a command for right now: "after 10 minutes" is not looked for (used inside {@link ScheduledMessages}). */

@@ -39,7 +39,7 @@ public class HomeAssistantTest {
         JSONObject body = new JSONObject(q.getBody().readUtf8());
         assertEquals(d.id, body.remove("entity_id"));
         StringBuilder s = new StringBuilder(q.getPath().substring(start.length()));
-        for (String k : body.keySet()) s.append(' ').append(k).append('=').append(body.get(k));
+        for (java.util.Iterator<String> i = body.keys(); i.hasNext(); ) { String k = i.next(); s.append(' ').append(k).append('=').append(body.get(k)); }
         return s.toString();
     }
 
