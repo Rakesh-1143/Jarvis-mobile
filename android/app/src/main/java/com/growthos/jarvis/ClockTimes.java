@@ -107,7 +107,7 @@ final class ClockTimes {
     private static long regular(JSONObject r, long after, TimeZone tz) {
         if (!repeats(r)) return -1;
         int every = Intervals.minutes(r.optString("repeat"));
-        if (every > 0) return Intervals.next(after, every, tz);
+        if (every > 0) return RemindEvery.next(r, after, every, tz); // its own start, when it has one
         ensure(r, tz);
         String clock = r.optString(CLOCK, null);
         if (!validClock(clock)) return -1;
