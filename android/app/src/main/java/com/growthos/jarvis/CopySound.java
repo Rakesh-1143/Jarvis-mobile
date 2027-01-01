@@ -18,6 +18,8 @@ final class CopySound {
 
     /** Lengths of a part to learn from, in seconds. Longer ones sound less like their owner and make the engine drop words. */
     private static final float SHORTEST = 3.2f, BEST = 4.2f, LONGEST = 5.4f;
+    /** With fewer parts than this the best of them is often not a good one. */
+    private static final int ENOUGH = 5;
     /** The engine hears voices best at this loudness. */
     private static final float LEVEL = 0.05f;
 
@@ -36,7 +38,8 @@ final class CopySound {
 
     /**
      * Parts of a recording (24 kHz) that are worth trying as the example of a voice: 3 to 5 seconds of speech each, from one pause to
-     * another, so that no word is cut. At most this many, spread over the recording; none when there is too little speech in it.
+     * another, so that no word is cut, or from one quiet moment to another when there are few pauses. At most this many, spread over
+     * the recording; none when there is too little speech in it.
      */
     static List<float[]> parts(float[] s, int most) {
         float[] loud = loudness(s), sorted = loud.clone();
@@ -54,6 +57,26 @@ final class CopySound {
             while (i < loud.length && speech[i]) i++;
             if (i == loud.length) cuts.add(i);
         }
+        List<float[]> out = parts(s, loud, speech, cuts, most);
+        return out.size() < ENOUGH ? parts(s, loud, speech, more(loud, cuts), most) : out;
+    }
+
+    /** For somebody who hardly pauses: between two pauses also the quietest moments, about one in a second. */
+    private static List<Integer> more(float[] loud, List<Integer> cuts) {
+        List<Integer> out = new ArrayList<>();
+        for (int k = 0; k < cuts.size(); k++) {
+            int at = cuts.get(k), end = k + 1 < cuts.size() ? cuts.get(k + 1) : at;
+            out.add(at);
+            while (end - at > 75) { // 1.5 s without one
+                int low = at + 35;
+                for (int i = low; i < at + 60; i++) if (loud[i] < loud[low]) low = i;
+                out.add(at = low);
+            }
+        }
+        return out;
+    }
+
+    private static List<float[]> parts(float[] s, float[] loud, boolean[] speech, List<Integer> cuts, int most) {
         List<float[]> found = new ArrayList<>(); // begin, end, how good
         for (int a = 0; a < cuts.size(); a++) {
             float[] best = null;

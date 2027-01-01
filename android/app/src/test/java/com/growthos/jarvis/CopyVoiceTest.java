@@ -178,7 +178,10 @@ public class CopyVoiceTest {
         assertEquals("no more than wanted", 2, CopySound.parts(s, 2).size());
         assertEquals("too short", 0, CopySound.parts(talk(0.2f, 0.0005f, 2.5), 8).size());
         assertEquals("only now and then a word", 0, CopySound.parts(talk(0.2f, 0.0005f, 0.3, 3, 0.3, 3, 0.3, 3, 0.3), 8).size());
-        assertFalse("somebody who never pauses", CopySound.parts(talk(0.2f, 0.0005f, 12), 8).isEmpty());
+        parts = CopySound.parts(talk(0.2f, 0.0005f, 16), 8);
+        assertTrue("somebody who never pauses: several parts all the same, " + parts.size(), parts.size() >= 5);
+        for (float[] p : parts) { float sec = p.length / (float) RATE; assertTrue("" + sec, sec >= 3.1 && sec <= 5.5); }
+        assertFalse("even when it is short", CopySound.parts(talk(0.2f, 0.0005f, 5), 8).isEmpty());
         assertEquals(0, CopySound.parts(new float[0], 8).size());
         float[] harsh = talk(0.2f, 0.0005f, 4, 0.5, 4);
         for (int i = 0; i < 4 * RATE; i++) harsh[i] = Math.max(-1, Math.min(1, harsh[i] * 12));
