@@ -59,14 +59,17 @@ final class SpokenSearch {
 
     private static final Pattern NOT_NOW_SEARCH = Pattern.compile("^(?:don't|dont|do not|no need to|never) (?:search|google|look up|look it up)\\b.*$");
     private static final Pattern MINE = Pattern.compile("^(?:search|look up|find|look|check)(?: for| in| through| into)?(?: in)? my (contacts?|phone ?book|messages?|sms|texts|whats ?app|chats?|notes?|files?|documents?|folders?)(?: for| about| from| of) (.+)$"
-            + "|^(?:search|look up|find)(?: for)? (.+?)(?:'s)?(?: (?:phone |mobile )?number)? (?:in|from|on) (?:my |the )?(?:contacts?|contact list|phone ?book)$");
+            + "|^(?:search|look up|find)(?: for)? (.+?) (?:in|from|on) (?:my |the )?(?:contacts?|contact list|phone ?book)$");
 
     /** "Search my messages for ravi", "look up ravi's number in contacts": in the owner's own things, never on the web. */
     private static VoiceCommand mine(String t) {
         Matcher m = MINE.matcher(t);
         if (!m.matches()) return null;
         String in = m.group(1) == null ? "contacts" : m.group(1), what = (m.group(1) == null ? m.group(3) : m.group(2)).replaceFirst("^(?:the|a|an)\\s+(?=\\S)", "").trim();
-        if (in.startsWith("contact") || in.startsWith("phone")) return VoiceCommand.parse("what is " + what.replaceFirst("(?:'s)?(?: (?:phone |mobile )?number)?$", "") + "'s number");
+        if (in.startsWith("contact") || in.startsWith("phone")) { // a number is read out; a name is searched in the Contacts app
+            String who = what.replaceFirst("(?:'s)?(?: (?:phone |mobile )?number)$", "");
+            return who.equals(what) ? VoiceCommand.search("contacts", what) : VoiceCommand.parse("what is " + who + "'s number");
+        }
         if (in.startsWith("note")) return new VoiceCommand(VoiceCommand.Type.NOTE_FIND, what);
         if (in.startsWith("whats") || in.startsWith("chat")) return VoiceCommand.search("whatsapp", what);
         return VoiceCommand.search(in.startsWith("file") || in.startsWith("doc") || in.startsWith("fold") ? "files" : "messages", what);
