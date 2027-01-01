@@ -285,6 +285,31 @@ Jarvis setup → **Only my voice**.
   owner's noisy 1.6 s wakes then pass 86% instead of 71%, strangers 2% instead of 0%. Commands with 2.5 s or more of
   voice need 0.05 more: strangers then pass 2% instead of 8%, the owner still 100%.
 
+## Jarvis's voices
+
+Jarvis setup → **Jarvis's voice**, or "open your voices" (`VoicesActivity`). Jarvis speaks with the phone's own voice until
+another one is chosen.
+
+- **Ten ready voices** (James, Sarah, Alex, Lily, Robert, Emily, Daniel, Jessica, Sam, Olivia; `VoiceList`): one download of
+  145 MB (`VoicePack`: resumes, SHA-256 checked), then no internet. They speak English and Hindi. Telugu is always read by the
+  phone's voice. Each can be heard on the screen before the download (`res/raw/voice_*.ogg`).
+- **The owner's own voice:** a small `.json` file made from 20 to 60 seconds of talking (`voice-training/quick_voice.py`, or its
+  notebook in Google Colab), added on the same screen and kept only on the phone. The older way, a Piper voice trained from 30
+  minutes of recordings (`MyVoice`), still works; its zip is added with the same button.
+- **By voice** (`VoiceAsk`, `VoiceJobs`): "change your voice", "use James", "talk in a woman's voice", "talk in my voice", "use
+  your normal voice", "use a different voice every time", "keep this voice", "which voices do you have"; also "awaaz badlo",
+  "ladki ki awaaz mein bolo", "meri awaaz mein bolo", "nee gonthu marchu", "naa gonthu tho matladu". Without the files Jarvis
+  asks before he gets them, and says when they are there, in the new voice.
+- **More than one voice in an answer:** what other people wrote is read in another voice, always the same one for the same
+  person (`Quoted`; a switch turns it off). "A new voice for each answer" goes through the ready voices.
+- **The engine** (`VoiceModel`): Supertonic 3 in 8 bits (Supertone; code MIT, model OpenRAIL-M) on the ONNX Runtime the app has
+  anyway. An answer is cut into sentences (`VoiceWords`), numbers, money, times and phone numbers are written out the Indian way
+  (`SayNumbers`), and one sentence is made while the one before it plays (`VoiceTalk`), so the first words come soon. On a slow
+  phone it takes fewer rounds per sentence. It uses about 230 MB of memory while loaded and is let go when idle (`RamSaver`).
+- **Live mode** speaks with Google's voice that is most like the chosen one. Your own voice stays on the phone, so live mode
+  does not have it.
+- If a voice can't be loaded, the phone's own voice says the answer.
+
 ### Plug-in interface for other features (`VoiceBus`)
 
 Other parts of the app (for example the screen agent) should use `VoiceBus`, not `WakeWordService`:

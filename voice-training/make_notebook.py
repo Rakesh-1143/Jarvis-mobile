@@ -24,7 +24,7 @@ This notebook turns a recording of **your voice** into a voice file that Jarvis 
 **Then:** press **Runtime > Run all**. Allow Google Drive when asked. It takes about 3 to 5 hours.
 If Colab stops (it can after a few hours), open the notebook again and press **Run all** again: it continues from where it stopped.
 
-At the end you get **jarvis-my-voice.zip** in your Drive's Jarvis folder. Download it to your phone, then in Jarvis setup tap **Use my voice**.
+At the end you get **jarvis-my-voice.zip** in your Drive's Jarvis folder. Download it to your phone, then open Jarvis setup > **Jarvis's voice** > **Add my voice file**.
 
 Your recordings stay in your own Google Drive.
 """),
@@ -172,7 +172,7 @@ a = tts.generate("Hello Boss, this is Jarvis speaking in your voice. How do I so
 sf.write("/content/sample.wav", np.array(a.samples), a.sample_rate)
 shutil.make_archive("/content/jarvis-my-voice", "zip", OUT)
 shutil.copy("/content/jarvis-my-voice.zip", JARVIS + "/jarvis-my-voice.zip")
-print("Done! jarvis-my-voice.zip is in your Drive's Jarvis folder. Download it to your phone, then Jarvis setup > Use my voice.")
+print("Done! jarvis-my-voice.zip is in your Drive's Jarvis folder. Download it to your phone, then Jarvis setup > Jarvis's voice > Add my voice file.")
 from IPython.display import Audio; Audio("/content/sample.wav")
 """),
 ]

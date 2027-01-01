@@ -33,6 +33,9 @@ final class VoiceModel implements AutoCloseable {
 
     /** The engine's own pace is a little slow. */
     private static final float PACE = 1.05f;
+    /** "Done, Boss." comes out too fast to be understood well: pieces this short are said slower. */
+    private static final int SHORT = 15;
+    private static final float SLOWER = 0.88f;
 
     static final String TIME = "duration_predictor.int8.onnx", TEXT = "text_encoder.int8.onnx", FLOW = "vector_estimator.int8.onnx", WAVE = "vocoder.int8.onnx",
             LETTERS = "unicode_indexer.bin", VOICES = "voice.bin";
@@ -75,7 +78,7 @@ final class VoiceModel implements AutoCloseable {
              OnnxTensor pace = tensor(voice.pace, 1, VoiceStyle.PACE_ROWS, VoiceStyle.PACE_WIDE);
              OnnxTensor tone = tensor(voice.tone, 1, VoiceStyle.ROWS, VoiceStyle.WIDE)) {
             float seconds;
-            try (OrtSession.Result r = time.run(Map.of("text_ids", words, "style_dp", pace, "text_mask", all))) { seconds = numbers(r).get(0) / (PACE * speed); }
+            try (OrtSession.Result r = time.run(Map.of("text_ids", words, "style_dp", pace, "text_mask", all))) { seconds = numbers(r).get(0) / (PACE * speed * (piece.length() < SHORT ? SLOWER : 1)); }
             int length = Math.round(seconds * RATE), steps = (length + STEP - 1) / STEP;
             if (steps < 1 || stopped.getAsBoolean()) return null;
             float[] sound = new float[INNER * steps];
