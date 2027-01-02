@@ -22,18 +22,15 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
-import java.io.IOException;
-import java.io.InputStream;
 import java.util.Locale;
 
 /**
- * "Jarvis's voices": hear each voice and choose one, get them (one download), add the owner's own voice, and how the voices
- * are used. Every voice can be heard before the download: a short sample of each is in the app.
+ * "Jarvis's voices": hear each voice and choose one, get the ready ones (one download), have the owner's own voice copied
+ * ({@link VoiceCopyActivity}), and how the voices are used. Every ready voice can be heard before the download: a short sample of
+ * each is in the app.
  */
 public final class VoicesActivity extends Activity {
     private static final int FILE = 21;
-    /** Makes a voice file from a short recording, in the browser. */
-    static final String HOW = "https://colab.research.google.com/github/Rakesh-1143/Jarvis-mobile/blob/main/voice-training/jarvis_quick_voice.ipynb";
 
     private final Handler ui = new Handler(Looper.getMainLooper());
     private LinearLayout list;
@@ -77,26 +74,26 @@ public final class VoicesActivity extends Activity {
     /** What the owner chose, even if it has to be downloaded first. */
     private String chosen() {
         String now = JarvisVoice.picked(this), wish = prefs().getString(JarvisVoice.KEY, "");
-        return now.equals(JarvisVoice.PHONE) && !VoicePack.installed(this) && (VoiceList.byId(wish) != null || wish.equals(JarvisVoice.MINE) && JarvisVoice.mineThere(this)) ? wish : now;
+        return now.equals(JarvisVoice.PHONE) && !VoicePack.READY.installed(this) && VoiceList.byId(wish) != null ? wish : now;
     }
 
     private void render() {
         if (isFinishing() || isDestroyed()) return;
         if (touched) { late = true; return; }
-        boolean there = VoicePack.installed(this);
+        boolean there = VoicePack.READY.installed(this);
         String chosen = chosen();
         rows.begin("Jarvis's voices");
         top(there, chosen);
 
         rows.section("Your own voice");
         boolean mine = JarvisVoice.mineThere(this), trained = MyVoice.installed(this);
-        if (mine) voice(JarvisVoice.MINE, "Your voice", "A copy of your voice, kept on this phone", chosen);
+        if (mine) voice(JarvisVoice.MINE, "Your voice", "Telugu, Hindi and English", chosen);
         if (trained) voice(JarvisVoice.TRAINED, mine ? "Your voice, trained" : "Your voice", "From your long recording · " + MyVoice.label(this), chosen);
-        if (!mine && !trained) rows.note("Jarvis can speak in a copy of your voice. It is made once from about 30 seconds of you talking, and comes as a small file. The file stays on this phone.");
-        rows.button(mine ? "Use another voice file" : "Add my voice file", v -> choose());
-        rows.button("Make a voice file from a recording", v -> open(HOW));
+        if (!mine) rows.note("Read five short sentences, and Jarvis speaks like you in Telugu, Hindi and English. The copy is made on this phone in about two minutes; nothing is sent.");
+        rows.button(mine ? "My copies, or copy it again" : "Copy my voice", v -> startActivity(new Intent(this, VoiceCopyActivity.class)));
+        rows.button("Add a trained voice (zip)", v -> choose());
         if (trained) rows.button("Remove my trained voice", v -> ask("Take the trained voice off this phone? You need its zip file to add it again.", "Remove", () -> { hush(); if (JarvisVoice.picked(this).equals(JarvisVoice.TRAINED)) JarvisVoice.pick(this, JarvisVoice.PHONE); MyVoice.remove(this); render(); }));
-        if (mine) rows.button("Remove my voice from this phone", v -> ask("Take your voice off this phone? You need the voice file to add it again.", "Remove", () -> { hush(); JarvisVoice.removeMine(this); render(); }));
+        if (mine) rows.button("Remove my voice from this phone (" + VoicePack.COPY.size() + ")", v -> ask("Take the copy of your voice and its engine off this phone? You can copy it again at any time.", "Remove", () -> { hush(); JarvisVoice.removeMine(this); render(); }));
 
         rows.section("Ready voices");
         for (VoiceList.Voice v : VoiceList.ALL) voice(v.id, v.name, v.about, chosen);
@@ -107,8 +104,8 @@ public final class VoicesActivity extends Activity {
         rows.toggle("A new voice for each answer", each ? "On · he goes through the ready voices" : "Off · always the voice you chose", each, null, v -> each(!each));
         rows.toggle("Messages in another voice", others ? "On · you hear what is his and what the other person wrote" : "Off · he reads messages in his own voice", others, null, v -> { prefs().edit().putBoolean(JarvisVoice.KEY_OTHERS, !others).apply(); render(); });
         rows.note("By voice: \"change your voice\", \"use James\", \"talk in my voice\", \"use a different voice every time\", \"which voices do you have\".");
-        rows.note("These voices speak English and Hindi. Telugu is always read by the phone's voice. In live talk, Google's voice most like the chosen one speaks.");
-        if (there) rows.button("Remove the ready voices (" + VoicePack.size() + ")", v -> ask("Take the ready voices off this phone? Jarvis then speaks with the phone's voice. You can get them again at any time.", "Remove", () -> { hush(); JarvisVoice.remove(this); render(); }));
+        rows.note("The ready voices speak English and Hindi; the copy of your voice also speaks Telugu. In live talk, Google's voice most like the chosen one speaks.");
+        if (there) rows.button("Remove the ready voices (" + VoicePack.READY.size() + ")", v -> ask("Take the ready voices off this phone? Jarvis then speaks with the phone's voice. You can get them again at any time.", "Remove", () -> { hush(); JarvisVoice.remove(this); render(); }));
         follow();
     }
 
@@ -118,11 +115,11 @@ public final class VoicesActivity extends Activity {
         LinearLayout c = Look.card(this);
         c.setPadding(dp(18), dp(22), dp(18), dp(18));
         c.setGravity(Gravity.CENTER_HORIZONTAL);
-        boolean loading = VoicePack.downloading();
+        boolean loading = VoicePack.READY.downloading(), own = chosen.equals(JarvisVoice.MINE) || chosen.equals(JarvisVoice.TRAINED);
         wave = meter = null;
         percent = null;
         if (loading) {
-            meter = WaveView.meter(this, 20, VoicePack.progress / 5);
+            meter = WaveView.meter(this, 20, VoicePack.READY.progress / 5);
             c.addView(meter, new LinearLayout.LayoutParams(-1, dp(44)));
         } else {
             wave = new WaveView(this);
@@ -130,27 +127,27 @@ public final class VoicesActivity extends Activity {
             c.addView(wave, new LinearLayout.LayoutParams(-1, dp(96)));
         }
         VoiceList.Voice v = VoiceList.byId(chosen);
-        TextView name = Look.heading(this, loading ? VoicePack.progress + "%" : v != null ? v.name : chosen.equals(JarvisVoice.PHONE) ? "The phone's voice" : "Your voice", 28);
+        TextView name = Look.heading(this, loading ? VoicePack.READY.progress + "%" : v != null ? v.name : chosen.equals(JarvisVoice.PHONE) ? "The phone's voice" : "Your voice", 28);
         name.setGravity(Gravity.CENTER);
         c.addView(name, Look.wide(dp(16)));
         if (loading) percent = name;
-        boolean waiting = !there && !chosen.equals(JarvisVoice.PHONE) && !chosen.equals(JarvisVoice.TRAINED);
+        boolean waiting = !there && v != null;
         TextView how = Look.text(this, loading ? "The voices are coming. You can leave this screen; Jarvis says when they're here."
                 : waiting ? "Speaks as soon as the voices are on this phone. Until then you hear the phone's voice."
                 : JarvisVoice.each(this) && JarvisVoice.engine(this) ? "Every answer comes in another voice" : v != null ? v.about : chosen.equals(JarvisVoice.PHONE) ? "Choose a voice below. Tap the arrow to hear it." : "Jarvis speaks like you", 15, Look.MUTED);
         how.setGravity(Gravity.CENTER);
         c.addView(how, Look.wide(dp(6)));
-        String why = VoicePack.lastError;
+        String why = VoicePack.READY.lastError;
         if (!there && !loading && why != null && !why.equals("Stopped")) {
             TextView t = Look.text(this, why, 14, Look.AMBER);
             t.setGravity(Gravity.CENTER);
             c.addView(t, Look.wide(dp(10)));
         }
-        Button b = loading ? Look.button(this, "Stop the download", x -> { VoicePack.cancel(); ui.postDelayed(this::render, 600); })
-                : !there ? Look.main(Look.button(this, "Get the ten voices (" + VoicePack.size() + ")", x -> get(null)))
+        Button b = loading ? Look.button(this, "Stop the download", x -> { VoicePack.READY.cancel(); ui.postDelayed(this::render, 600); })
+                : !there && !own ? Look.main(Look.button(this, "Get the ten voices (" + VoicePack.READY.size() + ")", x -> get(null)))
                 : Look.main(Look.button(this, heard != null ? "Stop" : "Hear it", x -> { if (heard != null) hush(); else hear(chosen); }));
         c.addView(b, Look.wide(dp(18)));
-        if (!there && !loading) {
+        if (!there && !loading && !own) {
             TextView t = Look.text(this, metered() ? "You're on mobile data now. One download, then they speak without internet." : "One download, then they speak without internet.", 13, Look.MUTED);
             t.setGravity(Gravity.CENTER);
             c.addView(t, Look.wide(dp(8)));
@@ -181,11 +178,9 @@ public final class VoicesActivity extends Activity {
     // ---- Hearing and choosing ----
 
     private void pick(String id) {
-        boolean needs = !id.equals(JarvisVoice.PHONE) && !id.equals(JarvisVoice.TRAINED) && !VoicePack.installed(this);
         prefs().edit().putBoolean(JarvisVoice.KEY_EACH, false).apply(); // one voice was chosen
         JarvisVoice.pick(this, id);
         if (id.equals(JarvisVoice.PHONE)) prefs().edit().remove(WakeWordService.KEY_VOICE).apply();
-        if (needs && id.equals(JarvisVoice.MINE)) { hush(); get("Your voice needs the voice engine: "); return; } // there is no sample of it in the app
         hear(id);
     }
 
@@ -193,7 +188,7 @@ public final class VoicesActivity extends Activity {
         prefs().edit().putBoolean(JarvisVoice.KEY_EACH, on).apply();
         if (on && VoiceList.byId(chosen()) == null) JarvisVoice.pick(this, VoiceList.ALL.get(0).id);
         render();
-        if (on && !VoicePack.installed(this)) get("For that Jarvis needs the ready voices: ");
+        if (on && !VoicePack.READY.installed(this)) get("For that Jarvis needs the ready voices: ");
     }
 
     /** Lets a voice say hello: the engine itself when it is there, else the sample in the app. */
@@ -206,8 +201,8 @@ public final class VoicesActivity extends Activity {
         WakeWordService.ownSound(12_000); // what is heard here is not for Jarvis's ears
         VoiceList.Voice v = VoiceList.byId(id);
         if (id.equals(JarvisVoice.PHONE)) phone("Hello " + boss + ", this is the phone's own voice. How can I help you?", my, end);
-        else if (v != null && !VoicePack.installed(this)) sample(v, end);
-        else JarvisVoice.speak(this, "Hello " + boss + ", " + (v != null ? "I'm " + v.name + ". How can I help you?" : "this is your own voice. How do I sound?"), prefs().getFloat(WakeWordService.KEY_RATE, 1f), id, new JarvisVoice.Said() {
+        else if (v != null && !VoicePack.READY.installed(this)) sample(v, end);
+        else JarvisVoice.speak(this, v != null ? "Hello " + boss + ", I'm " + v.name + ". How can I help you?" : id.equals(JarvisVoice.MINE) ? CopyVoice.hello(this) : "Hello " + boss + ", this is your own voice. How do I sound?", prefs().getFloat(WakeWordService.KEY_RATE, 1f), id, new JarvisVoice.Said() {
             @Override public void all() { end.run(); }
             @Override public void cut() { end.run(); }
             @Override public void rest(String words) { end.run(); Toast.makeText(VoicesActivity.this, "This voice couldn't be loaded. Please get it again.", Toast.LENGTH_LONG).show(); }
@@ -274,8 +269,8 @@ public final class VoicesActivity extends Activity {
 
     /** why = what it is needed for, asked first; null = the owner tapped the button itself. */
     private void get(String why) {
-        if (VoicePack.downloading()) return;
-        if (why != null) { ask(why + "one download of " + VoicePack.size() + (metered() ? ", and you're on mobile data now" : "") + ". Get it?", "Get it", () -> get(null)); return; }
+        if (VoicePack.READY.downloading()) return;
+        if (why != null) { ask(why + "one download of " + VoicePack.READY.size() + (metered() ? ", and you're on mobile data now" : "") + ". Get it?", "Get it", () -> get(null)); return; }
         hush();
         VoiceJobs.download(getApplicationContext());
         render();
@@ -284,18 +279,18 @@ public final class VoicesActivity extends Activity {
     /** While the files come: the meter and the number move, without the whole list being drawn anew. */
     private void follow() {
         ui.removeCallbacks(tick);
-        if (VoicePack.downloading()) ui.postDelayed(tick, 500);
+        if (VoicePack.READY.downloading()) ui.postDelayed(tick, 500);
     }
 
     private final Runnable tick = () -> {
         if (isFinishing() || isDestroyed()) return;
-        if (!VoicePack.downloading() || meter == null) { render(); return; }
-        meter.progress(20, VoicePack.progress / 5);
-        percent.setText(VoicePack.progress + "%");
+        if (!VoicePack.READY.downloading() || meter == null) { render(); return; }
+        meter.progress(20, VoicePack.READY.progress / 5);
+        percent.setText(VoicePack.READY.progress + "%");
         follow();
     };
 
-    // ---- The owner's own voice ----
+    // ---- The voice trained in Colab ----
 
     private void choose() {
         try { startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), FILE); }
@@ -307,32 +302,17 @@ public final class VoicesActivity extends Activity {
         if (request == FILE && result == RESULT_OK && data != null && data.getData() != null) add(data.getData());
     }
 
-    /** A small voice file (.json) from a short recording, or the large zip of the long training. */
+    /** The zip of the long training. */
     private void add(Uri uri) {
         Toast.makeText(this, "Reading your voice file…", Toast.LENGTH_SHORT).show();
         new Thread(() -> {
-            boolean zip = zip(uri);
-            String err;
-            if (zip) err = MyVoice.importZip(this, uri, "your voice");
-            else try (InputStream in = getContentResolver().openInputStream(uri)) { err = in == null ? "couldn't open the file" : JarvisVoice.addMine(this, in, "your voice"); }
-            catch (IOException | SecurityException e) { err = "couldn't open the file"; }
-            final String why = err;
+            String why = MyVoice.importZip(this, uri, "your voice");
             ui.post(() -> {
                 if (isFinishing() || isDestroyed()) return;
                 if (why != null) { new AlertDialog.Builder(this).setMessage("That file can't be used: " + why + ".").setPositiveButton("OK", null).show(); return; }
-                pick(zip ? JarvisVoice.TRAINED : JarvisVoice.MINE);
+                pick(JarvisVoice.TRAINED);
             });
         }, "jarvis-voice-file").start();
-    }
-
-    private boolean zip(Uri uri) {
-        try (InputStream in = getContentResolver().openInputStream(uri)) { return in != null && in.read() == 'P' && in.read() == 'K'; }
-        catch (IOException | SecurityException e) { ErrorLog.ignored("VoicesActivity.zip", e); return false; }
-    }
-
-    private void open(String url) {
-        try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); }
-        catch (android.content.ActivityNotFoundException e) { Toast.makeText(this, "This phone has no browser", Toast.LENGTH_LONG).show(); }
     }
 
     private void ask(String what, String yes, Runnable go) {

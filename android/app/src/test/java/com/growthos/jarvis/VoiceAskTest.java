@@ -34,8 +34,14 @@ public class VoiceAskTest {
     }
 
     @Test public void theOwnersVoice() {
-        all(VoiceAsk.MINE, "speak in my voice", "talk in my voice from now on", "use my voice", "use my own voice", "talk like me", "clone my voice", "answer in my voice", "change your voice to my voice",
+        all(VoiceAsk.MINE, "speak in my voice", "talk in my voice from now on", "use my voice", "use my own voice", "talk like me", "answer in my voice", "change your voice to my voice",
                 "meri awaaz mein baat karo", "मेरी आवाज़ में बोलो", "naa gonthu tho matladu", "naa voice lo matladu", "నా గొంతుతో మాట్లాడు");
+    }
+
+    @Test public void aCopyOfTheOwnersVoice() {
+        all(VoiceAsk.COPY, "copy my voice", "clone my voice", "learn my voice", "copy my voice again", "make a copy of my voice", "make a new copy of my voice please", "meri awaaz copy karo", "meri awaaz seekho", "मेरी आवाज़ कॉपी करो",
+                "naa gonthu copy chey", "naa gonthu nerchuko", "na voice copy cheyyi", "నా గొంతు కాపీ చెయ్యి", "నా గొంతు నేర్చుకో");
+        for (String t : new String[]{"copy my number", "copy this message", "clone my phone", "learn my name", "copy the voice note"}) assertNotEquals(t, VoiceCommand.Type.CHANGE_VOICE, VoiceCommand.parse(t).type);
     }
 
     @Test public void thePhonesVoice() { all(VoiceAsk.NORMAL, "use your normal voice", "go back to your old voice", "use the phone's voice", "default voice", "normal awaaz mein bolo", "patha gonthu tho matladu"); }
@@ -65,6 +71,7 @@ public class VoiceAskTest {
         assertEquals("next", VoiceAsk.target(null));
         assertEquals("default", VoiceAsk.target("Default"));
         assertEquals("mine", VoiceAsk.target("mine"));
+        assertEquals("copy", VoiceAsk.target("copy"));
         assertEquals("each on", VoiceAsk.target("each on"));
         assertEquals("james", VoiceAsk.target("James"));
         assertEquals("woman", VoiceAsk.target("female"));

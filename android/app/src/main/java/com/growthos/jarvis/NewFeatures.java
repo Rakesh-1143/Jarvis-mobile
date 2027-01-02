@@ -9,7 +9,7 @@ final class NewFeatures {
 
     static final String WORDS = "Boss, here's what's new. You can say words in any order, ask for two or three things in one sentence, and just go on after an answer, like and tomorrow, or make it 7:30. "
             + "Google Sheets: say fill the sheet. "
-            + "Voices: say change your voice, or talk in my voice. "
+            + "Voices: say change your voice, or copy my voice. "
             + "Alarms: say wake me up at 6 every Monday, or postpone my alarm. "
             + "Reminders: remind me to take medicine at 8 AM and 8 PM. "
             + "Calendar: ask what's on my calendar on Friday, or am I free tomorrow at 5, or say cancel my meeting on Friday. "

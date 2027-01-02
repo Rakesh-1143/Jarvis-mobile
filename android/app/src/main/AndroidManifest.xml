@@ -102,6 +102,8 @@
         <!-- Which voice Jarvis speaks with: ten ready ones, the owner's own, or the phone's. -->
         <activity android:name=".HomeActivity" android:exported="false" android:label="Lights and fans" android:launchMode="singleTop" android:screenOrientation="portrait" />
         <activity android:name=".VoicesActivity" android:exported="false" android:label="Jarvis's voices" android:launchMode="singleTop" android:screenOrientation="portrait" />
+        <!-- Copies the owner's voice on the phone from five sentences read aloud, or from a recording they choose. -->
+        <activity android:name=".VoiceCopyActivity" android:exported="false" android:label="Copy my voice" android:launchMode="singleTop" android:screenOrientation="portrait" />
         <activity android:name=".VoiceRecordActivity" android:exported="false" android:label="Record my voice" android:screenOrientation="portrait" />
         <activity android:name=".VoiceTrainingActivity" android:exported="false" android:label="Train my voice" android:screenOrientation="portrait" />
         <activity android:name=".OwnerVoiceActivity" android:exported="false" android:label="Voice ID" android:screenOrientation="portrait" />

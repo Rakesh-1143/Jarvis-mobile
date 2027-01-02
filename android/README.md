@@ -303,21 +303,30 @@ Jarvis setup → **Jarvis's voice**, or "open your voices" (`VoicesActivity`). J
 another one is chosen.
 
 - **Ten ready voices** (James, Sarah, Alex, Lily, Robert, Emily, Daniel, Jessica, Sam, Olivia; `VoiceList`): one download of
-  145 MB (`VoicePack`: resumes, SHA-256 checked), then no internet. They speak English and Hindi. Telugu is always read by the
-  phone's voice. Each can be heard on the screen before the download (`res/raw/voice_*.ogg`).
-- **The owner's own voice:** a small `.json` file made from 20 to 60 seconds of talking (`voice-training/quick_voice.py`, or its
-  notebook in Google Colab), added on the same screen and kept only on the phone. The older way, a Piper voice trained from 30
-  minutes of recordings (`MyVoice`), still works; its zip is added with the same button.
+  145 MB (`VoicePack.READY`: resumes, SHA-256 checked), then no internet. They speak English and Hindi; Telugu is then read by
+  the phone's voice. Each can be heard on the screen before the download (`res/raw/voice_*.ogg`).
+- **The owner's own voice** (`VoiceCopyActivity`, "Copy my voice"): the owner reads five sentences, or chooses a recording they
+  have, and the phone copies the voice in about a minute (`CopyVoice`). It speaks Telugu, Hindi and English. One download of 136 MB
+  (`VoicePack.COPY`) and the voice ID model; what is in it and how it is made: [`voice-copy/`](../voice-copy/README.md). Eight
+  parts of the recording are tried, voice ID judges them, the best three are kept, and the owner chooses by ear. Only what the
+  engine learned is kept, in the app's private folder; the recording is not.
+- **A trained voice:** the older way, a Piper voice trained from 30 minutes of recordings (`MyVoice`,
+  [`voice-training/`](../voice-training/README.md)), still works; its zip is added on the same screen. It speaks only English.
 - **By voice** (`VoiceAsk`, `VoiceJobs`): "change your voice", "use James", "talk in a woman's voice", "talk in my voice", "use
-  your normal voice", "use a different voice every time", "keep this voice", "which voices do you have"; also "awaaz badlo",
-  "ladki ki awaaz mein bolo", "meri awaaz mein bolo", "nee gonthu marchu", "naa gonthu tho matladu". Without the files Jarvis
+  your normal voice", "copy my voice" (opens that screen), "use a different voice every time", "keep this voice", "which voices do
+  you have"; also "awaaz badlo", "ladki ki awaaz mein bolo", "meri awaaz mein bolo", "nee gonthu marchu", "naa gonthu tho matladu",
+  "naa gonthu nerchuko". Without the files Jarvis
   asks before he gets them, and says when they are there, in the new voice.
 - **More than one voice in an answer:** what other people wrote is read in another voice, always the same one for the same
   person (`Quoted`; a switch turns it off). "A new voice for each answer" goes through the ready voices.
-- **The engine** (`VoiceModel`): Supertonic 3 in 8 bits (Supertone; code MIT, model OpenRAIL-M) on the ONNX Runtime the app has
-  anyway. An answer is cut into sentences (`VoiceWords`), numbers, money, times and phone numbers are written out the Indian way
-  (`SayNumbers`), and one sentence is made while the one before it plays (`VoiceTalk`), so the first words come soon. On a slow
-  phone it takes fewer rounds per sentence. It uses about 230 MB of memory while loaded and is let go when idle (`RamSaver`).
+- **The engine of the ready voices** (`VoiceModel`): Supertonic 3 in 8 bits (Supertone; code MIT, model OpenRAIL-M) on the ONNX
+  Runtime the app has anyway. An answer is cut into sentences (`VoiceWords`), numbers, money, times and phone numbers are written
+  out the Indian way (`SayNumbers`), and one sentence is made while the one before it plays (`VoiceTalk`), so the first words come
+  soon. On a slow phone it takes fewer rounds per sentence. It uses about 230 MB of memory while loaded and is let go when idle
+  (`RamSaver`).
+- **The engine of the owner's voice** (`CopyModel`): Pocket TTS Multilingual (CC-BY-4.0) on the same ONNX Runtime. It says 80
+  thousandths of a second at a time, so on a phone that is fast enough a sentence is heard while it is still being made. English
+  words are given to it in Telugu letters (`CopySpell`), which keeps the voice far better. It is let go when idle as well.
 - **Live mode** speaks with Google's voice that is most like the chosen one. Your own voice stays on the phone, so live mode
   does not have it.
 - If a voice can't be loaded, the phone's own voice says the answer.

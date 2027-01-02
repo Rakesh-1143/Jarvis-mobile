@@ -177,7 +177,7 @@ final class SayNumbers {
             + "नब्बे इक्यानवे बानवे तिरानवे चौरानवे पचानवे छियानवे सत्तानवे अट्ठानवे निन्यानवे").split(" ");
     private static final Pattern HINDI_RUPEES = Pattern.compile("(?:₹|\\bRs\\.?|रु\\.?|रू\\.?)\\s*(" + NUMBER + ")(\\s*(?:लाख|करोड़|करोड़|हज़ार|हज़ार|हजार|सौ))?(?:\\s*/-)?(?:\\s*(?:रुपये|रुपए|रुपया))?");
     private static final Pattern HINDI_CLOCK = Pattern.compile("(?<![\\d:])(\\d{1,2}):([0-5]\\d)(?![\\d:])(\\s*बजे)?");
-    private static final Pattern HINDI_CODE = Pattern.compile("(?i)((?:ओटीपी|otp|कोड|code|पिन|pin|नंबर|नम्बर)\\s*(?:है|:|-)?\\s*)(\\d{3,})(?![\\d.,])");
+    private static final Pattern HINDI_CODE = Pattern.compile("(?i)((?:ओटीपी|otp|कोड|code|पिन|pin|नंबर|नम्बर)\\s*(?:है|:|-)?\\s*)(\\d{3,})(?![.,]?\\d)");
     private static final Pattern HINDI_PLAIN = Pattern.compile("(?<![\\d.])" + NUMBER);
 
     /** A Hindi sentence with every number in words: "₹250" is "दो सौ पचास रुपये", "7:30" is "साढ़े सात". */
