@@ -1,0 +1,59 @@
+name: Copied voice
+
+# The files the app downloads for the copy of the owner's own voice (voice-copy/README.md), made here from a public model.
+# When the release named in voice-copy/VERSION is not there yet, they are built, tried and published as it, once. Every time:
+# what the app asks for is what the release has. Nobody's recording is ever part of this.
+on:
+  push:
+    paths:
+      - "voice-copy/**"
+      - "android/app/src/main/java/com/growthos/jarvis/VoicePack.java"
+      - ".github/workflows/voice-copy.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: voice-copy
+  cancel-in-progress: false
+
+jobs:
+  files:
+    name: Files of the copied voice
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - name: Is the release there?
+        id: release
+        run: |
+          name=$(cat voice-copy/VERSION)
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          mkdir out
+          if gh release download "$name" --pattern files.json --pattern copy_english.txt --dir out; then echo "there=yes" >> "$GITHUB_OUTPUT"; fi
+      - name: Make the files and say a sentence with them
+        if: steps.release.outputs.there != 'yes'
+        run: |
+          pip install -q torch==2.16.0 --index-url https://download.pytorch.org/whl/cpu
+          pip install -q -r voice-copy/requirements.txt
+          python voice-copy/build.py out
+          python voice-copy/check.py speaks out
+      - name: Publish them
+        if: steps.release.outputs.there != 'yes'
+        run: |
+          gh release create "${{ steps.release.outputs.name }}" --target "$GITHUB_SHA" --latest=false \
+            --title "Files for the copied voice (${{ steps.release.outputs.name }})" --notes-file voice-copy/LICENSES.md \
+            out/copy_say.onnx out/copy_sound.onnx out/copy_voice.onnx out/copy_words.bin out/copy_english.txt out/files.json
+      - name: The list of English words is the released one
+        if: steps.release.outputs.there == 'yes'
+        run: |
+          curl -fsSL -o out/cmudict.dict https://raw.githubusercontent.com/cmusphinx/cmudict/74790861f652b15e4ac49015a90074ad62a27690/cmudict.dict
+          python voice-copy/check.py words out
+      - name: The app asks for these files
+        run: python voice-copy/check.py same out

@@ -88,6 +88,17 @@ public class RealAppsOnPhoneTest {
 
     private static boolean seen(String words, long ms) { return until(() -> WhatsAppSender.peek(words) != null, ms); }
 
+    /**
+     * The media volume as soon as it reads above "over", else what it reads after three seconds. One reading isn't enough:
+     * around the end of Jarvis's own speech Android has no output for the sound for an instant, and then gives its default volume.
+     */
+    static int volumeAbove(AudioManager am, int over) {
+        long end = SystemClock.elapsedRealtime() + 3000;
+        int v = am.getStreamVolume(AudioManager.STREAM_MUSIC);
+        while (v <= over && SystemClock.elapsedRealtime() < end) { SystemClock.sleep(100); v = am.getStreamVolume(AudioManager.STREAM_MUSIC); }
+        return v;
+    }
+
     private static String low(String s) { return s == null ? "" : s.toLowerCase(Locale.ROOT); }
 
     private static String app(Intent i) {
@@ -381,7 +392,8 @@ public class RealAppsOnPhoneTest {
         am.setStreamVolume(AudioManager.STREAM_MUSIC, max / 3, 0);
         int vol = am.getStreamVolume(AudioManager.STREAM_MUSIC);
         t = say("volume up", 10000, () -> am.getStreamVolume(AudioManager.STREAM_MUSIC) > vol);
-        check("volume up", am.getStreamVolume(AudioManager.STREAM_MUSIC) > vol, "volume " + vol + " -> " + am.getStreamVolume(AudioManager.STREAM_MUSIC) + "; " + t);
+        int louder = volumeAbove(am, vol);
+        check("volume up", louder > vol, "volume " + vol + " -> " + louder + "; " + t);
 
         shell("cmd notification allow_dnd " + own);
         am.setRingerMode(AudioManager.RINGER_MODE_NORMAL);

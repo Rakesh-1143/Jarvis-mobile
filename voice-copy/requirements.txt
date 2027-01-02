@@ -1,0 +1,10 @@
+# What build.py was made with (Python 3.13). torch: the build without a graphics card, from https://download.pytorch.org/whl/cpu
+torch==2.16.0
+onnx==1.24.0
+onnxruntime==1.29.0
+pocket-tts==4.0.1
+sentencepiece==0.2.3
+numpy==2.5.3
+protobuf==7.36.2
+safetensors==0.8.0
+scipy==1.18.1

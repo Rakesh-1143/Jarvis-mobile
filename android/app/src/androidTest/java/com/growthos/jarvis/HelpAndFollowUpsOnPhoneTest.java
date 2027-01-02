@@ -245,11 +245,11 @@ public class HelpAndFollowUpsOnPhoneTest {
         home();
         int v0 = am.getStreamVolume(AudioManager.STREAM_MUSIC);
         t = say("volume up", 10000);
-        int v1 = am.getStreamVolume(AudioManager.STREAM_MUSIC);
+        int v1 = RealAppsOnPhoneTest.volumeAbove(am, v0);
         if (v1 <= v0) skip("more (volume)", "volume up didn't raise it first (" + v0 + " -> " + v1 + "); " + t);
         else {
             t = say("more", 10000);
-            int v2 = am.getStreamVolume(AudioManager.STREAM_MUSIC);
+            int v2 = RealAppsOnPhoneTest.volumeAbove(am, v1);
             check("volume up, then \"more\"", v2 > v1, "volume " + v0 + " -> " + v1 + " -> " + v2 + "; " + t);
         }
 

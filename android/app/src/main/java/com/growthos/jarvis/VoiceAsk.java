@@ -4,15 +4,15 @@ import java.util.Locale;
 
 /**
  * What the owner says about Jarvis's own voice: "change your voice", "use James", "talk in a woman's voice", "speak in my
- * voice", "use a different voice every time", "which voices do you have", also in Hindi and Telugu ("awaaz badlo", "nee gonthu
- * marchu"). Whole sentences only, so "send a voice message", "voice call ravi" or "awaaz badhao" (louder) keep their meaning.
+ * voice", "copy my voice", "use a different voice every time", "which voices do you have", also in Hindi and Telugu ("awaaz badlo",
+ * "nee gonthu marchu"). Whole sentences only, so "send a voice message", "voice call ravi" or "awaaz badhao" (louder) keep their meaning.
  * Plain Java (VoiceAskTest); {@link VoiceJobs} does it.
  */
 final class VoiceAsk {
     private VoiceAsk() { }
 
     /** What to do. Else it is the id of a ready voice ({@link VoiceList}). */
-    static final String NEXT = "next", NORMAL = "default", MINE = "mine", WOMAN = "woman", MAN = "man", LIST = "list", OPEN = "open", EACH = "each on", SAME = "each off";
+    static final String NEXT = "next", NORMAL = "default", MINE = "mine", COPY = "copy", WOMAN = "woman", MAN = "man", LIST = "list", OPEN = "open", EACH = "each on", SAME = "each off";
 
     /** A word for a voice must be in it, else none of the patterns is tried. */
     private static final Pattern ABOUT = Pattern.compile("voice|awaaz|awaz|aawaz|aawaaz|avaz|avaaz|aavaaz|aavaaj|awaj|awaaj|aavaj|gonthu|gontu|gontuka|gonthulu|swaram|like me|like a (?:wo)?man|like a (?:girl|boy|lady|guy)");
@@ -32,7 +32,8 @@ final class VoiceAsk {
     /** "use James": a voice's name alone is enough. */
     private static final Pattern NAME = Pattern.compile("^(?:use|switch to|change to|try|be) (james|sarah|sara|alex|lily|robert|emily|daniel|jessica|sam|olivia)" + FOREVER + "$");
     private static final Pattern BACK = Pattern.compile("^(?:use )?(?:your )?(?:default|normal|old|original) voice$");
-    private static final Pattern LIKE = Pattern.compile("^(?:speak|talk|sound|be|answer)(?: to me)? (?:like|as) (me|a (?:woman|girl|lady|man|boy|guy))" + FOREVER + "$|^(?:copy|clone|learn|use) my (?:own )?voice" + FOREVER + "$");
+    private static final Pattern LIKE = Pattern.compile("^(?:speak|talk|sound|be|answer)(?: to me)? (?:like|as) (me|a (?:woman|girl|lady|man|boy|guy))" + FOREVER + "$|^use my (?:own )?voice" + FOREVER + "$");
+    private static final Pattern LEARN = Pattern.compile("^(?:copy|clone|learn|(?:make|do|create|take) (?:a |another |a new )?(?:copy|clone) of) my (?:own )?voice(?: again| now| once more| one more time)*$");
     private static final Pattern EVERY = Pattern.compile("^(?:use|speak in|talk in|answer in|reply in|speak with|talk with|speak using) (?:a |an )?(?:different|new|another|random|changing|many|all(?: the| your)?|several|multiple) voices?(?: (?:every|each) (?:time|answer|reply|sentence|question)| for (?:every|each) (?:answer|reply|question|sentence|time)| always| all the time| while (?:talking|speaking|you talk|you speak))$"
             + "|^(?:use|speak in|talk in|answer in|speak with|talk with) (?:different|many|all(?: the| your)?|several|multiple|random) voices$"
             + "|^(?:keep changing|always change|change) " + YOUR + "voices?(?: (?:every|each) (?:time|answer|reply|question)| always| all the time| automatically| by yourself| on your own)$|^keep changing " + YOUR + "voices?$");
@@ -51,6 +52,7 @@ final class VoiceAsk {
     private static final Pattern H_TO = Pattern.compile("^(?:" + H_MY + H_KIND + "|" + H_KIND + ") " + H + " " + H_SAY + "$|^" + H_MY + H + " " + H_KIND + " " + H_DO + "$");
     private static final Pattern H_EVERY = Pattern.compile("^(?:har baar|har bar|hamesha|har jawab (?:mein|me)|roz) (?:alag|alag alag|nayi|nai|dusri|doosri) " + H + "(?:on)? " + H_SAY + "$|^alag alag " + H + "(?:on)? " + H_SAY + "$|^(?:har baar|har bar) " + H_MY + H + " (?:badlo|badal do|badalte raho|change " + H_DO + ")$|^" + H_MY + H + " badalte raho$");
     private static final Pattern H_STAY = Pattern.compile("^" + H_MY + H + " (?:mat badlo|mat badalo|badalna band " + H_DO + "|badalna band kar|change mat karo)$|^ek hi " + H + " " + H_SAY + "$");
+    private static final Pattern H_LEARN = Pattern.compile("^(?:meri|apni|mere) " + H + " (?:ko |ki |ka )?(?:ek )?(?:phir se |fir se |dobara )?(?:(?:copy|clone|nakal) (?:karo|kar do|kardo|kar lo|karlo|kar|kijiye|banao|bana do|bana lo)|seekho|seekh lo|sikho|sikh lo)$");
     private static final Pattern H_WHICH = Pattern.compile("^(?:aapke paas |tumhare paas |tere paas )?(?:kaun(?: kaun)? ?s[ie]|konsi|kaunsi|kitni) " + H + "(?:ein|en|e|on)?(?: (?:hai|hain|he))?(?: (?:tumhare|aapke|tere) paas)?(?: (?:hai|hain))?$|^(?:sab |saari |sari )?" + H + "(?:ein|en|e)? (?:dikhao|batao|sunao)$");
 
     // Telugu in Latin letters.
@@ -62,6 +64,7 @@ final class VoiceAsk {
     private static final Pattern T_TO = Pattern.compile("^(?:" + T_MY + T_KIND + "|" + T_KIND + ") " + T + "(?: ?(?:tho|to|thoti|lo|loki|ki|ku|ni|nu))? " + T_SAY + "$|^" + T_MY + T + "(?: ?(?:ni|nu))? " + T_KIND + " " + T + "(?: ?(?:ki|ku|ga|loki))? (?:marchu|maarchu|change " + T_DO + ")$");
     private static final Pattern T_EVERY = Pattern.compile("^(?:prathi ?saari|prati ?saari|prati ?sari|prathi ?sari|eppudu|roju|okko ?sari|okko ?saari) (?:kotha|kottha|vere|veroka|okko|inko) " + T + "(?: ?(?:tho|to|lo))? " + T_SAY + "$|^(?:prathi ?saari|prati ?saari|prati ?sari|prathi ?sari) " + T_MY + T + " (?:marchu|maarchu|change " + T_DO + ")$|^(?:vere vere|rakarakala) " + T + "(?:lu|la)?(?: ?(?:tho|to|lo|latho))? " + T_SAY + "$");
     private static final Pattern T_STAY = Pattern.compile("^" + T_MY + T + "(?: ?(?:ni|nu))? (?:marchaku|maarchaku|marchavaddu|marchoddu|change cheyyaku|change cheyaku)$|^(?:oke|okate) " + T + "(?: ?(?:tho|to|lo))? " + T_SAY + "$");
+    private static final Pattern T_LEARN = Pattern.compile("^(?:malli )?(?:naa|na|nadi) " + T + "(?: ?(?:ni|nu))? (?:malli )?(?:(?:copy|clone) " + T_DO + "|nerchuko|nerchukondi)$");
     private static final Pattern T_WHICH = Pattern.compile("^(?:nee daggara |ni daggara |mee daggara )?(?:enni|em|emi|ye|e|ey) (?:gonth?ulu|gonth?u|voices|voice|swaralu)(?: (?:unnayi|unnai|unnaayi|vunnayi|vunnai))?$|^(?:anni )?(?:gonth?ulu|voices) (?:chupinchu|choopinchu|cheppu)$");
 
     /** The command for it, or null when the sentence is about something else. */
@@ -83,6 +86,7 @@ final class VoiceAsk {
         if (BACK.matcher(t).matches()) return NORMAL;
         if (WHICH.matcher(t).matches() || H_WHICH.matcher(t).matches() || T_WHICH.matcher(t).matches()) return LIST;
         if (SHOW.matcher(t).matches()) return OPEN;
+        if (LEARN.matcher(t).matches() || H_LEARN.matcher(t).matches() || T_LEARN.matcher(t).matches()) return COPY;
         Matcher m = LIKE.matcher(t);
         if (m.matches()) return m.group(1) == null || m.group(1).equals("me") ? MINE : kind(m.group(1).substring(2));
         for (Pattern p : new Pattern[]{TO, H_TO, T_TO}) {
@@ -95,7 +99,7 @@ final class VoiceAsk {
     /** What the AI brain means with its target: one of the words above or a voice's name; "next" when it is unclear. */
     static String target(String t) {
         String w = t == null ? "" : t.trim().toLowerCase(Locale.ROOT);
-        for (String s : new String[]{NEXT, NORMAL, MINE, WOMAN, MAN, LIST, OPEN, EACH, SAME}) if (w.equals(s)) return s;
+        for (String s : new String[]{NEXT, NORMAL, MINE, COPY, WOMAN, MAN, LIST, OPEN, EACH, SAME}) if (w.equals(s)) return s;
         VoiceList.Voice v = VoiceList.byId(w);
         return v != null ? v.id : w.isEmpty() ? NEXT : kind(w);
     }

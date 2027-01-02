@@ -195,8 +195,8 @@ final class Speech {
                 TestHooks.heard(p);
                 s.main.post(() -> {
                     if (gen != generation || s.afterSpeech != then || s.tts == null) { answer.cancel(); return; } // stopped, turned off, or something newer is being said
-                    // An answer in Telugu is for the phone's voice from its first sentence on.
-                    if (start && engine && !(phone && "te".equals(SayClean.scriptLanguage(p)))) { s.tts.stop(); own[0] = new VoiceTalk(s, rate(), JarvisVoice.forAnswer(s), said(then)); }
+                    // An answer in Telugu is for the phone's voice from its first sentence on, unless Jarvis speaks in the owner's own.
+                    if (start && engine && !(phone && !JarvisVoice.speaks(s, SayClean.scriptLanguage(p)))) { s.tts.stop(); own[0] = new VoiceTalk(s, rate(), JarvisVoice.forAnswer(s), said(then)); }
                     if (own[0] != null) { own[0].add(p); return; }
                     for (String part : SpeechText.parts(useLanguage(SayClean.forVoiceOnly(p))))
                         speak(part, k[0] == 0 ? TextToSpeech.QUEUE_FLUSH : TextToSpeech.QUEUE_ADD, base + k[0]++);

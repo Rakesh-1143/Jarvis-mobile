@@ -317,6 +317,10 @@ echo "== Jarvis's voices: the real download, each word understood, other voices 
 run_tests JarvisVoicesOnPhoneTest
 grep -o "jarvis-perf=voices_[a-z0-9_]*=-*[0-9]*" "$OUT/JarvisVoicesOnPhoneTest.txt" | sed 's/jarvis-perf=/  /' | tee -a "$OUT/summary.txt" || true
 
+echo "== The copy of a voice: the real download, a ready voice reads five sentences, the phone copies it and speaks Telugu, Hindi and English with it =="
+run_tests VoiceCopyOnPhoneTest
+grep -o "jarvis-perf=copy_[a-z0-9_]*=-*[0-9]*" "$OUT/VoiceCopyOnPhoneTest.txt" | sed 's/jarvis-perf=/  /' | tee -a "$OUT/summary.txt" || true
+
 echo "== Speech model memory, and that it is let go when idle =="
 run_tests MemoryOnPhoneTest
 LEFT=$(awk -F= '$1=="fast_ears_live_after_free_kb"{print $2}' "$OUT/numbers.txt" | tail -1)

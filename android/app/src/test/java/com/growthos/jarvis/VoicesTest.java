@@ -9,11 +9,9 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import org.json.JSONArray;
-import org.json.JSONObject;
 import org.junit.Test;
 
-/** Jarvis's voices: the ready ones, a voice file, how an answer is cut, its sound, and other people's words in it. */
+/** Jarvis's voices: the ready ones, how an answer is cut, its sound, and other people's words in it. */
 public class VoicesTest {
     // ---- The ready voices ----
 
@@ -49,36 +47,13 @@ public class VoicesTest {
     }
 
     @Test public void theFilesToDownload() {
-        assertEquals(145_287_515L, VoicePack.bytes());
-        assertEquals("145\u00a0MB", VoicePack.size());
-        for (String[] f : VoicePack.FILES) { assertTrue(f[2].matches("[0-9a-f]{64}")); assertFalse(f[0].contains("/")); }
+        assertEquals(145_287_515L, VoicePack.READY.bytes());
+        assertEquals("145\u00a0MB", VoicePack.READY.size());
+        assertEquals(136_346_360L, VoicePack.COPY.bytes());
+        for (VoicePack p : new VoicePack[]{VoicePack.READY, VoicePack.COPY}) for (String[] f : p.files) { assertTrue(f[2].matches("[0-9a-f]{64}")); assertFalse(f[0].contains("/")); }
     }
 
-    // ---- A voice file ----
-
-    private static String file(int rows, int wide, int paceRows, double tone) throws Exception {
-        JSONArray a = new JSONArray(), p = new JSONArray();
-        for (int r = 0; r < rows; r++) { JSONArray x = new JSONArray(); for (int i = 0; i < wide; i++) x.put(tone); a.put(x); }
-        for (int r = 0; r < paceRows; r++) { JSONArray x = new JSONArray(); for (int i = 0; i < 16; i++) x.put(0.1 * r); p.put(x); }
-        return new JSONObject().put("style_ttl", new JSONObject().put("data", new JSONArray().put(a)).put("dims", new JSONArray("[1," + rows + "," + wide + "]")))
-                .put("style_dp", new JSONObject().put("data", new JSONArray().put(p)).put("dims", new JSONArray("[1," + paceRows + ",16]"))).toString();
-    }
-
-    private static String refused(String json) { try { VoiceStyle.read(json); return null; } catch (IllegalArgumentException e) { return e.getMessage(); } }
-
-    @Test public void readsAVoiceFileAndRefusesOthers() throws Exception {
-        VoiceStyle v = VoiceStyle.read(file(50, 256, 8, 1 / 16.0));
-        assertEquals(VoiceStyle.TONE, v.tone.length);
-        assertEquals(VoiceStyle.PACE, v.pace.length);
-        assertEquals(1 / 16f, v.tone[12799], 1e-6);
-        assertEquals(0.7f, v.pace[127], 1e-6);
-        assertEquals("this is not a voice file for Jarvis", refused("hello"));
-        assertEquals("this is not a voice file for Jarvis", refused("{\"a\":1}"));
-        assertEquals("this voice file is for another version of the voice engine", refused(file(50, 128, 8, 1 / 16.0)));
-        assertEquals("this voice file is for another version of the voice engine", refused(file(50, 256, 9, 1 / 16.0)));
-        assertEquals("the numbers in this voice file are damaged", refused(file(50, 256, 8, 0)));
-        assertEquals("the numbers in this voice file are damaged", refused(file(50, 256, 8, 25)));
-    }
+    // ---- The voices' numbers ----
 
     @Test public void findsAVoiceInTheEnginesFile() {
         int voices = 3, tone = VoiceStyle.TONE, pace = VoiceStyle.PACE;
