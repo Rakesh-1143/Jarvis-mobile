@@ -167,7 +167,7 @@ final class ThenThat {
         return null;
     }
 
-    private static String date(LocalDate d) { return "on " + d.getDayOfMonth() + " " + d.getMonth().getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH).toLowerCase(java.util.Locale.ROOT); }
+    static String date(LocalDate d) { return "on " + d.getDayOfMonth() + " " + d.getMonth().getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH).toLowerCase(java.util.Locale.ROOT); }
 
     private static final Pattern NOT_PLACE = Pattern.compile("(?:.*\\s)?(?:me|you|him|her|it|this|that|us|them|i|we|yes|no|ok|okay|thanks|thank|please|sorry|good|fine|now|then|today|tomorrow|aaj|kal|repu|ivala|main|mujhe|tum|aap|nenu|nuvvu|naaku|what|why|how|who|when|stop|bye|english|hindi|telugu|tamil|kannada|phone|app|list|note|screen|song|video|alarm|timer|play|open|call|send|add|set|turn|show|tell|read)(?:\\s.*)?");
     private static final Pattern ON_IT = Pattern.compile("^what(?:'s|s|\\s+is|\\s+all\\s+is|\\s+do\\s+i\\s+have)\\s+(?:on|in|there\\s+(?:on|in))\\s+(?:it|that|the\\s+list)(?:\\s+now)?$|^(?:isme|usme|list\\s+(?:mein|me))\\s+(?:abhi\\s+)?kya(?:\\s+kya)?\\s+hai$|^(?:andulo|indulo|list\\s+lo)\\s+(?:em|emi|emem|enti|entiti)?\\s*(?:undi|unnayi|unnai|emunnayi|emunnai|emundi)$|^kya\\s+kya\\s+hai$|^(?:em|emem)\\s+unnayi$");

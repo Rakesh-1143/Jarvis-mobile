@@ -147,15 +147,11 @@ public class ThenThatTest {
     }
 
     @Test public void daysPlacesAndSubjects() {
-        talk("what's on my calendar tomorrow", "and on sunday", "CALENDAR days|2027-01-03|1||".replace("days|2027-01-03", days(3)), "thanks", "-");
+        // The calendar reads its days from the real date, so the day said after "and" is worked out the same way ("tomorrow" on 2 January).
+        String sunday = words(java.util.Collections.singletonList(VoiceCommand.parse("what's on my calendar on 3 january")));
+        talk("what's on my calendar tomorrow", "and on sunday", sunday, "thanks", "-");
         talk("news", "what about sports", "NEWS sports", "and cricket", "NEWS cricket", "and call amma", "-");
         talk("what's the time in london", "new york lo", "WORLD_TIME new york", "dubai lo kuda", "WORLD_TIME dubai", "tokyo", "WORLD_TIME tokyo", "ok", "-", "and call amma", "-");
-    }
-
-    /** The calendar reads its days from the real date, so the expected one is worked out the same way. */
-    private static String days(int ignored) {
-        VoiceCommand v = VoiceCommand.parse("what's on my calendar on 3 january");
-        return v.target + "|" + v.message.substring(0, v.message.indexOf('|'));
     }
 
     @Test public void theWeather() {
