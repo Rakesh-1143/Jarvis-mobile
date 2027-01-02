@@ -32,8 +32,10 @@ public class MidnightTest {
         all("REMINDER_PLAN in:2 00:00|wish ravi", "remind me tomorrow night at 12 to wish ravi", "remind me at 12 tomorrow night to wish ravi");
         all("REMINDER_PLAN tomorrow 00:00|wish ravi", "remind me tomorrow at midnight to wish ravi");
         all("REMINDER_PLAN daily 00:00|lock the door", "remind me every night at 12 to lock the door");
-        all("REMINDER_PLAN dow:6 00:00|lock the gate", "remind me on friday night at 12 to lock the gate");
-        String friday = LocalDate.now().getDayOfWeek() == java.time.DayOfWeek.FRIDAY ? "tomorrow" : "dow:5"; // said on a Friday it is the coming night
+        LocalDate today = LocalDate.now();
+        String night = today.getDayOfWeek() == java.time.DayOfWeek.SATURDAY ? "date:" + today.plusDays(7).toString().substring(5) : "dow:6"; // said on a Saturday it is in a week
+        all("REMINDER_PLAN " + night + " 00:00|lock the gate", "remind me on friday night at 12 to lock the gate");
+        String friday = today.getDayOfWeek() == java.time.DayOfWeek.FRIDAY ? "tomorrow" : "dow:5"; // said on a Friday it is the coming night
         all("REMINDER_PLAN " + friday + " 00:00|lock the gate", "remind me on friday at midnight to lock the gate");
         all("REMINDER 12:00|eat", "remind me at 12 pm to eat", "remind me at noon to eat");
     }
@@ -51,9 +53,20 @@ public class MidnightTest {
     @Test public void theWordsForIt() {
         for (String[] s : new String[][]{{"remind me tonight at 12:30 to sleep", "remind me at 12:30 am to sleep"}, {"remind me on 5 january night at 12 to wish ravi", "remind me on 5 january at 12 am to wish ravi"},
                 {"add a party tonight at 12 to my calendar", "add a party tomorrow at 12 am to my calendar"}, {"kal raat 12 baje mujhe jagana", "parso raat 12 baje mujhe jagana"},
-                {"remind me on sunday night at 12 to pack", "remind me on monday at 12 am to pack"}}) assertEquals(s[0], s[1], Midnight.fix(s[0]));
+                {"remind me on sunday night at 12 to pack", "remind me on monday at 12 am to pack"}}) assertEquals(s[0], s[1], Midnight.fix(s[0], LocalDate.of(2026, 12, 3)));
         for (String t : new String[]{"what's the weather tonight at 12", "message ravi the train is at 12 tonight", "remind me tonight at 9 to eat", "set a timer for 12 minutes", "remind me tonight at 12 minutes past 9", "remind me to buy 12 eggs tonight", "play midnight city"})
             assertEquals(t, t, Midnight.fix(t));
+    }
+
+    /** Said on a Saturday, "friday night at 12" is in a week: it was set for the coming night, as "saturday at midnight" is. */
+    @Test public void theNightThatIsOver() {
+        LocalDate saturday = LocalDate.of(2027, 1, 2);
+        for (String t : new String[]{"remind me on friday night at 12 to lock the gate", "remind me friday night at 12 to lock the gate", "remind me at 12 on friday night to lock the gate", "remind me for friday night 12 o'clock to lock the gate",
+                "remind me this friday night at 12:00 to lock the gate"}) assertEquals(t, "remind me on 9 january at 12" + (t.contains(":") ? ":00" : "") + " am to lock the gate", Midnight.fix(t, saturday));
+        assertEquals("add a party on 1 february at 12 am to my calendar", Midnight.fix("add a party on sunday night at 12 to my calendar", LocalDate.of(2027, 1, 25)));
+        for (String[] s : new String[][]{{"remind me every friday night at 12 to lock the gate", "remind me every saturday at 12 am to lock the gate"}, {"set an alarm for friday night at 12", "set an alarm for saturday at 12 am"},
+                {"remind me on friday night at 12:30 to lock the gate", "remind me on saturday at 12:30 am to lock the gate"}, {"remind me on saturday night at 12 to lock the gate", "remind me on sunday at 12 am to lock the gate"}}) assertEquals(s[0], s[1], Midnight.fix(s[0], saturday));
+        assertEquals("on the Friday itself it is the coming night", "remind me on saturday at 12 am to lock the gate", Midnight.fix("remind me on friday night at 12 to lock the gate", saturday.minusDays(1)));
     }
 
     @Test public void theDayAfter() {

@@ -32,9 +32,11 @@ final class Midnight {
     private static final Pattern QUESTION = Pattern.compile("^(?:what|who|when|where|which|why|how|is|are|was|will|do|does|did|can|could|should|kya|kab|enti|eppudu)\\b"), EVENT = Pattern.compile("\\b(?:meeting|appointment|event|calendar|calender)\\b"), OTHER_JOB = Pattern.compile("\\b(?:alarm|remind|reminder|wake|call|ring|phone|dial|turn|switch)\\b");
 
     /** The sentence with "12 at night" as "12 am" on its day; unchanged when it is a message, a question or has none. */
-    static String fix(String t) {
+    static String fix(String t) { return fix(t, LocalDate.now()); }
+
+    static String fix(String t, LocalDate today) {
         if (t.length() > 200 || !Pattern.compile("12|twelve|midnight|baa?rah|pannendu").matcher(t).find() || QUESTION.matcher(t).find() || !t.startsWith("remind me") && MESSAGE.matcher(t).find()) return t;
-        String s = NIGHT_AT.matcher(t).find() ? named(t, NIGHT_AT, 1, 2, 3, 4) : named(t, AT_NIGHT, 1, 3, 4, 2);
+        String s = NIGHT_AT.matcher(t).find() ? named(t, NIGHT_AT, 1, 2, 3, 4, today) : named(t, AT_NIGHT, 1, 3, 4, 2, today);
         s = DATE_NIGHT.matcher(s).replaceAll("$1 at 12 am");
         String day = EVENT.matcher(s).find() && !OTHER_JOB.matcher(s).find() ? "tomorrow at 12" : null; // an event is written on its date
         s = twelve(twelve(s, TONIGHT_AT, day), AT_TONIGHT, day);
@@ -52,13 +54,18 @@ final class Midnight {
         return t.substring(0, m.start()) + (day != null ? day : before + " 12") + (min == null ? "" : ":" + min) + " am" + t.substring(m.end());
     }
 
-    /** "on friday night at 12": "on saturday at 12 am". */
-    private static String named(String t, Pattern p, int before, int which, int name, int minutes) {
+    /**
+     * "on friday night at 12": "on saturday at 12 am". Said on a Saturday that is in a week, and every rule would take the coming
+     * night, so its date is said ("on 9 january at 12 am"); an alarm has no date, and the phone's clock takes the next Saturday itself.
+     */
+    private static String named(String t, Pattern p, int before, int which, int name, int minutes, LocalDate today) {
         Matcher m = p.matcher(t);
         if (!m.find()) return t;
         String next = after(m.group(name)), w = m.group(which), b = m.group(before);
-        boolean on = !next.contains(" ") && b == null && !w.matches("(?:every|each) ");
-        return t.substring(0, m.start()) + (b == null ? on ? "on " : "" : b.trim() + " ") + w + next + " at 12" + (m.group(minutes) == null ? "" : ":" + m.group(minutes)) + " am" + t.substring(m.end());
+        boolean every = w.matches("(?:every|each)\\s+"), on = !next.contains(" ") && b == null && !every;
+        boolean begun = next.equals(Reminders.DAYS[today.getDayOfWeek().getValue() - 1]) && (m.group(minutes) == null || m.group(minutes).equals("00"));
+        String day = begun && !every && !t.contains("alarm") ? ThenThat.date(today.plusDays(7)) : (b == null ? on ? "on " : "" : b.trim() + " ") + w + next;
+        return t.substring(0, m.start()) + day + " at 12" + (m.group(minutes) == null ? "" : ":" + m.group(minutes)) + " am" + t.substring(m.end());
     }
 
     /** The day after a day said by name: "friday" is "saturday", "tomorrow" (kal, repu) "day after tomorrow"; null for anything else. */

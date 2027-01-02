@@ -30,7 +30,7 @@ final class Reminders {
     /** "in 3 days", "in a week", "in 2 weeks", "day after tomorrow" (number words are digits by now). */
     private static final Pattern IN_DAYS = Pattern.compile("\\b(?:in|after)\\s+(\\d{1,3}|a|an|one)\\s+(days?|weeks?)(?:\\s+(?:from\\s+)?(?:now|today))?\\b|\\b(?:the\\s+)?day\\s+after\\s+(?:tomorrow|tmrw)\\b");
     private static final Pattern TOMORROW = Pattern.compile("\\b(?:tomorrow|tmrw|tommorow|repu)\\b(?:\\s+(morning|evening|night|afternoon))?");
-    private static final Pattern ON_DAY = Pattern.compile("\\b(?:on\\s+|this\\s+|next\\s+|coming\\s+)?(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\\b(?:\\s+(morning|evening|night|afternoon))?");
+    private static final Pattern ON_DAY = Pattern.compile("\\b(?:on\\s+)?(?:(?:the\\s+)?(?:this|next|coming)\\s+)?(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\\b(?:\\s+(morning|evening|night|afternoon))?");
     private static final Pattern DATE_DM = Pattern.compile("\\b(?:on\\s+)?(?:the\\s+)?(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?" + MONTH + "\\b");
     private static final Pattern DATE_MD = Pattern.compile("\\b(?:on\\s+)?" + MONTH + "\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b");
     private static final Pattern TIME = Pattern.compile("\\b(?:at|by|around)\\s+(\\d{1,2})(?:[:. ](\\d{2}))?\\s*(am|pm|a m|p m|in the morning|in the evening|at night|o'? ?clock)?\\b|\\b(\\d{1,2})(?:[:. ](\\d{2}))?\\s*(am|pm|a m|p m)\\b");
