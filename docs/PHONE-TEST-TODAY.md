@@ -46,7 +46,10 @@ Calls, messages, sends and taps on Book/Pay/Delete always ask "yes?" first. Say 
 - [ ] "Jio customer care number" (or Airtel, Vi, BSNL) -> the company's own number, also in airplane mode.
 - [ ] With internet and any AI key (Groq's free key too): "Who won the match yesterday", "Latest news about ISRO" -> an answer from today's news, not from last year.
 - [ ] Then ask on: "And where was it played?" -> Jarvis knows what you are still talking about.
-- [ ] "What is the price of gold today" -> a price from today's news; when Jarvis can't find one, it says so and opens Google.
+- [ ] "What is the price of gold today" -> a price from today's news; when Jarvis can't find one, it says so. No Google page opens.
+- [ ] "Search who won the match", "Google best phone under 20000", "Check on Google who is the CM of Telangana" -> the answer is spoken, without "I searched" or the name of a site, and no page opens.
+- [ ] "Open Google and search for cats", "Search pictures of the Taj Mahal" -> the page opens, as asked.
+- [ ] "What's my plan for today", then "and tomorrow?" -> the whole day: calendar, reminders, messages to be sent, to-do list, next alarm, missed calls, weather.
 - [ ] "How do I change your voice", "Do you listen all the time", "How do I add an AI key" -> what to do in Jarvis, in one or two sentences.
 - [ ] Use a free key until its limit is reached, then ask "Who is Virat Kohli" -> still an answer (own facts, news or Wikipedia), and now and then "By the way" with the problem.
 - [ ] "Who is the wife of the president" -> never an answer about somebody else.

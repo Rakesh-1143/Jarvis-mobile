@@ -142,4 +142,12 @@ public class SpeedOnPhoneTest {
         long end = say("speed_open_then_scroll", "open settings and scroll down", () -> lastSaid.startsWith("Done"));
         report("speed_open_then_scroll_ms", lastSaidAt - end); // both done; the wait for the app and for the page to rest is in it
     }
+
+    /** The plan of the day is read from the phone and said at once; what the phone knows is no slower for "search …". */
+    @Test public void e_planAndSearch() {
+        answered("speed_plan", "what is my plan for today");
+        answered("speed_plan_tomorrow", "what is my plan for tomorrow");
+        answered("speed_search_known", "search what is the capital of japan");
+        answered("speed_question_known", "what is the capital of france");
+    }
 }

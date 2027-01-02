@@ -70,6 +70,13 @@ online_answers() { # waits for slow and silent web services on purpose, about 12
   adb shell input keyevent KEYCODE_HOME
 }
 
+morning_brief() { # locks and unlocks the phone, about 3 minutes
+  run_tests MorningBriefOnPhoneTest
+  adb shell locksettings clear --old 1357 >/dev/null 2>&1 || true # the test's own lock, should it have been cut off
+  adb shell input keyevent KEYCODE_WAKEUP; adb shell wm dismiss-keyguard
+  grep -oE "jarvis-e2e=(PASS|FAIL|SKIP|NOTE) .*" "$OUT/MorningBriefOnPhoneTest.txt" | sed 's/jarvis-e2e=/  /' | tee -a "$OUT/summary.txt" || true
+}
+
 alarms() { # waits for alarms to ring, about 5 minutes
   echo "== Alarms and timers of the phone's own Clock app, changed by voice and stopped while they ring =="
   adb logcat -c || true
@@ -90,7 +97,7 @@ place_access() { # Android's own questions for the location, which a test phone 
 
 if [ -n "${ONLY:-}" ]; then # started by hand for a few classes
   for c in $ONLY; do
-    case "$c" in AlarmsOnPhoneTest) alarms ;; PlaceAccessOnPhoneTest) place_access ;; OnlineAnswersOnPhoneTest*) adb shell cmd notification allow_listener $PKG/$PKG.JarvisNotifications; lose_notifications; run_tests "$c"; fake_web_lines "$c" ;; ScreensLookOnPhoneTest|LiveCaptionOnPhoneTest|LiveTypingOnPhoneTest|EyesOnPhoneTest|InterpreterOnPhoneTest) run_with_pictures "$c" ;; *) run_tests "$c" ;; esac
+    case "$c" in AlarmsOnPhoneTest) alarms ;; PlaceAccessOnPhoneTest) place_access ;; MorningBriefOnPhoneTest) morning_brief ;; OnlineAnswersOnPhoneTest*) adb shell cmd notification allow_listener $PKG/$PKG.JarvisNotifications; lose_notifications; run_tests "$c"; fake_web_lines "$c" ;; ScreensLookOnPhoneTest|LiveCaptionOnPhoneTest|LiveTypingOnPhoneTest|EyesOnPhoneTest|InterpreterOnPhoneTest) run_with_pictures "$c" ;; *) run_tests "$c" ;; esac
   done
   exit $FAIL
 fi
@@ -109,6 +116,9 @@ echo "== Everyday commands on the phone =="
 run_tests CoreCommandsOnPhoneTest
 run_tests MessageTidyOnPhoneTest
 run_tests RemindersOnPhoneTest
+
+echo "== The plan of the day, told by itself at the first unlock of the morning (fake web) =="
+morning_brief
 
 echo "== The owner's Google Sheet: open, fill, change, undo, without internet, and the reminder that asks what to write (a made-up sheet) =="
 run_tests SheetsOnPhoneTest

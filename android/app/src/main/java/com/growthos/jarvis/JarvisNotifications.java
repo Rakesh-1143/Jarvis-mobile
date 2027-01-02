@@ -430,7 +430,7 @@ public final class JarvisNotifications extends NotificationListenerService {
     }
 
     /**
-     * For "catch me up": one {app, who, count} per notification that waits (not ongoing, not a group summary, not a call),
+     * For "catch me up": one {app, who, count, "chat" when somebody wrote it} per notification that waits (not ongoing, not a group summary, not a call),
      * newest first, at most 30. Returns how many private ones were skipped, or -1 when reading notifications is off.
      */
     static int unseen(Context c, List<String[]> out) {
@@ -459,7 +459,7 @@ public final class JarvisNotifications extends NotificationListenerService {
             android.os.Parcelable[] msgs = x == null ? null : x.getParcelableArray(Notification.EXTRA_MESSAGES);
             String label;
             try { label = pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString(); } catch (Exception e) { label = pkg; }
-            out.add(new String[]{label, who.length() > 40 ? who.substring(0, 40) : who, String.valueOf(msgs == null || msgs.length == 0 ? 1 : msgs.length)});
+            out.add(new String[]{label, who.length() > 40 ? who.substring(0, 40) : who, String.valueOf(msgs == null || msgs.length == 0 ? 1 : msgs.length), message(no) ? "chat" : ""});
         }
         return hidden;
     }

@@ -17,7 +17,8 @@ public class AutomationsTest {
     @Test public void timeTriggers() {
         assertEquals("AUTOMATION_SAVE [time:daily 22:00] [turn on do not disturb | set brightness to 20 percent]",
                 said("Every day at 10 pm, turn on do not disturb and set brightness to 20 percent"));
-        assertEquals("AUTOMATION_SAVE [time:daily 07:00] [give me my briefing]", said("every morning at 7 give me my briefing"));
+        assertEquals("DAILY_BRIEFING [07:00] []", said("every morning at 7 give me my briefing")); // as an automation it was refused on the locked phone
+        assertEquals("AUTOMATION_SAVE [time:daily 07:00] [give me my briefing | turn on wifi]", said("every morning at 7 give me my briefing and turn on wifi"));
         assertEquals("AUTOMATION_SAVE [time:daily 06:30] [turn off do not disturb]", said("at 6:30 am every day turn off do not disturb"));
         assertEquals("AUTOMATION_SAVE [time:weekly:1 09:00] [put my phone on silent]", said("every monday at 9 am put my phone on silent"));
         assertEquals("AUTOMATION_SAVE [time:daily 22:00] [turn on do not disturb]", said("every day at ten pm turn on do not disturb"));

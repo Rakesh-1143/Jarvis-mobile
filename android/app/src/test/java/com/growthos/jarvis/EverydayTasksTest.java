@@ -149,7 +149,7 @@ public class EverydayTasksTest {
                 + "<item><title><![CDATA[India win series 3&amp;1 - ESPNcricinfo]]></title></item><item><title>Markets open higher - Mint</title></item></channel></rss>";
         List<String> h = Everyday.headlines(xml, 2);
         assertEquals(Arrays.asList("Rain likely in Hyderabad today", "India win series 3&1"), h);
-        assertEquals("Top news. 1. Rain likely in Hyderabad today. 2. India win series 3&1.", Everyday.newsWords("", h));
+        assertEquals("Here's the top news. Rain likely in Hyderabad today. India win series 3&1.", Everyday.newsWords("", h));
         assertEquals("Boss, I couldn't get the news right now.", Everyday.newsWords("", Arrays.asList()));
         List<String> wifi = Arrays.asList("Wi-Fi", "On", "Home_5G", "Saved", "JioFiber-2.4", "Cafe Guest");
         assertEquals("Home_5G", Everyday.pickRow(wifi, "home", false));
