@@ -310,6 +310,10 @@ another one is chosen.
   (`VoicePack.COPY`) and the voice ID model; what is in it and how it is made: [`voice-copy/`](../voice-copy/README.md). Eight
   parts of the recording are tried, voice ID judges them, the best three are kept, and the owner chooses by ear. Only what the
   engine learned is kept, in the app's private folder; the recording is not.
+- **A voice file** ("Open a voice file" on the same screen, `CopyFile`): the same engine, but a computer taught it the owner's voice,
+  which comes much closer. The file (27 MB) brings the network that makes the sound, made for this voice, and what the voice
+  changes in the network that speaks; the phone adds that to the public file, checks the result and lets it speak before the
+  copy from before goes. Made by [`voice-copy/own.py`](../voice-copy/README.md); nobody's voice is in this repository.
 - **A trained voice:** the older way, a Piper voice trained from 30 minutes of recordings (`MyVoice`,
   [`voice-training/`](../voice-training/README.md)), still works; its zip is added on the same screen. It speaks only English.
 - **By voice** (`VoiceAsk`, `VoiceJobs`): "change your voice", "use James", "talk in a woman's voice", "talk in my voice", "use

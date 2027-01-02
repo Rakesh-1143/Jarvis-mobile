@@ -252,7 +252,7 @@ public class CopyVoiceTest {
     // ---- What is heard ----
 
     private static short[] played(float[] s, float speed, int piece) {
-        CopySound.Heard h = new CopySound.Heard(CopySound.level(s), speed);
+        CopySound.Heard h = new CopySound.Heard(CopySound.level(s), speed, true);
         List<short[]> out = new ArrayList<>();
         int n = 0;
         for (int i = 0; i < s.length; i += piece) { short[] x = h.more(Arrays.copyOfRange(s, i, Math.min(s.length, i + piece))); out.add(x); n += x.length; }
@@ -265,10 +265,12 @@ public class CopyVoiceTest {
     }
 
     /** How loud a tone is when it is heard, against how it was said. */
-    private static double heard(int hertz) {
+    private static double heard(int hertz) { return heard(hertz, true); }
+
+    private static double heard(int hertz, boolean dull) {
         float[] s = new float[RATE];
         for (int i = 0; i < RATE; i++) s[i] = 0.05f * (float) Math.sin(2 * Math.PI * hertz * i / RATE);
-        short[] out = new CopySound.Heard(VoiceSound.LOUD, 1).more(s);
+        short[] out = new CopySound.Heard(VoiceSound.LOUD, 1, dull).more(s);
         double sum = 0;
         for (int i = VoiceModel.RATE / 5; i < VoiceModel.RATE * 4 / 5; i++) sum += (double) out[i] * out[i];
         return 20 * Math.log10(Math.sqrt(sum / (VoiceModel.RATE * 3 / 5)) / 32768 / (0.05 / Math.sqrt(2)));
@@ -278,6 +280,7 @@ public class CopyVoiceTest {
         assertEquals("deep sounds stay as they are", 0, heard(200), 0.15);
         assertEquals(2, heard(2000), 0.2);
         assertEquals("the engine makes high ones too soft", 5.7, heard(8000), 0.3);
+        assertEquals("but not the one that learned the owner's voice", 0, heard(8000, false), 0.3);
     }
 
     @Test public void silenceIsShortAndTheVoiceAsLoudAsTheOthers() {

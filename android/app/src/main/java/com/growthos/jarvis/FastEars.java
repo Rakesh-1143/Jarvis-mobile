@@ -181,7 +181,7 @@ final class FastEars {
 
     static void remove(Context c) {
         release();
-        MyVoice.deleteTree(dir(c));
+        VoicePack.deleteTree(dir(c));
     }
 
     /** Loads the model (about 1 s the first time). Blocking. Null if it can't load. */

@@ -39,14 +39,17 @@ final class CopyModel implements AutoCloseable {
     private static final int MOST = 512, ROOM = 64;
     /** Steps that become sound at once: few at first, so that the first word is heard soon. */
     private static final int FIRST = 4, NEXT = 6;
-    /** How much its voice varies from sentence to sentence. */
-    private static final float ALIVE = (float) Math.sqrt(0.3);
+    /** How much its voice varies from sentence to sentence, when nothing else is known about the voice. */
+    private static final float ALIVE = 0.3f;
     private static final float EMPTY = -1e9f, HINT = -3.5f;
     /** Without a breath before it, the first sound of a sentence is cut off: "pass" for "boss". */
     private static final String BEFORE = ", ";
 
     private final OrtEnvironment env = OrtEnvironment.getEnvironment();
     private final File dir;
+    /** What was made for the owner's voice alone ({@link CopyFile}); null = the public networks, which can copy any voice. */
+    private final CopyFile.Networks own;
+    private final float alive;
     private final int threads;
     private final OrtSession say, sound;
     private final CopyWords words;
@@ -61,9 +64,11 @@ final class CopyModel implements AutoCloseable {
     private float[][] voice;
     private int known;
 
-    CopyModel(File dir, int threads) throws OrtException, IOException {
+    CopyModel(File dir, CopyFile.Networks own, int threads) throws OrtException, IOException {
         this.dir = dir;
+        this.own = own;
         this.threads = threads;
+        alive = (float) Math.sqrt(own == null ? ALIVE : own.alive);
         words = new CopyWords(new File(dir, WORDS));
         OrtSession a = open(SAY);
         try { sound = open(SOUND); } catch (OrtException | RuntimeException | Error e) { a.close(); throw e; }
@@ -77,7 +82,8 @@ final class CopyModel implements AutoCloseable {
             o.setInterOpNumThreads(1);
             o.setCPUArenaAllocator(false);
             o.setMemoryPatternOptimization(false);
-            return env.createSession(new File(dir, file).getAbsolutePath(), o);
+            File f = own == null ? null : new File(own.dir, file);
+            return env.createSession((f != null && f.isFile() ? f : new File(dir, file)).getAbsolutePath(), o);
         }
     }
 
@@ -232,7 +238,7 @@ final class CopyModel implements AutoCloseable {
                     x.put(r, sum);
                 }
                 pos.put(0, filled);
-                for (int c = 0; c < CopyWords.SAID; c++) noise.put(c, (float) chance.nextGaussian() * ALIVE);
+                for (int c = 0; c < CopyWords.SAID; c++) noise.put(c, (float) chance.nextGaussian() * alive);
                 say.run(in, out).close();
                 for (int k = 0; k < 2 * LAYERS; k++) for (int h = 0; h < HEADS; h++) for (int w = 0; w < WIDE; w++) mind[k].put(place(k, h, w, filled), fresh[k].get(h * WIDE + w));
                 mask.put(filled++, 0);

@@ -31,7 +31,7 @@ import java.util.List;
  * afterwards. What is needed is downloaded first. The always-on listener is paused while this screen records.
  */
 public final class VoiceCopyActivity extends Activity {
-    private static final int FILE = 31;
+    private static final int FILE = 31, VOICE = 32;
     /** So much of a chosen recording is used, in seconds. */
     private static final int MOST = 180;
     private static final String[][] LANGUAGES = {{"te", "తెలుగు"}, {"hi", "हिन्दी"}, {"en", "English"}};
@@ -145,7 +145,9 @@ public final class VoiceCopyActivity extends Activity {
 
     private void file() {
         card.addView(Look.line(this));
-        card.addView(Look.row(this, Look.twoLines(this, "Use a recording from this phone", "One voice, no music, 10 seconds or more"), Look.TEXT, v -> choose()));
+        card.addView(Look.row(this, Look.twoLines(this, "Use a recording from this phone", "One voice, no music, 10 seconds or more"), Look.TEXT, v -> choose(FILE, "audio/*", "video/*", "application/ogg")));
+        card.addView(Look.line(this));
+        card.addView(Look.row(this, Look.twoLines(this, "Open a voice file", "Your voice, learned on a computer: the closest copy"), Look.TEXT, v -> choose(VOICE, "application/octet-stream", "*/*")));
     }
 
     /** The copies that were kept: a tap says hello with one and keeps it. */
@@ -292,17 +294,18 @@ public final class VoiceCopyActivity extends Activity {
 
     // ---- A recording that is there already ----
 
-    private void choose() {
+    private void choose(int what, String... types) {
         why = null;
         if (!JarvisVoice.copyReady(this)) { now = Now.READY; why = "First get the voice engine"; render(); return; }
-        try { startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"audio/*", "video/*", "application/ogg"}), FILE); }
+        try { startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_MIME_TYPES, types), what); }
         catch (android.content.ActivityNotFoundException e) { why = "This phone has no app to choose a file with"; render(); }
     }
 
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
-        if (request != FILE || result != RESULT_OK || data == null || data.getData() == null) return;
+        if (request != FILE && request != VOICE || result != RESULT_OK || data == null || data.getData() == null) return;
         Uri file = data.getData();
+        if (request == VOICE) { open(file); return; }
         final int my = ++run;
         now = Now.LEARNING;
         render();
@@ -318,17 +321,30 @@ public final class VoiceCopyActivity extends Activity {
         }, "jarvis-copy-file").start();
     }
 
+    /** A voice file ({@link CopyFile}): nothing is learned here, it only has to be unpacked. */
+    private void open(Uri file) {
+        make("Opening your voice", "Less than a minute. Please keep this screen open.", (progress, stopped) -> {
+            try (java.io.InputStream in = getContentResolver().openInputStream(file)) {
+                return in == null ? "That file can't be opened." : CopyVoice.open(getApplicationContext(), in, progress, stopped);
+            } catch (IOException | RuntimeException e) { ErrorLog.ignored("VoiceCopyActivity.open", e); return "That file can't be opened."; }
+        });
+    }
+
     // ---- The copy ----
 
-    private void learn(float[] recording) {
+    private void learn(float[] recording) { make("Making your voice", "About a minute. Please keep this screen open.", (progress, stopped) -> CopyVoice.learn(getApplicationContext(), recording, progress, stopped)); }
+
+    private interface Work { String run(CopyVoice.Progress progress, java.util.function.BooleanSupplier stopped); }
+
+    private void make(String step, String note, Work work) {
         now = Now.LEARNING;
         final int my = ++run;
         render();
         stage.learned(0);
-        stage.show("Making your voice", "0%", "About a minute. Please keep this screen open.");
+        stage.show(step, "0%", note);
         listenAgain();
         new Thread(() -> {
-            String err = CopyVoice.learn(getApplicationContext(), recording, (done, of) -> ui.post(() -> {
+            String err = work.run((done, of) -> ui.post(() -> {
                 if (my != run) return;
                 stage.big.setText(done * 100 / of + "%");
                 stage.part(of, done);

@@ -117,7 +117,9 @@ final class JarvisVoice {
         final CopySpell spell;
         final int take;
         final float level;
-        Copy(CopyModel model, CopySpell spell, int take, float level) { this.model = model; this.spell = spell; this.take = take; this.level = level; }
+        /** It speaks with networks that were made for the owner's voice ({@link CopyFile}). */
+        final boolean own;
+        Copy(CopyModel model, CopySpell spell, int take, float level, boolean own) { this.model = model; this.spell = spell; this.take = take; this.level = level; this.own = own; }
         @Override public void close() { model.close(); }
     }
 
@@ -133,9 +135,10 @@ final class JarvisVoice {
                 java.util.List<CopyVoice.Take> all = CopyVoice.read(c);
                 CopyVoice.Take v = all.get(Math.min(take, all.size() - 1));
                 CopySpell s = old != null ? old.spell : new CopySpell(new java.io.File(VoicePack.COPY.dir(c), CopyModel.ENGLISH));
-                if (m == null) m = new CopyModel(VoicePack.COPY.dir(c), prefs(c).getInt(CopyVoice.KEY_THREADS, 2));
+                CopyFile.Networks own = CopyVoice.networks(c);
+                if (m == null) m = new CopyModel(VoicePack.COPY.dir(c), own, prefs(c).getInt(CopyVoice.KEY_THREADS, 2));
                 m.take(v.rows);
-                copy = new Copy(m, s, take, v.level);
+                copy = new Copy(m, s, take, v.level, own != null);
             } catch (Throwable t) { copyBroken = true; copy = null; if (m != null) m.close(); ErrorLog.ignored("JarvisVoice.copy", t); }
             return copy;
         }

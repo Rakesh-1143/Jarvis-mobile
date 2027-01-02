@@ -141,6 +141,8 @@ Calls, messages, sends and taps on Book/Pay/Delete always ask "yes?" first. Say 
 - [ ] Tap Copy 1, 2 and 3 -> keep the one most like you. "Talk in my voice" works from then on.
 - [ ] In your own voice: ask something in Telugu, in Hindi and in English -> all three are in your voice, and the first words come within about two seconds.
 - [ ] "Use a recording from this phone" -> choose a voice note -> the copy is made from it.
+- [ ] "Open a voice file" -> choose the file with your voice (27 MB) -> less than a minute later Jarvis says hello in it. This one should sound most like you.
+- [ ] "Open a voice file" -> choose a photo -> "This isn't a voice file for Jarvis.", and the voice from before still speaks.
 - [ ] Read one sentence very softly, or leave it out -> he asks for it once more.
 - [ ] Turn the internet off -> he still speaks in the chosen voice. With a ready voice, ask in Telugu -> the phone's Telugu voice answers.
 - [ ] "Use your normal voice" -> the phone's voice is back.

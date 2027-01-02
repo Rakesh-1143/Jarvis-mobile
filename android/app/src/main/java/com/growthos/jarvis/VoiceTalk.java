@@ -144,7 +144,7 @@ final class VoiceTalk {
             if (ownPace == 0) ownPace = WakeWordService.prefs(c).getFloat(CopyVoice.KEY_PACE, 0.5f);
             Live live = ownPace < QUICK ? new Live(p, (int) (PART * ownPace * VoiceModel.RATE)) : null;
             String t = v.spell.ready(p.words, p.language);
-            CopySound.Heard heard = new CopySound.Heard(v.level, rate);
+            CopySound.Heard heard = new CopySound.Heard(v.level, rate, !v.own);
             List<short[]> all = new ArrayList<>();
             long from = System.nanoTime();
             CopyModel.Said s = v.model.say(t, CopySpell.longest(t), CopyVoice.chance(t), x -> { short[] h = heard.more(x); all.add(h); if (live != null) live.more(h, false); }, this::over);
