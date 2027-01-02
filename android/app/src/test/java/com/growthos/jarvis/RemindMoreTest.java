@@ -173,7 +173,12 @@ public class RemindMoreTest {
         is("kal subah 7 baje mujhe yaad dilana", VoiceCommand.Type.REMINDER_PLAN, "tomorrow 07:00", Reminders.NO_TASK);
         is("kal shaam 6 baje yaad dilao", VoiceCommand.Type.REMINDER_PLAN, "tomorrow 18:00", Reminders.NO_TASK);
         is("5 january ko yaad dilana", VoiceCommand.Type.REMINDER_PLAN, "date:01-05 09:00", Reminders.NO_TASK); // was "january ko" at 5 o'clock
-        is("5 tarikh ko yaad dilana", VoiceCommand.Type.REMINDER_PLAN, "date:01-05 09:00", Reminders.NO_TASK);
+        is("5 tarikh ko yaad dilana", VoiceCommand.Type.REMINDER_PLAN, "date:" + Reminders.dayOfMonth(5, 9, 0, System.currentTimeMillis()) + " 09:00", Reminders.NO_TASK); // the next 5th
+    }
+
+    @Test public void onNextFriday() {
+        for (String day : new String[]{"on friday", "next friday", "on next friday", "on this friday", "on coming friday", "on the next friday"}) // the task was "on to lock the gate"
+            is("remind me " + day + " at 9 pm to lock the gate", VoiceCommand.Type.REMINDER_PLAN, "dow:5 21:00", "lock the gate");
     }
 
     // ---------- what must not change ----------
