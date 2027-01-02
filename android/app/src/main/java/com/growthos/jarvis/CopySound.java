@@ -253,6 +253,7 @@ final class CopySound {
     static final class Heard {
         private static final int TEN = RATE / 100, BEFORE = 5, AFTER = 12, PAUSE = 20;
         private final float gain;
+        private final boolean dull;
         private final Tempo tempo;
         private final Rate rate = new Rate(RATE, VoiceModel.RATE);
         private final List<float[]> waiting = new ArrayList<>(); // quiet moments: only heard if more is said
@@ -261,8 +262,9 @@ final class CopySound {
         private int quiet; // moments of this pause that are heard already
         private float one, two;
 
-        /** level = how loud the voice speaks by itself ({@link #level}); speed 1 = as it does. */
-        Heard(float level, float speed) {
+        /** level = how loud the voice speaks by itself ({@link #level}); speed 1 = as it does; dull = it comes from the public sound network ({@link #clear}). */
+        Heard(float level, float speed, boolean dull) {
+            this.dull = dull;
             gain = level <= 0 ? 1 : Math.min(8f, VoiceSound.LOUD / level);
             tempo = Math.abs(speed - 1) < 0.02f ? null : new Tempo(speed);
         }
@@ -270,8 +272,10 @@ final class CopySound {
         /**
          * The engine makes every voice a little dull: sounds above 2,500 Hz come out of its sound network 3 to 7 dB softer than they went in
          * (measured with six voices). This gives 6 dB of it back (a "high shelf" at 2,800 Hz), which brings its colour closest to the recording.
+         * A sound network made for the owner's voice ({@link CopyFile}) has learned that colour itself.
          */
         private float clear(float x) {
+            if (!dull) return x;
             float y = 1.645343f * x + one;
             one = 0.742059f * y - 1.674727f * x + two;
             two = 0.419482f * x - 0.132157f * y;

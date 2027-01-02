@@ -57,6 +57,9 @@ final class VoicePack {
     /** "145 MB". */
     String size() { return Math.round(bytes() / 1e6) + "\u00a0MB"; }
 
+    /** What a file of it must be, as SHA-256. */
+    String sha(String file) { for (String[] f : files) if (f[0].equals(file)) return f[2]; throw new IllegalArgumentException(file); }
+
     boolean installed(Context c) {
         File d = dir(c);
         if (!new File(d, OK_MARK).exists()) return false;
@@ -161,5 +164,13 @@ final class VoicePack {
     }
 
     /** Takes the files off the phone. The engine must have let go of them ({@link JarvisVoice}). */
-    void delete(Context c) { MyVoice.deleteTree(dir(c)); }
+    void delete(Context c) { deleteTree(dir(c)); }
+
+    /** A file, or a folder with all that is in it. */
+    static void deleteTree(File f) {
+        if (f == null || !f.exists()) return;
+        File[] kids = f.listFiles();
+        if (kids != null) for (File k : kids) deleteTree(k);
+        f.delete();
+    }
 }

@@ -67,23 +67,28 @@ def load(folder):
     return model
 
 
+def save(net, args, path, ins, outs, sizes):
+    torch.onnx.export(net.eval(), args, path, input_names=ins, output_names=outs, dynamic_axes=sizes, opset_version=17, dynamo=False, do_constant_folding=True)
+
+
+def streamed(net, first, path, into, axis, result):
+    state = net.start()
+    names = ['k0', 'k1', 'v0', 'v1'] + [f's{i}' for i in range(len(state) - 4)]
+    save(net, (first, torch.tensor(5), torch.arange(32).float(), *state), path, [into, 'seen', 'pos'] + names, [result] + ['n' + a for a in names], {into: {axis: 'a'}, 'pos': {0: 'b'}, result: {0: 'c'}})
+
+
+def sounding(net, out):
+    streamed(net, torch.zeros(1, 2, 32), os.path.join(out, 'sound.onnx'), 'z', 1, 'out')
+
+
 def networks(model, out):
     lm, layers, room = model.flow_lm, len(model.flow_lm.transformer.layers), 64
     past = [torch.zeros(16, 64, room)] * layers + [torch.zeros(16, room, 64)] * layers
     k, v = [f'k{i}' for i in range(layers)], [f'v{i}' for i in range(layers)]
-
-    def save(net, args, name, ins, outs, sizes):
-        torch.onnx.export(net.eval(), args, os.path.join(out, name), input_names=ins, output_names=outs, dynamic_axes=sizes, opset_version=17, dynamo=False, do_constant_folding=True)
-
-    save(Say(lm), (torch.zeros(1, 3, 1024), torch.arange(3).float(), torch.zeros(room), torch.zeros(1, 32), *past), 'say.onnx', ['x', 'pos', 'mask', 'noise'] + k + v, ['z', 'end'] + ['n' + a for a in k + v],
+    save(Say(lm), (torch.zeros(1, 3, 1024), torch.arange(3).float(), torch.zeros(room), torch.zeros(1, 32), *past), os.path.join(out, 'say.onnx'), ['x', 'pos', 'mask', 'noise'] + k + v, ['z', 'end'] + ['n' + a for a in k + v],
          {'x': {1: 't'}, 'pos': {0: 't'}, 'mask': {0: 'n'}, **{a: {2: 'n'} for a in k}, **{a: {1: 'n'} for a in v}, **{'n' + a: {2: 't'} for a in k}, **{'n' + a: {1: 't'} for a in v}})
-
-    def streamed(net, first, name, into, axis, result):
-        state = net.start()
-        names = ['k0', 'k1', 'v0', 'v1'] + [f's{i}' for i in range(len(state) - 4)]
-        save(net, (first, torch.tensor(5), torch.arange(32).float(), *state), name, [into, 'seen', 'pos'] + names, [result] + ['n' + a for a in names], {into: {axis: 'a'}, 'pos': {0: 'b'}, result: {0: 'c'}})
-    streamed(Sound(model.mimi, lm.emb_mean, lm.emb_std), torch.zeros(1, 2, 32), 'sound.onnx', 'z', 1, 'out')
-    streamed(Voice(model.mimi, lm.speaker_proj_weight), torch.zeros(1920 * 2), 'voice.onnx', 'sound', 0, 'rows')
+    sounding(Sound(model.mimi, lm.emb_mean, lm.emb_std), out)
+    streamed(Voice(model.mimi, lm.speaker_proj_weight), torch.zeros(1920 * 2), os.path.join(out, 'voice.onnx'), 'sound', 0, 'rows')
 
 
 def small(out, name):

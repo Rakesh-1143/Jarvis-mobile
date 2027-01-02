@@ -20,11 +20,18 @@ import org.junit.Assume;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import java.io.DataOutputStream;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.io.RandomAccessFile;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.security.DigestOutputStream;
+import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
@@ -144,10 +151,72 @@ public class VoiceCopyOnPhoneTest {
         assertFalse("still loaded although nobody talks", JarvisVoice.loaded());
         report("copy_memory_kept_kb", Debug.getPss() - before);
 
+        aVoiceFileTakesItsPlace();
         JarvisVoice.removeMine(ctx);
         assertEquals("the phone's voice again", JarvisVoice.PHONE, JarvisVoice.picked(ctx));
         assertFalse(CopyVoice.there(ctx));
+        assertNull(CopyVoice.networks(ctx));
         assertFalse(VoicePack.COPY.installed(ctx));
+    }
+
+    private String opened(File file) throws IOException {
+        try (InputStream in = new FileInputStream(file)) { return CopyVoice.open(ctx, in, (done, of) -> assertTrue(done <= of), () -> false); }
+    }
+
+    /** A voice file speaks instead of the phone's own copy; one that is damaged changes nothing. */
+    private void aVoiceFileTakesItsPlace() throws Exception {
+        assertFalse(JarvisVoice.copy(ctx).own);
+        File f = voiceFile();
+        long t = SystemClock.elapsedRealtime();
+        String err = opened(f);
+        assertNull("the voice file was not opened: " + err, err);
+        report("copy_file_ms", SystemClock.elapsedRealtime() - t);
+        assertTrue("its own networks speak", JarvisVoice.copy(ctx).own);
+        assertEquals("all", spoken("Okay Boss, the torch is on."));
+
+        try (RandomAccessFile r = new RandomAccessFile(f, "rw")) { r.seek(f.length() / 2); int b = r.read(); r.seek(f.length() / 2); r.write(b ^ 1); }
+        assertEquals("The voice file is damaged. Please get it once more.", opened(f));
+        assertTrue(f.delete());
+        assertTrue("the voice from before is still there", JarvisVoice.copy(ctx).own);
+        assertEquals("all", spoken("Okay Boss."));
+    }
+
+    /**
+     * A voice file like the ones voice-copy/own.py makes, but from what this phone has: the copy it made, the network for the sound as it
+     * is, and in the network that speaks a few numbers of one of the large tables that are higher by one.
+     */
+    private File voiceFile() throws Exception {
+        File dir = VoicePack.COPY.dir(ctx), file = new File(ctx.getCacheDir(), "a voice"), then = new File(ctx.getCacheDir(), "then");
+        int at = 40_000_000, rows = 16, wide = 64;
+        try (OutputStream out = new FileOutputStream(then)) { all(new File(dir, CopyModel.SAY), out); }
+        try (RandomAccessFile f = new RandomAccessFile(then, "rw")) {
+            byte[] q = new byte[rows * wide];
+            f.seek(at);
+            f.readFully(q);
+            for (int i = 0; i < q.length; i++) q[i] = (byte) Math.min(127, q[i] + 1);
+            f.seek(at);
+            f.write(q);
+        }
+        MessageDigest sum = MessageDigest.getInstance("SHA-256");
+        try (DataOutputStream out = new DataOutputStream(new DigestOutputStream(new FileOutputStream(file), sum))) {
+            out.writeInt(CopyFile.MARK);
+            out.writeUTF(VoicePack.COPY.sha(CopyModel.SAY));
+            out.writeUTF(FastEars.sha256(then));
+            out.writeFloat(0.2f);
+            for (File f : new File[]{new File(ctx.getFilesDir(), "own_voice.bin"), new File(dir, CopyModel.SOUND)}) { out.writeInt((int) f.length()); all(f, out); }
+            out.writeInt(4 + 16 + 4 + 2 * rows + 4 + 2 * wide);
+            for (int v : new int[]{1, at, rows, wide, 1}) out.writeInt(v);
+            for (int n : new int[]{rows, wide}) { out.writeFloat(1); for (int i = 0; i < n; i++) out.writeShort(1); }
+            out.flush();
+            out.write(sum.digest());
+        }
+        assertTrue(then.delete());
+        return file;
+    }
+
+    private static void all(File f, OutputStream out) throws IOException {
+        byte[] b = new byte[1 << 16];
+        try (InputStream in = new FileInputStream(f)) { for (int n; (n = in.read(b)) > 0; ) out.write(b, 0, n); }
     }
 
     // ---- A recording from the phone ----

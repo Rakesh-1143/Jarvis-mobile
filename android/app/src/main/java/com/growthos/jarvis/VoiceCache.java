@@ -56,5 +56,5 @@ final class VoiceCache {
         for (int i = 0; i < all.length - MOST; i++) all[i].delete();
     }
 
-    static synchronized void clear(Context c) { MyVoice.deleteTree(dir(c)); }
+    static synchronized void clear(Context c) { VoicePack.deleteTree(dir(c)); }
 }

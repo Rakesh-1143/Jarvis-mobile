@@ -9,6 +9,7 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
@@ -83,7 +84,10 @@ final class CopyVoice {
 
     static void take(Context c, int which) { WakeWordService.prefs(c).edit().putInt(KEY_TAKE, which).apply(); }
 
-    static void remove(Context c) { delete(c, FILE); delete(c, OLD); }
+    static void remove(Context c) { delete(c, FILE); delete(c, OLD); CopyFile.remove(c.getFilesDir()); }
+
+    /** The networks that came with a voice file; null when the copy was made by this phone. */
+    static CopyFile.Networks networks(Context c) { return CopyFile.networks(c.getFilesDir(), VoicePack.COPY.sha(CopyModel.SAY)); }
 
     private static void delete(Context c, String name) {
         File x = new File(c.getFilesDir(), name);
@@ -111,7 +115,7 @@ final class CopyVoice {
         CopyModel m = null;
         try {
             int threads = 2;
-            m = new CopyModel(VoicePack.COPY.dir(c), threads);
+            m = new CopyModel(VoicePack.COPY.dir(c), null, threads);
             float[] owner = print(c, CopySound.join(parts));
             List<Take> takes = new ArrayList<>();
             float pace = 0;
@@ -134,7 +138,7 @@ final class CopyVoice {
             // On a slow phone more threads may help, or not: that depends on the phone, so it is tried once.
             if (pace > 0.4f && Runtime.getRuntime().availableProcessors() >= 6) {
                 m.close();
-                m = new CopyModel(VoicePack.COPY.dir(c), 4);
+                m = new CopyModel(VoicePack.COPY.dir(c), null, 4);
                 m.take(takes.get(0).rows);
                 lines(m, stopped); // the first ones are always slower
                 long t = System.nanoTime();
@@ -144,6 +148,7 @@ final class CopyVoice {
             }
             if (stopped.getAsBoolean()) return "";
             write(file(c), takes.subList(0, Math.min(KEPT, takes.size())));
+            CopyFile.remove(c.getFilesDir()); // what a voice file brought was for the voice before
             delete(c, OLD); // the copy of an earlier version, which no engine reads any more
             WakeWordService.prefs(c).edit().putInt(KEY_THREADS, threads).putFloat(KEY_PACE, pace).putInt(KEY_TAKE, 0).apply();
             JarvisVoice.renewed();
@@ -153,6 +158,36 @@ final class CopyVoice {
         } catch (Throwable e) { ErrorLog.ignored("CopyVoice.learn", e); return "The voice engine couldn't start (" + e.getClass().getSimpleName() + ").";
         } finally {
             if (m != null) m.close();
+            VoiceCache.clear(c);
+        }
+    }
+
+    /**
+     * Opens a voice file that the owner chose ({@link CopyFile}): a closer copy than this phone can make. Says a few words with it to
+     * see that it works and how quick it is. Not on the main thread. Null when it worked, else why not; "" when it was stopped.
+     */
+    static String open(Context c, InputStream file, Progress progress, BooleanSupplier stopped) {
+        JarvisVoice.release(); // two engines at once are too much for a small phone
+        File dir = VoicePack.COPY.dir(c);
+        float[] pace = {0};
+        try {
+            String err = CopyFile.open(file, c.getFilesDir(), new File(dir, CopyModel.SAY), VoicePack.COPY.sha(CopyModel.SAY), file(c), (networks, voice) -> {
+                try (CopyModel m = new CopyModel(dir, networks, 2)) {
+                    m.take(voice.rows);
+                    lines(m, stopped); // the first ones are always slower
+                    long t = System.nanoTime();
+                    float[] s = lines(m, stopped);
+                    if (s != null) pace[0] = (System.nanoTime() - t) / 1e9f * CopyModel.RATE / s.length;
+                }
+            }, progress, stopped);
+            if (err != null) return err;
+            delete(c, OLD);
+            WakeWordService.prefs(c).edit().putInt(KEY_THREADS, 2).putFloat(KEY_PACE, pace[0] > 0 ? pace[0] : 0.5f).putInt(KEY_TAKE, 0).apply();
+            return null;
+        } catch (IOException e) { ErrorLog.ignored("CopyVoice.open", e); return "The voice file couldn't be read or saved. Is there room on the phone?";
+        } catch (Throwable e) { ErrorLog.ignored("CopyVoice.open", e); return "The voice in this file doesn't work here (" + e.getClass().getSimpleName() + ").";
+        } finally {
+            JarvisVoice.renewed();
             VoiceCache.clear(c);
         }
     }

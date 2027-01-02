@@ -55,7 +55,7 @@ final class MyVoice {
      */
     static String importZip(Context c, Uri zip, String name) {
         File tmp = new File(c.getFilesDir(), "my_voice_tmp");
-        deleteTree(tmp);
+        VoicePack.deleteTree(tmp);
         tmp.mkdirs();
         boolean model = false, tokens = false, data = false;
         try (InputStream in = c.getContentResolver().openInputStream(zip); ZipInputStream z = new ZipInputStream(in)) {
@@ -75,20 +75,20 @@ final class MyVoice {
                 out.getParentFile().mkdirs();
                 try (OutputStream o = new FileOutputStream(out)) { int n; while ((n = z.read(buf)) > 0) o.write(buf, 0, n); }
             }
-        } catch (Exception ex) { deleteTree(tmp); return "couldn't read the file (" + ex.getMessage() + ")"; }
+        } catch (Exception ex) { VoicePack.deleteTree(tmp); return "couldn't read the file (" + ex.getMessage() + ")"; }
         if (!model || !tokens || !data) {
-            deleteTree(tmp);
+            VoicePack.deleteTree(tmp);
             return "this is not a Jarvis voice file (it needs a .onnx model, tokens.txt and espeak-ng-data). Use the zip the Colab notebook made.";
         }
         release();
         File d = dir(c);
-        deleteTree(d);
-        if (!tmp.renameTo(d)) { deleteTree(tmp); return "couldn't save the voice"; }
+        VoicePack.deleteTree(d);
+        if (!tmp.renameTo(d)) { VoicePack.deleteTree(tmp); return "couldn't save the voice"; }
         c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_ON, true).putString("my_voice_label", name == null ? "your voice" : name).apply();
         return null;
     }
 
-    static void remove(Context c) { release(); deleteTree(dir(c)); }
+    static void remove(Context c) { release(); VoicePack.deleteTree(dir(c)); }
 
     /** Loads the voice (about 1 to 3 seconds the first time). Blocking. Null if it can't load. */
     static OfflineTts engine(Context c) {
@@ -220,12 +220,5 @@ final class MyVoice {
         byte[] b = new byte[65536];
         for (int n; (n = in.read(b)) > 0; ) { out.write(b, 0, n); if (out.size() > most) return null; }
         return out.toByteArray();
-    }
-
-    static void deleteTree(File f) {
-        if (f == null || !f.exists()) return;
-        File[] kids = f.listFiles();
-        if (kids != null) for (File k : kids) deleteTree(k);
-        f.delete();
     }
 }

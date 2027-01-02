@@ -241,6 +241,6 @@ final class OwnerVoice {
 
     static void removeModel(Context c) {
         release();
-        MyVoice.deleteTree(modelFile(c).getParentFile());
+        VoicePack.deleteTree(modelFile(c).getParentFile());
     }
 }
