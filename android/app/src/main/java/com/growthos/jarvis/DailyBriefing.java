@@ -21,12 +21,12 @@ import org.json.JSONObject;
  * When it fires, KALKI builds the same briefing as "brief me" (time, battery, calendar, next alarm, notes,
  * plus the weather when online), shows it as a notification, and says it aloud if Jarvis is listening and
  * speaking won't disturb: not in a call, not on silent or vibrate. On a locked phone it only says the
- * briefing is ready, because calendar details stay private on the lock screen.
+ * briefing is ready, because calendar details stay private on the lock screen; it is told at the unlock ({@link MorningBrief}).
  */
 final class DailyBriefing {
     static final String ID = "daily-briefing", KIND = "briefing";
     private static final String CHANNEL = "kalki_briefing";
-    private static final int NOTIFICATION_ID = 814;
+    static final int NOTIFICATION_ID = 814;
     private static final long WEATHER_WAIT_MS = 20000L;
     private DailyBriefing() { }
 
@@ -73,9 +73,9 @@ final class DailyBriefing {
         String base = Extras.briefing(c, name);
         if (!GeminiClient.online(c)) return base;
         String city = WakeWordService.prefs(c).getString(WakeWordService.KEY_CITY, "Hyderabad");
-        final String[] weather = new String[1]; // nowOrNull: a failed lookup is left out, not read out as an apology
+        final String[] weather = new String[1]; // a failed lookup is left out, not read out as an apology
         final List<String> heads = new java.util.concurrent.CopyOnWriteArrayList<>();
-        Thread t = new Thread(() -> weather[0] = Weather.nowOrNull(city), "kalki-briefing-weather");
+        Thread t = new Thread(() -> weather[0] = Weather.dayOrNull(city, false), "kalki-briefing-weather");
         Thread n = new Thread(() -> heads.addAll(Everyday.headlines(Everyday.fetch(Everyday.newsUrl("")), 3)), "kalki-briefing-news");
         t.start(); n.start();
         t.join(WEATHER_WAIT_MS); // a slow network must not hold up the briefing
@@ -91,7 +91,15 @@ final class DailyBriefing {
         return b.toString();
     }
 
-    private static void deliver(Context c, String text) {
+    /** The briefing of now on the screen only (the sound is off). */
+    static void show(Context c) {
+        Context app = c.getApplicationContext();
+        new Thread(() -> {
+            try { notice(app, build(app)); } catch (Exception ex) { ErrorLog.ignored("DailyBriefing.show", ex); }
+        }, "kalki-briefing-shown").start();
+    }
+
+    private static void notice(Context c, String text) {
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm != null) {
             nm.createNotificationChannel(new NotificationChannel(CHANNEL, "KALKI daily briefing", NotificationManager.IMPORTANCE_DEFAULT));
@@ -106,13 +114,19 @@ final class DailyBriefing {
                     .setCategory(Notification.CATEGORY_REMINDER).setContentIntent(open).setAutoCancel(true).build();
             try { nm.notify(NOTIFICATION_ID, n); } catch (SecurityException ex) { ErrorLog.ignored("DailyBriefing.deliver", ex); /* notifications are off */ }
         }
-        if (!WakeWordService.running || !quietToSpeak(c)) return;
+    }
+
+    private static void deliver(Context c, String text) {
+        notice(c, text);
         KeyguardManager km = (KeyguardManager) c.getSystemService(Context.KEYGUARD_SERVICE);
         boolean locked = km != null && km.isKeyguardLocked();
+        MorningBrief.timed(c);
+        if (WakeWordService.running && locked) MorningBrief.hold(c); // told at the unlock
+        if (!WakeWordService.running || !quietToSpeak(c)) return;
         String name = WakeWordService.prefs(c).getString(WakeWordService.KEY_NAME, "Boss");
         int h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
         String hello = h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
-        WakeWordService.announce(locked ? hello + " " + name + ". Your briefing is ready. Unlock your phone and say: brief me." : text);
+        WakeWordService.announce(locked ? hello + " " + name + ". Your briefing is ready. Unlock your phone and I'll tell you." : text);
     }
 
     /** Speaking is fine: not in a call, ringer on normal, nothing else playing. */

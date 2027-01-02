@@ -203,6 +203,8 @@ public final class AssistantSetupActivity extends Activity {
         row("Weather city", sp.getString(WakeWordService.KEY_CITY, "Hyderabad") + " · say \"my city is …\" to change", null);
         boolean greet = sp.getBoolean(WakeWordService.KEY_GREET, true);
         toggle("\"Hello Boss!\" when you unlock", greet ? "On · skipped during calls, silent mode and music" : "Off", greet, null, v -> { sp.edit().putBoolean(WakeWordService.KEY_GREET, !greet).apply(); render(); });
+        boolean morning = MorningBrief.on(this);
+        toggle("Your plan when you wake up", morning ? "On · told once, at your first unlock between 5 AM and noon, with Hey Jarvis on. Only shown when the sound is off" : "Off · say \"tell me my plan when I wake up\"", morning, null, v -> { MorningBrief.set(this, !morning); render(); });
 
         // ---------- 3. Hey Jarvis and your voice ----------
         rows.icon = R.drawable.ic_voice;

@@ -12,7 +12,7 @@ import org.json.JSONException;
  * How a question gets its answer. What the phone knows for sure is said at once ({@link Facts}). Other questions go to
  * the AI the short way ({@link AskAi}), with what the news and Wikipedia say when the answer may have changed. Without
  * a key or the internet Jarvis says what it knows, and since when. Only what is left goes the old ways (the brain,
- * Wikipedia's first lines, a Google page).
+ * Wikipedia's first lines).
  */
 final class Knowledge {
     private Knowledge() { }
@@ -95,11 +95,16 @@ final class Knowledge {
     }
 
     /** The answer when the AI has none: what the phone knows, else the news and Wikipedia; "" = none. Blocking. */
-    private static String without(Context c, String heard, String city, AskAi.Done how) {
+    private static String without(Context c, String heard, String city, AskAi.Done how) { return without(c, heard, city, how, true); }
+
+    /** ai = an AI was asked, so the owner hears now and then why it didn't answer. */
+    private static String without(Context c, String heard, String city, AskAi.Done how, boolean ai) {
         Facts.Fact f = fact(c, heard);
-        String words = f != null ? f.words : GeminiClient.online(c) ? FreeAnswers.dictionary(heard) : "";
-        if (words.isEmpty() && GeminiClient.online(c)) words = LookUp.spoken(heard, city);
-        return words.isEmpty() ? "" : how.replied ? words : words + why(f == null);
+        boolean number = Questions.todaysNumber(heard) && GeminiClient.online(c); // "sensex today": the number, not what the Sensex is
+        String words = number ? LookUp.spoken(heard, city) : "";
+        if (words.isEmpty()) words = f != null && !(number && f.stable) ? f.words : GeminiClient.online(c) ? FreeAnswers.dictionary(heard) : "";
+        if (words.isEmpty() && !number && GeminiClient.online(c)) words = LookUp.spoken(heard, city);
+        return words.isEmpty() ? "" : how.replied || !ai ? words : words + why(f == null);
     }
 
     private static String told = "";
@@ -162,38 +167,41 @@ final class Knowledge {
     }
 
     /**
-     * "Gold rate today", "cricket score": looks the number up and says it, or runs page (the Google page, as before) when
-     * it isn't found or there is no AI to read it. False when the words ask for the page itself. Main thread.
+     * Looks these words up and says the answer: the AI with today's headlines and Wikipedia, without one those two
+     * themselves. "I couldn't find that" when there is none: no page opens. Online only. Main thread.
      */
-    static boolean number(WakeWordService s, String heard, String query, List<AppMatcher.App> apps, Runnable page) {
-        if (!Questions.asksNumber(heard, query) || !GeminiClient.hasKey(s) || !GeminiClient.online(s)) return false;
+    static void look(WakeWordService s, String heard, String words, List<AppMatcher.App> apps) {
+        final boolean ai = GeminiClient.hasKey(s);
         Moment m = new Moment(WakeWordService.prefs(s).getString(WakeWordService.KEY_NAME, "Boss"), WakeWordService.prefs(s).getString(WakeWordService.KEY_CITY, "Hyderabad"),
-                s.phoneLocked() ? "" : Memory.forPrompt(s), () -> s.main.post(() -> s.updateNotification("Searching the web…", false))); // what Jarvis remembers stays out while locked
-        final String asked = query.split("\\s+").length > heard.trim().split("\\s+").length ? query : heard;
+                s.phoneLocked() ? "" : Memory.forPrompt(s), null); // what Jarvis remembers stays out while locked
         final int turn = s.turn;
         final boolean[] over = {false};
-        final Runnable slow = () -> { if (!over[0] && turn == s.turn && s.mode == WakeWordService.Mode.RESPONDING) { over[0] = true; page.run(); } };
+        final Runnable then = () -> { if (s.pending.isEmpty()) s.followUp(apps); else s.endInteraction(); }; // the next job of the sentence comes first
+        final Runnable slow = () -> { if (over[0] || turn != s.turn || s.mode != WakeWordService.Mode.RESPONDING) return; over[0] = true; s.remember(heard, "look-up too slow"); s.say(NetAnswer.TOO_SLOW, s::endInteraction); };
+        final long limit = ai ? NetAnswer.AI_LIMIT_MS : NetAnswer.LIMIT_MS;
+        s.updateNotification("Thinking…", false);
         s.main.removeCallbacks(s.watchdog);
-        s.main.postDelayed(s.watchdog, WakeWordService.RESPONSE_WATCHDOG_MS + 20_000);
-        s.main.postDelayed(slow, NetAnswer.LIMIT_MS);
+        s.main.postDelayed(s.watchdog, limit + 10_000);
+        s.main.postDelayed(slow, limit);
         s.ensureMic(); // "Hey Jarvis" can interrupt meanwhile
         VoiceBus.state("Thinking");
         Speed.AI.execute(() -> {
-            AskAi.Ask a = question(asked, m);
+            AskAi.Ask a = question(words, m);
             a.fresh = a.quick = true;
-            final AskAi.Answer r = AskAi.ask(s, a, maker(s, asked, m, AskAi.NUMBER));
-            final String web = r.spoken == null && r.mark.isEmpty() && !over[0] ? without(s, asked, m.city, r.how) : ""; // the headline often has the number
+            a.readMs = 10_000; // an AI that says nothing for so long: the headlines are said instead
+            final AskAi.Answer r = ai ? AskAi.ask(s, a, maker(s, words, m, Questions.asksNumber(words) ? AskAi.NUMBER : AskAi.FIND)) : new AskAi.Answer();
+            final String web = r.spoken == null && r.mark.isEmpty() && !over[0] ? without(s, words, m.city, r.how, ai) : ""; // the headline often has the number
             s.main.post(() -> {
                 s.main.removeCallbacks(slow);
                 if (over[0] || turn != s.turn || s.mode != WakeWordService.Mode.RESPONDING) { if (r.spoken != null) r.spoken.cancel(); return; } // interrupted by a new command
                 over[0] = true;
-                if (!web.isEmpty()) { s.remember(heard, "answered from the web (no AI)"); GeminiClient.noteAnswered(heard, web); s.say(web, () -> s.followUp(apps)); return; }
-                if (r.spoken == null) { page.run(); return; }
-                s.remember(heard, "answered (looked up)");
-                s.speech.live(r.spoken, () -> s.followUp(apps));
+                if (r.spoken != null) { s.remember(heard, "answered (looked up)"); s.speech.live(r.spoken, then); return; }
+                if (!web.isEmpty()) { s.remember(heard, "answered from the web (no AI)"); GeminiClient.noteAnswered(heard, web); s.say(web, then); return; }
+                boolean failed = ai && r.mark.isEmpty() && !r.how.replied;
+                s.remember(heard, failed ? "look-up: the AI is unavailable, " + GeminiClient.lastProblem : "looked up, nothing found");
+                s.say(failed ? GeminiClient.problemText() : r.mark.isEmpty() && LookUp.down ? SpokenSearch.NOT_NOW : SpokenSearch.nothing(ai), then);
             });
         });
-        return true;
     }
 
     /** The chat on Jarvis's page: the same look-ups, with the page's own instructions. Never finishes out. Blocking. */

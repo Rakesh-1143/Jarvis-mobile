@@ -32,7 +32,7 @@ final class Everyday {
     private static final Pattern READ_MAIL = Pattern.compile("^(?:read|check|show|any|do i have any|open)\\s+(?:me\\s+)?(?:my\\s+)?(?:new\\s+|latest\\s+|last\\s+|unread\\s+|recent\\s+)?(?:e-?mails?|mails?|inbox)$");
     // "take me to the nearest …" stays navigation and "search for … near me" a web search (as before).
     private static final Pattern NEAREST = Pattern.compile("^(?:find|show me|where is|where's|locate)?\\s*(?:the\\s+|a\\s+|an\\s+)?(?:nearest|closest|nearby)\\s+(.+)$"
-            + "|^(?:find|show me|show|any|are there any|is there an?)?\\s*(?:a\\s+|an\\s+|the\\s+|some\\s+)?(?!search\\b)(.+?)\\s+(?:near me|nearby|around me|close to me|near here|around here)$");
+            + "|^(?:find|look up|look for|check|google|show me|show|any|are there any|is there an?)?\\s*(?:a\\s+|an\\s+|the\\s+|some\\s+)?(?!search\\b)(.+?)\\s+(?:near me|nearby|around me|close to me|near here|around here)$");
     private static final Pattern HOW_FAR = Pattern.compile("^(?:how far is it(?: from here)? to|how far is|how far away is|what(?:'s| is) the distance to|distance to|how long (?:will it take |would it take |does it take )?to (?:get to|reach|go to|drive to|(?:get|go)(?: back)?(?=\\s+home(?:\\s+from here)?$))|how long to(?!\\s+(?:boil|cook|make|bake|fry|heat|steam|grill|roast|microwave|charge|learn|lose|recover|digest|sleep|brew|soak|marinate|freeze|defrost|dry|cure)\\b))\\s+(.+?)(?:\\s+from here)?$");
     private static final Pattern NEWS = Pattern.compile("^(?:what(?:'s|s| is) (?:in )?the |tell me the |read (?:me )?the |give me the |any |play the |read |the )?(?:latest |top |today's |todays |breaking |current |morning )?(?:news|headlines|news headlines)(?: today| now| please| for today)?$"
             + "|^(?:what(?:'s|s| is) the |any |latest |read the |tell me the )?(?:latest )?news (?:about|on|from|in|regarding) (.+)$|^(?:latest |today's )?([a-z]+(?: [a-z]+)?) news(?: today| headlines)?$");
@@ -160,10 +160,10 @@ final class Everyday {
         if (READ_MAIL.matcher(t).matches()) return new String[]{"READ_NOTIFICATIONS", "gmail", ""};
         // "how long to go" / "how long to get there" name no place, and "how long does it take to get ready / a passport" is
         // no trip: left for the fallbacks. A bare "get" / "go" is a route only to home ("how long to get home").
-        if ((m = HOW_FAR.matcher(t)).matches() && !Pattern.matches("(?:go|get|reach|there|it|this|that|here|back|(?:get|go|be|become)\\s.*|(?:the )?(?:moon|sun|stars?|sky|space|mercury|venus|mars|jupiter|saturn|uranus|neptune|pluto|(?:nearest|closest) (?:star|planet|galaxy)|andromeda.*|proxima.*|chand|chanda mama|suraj|chandrudu|suryudu)(?: from (?:the )?earth)?)", m.group(1).trim())) return new String[]{"MAP_SEARCH", "dir:" + m.group(1).trim(), ""};
+        if ((m = HOW_FAR.matcher(t)).matches() && !Pattern.matches("(?:go|get|reach|there|it|this|that|here|back|(?:get|go|be|become)\\s.*|(?:the )?(?:moon|sun|stars?|sky|space|mercury|venus|mars|jupiter|saturn|uranus|neptune|pluto|(?:nearest|closest) (?:star|planet|galaxy)|andromeda.*|proxima.*|chand|chanda mama|suraj|chandrudu|suryudu)(?: from (?:the )?earth)?)", m.group(1).trim())) return new String[]{"MAP_SEARCH", "dir:" + SpokenSearch.way(m.group(1)), ""};
         if ((m = NEAREST.matcher(t)).matches()) {
             String what = (m.group(1) != null ? m.group(1) : m.group(2)).trim();
-            if (!what.isEmpty() && what.split(" ").length <= 5 && !Pattern.matches("(?:me|my .*|it|this|that|you)", what)) return new String[]{"MAP_SEARCH", what, ""};
+            if (!what.isEmpty() && what.split(" ").length <= 5 && !Pattern.matches("(?:me|my .*|it|this|that|you|(?:planet|star|galaxy|country|continent)\\b.*)", what)) return new String[]{"MAP_SEARCH", what, ""};
         }
         if ((m = NEWS.matcher(t)).matches()) {
             String topic = m.group(1) != null ? m.group(1) : m.group(2) != null ? m.group(2) : "";
@@ -409,8 +409,8 @@ final class Everyday {
     /** What to say for the headlines. */
     static String newsWords(String topic, List<String> heads) {
         if (heads.isEmpty()) return "Boss, I couldn't get the news right now.";
-        StringBuilder b = new StringBuilder(topic == null || topic.isEmpty() ? "Top news. " : "News about " + topic + ". ");
-        for (int i = 0; i < heads.size(); i++) b.append(i + 1).append(". ").append(heads.get(i)).append(". ");
+        StringBuilder b = new StringBuilder(topic == null || topic.isEmpty() ? "Here's the top news. " : "Here's the latest about " + topic + ". ");
+        for (int i = 0; i < heads.size(); i++) b.append(heads.get(i)).append(". ");
         return b.toString().trim();
     }
 }

@@ -4,8 +4,8 @@ import android.content.Intent;
 
 /**
  * Words Jarvis doesn't know, with no AI key saved. "Who is Virat Kohli", "what is photosynthesis", "tell me about the
- * Taj Mahal": the first lines of Wikipedia are spoken. Other questions open a Google search, as before; anything else
- * gets the usual "I didn't understand". Only the subject is sent, to Wikipedia; nothing is kept.
+ * Taj Mahal": the first lines of Wikipedia are spoken. Other questions are answered from the day's headlines or
+ * Wikipedia, or Jarvis says that he couldn't find it; no page opens. Anything else gets the usual "I didn't understand". Only the subject is sent, to Wikipedia; nothing is kept.
  */
 final class NoKeyAnswer {
     private NoKeyAnswer() { }
@@ -97,23 +97,23 @@ final class NoKeyAnswer {
             NetAnswer.ask(s, "jarvis-no-key-answer", () -> {
                 try {
                     String words = FreeAnswers.wiki(q);
-                    return words.startsWith("Boss, from ") ? words : null;
+                    return words.startsWith("Boss, ") ? null : words;
                 } catch (java.io.IOException e) {
                     ErrorLog.ignored("NoKeyAnswer", e);
-                    return Weather.offline(e) ? NetAnswer.NO_INTERNET : null; // Google can't open either
+                    return NetAnswer.why(e);
                 }
             }, said -> {
-                if (said == null) { google(s, heard); return; }
-                s.remember(heard, NetAnswer.NO_INTERNET.equals(said) ? "a question (no internet, no AI key)" : "answered from Wikipedia (no AI key)");
+                if (said == null) { LookUp.down = false; nothing(s, heard); return; }
+                s.remember(heard, said.startsWith("Boss, ") ? "a question (no answer from the internet, no AI key)" : "answered from Wikipedia (no AI key)");
                 s.say(said, s::endInteraction);
             });
             return;
         }
-        if (ready && (Everyday.isQuestion(heard) || Questions.general(heard, false))) { // the headlines or Wikipedia, else the Google page
+        if (ready && (Everyday.isQuestion(heard) || Questions.general(heard, false))) { // the headlines or Wikipedia
             s.updateNotification("Looking it up…", false);
             final String city = WakeWordService.prefs(s).getString(WakeWordService.KEY_CITY, "Hyderabad");
-            NetAnswer.ask(s, "jarvis-no-key-answer", () -> Questions.general(heard, false) ? LookUp.spoken(heard, city) : "", said -> {
-                if (said == null || said.isEmpty()) { google(s, heard); return; }
+            NetAnswer.ask(s, "jarvis-no-key-answer", () -> { LookUp.down = false; return Questions.general(heard, false) ? LookUp.spoken(heard, city) : ""; }, said -> {
+                if (said == null || said.isEmpty()) { nothing(s, heard); return; }
                 s.remember(heard, "answered from the web (no AI key)");
                 s.say(said, s::endInteraction);
             });
@@ -132,10 +132,8 @@ final class NoKeyAnswer {
         } catch (Exception e) { return false; }
     }
 
-    // No Gemini: a question is still looked up, like a person would.
-    private static void google(WakeWordService s, String heard) {
-        s.remember(heard, "looked up on Google (no AI key)");
-        AppOpener.open(s, new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://www.google.com/search?q=" + android.net.Uri.encode(heard))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-        s.say("Here's what Google says, Boss. Save your AI key and I'll answer myself.", s::endInteraction);
+    private static void nothing(WakeWordService s, String heard) {
+        s.remember(heard, "looked up, nothing found (no AI key)");
+        s.say(LookUp.down ? SpokenSearch.NOT_NOW : SpokenSearch.nothing(false), s::endInteraction);
     }
 }

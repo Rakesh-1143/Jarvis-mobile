@@ -202,10 +202,15 @@ final class FreeAnswers {
             if (json == null) return "Boss, the exchange rate service isn't answering right now.";
             double v = Double.parseDouble(amount) * new JSONObject(json).getDouble("rate");
             String date = new JSONObject(json).optString("date", "");
-            return "Boss, " + plainNumber(amount) + " " + name(from, amount) + " is about " + money(v, to) + " " + name(to, "2") + (date.isEmpty() ? "" : ", at the reference rate of " + date) + ".";
+            return "Boss, " + plainNumber(amount) + " " + name(from, amount) + " is about " + money(v, to) + " " + name(to, "2") + (date.isEmpty() ? "" : ", as of " + day(date)) + ".";
         } catch (Exception e) {
             return "Boss, the exchange rate service isn't answering right now.";
         }
+    }
+
+    /** "2026-12-14" as "14 December". */
+    private static String day(String date) {
+        try { return java.time.LocalDate.parse(date).format(java.time.format.DateTimeFormatter.ofPattern("d MMMM", Locale.ENGLISH)); } catch (java.time.DateTimeException e) { return date; }
     }
 
     /** Pure: "Bitcoin is about 85,40,000 rupees right now." */
@@ -213,7 +218,7 @@ final class FreeAnswers {
         try {
             if (json == null) return "Boss, the price service isn't answering right now.";
             double v = new JSONObject(json).getJSONObject(coin).getDouble("inr");
-            return "Boss, " + (coin.equals("bitcoin") ? "Bitcoin" : "Ethereum") + " is about " + money(v, "INR") + " rupees right now, from CoinGecko.";
+            return "Boss, " + (coin.equals("bitcoin") ? "Bitcoin" : "Ethereum") + " is about " + money(v, "INR") + " rupees right now.";
         } catch (Exception e) {
             return "Boss, the price service isn't answering right now.";
         }
@@ -229,15 +234,15 @@ final class FreeAnswers {
     /** Pure: the first two sentences of Wikipedia's summary. */
     static String wikiWords(String q, String json) {
         try {
-            if (json == null) return "Boss, I couldn't find " + q + " on Wikipedia.";
+            if (json == null) return "Boss, I couldn't find anything about " + q + ".";
             JSONObject o = new JSONObject(json);
-            String x = o.optString("extract", "").trim();
-            if (x.isEmpty() || "disambiguation".equals(o.optString("type"))) return "Boss, Wikipedia has more than one " + q + ". Say a little more, like the full name.";
+            String x = LookUp.unspoken(o.optString("extract", "")).trim();
+            if (x.isEmpty() || "disambiguation".equals(o.optString("type"))) return "Boss, there is more than one " + q + ". Say a little more, like the full name.";
             String[] parts = x.split("(?<=[.!?])\\s+");
             String two = parts.length > 1 && (parts[0].length() + parts[1].length()) < 400 ? parts[0] + " " + parts[1] : parts[0];
-            return "Boss, from Wikipedia: " + two;
+            return two;
         } catch (Exception e) {
-            return "Boss, I couldn't find " + q + " on Wikipedia.";
+            return "Boss, I couldn't find anything about " + q + ".";
         }
     }
 

@@ -7,7 +7,7 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
-/** With no AI key, "who is X" / "what is X" is answered from Wikipedia's first lines; other questions still open Google. */
+/** With no AI key, "who is X" / "what is X" is answered from Wikipedia's first lines; other questions from the headlines. */
 public class NoKeyAnswerTest {
     @Test public void subjectsToLookUp() {
         assertEquals("virat kohli", NoKeyAnswer.subject("Who is Virat Kohli?"));

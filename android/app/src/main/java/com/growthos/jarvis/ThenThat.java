@@ -57,6 +57,7 @@ final class ThenThat {
             case CALL: case WHATSAPP_CALL: case CALL_BACK: return alone && (REMOVE.matcher(t).matches() || HANG_UP.matcher(t).matches()) ? one(new VoiceCommand(VoiceCommand.Type.CALL_CONTROL, "end")) : null;
             case PHOTO: return ONE_MORE.matcher(t).matches() ? one(new VoiceCommand(VoiceCommand.Type.AGAIN, "")) : null;
             case REMEMBER: return REMOVE.matcher(t).matches() || t.matches("forget\\s+(?:it|that|this)|(?:isko\\s+|ye\\s+)?bhool\\s+jao|(?:adi\\s+)?marchipo") ? one(new VoiceCommand(VoiceCommand.Type.FORGET, last.message)) : null;
+            case BRIEFING: { String day = alone ? day(t, today) : null; return day == null || last.target.isEmpty() ? null : day.matches("today|tomorrow") ? one(new VoiceCommand(VoiceCommand.Type.BRIEFING, day)) : said("what's on my calendar " + day, VoiceCommand.Type.CALENDAR); } // "what's my plan today", "and tomorrow?"
             case CALENDAR: { String day = alone || now.type == VoiceCommand.Type.INFO ? day(t, today) : null; return day == null ? null : said("what's on my calendar " + day, VoiceCommand.Type.CALENDAR); }
             case EXPENSE_TOTAL: { String span = alone ? span(t) : null; return span == null ? null : said("how much did i spend " + span, VoiceCommand.Type.EXPENSE_TOTAL); }
             case NEWS: { Matcher m = TOPIC.matcher(t); return m.matches() && !NOT_PLACE.matcher(m.group(1)).matches() ? said(m.group(1) + " news", VoiceCommand.Type.NEWS) : null; }

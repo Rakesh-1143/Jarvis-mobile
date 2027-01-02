@@ -35,6 +35,8 @@ final class LookUp {
     private static final String BROWSER = "Mozilla/5.0 (Android) KALKI"; // for Google News
     /** The answer waits for the two sites, asked side by side, no longer than this. */
     static final long WAIT_MS = 3500;
+    /** Today's prices and scores are in the headlines: with those there, Wikipedia isn't waited for longer than this. */
+    private static final long SOON_MS = 900;
     /** With no AI they are the answer, so slow internet gets a little more time. */
     private static final long SPOKEN_MS = 5000;
     /** A page that trickles in is given up after this: each small piece resets the connection's own time limit. */
@@ -227,7 +229,7 @@ final class LookUp {
         long at = System.currentTimeMillis();
         Future<String> n = news == null ? null : askNews(news), w = wiki == null ? null : askWikipedia(wiki);
         List<String> heads = headlines(n, news, about(question, words, news, city), at + WAIT_MS, HEADLINES, null);
-        return lines(heads, pages(Speed.result(w, left(at + WAIT_MS)), question + " " + words));
+        return lines(heads, pages(Speed.result(w, left(at + (heads.size() >= 3 && VERY_FRESH.matcher(topic(question + " " + words)).find() ? SOON_MS : WAIT_MS))), question + " " + words));
     }
 
     /** What the headlines should be about: also the owner's town, when it was searched for ("gold rate today"). Plain Java. */
@@ -263,37 +265,92 @@ final class LookUp {
         return Questions.isText(words) || NO_PAGE.matcher(words).find() || DAYS_PRICE.matcher(words).find() || MATCH.matcher(words).find() && !NAMED_MATCH.matcher(words).find();
     }
 
+    private static final Pattern ANY_SCORE = Pattern.compile("(?:what(?:'s|s| is) |tell me )?(?:the |today'?s )?(?:live |latest |india |india'?s )*(?:cricket |match )+(?:live )?scores?(?: today| now| right now| please)?");
+
     /** Without an AI: the newest headlines, or Wikipedia's best line, as words to say; "" when there is nothing that fits. Blocking. */
     static String spoken(String question, String city) {
         Calendar now = Calendar.getInstance();
+        if (ANY_SCORE.matcher(lower(question).trim()).matches()) question = "who won the match"; // the headlines name the teams, not "cricket score"
         String words = words(question, now), q = topic(question), news = Questions.fresh(question) == Questions.NEEDED ? newsWords(question, words, city) : null;
         boolean first = news != null && (news.isEmpty() || VERY_FRESH.matcher(q).find() || PRICE.matcher(q).find() || IN_HEADLINES.matcher(q).find());
         boolean page = !"".equals(news) && !noPage(q) && !noPage(words);
         long at = System.currentTimeMillis();
         Future<String> n = news == null ? null : askNews(news), w = !page ? null : askWikipedia(wikiWords(words));
+        boolean answered = false;
+        down = false;
         for (int i = 0; i < 2; i++) {
             boolean papers = first == (i == 0);
             if (papers ? n == null : w == null) continue;
-            String said = !papers ? fromPages(Speed.result(w, left(at + SPOKEN_MS)), words)
-                    : fromNews(headlines(n, news, about(question, words, news, city), at + SPOKEN_MS, PRICE.matcher(q).find() ? 1 : 2, news.isEmpty() ? null : words)); // nothing about something else
+            String came = Speed.result(papers ? n : w, left(at + SPOKEN_MS));
+            answered |= came != null && !came.isEmpty();
+            String said = !papers ? fromPages(came, words)
+                    : fromNews(answering(headlines(n, news, about(question, words, news, city), at + SPOKEN_MS, HEADLINES, news.isEmpty() ? null : words), q, PRICE.matcher(q).find() ? 1 : 2)); // nothing about something else
             if (!said.isEmpty()) return said;
         }
+        down = !answered && (n != null || w != null);
         return "";
     }
 
-    /** "Boss, from the news: India win the third T20, says Arab News." Plain Java. */
+    /** The last {@link #spoken} found nothing because no site answered, not because there is nothing. */
+    static volatile boolean down;
+
+    private static final Pattern ASKS_RESULT = Pattern.compile("\\b(?:won|win|wins|winner|lost|lose|beat)\\b"),
+            RESULT = Pattern.compile("(?i)\\b(?:beats?|beaten|wins?|won|defeat(?:s|ed)?|thrash(?:es|ed)?|crush(?:es|ed)?|clinch(?:es|ed)?|seals?|sealed|edge[sd]?|lost|loses?|loss|drawn?|drew|tied|victory|lifts?|lifted|sweeps?|swept|by \\d+ (?:runs?|wickets?|goals?))\\b"),
+            COSTS = Pattern.compile("(?i)(?:₹|\\brs\\.?|\\binr|\\$)\\s*\\d|\\d[\\d,.]*\\s*(?:rupees?|lakh|per cent|percent|%|points)|\\b\\d{2},?\\d{3}\\b|\\b\\d{2,3}\\.\\d{2}\\b");
+
+    /** Before a match, or a question of its own: "Can India win another trophy in 2027?". */
+    private static final Pattern NO_RESULT = Pattern.compile("(?i)\\?|^(?:can|could|will|should|how|why|what|when|where|who|if|is|are|do|does)\\b|\\b(?:ahead of|preview|chances?|aim(?:s|ing)? to|look(?:s|ing)? to|hopes?|hoping|eye(?:s|ing)?|hails?|praises?|congratulat\\w+|recalls?|memories|historic|year in review|takeaways|to win|must win|must-win|could win|can win|will win|set to|all you need|squads?|schedule)\\b");
+    /** Gold at "Rs 1.24" is a price that was cut off, and "Rs 1,200" is how much it rose: ten thousands, or said in lakh. */
+    private static final Pattern GOLD = Pattern.compile("\\b(?:gold|silver)\\b"), GOLD_COSTS = Pattern.compile("(?i)\\d{2},\\d{3}|\\b\\d{5,6}\\b|\\d\\s*lakh");
+
+    /** One certain answer is wanted: a name, a day, a place. A headline with the same words is mostly about something else ("who is the ceo of microsoft": "Microsoft AI CEO shares …"). */
+    private static final Pattern ONE_ANSWER = Pattern.compile("^(?:who(?:'s| is| was| are)|which|where|what(?:'s| is| was| are) (?!happening|going on|new\\b|the (?:latest|news|update|status)))\\b"), A_DAY = Pattern.compile("^when\\b|\\b(?:release|exam|last|due|launch) date\\b"),
+            HAS_DAY = Pattern.compile("(?i)\\b(?:\\d{1,2}(?:st|nd|rd|th)?\\s+(?:of\\s+)?(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\s+(?:\\d{1,2}|20\\d\\d))\\b"), DIGITS = Pattern.compile("\\d+"), LAST_ONE = Pattern.compile("\\b(?:match|matches|game)\\b");
+    private static final Pattern DATED = Pattern.compile("^(\\d{1,2} \\w{3} \\d{4}), ");
+
+    /** True when the headline is of the last three days, or has no date: "who won the match" is about the last one. */
+    private static boolean fresh(String line) {
+        Matcher d = DATED.matcher(line);
+        if (!d.find()) return true;
+        try { return !java.time.LocalDate.parse(d.group(1), java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)).isBefore(java.time.LocalDate.now().minusDays(3)); }
+        catch (java.time.format.DateTimeParseException e) { return true; }
+    }
+
+    /** "Pushpa 3 release date": no headline about Pushpa 2. */
+    private static boolean sameNumbers(String question, String title) {
+        Matcher n = DIGITS.matcher(question);
+        while (n.find()) if (!Pattern.matches(".*(?<!\\d)" + n.group() + "(?!\\d).*", title)) return false;
+        return true;
+    }
+
+    /** Of these headlines the ones that answer by themselves: who won needs a result, a price needs a number. No AI reads them first. Plain Java. */
+    static List<String> answering(List<String> heads, String question, int max) {
+        List<String> out = new ArrayList<>();
+        boolean result = ASKS_RESULT.matcher(question).find(), price = !result && DAYS_PRICE.matcher(question).find();
+        boolean day = !result && !price && A_DAY.matcher(question).find();
+        if (!result && !price && !day && ONE_ANSWER.matcher(question).find()) return out;
+        for (String h : heads) {
+            Matcher m = LINE.matcher(h);
+            String title = m.matches() ? m.group(1) : h;
+            if (day && (!HAS_DAY.matcher(title).find() || title.contains("?")) || (day || result) && !sameNumbers(question, title) || result && LAST_ONE.matcher(question).find() && !DIGITS.matcher(question).find() && !fresh(h)) continue;
+            if (out.size() < max && (!result || RESULT.matcher(title).find() && !NO_RESULT.matcher(title).find()) && (!price || COSTS.matcher(title).find() && (!GOLD.matcher(question).find() || GOLD_COSTS.matcher(title).find()))) out.add(h);
+        }
+        return out;
+    }
+
+    /** "India win the third T20. Schools reopen in January.": only the news itself, not which paper has it. Plain Java. */
     static String fromNews(List<String> lines) {
         StringBuilder b = new StringBuilder();
         for (String l : lines) {
             Matcher m = LINE.matcher(l);
-            if (m.matches()) b.append(b.length() == 0 ? "Boss, from the news: " : " ").append(m.group(1)).append(m.group(2) == null ? "." : ", says " + m.group(2) + ".");
+            if (m.matches()) b.append(b.length() == 0 ? "" : " ").append(m.group(1)).append(m.group(1).endsWith("?") || m.group(1).endsWith("!") ? "" : ".");
         }
         return b.toString();
     }
 
     private static final Pattern LINE = Pattern.compile("^(?:\\d{1,2} \\w{3} \\d{4}, \\d{1,2}:\\d{2} \\w\\w: )?(.+?)[.…]?(?: \\(([^()]+)\\))?$", Pattern.CASE_INSENSITIVE);
 
-    /** "Boss, from Wikipedia: …", the best page's lines about it; "" when it finds none. Blocking. */
+    /** The best page's lines about it; "" when it finds none. Blocking. */
     static String fromWikipedia(String words) throws IOException { return fromPages(get(wikiUrl(wikiWords(words)), AGENT), words); }
 
     private static String fromPages(String json, String words) {
@@ -303,8 +360,27 @@ final class LookUp {
 
     /** The best page as words to say, or "" when it is about something else than was asked. Plain Java. */
     static String fromPage(String page, String words) {
-        String line = page.replaceFirst("^[^:]{1,80}?: ", ""); // without the page's title
-        return line.startsWith("…") || !isAbout(page, words) ? "" : "Boss, from Wikipedia: " + line;
+        String line = page.replaceFirst("^[^:]{1,200}?: ", ""); // without the page's title
+        List<Pattern> want = matters(words);
+        if (OFFICE.matcher(lower(words)).find()) line = holder(line); // "who is the governor of kerala": whoever it is now, not what a governor does
+        boolean about = !line.isEmpty() && isAbout(page, words) && (want.size() > 2 || count(page, want) == want.size()); // "hotels in goa": not just Goa
+        return line.startsWith("…") || !about ? "" : start(line);
+    }
+
+    /** The sentences that say who holds an office now; "" when none does. */
+    private static String holder(String text) {
+        StringBuilder b = new StringBuilder();
+        for (String s : SENTENCE.split(text)) if (HOLDS.matcher(s).find()) b.append(b.length() == 0 ? "" : " ").append(s.trim());
+        return b.toString();
+    }
+
+    private static final Pattern HOLDS = Pattern.compile("(?i)\\b(?:incumbent|current(?:ly)?|since (?:\\d|january|february|march|april|may|june|july|august|september|october|november|december)|assumed office|sworn in|as of)\\b");
+
+    /** The first sentences, as many as one likes to listen to. */
+    private static String start(String text) {
+        StringBuilder b = new StringBuilder();
+        for (String s : SENTENCE.split(text)) { if (b.length() > 0 && b.length() + s.length() > 320) break; b.append(b.length() == 0 ? "" : " ").append(s.trim()); }
+        return b.toString();
     }
 
     private static int count(String text, List<Pattern> want) {
@@ -466,7 +542,7 @@ final class LookUp {
             pages.sort((x, y) -> Integer.compare(x.optInt("index", 99), y.optInt("index", 99)));
             Set<String> titles = new HashSet<>();
             for (JSONObject p : pages) {
-                String title = p.optString("title"), what = p.optString("description", ""), text = best(p.optString("extract", ""), want, out.isEmpty() ? 620 : 420);
+                String title = p.optString("title"), what = p.optString("description", ""), text = best(unspoken(p.optString("extract", "")), want, out.isEmpty() ? 620 : 420);
                 titles.add(title);
                 if (!text.isEmpty()) out.add(title + (what.isEmpty() ? "" : " (" + what + ")") + ": " + text);
             }
@@ -481,8 +557,19 @@ final class LookUp {
         return out;
     }
 
+    private static final Pattern BRACKETS = Pattern.compile("\\s*\\((?:[^()]++|\\([^()]*+\\))*+\\)"), SOUNDS = Pattern.compile("[\\u0250-\\u02FF\\u0300-\\u036F]|\\blit\\.|pronounced|\\bIPA\\b|\\bromani[sz]ed\\b");
+
+    /** Without the brackets that say how a name is pronounced or written elsewhere: read aloud they are only noise. */
+    static String unspoken(String text) {
+        Matcher m = BRACKETS.matcher(text);
+        StringBuilder b = new StringBuilder();
+        int from = 0;
+        while (m.find()) if (SOUNDS.matcher(m.group()).find()) { b.append(text, from, m.start()); from = m.end(); }
+        return b.append(text.substring(from)).toString();
+    }
+
     /** Between two sentences, but not after an initial or a title ("C. Joseph Vijay", "Dr. Ambedkar"). */
-    private static final Pattern SENTENCE = Pattern.compile("(?<=[.!?]|[.!?]\")(?<!\\b[A-Z]\\.)(?<!\\b(?:Dr|Mr|Mrs|Ms|St|Sr|Jr|No|vs|Lt|Col|Gen|Inc|Ltd|Co|Prof|Rs)\\.)\\s+(?=[\"'(\\[]?[A-Z0-9])|\\n+");
+    private static final Pattern SENTENCE = Pattern.compile("(?<=[.!?]|[.!?]\")(?<!\\b[A-Z]\\.)(?<!\\b(?:Dr|Mr|Mrs|Ms|St|Sr|Jr|No|vs|Lt|Col|Gen|Inc|Ltd|Co|Prof|Rs|lit|approx|ca)\\.)\\s+(?=[\"'(\\[]?[A-Z0-9])|\\n+");
 
     /** The first sentence and the ones that name the question's words, in their own order, no longer than max. */
     static String best(String text, List<Pattern> want, int max) {
